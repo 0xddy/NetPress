@@ -14,7 +14,7 @@ export function RichTextControl(props: RichTextControlProps) {
       label={props.label}
       value={props.value}
       onChange={props.onChange}
-      help={props.help ?? __("可以写简单的 HTML 标签")}
+      help={props.help ?? __("RichTextControl.BasicHTMLTagsAreAllowed")}
       disabled={props.disabled}
       multiline
     />

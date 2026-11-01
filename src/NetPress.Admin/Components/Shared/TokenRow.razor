@@ -7,7 +7,7 @@
 <tr class="@(Row.Expired ? "is-dim" : null)" data-np-token="@item.Id">
   <td><strong>@item.Name</strong></td>
   <td><code>@("np_" + item.Prefix)</code></td>
-  <td>@(Row.Scopes.Count == 0 ? T["与我相同"] : string.Join(", ", Row.Scopes))</td>
+  <td>@(Row.Scopes.Count == 0 ? T["AccountPage.SameAsMine"].Value : string.Join(", ", Row.Scopes))</td>
   <td>@Row.ExpiresLabel</td>
   <td>
     @if (item.LastUsedAt is { } used)
@@ -21,7 +21,7 @@
   </td>
   <td><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
   <td class="np-col-actions">
-    <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" aria-label="@T["吊销「{0}」", item.Name]" data-np-confirm="@T["您确定要吊销这个令牌吗？此操作无法撤消。"]" data-np-token-revoke>@T["吊销"]</button>
+    <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" aria-label="@T["TokenRow.Revoke", item.Name].Value" data-np-confirm="@T["TokenRow.AreYouSureYouWantToRevokeThisTokenThis"].Value" data-np-token-revoke>@T["AccountPage.Revoke"].Value</button>
   </td>
 </tr>
 

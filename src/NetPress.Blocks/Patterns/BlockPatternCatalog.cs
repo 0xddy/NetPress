@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Localization;
@@ -14,13 +15,14 @@ namespace NetPress.Blocks.Patterns;
 /// <param name="types">内容类型注册表。</param>
 /// <param name="store">内容存储；没有内容子系统时为 <see langword="null"/>。</param>
 /// <param name="terms">术语存储；没有时为 <see langword="null"/>。</param>
+/// <param name="factory">模块资源工厂。</param>
 /// <param name="translator">翻译器；没接翻译子系统时为 <see langword="null"/>。</param>
-internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnumerable<IBlockPatternSource> sources, IContentTypeRegistry types, IContentStore? store = null, ITermStore? terms = null, ITranslator? translator = null) : IBlockPatterns
+internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnumerable<IBlockPatternSource> sources, IContentTypeRegistry types, IContentStore? store = null, ITermStore? terms = null, IStringLocalizer? translator = null, IStringLocalizerFactory? factory = null) : IBlockPatterns
 {
     /// <summary>一次最多列多少个用户样板。</summary>
     private const int UserLimit = ContentQuery.MaxPageSize;
 
-    private readonly ITranslator _translator = translator ?? I18n.Source;
+    private readonly IStringLocalizer _translator = translator ?? I18n.Source;
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<BlockPattern>> ListAsync(string? contentType = null, CancellationToken cancellationToken = default)
@@ -40,7 +42,11 @@ internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnume
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<BlockPatternCategory>> CategoriesAsync(CancellationToken cancellationToken = default)
     {
-        var result = new List<BlockPatternCategory>(registry.Categories);
+        var result = registry.Categories.Select(category =>
+        {
+            var localizer = (factory ?? I18n.SourceFactory).Create(category.PluginId, string.Empty);
+            return category with { Label = localizer[category.Label].Value, Description = category.Description is { } description ? localizer[description].Value : null };
+        }).ToList();
         if (terms is null || types.Find(PatternContent.Type) is null)
         {
             return result;
@@ -83,7 +89,7 @@ internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnume
         return [.. items.Select(c => new BlockPattern
         {
             Name = PatternContent.UserNamespace + "/" + c.Id.ToString(CultureInfo.InvariantCulture),
-            Title = string.IsNullOrWhiteSpace(c.Title) ? _translator["（无标题）"] : c.Title,
+            Title = string.IsNullOrWhiteSpace(c.Title) ? _translator["PublishPanel.NoTitle"].Value : c.Title,
             Description = string.IsNullOrWhiteSpace(c.Excerpt) ? null : c.Excerpt,
             Categories = c.Terms.TryGetValue(PatternContent.CategoryTaxonomy, out var list) ? [.. list.Where(slugs.ContainsKey).Select(id => slugs[id])] : [],
             Content = c.Body,

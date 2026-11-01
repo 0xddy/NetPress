@@ -194,18 +194,33 @@ export function App({ services, canvasHost }: AppProps) {
         <Header />
         <div class="npe-app__body">
           <SecondarySidebar />
-          <div class="npe-app__content" role="region" aria-label={__("编辑器内容")} tabIndex={-1}>
+          <div
+            class="npe-app__content"
+            role="region"
+            aria-label={__("App.EditorContent")}
+            tabIndex={-1}
+          >
             <Canvas canvasHost={canvasHost} />
             <MetaBoxes />
             <Snackbars notices={services.notices} />
           </div>
           <Sidebar />
         </div>
-        <div class="npe-app__footer" role="region" aria-label={__("编辑器页脚")} tabIndex={-1}>
+        <div
+          class="npe-app__footer"
+          role="region"
+          aria-label={__("App.EditorFooter")}
+          tabIndex={-1}
+        >
           <Breadcrumb />
         </div>
         {ui.publishPanel !== null && (
-          <div class="npe-app__actions" role="region" aria-label={__("发布")} tabIndex={-1}>
+          <div
+            class="npe-app__actions"
+            role="region"
+            aria-label={__("Content.Publish")}
+            tabIndex={-1}
+          >
             <PublishPanel />
           </div>
         )}

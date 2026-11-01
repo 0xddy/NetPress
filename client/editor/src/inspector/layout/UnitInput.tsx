@@ -111,7 +111,7 @@ export function UnitInput({
         />
       )}
       <select
-        aria-label={__("选择单位")}
+        aria-label={__("UnitInput.SelectUnit")}
         value={unit}
         disabled={disabled}
         onChange={(event) => {

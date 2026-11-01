@@ -13,20 +13,20 @@ const paragraph = (text: string): Block => ({ id: id(), type: "core/paragraph", 
 /** 各核心区块的样例（根区块，不含变体属性）。 */
 const EXAMPLES: Readonly<Record<string, () => Block>> = {
   "core/paragraph": () =>
-    paragraph(
-      __(
-        "在这里写下第一段文字。段落是文章最基本的组成部分：一个想法、一段叙述，或者一句简短的问候，都从这里开始。",
-      ),
-    ),
+    paragraph(__("Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding")),
   "core/heading": () => ({
     id: id(),
     type: "core/heading",
-    attrs: { text: __("章节标题"), level: 2 },
+    attrs: { text: __("Examples.SectionHeading"), level: 2 },
   }),
   "core/list": () => ({
     id: id(),
     type: "core/list",
-    children: [__("列出要点"), __("一项一行"), __("顺序可以调整")].map((text) => ({
+    children: [
+      __("Examples.ListTheMainPoints"),
+      __("Examples.OneItemPerLine"),
+      __("Examples.TheOrderCanBeChanged"),
+    ].map((text) => ({
       id: id(),
       type: "core/list-item",
       attrs: { text },
@@ -35,7 +35,10 @@ const EXAMPLES: Readonly<Record<string, () => Block>> = {
   "core/quote": () => ({
     id: id(),
     type: "core/quote",
-    attrs: { text: __("好的文字读起来，就像有人在身边和你说话。"), citation: __("一位写作者") },
+    attrs: {
+      text: __("Examples.GoodWritingFeelsLikeSomeoneSittingBesideYouTalkingTo"),
+      citation: __("Examples.AWriter"),
+    },
   }),
   "core/code": () => ({
     id: id(),
@@ -46,7 +49,7 @@ const EXAMPLES: Readonly<Record<string, () => Block>> = {
   "core/buttons": () => ({
     id: id(),
     type: "core/buttons",
-    children: [{ id: id(), type: "core/button", attrs: { text: __("立即行动") } }],
+    children: [{ id: id(), type: "core/button", attrs: { text: __("Examples.TakeAction") } }],
   }),
   "core/columns": () => ({
     id: id(),
@@ -55,19 +58,21 @@ const EXAMPLES: Readonly<Record<string, () => Block>> = {
       {
         id: id(),
         type: "core/column",
-        children: [paragraph(__("左边一栏的文字，可以放任何区块。"))],
+        children: [paragraph(__("Examples.TextInTheLeftColumnYouCanPlaceAnyBlock"))],
       },
       {
         id: id(),
         type: "core/column",
-        children: [paragraph(__("右边一栏的文字，与左边并排显示。"))],
+        children: [paragraph(__("Examples.TextInTheRightColumnDisplayedAlongsideTheLeftColumn"))],
       },
     ],
   }),
   "core/group": () => ({
     id: id(),
     type: "core/group",
-    children: [paragraph(__("分组把几个区块放在一起，统一设置背景、边距与版式。"))],
+    children: [
+      paragraph(__("Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing")),
+    ],
   }),
 };
 

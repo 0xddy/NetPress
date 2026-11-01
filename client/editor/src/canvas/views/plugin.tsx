@@ -134,7 +134,7 @@ export class PluginBlockView implements NodeView {
   private tagText(): string {
     return this.options.tag
       ? this.options.tag(this.node)
-      : sprintf(__("{0} · 插件"), this.definition.title);
+      : sprintf(__("Plugin.Plugin"), this.definition.title);
   }
 
   private renderTag(): void {
@@ -175,7 +175,7 @@ export class PluginBlockView implements NodeView {
         h(
           "div",
           { class: "npe-preview npe-preview--loading", role: "status" },
-          __("正在加载编辑模块…"),
+          __("Plugin.LoadingTheEditorModule"),
         ),
         this.body,
       );

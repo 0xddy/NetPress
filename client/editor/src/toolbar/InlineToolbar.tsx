@@ -100,18 +100,26 @@ export function InlineToolbar(props: InlineToolbarProps) {
   );
 
   const more: MenuItem[] = [
-    { label: __("高亮"), checked: active("mark"), onSelect: () => toggle("mark") },
-    { label: __("上标"), checked: active("sup"), onSelect: () => toggle("sup") },
-    { label: __("下标"), checked: active("sub"), onSelect: () => toggle("sub") },
+    {
+      label: __("BlockFormats.Highlight"),
+      checked: active("mark"),
+      onSelect: () => toggle("mark"),
+    },
+    {
+      label: __("BlockFormats.Superscript"),
+      checked: active("sup"),
+      onSelect: () => toggle("sup"),
+    },
+    { label: __("BlockFormats.Subscript"), checked: active("sub"), onSelect: () => toggle("sub") },
     SEPARATOR,
     {
-      label: __("清除格式"),
+      label: __("Main.ClearFormatting"),
       icon: "close",
       kbd: "Ctrl \\",
       onSelect: () => {
         clearFormats(view.state, view.dispatch);
         view.focus();
-        props.announce?.(__("已清除格式"));
+        props.announce?.(__("BlockFormats.FormattingCleared"));
       },
     },
   ];
@@ -121,19 +129,27 @@ export function InlineToolbar(props: InlineToolbarProps) {
       <div
         class="npe-it"
         role="toolbar"
-        aria-label={__("格式")}
+        aria-label={__("Main.Format")}
         style={{ top: `${top}px`, left: `${left}px` }}
       >
-        {button("strong", __("粗体"), <Icon name="bold" />)}
-        {button("em", __("斜体"), <Icon name="italic" />)}
-        {button("underline", __("下划线"), <span class="npe-it__glyph npe-it__glyph--u">U</span>)}
-        {button("strike", __("删除线"), <span class="npe-it__glyph npe-it__glyph--s">S</span>)}
+        {button("strong", __("Main.Bold"), <Icon name="bold" />)}
+        {button("em", __("Main.Italic"), <Icon name="italic" />)}
+        {button(
+          "underline",
+          __("TypographyPanel.Underline"),
+          <span class="npe-it__glyph npe-it__glyph--u">U</span>,
+        )}
+        {button(
+          "strike",
+          __("Main.Strikethrough"),
+          <span class="npe-it__glyph npe-it__glyph--s">S</span>,
+        )}
         <span class="npe-it__sep"></span>
         <button
           type="button"
           class="np-icon-btn np-icon-btn--sm"
-          aria-label={__("链接")}
-          title={__("链接")}
+          aria-label={__("Common.Link")}
+          title={__("Common.Link")}
           aria-pressed={hasLink}
           aria-haspopup="dialog"
           aria-expanded={showLink}
@@ -142,10 +158,10 @@ export function InlineToolbar(props: InlineToolbarProps) {
         >
           <Icon name="link" />
         </button>
-        {button("code", __("行内代码"), <Icon name="code" />)}
+        {button("code", __("BlockFormats.InlineCode"), <Icon name="code" />)}
         <span class="npe-it__sep"></span>
         <DropMenu
-          label={__("更多格式")}
+          label={__("InlineToolbar.MoreFormatting")}
           icon="more-v"
           align="end"
           items={more}

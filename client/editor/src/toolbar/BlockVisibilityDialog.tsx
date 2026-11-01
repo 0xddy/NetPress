@@ -80,9 +80,9 @@ export function BlockVisibilityDialog({ store, blockIds, onClose }: BlockVisibil
   const changed =
     values.all !== initial.all || devices.some((device) => values[device] !== initial[device]);
   const labels = {
-    desktop: __("在 桌面端 上隐藏"),
-    tablet: __("在 平板电脑 上隐藏"),
-    mobile: __("在 移动端 上隐藏"),
+    desktop: __("BlockVisibilityDialog.HideOnDesktop"),
+    tablet: __("BlockVisibilityDialog.HideOnTablet"),
+    mobile: __("BlockVisibilityDialog.HideOnMobile"),
   };
 
   useLayoutEffect(() => {
@@ -123,15 +123,19 @@ export function BlockVisibilityDialog({ store, blockIds, onClose }: BlockVisibil
       view.dispatch(closeHistory(view.state.tr));
       announce(
         values.all
-          ? __("区块已隐藏。您可以通过列表视图 (Shift+Alt+O) 访问它们。")
-          : __("区块可见性设置已更新。您可以通过列表视图（Shift+Alt+O）访问它们。"),
+          ? __("BlockVisibilityDialog.BlocksHiddenYouCanAccessThemThroughTheListView")
+          : __("BlockVisibilityDialog.BlockVisibilitySettingsUpdatedYouCanAccessThemThroughThe"),
       );
     }
     onClose();
   };
 
   return (
-    <Modal title={__("隐藏区块")} class="npe-block-visibility" onClose={onClose}>
+    <Modal
+      title={__("BlockVisibilityDialog.HideBlocks")}
+      class="npe-block-visibility"
+      onClose={onClose}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -140,12 +144,14 @@ export function BlockVisibilityDialog({ store, blockIds, onClose }: BlockVisibil
       >
         <fieldset class="npe-block-visibility__fieldset">
           <legend>
-            {multiple ? __("选择要隐藏所选区块的视口大小。") : __("选择要隐藏该区块的视口大小。")}
+            {multiple
+              ? __("BlockVisibilityDialog.SelectTheViewportSizesWhereYouWantToHideThe")
+              : __("BlockVisibilityDialog.SelectTheViewportSizesWhereYouWantToHideThis")}
           </legend>
           <div class="npe-block-visibility__options">
             <div class="npe-block-visibility__all">
               <VisibilityCheckbox
-                label={__("从已发布的内容中省略")}
+                label={__("BlockVisibilityDialog.OmitFromPublishedContent")}
                 value={values.all}
                 onChange={(all) => setDraft({ selectionKey, all, ...noDevices })}
               />
@@ -171,22 +177,20 @@ export function BlockVisibilityDialog({ store, blockIds, onClose }: BlockVisibil
           {multiple &&
             (values.all === null || devices.some((device) => values[device] === null)) && (
               <p class="npe-block-visibility__description">
-                {__("所选区块具有不同的可见性设置。当设置不同时，复选框显示不确定状态。")}
+                {__(
+                  "BlockVisibilityDialog.TheSelectedBlocksHaveDifferentVisibilitySettingsCheckboxesShowAn",
+                )}
               </p>
             )}
           {!multiple &&
             (values.all ? (
               <p class="npe-block-visibility__description">
-                {__(
-                  "区块将在编辑器中隐藏，并从前端发布的标记中省略。您可以通过列表视图（Shift+Alt+O）重新配置。",
-                )}
+                {__("BlockVisibilityDialog.BlockWillBeHiddenInTheEditorAndOmittedFrom")}
               </p>
             ) : (
               devices.some((device) => values[device]) && (
                 <p class="npe-block-visibility__description">
-                  {__(
-                    "区块将根据所选视口隐藏。它将<strong>包含在前端发布的标记中</strong>。您可以通过列表视图（Shift+Alt+O）重新配置。",
-                  )
+                  {__("BlockVisibilityDialog.BlockWillBeHiddenAccordingToTheSelectedViewportsIt")
                     .split(/<strong>(.*?)<\/strong>/g)
                     .map((part, index) =>
                       index % 2 === 1 ? <strong key={index}>{part}</strong> : part,
@@ -197,10 +201,10 @@ export function BlockVisibilityDialog({ store, blockIds, onClose }: BlockVisibil
         </fieldset>
         <div class="npe-block-visibility__actions">
           <Button variant="tertiary" onClick={onClose}>
-            {__("取消")}
+            {__("Common.Cancel")}
           </Button>
           <Button variant="primary" type="submit" disabled={!changed}>
-            {__("应用")}
+            {__("Linktoolbar.Apply")}
           </Button>
         </div>
       </form>

@@ -35,7 +35,7 @@ export function previewUrl(id: number): string {
 
 function failed(app: AppServices, message: string | undefined) {
   app.notices.notify(
-    message ? sprintf(__("保存失败：{0}"), message) : __("保存失败。"),
+    message ? sprintf(__("Errors.SaveFailedWithReason"), message) : __("Actions.SavingFailed"),
     undefined,
     "editor-save",
   );
@@ -50,11 +50,13 @@ export async function saveDraft(app: AppServices): Promise<boolean> {
   }
   const id = app.post.get().record.id;
   app.notices.notify(
-    __("草稿已保存。"),
-    id === null ? undefined : { label: __("查看预览"), href: previewUrl(id), external: true },
+    __("Notices.DraftSaved"),
+    id === null
+      ? undefined
+      : { label: __("Actions.ViewPreview"), href: previewUrl(id), external: true },
     "editor-save",
   );
-  app.announce(__("草稿已保存"));
+  app.announce(__("Actions.DraftSaved"));
   return true;
 }
 
@@ -68,11 +70,11 @@ export async function update(app: AppServices): Promise<boolean> {
   const record = app.post.get().record;
   const label = app.data.type.label;
   app.notices.notify(
-    sprintf(__("{0}已更新。"), label),
-    record.url ? { label: sprintf(__("查看{0}"), label), href: record.url } : undefined,
+    sprintf(__("Notices.ItemUpdated"), label),
+    record.url ? { label: sprintf(__("Actions.View"), label), href: record.url } : undefined,
     "editor-save",
   );
-  app.announce(sprintf(__("{0}已更新"), label));
+  app.announce(sprintf(__("Actions.ItemUpdated"), label));
   return true;
 }
 
@@ -95,16 +97,16 @@ export async function publish(app: AppServices): Promise<boolean> {
   const label = app.data.type.label;
   const text =
     record.status === STATUS.pending
-      ? sprintf(__("{0}已提交审核。"), label)
+      ? sprintf(__("Actions.SubmittedForReview"), label)
       : record.status === STATUS.scheduled
-        ? sprintf(__("{0}已计划。"), label)
+        ? sprintf(__("Actions.Scheduled"), label)
         : record.status === STATUS.private
-          ? sprintf(__("{0}已私密发布。"), label)
-          : sprintf(__("{0}已发布。"), label);
+          ? sprintf(__("Actions.PublishedPrivately"), label)
+          : sprintf(__("Actions.Published"), label);
   app.notices.notify(
     text,
     record.url && record.status !== STATUS.pending
-      ? { label: sprintf(__("查看{0}"), label), href: record.url }
+      ? { label: sprintf(__("Actions.View"), label), href: record.url }
       : undefined,
     "editor-save",
   );
@@ -120,7 +122,11 @@ export async function revertToDraft(app: AppServices): Promise<boolean> {
     if (outcome.message) failed(app, outcome.message);
     return false;
   }
-  app.notices.notify(sprintf(__("{0}已转为草稿。"), app.data.type.label), undefined, "editor-save");
+  app.notices.notify(
+    sprintf(__("Actions.SwitchedToDraft"), app.data.type.label),
+    undefined,
+    "editor-save",
+  );
   return true;
 }
 

@@ -136,7 +136,7 @@ function saveDate(details: HTMLDetailsElement, label: HTMLElement | null): boole
     b.textContent =
       currentLocale() === "zh-CN"
         ? sprintf(
-            __("{0} 年 {1} {2} 日 {3}:{4}"),
+            __("Commentedit.At"),
             aa,
             month,
             Number.parseInt(jj, 10),
@@ -150,7 +150,7 @@ function saveDate(details: HTMLDetailsElement, label: HTMLElement | null): boole
             hour: "2-digit",
             minute: "2-digit",
           });
-    label.replaceChildren(__("提交于： "), b, " ");
+    label.replaceChildren(__("Commentedit.SubmittedOn"), b, " ");
   }
 
   return true;
@@ -162,8 +162,11 @@ function saveParent(details: HTMLDetailsElement, label: HTMLElement | null): boo
   const selected = select === null ? null : (select.options[select.selectedIndex] ?? null);
   if (label !== null && selected !== null) {
     const b = document.createElement("b");
-    b.textContent = selected.value === "0" ? __("无") : selected.dataset["author"] || selected.text;
-    label.replaceChildren(__("回复给："), b);
+    b.textContent =
+      selected.value === "0"
+        ? __("ColorControl.None")
+        : selected.dataset["author"] || selected.text;
+    label.replaceChildren(__("Commentedit.InReplyTo"), b);
   }
 
   return true;

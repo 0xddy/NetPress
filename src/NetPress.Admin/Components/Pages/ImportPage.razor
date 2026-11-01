@@ -3,30 +3,30 @@
    别的系统先导成 WXR 再来。 *@
 @page "/admin/import"
 @inherits AdminPage
-<PageTitle>@T["导入"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["ImportPage.Import"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["导入"]" />
+  <NpPageHeader Title="@T["ImportPage.Import"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-<NpPageHeader Title="@T["导入"]" />
+<NpPageHeader Title="@T["ImportPage.Import"].Value" />
 <div class="pg-import">
-  <p>@T["如果您有其他系统的文章或评论，NetPress 可以把它们导入到本站。首先，请选择一个系统以导入其内容："]</p>
-  <NpTable Caption="@T["可用的导入器"]" class="pg-import__importers" Striped>
+  <p>@T["ImportPage.IfYouHavePostsOrCommentsInAnotherSystemNetPress"].Value</p>
+  <NpTable Caption="@T["ImportPage.AvailableImporters"].Value" class="pg-import__importers" Striped>
     <ChildContent>
       <tbody>
         <tr class="pg-import__row">
           <td class="pg-import__system">
             <span class="pg-import__title">WordPress</span>
-            <span class="pg-import__action"><a href="@AdminPaths.ImportWordPress" aria-label="@T["运行 WordPress 导入器"]">@T["运行导入器"]</a></span>
+            <span class="pg-import__action"><a href="@AdminPaths.ImportWordPress" aria-label="@T["ImportPage.RunTheWordPressImporter"].Value">@T["ImportPage.RunImporter"].Value</a></span>
           </td>
-          <td class="pg-import__desc">@T["从 WordPress 导出文件（WXR）中导入文章、页面、评论、自定义字段、分类目录和标签；另一个 NetPress 站点导出的文件同样适用。"]</td>
+          <td class="pg-import__desc">@T["ImportPage.ImportPostsPagesCommentsCustomFieldsCategoriesAndTagsFrom"].Value</td>
         </tr>
       </tbody>
     </ChildContent>
   </NpTable>
-  <p class="np-help">@T["其他系统（Blogger、Tumblr、RSS 等）请先在那边导出成 WordPress 格式（WXR），再用 WordPress 导入器导入。"]</p>
+  <p class="np-help">@T["ImportPage.ForOtherSystemsBloggerTumblrRSSAndSoOnExport"].Value</p>
 </div>
 
 @code {

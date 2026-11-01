@@ -283,7 +283,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
   const { color, hsla, hsva } = state;
   const rgb = color.toRgb();
   const hueColor = colord({ h: hsva.h, s: 100, v: 100 }).toHex();
-  const copyLabel = copied === color.toHex() ? __("已复制！") : __("复制");
+  const copyLabel = copied === color.toHex() ? __("PublishPanel.Copied") : __("PublishPanel.Copy");
   const copyColor = async () => {
     const text =
       format === "rgb"
@@ -371,7 +371,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
         <div className="npe-color-picker__header">
           <div className="npe-color-picker__format">
             <select
-              aria-label={__("颜色格式")}
+              aria-label={__("ColorPicker.ColorFormat")}
               value={format}
               onChange={(event) => {
                 setFormat(event.currentTarget.value as ColorFormat);
@@ -402,7 +402,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
               <span aria-hidden="true">#</span>
               <input
                 type="text"
-                aria-label={__("十六进制颜色")}
+                aria-label={__("ColorPicker.HexColor")}
                 maxLength={9}
                 spellcheck={false}
                 autoComplete="off"

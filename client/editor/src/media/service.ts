@@ -76,7 +76,7 @@ export const nullMediaService: MediaService = {
   },
   attachedTo: null,
   get: () => Promise.resolve(null),
-  upload: () => Promise.reject(new Error(__("这里不能上传"))),
+  upload: () => Promise.reject(new Error(__("Service.UploadingIsNotAvailableHere"))),
   resolveEmbed: () => Promise.resolve(null),
   async pick(options) {
     const pick = picker();
@@ -244,7 +244,7 @@ export function createMediaService(
       return pending;
     },
     async upload(file, onProgress) {
-      if (!canUpload) throw new Error(__("你没有上传媒体的权限"));
+      if (!canUpload) throw new Error(__("Files.YouDoNotHavePermissionToUploadMedia"));
       onProgress?.(0);
       const form = new FormData();
       form.append("file", file, file.name);
@@ -260,9 +260,9 @@ export function createMediaService(
           body: form,
         });
       } catch {
-        throw new Error(__("上传失败：网络不通"));
+        throw new Error(__("Service.UploadFailedNetworkUnavailable"));
       }
-      if (!response.ok) throw new Error(await problemText(response, __("上传失败")));
+      if (!response.ok) throw new Error(await problemText(response, __("Files.UploadFailed")));
       const info = fromResponse((await response.json()) as MediaResponse);
       items.set(info.id, Promise.resolve(withoutDisplay(info)));
       onProgress?.(1);
@@ -280,7 +280,8 @@ export function createMediaService(
             body: JSON.stringify({ url: key }),
           });
           if (response.status === 422 || response.status === 400) return null;
-          if (!response.ok) throw new Error(await problemText(response, __("解析不了这个地址")));
+          if (!response.ok)
+            throw new Error(await problemText(response, __("Service.CouldNotResolveThisURL")));
           const body = (await response.json()) as {
             provider: string;
             html: string;

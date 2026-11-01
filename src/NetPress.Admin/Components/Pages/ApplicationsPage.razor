@@ -4,8 +4,8 @@
 @inject AdminClock Clock
 @inject ICapabilityRegistry Capabilities
 
-<PageTitle>@T["应用"] · @Admin.Site.Name</PageTitle>
-<NpPageHeader Title="@T["应用"]" />
+<PageTitle>@T["Linktoolbar.Apply"].Value · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@T["Linktoolbar.Apply"].Value" />
 @if (_model is null)
 {
   return;
@@ -15,15 +15,15 @@
   @if (_model.CanManageApplications)
   {
     <div class="pg-terms__left">
-      <h2 class="pg-terms__title">@T["添加应用"]</h2>
+      <h2 class="pg-terms__title">@T["ApplicationsPage.AddApplication"].Value</h2>
       <form method="post" action="@ApplicationAdminService.ActionPath" class="pg-terms__form">
         <AntiforgeryToken />
         <input type="hidden" name="action" value="create" />
-        <NpInput Id="np-application-name" Name="name" Label="@T["名称"]" Required MaxLength="200" />
-        <NpTextarea Id="np-application-redirects" Name="redirectUris" Label="@T["回调地址"]" Rows="4" Required
-                    Help="@T["每行一个地址。使用 HTTPS，环回地址可使用 HTTP。"]" />
+        <NpInput Id="np-application-name" Name="name" Label="@T["AuditWriter.Name"].Value" Required MaxLength="200" />
+        <NpTextarea Id="np-application-redirects" Name="redirectUris" Label="@T["ApplicationsPage.RedirectURI"].Value" Rows="4" Required
+                    Help="@T["ApplicationsPage.OneURIPerLineUseHTTPSLoopbackURIsMayUse"].Value" />
         <fieldset class="np-field pg-roles__caps">
-          <legend>@T["允许能力"]</legend>
+          <legend>@T["ApplicationsPage.AllowedCapabilities"].Value</legend>
           <div class="pg-menus__list">
             @foreach (var capability in _model.Capabilities)
             {
@@ -33,7 +33,7 @@
           </div>
         </fieldset>
         <p class="pg-terms__submit">
-          <NpButton Type="submit" Variant="NpVariant.Primary">@T["添加应用"]</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">@T["ApplicationsPage.AddApplication"].Value</NpButton>
         </p>
       </form>
     </div>
@@ -41,13 +41,13 @@
   <div class="@(_model.CanManageApplications ? "pg-terms__right" : null)">
     @if (_model.CanManageApplications)
     {
-      <section class="np-dataview" aria-label="@T["应用列表"]">
-        <NpTable Caption="@T["应用列表"]" class="np-table--fixed">
+      <section class="np-dataview" aria-label="@T["ApplicationsPage.ApplicationList"].Value">
+        <NpTable Caption="@T["ApplicationsPage.ApplicationList"].Value" class="np-table--fixed">
           <Header>@ApplicationHeader</Header>
           <ChildContent>
             @if (_model.Applications.Count == 0)
             {
-              <tr><td colspan="4">@T["尚无应用。"]</td></tr>
+              <tr><td colspan="4">@T["ApplicationsPage.NoApplicationsYet"].Value</td></tr>
             }
             @foreach (var application in _model.Applications)
             {
@@ -58,7 +58,7 @@
                     <AntiforgeryToken />
                     <input type="hidden" name="action" value="delete" />
                     <input type="hidden" name="clientId" value="@application.ClientId" />
-                    <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">@T["删除"]</NpButton>
+                    <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">@T["Common.Delete"].Value</NpButton>
                   </form>
                 </td>
                 <td><code>@application.ClientId</code></td>
@@ -81,14 +81,14 @@
         </NpTable>
       </section>
     }
-    <h2 class="pg-terms__title">@T["我的授权"]</h2>
-    <section class="np-dataview" aria-label="@T["我的授权"]">
-      <NpTable Caption="@T["我的授权"]" class="np-table--fixed">
+    <h2 class="pg-terms__title">@T["ApplicationsPage.MyAuthorizations"].Value</h2>
+    <section class="np-dataview" aria-label="@T["ApplicationsPage.MyAuthorizations"].Value">
+      <NpTable Caption="@T["ApplicationsPage.MyAuthorizations"].Value" class="np-table--fixed">
         <Header>@GrantHeader</Header>
         <ChildContent>
           @if (_model.Grants.Count == 0)
           {
-            <tr><td colspan="4">@T["尚无授权。"]</td></tr>
+            <tr><td colspan="4">@T["ApplicationsPage.NoAuthorizationsYet"].Value</td></tr>
           }
           @foreach (var grant in _model.Grants)
           {
@@ -99,7 +99,7 @@
                   <AntiforgeryToken />
                   <input type="hidden" name="action" value="revoke" />
                   <input type="hidden" name="grantId" value="@grant.Id" />
-                  <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">@T["撤销"]</NpButton>
+                  <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">@T["Header.Undo"].Value</NpButton>
                 </form>
               </td>
               <td><code>@grant.ClientId</code></td>
@@ -129,10 +129,10 @@
     private RenderFragment ApplicationHeader => __builder =>
     {
         <tr>
-          <th scope="col">@T["名称"]</th>
-          <th scope="col">@T["客户端 ID"]</th>
-          <th scope="col">@T["回调地址"]</th>
-          <th scope="col">@T["允许能力"]</th>
+          <th scope="col">@T["AuditWriter.Name"].Value</th>
+          <th scope="col">@T["ApplicationsPage.ClientID"].Value</th>
+          <th scope="col">@T["ApplicationsPage.RedirectURI"].Value</th>
+          <th scope="col">@T["ApplicationsPage.AllowedCapabilities"].Value</th>
         </tr>
     };
 
@@ -140,10 +140,10 @@
     private RenderFragment GrantHeader => __builder =>
     {
         <tr>
-          <th scope="col">@T["名称"]</th>
-          <th scope="col">@T["客户端 ID"]</th>
-          <th scope="col">@T["已授权能力"]</th>
-          <th scope="col">@T["授权时间"]</th>
+          <th scope="col">@T["AuditWriter.Name"].Value</th>
+          <th scope="col">@T["ApplicationsPage.ClientID"].Value</th>
+          <th scope="col">@T["ApplicationsPage.GrantedCapabilities"].Value</th>
+          <th scope="col">@T["ApplicationsPage.AuthorizedAt"].Value</th>
         </tr>
     };
 }

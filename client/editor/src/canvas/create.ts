@@ -151,7 +151,7 @@ function announcePlugin(announce: (text: string) => void): Plugin {
   return new Plugin({
     props: {
       handleDrop(_view, _event, _slice, moved) {
-        announce(moved ? __("已移动") : __("已放下"));
+        announce(moved ? __("Create.Moved") : __("Create.Dropped"));
         return false;
       },
     },
@@ -162,7 +162,7 @@ function announcePlugin(announce: (text: string) => void): Plugin {
           const next = blockRange(view.state)?.count ?? 0;
           if (next === count) return;
           count = next;
-          if (next > 1) announce(sprintf(__("已选 {0} 个区块"), next));
+          if (next > 1) announce(sprintf(__("Create.BlocksSelected"), next));
         },
       };
     },
@@ -185,9 +185,9 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
     string,
     (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView) => boolean
   > = {
-    "Mod-z": said(undo, () => __("已撤销")),
-    "Shift-Mod-z": said(redo, () => __("已重做")),
-    "Mod-y": said(redo, () => __("已重做")),
+    "Mod-z": said(undo, () => __("Header.Undone")),
+    "Shift-Mod-z": said(redo, () => __("Header.Redone")),
+    "Mod-y": said(redo, () => __("Header.Redone")),
     "Mod-b": toggleMark(schema.marks.strong!),
     "Mod-i": toggleMark(schema.marks.em!),
     "Mod-u": toggleMark(schema.marks.underline!),
@@ -213,14 +213,14 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
   bindings.ArrowRight = selectFirstChildBlock;
   bindings.Delete = removeSelectedBlock;
   // 区块级（同 WP 的「区块快捷键」一节）：移动、副本、前后插入、删除、整块多选
-  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocksAnimated(-1), () => __("已上移"));
-  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocksAnimated(1), () => __("已下移"));
-  bindings["Shift-Ctrl-Alt-t"] = said(moveBlocksAnimated(-1), () => __("已上移"));
-  bindings["Shift-Ctrl-Alt-y"] = said(moveBlocksAnimated(1), () => __("已下移"));
-  bindings["Shift-Mod-d"] = said(duplicateBlocks, () => __("已创建副本"));
-  bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), () => __("已插入段落"));
-  bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), () => __("已插入段落"));
-  bindings["Shift-Alt-z"] = said(removeBlocks, () => __("已删除区块"));
+  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocksAnimated(-1), () => __("Create.MovedUp"));
+  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocksAnimated(1), () => __("Create.MovedDown"));
+  bindings["Shift-Ctrl-Alt-t"] = said(moveBlocksAnimated(-1), () => __("Create.MovedUp"));
+  bindings["Shift-Ctrl-Alt-y"] = said(moveBlocksAnimated(1), () => __("Create.MovedDown"));
+  bindings["Shift-Mod-d"] = said(duplicateBlocks, () => __("Create.Duplicated"));
+  bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), () => __("Create.ParagraphInserted"));
+  bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), () => __("Create.ParagraphInserted"));
+  bindings["Shift-Alt-z"] = said(removeBlocks, () => __("Create.BlockDeleted"));
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);
   // 文字格式（同 WP）：删除线、去掉链接
@@ -352,7 +352,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       class: "npe-doc",
       role: "textbox",
       "aria-multiline": "true",
-      "aria-label": __("正文"),
+      "aria-label": __("Create.Content"),
     },
     dispatchTransaction(transaction) {
       const previous = view.state;

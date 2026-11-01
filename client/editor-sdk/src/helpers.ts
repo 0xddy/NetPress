@@ -63,7 +63,7 @@ export async function apiFetch<T = unknown>(
     ...(init.signal ? { signal: init.signal } : {}),
   });
   if (!response.ok) {
-    let message = sprintf(__("请求失败（HTTP {0}）"), response.status);
+    let message = sprintf(__("Helpers.RequestFailedHTTP"), response.status);
     try {
       const problem = (await response.json()) as { detail?: string; title?: string };
       message = problem.detail ?? problem.title ?? message;

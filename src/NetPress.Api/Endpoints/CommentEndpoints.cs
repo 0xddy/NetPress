@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Kernel.Http;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -68,31 +68,31 @@ public static class CommentEndpoints
         return Results.Ok(new PageResponse<CommentResponse>([.. result.Items.Select(c => Mappers.ToResponse(c, moderator))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, long id, ICommentStore comments, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, long id, ICommentStore comments, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var comment = await comments.GetAsync(id, cancellationToken);
         var moderator = comment is not null && await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
         if (comment is null || (comment.Status != CommentStatus.Approved && !moderator))
         {
-            return Problems.NotFound(translator, translator["评论 {0} 不存在", id]);
+            return Problems.NotFound("Comment.CommentDoesNotExist", id);
         }
 
         return Results.Ok(Mappers.ToResponse(comment, moderator));
     }
 
-    private static async Task<IResult> CreateAsync(HttpContext http, CommentWriteRequest body, ICommentStore comments, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(HttpContext http, CommentWriteRequest body, ICommentStore comments, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var result = await comments.SaveAsync(Draft(http, body.ContentId, body.ParentId, body.AuthorName, body.AuthorEmail, body.AuthorUrl, body.Body), cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         var moderator = await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
         return Results.Created($"/api/v1/comments/{result.Comment!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Comment, moderator));
     }
 
-    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         try
         {
@@ -100,20 +100,20 @@ public static class CommentEndpoints
         }
         catch (AntiforgeryValidationException ex)
         {
-            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["缺少或无效的防伪令牌"], detail: ex.Message);
+            return Problems.Detail(StatusCodes.Status403Forbidden, "Comment.MissingOrInvalidAntiForgeryToken", ex.Message);
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
         if (!long.TryParse(form["contentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var contentId))
         {
-            return Problems.BadRequest(translator, translator["缺少 contentId"]);
+            return Problems.BadRequest("Comment.ContentIdIsMissing");
         }
 
         long? parentId = long.TryParse(form["parentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedParent) ? parsedParent : null;
         var result = await comments.SaveAsync(Draft(http, contentId, parentId, form["authorName"].ToString(), form["authorEmail"].ToString(), form["authorUrl"].ToString(), form["body"].ToString()), cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         var returnUrl = form["returnUrl"].ToString();
@@ -135,26 +135,26 @@ public static class CommentEndpoints
         });
     }
 
-    private static async Task<IResult> SetStatusAsync(long id, CommentStatusRequest body, ICommentStore comments, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SetStatusAsync(long id, CommentStatusRequest body, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!CommentStatus.All.Contains(body.Status, StringComparer.Ordinal))
         {
-            return Problems.BadRequest(translator, translator["状态 {0} 不存在，可选：{1}", body.Status, string.Join(" / ", CommentStatus.All)]);
+            return Problems.BadRequest("Comment.StatusDoesNotExistAvailable", body.Status, string.Join(" / ", CommentStatus.All));
         }
 
         // 走存储的 SetStatusAsync：移进垃圾 / 回收站同样记下原状态，后台的「恢复」「不是垃圾评论」回得去
         return Results.Ok(Mappers.ToResponse(await comments.SetStatusAsync(id, body.Status, cancellationToken), includePrivate: true));
     }
 
-    private static async Task<IResult> DeleteAsync(long id, ICommentStore comments, ITranslator translator, CancellationToken cancellationToken) =>
-        await comments.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["评论 {0} 不存在", id]);
+    private static async Task<IResult> DeleteAsync(long id, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await comments.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound("Comment.CommentDoesNotExist", id);
 
-    private static async Task<IResult> TreeAsync(string type, long id, IContentStore contents, ICommentStore comments, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> TreeAsync(string type, long id, IContentStore contents, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var content = await contents.GetAsync(id, cancellationToken);
         if (content is null || content.Type != type || !content.IsPublished)
         {
-            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
+            return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
         }
 
         var tree = await comments.TreeAsync(id, cancellationToken);

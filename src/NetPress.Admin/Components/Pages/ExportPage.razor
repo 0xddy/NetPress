@@ -5,10 +5,10 @@
 @page "/admin/export"
 @inherits AdminPage
 @inject TransferService Transfer
-<PageTitle>@T["导出"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["ExportPage.Export"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["导出"]" />
+  <NpPageHeader Title="@T["ExportPage.Export"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -16,68 +16,68 @@
 {
   return;
 }
-<NpPageHeader Title="@T["导出"]" />
+<NpPageHeader Title="@T["ExportPage.Export"].Value" />
 <div class="pg-export">
-  <p>@T["当您点击下方的按钮时，NetPress 会生成一个 XML 文件供您保存到您的电脑。"]</p>
-  <p>@T["这个格式称作 WordPress eXtended RSS（WXR），包含您的文章、页面、评论、自定义字段、分类目录和标签。"]</p>
-  <p>@T["导出文件保存后，您可以在另一个 NetPress 或 WordPress 站点用「导入」功能导入本站的内容。"]</p>
-  <h2>@T["选择要导出的内容"]</h2>
+  <p>@T["ExportPage.WhenYouClickTheButtonBelowNetPressWillCreateAn"].Value</p>
+  <p>@T["ExportPage.ThisFormatIsCalledWordPressEXtendedRSSWXRAndContains"].Value</p>
+  <p>@T["ExportPage.AfterYouSaveTheExportFileYouCanUseThe"].Value</p>
+  <h2>@T["ExportPage.ChooseWhatToExport"].Value</h2>
   <form method="get" action="@Endpoints.TransferPaths.Export" class="pg-export__form" id="np-export-filters" data-enhance="false">
     <fieldset class="np-fieldset pg-export__choices">
-      <legend class="np-sr">@T["要导出的内容"]</legend>
-      <label class="np-check"><input type="radio" name="content" value="all" checked /> <span class="np-check__text">@T["所有内容"]</span></label>
-      <p class="np-help pg-export__indent">@T["这将包含您全部的内容类型、媒体、评论、自定义字段与术语（导航菜单不随 WXR 导出）。"]</p>
+      <legend class="np-sr">@T["ExportPage.ContentToExport"].Value</legend>
+      <label class="np-check"><input type="radio" name="content" value="all" checked /> <span class="np-check__text">@T["ExportPage.AllContent"].Value</span></label>
+      <p class="np-help pg-export__indent">@T["ExportPage.ThisWillContainAllOfYourContentTypesMediaComments"].Value</p>
 
       @if (_view.HasPosts)
       {
-        <label class="np-check"><input type="radio" name="content" value="post" /> <span class="np-check__text">@T["文章"]</span></label>
+        <label class="np-check"><input type="radio" name="content" value="post" /> <span class="np-check__text">@T["Linkoptions.Posts"].Value</span></label>
         <ul class="pg-export__filters" data-for="post">
-          <li><label><span class="pg-export__label">@T["分类目录："]</span><NpSelect Name="cat" Options="_view.Categories" Value="" /></label></li>
-          <li><label><span class="pg-export__label">@T["作者："]</span><NpSelect Name="post_author" Options="_view.Authors" Value="" /></label></li>
+          <li><label><span class="pg-export__label">@T["ExportPage.Categories"].Value</span><NpSelect Name="cat" Options="_view.Categories" Value="" /></label></li>
+          <li><label><span class="pg-export__label">@T["ExportPage.Author"].Value</span><NpSelect Name="post_author" Options="_view.Authors" Value="" /></label></li>
           <li>
             <fieldset class="pg-export__range">
-              <legend class="pg-export__label">@T["日期范围："]</legend>
-              <label class="np-sr" for="np-export-post-start">@T["开始月份"]</label>
+              <legend class="pg-export__label">@T["ExportPage.DateRange"].Value</legend>
+              <label class="np-sr" for="np-export-post-start">@T["ExportPage.StartMonth"].Value</label>
               <input class="np-input" id="np-export-post-start" type="month" name="post_start_date" />
               <span aria-hidden="true">—</span>
-              <label class="np-sr" for="np-export-post-end">@T["结束月份"]</label>
+              <label class="np-sr" for="np-export-post-end">@T["ExportPage.EndMonth"].Value</label>
               <input class="np-input" id="np-export-post-end" type="month" name="post_end_date" />
             </fieldset>
           </li>
-          <li><label><span class="pg-export__label">@T["状态："]</span><NpSelect Name="post_status" Options="Statuses" Value="" /></label></li>
+          <li><label><span class="pg-export__label">@T["CommentEdit.Status"].Value</span><NpSelect Name="post_status" Options="Statuses" Value="" /></label></li>
         </ul>
       }
 
       @if (_view.HasPages)
       {
-        <label class="np-check"><input type="radio" name="content" value="page" /> <span class="np-check__text">@T["页面"]</span></label>
+        <label class="np-check"><input type="radio" name="content" value="page" /> <span class="np-check__text">@T["Linkoptions.Pages"].Value</span></label>
         <ul class="pg-export__filters" data-for="page">
-          <li><label><span class="pg-export__label">@T["作者："]</span><NpSelect Name="page_author" Options="_view.Authors" Value="" /></label></li>
+          <li><label><span class="pg-export__label">@T["ExportPage.Author"].Value</span><NpSelect Name="page_author" Options="_view.Authors" Value="" /></label></li>
           <li>
             <fieldset class="pg-export__range">
-              <legend class="pg-export__label">@T["日期范围："]</legend>
-              <label class="np-sr" for="np-export-page-start">@T["开始月份"]</label>
+              <legend class="pg-export__label">@T["ExportPage.DateRange"].Value</legend>
+              <label class="np-sr" for="np-export-page-start">@T["ExportPage.StartMonth"].Value</label>
               <input class="np-input" id="np-export-page-start" type="month" name="page_start_date" />
               <span aria-hidden="true">—</span>
-              <label class="np-sr" for="np-export-page-end">@T["结束月份"]</label>
+              <label class="np-sr" for="np-export-page-end">@T["ExportPage.EndMonth"].Value</label>
               <input class="np-input" id="np-export-page-end" type="month" name="page_end_date" />
             </fieldset>
           </li>
-          <li><label><span class="pg-export__label">@T["状态："]</span><NpSelect Name="page_status" Options="Statuses" Value="" /></label></li>
+          <li><label><span class="pg-export__label">@T["CommentEdit.Status"].Value</span><NpSelect Name="page_status" Options="Statuses" Value="" /></label></li>
         </ul>
       }
 
       @if (_view.HasMedia)
       {
-        <label class="np-check"><input type="radio" name="content" value="media" /> <span class="np-check__text">@T["媒体"]</span></label>
+        <label class="np-check"><input type="radio" name="content" value="media" /> <span class="np-check__text">@T["InserterLibrary.Media"].Value</span></label>
         <ul class="pg-export__filters" data-for="media">
           <li>
             <fieldset class="pg-export__range">
-              <legend class="pg-export__label">@T["日期范围："]</legend>
-              <label class="np-sr" for="np-export-media-start">@T["开始月份"]</label>
+              <legend class="pg-export__label">@T["ExportPage.DateRange"].Value</legend>
+              <label class="np-sr" for="np-export-media-start">@T["ExportPage.StartMonth"].Value</label>
               <input class="np-input" id="np-export-media-start" type="month" name="attachment_start_date" />
               <span aria-hidden="true">—</span>
-              <label class="np-sr" for="np-export-media-end">@T["结束月份"]</label>
+              <label class="np-sr" for="np-export-media-end">@T["ExportPage.EndMonth"].Value</label>
               <input class="np-input" id="np-export-media-end" type="month" name="attachment_end_date" />
             </fieldset>
           </li>
@@ -86,10 +86,10 @@
 
       @foreach (var type in _view.CustomTypes)
       {
-        <label class="np-check"><input type="radio" name="content" value="@type.Name" /> <span class="np-check__text">@T[type.Label]</span></label>
+        <label class="np-check"><input type="radio" name="content" value="@type.Name" /> <span class="np-check__text">@Admin.Localize(type.PluginId, type.Label)</span></label>
       }
     </fieldset>
-    <p class="pg-export__submit"><NpButton Type="submit" Variant="NpVariant.Primary" name="download" value="true">@T["下载导出的文件"]</NpButton></p>
+    <p class="pg-export__submit"><NpButton Type="submit" Variant="NpVariant.Primary" name="download" value="true">@T["ExportPage.DownloadExportFile"].Value</NpButton></p>
   </form>
 </div>
 
@@ -98,12 +98,12 @@
 
     private IReadOnlyList<NpOption> Statuses =>
     [
-        new("", T["全部"]),
-        new(ContentStatus.Published, T["已发布"]),
-        new(ContentStatus.Scheduled, T["定时"]),
-        new(ContentStatus.Draft, T["草稿"]),
-        new(ContentStatus.Pending, T["等待复审"]),
-        new(ContentStatus.Private, T["私密"]),
+        new("", T["PatternsPanel.All"].Value),
+        new(ContentStatus.Published, T["PublishPanel.Published"].Value),
+        new(ContentStatus.Scheduled, T["ExportPage.Scheduled"].Value),
+        new(ContentStatus.Draft, T["Format.Draft"].Value),
+        new(ContentStatus.Pending, T["ContentList.PendingReview"].Value),
+        new(ContentStatus.Private, T["Format.Private"].Value),
     ];
 
     protected override async Task OnInitializedAsync()

@@ -16,9 +16,24 @@ export function PreviewDropdown() {
     readonly icon: string;
     readonly info: string;
   }[] = [
-    { id: "desktop", label: __("桌面端"), icon: "desktop", info: __("预览桌面设备视口。") },
-    { id: "tablet", label: __("平板电脑"), icon: "tablet", info: __("预览平板电脑视口。") },
-    { id: "mobile", label: __("移动端"), icon: "mobile", info: __("预览移动设备视口。") },
+    {
+      id: "desktop",
+      label: __("PreviewDropdown.Desktop"),
+      icon: "desktop",
+      info: __("PreviewDropdown.PreviewTheDesktopViewport"),
+    },
+    {
+      id: "tablet",
+      label: __("PreviewDropdown.Tablet"),
+      icon: "tablet",
+      info: __("PreviewDropdown.PreviewTheTabletViewport"),
+    },
+    {
+      id: "mobile",
+      label: __("PreviewDropdown.Mobile"),
+      icon: "mobile",
+      info: __("PreviewDropdown.PreviewTheMobileViewport"),
+    },
   ];
   const app = useApp();
   const ui = useUi(app.ui);
@@ -27,7 +42,7 @@ export function PreviewDropdown() {
     <DropdownMenu
       class="npe-preview-dropdown"
       icon={current.icon}
-      label={__("查看")}
+      label={__("PreviewDropdown.View")}
       toggleProps={{ class: ui.device !== "desktop" ? "is-responsive-editing" : undefined }}
       groups={() => [
         {
@@ -44,7 +59,7 @@ export function PreviewDropdown() {
           items: [
             {
               id: "preview",
-              label: __("在新标签页中预览"),
+              label: __("PreviewDropdown.PreviewInNewTab"),
               icon: "external",
               onSelect: () => openPreview(app),
             },

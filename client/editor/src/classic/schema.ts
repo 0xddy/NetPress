@@ -78,11 +78,7 @@ export const schema = new Schema({
         tag: `h${level}`,
         getAttrs: (dom: HTMLElement) => ({ level, ...blockAttrs(dom) }),
       })),
-      toDOM: (node): DOMOutputSpec => [
-        `h${node.attrs["level"]}`,
-        blockClasses(node),
-        0,
-      ],
+      toDOM: (node): DOMOutputSpec => [`h${node.attrs["level"]}`, blockClasses(node), 0],
     },
     blockquote: {
       group: "block",
@@ -145,7 +141,13 @@ export const schema = new Schema({
       parseDOM: [{ tag: "span[data-np-more], hr[data-np-more]", priority: 60 }],
       toDOM: (): DOMOutputSpec => [
         "span",
-        { class: "npc-more", "data-np-more": "", contenteditable: "false", role: "img", "aria-label": __("更多") },
+        {
+          class: "npc-more",
+          "data-np-more": "",
+          contenteditable: "false",
+          role: "img",
+          "aria-label": __("Common.More"),
+        },
       ],
     },
     raw: {
@@ -225,24 +227,33 @@ export const schema = new Schema({
   marks: {
     textColor: {
       attrs: { color: {}, attributes: { default: null } },
-      parseDOM: [{
-        tag: "span",
-        getAttrs: (span) => {
-          // text 也可以是主题的槽名。旧的双类写法优先取更具体的颜色。
-          const classes = [...span.classList].filter((name) =>
-            /^has-[a-z0-9-]+-color$/.test(name) && !(span.classList.contains("has-background") && name.endsWith("-background-color")));
-          const name = classes.find((item) => item !== "has-text-color") ?? classes[0];
-          // 颜色与同一 span 上的说明分别记录，清除颜色后仍保留后者。
-          const attributes: Record<string, string> = {};
-          for (const key of ["class", "lang", "dir", "title"]) {
-            const value = span.getAttribute(key);
-            if (value !== null) attributes[key] = value;
-          }
-          return Object.keys(attributes).length ? { color: name?.slice(4, -6) ?? null, attributes } : false;
+      parseDOM: [
+        {
+          tag: "span",
+          getAttrs: (span) => {
+            // text 也可以是主题的槽名。旧的双类写法优先取更具体的颜色。
+            const classes = [...span.classList].filter(
+              (name) =>
+                /^has-[a-z0-9-]+-color$/.test(name) &&
+                !(span.classList.contains("has-background") && name.endsWith("-background-color")),
+            );
+            const name = classes.find((item) => item !== "has-text-color") ?? classes[0];
+            // 颜色与同一 span 上的说明分别记录，清除颜色后仍保留后者。
+            const attributes: Record<string, string> = {};
+            for (const key of ["class", "lang", "dir", "title"]) {
+              const value = span.getAttribute(key);
+              if (value !== null) attributes[key] = value;
+            }
+            return Object.keys(attributes).length
+              ? { color: name?.slice(4, -6) ?? null, attributes }
+              : false;
+          },
         },
-      }],
+      ],
       toDOM: (mark): DOMOutputSpec => [
-        "span", mark.attrs["attributes"] ?? { class: `has-${mark.attrs["color"]}-color` }, 0,
+        "span",
+        mark.attrs["attributes"] ?? { class: `has-${mark.attrs["color"]}-color` },
+        0,
       ],
     },
     link: {

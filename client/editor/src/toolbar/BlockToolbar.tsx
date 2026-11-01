@@ -36,28 +36,28 @@ import "./block-toolbar.css";
 
 const ALIGN_LABELS: Readonly<Record<string, string>> = {
   get none() {
-    return __("不对齐");
+    return __("BlockToolbar.AlignNone");
   },
   get left() {
-    return __("居左");
+    return __("BlockToolbar.AlignLeft");
   },
   get center() {
-    return __("居中");
+    return __("Main.AlignCenter");
   },
   get right() {
-    return __("居右");
+    return __("BlockToolbar.AlignRight");
   },
 };
 
 const WIDTH_LABELS: Readonly<Record<string, string>> = {
   get none() {
-    return __("正文宽");
+    return __("BlockToolbar.ContentWidth");
   },
   get wide() {
-    return __("宽");
+    return __("Labels.Width");
   },
   get full() {
-    return __("通栏");
+    return __("Labels.FullWidth");
   },
 };
 
@@ -171,18 +171,26 @@ export function BlockToolbar({
   const copy = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocks(view, span)) ? __("已复制") : __("复制不了，请用 Ctrl C"));
+    announce(
+      (await copyBlocks(view, span))
+        ? __("BlockToolbar.Copied")
+        : __("BlockToolbar.CouldNotCopyUseCtrlC"),
+    );
     view.focus();
   };
   const copyHtml = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocksHtml(store, span)) ? __("已复制 HTML") : __("复制不了"));
+    announce(
+      (await copyBlocksHtml(store, span))
+        ? __("BlockToolbar.HTMLCopied")
+        : __("BlockToolbar.CouldNotCopy"),
+    );
     view.focus();
   };
 
   if (range) {
-    const label = sprintf(__("已选 {0} 个区块"), range.count);
+    const label = sprintf(__("Create.BlocksSelected"), range.count);
     const moveLocked = !canChangeBlocks(state.doc, range.from, range.to, "move");
     const removeLocked = !canChangeBlocks(state.doc, range.from, range.to, "remove");
     return (
@@ -193,35 +201,37 @@ export function BlockToolbar({
           aria-label={label}
           style={{ top: px(placement.top), right: px(placement.right) }}
         >
-          <span class="npe-bt__count">{sprintf(__("{0} 个区块"), range.count)}</span>
+          <span class="npe-bt__count">{sprintf(__("BlockToolbar.Blocks"), range.count)}</span>
           <Sep />
           {!moveLocked && (
             <>
               <IconButton
-                label={__("上移")}
+                label={__("ListView.MoveUp")}
                 icon="chevron-up"
                 disabled={!can(moveBlocks(-1))}
-                onClick={() => run(moveBlocks(-1), __("已上移"))}
+                onClick={() => run(moveBlocks(-1), __("Create.MovedUp"))}
               />
               <IconButton
-                label={__("下移")}
+                label={__("ListView.MoveDown")}
                 icon="chevron-down"
                 disabled={!can(moveBlocks(1))}
-                onClick={() => run(moveBlocks(1), __("已下移"))}
+                onClick={() => run(moveBlocks(1), __("Create.MovedDown"))}
               />
             </>
           )}
           {!removeLocked && (
             <IconButton
-              label={__("组合")}
+              label={__("BlockToolbar.Group")}
               icon="package"
               disabled={!can(wrapBlocks(codec, "core/group"))}
-              onClick={() => run(wrapBlocks(codec, "core/group"), __("已包进分组"))}
+              onClick={() =>
+                run(wrapBlocks(codec, "core/group"), __("BlockToolbar.WrappedInAGroup"))
+              }
             />
           )}
           {openCreate && (
             <IconButton
-              label={__("创建新样板")}
+              label={__("ListView.CreatePattern")}
               icon="layout"
               haspopup="dialog"
               onClick={openCreate}
@@ -229,10 +239,12 @@ export function BlockToolbar({
           )}
           {!removeLocked && (
             <IconButton
-              label={__("删除")}
+              label={__("Common.Delete")}
               icon="trash"
               disabled={!can(removeBlocks)}
-              onClick={() => run(removeBlocks, sprintf(__("已删除 {0} 个区块"), range.count))}
+              onClick={() =>
+                run(removeBlocks, sprintf(__("BlockToolbar.DeletedBlocks"), range.count))
+              }
             />
           )}
         </div>
@@ -288,7 +300,7 @@ function SingleToolbar({
 }: SingleProps) {
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
-  const title = definition?.title ?? String(target.node.attrs.type ?? __("区块"));
+  const title = definition?.title ?? String(target.node.attrs.type ?? __("InserterLibrary.Blocks"));
   const icon = definition?.icon ?? "code";
   const lock = lockAt(view.state.doc, target.pos);
   const canLock = definition !== undefined && definition.supports?.lock !== false;
@@ -314,7 +326,8 @@ function SingleToolbar({
       id: `align:${value}`,
       label: ALIGN_LABELS[value]!,
       checked: current === value,
-      onSelect: () => run(setBlockAttr("align", value), sprintf(__("已{0}"), ALIGN_LABELS[value])),
+      onSelect: () =>
+        run(setBlockAttr("align", value), sprintf(__("BlockToolbar.Applied"), ALIGN_LABELS[value])),
     }));
   const hasWidth = alignValues.includes("wide") || alignValues.includes("full");
   const widthItems: MenuItem[] = hasWidth
@@ -325,14 +338,17 @@ function SingleToolbar({
           label: WIDTH_LABELS[value]!,
           checked: current === value,
           onSelect: () =>
-            run(setBlockAttr("align", value), sprintf(__("宽度：{0}"), WIDTH_LABELS[value])),
+            run(
+              setBlockAttr("align", value),
+              sprintf(__("BlockToolbar.Width"), WIDTH_LABELS[value]),
+            ),
         }))
     : [];
 
   const moreItems: MenuItem[] = [
     {
       id: "before",
-      label: __("在之前添加"),
+      label: __("ListView.AddBefore"),
       icon: "chevron-up",
       kbd: "Ctrl Alt T",
       disabled: !can(insertParagraph("before")),
@@ -340,48 +356,53 @@ function SingleToolbar({
     },
     {
       id: "after",
-      label: __("在之后添加"),
+      label: __("ListView.AddAfter"),
       icon: "chevron-down",
       kbd: "Ctrl Alt Y",
       disabled: !can(insertParagraph("after")),
       onSelect: () => run(insertParagraph("after")),
     },
     SEPARATOR,
-    { id: "copy", label: __("复制"), icon: "copy", kbd: "Ctrl C", onSelect: copy },
+    { id: "copy", label: __("PublishPanel.Copy"), icon: "copy", kbd: "Ctrl C", onSelect: copy },
     {
       id: "duplicate",
-      label: __("创建副本"),
+      label: __("ListView.Duplicate"),
       icon: "plus",
       kbd: "Ctrl Shift D",
       disabled: !can(duplicateBlocks),
-      onSelect: () => run(duplicateBlocks, __("已重复一份")),
+      onSelect: () => run(duplicateBlocks, __("ListView.Duplicated")),
     },
   ];
   if (store.context)
-    moreItems.push({ id: "html", label: __("复制 HTML"), icon: "code", onSelect: copyHtml });
+    moreItems.push({
+      id: "html",
+      label: __("BlockToolbar.CopyAsHTML"),
+      icon: "code",
+      onSelect: copyHtml,
+    });
   if (createPattern)
     moreItems.push(SEPARATOR, {
       id: "pattern",
-      label: __("创建新样板"),
+      label: __("ListView.CreatePattern"),
       icon: "layout",
       onSelect: createPattern,
     });
   if (canLock)
     moreItems.push(SEPARATOR, {
       id: "lock",
-      label: lock.move || lock.remove ? __("解锁") : __("锁定"),
+      label: lock.move || lock.remove ? __("ListView.Unlock") : __("ListView.Locked"),
       icon: "lock",
       onSelect: openLock,
     });
   if (!lock.remove)
     moreItems.push(SEPARATOR, {
       id: "remove",
-      label: __("删除"),
+      label: __("Common.Delete"),
       icon: "trash",
       kbd: "Del",
       danger: true,
       disabled: !can(removeBlocks),
-      onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
+      onSelect: () => run(removeBlocks, sprintf(__("ListView.Deleted"), title)),
     });
 
   return (
@@ -393,7 +414,11 @@ function SingleToolbar({
     >
       {typeItems.length > 0 ? (
         <DropMenu
-          label={sprintf(__("{0}，{1}"), title, transformable ? __("变换为") : __("包进"))}
+          label={sprintf(
+            __("BlockToolbar.Label"),
+            title,
+            transformable ? __("BlockToolbar.TransformTo") : __("BlockPanel.WrapIn"),
+          )}
           items={typeItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm npe-bt__type"
           onClose={focus}
@@ -409,36 +434,46 @@ function SingleToolbar({
       <Sep />
       {lock.move ? (
         canLock && (
-          <IconButton label={__("解锁")} icon="lock" haspopup="dialog" onClick={openLock} />
+          <IconButton
+            label={__("ListView.Unlock")}
+            icon="lock"
+            haspopup="dialog"
+            onClick={openLock}
+          />
         )
       ) : (
         <>
           <IconButton
-            label={__("上移")}
+            label={__("ListView.MoveUp")}
             icon="chevron-up"
             disabled={!can(moveBlocks(-1))}
-            onClick={() => run(moveBlocks(-1), __("已上移"))}
+            onClick={() => run(moveBlocks(-1), __("Create.MovedUp"))}
           />
           <IconButton
-            label={__("下移")}
+            label={__("ListView.MoveDown")}
             icon="chevron-down"
             disabled={!can(moveBlocks(1))}
-            onClick={() => run(moveBlocks(1), __("已下移"))}
+            onClick={() => run(moveBlocks(1), __("Create.MovedDown"))}
           />
         </>
       )}
       {(alignItems.length > 0 || widthItems.length > 0) && <Sep />}
       {alignItems.length > 0 && (
-        <DropMenu label={__("对齐")} icon="layout" items={alignItems} onClose={focus} />
+        <DropMenu
+          label={__("Announce.Alignment")}
+          icon="layout"
+          items={alignItems}
+          onClose={focus}
+        />
       )}
       {widthItems.length > 0 && (
         <DropMenu
-          label={valueLabel(__("宽度"), WIDTH_LABELS[current])}
+          label={valueLabel(__("Common.Width"), WIDTH_LABELS[current])}
           items={widthItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm"
           onClose={focus}
         >
-          {WIDTH_LABELS[current] ?? __("宽度")}
+          {WIDTH_LABELS[current] ?? __("Common.Width")}
           <Icon name="chevron-down" size={14} />
         </DropMenu>
       )}
@@ -453,7 +488,13 @@ function SingleToolbar({
           openLink={setLinkEdit}
         />
       )}
-      <DropMenu label={__("选项")} icon="more-v" items={moreItems} align="end" onClose={focus} />
+      <DropMenu
+        label={__("MoreMenu.Options")}
+        icon="more-v"
+        items={moreItems}
+        align="end"
+        onClose={focus}
+      />
       {linkEdit && (
         <LinkPopover
           store={store}

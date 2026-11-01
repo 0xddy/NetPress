@@ -79,7 +79,7 @@
   <tr><th>成员</th><th>说明</th></tr>
   <tr><td><code>void Add(string name, string description, params IReadOnlyList&lt;string&gt; defaultRoles)</code></td><td>登记一个能力；同名已存在则失败。</td></tr>
   <tr><td><code>CapabilityDefinition? Find(string name)</code></td><td>按名查找。</td></tr>
-  <tr><td><code>string GetDescription(string name, ITranslator translator)</code></td><td>按当前语言显示能力说明；自动生成的内容与分类法能力同时翻译类型标签。</td></tr>
+  <tr><td><code>string GetDescription(string name, IStringLocalizer translator)</code></td><td>按当前语言显示能力说明；自动生成的内容与分类法能力同时翻译类型标签。</td></tr>
   <tr><td><code>bool Contains(string name)</code></td><td>是否已登记。</td></tr>
   <tr><td><code>IReadOnlyList&lt;string&gt; ForContentType(string capabilityType)</code></td><td>某个内容类型的全部内容能力名（共用能力组的类型给出共用的那组）。</td></tr>
   <tr><td><code>IReadOnlyList&lt;CapabilityDefinition&gt; All { get; }</code></td><td>全部能力。</td></tr>

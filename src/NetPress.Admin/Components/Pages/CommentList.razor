@@ -9,10 +9,10 @@
 @inherits AdminPage
 @inject CommentListService Lists
 @inject NavigationManager Navigation
-<PageTitle>@T["评论"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["Rows.Comment"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["评论"]" />
+  <NpPageHeader Title="@T["Rows.Comment"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -20,12 +20,12 @@
 {
   return;
 }
-<NpPageHeader Title="@T["评论"]">
+<NpPageHeader Title="@T["Rows.Comment"].Value">
   <Actions>
     @if (_model.Query.Search is { } search)
     {
       @* 照 WordPress edit-comments.php 的 .subtitle：搜索时标题后面写「搜索结果：词」 *@
-      <span class="pg-comments__subtitle">@T["搜索结果："]<strong>@search</strong></span>
+      <span class="pg-comments__subtitle">@T["CommentList.SearchResults"].Value<strong>@search</strong></span>
     }
   </Actions>
 </NpPageHeader>
@@ -48,7 +48,7 @@
       @text
       if (undo is not null && notice.Ids is not null)
       {
-        <text> </text><button type="submit" form="np-comments-undo" name="action" value="@undo" class="pg-comments__undo">@T["撤销"]</button>
+        <text> </text><button type="submit" form="np-comments-undo" name="action" value="@undo" class="pg-comments__undo">@T["Header.Undo"].Value</button>
       }
     }
   </NpBanner>
@@ -79,7 +79,7 @@
 </form>
 
 <form method="get" action="@_model.Query.Path" id="np-filters">
-  <section class="np-dataview" aria-label="@T["评论列表"]" data-np-comments="@_model.Query.With("reply", null, resetPage: false)" data-np-comments-view="@(_model.View ?? "all")">
+  <section class="np-dataview" aria-label="@T["CommentList.CommentsList"].Value" data-np-comments="@_model.Query.With("reply", null, resetPage: false)" data-np-comments-view="@(_model.View ?? "all")">
     @foreach (var hidden in _model.Query.Hidden())
     {
       if (hidden.Key is not "reply" and not "full")
@@ -88,23 +88,23 @@
       }
     }
     <div class="np-list-head">
-      <NpViews Label="@T["按状态筛选"]" Items="@Views" data-np-comment-views />
-      <NpSearchBox Button="@T["搜索评论"]" Value="@_model.Query.Search" />
+      <NpViews Label="@T["CommentList.FilterByStatus"].Value" Items="@Views" data-np-comment-views />
+      <NpSearchBox Button="@T["CommentList.SearchComments"].Value" Value="@_model.Query.Search" />
     </div>
 
     <NpToolbar>
       <Bulk>
         @if (_model.Rows.Count > 0)
         {
-          <label class="np-sr" for="np-bulk-action">@T["选择批量操作"]</label>
+          <label class="np-sr" for="np-bulk-action">@T["CommentList.SelectBulkAction"].Value</label>
           <select class="np-select" id="np-bulk-action" name="action" form="np-actions">
-            <option value="">@T["批量操作"]</option>
+            <option value="">@T["CommentList.BulkActions"].Value</option>
             @foreach (var action in _model.BulkActions)
             {
               <option value="@action.Action" data-np-danger="@action.Confirm">@action.Label</option>
             }
           </select>
-          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>@T["应用"]</button>
+          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>@T["Linktoolbar.Apply"].Value</button>
         }
       </Bulk>
       <End>
@@ -115,13 +115,13 @@
     @if (_model.ContentFilterLabel is not null)
     {
       <div class="np-filterbar">
-        <span>@T["筛选："]</span>
-        <NpChip Key="@T["内容"]" RemoveHref="@_model.ContentFilterRemoveUrl">@_model.ContentFilterLabel</NpChip>
-        <a class="np-btn np-btn--link" href="@_model.ClearUrl">@T["清除全部"]</a>
+        <span>@T["CommentList.Filter"].Value</span>
+        <NpChip Key="@T["CommandPalette.Content"].Value" RemoveHref="@_model.ContentFilterRemoveUrl">@_model.ContentFilterLabel</NpChip>
+        <a class="np-btn np-btn--link" href="@_model.ClearUrl">@T["CommentList.ClearAll"].Value</a>
       </div>
     }
 
-    <NpTable Caption="@T["评论列表"]" class="np-table--fixed pg-comments__table">
+    <NpTable Caption="@T["CommentList.CommentsList"].Value" class="np-table--fixed pg-comments__table">
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
@@ -133,7 +133,7 @@
           var comment = row.Comment;
           var id = comment.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
           var replyId = "np-reply-" + id;
-          var replyAria = T["回复 {0}", row.AuthorName ?? T["（未填名字）"]];
+          var replyAria = T["CommentList.ReplyTo", row.AuthorName ?? T["CommentList.NoNameGiven"].Value].Value;
           <CommentRow Row="row" />
           @if (row.Replying)
           {
@@ -141,14 +141,14 @@
             <tr class="pg-comments__reply-row np-fade-in">
               <td colspan="5">
                 <div class="pg-comments__reply">
-                  <label class="pg-comments__reply-title" for="@replyId">@T["回复评论"]</label>
+                  <label class="pg-comments__reply-title" for="@replyId">@T["CommentList.ReplyToComment"].Value</label>
                   <div class="pg-comments__reply-body">
                     <textarea class="np-textarea pg-comments__reply-text" id="@replyId" name="body" rows="5" form="np-actions" aria-label="@replyAria"></textarea>
                   </div>
                   <div class="pg-comments__reply-submit">
                     <p class="pg-comments__reply-actions">
-                      <button type="submit" class="np-btn np-btn--primary" form="np-actions" name="action" value="@("reply:" + id)">@(comment.Status == global::NetPress.Comments.CommentStatus.Pending ? T["批准并回复"] : T["回复"])</button>
-                      <a class="np-btn" href="@row.CancelUrl" data-np-fade-leave=".pg-comments__reply-row">@T["取消"]</a>
+                      <button type="submit" class="np-btn np-btn--primary" form="np-actions" name="action" value="@("reply:" + id)">@(comment.Status == global::NetPress.Comments.CommentStatus.Pending ? T["Comments.ApproveAndReply"].Value : T["Comments.Reply"].Value)</button>
+                      <a class="np-btn" href="@row.CancelUrl" data-np-fade-leave=".pg-comments__reply-row">@T["Common.Cancel"].Value</a>
                     </p>
                   </div>
                 </div>
@@ -164,15 +164,15 @@
       <Bulk>
         @if (_model.Rows.Count > 0)
         {
-          <label class="np-sr" for="np-bulk-action-bottom">@T["选择批量操作"]</label>
+          <label class="np-sr" for="np-bulk-action-bottom">@T["CommentList.SelectBulkAction"].Value</label>
           <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
-            <option value="">@T["批量操作"]</option>
+            <option value="">@T["CommentList.BulkActions"].Value</option>
             @foreach (var action in _model.BulkActions)
             {
               <option value="@action.Action">@action.Label</option>
             }
           </select>
-          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>@T["应用"]</button>
+          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>@T["Linktoolbar.Apply"].Value</button>
         }
       </Bulk>
       <End>
@@ -187,21 +187,21 @@
   <tr class="pg-comments__reply-row" id="np-replyrow">
     <td colspan="5">
       <fieldset class="pg-comments__reply">
-        <legend class="pg-comments__reply-title"><span data-np-reply-when="edit">@T["编辑评论"]</span><span data-np-reply-when="replyto">@T["回复评论"]</span></legend>
+        <legend class="pg-comments__reply-title"><span data-np-reply-when="edit">@T["CommentEdit.EditComment"].Value</span><span data-np-reply-when="replyto">@T["CommentList.ReplyToComment"].Value</span></legend>
         <div class="pg-comments__reply-body">
-          <label class="np-sr" for="np-replycontent">@T["评论"]</label>
-          <div class="pg-comments__qt" role="toolbar" aria-label="@T["快捷标签"]" aria-controls="np-replycontent" data-np-qt="np-replycontent"></div>
+          <label class="np-sr" for="np-replycontent">@T["Rows.Comment"].Value</label>
+          <div class="pg-comments__qt" role="toolbar" aria-label="@T["Main.QuickTags"].Value" aria-controls="np-replycontent" data-np-qt="np-replycontent"></div>
           <textarea class="np-textarea pg-comments__reply-text" id="np-replycontent" rows="5"></textarea>
         </div>
         <div class="pg-comments__edithead" data-np-reply-when="edit">
-          <span class="pg-comments__edithead-field"><label for="np-author-name">@T["显示名称"]</label><input type="text" class="np-input" id="np-author-name" size="50" /></span>
-          <span class="pg-comments__edithead-field"><label for="np-author-email">@T["邮箱"]</label><input type="text" class="np-input np-input--mono" id="np-author-email" size="50" /></span>
-          <span class="pg-comments__edithead-field"><label for="np-author-url">@T["网址"]</label><input type="text" class="np-input np-input--mono" id="np-author-url" size="103" /></span>
+          <span class="pg-comments__edithead-field"><label for="np-author-name">@T["CreatePatternDialog.DisplayName"].Value</label><input type="text" class="np-input" id="np-author-name" size="50" /></span>
+          <span class="pg-comments__edithead-field"><label for="np-author-email">@T["AuditWriter.Email"].Value</label><input type="text" class="np-input np-input--mono" id="np-author-email" size="50" /></span>
+          <span class="pg-comments__edithead-field"><label for="np-author-url">@T["Linkoptions.URL"].Value</label><input type="text" class="np-input np-input--mono" id="np-author-url" size="103" /></span>
         </div>
         <div class="pg-comments__reply-submit">
           <p class="pg-comments__reply-actions">
-            <button type="button" class="np-btn np-btn--primary" data-np-reply-save><span data-np-reply-when="edit">@T["更新评论"]</span><span data-np-reply-when="replyto" data-np-reply-label>@T["回复"]</span></button>
-            <button type="button" class="np-btn" data-np-reply-cancel>@T["取消"]</button>
+            <button type="button" class="np-btn np-btn--primary" data-np-reply-save><span data-np-reply-when="edit">@T["CommentList.UpdateComment"].Value</span><span data-np-reply-when="replyto" data-np-reply-label>@T["Comments.Reply"].Value</span></button>
+            <button type="button" class="np-btn" data-np-reply-cancel>@T["Common.Cancel"].Value</button>
             <span class="np-spinner np-spinner--sm" hidden data-np-reply-spinner></span>
           </p>
           <div class="np-banner np-banner--danger pg-comments__reply-error" hidden data-np-reply-error><div class="np-banner__body"><span class="np-banner__text"></span></div></div>
@@ -234,11 +234,11 @@
     private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
-          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-actions" /></td>
-          <th scope="col" class="pg-comments__col-author">@T["作者"]</th>
-          <th scope="col" class="pg-comments__col-comment">@T["评论"]</th>
-          <th scope="col" class="pg-comments__col-response">@T["回复至"]</th>
-          <NpSortHeader Label="@T["提交于"]" Url="@_model!.DateSortUrl" Sorted="@_model.DateSorted" class="pg-comments__col-date" />
+          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-actions" /></td>
+          <th scope="col" class="pg-comments__col-author">@T["Rows.Author"].Value</th>
+          <th scope="col" class="pg-comments__col-comment">@T["Rows.Comment"].Value</th>
+          <th scope="col" class="pg-comments__col-response">@T["Comments.ReplyToLabel"].Value</th>
+          <NpSortHeader Label="@T["CommentList.SubmittedOn"].Value" Url="@_model!.DateSortUrl" Sorted="@_model.DateSorted" class="pg-comments__col-date" />
         </tr>
     };
 }

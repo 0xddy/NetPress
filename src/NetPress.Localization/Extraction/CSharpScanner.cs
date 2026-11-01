@@ -90,7 +90,82 @@ internal static partial class CSharpScanner
             }
         }
 
+        foreach (Match match in ProblemPattern().Matches(stripped))
+        {
+            // ApiSupport 内部包装器使用无前缀调用，其他文件仅认既定的 Problems 入口。
+            if (!match.Groups[1].Success && !file.Replace('\\', '/').EndsWith("/NetPress.Api/ApiSupport.cs", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var method = match.Groups[2].Value;
+            foreach (var (start, end, ordinal) in CallArguments(stripped, match.Index + match.Length))
+            {
+                var argument = ArgumentNamePattern().Match(stripped, start);
+                var name = argument.Groups[1].Success ? argument.Groups[1].Value : null;
+                var wanted = method switch
+                {
+                    "Problem" => name is "title" or "key" || (name is null && ordinal is 1 or 2),
+                    "Detail" => name == "title" || (name is null && ordinal == 1),
+                    "WithDetail" => name == "key" || (name is null && ordinal == 1),
+                    _ => name == "key" || (name is null && ordinal == 0),
+                };
+                var position = start + argument.Length;
+                if (wanted && Literals.TryReadCSharp(stripped, position, out var id, out var span, out var next)
+                    && string.IsNullOrWhiteSpace(stripped[next..end]))
+                {
+                    spans.Add(span);
+                    Add(match.Index, null, id, null, span);
+                }
+            }
+        }
+
         return new ScanResult([.. found.OrderBy(static f => f.Position).Select(static f => f.Message)], stripped, spans);
+    }
+
+    /// <summary>按顶层逗号切分实参，跳过字符串和嵌套表达式，避免误取 detail、code 或格式参数。</summary>
+    private static IEnumerable<(int Start, int End, int Ordinal)> CallArguments(string text, int start)
+    {
+        var depth = 0;
+        var ordinal = 0;
+        for (var index = start; index < text.Length; index++)
+        {
+            if (text[index] is '"' or '@' or '$')
+            {
+                var next = SkipStringLiteral(text, index);
+                if (next > index)
+                {
+                    index = next - 1;
+                    continue;
+                }
+            }
+
+            if (text[index] == '\'')
+            {
+                index = SkipCharLiteral(text, index) - 1;
+                continue;
+            }
+
+            if (text[index] == ')' && depth == 0)
+            {
+                yield return (start, index, ordinal);
+                yield break;
+            }
+
+            if (text[index] == ',' && depth == 0)
+            {
+                yield return (start, index, ordinal++);
+                start = index + 1;
+            }
+            else if (text[index] is '(' or '[' or '{')
+            {
+                depth++;
+            }
+            else if (text[index] is ')' or ']' or '}')
+            {
+                depth--;
+            }
+        }
     }
 
     /// <summary>把 C# 的 <c>//</c> 与 <c>/* */</c> 注释换成等长空白（字符串与字符字面量里的不算注释）。</summary>
@@ -398,4 +473,10 @@ internal static partial class CSharpScanner
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_])Mark\s*\(")]
     private static partial Regex MarkPattern();
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?:(Problems)\s*\.\s*)?(BadRequest|NotFound|Conflict|InvalidPackageUrl|Rejected|WithDetail|Problem|Detail)\s*\(")]
+    private static partial Regex ProblemPattern();
+
+    [GeneratedRegex(@"\G\s*(?:([A-Za-z_][A-Za-z0-9_]*)\s*:\s*)?")]
+    private static partial Regex ArgumentNamePattern();
 }

@@ -116,10 +116,10 @@ export class ImageView implements NodeView {
         this.chrome.appendChild(
           notice({
             tone: "warning",
-            text: __("图片找不到了，媒体库里已经删除。"),
+            text: __("Image.ImageNotFoundItHasBeenDeletedFromTheMedia"),
             actions: [
-              { label: __("更换"), onClick: () => void this.pick() },
-              { label: __("删除区块"), onClick: () => this.remove() },
+              { label: __("MediaControl.Replace"), onClick: () => void this.pick() },
+              { label: __("Image.RemoveBlock"), onClick: () => this.remove() },
             ],
           }),
         );
@@ -158,12 +158,17 @@ export class ImageView implements NodeView {
     const { media } = this.context;
     const actions = [];
     if (media.canPick)
-      actions.push({ label: __("选择图片"), primary: true, onClick: () => void this.pick() });
-    if (media.canUpload) actions.push({ label: __("上传"), onClick: () => this.input.click() });
-    let hint = __("也可以把图片拖进来，或直接粘贴。");
-    if (actions.length === 0) hint = __("在右侧检查器里填图片地址。");
-    else if (!media.canUpload) hint = __("从媒体库里选一张。");
-    return placeholderBox({ icon: "media", title: __("图片"), hint, actions });
+      actions.push({
+        label: __("Gallery.SelectImage"),
+        primary: true,
+        onClick: () => void this.pick(),
+      });
+    if (media.canUpload)
+      actions.push({ label: __("Gallery.Upload"), onClick: () => this.input.click() });
+    let hint = __("Image.YouCanAlsoDragAndDropAnImageHereOr");
+    if (actions.length === 0) hint = __("Image.EnterTheImageURLInTheInspectorOnTheRight");
+    else if (!media.canUpload) hint = __("Image.ChooseAnImageFromTheMediaLibrary");
+    return placeholderBox({ icon: "media", title: __("Image.Image"), hint, actions });
   }
 
   /** 有媒体 ID 的图：查一次媒体库，查不到就进「找不到」态；地址为空的顺手补上。 */
@@ -190,7 +195,7 @@ export class ImageView implements NodeView {
     this.checked = { id: info.id, found: true };
     // 媒体窗口「附件显示设置」选的尺寸 / 对齐 / 链接到一起写进属性
     this.setAttrs({ ...imageAttrsFrom(info), alt: this.node.attrs.alt || info.alt });
-    this.context.announce(sprintf(__("已选择 {0}"), info.title || info.fileName));
+    this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
   }
 
   private setAttrs(patch: Record<string, unknown>): void {
@@ -209,7 +214,7 @@ export class ImageView implements NodeView {
     const node = this.view.state.doc.nodeAt(pos);
     if (!node) return;
     this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
-    this.context.announce(__("已删除图片"));
+    this.context.announce(__("Image.ImageDeleted"));
     this.view.focus();
   }
 }

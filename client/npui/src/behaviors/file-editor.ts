@@ -30,7 +30,9 @@ export function init(): void {
     showWarning(warning);
   }
 
-  for (const area of document.querySelectorAll<HTMLTextAreaElement>("form[data-np-file-editor] textarea")) {
+  for (const area of document.querySelectorAll<HTMLTextAreaElement>(
+    "form[data-np-file-editor] textarea",
+  )) {
     syncGutter(area);
     if (!area.hasAttribute("data-np-gutter-ready")) {
       area.setAttribute("data-np-gutter-ready", "");
@@ -53,7 +55,9 @@ function showWarning(warning: HTMLElement): void {
   }
 
   warning.dataset["npShown"] = "1";
-  const app = document.querySelector<HTMLElement>(".np-app") ?? document.querySelector<HTMLElement>("body > div");
+  const app =
+    document.querySelector<HTMLElement>(".np-app") ??
+    document.querySelector<HTMLElement>("body > div");
   document.body.append(warning);
   app?.setAttribute("aria-hidden", "true");
   document.body.classList.add("np-modal-open");
@@ -150,7 +154,13 @@ function removeNotice(container: HTMLElement, code: string): void {
 }
 
 /** 加一条提示（同一种只留一条），slideDown('fast') 出来，读屏读它的话。 */
-function addNotice(container: HTMLElement, code: string, tone: "success" | "danger" | "warning", message: string, issues: readonly Issue[] = []): HTMLElement {
+function addNotice(
+  container: HTMLElement,
+  code: string,
+  tone: "success" | "danger" | "warning",
+  message: string,
+  issues: readonly Issue[] = [],
+): HTMLElement {
   removeNotice(container, code);
   const notice = make("div", `np-banner np-banner--${tone} pg-templates__notice`);
   notice.setAttribute("role", tone === "danger" ? "alert" : "status");
@@ -164,14 +174,14 @@ function addNotice(container: HTMLElement, code: string, tone: "success" | "dang
         make(
           "span",
           `pg-templates__level ${tone === "danger" ? "is-error" : "is-warning"}`,
-          tone === "danger" ? __("错误") : __("警告"),
+          tone === "danger" ? __("Fileeditor.Errors") : __("Fileeditor.Warning"),
         ),
         make(
           "span",
           "pg-templates__line",
           issue.line === null || issue.line === undefined
             ? "—"
-            : sprintf(__("第 {0} 行"), issue.line),
+            : sprintf(__("Fileeditor.Line"), issue.line),
         ),
         make("span", undefined, issue.message),
       );
@@ -183,8 +193,9 @@ function addNotice(container: HTMLElement, code: string, tone: "success" | "dang
 
   const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
   close.type = "button";
-  close.setAttribute("aria-label", __("忽略此通知。"));
-  close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+  close.setAttribute("aria-label", __("Account.DismissThisNotice"));
+  close.innerHTML =
+    '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
   close.addEventListener("click", () => removeNotice(container, code));
   notice.append(body, close);
   notice.hidden = true;
@@ -282,8 +293,15 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
   const data = new FormData(form);
   let body: SaveResponse;
   try {
-    const response = await fetch(new URL(url, location.href), { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
-    body = (response.headers.get("content-type") ?? "").includes("json") ? ((await response.json()) as SaveResponse) : { success: false };
+    const response = await fetch(new URL(url, location.href), {
+      method: "POST",
+      body: data,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    body = (response.headers.get("content-type") ?? "").includes("json")
+      ? ((await response.json()) as SaveResponse)
+      : { success: false };
   } catch {
     body = { success: false };
   }
@@ -294,13 +312,18 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
   const errors = body.errors ?? [];
   if (body.success) {
     lastCode = "file_saved";
-    addNotice(container, "file_saved", "success", body.message ?? __("文件修改成功。"));
+    addNotice(
+      container,
+      "file_saved",
+      "success",
+      body.message ?? __("Fileeditor.FileEditedSuccessfully"),
+    );
     if ((body.warnings ?? []).length > 0) {
       addNotice(
         container,
         "warnings",
         "warning",
-        sprintf(__("有 {0} 条警告。"), body.warnings!.length),
+        sprintf(__("Fileeditor.Warnings"), body.warnings!.length),
         body.warnings,
       );
     } else {
@@ -320,7 +343,7 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
       container,
       "lint_errors",
       "danger",
-      sprintf(__("在您更新此文件前必须修正 {0} 个错误。"), errors.length),
+      sprintf(__("Fileeditor.ErrorsThatMustBeFixedBeforeYouCanUpdateThis"), errors.length),
       errors,
     );
     const first = errors.find((e) => typeof e.line === "number");
@@ -332,13 +355,20 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
   }
 
   lastCode = "save_error";
-  addNotice(container, "save_error", "danger", body.error ?? __("保存更改时发生错误。请重试。"));
+  addNotice(
+    container,
+    "save_error",
+    "danger",
+    body.error ?? __("Fileeditor.AnErrorOccurredWhileSavingYourChangesPleaseTryAgain"),
+  );
 }
 
 /** 把光标放到某一行开头（WordPress 有校验错误时 setCursor 到第一处）。 */
 function moveToLine(area: HTMLTextAreaElement, line: number): void {
   const lines = area.value.split("\n");
-  const offset = lines.slice(0, Math.max(0, line - 1)).reduce((sum, text) => sum + text.length + 1, 0);
+  const offset = lines
+    .slice(0, Math.max(0, line - 1))
+    .reduce((sum, text) => sum + text.length + 1, 0);
   area.focus();
   area.setSelectionRange(offset, offset);
 }
@@ -351,7 +381,10 @@ async function refresh(form: HTMLFormElement): Promise<void> {
   }
 
   try {
-    const response = await fetch(location.href, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    const response = await fetch(location.href, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
     swap(new DOMParser().parseFromString(await response.text(), "text/html"), parts);
   } catch {
     // 换不了就算了：内容已经存上
@@ -365,5 +398,7 @@ export function isSaving(form: HTMLFormElement): boolean {
 
 /** 测试用：读出某个提示容器里现在的提示文字。 */
 export function noticeTexts(container: HTMLElement): string[] {
-  return [...noticesOf(container).values()].map((n) => n.querySelector(".np-banner__text")?.textContent ?? "");
+  return [...noticesOf(container).values()].map(
+    (n) => n.querySelector(".np-banner__text")?.textContent ?? "",
+  );
 }

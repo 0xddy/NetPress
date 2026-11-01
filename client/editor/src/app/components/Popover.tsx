@@ -249,7 +249,7 @@ export function Popover(props: PopoverProps) {
               class="npe-c-popover__close"
               icon="close-small"
               size="small"
-              label={__("关闭")}
+              label={__("Common.Close")}
               onClick={onClose}
             />
           </div>

@@ -13,28 +13,28 @@ import "./query-starter.css";
 const VARIATIONS = [
   {
     get title() {
-      return __("标题和日期");
+      return __("QueryStarter.TitleDate");
     },
     types: ["core/post-title", "core/post-date"],
     path: "M41 9H7v3h34V9zm-22 5H7v1h12v-1zM7 26h12v1H7v-1zm34-5H7v3h34v-3zM7 38h12v1H7v-1zm34-5H7v3h34v-3z",
   },
   {
     get title() {
-      return __("标题和摘要");
+      return __("QueryStarter.TitleExcerpt");
     },
     types: ["core/post-title", "core/post-excerpt"],
     path: "M41 9H7v3h34V9zm-4 5H7v1h30v-1zm4 3H7v1h34v-1zM7 20h30v1H7v-1zm0 12h30v1H7v-1zm34 3H7v1h34v-1zM7 38h30v1H7v-1zm34-11H7v3h34v-3z",
   },
   {
     get title() {
-      return __("标题、日期和摘要");
+      return __("QueryStarter.TitleDateExcerpt");
     },
     types: ["core/post-title", "core/post-date", "core/post-excerpt"],
     path: "M41 9H7v3h34V9zm-22 5H7v1h12v-1zm22 3H7v1h34v-1zM7 20h34v1H7v-1zm0 12h12v1H7v-1zm34 3H7v1h34v-1zM7 38h34v1H7v-1zm34-11H7v3h34v-3z",
   },
   {
     get title() {
-      return __("图片、日期和标题");
+      return __("QueryStarter.ImageDateTitle");
     },
     types: ["core/post-featured-image", "core/post-date", "core/post-title"],
     path: "M7 9h34v6H7V9zm12 8H7v1h12v-1zm18 3H7v1h30v-1zm0 18H7v1h30v-1zM7 35h12v1H7v-1zm34-8H7v6h34v-6z",
@@ -81,12 +81,14 @@ export function QueryStarter({
     <div class="npe-query-starter">
       <h2 class="npe-query-starter__title">
         <WpIcon name="loop" />
-        {__("循环查询")}
+        {__("QueryStarter.QueryLoop")}
       </h2>
       {blank ? (
         <>
-          <p class="npe-query-starter__description">{__("选择样式变化以开始：")}</p>
-          <ul class="npe-query-starter__variations" aria-label={__("区块变体")}>
+          <p class="npe-query-starter__description">
+            {__("QueryStarter.ChooseAVariationToStartWith")}
+          </p>
+          <ul class="npe-query-starter__variations" aria-label={__("QueryStarter.BlockVariations")}>
             {VARIATIONS.map((variation, index) => (
               <li key={variation.title}>
                 <Button
@@ -121,7 +123,9 @@ export function QueryStarter({
                             id: newBlockId(),
                             type: "core/paragraph",
                             attrs: {
-                              placeholder: __("添加当查询返回无结果时所要显示的文本或区块。"),
+                              placeholder: __(
+                                "QueryStarter.AddTextOrBlocksThatWillDisplayWhenAQuery",
+                              ),
                             },
                           },
                         ],
@@ -147,29 +151,31 @@ export function QueryStarter({
         </>
       ) : (
         <>
-          <p class="npe-query-starter__description">{__("为查询循环选择一个样板或以空白开始。")}</p>
+          <p class="npe-query-starter__description">
+            {__("QueryStarter.ChooseAPatternForTheQueryLoopOrStartBlank")}
+          </p>
           <div class="npe-query-starter__actions">
             {queryPatterns.length > 0 && (
               <Button variant="primary" onClick={() => setChoosing(true)}>
-                {__("选择")}
+                {__("MediaControl.Select")}
               </Button>
             )}
             <Button variant="secondary" onClick={() => setBlank(true)}>
-              {__("开始空白")}
+              {__("QueryStarter.StartBlank")}
             </Button>
           </div>
         </>
       )}
       {choosing && queryPatterns.length > 0 && (
         <Modal
-          title={__("选择一个样板")}
+          title={__("QueryStarter.ChooseAPattern")}
           onClose={() => setChoosing(false)}
           size="fill"
           class="npe-query-patterns"
         >
           <div onKeyDown={(event) => gridKeyDown(event, results.current, searchInput.current)}>
             <SearchControl
-              label={__("搜索")}
+              label={__("Common.Search")}
               value={search}
               onChange={setSearch}
               inputRef={searchInput}
@@ -178,7 +184,7 @@ export function QueryStarter({
               class="npe-query-starter__patterns"
               ref={results}
               role="listbox"
-              aria-label={__("区块样板")}
+              aria-label={__("QueryStarter.Patterns")}
               data-ins-list=""
               data-columns="3"
             >
@@ -187,7 +193,7 @@ export function QueryStarter({
                   key={pattern.name}
                   pattern={pattern}
                   service={service}
-                  fallback={__(pattern.title)}
+                  fallback={pattern.title}
                   width={400}
                   showTitle
                   tabbable={index === 0}
@@ -201,7 +207,7 @@ export function QueryStarter({
                 />
               ))}
             </div>
-            {matchingPatterns.length === 0 && <p>{__("未找到结果。")}</p>}
+            {matchingPatterns.length === 0 && <p>{__("CommandPalette.NoResultsFound")}</p>}
           </div>
         </Modal>
       )}

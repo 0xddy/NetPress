@@ -112,10 +112,12 @@ public sealed partial class PotExtractor
                 order.Add(accumulator);
             }
 
-            if (string.IsNullOrEmpty(accumulator.PluralId) && !string.IsNullOrEmpty(message.PluralId))
+            else if (accumulator.PluralId is not null && message.PluralId is not null && accumulator.PluralId != message.PluralId)
             {
-                accumulator.PluralId = message.PluralId;
+                throw new InvalidOperationException($"同键的单复数声明不一致：{key}（{message.File}:{message.Line}）");
             }
+
+            accumulator.PluralId ??= message.PluralId;
 
             accumulator.References.Add((message.File, message.Line));
             if (!string.IsNullOrEmpty(message.Comment) && !accumulator.Comments.Contains(message.Comment, StringComparer.Ordinal))

@@ -65,16 +65,22 @@ function PostPublish() {
   };
   // translators: {0} 是文章标题链接，{1} 是计划上线时间。
   const message = scheduled
-    ? sprintf(__("{0} 已计划。将在 {1} 上线。"), "{0}", scheduleLabel(record.publishedAt, zone))
-    : __("{0} 现已上线。");
+    ? sprintf(
+        __("PublishPanel.ScheduledItWillGoLiveOn"),
+        "{0}",
+        scheduleLabel(record.publishedAt, zone),
+      )
+    : __("PublishPanel.IsNowLive");
   return (
     <div class="npe-publish-panel is-post">
       <div class="npe-publish-panel__header">
-        <h2 class="npe-publish-panel__header-title">{scheduled ? __("已计划") : __("已发布")}</h2>
+        <h2 class="npe-publish-panel__header-title">
+          {scheduled ? __("PublishPanel.Scheduled") : __("PublishPanel.Published")}
+        </h2>
         <Button
           size="compact"
           icon="close-small"
-          label={__("关闭面板")}
+          label={__("PublishPanel.ClosePanel")}
           onClick={() => app.ui.set({ publishPanel: null })}
         />
       </div>
@@ -83,10 +89,10 @@ function PostPublish() {
           part === "{0}" ? (
             link ? (
               <a key={index} href={link} target="_blank" rel="noopener">
-                {record.title.trim() || __("（无标题）")}
+                {record.title.trim() || __("PublishPanel.NoTitle")}
               </a>
             ) : (
-              <strong key={index}>{record.title.trim() || __("（无标题）")}</strong>
+              <strong key={index}>{record.title.trim() || __("PublishPanel.NoTitle")}</strong>
             )
           ) : (
             part
@@ -95,30 +101,30 @@ function PostPublish() {
       </div>
       <div class="npe-publish-panel__content">
         <p class="npe-publish-panel__lead">
-          <strong>{__("下一步是什么？")}</strong>
+          <strong>{__("PublishPanel.WhatSNext")}</strong>
         </p>
         {link && (
           <div class="npe-publish-panel__address">
             <TextControl
-              label={sprintf(__("{0}地址"), label)}
+              label={sprintf(__("PublishPanel.Address"), label)}
               value={link}
               readOnly
               onFocus={(event) => (event.currentTarget as HTMLInputElement).select()}
             />
             <Button variant="secondary" onClick={copy}>
-              {copied ? __("已复制！") : __("复制")}
+              {copied ? __("PublishPanel.Copied") : __("PublishPanel.Copy")}
             </Button>
           </div>
         )}
         <div class="npe-publish-panel__buttons">
           {!scheduled && link && (
             <Button variant="primary" href={link} target="_blank">
-              {sprintf(__("查看{0}"), label)}
+              {sprintf(__("Actions.View"), label)}
               <WpIcon name="external" size={20} />
             </Button>
           )}
           <Button variant={scheduled ? "primary" : "secondary"} href={app.data.urls.new}>
-            {sprintf(__("添加新{0}"), label)}
+            {sprintf(__("PublishPanel.AddNew"), label)}
           </Button>
         </div>
       </div>
@@ -137,17 +143,21 @@ function PrePublish() {
   const scheduling = isFuture(record.publishedAt);
   const busy = post.saving === "publish";
   const [always, setAlways] = useState(prePublishEnabled());
-  const action = !can ? __("提交审核") : scheduling ? __("计划") : __("发布");
+  const action = !can
+    ? __("PublishButton.SubmitForReview")
+    : scheduling
+      ? __("PublishPanel.Schedule")
+      : __("Content.Publish");
   const title = !can
-    ? __("您准备好提交审核了吗？")
+    ? __("PublishPanel.AreYouReadyToSubmitForReview")
     : scheduling
-      ? __("您准备好计划了吗？")
-      : __("您准备好发布了吗？");
+      ? __("PublishPanel.AreYouReadyToSchedule")
+      : __("PublishPanel.AreYouReadyToPublish");
   const body = !can
-    ? __("您的内容将被审核，通过后发布。")
+    ? __("PublishPanel.YourContentWillBeReviewedAndPublishedOnceApproved")
     : scheduling
-      ? sprintf(__("您的{0}会在指定的日期与时间发布。"), label)
-      : __("请在发布前再次检查您的设置。");
+      ? sprintf(__("PublishPanel.YourWillBePublishedAtTheSpecifiedDateAndTime"), label)
+      : __("PublishPanel.DoubleCheckYourSettingsBeforePublishing");
   // 尚未添加标签时，按参考站在发布前建议补充关键词。
   const suggestion = app.data.taxonomies.find(
     (taxonomy) => !taxonomy.hierarchical && (record.terms[taxonomy.name]?.length ?? 0) === 0,
@@ -163,7 +173,7 @@ function PrePublish() {
             accessibleWhenDisabled
             onClick={() => app.ui.set({ publishPanel: null })}
           >
-            {__("取消")}
+            {__("Common.Cancel")}
           </Button>
         </div>
         <div class="npe-publish-panel__header-publish">
@@ -175,7 +185,7 @@ function PrePublish() {
             accessibleWhenDisabled
             onClick={() => void publish(app)}
           >
-            {busy ? __("正在保存…") : action}
+            {busy ? __("PublishButton.Saving") : action}
           </Button>
         </div>
       </div>
@@ -190,7 +200,9 @@ function PrePublish() {
               <WpIcon name="globe" size={36} />
             </span>
             <span class="npe-site-card__info">
-              <span class="npe-site-card__name">{app.data.site.name || __("（无标题）")}</span>
+              <span class="npe-site-card__name">
+                {app.data.site.name || __("PublishPanel.NoTitle")}
+              </span>
               <span class="npe-site-card__home">
                 {app.data.site.url.replace(/^https?:\/\//, "")}
               </span>
@@ -201,13 +213,16 @@ function PrePublish() {
           <>
             <PanelBody
               initialOpen={false}
-              title={sprintf(__("可见性：{0}"), visibilityLabel(record.status, record.password))}
+              title={sprintf(
+                __("PublishPanel.Visibility"),
+                visibilityLabel(record.status, record.password),
+              )}
             >
               <VisibilityControl />
             </PanelBody>
             <PanelBody
               initialOpen={false}
-              title={sprintf(__("发布：{0}"), scheduleLabel(record.publishedAt, zone))}
+              title={sprintf(__("PublishPanel.Publish"), scheduleLabel(record.publishedAt, zone))}
             >
               <DateTimePicker
                 value={zonedParts(
@@ -224,12 +239,13 @@ function PrePublish() {
           </>
         )}
         {suggestion && (
-          <PanelBody initialOpen={false} title={sprintf(__("推荐：添加{0}"), suggestion.label)}>
+          <PanelBody
+            initialOpen={false}
+            title={sprintf(__("PublishPanel.SuggestionAdd"), suggestion.label)}
+          >
             <p class="npe-publish-panel__recommendation">
               {sprintf(
-                __(
-                  "{0}可以帮助用户和搜索引擎导航您的站点并找到内容。请添加几个关键词来描述您的{1}。",
-                ),
+                __("PublishPanel.CanHelpUsersAndSearchEnginesNavigateYourSiteAnd"),
                 suggestion.label,
                 label,
               )}
@@ -240,7 +256,7 @@ function PrePublish() {
       </div>
       <div class="npe-publish-panel__footer">
         <CheckboxControl
-          label={__("总是显示发布前检查。")}
+          label={__("PublishPanel.AlwaysShowPrePublishChecks")}
           checked={always}
           onChange={(checked) => {
             setAlways(checked);

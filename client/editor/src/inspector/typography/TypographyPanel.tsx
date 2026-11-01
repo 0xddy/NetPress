@@ -74,7 +74,7 @@ function TypographySelect({ id, label, value, options, disabled, onChange }: Cho
           }
         }}
       >
-        <span>{selected?.label ?? (value || __("默认"))}</span>
+        <span>{selected?.label ?? (value || __("Common.Default"))}</span>
         <WpIcon name="chevron-down" size={18} />
       </button>
       {open && !disabled && (
@@ -236,7 +236,7 @@ function LengthControl({
           }}
         />
         <select
-          aria-label={__("选择单位")}
+          aria-label={__("UnitInput.SelectUnit")}
           value={unit}
           disabled={disabled}
           onChange={(event) => {
@@ -295,12 +295,12 @@ function FontSizeControl({
     <div class="npe-typography__full">
       <div class="npe-typography__size-heading">
         <label class="npe-typography__label" for={`${prefix}-fontSize`}>
-          {__("字号")}
+          {__("TypographyPanel.FontSize")}
         </label>
         <Button
           icon="settings"
           size="small"
-          label={custom ? __("使用预设尺寸") : __("设置自定义尺寸")}
+          label={custom ? __("TypographyPanel.UseSizePreset") : __("TypographyPanel.SetCustomSize")}
           pressed={custom}
           onClick={() => setCustom(!custom)}
         />
@@ -308,7 +308,7 @@ function FontSizeControl({
       {custom ? (
         <LengthControl
           id={`${prefix}-fontSize`}
-          label={__("字号")}
+          label={__("TypographyPanel.FontSize")}
           value={node.attrs.customFontSize ?? preset?.value ?? ""}
           disabled={disabled}
           onChange={(value) => onChange({ customFontSize: value, fontSize: null })}
@@ -316,16 +316,16 @@ function FontSizeControl({
       ) : palette.fontSizes.length > 5 ? (
         <TypographySelect
           id={`${prefix}-fontSize`}
-          label={__("字号")}
+          label={__("TypographyPanel.FontSize")}
           value={node.attrs.fontSize ?? ""}
-          options={[{ value: "", label: __("默认") }, ...options]}
+          options={[{ value: "", label: __("Common.Default") }, ...options]}
           disabled={disabled}
           onChange={choose}
         />
       ) : (
         <TypographyChoices
           id={`${prefix}-fontSize`}
-          label={__("字号")}
+          label={__("TypographyPanel.FontSize")}
           value={node.attrs.customFontSize ? "" : (node.attrs.fontSize ?? "")}
           options={options}
           disabled={disabled}
@@ -370,10 +370,20 @@ function LineHeightControl({
         }}
       />
       <span class="npe-typography__steppers">
-        <button type="button" aria-label={__("递增")} disabled={disabled} onClick={() => step(1)}>
+        <button
+          type="button"
+          aria-label={__("TypographyPanel.Increment")}
+          disabled={disabled}
+          onClick={() => step(1)}
+        >
           <WpIcon name="plus" />
         </button>
-        <button type="button" aria-label={__("递减")} disabled={disabled} onClick={() => step(-1)}>
+        <button
+          type="button"
+          aria-label={__("TypographyPanel.Decrement")}
+          disabled={disabled}
+          onClick={() => step(-1)}
+        >
           <WpIcon name="reset" />
         </button>
       </span>
@@ -419,13 +429,17 @@ function TypographySession({
   const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>({});
 
   const optional = [
-    { id: "fontFamily", label: __("字体"), attrs: ["fontFamily"] },
-    { id: "appearance", label: __("外观"), attrs: ["fontWeight", "fontStyle"] },
-    { id: "lineHeight", label: __("行高"), attrs: ["lineHeight"] },
-    { id: "letterSpacing", label: __("字间距"), attrs: ["letterSpacing"] },
-    { id: "textDecoration", label: __("装饰"), attrs: ["textDecoration"] },
-    { id: "textTransform", label: __("字母实例"), attrs: ["textTransform"] },
-    { id: "dropCap", label: __("首字下沉"), attrs: ["dropCap"] },
+    { id: "fontFamily", label: __("TypographyPanel.Font"), attrs: ["fontFamily"] },
+    {
+      id: "appearance",
+      label: __("TypographyPanel.Appearance"),
+      attrs: ["fontWeight", "fontStyle"],
+    },
+    { id: "lineHeight", label: __("TypographyPanel.LineHeight"), attrs: ["lineHeight"] },
+    { id: "letterSpacing", label: __("TypographyPanel.LetterSpacing"), attrs: ["letterSpacing"] },
+    { id: "textDecoration", label: __("TypographyPanel.Decoration"), attrs: ["textDecoration"] },
+    { id: "textTransform", label: __("TypographyPanel.LetterCase"), attrs: ["textTransform"] },
+    { id: "dropCap", label: __("TypographyPanel.DropCap"), attrs: ["dropCap"] },
   ]
     .map((item) => ({
       ...item,
@@ -448,38 +462,43 @@ function TypographySession({
   };
   const fixed: MenuEntry[] = [];
   if (supports?.textColor)
-    fixed.push({ id: "textColor", label: __("颜色"), checked: true, disabled: true });
+    fixed.push({ id: "textColor", label: __("ColorRow.Color"), checked: true, disabled: true });
   if (supports?.fontSize)
-    fixed.push({ id: "fontSize", label: __("尺寸"), checked: true, disabled: true });
+    fixed.push({
+      id: "fontSize",
+      label: __("DimensionsPanel.Size"),
+      checked: true,
+      disabled: true,
+    });
   const hasTypography = fixed.length > 0 || optional.length > 0;
   if (!hasTypography && !supports?.backgroundColor) return null;
 
   // 主题契约没有字体字面集合，按 WP 系统字体分支提供完整外观表。
   const weights = [
-    __("超细体"),
-    __("特细体"),
-    __("细体"),
-    __("普通"),
-    __("中等"),
-    __("半粗体"),
-    __("粗体"),
-    __("特粗体"),
-    __("超粗体"),
-    __("特粗"),
+    __("TypographyPanel.Thin"),
+    __("TypographyPanel.ExtraLight"),
+    __("TypographyPanel.Light"),
+    __("TypographyPanel.Regular"),
+    __("Sizes.Medium"),
+    __("TypographyPanel.SemiBold"),
+    __("Main.Bold"),
+    __("TypographyPanel.ExtraBold"),
+    __("TypographyPanel.Black"),
+    __("TypographyPanel.ExtraBlack"),
   ];
   const weightOptions = supports?.fontWeight
     ? weights.map((label, index) => ({ value: String((index + 1) * 100), label }))
     : [{ value: "", label: "" }];
   const styleOptions = supports?.fontStyle ? ["normal", "italic"] : [""];
   const appearanceOptions = [
-    { value: "", label: __("默认") },
+    { value: "", label: __("Common.Default") },
     ...styleOptions.flatMap((style) =>
       weightOptions.map((weight) => ({
         value: `${style}/${weight.value}`,
         label:
           style === "italic"
-            ? [weight.label, __("斜体")].filter(Boolean).join(" ")
-            : weight.label || __("普通"),
+            ? [weight.label, __("Main.Italic")].filter(Boolean).join(" ")
+            : weight.label || __("TypographyPanel.Regular"),
       })),
     ),
   ];
@@ -502,7 +521,7 @@ function TypographySession({
             label={item.label}
             value={text("fontFamily")}
             options={[
-              { value: "", label: __("默认") },
+              { value: "", label: __("Common.Default") },
               ...(palette.fontFamilies ?? []).map((preset) => ({
                 value: preset.slug,
                 label: preset.name || preset.slug,
@@ -558,15 +577,15 @@ function TypographySession({
             disabled={disabled}
             onChange={(value) => change(value || null)}
             options={[
-              { value: "none", label: __("无"), content: <WpIcon name="reset" /> },
+              { value: "none", label: __("ColorControl.None"), content: <WpIcon name="reset" /> },
               {
                 value: "underline",
-                label: __("下划线"),
+                label: __("TypographyPanel.Underline"),
                 content: <WpIcon name="format-underline" />,
               },
               {
                 value: "line-through",
-                label: __("删除线"),
+                label: __("Main.Strikethrough"),
                 content: <WpIcon name="format-strikethrough" />,
               },
             ]}
@@ -582,10 +601,14 @@ function TypographySession({
             disabled={disabled}
             onChange={(value) => change(value || null)}
             options={[
-              { value: "none", label: __("无"), content: <WpIcon name="reset" /> },
+              { value: "none", label: __("ColorControl.None"), content: <WpIcon name="reset" /> },
               ...(["uppercase", "lowercase", "capitalize"] as const).map((value, index) => ({
                 value,
-                label: [__("大写"), __("小写"), __("首字母大写")][index]!,
+                label: [
+                  __("TypographyPanel.Uppercase"),
+                  __("TypographyPanel.Lowercase"),
+                  __("TypographyPanel.Capitalize"),
+                ][index]!,
                 content: (
                   <svg
                     width="24"
@@ -607,7 +630,11 @@ function TypographySession({
             label={item.label}
             checked={node.attrs.dropCap === true}
             disabled={disabled}
-            help={node.attrs.dropCap === true ? __("显示大型首字母。") : __("显示一个大的首字母。")}
+            help={
+              node.attrs.dropCap === true
+                ? __("TypographyPanel.ShowingLargeInitialLetter")
+                : __("TypographyPanel.ShowALargeInitialLetter")
+            }
             onChange={(value) => onChange({ dropCap: value })}
           />
         );
@@ -619,21 +646,21 @@ function TypographySession({
       {hasTypography && (
         <section class="npe-typography" aria-labelledby={`${prefix}-typography-heading`}>
           <div class="npe-typography__heading">
-            <h2 id={`${prefix}-typography-heading`}>{__("排版")}</h2>
+            <h2 id={`${prefix}-typography-heading`}>{__("BlockPanel.Typography")}</h2>
             <DropdownMenu
               toggleProps={{ size: "small" }}
               icon="more-vertical"
-              label={__("排版 选项")}
+              label={__("TypographyPanel.TypographyOptions")}
               groups={[
                 {
-                  label: __("排版"),
+                  label: __("BlockPanel.Typography"),
                   items: [
                     ...fixed,
                     ...optional.map((item) => ({
                       id: item.id,
                       label: item.label,
                       ariaLabel: sprintf(
-                        visible(item) ? __("隐藏并重置 {0}") : __("显示 {0}"),
+                        visible(item) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
                         item.label,
                       ),
                       checked: visible(item),
@@ -641,7 +668,7 @@ function TypographySession({
                       onSelect: () => {
                         const show = !visible(item);
                         setVisibility((current) => ({ ...current, [item.id]: show }));
-                        if (show) announce(sprintf(__("{0} 现已可见"), item.label));
+                        if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), item.label));
                         else reset(item.attrs);
                       },
                     })),
@@ -651,7 +678,7 @@ function TypographySession({
                   items: [
                     {
                       id: "reset",
-                      label: __("重置全部"),
+                      label: __("BindingsPanel.ResetAll"),
                       disabled:
                         !optional.some(visible) &&
                         ![
@@ -723,23 +750,28 @@ function TypographySession({
       {supports?.backgroundColor && (
         <section class="npe-typography" aria-labelledby={`${prefix}-background-heading`}>
           <div class="npe-typography__heading">
-            <h2 id={`${prefix}-background-heading`}>{__("背景")}</h2>
+            <h2 id={`${prefix}-background-heading`}>{__("Supports.Background")}</h2>
             <DropdownMenu
               toggleProps={{ size: "small" }}
               icon="more-vertical"
-              label={__("背景 选项")}
+              label={__("TypographyPanel.BackgroundOptions")}
               groups={[
                 {
-                  label: __("背景"),
+                  label: __("Supports.Background"),
                   items: [
-                    { id: "backgroundColor", label: __("颜色"), checked: true, disabled: true },
+                    {
+                      id: "backgroundColor",
+                      label: __("ColorRow.Color"),
+                      checked: true,
+                      disabled: true,
+                    },
                   ],
                 },
                 {
                   items: [
                     {
                       id: "reset",
-                      label: __("重置全部"),
+                      label: __("BindingsPanel.ResetAll"),
                       disabled: !node.attrs.backgroundColor && !node.attrs.customBackgroundColor,
                       onSelect: () => reset(["backgroundColor", "customBackgroundColor"]),
                     },

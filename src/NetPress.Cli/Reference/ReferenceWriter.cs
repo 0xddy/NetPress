@@ -282,14 +282,14 @@ internal static partial class ReferenceWriter
         html.Append("<div class=\"tbl-wrap\"><table>\n  <tr><th>区块</th><th>属性</th><th>内容</th><th>supports</th></tr>\n");
         foreach (var block in blocks)
         {
-            html.Append("  <tr id=\"").Append(Esc(block.Name)).Append("\"><td><code>").Append(Esc(block.Name)).Append("</code><br>").Append(Esc(block.Title)).Append('（').Append(Esc(block.Category)).Append('）');
+            html.Append("  <tr id=\"").Append(Esc(block.Name)).Append("\"><td><code>").Append(Esc(block.Name)).Append("</code><br>").Append(Esc(NetPress.Localization.I18n.Source[block.Title].Value)).Append('（').Append(Esc(block.Category)).Append('）');
             if (block.Parent.Count > 0)
             {
                 html.Append("<br>只在 ").Append(string.Join("、", block.Parent.Select(static p => "<code>" + Esc(p) + "</code>"))).Append(" 里");
             }
 
             html.Append("</td><td>");
-            html.Append(string.Join("<br>", block.Attributes.Select(static a => "<code>" + Esc(a.Name) + "</code> " + Esc(AttributeType(a)) + (a.Default is { } d ? " = <code>" + Esc(d.GetRawText()) + "</code>" : "") + (a.Title is { } t ? "（" + Esc(t) + "）" : "") + (a.Bindable ? " · 可绑定" : ""))));
+            html.Append(string.Join("<br>", block.Attributes.Select(static a => "<code>" + Esc(a.Name) + "</code> " + Esc(AttributeType(a)) + (a.Default is { } d ? " = <code>" + Esc(d.GetRawText()) + "</code>" : "") + (a.Title is { } t ? "（" + Esc(NetPress.Localization.I18n.Source[t].Value) + "）" : "") + (a.Bindable ? " · 可绑定" : ""))));
             html.Append("</td><td>").Append(Esc(ContentModel(block.Content))).Append("</td><td>").Append(Esc(Supports(block.Supports))).Append("</td></tr>\n");
         }
 

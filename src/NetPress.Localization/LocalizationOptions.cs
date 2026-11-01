@@ -12,6 +12,6 @@ public sealed class LocalizationOptions
     /// </summary>
     public string? LanguagesDirectory { get; set; }
 
-    /// <summary>源语言（代码里原文的语言）：请求的语言等于它时不查翻译表、直接出原文。</summary>
+    /// <summary>默认资源语言：当前语言及其父语言缺少译文时使用对应资源。</summary>
     public string SourceLocale { get; set; } = "zh-CN";
 }

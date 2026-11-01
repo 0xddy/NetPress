@@ -54,7 +54,7 @@ export function JsonControl(props: JsonControlProps) {
     }
   };
 
-  const error = bad ? __("不是有效的 JSON") : null;
+  const error = bad ? __("JsonControl.InvalidJSON") : null;
 
   return (
     <FieldFrame id={props.id} label={props.label} help={props.help} error={error}>

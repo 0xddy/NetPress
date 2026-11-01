@@ -11,10 +11,10 @@
 @inject PluginDetailService Detail
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>@(_model?.Name ?? Id) · @T["插件"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@(_model?.Name ?? Id) · @T["PluginsPanel.Plugins"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["插件"]" />
+  <NpPageHeader Title="@T["PluginsPanel.Plugins"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -42,15 +42,15 @@
   </form>
 }
 
-<p class="pg-pinfo__back"><a href="@AdminPaths.Plugins">← @T["已安装插件"]</a></p>
+<p class="pg-pinfo__back"><a href="@AdminPaths.Plugins">← @T["PluginDetailPage.InstalledPlugins"].Value</a></p>
 
 @if (_disableBlocked)
 {
-  <NpBanner Tone="NpTone.Warning" Alert Title="@T["停用会影响依赖它的插件。"]">
-    <ChildContent>@T["停用「{0}」会让这些已启用的插件启动失败：{1}。", m.Name, string.Join(T["、"], m.Dependents)]</ChildContent>
+  <NpBanner Tone="NpTone.Warning" Alert Title="@T["PluginDetailPage.DeactivatingItAffectsThePluginsThatDependOnIt"].Value">
+    <ChildContent>@T["PluginDetailPage.DeactivatingWillKeepTheseActivePluginsFromStarting", m.Name, string.Join(T["InserterLibrary.Label"].Value, m.Dependents)].Value</ChildContent>
     <Actions>
       <input type="hidden" name="withDependents" value="1" form="np-plugin-actions" />
-      <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-long="@T["正在重建站点运行时…"]">@T["一并停用"]</button>
+      <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.DeactivateToo"].Value</button>
     </Actions>
   </NpBanner>
 }
@@ -59,17 +59,17 @@
   <div class="pg-pinfo__title">
     <h1 class="np-h1">@m.Name</h1>
   </div>
-  <nav class="pg-pinfo__tabs" aria-label="@T["插件信息"]" data-np-tabs="@DefaultSection">
+  <nav class="pg-pinfo__tabs" aria-label="@T["PluginDetailPage.PluginDetails"].Value" data-np-tabs="@DefaultSection">
     @foreach (var (key, label) in Sections)
     {
-      <a href="@SectionUrl(key)" class="@(key == _section ? "is-current" : null)" aria-current="@(key == _section ? "page" : null)" data-np-tab="@key">@T[label]</a>
+      <a href="@SectionUrl(key)" class="@(key == _section ? "is-current" : null)" aria-current="@(key == _section ? "page" : null)" data-np-tab="@key">@T[label].Value</a>
     }
   </nav>
   <div class="pg-pinfo__content">
     <div class="@NpClasses.Join("pg-pinfo__fyi", _section != DefaultSection ? "is-narrow-hidden" : null)" data-np-fyi>
       <ul>
         <li>
-          <strong>@T["版本："]</strong>
+          <strong>@T["Plugins.VersionLabel"].Value</strong>
           @if (m.AvailableVersions.Count > 1)
           {
             <form method="get" action="@AdminPaths.PluginDetail(Id)" class="pg-pinfo__ver">
@@ -77,11 +77,11 @@
               {
                 <input type="hidden" name="section" value="@_section" />
               }
-              <label class="np-sr" for="np-plugin-ver">@T["查看的版本"]</label>
+              <label class="np-sr" for="np-plugin-ver">@T["PluginDetailPage.VersionViewed"].Value</label>
               <select class="np-select np-select--sm np-select--auto" id="np-plugin-ver" name="version" data-np-autosubmit>
                 @foreach (var v in m.AvailableVersions)
                 {
-                  <option value="@v" selected="@(v == m.DisplayVersion)">@v@(v == m.EnabledVersion ? T["（启用中）"] : "")</option>
+                  <option value="@v" selected="@(v == m.DisplayVersion)">@v@(v == m.EnabledVersion ? T["Plugins.ActiveAnnotation"].Value : "")</option>
                 }
               </select>
             </form>
@@ -91,51 +91,51 @@
             @m.DisplayVersion
           }
         </li>
-        <li><strong>@T["状态："]</strong><span class="@StatusClass">@StatusLabel</span></li>
-        <li><strong>@T["来源："]</strong>@OriginLabel@(m.Installed.Count > 0 ? T["（{0}）", m.Installed[0].Source] : "")</li>
+        <li><strong>@T["CommentEdit.Status"].Value</strong><span class="@StatusClass">@StatusLabel</span></li>
+        <li><strong>@T["PluginDetailPage.Source"].Value</strong>@OriginLabel@(m.Installed.Count > 0 ? T["Comments.Label", m.Installed[0].Source].Value : "")</li>
         @if (m.Authors.Count > 0)
         {
-          <li><strong>@T["作者："]</strong>@string.Join(T["、"], m.Authors)</li>
+          <li><strong>@T["ExportPage.Author"].Value</strong>@string.Join(T["InserterLibrary.Label"].Value, m.Authors)</li>
         }
         @if (m.HostRequirement is { } requires)
         {
-          <li><strong>@T["需要 NetPress 版本："]</strong>@requires@(m.HostRequirementSatisfied ? "" : T["（当前 {0}，不满足）", m.HostVersion])</li>
+          <li><strong>@T["PluginDetailPage.RequiresNetPressVersion"].Value</strong>@requires@(m.HostRequirementSatisfied ? "" : T["PluginDetailPage.CurrentlyNotSatisfied", m.HostVersion].Value)</li>
         }
         @if (m.License is { } license)
         {
-          <li><strong>@T["许可证："]</strong>@license</li>
+          <li><strong>@T["PluginDetailPage.License"].Value</strong>@license</li>
         }
         @if (m.Category is { } category)
         {
-          <li><strong>@T["分类："]</strong>@category</li>
+          <li><strong>@T["PluginDetailPage.Category"].Value</strong>@category</li>
         }
-        <li><strong>@T["插件 ID："]</strong><code>@m.Id</code></li>
+        <li><strong>@T["PluginDetailPage.PluginID"].Value</strong><code>@m.Id</code></li>
         @if (m.TextDomain is { Length: > 0 } textDomain && textDomain != m.Id)
         {
-          <li><strong>@T["文本域："]</strong><code>@textDomain</code></li>
+          <li><strong>@T["PluginDetailPage.TextDomain"].Value</strong><code>@textDomain</code></li>
         }
         @if (m.Homepage is { } homepage)
         {
-          <li><a href="@homepage" target="_blank" rel="noopener">@T["插件主页 »"]</a></li>
+          <li><a href="@homepage" target="_blank" rel="noopener">@T["PluginDetailPage.VisitPluginSite"].Value</a></li>
         }
       </ul>
-      <h3>@T["自动更新"]</h3>
+      <h3>@T["PluginDetailPage.AutoUpdates"].Value</h3>
       @if (m.IsBuiltIn)
       {
-        <p class="pg-pinfo__fyi-desc">@T["内置模块不能设自动更新。"]</p>
+        <p class="pg-pinfo__fyi-desc">@T["PluginDetailPage.AutomaticUpdatesCannotBeSetForBuiltInModules"].Value</p>
       }
       else
       {
         <p class="pg-pinfo__fyi-desc">
-          @(m.AutoUpdate ? T["已启用。"] : T["未启用。"])
-          <button type="submit" class="pg-pinfo__link" form="np-plugin-autoupdate">@(m.AutoUpdate ? T["禁用自动更新"] : T["启用自动更新"])</button>
+          @(m.AutoUpdate ? T["Plugins.ActivatedNotice"].Value : T["PluginDetailPage.NotActivated"].Value)
+          <button type="submit" class="pg-pinfo__link" form="np-plugin-autoupdate">@(m.AutoUpdate ? T["Plugins.DisableAutoUpdates"].Value : T["Plugins.EnableAutoUpdates"].Value)</button>
         </p>
       }
       @if (m.UpdateCheckedAt is { } checkedAt)
       {
-        <p class="pg-pinfo__fyi-desc">@T["上次检查更新："]<time datetime="@checkedAt.ToString("O")" title="@Clock.Full(checkedAt)">@Clock.Brief(checkedAt)</time></p>
+        <p class="pg-pinfo__fyi-desc">@T["PluginDetailPage.LastCheckedForUpdates"].Value<time datetime="@checkedAt.ToString("O")" title="@Clock.Full(checkedAt)">@Clock.Brief(checkedAt)</time></p>
       }
-      <h3>@T["依赖它的插件"]</h3>
+      <h3>@T["PluginDetailPage.PluginsThatDependOnIt"].Value</h3>
       @if (m.Dependents.Count > 0)
       {
         <ul>
@@ -147,7 +147,7 @@
       }
       else
       {
-        <p class="pg-pinfo__fyi-desc">@T["无"]</p>
+        <p class="pg-pinfo__fyi-desc">@T["ColorControl.None"].Value</p>
       }
     </div>
 
@@ -162,15 +162,15 @@
           case "permissions":
             @if (m.Permissions.Count == 0)
             {
-              <p>@T["没有声明权限。"]</p>
+              <p>@T["PluginDetailPage.NoPermissionsDeclared"].Value</p>
             }
             else
             {
-              <p>@T["它在清单里声明了这些权限："]</p>
+              <p>@T["PluginDetailPage.ItDeclaresThesePermissionsInItsManifest"].Value</p>
               <ul>
                 @foreach (var permission in m.Permissions)
                 {
-                  <li><code>@permission</code>@T["：{0}", T[PermissionText(permission)]]</li>
+                  <li><code>@permission</code>@T["PluginDetailPage.Label", T[PermissionText(permission)].Value].Value</li>
                 }
               </ul>
             }
@@ -188,7 +188,7 @@
             }
             else
             {
-              <p>@T["没有说明。"]</p>
+              <p>@T["PluginDetailPage.NoDescription"].Value</p>
             }
             break;
         }
@@ -199,31 +199,31 @@
     <div class="pg-pinfo__footer-start">
       @if (m.IsBuiltIn)
       {
-        <span class="pg-pinfo__note">@T["内置模块不能卸载。"]</span>
+        <span class="pg-pinfo__note">@T["PluginDetailPage.BuiltInModulesCannotBeUninstalled"].Value</span>
       }
       else if (m.Enabled)
       {
-        <span class="pg-pinfo__note">@T["先停用才能删除。"]</span>
+        <span class="pg-pinfo__note">@T["PluginDetailPage.ItMustBeDeactivatedBeforeItCanBeDeleted"].Value</span>
       }
       else
       {
-        <a class="pg-pinfo__delete" href="@(SectionUrl(_section) + (SectionUrl(_section).Contains('?') ? "&" : "?") + "uninstall=1")">@T["删除"]</a>
+        <a class="pg-pinfo__delete" href="@(SectionUrl(_section) + (SectionUrl(_section).Contains('?') ? "&" : "?") + "uninstall=1")">@T["Common.Delete"].Value</a>
       }
     </div>
     @if (m.Suspended)
     {
-      <button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + Id)" class="np-btn np-btn--primary" data-np-long="@T["正在重建站点运行时…"]">@T["恢复"]</button>
+      <button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + Id)" class="np-btn np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiagnosticsPage.Restore"].Value</button>
     }
     else if (!m.Enabled)
     {
-      <button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + Id)" class="np-btn np-btn--primary" data-np-long="@T["正在重建站点运行时…"]">@T["启用"]</button>
+      <button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + Id)" class="np-btn np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiscussionSettingsPage.Activate"].Value</button>
     }
     else
     {
-      <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + Id)" class="np-btn" data-np-long="@T["正在重建站点运行时…"]">@T["停用"]</button>
+      <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + Id)" class="np-btn" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.Deactivate"].Value</button>
       @if (m.UpdateAvailable is { } headUpdate)
       {
-        <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--primary" data-np-long="@T["正在重建站点运行时…"]" data-np-plugin-update="@Id">@T["更新到 {0}", headUpdate]</button>
+        <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value" data-np-plugin-update="@Id">@T["PluginDetailPage.UpdateTo", headUpdate].Value</button>
       }
     }
   </div>
@@ -237,18 +237,18 @@
     <input type="hidden" name="action" value="@("uninstall:" + Id)" />
     <input type="hidden" name="returnUrl" value="@AdminPaths.Plugins" />
     <div class="pg-scrim">
-      <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["删除「{0}」？", m.Name]" Sub="@m.Id">
+      <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["PluginDetailPage.Delete", m.Name].Value" Sub="@m.Id">
         <ChildContent>
           @if (m.AvailableVersions.Count > 1)
           {
-            <NpSelect Id="np-plugin-un-version" Name="version" Label="@T["版本"]" Placeholder="@T["全部版本"]" Options="_versionOptions" />
+            <NpSelect Id="np-plugin-un-version" Name="version" Label="@T["PluginDetailPage.Version"].Value" Placeholder="@T["PluginDetailPage.AllVersions"].Value" Options="_versionOptions" />
           }
-          <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["同时删除它的数据"]" Help="@T["它自己的文档存储、设置与激活状态都会被删掉。"]" />
-          <NpCheckbox Name="confirm" SubmitValue="1" Text="@T["我知道这不可恢复"]" Required />
+          <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["PluginDetailPage.DeleteItsDataAsWell"].Value" Help="@T["PluginDetailPage.ItsOwnDocumentStoreSettingsAndActivationStateWillAll"].Value" />
+          <NpCheckbox Name="confirm" SubmitValue="1" Text="@T["PluginDetailPage.IUnderstandThisCannotBeUndone"].Value" Required />
         </ChildContent>
         <Footer>
-          <NpButton Href="@SectionUrl(_section)">@T["取消"]</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Danger">@T["删除插件"]</NpButton>
+          <NpButton Href="@SectionUrl(_section)">@T["Common.Cancel"].Value</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">@T["PluginDetailPage.DeletePlugin"].Value</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -263,33 +263,33 @@
     /// <summary>标签（WordPress 插件信息窗口的「描述 / 安装 / 修订历史 / 评价」，换成 NetPress 的几块）。</summary>
     private static readonly (string Key, string Label)[] Sections =
     [
-        (DefaultSection, I18n.Mark("描述")),
-        ("deps", I18n.Mark("依赖关系")),
-        ("permissions", I18n.Mark("权限")),
-        ("versions", I18n.Mark("版本")),
-        ("health", I18n.Mark("运行状态")),
+        (DefaultSection, I18n.Mark("MenuEditor.Description")),
+        ("deps", I18n.Mark("PluginDetailPage.DependencyRelationships")),
+        ("permissions", I18n.Mark("PluginDetailPage.Permissions")),
+        ("versions", I18n.Mark("PluginDetailPage.Version")),
+        ("health", I18n.Mark("PluginDetailPage.RuntimeStatus")),
     ];
 
     private static readonly Dictionary<string, string> KnownPermissions = new(StringComparer.Ordinal)
     {
-        ["sdk:content-types"] = I18n.Mark("注册内容类型、字段与分类法。"),
-        ["sdk:content.types"] = I18n.Mark("注册内容类型、字段与分类法。"),
-        ["sdk:taxonomies"] = I18n.Mark("注册分类法。"),
-        ["sdk:blocks"] = I18n.Mark("提供区块定义。"),
-        ["sdk:blocks.register"] = I18n.Mark("提供区块定义。"),
-        ["sdk:jobs"] = I18n.Mark("入队并处理任务队列里的任务。"),
-        ["sdk:http.outbound"] = I18n.Mark("向外发起 HTTP 请求（如 Webhook 回调）。"),
-        ["sdk:api"] = I18n.Mark("开放自己的 REST API 路由。"),
-        ["sdk:forms"] = I18n.Mark("注册前台表单的处理动作。"),
-        ["sdk:assets"] = I18n.Mark("登记前台样式、脚本与模块资源。"),
-        ["sdk:liquid"] = I18n.Mark("扩展模板的过滤器与标签。"),
-        ["sdk:admin"] = I18n.Mark("在后台加菜单项与命令。"),
-        ["sdk:storage"] = I18n.Mark("读写它自己的文档存储。"),
-        ["sdk:storage.documents"] = I18n.Mark("读写它自己的文档存储。"),
-        ["sdk:capabilities"] = I18n.Mark("注册新的能力，供角色授权。"),
-        ["sdk:image-sizes"] = I18n.Mark("注册媒体的派生尺寸。"),
-        ["sdk:hooks"] = I18n.Mark("挂接内核与其他插件的钩子。"),
-        ["sdk:routes.public"] = I18n.Mark("公开前台路由。"),
+        ["sdk:content-types"] = I18n.Mark("PluginDetailPage.RegistersContentTypesFieldsAndTaxonomies"),
+        ["sdk:content.types"] = I18n.Mark("PluginDetailPage.RegistersContentTypesFieldsAndTaxonomies"),
+        ["sdk:taxonomies"] = I18n.Mark("PluginDetailPage.RegistersTaxonomies"),
+        ["sdk:blocks"] = I18n.Mark("PluginDetailPage.ProvidesBlockDefinitions"),
+        ["sdk:blocks.register"] = I18n.Mark("PluginDetailPage.ProvidesBlockDefinitions"),
+        ["sdk:jobs"] = I18n.Mark("PluginDetailPage.EnqueueAndProcessTheJobsInTheQueue"),
+        ["sdk:http.outbound"] = I18n.Mark("PluginDetailPage.MakeOutboundHTTPRequestsForExampleWebhookCallbacks"),
+        ["sdk:api"] = I18n.Mark("PluginDetailPage.ExposesItsOwnRESTAPIRoutes"),
+        ["sdk:forms"] = I18n.Mark("PluginDetailPage.RegistersHandlersForFrontEndFormActions"),
+        ["sdk:assets"] = I18n.Mark("PluginDetailPage.RegistersFrontEndStylesScriptsAndModuleAssets"),
+        ["sdk:liquid"] = I18n.Mark("PluginDetailPage.AddsTemplateFiltersAndTags"),
+        ["sdk:admin"] = I18n.Mark("PluginDetailPage.AddMenuItemsAndCommandsToTheAdmin"),
+        ["sdk:storage"] = I18n.Mark("PluginDetailPage.ReadsAndWritesItsOwnDocumentStore"),
+        ["sdk:storage.documents"] = I18n.Mark("PluginDetailPage.ReadsAndWritesItsOwnDocumentStore"),
+        ["sdk:capabilities"] = I18n.Mark("PluginDetailPage.RegistersNewCapabilitiesThatRolesCanBeGranted"),
+        ["sdk:image-sizes"] = I18n.Mark("PluginDetailPage.RegistersDerivedMediaSizes"),
+        ["sdk:hooks"] = I18n.Mark("PluginDetailPage.HooksIntoTheKernelAndOtherPlugins"),
+        ["sdk:routes.public"] = I18n.Mark("PluginDetailPage.PublicFrontEndRoutes"),
     };
 
     private PluginDetailModel? _model;
@@ -327,16 +327,16 @@
 
     private string StatusLabel => m switch
     {
-        { Suspended: true } => T["已暂停"],
-        { Enabled: true } => T["已启用"],
-        _ => T["未启用"],
+        { Suspended: true } => T["PluginDetailPage.Paused"].Value,
+        { Enabled: true } => T["PluginDetailPage.Active"].Value,
+        _ => T["PluginDetailPage.Inactive"].Value,
     };
 
     private string OriginLabel => m?.Origin switch
     {
-        "builtin" => T["内置模块"],
-        "development" => T["开发目录"],
-        _ => T["已安装"],
+        "builtin" => T["PluginDetailPage.BuiltInModules"].Value,
+        "development" => T["PluginDetailPage.DevelopmentDirectory"].Value,
+        _ => T["Plugins.InstalledStatus"].Value,
     };
 
     private PluginDetailModel? m => _model;
@@ -394,10 +394,10 @@
     {
         if (relation.Enabled)
         {
-            return T["已启用 {0}", relation.EnabledVersion];
+            return T["PluginDetailPage.Activated", (relation.EnabledVersion) ?? string.Empty].Value;
         }
 
-        return relation.Installed ? T["未启用"] : T["未安装"];
+        return relation.Installed ? T["PluginDetailPage.Inactive"].Value : T["PluginDetailPage.NotInstalled"].Value;
     }
 
     /// <summary>「依赖关系」：宿主要求、依赖、可选依赖、冲突一张表，下面列导出的契约与替换的核心服务。</summary>
@@ -405,45 +405,45 @@
     {
         <table class="pg-pinfo__table">
           <thead>
-            <tr><th scope="col">@T["种类"]</th><th scope="col">@T["目标与版本"]</th><th scope="col">@T["现状"]</th></tr>
+            <tr><th scope="col">@T["DiagnosticsPage.Kind"].Value</th><th scope="col">@T["PluginDetailPage.TargetAndVersion"].Value</th><th scope="col">@T["PluginDetailPage.CurrentState"].Value</th></tr>
           </thead>
           <tbody>
             @if (model.HostRequirement is { } requires)
             {
               <tr>
-                <td>@T["要求宿主"]</td>
+                <td>@T["PluginDetailPage.RequiresHost"].Value</td>
                 <td>NetPress <code>@requires</code></td>
-                <td><span class="@(model.HostRequirementSatisfied ? "pg-pinfo__ok" : "pg-pinfo__bad")">@(model.HostRequirementSatisfied ? T["满足"] : T["不满足"])</span>@T["（当前 {0}）", model.HostVersion]</td>
+                <td><span class="@(model.HostRequirementSatisfied ? "pg-pinfo__ok" : "pg-pinfo__bad")">@(model.HostRequirementSatisfied ? T["PluginDetailPage.Satisfied"].Value : T["PluginDetailPage.NotSatisfied"].Value)</span>@T["PluginDetailPage.Currently", model.HostVersion].Value</td>
               </tr>
             }
             @foreach (var dependency in model.Dependencies)
             {
-              @RelationRow(T["依赖"], dependency, required: true, conflict: false)
+              @RelationRow(T["PluginDetailPage.Dependencies"].Value, dependency, required: true, conflict: false)
             }
             @foreach (var optional in model.OptionalDependencies)
             {
-              @RelationRow(T["可选依赖"], optional, required: false, conflict: false)
+              @RelationRow(T["PluginDetailPage.OptionalDependencies"].Value, optional, required: false, conflict: false)
             }
             @foreach (var conflict in model.Conflicts)
             {
-              @RelationRow(T["冲突"], conflict, required: false, conflict: true)
+              @RelationRow(T["Errors.Conflict"].Value, conflict, required: false, conflict: true)
             }
             @if (model.HostRequirement is null && model.Dependencies.Count == 0 && model.OptionalDependencies.Count == 0 && model.Conflicts.Count == 0)
             {
-              <tr><td colspan="3">@T["没有声明依赖、可选依赖或冲突。"]</td></tr>
+              <tr><td colspan="3">@T["PluginDetailPage.NoDependenciesOptionalDependenciesOrConflictsDeclared"].Value</td></tr>
             }
           </tbody>
         </table>
-        <h3>@T["导出的契约"]</h3>
-        <p>@(model.Exports.Count > 0 ? string.Join(T["、"], model.Exports) : T["无"])</p>
-        <h3>@T["替换的核心服务"]</h3>
-        <p>@(model.Replaces.Count > 0 ? string.Join(T["、"], model.Replaces) : T["无"])</p>
+        <h3>@T["PluginDetailPage.ExportedContracts"].Value</h3>
+        <p>@(model.Exports.Count > 0 ? string.Join(T["InserterLibrary.Label"].Value, model.Exports) : T["ColorControl.None"].Value)</p>
+        <h3>@T["PluginDetailPage.ReplacedCoreServices"].Value</h3>
+        <p>@(model.Replaces.Count > 0 ? string.Join(T["InserterLibrary.Label"].Value, model.Replaces) : T["ColorControl.None"].Value)</p>
     };
 
     private RenderFragment RelationRow(string kind, PluginDetailRelation relation, bool required, bool conflict) => __builder =>
     {
         var bad = !relation.Satisfied && (conflict || required);
-        var label = conflict ? (relation.Satisfied ? T["没有冲突"] : T["冲突"]) : (relation.Satisfied ? T["满足"] : T["未满足"]);
+        var label = conflict ? (relation.Satisfied ? T["PluginDetailPage.NoConflicts"].Value : T["Errors.Conflict"].Value) : (relation.Satisfied ? T["PluginDetailPage.Satisfied"].Value : T["PluginDetailPage.NotMet"].Value);
         <tr>
           <td>@kind</td>
           <td>
@@ -457,66 +457,66 @@
             }
             <code>@relation.Id @relation.Constraint</code>
           </td>
-          <td><span class="@(relation.Satisfied ? "pg-pinfo__ok" : bad ? "pg-pinfo__bad" : "pg-pinfo__warn")">@label</span>@T["（{0}）", RelationNote(relation)]</td>
+          <td><span class="@(relation.Satisfied ? "pg-pinfo__ok" : bad ? "pg-pinfo__bad" : "pg-pinfo__warn")">@label</span>@T["Comments.Label", RelationNote(relation)].Value</td>
         </tr>
     };
 
     /// <summary>「版本」：可用更新、观察期、回滚，下面是已安装的版本表。</summary>
     private RenderFragment Versions(PluginDetailModel model) => __builder =>
     {
-        <h3>@T["可用更新"]</h3>
+        <h3>@T["DiagnosticsPage.AvailableUpdates"].Value</h3>
         @if (model.UpdateAvailable is { } update)
         {
           <p>
-            @T["有新版本 {0} 可用。", update]
+            @T["PluginDetailPage.VersionIsNowAvailable", update].Value
             @if (model.Enabled)
             {
               <input type="hidden" name="version" value="@update" form="np-plugin-actions" />
-              <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--sm" data-np-long="@T["正在重建站点运行时…"]" data-np-plugin-update="@Id">@T["立即更新"]</button>
+              <button type="submit" form="np-plugin-actions" name="action" value="@("update:" + Id)" class="np-btn np-btn--sm" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value" data-np-plugin-update="@Id">@T["PluginDetailPage.UpdateNow"].Value</button>
             }
           </p>
         }
         else
         {
-          <p>@T["没有可用更新。"]</p>
+          <p>@T["PluginDetailPage.NoUpdatesAvailable"].Value</p>
         }
-        <h3>@T["观察期"]</h3>
+        <h3>@T["PluginDetailPage.ObservationPeriod"].Value</h3>
         @if (model.ObservationUntil is { } until)
         {
-          <p>@T["截止"] <time datetime="@until.ToString("O")" title="@Clock.Full(until)">@Clock.Brief(until)</time>@T["；期内熔断会自动回滚到 {0}。", model.ObservationFrom]</p>
+          <p>@T["PluginDetailPage.Until"].Value <time datetime="@until.ToString("O")" title="@Clock.Full(until)">@Clock.Brief(until)</time>@T["PluginDetailPage.ACircuitTripDuringThisPeriodRollsBackToAutomatically", (model.ObservationFrom) ?? string.Empty].Value</p>
         }
         else
         {
-          <p>@T["不在观察期。"]</p>
+          <p>@T["PluginDetailPage.NotInTheObservationWindow"].Value</p>
         }
-        <h3>@T["回滚"]</h3>
+        <h3>@T["PluginDetailPage.RollBack"].Value</h3>
         @if (model.RollbackTarget is { } target)
         {
           <p>
-            @T["上一版本是 {0}。", target]
-            <button type="submit" form="np-plugin-actions" name="action" value="@("rollback:" + Id)" class="np-btn np-btn--sm" data-np-long="@T["正在重建站点运行时…"]">@T["回滚到 {0}", target]</button>
+            @T["PluginDetailPage.ThePreviousVersionWas", target].Value
+            <button type="submit" form="np-plugin-actions" name="action" value="@("rollback:" + Id)" class="np-btn np-btn--sm" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.RollBackTo", target].Value</button>
           </p>
         }
         else
         {
-          <p>@T["没有记录上一版本。"]</p>
+          <p>@T["PluginDetailPage.NoPreviousVersionWasRecorded"].Value</p>
         }
-        <h3>@T["已安装的版本"]</h3>
+        <h3>@T["PluginDetailPage.InstalledVersion"].Value</h3>
         @if (model.Installed.Count == 0)
         {
-          <p>@(model.IsBuiltIn ? T["内置模块，没有独立的安装包。"] : T["还没有通过包管理安装过。"])</p>
+          <p>@(model.IsBuiltIn ? T["PluginDetailPage.ABuiltInModuleWithNoSeparateInstallationPackage"].Value : T["PluginDetailPage.ItHasNotBeenInstalledThroughPackageManagementYet"].Value)</p>
         }
         else
         {
           <table class="pg-pinfo__table">
             <thead>
-              <tr><th scope="col">@T["版本"]</th><th scope="col">@T["安装时间"]</th><th scope="col">@T["来源"]</th><th scope="col">SHA-256</th><th scope="col">@T["签名者"]</th></tr>
+              <tr><th scope="col">@T["PluginDetailPage.Version"].Value</th><th scope="col">@T["PluginDetailPage.Installed"].Value</th><th scope="col">@T["Common.Source"].Value</th><th scope="col">SHA-256</th><th scope="col">@T["PluginDetailPage.SignedBy"].Value</th></tr>
             </thead>
             <tbody>
               @foreach (var version in model.Installed)
               {
                 <tr>
-                  <td>@version.Version@(version.IsEnabled ? T["（启用中）"] : "")</td>
+                  <td>@version.Version@(version.IsEnabled ? T["Plugins.ActiveAnnotation"].Value : "")</td>
                   <td><time datetime="@version.InstalledAt.ToString("O")" title="@Clock.Full(version.InstalledAt)">@Clock.Brief(version.InstalledAt)</time></td>
                   <td>@version.Source</td>
                   <td><code title="@version.Sha256">@Short(version.Sha256)</code></td>
@@ -533,28 +533,28 @@
     {
         @if (model.IsBuiltIn)
         {
-          <p>@T["内置模块不会被熔断。"]</p>
+          <p>@T["PluginDetailPage.BuiltInModulesAreNeverTripped"].Value</p>
         }
         else if (model.Suspended)
         {
-          var why = model.SuspendedReason is { Length: > 0 } reason ? T["：{0}", WebUtility.HtmlEncode(reason)] : "";
+          var why = model.SuspendedReason is { Length: > 0 } reason ? T["PluginDetailPage.Label", WebUtility.HtmlEncode(reason)].Value : "";
           var when = model.SuspendedAt is { } at
-            ? T["（{0}）", "<time datetime=\"" + at.ToString("O") + "\" title=\"" + WebUtility.HtmlEncode(Clock.Full(at)) + "\">" + WebUtility.HtmlEncode(Clock.Brief(at)) + "</time>"]
+            ? T["Comments.Label", "<time datetime=\"" + at.ToString("O") + "\" title=\"" + WebUtility.HtmlEncode(Clock.Full(at)) + "\">" + WebUtility.HtmlEncode(Clock.Brief(at)) + "</time>"].Value
             : "";
           <div class="pg-pinfo__notice pg-pinfo__notice--error">
-            <p>@((MarkupString)T["出错太多，已自动暂停{0}{1}。", why, when])</p>
+            <p>@((MarkupString)T["PluginDetailPage.ItFailedTooManyTimesAndWasPausedAutomatically", why, when].Value)</p>
           </div>
-          <p>@T["修好后点下面的「恢复」重新启用。"]</p>
+          <p>@T["PluginDetailPage.OnceItIsFixedClickResumeBelowToEnableIt"].Value</p>
         }
         else
         {
-          <p>@T["最近没有出错。"]</p>
-          <h3>@T["停用并标记"]</h3>
+          <p>@T["PluginDetailPage.NoRecentErrors"].Value</p>
+          <h3>@T["PluginDetailPage.DeactivateAndMark"].Value</h3>
           <p>
-            <label for="np-plugin-reason">@T["停用原因"]</label><br />
+            <label for="np-plugin-reason">@T["PluginDetailPage.ReasonForDeactivation"].Value</label><br />
             <input class="np-input pg-pinfo__reason" id="np-plugin-reason" type="text" name="reason" required form="np-plugin-actions" />
           </p>
-          <p><button type="submit" form="np-plugin-actions" name="action" value="@("suspend:" + Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-confirm="@T["停用「{0}」并标记为熔断？", model.Name]">@T["停用并标记"]</button></p>
+          <p><button type="submit" form="np-plugin-actions" name="action" value="@("suspend:" + Id)" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-confirm="@T["PluginDetailPage.DeactivateAndMarkItAsTripped", model.Name].Value">@T["PluginDetailPage.DeactivateAndMark"].Value</button></p>
         }
     };
 }

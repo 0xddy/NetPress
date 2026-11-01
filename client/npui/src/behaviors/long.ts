@@ -28,12 +28,16 @@ function onSubmit(event: SubmitEvent): void {
   }
 
   const submitter = event.submitter;
-  const source = (submitter !== null && submitter !== undefined && submitter.hasAttribute("data-np-long") ? submitter : null) ?? (form.hasAttribute("data-np-long") ? form : closestFrom(submitter, "[data-np-long]"));
+  const source =
+    (submitter !== null && submitter !== undefined && submitter.hasAttribute("data-np-long")
+      ? submitter
+      : null) ??
+    (form.hasAttribute("data-np-long") ? form : closestFrom(submitter, "[data-np-long]"));
   if (source === null) {
     return;
   }
 
-  const text = source.getAttribute("data-np-long") ?? __("正在重建站点运行时…");
+  const text = source.getAttribute("data-np-long") ?? __("Long.RebuildingTheSiteRuntime");
   open(text);
   if (submitter instanceof HTMLButtonElement) {
     // 防止重复点击；表单已经在提交，禁用按钮不影响已收集的字段

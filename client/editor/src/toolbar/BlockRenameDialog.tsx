@@ -70,14 +70,16 @@ export function BlockRenameDialog({ store, blockId, onClose }: BlockRenameDialog
       // 命令已隔开之前的编辑，再隔开紧接着的正文输入。
       view.dispatch(closeHistory(view.state.tr));
       announce(
-        name === "" ? __("区块名称重置为：「」。") : sprintf(__("区块名称修改为：「{0}」。"), name),
+        name === ""
+          ? __("BlockRenameDialog.BlockNameResetTo")
+          : sprintf(__("BlockRenameDialog.BlockNameChangedTo"), name),
       );
     }
     onClose();
   };
 
   return (
-    <Modal title={__("重命名")} class="npe-block-rename" onClose={onClose}>
+    <Modal title={__("ListView.Rename")} class="npe-block-rename" onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -85,7 +87,7 @@ export function BlockRenameDialog({ store, blockId, onClose }: BlockRenameDialog
         }}
       >
         <label class="npe-block-rename__label" for={id}>
-          {__("显示名称")}
+          {__("CreatePatternDialog.DisplayName")}
         </label>
         <input
           ref={input}
@@ -109,10 +111,10 @@ export function BlockRenameDialog({ store, blockId, onClose }: BlockRenameDialog
         />
         <div class="npe-block-rename__actions">
           <Button variant="tertiary" onClick={onClose}>
-            {__("取消")}
+            {__("Common.Cancel")}
           </Button>
           <Button variant="primary" type="submit" disabled={!changed}>
-            {__("保存")}
+            {__("Common.Save")}
           </Button>
         </div>
       </form>

@@ -15,8 +15,8 @@ import type { ViewContext } from "./types";
 export function patternTag(patterns: PatternService, ref: unknown): string {
   const found = typeof ref === "number" ? findPattern(patterns.loaded(), ref) : undefined;
   return found
-    ? sprintf(__("同步样板 · {0}"), found.title)
-    : sprintf(__("同步样板 #{0}"), String(ref ?? ""));
+    ? sprintf(__("Patterns.SyncedName"), found.title)
+    : sprintf(__("Pattern.SyncedPattern"), String(ref ?? ""));
 }
 
 /** 工厂（给 nodeViews 表）。 */
@@ -25,6 +25,6 @@ export function patternRefView(context: ViewContext, codec: Codec, definition: B
   return pluginView(context, codec, definition, {
     tag: (node: Node) => patternTag(patterns, node.attrs.ref),
     subscribe: (listener) => patterns.subscribe(listener),
-    emptyText: __("这个样板是空的。"),
+    emptyText: __("Pattern.ThisPatternIsEmpty"),
   });
 }

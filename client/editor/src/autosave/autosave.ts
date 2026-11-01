@@ -129,12 +129,12 @@ export function createAutosave(options: AutosaveOptions): Autosave {
         );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         lastSaved = key;
-        say(sprintf(__("已自动保存 {0}"), hhmm(now())));
+        say(sprintf(__("Autosave.Autosaved"), hhmm(now())));
         options.onState?.(false, true);
         return true;
       } catch (error) {
         console.warn("[editor] 自动保存失败", error); // i18n: ignore — 开发者诊断。
-        say(__("自动保存失败，稍后再试"));
+        say(__("Autosave.AutosaveFailedPleaseTryAgainLater"));
         dirty = true;
         options.onState?.(false, false);
         return false;

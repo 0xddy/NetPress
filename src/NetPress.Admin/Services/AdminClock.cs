@@ -1,5 +1,5 @@
 using System.Globalization;
-using NetPress.Localization;
+using Microsoft.Extensions.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 
@@ -39,7 +39,7 @@ public sealed class AdminFormats
 /// <param name="formats">格式缓存。</param>
 /// <param name="general">常规设置（<see cref="ReadFormatsAsync"/> 用）。</param>
 /// <param name="translator">翻译器。</param>
-public sealed class AdminClock(TimeProvider time, ISiteInfo site, AdminFormats formats, IGeneralSettings general, ITranslator translator)
+public sealed class AdminClock(TimeProvider time, ISiteInfo site, AdminFormats formats, IGeneralSettings general, IStringLocalizer translator)
 {
     private TimeZoneInfo? _zone;
     private CultureInfo? _culture;
@@ -95,8 +95,8 @@ public sealed class AdminClock(TimeProvider time, ISiteInfo site, AdminFormats f
         var days = (Now.Date - local.Date).Days;
         return days switch
         {
-            0 => translator["今天 {0}", Time(value)],
-            1 => translator["昨天 {0}", Time(value)],
+            0 => translator["Format.Today", Time(value)].Value,
+            1 => translator["AdminClock.Yesterday", Time(value)].Value,
             _ => Listed(value),
         };
     }

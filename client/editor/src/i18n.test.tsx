@@ -35,24 +35,28 @@ it("站点挂载后使用当前译文，切换语言时重新读取标签和快�
   const said: string[] = [];
   setTranslations({
     locale: "en-US",
-    messages: {
-      段落: "Paragraph",
-      文字: "Text",
-      图片: "Image",
-      左: "Left",
-      侧栏: "Sidebar",
-      粗体: "Bold",
-      正文: "Body",
-      两栏均分: "Two equal columns",
-      "输入 / 来选择一个区块": "Type / to choose a block",
-      "第 {0} 个区块": "Block {0}",
-      这里不能上传: "Uploads are unavailable here",
-      已撤销: "Undone",
-      章节标题: "Section heading",
-      这块: "This block",
-      "{0}还没有内容：在右侧检查器里设置。":
-        "{0} has no content yet. Configure it in the inspector on the right.",
-      "可以写简单的 HTML 标签": "You can use simple HTML tags",
+    domains: {
+      netpress: {
+        messages: {
+          "Commands.Paragraph": "Paragraph",
+          "Catalog.Text": "Text",
+          "Image.Image": "Image",
+          "Labels.Left": "Left",
+          "Inspector.Sidebar": "Sidebar",
+          "Main.Bold": "Bold",
+          "Create.Content": "Body",
+          "Columns.TwoEqualColumns": "Two equal columns",
+          "Decorations.TypeToChooseABlock": "Type / to choose a block",
+          "BlockPanel.Block": "Block {0}",
+          "Service.UploadingIsNotAvailableHere": "Uploads are unavailable here",
+          "Header.Undone": "Undone",
+          "Examples.SectionHeading": "Section heading",
+          "Preview.ThisBlock": "This block",
+          "Preview.HasNoContentYetConfigureItInTheSettingsSidebar":
+            "{0} has no content yet. Configure it in the inspector on the right.",
+          "RichTextControl.BasicHTMLTagsAreAllowed": "You can use simple HTML tags",
+        },
+      },
     },
   });
   const canvas = createCanvas(host, {
@@ -106,15 +110,19 @@ it("站点挂载后使用当前译文，切换语言时重新读取标签和快�
 
     setTranslations({
       locale: "de-DE",
-      messages: {
-        段落: "Absatz",
-        已撤销: "Rückgängig",
-        粗体: "Fett",
-        章节标题: "Abschnitt",
-        这块: "Dieser Block",
-        "{0}还没有内容：在右侧检查器里设置。":
-          "{0} hat noch keinen Inhalt. Im Inspektor rechts konfigurieren.",
-        "可以写简单的 HTML 标签": "Einfache HTML-Tags sind erlaubt",
+      domains: {
+        netpress: {
+          messages: {
+            "Commands.Paragraph": "Absatz",
+            "Header.Undone": "Rückgängig",
+            "Main.Bold": "Fett",
+            "Examples.SectionHeading": "Abschnitt",
+            "Preview.ThisBlock": "Dieser Block",
+            "Preview.HasNoContentYetConfigureItInTheSettingsSidebar":
+              "{0} hat noch keinen Inhalt. Im Inspektor rechts konfigurieren.",
+            "RichTextControl.BasicHTMLTagsAreAllowed": "Einfache HTML-Tags sind erlaubt",
+          },
+        },
       },
     });
     canvas.view.dispatch(canvas.view.state.tr.insertText("改", 1));

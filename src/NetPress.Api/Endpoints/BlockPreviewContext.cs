@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -20,7 +19,6 @@ internal static class BlockPreviewContext
         }
 
         var services = http.RequestServices;
-        var translator = services.GetRequiredService<ITranslator>();
         var authorizer = services.GetRequiredService<IContentAuthorizer>();
         var types = services.GetRequiredService<IContentTypeRegistry>();
         Content? content = null;
@@ -29,7 +27,7 @@ internal static class BlockPreviewContext
             content = await services.GetRequiredService<IContentStore>().GetAsync(id, cancellationToken);
             if (content is null || (request.ContentType is { Length: > 0 } requestedType && content.Type != requestedType))
             {
-                return (context, Problems.NotFound(translator, translator["内容 {0} 不存在", id]));
+                return (context, Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id));
             }
 
             if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
@@ -41,7 +39,7 @@ internal static class BlockPreviewContext
         {
             if (types.Find(type) is null)
             {
-                return (context, Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]));
+                return (context, Problems.NotFound("BlockPreviewContext.ContentTypeIsNotRegistered", type));
             }
 
             if (!await authorizer.CanCreateAsync(http.User, type, cancellationToken))
@@ -58,7 +56,7 @@ internal static class BlockPreviewContext
                 Status = ContentStatus.Draft,
                 Slug = "",
                 Title = "",
-                Locale = translator.Locale,
+                Locale = System.Globalization.CultureInfo.CurrentUICulture.Name,
                 CreatedAt = now,
                 UpdatedAt = now,
                 Version = 0,
@@ -67,7 +65,7 @@ internal static class BlockPreviewContext
         }
         else if (request.Draft is not null)
         {
-            return (context, Problems.BadRequest(translator, translator["要给内容类型 contentType"], ["context.contentType"]));
+            return (context, Problems.BadRequest("BlockPreviewContext.AContentTypeIsRequired", ["context.contentType"]));
         }
 
         if (content is not null)

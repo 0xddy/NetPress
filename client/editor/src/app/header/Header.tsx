@@ -31,7 +31,7 @@ function DocumentTools() {
       <div
         class="npe-header__tools"
         role="toolbar"
-        aria-label={__("文档工具")}
+        aria-label={__("Header.DocumentTools")}
         aria-orientation="horizontal"
       >
         <Button
@@ -39,7 +39,7 @@ function DocumentTools() {
           variant={ui.secondary === "inserter" ? undefined : "primary"}
           size="compact"
           icon="plus"
-          label={__("区块插入器")}
+          label={__("CommandPalette.BlockInserter")}
           showTooltip
           pressed={ui.secondary === "inserter"}
           aria-expanded={ui.secondary === "inserter"}
@@ -49,28 +49,28 @@ function DocumentTools() {
         <Button
           size="compact"
           icon="undo"
-          label={__("撤销")}
+          label={__("Header.Undo")}
           shortcut="Ctrl+Z"
           disabled={undoDepth(state) === 0}
           accessibleWhenDisabled
           onMouseDown={keep}
-          onClick={() => run(undo, __("已撤销"))}
+          onClick={() => run(undo, __("Header.Undone"))}
         />
         <Button
           size="compact"
           icon="redo"
-          label={__("重做")}
+          label={__("Header.Redo")}
           shortcut="Ctrl+Shift+Z"
           disabled={redoDepth(state) === 0}
           accessibleWhenDisabled
           onMouseDown={keep}
-          onClick={() => run(redo, __("已重做"))}
+          onClick={() => run(redo, __("Header.Redone"))}
         />
         <Button
           class="npe-header__overview-toggle"
           size="compact"
           icon="list-view"
-          label={__("文档概览")}
+          label={__("Header.DocumentOverview")}
           shortcut="Shift+Alt+O"
           pressed={ui.secondary === "listView"}
           aria-expanded={ui.secondary === "listView"}
@@ -95,13 +95,13 @@ function DocumentBar() {
           size="compact"
           onClick={() => app.ui.set({ modal: "commands" })}
           aria-label={sprintf(
-            __("{0} · {1}。打开命令面板（Ctrl+K）"),
-            title || __("无标题"),
+            __("Header.OpenCommandPaletteCtrlK"),
+            title || __("Header.Untitled"),
             app.data.type.label,
           )}
         >
           <span class="npe-document-bar__title">
-            <span class="npe-document-bar__post-title">{title || __("无标题")}</span>
+            <span class="npe-document-bar__post-title">{title || __("Header.Untitled")}</span>
             <span class="npe-document-bar__type">· {app.data.type.label}</span>
           </span>
         </Button>
@@ -115,12 +115,12 @@ export function Header() {
   const app = useApp();
   const ui = useUi(app.ui);
   return (
-    <div class="npe-app__header" role="region" aria-label={__("编辑顶栏")} tabIndex={-1}>
+    <div class="npe-app__header" role="region" aria-label={__("Header.EditorTopBar")} tabIndex={-1}>
       <div class="npe-header__back">
         <Button
           size="compact"
           icon="chevron-left"
-          label={sprintf(__("查看{0}"), app.data.type.label)}
+          label={sprintf(__("Actions.View"), app.data.type.label)}
           href={app.data.urls.list}
           showTooltip
         />
@@ -138,7 +138,7 @@ export function Header() {
           class="npe-header__sidebar-toggle"
           size="compact"
           icon="drawer-right"
-          label={__("设置")}
+          label={__("CommandPalette.Settings")}
           shortcut="Ctrl+Shift+,"
           pressed={ui.sidebarOpen}
           aria-expanded={ui.sidebarOpen}

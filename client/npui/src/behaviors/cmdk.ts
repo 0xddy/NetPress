@@ -116,7 +116,7 @@ function loadCommands(): void {
       id,
       label,
       url,
-      group: typeof record["group"] === "string" ? record["group"] : __("命令"),
+      group: typeof record["group"] === "string" ? record["group"] : __("CommandPalette.Command"),
       keywords: Array.isArray(rawKeywords)
         ? rawKeywords.filter((value): value is string => typeof value === "string")
         : [],
@@ -191,7 +191,7 @@ function render(rawQuery: string): void {
       .map((id) => commands.find((command) => command.id === id))
       .filter((command): command is Command => command !== undefined)
       .slice(0, RECENT_MAX);
-    addGroup(container, __("最近使用"), recent);
+    addGroup(container, __("InserterLibrary.RecentlyUsed"), recent);
   }
 
   const found = commands.filter((command) => matches(command, query));
@@ -211,14 +211,14 @@ function render(rawQuery: string): void {
   }
 
   if (hits.length > 0 && hitsQuery === query) {
-    container.append(groupTitle(__("内容")));
+    container.append(groupTitle(__("CommandPalette.Content")));
     for (const hit of hits) {
       container.append(item(hit.url, hit.title, hit.type, null));
     }
   }
 
   if (items.length === 0) {
-    container.append(make("div", "np-cmdk__empty", __("没有匹配的命令")));
+    container.append(make("div", "np-cmdk__empty", __("Cmdk.NoMatchingCommands")));
     field.removeAttribute("aria-activedescendant");
     return;
   }
@@ -243,7 +243,12 @@ function groupTitle(title: string): HTMLElement {
   return element;
 }
 
-function item(url: string, label: string, meta: string | null, id: string | null): HTMLAnchorElement {
+function item(
+  url: string,
+  label: string,
+  meta: string | null,
+  id: string | null,
+): HTMLAnchorElement {
   const link = make("a", "np-cmdk__item");
   link.id = `np-cmdk-i-${String(items.length)}`;
   link.href = url;

@@ -105,7 +105,7 @@ export function GapInserter({ store, container, onOpen, onBrowseAll, announce }:
         ref={button}
         type="button"
         class={`npe-gap__btn ${open ? "is-pressed" : ""}`}
-        aria-label={__("在区块之间添加区块")}
+        aria-label={__("GapInserter.AddABlockBetweenBlocks")}
         aria-haspopup="dialog"
         aria-expanded={open !== null}
         onMouseDown={(event) => event.preventDefault()}

@@ -9,10 +9,10 @@
 @inject IThemeCatalog Catalog
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>@T["区域"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["RegionEditorPage.Area"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["区域"]" />
+  <NpPageHeader Title="@T["RegionEditorPage.Area"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -20,36 +20,36 @@
 {
   return;
 }
-<NpPageHeader Title="@T["区域"]" />
-<p class="pg-regions__intro">@T["区域是主题版面里留给你放区块的位置（侧栏、页脚等）。还没改过的区域显示主题自带的缺省内容。正在编辑："]<strong>@_themeName</strong></p>
+<NpPageHeader Title="@T["RegionEditorPage.Area"].Value" />
+<p class="pg-regions__intro">@T["RegionsPage.RegionsAreAreasInTheThemeLayoutWhereYouCan"].Value<strong>@_themeName</strong></p>
 <form method="post" @formname="clear" @onsubmit="ClearAsync" id="np-regions-clear">
   <AntiforgeryToken />
 </form>
-<NpTable Caption="@T["区域"]" class="pg-regions__table">
+<NpTable Caption="@T["RegionEditorPage.Area"].Value" class="pg-regions__table">
   <Header>
     <tr>
-      <th scope="col" class="pg-regions__col-name">@T["名称"]</th>
-      <th scope="col">@T["内容"]</th>
-      <th scope="col" class="pg-regions__col-date">@T["上次修改"]</th>
+      <th scope="col" class="pg-regions__col-name">@T["AuditWriter.Name"].Value</th>
+      <th scope="col">@T["CommandPalette.Content"].Value</th>
+      <th scope="col" class="pg-regions__col-date">@T["RegionsPage.LastModified"].Value</th>
     </tr>
   </Header>
   <ChildContent>
     @if (_rows.Count == 0)
     {
-      <NpTableEmpty Columns="3" Title="@T["这个主题没有声明区域。"]" />
+      <NpTableEmpty Columns="3" Title="@T["RegionsPage.ThisThemeDoesNotDeclareAnyAreas"].Value" />
     }
     @foreach (var row in _rows)
     {
       var edit = AdminPaths.RegionEdit(Id, row.Name);
       <tr>
         <td class="pg-regions__col-name">
-          <strong><a href="@edit" data-enhance-nav="false">@T[row.Label]</a></strong>
+          <strong><a href="@edit" data-enhance-nav="false">@T[row.Label].Value</a></strong>
           <code class="pg-regions__slug">@row.Name</code>
           <div class="np-row-actions">
-            <span><a href="@edit" data-enhance-nav="false" aria-label="@T["编辑「{0}」", T[row.Label]]">@T["编辑"]</a></span>
+            <span><a href="@edit" data-enhance-nav="false" aria-label="@T["Dashboard.Edit", T[row.Label].Value].Value">@T["Common.Edit"].Value</a></span>
             @if (row.Saved)
             {
-              <span><button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="is-danger" data-np-confirm="@(row.HasDefault ? T["清空「{0}」？会回到主题自带的内容。", T[row.Label]] : T["清空「{0}」？区域会变成空的。", T[row.Label]])">@(row.HasDefault ? T["恢复缺省"] : T["清空"])</button></span>
+              <span><button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="is-danger" data-np-confirm="@(row.HasDefault ? T["RegionsPage.ClearThisWillRestoreTheThemeSDefaultContent", T[row.Label].Value].Value : T["RegionsPage.ClearTheRegionWillBeEmpty", T[row.Label].Value].Value)">@(row.HasDefault ? T["RegionsPage.RestoreDefault"].Value : T["RegionsPage.Clear"].Value)</button></span>
             }
           </div>
         </td>
@@ -61,7 +61,7 @@
           }
           else
           {
-            <span aria-label="@T["没有修改过"]">—</span>
+            <span aria-label="@T["RegionsPage.NotModified"].Value">—</span>
           }
         </td>
       </tr>
@@ -98,9 +98,9 @@
 
     private string Describe(RegionRow row) => row switch
     {
-        { Blocks: { } count } => T["已自定义，{0} 个区块", count],
-        { HasDefault: true } => T["主题缺省内容"],
-        _ => T["空"],
+        { Blocks: { } count } => T["RegionsPage.CustomizedBlocks", count].Value,
+        { HasDefault: true } => T["RegionsPage.ThemeDefaultContent"].Value,
+        _ => T["RegionsPage.Empty"].Value,
     };
 
     private async Task ClearAsync()
@@ -114,7 +114,7 @@
         if (Regions.Declared(_themeId).Any(r => r.Name == region))
         {
             await Store.DeleteAsync(_themeId, region, Aborted);
-            AdminFlash.Success(HttpContext.Response, T["区域已恢复。"]);
+            AdminFlash.Success(HttpContext.Response, T["RegionsPage.RegionRestored"].Value);
         }
 
         Navigation.NavigateTo(AdminPaths.Regions(Id));

@@ -1,7 +1,7 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using NetPress.Comments;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -100,7 +100,7 @@ public sealed class DashboardService(
     IThemeCatalog themes,
     SiteHealthService health,
     IServiceProvider services,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     private const string CommentsModuleId = "netpress.comments";
 
@@ -146,8 +146,8 @@ public sealed class DashboardService(
         {
             var page = await contents.QueryAsync(ContentQuery.For(type.Name).WithStatus(ContentStatus.Published).Paged(1, 1) with { NoCache = true }, cancellationToken);
             var label = type.Name == "post"
-                ? translator["{0} 篇已发布的{1}", page.Total, translator[type.Label]]
-                : translator["{0} 个已发布的{1}", page.Total, translator[type.Label]];
+                ? translator["Dashboard.PublishedPostsCount", page.Total, admin.Localize(type.PluginId, type.Label)].Value
+                : translator["Dashboard.PublishedItemsCount", page.Total, admin.Localize(type.PluginId, type.Label)].Value;
             glance.Add(new DashboardGlance(type.Name, label, type.Icon, AdminPaths.ContentList(type.Name) + "?status=" + ContentStatus.Published));
         }
 
@@ -171,11 +171,11 @@ public sealed class DashboardService(
             var trashed = await CountAsync(CommentStatus.Trashed);
             views =
             [
-                new(translator["全部"], pending + approvedCount + spam, "/admin/comments"),
-                new(translator["待审"], pending, "/admin/comments?status=" + CommentStatus.Pending),
-                new(translator["已批准"], approvedCount, "/admin/comments?status=" + CommentStatus.Approved),
-                new(translator["垃圾"], spam, "/admin/comments?status=" + CommentStatus.Spam),
-                new(translator["回收站"], trashed, "/admin/comments?status=" + CommentStatus.Trashed),
+                new(translator["PatternsPanel.All"].Value, pending + approvedCount + spam, "/admin/comments"),
+                new(translator["Format.PendingReview"].Value, pending, "/admin/comments?status=" + CommentStatus.Pending),
+                new(translator["CommentEdit.Approved"].Value, approvedCount, "/admin/comments?status=" + CommentStatus.Approved),
+                new(translator["CommentEdit.Spam"].Value, spam, "/admin/comments?status=" + CommentStatus.Spam),
+                new(translator["Format.Trash"].Value, trashed, "/admin/comments?status=" + CommentStatus.Trashed),
             ];
             recentComments = await RecentCommentsAsync(commentStore, cancellationToken);
         }
@@ -213,7 +213,7 @@ public sealed class DashboardService(
 
         var page = await contents.QueryAsync(ContentQuery.For(type).WithStatus(ContentStatus.Draft).OrderBy(ContentOrder.UpdatedDescending).Paged(1, DraftCount) with { AuthorId = userId, NoCache = true }, cancellationToken);
         return [.. page.Items.Select(c => new DashboardDraft(
-            string.IsNullOrEmpty(c.Title) ? translator["（无标题）"] : c.Title,
+            string.IsNullOrEmpty(c.Title) ? translator["PublishPanel.NoTitle"].Value : c.Title,
             AdminPaths.ContentEdit(c.Type, c.Id),
             DateText(c.UpdatedAt),
             c.UpdatedAt,
@@ -230,17 +230,17 @@ public sealed class DashboardService(
         var days = (local.Date - now.Date).Days;
         var day = days switch
         {
-            0 => translator["今天"],
-            1 => translator["明天"],
-            -1 => translator["昨天"],
-            _ when local.Year == now.Year => local.ToString(translator["M'月'd'日'"], CultureInfo.InvariantCulture),
-            _ => local.ToString(translator["yyyy'年'M'月'd'日'"], CultureInfo.InvariantCulture),
+            0 => translator["Datepicker.Today"].Value,
+            1 => translator["Dashboard.Tomorrow"].Value,
+            -1 => translator["Dashboard.Yesterday"].Value,
+            _ when local.Year == now.Year => local.ToString(translator["Dashboard.MMMD"].Value, CultureInfo.InvariantCulture),
+            _ => local.ToString(translator["Dashboard.MMMDYyyy"].Value, CultureInfo.InvariantCulture),
         };
         var hour = local.Hour % 12 == 0 ? 12 : local.Hour % 12;
-        return $"{day} {hour.ToString(CultureInfo.InvariantCulture)}{local.ToString(":mm", CultureInfo.InvariantCulture)} {(local.Hour < 12 ? translator["上午"] : translator["下午"])}";
+        return $"{day} {hour.ToString(CultureInfo.InvariantCulture)}{local.ToString(":mm", CultureInfo.InvariantCulture)} {(local.Hour < 12 ? translator["DateTimePicker.Am"].Value : translator["DateTimePicker.Pm"].Value)}";
     }
 
-    private string DateText(DateTimeOffset value) => clock.Local(value).ToString(translator["yyyy'年'M'月'd'日'"], CultureInfo.InvariantCulture);
+    private string DateText(DateTimeOffset value) => clock.Local(value).ToString(translator["Dashboard.MMMDYyyy"].Value, CultureInfo.InvariantCulture);
 
     private async Task<IReadOnlyList<DashboardActivityItem>> ActivityAsync(ContentQuery query, List<(ContentTypeDefinition Type, bool Others)> editable, CancellationToken cancellationToken)
     {
@@ -249,7 +249,7 @@ public sealed class DashboardService(
         {
             var at = c.PublishedAt ?? c.UpdatedAt;
             var canEdit = editable.Any(e => e.Type.Name == c.Type && (e.Others || c.AuthorId == admin.UserId));
-            return new DashboardActivityItem(ActivityText(at), at, string.IsNullOrEmpty(c.Title) ? translator["（无标题）"] : c.Title, canEdit ? AdminPaths.ContentEdit(c.Type, c.Id) : null);
+            return new DashboardActivityItem(ActivityText(at), at, string.IsNullOrEmpty(c.Title) ? translator["PublishPanel.NoTitle"].Value : c.Title, canEdit ? AdminPaths.ContentEdit(c.Type, c.Id) : null);
         })];
     }
 
@@ -262,7 +262,7 @@ public sealed class DashboardService(
             var content = await contents.GetAsync(comment.ContentId, cancellationToken);
             result.Add(new DashboardComment(
                 comment,
-                content is null ? "#" + comment.ContentId.ToString(CultureInfo.InvariantCulture) : string.IsNullOrEmpty(content.Title) ? translator["（无标题）"] : content.Title,
+                content is null ? "#" + comment.ContentId.ToString(CultureInfo.InvariantCulture) : string.IsNullOrEmpty(content.Title) ? translator["PublishPanel.NoTitle"].Value : content.Title,
                 content is null ? null : AdminPaths.ContentEdit(content.Type, content.Id),
                 Clip(StripTags(comment.Body), 20)));
         }

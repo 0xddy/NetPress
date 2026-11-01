@@ -12,10 +12,10 @@
 @inject PluginListService Lists
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>@T["插件"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["PluginsPanel.Plugins"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["插件"]" />
+  <NpPageHeader Title="@T["PluginsPanel.Plugins"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -45,39 +45,39 @@
 }
 </div>
 
-<NpPageHeader Title="@T["插件"]">
+<NpPageHeader Title="@T["PluginsPanel.Plugins"].Value">
   <Actions>
     @if (!m.Immutable)
     {
-      <NpButton Href="@AdminPaths.PluginsAdd" Size="NpSize.Sm">@T["安装插件"]</NpButton>
+      <NpButton Href="@AdminPaths.PluginsAdd" Size="NpSize.Sm">@T["PluginInstallPage.InstallPlugins"].Value</NpButton>
     }
-    <NpButton Type="submit" Size="NpSize.Sm" form="np-plugin-actions" name="action" value="check-updates" title="@(m.CheckedAt is { } checkedAt ? T["上次检查 {0}", Clock.Brief(checkedAt)] : T["还没检查过更新"])">@T["检查更新"]</NpButton>
+    <NpButton Type="submit" Size="NpSize.Sm" form="np-plugin-actions" name="action" value="check-updates" title="@(m.CheckedAt is { } checkedAt ? T["PluginsPage.LastChecked", Clock.Brief(checkedAt)].Value : T["PluginsPage.UpdatesHaveNotBeenCheckedYet"].Value)">@T["PluginsPage.CheckForUpdates"].Value</NpButton>
     @* 照 WordPress 的 .subtitle：搜索时标题后面写「搜索结果：词」（即时搜索换掉它） *@
     <span class="pg-plugins__subtitle">@if (m.Query.Search is { } searched)
       {
-        <text>@T["搜索结果："]</text><strong>@searched</strong>
+        <text>@T["CommentList.SearchResults"].Value</text><strong>@searched</strong>
       }</span>
   </Actions>
 </NpPageHeader>
 
 @if (m.Immutable)
 {
-  <NpBanner Tone="NpTone.Warning" Title="@T["不可变部署模式。"]">@T["这里不能安装、删除或更新插件，改动随部署一起发布。"]</NpBanner>
+  <NpBanner Tone="NpTone.Warning" Title="@T["PluginInstallPage.ImmutableDeploymentMode"].Value">@T["PluginsPage.PluginsCannotBeInstalledDeletedOrUpdatedHereChangesShip"].Value</NpBanner>
 }
 @if (m.Problems.Count > 0)
 {
-  <NpBanner Tone="NpTone.Danger" Title="@T["插件目录里有 {0} 个条目没能加载。", m.Problems.Count]" class="pg-plugins__problems">
-    <span>@T["改好清单后点「检查更新」重新扫描。"]</span>
+  <NpBanner Tone="NpTone.Danger" Title="@T["PluginsPage.EntriesInThePluginDirectoryCouldNotBeLoaded", m.Problems.Count].Value" class="pg-plugins__problems">
+    <span>@T["PluginsPage.AfterFixingTheListClickCheckForUpdatesToScan"].Value</span>
     <ul class="pg-plugins__problem-list">
       @foreach (var problem in m.Problems)
       {
-        <li><code>@problem.Path</code>@T["：{0}", problem.Message]</li>
+        <li><code>@problem.Path</code>@T["PluginDetailPage.Label", problem.Message].Value</li>
       }
     </ul>
   </NpBanner>
 }
 
-<section class="np-dataview pg-plugins" aria-label="@T["插件列表"]">
+<section class="np-dataview pg-plugins" aria-label="@T["PluginInstallPage.PluginList"].Value">
   <form method="get" action="@m.Query.Path" class="np-list-head">
     @foreach (var hidden in m.Query.Hidden())
     {
@@ -86,23 +86,23 @@
         <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
       }
     }
-    <NpViews Label="@T["按状态筛选"]" Items="@Views" />
+    <NpViews Label="@T["CommentList.FilterByStatus"].Value" Items="@Views" />
     @* 照 WordPress：标签常显、280 宽、没有可见按钮（WordPress 是即时搜索；这里回车提交，按钮只给读屏） *@
-    <NpSearchBox Id="np-plugin-search" Value="@m.Query.Search" Button="@T["搜索已安装插件"]" Filter
+    <NpSearchBox Id="np-plugin-search" Value="@m.Query.Search" Button="@T["PluginsPage.SearchInstalledPlugins"].Value" Filter
                  data-np-live-search data-np-live-delay="500" data-np-live-min="2"
                  data-np-live-target=".pg-plugins__forms|.pg-plugins__subtitle|.pg-plugins .np-views|.pg-plugins__list"
-                 data-np-live-found="@T["找到的插件数：%d"]" data-np-live-none="@T["未找到插件。试试其他搜索条件。"]" />
+                 data-np-live-found="@T["PluginInstallPage.PluginsFoundD"].Value" data-np-live-none="@T["PluginsPage.NoPluginsFoundTryADifferentSearch"].Value" />
   </form>
 
   <div class="pg-plugins__list" data-np-live-count="@m.Rows.Count">
   @BulkBar("np-bulk-action", mirror: false)
 
-  <NpTable Caption="@T["插件列表"]" class="pg-plugins__table">
+  <NpTable Caption="@T["PluginInstallPage.PluginList"].Value" class="pg-plugins__table">
     <Header>@HeaderRow("np-check-all-top")</Header>
     <ChildContent>
       @if (m.Rows.Count == 0)
       {
-        <NpTableEmpty Columns="4" Title="@(m.IsFiltered ? T["没有匹配的插件。"] : T["未找到插件。"])" />
+        <NpTableEmpty Columns="4" Title="@(m.IsFiltered ? T["PluginsPage.NoMatchingPlugins"].Value : T["PluginsPage.NoPluginsFound"].Value)" />
       }
       @foreach (var row in m.Rows)
       {
@@ -110,7 +110,7 @@
         var name = row.Plugin.Manifest.Name;
         var notices = Notices(row);
         <tr class="@RowClass(row, notices.Count > 0)" data-plugin="@id" data-name="@name" data-views="@ViewKeys(row)" data-plugin-other="@(row.OtherVersion ? "" : null)">
-          <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-plugin-actions" aria-label="@T["选择{0}", name]" disabled="@row.OtherVersion" /></th>
+          <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-plugin-actions" aria-label="@T["BlockTools.Select", name].Value" disabled="@row.OtherVersion" /></th>
           <td class="pg-plugins__title">
             <strong>@name</strong>
             <div class="np-row-actions is-visible">@RowActions(row)</div>
@@ -127,8 +127,8 @@
             {
               var on = row.State?.AutoUpdate == true;
               @* 照 WordPress .toggle-auto-update：有脚本时 Ajax 翻转，过程中露出转圈图标、标签写「正在启用… / 正在禁用…」，失败在格子里出错误提示 *@
-              <button type="submit" class="np-btn np-btn--link pg-plugins__auto" form="@AutoFormId(row)" aria-label="@(on ? T["禁用「{0}」的自动更新", name] : T["启用「{0}」的自动更新", name])"
-                      data-np-auto-update="@id" data-np-auto-enabled="@(on ? "1" : "0")" data-name="@name"><span class="pg-plugins__spin" data-np-auto-spin hidden><NpIcon Name="refresh" Size="20" Filled /></span><span data-np-auto-label>@(on ? T["禁用自动更新"] : T["启用自动更新"])</span></button>
+              <button type="submit" class="np-btn np-btn--link pg-plugins__auto" form="@AutoFormId(row)" aria-label="@(on ? T["Plugins.DisableAutoUpdatesFor", name].Value : T["Plugins.EnableAutomaticUpdatesFor", name].Value)"
+                      data-np-auto-update="@id" data-np-auto-enabled="@(on ? "1" : "0")" data-name="@name"><span class="pg-plugins__spin" data-np-auto-spin hidden><NpIcon Name="refresh" Size="20" Filled /></span><span data-np-auto-label>@(on ? T["Plugins.DisableAutoUpdates"].Value : T["Plugins.EnableAutoUpdates"].Value)</span></button>
               <div class="pg-plugins__notice pg-plugins__notice--error is-inline" data-np-auto-error hidden><p></p></div>
             }
           </td>
@@ -158,7 +158,7 @@
     <input type="hidden" name="withDependents" value="1" />
     <input type="hidden" name="returnUrl" value="@returnUrl" />
     <div class="pg-scrim">
-      <NpDialog Id="np-plugin-disable" Open Title="@T["停用「{0}」？", blocked.Name]" Sub="@T["以下插件依赖它，将一并停用"]">
+      <NpDialog Id="np-plugin-disable" Open Title="@T["Plugins.ConfirmDeactivate", blocked.Name].Value" Sub="@T["PluginsPage.TheFollowingPluginsDependOnItAndWillBeDeactivated"].Value">
         <ChildContent>
           <ul class="pg-plugins__dependents">
             @foreach (var dependent in blocked.Dependents)
@@ -168,8 +168,8 @@
           </ul>
         </ChildContent>
         <Footer>
-          <a class="np-btn" href="@returnUrl">@T["取消"]</a>
-          <NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="@T["正在重建站点运行时…"]">@T["一并停用"]</NpButton>
+          <a class="np-btn" href="@returnUrl">@T["Common.Cancel"].Value</a>
+          <NpButton Type="submit" Variant="NpVariant.Primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.DeactivateToo"].Value</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -183,26 +183,26 @@
     <input type="hidden" name="action" value="@("uninstall:" + uninstall.Id)" />
     <input type="hidden" name="returnUrl" value="@returnUrl" />
     <div class="pg-scrim">
-      <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["删除「{0}」？", uninstall.Name]" Sub="@uninstall.Id">
+      <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["PluginDetailPage.Delete", uninstall.Name].Value" Sub="@uninstall.Id">
         <ChildContent>
           @if (uninstall.Enabled)
           {
-            <NpAlert Tone="NpTone.Warning">@T["它还在启用中，先停用再删除。"]</NpAlert>
+            <NpAlert Tone="NpTone.Warning">@T["PluginsPage.ItIsStillActiveDeactivateItBeforeDeletingIt"].Value</NpAlert>
           }
           @if (uninstall.Versions.Count > 1)
           {
-            <NpSelect Id="np-plugin-uninstall-version" Name="version" Label="@T["版本"]" Options="@([.. uninstall.Versions.Select(static v => new NpOption(v, v)), new NpOption("all", T["全部版本"])])" />
+            <NpSelect Id="np-plugin-uninstall-version" Name="version" Label="@T["PluginDetailPage.Version"].Value" Options="@([.. uninstall.Versions.Select(static v => new NpOption(v, v)), new NpOption("all", T["PluginDetailPage.AllVersions"].Value)])" />
           }
           else if (uninstall.Versions.Count == 1)
           {
             <input type="hidden" name="version" value="@uninstall.Versions[0]" />
           }
-          <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["同时删除它的数据"]" Help="@T["文档存储、设置、激活状态；插件自己的表由它的卸载逻辑删。"]" />
-          <NpCheckbox Name="confirm" SubmitValue="1" Text="@T["我知道这不可恢复"]" Required />
+          <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["PluginDetailPage.DeleteItsDataAsWell"].Value" Help="@T["PluginsPage.DocumentStorageSettingsAndActivationStateThePluginSOwn"].Value" />
+          <NpCheckbox Name="confirm" SubmitValue="1" Text="@T["PluginDetailPage.IUnderstandThisCannotBeUndone"].Value" Required />
         </ChildContent>
         <Footer>
-          <a class="np-btn" href="@returnUrl">@T["取消"]</a>
-          <NpButton Type="submit" Variant="NpVariant.Danger" Disabled="@uninstall.Enabled">@T["删除"]</NpButton>
+          <a class="np-btn" href="@returnUrl">@T["Common.Cancel"].Value</a>
+          <NpButton Type="submit" Variant="NpVariant.Danger" Disabled="@uninstall.Enabled">@T["Common.Delete"].Value</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -224,7 +224,7 @@
     }
 
     /// <summary>视图链接：「全部」总是在；其余没有插件就不列（同 WordPress）。搜索时没有当前项（WordPress 的 plugin_status=search）。</summary>
-    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(t => new NpViewLink(T[t.Label], t.Url, t.Count, t.IsCurrent && _model.Query.Search is null))];
+    private IReadOnlyList<NpViewLink> Views => _model is null ? [] : [.. _model.Tabs.Where(static (t, i) => i == 0 || t.Count > 0 || t.IsCurrent).Select(t => new NpViewLink(T[t.Label].Value, t.Url, t.Count, t.IsCurrent && _model.Query.Search is null))];
 
     private static bool CanAutoUpdate(PluginListRow row) => row.Enabled && !row.IsDevelopment && !row.IsBuiltIn;
 
@@ -251,7 +251,7 @@
         var id = row.Plugin.Id;
         var name = row.Plugin.Manifest.Name;
         var single = _model!.Rows.Count(r => r.Plugin.Id == id) <= 1;
-        <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["删除{0}", name]" data-np-plugin-delete="@id" data-name="@(single ? name : name + " " + row.Version)" data-np-delete-data="@(single ? "1" : "0")" data-np-version="@(single ? null : row.Version)">@T["删除"]</a></span>
+        <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["PluginsPage.Delete", name].Value" data-np-plugin-delete="@id" data-name="@(single ? name : name + " " + row.Version)" data-np-delete-data="@(single ? "1" : "0")" data-np-version="@(single ? null : row.Version)">@T["Common.Delete"].Value</a></span>
     };
 
     private static string? RowClass(PluginListRow row, bool hasNotice) => NpClasses.Join(
@@ -263,10 +263,10 @@
     private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
-          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-plugin-actions" /></td>
-          <th scope="col" class="pg-plugins__col-name">@T["插件"]</th>
-          <th scope="col">@T["描述"]</th>
-          <th scope="col" class="pg-plugins__col-auto">@T["自动更新"]</th>
+          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-plugin-actions" /></td>
+          <th scope="col" class="pg-plugins__col-name">@T["PluginsPanel.Plugins"].Value</th>
+          <th scope="col">@T["MenuEditor.Description"].Value</th>
+          <th scope="col" class="pg-plugins__col-auto">@T["PluginDetailPage.AutoUpdates"].Value</th>
         </tr>
     };
 
@@ -278,7 +278,7 @@
           <Bulk>
             @if (m.Rows.Count > 0)
             {
-              <label class="np-sr" for="@selectId">@T["选择批量操作"]</label>
+              <label class="np-sr" for="@selectId">@T["CommentList.SelectBulkAction"].Value</label>
               @if (mirror)
               {
                 <select class="np-select" id="@selectId" data-np-bulk-mirror="np-bulk-action">@BulkOptions</select>
@@ -287,7 +287,7 @@
               {
                 <select class="np-select" id="@selectId" name="action" form="np-plugin-actions">@BulkOptions</select>
               }
-              <button type="submit" class="np-btn" form="np-plugin-actions" data-np-bulk-apply data-np-long="@T["正在处理…"]">@T["应用"]</button>
+              <button type="submit" class="np-btn" form="np-plugin-actions" data-np-bulk-apply data-np-long="@T["PluginsPage.Working"].Value">@T["Linktoolbar.Apply"].Value</button>
             }
           </Bulk>
           <End>
@@ -298,16 +298,16 @@
 
     private RenderFragment BulkOptions => __builder =>
     {
-        <option value="">@T["批量操作"]</option>
-        <option value="bulk-enable">@T["启用"]</option>
-        <option value="bulk-disable">@T["停用"]</option>
+        <option value="">@T["CommentList.BulkActions"].Value</option>
+        <option value="bulk-enable">@T["DiscussionSettingsPage.Activate"].Value</option>
+        <option value="bulk-disable">@T["PluginDetailPage.Deactivate"].Value</option>
         @if (!_model!.Immutable)
         {
-          <option value="bulk-update">@T["更新"]</option>
-          <option value="bulk-delete">@T["删除"]</option>
+          <option value="bulk-update">@T["Linkoptions.Update"].Value</option>
+          <option value="bulk-delete">@T["Common.Delete"].Value</option>
         }
-        <option value="bulk-auto-update-on">@T["启用自动更新"]</option>
-        <option value="bulk-auto-update-off">@T["禁用自动更新"]</option>
+        <option value="bulk-auto-update-on">@T["Plugins.EnableAutoUpdates"].Value</option>
+        <option value="bulk-auto-update-off">@T["Plugins.DisableAutoUpdates"].Value</option>
     };
 
     /// <summary>名称下面的行内操作（WordPress 常显）：启用 | 删除；停用 | 设置；被暂停的是「恢复」。</summary>
@@ -321,12 +321,12 @@
         {
             if (!m.Immutable)
             {
-                <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["删除{0} {1}", name, row.Version]" data-np-plugin-delete="@id" data-name="@(name + " " + row.Version)" data-np-version="@row.Version" data-np-delete-data="0">@T["删除"]</a></span>
+                <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["Plugins.DeleteVersion", name, row.Version].Value" data-np-plugin-delete="@id" data-name="@(name + " " + row.Version)" data-np-version="@row.Version" data-np-delete-data="0">@T["Common.Delete"].Value</a></span>
             }
         }
         else if (row.Suspended)
         {
-            <span><button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + id)" class="is-danger" aria-label="@T["恢复{0}", name]" data-np-long="@T["正在重建站点运行时…"]">@T["恢复"]</button></span>
+            <span><button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + id)" class="is-danger" aria-label="@T["PluginsPage.Restore", name].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiagnosticsPage.Restore"].Value</button></span>
             @if (row.IsInstalled && !m.Immutable)
             {
                 @DeleteLink(row, uninstallUrl)
@@ -334,19 +334,19 @@
         }
         else if (row.Enabled)
         {
-            <span><button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + id)" aria-label="@T["停用{0}", name]" data-np-long="@T["正在重建站点运行时…"]">@T["停用"]</button></span>
+            <span><button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + id)" aria-label="@T["PluginsPage.Deactivate", name].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.Deactivate"].Value</button></span>
             @if (row.SettingsUrl is not null)
             {
-                <span><a href="@row.SettingsUrl">@T["设置"]</a></span>
+                <span><a href="@row.SettingsUrl">@T["CommandPalette.Settings"].Value</a></span>
             }
             @if (row.RollbackTarget is not null && !m.Immutable)
             {
-                <span><button type="submit" form="np-plugin-actions" name="action" value="@("rollback:" + id)" data-np-long="@T["正在回滚并重建站点运行时…"]">@T["回滚到 {0}", row.RollbackTarget]</button></span>
+                <span><button type="submit" form="np-plugin-actions" name="action" value="@("rollback:" + id)" data-np-long="@T["PluginsPage.RollingBackAndRebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.RollBackTo", row.RollbackTarget].Value</button></span>
             }
         }
         else
         {
-            <span><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + id)" aria-label="@T["启用{0}", name]" data-np-long="@T["正在重建站点运行时…"]">@T["启用"]</button></span>
+            <span><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + id)" aria-label="@T["PluginsPage.Activate", name].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiscussionSettingsPage.Activate"].Value</button></span>
             @if (row.IsInstalled && !m.Immutable)
             {
                 @DeleteLink(row, uninstallUrl)
@@ -358,29 +358,29 @@
     private RenderFragment Meta(PluginListRow row) => __builder =>
     {
         var manifest = row.Plugin.Manifest;
-        <span><span data-np-plugin-version>@row.Version</span> @T["版本"]</span>
+        <span><span data-np-plugin-version>@row.Version</span> @T["PluginDetailPage.Version"].Value</span>
         @if (!row.IsInstalled)
         {
-            <span>@T[row.OriginLabel]</span>
+            <span>@T[row.OriginLabel].Value</span>
         }
         @if (row.OtherVersion)
         {
-            <span>@T["未启用的版本"]</span>
+            <span>@T["PluginsPage.InactiveVersions"].Value</span>
         }
         @if (manifest.Authors.Count > 0)
         {
-            <span>@T["作者："]@if (manifest.Homepage is { Length: > 0 } homepage)
+            <span>@T["ExportPage.Author"].Value@if (manifest.Homepage is { Length: > 0 } homepage)
               {
-                <a href="@homepage" target="_blank" rel="noopener">@string.Join(T["、"], manifest.Authors)</a>
+                <a href="@homepage" target="_blank" rel="noopener">@string.Join(T["InserterLibrary.Label"].Value, manifest.Authors)</a>
               }
               else
               {
-                @string.Join(T["、"], manifest.Authors)
+                @string.Join(T["InserterLibrary.Label"].Value, manifest.Authors)
               }</span>
         }
         @if (!row.OtherVersion)
         {
-            <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@T["关于 {0} 的更多信息", manifest.Name]" data-np-plugin-modal data-title="@manifest.Name">@T["查看详情"]</a></span>
+            <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@T["PluginInstallPage.MoreInformationAbout", manifest.Name].Value" data-np-plugin-modal data-title="@manifest.Name">@T["PluginsPage.ViewDetails"].Value</a></span>
         }
     };
 
@@ -420,19 +420,19 @@
         {
             case "paused":
                 var reason = row.State?.SuspendedReason;
-                var why = reason is { Length: > 0 } ? T["：{0}", reason] : "";
-                var when = row.State?.SuspendedAt is { } at ? T["（{0}）", Clock.Brief(at)] : "";
-                <p>@T["{0} 出错太多，已自动暂停{1}{2}。修好后点「恢复」。", name, why, when]</p>
+                var why = reason is { Length: > 0 } ? T["PluginDetailPage.Label", reason].Value : "";
+                var when = row.State?.SuspendedAt is { } at ? T["Comments.Label", Clock.Brief(at)].Value : "";
+                <p>@T["PluginsPage.FailedTooManyTimesAndWasPausedAutomaticallyClickResume", name, why, when].Value</p>
                 break;
             case "update":
                 @* 照 WordPress .update-message：前面一个更新图标（更新中转圈、更新完是对勾、失败是错误）；脚本只换后面那段文字 *@
-                <p><span class="pg-plugins__icon" aria-hidden="true"><NpIcon Name="refresh" Size="20" Filled class="pg-plugins__icon-update" /><NpIcon Name="check" Size="20" class="pg-plugins__icon-done" /><NpIcon Name="error" Size="20" class="pg-plugins__icon-error" /></span><span data-np-notice-text>@T["{0} 有新版本可用。", name]<a href="@AdminPaths.PluginDetail(row.Plugin.Id)" data-np-plugin-modal data-title="@name" aria-label="@T["查看 {0} {1} 版本的详情", name, row.UpdateAvailable]">@T["查看版本 {0} 详情", row.UpdateAvailable]</a>@if (!_model!.Immutable)
+                <p><span class="pg-plugins__icon" aria-hidden="true"><NpIcon Name="refresh" Size="20" Filled class="pg-plugins__icon-update" /><NpIcon Name="check" Size="20" class="pg-plugins__icon-done" /><NpIcon Name="error" Size="20" class="pg-plugins__icon-error" /></span><span data-np-notice-text>@T["PluginsPage.ANewVersionOfIsAvailable", name].Value<a href="@AdminPaths.PluginDetail(row.Plugin.Id)" data-np-plugin-modal data-title="@name" aria-label="@T["PluginsPage.ViewDetailsForVersion", name, (row.UpdateAvailable) ?? string.Empty].Value">@T["Plugins.VersionDetails", row.UpdateAvailable ?? string.Empty].Value</a>@if (!_model!.Immutable)
                   {
-                    <text>@T["或"]</text><button type="submit" class="pg-plugins__inline-btn" form="np-plugin-actions" name="action" value="@("update:" + row.Plugin.Id)" aria-label="@T["立即更新「{0}」", name]" data-np-long="@T["正在更新并重建站点运行时…"]" data-np-plugin-update="@row.Plugin.Id">@T["立即更新"]</button>
-                  }@T["。"]</span></p>
+                    <text>@T["Mediapicker.Or"].Value</text><button type="submit" class="pg-plugins__inline-btn" form="np-plugin-actions" name="action" value="@("update:" + row.Plugin.Id)" aria-label="@T["PluginsPage.UpdateNow", name].Value" data-np-long="@T["PluginsPage.UpdatingAndRebuildingTheSiteRuntime"].Value" data-np-plugin-update="@row.Plugin.Id">@T["PluginDetailPage.UpdateNow"].Value</button>
+                  }@T["PluginsPage.Label"].Value</span></p>
                 break;
             default:
-                <p>@T["刚更新，观察到 {0}；期间出错会自动回滚到上一版本。", Clock.Local(row.Observation!.Until).ToString("HH:mm", CultureInfo.InvariantCulture)]</p>
+                <p>@T["Plugins.JustUpdatedUnderObservationUntilIfErrorsOccurDuringThat", Clock.Local(row.Observation!.Until).ToString("HH:mm", CultureInfo.InvariantCulture)].Value</p>
                 break;
         }
     };

@@ -37,13 +37,17 @@ describe("「文章」标签的文案与换算", () => {
 
     setTranslations({
       locale: "en-US",
-      messages: { "上次编辑 {0} 前。": "Last edited {0} ago." },
-      plurals: {
-        "{0} 分钟": { forms: ["{0} minute", "{0} minutes"], rule: "n != 1" },
-        "{0} 小时": { forms: ["{0} hour", "{0} hours"], rule: "n != 1" },
-        "{0} 天": { forms: ["{0} day", "{0} days"], rule: "n != 1" },
-        "{0} 个月": { forms: ["{0} month", "{0} months"], rule: "n != 1" },
-        "{0} 年": { forms: ["{0} year", "{0} years"], rule: "n != 1" },
+      domains: {
+        netpress: {
+          messages: { "Format.LastEditedAgo": "Last edited {0} ago." },
+          plurals: {
+            "Time.MinuteCount": { forms: ["{0} minute", "{0} minutes"], rule: "n != 1" },
+            "Time.HourCount": { forms: ["{0} hour", "{0} hours"], rule: "n != 1" },
+            "Time.DayCount": { forms: ["{0} day", "{0} days"], rule: "n != 1" },
+            "Time.MonthCount": { forms: ["{0} month", "{0} months"], rule: "n != 1" },
+            "Time.YearCount": { forms: ["{0} year", "{0} years"], rule: "n != 1" },
+          },
+        },
       },
     });
     expect(lastEditedLabel("2026-10-27T09:56:00Z", now)).toBe("Last edited 4 minutes ago.");

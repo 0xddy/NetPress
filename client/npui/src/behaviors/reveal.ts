@@ -23,10 +23,13 @@ export function init(): void {
 function set(button: HTMLElement, field: HTMLInputElement, shown: boolean): void {
   field.type = shown ? "text" : "password";
   button.setAttribute("aria-pressed", shown ? "true" : "false");
-  button.setAttribute("aria-label", shown ? __("隐藏密码") : __("显示密码"));
+  button.setAttribute(
+    "aria-label",
+    shown ? __("Passwordfield.HidePassword") : __("Passwordfield.ShowPassword"),
+  );
   const text = button.querySelector("[data-np-reveal-text]");
   if (text !== null) {
-    text.textContent = shown ? __("隐藏") : __("显示");
+    text.textContent = shown ? __("ListView.Hide") : __("QueryPanel.Show");
   }
 }
 

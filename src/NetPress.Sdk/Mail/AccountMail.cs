@@ -1,4 +1,4 @@
-using NetPress.Localization;
+using Microsoft.Extensions.Localization;
 using NetPress.Sites;
 using NetPress.Users;
 
@@ -16,7 +16,7 @@ public static class AccountMail
     /// <param name="user">用户。</param>
     /// <param name="link">重置链接（绝对地址）。</param>
     /// <returns>邮件。</returns>
-    public static MailMessage PasswordReset(ITranslator translator, SiteInfo site, User user, string link)
+    public static MailMessage PasswordReset(IStringLocalizer translator, SiteInfo site, User user, string link)
     {
         ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(site);
@@ -25,16 +25,16 @@ public static class AccountMail
         return new MailMessage
         {
             To = [new MailAddress(user.Email, user.DisplayName)],
-            Subject = translator["[{0}] 密码重置", site.Name],
+            Subject = translator["AccountMail.PasswordReset", site.Name].Value,
             TextBody = Lines(
-                translator["有人为以下账户申请了密码重置："],
+                translator["AccountMail.SomeoneHasRequestedAPasswordResetForTheFollowingAccount"].Value,
                 "",
-                translator["站点名称：{0}", site.Name],
-                translator["用户名：{0}", user.UserName],
+                translator["AccountMail.SiteName", site.Name].Value,
+                translator["AccountMail.Username", user.UserName].Value,
                 "",
-                translator["如果这不是你本人的操作，忽略这封邮件即可，什么都不会改变。"],
+                translator["AccountMail.IfThisWasAMistakeIgnoreThisEmailAndNothing"].Value,
                 "",
-                translator["要重置密码，请打开下面的链接（一天内有效）："],
+                translator["AccountMail.ToResetYourPasswordVisitTheFollowingAddressValidFor"].Value,
                 link),
             Kind = "password-reset",
         };
@@ -46,7 +46,7 @@ public static class AccountMail
     /// <param name="user">用户。</param>
     /// <param name="link">设密码链接（绝对地址）。</param>
     /// <returns>邮件。</returns>
-    public static MailMessage NewUser(ITranslator translator, SiteInfo site, User user, string link)
+    public static MailMessage NewUser(IStringLocalizer translator, SiteInfo site, User user, string link)
     {
         ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(site);
@@ -55,16 +55,16 @@ public static class AccountMail
         return new MailMessage
         {
             To = [new MailAddress(user.Email, user.DisplayName)],
-            Subject = translator["[{0}] 你的账户", site.Name],
+            Subject = translator["AccountMail.YourAccount", site.Name].Value,
             TextBody = Lines(
-                translator["{0} 上为你建好了账户。", site.Name],
+                translator["AccountMail.AnAccountHasBeenCreatedForYouOn", site.Name].Value,
                 "",
-                translator["用户名：{0}", user.UserName],
+                translator["AccountMail.Username", user.UserName].Value,
                 "",
-                translator["请打开下面的链接设置密码（一天内有效）："],
+                translator["AccountMail.PleaseVisitTheFollowingAddressToSetYourPasswordValid"].Value,
                 link,
                 "",
-                translator["之后在 {0} 登录。", site.Url + "/admin/login"]),
+                translator["AccountMail.ThenLogInAt", site.Url + "/admin/login"].Value),
             Kind = "new-user",
         };
     }
@@ -74,7 +74,7 @@ public static class AccountMail
     /// <param name="site">站点。</param>
     /// <param name="user">用户。</param>
     /// <returns>邮件。</returns>
-    public static MailMessage PasswordChanged(ITranslator translator, SiteInfo site, User user)
+    public static MailMessage PasswordChanged(IStringLocalizer translator, SiteInfo site, User user)
     {
         ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(site);
@@ -82,11 +82,11 @@ public static class AccountMail
         return new MailMessage
         {
             To = [new MailAddress(user.Email, user.DisplayName)],
-            Subject = translator["[{0}] 密码已更改", site.Name],
+            Subject = translator["AccountMail.PasswordChanged", site.Name].Value,
             TextBody = Lines(
-                translator["{0} 上账户「{1}」的密码刚刚被更改。", site.Name, user.UserName],
+                translator["AccountMail.ThePasswordForTheAccountOnWasJustChanged", site.Name, user.UserName].Value,
                 "",
-                translator["如果这不是你本人的操作，请尽快在登录页用「忘记密码？」重新设置密码，并联系站点管理员。"]),
+                translator["AccountMail.IfYouDidNotChangeYourPasswordResetItRight"].Value),
             Kind = "password-changed",
         };
     }

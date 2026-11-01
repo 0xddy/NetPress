@@ -1,5 +1,5 @@
+using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
-using NetPress.Localization;
 
 namespace NetPress.Api.Models;
 
@@ -11,12 +11,14 @@ internal static class BlockMappers
     /// <param name="styles">区块样式注册表。</param>
     /// <param name="plugins">当前 Shell 装着的插件（解析资源地址用）。</param>
     /// <param name="translator">翻译器：标题、说明、关键词、样式与变体名按当前语言出。</param>
+    /// <param name="factory">按区块归属选择文本域。</param>
     /// <returns>响应。</returns>
-    public static BlockDefinitionResponse ToResponse(BlockDefinition definition, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins, ITranslator translator)
+    public static BlockDefinitionResponse ToResponse(BlockDefinition definition, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins, IStringLocalizer translator, IStringLocalizerFactory factory)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(styles);
         ArgumentNullException.ThrowIfNull(translator);
+        translator = factory.Create(definition.PluginId, string.Empty);
         var attributes = new Dictionary<string, BlockAttributeResponse>(definition.Attributes.Count, StringComparer.Ordinal);
         foreach (var attribute in definition.Attributes)
         {
@@ -26,11 +28,11 @@ internal static class BlockMappers
         return new BlockDefinitionResponse
         {
             Name = definition.Name,
-            Title = translator[definition.Title],
-            Description = definition.Description is { } description ? translator[description] : null,
+            Title = ApiText.Translate(translator, definition.Title),
+            Description = definition.Description is { } description ? ApiText.Translate(translator, description) : null,
             Category = definition.Category,
             Icon = definition.Icon,
-            Keywords = [.. definition.Keywords.Select(keyword => translator[keyword])],
+            Keywords = [.. definition.Keywords.Select(keyword => ApiText.Translate(translator, keyword))],
             Version = definition.Version,
             Attributes = attributes,
             Content = new BlockContentResponse
@@ -74,14 +76,14 @@ internal static class BlockMappers
             EditorStyle = PluginAssetUrls.Resolve(definition.EditorStyle, definition.PluginId, plugins),
             Style = PluginAssetUrls.Resolve(definition.Style, definition.PluginId, plugins),
             ViewModule = PluginAssetUrls.Resolve(definition.ViewModule, definition.PluginId, plugins),
-            Styles = [.. styles.For(definition.Name).Select(s => new BlockStyleResponse { Name = s.Name, Label = translator[s.Label] })],
+            Styles = [.. styles.For(definition.Name).Select(s => new BlockStyleResponse { Name = s.Name, Label = ApiText.Translate(translator, s.Label) })],
             Variations = [.. definition.Variations.Select(v => new BlockVariationResponse
             {
                 Name = v.Name,
-                Title = translator[v.Title],
+                Title = ApiText.Translate(translator, v.Title),
                 Attributes = v.Attributes,
                 Icon = v.Icon,
-                Description = v.Description is { } variationDescription ? translator[variationDescription] : null,
+                Description = v.Description is { } variationDescription ? ApiText.Translate(translator, variationDescription) : null,
             })],
             PluginId = definition.PluginId,
             BlockHooks = definition.BlockHooks.ToDictionary(static h => h.Key, static h => h.Value switch
@@ -114,10 +116,10 @@ internal static class BlockMappers
         _ => type.ToString().ToLowerInvariant(),
     };
 
-    private static BlockAttributeResponse ToResponse(BlockAttributeDefinition attribute, ITranslator translator) => new()
+    private static BlockAttributeResponse ToResponse(BlockAttributeDefinition attribute, IStringLocalizer translator) => new()
     {
         Type = Name(attribute.Type),
-        Title = attribute.Title is { } title ? translator[title] : null,
+        Title = attribute.Title is { } title ? ApiText.Translate(translator, title) : null,
         Default = attribute.Default,
         Required = attribute.Required,
         Values = attribute.Values,

@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
 
-/// <summary>真实宿主切换站点语言，验证编辑器和共享媒体窗口的文案，同时保留文章正文。</summary>
+/// <summary>单站点切换语言，验证编辑器、共享媒体窗口和 API 错误，同时保留中文内容。</summary>
 public sealed class LocalizationFlowTests(HostFixture host) : E2EFlow(host)
 {
     [Fact]
@@ -16,7 +16,14 @@ public sealed class LocalizationFlowTests(HostFixture host) : E2EFlow(host)
         page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
         try
         {
+            await ChangeLocaleAsync(page, "zh-CN");
+            var chineseProblem = await ReadMissingContentAsync(page);
+            Assert.Equal("内容 9223372036854775807 不存在", chineseProblem.Detail);
             await ChangeLocaleAsync(page, "en-US");
+            var englishProblem = await ReadMissingContentAsync(page);
+            Assert.Equal(chineseProblem.Code, englishProblem.Code);
+            Assert.Equal("BlockPreviewContext.ContentDoesNotExist", englishProblem.Code);
+            Assert.Equal("Content 9223372036854775807 does not exist", englishProblem.Detail);
             await OpenBlockEditorAsync(page);
             await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "en-US");
             await Assertions.Expect(page.Locator(".npe-sidebar__tabs [role=tab]")).ToHaveTextAsync(["Post", "Block"]);
@@ -48,6 +55,7 @@ public sealed class LocalizationFlowTests(HostFixture host) : E2EFlow(host)
             await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(directory, "editor-english.png"), Animations = ScreenshotAnimations.Disabled });
 
             await ChangeLocaleAsync(page, "zh-CN");
+            Assert.Equal(chineseProblem, await ReadMissingContentAsync(page));
             await page.GotoAsync($"/admin/content/post/{id}");
             await Assertions.Expect(page.Locator(".npe-sidebar__tabs [role=tab]")).ToHaveTextAsync(["文章", "区块"]);
             await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveTextAsync("发布");
@@ -60,6 +68,27 @@ public sealed class LocalizationFlowTests(HostFixture host) : E2EFlow(host)
         {
             await ChangeLocaleAsync(page, "zh-CN");
         }
+    }
+
+    /// <summary>使用当前登录会话和请求语言读取同一条不存在的内容。</summary>
+    private static async Task<(string? Code, string? Detail)> ReadMissingContentAsync(IPage page)
+    {
+        var json = await page.EvaluateAsync<string>(
+            """
+            async () => {
+              const response = await fetch('/api/v1/content/post/9223372036854775807', {
+                headers: { Accept: 'application/json' }
+              });
+              if (response.status !== 404) throw new Error('Expected 404, got ' + response.status);
+              if (!response.headers.get('content-type')?.includes('application/problem+json')) {
+                throw new Error('Expected Problem Details');
+              }
+              return await response.text();
+            }
+            """);
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(404, document.RootElement.GetProperty("status").GetInt32());
+        return (document.RootElement.GetProperty("code").GetString(), document.RootElement.GetProperty("detail").GetString());
     }
 
     private static async Task ChangeLocaleAsync(IPage page, string locale)

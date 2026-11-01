@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -36,27 +36,27 @@ public static class TypeEndpoints
         ICapabilityRegistry capabilities,
         IContentStatusRegistry statuses,
         IFieldTypeRegistry fieldTypes,
-        ITranslator translator)
+        IStringLocalizer translator, IStringLocalizerFactory factory)
     {
         var all = string.Equals(ContentEndpoints.Value(http.Request.Query["all"]), "true", StringComparison.OrdinalIgnoreCase);
         var items = types.All
             .Where(t => all || t.ShowInAdmin)
-            .Select(t => ToResponse(t, taxonomies, capabilities, translator))
+            .Select(t => ToResponse(t, taxonomies, capabilities, translator, factory))
             .ToArray();
-        return Results.Ok(new ContentTypesResponse(items, [.. statuses.All.Select(ToResponse)], [.. fieldTypes.All.Select(static f => new FieldTypeDefinitionResponse(f.Name, f.IndexKind != FieldIndexKind.None))]));
+        return Results.Ok(new ContentTypesResponse(items, [.. statuses.All.Select(status => ToResponse(status, factory.Create(status.PluginId, string.Empty)))], [.. fieldTypes.All.Select(static f => new FieldTypeDefinitionResponse(f.Name, f.IndexKind != FieldIndexKind.None))]));
     }
 
     private static IResult GetTypeDefinition(
         string type,
         IContentTypeRegistry types,
         ITaxonomyRegistry taxonomies,
-        ICapabilityRegistry capabilities, ITranslator translator) =>
+        ICapabilityRegistry capabilities, IStringLocalizer translator, IStringLocalizerFactory factory) =>
         types.Find(type) is { } definition
-            ? Results.Ok(ToResponse(definition, taxonomies, capabilities, translator))
-            : Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
+            ? Results.Ok(ToResponse(definition, taxonomies, capabilities, translator, factory))
+            : Problems.NotFound("BlockPreviewContext.ContentTypeIsNotRegistered", type);
 
-    private static IResult ListTaxonomies(IContentTypeRegistry types, ITaxonomyRegistry taxonomies) =>
-        Results.Ok(taxonomies.All.Select(t => ToResponse(t, ContentTypesOf(t, types))).ToArray());
+    private static IResult ListTaxonomies(IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IStringLocalizer translator, IStringLocalizerFactory factory) =>
+        Results.Ok(taxonomies.All.Select(t => ToResponse(t, ContentTypesOf(t, types), factory.Create(t.PluginId, string.Empty), factory)).ToArray());
 
     /// <summary>挂接的内容类型：分类法自己声明的，并上声明了这个分类法的类型。</summary>
     /// <param name="taxonomy">分类法。</param>
@@ -65,11 +65,11 @@ public static class TypeEndpoints
     private static IReadOnlyList<string> ContentTypesOf(TaxonomyDefinition taxonomy, IContentTypeRegistry types) =>
         [.. taxonomy.ContentTypes.Union(types.All.Where(taxonomy.AppliesTo).Select(static t => t.Name), StringComparer.Ordinal)];
 
-    private static ContentTypeDefinitionResponse ToResponse(ContentTypeDefinition type, ITaxonomyRegistry taxonomies, ICapabilityRegistry capabilities, ITranslator translator) =>
+    private static ContentTypeDefinitionResponse ToResponse(ContentTypeDefinition type, ITaxonomyRegistry taxonomies, ICapabilityRegistry capabilities, IStringLocalizer translator, IStringLocalizerFactory factory) =>
         new(
             type.Name,
-            type.Label,
-            type.NewLabel ?? translator["新建{0}", type.Label],
+            ApiText.Translate(factory.Create(type.PluginId, string.Empty), type.Label),
+            type.NewLabel is { } newLabel ? ApiText.Translate(factory.Create(type.PluginId, string.Empty), newLabel) : translator["ContentEdit.AddNew", ApiText.Translate(factory.Create(type.PluginId, string.Empty), type.Label)].Value,
             type.Icon,
             type.MenuOrder,
             Supports(type),
@@ -79,26 +79,26 @@ public static class TypeEndpoints
             type.ShowOnFrontPage,
             type.EffectiveCapabilityType,
             capabilities.ForContentType(type.EffectiveCapabilityType),
-            [.. taxonomies.ForContentType(type).Select(static t => ToResponse(t, null))],
-            Fields(type.Fields),
+            [.. taxonomies.ForContentType(type).Select(t => ToResponse(t, null, factory.Create(t.PluginId, string.Empty), factory))],
+            Fields(type.Fields, factory.Create(type.PluginId, string.Empty)),
             type.PluginId);
 
-    private static TaxonomyDefinitionResponse ToResponse(TaxonomyDefinition taxonomy, IReadOnlyList<string>? contentTypes) =>
+    private static TaxonomyDefinitionResponse ToResponse(TaxonomyDefinition taxonomy, IReadOnlyList<string>? contentTypes, IStringLocalizer translator, IStringLocalizerFactory factory) =>
         new(
             taxonomy.Name,
-            taxonomy.Label,
+            ApiText.Translate(translator, taxonomy.Label),
             taxonomy.Hierarchical,
             taxonomy.IsPublic,
             taxonomy.Archive,
             [Capabilities.Terms(taxonomy.Name, Capabilities.Manage), Capabilities.Terms(taxonomy.Name, Capabilities.Assign)],
-            Fields(taxonomy.Fields),
+            Fields(taxonomy.Fields, translator),
             contentTypes);
 
-    private static ContentStatusDefinitionResponse ToResponse(ContentStatusDefinition status) =>
-        new(status.Name, status.Label, status.IsPublic, status.RequiredCapability);
+    private static ContentStatusDefinitionResponse ToResponse(ContentStatusDefinition status, IStringLocalizer translator) =>
+        new(status.Name, ApiText.Translate(translator, status.Label), status.IsPublic, status.RequiredCapability);
 
-    private static IReadOnlyList<FieldDefinitionResponse> Fields(IReadOnlyList<FieldDefinition> fields) =>
-        [.. fields.Select(static f => new FieldDefinitionResponse(f.Name, f.Label, f.Type, f.Required, f.Indexed, f.Default, f.Description, f.Settings))];
+    private static IReadOnlyList<FieldDefinitionResponse> Fields(IReadOnlyList<FieldDefinition> fields, IStringLocalizer translator) =>
+        [.. fields.Select(f => new FieldDefinitionResponse(f.Name, ApiText.Translate(translator, f.Label), f.Type, f.Required, f.Indexed, f.Default, f.Description is { } description ? ApiText.Translate(translator, description) : null, f.Settings))];
 
     /// <summary>把特性位展开成名字，顺序固定（后台按它决定编辑器要显示哪些面板）。</summary>
     /// <param name="type">类型定义。</param>

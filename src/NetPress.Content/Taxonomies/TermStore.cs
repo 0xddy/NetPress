@@ -441,7 +441,7 @@ public sealed class TermStore : ITermStore
 
     /// <summary>短语里用的名词（「默认分类」里的「分类」）。</summary>
     private static string ItemLabel(TaxonomyDefinition taxonomy) =>
-        taxonomy.ItemLabel.Length > 0 ? taxonomy.ItemLabel : taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name;
+        NetPress.Localization.I18n.Source[taxonomy.ItemLabel.Length > 0 ? taxonomy.ItemLabel : taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name].Value;
 
     /// <summary>设置里记的默认术语 ID。</summary>
     private async Task<long?> ChosenDefaultAsync(string taxonomy, CancellationToken cancellationToken)

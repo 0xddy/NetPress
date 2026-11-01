@@ -275,7 +275,7 @@ public sealed partial class CommentEditTests
         // —— 步骤：评论或内容在回收站里只显示一句话 ——
         var inTrash = await site.GetAsync(Path(ids.Trashed), site.Editor, Ct);
         Assert.Equal(StatusCodes.Status200OK, inTrash.StatusCode);
-        Assert.Contains(CommentEditService.TrashedMessage, inTrash.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[CommentEditService.TrashedMessage].Value, inTrash.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"np-comment\"", inTrash.Body, StringComparison.Ordinal);
 
         await using (var scope = site.Site.CreateScope())
@@ -287,7 +287,7 @@ public sealed partial class CommentEditTests
 
         // 所属内容在回收站里：没进回收站的评论也只剩一句话
         var contentTrashed = await site.GetAsync(Path(ids.Parent), site.Editor, Ct);
-        Assert.Contains(CommentEditService.ContentTrashedMessage, contentTrashed.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[CommentEditService.ContentTrashedMessage].Value, contentTrashed.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"np-comment\"", contentTrashed.Body, StringComparison.Ordinal);
     }
 

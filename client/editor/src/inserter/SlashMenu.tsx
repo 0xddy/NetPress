@@ -35,7 +35,7 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
   const pick = (index: number) => {
     const item = items[index];
     if (item && insertFromSlash(view, options, item)) {
-      announce(sprintf(__("已插入{0}"), item.title));
+      announce(sprintf(__("InserterLibrary.Inserted"), item.title));
       view.focus();
     }
   };
@@ -43,11 +43,11 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
     <div
       class="npe-slash"
       role="listbox"
-      aria-label={__("插入区块")}
+      aria-label={__("SlashMenu.InsertBlock")}
       style={{ top: px(top), left: px(left) }}
     >
       {items.length === 0 ? (
-        <div class="npe-slash__none">{sprintf(__("没有叫「{0}」的区块"), slash.query)}</div>
+        <div class="npe-slash__none">{sprintf(__("QuickInserter.NoBlockNamed"), slash.query)}</div>
       ) : (
         items.map((item, index) => (
           <div

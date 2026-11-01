@@ -95,9 +95,9 @@ export const nullPatternService: PatternService = {
   list: () => Promise.resolve(EMPTY_LIST),
   loaded: () => null,
   subscribe: () => () => {},
-  preview: () => Promise.reject(new Error(__("这里没有预览"))),
-  read: () => Promise.reject(new Error(__("这里读不了样板"))),
-  create: () => Promise.reject(new Error(__("这里不能创建样板"))),
+  preview: () => Promise.reject(new Error(__("Service.PreviewIsNotAvailableHere"))),
+  read: () => Promise.reject(new Error(__("Service.PatternsCannotBeLoadedHere"))),
+  create: () => Promise.reject(new Error(__("Service.PatternsCannotBeCreatedHere"))),
 };
 
 function strings(value: unknown): string[] {
@@ -177,7 +177,7 @@ export function createPatternService(
       });
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new Error(__("网络不通，稍后再试"));
+      throw new Error(__("Service.NetworkUnavailablePleaseTryAgainLater"));
     }
   };
 
@@ -284,7 +284,8 @@ export function createPatternService(
           },
         },
       );
-      if (typeof created.id !== "number") throw new Error(__("创建样板失败：服务端没有给 ID"));
+      if (typeof created.id !== "number")
+        throw new Error(__("Service.CouldNotCreateThePatternTheServerDidNotReturn"));
       const tree = readTree(created.body);
       const info: PatternInfo = {
         name: `user/${created.id}`,

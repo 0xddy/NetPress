@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Components.Shared;
 using NetPress.Admin.Services;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Menus;
 using NetPress.Users;
 
@@ -55,7 +55,7 @@ public static class MenuActionEndpoints
         IMenuStore menus,
         ICapabilityChecker checker,
         MenuEditorService editor,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -72,14 +72,14 @@ public static class MenuActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
         {
-            AdminFlash.Error(http.Response, translator["没有权限管理菜单。"]);
+            AdminFlash.Error(http.Response, translator["MenuAction.YouDoNotHavePermissionToManageMenus"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -101,7 +101,7 @@ public static class MenuActionEndpoints
         var menu = Number(form["menu"].ToString()) is { } id ? await menus.GetAsync(id, cancellationToken) : null;
         if (menu is null)
         {
-            AdminFlash.Error(http.Response, translator["这个菜单已经不在了。"]);
+            AdminFlash.Error(http.Response, translator["MenuAction.ThisMenuNoLongerExists"].Value);
             http.Response.Redirect(AdminPaths.Menus);
             return;
         }
@@ -109,7 +109,7 @@ public static class MenuActionEndpoints
         if (action == "delete")
         {
             await menus.DeleteAsync(menu.Id, cancellationToken);
-            AdminFlash.Success(http.Response, translator["已删除。"]);
+            AdminFlash.Success(http.Response, translator["Roles.Deleted"].Value);
             http.Response.Redirect(AdminPaths.Menus);
             return;
         }
@@ -123,7 +123,7 @@ public static class MenuActionEndpoints
         IAntiforgery antiforgery,
         ICapabilityChecker checker,
         MenuEditorService editor,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -138,12 +138,12 @@ public static class MenuActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            return Results.Text(translator["表单已过期，请刷新页面。"], "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
+            return Results.Text(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value, "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
         }
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
         {
-            return Results.Text(translator["没有权限管理菜单。"], "text/plain; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
+            return Results.Text(translator["MenuAction.YouDoNotHavePermissionToManageMenus"].Value, "text/plain; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
         }
 
         var kind = form["kind"].ToString();
@@ -151,12 +151,12 @@ public static class MenuActionEndpoints
         var label = form["label"].ToString().Trim();
         if (kind is MenuItemKinds.Content or MenuItemKinds.Term ? targets.Count == 0 : kind != MenuItemKinds.Url)
         {
-            return Results.Text(translator["没有选中任何项。"], "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
+            return Results.Text(translator["AccountAction.NoItemsSelected"].Value, "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
         }
 
         if (kind == MenuItemKinds.Url && label.Length == 0)
         {
-            return Results.Text(translator["导航标签不能为空。"], "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
+            return Results.Text(translator["MenuAction.TheNavigationLabelCannotBeEmpty"].Value, "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
         }
 
         var start = int.TryParse(form["start"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : 1;
@@ -166,12 +166,12 @@ public static class MenuActionEndpoints
     }
 
     /// <summary>新建一个空菜单，建完切到它；带着「使用新菜单」的 <c>use-location</c> 且主题链声明了这个位置时，顺手挂上（同 WordPress）。</summary>
-    private static async Task<string> CreateAsync(HttpContext http, IMenuStore menus, MenuEditorService editor, IFormCollection form, string returnUrl, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string> CreateAsync(HttpContext http, IMenuStore menus, MenuEditorService editor, IFormCollection form, string returnUrl, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var name = form["name"].ToString().Trim();
         if (name.Length == 0)
         {
-            return Failed(returnUrl, [translator["菜单名称不能为空。"]]);
+            return Failed(returnUrl, [translator["MenuAction.TheMenuNameCannotBeEmpty"].Value]);
         }
 
         var useLocation = form["use-location"].ToString().Trim();
@@ -184,7 +184,7 @@ public static class MenuActionEndpoints
                 return Failed(returnUrl, result.Messages);
             }
 
-            AdminFlash.Success(http.Response, translator["已新建。"]);
+            AdminFlash.Success(http.Response, translator["MenuAction.Created"].Value);
             return AdminPaths.Menus + "?menu=" + result.Menu!.Id.ToString(CultureInfo.InvariantCulture);
         }
         catch (ContentException exception)
@@ -197,7 +197,7 @@ public static class MenuActionEndpoints
     /// 「管理位置」的「保存更改」（WordPress nav-menus.php?action=locations）：只读主题链声明的位置的 <c>assign.{位置}</c>，
     /// 合并进已有的指派（没提交的位置不动，0 摘下），闪存「菜单位置已更新。」回到位置页签。
     /// </summary>
-    private static async Task<string> LocationsAsync(HttpContext http, IMenuStore menus, MenuEditorService editor, IFormCollection form, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string> LocationsAsync(HttpContext http, IMenuStore menus, MenuEditorService editor, IFormCollection form, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var declared = editor.DeclaredLocations();
         if (declared.Count == 0)
@@ -221,18 +221,18 @@ public static class MenuActionEndpoints
         }
         catch (ContentNotFoundException)
         {
-            return Failed(back, [translator["选中的菜单已经不在了。"]]);
+            return Failed(back, [translator["MenuAction.TheSelectedMenuNoLongerExists"].Value]);
         }
         catch (ContentConflictException)
         {
-            return Failed(back, [translator["菜单刚被人改过，重新打开再试。"]]);
+            return Failed(back, [translator["MenuAction.TheMenuWasJustChangedBySomeoneElseReopenIt"].Value]);
         }
         catch (ArgumentException exception)
         {
             return Failed(back, [exception.Message]);
         }
 
-        AdminFlash.Success(http.Response, translator["菜单位置已更新。"]);
+        AdminFlash.Success(http.Response, translator["MenuAction.MenuLocationsUpdated"].Value);
         return back;
     }
 
@@ -244,7 +244,7 @@ public static class MenuActionEndpoints
         IFormCollection form,
         string action,
         string returnUrl,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         var version = Number(form["version"].ToString()) is { } parsed ? (int)parsed : menu.Version;
@@ -256,7 +256,7 @@ public static class MenuActionEndpoints
             var name = form["name"].ToString().Trim();
             if (name.Length == 0)
             {
-                return Failed(returnUrl, [translator["菜单名称不能为空。"]]);
+                return Failed(returnUrl, [translator["MenuAction.TheMenuNameCannotBeEmpty"].Value]);
             }
 
             draft = draft with
@@ -278,7 +278,7 @@ public static class MenuActionEndpoints
             }
 
             // WordPress：「<strong>菜单名</strong> 已更新。」
-            done = translator["{0} 已更新。", name];
+            done = translator["MenuAction.Updated", name].Value;
         }
         else
         {
@@ -289,7 +289,7 @@ public static class MenuActionEndpoints
             }
 
             draft = draft with { Items = edit.Items };
-            done = translator["已加入菜单。"];
+            done = translator["MenuAction.AddedToTheMenu"].Value;
         }
 
         try
@@ -297,7 +297,7 @@ public static class MenuActionEndpoints
             var result = await menus.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
-                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [translator["没有保存。"]]);
+                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [translator["Comments.NothingWasSaved"].Value]);
             }
 
             AdminFlash.Success(http.Response, done);
@@ -305,11 +305,11 @@ public static class MenuActionEndpoints
         }
         catch (ContentConflictException)
         {
-            return Failed(returnUrl, [translator["菜单刚被人改过，重新打开再试。"]]);
+            return Failed(returnUrl, [translator["MenuAction.TheMenuWasJustChangedBySomeoneElseReopenIt"].Value]);
         }
         catch (ContentNotFoundException)
         {
-            return Failed(returnUrl, [translator["这个菜单已经不在了。"]]);
+            return Failed(returnUrl, [translator["MenuAction.ThisMenuNoLongerExists"].Value]);
         }
         catch (ContentException exception)
         {
@@ -321,7 +321,7 @@ public static class MenuActionEndpoints
     /// 「保存菜单」带上来的整棵菜单项：按 <c>order</c> 的先后与 <c>depth.{键}</c> 排成扁平表，套上 <c>move</c> / <c>remove</c>，
     /// 再还原成树；已有项的种类与目标取库里的（不信表单），只改标签与地址。
     /// </summary>
-    private static (IReadOnlyList<MenuItemDraft>? Items, string? Error, string? Open) Structure(Menu menu, IFormCollection form, ITranslator translator)
+    private static (IReadOnlyList<MenuItemDraft>? Items, string? Error, string? Open) Structure(Menu menu, IFormCollection form, IStringLocalizer translator)
     {
         var existing = menu.Items.ToDictionary(static i => i.Id.ToString(CultureInfo.InvariantCulture));
         var flat = new List<MenuFlatItem>();
@@ -344,7 +344,7 @@ public static class MenuActionEndpoints
         {
             if (!Enum.TryParse<MenuItemMove>(verb, ignoreCase: true, out var move) || !Enum.IsDefined(move))
             {
-                return (null, translator["不认识的操作。"], null);
+                return (null, translator["AccountAction.UnrecognizedAction"].Value, null);
             }
 
             if (MenuEditorService.Move(translator, flat, target, move) is { } refused)
@@ -357,7 +357,7 @@ public static class MenuActionEndpoints
 
         if (form["remove"].ToString() is { Length: > 0 } removed && !MenuEditorService.Remove(flat, removed))
         {
-            return (null, translator["这一项已经不在了。"], null);
+            return (null, translator["MenuAction.ThisItemNoLongerExists"].Value, null);
         }
 
         MenuEditorService.Normalize(flat);
@@ -419,7 +419,7 @@ public static class MenuActionEndpoints
         key.Length > 1 && key[0] == 'n' && int.TryParse(key.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
     /// <summary>没有脚本时的「添加至菜单」：直接加到顶层末尾并保存。</summary>
-    private static MenuTreeEdit Append(Menu menu, IFormCollection form, string action, ITranslator translator)
+    private static MenuTreeEdit Append(Menu menu, IFormCollection form, string action, IStringLocalizer translator)
     {
         switch (action)
         {
@@ -431,7 +431,7 @@ public static class MenuActionEndpoints
                 var label = form["label"].ToString().Trim();
                 if (label.Length == 0)
                 {
-                    return new MenuTreeEdit(null, translator["导航标签不能为空。"]);
+                    return new MenuTreeEdit(null, translator["MenuAction.TheNavigationLabelCannotBeEmpty"].Value);
                 }
 
                 var url = form["url"].ToString().Trim();
@@ -441,7 +441,7 @@ public static class MenuActionEndpoints
                         ? new MenuItemDraft(MenuItemKinds.Custom) { Label = label }
                         : new MenuItemDraft(MenuItemKinds.Url) { Label = label, Url = url }]);
             default:
-                return new MenuTreeEdit(null, translator["不认识的操作。"]);
+                return new MenuTreeEdit(null, translator["AccountAction.UnrecognizedAction"].Value);
         }
     }
 

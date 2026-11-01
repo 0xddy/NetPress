@@ -19,7 +19,7 @@ export async function copyStyles(
   const blocks = targets.map(({ node }) => blockOf(store.canvas.codec, node));
   try {
     await navigator.clipboard.writeText(JSON.stringify({ v: 1, blocks }));
-    notify(__("样式已复制到剪贴板。"));
+    notify(__("Styles.StylesCopiedToClipboard"));
   } catch {
     // WordPress 的复制失败不发成功通知；权限错误由浏览器处理。
   }
@@ -33,19 +33,19 @@ export async function pasteStyles(
 ): Promise<void> {
   if (!targets.length) return;
   if (!navigator.clipboard) {
-    notify(__("无法粘贴样式。此功能仅在支持 HTTPS 的站点上可用。"));
+    notify(__("Styles.UnableToPasteStylesThisFeatureIsOnlyAvailableOn"));
     return;
   }
   let text: string;
   try {
     text = await navigator.clipboard.readText();
   } catch {
-    notify(__("无法粘贴样式。请先允许浏览器剪贴板权限，然后再继续。"));
+    notify(__("Styles.UnableToPasteStylesPleaseAllowBrowserClipboardPermissionsBefore"));
     return;
   }
   const tree = parseBlockClipboard(text);
   if (!tree?.blocks.length) {
-    notify(__("无法粘贴样式。在复制的内容中找不到区块样式。"));
+    notify(__("Styles.UnableToPasteStylesBlockStylesCouldnTBeFound"));
     return;
   }
   const { view, codec } = store.canvas;
@@ -63,10 +63,10 @@ export async function pasteStyles(
   notify(
     targets.length === 1
       ? sprintf(
-          __("粘贴样式到 {0}。"),
-          definitionOf(codec, targets[0]!.node.type)?.title ?? __("区块"),
+          __("Styles.PastedStylesTo"),
+          definitionOf(codec, targets[0]!.node.type)?.title ?? __("InserterLibrary.Blocks"),
         )
-      : sprintf(__("粘贴样式到 {0} 区块。"), targets.length),
+      : sprintf(__("Styles.PastedStylesToBlocks"), targets.length),
   );
 }
 
@@ -84,13 +84,13 @@ export function styleMenu(
       ? [
           {
             id: "copy-styles",
-            label: __("复制样式"),
+            label: __("Styles.CopyStyles"),
             closeOnSelect: false,
             onSelect: () => void copyStyles(store, targets, notify),
           },
           {
             id: "paste-styles",
-            label: __("粘贴样式"),
+            label: __("Styles.PasteStyles"),
             closeOnSelect: false,
             onSelect: () => void pasteStyles(store, targets, notify),
           },

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Localization;
 using NetPress.Localization;
 
 namespace NetPress.Blocks;
@@ -42,7 +43,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         new EmbedProvider
         {
             Name = "bilibili",
-            Title = I18n.Mark("哔哩哔哩视频"),
+            Title = I18n.Mark("EmbedResolver.BilibiliVideo"),
             Match = static url => Capture(Bilibili(), url),
             Player = static id => $"https://player.bilibili.com/player.html?bvid={id}&autoplay=0",
             Canonical = static id => $"https://www.bilibili.com/video/{id}",
@@ -50,7 +51,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         new EmbedProvider
         {
             Name = "youtube",
-            Title = I18n.Mark("YouTube 视频"),
+            Title = I18n.Mark("EmbedResolver.YouTubeVideo"),
             Match = static url => Capture(YouTube(), url),
             Player = static id => $"https://www.youtube-nocookie.com/embed/{id}",
             Canonical = static id => $"https://www.youtube.com/watch?v={id}",
@@ -58,7 +59,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         new EmbedProvider
         {
             Name = "vimeo",
-            Title = I18n.Mark("Vimeo 视频"),
+            Title = I18n.Mark("EmbedResolver.VimeoVideo"),
             Match = static url => Capture(Vimeo(), url),
             Player = static id => $"https://player.vimeo.com/video/{id}",
             Canonical = static id => $"https://vimeo.com/{id}",
@@ -66,10 +67,16 @@ public sealed partial class EmbedResolver : IEmbedResolver
     ];
 
     private readonly IReadOnlyList<EmbedProvider> _providers;
+    private readonly IStringLocalizer _localizer;
 
     /// <summary>创建解析器。</summary>
     /// <param name="providers">提供者表；不给时用 <see cref="DefaultProviders"/>。</param>
-    public EmbedResolver(IReadOnlyList<EmbedProvider>? providers = null) => _providers = providers ?? DefaultProviders;
+    /// <param name="translator">当前语言资源。</param>
+    public EmbedResolver(IReadOnlyList<EmbedProvider>? providers = null, IStringLocalizer? translator = null)
+    {
+        _providers = providers ?? DefaultProviders;
+        _localizer = translator ?? I18n.Source;
+    }
 
     /// <inheritdoc />
     public ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default) =>
@@ -93,9 +100,10 @@ public sealed partial class EmbedResolver : IEmbedResolver
                 continue;
             }
 
+            var title = _localizer[provider.Title].Value;
             var html = new Html(
-                $"<iframe src=\"{Html.Escape(provider.Player(id))}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(provider.Title)}\"></iframe>");
-            return new EmbedResult(provider.Name, html, provider.Title, provider.Canonical(id));
+                $"<iframe src=\"{Html.Escape(provider.Player(id))}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(title)}\"></iframe>");
+            return new EmbedResult(provider.Name, html, title, provider.Canonical(id));
         }
 
         return null;

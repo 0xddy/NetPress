@@ -27,7 +27,7 @@ export function MediaControl(props: MediaControlProps) {
           min={1}
           value={props.value === null ? "" : String(props.value)}
           disabled={off}
-          aria-label={sprintf(__("{0}（媒体 ID）"), props.label)}
+          aria-label={sprintf(__("MediaControl.MediaID"), props.label)}
           aria-describedby={describedBy(props.id, props.help)}
           onInput={(event) => {
             const text = event.currentTarget.value.trim();
@@ -99,10 +99,10 @@ export function MediaControl(props: MediaControlProps) {
           class="np-btn np-btn--sm"
           disabled={off}
           onClick={() => {
-            open().catch(() => setError(__("选择器打不开")));
+            open().catch(() => setError(__("MediaControl.CouldNotOpenThePicker")));
           }}
         >
-          {props.value === null ? __("选择") : __("更换")}
+          {props.value === null ? __("MediaControl.Select") : __("MediaControl.Replace")}
         </button>
         {props.value !== null && (
           <button
@@ -111,7 +111,7 @@ export function MediaControl(props: MediaControlProps) {
             disabled={off}
             onClick={() => props.onChange(null)}
           >
-            {__("移除")}
+            {__("MediaControl.Remove")}
           </button>
         )}
       </div>
@@ -121,7 +121,7 @@ export function MediaControl(props: MediaControlProps) {
 
 /** 一行里显示的名字。 */
 function name(value: number | null, media: MediaValue | undefined): string {
-  if (value === null) return __("没有选");
+  if (value === null) return __("MediaControl.NoneSelected");
   if (media?.name !== undefined && media.name.length > 0) return media.name;
-  return sprintf(__("媒体 #{0}"), value);
+  return sprintf(__("MediaControl.Media"), value);
 }

@@ -10,10 +10,10 @@
 @using System.Globalization
 @inject CommentEditService Edit
 @inject NavigationManager Navigation
-<PageTitle>@T["审核评论"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["CommentModerate.ModerateComments"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["审核评论"]" />
+  <NpPageHeader Title="@T["CommentModerate.ModerateComments"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -27,44 +27,44 @@
 }
 @if (m.Blocked is { } blocked)
 {
-  <h1 class="np-sr">@T["审核评论"]</h1>
+  <h1 class="np-sr">@T["CommentModerate.ModerateComments"].Value</h1>
   <p class="pg-cedit__die">@blocked</p>
   return;
 }
-<NpPageHeader Title="@T["审核评论"]" />
+<NpPageHeader Title="@T["CommentModerate.ModerateComments"].Value" />
 <div class="pg-cmod">
   @if (m.Current is { } current)
   {
     <NpBanner Tone="NpTone.Info">@current</NpBanner>
   }
-  <NpBanner Tone="NpTone.Warning"><strong>@T["注意："]</strong> @m.Caution</NpBanner>
+  <NpBanner Tone="NpTone.Warning"><strong>@T["CommentModerate.Note"].Value</strong> @m.Caution</NpBanner>
 
   <NpSettings class="pg-cmod__table">
-    <NpSettingsRow Label="@T["作者"]"><span>@m.AuthorName</span></NpSettingsRow>
+    <NpSettingsRow Label="@T["Rows.Author"].Value"><span>@m.AuthorName</span></NpSettingsRow>
     @if (m.AuthorEmail is { } email)
     {
-      <NpSettingsRow Label="@T["邮箱"]"><span>@email</span></NpSettingsRow>
+      <NpSettingsRow Label="@T["AuditWriter.Email"].Value"><span>@email</span></NpSettingsRow>
     }
     @if (m.AuthorUrl is { } url)
     {
-      <NpSettingsRow Label="@T["网址"]"><span><a href="@url" rel="noopener noreferrer">@url</a></span></NpSettingsRow>
+      <NpSettingsRow Label="@T["Linkoptions.URL"].Value"><span><a href="@url" rel="noopener noreferrer">@url</a></span></NpSettingsRow>
     }
-    <NpSettingsRow Label="@T["回复至"]">
+    <NpSettingsRow Label="@T["Comments.ReplyToLabel"].Value">
       <span>@if (m.ContentEditUrl is { } contentEdit)
         {<a href="@contentEdit">@m.ContentTitle</a>}
         else
         {@m.ContentTitle}@if (ReplyToMarkup(m) is { } replyTo)
-        {<text> | </text>@((MarkupString)T["回复给 {0}。", replyTo])}</span>
+        {<text> | </text>@((MarkupString)T["CommentModerate.InReplyTo", replyTo].Value)}</span>
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["提交在"]">
+    <NpSettingsRow Label="@T["CommentModerate.SubmittedOn"].Value">
       <span>@if (m.Permalink is { } permalink)
         {<a href="@permalink" data-enhance-nav="false">@m.Submitted</a>}
         else
         {@m.Submitted}</span>
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["评论"]" class="pg-cmod__content">
+    <NpSettingsRow Label="@T["Rows.Comment"].Value" class="pg-cmod__content">
       <div class="pg-cmod__text">@((MarkupString)CommentRow.Paragraphs(m.Comment.Body))</div>
-      <p class="pg-cmod__edit"><a href="@AdminPaths.CommentEdit(m.Comment.Id)">@T["编辑"]</a></p>
+      <p class="pg-cmod__edit"><a href="@AdminPaths.CommentEdit(m.Comment.Id)">@T["Common.Edit"].Value</a></p>
     </NpSettingsRow>
   </NpSettings>
 
@@ -73,7 +73,7 @@
     <input type="hidden" name="returnUrl" value="@m.ReturnUrl" />
     <p>
       <button type="submit" class="np-btn np-btn--primary" name="action" value="@(m.Action + ":" + id)">@m.Button</button>
-      <a class="np-btn np-btn--link" href="/admin/comments">@T["取消"]</a>
+      <a class="np-btn np-btn--link" href="/admin/comments">@T["Common.Cancel"].Value</a>
     </p>
   </form>
 </div>

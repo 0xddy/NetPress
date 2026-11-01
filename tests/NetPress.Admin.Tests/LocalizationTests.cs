@@ -3,7 +3,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
@@ -24,15 +27,15 @@ public sealed partial class LocalizationTests
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
 
-        // —— 缺省中文：源语言，原文直接出 ——
+        // 缺省中文也从显式资源读取。
         var dashboard = await site.GetAsync("/admin/", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, dashboard.StatusCode);
         Assert.Contains("<html lang=\"zh-CN\"", dashboard.Body, StringComparison.Ordinal);
         Assert.Contains("仪表盘", dashboard.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("Dashboard", dashboard.Body, StringComparison.Ordinal);
-        // 客户端翻译表：源语言时是空表
+        Assert.DoesNotContain("Dashboard", VisibleText(dashboard.Body), StringComparison.Ordinal);
+        // 中英文都提供按模块组织的客户端资源。
         Assert.Contains("<script type=\"application/json\" id=\"np-i18n\" nonce=\"", dashboard.Body, StringComparison.Ordinal);
-        Assert.Contains("{\"locale\":\"zh-CN\",\"messages\":{}}", dashboard.Body, StringComparison.Ordinal);
+        AssertClientTranslations(dashboard.Body, "zh-CN", "保存");
         await AssertCapabilityDescriptionsAsync(site, "新建文章");
 
         var lost = await site.GetAsync("/account/lost-password", null, Ct);
@@ -46,8 +49,8 @@ public sealed partial class LocalizationTests
         Assert.Equal(StatusCodes.Status200OK, english.StatusCode);
         Assert.Contains("<html lang=\"en-US\"", english.Body, StringComparison.Ordinal);
         Assert.Contains("Dashboard", english.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("仪表盘", english.Body, StringComparison.Ordinal);
-        Assert.Contains("{\"locale\":\"en-US\",\"messages\":{", english.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("仪表盘", VisibleText(english.Body), StringComparison.Ordinal);
+        AssertClientTranslations(english.Body, "en-US", "Save");
         await AssertCapabilityDescriptionsAsync(site, "Add New Posts");
 
         // 前台核心模板：主题翻译表里没有的词落到核心翻译表；主题自己有的（Aurora 的 en.json）仍以主题为准
@@ -89,13 +92,26 @@ public sealed partial class LocalizationTests
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], services =>
         {
             services.Configure<ThemingOptions>(options => options.Path = AdminSite.ThemesPath);
-            services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) => shell.AddSingleton<ITranslator>(translator)));
+            services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
+            {
+                shell.AddSingleton<IStringLocalizer>(translator);
+                shell.AddSingleton<IStringLocalizerFactory>(new PageLocalizerFactory(translator));
+            }));
         }, Ct);
         await SetLocaleAsync(site, "en-US");
 
         await using var scope = site.Site.CreateScope();
         var capability = scope.ServiceProvider.GetRequiredService<ICapabilityRegistry>().Find(Capabilities.SiteSettings)!;
+        Assert.Equal("CapabilityRegistry.SiteSettings", capability.Description);
         translator.Messages[capability.Description!] = "Manage site settings";
+
+        // 与系统文案相同的用户内容也必须原样保存，不能靠中文原文匹配资源。
+        var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(
+            new ContentDraft("post") { Title = "应用", AuthorId = site.Admin.GetUserId() }, Ct);
+        Assert.False(saved.Vetoed);
+        var term = await scope.ServiceProvider.GetRequiredService<ITermStore>().SaveAsync(
+            new TermDraft(PostsPlugin.CategoryTaxonomy) { Name = "字段", Slug = "user-label" }, Ct);
+        Assert.False(term.Vetoed);
 
         var applications = await site.GetAsync(ApplicationAdminService.PagePath, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, applications.StatusCode);
@@ -121,15 +137,19 @@ public sealed partial class LocalizationTests
         var regions = await site.GetAsync("/admin/themes/aurora/regions", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, regions.StatusCode);
         Assert.Contains("<h1 class=\"np-h1\">Regions</h1>", regions.Body, StringComparison.Ordinal);
-        Assert.Contains(">Sidebar</a>", regions.Body, StringComparison.Ordinal);
+        // 主题清单和插件仍可提供自定义中文标签，它们不是可翻译资源键。
+        Assert.Contains(">侧栏</a>", regions.Body, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Never modified\"", regions.Body, StringComparison.Ordinal);
         var region = await site.GetAsync("/admin/themes/aurora/regions/sidebar", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, region.StatusCode);
         var regionData = EditorData(region.Body);
         Assert.Equal("Region", regionData.GetProperty("type").GetProperty("label").GetString());
-        Assert.Equal("Sidebar", regionData.GetProperty("region").GetProperty("label").GetString());
+        Assert.Equal("侧栏", regionData.GetProperty("region").GetProperty("label").GetString());
         Assert.Equal("sidebar", regionData.GetProperty("region").GetProperty("name").GetString());
-        Assert.Contains("\"title\":\"Sidebar\"", region.Body, StringComparison.Ordinal);
+        var contextMatch = ModuleContextPattern().Match(region.Body);
+        Assert.True(contextMatch.Success, "区域页面没有模块上下文");
+        using var regionContext = JsonDocument.Parse(contextMatch.Groups[1].Value);
+        Assert.Equal("侧栏", regionContext.RootElement.GetProperty("page").GetProperty("title").GetString());
 
         var post = await site.GetAsync("/admin/content/post/new?editor=block", site.Admin, Ct);
         var postData = EditorData(post.Body);
@@ -141,16 +161,123 @@ public sealed partial class LocalizationTests
         Assert.Contains("All Category", classic.Body, StringComparison.Ordinal);
         var list = await site.GetAsync("/admin/content/post", site.Admin, Ct);
         Assert.Contains("Filter by Category", list.Body, StringComparison.Ordinal);
+        var savedPost = await site.GetAsync($"/api/v1/content/post/{saved.Content!.Id}", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, savedPost.StatusCode);
+        using var savedData = JsonDocument.Parse(savedPost.Body);
+        Assert.Equal("应用", savedData.RootElement.GetProperty("title").GetString());
+        var userTerms = await site.GetAsync("/admin/terms/category", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, userTerms.StatusCode);
+        Assert.Contains("字段", userTerms.Body, StringComparison.Ordinal);
         var writing = await site.GetAsync(AdminPaths.WritingSettings, site.Admin, Ct);
         Assert.Contains("Default Posts Category", writing.Body, StringComparison.Ordinal);
         var events = await site.GetAsync("/admin/content/event/new?editor=block", site.Admin, Ct);
         var eventData = EditorData(events.Body);
-        Assert.Equal("Events", eventData.GetProperty("type").GetProperty("label").GetString());
+        Assert.Equal("活动", eventData.GetProperty("type").GetProperty("label").GetString());
         Assert.Equal("Fields", eventData.GetProperty("metaBoxes").GetProperty("title").GetString());
         var page = await site.GetAsync("/admin/content/page/new?editor=block", site.Admin, Ct);
         Assert.Equal("Page", EditorData(page.Body).GetProperty("type").GetProperty("label").GetString());
         var pattern = await site.GetAsync("/admin/content/pattern/new?editor=block", site.Admin, Ct);
         Assert.Equal("Pattern", EditorData(pattern.Body).GetProperty("type").GetProperty("label").GetString());
+    }
+
+    /// <summary>单站点验证相同声明键按模块隔离，核心句子与用户内容保持各自语义。</summary>
+    [Fact]
+    public async Task 同名元数据键按插件归属翻译且不重复翻译菜单()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AlphaPlugin), typeof(BetaPlugin)], services =>
+        {
+            services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
+                {
+                    var factory = new MetadataLocalizerFactory();
+                    shell.AddSingleton<IStringLocalizerFactory>(factory);
+                    shell.AddSingleton(factory.Create(TextDomains.Core, string.Empty));
+                }));
+        }, Ct);
+        await using var scope = site.Site.CreateScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(
+            new ContentDraft("alpha") { Title = "应用", AuthorId = site.Admin.GetUserId() }, Ct);
+        Assert.False(saved.Vetoed);
+        var keyedTitle = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(
+            new ContentDraft("alpha") { Title = "Shared.Label", AuthorId = site.Admin.GetUserId() }, Ct);
+        Assert.False(keyedTitle.Vetoed);
+        foreach (var (name, label) in new[] { ("alpha", "Alpha label"), ("beta", "Beta label") })
+        {
+            var edit = await site.GetAsync("/admin/content/" + name + "/new?editor=classic", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
+            Assert.Contains(">" + label + "</a>", edit.Body, StringComparison.Ordinal);
+            Assert.Contains("Alpha label", edit.Body, StringComparison.Ordinal);
+            Assert.Contains("Beta label", edit.Body, StringComparison.Ordinal);
+            Assert.Contains(label + " field", edit.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("WRONG DOMAIN", edit.Body, StringComparison.Ordinal);
+            var block = await site.GetAsync("/admin/content/" + name + "/new?editor=block", site.Admin, Ct);
+            Assert.Equal(label, EditorData(block.Body).GetProperty("type").GetProperty("label").GetString());
+            var settings = await site.GetAsync("/admin/settings/" + name, site.Admin, Ct);
+            Assert.Contains(label + " field", settings.Body, StringComparison.Ordinal);
+        }
+        var list = await site.GetAsync("/admin/content/alpha", site.Admin, Ct);
+        Assert.Contains(">应用</a>", list.Body, StringComparison.Ordinal);
+        Assert.Contains(">Shared.Label</a>", list.Body, StringComparison.Ordinal);
+        var home = await site.GetAsync("/admin/", site.Admin, Ct);
+        Assert.Contains("仪表盘", VisibleText(home.Body), StringComparison.Ordinal);
+    }
+
+    /// <summary>去掉脚本再检查可见页面，资源键本身不属于显示文案。</summary>
+    private static string VisibleText(string html) => ScriptPattern().Replace(html, "");
+
+    [GeneratedRegex("<script\\b[^>]*>.*?</script>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex ScriptPattern();
+
+    public sealed class AlphaPlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell) => ConfigureMetadata(shell, "alpha");
+    }
+
+    public sealed class BetaPlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell) => ConfigureMetadata(shell, "beta");
+    }
+
+    private static void ConfigureMetadata(IShellBuilder shell, string name)
+    {
+        shell.ContentTypes.Add(name, type => type.Label("Shared.Label").Supports(ContentFeature.Title | ContentFeature.Body)
+            .Admin().Fields(fields => fields.Text("note", "Shared.Field")));
+        shell.Admin.Menu.Add(name + ":menu", "Shared.Label", "/admin/settings/" + name);
+        shell.Admin.Commands.Add(name + ":command", "Shared.Label", "/admin/settings/" + name);
+        shell.Admin.Settings.Add(name, page => page.Title("Shared.Label").Fields(fields => fields.Text("note", "Shared.Field")));
+    }
+
+    private sealed class MetadataLocalizerFactory : IStringLocalizerFactory
+    {
+        public IStringLocalizer Create(Type resourceSource) => I18n.Source;
+
+        public IStringLocalizer Create(string baseName, string location)
+        {
+            var label = baseName.EndsWith("alpha-plugin", StringComparison.OrdinalIgnoreCase) ? "Alpha label"
+                : baseName.EndsWith("beta-plugin", StringComparison.OrdinalIgnoreCase) ? "Beta label" : null;
+            var result = new PageTranslator();
+            result.Messages.Clear();
+            result.Messages["Alpha label"] = "WRONG DOMAIN";
+            result.Messages["Beta label"] = "WRONG DOMAIN";
+            if (label is not null)
+            {
+                result.Messages["Shared.Label"] = label;
+                result.Messages["Shared.Field"] = label + " field";
+                result.Messages["Dashboard.Dashboard"] = "WRONG DOMAIN";
+            }
+            else
+            {
+                result.Messages["Shared.Label"] = "WRONG DOMAIN";
+                result.Messages["Shared.Field"] = "WRONG DOMAIN";
+            }
+            return result;
+        }
+    }
+
+    private sealed class PageLocalizerFactory(PageTranslator translator) : IStringLocalizerFactory
+    {
+        public IStringLocalizer Create(Type resourceSource) => translator;
+
+        public IStringLocalizer Create(string baseName, string location) => translator;
     }
 
     /// <summary>读取真实页面里的启动数据。</summary>
@@ -162,50 +289,71 @@ public sealed partial class LocalizationTests
         return document.RootElement.Clone();
     }
 
+    /// <summary>解析真实页面的客户端资源，不依赖 JSON 转义和属性顺序。</summary>
+    private static void AssertClientTranslations(string html, string locale, string save)
+    {
+        var match = ClientTranslationsPattern().Match(html);
+        Assert.True(match.Success, "页面上没有 np-i18n");
+        using var document = JsonDocument.Parse(match.Groups[1].Value);
+        var root = document.RootElement;
+        Assert.Equal(locale, root.GetProperty("locale").GetString());
+        Assert.False(root.TryGetProperty("messages", out _));
+        var core = root.GetProperty("domains").GetProperty(TextDomains.Core);
+        Assert.Equal(save, core.GetProperty("messages").GetProperty("Common.Save").GetString());
+        Assert.Equal(JsonValueKind.Object, core.GetProperty("plurals").ValueKind);
+    }
+
+    [GeneratedRegex("<script type=\"application/json\" id=\"np-i18n\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex ClientTranslationsPattern();
+
     [GeneratedRegex("<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
     private static partial Regex EditorDataPattern();
 
-    /// <summary>只替换本场景关注的译文，其他文案沿用源语言，避免依赖尚未更新的翻译表。</summary>
-    private sealed class PageTranslator : ITranslator
+    [GeneratedRegex("<script type=\"application/json\" data-np-ctx[^>]*>(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex ModuleContextPattern();
+
+    /// <summary>以官方接口替换场景关注的稳定键，其余文案由 SDK 中文资源兜底。</summary>
+    private sealed class PageTranslator : IStringLocalizer
     {
         public Dictionary<string, string> Messages { get; } = new(StringComparer.Ordinal)
         {
-            ["应用"] = "Applications",
-            ["应用列表"] = "Applications list",
-            ["回调地址"] = "Callback URLs",
-            ["我的授权"] = "My grants",
-            ["尚无授权。"] = "No grants yet.",
-            ["表单已过期，请重试。"] = "The form has expired. Please try again.",
-            ["不认识的操作。"] = "Unknown action.",
-            ["区域"] = "Regions",
-            ["侧栏"] = "Sidebar",
-            ["没有修改过"] = "Never modified",
-            ["文章"] = "Posts",
-            ["活动"] = "Events",
-            ["分类目录"] = "Categories",
-            ["分类"] = "Category",
-            ["所有{0}"] = "All {0}",
-            ["按{0}筛选"] = "Filter by {0}",
-            ["默认{0}{1}"] = "Default {0} {1}",
-            ["字段"] = "Fields",
+            ["Linktoolbar.Apply"] = "Applications",
+            ["ApplicationsPage.ApplicationList"] = "Applications list",
+            ["ApplicationsPage.RedirectURI"] = "Callback URLs",
+            ["ApplicationsPage.MyAuthorizations"] = "My grants",
+            ["ApplicationsPage.NoAuthorizationsYet"] = "No grants yet.",
+            ["AdminAction.TheFormHasExpiredPleaseTryAgain"] = "The form has expired. Please try again.",
+            ["AccountAction.UnrecognizedAction"] = "Unknown action.",
+            ["RegionEditorPage.Area"] = "Regions",
+            ["RegionsPage.NotModified"] = "Never modified",
+            ["Linkoptions.Posts"] = "Posts",
+            ["QueryPanel.Categories"] = "Categories",
+            ["CreatePatternDialog.Category"] = "Category",
+            ["ContentEdit.All"] = "All {0}",
+            ["ContentList.FilterBy"] = "Filter by {0}",
+            ["WritingSettingsPage.Default"] = "Default {0} {1}",
+            ["AuditWriter.Field"] = "Fields",
+            ["内容单项\u0004BlockEditorPage.Post"] = "Post",
+            ["内容单项\u0004BlockEditorPage.Page"] = "Page",
+            ["内容单项\u0004BlockEditorPage.Pattern"] = "Pattern",
+            ["内容单项\u0004BlockEditorPage.Region"] = "Region",
         };
 
-        public string Locale => "en-US";
-        public string Domain => TextDomains.Core;
-        public string this[string text] => Messages.GetValueOrDefault(text, text);
-        public string this[string text, params object?[] args] => string.Format(CultureInfo.InvariantCulture, this[text], args);
-        public string Translate(string text) => this[text];
-        public string TranslateContext(string context, string text) => (context, text) switch
+        public LocalizedString this[string name] => Messages.TryGetValue(name, out var value)
+            ? new LocalizedString(name, value)
+            : I18n.Source[name];
+
+        public LocalizedString this[string name, params object[] arguments]
         {
-            ("内容单项", "文章") => "Post",
-            ("内容单项", "页面") => "Page",
-            ("内容单项", "样板") => "Pattern",
-            ("内容单项", "区域") => "Region",
-            _ => this[text],
-        };
-        public string TranslatePlural(string singular, string plural, long count) => this[count == 1 ? singular : plural];
-        public string TranslatePluralContext(string context, string singular, string plural, long count) => TranslatePlural(singular, plural, count);
-        public ITranslator ForDomain(string domain) => this;
+            get
+            {
+                var value = this[name];
+                return new LocalizedString(name, string.Format(CultureInfo.CurrentCulture, value.Value, arguments), value.ResourceNotFound);
+            }
+        }
+
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) =>
+            Messages.Select(static item => new LocalizedString(item.Key, item.Value));
     }
 
     private static async Task SetLocaleAsync(AdminSite site, string locale)

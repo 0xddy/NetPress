@@ -47,7 +47,7 @@ export function PopoverHeader({
         class="npe-sb-popover-header__close"
         size="small"
         icon="close-small"
-        label={__("关闭")}
+        label={__("Common.Close")}
         onClick={onClose}
       />
     </div>

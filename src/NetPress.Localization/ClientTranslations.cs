@@ -1,126 +1,100 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Localization;
 using NetPress.Localization.Po;
 
 namespace NetPress.Localization;
 
-/// <summary>给浏览器端脚本的翻译：核心与插件翻译表里的 TypeScript 条目，按语言缓存，复数保留所属翻译表的选形规则。</summary>
-internal sealed class ClientTranslations : IClientTranslations
+/// <summary>从同一组 PO 语言包输出按模块隔离的浏览器资源。</summary>
+internal sealed class ClientTranslations(TranslationCatalogs catalogs, IStringLocalizer localizer, LocalizationOptions options) : IClientTranslations
 {
-    private readonly TranslationCatalogs _catalogs;
-    private readonly ITranslator _translator;
-    private readonly LocalizationOptions _options;
-    private readonly ConcurrentDictionary<string, (int Version, string Json)> _json = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (int Version, string Json)> _cache = new(StringComparer.Ordinal);
 
-    /// <summary>创建。</summary>
-    /// <param name="catalogs">翻译表仓库。</param>
-    /// <param name="translator">核心翻译器（取当前语言）。</param>
-    /// <param name="options">源语言配置。</param>
-    public ClientTranslations(TranslationCatalogs catalogs, ITranslator translator, LocalizationOptions options)
-    {
-        _catalogs = catalogs;
-        _translator = translator;
-        _options = options;
-    }
-
-    /// <inheritdoc />
     public string ToJson()
     {
-        var locale = _translator.Locale;
-        // 先触发文件重查，再比较版本；只有客户端取译文时也能读到站点覆盖文件的改动。
-        var source = string.Equals(locale, _options.SourceLocale, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(locale, RequestLocale.LanguageOf(_options.SourceLocale), StringComparison.OrdinalIgnoreCase);
-        var layers = source ? [] : _catalogs.Domains.SelectMany(domain => _catalogs.Get(domain, locale)).ToArray();
-        var version = _catalogs.Version;
-        if (_json.TryGetValue(locale, out var cached) && cached.Version == version)
+        var locale = (localizer as PoStringLocalizer)?.Locale ?? RequestLocale.Current ?? options.SourceLocale;
+        var domains = catalogs.Domains.Order(StringComparer.Ordinal).ToDictionary(
+            static domain => domain,
+            domain => string.Equals(locale, options.SourceLocale, StringComparison.OrdinalIgnoreCase)
+                ? catalogs.Get(domain, locale)
+                : (IReadOnlyList<PoCatalog>)[.. catalogs.Get(domain, locale), .. catalogs.Get(domain, options.SourceLocale)],
+            StringComparer.Ordinal);
+        var version = catalogs.Version;
+        if (_cache.TryGetValue(locale, out var cached) && cached.Version == version)
         {
             return cached.Json;
         }
 
-        var json = Write(locale, Collect(layers));
-        _json[locale] = (version, json);
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("locale", locale);
+            writer.WritePropertyName("domains");
+            writer.WriteStartObject();
+            foreach (var (domain, layers) in domains)
+            {
+                writer.WritePropertyName(domain);
+                WriteDomain(writer, layers);
+            }
+
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        var json = Encoding.UTF8.GetString(buffer.ToArray());
+        _cache[locale] = (version, json);
         return json;
     }
 
-    private static Dictionary<string, (PoEntry Entry, PluralRule Rule)> Collect(IReadOnlyList<PoCatalog> layers)
+    private static void WriteDomain(Utf8JsonWriter writer, IReadOnlyList<PoCatalog> layers)
     {
+        var clientKeys = layers.SelectMany(static layer => layer.Entries).Where(IsClient).Select(static entry => entry.Key).ToHashSet(StringComparer.Ordinal);
         var messages = new Dictionary<string, (PoEntry Entry, PluralRule Rule)>(StringComparer.Ordinal);
-        var keys = layers.SelectMany(static layer => layer.Entries).Where(IsClient).Select(static entry => entry.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var layer in layers)
         {
-            foreach (var entry in layer.Entries)
+            foreach (var entry in layer.Entries.Where(entry => entry.IsTranslated && clientKeys.Contains(entry.Key)))
             {
-                if (!entry.IsTranslated || !keys.Contains(entry.Key))
-                {
-                    continue;
-                }
-
                 messages.TryAdd(entry.Key, (entry, layer.Plural));
             }
         }
 
-        return messages;
-    }
-
-    private static bool IsClient(PoEntry entry)
-    {
-        foreach (var reference in entry.References)
+        writer.WriteStartObject();
+        writer.WritePropertyName("messages");
+        writer.WriteStartObject();
+        foreach (var (key, value) in messages.Where(static item => item.Value.Entry.PluralId is null).OrderBy(static item => item.Key, StringComparer.Ordinal))
         {
-            var separator = reference.LastIndexOf(':');
-            var path = separator < 0 ? reference : reference[..separator];
-            if (path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+            writer.WriteString(key, value.Entry.Translations[0]);
         }
 
-        return false;
-    }
-
-    private static string Write(string locale, Dictionary<string, (PoEntry Entry, PluralRule Rule)> messages)
-    {
-        using var buffer = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        writer.WriteEndObject();
+        writer.WritePropertyName("plurals");
+        writer.WriteStartObject();
+        foreach (var (key, value) in messages.Where(static item => item.Value.Entry.PluralId is not null).OrderBy(static item => item.Key, StringComparer.Ordinal))
         {
+            writer.WritePropertyName(key);
             writer.WriteStartObject();
-            writer.WriteString("locale", locale);
-            writer.WritePropertyName("messages");
-            writer.WriteStartObject();
-            foreach (var (key, value) in messages.Where(static m => m.Value.Entry.PluralId is null).OrderBy(static m => m.Key, StringComparer.Ordinal))
+            writer.WriteString("rule", value.Rule.Expression);
+            writer.WritePropertyName("forms");
+            writer.WriteStartArray();
+            foreach (var form in value.Entry.Translations)
             {
-                writer.WriteString(key, value.Entry.Translations[0]);
+                writer.WriteStringValue(form);
             }
 
-            writer.WriteEndObject();
-            if (messages.Values.Any(static value => value.Entry.PluralId is not null))
-            {
-                writer.WritePropertyName("plurals");
-                writer.WriteStartObject();
-                foreach (var (key, value) in messages.Where(static m => m.Value.Entry.PluralId is not null).OrderBy(static m => m.Key, StringComparer.Ordinal))
-                {
-                    writer.WritePropertyName(key);
-                    writer.WriteStartObject();
-                    writer.WriteString("rule", value.Rule.Expression);
-                    writer.WritePropertyName("forms");
-                    writer.WriteStartArray();
-                    foreach (var form in value.Entry.Translations)
-                    {
-                        writer.WriteStringValue(form);
-                    }
-
-                    writer.WriteEndArray();
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndObject();
-            }
-
+            writer.WriteEndArray();
             writer.WriteEndObject();
         }
 
-        // 写进 <script> 里：把 </ 断开，免得提前结束脚本
-        return Encoding.UTF8.GetString(buffer.ToArray()).Replace("</", "<\\/", StringComparison.Ordinal);
+        writer.WriteEndObject();
+        writer.WriteEndObject();
     }
+
+    private static bool IsClient(PoEntry entry) => entry.References.Any(static reference =>
+    {
+        var separator = reference.LastIndexOf(':');
+        var path = separator < 0 ? reference : reference[..separator];
+        return path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase);
+    });
 }

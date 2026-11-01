@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using NetPress.Localization;
+using Microsoft.Extensions.Localization;
 
 namespace NetPress.Users;
 
@@ -37,7 +37,7 @@ public interface ICapabilityRegistry : IRegistry
     /// <param name="name">能力名；未登记时原样返回。</param>
     /// <param name="translator">当前请求的翻译器。</param>
     /// <returns>本地化后的说明。</returns>
-    string GetDescription(string name, ITranslator translator);
+    string GetDescription(string name, IStringLocalizer translator);
 
     /// <summary>是否已登记。</summary>
     /// <param name="name">能力名。</param>

@@ -8,10 +8,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.Rendering;
 using NetPress.Sites;
 using NetPress.Users;
@@ -50,20 +50,20 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         ISiteInfo site,
         IPageRenderer renderer,
         IAntiforgery antiforgery,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("缺少 OAuth 请求"); // i18n: ignore — 服务状态诊断。
         if (request.MaxAge is not null || request.GetPromptValues().Any(prompt => prompt is not (PromptValues.Consent or PromptValues.None)))
         {
-            return Error(Errors.InvalidRequest, translator["此端点支持 consent 和 none 提示方式"]);
+            return Error(Errors.InvalidRequest, translator["OAuth.ThisEndpointSupportsTheConsentAndNonePromptValues"].Value);
         }
 
         var login = await http.AuthenticateAsync(NetPressAuthentication.CookieScheme);
         if (!login.Succeeded)
         {
             return request.HasPromptValue(PromptValues.None)
-                ? Error(Errors.LoginRequired, translator["请先登录"])
+                ? Error(Errors.LoginRequired, translator["Ability.PleaseLogIn"].Value)
                 : Results.Challenge(new AuthenticationProperties { RedirectUri = http.Request.PathBase + http.Request.Path + http.Request.QueryString },
                     [NetPressAuthentication.CookieScheme]);
         }
@@ -71,12 +71,12 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         var scopes = request.GetScopes();
         if (!await checker.HasAllAsync(login.Principal!, scopes, cancellationToken))
         {
-            return Error(Errors.AccessDenied, translator["没有授予所请求能力的权限"]);
+            return Error(Errors.AccessDenied, translator["OAuth.YouDoNotHavePermissionToGrantTheRequestedCapabilities"].Value);
         }
 
         if (request.HasPromptValue(PromptValues.None))
         {
-            return Error(Errors.ConsentRequired, translator["需要用户同意应用访问"]);
+            return Error(Errors.ConsentRequired, translator["OAuth.UserConsentIsRequiredForApplicationAccess"].Value);
         }
 
         var application = await applications.FindByClientIdAsync(request.ClientId!, cancellationToken)
@@ -106,13 +106,13 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         }
         catch (AntiforgeryValidationException)
         {
-            return Results.BadRequest(translator["表单已过期，请重试"]);
+            return Results.BadRequest(translator["AccountPages.TheFormHasExpiredPleaseTryAgain"].Value);
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
         if (form["decision"] != "allow")
         {
-            return Error(Errors.AccessDenied, translator["用户拒绝了授权"]);
+            return Error(Errors.AccessDenied, translator["OAuth.TheUserDeniedAuthorization"].Value);
         }
 
         var account = await users.GetUserAsync(login.Principal!) ?? throw new InvalidOperationException("登录账户不存在"); // i18n: ignore — 服务状态诊断。
@@ -133,12 +133,12 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: ServerScheme);
     }
 
-    private static async Task<IResult> ExchangeAsync(HttpContext http, NetPressDbContext db, TimeProvider time, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ExchangeAsync(HttpContext http, NetPressDbContext db, TimeProvider time, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var result = await http.AuthenticateAsync(ServerScheme);
         if (result.Principal is null || await OAuthIdentity.LoadAsync(result.Principal, db, time, cancellationToken) is null)
         {
-            return Error(Errors.InvalidGrant, translator["账户状态已变化，请重新授权"]);
+            return Error(Errors.InvalidGrant, translator["OAuth.TheAccountStatusHasChangedPleaseAuthorizeAgain"].Value);
         }
 
         return Results.SignIn(result.Principal, authenticationScheme: ServerScheme);

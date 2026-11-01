@@ -29,19 +29,20 @@ const LENGTH = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|%|em|rem|vw|vh)?$/;
 type RowSide = SpacingSide | "vertical" | "horizontal";
 function sideLabel(side: RowSide) {
   return {
-    top: __("顶部"),
-    bottom: __("底部"),
-    left: __("左"),
-    right: __("右"),
-    vertical: __("垂直"),
-    horizontal: __("水平"),
+    top: __("DimensionsPanel.Top"),
+    bottom: __("DimensionsPanel.Bottom"),
+    left: __("Labels.Left"),
+    right: __("Labels.Right"),
+    vertical: __("DimensionsPanel.Vertical"),
+    horizontal: __("DimensionsPanel.Horizontal"),
   }[side];
 }
 type DimensionKind = SpacingKind | MinimumDimension | "blockGap";
 const minimumLabel = (kind: MinimumDimension) =>
-  kind === "minHeight" ? __("最小高度") : __("最小宽度");
+  kind === "minHeight" ? __("DimensionsPanel.MinimumHeight") : __("DimensionsPanel.MinimumWidth");
 const KINDS = ["padding", "margin"] as const;
-const kindLabel = (kind: SpacingKind) => (kind === "padding" ? __("内边距") : __("外边距"));
+const kindLabel = (kind: SpacingKind) =>
+  kind === "padding" ? __("Announce.Padding") : __("DimensionsPanel.Margin");
 
 function SpacingRow({
   side,
@@ -83,7 +84,7 @@ function SpacingRow({
         : 100;
   const label =
     kind === "blockGap"
-      ? __("区块间距")
+      ? __("DimensionsPanel.BlockSpacing")
       : minimum
         ? minimumLabel(kind)
         : `${sideLabel(side!)} ${kindLabel(kind)}`;
@@ -94,12 +95,12 @@ function SpacingRow({
     : presetIndex + 1;
   const rangeMax = custom ? maximum : presets.length;
   const valueLabel = custom
-    ? raw || __("无")
+    ? raw || __("ColorControl.None")
     : value.preset !== null
       ? presets[presetIndex]?.name || value.preset
       : value.custom && value.custom !== "0"
         ? value.custom
-        : __("无");
+        : __("ColorControl.None");
   const commit = (text: string) => {
     if (disabled) return;
     if (text === "") {
@@ -214,7 +215,7 @@ function SpacingRow({
             />
           )}
           <select
-            aria-label={__("选择单位")}
+            aria-label={__("UnitInput.SelectUnit")}
             value={unit}
             disabled={disabled}
             onChange={(event) => {
@@ -246,7 +247,7 @@ function SpacingRow({
             else choosePreset(Number(event.currentTarget.value));
           }}
         >
-          <option value="0">{__("无")}</option>
+          <option value="0">{__("ColorControl.None")}</option>
           {presets.map((preset, index) => (
             <option key={preset.slug} value={String(index + 1)}>
               {preset.name || preset.slug}
@@ -254,7 +255,7 @@ function SpacingRow({
           ))}
           {((value.preset !== null && presetIndex < 0) ||
             (value.custom !== null && value.custom !== "0")) && (
-            <option value="current">{sprintf(__("自定义（{0}）"), raw)}</option>
+            <option value="current">{sprintf(__("DimensionsPanel.Custom"), raw)}</option>
           )}
         </select>
       ) : (
@@ -325,7 +326,7 @@ function SpacingRow({
           class="npe-spacing-row__custom"
           icon="settings"
           size="small"
-          label={custom ? __("使用预设") : __("设置自定义值")}
+          label={custom ? __("DimensionsPanel.UsePreset") : __("DimensionsPanel.SetCustomValue")}
           pressed={custom}
           disabled={disabled}
           onClick={() => setCustomMode(!custom)}
@@ -371,7 +372,7 @@ function SpacingControl({
         <Button
           class="npe-spacing-control__link"
           size="small"
-          label={separated ? __("各边统一调整") : __("各边分别调整")}
+          label={separated ? __("DimensionsPanel.LinkSides") : __("DimensionsPanel.UnlinkSides")}
           onClick={() => setSeparated(!separated)}
         >
           <SpacingIcon name={separated ? "unlink" : "link"} />
@@ -435,7 +436,9 @@ function DimensionsSession({
   })).filter((group) => group.sides.length);
   const groups = [
     ...spacingGroups,
-    ...(gap ? [{ kind: "blockGap" as const, label: __("区块间距"), sides: [] }] : []),
+    ...(gap
+      ? [{ kind: "blockGap" as const, label: __("DimensionsPanel.BlockSpacing"), sides: [] }]
+      : []),
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
   ];
   const defaultVisible = (kind: DimensionKind) =>
@@ -472,17 +475,17 @@ function DimensionsSession({
   return (
     <section class="npe-dimensions" aria-labelledby={`${prefix}-dimensions-heading`}>
       <div class="npe-dimensions__heading">
-        <h2 id={`${prefix}-dimensions-heading`}>{__("尺寸")}</h2>
+        <h2 id={`${prefix}-dimensions-heading`}>{__("DimensionsPanel.Size")}</h2>
         <DropdownMenu
           icon={empty ? "plus" : "more-vertical"}
-          label={__("尺寸 选项")}
+          label={__("DimensionsPanel.DimensionsOptions")}
           toggleProps={{
             size: "small",
             "aria-describedby": empty ? `${prefix}-dimensions-empty` : undefined,
           }}
           groups={[
             {
-              label: __("尺寸"),
+              label: __("DimensionsPanel.Size"),
               items: groups.map(({ kind, label }) => ({
                 id: kind,
                 label,
@@ -495,14 +498,17 @@ function DimensionsSession({
                   !namesFor(kind).some((name) => node.attrs[name] != null && !blocked(name)),
                 shortcut:
                   defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
-                    ? __("重置")
+                    ? __("ColorRow.Reset")
                     : undefined,
                 closeOnSelect: false,
                 ariaLabel: defaultVisible(kind)
                   ? namesFor(kind).some((name) => node.attrs[name] != null)
-                    ? sprintf(__("重置 {0}"), label)
+                    ? sprintf(__("DimensionsPanel.Reset"), label)
                     : label
-                  : sprintf(visible(kind) ? __("隐藏并重置 {0}") : __("显示 {0}"), label),
+                  : sprintf(
+                      visible(kind) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
+                      label,
+                    ),
                 onSelect: () => {
                   if (defaultVisible(kind)) {
                     reset(namesFor(kind));
@@ -510,7 +516,7 @@ function DimensionsSession({
                   }
                   const show = !visible(kind);
                   setVisibility((current) => ({ ...current, [kind]: show }));
-                  if (show) announce(sprintf(__("{0} 现已可见"), label));
+                  if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), label));
                   else reset(namesFor(kind));
                 },
               })),
@@ -519,7 +525,7 @@ function DimensionsSession({
               items: [
                 {
                   id: "reset",
-                  label: __("重置全部"),
+                  label: __("BindingsPanel.ResetAll"),
                   closeOnSelect: false,
                   disabled:
                     !groups.some(({ kind }) => !defaultVisible(kind) && visible(kind)) &&
@@ -533,7 +539,7 @@ function DimensionsSession({
                       minHeight: false,
                       minWidth: false,
                     });
-                    announce(__("全部选项已重置"));
+                    announce(__("LayoutPanel.AllOptionsReset"));
                   },
                 },
               ],
@@ -543,7 +549,7 @@ function DimensionsSession({
       </div>
       {empty && (
         <span id={`${prefix}-dimensions-empty`} class="npe-sb-visually-hidden">
-          {__("当前全部选项已隐藏")}
+          {__("QueryPanel.AllOptionsAreCurrentlyHidden")}
         </span>
       )}
       {groups
@@ -553,9 +559,9 @@ function DimensionsSession({
             <fieldset
               key={kind}
               class="npe-spacing-control npe-gap-control"
-              aria-label={__("区块间距")}
+              aria-label={__("DimensionsPanel.BlockSpacing")}
             >
-              <legend>{__("区块间距")}</legend>
+              <legend>{__("DimensionsPanel.BlockSpacing")}</legend>
               <div class="npe-spacing-control__rows">
                 <SpacingRow
                   kind={kind}

@@ -1,8 +1,8 @@
 @* 找不到（照 WordPress wp_die 的样子：页面标题 + 白框里一段说明）：路由器在 NavigationManager.NotFound() 时渲染它（NotFoundPage 必须带路由，所以也能直接打开），响应码 404。 *@
 @page "/admin/not-found"
 @inherits AdminPage
-<PageTitle>@T["找不到这一页"] · @Admin.Site.Name</PageTitle>
-<NpPageHeader Title="@T["找不到这一页"]" />
+<PageTitle>@T["NotFoundView.PageNotFound"].Value · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@T["NotFoundView.PageNotFound"].Value" />
 <div class="pg-die">
-  <p>@T["抱歉，找不到这一页。它可能已被删除，或者链接写错了。"]</p>
+  <p>@T["NotFoundView.SorryThatPageCannotBeFoundItMayHaveBeen"].Value</p>
 </div>

@@ -29,7 +29,9 @@ export function SecondarySidebar() {
     <div
       class={`npe-app__secondary ${stage === "open" ? "is-open" : ""}`}
       role="region"
-      aria-label={panel === "inserter" ? __("区块库") : __("文档概览")}
+      aria-label={
+        panel === "inserter" ? __("SecondarySidebar.BlockLibrary") : __("Header.DocumentOverview")
+      }
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;

@@ -77,31 +77,31 @@ const SAME_RATIO = 0.3;
 /** supports 的隐含属性没有 schema，显示名在这里（定义里有 title 的优先用 title）。 */
 const SUPPORT_LABELS: Readonly<Record<string, string>> = {
   get align() {
-    return __("对齐");
+    return __("Announce.Alignment");
   },
   get backgroundColor() {
-    return __("背景色");
+    return __("Diff.BackgroundColor");
   },
   get textColor() {
-    return __("文字色");
+    return __("Colorcontrol.TextColor");
   },
   get padding() {
-    return __("内边距");
+    return __("Announce.Padding");
   },
   get marginTop() {
-    return __("上外边距");
+    return __("Announce.TopMargin");
   },
   get marginBottom() {
-    return __("下外边距");
+    return __("Announce.BottomMargin");
   },
   get anchor() {
-    return __("锚点");
+    return __("Diff.Anchor");
   },
   get className() {
-    return __("自定义类");
+    return __("Diff.CustomClasses");
   },
   get style() {
-    return __("样式");
+    return __("Announce.Style");
   },
 };
 
@@ -605,7 +605,7 @@ function keyAttr(type: string, attrs: Attrs): string {
     const rows: readonly unknown[] = Array.isArray(attrs.rows) ? attrs.rows : [];
     if (rows.length > 0) {
       const columns = rows.reduce<number>((most, row) => Math.max(most, cellCount(row)), 0);
-      return sprintf(__("{0} 行 × {1} 列"), rows.length, columns);
+      return sprintf(__("Diff.RowsColumns"), rows.length, columns);
     }
   }
   const alt = oneLine(str(attrs.alt));
@@ -617,7 +617,7 @@ function keyAttr(type: string, attrs: Attrs): string {
   const src = oneLine(str(attrs.src));
   if (src !== "") return clamp(fileName(src));
   const items: readonly unknown[] = Array.isArray(attrs.items) ? attrs.items : [];
-  return items.length > 0 ? sprintf(__("{0} 张"), items.length) : "";
+  return items.length > 0 ? sprintf(__("Diff.Images"), items.length) : "";
 }
 
 /** 区块的文字摘要（给界面与测试用；实现同 BlockRow.summary 的规则）。 */

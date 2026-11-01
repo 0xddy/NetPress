@@ -106,7 +106,7 @@ internal static class InstallCommand
                 {
                     "admin" => "管理员没有创建：" + string.Join("；", result.Messages),
                     "shell" => $"Shell 构建失败（{failed.Error}）",
-                    _ => $"{failed?.Label ?? "安装"}失败：{failed?.Error}",
+                    _ => $"{(failed is null ? "安装" : NetPress.Localization.I18n.Source[failed.Label].Value)}失败：{failed?.Error}",
                 });
                 return CliApp.Failed;
             }

@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
+using Microsoft.Extensions.Localization;
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
@@ -138,7 +138,7 @@ public sealed record JobListModel
 /// 任务类型没有列出接口，但后台是直接接 Shell 的 Blazor 应用，不受 REST 限制，所以类型下拉直接读 <see cref="IJobRegistry"/>
 /// （登记的类型 + 「其它…」自由文本），比「从出现过的任务里归纳」更准。请求作用域。
 /// </summary>
-public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPluginCatalog catalog, ITranslator translator)
+public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPluginCatalog catalog, IStringLocalizer translator)
 {
     // 中文负载不转成 \uXXXX：和整站的 HTML 编码器策略一致（放行全部 Unicode）
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
@@ -181,11 +181,11 @@ public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPlug
         var current = listQuery.Text("status") is { } raw && raw is StatusKeys.Pending or StatusKeys.Running or StatusKeys.Succeeded or StatusKeys.Failed ? raw : null;
         var tabs = new List<JobStatusTab>
         {
-            new(null, translator["全部"], all, listQuery.With("status", null), current is null),
-            new(StatusKeys.Pending, translator["待执行"], pendingCount, listQuery.With("status", StatusKeys.Pending), current == StatusKeys.Pending),
-            new(StatusKeys.Running, translator["运行中"], runningCount, listQuery.With("status", StatusKeys.Running), current == StatusKeys.Running),
-            new(StatusKeys.Succeeded, translator["成功"], succeededCount, listQuery.With("status", StatusKeys.Succeeded), current == StatusKeys.Succeeded),
-            new(StatusKeys.Failed, translator["失败"], failedCount, listQuery.With("status", StatusKeys.Failed), current == StatusKeys.Failed),
+            new(null, translator["PatternsPanel.All"].Value, all, listQuery.With("status", null), current is null),
+            new(StatusKeys.Pending, translator["JobList.Pending"].Value, pendingCount, listQuery.With("status", StatusKeys.Pending), current == StatusKeys.Pending),
+            new(StatusKeys.Running, translator["JobList.Running"].Value, runningCount, listQuery.With("status", StatusKeys.Running), current == StatusKeys.Running),
+            new(StatusKeys.Succeeded, translator["JobList.Success"].Value, succeededCount, listQuery.With("status", StatusKeys.Succeeded), current == StatusKeys.Succeeded),
+            new(StatusKeys.Failed, translator["JobList.Failed"].Value, failedCount, listQuery.With("status", StatusKeys.Failed), current == StatusKeys.Failed),
         };
 
         IReadOnlyList<string> statuses = current switch
@@ -201,7 +201,7 @@ public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPlug
         var page = await queue.QueryAsync(new JobQuery { Statuses = statuses, Type = selectedType, Page = listQuery.Page, PageSize = listQuery.PageSize }, cancellationToken);
         var rows = page.Items.Select(job => BuildRow(job, listQuery)).ToList();
 
-        var typeOptions = new List<NpOption> { new("", translator["全部类型"]) };
+        var typeOptions = new List<NpOption> { new("", translator["JobList.AllTypes"].Value) };
         typeOptions.AddRange(registry.All.Select(static d => new NpOption(d.Type, d.Type)));
 
         JobDetailModel? detail = null;
@@ -213,7 +213,7 @@ public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPlug
         JobEnqueueModel? enqueue = null;
         if (query.Text("enqueue") == "1")
         {
-            var enqueueTypes = new List<NpOption>(registry.All.Select(static d => new NpOption(d.Type, d.Type))) { new("", translator["其它…"]) };
+            var enqueueTypes = new List<NpOption>(registry.All.Select(static d => new NpOption(d.Type, d.Type))) { new("", translator["JobList.Other"].Value) };
             enqueue = new JobEnqueueModel
             {
                 Types = enqueueTypes,
@@ -252,13 +252,13 @@ public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPlug
     /// <param name="status">状态。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>文字与色调。</returns>
-    public static (string Label, NpTone Tone) Describe(string status, ITranslator translator) => status switch
+    public static (string Label, NpTone Tone) Describe(string status, IStringLocalizer translator) => status switch
     {
-        JobStatus.Pending => (translator["待执行"], NpTone.Neutral),
-        JobStatus.Running => (translator["运行中"], NpTone.Info),
-        JobStatus.Succeeded => (translator["成功"], NpTone.Success),
-        JobStatus.Failed => (translator["失败"], NpTone.Danger),
-        JobStatus.Dead => (translator["死信"], NpTone.Danger),
+        JobStatus.Pending => (translator["JobList.Pending"].Value, NpTone.Neutral),
+        JobStatus.Running => (translator["JobList.Running"].Value, NpTone.Info),
+        JobStatus.Succeeded => (translator["JobList.Success"].Value, NpTone.Success),
+        JobStatus.Failed => (translator["JobList.Failed"].Value, NpTone.Danger),
+        JobStatus.Dead => (translator["JobList.DeadLetters"].Value, NpTone.Danger),
         _ => (status, NpTone.Neutral),
     };
 
@@ -304,7 +304,7 @@ public sealed class JobListService(IJobQueue queue, IJobRegistry registry, IPlug
     {
         if (string.Equals(pluginId, RegistrySet.CorePluginId, StringComparison.Ordinal))
         {
-            return (translator["核心"], null);
+            return (translator["JobList.Core"].Value, null);
         }
 
         var descriptors = catalog.Find(pluginId);

@@ -73,7 +73,9 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
     write(field, { id: first.id, url: first.thumbUrl ?? first.url, name: first.title });
     // 打开选择器的那个链接（「设置特色图片」）随之藏起来了：焦点落到现在看得见的那个（缩略图）上，别丢到 body
     if (document.activeElement === document.body || document.activeElement === null) {
-      [...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")].find((pick) => pick.getClientRects().length > 0)?.focus();
+      [...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")]
+        .find((pick) => pick.getClientRects().length > 0)
+        ?.focus();
     }
   }
 }
@@ -109,7 +111,7 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
   }
 
   if (pick !== null && !pick.hasAttribute("data-np-media-keep-label")) {
-    pick.textContent = value === null ? __("选择") : __("更换");
+    pick.textContent = value === null ? __("MediaControl.Select") : __("MediaControl.Replace");
   }
 
   if (clear !== null) {

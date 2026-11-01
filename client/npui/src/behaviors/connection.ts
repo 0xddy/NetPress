@@ -116,7 +116,7 @@ function hide(): void {
 
 function onDown(): void {
   attempts += 1;
-  showText(sprintf(__("连接已断开，正在重连…（第 {0} 次）"), String(attempts)), false);
+  showText(sprintf(__("Connection.ConnectionLostReconnectingAttempt"), String(attempts)), false);
   if (attempts > MAX_ATTEMPTS) {
     location.reload();
     return;
@@ -137,13 +137,13 @@ function onUp(): void {
 }
 
 function showOffline(): void {
-  showText(__("网络已断开。改动保留在本页，恢复后再保存。"), true);
+  showText(__("Connection.TheNetworkIsOfflineYourChangesAreKeptOnThis"), true);
 }
 
 function onOnline(): void {
   if (attempts > 0) {
     // 网回来了但电路还没接上：继续显示重连
-    showText(sprintf(__("连接已断开，正在重连…（第 {0} 次）"), String(attempts)), false);
+    showText(sprintf(__("Connection.ConnectionLostReconnectingAttempt"), String(attempts)), false);
     return;
   }
 

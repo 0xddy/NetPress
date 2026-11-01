@@ -104,7 +104,7 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
       });
       return { ok: true, status: "published" };
     } catch (error) {
-      const message = error instanceof Error ? error.message : __("保存失败");
+      const message = error instanceof Error ? error.message : __("Post.SavingFailed");
       set({ saving: null, error: message });
       return { ok: false, message };
     }
@@ -121,7 +121,8 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     },
     isDirty: () => state.bodyDirty,
     save: () => save(),
-    trash: () => Promise.resolve({ ok: false, message: __("区域不能移到回收站") }),
+    trash: () =>
+      Promise.resolve({ ok: false, message: __("Region.RegionsCannotBeMovedToTheTrash") }),
     setFieldsProvider(provider: (() => Promise<FieldsResult>) | null) {
       void provider;
     },

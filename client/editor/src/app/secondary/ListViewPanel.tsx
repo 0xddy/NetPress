@@ -14,8 +14,8 @@ import { useApp } from "../services";
 /** 文档概览面板。 */
 export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
   const TABS = [
-    { id: "list", label: __("列表显示") },
-    { id: "outline", label: __("大纲") },
+    { id: "list", label: __("ListViewPanel.ListView") },
+    { id: "outline", label: __("ListViewPanel.Outline") },
   ];
   const app = useApp();
   const [tab, setTab] = useState("list");
@@ -27,10 +27,10 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
           tabs={TABS}
           selected={tab}
           onSelect={setTab}
-          label={__("文档概览")}
+          label={__("Header.DocumentOverview")}
           idPrefix="npe-lv-tab"
         />
-        <Button size="compact" icon="close-small" label={__("关闭")} onClick={onClose} />
+        <Button size="compact" icon="close-small" label={__("Common.Close")} onClick={onClose} />
       </div>
       <TabPanel idPrefix="npe-lv-tab" id={tab} class="npe-list-view-panel__body">
         {tab === "list" && (

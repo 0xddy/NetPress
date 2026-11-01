@@ -217,8 +217,8 @@ class BoundBlockView implements NodeView {
           this.dom.querySelector(".npe-bound-block__error")?.remove();
           const error = el("div", "npe-preview npe-preview--error npe-bound-block__error");
           error.setAttribute("role", "alert");
-          error.append(document.createTextNode(__("预览出错")));
-          const retry = el("button", "np-btn np-btn--sm", __("重试"));
+          error.append(document.createTextNode(__("Preview.PreviewFailed")));
+          const retry = el("button", "np-btn np-btn--sm", __("Preview.Retry"));
           retry.type = "button";
           retry.onclick = () => {
             error.remove();

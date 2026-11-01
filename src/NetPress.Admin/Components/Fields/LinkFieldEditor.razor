@@ -1,11 +1,17 @@
 @* 关联字段的编辑器（过渡：内容选择器是缺口，35 §D）：填内容 ID；设置了目标类型只填数字，否则填「类型:ID」；多个用逗号分隔。 *@
 @using System.Text.Json
 @using NetPress.Contents.Fields
-<FieldRow For="@Field.Id" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
-  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@Help" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Mono Placeholder="@(_settings?.Target is null ? "post:12" : "12")" />
+<FieldRow For="@Field.Id" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
+  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@Help" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Mono Placeholder="@(_settings?.Target is null ? "post:12" : "12")" />
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+
     private RelationSettings? _settings;
 
     /// <summary>字段上下文。</summary>
@@ -13,8 +19,8 @@
     public AdminFieldContext Field { get; set; } = null!;
 
     private string Help => string.IsNullOrEmpty(Field.Field.Description)
-        ? (_settings?.Multiple == true ? T["填内容 ID，多个用逗号分隔。"] : T["填内容 ID。"])
-        : T[Field.Field.Description];
+        ? (_settings?.Multiple == true ? T["LinkFieldEditor.EnterContentIDsSeparatedByCommas"].Value : T["LinkFieldEditor.EnterAContentID"].Value)
+        : Metadata[Field.Field.Description].Value;
 
     private string? Value
     {

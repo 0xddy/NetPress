@@ -18,7 +18,7 @@ export function TextControl(props: TextControlProps) {
     setBad(false);
   }, [props.value]);
 
-  const error = bad ? __("格式不对") : null;
+  const error = bad ? __("TextControl.InvalidFormat") : null;
   const described = describedBy(props.id, props.help, error);
 
   const edit = (text: string) => {

@@ -149,25 +149,29 @@ describe("设置栏的「文章」标签", () => {
     catalog.type = "application/json";
     catalog.textContent = JSON.stringify({
       locale: "en-US",
-      messages: {
-        保存草稿: "Save draft",
-        发布: "Publish",
-        取消: "Cancel",
-        关闭设置: "Close settings",
-        "单个区块\u0004区块": "Block",
-        草稿: "Draft",
-        待审: "Pending review",
-        私密: "Private",
-        已计划: "Scheduled",
-        已发布: "Published",
-        "更改状态：{0}": "Change status: {0}",
-        "更改日期：{0}": "Change date: {0}",
-        "尚未准备好发布。": "Not ready to publish.",
-        "10 月": "October",
-        周一: "Mon",
-        "您准备好发布了吗？": "Ready to publish?",
-        "{0} 年 {1} 月 {2} 日 {3}": "{0}/{1}/{2} {3}",
-        "{0} 月 {1} 日 {2}": "{0}/{1} {2}",
+      domains: {
+        netpress: {
+          messages: {
+            "SavedState.SaveDraft": "Save draft",
+            "Content.Publish": "Publish",
+            "Common.Cancel": "Cancel",
+            "Sidebar.CloseSettings": "Close settings",
+            "单个区块\u0004Sidebar.Block": "Block",
+            "Format.Draft": "Draft",
+            "Format.PendingReview": "Pending review",
+            "Format.Private": "Private",
+            "PublishPanel.Scheduled": "Scheduled",
+            "PublishPanel.Published": "Published",
+            "Rows.ChangeStatus": "Change status: {0}",
+            "Rows.ChangeDate": "Change date: {0}",
+            "Format.NotReadyToPublish": "Not ready to publish.",
+            "Format.October": "October",
+            "Format.Mon": "Mon",
+            "PublishPanel.AreYouReadyToPublish": "Ready to publish?",
+            "Format.At": "{0}/{1}/{2} {3}",
+            "Format.Label": "{0}/{1} {2}",
+          },
+        },
       },
     });
     document.head.append(catalog);
@@ -208,7 +212,10 @@ describe("设置栏的「文章」标签", () => {
     );
 
     // 增强导航替换页面表，下一次正常重绘恢复中文，无须重新导入组件。
-    catalog.textContent = JSON.stringify({ locale: "zh-CN", messages: {} });
+    catalog.textContent = JSON.stringify({
+      locale: "zh-CN",
+      domains: { netpress: { messages: {} } },
+    });
     app.ui.set({ publishPanel: null });
     await flush();
     expect(ui.querySelector(".npe-header__save-draft")?.textContent).toBe("保存草稿");

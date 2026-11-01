@@ -40,7 +40,9 @@ interface MediaState {
 const EMPTY: MediaState = { items: [], loading: true, error: null };
 
 function errorText(error: unknown): string {
-  return error instanceof Error && error.message !== "" ? error.message : __("请求失败");
+  return error instanceof Error && error.message !== ""
+    ? error.message
+    : __("MediaPanel.RequestFailed");
 }
 
 /** 查这个分类的媒体（搜索词变了重查；取消掉过期的回应）。 */
@@ -113,19 +115,19 @@ export function MediaCategoryPanel({
       </div>
       {state.error !== null ? (
         <div class="npe-ins-empty" role="alert">
-          <p class="npe-ins-empty__title">{__("取不到媒体")}</p>
+          <p class="npe-ins-empty__title">{__("MediaPanel.CouldNotLoadMedia")}</p>
           <p>{state.error}</p>
         </div>
       ) : state.loading ? (
         <div class="npe-ins-empty" role="status">
-          <p>{__("正在取媒体…")}</p>
+          <p>{__("MediaPanel.LoadingMedia")}</p>
         </div>
       ) : state.items.length === 0 ? (
         <div class="npe-ins-empty">
           <p>
             {query === ""
-              ? sprintf(__("还没有{0}。"), category.label)
-              : sprintf(__("没有匹配「{0}」的{1}。"), query, category.label)}
+              ? sprintf(__("Taxonomies.NoYet"), category.label)
+              : sprintf(__("MediaPanel.NoMatch"), query, category.label)}
           </p>
         </div>
       ) : (
@@ -161,7 +163,7 @@ export function MediaCategoryPanel({
       {onLibrary && (
         <div class="npe-ins-panel__foot">
           <Button variant="secondary" onClick={onLibrary}>
-            {__("打开媒体库")}
+            {__("InserterLibrary.OpenMediaLibrary")}
           </Button>
         </div>
       )}

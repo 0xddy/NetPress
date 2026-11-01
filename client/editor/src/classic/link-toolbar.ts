@@ -18,25 +18,43 @@ export class ClassicLinkToolbar {
   private dialog: HTMLDialogElement | null = null;
   private editing = false;
 
-  constructor(private readonly view: EditorView, private readonly host: HTMLElement, private readonly trigger: HTMLButtonElement) {
+  constructor(
+    private readonly view: EditorView,
+    private readonly host: HTMLElement,
+    private readonly trigger: HTMLButtonElement,
+  ) {
     this.box.className = "npc-link-toolbar";
     this.box.hidden = true;
     this.box.setAttribute("role", "dialog");
-    this.box.setAttribute("aria-label", __("插入 / 编辑链接"));
+    this.box.setAttribute("aria-label", __("Linktoolbar.InsertEditLink"));
     this.caret.className = "npc-link-caret";
     this.caret.hidden = true;
     host.append(this.caret, this.box);
     const listeners = { signal: this.events.signal };
-    document.addEventListener("pointerdown", (event) => {
-      if (event.target instanceof Node && !this.box.contains(event.target) && !trigger.contains(event.target) && !this.dialog) this.close();
-    }, listeners);
-    this.box.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        this.close();
-        view.focus();
-      }
-    }, listeners);
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (
+          event.target instanceof Node &&
+          !this.box.contains(event.target) &&
+          !trigger.contains(event.target) &&
+          !this.dialog
+        )
+          this.close();
+      },
+      listeners,
+    );
+    this.box.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.close();
+          view.focus();
+        }
+      },
+      listeners,
+    );
     view.dom.addEventListener("click", () => this.selectionChanged(), listeners);
     window.addEventListener("resize", () => this.position(), listeners);
   }
@@ -52,15 +70,27 @@ export class ClassicLinkToolbar {
   selectionChanged(): void {
     if (this.editing || this.dialog) return;
     const value = classicLinkValue(this.view.state);
-    if (!value.href) { this.close(); return; }
+    if (!value.href) {
+      this.close();
+      return;
+    }
     this.box.replaceChildren();
     const anchor = document.createElement("a");
     anchor.className = "npc-link-preview";
     anchor.textContent = value.href;
     const href = normalizeHref(value.href);
-    if (href) { anchor.href = href; anchor.target = "_blank"; anchor.rel = "noopener noreferrer"; }
-    this.box.append(anchor, iconButton("edit", __("编辑"), () => this.edit()),
-      iconButton("editor-unlink", __("移除链接"), () => this.apply({ ...value, href: "" })));
+    if (href) {
+      anchor.href = href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+    }
+    this.box.append(
+      anchor,
+      iconButton("edit", __("Common.Edit"), () => this.edit()),
+      iconButton("editor-unlink", __("Linktoolbar.RemoveLink"), () =>
+        this.apply({ ...value, href: "" }),
+      ),
+    );
     this.show();
   }
 
@@ -70,7 +100,7 @@ export class ClassicLinkToolbar {
     const value = classicLinkValue(this.view.state);
     const field = document.createElement("label");
     field.className = "npc-link-field";
-    field.textContent = __("粘贴 URL 或键入来搜索");
+    field.textContent = __("Linktoolbar.PasteURLOrTypeToSearch");
     const input = document.createElement("input");
     input.value = value.href;
     input.type = "text";
@@ -93,31 +123,50 @@ export class ClassicLinkToolbar {
       choices();
       const href = normalizeHref(input.value);
       if (!href) {
-        input.setCustomValidity(__("请输入有效的网址。"));
+        input.setCustomValidity(__("Linkoptions.EnterAValidURL"));
         input.reportValidity();
         return;
       }
       this.apply({ href, text: display || href, newTab: value.newTab });
     };
-    const advanced = iconButton("missing", __("链接选项"), () => {
+    const advanced = iconButton("missing", __("Linktoolbar.LinkOptions"), () => {
       this.close();
-      this.dialog = showLinkOptions(this.trigger, { ...value, href: input.value, text: display },
-        (next) => { this.dialog = null; this.apply(next); },
-        () => { this.dialog = null; this.view.focus(); });
+      this.dialog = showLinkOptions(
+        this.trigger,
+        { ...value, href: input.value, text: display },
+        (next) => {
+          this.dialog = null;
+          this.apply(next);
+        },
+        () => {
+          this.dialog = null;
+          this.view.focus();
+        },
+      );
     });
-    const submit = iconButton("editor-break", __("应用"), apply);
+    const submit = iconButton("editor-break", __("Linktoolbar.Apply"), apply);
     submit.classList.add("npc-link-apply");
     this.box.append(submit, advanced, results);
-    input.addEventListener("input", () => { input.setCustomValidity(""); display = value.text; });
+    input.addEventListener("input", () => {
+      input.setCustomValidity("");
+      display = value.text;
+    });
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); apply(); }
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        apply();
+      }
     });
     this.show();
     input.focus();
     input.select();
   }
 
-  private bindSearch(input: HTMLInputElement, list: HTMLElement, choose: (url: string, title: string) => void): () => void {
+  private bindSearch(
+    input: HTMLInputElement,
+    list: HTMLElement,
+    choose: (url: string, title: string) => void,
+  ): () => void {
     let active = -1;
     const hide = () => {
       active = -1;
@@ -147,22 +196,36 @@ export class ClassicLinkToolbar {
             row.setAttribute("role", "option");
             row.textContent = hit.title;
             const type = document.createElement("small");
-            type.textContent = hit.type === "post" ? __("文章") : hit.type === "page" ? __("页面") : hit.type;
+            type.textContent =
+              hit.type === "post"
+                ? __("Linkoptions.Posts")
+                : hit.type === "page"
+                  ? __("Linkoptions.Pages")
+                  : hit.type;
             row.append(type);
-            row.addEventListener("click", () => { choose(hit.url, hit.title); hide(); input.focus(); });
+            row.addEventListener("click", () => {
+              choose(hit.url, hit.title);
+              hide();
+              input.focus();
+            });
             list.append(row);
           }
           list.hidden = !hits.length;
           input.setAttribute("aria-expanded", String(!list.hidden));
-        } catch { if (!request.signal.aborted) hide(); }
+        } catch {
+          if (!request.signal.aborted) hide();
+        }
       }, 200);
     });
     input.addEventListener("keydown", (event) => {
       if (list.hidden || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
       event.preventDefault();
       const count = list.childElementCount;
-      active = event.key === "ArrowDown" ? (active + 1) % count : (active <= 0 ? count - 1 : active - 1);
-      Array.from(list.children).forEach((row, i) => row.setAttribute("aria-selected", String(active === i)));
+      active =
+        event.key === "ArrowDown" ? (active + 1) % count : active <= 0 ? count - 1 : active - 1;
+      Array.from(list.children).forEach((row, i) =>
+        row.setAttribute("aria-selected", String(active === i)),
+      );
       const row = list.children[active]!;
       input.setAttribute("aria-activedescendant", row.id);
       row.scrollIntoView({ block: "nearest" });
@@ -188,13 +251,22 @@ export class ClassicLinkToolbar {
     if (this.box.hidden) return;
     const anchor = this.view.coordsAtPos(this.view.state.selection.from);
     const host = this.host.getBoundingClientRect();
-    const left = Math.max(0, Math.min(anchor.left - host.left - 3, host.width - this.box.offsetWidth - 2));
-    const above = anchor.bottom + 8 + this.box.offsetHeight > window.innerHeight && anchor.top > this.box.offsetHeight + 8;
+    const left = Math.max(
+      0,
+      Math.min(anchor.left - host.left - 3, host.width - this.box.offsetWidth - 2),
+    );
+    const above =
+      anchor.bottom + 8 + this.box.offsetHeight > window.innerHeight &&
+      anchor.top > this.box.offsetHeight + 8;
     this.box.classList.toggle("is-above", above);
     this.box.style.left = `${left}px`;
     this.box.style.top = `${(above ? anchor.top - this.box.offsetHeight - 8 : anchor.bottom + 8) - host.top - this.host.clientTop}px`;
-    this.box.style.setProperty("--npc-arrow", `${Math.max(25, Math.min(anchor.left - host.left - left, this.box.offsetWidth - 20))}px`);
-    this.caret.hidden = !this.editing || !this.view.state.selection.empty || !!classicLinkValue(this.view.state).href;
+    this.box.style.setProperty(
+      "--npc-arrow",
+      `${Math.max(25, Math.min(anchor.left - host.left - left, this.box.offsetWidth - 20))}px`,
+    );
+    this.caret.hidden =
+      !this.editing || !this.view.state.selection.empty || !!classicLinkValue(this.view.state).href;
     if (!this.caret.hidden) {
       this.caret.style.left = `${anchor.left - host.left - 4}px`;
       this.caret.style.top = `${anchor.top - host.top - 2}px`;

@@ -21,10 +21,14 @@ export function CodeEditor() {
     let tree: BlockTree;
     try {
       tree = JSON.parse(text) as BlockTree;
-      if (!tree || !Array.isArray(tree.blocks)) throw new Error(__("缺少 blocks 数组"));
+      if (!tree || !Array.isArray(tree.blocks))
+        throw new Error(__("CodeEditor.MissingBlocksArray"));
     } catch (e) {
       setError(
-        sprintf(__("区块树不是合法的 JSON：{0}"), e instanceof Error ? e.message : String(e)),
+        sprintf(
+          __("CodeEditor.TheBlockTreeIsNotValidJSON"),
+          e instanceof Error ? e.message : String(e),
+        ),
       );
       return;
     }
@@ -38,7 +42,7 @@ export function CodeEditor() {
   return (
     <div class="npe-code-editor">
       <div class="npe-code-editor__toolbar">
-        <h2>{__("正在编辑代码")}</h2>
+        <h2>{__("CodeEditor.EditingCode")}</h2>
         <Button
           variant="tertiary"
           onClick={() => {
@@ -46,15 +50,15 @@ export function CodeEditor() {
             app.ui.set({ mode: "visual" });
           }}
         >
-          {__("退出代码编辑器")}
+          {__("CodeEditor.ExitCodeEditor")}
         </Button>
       </div>
       {hasTitle && (
         <textarea
           class="npe-code-editor__title"
           rows={1}
-          placeholder={__("添加标题")}
-          aria-label={__("添加标题")}
+          placeholder={__("CodeEditor.AddTitle")}
+          aria-label={__("CodeEditor.AddTitle")}
           value={app.post.current().title}
           onInput={(event) =>
             app.post.edit({
@@ -64,7 +68,7 @@ export function CodeEditor() {
         />
       )}
       <label class="npe-sr" for="npe-code-editor-body">
-        {__("输入文本")}
+        {__("CodeEditor.TypeText")}
       </label>
       <textarea
         id="npe-code-editor-body"

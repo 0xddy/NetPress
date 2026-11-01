@@ -63,7 +63,11 @@ public sealed record BlockPattern
 /// <param name="Name">分类名：小写字母开头，只含小写字母、数字、连字符。</param>
 /// <param name="Label">显示名。</param>
 /// <param name="Description">说明。</param>
-public sealed record BlockPatternCategory(string Name, string Label, string? Description = null);
+public sealed record BlockPatternCategory(string Name, string Label, string? Description = null)
+{
+    /// <summary>资源所属插件，空值使用核心资源。</summary>
+    public string PluginId { get; init; } = "";
+}
 
 /// <summary>
 /// 样板注册表（<c>shell.Patterns</c>）：插件在 <c>Configure</c> 里登记样板与分类，同名只能登记一次，想换先 <see cref="Remove"/>。冻结后只读。

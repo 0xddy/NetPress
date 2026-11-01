@@ -153,7 +153,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           : [
               "figure",
               { class: "npe-video np-video npe-atom", "data-block": definition.name },
-              __("视频"),
+              __("Video.Video"),
             ];
       };
     case "core/embed":
@@ -164,7 +164,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           "data-provider": text(node.attrs.provider) || null,
           "data-url": text(node.attrs.url) || null,
         },
-        text(node.attrs.url) || __("嵌入"),
+        text(node.attrs.url) || __("Embed.Embed"),
       ];
     case "core/table":
       return (node) => [

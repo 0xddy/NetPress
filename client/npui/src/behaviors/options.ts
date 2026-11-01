@@ -26,7 +26,8 @@ export function init(): void {
     syncReadingHome(group);
   }
 
-  const canonical = document.querySelector<HTMLElement>("[data-np-canonical]")?.dataset["npCanonical"];
+  const canonical =
+    document.querySelector<HTMLElement>("[data-np-canonical]")?.dataset["npCanonical"];
   if (canonical !== undefined && canonical.length > 0) {
     const target = canonical + window.location.hash;
     if (window.location.pathname + window.location.search + window.location.hash !== target) {
@@ -108,7 +109,8 @@ function onFormatChoice(event: Event): void {
   input.value = choice.value;
   const output = group.querySelector("[data-np-format-output]");
   if (output) {
-    output.textContent = choice.closest("label")?.querySelector(".np-check__text")?.textContent ?? "";
+    output.textContent =
+      choice.closest("label")?.querySelector(".np-check__text")?.textContent ?? "";
   }
 }
 
@@ -125,13 +127,16 @@ async function previewCustom(group: HTMLFieldSetElement, format: string): Promis
   previewRequests.set(group, request);
   const url = new URL(endpoint, location.href);
   url.searchParams.set("format", format);
-  let preview = __("暂时无法预览。");
+  let preview = __("Options.PreviewIsCurrentlyUnavailable");
   try {
-    const response = await fetch(url, { signal: request.signal, headers: { Accept: "text/plain" } });
+    const response = await fetch(url, {
+      signal: request.signal,
+      headers: { Accept: "text/plain" },
+    });
     if (response.ok) {
       preview = await response.text();
     } else if (response.status === 400) {
-      preview = __("格式无效。");
+      preview = __("Options.InvalidFormat");
     }
   } catch {
     // 网络错误沿用上面的提示；被后续操作取消的请求无需更新界面。

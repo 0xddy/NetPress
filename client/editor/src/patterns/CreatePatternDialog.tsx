@@ -25,7 +25,9 @@ export interface CreatePatternDialogProps {
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error && error.message !== "" ? error.message : __("创建失败，稍后再试");
+  return error instanceof Error && error.message !== ""
+    ? error.message
+    : __("CreatePatternDialog.CouldNotCreatePleaseTryAgainLater");
 }
 
 /** 「添加样板」对话框。 */
@@ -130,13 +132,17 @@ export function CreatePatternDialog({
         blocks: spanBlocks(codec, opened.current, from, to),
         categories: [...new Set([...selected, ...categoryValues(query)])],
       });
-      if (!synced || created.id === null) announce(sprintf(__("已创建样板「{0}」"), title));
+      if (!synced || created.id === null)
+        announce(sprintf(__("CreatePatternDialog.PatternCreated"), title));
       else if (
         view.state.doc.eq(opened.current) &&
         replaceWithPatternRef(codec, from, to, created.id)(view.state, view.dispatch)
       )
-        announce(sprintf(__("已创建同步样板「{0}」"), title));
-      else announce(sprintf(__("已创建同步样板「{0}」，原来的区块没有换掉"), title));
+        announce(sprintf(__("CreatePatternDialog.SyncedPatternCreated"), title));
+      else
+        announce(
+          sprintf(__("CreatePatternDialog.SyncedPatternCreatedTheOriginalBlocksWereKept"), title),
+        );
       close();
     } catch (failure) {
       setSaving(false);
@@ -145,7 +151,12 @@ export function CreatePatternDialog({
   };
 
   return (
-    <Modal title={__("添加样板")} size="small" class="npe-pdlg" onClose={close}>
+    <Modal
+      title={__("CreatePatternDialog.AddPattern")}
+      size="small"
+      class="npe-pdlg"
+      onClose={close}
+    >
       <form
         ref={form}
         class="npe-pdlg__form"
@@ -155,15 +166,15 @@ export function CreatePatternDialog({
         }}
       >
         <TextControl
-          label={__("显示名称")}
-          placeholder={__("我的样板")}
+          label={__("CreatePatternDialog.DisplayName")}
+          placeholder={__("PatternsPanel.MyPatterns")}
           value={name}
           onChange={setName}
           readOnly={saving}
         />
         <div class="npe-pdlg__categories">
           <label class="npe-sb-label" for={`${id}-category`}>
-            {__("分类")}
+            {__("CreatePatternDialog.Category")}
           </label>
           <div class="npe-pdlg__tokens" onClick={() => categoryInput.current?.focus()}>
             {selected.map((value) => {
@@ -176,7 +187,7 @@ export function CreatePatternDialog({
                     size="small"
                     icon="close-small"
                     iconSize={20}
-                    label={sprintf(__("移除 {0}"), label)}
+                    label={sprintf(__("Taxonomies.Remove"), label)}
                     showTooltip={false}
                     disabled={saving}
                     onClick={() => setSelected(selected.filter((item) => item !== value))}
@@ -233,7 +244,7 @@ export function CreatePatternDialog({
               class="npe-pdlg__suggestions"
               id={`${id}-suggestions`}
               role="listbox"
-              aria-label={__("分类")}
+              aria-label={__("CreatePatternDialog.Category")}
             >
               {suggestions.map((category, index) => (
                 <li key={category.name} role="presentation">
@@ -255,24 +266,24 @@ export function CreatePatternDialog({
             </ul>
           )}
           <p class="npe-sb-help" id={`${id}-category-help`}>
-            {__("用逗号或回车分隔。")}
+            {__("Taxonomies.SeparateWithCommasOrTheEnterKey")}
           </p>
         </div>
         <ToggleControl
-          label={__("已同步")}
-          help={__("在多个位置同步此图案。")}
+          label={__("PatternsPanel.Synced")}
+          help={__("CreatePatternDialog.SyncThisPatternAcrossMultipleLocations")}
           checked={synced}
           onChange={setSynced}
           disabled={saving}
         />
         {error !== null && (
           <p class="npe-pdlg__error" role="alert">
-            {sprintf(__("创建失败：{0}"), error)}
+            {sprintf(__("CreatePatternDialog.CreationFailed"), error)}
           </p>
         )}
         <div class="npe-pdlg__actions">
           <Button variant="tertiary" onClick={close}>
-            {__("取消")}
+            {__("Common.Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -280,7 +291,7 @@ export function CreatePatternDialog({
             disabled={saving || name.trim() === ""}
             busy={saving}
           >
-            {__("添加")}
+            {__("Common.Add")}
           </Button>
         </div>
       </form>

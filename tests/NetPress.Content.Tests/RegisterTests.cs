@@ -82,7 +82,7 @@ public sealed partial class RegisterTests
         factory.Fixture.Clock.Advance(TimeSpan.FromMinutes(10));
         var done = await PostAsync(site, RegisterPath, token, cookie, ("userName", "lin"), ("email", "lin@example.com"));
         Assert.Equal(StatusCodes.Status200OK, done.StatusCode);
-        Assert.Contains(AccountPages.Registered, done.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.Registered].Value, done.Body, StringComparison.Ordinal);
 
         // 账号建好了：显示名取用户名，角色取「新用户默认角色」，还没有能用的密码
         var created = await site.Users.FindByNameAsync("lin", Ct);

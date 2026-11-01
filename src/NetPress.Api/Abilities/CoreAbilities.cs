@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Abilities;
 using NetPress.Blocks;
 using NetPress.Contents;
@@ -26,8 +27,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.site.get",
-            Title = I18n.Mark("获取站点信息"),
-            Description = I18n.Mark("读取站点名称、描述、地址、语言和时区。"),
+            Title = I18n.Mark("CoreAbilities.GetSiteInformation"),
+            Description = I18n.Mark("CoreAbilities.ReadTheSiteNameDescriptionURLLanguageAndTimeZone"),
             ReadOnly = true,
             Idempotent = true,
             InputSchema = Schema("""{"type":"object","additionalProperties":false}"""),
@@ -43,8 +44,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.post.create-draft",
-            Title = I18n.Mark("创建文章草稿"),
-            Description = I18n.Mark("用标题、纯文本正文和可选摘要创建文章草稿，作者为当前用户。"),
+            Title = I18n.Mark("CoreAbilities.CreateAPostDraft"),
+            Description = I18n.Mark("CoreAbilities.CreateAPostDraftWithATitlePlainTextBody"),
             RequiredCapabilities = [Capabilities.Content("post", Capabilities.Create)],
             InputSchema = Schema("""
                 {"type":"object","properties":{
@@ -57,8 +58,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.post.get",
-            Title = I18n.Mark("读取文章"),
-            Description = I18n.Mark("读取有编辑权限的文章，返回正文、作者和当前版本号。"),
+            Title = I18n.Mark("CoreAbilities.ReadAPost"),
+            Description = I18n.Mark("CoreAbilities.ReadAPostYouHavePermissionToEditReturningIts"),
             RequiredCapabilities = [Capabilities.Content("post", Capabilities.Edit)],
             ReadOnly = true,
             Idempotent = true,
@@ -72,8 +73,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.post.update-draft",
-            Title = I18n.Mark("修改文章草稿"),
-            Description = I18n.Mark("凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。"),
+            Title = I18n.Mark("CoreAbilities.UpdateAPostDraft"),
+            Description = I18n.Mark("CoreAbilities.UpdateADraftSTitlePlainTextBodyOrExcerpt"),
             RequiredCapabilities = [Capabilities.Content("post", Capabilities.Edit)],
             InputSchema = Schema("""
                 {"type":"object","properties":{
@@ -89,11 +90,11 @@ internal static class CoreAbilities
 
     private static async ValueTask<JsonElement> CreateDraftAsync(AbilityExecutionContext context)
     {
-        var translator = context.Services.GetRequiredService<ITranslator>();
+        var translator = context.Services.GetRequiredService<IStringLocalizer>();
         var authorizer = context.Services.GetRequiredService<IContentAuthorizer>();
         if (!await authorizer.CanCreateAsync(context.User, "post", context.CancellationToken))
         {
-            throw new AbilityException("forbidden", translator["没有创建文章的权限"]);
+            throw new AbilityException("forbidden", translator["CoreAbilities.YouDoNotHavePermissionToCreatePosts"]);
         }
 
         var draft = new ContentDraft("post")
@@ -108,11 +109,11 @@ internal static class CoreAbilities
 
     private static async ValueTask<JsonElement> UpdateDraftAsync(AbilityExecutionContext context)
     {
-        var translator = context.Services.GetRequiredService<ITranslator>();
+        var translator = context.Services.GetRequiredService<IStringLocalizer>();
         var content = await ReadEditableAsync(context);
         if (content.Status != ContentStatus.Draft)
         {
-            throw new AbilityException("invalid_input", translator["此操作只修改草稿"]);
+            throw new AbilityException("invalid_input", translator["CoreAbilities.ThisOperationCanOnlyModifyDrafts"]);
         }
 
         var draft = content.ToDraft() with
@@ -127,18 +128,18 @@ internal static class CoreAbilities
 
     private static async ValueTask<Content> ReadEditableAsync(AbilityExecutionContext context)
     {
-        var translator = context.Services.GetRequiredService<ITranslator>();
+        var translator = context.Services.GetRequiredService<IStringLocalizer>();
         // JSON Schema 的 integer 也接受 1.0、1e0 这类整数表示。
         var id = decimal.ToInt64(context.Input.GetProperty("id").GetDecimal());
         var content = await context.Services.GetRequiredService<IContentStore>().GetAsync(id, context.CancellationToken);
         if (content is null || content.Type != "post")
         {
-            throw new AbilityException("not_found", translator["文章不存在"]);
+            throw new AbilityException("not_found", translator["CoreAbilities.PostNotFound"]);
         }
 
         if (!await context.Services.GetRequiredService<IContentAuthorizer>().CanAsync(context.User, ContentOperation.Edit, content, context.CancellationToken))
         {
-            throw new AbilityException("forbidden", translator["没有编辑这篇文章的权限"]);
+            throw new AbilityException("forbidden", translator["CoreAbilities.YouDoNotHavePermissionToEditThisPost"]);
         }
 
         return content;

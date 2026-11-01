@@ -10,8 +10,8 @@
   </Topbar>
   <ConnectionBar>
     <div class="np-conn" role="status" hidden data-np-conn>
-      <span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span data-np-conn-text>@T["连接已断开，正在重连…"]</span>
-      <button type="button" class="np-btn np-btn--link" data-np-conn-retry>@T["立即重试"]</button>
+      <span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span data-np-conn-text>@T["AdminLayout.TheConnectionWasLostReconnecting"].Value</span>
+      <button type="button" class="np-btn np-btn--link" data-np-conn-retry>@T["AdminLayout.RetryNow"].Value</button>
     </div>
   </ConnectionBar>
   <Sidebar>
@@ -27,7 +27,7 @@
   </ChildContent>
   <Footer>
     <footer class="np-footer">
-      <span class="np-footer__thanks">@T["感谢使用 NetPress 进行创作。"]</span>
+      <span class="np-footer__thanks">@T["AdminLayout.ThankYouForCreatingWithNetPress"].Value</span>
       <span>@Version</span>
     </footer>
   </Footer>
@@ -42,8 +42,8 @@
     private int _pendingComments;
 
     private string Version => NetPress.Kernel.NetPressVersion.Current.IsPrerelease
-        ? T["{0} 预览版 版本", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()]
-        : T["{0} 版本", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()];
+        ? T["AdminLayout.PrereleaseVersion", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()].Value
+        : T["AdminLayout.Version", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()].Value;
 
     protected override async Task OnInitializedAsync()
     {
@@ -81,7 +81,7 @@
             }
             else
             {
-                result.Add(new NpMenuSection(section.Group?.Label is { } groupLabel ? T[groupLabel] : null, items));
+                result.Add(new NpMenuSection(section.Group?.Label is { } groupLabel ? T[groupLabel].Value : null, items));
             }
 
             previousGroup = section.Group?.Id;
@@ -91,7 +91,7 @@
     }
 
     private NpMenuItem ToItem(AdminMenuEntry entry, bool isCurrent, IReadOnlyList<NpMenuItem>? children = null) =>
-        new(entry.Id, T[entry.Label], entry.Url ?? "#", entry.Icon, entry.Badge, entry.BadgeTone == AdminBadgeTone.Alert, children is { Count: > 0 } ? children : null, isCurrent);
+        new(entry.Id, entry.Label, entry.Url ?? "#", entry.Icon, entry.Badge, entry.BadgeTone == AdminBadgeTone.Alert, children is { Count: > 0 } ? children : null, isCurrent);
 
     private static AdminMenuEntry? BestMatch(IReadOnlyList<AdminMenuSection> sections, string current)
     {

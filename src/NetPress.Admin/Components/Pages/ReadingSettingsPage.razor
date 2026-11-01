@@ -9,10 +9,10 @@
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>@T["阅读设置"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["ReadingSettingsPage.ReadingSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["阅读设置"]" />
+  <NpPageHeader Title="@T["ReadingSettingsPage.ReadingSettings"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -24,10 +24,10 @@
   var input = _input;
   var isPage = input.FrontPage == FrontPageMode.Page;
 }
-<NpPageHeader Title="@T["阅读设置"]" />
+<NpPageHeader Title="@T["ReadingSettingsPage.ReadingSettings"].Value" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.ReadingSettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.ReadingSettings" />
 }
 
 <form method="post" @formname="reading" @onsubmit="SubmitAsync" class="pg-options pg-reading">
@@ -38,65 +38,65 @@
   }
 
   <NpSettings>
-    <NpSettingsRow Label="@T["您的主页显示"]">
+    <NpSettingsRow Label="@T["ReadingSettingsPage.YourHomepageDisplays"].Value">
       <fieldset class="np-fieldset" data-np-reading-home>
-        <legend class="np-sr">@T["您的主页显示"]</legend>
+        <legend class="np-sr">@T["ReadingSettingsPage.YourHomepageDisplays"].Value</legend>
         <div class="np-choice-list">
           <label class="np-check">
             <input type="radio" name="frontPage" value="posts" checked="@(!isPage)" />
-            <span class="np-check__text">@T["您的最新文章"]</span>
+            <span class="np-check__text">@T["ReadingSettingsPage.YourLatestPosts"].Value</span>
           </label>
           <label class="np-check">
             <input type="radio" name="frontPage" value="page" checked="@isPage" />
-            <span>@((MarkupString)T["一个<a href=\"{0}\">静态页面</a>（在下方选择）", WebUtility.HtmlEncode(AdminPaths.ContentList(SiteOptionsService.PageType))])</span>
+            <span>@((MarkupString)T["ReadingSettingsPage.AAHrefStaticPageASelectBelow", WebUtility.HtmlEncode(AdminPaths.ContentList(SiteOptionsService.PageType))].Value)</span>
           </label>
         </div>
         <div class="pg-options__sub">
           <div class="pg-options__line">
-            <label for="np-front-page">@T["主页："]</label>
+            <label for="np-front-page">@T["ReadingSettingsPage.Homepage"].Value</label>
             <NpSelect Id="np-front-page" Name="frontPageId" Value="@SiteOptionsService.Selected(input.FrontPageId)" Options="_pages" Error="@Error("frontPageId")" />
           </div>
           <div class="pg-options__line">
-            <label for="np-posts-page">@T["文章页："]</label>
+            <label for="np-posts-page">@T["ReadingSettingsPage.PostsPage"].Value</label>
             <NpSelect Id="np-posts-page" Name="postsPageId" Value="@SiteOptionsService.Selected(input.PostsPageId)" Options="_pages" Error="@Error("postsPageId")" />
           </div>
         </div>
       </fieldset>
     </NpSettingsRow>
-    <NpSettingsRow For="np-posts-per-page" Label="@T["归档页面中显示的最近文章数量"]">
+    <NpSettingsRow For="np-posts-per-page" Label="@T["ReadingSettingsPage.NumberOfRecentPostsShownOnArchivePages"].Value">
       <input class="np-input pg-reading__number" type="number" id="np-posts-per-page" name="postsPerPage" value="@SiteOptionsService.Str(input.PostsPerPage)" min="1" max="200" step="1" />
       @Issue("postsPerPage")
     </NpSettingsRow>
-    <NpSettingsRow For="np-feed-items" Label="@T["Feed 中显示的最近项目数量"]">
+    <NpSettingsRow For="np-feed-items" Label="@T["ReadingSettingsPage.SyndicationFeedsShowTheMostRecent"].Value">
       <input class="np-input pg-reading__number" type="number" id="np-feed-items" name="feedItems" value="@SiteOptionsService.Str(input.FeedItems)" min="1" max="100" step="1" />
       @Issue("feedItems")
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["对于 Feed 中的每篇文章，包含"]">
+    <NpSettingsRow Label="@T["ReadingSettingsPage.ForEachPostInAFeedInclude"].Value">
       <fieldset class="np-fieldset">
-        <legend class="np-sr">@T["对于 Feed 中的每篇文章，包含"]</legend>
+        <legend class="np-sr">@T["ReadingSettingsPage.ForEachPostInAFeedInclude"].Value</legend>
         <div class="np-choice-list">
           <label class="np-check">
             <input type="radio" name="feedContent" value="full" checked="@input.FeedFullText" />
-            <span class="np-check__text">@T["全文"]</span>
+            <span class="np-check__text">@T["ReadingSettingsPage.FullText"].Value</span>
           </label>
           <label class="np-check">
             <input type="radio" name="feedContent" value="excerpt" checked="@(!input.FeedFullText)" />
-            <span class="np-check__text">@T["摘要"]</span>
+            <span class="np-check__text">@T["PostSummary.Excerpt"].Value</span>
           </label>
         </div>
-        <p class="pg-reading__help">@((MarkupString)T["您的主题决定浏览器如何显示内容。<a href=\"{0}\">了解关于 Feeds 的信息</a>。", "https://developer.wordpress.org/advanced-administration/wordpress/feeds/"])</p>
+        <p class="pg-reading__help">@((MarkupString)T["ReadingSettingsPage.YourThemeDeterminesHowContentIsDisplayedInBrowsersA", "https://developer.wordpress.org/advanced-administration/wordpress/feeds/"].Value)</p>
       </fieldset>
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["对搜索引擎的可见性"]">
+    <NpSettingsRow Label="@T["ReadingSettingsPage.SearchEngineVisibility"].Value">
       <label class="np-check">
         <input type="checkbox" name="discourageSearch" checked="@(!input.SearchEngineVisible)" aria-describedby="np-visibility-help" />
-        <span>@T["建议搜索引擎不索引本站点"]</span>
+        <span>@T["ReadingSettingsPage.DiscourageSearchEnginesFromIndexingThisSite"].Value</span>
       </label>
-      <p class="pg-reading__help" id="np-visibility-help">@T["搜索引擎将本着自觉自愿的原则对待 NetPress 提出的请求。并不是所有搜索引擎都会遵守这类请求。"]</p>
+      <p class="pg-reading__help" id="np-visibility-help">@T["ReadingSettingsPage.ItIsUpToSearchEnginesToHonorThisRequest"].Value</p>
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
+  <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
 </form>
 
 @code {

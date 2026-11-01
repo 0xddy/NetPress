@@ -16,10 +16,10 @@ import "./link-search.css";
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   get post() {
-    return __("文章");
+    return __("Linkoptions.Posts");
   },
   get page() {
-    return __("页面");
+    return __("Linkoptions.Pages");
   },
 };
 
@@ -81,14 +81,14 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     }
     if (props.onApply) props.onApply(value, newTab);
     else setLink(value, newTab)(view.state, view.dispatch);
-    props.announce?.(__("已加链接"));
+    props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
 
   const drop = () => {
     if (props.onRemove) props.onRemove();
     else removeLink(view.state, view.dispatch);
-    props.announce?.(__("已取消链接"));
+    props.announce?.(__("WpLinkPopover.LinkRemoved"));
     close();
   };
 
@@ -97,7 +97,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       anchor={props.anchor}
       placement="bottom-start"
       onClose={close}
-      label={props.label ?? __("链接")}
+      label={props.label ?? __("Common.Link")}
       role="dialog"
       class="npe-wlink npe-wlink-search"
       focusOnMount={false}
@@ -110,8 +110,8 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 ref={input}
                 class="npe-wlink__input"
                 type="text"
-                placeholder={__("搜索或输入网址")}
-                aria-label={__("网址")}
+                placeholder={__("WpLinkPopover.SearchOrTypeURL")}
+                aria-label={__("Linkoptions.URL")}
                 aria-invalid={bad ? "true" : undefined}
                 role="combobox"
                 aria-autocomplete="list"
@@ -142,7 +142,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               <Button
                 class="npe-wlink__submit"
                 icon="keyboard-return"
-                label={__("应用")}
+                label={__("Linktoolbar.Apply")}
                 size="compact"
                 disabled={href.trim() === ""}
                 onClick={() => apply()}
@@ -150,7 +150,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
             </div>
             {bad && (
               <p class="npe-wlink__error" role="alert">
-                {__("这不是一个能用的网址")}
+                {__("WpLinkPopover.ThisIsNotAValidURL")}
               </p>
             )}
             {hits.length > 0 && (
@@ -159,7 +159,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 id={listId}
                 class="npe-wlink-search__list"
                 role="listbox"
-                aria-label={__("站内内容")}
+                aria-label={__("WpLinkPopover.SiteContent")}
               >
                 {hits.map((hit, index) => (
                   <button
@@ -194,7 +194,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 onChange={(event) => setNewTab(event.currentTarget.checked)}
               />
               <span class="npe-wlink__track" aria-hidden="true"></span>
-              <span class="npe-wlink__toggle-text">{__("在新标签页中打开")}</span>
+              <span class="npe-wlink__toggle-text">{__("WpLinkPopover.OpenInNewTab")}</span>
             </label>
           </>
         ) : (
@@ -213,11 +213,16 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
             </a>
             <Button
               icon="pencil"
-              label={__("编辑")}
+              label={__("Common.Edit")}
               size="compact"
               onClick={() => setEditing(true)}
             />
-            <Button icon="link-off" label={__("取消链接")} size="compact" onClick={drop} />
+            <Button
+              icon="link-off"
+              label={__("WpLinkPopover.Unlink")}
+              size="compact"
+              onClick={drop}
+            />
           </div>
         )}
       </div>

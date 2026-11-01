@@ -23,10 +23,10 @@ const TAGS: Record<string, Tag> = {
     start: "<strong>",
     end: "</strong>",
     get label() {
-      return __("粗体");
+      return __("Main.Bold");
     },
     get closeLabel() {
-      return __("关闭粗体标签");
+      return __("Quicktags.CloseBoldTag");
     },
   },
   em: {
@@ -34,10 +34,10 @@ const TAGS: Record<string, Tag> = {
     start: "<em>",
     end: "</em>",
     get label() {
-      return __("斜体");
+      return __("Main.Italic");
     },
     get closeLabel() {
-      return __("关闭斜体标签");
+      return __("Quicktags.CloseItalicTag");
     },
   },
   link: {
@@ -45,10 +45,10 @@ const TAGS: Record<string, Tag> = {
     start: "",
     end: "</a>",
     get label() {
-      return __("插入链接");
+      return __("Main.InsertLink");
     },
     get closeLabel() {
-      return __("关闭链接标签");
+      return __("Quicktags.CloseLinkTag");
     },
   },
   del: {
@@ -56,10 +56,10 @@ const TAGS: Record<string, Tag> = {
     start: "<del>",
     end: "</del>",
     get label() {
-      return __("删除的文字（删除线）");
+      return __("Quicktags.DeletedTextStrikethrough");
     },
     get closeLabel() {
-      return __("关闭删除线标签");
+      return __("Quicktags.CloseStrikethroughTag");
     },
   },
   ins: {
@@ -67,10 +67,10 @@ const TAGS: Record<string, Tag> = {
     start: "<ins>",
     end: "</ins>",
     get label() {
-      return __("插入的文字");
+      return __("Quicktags.InsertedText");
     },
     get closeLabel() {
-      return __("关闭插入的文字标签");
+      return __("Quicktags.CloseInsertedTextTag");
     },
   },
   code: {
@@ -78,10 +78,10 @@ const TAGS: Record<string, Tag> = {
     start: "<code>",
     end: "</code>",
     get label() {
-      return __("代码");
+      return __("Decorations.Code");
     },
     get closeLabel() {
-      return __("关闭代码标签");
+      return __("Quicktags.CloseCodeTag");
     },
   },
 };
@@ -112,9 +112,9 @@ export function ensure(container: HTMLElement): void {
     container.append(button);
   }
 
-  const close = make("button", "np-qt__button", __("关闭标签"));
+  const close = make("button", "np-qt__button", __("Main.CloseTags"));
   close.type = "button";
-  close.setAttribute("aria-label", name(__("关闭标签"), __("关闭所有打开的标签")));
+  close.setAttribute("aria-label", name(__("Main.CloseTags"), __("Main.CloseAllOpenTags")));
   close.addEventListener("click", () => {
     closeAll(area, container);
   });
@@ -137,7 +137,7 @@ export function closeAll(area: HTMLTextAreaElement, container: HTMLElement): voi
 
 /** 读屏名：按钮上看得见的字 + WordPress 的说明（看得见的字要在读屏名里，axe label-content-name-mismatch）。 */
 function name(text: string, label: string): string {
-  return text === label ? text : sprintf(__("{0}（{1}）"), text, label);
+  return text === label ? text : sprintf(__("Supports.Label"), text, label);
 }
 
 function press(area: HTMLTextAreaElement, button: HTMLButtonElement, id: string): void {
@@ -150,7 +150,7 @@ function press(area: HTMLTextAreaElement, button: HTMLButtonElement, id: string)
   open.set(area, stack);
   const isOpen = stack.includes(id);
   if (id === "link" && !isOpen) {
-    const url = window.prompt(__("输入目标 URL"), "http://");
+    const url = window.prompt(__("Linkoptions.EnterTheDestinationURL"), "http://");
     if (url === null || url.length === 0) {
       return;
     }
@@ -162,7 +162,14 @@ function press(area: HTMLTextAreaElement, button: HTMLButtonElement, id: string)
   insert(area, button, id, tag.start, tag, stack);
 }
 
-function insert(area: HTMLTextAreaElement, button: HTMLButtonElement, id: string, start: string, tag: Tag, stack: string[]): void {
+function insert(
+  area: HTMLTextAreaElement,
+  button: HTMLButtonElement,
+  id: string,
+  start: string,
+  tag: Tag,
+  stack: string[],
+): void {
   const value = area.value;
   const from = area.selectionStart;
   let to = area.selectionEnd;

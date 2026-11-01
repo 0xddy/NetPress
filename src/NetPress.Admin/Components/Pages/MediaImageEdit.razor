@@ -12,10 +12,10 @@
 @using System.Globalization
 @inject MediaImageEditService Edit
 @inject NavigationManager Navigation
-<PageTitle>@T["编辑图片"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["MediaImageEdit.EditImage"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["编辑图片"]" />
+  <NpPageHeader Title="@T["MediaImageEdit.EditImage"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -32,31 +32,31 @@
   var previewHeight = Math.Max(1, (int)Math.Round(m.Height * sizer, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
   var detailUrl = AdminPaths.Media + "?media=" + Id.ToString(CultureInfo.InvariantCulture);
 }
-<NpPageHeader Title="@T["编辑图片"]" BackUrl="@detailUrl" BackLabel="@T["媒体库"]" />
+<NpPageHeader Title="@T["MediaImageEdit.EditImage"].Value" BackUrl="@detailUrl" BackLabel="@T["Mediapicker.MediaLibrary"].Value" />
 
 <div class="pg-imgedit" data-np-image-edit="@Id" data-np-imgedit-src="@m.Url" data-np-imgedit-width="@width" data-np-imgedit-height="@height" data-np-imgedit-max="@MediaImageEditService.PreviewMax">
   @* 工具条（.imgedit-menu + .imgedit-submit）：整条只有脚本时才有用 *@
   <div class="pg-imgedit__panel pg-imgedit__panel--tools np-hide-if-no-js">
     <div class="pg-imgedit__menu">
-      <NpButton Size="NpSize.Sm" Disabled aria-expanded="false" aria-controls="np-imgedit-crop" data-np-imgedit-crop="">@T["裁剪"]</NpButton>
-      <NpButton Size="NpSize.Sm" aria-expanded="false" aria-controls="np-imgedit-scale" data-np-imgedit-scale="">@T["缩放"]</NpButton>
+      <NpButton Size="NpSize.Sm" Disabled aria-expanded="false" aria-controls="np-imgedit-crop" data-np-imgedit-crop="">@T["MediaImageEdit.Crop"].Value</NpButton>
+      <NpButton Size="NpSize.Sm" aria-expanded="false" aria-controls="np-imgedit-scale" data-np-imgedit-scale="">@T["MediaImageEdit.Scale"].Value</NpButton>
       <div class="pg-imgedit__rotate">
-        <NpButton Size="NpSize.Sm" aria-expanded="false" aria-controls="np-imgedit-rotate-menu" data-np-imgedit-rotate-menu="">@T["图像旋转"]</NpButton>
+        <NpButton Size="NpSize.Sm" aria-expanded="false" aria-controls="np-imgedit-rotate-menu" data-np-imgedit-rotate-menu="">@T["MediaImageEdit.ImageRotation"].Value</NpButton>
         <div class="pg-imgedit__popup" id="np-imgedit-rotate-menu" hidden>
-          <NpButton Size="NpSize.Sm" data-np-imgedit-rotate="90">@T["向左旋转 90°"]</NpButton>
-          <NpButton Size="NpSize.Sm" data-np-imgedit-rotate="-90">@T["向右旋转 90°"]</NpButton>
-          <NpButton Size="NpSize.Sm" data-np-imgedit-rotate="180">@T["旋转 180°"]</NpButton>
+          <NpButton Size="NpSize.Sm" data-np-imgedit-rotate="90">@T["MediaImageEdit.RotateLeft"].Value</NpButton>
+          <NpButton Size="NpSize.Sm" data-np-imgedit-rotate="-90">@T["MediaImageEdit.RotateRight"].Value</NpButton>
+          <NpButton Size="NpSize.Sm" data-np-imgedit-rotate="180">@T["MediaImageEdit.Rotate"].Value</NpButton>
           <hr />
-          <NpButton Size="NpSize.Sm" data-np-imgedit-flip="vertical">@T["垂直翻转"]</NpButton>
-          <NpButton Size="NpSize.Sm" data-np-imgedit-flip="horizontal">@T["水平翻转"]</NpButton>
+          <NpButton Size="NpSize.Sm" data-np-imgedit-flip="vertical">@T["MediaImageEdit.FlipVertically"].Value</NpButton>
+          <NpButton Size="NpSize.Sm" data-np-imgedit-flip="horizontal">@T["MediaImageEdit.FlipHorizontal"].Value</NpButton>
         </div>
       </div>
     </div>
     <div class="pg-imgedit__menu">
-      <NpButton Size="NpSize.Sm" Disabled data-np-imgedit-undo="">@T["撤销"]</NpButton>
-      <NpButton Size="NpSize.Sm" Disabled data-np-imgedit-redo="">@T["重做"]</NpButton>
-      <NpButton Size="NpSize.Sm" Href="@detailUrl">@T["取消编辑"]</NpButton>
-      <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary" Disabled data-np-imgedit-save="">@T["保存编辑"]</NpButton>
+      <NpButton Size="NpSize.Sm" Disabled data-np-imgedit-undo="">@T["Header.Undo"].Value</NpButton>
+      <NpButton Size="NpSize.Sm" Disabled data-np-imgedit-redo="">@T["Header.Redo"].Value</NpButton>
+      <NpButton Size="NpSize.Sm" Href="@detailUrl">@T["MediaImageEdit.CancelEditing"].Value</NpButton>
+      <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary" Disabled data-np-imgedit-save="">@T["MediaImageEdit.SaveEdit"].Value</NpButton>
     </div>
   </div>
 
@@ -70,8 +70,8 @@
           <noscript><img class="pg-imgedit__image" src="@m.Url" width="@previewWidth" height="@previewHeight" alt="@m.Item.Alt" /></noscript>
         </div>
       </div>
-      <p class="pg-imgedit__hint np-hide-if-no-js">@T["要裁切此图片，点击并拖动来确认您的选择。"]</p>
-      <p class="pg-imgedit__noscript np-hide-if-js">@T["裁剪、缩放与旋转在浏览器里预览，需要 JavaScript；只有「还原图片」不需要。"]</p>
+      <p class="pg-imgedit__hint np-hide-if-no-js">@T["MediaImageEdit.ToCropThisImageClickAndDragToMakeYour"].Value</p>
+      <p class="pg-imgedit__noscript np-hide-if-js">@T["MediaImageEdit.CropScaleAndRotateArePreviewedInTheBrowserAnd"].Value</p>
     </div>
 
     @* 设置面板（.imgedit-settings）：固定 240 宽 *@
@@ -80,19 +80,19 @@
       <div class="pg-imgedit__group" data-np-imgedit-group="scale">
         <div class="pg-imgedit__controls" id="np-imgedit-scale" tabindex="-1">
           <div class="pg-imgedit__group-top">
-            <h2 class="pg-imgedit__title">@T["拉伸图片"]</h2>
-            <p>@T["原始尺寸"] <span class="pg-imgedit__dims" data-np-imgedit-original="">@width × @height</span></p>
+            <h2 class="pg-imgedit__title">@T["MediaImageEdit.ScaleImage"].Value</h2>
+            <p>@T["MediaImageEdit.OriginalSize"].Value <span class="pg-imgedit__dims" data-np-imgedit-original="">@width × @height</span></p>
             <fieldset>
-              <legend>@T["新尺寸："]</legend>
+              <legend>@T["MediaImageEdit.NewSize"].Value</legend>
               <div class="pg-imgedit__nowrap">
-                <label class="np-sr" for="np-imgedit-scale-width">@T["宽度"]</label>
+                <label class="np-sr" for="np-imgedit-scale-width">@T["Common.Width"].Value</label>
                 <input class="np-input pg-imgedit__num" type="number" step="1" min="1" max="@width" id="np-imgedit-scale-width" value="@width" aria-describedby="np-imgedit-scale-warn" data-np-imgedit-scale-width="" />
                 <span class="pg-imgedit__sep" aria-hidden="true">×</span>
-                <label class="np-sr" for="np-imgedit-scale-height">@T["高度"]</label>
+                <label class="np-sr" for="np-imgedit-scale-height">@T["MediaImageEdit.Height"].Value</label>
                 <input class="np-input pg-imgedit__num" type="number" step="1" min="1" max="@height" id="np-imgedit-scale-height" value="@height" aria-describedby="np-imgedit-scale-warn" data-np-imgedit-scale-height="" />
               </div>
-              <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary" class="pg-imgedit__scale-btn" data-np-imgedit-scale-apply="">@T["缩放"]</NpButton>
-              <span class="pg-imgedit__warn" id="np-imgedit-scale-warn" data-np-imgedit-scale-warn=""><NpIcon Name="warning" Size="16" />@T["图片无法缩放至大于原始尺寸。"]</span>
+              <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary" class="pg-imgedit__scale-btn" data-np-imgedit-scale-apply="">@T["MediaImageEdit.Scale"].Value</NpButton>
+              <span class="pg-imgedit__warn" id="np-imgedit-scale-warn" data-np-imgedit-scale-warn=""><NpIcon Name="warning" Size="16" />@T["MediaImageEdit.AnImageCannotBeScaledLargerThanItsOriginalSize"].Value</span>
             </fieldset>
           </div>
         </div>
@@ -102,12 +102,12 @@
          保存成功后行为层就地把它显出来（所以整块一直在标记里，只是 hidden） *@
       <div class="pg-imgedit__group" hidden="@(!m.CanRestore)" data-np-imgedit-restore-group="">
         <details class="pg-imgedit__restore" data-np-slide>
-          <summary>@T["恢复原始图片"]</summary>
+          <summary>@T["MediaImageEdit.RestoreOriginalImage"].Value</summary>
           <div class="pg-imgedit__restore-body">
-            <p>@T["放弃所有变更，并恢复到原始图片。 先前编辑过的图片副本不会被删除。"]</p>
+            <p>@T["MediaImageEdit.DiscardAllChangesAndRestoreTheOriginalImagePreviouslyEdited"].Value</p>
             <form method="post" @formname="restore" @onsubmit="RestoreAsync" data-np-imgedit-restore="">
               <AntiforgeryToken />
-              <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["还原图片"]</NpButton>
+              <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["MediaImageEdit.RestoreImage"].Value</NpButton>
             </form>
           </div>
         </details>
@@ -117,41 +117,41 @@
       <div class="pg-imgedit__group" data-np-imgedit-group="crop">
         <div class="pg-imgedit__controls" id="np-imgedit-crop" tabindex="-1">
           <div class="pg-imgedit__group-top">
-            <h2 class="pg-imgedit__title">@T["裁剪图像"]</h2>
+            <h2 class="pg-imgedit__title">@T["MediaImageEdit.CropImage"].Value</h2>
           </div>
           <fieldset>
-            <legend>@T["长宽比："]</legend>
+            <legend>@T["MediaImageEdit.AspectRatio"].Value</legend>
             <div class="pg-imgedit__nowrap">
-              <label class="np-sr" for="np-imgedit-ratio-width">@T["裁切比例宽"]</label>
+              <label class="np-sr" for="np-imgedit-ratio-width">@T["MediaImageEdit.CropAspectRatioWidth"].Value</label>
               <input class="np-input pg-imgedit__num" type="number" step="1" min="1" id="np-imgedit-ratio-width" data-np-imgedit-ratio-width="" />
               <span class="pg-imgedit__sep" aria-hidden="true">:</span>
-              <label class="np-sr" for="np-imgedit-ratio-height">@T["裁切比例高"]</label>
+              <label class="np-sr" for="np-imgedit-ratio-height">@T["MediaImageEdit.CropAspectRatioHeight"].Value</label>
               <input class="np-input pg-imgedit__num" type="number" step="1" min="1" id="np-imgedit-ratio-height" data-np-imgedit-ratio-height="" />
             </div>
           </fieldset>
           <fieldset>
-            <legend>@T["选区："]</legend>
+            <legend>@T["MediaImageEdit.Selection"].Value</legend>
             <div class="pg-imgedit__nowrap">
-              <label class="np-sr" for="np-imgedit-sel-width">@T["选区宽度"]</label>
+              <label class="np-sr" for="np-imgedit-sel-width">@T["MediaImageEdit.SelectionWidth"].Value</label>
               <input class="np-input pg-imgedit__num" type="number" step="1" min="0" id="np-imgedit-sel-width" data-np-imgedit-sel-width="" />
               <span class="pg-imgedit__sep" aria-hidden="true">×</span>
-              <label class="np-sr" for="np-imgedit-sel-height">@T["选区高度"]</label>
+              <label class="np-sr" for="np-imgedit-sel-height">@T["MediaImageEdit.SelectionHeight"].Value</label>
               <input class="np-input pg-imgedit__num" type="number" step="1" min="0" id="np-imgedit-sel-height" data-np-imgedit-sel-height="" />
             </div>
           </fieldset>
           <fieldset>
-            <legend>@T["起始坐标："]</legend>
+            <legend>@T["MediaImageEdit.StartCoordinates"].Value</legend>
             <div class="pg-imgedit__nowrap">
-              <label class="np-sr" for="np-imgedit-start-x">@T["水平起始位置"]</label>
+              <label class="np-sr" for="np-imgedit-start-x">@T["MediaImageEdit.HorizontalStartPosition"].Value</label>
               <input class="np-input pg-imgedit__num" type="number" step="1" min="0" id="np-imgedit-start-x" value="0" data-np-imgedit-start-x="" />
               <span class="pg-imgedit__sep" aria-hidden="true">×</span>
-              <label class="np-sr" for="np-imgedit-start-y">@T["垂直起始位置"]</label>
+              <label class="np-sr" for="np-imgedit-start-y">@T["MediaImageEdit.VerticalStartPosition"].Value</label>
               <input class="np-input pg-imgedit__num" type="number" step="1" min="0" id="np-imgedit-start-y" value="0" data-np-imgedit-start-y="" />
             </div>
           </fieldset>
           <div class="pg-imgedit__apply">
-            <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary" Disabled data-np-imgedit-crop-apply="">@T["应用裁剪"]</NpButton>
-            <NpButton Size="NpSize.Sm" Disabled data-np-imgedit-crop-clear="">@T["清除裁剪"]</NpButton>
+            <NpButton Size="NpSize.Sm" Variant="NpVariant.Primary" Disabled data-np-imgedit-crop-apply="">@T["MediaImageEdit.ApplyCrop"].Value</NpButton>
+            <NpButton Size="NpSize.Sm" Disabled data-np-imgedit-crop-clear="">@T["MediaImageEdit.ClearCrop"].Value</NpButton>
           </div>
         </div>
       </div>
@@ -207,7 +207,7 @@
         }
         else
         {
-            AdminFlash.Success(HttpContext.Response, T["图片还原成功。"]);
+            AdminFlash.Success(HttpContext.Response, T["Imageedit.TheImageWasRestoredSuccessfully"].Value);
         }
 
         Navigation.NavigateTo(AdminPaths.MediaEditImage(Id));

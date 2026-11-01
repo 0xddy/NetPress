@@ -34,7 +34,7 @@ export function Bar(props: BarProps) {
     props.announce?.(said);
   };
   return (
-    <div class="npe-bar" role="toolbar" aria-label={__("编辑器")}>
+    <div class="npe-bar" role="toolbar" aria-label={__("MoreMenu.Editor")}>
       <button
         ref={insertButton}
         type="button"
@@ -45,28 +45,28 @@ export function Bar(props: BarProps) {
         onClick={() => insertButton.current && props.onInsert(insertButton.current)}
       >
         <Icon name="plus" />
-        {__("插入")}
+        {__("Bar.Insert")}
       </button>
       <span class="npe-bar__sep" />
       <button
         type="button"
         class="np-icon-btn"
-        aria-label={__("撤销")}
-        title={__("撤销")}
+        aria-label={__("Header.Undo")}
+        title={__("Header.Undo")}
         disabled={undoDepth(state) === 0}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => run(undo, __("已撤销"))}
+        onClick={() => run(undo, __("Header.Undone"))}
       >
         <Icon name="undo" size={18} />
       </button>
       <button
         type="button"
         class="np-icon-btn"
-        aria-label={__("重做")}
-        title={__("重做")}
+        aria-label={__("Header.Redo")}
+        title={__("Header.Redo")}
         disabled={redoDepth(state) === 0}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => run(redo, __("已重做"))}
+        onClick={() => run(redo, __("Header.Redone"))}
       >
         <Icon name="redo" size={18} />
       </button>
@@ -74,8 +74,8 @@ export function Bar(props: BarProps) {
       <button
         type="button"
         class="np-icon-btn"
-        aria-label={__("列表视图")}
-        title={__("列表视图")}
+        aria-label={__("CommandPalette.ListView")}
+        title={__("CommandPalette.ListView")}
         aria-pressed={props.listViewOpen}
         onMouseDown={(event) => event.preventDefault()}
         onClick={props.onToggleListView}
@@ -84,7 +84,7 @@ export function Bar(props: BarProps) {
       </button>
       <span class="npe-bar__stats np-text-sm np-muted">
         {sprintf(
-          __("{0} 字 · {1} 个区块"),
+          __("Bar.WordsBlocks"),
           words.toLocaleString(currentLocale()),
           state.doc.childCount,
         )}
@@ -94,8 +94,8 @@ export function Bar(props: BarProps) {
         <button
           type="button"
           class="np-icon-btn"
-          aria-label={__("检查器")}
-          title={__("检查器")}
+          aria-label={__("Bar.Inspector")}
+          title={__("Bar.Inspector")}
           aria-pressed={props.inspectorOpen === true}
           onMouseDown={(event) => event.preventDefault()}
           onClick={props.onToggleInspector}

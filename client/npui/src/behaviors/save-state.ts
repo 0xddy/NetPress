@@ -33,7 +33,7 @@ export function init(): void {
 
 function setClean(button: HTMLButtonElement): void {
   button.disabled = true;
-  button.textContent = button.dataset["npSavedText"] ?? __("已保存");
+  button.textContent = button.dataset["npSavedText"] ?? __("SavedState.Saved");
 }
 
 function setDirty(button: HTMLButtonElement): void {

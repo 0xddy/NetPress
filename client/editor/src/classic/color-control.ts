@@ -18,8 +18,8 @@ function button(className: string, label: string): HTMLButtonElement {
 /** 主按钮重复最近选中的颜色；弹层的色样来自当前主题。 */
 export class ColorControl {
   readonly element = document.createElement("div");
-  private readonly apply = button("npc-btn npc-color-apply", __("文字色"));
-  private readonly toggle = button("npc-btn npc-color-toggle", __("调色板"));
+  private readonly apply = button("npc-btn npc-color-apply", __("Colorcontrol.TextColor"));
+  private readonly toggle = button("npc-btn npc-color-toggle", __("Colorcontrol.Palette"));
   private readonly menu = document.createElement("div");
   private readonly style = document.createElement("style");
   private readonly events = new AbortController();
@@ -32,7 +32,7 @@ export class ColorControl {
     this.menu.className = "npc-color-menu";
     this.menu.hidden = true;
     this.menu.setAttribute("role", "menu");
-    this.menu.setAttribute("aria-label", __("调色板"));
+    this.menu.setAttribute("aria-label", __("Colorcontrol.Palette"));
     this.toggle.setAttribute("aria-haspopup", "menu");
     this.toggle.setAttribute("aria-expanded", "false");
     this.toggle.setAttribute("aria-controls", this.menu.id);
@@ -43,11 +43,19 @@ export class ColorControl {
     this.apply.addEventListener("click", () => this.onColor(this.selected), listeners);
     this.toggle.addEventListener("click", () => this.setOpen(this.menu.hidden), listeners);
     this.element.addEventListener("keydown", (event) => this.onKeyDown(event), listeners);
-    document.addEventListener("click", (event) => {
-      if (!this.menu.hidden && event.target instanceof Node && !this.element.contains(event.target)) {
-        this.setOpen(false);
-      }
-    }, listeners);
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (
+          !this.menu.hidden &&
+          event.target instanceof Node &&
+          !this.element.contains(event.target)
+        ) {
+          this.setOpen(false);
+        }
+      },
+      listeners,
+    );
     void loadPalette("/api/v1").then(({ colors }) => {
       if (!this.events.signal.aborted) this.fill(colors);
     });
@@ -60,19 +68,25 @@ export class ColorControl {
   }
 
   private fill(colors: readonly ThemePreset[]): void {
-    const palette = colors.filter(({ slug, value }) => /^[a-z0-9-]+$/.test(slug) && CSS.supports("color", value));
+    const palette = colors.filter(
+      ({ slug, value }) => /^[a-z0-9-]+$/.test(slug) && CSS.supports("color", value),
+    );
     // 按宿主 CSP 传 nonce。色值通过 CSSOM 设置，调色板文本不会被当作 CSS 规则解析。
-    this.style.nonce = document.querySelector<HTMLElement>("script[nonce], style[nonce]")?.nonce ?? "";
+    this.style.nonce =
+      document.querySelector<HTMLElement>("script[nonce], style[nonce]")?.nonce ?? "";
     document.head.append(this.style);
     const sheet = this.style.sheet;
     for (const { slug, value, name } of palette) {
       if (sheet) {
-        const index = sheet.insertRule(`.npc-content .has-${CSS.escape(slug)}-color {}`, sheet.cssRules.length);
+        const index = sheet.insertRule(
+          `.npc-content .has-${CSS.escape(slug)}-color {}`,
+          sheet.cssRules.length,
+        );
         (sheet.cssRules[index] as CSSStyleRule).style.color = value;
       }
       this.addOption(slug, name, value);
     }
-    this.addOption(null, __("清除"), "");
+    this.addOption(null, __("RefControl.Clear"), "");
     this.select((palette.find((color) => color.slug === "text") ?? palette[0])?.slug ?? null, "");
     this.apply.disabled = false;
     this.toggle.disabled = false;
@@ -85,12 +99,16 @@ export class ColorControl {
     option.setAttribute("role", "menuitemradio");
     if (slug === null) option.textContent = name;
     else option.style.backgroundColor = value;
-    option.addEventListener("click", () => {
-      this.select(slug, value);
-      this.setOpen(false);
-      this.toggle.focus();
-      this.onColor(slug);
-    }, { signal: this.events.signal });
+    option.addEventListener(
+      "click",
+      () => {
+        this.select(slug, value);
+        this.setOpen(false);
+        this.toggle.focus();
+        this.onColor(slug);
+      },
+      { signal: this.events.signal },
+    );
     this.menu.append(option);
   }
 

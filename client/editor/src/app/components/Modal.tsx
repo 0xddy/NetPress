@@ -94,7 +94,7 @@ export function Modal({
         {showHeader && (
           <div class="npe-c-modal__header">
             <h1 class="npe-c-modal__title">{title}</h1>
-            <Button icon="close" label={__("关闭")} onClick={close} />
+            <Button icon="close" label={__("Common.Close")} onClick={close} />
           </div>
         )}
         <div class="npe-c-modal__content">{children}</div>

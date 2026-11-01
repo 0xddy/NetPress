@@ -37,8 +37,12 @@ export function init(): void {
 
 /** 没选文件就灰掉提交按钮。 */
 function syncUpload(form: HTMLFormElement): void {
-  const empty = [...form.querySelectorAll<HTMLInputElement>("input[type='file']")].every((input) => input.value.length === 0);
-  for (const button of form.querySelectorAll<HTMLButtonElement>("button[type='submit'], input[type='submit']")) {
+  const empty = [...form.querySelectorAll<HTMLInputElement>("input[type='file']")].every(
+    (input) => input.value.length === 0,
+  );
+  for (const button of form.querySelectorAll<HTMLButtonElement>(
+    "button[type='submit'], input[type='submit']",
+  )) {
     button.disabled = empty;
   }
 }
@@ -51,7 +55,14 @@ function onChange(event: Event): void {
 }
 
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
     return;
   }
 
@@ -76,9 +87,16 @@ function onClick(event: MouseEvent): void {
   }
 }
 
-function setButton(button: HTMLElement, state: "installing" | "installed" | "failed", text: string, label: string): void {
+function setButton(
+  button: HTMLElement,
+  state: "installing" | "installed" | "failed",
+  text: string,
+  label: string,
+): void {
   button.classList.remove("is-updating", "is-installed", "is-failed");
-  button.classList.add(state === "installing" ? "is-updating" : state === "installed" ? "is-installed" : "is-failed");
+  button.classList.add(
+    state === "installing" ? "is-updating" : state === "installed" ? "is-installed" : "is-failed",
+  );
   const slot = button.querySelector<HTMLElement>("[data-np-button-text]") ?? button;
   slot.textContent = text;
   button.setAttribute("aria-label", label);
@@ -97,17 +115,35 @@ async function install(button: HTMLElement): Promise<void> {
   const card = button.closest<HTMLElement>("[data-np-card]");
   card?.querySelector("[data-np-card-error]")?.remove();
   card?.classList.remove("is-failed");
-  setButton(button, "installing", __("正在安装…"), sprintf(__("正在安装「{0}」…"), name));
-  speak(__("正在安装…请稍等。"));
-  const body = await enqueue(() => post({
-    action: `install:${id}`,
-    source: button.dataset["npSource"] ?? "",
-    version: "",
-    audit: "1",
-  }, button.dataset["npForm"] ?? "np-plugin-actions"));
+  setButton(
+    button,
+    "installing",
+    __("Plugininstall.Installing"),
+    sprintf(__("Plugins.InstallingNamed"), name),
+  );
+  speak(__("Plugininstall.InstallingPleaseWait"));
+  const body = await enqueue(() =>
+    post(
+      {
+        action: `install:${id}`,
+        source: button.dataset["npSource"] ?? "",
+        version: "",
+        audit: "1",
+      },
+      button.dataset["npForm"] ?? "np-plugin-actions",
+    ),
+  );
   if (!body.success) {
-    const message = sprintf(__("安装失败：{0}"), body.error ?? __("该请求无法完成。"));
-    setButton(button, "failed", __("安装失败"), sprintf(__("「{0}」安装失败"), name));
+    const message = sprintf(
+      __("Errors.InstallFailedWithReason"),
+      body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+    );
+    setButton(
+      button,
+      "failed",
+      __("Plugininstall.InstallationFailed"),
+      sprintf(__("Plugininstall.InstallationFailedFor"), name),
+    );
     card?.classList.add("is-failed");
     card?.append(errorNotice(message, body.canForce === true ? button.getAttribute("href") : null));
     speak(message, "assertive");
@@ -117,10 +153,10 @@ async function install(button: HTMLElement): Promise<void> {
   setButton(
     button,
     "installed",
-    __("已安装！"),
-    sprintf(__("「{0}」安装完成！"), body.pluginName ?? name),
+    __("Plugininstall.Installed"),
+    sprintf(__("Plugininstall.InstalledSuccessfully"), body.pluginName ?? name),
   );
-  speak(__("安装成功完成。"));
+  speak(__("Plugininstall.TheInstallationCompletedSuccessfully"));
   // WordPress 装完 1 秒后查依赖、把按钮换成「启用」；NetPress 启用时自己检查依赖，这里直接换
   window.setTimeout(() => {
     const activate = card?.querySelector<HTMLElement>("[data-np-plugin-activate]");
@@ -150,7 +186,7 @@ function errorNotice(message: string, optionsUrl: string | null): HTMLElement {
   const body = make("div", "np-banner__body");
   const text = make("p", "np-banner__text", message);
   if (optionsUrl !== null) {
-    const link = make("a", undefined, __("安装选项"));
+    const link = make("a", undefined, __("Plugininstall.InstallationOptions"));
     link.href = optionsUrl;
     text.append(" ", link);
   }
@@ -159,8 +195,9 @@ function errorNotice(message: string, optionsUrl: string | null): HTMLElement {
   const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
   close.type = "button";
   close.setAttribute("data-np-dismiss-button", "");
-  close.setAttribute("aria-label", __("忽略此通知。"));
-  close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+  close.setAttribute("aria-label", __("Account.DismissThisNotice"));
+  close.innerHTML =
+    '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
   notice.append(body, close);
   return notice;
 }

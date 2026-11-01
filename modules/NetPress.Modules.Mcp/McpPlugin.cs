@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.AspNetCore;
@@ -9,7 +10,6 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NetPress.Abilities;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Modules.Mcp;
@@ -67,8 +67,8 @@ public sealed class McpPlugin : Plugin
 
     private static async ValueTask<CallToolResult> CallToolAsync(RequestContext<CallToolRequestParams> context, CancellationToken cancellationToken)
     {
-        var translator = context.Services!.GetRequiredService<ITranslator>();
-        var request = context.Params ?? throw new McpProtocolException(translator["缺少工具调用参数"], McpErrorCode.InvalidParams);
+        var translator = context.Services!.GetRequiredService<IStringLocalizer>();
+        var request = context.Params ?? throw new McpProtocolException(translator["McpPlugin.MissingToolCallArguments"].Value, McpErrorCode.InvalidParams);
         var abilities = context.Services!.GetRequiredService<IAbilityService>();
         try
         {
@@ -87,7 +87,7 @@ public sealed class McpPlugin : Plugin
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             context.Services!.GetRequiredService<ILogger<McpPlugin>>().LogError(exception, "MCP 工具 {ToolName} 执行失败", request.Name); // i18n: ignore — 开发者诊断。
-            return Error(translator["操作执行失败"]);
+            return Error(translator["McpPlugin.AbilityExecutionFailed"].Value);
         }
     }
 

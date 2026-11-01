@@ -115,7 +115,7 @@ public sealed partial class CommentModerateTests
         // 硬挪过去：WordPress 的原话，上级不变
         var rejected = await SaveEditAsync(site, target, ("parent", sibling.ToString(CultureInfo.InvariantCulture)));
         Assert.Equal(StatusCodes.Status200OK, rejected.StatusCode);
-        Assert.Contains(CommentEditService.TooDeepMessage, rejected.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[CommentEditService.TooDeepMessage].Value, rejected.Body, StringComparison.Ordinal);
         Assert.Equal(top, (await GetAsync(site, target)).ParentId);
 
         // 挪到另一条第一层下面：放得下
@@ -141,8 +141,8 @@ public sealed partial class CommentModerateTests
 
         // 伪造的 parent：WordPress 的原话
         var forged = await SaveEditAsync(site, flatTarget, ("parent", flatOther.ToString(CultureInfo.InvariantCulture)));
-        Assert.Contains(CommentEditService.ThreadingDisabledMessage, forged.Body, StringComparison.Ordinal);
-        Assert.Equal("由于嵌套评论已禁用，因此无法更改评论的上级。", CommentEditService.ThreadingDisabledMessage);
+        Assert.Contains(NetPress.Localization.I18n.Source[CommentEditService.ThreadingDisabledMessage].Value, forged.Body, StringComparison.Ordinal);
+        Assert.Equal("由于嵌套评论已禁用，因此无法更改评论的上级。", NetPress.Localization.I18n.Source[CommentEditService.ThreadingDisabledMessage].Value);
         Assert.Equal(flatTop, (await GetAsync(site, flatTarget)).ParentId);
     }
 
@@ -236,7 +236,7 @@ public sealed partial class CommentModerateTests
         }
 
         var blocked = (await site.GetAsync(AdminPaths.CommentModerate(toApprove, "trash"), site.Editor, Ct)).Body;
-        Assert.Contains(CommentEditService.ContentTrashedMessage, blocked, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[CommentEditService.ContentTrashedMessage].Value, blocked, StringComparison.Ordinal);
         Assert.DoesNotContain("移动至回收站</button>", blocked, StringComparison.Ordinal);
 
         // —— 步骤：审核确认页删除不在回收站的只移到回收站 ——

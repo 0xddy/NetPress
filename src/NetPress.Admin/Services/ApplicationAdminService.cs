@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Services;
@@ -30,7 +30,7 @@ public sealed class ApplicationAdminService(
     ICapabilityRegistry capabilities,
     ICurrentUser user,
     ICapabilityChecker checker,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>应用管理页地址。</summary>
     public const string PagePath = "/admin/applications";
@@ -69,17 +69,17 @@ public sealed class ApplicationAdminService(
                     RedirectUris = form["redirectUris"].ToString().Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
                     Scopes = [.. form["scopes"].OfType<string>().Distinct(StringComparer.Ordinal)],
                 }, cancellationToken);
-                return translator["应用已添加。"];
+                return translator["ApplicationAdmin.ApplicationAdded"].Value;
             case "delete":
                 return await applications.DeleteAsync(form["clientId"].ToString(), cancellationToken)
-                    ? translator["应用已删除。"]
-                    : throw new UserException(translator["应用不存在。"]);
+                    ? translator["ApplicationAdmin.ApplicationDeleted"].Value
+                    : throw new UserException(translator["ApplicationAdmin.ApplicationNotFound"].Value);
             case "revoke":
                 return await applications.RevokeGrantAsync(form["grantId"].ToString(), cancellationToken)
-                    ? translator["授权已撤销。"]
-                    : throw new UserException(translator["授权不存在或不属于当前用户。"]);
+                    ? translator["ApplicationAdmin.AuthorizationRevoked"].Value
+                    : throw new UserException(translator["ApplicationAdmin.TheGrantDoesNotExistOrDoesNotBelongTo"].Value);
             default:
-                throw new UserException(translator["不认识的操作。"]);
+                throw new UserException(translator["AccountAction.UnrecognizedAction"].Value);
         }
     }
 }
@@ -97,7 +97,7 @@ internal sealed class ApplicationAdminEndpoints : IShellEndpointContributor
         IAntiforgery antiforgery,
         ICapabilityChecker checker,
         ApplicationAdminService service,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -113,14 +113,14 @@ internal sealed class ApplicationAdminEndpoints : IShellEndpointContributor
             if (form["action"].ToString() is "create" or "delete"
                 && !await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
             {
-                throw new UnauthorizedAccessException(translator["没有权限管理应用。"]);
+                throw new UnauthorizedAccessException(translator["ApplicationAdmin.YouDoNotHavePermissionToManageApplications"].Value);
             }
 
             AdminFlash.Success(http.Response, await service.ExecuteAsync(form, cancellationToken));
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
         }
         catch (UserException exception)
         {

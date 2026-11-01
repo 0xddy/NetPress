@@ -34,7 +34,7 @@ export function outlineStats(doc: Node): OutlineStats {
 
 /** 阅读时间的文字：「< 1 分钟」「3 分钟」。 */
 export function readingTimeText(minutes: number): string {
-  return minutes < 1 ? __("< 1 分钟") : sprintf(__("{0} 分钟"), minutes);
+  return minutes < 1 ? __("Outline.Minute") : sprintf(__("Time.MinuteCount"), minutes);
 }
 
 /** 大纲里的一项。 */

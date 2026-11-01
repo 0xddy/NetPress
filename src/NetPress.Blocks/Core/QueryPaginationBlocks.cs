@@ -97,7 +97,7 @@ public sealed class QueryPaginationBlock : BlockRenderer
         }
 
         var translator = PostData.Translator(context.Services);
-        return new Html($"<nav{context.Wrapper("np-query-pagination")} aria-label=\"{Html.Escape(translator["分页"])}\">{children.Value}</nav>\n");
+        return new Html($"<nav{context.Wrapper("np-query-pagination")} aria-label=\"{Html.Escape(translator["Querypagination.Pagination"].Value)}\">{children.Value}</nav>\n");
     }
 }
 
@@ -119,7 +119,7 @@ public sealed class QueryPaginationLinkBlock : BlockRenderer
         var text = context.Block.GetString("label");
         if (string.IsNullOrEmpty(text))
         {
-            text = Html.Escape(previous ? translator["上一页"] : translator["下一页"]);
+            text = Html.Escape(previous ? translator["Querypagination.PreviousPage"].Value : translator["Querypagination.NextPage"].Value);
         }
 
         var arrowType = context.Context.GetValueOrDefault(QueryPaginationBlock.ArrowKey) as string;

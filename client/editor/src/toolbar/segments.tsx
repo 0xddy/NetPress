@@ -51,7 +51,7 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
   {
     id: "",
     get label() {
-      return __("无");
+      return __("ColorControl.None");
     },
   },
   { id: "html", label: "HTML" },
@@ -142,7 +142,7 @@ function ImageSegment(props: SegmentProps) {
         width: info.width ?? null,
         height: info.height ?? null,
       },
-      sprintf(__("已换成 {0}"), info.title || info.fileName),
+      sprintf(__("Segments.ChangedTo"), info.title || info.fileName),
     );
   };
   const link = typeof attrs.link === "string" ? attrs.link : "";
@@ -150,17 +150,17 @@ function ImageSegment(props: SegmentProps) {
     <>
       <Sep />
       {media.canPick && !bindings.src && !bindings.media && (
-        <TextButton label={__("更换")} onClick={() => void replace()} />
+        <TextButton label={__("MediaControl.Replace")} onClick={() => void replace()} />
       )}
       <IconButton
-        label={link ? __("链接（已设置）") : __("链接")}
+        label={link ? __("Segments.LinkSet") : __("Common.Link")}
         icon="link"
         pressed={link !== ""}
         haspopup="dialog"
         disabled={!!bindings.link}
         onClick={() =>
           props.openLink({
-            label: __("图片链接"),
+            label: __("Segments.ImageLink"),
             value: link,
             onApply: (href) => patch(props, { link: href }),
             onRemove: () => patch(props, { link: "" }),
@@ -181,22 +181,22 @@ function GallerySegment(props: SegmentProps) {
     if (!chosen || chosen.length === 0) return;
     const ids = chosen.map((info) => info.id).filter((id) => !items.includes(id));
     if (ids.length === 0) return;
-    patch(props, { items: [...items, ...ids] }, sprintf(__("已添加 {0} 张"), ids.length));
+    patch(props, { items: [...items, ...ids] }, sprintf(__("Segments.AddedImages"), ids.length));
   };
   const columnItems: MenuEntry[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
     id: `columns:${n}`,
-    label: sprintf(__("{0} 列"), n),
+    label: sprintf(__("Table.ColumnCount"), n),
     checked: n === columns,
     radio: true,
-    onSelect: () => patch(props, { columns: n }, sprintf(__("{0} 列"), n)),
+    onSelect: () => patch(props, { columns: n }, sprintf(__("Table.ColumnCount"), n)),
   }));
   return (
     <>
       <Sep />
-      {media.canPick && <TextButton label={__("添加")} onClick={() => void add()} />}
+      {media.canPick && <TextButton label={__("Common.Add")} onClick={() => void add()} />}
       <ToolbarMenu
-        label={sprintf(__("列数：{0} 列"), columns)}
-        text={sprintf(__("{0} 列"), columns)}
+        label={sprintf(__("Table.ColumnsAnnouncement"), columns)}
+        text={sprintf(__("Table.ColumnCount"), columns)}
         groups={[{ items: columnItems }]}
         onClose={() => props.store.canvas.view.focus()}
       />
@@ -214,20 +214,20 @@ function VideoSegment(props: SegmentProps) {
     patch(
       props,
       { media: info.id, src: info.url },
-      sprintf(__("已换成 {0}"), info.title || info.fileName),
+      sprintf(__("Segments.ChangedTo"), info.title || info.fileName),
     );
   };
   const poster = async () => {
     const chosen = await media.pick({ mime: "image/" });
     const info = chosen?.[0];
     if (!info) return;
-    patch(props, { poster: info.url }, __("已设封面"));
+    patch(props, { poster: info.url }, __("Segments.PosterImageSet"));
   };
   return (
     <>
       <Sep />
-      <TextButton label={__("更换")} onClick={() => void replace()} />
-      <TextButton label={__("封面")} onClick={() => void poster()} />
+      <TextButton label={__("MediaControl.Replace")} onClick={() => void replace()} />
+      <TextButton label={__("Common.Cover")} onClick={() => void poster()} />
     </>
   );
 }
@@ -239,7 +239,7 @@ function EmbedSegment(props: SegmentProps) {
     <>
       <Sep />
       <TextButton
-        label={__("更换地址")}
+        label={__("Embed.ChangeURL")}
         onClick={() =>
           props.store.canvas.events.dispatchEvent(
             new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: props.target.pos } }),
@@ -260,9 +260,13 @@ function TableSegment(props: SegmentProps) {
       items: [
         {
           id: "header",
-          label: __("第一行是表头"),
+          label: __("Segments.HeaderRow"),
           checked: hasHeader,
-          onSelect: () => run(toggleHeader, hasHeader ? __("已取消表头") : __("已设为表头")),
+          onSelect: () =>
+            run(
+              toggleHeader,
+              hasHeader ? __("Segments.HeaderRowRemoved") : __("Segments.SetAsHeaderRow"),
+            ),
         },
       ],
     },
@@ -270,21 +274,21 @@ function TableSegment(props: SegmentProps) {
       items: [
         {
           id: "row-above",
-          label: __("在上方插入行"),
+          label: __("Segments.InsertRowBefore"),
           disabled: !can(addRow(-1)),
-          onSelect: () => run(addRow(-1), __("已加一行")),
+          onSelect: () => run(addRow(-1), __("Segments.RowAdded")),
         },
         {
           id: "row-below",
-          label: __("在下方插入行"),
+          label: __("Segments.InsertRowBelow"),
           disabled: !can(addRow(1)),
-          onSelect: () => run(addRow(1), __("已加一行")),
+          onSelect: () => run(addRow(1), __("Segments.RowAdded")),
         },
         {
           id: "row-remove",
-          label: __("删除行"),
+          label: __("Segments.DeleteRow"),
           disabled: !inCell || !can(removeRow),
-          onSelect: () => run(removeRow, __("已删一行")),
+          onSelect: () => run(removeRow, __("Segments.RowDeleted")),
         },
       ],
     },
@@ -292,21 +296,21 @@ function TableSegment(props: SegmentProps) {
       items: [
         {
           id: "col-left",
-          label: __("在左侧插入列"),
+          label: __("Segments.InsertColumnBefore"),
           disabled: !can(addColumn(-1)),
-          onSelect: () => run(addColumn(-1), __("已加一列")),
+          onSelect: () => run(addColumn(-1), __("Segments.ColumnAdded")),
         },
         {
           id: "col-right",
-          label: __("在右侧插入列"),
+          label: __("Segments.InsertColumnAfter"),
           disabled: !can(addColumn(1)),
-          onSelect: () => run(addColumn(1), __("已加一列")),
+          onSelect: () => run(addColumn(1), __("Segments.ColumnAdded")),
         },
         {
           id: "col-remove",
-          label: __("删除列"),
+          label: __("Segments.DeleteColumn"),
           disabled: !inCell || !can(removeColumn),
-          onSelect: () => run(removeColumn, __("已删一列")),
+          onSelect: () => run(removeColumn, __("Segments.ColumnDeleted")),
         },
       ],
     },
@@ -315,7 +319,7 @@ function TableSegment(props: SegmentProps) {
     <>
       <Sep />
       <ToolbarMenu
-        label={__("表格")}
+        label={__("Common.Table")}
         icon="table"
         groups={groups}
         onClose={() => props.store.canvas.view.focus()}
@@ -333,14 +337,14 @@ function ColumnsSegment(props: SegmentProps) {
     checked: current?.id === preset.id,
     radio: true,
     onSelect: () =>
-      props.run(applyColumnsPreset(codec, preset), sprintf(__("布局：{0}"), preset.label)),
+      props.run(applyColumnsPreset(codec, preset), sprintf(__("Segments.Layout"), preset.label)),
   }));
-  const shown = current?.label ?? sprintf(__("{0} 栏"), props.target.node.childCount);
+  const shown = current?.label ?? sprintf(__("Columns.ColumnCount"), props.target.node.childCount);
   return (
     <>
       <Sep />
       <ToolbarMenu
-        label={sprintf(__("布局：{0}"), shown)}
+        label={sprintf(__("Segments.Layout"), shown)}
         text={shown}
         groups={[{ items }]}
         onClose={() => view.focus()}
@@ -356,29 +360,33 @@ function ListSegment(props: SegmentProps) {
     <>
       <Sep />
       <IconButton
-        label={__("无序列表")}
+        label={__("Segments.UnorderedList")}
         icon="format-list-bullets"
         pressed={!ordered}
-        onClick={() => props.run(setListOrdered(codec, false), __("已变成无序列表"))}
+        onClick={() =>
+          props.run(setListOrdered(codec, false), __("Segments.ConvertedToAnUnorderedList"))
+        }
       />
       <IconButton
-        label={__("有序列表")}
+        label={__("Segments.OrderedList")}
         icon="format-list-numbered"
         pressed={ordered}
-        onClick={() => props.run(setListOrdered(codec, true), __("已变成有序列表"))}
+        onClick={() =>
+          props.run(setListOrdered(codec, true), __("Segments.TransformedToAnOrderedList"))
+        }
       />
       <Sep />
       <IconButton
-        label={__("减少缩进")}
+        label={__("Main.DecreaseIndent")}
         icon="format-outdent"
         disabled={!props.can(outdentListItem(codec))}
-        onClick={() => props.run(outdentListItem(codec), __("已减少缩进"))}
+        onClick={() => props.run(outdentListItem(codec), __("Segments.IndentDecreased"))}
       />
       <IconButton
-        label={__("缩进")}
+        label={__("Segments.Indent")}
         icon="format-indent"
         disabled={!props.can(indentListItem(codec))}
-        onClick={() => props.run(indentListItem(codec), __("已缩进"))}
+        onClick={() => props.run(indentListItem(codec), __("Segments.Indented"))}
       />
     </>
   );
@@ -392,14 +400,14 @@ function ButtonSegment(props: SegmentProps) {
     <>
       <Sep />
       <IconButton
-        label={url ? __("链接（已设置）") : __("链接")}
+        label={url ? __("Segments.LinkSet") : __("Common.Link")}
         icon="link"
         disabled={!!bindingsOf(props.target.node).url}
         pressed={url !== ""}
         haspopup="dialog"
         onClick={() =>
           props.openLink({
-            label: __("按钮链接"),
+            label: __("Segments.ButtonLink"),
             value: url,
             newTab: attrs.target === "_blank",
             onApply: (href, newTab) =>
@@ -409,9 +417,9 @@ function ButtonSegment(props: SegmentProps) {
         }
       />
       <IconButton
-        label={__("加一个按钮")}
+        label={__("Segments.AddAButton")}
         icon="plus"
-        onClick={() => props.run(addButton(codec), __("已加按钮"))}
+        onClick={() => props.run(addButton(codec), __("Segments.ButtonAdded"))}
       />
     </>
   );
@@ -423,8 +431,8 @@ function ButtonsSegment(props: SegmentProps) {
     <>
       <Sep />
       <TextButton
-        label={__("加一个按钮")}
-        onClick={() => props.run(addButton(codec), __("已加按钮"))}
+        label={__("Segments.AddAButton")}
+        onClick={() => props.run(addButton(codec), __("Segments.ButtonAdded"))}
       />
     </>
   );
@@ -447,17 +455,19 @@ function PatternRefSegment(props: SegmentProps) {
       // 读回来时文档可能变了：按原位置或区块 id 再找一次
       const pos = findPatternRef(view.state.doc, id, ref, hint);
       if (pos === null || !detachPatternRef(codec, pos, tree)(view.state, view.dispatch)) {
-        announce(__("没能脱离同步"));
+        announce(__("Segments.CouldNotDetachFromSync"));
         return;
       }
       view.focus();
       const count = Math.max(1, tree.blocks.length);
-      announce(sprintf(__("已脱离同步，换成了 {0} 个区块"), count));
+      announce(sprintf(__("Segments.DetachedFromSyncAndReplacedWithBlocks"), count));
     } catch (error) {
       announce(
         sprintf(
-          __("没能脱离同步：{0}"),
-          error instanceof Error ? error.message : __("取不到原样板"),
+          __("Segments.CouldNotDetachThePattern"),
+          error instanceof Error
+            ? error.message
+            : __("Segments.CouldNotRetrieveTheOriginalPattern"),
         ),
       );
     } finally {
@@ -467,11 +477,15 @@ function PatternRefSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      <ToolbarButton label={__("编辑原样板")} href={patternEditUrl(ref)} target="_blank">
-        {__("编辑原样板")}
+      <ToolbarButton
+        label={__("Segments.EditOriginalPattern")}
+        href={patternEditUrl(ref)}
+        target="_blank"
+      >
+        {__("Segments.EditOriginalPattern")}
       </ToolbarButton>
       <TextButton
-        label={__("脱离同步")}
+        label={__("Segments.Detach")}
         disabled={busy || !patterns.available}
         onClick={() => void detach()}
       />
@@ -492,15 +506,15 @@ function CodeSegment(props: SegmentProps) {
       patch(
         props,
         { language: item.id },
-        item.id ? sprintf(__("语言：{0}"), item.label) : __("已清除语言"),
+        item.id ? sprintf(__("Segments.Language"), item.label) : __("Segments.LanguageCleared"),
       ),
   }));
-  const shown = known && known.id ? known.label : language || __("语言");
+  const shown = known && known.id ? known.label : language || __("Common.Language");
   return (
     <>
       <Sep />
       <ToolbarMenu
-        label={sprintf(__("语言：{0}"), shown)}
+        label={sprintf(__("Segments.Language"), shown)}
         text={shown}
         groups={[{ items }]}
         onClose={() => props.store.canvas.view.focus()}

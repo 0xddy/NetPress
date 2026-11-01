@@ -66,12 +66,12 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
     <div class="npe-sb-datetime">
       <div class="npe-sb-datetime__group">
         <span class="npe-sb-label" id="npe-sb-datetime-time">
-          {__("时间")}
+          {__("DateTimePicker.Time")}
         </span>
         <div class="npe-sb-datetime__row" aria-labelledby="npe-sb-datetime-time">
           <span class="npe-sb-datetime__time">
             <VisuallyHidden as="label" id="npe-sb-datetime-hours">
-              {__("小时")}
+              {__("DateTimePicker.Hour")}
             </VisuallyHidden>
             <input
               class="npe-sb-input npe-sb-datetime__number"
@@ -86,7 +86,7 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
               :
             </span>
             <VisuallyHidden as="label" id="npe-sb-datetime-minutes">
-              {__("分钟")}
+              {__("DateTimePicker.Minute")}
             </VisuallyHidden>
             <input
               class="npe-sb-input npe-sb-datetime__number"
@@ -103,11 +103,11 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
           {twelveHour && (
             <ToggleGroupControl
               class="npe-sb-datetime__meridiem"
-              label={__("上午或下午")}
+              label={__("DateTimePicker.AMOrPM")}
               value={meridiem}
               options={[
-                { value: "am", label: __("上午") },
-                { value: "pm", label: __("下午") },
+                { value: "am", label: __("DateTimePicker.Am") },
+                { value: "pm", label: __("DateTimePicker.Pm") },
               ]}
               onChange={(next) =>
                 change({ hours: next === "pm" ? (value.hours % 12) + 12 : value.hours % 12 })
@@ -118,11 +118,11 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
       </div>
       <div class="npe-sb-datetime__group">
         <span class="npe-sb-label" id="npe-sb-datetime-date">
-          {__("日期")}
+          {__("DateTimePicker.Date")}
         </span>
         <div class="npe-sb-datetime__row" aria-labelledby="npe-sb-datetime-date">
           <VisuallyHidden as="label" id="npe-sb-datetime-year">
-            {__("年")}
+            {__("DateTimePicker.Year")}
           </VisuallyHidden>
           <input
             class="npe-sb-input npe-sb-datetime__year"
@@ -135,7 +135,7 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
           />
           <SelectControl
             class="npe-sb-datetime__month"
-            label={__("月")}
+            label={__("DateTimePicker.Month")}
             hideLabel
             value={String(value.month)}
             options={months}
@@ -146,7 +146,7 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
             }}
           />
           <VisuallyHidden as="label" id="npe-sb-datetime-day">
-            {__("日")}
+            {__("DateTimePicker.Day")}
           </VisuallyHidden>
           <input
             class="npe-sb-input npe-sb-datetime__day"
@@ -161,13 +161,23 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
       </div>
       <div class="npe-sb-calendar">
         <div class="npe-sb-calendar__head">
-          <Button size="compact" icon="arrow-left" label={__("上个月")} onClick={() => shift(-1)} />
+          <Button
+            size="compact"
+            icon="arrow-left"
+            label={__("DateTimePicker.PreviousMonth")}
+            onClick={() => shift(-1)}
+          />
           <strong class="npe-sb-calendar__month" aria-live="polite">
-            {sprintf(__("{0} {1}"), months[view.month - 1]?.label, view.year)}
+            {sprintf(__("DateTimePicker.DateTime"), months[view.month - 1]?.label, view.year)}
           </strong>
-          <Button size="compact" icon="arrow-right" label={__("下个月")} onClick={() => shift(1)} />
+          <Button
+            size="compact"
+            icon="arrow-right"
+            label={__("DateTimePicker.NextMonth")}
+            onClick={() => shift(1)}
+          />
         </div>
-        <div class="npe-sb-calendar__grid" role="grid" aria-label={__("日期")}>
+        <div class="npe-sb-calendar__grid" role="grid" aria-label={__("DateTimePicker.Date")}>
           <div class="npe-sb-calendar__week" role="row">
             {weekOrder(weekStart).map((day) => (
               <span class="npe-sb-calendar__weekday" role="columnheader" key={day}>
@@ -192,7 +202,12 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
                   aria-pressed={
                     day === value.day && view.year === value.year && view.month === value.month
                   }
-                  aria-label={sprintf(__("{0} 年 {1} 月 {2} 日"), view.year, view.month, day)}
+                  aria-label={sprintf(
+                    __("DateTimePicker.YearMonthDay"),
+                    view.year,
+                    view.month,
+                    day,
+                  )}
                   onClick={() => change({ year: view.year, month: view.month, day })}
                 >
                   {day}

@@ -1,6 +1,6 @@
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.UI;
 using NetPress.Users;
 
@@ -85,7 +85,7 @@ public sealed record RoleListModel
 /// 组装角色与能力页（35 P14）：左栏角色与用户数，右栏按内容类型、分类法、媒体与评论、用户、站点、插件分节的能力矩阵。
 /// 管理员角色的 <c>site:*</c> 与 <c>users:promote</c> 标为不可改（去掉就再也进不来改回去）；停用插件留下的能力单独一节，只显示不可改。请求作用域。
 /// </summary>
-public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, ICapabilityRegistry capabilities, IContentTypeRegistry types, ITranslator translator)
+public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, ICapabilityRegistry capabilities, IContentTypeRegistry types, IStringLocalizer translator, IStringLocalizerFactory localizers)
 {
     /// <summary>管理员角色里不能去掉的能力。</summary>
     public static IReadOnlyList<string> AdministratorLocks { get; } =
@@ -154,27 +154,27 @@ public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, 
             var id = "content:" + type.EffectiveCapabilityType;
             if (!groups.Exists(g => g.Id == id))
             {
-                Add(groups, id, type.Label.Length > 0 ? translator[type.Label] : type.EffectiveCapabilityType, $"content:{type.EffectiveCapabilityType}:*", Items(capabilities.ForContentType(type.Name), role, granted, taken));
+                Add(groups, id, type.Label.Length > 0 ? localizers.Create(type.PluginId, string.Empty)[type.Label].Value : type.EffectiveCapabilityType, $"content:{type.EffectiveCapabilityType}:*", Items(capabilities.ForContentType(type.Name), role, granted, taken));
             }
         }
 
-        Add(groups, "taxonomy", translator["分类与标签"], "terms:*", Items(Named(taken, static n => n.StartsWith("terms:", StringComparison.Ordinal)), role, granted, taken));
-        Add(groups, "content-safety", translator["媒体、评论与内容安全"], null, Items([Capabilities.MediaUpload, Capabilities.CommentsModerate, Capabilities.HtmlUnfiltered], role, granted, taken));
-        Add(groups, "users", translator["用户"], "users:*", Items(Named(taken, static n => n.StartsWith("users:", StringComparison.Ordinal)), role, granted, taken));
-        Add(groups, "site", translator["站点"], "site:*", Items(Named(taken, static n => n.StartsWith("site:", StringComparison.Ordinal)), role, granted, taken));
+        Add(groups, "taxonomy", translator["RoleList.CategoriesAndTags"].Value, "terms:*", Items(Named(taken, static n => n.StartsWith("terms:", StringComparison.Ordinal)), role, granted, taken));
+        Add(groups, "content-safety", translator["RoleList.MediaCommentsAndContentSecurity"].Value, null, Items([Capabilities.MediaUpload, Capabilities.CommentsModerate, Capabilities.HtmlUnfiltered], role, granted, taken));
+        Add(groups, "users", translator["PatternsPanel.User"].Value, "users:*", Items(Named(taken, static n => n.StartsWith("users:", StringComparison.Ordinal)), role, granted, taken));
+        Add(groups, "site", translator["AccountPage.Site"].Value, "site:*", Items(Named(taken, static n => n.StartsWith("site:", StringComparison.Ordinal)), role, granted, taken));
 
         // 剩下的按登记它的插件分节
         foreach (var byPlugin in capabilities.All.Where(d => !taken.Contains(d.Name)).GroupBy(static d => d.PluginId, StringComparer.Ordinal))
         {
             var core = byPlugin.Key.Length == 0 || byPlugin.Key == RegistrySet.CorePluginId;
-            Add(groups, core ? "other" : "plugin:" + byPlugin.Key, core ? translator["其它"] : byPlugin.Key, null, Items([.. byPlugin.Select(static d => d.Name)], role, granted, taken), core ? null : byPlugin.Key);
+            Add(groups, core ? "other" : "plugin:" + byPlugin.Key, core ? translator["RoleList.Other"].Value : byPlugin.Key, null, Items([.. byPlugin.Select(static d => d.Name)], role, granted, taken), core ? null : byPlugin.Key);
         }
 
         // 停用的插件留下的：不再生效，也不会被保存改掉
         string[] stale = [.. role.Capabilities.Where(c => !capabilities.Contains(c)).Order(StringComparer.Ordinal)];
         if (stale.Length > 0)
         {
-            groups.Add(new RoleCapabilityGroup("stale", translator["来源已停用"], null, null, true, [.. stale.Select(static c => new RoleCapabilityItem(c, "", true, true))]));
+            groups.Add(new RoleCapabilityGroup("stale", translator["RoleList.SourceDeactivated"].Value, null, null, true, [.. stale.Select(static c => new RoleCapabilityItem(c, "", true, true))]));
         }
 
         return groups;

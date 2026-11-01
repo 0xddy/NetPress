@@ -231,7 +231,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (fieldsProvider && kind !== "trash") {
         const parsed = await fieldsProvider();
         if (parsed.errors && Object.keys(parsed.errors).length > 0) {
-          const message = Object.values(parsed.errors)[0] ?? __("字段有误");
+          const message = Object.values(parsed.errors)[0] ?? __("Post.InvalidField");
           set({ saving: null, error: message });
           return { ok: false, message };
         }
@@ -288,7 +288,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       return { ok: true, status: record.status };
     } catch (error) {
       const conflict = error instanceof ApiError && (error.status === 409 || error.status === 412);
-      const message = error instanceof Error ? error.message : __("保存失败");
+      const message = error instanceof Error ? error.message : __("Post.SavingFailed");
       set({ saving: null, error: message, conflict });
       return { ok: false, message };
     }

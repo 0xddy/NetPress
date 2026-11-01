@@ -1,89 +1,125 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { __, _n, _nx, _x, currentLocale, setTranslations, sprintf } from "@netpress/editor-sdk";
+import { afterEach, expect, it } from "vitest";
+import {
+  __,
+  _n,
+  _nx,
+  _x,
+  createLocalizer,
+  currentLocale,
+  setTranslations,
+  sprintf,
+  type Translations,
+} from "@netpress/editor-sdk";
 
-describe("浏览器端翻译", () => {
-  afterEach(() => {
-    setTranslations(undefined);
-    document.getElementById("np-i18n")?.remove();
-  });
+afterEach(() => {
+  setTranslations(undefined);
+  document.getElementById("np-i18n")?.remove();
+});
 
-  it("从页面读取与更新译文，按 PO 规则选择复数并恢复中文", () => {
-    expect(__("保存")).toBe("保存");
-    expect(currentLocale()).toBe("zh-CN");
+it("站点随页面表切换语言，按域隔离语义键、语境与多形复数并回退中文", () => {
+  const plugin = createLocalizer("sample");
+  const other = createLocalizer("other");
+  expect(__("Common.Save")).toBe("保存");
+  expect(_x("单个区块", "Sidebar.Block")).toBe("区块");
+  expect(_x("其他", "Sidebar.Block")).toBe("Sidebar.Block");
+  expect(plugin.__("Common.Save")).toBe("Common.Save");
+  expect(currentLocale()).toBe("zh-CN");
+  expect(sprintf(_n("Time.MinuteCount", "Time.MinuteCount", 0), 0)).toBe("0 分钟");
 
-    const script = document.createElement("script");
-    script.type = "application/json";
-    script.id = "np-i18n";
-    script.textContent = JSON.stringify({
-      locale: "en-US",
-      messages: {
-        保存: "Save",
-        "动词\u0004发布": "Publish",
-        "{0} 项": "{0} items",
-        "1 项": "1 item",
-      },
-    });
-    document.head.append(script);
-    setTranslations(null);
-    expect(__("保存")).toBe("保存");
-    setTranslations(undefined);
-
-    expect(currentLocale()).toBe("en-US");
-    expect(__("保存")).toBe("Save");
-    expect(__("取消")).toBe("取消");
-    expect(_x("动词", "发布")).toBe("Publish");
-    expect(_x("名词", "发布")).toBe("发布");
-    expect(_n("1 项", "{0} 项", 1)).toBe("1 item");
-    expect(sprintf(_n("1 项", "{0} 项", 3), 3)).toBe("3 items");
-    expect(sprintf("{0} / {1}", "a")).toBe("a / {1}");
-
-    // 增强导航更新同一个脚本节点后，下一次翻译自动读取新表。
-    script.textContent = JSON.stringify({ locale: "en-GB", messages: { 保存: "Save changes" } });
-    expect(currentLocale()).toBe("en-GB");
-    expect(__("保存")).toBe("Save changes");
-
-    // 中文单复数源相同，英文仍按 PO 的 forms 与 rule 选形。
-    script.textContent = JSON.stringify({
-      locale: "en-US",
-      messages: {},
-      plurals: {
-        "{0} 条评论": { forms: ["{0} comment", "{0} comments"], rule: "n != 1" },
-        "待审\u0004{0} 条评论": {
-          forms: ["{0} pending comment", "{0} pending comments"],
-          rule: "n != 1",
+  const script = document.createElement("script");
+  script.type = "application/json";
+  script.id = "np-i18n";
+  document.head.append(script);
+  const update = (table: Translations): void => {
+    script.textContent = JSON.stringify(table);
+  };
+  update({
+    locale: "en-US",
+    domains: {
+      netpress: {
+        messages: { "Common.Save": "Save", "单个区块\u0004Sidebar.Block": "Block" },
+        plurals: {
+          "Time.MinuteCount": { forms: ["{0} minute", "{0} minutes"], rule: "n != 1" },
         },
       },
-    });
-    expect(sprintf(_n("{0} 条评论", "{0} 条评论", 1), 1)).toBe("1 comment");
-    expect(__("{0} 条评论")).toBe("{0} comment");
-    expect(_x("待审", "{0} 条评论")).toBe("{0} pending comment");
-    expect(sprintf(_n("{0} 条评论", "{0} 条评论", 2), 2)).toBe("2 comments");
-    expect(sprintf(_nx("待审", "{0} 条评论", "{0} 条评论", 1), 1)).toBe("1 pending comment");
-    expect(sprintf(_nx("待审", "{0} 条评论", "{0} 条评论", 2), 2)).toBe("2 pending comments");
-
-    script.textContent = JSON.stringify({
-      locale: "ru-RU",
-      messages: {},
-      plurals: {
-        "{0} 条评论": {
-          forms: ["{0} комментарий", "{0} комментария", "{0} комментариев"],
-          rule: "n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2",
+      sample: {
+        messages: { "Common.Save": "Plugin save", "Context\u0004Action": "Context action" },
+        plurals: {
+          Count: { forms: ["zero", "one", "{0} many"], rule: "n == 0 ? 0 : n == 1 ? 1 : 2" },
+          "Context\u0004Count": { forms: ["{0} item", "{0} items"], rule: "n != 1" },
         },
       },
-    });
-    expect(
-      [1, 2, 5, 11, 21].map((count) => sprintf(_n("{0} 条评论", "{0} 条评论", count), count)),
-    ).toEqual([
-      "1 комментарий",
-      "2 комментария",
-      "5 комментариев",
-      "11 комментариев",
-      "21 комментарий",
-    ]);
-
-    script.textContent = JSON.stringify({ locale: "zh-CN", messages: {} });
-    expect(currentLocale()).toBe("zh-CN");
-    expect(__("保存")).toBe("保存");
-    expect(sprintf(_n("{0} 条评论", "{0} 条评论", 2), 2)).toBe("2 条评论");
+      other: { messages: { Exclusive: "Other only" } },
+    },
   });
+  setTranslations(null);
+  expect(__("Common.Save")).toBe("保存");
+  setTranslations(undefined);
+  expect(currentLocale()).toBe("en-US");
+  expect(__("Common.Save")).toBe("Save");
+  expect(__("Common.Cancel")).toBe("取消");
+  expect(_x("单个区块", "Sidebar.Block")).toBe("Block");
+  expect(sprintf(_n("Time.MinuteCount", "Time.MinuteCount", 2), 2)).toBe("2 minutes");
+  expect(__("Time.MinuteCount")).toBe("{0} minute");
+  expect(plugin.__("Common.Save")).toBe("Plugin save");
+  expect(other.__("Common.Save")).toBe("Common.Save");
+  expect(plugin.__("Exclusive")).toBe("Exclusive");
+  expect(plugin._x("Context", "Action")).toBe("Context action");
+  expect(plugin._x("Missing", "Action")).toBe("Action");
+  expect([0, 1, 2].map((n) => sprintf(plugin._n("Count", "Counts", n), n))).toEqual([
+    "zero",
+    "one",
+    "2 many",
+  ]);
+  expect(plugin._x("Context", "Count")).toBe("{0} item");
+  expect(sprintf(plugin._nx("Context", "Count", "Counts", 2), 2)).toBe("2 items");
+  expect(_nx("Context", "Count", "Counts", 2)).toBe("Counts");
+  expect(sprintf("{0} / {1}", "a")).toBe("a / {1}");
+
+  update({
+    locale: "en-GB",
+    domains: { netpress: { messages: { "Common.Save": "Save changes" } } },
+  });
+  expect(__("Common.Save")).toBe("Save changes");
+  expect(plugin.__("Common.Save")).toBe("Common.Save");
+  update({
+    locale: "ru-RU",
+    domains: {
+      netpress: {
+        messages: {},
+        plurals: {
+          "Time.MinuteCount": {
+            forms: ["{0} минута", "{0} минуты", "{0} минут"],
+            rule: "n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2",
+          },
+        },
+      },
+    },
+  });
+  expect(
+    [0, 1, 2, 5, 11, 21].map((n) => sprintf(_n("Time.MinuteCount", "Time.MinuteCount", n), n)),
+  ).toEqual(["0 минут", "1 минута", "2 минуты", "5 минут", "11 минут", "21 минута"]);
+  update({
+    locale: "en-US",
+    domains: {
+      netpress: {
+        messages: {},
+        plurals: {
+          "Time.MinuteCount": { forms: ["wrong"], rule: "bad()" },
+        },
+      },
+    },
+  });
+  expect(sprintf(_n("Time.MinuteCount", "Time.MinuteCount", 3), 3)).toBe("3 分钟");
+  // 损坏页面和旧版平铺表都不能作为新契约的翻译数据。
+  script.textContent = "{";
+  expect(__("Common.Save")).toBe("保存");
+  script.textContent = JSON.stringify({ locale: "en-US", messages: { "Common.Save": "Old" } });
+  expect(__("Common.Save")).toBe("保存");
+  update({ locale: "zh-CN", domains: {} });
+  expect(currentLocale()).toBe("zh-CN");
+  expect(__("Common.Save")).toBe("保存");
+  expect(plugin.__("Common.Save")).toBe("Common.Save");
+  script.remove();
+  expect(__("Common.Save")).toBe("保存");
 });

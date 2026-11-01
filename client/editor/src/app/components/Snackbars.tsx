@@ -84,7 +84,7 @@ function Snackbar({
           <button
             type="button"
             class="npe-c-snackbar__dismiss"
-            aria-label={`${notice.text} ${__("忽略此通知")}`}
+            aria-label={`${notice.text} ${__("Snackbars.DismissThisNotice")}`}
             onClick={onDismiss}
           >
             {notice.text}
@@ -97,7 +97,9 @@ function Snackbar({
               rel={notice.action.external ? "noopener" : undefined}
             >
               {notice.action.label}
-              {notice.action.external && <span aria-label={__("（在新窗口中打开）")}> ↗</span>}
+              {notice.action.external && (
+                <span aria-label={__("Snackbars.OpensInANewWindow")}> ↗</span>
+              )}
             </a>
           )}
         </div>

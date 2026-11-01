@@ -52,7 +52,14 @@ function position(): void {
 }
 
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
     return;
   }
 
@@ -71,7 +78,10 @@ function onClick(event: MouseEvent): void {
   }
 
   const inside = windowEl()?.contains(event.target as Node) === true;
-  const link = closestFrom<HTMLAnchorElement>(event.target, inside ? "a[href]" : "a[data-np-plugin-modal]");
+  const link = closestFrom<HTMLAnchorElement>(
+    event.target,
+    inside ? "a[href]" : "a[data-np-plugin-modal]",
+  );
   if (link === null || (link.target.length > 0 && link.target !== "_self")) {
     return;
   }
@@ -79,7 +89,11 @@ function onClick(event: MouseEvent): void {
   const url = new URL(link.href, location.href);
   if (inside) {
     // 窗里只接管别的插件详情；其余链接（删除、设置……）照常跟着走
-    if (url.origin !== location.origin || !/^\/admin\/plugins\/(?!add$)[^/]+$/.test(url.pathname) || url.searchParams.has("uninstall")) {
+    if (
+      url.origin !== location.origin ||
+      !/^\/admin\/plugins\/(?!add$)[^/]+$/.test(url.pathname) ||
+      url.searchParams.has("uninstall")
+    ) {
       return;
     }
 
@@ -102,10 +116,10 @@ function open(link: HTMLElement, url: URL): void {
   const win = make("div", "np-scope pg-tb is-loading");
   win.id = WINDOW_ID;
   win.setAttribute("role", "dialog");
-  win.setAttribute("aria-label", __("插件详情"));
+  win.setAttribute("aria-label", __("Pluginmodal.PluginDetails"));
   const close = make("button", "pg-tb__close");
   close.type = "button";
-  close.append(make("span", "np-sr", __("关闭对话框")), icon("close", 32));
+  close.append(make("span", "np-sr", __("Mediapicker.CloseDialog")), icon("close", 32));
   const spinner = make("span", "np-spinner np-spinner--lg pg-tb__spinner");
   spinner.setAttribute("aria-hidden", "true");
   const content = make("div", "pg-tb__content");
@@ -129,7 +143,11 @@ async function load(url: URL): Promise<void> {
   request = controller;
   win.classList.add("is-loading");
   try {
-    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" }, signal: controller.signal });
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+      signal: controller.signal,
+    });
     const doc = new DOMParser().parseFromString(await response.text(), "text/html");
     const part = doc.querySelector("[data-np-modal-content]");
     if (controller.signal.aborted || windowEl() !== win) {
@@ -138,7 +156,7 @@ async function load(url: URL): Promise<void> {
 
     content.replaceChildren();
     if (part === null) {
-      content.append(make("p", "pg-tb__error", __("该请求无法完成。")));
+      content.append(make("p", "pg-tb__error", __("Plugininstall.TheRequestCouldNotBeCompleted")));
     } else {
       const node = document.importNode(part, true) as HTMLElement;
       adopt(node);
@@ -176,7 +194,9 @@ function adopt(root: HTMLElement): void {
     if (element.id.length > 0 && document.getElementById(element.id) !== null) {
       const old = element.id;
       element.id = old + SUFFIX;
-      for (const label of root.querySelectorAll<HTMLLabelElement>(`label[for="${CSS.escape(old)}"]`)) {
+      for (const label of root.querySelectorAll<HTMLLabelElement>(
+        `label[for="${CSS.escape(old)}"]`,
+      )) {
         label.htmlFor = element.id;
       }
     }
@@ -205,8 +225,11 @@ export async function closeModal(): Promise<void> {
 }
 
 function tabbables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])")]
-    .filter((el) => !el.closest("[hidden]") && el.getClientRects().length > 0);
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    ),
+  ].filter((el) => !el.closest("[hidden]") && el.getClientRects().length > 0);
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -215,7 +238,11 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  if (event.key === "Escape" && !event.isComposing && document.querySelector("dialog[open]") === null) {
+  if (
+    event.key === "Escape" &&
+    !event.isComposing &&
+    document.querySelector("dialog[open]") === null
+  ) {
     event.preventDefault();
     event.stopPropagation();
     void closeModal();
@@ -249,14 +276,21 @@ function onKeyDown(event: KeyboardEvent): void {
 function onSubmit(event: SubmitEvent): void {
   const form = event.target;
   const win = windowEl();
-  if (!(form instanceof HTMLFormElement) || win === null || !win.contains(form) || form.method.toLowerCase() !== "get") {
+  if (
+    !(form instanceof HTMLFormElement) ||
+    win === null ||
+    !win.contains(form) ||
+    form.method.toLowerCase() !== "get"
+  ) {
     return;
   }
 
   // 窗里的 GET 表单（换版本）在窗里重新载入
   event.preventDefault();
   const url = new URL(form.getAttribute("action") ?? location.pathname, location.href);
-  url.search = new URLSearchParams([...new FormData(form)].filter((pair): pair is [string, string] => typeof pair[1] === "string")).toString();
+  url.search = new URLSearchParams(
+    [...new FormData(form)].filter((pair): pair is [string, string] => typeof pair[1] === "string"),
+  ).toString();
   void load(url);
 }
 
@@ -292,7 +326,9 @@ export function showTab(tab: HTMLAnchorElement): void {
   if (windowEl()?.contains(tab) !== true) {
     const url = new URL(tab.href, location.href);
     history.replaceState(history.state, "", url.pathname + url.search);
-    for (const input of document.querySelectorAll<HTMLInputElement>("input[name='returnUrl'][data-np-tab-return]")) {
+    for (const input of document.querySelectorAll<HTMLInputElement>(
+      "input[name='returnUrl'][data-np-tab-return]",
+    )) {
       input.value = url.pathname + url.search;
     }
   }

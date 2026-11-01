@@ -13,7 +13,7 @@
 <PageTitle>@_title · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["主题设置"]" />
+  <NpPageHeader Title="@T["ThemeSettingsPage.ThemeSettings"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -26,21 +26,21 @@
 }
 <NpPageHeader Title="@_title">
   <Actions>
-    <a class="np-btn np-btn--sm" href="/" target="_blank" rel="noopener" data-enhance-nav="false">@T["查看站点"]</a>
-    <NpButton Href="@Url(m.Tab, reset: true)" Variant="NpVariant.DangerQuiet" Size="NpSize.Sm">@T["重置为默认"]</NpButton>
+    <a class="np-btn np-btn--sm" href="/" target="_blank" rel="noopener" data-enhance-nav="false">@T["ThemeSettingsPage.VisitSite"].Value</a>
+    <NpButton Href="@Url(m.Tab, reset: true)" Variant="NpVariant.DangerQuiet" Size="NpSize.Sm">@T["ThemeSettingsPage.ResetToDefault"].Value</NpButton>
   </Actions>
 </NpPageHeader>
 <p class="pg-ts__meta">
-  <span>@T["版本 {0}", m.Theme.Version]</span>
+  <span>@T["ThemeSettingsPage.Version", m.Theme.Version].Value</span>
   @if (m.Active)
   {
-    <span>@T["当前主题"]</span>
+    <span>@T["ThemeSettingsPage.CurrentTheme"].Value</span>
   }
   @if (m.Parent is { } parent)
   {
-    <span>@T["父主题 {0}", parent.Name]</span>
+    <span>@T["ThemeSettingsPage.ParentTheme", parent.Name].Value</span>
   }
-  <span><a href="@AdminPaths.Themes">@T["所有主题"]</a></span>
+  <span><a href="@AdminPaths.Themes">@T["ThemeSettingsPage.AllThemes"].Value</a></span>
 </p>
 
 @if (m.Errors.Count > 0)
@@ -48,24 +48,24 @@
   <NpErrorSummary Errors="m.Errors" />
 }
 
-<NpTabs Id="np-theme-tabs" Label="@T["设置分组"]" Value="@m.Tab" class="pg-ts__tabs">
-  <NpTab Value="@ThemeSettingsTabs.Options" Label="@T["选项"]" Href="@Url(ThemeSettingsTabs.Options)">
+<NpTabs Id="np-theme-tabs" Label="@T["ThemeSettingsPage.SettingsGroup"].Value" Value="@m.Tab" class="pg-ts__tabs">
+  <NpTab Value="@ThemeSettingsTabs.Options" Label="@T["MoreMenu.Options"].Value" Href="@Url(ThemeSettingsTabs.Options)">
     <form method="post" @formname="options" @onsubmit="SaveOptionsAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @if (m.Groups.Count == 0)
       {
-        <p class="pg-ts__empty">@T["这个主题没有可设置的选项。"]</p>
+        <p class="pg-ts__empty">@T["ThemeSettingsPage.ThisThemeHasNoOptionsToConfigure"].Value</p>
       }
       else
       {
         @if (m.CustomizedCount > 0)
         {
-          <p class="pg-ts__note">@T["已自定义 {0} 项。", m.CustomizedCount]</p>
+          <p class="pg-ts__note">@T["ThemeSettingsPage.CustomizedItems", m.CustomizedCount].Value</p>
         }
         @for (var i = 0; i < m.Groups.Count; i++)
         {
           var group = m.Groups[i];
-          <h2 class="np-settings__title">@T[group.Label]</h2>
+          <h2 class="np-settings__title">@T[group.Label].Value</h2>
           <div class="pg-ftable">
             @foreach (var field in group.Fields)
             {
@@ -76,11 +76,11 @@
                   <p class="pg-ftable__hint">
                     @if (m.Customized.Contains(field.Name))
                     {
-                      <span>@T["已自定义。"]</span>
+                      <span>@T["ThemeSettingsPage.Customized"].Value</span>
                     }
                     @if (ThemeSettingsService.DefaultHint(m, field.Name) is { } hint)
                     {
-                      <span>@T["默认 {0}", hint]</span>
+                      <span>@T["ThemeSettingsPage.Default", hint].Value</span>
                     }
                   </p>
                 }
@@ -88,74 +88,74 @@
             }
           </div>
         }
-        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["保存更改"]</NpButton></p>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
       }
     </form>
   </NpTab>
 
-  <NpTab Value="@ThemeSettingsTabs.Variation" Label="@T["风格变体"]" Href="@Url(ThemeSettingsTabs.Variation)">
+  <NpTab Value="@ThemeSettingsTabs.Variation" Label="@T["ThemeSettingsPage.StyleVariations"].Value" Href="@Url(ThemeSettingsTabs.Variation)">
     <form method="post" @formname="variation" @onsubmit="SaveVariationAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @if (m.Variations.Count <= 1)
       {
-        <p class="pg-ts__empty">@T["这个主题没有风格变体。"]</p>
+        <p class="pg-ts__empty">@T["ThemeSettingsPage.ThisThemeHasNoStyleVariations"].Value</p>
       }
       else
       {
         <NpSettings>
-          <NpSettingsRow Label="@T["风格变体"]">
-            <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@(m.Stored.Variation ?? "")" aria-label="@T["风格变体"]" />
+          <NpSettingsRow Label="@T["ThemeSettingsPage.StyleVariations"].Value">
+            <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@(m.Stored.Variation ?? "")" aria-label="@T["ThemeSettingsPage.StyleVariations"].Value" />
           </NpSettingsRow>
         </NpSettings>
-        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["保存更改"]</NpButton></p>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
       }
     </form>
   </NpTab>
 
-  <NpTab Value="@ThemeSettingsTabs.Styles" Label="@T["全局样式"]" Href="@Url(ThemeSettingsTabs.Styles)">
+  <NpTab Value="@ThemeSettingsTabs.Styles" Label="@T["ThemeSettingsPage.GlobalStyles"].Value" Href="@Url(ThemeSettingsTabs.Styles)">
     <form method="post" @formname="styles" @onsubmit="SaveStylesAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @foreach (var group in m.Tokens)
       {
-        <h2 class="np-settings__title">@T[group.Label]</h2>
+        <h2 class="np-settings__title">@T[group.Label].Value</h2>
         <NpSettings>
           @foreach (var token in group.Tokens)
           {
-            <NpSettingsRow For="@TokenId(token)" Label="@T[token.Label]" Help="@(T["主题的值 {0}", token.ThemeValue])">
+            <NpSettingsRow For="@TokenId(token)" Label="@T[token.Label].Value" Help="@(T["ThemeSettingsPage.ThemeValue", token.ThemeValue].Value)">
               <input class="@NpClasses.Join("np-input", token.Color ? "pg-ts__color" : "np-mono")" id="@TokenId(token)" name="@token.Name" type="@(token.Color ? "color" : "text")"
                      value="@(token.Color ? token.Value ?? token.ThemeValue : token.Value)" placeholder="@(token.Color ? null : token.ThemeValue)" aria-describedby="@(TokenId(token) + "-help")" />
             </NpSettingsRow>
           }
         </NpSettings>
       }
-      <h2 class="np-settings__title">@T["自定义 CSS"]</h2>
+      <h2 class="np-settings__title">@T["ThemeSettingsPage.CustomCSS"].Value</h2>
       <NpSettings>
-        <NpSettingsRow For="np-theme-css" Label="@T["自定义 CSS"]" Help="@T["加在全局样式之后。不收 < 与 >。"]">
+        <NpSettingsRow For="np-theme-css" Label="@T["ThemeSettingsPage.CustomCSS"].Value" Help="@T["ThemeSettingsPage.AddedAfterTheGlobalStylesTheCharactersAndAreNot"].Value">
           <textarea class="np-textarea np-mono" id="np-theme-css" name="@ThemeSettingsService.CssField" rows="8" aria-describedby="np-theme-css-help">@m.Css</textarea>
         </NpSettingsRow>
       </NpSettings>
-      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["保存更改"]</NpButton></p>
+      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
     </form>
   </NpTab>
 
-  <NpTab Value="@ThemeSettingsTabs.Regions" Label="@T["区域"]" Href="@Url(ThemeSettingsTabs.Regions)">
+  <NpTab Value="@ThemeSettingsTabs.Regions" Label="@T["RegionEditorPage.Area"].Value" Href="@Url(ThemeSettingsTabs.Regions)">
     <form method="post" @formname="region" @onsubmit="SaveRegionAsync" class="pg-ts">
       <AntiforgeryToken />
       @if (m.Regions.Count == 0)
       {
-        <p class="pg-ts__empty">@T["这个主题没有声明区域。"]</p>
+        <p class="pg-ts__empty">@T["RegionsPage.ThisThemeDoesNotDeclareAnyAreas"].Value</p>
       }
       else
       {
-        <p class="pg-ts__note">@T["现在只能清空，或用纯文本填入（空行分段，填入会替换原有内容）。"]</p>
+        <p class="pg-ts__note">@T["ThemeSettingsPage.ForNowYouCanOnlyClearItOrFillIt"].Value</p>
         <NpSettings>
           @foreach (var region in m.Regions)
           {
             var textId = "np-theme-region-" + region.Name;
-            <NpSettingsRow For="@textId" Label="@T[region.Label]">
+            <NpSettingsRow For="@textId" Label="@T[region.Label].Value">
               <span class="pg-ts__region">
                 <code>@region.Name</code>
-                <span>@(region.Count == 0 ? T["没有内容"] : T["{0} 个区块", region.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)])</span>
+                <span>@(region.Count == 0 ? T["ThemeSettingsPage.NoContent"].Value : T["BlockToolbar.Blocks", region.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)].Value)</span>
               </span>
               @if (region.Kinds.Count > 0)
               {
@@ -170,13 +170,13 @@
                   }
                 </ul>
               }
-              <textarea class="np-textarea" id="@textId" name="@(ThemeSettingsService.RegionTextPrefix + region.Name)" rows="4" aria-label="@(T["{0}的纯文本内容", T[region.Label]])"></textarea>
+              <textarea class="np-textarea" id="@textId" name="@(ThemeSettingsService.RegionTextPrefix + region.Name)" rows="4" aria-label="@(T["ThemeSettingsPage.PlainTextContentOf", T[region.Label].Value].Value)"></textarea>
               <span class="pg-ts__region-actions">
-                <NpButton Href="@AdminPaths.RegionEdit(_themeId, region.Name)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false">@T["用区块编辑器编辑"]</NpButton>
-                <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">@T["填入"]</NpButton>
+                <NpButton Href="@AdminPaths.RegionEdit(_themeId, region.Name)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
+                <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">@T["ThemeSettingsPage.Insert"].Value</NpButton>
                 <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.DangerQuiet" Disabled="@(region.Count == 0)"
                           name="@ThemeSettingsService.RegionOpField" value="@("clear:" + region.Name)"
-                          data-np-confirm="@(T["清空「{0}」里的内容？", T[region.Label]])">@T["清空"]</NpButton>
+                          data-np-confirm="@(T["ThemeSettingsPage.ClearTheContentIn", T[region.Label].Value].Value)">@T["RegionsPage.Clear"].Value</NpButton>
               </span>
             </NpSettingsRow>
           }
@@ -191,14 +191,14 @@
   <form method="post" @formname="reset" @onsubmit="ResetAsync">
     <AntiforgeryToken />
     <div class="pg-scrim" data-np-scrim>
-      <NpDialog Id="np-theme-reset" Open Danger Title="@(T["重置「{0}」的设置？", m.Theme.Name])" Sub="@T["回到主题自带的默认"]">
+      <NpDialog Id="np-theme-reset" Open Danger Title="@(T["ThemeSettingsPage.ResetTheSettingsFor", m.Theme.Name].Value)" Sub="@T["ThemeSettingsPage.BackToTheThemeSOwnDefault"].Value">
         <ChildContent>
-          <p>@T["选项、风格变体与全局样式都清空。区域里的内容不动。"]</p>
-          <NpCheckbox Id="np-theme-reset-confirm" Name="confirm" SubmitValue="1" Text="@T["我知道这不可恢复"]" Required />
+          <p>@T["ThemeSettingsPage.OptionsStyleVariationsAndGlobalStylesAreAllClearedContent"].Value</p>
+          <NpCheckbox Id="np-theme-reset-confirm" Name="confirm" SubmitValue="1" Text="@T["PluginDetailPage.IUnderstandThisCannotBeUndone"].Value" Required />
         </ChildContent>
         <Footer>
-          <NpButton Href="@Url(m.Tab)">@T["取消"]</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Danger">@T["重置"]</NpButton>
+          <NpButton Href="@Url(m.Tab)">@T["Common.Cancel"].Value</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">@T["ColorRow.Reset"].Value</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -218,7 +218,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _title = T["主题设置"];
+        _title = T["ThemeSettingsPage.ThemeSettings"].Value;
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
         {
             return;
@@ -240,7 +240,7 @@
             return;
         }
 
-        _title = T["{0} 设置", _model.Theme.Name];
+        _title = T["ThemeSettingsPage.Settings", _model.Theme.Name].Value;
     }
 
     private async Task SaveOptionsAsync()
@@ -264,7 +264,7 @@
             return;
         }
 
-        Done(T["选项已保存。"], ThemeSettingsTabs.Options);
+        Done(T["ThemeSettingsPage.OptionsSaved"].Value, ThemeSettingsTabs.Options);
     }
 
     private async Task SaveVariationAsync()
@@ -281,7 +281,7 @@
             return;
         }
 
-        Done(T["风格变体已保存。"], ThemeSettingsTabs.Variation);
+        Done(T["ThemeSettingsPage.TheStyleVariationHasBeenSaved"].Value, ThemeSettingsTabs.Variation);
     }
 
     private async Task SaveStylesAsync()
@@ -298,7 +298,7 @@
             return;
         }
 
-        Done(T["全局样式已保存。"], ThemeSettingsTabs.Styles);
+        Done(T["ThemeSettingsPage.GlobalStylesSaved"].Value, ThemeSettingsTabs.Styles);
     }
 
     private async Task SaveRegionAsync()
@@ -312,7 +312,7 @@
         var colon = op.IndexOf(':', StringComparison.Ordinal);
         if (colon <= 0)
         {
-            _model = m with { Errors = [T["没看懂要对哪个区域做什么。"]] };
+            _model = m with { Errors = [T["ThemeSettingsPage.CouldNotTellWhichAreaToActOnOrWhat"].Value] };
             return;
         }
 
@@ -329,7 +329,7 @@
             return;
         }
 
-        Done(op.StartsWith("clear:", StringComparison.Ordinal) ? T["区域已清空。"] : T["已填入区域。"], ThemeSettingsTabs.Regions);
+        Done(op.StartsWith("clear:", StringComparison.Ordinal) ? T["ThemeSettingsPage.TheAreaHasBeenCleared"].Value : T["ThemeSettingsPage.FilledIntoTheArea"].Value, ThemeSettingsTabs.Regions);
     }
 
     private async Task ResetAsync()
@@ -341,7 +341,7 @@
 
         if (HttpContext.Request.Form["confirm"].ToString().Length == 0)
         {
-            _model = m with { Errors = [T["要先勾上「我知道这不可恢复」。"]] };
+            _model = m with { Errors = [T["ThemeSettingsPage.YouMustFirstCheckIUnderstandThisCannotBeUndone"].Value] };
             return;
         }
 
@@ -352,7 +352,7 @@
             return;
         }
 
-        Done(T["已重置为默认。"], ThemeSettingsTabs.Options);
+        Done(T["ThemeSettingsPage.ResetToDefaults"].Value, ThemeSettingsTabs.Options);
     }
 
     private void Done(string message, string tab)
@@ -368,7 +368,7 @@
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];
 
     /// <summary>改了没存就离开时的问话（WordPress 定制器与文件编辑器的原话）。</summary>
-    private string LeaveMessage => T["离开这个页面，您所做的更改将丢失。"];
+    private string LeaveMessage => T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value;
 
     /// <summary>保存按钮一开始的状态：带着没存上的值回来时就是「有改动」。</summary>
     private string SaveState => _model is { Errors.Count: > 0 } ? "dirty" : "clean";

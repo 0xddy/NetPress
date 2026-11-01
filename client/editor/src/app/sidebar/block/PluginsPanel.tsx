@@ -39,13 +39,17 @@ export function PluginsPanel({ store, target, announce }: PluginsPanelProps) {
   const toggle = (entry: HookedBlockEntry, present: boolean) => {
     if (!setHookedBlock(store, target, entry.name, present)) return;
     announce(
-      present ? sprintf(__("已添加{0}"), entry.title) : sprintf(__("已移除{0}"), entry.title),
+      present
+        ? sprintf(__("PluginsPanel.Added"), entry.title)
+        : sprintf(__("PluginsPanel.Removed"), entry.title),
     );
     setTick(tick + 1);
   };
   return (
-    <PanelBody title={__("插件")} class="npe-plugins-panel">
-      <p class="npe-sb-help npe-plugins-panel__help">{__("管理插件自动添加的区块的包含。")}</p>
+    <PanelBody title={__("PluginsPanel.Plugins")} class="npe-plugins-panel">
+      <p class="npe-sb-help npe-plugins-panel__help">
+        {__("PluginsPanel.ManageTheInclusionOfBlocksAutomaticallyAddedByPlugins")}
+      </p>
       {groupByPlugin(entries).map((group) => (
         <div class="npe-plugins-panel__group" key={group.pluginId}>
           <h3 class="npe-plugins-panel__title">{group.pluginId}</h3>

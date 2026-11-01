@@ -1,5 +1,5 @@
 {% layout 'base' %}
-{% if request.is_search %}<h1>{{ '搜索：{0}' | t | replace: '{0}', request.search }}</h1>{% endif %}
+{% if request.is_search %}<h1>{{ "Search.QueryLabel" | t | replace: '{0}', request.search }}</h1>{% endif %}
 {% if request.term %}<h1>{{ request.term.name }}</h1>{% if request.term.description %}<p class="term-description">{{ request.term.description }}</p>{% endif %}{% endif %}
 {% if request.author %}<h1>{{ request.author.display_name }}</h1>{% if request.author.bio %}<p class="author-bio">{{ request.author.bio }}</p>{% endif %}{% endif %}{% if request.date %}<h1>{{ request.date.label }}</h1>{% endif %}
 {% for item in contents %}
@@ -9,6 +9,6 @@
     {% if item.excerpt != '' %}<p>{{ item.excerpt }}</p>{% endif %}
   </article>
 {% else %}
-  <p class="empty">{{ '还没有内容。' | t }}</p>
+  <p class="empty">{{ "Common.NoContentYet" | t }}</p>
 {% endfor %}
 {% paginate %}

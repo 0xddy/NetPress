@@ -21,42 +21,42 @@ export const COLUMNS_PRESETS: readonly ColumnsPreset[] = [
   {
     id: "50-50",
     get label() {
-      return __("两栏均分");
+      return __("Columns.TwoEqualColumns");
     },
     widths: ["50%", "50%"],
   },
   {
     id: "33-67",
     get label() {
-      return __("两栏 33 / 67");
+      return __("Columns.OneThirdTwoThirds");
     },
     widths: ["33.33%", "66.67%"],
   },
   {
     id: "67-33",
     get label() {
-      return __("两栏 67 / 33");
+      return __("Columns.TwoThirdsOneThird");
     },
     widths: ["66.67%", "33.33%"],
   },
   {
     id: "33-33-33",
     get label() {
-      return __("三栏均分");
+      return __("Columns.ThreeEqualColumns");
     },
     widths: ["33.33%", "33.33%", "33.33%"],
   },
   {
     id: "25-50-25",
     get label() {
-      return __("三栏 25 / 50 / 25");
+      return __("Columns.ThreeColumns");
     },
     widths: ["25%", "50%", "25%"],
   },
   {
     id: "25-25-25-25",
     get label() {
-      return __("四栏均分");
+      return __("Columns.FourEqualColumns");
     },
     widths: ["25%", "25%", "25%", "25%"],
   },

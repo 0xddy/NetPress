@@ -205,8 +205,8 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
     <table class="npe-revs__table is-split-view">
       <thead>
         <tr class="npe-revs__sub-title">
-          <th>{__("已删除")}</th>
-          <th>{__("已添加")}</th>
+          <th>{__("RevisionsApp.Deleted")}</th>
+          <th>{__("RevisionsApp.Added")}</th>
         </tr>
       </thead>
       <tbody>
@@ -216,7 +216,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
               <td>&nbsp;</td>
             ) : row.kind === "context" ? (
               <td class="npe-revs__context">
-                <span class="np-sr">{__("未更改：")}</span>
+                <span class="np-sr">{__("RevisionsApp.Unchanged")}</span>
                 <Segments segments={row.left} />
               </td>
             ) : (
@@ -224,7 +224,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
                 <span class="npe-revs__sign" aria-hidden="true">
                   <Icon name="minus" size={14} />
                 </span>
-                <span class="np-sr">{__("已删除：")}</span>
+                <span class="np-sr">{__("Revisions.DeletedLabel")}</span>
                 <Segments segments={row.left} />
               </td>
             )}
@@ -232,7 +232,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
               <td>&nbsp;</td>
             ) : row.kind === "context" ? (
               <td class="npe-revs__context">
-                <span class="np-sr">{__("未更改：")}</span>
+                <span class="np-sr">{__("RevisionsApp.Unchanged")}</span>
                 <Segments segments={row.right} />
               </td>
             ) : (
@@ -240,7 +240,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
                 <span class="npe-revs__sign" aria-hidden="true">
                   <Icon name="plus" size={14} />
                 </span>
-                <span class="np-sr">{__("已添加：")}</span>
+                <span class="np-sr">{__("Revisions.AddedLabel")}</span>
                 <Segments segments={row.right} />
               </td>
             )}
@@ -261,10 +261,10 @@ function AuthorCard({
 }) {
   // 用占位符保留作者节点，让译文可以调整语序。
   const byline = position.autosave
-    ? __("{0} 的自动保存")
+    ? __("RevisionsApp.AutosaveBy")
     : position.current
-      ? __("当前修订版本由 {0} 作出")
-      : __("由 {0} 作出的版本");
+      ? __("RevisionsApp.CurrentRevisionBy")
+      : __("RevisionsApp.RevisionBy");
   const [beforeAuthor, afterAuthor] = sprintf(byline, "\u0000").split("\u0000");
   return (
     <div class={position.autosave ? "npe-revs__card is-autosave" : "npe-revs__card"}>
@@ -406,7 +406,12 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   const announce = props.announce;
   useEffect(() => {
-    if (fields) announce?.(compareTwo ? __("已载入两个版本的对比") : __("已载入的对比"));
+    if (fields)
+      announce?.(
+        compareTwo
+          ? __("RevisionsApp.ComparisonOfTheTwoRevisionsLoaded")
+          : __("RevisionsApp.ComparisonLoaded"),
+      );
   }, [fields, compareTwo, announce]);
 
   const go = useCallback(
@@ -588,10 +593,10 @@ export function RevisionsApp(props: RevisionsAppProps) {
         `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
         { method: "POST", body: {}, fetcher },
       );
-      announce?.(__("已恢复"));
+      announce?.(__("RevisionsApp.Restored"));
       // 编辑页打开时弹一句（同静态页表单的闪存 cookie，toast.ts 读完就删）
       const item = payload.revisions.find((r) => r.id === toPos.revisionId);
-      const message = (props.restoredMessage ?? __("已恢复到那个版本。")).replace(
+      const message = (props.restoredMessage ?? __("RevisionsApp.RestoredToThatVersion")).replace(
         "{date}",
         item?.revisionDate ?? item?.dateShort ?? "",
       );
@@ -647,7 +652,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   checked={compareTwo}
                   onChange={(event) => toggleCompare(event.currentTarget.checked)}
                 />
-                {__("比较任意两个版本")}
+                {__("RevisionsApp.CompareAnyTwoRevisions")}
               </label>
             </div>
           )}
@@ -660,7 +665,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   disabled={to <= 0}
                   onClick={() => goTo(to - 1)}
                 >
-                  {__("上一个")}
+                  {__("RevisionsApp.Previous")}
                 </button>
               </div>
               <div class="npe-revs__next">
@@ -670,7 +675,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   disabled={to >= max}
                   onClick={() => goTo(to + 1)}
                 >
-                  {__("下一个")}
+                  {__("RevisionsApp.Next")}
                 </button>
               </div>
             </div>
@@ -693,9 +698,9 @@ export function RevisionsApp(props: RevisionsAppProps) {
             ))}
           </div>
           <div class="np-sr">
-            <h2>{__("选择修订")}</h2>
+            <h2>{__("RevisionsApp.SelectARevision")}</h2>
             <p id="npe-revs-help" hidden>
-              {__("使用左右方向键更改版本")}
+              {__("RevisionsApp.UseTheLeftAndRightArrowKeysToChangeRevisions")}
             </p>
           </div>
           <div
@@ -734,14 +739,14 @@ export function RevisionsApp(props: RevisionsAppProps) {
             {compareTwo && fromPos && (
               <div class="npe-revs__diff-meta npe-revs__diff-meta--from">
                 <div class="npe-revs__diff-title">
-                  <strong id="npe-revs-from">{__("从：")}</strong>
+                  <strong id="npe-revs-from">{__("RevisionsApp.From")}</strong>
                   <AuthorCard position={fromPos} labelId="npe-revs-from-author" />
                 </div>
               </div>
             )}
             <div class="npe-revs__diff-meta npe-revs__diff-meta--to">
               <div class="npe-revs__diff-title">
-                <strong id="npe-revs-to">{__("到：")}</strong>
+                <strong id="npe-revs-to">{__("RevisionsApp.To")}</strong>
                 <AuthorCard position={toPos} labelId="npe-revs-to-author" />
                 <button
                   type="button"
@@ -749,7 +754,9 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   disabled={toPos.current || toPos.revisionId === null || restoring}
                   onClick={() => void restore()}
                 >
-                  {toPos.autosave ? __("恢复此自动保存") : __("恢复此版本")}
+                  {toPos.autosave
+                    ? __("RevisionsApp.RestoreThisAutosave")
+                    : __("RevisionsApp.RestoreThisRevision")}
                 </button>
               </div>
             </div>
@@ -764,13 +771,13 @@ export function RevisionsApp(props: RevisionsAppProps) {
           </div>
           {error && (
             <div class="npe-revs__error" role="alert">
-              {__("加载比较时发生错误。请刷新页面并重试。")}
+              {__("RevisionsApp.AnErrorOccurredWhileLoadingTheComparisonPleaseReloadThe")}
             </div>
           )}
           <div class="npe-revs__fields" aria-busy={loading ? "true" : "false"}>
             {fields && (
               <>
-                <h2>{__("标题")}</h2>
+                <h2>{__("Decorations.Title")}</h2>
                 {fields.titleChanged ? (
                   <DiffTable rows={fields.title} />
                 ) : (
@@ -786,13 +793,13 @@ export function RevisionsApp(props: RevisionsAppProps) {
                 )}
                 {fields.content && (
                   <>
-                    <h2>{__("内容")}</h2>
+                    <h2>{__("CommandPalette.Content")}</h2>
                     <DiffTable rows={fields.content} />
                   </>
                 )}
                 {fields.excerpt && (
                   <>
-                    <h2>{__("摘要")}</h2>
+                    <h2>{__("PostSummary.Excerpt")}</h2>
                     <DiffTable rows={fields.excerpt} />
                   </>
                 )}

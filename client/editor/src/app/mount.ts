@@ -193,7 +193,7 @@ export function mountApp(
       note.className = "np-banner np-banner--danger npe-app-error";
       note.setAttribute("role", "alert");
       note.textContent = sprintf(
-        __("编辑器没能打开：{0}"),
+        __("Mount.CouldNotOpenTheEditor"),
         error instanceof Error ? error.message : String(error),
       );
       element.replaceChildren(note);

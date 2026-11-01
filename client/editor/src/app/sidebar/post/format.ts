@@ -11,26 +11,42 @@ export const STATUS_INFO: Readonly<
   Record<string, { readonly label: string; readonly icon: string; readonly description: string }>
 > = {
   get draft() {
-    return { label: __("草稿"), icon: "drafts", description: __("尚未准备好发布。") };
+    return {
+      label: __("Format.Draft"),
+      icon: "drafts",
+      description: __("Format.NotReadyToPublish"),
+    };
   },
   get pending() {
-    return { label: __("待审"), icon: "pending", description: __("发布前正在等待审阅。") };
+    return {
+      label: __("Format.PendingReview"),
+      icon: "pending",
+      description: __("Format.WaitingForReviewBeforePublishing"),
+    };
   },
   get private() {
     return {
-      label: __("私密"),
+      label: __("Format.Private"),
       icon: "not-allowed",
-      description: __("只有站点管理员和编辑可见。"),
+      description: __("Format.OnlyVisibleToSiteAdminsAndEditors"),
     };
   },
   get scheduled() {
-    return { label: __("已计划"), icon: "scheduled", description: __("在选定日期自动发布。") };
+    return {
+      label: __("PublishPanel.Scheduled"),
+      icon: "scheduled",
+      description: __("Format.PublishAutomaticallyOnTheSelectedDate"),
+    };
   },
   get published() {
-    return { label: __("已发布"), icon: "published", description: __("所有人可见。") };
+    return {
+      label: __("PublishPanel.Published"),
+      icon: "published",
+      description: __("Format.VisibleToEveryone"),
+    };
   },
   get trashed() {
-    return { label: __("回收站"), icon: "trash", description: __("已移至回收站。") };
+    return { label: __("Format.Trash"), icon: "trash", description: __("Format.MovedToTheTrash") };
   },
 };
 
@@ -44,32 +60,40 @@ export function statusLabel(status: string): string {
 
 /** 可见性（同 WP 的 getPostVisibility：私密 / 密码保护 / 公开）。 */
 export function visibilityLabel(status: string, password: string | null): string {
-  if (status === "private") return __("私密");
-  if (password) return __("密码保护");
-  return __("公开");
+  if (status === "private") return __("Format.Private");
+  if (password) return __("Format.PasswordProtected");
+  return __("Format.Public");
 }
 
 /** 日历头上的月份。 */
 export function monthLabels(): readonly string[] {
   return [
-    __("1 月"),
-    __("2 月"),
-    __("3 月"),
-    __("4 月"),
-    __("5 月"),
-    __("6 月"),
-    __("7 月"),
-    __("8 月"),
-    __("9 月"),
-    __("10 月"),
-    __("11 月"),
-    __("12 月"),
+    __("Format.January"),
+    __("Format.February"),
+    __("Format.March"),
+    __("Format.April"),
+    __("Format.May"),
+    __("Format.June"),
+    __("Format.July"),
+    __("Format.August"),
+    __("Format.September"),
+    __("Format.October"),
+    __("Format.November"),
+    __("Format.December"),
   ];
 }
 
 /** 日历头上的星期（0 = 周日）。 */
 export function weekdayLabels(): readonly string[] {
-  return [__("周日"), __("周一"), __("周二"), __("周三"), __("周四"), __("周五"), __("周六")];
+  return [
+    __("Format.Sun"),
+    __("Format.Mon"),
+    __("Format.Tue"),
+    __("Format.Wed"),
+    __("Format.Thu"),
+    __("Format.Fri"),
+    __("Format.Sat"),
+  ];
 }
 
 /** 一周里的七天，按站点的「一周从周几开始」排（给的不是 0–6 时按周日算）。 */
@@ -189,7 +213,7 @@ export function fullDateLabel(parts: ZonedParts): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hours, parts.minutes)));
-  return sprintf(__("{0} 年 {1} 月 {2} 日 {3}"), parts.year, parts.month, parts.day, time);
+  return sprintf(__("Format.At"), parts.year, parts.month, parts.day, time);
 }
 
 /**
@@ -201,9 +225,9 @@ export function scheduleLabel(
   timeZone: string | undefined,
   now: Date = new Date(),
 ): string {
-  if (!publishedAt) return __("立即");
+  if (!publishedAt) return __("Format.Immediately");
   const date = new Date(publishedAt);
-  if (Number.isNaN(date.getTime())) return __("立即");
+  if (Number.isNaN(date.getTime())) return __("Format.Immediately");
   const parts = zonedParts(date, timeZone);
   const siteOffset = zoneOffset(now, timeZone);
   if (siteOffset !== -now.getTimezoneOffset())
@@ -217,11 +241,10 @@ export function scheduleLabel(
   const today = zonedParts(now, timeZone);
   const same = (a: ZonedParts, b: ZonedParts) =>
     a.year === b.year && a.month === b.month && a.day === b.day;
-  if (same(parts, today)) return sprintf(__("今天 {0}"), time);
+  if (same(parts, today)) return sprintf(__("Format.Today"), time);
   const tomorrow = zonedParts(new Date(now.getTime() + 86400000), timeZone);
-  if (same(parts, tomorrow)) return sprintf(__("明天 {0}"), time);
-  if (parts.year === today.year)
-    return sprintf(__("{0} 月 {1} 日 {2}"), parts.month, parts.day, time);
+  if (same(parts, tomorrow)) return sprintf(__("Format.TomorrowAt"), time);
+  if (parts.year === today.year) return sprintf(__("Format.Label"), parts.month, parts.day, time);
   return fullDateLabel(parts);
 }
 
@@ -236,25 +259,36 @@ export function humanTimeDiff(from: number, to: number): string {
   const minutes = seconds / 60;
   const hours = minutes / 60;
   const days = hours / 24;
-  if (seconds < 45) return __("一秒");
-  if (seconds < 90) return __("1 分钟");
+  if (seconds < 45) return __("Format.ASecond");
+  if (seconds < 90) return __("Time.OneMinute");
   if (minutes < 45)
-    return sprintf(_n("{0} 分钟", "{0} 分钟", Math.round(minutes)), Math.round(minutes));
-  if (minutes < 90) return __("1 小时");
-  if (hours < 22) return sprintf(_n("{0} 小时", "{0} 小时", Math.round(hours)), Math.round(hours));
-  if (hours < 36) return __("1 天");
-  if (days < 26) return sprintf(_n("{0} 天", "{0} 天", Math.round(days)), Math.round(days));
-  if (days < 45) return __("1 个月");
+    return sprintf(
+      _n("Time.MinuteCount", "Time.MinuteCount", Math.round(minutes)),
+      Math.round(minutes),
+    );
+  if (minutes < 90) return __("Time.OneHour");
+  if (hours < 22)
+    return sprintf(_n("Time.HourCount", "Time.HourCount", Math.round(hours)), Math.round(hours));
+  if (hours < 36) return __("Time.OneDay");
+  if (days < 26)
+    return sprintf(_n("Time.DayCount", "Time.DayCount", Math.round(days)), Math.round(days));
+  if (days < 45) return __("Time.OneMonth");
   if (days < 320)
-    return sprintf(_n("{0} 个月", "{0} 个月", Math.round(days / 30.4)), Math.round(days / 30.4));
-  if (days < 548) return __("1 年");
-  return sprintf(_n("{0} 年", "{0} 年", Math.round(days / 365)), Math.round(days / 365));
+    return sprintf(
+      _n("Time.MonthCount", "Time.MonthCount", Math.round(days / 30.4)),
+      Math.round(days / 30.4),
+    );
+  if (days < 548) return __("Time.OneYear");
+  return sprintf(
+    _n("Time.YearCount", "Time.YearCount", Math.round(days / 365)),
+    Math.round(days / 365),
+  );
 }
 
 /** 「上次编辑 4 分钟 前。」 */
 export function lastEditedLabel(updatedAt: string | number, now: number = Date.now()): string {
   const at = typeof updatedAt === "number" ? updatedAt : Date.parse(updatedAt);
-  return sprintf(__("上次编辑 {0} 前。"), humanTimeDiff(at, now));
+  return sprintf(__("Format.LastEditedAgo"), humanTimeDiff(at, now));
 }
 
 /** 别名的清理（同 WP 的 cleanForSlug）：去掉重音、空白与点换成连字符、只留字母数字与连字符、小写、并掉重复连字符。 */
@@ -281,5 +315,5 @@ export function decodeSlug(slug: string): string {
 /** 「28 字，阅读时间 1 分钟。」；没字给 null。 */
 export function contentInfoLabel(words: number, minutes: number): string | null {
   if (words <= 0) return null;
-  return sprintf(__("{0} 字，阅读时间 {1} 分钟。"), words, Math.max(1, minutes));
+  return sprintf(__("Format.WordsMinuteRead"), words, Math.max(1, minutes));
 }

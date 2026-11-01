@@ -9,10 +9,10 @@
 {
   var key = row.Key;
   var settingsId = "np-menu-settings-" + key;
-  var moveOutAria = row.Moves.OutFrom is { } moveOutOf ? T["从 {0} 移出", moveOutOf] : null;
-  var moveOutText = row.Moves.OutFrom is { } moveOutParent ? T["{0} 之外", moveOutParent] : "";
-  var moveUnderAria = row.Moves.Under is { } moveUnder ? T["移至 {0} 下", moveUnder] : null;
-  var moveUnderText = row.Moves.Under is { } moveUnderSibling ? T["{0} 下", moveUnderSibling] : "";
+  var moveOutAria = row.Moves.OutFrom is { } moveOutOf ? T["Menus.MoveOutFromUnder", moveOutOf].Value : null;
+  var moveOutText = row.Moves.OutFrom is { } moveOutParent ? T["Menus.Outside", moveOutParent].Value : "";
+  var moveUnderAria = row.Moves.Under is { } moveUnder ? T["Menus.MoveUnder", moveUnder].Value : null;
+  var moveUnderText = row.Moves.Under is { } moveUnderSibling ? T["Menus.Under", moveUnderSibling].Value : "";
   <li class="@NpClasses.Join("pg-menus__item", "pg-menus__item--d" + Str(row.Depth), row.Open ? "is-open" : null, row.Pending ? "is-pending" : null)" id="@("np-menu-item-" + key)" data-np-menu-item="@key" data-np-slide-owner>
     <input type="hidden" name="order" value="@key" />
     <input type="hidden" name="@("depth." + key)" value="@Str(row.Depth)" data-np-menu-depth />
@@ -28,16 +28,16 @@
       <label class="pg-menus__title" for="@("np-menu-check-" + key)">
         <input class="pg-menus__check" type="checkbox" id="@("np-menu-check-" + key)" disabled data-np-menu-check />
         <span class="pg-menus__label" data-np-menu-title>@row.Label</span>
-        <span class="pg-menus__sub" hidden="@(row.Depth == 0)">@T["子项目"]</span>
+        <span class="pg-menus__sub" hidden="@(row.Depth == 0)">@T["MenuItemRows.ChildItems"].Value</span>
         @if (row.Missing)
         {
-          <span class="pg-menus__missing">@T["（目标不在了）"]</span>
+          <span class="pg-menus__missing">@T["MenuItemRows.TargetNoLongerExists"].Value</span>
         }
       </label>
       <span class="pg-menus__controls">
         <span class="pg-menus__type" data-np-menu-type>@row.KindLabel</span>
-        <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-label="@T["编辑菜单项"]" aria-expanded="@(row.Open ? "true" : "false")" aria-controls="@settingsId" data-np-slide-toggle="@settingsId" data-np-menu-edit>
-          <span class="np-sr">@T["编辑"]</span>
+        <a class="pg-menus__toggle" href="@row.ToggleUrl" aria-label="@T["MenuItemRows.EditMenuItem"].Value" aria-expanded="@(row.Open ? "true" : "false")" aria-controls="@settingsId" data-np-slide-toggle="@settingsId" data-np-menu-edit>
+          <span class="np-sr">@T["Common.Edit"].Value</span>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5z"></path></svg>
         </a>
       </span>
@@ -47,12 +47,12 @@
       @if (row.Kind == MenuItemKinds.Url)
       {
         <p class="pg-menus__field">
-          <label for="@("np-menu-item-url-" + key)">@T["网址"]</label>
+          <label for="@("np-menu-item-url-" + key)">@T["Linkoptions.URL"].Value</label>
           <input class="np-input np-mono" id="@("np-menu-item-url-" + key)" name="@("url." + key)" value="@row.Url" />
         </p>
       }
       <p class="pg-menus__field">
-        <label for="@("np-menu-item-label-" + key)">@T["导航标签"]</label>
+        <label for="@("np-menu-item-label-" + key)">@T["MenuItemRows.NavigationLabel"].Value</label>
         <input class="np-input" id="@("np-menu-item-label-" + key)" name="@("label." + key)" value="@row.Value" maxlength="200" placeholder="@row.Placeholder" data-np-menu-label />
       </p>
       @* 高级菜单属性（Walker_Nav_Menu_Edit 的 field-title-attribute / field-link-target / field-css-classes + field-xfn / field-description，顺序同 WordPress）。
@@ -60,56 +60,56 @@
          adv.{键} 说明这一行的高级属性在表单里，没勾的「在新标签页中打开链接」才算关掉 *@
       <input type="hidden" name="@("adv." + key)" value="1" />
       <p class="pg-menus__field pg-menus__field--title-attribute">
-        <label for="@("np-menu-item-attr-title-" + key)">@T["title 属性"]</label>
+        <label for="@("np-menu-item-attr-title-" + key)">@T["MenuEditor.TitleAttribute"].Value</label>
         <input class="np-input" id="@("np-menu-item-attr-title-" + key)" name="@("attr." + key)" value="@row.TitleAttribute" maxlength="200" />
       </p>
       <p class="pg-menus__field pg-menus__field--link-target">
         <label class="np-check" for="@("np-menu-item-target-" + key)">
-          <input type="checkbox" id="@("np-menu-item-target-" + key)" name="@("blank." + key)" value="1" checked="@row.OpenInNewTab" /><span>@T["在新标签页中打开链接"]</span>
+          <input type="checkbox" id="@("np-menu-item-target-" + key)" name="@("blank." + key)" value="1" checked="@row.OpenInNewTab" /><span>@T["Linkoptions.OpenLinkInANewTab"].Value</span>
         </label>
       </p>
       <div class="pg-menus__combo pg-menus__combo--advanced">
         <p class="pg-menus__field pg-menus__field--css-classes">
-          <label for="@("np-menu-item-classes-" + key)">@T["CSS 类（可选）"]</label>
+          <label for="@("np-menu-item-classes-" + key)">@T["MenuItemRows.CSSClassesOptional"].Value</label>
           <input class="np-input np-mono" id="@("np-menu-item-classes-" + key)" name="@("classes." + key)" value="@row.CssClasses" maxlength="500" />
         </p>
         <p class="pg-menus__field pg-menus__field--xfn">
-          <label for="@("np-menu-item-xfn-" + key)">@T["链接关系（XFN）"]</label>
+          <label for="@("np-menu-item-xfn-" + key)">@T["MenuEditor.LinkRelationshipXFN"].Value</label>
           <input class="np-input np-mono" id="@("np-menu-item-xfn-" + key)" name="@("xfn." + key)" value="@row.Rel" maxlength="200" />
         </p>
       </div>
       <p class="pg-menus__field pg-menus__field--description">
-        <label for="@("np-menu-item-description-" + key)">@T["描述"]</label>
+        <label for="@("np-menu-item-description-" + key)">@T["MenuEditor.Description"].Value</label>
         <textarea class="np-textarea" id="@("np-menu-item-description-" + key)" name="@("desc." + key)" rows="3" cols="20" maxlength="1000" aria-describedby="@("np-menu-item-description-hint-" + key)">@row.Description</textarea>
-        <span class="np-help" id="@("np-menu-item-description-hint-" + key)">@T["如果使用中的主题支持，此描述将在菜单中显示。"]</span>
+        <span class="np-help" id="@("np-menu-item-description-hint-" + key)">@T["MenuItemRows.TheDescriptionWillBeDisplayedInTheMenuIfThe"].Value</span>
       </p>
       @* WordPress 6.7 的「菜单父级 / 菜单排序」：脚本填选项、改了就地挪；没有脚本时不显示 *@
       <div class="pg-menus__combo" hidden data-np-menu-combo>
         <p class="pg-menus__field">
-          <label for="@("np-menu-parent-" + key)">@T["菜单父级"]</label>
+          <label for="@("np-menu-parent-" + key)">@T["MenuItemRows.MenuParent"].Value</label>
           <select class="np-select" id="@("np-menu-parent-" + key)" data-np-menu-parent></select>
         </p>
         <p class="pg-menus__field">
-          <label for="@("np-menu-order-" + key)">@T["菜单排序"]</label>
+          <label for="@("np-menu-order-" + key)">@T["MenuItemRows.MenuOrder"].Value</label>
           <select class="np-select" id="@("np-menu-order-" + key)" data-np-menu-order></select>
         </p>
       </div>
       <fieldset class="pg-menus__move" hidden="@(!row.Moves.Shown)" data-np-menu-moves>
-        <span class="pg-menus__move-label" aria-hidden="true">@T["移动至"]</span>
-        <button type="submit" class="pg-menus__link" name="move" value="@("up:" + key)" formnovalidate aria-label="@T["上移一项"]" hidden="@(!row.Moves.Up)" data-np-menu-move="up">@T["上一位"]</button>
-        <button type="submit" class="pg-menus__link" name="move" value="@("down:" + key)" formnovalidate aria-label="@T["下移一项"]" hidden="@(!row.Moves.Down)" data-np-menu-move="down">@T["下一位"]</button>
+        <span class="pg-menus__move-label" aria-hidden="true">@T["MenuItemRows.MoveTo"].Value</span>
+        <button type="submit" class="pg-menus__link" name="move" value="@("up:" + key)" formnovalidate aria-label="@T["MenuItemRows.MoveUpOne"].Value" hidden="@(!row.Moves.Up)" data-np-menu-move="up">@T["MenuItemRows.UpOne"].Value</button>
+        <button type="submit" class="pg-menus__link" name="move" value="@("down:" + key)" formnovalidate aria-label="@T["MenuItemRows.MoveDownOne"].Value" hidden="@(!row.Moves.Down)" data-np-menu-move="down">@T["MenuItemRows.DownOne"].Value</button>
         <button type="submit" class="pg-menus__link" name="move" value="@("left:" + key)" formnovalidate aria-label="@moveOutAria" hidden="@(row.Moves.OutFrom is null)" data-np-menu-move="left">@moveOutText</button>
         <button type="submit" class="pg-menus__link" name="move" value="@("right:" + key)" formnovalidate aria-label="@moveUnderAria" hidden="@(row.Moves.Under is null)" data-np-menu-move="right">@moveUnderText</button>
-        <button type="submit" class="pg-menus__link" name="move" value="@("top:" + key)" formnovalidate aria-label="@T["移动至顶端"]" hidden="@(!row.Moves.Top)" data-np-menu-move="top">@T["最顶"]</button>
+        <button type="submit" class="pg-menus__link" name="move" value="@("top:" + key)" formnovalidate aria-label="@T["MenuItemRows.MoveToTop"].Value" hidden="@(!row.Moves.Top)" data-np-menu-move="top">@T["MenuItemRows.Top"].Value</button>
       </fieldset>
       <div class="pg-menus__item-actions">
         @if (row.Kind != MenuItemKinds.Url && !string.IsNullOrEmpty(row.Target))
         {
-          <p class="pg-menus__original">@T["原始："]<span class="@(row.Mono ? "np-mono" : null)">@row.Target</span></p>
+          <p class="pg-menus__original">@T["MenuItemRows.Original"].Value<span class="@(row.Mono ? "np-mono" : null)">@row.Target</span></p>
         }
-        <button type="submit" class="pg-menus__link pg-menus__delete" name="remove" value="@key" formnovalidate data-np-menu-remove>@T["移除"]</button>
+        <button type="submit" class="pg-menus__link pg-menus__delete" name="remove" value="@key" formnovalidate data-np-menu-remove>@T["MediaControl.Remove"].Value</button>
         <span class="pg-menus__sep" aria-hidden="true">|</span>
-        <a class="pg-menus__link" href="@row.ToggleUrl" data-np-slide-cancel="@settingsId">@T["取消"]</a>
+        <a class="pg-menus__link" href="@row.ToggleUrl" data-np-slide-cancel="@settingsId">@T["Common.Cancel"].Value</a>
       </div>
     </div>
   </li>

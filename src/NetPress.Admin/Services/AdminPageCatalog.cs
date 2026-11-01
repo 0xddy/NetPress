@@ -17,7 +17,8 @@ public sealed class AdminPageCatalog
         var routable = new List<Assembly>();
         var pages = new List<AdminPluginPage>();
         var rejected = new List<AdminPluginPage>();
-        foreach (var assembly in assemblies)
+        // 多个插件可共享程序集，路由组件只扫描和注册一次。
+        foreach (var assembly in assemblies.Distinct())
         {
             if (!ReferencesComponents(assembly))
             {

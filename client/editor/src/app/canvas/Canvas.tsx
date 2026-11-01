@@ -143,7 +143,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     <div
       class={`npe-app__canvas is-device-${ui.device}`}
       role="region"
-      aria-label={__("编辑器画布")}
+      aria-label={__("Canvas.EditorCanvas")}
     >
       {ui.mode === "code" && <CodeEditor />}
       <div

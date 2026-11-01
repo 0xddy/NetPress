@@ -88,13 +88,13 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
   el.setAttribute(STAMP, "");
   const url = el.dataset["npModule"] ?? "";
   if (url.length === 0) {
-    fail(el, __("挂载点没有模块地址"));
+    fail(el, __("Module.TheMountPointHasNoModuleURL"));
     return;
   }
 
   const ctx = read(el);
   if (ctx === null) {
-    fail(el, __("挂载点的 ctx 不是合法 JSON"));
+    fail(el, __("Module.TheMountPointContextIsNotValidJSON"));
     return;
   }
 
@@ -102,7 +102,7 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
   try {
     const module = await load(url);
     if (typeof module.default !== "function") {
-      fail(el, sprintf(__("模块 {0} 没有默认导出的 mount(el, ctx)"), url));
+      fail(el, sprintf(__("Module.ModuleDoesNotExportADefaultMountElCtxFunction"), url));
       return;
     }
 
@@ -148,7 +148,11 @@ function style(url: string | undefined): void {
 /** 加载或挂载失败：控制台记原因，页面上只留一句话。 */
 function fail(el: HTMLElement, reason: unknown): void {
   console.error("JS 应用页没挂上", reason); // i18n: ignore 开发诊断日志
-  const alert = make("div", "np-inline-alert np-inline-alert--danger", __("页面脚本没有加载"));
+  const alert = make(
+    "div",
+    "np-inline-alert np-inline-alert--danger",
+    __("Module.ThePageScriptDidNotLoad"),
+  );
   alert.setAttribute("role", "alert");
   el.replaceChildren(alert);
 }

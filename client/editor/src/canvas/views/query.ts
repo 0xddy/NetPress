@@ -109,8 +109,8 @@ export class PostTemplateView implements NodeView {
           if (controller.signal.aborted) return;
           this.dom.removeAttribute("aria-busy");
           this.notice.hidden = false;
-          this.notice.replaceChildren(document.createTextNode(__("预览出错")));
-          const retry = el("button", "np-btn np-btn--sm", __("重试"));
+          this.notice.replaceChildren(document.createTextNode(__("Preview.PreviewFailed")));
+          const retry = el("button", "np-btn np-btn--sm", __("Preview.Retry"));
           retry.type = "button";
           retry.onclick = () => {
             this.key = "";
@@ -131,7 +131,7 @@ export class PostTemplateView implements NodeView {
     const items = queryContextItems(this.html, query);
     const selected = Math.min(query.index, Math.max(0, items.length - 1));
     this.notice.hidden = items.length !== 0;
-    this.notice.textContent = items.length === 0 ? __("未找到结果。") : "";
+    this.notice.textContent = items.length === 0 ? __("CommandPalette.NoResultsFound") : "";
     this.contentDOM.hidden = items.length === 0;
     // 保留 ProseMirror 正在管理的 DOM，只替换不可编辑的文章预览。
     for (const item of Array.from(this.list.children)) {

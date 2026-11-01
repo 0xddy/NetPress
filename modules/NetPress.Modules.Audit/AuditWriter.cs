@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using NetPress.Audit;
 using NetPress.Comments;
@@ -10,7 +11,6 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Documents;
 using NetPress.Hooks;
-using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Settings;
 using NetPress.Shells;
@@ -76,7 +76,7 @@ internal static class AuditWriter
                 ObjectType = AuditObjectTypes.Content(content.Type),
                 ObjectId = Text(content.Id),
                 ObjectTitle = Title(content.Title),
-                Summary = translator["状态：{0}", StatusLabel(content.Status, translator)],
+                Summary = translator["AuditWriter.Status", StatusLabel(content.Status, translator)].Value,
                 Details = Json(changes),
             });
         }
@@ -93,7 +93,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Content(content.Type),
             ObjectId = Text(content.Id),
             ObjectTitle = Title(content.Title),
-            Summary = changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
+            Summary = changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Labels(changes, translator)].Value,
             Details = Json(changes),
         });
     }
@@ -113,7 +113,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Content(e.Content.Type),
             ObjectId = Text(e.Content.Id),
             ObjectTitle = Title(e.Content.Title),
-            Summary = translator["状态：{0} → {1}", StatusLabel(e.From, translator), StatusLabel(e.To, translator)],
+            Summary = translator["Audit.StatusTransition", StatusLabel(e.From, translator), StatusLabel(e.To, translator)].Value,
             Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
         });
     }
@@ -132,7 +132,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Content(e.Content.Type),
             ObjectId = Text(e.Content.Id),
             ObjectTitle = Title(e.Content.Title),
-            Summary = translator["已发布"],
+            Summary = translator["PublishPanel.Published"].Value,
             Details = Json(new JsonObject { ["publishedAt"] = JsonValue.Create(e.Content.PublishedAt?.ToString("O", CultureInfo.InvariantCulture)) }),
         });
     }
@@ -150,7 +150,7 @@ internal static class AuditWriter
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.Content(e.Type),
             ObjectId = Text(e.Id),
-            Summary = translator["已彻底删除"],
+            Summary = translator["AuditWriter.PermanentlyDeleted"].Value,
         });
     }
 
@@ -163,7 +163,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Content(e.Content.Type),
             ObjectId = Text(e.Content.Id),
             ObjectTitle = Title(e.Content.Title),
-            Summary = translator["恢复自修订 {0}", e.Revision.Id.ToString(CultureInfo.InvariantCulture)],
+            Summary = translator["AuditWriter.RestoredFromRevision", e.Revision.Id.ToString(CultureInfo.InvariantCulture)].Value,
             Details = Json(new JsonObject
             {
                 ["revisionId"] = JsonValue.Create(e.Revision.Id),
@@ -186,7 +186,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Term(e.Term.Taxonomy),
             ObjectId = Text(e.Term.Id),
             ObjectTitle = e.Term.Name,
-            Summary = e.IsNew ? translator["新建术语 {0}", e.Term.Slug] : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
+            Summary = e.IsNew ? translator["AuditWriter.CreatedTerm", e.Term.Slug].Value : changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Labels(changes, translator)].Value,
             Details = Json(changes),
         });
     }
@@ -199,7 +199,7 @@ internal static class AuditWriter
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.Term(e.Taxonomy),
             ObjectId = Text(e.Id),
-            Summary = translator["已删除"],
+            Summary = translator["RevisionsApp.Deleted"].Value,
         });
     }
 
@@ -219,10 +219,10 @@ internal static class AuditWriter
             Action = e.IsNew ? AuditActions.Create : AuditActions.Update,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.User.Id),
-            ObjectTitle = translator["{0}（{1}）", e.User.DisplayName, e.User.UserName],
+            ObjectTitle = translator["Supports.Label", e.User.DisplayName, e.User.UserName].Value,
             Summary = e.IsNew
-                ? translator["角色：{0}", e.User.Roles.Count == 0 ? translator["无"] : Join(e.User.Roles)]
-                : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
+                ? translator["AuditWriter.Role", e.User.Roles.Count == 0 ? translator["ColorControl.None"].Value : Join(e.User.Roles)].Value
+                : changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Labels(changes, translator)].Value,
             Details = Json(changes),
         });
     }
@@ -235,12 +235,12 @@ internal static class AuditWriter
         var parts = new List<string>(2);
         if (added.Count > 0)
         {
-            parts.Add(translator["加 {0}", Join(added)]);
+            parts.Add(translator["AuditWriter.Increase", Join(added)].Value);
         }
 
         if (removed.Count > 0)
         {
-            parts.Add(translator["去 {0}", Join(removed)]);
+            parts.Add(translator["AuditWriter.To", Join(removed)].Value);
         }
 
         return WriteAsync(context, new AuditEntryDraft
@@ -248,8 +248,8 @@ internal static class AuditWriter
             Action = AuditActions.Roles,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.User.Id),
-            ObjectTitle = translator["{0}（{1}）", e.User.DisplayName, e.User.UserName],
-            Summary = parts.Count == 0 ? translator["角色未变"] : translator["角色：{0}", JoinComma(parts)],
+            ObjectTitle = translator["Supports.Label", e.User.DisplayName, e.User.UserName].Value,
+            Summary = parts.Count == 0 ? translator["AuditWriter.RoleUnchanged"].Value : translator["AuditWriter.Role", JoinComma(parts)].Value,
             Details = Json(new JsonObject
             {
                 ["before"] = new JsonArray([.. e.Before.Select(static r => (JsonNode?)JsonValue.Create(r))]),
@@ -266,8 +266,8 @@ internal static class AuditWriter
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.User.Id),
-            ObjectTitle = translator["{0}（{1}）", e.User.DisplayName, e.User.UserName],
-            Summary = e.ReassignedTo is { } to ? translator["内容转给用户 {0}", to.ToString(CultureInfo.InvariantCulture)] : translator["内容一并删除"],
+            ObjectTitle = translator["Supports.Label", e.User.DisplayName, e.User.UserName].Value,
+            Summary = e.ReassignedTo is { } to ? translator["AuditWriter.ContentReassignedToUser", to.ToString(CultureInfo.InvariantCulture)].Value : translator["AuditWriter.ContentDeletedAsWell"].Value,
         });
     }
 
@@ -280,7 +280,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.User,
             ObjectId = Text(e.UserId),
             ObjectTitle = e.UserName,
-            Summary = translator["{0}登录", MethodLabel(e.Method, translator)],
+            Summary = translator["AuditWriter.Login", MethodLabel(e.Method, translator)].Value,
             Details = Json(new JsonObject { ["method"] = JsonValue.Create(e.Method) }),
             // 登录那一刻票据刚签发，当前请求的身份还是匿名，所以动作人直接取钩子参数
             UserId = e.UserId,
@@ -328,8 +328,8 @@ internal static class AuditWriter
             ObjectId = Text(e.Comment.Id),
             ObjectTitle = e.Comment.AuthorName,
             Summary = e.IsNew
-                ? translator["内容 {0} 上的新评论", e.Comment.ContentId.ToString(CultureInfo.InvariantCulture)]
-                : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Labels(changes, translator)],
+                ? translator["AuditWriter.NewCommentOnContent", e.Comment.ContentId.ToString(CultureInfo.InvariantCulture)].Value
+                : changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Labels(changes, translator)].Value,
             Details = Json(changes),
         });
     }
@@ -348,7 +348,7 @@ internal static class AuditWriter
             ObjectType = AuditObjectTypes.Comment,
             ObjectId = Text(e.Comment.Id),
             ObjectTitle = e.Comment.AuthorName,
-            Summary = translator["状态：{0} → {1}", e.From, e.To],
+            Summary = translator["Audit.StatusTransition", e.From, e.To].Value,
             Details = Json(new JsonObject { ["status"] = Pair(e.From, e.To) }),
         });
     }
@@ -361,7 +361,7 @@ internal static class AuditWriter
             Action = AuditActions.Delete,
             ObjectType = AuditObjectTypes.Comment,
             ObjectId = Text(e.Id),
-            Summary = translator["已彻底删除"],
+            Summary = translator["AuditWriter.PermanentlyDeleted"].Value,
         });
     }
 
@@ -378,12 +378,12 @@ internal static class AuditWriter
                 continue;
             }
 
-            changes[name] = IsSecret(name) ? Pair(translator["（已隐去）"], translator["（已改动）"]) : Pair(before, after);
+            changes[name] = IsSecret(name) ? Pair(translator["AuditWriter.Redacted"].Value, translator["Audit.ChangedAnnotation"].Value) : Pair(before, after);
         }
 
         var summary = e.After is null
-            ? translator["已删除"]
-            : changes.Count == 0 ? translator["保存"] : translator["改了：{0}", Join(changes.Select(static c => c.Key))];
+            ? translator["RevisionsApp.Deleted"].Value
+            : changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Join(changes.Select(static c => c.Key))].Value;
         return WriteAsync(context, new AuditEntryDraft
         {
             Action = AuditActions.Settings,
@@ -428,7 +428,7 @@ internal static class AuditWriter
                     ObjectType = AuditObjectTypes.Plugin,
                     ObjectId = id,
                     ObjectTitle = id,
-                    Summary = translator["运行时重建：{0}", Versions(previous.Version, e.Descriptor.Version)],
+                    Summary = translator["AuditWriter.RuntimeRebuilt", Versions(previous.Version, e.Descriptor.Version)].Value,
                 });
             }
 
@@ -440,7 +440,7 @@ internal static class AuditWriter
                     ObjectType = AuditObjectTypes.Plugin,
                     ObjectId = id,
                     ObjectTitle = id,
-                    Summary = translator["运行时重建：{0}", Versions(previous.Version, e.Descriptor.Version)],
+                    Summary = translator["AuditWriter.RuntimeRebuilt", Versions(previous.Version, e.Descriptor.Version)].Value,
                 });
             }
 
@@ -451,8 +451,8 @@ internal static class AuditWriter
                     Action = AuditActions.Theme,
                     ObjectType = AuditObjectTypes.Theme,
                     ObjectId = e.Descriptor.Theme,
-                    ObjectTitle = e.Descriptor.Theme ?? translator["无主题"],
-                    Summary = translator["主题：{0} → {1}", previous.Theme ?? translator["无"], e.Descriptor.Theme ?? translator["无"]],
+                    ObjectTitle = e.Descriptor.Theme ?? translator["AuditWriter.NoTheme"].Value,
+                    Summary = translator["AuditWriter.Theme", previous.Theme ?? translator["ColorControl.None"].Value, e.Descriptor.Theme ?? translator["ColorControl.None"].Value].Value,
                     Details = Json(new JsonObject { ["theme"] = Pair(previous.Theme, e.Descriptor.Theme) }),
                 });
             }
@@ -506,7 +506,7 @@ internal static class AuditWriter
     private static AuditTrail? Trail(HookContext context) => context.Services.GetService<AuditTrail>();
 
     /// <summary>本次请求的翻译器：记下的那句话按写入时的语言存。</summary>
-    private static ITranslator Translator(HookContext context) => context.Services.GetRequiredService<ITranslator>();
+    private static IStringLocalizer Translator(HookContext context) => context.Services.GetRequiredService<IStringLocalizer>();
 
     /// <summary>用顿号把几项连起来（分隔符，不是文案）。</summary>
     private static string Join(IEnumerable<string> parts) => string.Join("、", parts);  // i18n: ignore
@@ -541,51 +541,51 @@ internal static class AuditWriter
         return document.RootElement.Clone();
     }
 
-    private static string Labels(JsonObject changes, ITranslator translator) =>
+    private static string Labels(JsonObject changes, IStringLocalizer translator) =>
         Join(changes.Select(c => FieldLabel(c.Key, translator)).Distinct(StringComparer.Ordinal).Take(8));
 
-    private static string FieldLabel(string field, ITranslator translator) => field switch
+    private static string FieldLabel(string field, IStringLocalizer translator) => field switch
     {
-        "title" => translator["标题"],
-        "slug" => translator["固定链接"],
-        "excerpt" => translator["摘要"],
-        "body" => translator["正文"],
-        "status" => translator["状态"],
-        "template" => translator["模板"],
-        "locale" => translator["语言"],
-        "authorId" => translator["作者"],
-        "parentId" => translator["父级"],
-        "featuredMediaId" => translator["特色图"],
-        "sortOrder" => translator["排序"],
-        "name" => translator["名称"],
-        "description" => translator["说明"],
-        "userName" => translator["登录名"],
-        "email" => translator["邮箱"],
-        "displayName" => translator["显示名"],
-        "bio" => translator["简介"],
-        "avatarMediaId" => translator["头像"],
-        "isLockedOut" => translator["锁定"],
-        "authorName" => translator["作者名"],
-        _ when field.StartsWith("terms.", StringComparison.Ordinal) => translator["分类"],
-        _ when field.StartsWith("fields.", StringComparison.Ordinal) => translator["字段"],
+        "title" => translator["Decorations.Title"].Value,
+        "slug" => translator["AuditWriter.Permalinks"].Value,
+        "excerpt" => translator["PostSummary.Excerpt"].Value,
+        "body" => translator["Create.Content"].Value,
+        "status" => translator["Rows.Status"].Value,
+        "template" => translator["Rows.Templates"].Value,
+        "locale" => translator["Common.Language"].Value,
+        "authorId" => translator["Rows.Author"].Value,
+        "parentId" => translator["Rows.Parent"].Value,
+        "featuredMediaId" => translator["AuditWriter.FeaturedImage"].Value,
+        "sortOrder" => translator["Rows.Order"].Value,
+        "name" => translator["AuditWriter.Name"].Value,
+        "description" => translator["Common.Description"].Value,
+        "userName" => translator["AuditWriter.LoginName"].Value,
+        "email" => translator["AuditWriter.Email"].Value,
+        "displayName" => translator["AuditWriter.DisplayName"].Value,
+        "bio" => translator["AuditWriter.BiographicalInfo"].Value,
+        "avatarMediaId" => translator["AuditWriter.Avatar"].Value,
+        "isLockedOut" => translator["ListView.Locked"].Value,
+        "authorName" => translator["AuditWriter.AuthorName"].Value,
+        _ when field.StartsWith("terms.", StringComparison.Ordinal) => translator["CreatePatternDialog.Category"].Value,
+        _ when field.StartsWith("fields.", StringComparison.Ordinal) => translator["AuditWriter.Field"].Value,
         _ => field,
     };
 
-    private static string StatusLabel(string status, ITranslator translator) => status switch
+    private static string StatusLabel(string status, IStringLocalizer translator) => status switch
     {
-        ContentStatus.Draft => translator["草稿"],
-        ContentStatus.Pending => translator["待审核"],
-        ContentStatus.Scheduled => translator["定时发布"],
-        ContentStatus.Published => translator["已发布"],
-        ContentStatus.Private => translator["私密"],
-        ContentStatus.Trashed => translator["回收站"],
+        ContentStatus.Draft => translator["Format.Draft"].Value,
+        ContentStatus.Pending => translator["AuditWriter.Pending"].Value,
+        ContentStatus.Scheduled => translator["Classic.Schedule"].Value,
+        ContentStatus.Published => translator["PublishPanel.Published"].Value,
+        ContentStatus.Private => translator["Format.Private"].Value,
+        ContentStatus.Trashed => translator["Format.Trash"].Value,
         _ => status,
     };
 
-    private static string MethodLabel(string method, ITranslator translator) => method switch
+    private static string MethodLabel(string method, IStringLocalizer translator) => method switch
     {
         SignInMethods.Cookie => "cookie ",
-        SignInMethods.Token => translator["令牌"],
+        SignInMethods.Token => translator["AuditWriter.Token"].Value,
         _ => method + " ",
     };
 

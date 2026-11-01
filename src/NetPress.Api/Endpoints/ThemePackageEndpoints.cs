@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Audit;
 using NetPress.Kernel.Plugins;
@@ -23,13 +24,13 @@ namespace NetPress.Api.Endpoints;
 internal static class ThemePackageEndpoints
 {
     /// <summary>「主题安装成功。」</summary>
-    private static readonly string InstalledMessage = I18n.Mark("主题安装成功。");
+    private static readonly string InstalledMessage = I18n.Mark("ThemeInstallPage.TheThemeWasInstalledSuccessfully");
 
     /// <summary>「主题安装失败。」</summary>
-    private static readonly string InstallFailedMessage = I18n.Mark("主题安装失败。");
+    private static readonly string InstallFailedMessage = I18n.Mark("ThemeInstallPage.TheThemeCouldNotBeInstalled");
 
     /// <summary>「主题升级失败。」</summary>
-    private static readonly string UpdateFailedMessage = I18n.Mark("主题升级失败。");
+    private static readonly string UpdateFailedMessage = I18n.Mark("ThemeInstallPage.TheThemeCouldNotBeUpgraded");
 
     /// <summary>映射到主题分组（已要求 <c>site:themes</c>）。</summary>
     /// <param name="themes">主题分组。</param>
@@ -114,7 +115,7 @@ internal static class ThemePackageEndpoints
         [FromForm] bool? audit,
         IThemeInstaller installer,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -143,17 +144,17 @@ internal static class ThemePackageEndpoints
     /// <param name="translator">翻译器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>安装结果。</returns>
-    private static async Task<IResult> InstallFromSourceAsync(HttpContext http, ThemeSourceInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> InstallFromSourceAsync(HttpContext http, ThemeSourceInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (string.IsNullOrWhiteSpace(body.Id))
         {
-            return Problems.BadRequest(translator, translator["要给包 ID（即主题 ID）"]);
+            return Problems.BadRequest("ThemePackage.ThePackageIDTheThemeIDIsRequired");
         }
 
         if (body.Version is { Length: > 0 } version && !SemanticVersion.TryParse(version, out _))
         {
-            return Problems.BadRequest(translator, translator["version 不是合法的语义版本：{0}", version]);
+            return Problems.BadRequest("Admin.VersionIsNotAValidSemanticVersion", version);
         }
 
         var options = new ThemeInstallOptions
@@ -177,12 +178,12 @@ internal static class ThemePackageEndpoints
     /// <param name="translator">翻译器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>安装结果。</returns>
-    private static async Task<IResult> InstallFromUrlAsync(HttpContext http, ThemeUrlInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> InstallFromUrlAsync(HttpContext http, ThemeUrlInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (!Problems.TryPackageUrl(body.Url, out var url))
         {
-            return Problems.InvalidPackageUrl(translator, translator["url 要是 http:// 或 https:// 开头的完整地址"]);
+            return Problems.InvalidPackageUrl("Admin.UrlMustBeAFullAddressStartingWithHttpOr");
         }
 
         var options = new ThemeInstallOptions
@@ -196,17 +197,17 @@ internal static class ThemePackageEndpoints
         var result = await installer.InstallFromUrlAsync(url, options, cancellationToken);
         if (result.Errors.FirstOrDefault(static f => f.Code == "url") is { } invalid)
         {
-            return Problems.InvalidPackageUrl(translator, invalid.Message);
+            return Problems.InvalidPackageUrlDetail(invalid.Message);
         }
 
         return await CompleteAsync(http, installer, result, InstallFailedMessage, translator);
     }
 
-    private static async Task<IResult> ReplaceAsync(HttpContext http, string pending, IThemeInstaller installer, ITranslator translator, CancellationToken cancellationToken) =>
+    private static async Task<IResult> ReplaceAsync(HttpContext http, string pending, IThemeInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken) =>
         await CompleteAsync(http, installer, await installer.ReplaceAsync(pending, cancellationToken), InstallFailedMessage, translator);
 
-    private static async Task<IResult> DiscardAsync(string pending, IThemeInstaller installer, ITranslator translator, CancellationToken cancellationToken) =>
-        await installer.DiscardAsync(pending, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["原上传文件已过期。请返回并重新上传该文件。"]);
+    private static async Task<IResult> DiscardAsync(string pending, IThemeInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await installer.DiscardAsync(pending, cancellationToken) ? Results.NoContent() : Problems.NotFound("ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd");
 
     /// <summary>删除装进安装根的主题；成功 204（「主题已删除。」）。</summary>
     /// <param name="http">当前请求（<c>?deleteData=true</c>、审计）。</param>
@@ -216,7 +217,7 @@ internal static class ThemePackageEndpoints
     /// <param name="translator">翻译器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
-    private static async Task<IResult> DeleteAsync(HttpContext http, string id, IThemeInstaller installer, IThemeCatalog themes, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(HttpContext http, string id, IThemeInstaller installer, IThemeCatalog themes, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var deleteData = string.Equals(ContentEndpoints.Value(http.Request.Query["deleteData"]), "true", StringComparison.OrdinalIgnoreCase);
         var name = themes.Find(id) is { Name: { Length: > 0 } named } ? named : id;
@@ -230,19 +231,19 @@ internal static class ThemePackageEndpoints
                 ObjectType = AuditObjectTypes.Theme,
                 ObjectId = id,
                 ObjectTitle = name,
-                Summary = translator["删除主题 {0}{1}{2}", name, version is null ? "" : " " + version, deleteData ? translator["，连同它的设置、模板覆盖与区域"] : ""],
+                Summary = translator["ThemePackage.DeletedTheme", name, version is null ? "" : " " + version, deleteData ? translator["ThemePackage.AlongWithItsSettingsTemplateOverridesAndAreas"] : ""],
                 Details = PackageAudit.Details(("version", version), ("deleteData", deleteData ? "true" : null)),
             });
             return Results.NoContent();
         }
 
-        var message = result.Message ?? translator["无法删除主题 {0}", id];
+        var message = result.Message ?? translator["ThemePackage.CannotDeleteTheme", id];
         return result.Code switch
         {
-            "immutable" => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["不可变部署模式"], detail: message),
-            "not-installed" => Problems.NotFound(translator, message),
-            "bundled" or "active" or "parent-of-active" or "locked" => Problems.Conflict(translator, message),
-            _ => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["无法删除"], detail: message),
+            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
+            "not-installed" => Problems.NotFoundDetail(message),
+            "bundled" or "active" or "parent-of-active" or "locked" => Problems.ConflictDetail(message),
+            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "ThemePackage.CannotDelete", message),
         };
     }
 
@@ -259,12 +260,12 @@ internal static class ThemePackageEndpoints
     /// <param name="translator">翻译器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
-    private static async Task<IResult> UpdateAsync(HttpContext http, string id, IThemeInstaller installer, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, string id, IThemeInstaller installer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var version = ContentEndpoints.Value(http.Request.Query["version"]);
         if (version is { Length: > 0 } && !SemanticVersion.TryParse(version, out _))
         {
-            return Problems.BadRequest(translator, translator["version 不是合法的语义版本：{0}", version]);
+            return Problems.BadRequest("Admin.VersionIsNotAValidSemanticVersion", version);
         }
 
         var options = new ThemeInstallOptions { AllowAssembly = await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken) };
@@ -277,7 +278,7 @@ internal static class ThemePackageEndpoints
     /// 安装结果 → HTTP：新装 201、升级 / 降级 / 重装 200（成功的写审计）；同 ID 已装 409（体里带比较表与 pendingId）；不可变部署 403；
     /// 源里没有、没装、暂存过期 404；上传装的主题没有来源可更新 409；其余失败（审计不过、重建失败）422，体里带发现与 <c>shell</c>。
     /// </summary>
-    private static async Task<IResult> CompleteAsync(HttpContext http, IThemeInstaller installer, ThemeInstallResult result, string failure, ITranslator translator)
+    private static async Task<IResult> CompleteAsync(HttpContext http, IThemeInstaller installer, ThemeInstallResult result, string failure, IStringLocalizer translator)
     {
         var response = Describe(result, failure, translator);
         if (result.Succeeded)
@@ -293,23 +294,23 @@ internal static class ThemePackageEndpoints
 
         if (result.Errors.FirstOrDefault(static f => f.Code == "runtime-install-disabled") is { } disabled)
         {
-            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["不可变部署模式"], detail: disabled.Message);
+            return Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", disabled.Message);
         }
 
         if (result.Errors.FirstOrDefault(static f => f.Code is "not-found" or "source" or "not-installed" or "pending-expired") is { } missing)
         {
-            return Problems.NotFound(translator, missing.Message);
+            return Problems.NotFoundDetail(missing.Message);
         }
 
         if (result.Errors.FirstOrDefault(static f => f.Code == "no-source") is { } noSource)
         {
-            return Problems.Conflict(translator, noSource.Message);
+            return Problems.ConflictDetail(noSource.Message);
         }
 
         return Results.Json(response, statusCode: StatusCodes.Status422UnprocessableEntity);
     }
 
-    private static ThemeInstallResponse Describe(ThemeInstallResult result, string failure, ITranslator translator) => new(
+    private static ThemeInstallResponse Describe(ThemeInstallResult result, string failure, IStringLocalizer translator) => new(
         result.Succeeded,
         result.Outcome switch
         {
@@ -323,9 +324,9 @@ internal static class ThemePackageEndpoints
         result.Outcome switch
         {
             ThemeInstallOutcome.Installed or ThemeInstallOutcome.Reinstalled => translator.Translate(InstalledMessage),
-            ThemeInstallOutcome.Updated => translator["主题升级成功。"],
-            ThemeInstallOutcome.Downgraded => translator["主题降级成功。"],
-            ThemeInstallOutcome.Exists => translator["该主题已安装。"],
+            ThemeInstallOutcome.Updated => translator["ThemeInstallPage.TheThemeWasUpgradedSuccessfully"],
+            ThemeInstallOutcome.Downgraded => translator["ThemeInstallPage.TheThemeWasDowngradedSuccessfully"],
+            ThemeInstallOutcome.Exists => translator["ThemeInstallPage.ThisThemeIsAlreadyInstalled"],
             _ => translator.Translate(failure),
         },
         result.Id,
@@ -344,7 +345,7 @@ internal static class ThemePackageEndpoints
         : new ThemePackageHeaderResponse(header.Id, header.Name, header.Version, header.Author, header.Parent, header.RequiresNetPress, header.RequiresPlugins, header.HasAssembly);
 
     /// <summary>成功的安装、替换、更新记一条：新装为 <c>install</c>，升级 / 降级 / 重装为 <c>update</c>；来源取装好后的 <c>install.json</c>。</summary>
-    private static async Task AuditAsync(HttpContext http, IThemeInstaller installer, ThemeInstallResult result, ITranslator translator)
+    private static async Task AuditAsync(HttpContext http, IThemeInstaller installer, ThemeInstallResult result, IStringLocalizer translator)
     {
         if (result.Id is not { } id)
         {
@@ -352,15 +353,15 @@ internal static class ThemePackageEndpoints
         }
 
         var name = result.Uploaded is { Name: { Length: > 0 } named } ? named : id;
-        var version = result.Version?.ToNormalizedString();
-        var from = result.Outcome == ThemeInstallOutcome.Installed ? null : result.Current?.Version;
+        var version = result.Version?.ToNormalizedString() ?? string.Empty;
+        var from = result.Outcome == ThemeInstallOutcome.Installed ? string.Empty : result.Current?.Version ?? string.Empty;
         var source = installer.Installed().FirstOrDefault(i => i.Id == id)?.Source;
         var summary = result.Outcome switch
         {
-            ThemeInstallOutcome.Installed => translator["安装主题 {0} {1}", name, version],
-            ThemeInstallOutcome.Updated => translator["升级主题 {0}：{1} → {2}", name, from, version],
-            ThemeInstallOutcome.Downgraded => translator["降级主题 {0}：{1} → {2}", name, from, version],
-            _ => translator["重装主题 {0} {1}", name, version],
+            ThemeInstallOutcome.Installed => translator["ThemePackage.InstalledTheme", name, version],
+            ThemeInstallOutcome.Updated => translator["ThemePackage.UpgradedTheme", name, from, version],
+            ThemeInstallOutcome.Downgraded => translator["ThemePackage.DowngradedTheme", name, from, version],
+            _ => translator["ThemePackage.ReinstalledTheme", name, version],
         };
         await PackageAudit.WriteAsync(http, new AuditEntryDraft
         {
@@ -368,7 +369,7 @@ internal static class ThemePackageEndpoints
             ObjectType = AuditObjectTypes.Theme,
             ObjectId = id,
             ObjectTitle = name,
-            Summary = source is null ? summary : translator["{0}（来源 {1}）", summary, source],
+            Summary = source is null ? summary : translator["ThemePackage.Source", summary, source],
             Details = PackageAudit.Details(("version", version), ("from", from), ("sha256", result.Sha256), ("source", source), ("outcome", result.Outcome.ToString().ToLowerInvariant())),
         });
     }

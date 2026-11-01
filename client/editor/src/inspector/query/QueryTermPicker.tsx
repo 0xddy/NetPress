@@ -138,7 +138,7 @@ export function QueryTermPicker({
   const tokens: Token[] = ids.map((termId) => ({
     key: `id-${termId}`,
     id: termId,
-    name: known.get(termId)?.name ?? sprintf(__("#{0}"), termId),
+    name: known.get(termId)?.name ?? sprintf(__("QueryTermPicker.Label"), termId),
   }));
   for (const slug of slugs) {
     const term = bySlug.get(slug);
@@ -221,14 +221,14 @@ export function QueryTermPicker({
             <span class="npe-query-terms__token" key={token.key}>
               <span class="npe-query-terms__name" id={`${id}-token-${index}`}>
                 <span class="npe-sb-visually-hidden">
-                  {sprintf(__("{0}（{1}，共{2}）"), token.name, index + 1, tokens.length)}
+                  {sprintf(__("QueryTermPicker.Of"), token.name, index + 1, tokens.length)}
                 </span>
                 <span aria-hidden="true">{token.name}</span>
               </span>
               <button
                 type="button"
                 class="npe-query-terms__remove"
-                aria-label={__("移除项目")}
+                aria-label={__("QueryTermPicker.RemoveItem")}
                 aria-describedby={`${id}-token-${index}`}
                 onClick={() => remove(token)}
               >
@@ -291,10 +291,10 @@ export function QueryTermPicker({
             {candidates.length === 0 && (
               <div class="npe-query-terms__status" role="status">
                 {!currentResult
-                  ? __("正在加载…")
+                  ? __("Linkoptions.Loading")
                   : currentResult.failed
-                    ? __("无法加载项目。")
-                    : __("未找到项目")}
+                    ? __("QueryTermPicker.UnableToLoadItems")
+                    : __("QueryTermPicker.NoItemsFound")}
               </div>
             )}
           </>

@@ -29,11 +29,11 @@
   var m = _model;
   var input = m.Input;
 }
-<NpPageHeader Title="@(m.Existing is { } shown ? T["编辑用户 {0}", shown.DisplayName] : _title)">
+<NpPageHeader Title="@(m.Existing is { } shown ? T["Users.EditNamed", shown.DisplayName].Value : _title)">
   <Actions>
     @if (!m.IsNew && _canCreate)
     {
-      <NpButton Href="@UsersNewPath" Size="NpSize.Sm">@T["添加用户"]</NpButton>
+      <NpButton Href="@UsersNewPath" Size="NpSize.Sm">@T["UserEdit.AddUser"].Value</NpButton>
     }
   </Actions>
 </NpPageHeader>
@@ -41,7 +41,7 @@
 <form method="post" @formname="user" @onsubmit="SubmitAsync" id="np-user" class="pg-user" data-np-confirm-leave>
   <AntiforgeryToken />
   @* 回车提交时浏览器用表单里的第一个提交按钮：放一个看不见的「保存」在最前面 *@
-  <button type="submit" name="action" value="@UserEditService.Actions.Save" class="np-sr" tabindex="-1" aria-hidden="true">@(m.IsNew ? T["添加用户"] : T["更新用户"])</button>
+  <button type="submit" name="action" value="@UserEditService.Actions.Save" class="np-sr" tabindex="-1" aria-hidden="true">@(m.IsNew ? T["UserEdit.AddUser"].Value : T["UserEdit.UpdateUser"].Value)</button>
   @if (m.Existing is { } current)
   {
     <input type="hidden" name="id" value="@current.Id" />
@@ -55,129 +55,129 @@
 
   @if (m.IsNew)
   {
-    <p class="pg-user__intro">@T["新建用户，并将用户加入此站点。"]</p>
+    <p class="pg-user__intro">@T["UserEdit.CreateANewUserAndAddTheUserToThis"].Value</p>
     <NpSettings>
-      <NpSettingsRow For="np-user-name" Label="@T["用户名 （必填）"]">
+      <NpSettingsRow For="np-user-name" Label="@T["UserEdit.UsernameRequired"].Value">
         <NpInput Id="np-user-name" Name="userName" Value="@input.UserName" aria-required="true" AutoFocus MaxLength="100" Error="@Error(m, "userName")" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-email" Label="@T["邮箱 （必填）"]">
+      <NpSettingsRow For="np-user-email" Label="@T["AccountPage.EmailRequired"].Value">
         <NpInput Id="np-user-email" Name="email" Type="email" Value="@input.Email" aria-required="true" MaxLength="200" Error="@Error(m, "email")" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-display" Label="@T["显示名称"]">
-        <NpInput Id="np-user-display" Name="displayName" Value="@input.DisplayName" MaxLength="100" Help="@T["留空同用户名。"]" />
+      <NpSettingsRow For="np-user-display" Label="@T["CreatePatternDialog.DisplayName"].Value">
+        <NpInput Id="np-user-display" Name="displayName" Value="@input.DisplayName" MaxLength="100" Help="@T["UserEdit.LeaveEmptyToUseTheUsername"].Value" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-slug" Label="@T["别名"]">
+      <NpSettingsRow For="np-user-slug" Label="@T["Rows.Slug"].Value">
         <NpInput Id="np-user-slug" Name="slug" Value="@input.Slug" MaxLength="200" Help="@SlugHelp(m)" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-website" Label="@T["站点"]">
+      <NpSettingsRow For="np-user-website" Label="@T["AccountPage.Site"].Value">
         <NpInput Id="np-user-website" Name="website" Type="url" Value="@input.Website" MaxLength="200" Mono />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-password" Label="@T["密码 （必填）"]">
+      <NpSettingsRow For="np-user-password" Label="@T["UserEdit.PasswordRequired"].Value">
         <PasswordField Id="np-user-password" Name="password" Reveal Error="@Error(m, "password")" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-password-again" Label="@T["重复密码 （必填）"]" data-np-pw-confirm="np-user-password">
-        <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" autocomplete="new-password" Help="@T["再次输入密码。"]" Error="@Error(m, "passwordConfirm")" />
+      <NpSettingsRow For="np-user-password-again" Label="@T["UserEdit.RepeatPasswordRequired"].Value" data-np-pw-confirm="np-user-password">
+        <NpInput Id="np-user-password-again" Name="passwordConfirm" Type="password" autocomplete="new-password" Help="@T["UserEdit.EnterThePasswordAgain"].Value" Error="@Error(m, "passwordConfirm")" />
       </NpSettingsRow>
       @WeakRow("np-user-password")
-      <NpSettingsRow Label="@T["发送用户通知"]">
+      <NpSettingsRow Label="@T["UserEdit.SendUserNotification"].Value">
         <label class="np-check">
           <input type="checkbox" name="@UserEditService.NotifyField" checked="@input.NotifyUser" />
-          <span class="np-check__text">@T["向新用户发送关于账户的电子邮件"]</span>
+          <span class="np-check__text">@T["UserEdit.SendTheNewUserAnEmailAboutTheirAccount"].Value</span>
         </label>
       </NpSettingsRow>
       @RolesRow(m)
-      <NpSettingsRow For="np-user-bio" Label="@T["个人说明"]">
-        <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="@T["分享关于此用户的一些信息。可能会被公开。"]" />
+      <NpSettingsRow For="np-user-bio" Label="@T["AccountPage.BiographicalInfo"].Value">
+        <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="@T["UserEdit.ShareALittleBiographicalInformationAboutThisUserThisMay"].Value" />
       </NpSettingsRow>
       @AvatarRow(m)
     </NpSettings>
     <p class="pg-user__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save" data-np-pw-submit>@T["添加用户"]</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save" data-np-pw-submit>@T["UserEdit.AddUser"].Value</NpButton>
     </p>
   }
   else if (m.Existing is { } user)
   {
-    <h2 class="np-settings__title">@T["显示名称"]</h2>
+    <h2 class="np-settings__title">@T["CreatePatternDialog.DisplayName"].Value</h2>
     <NpSettings>
-      <NpSettingsRow For="np-user-name" Label="@T["用户名"]">
+      <NpSettingsRow For="np-user-name" Label="@T["AccountPage.Username"].Value">
         <span class="pg-user__inline">
           <input class="np-input" id="np-user-name" value="@input.UserName" readonly aria-describedby="np-user-name-note" />
-          <span class="np-help" id="np-user-name-note">@T["用户名不可更改。"]</span>
+          <span class="np-help" id="np-user-name-note">@T["AccountPage.UsernamesCannotBeChanged"].Value</span>
         </span>
       </NpSettingsRow>
       @RolesRow(m)
-      <NpSettingsRow For="np-user-display" Label="@T["显示名称"]">
+      <NpSettingsRow For="np-user-display" Label="@T["CreatePatternDialog.DisplayName"].Value">
         <NpInput Id="np-user-display" Name="displayName" Value="@input.DisplayName" MaxLength="100" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-slug" Label="@T["别名"]">
+      <NpSettingsRow For="np-user-slug" Label="@T["Rows.Slug"].Value">
         <NpInput Id="np-user-slug" Name="slug" Value="@input.Slug" MaxLength="200" Help="@SlugHelp(m)" />
       </NpSettingsRow>
     </NpSettings>
 
-    <h2 class="np-settings__title">@T["联系信息"]</h2>
+    <h2 class="np-settings__title">@T["AccountPage.ContactInfo"].Value</h2>
     <NpSettings>
-      <NpSettingsRow For="np-user-email" Label="@T["邮箱 （必填）"]">
+      <NpSettingsRow For="np-user-email" Label="@T["AccountPage.EmailRequired"].Value">
         <NpInput Id="np-user-email" Name="email" Type="email" Value="@input.Email" aria-required="true" MaxLength="200" Error="@Error(m, "email")" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-user-website" Label="@T["站点"]">
+      <NpSettingsRow For="np-user-website" Label="@T["AccountPage.Site"].Value">
         <NpInput Id="np-user-website" Name="website" Type="url" Value="@input.Website" MaxLength="200" Mono />
       </NpSettingsRow>
     </NpSettings>
 
-    <h2 class="np-settings__title">@T["关于该用户"]</h2>
+    <h2 class="np-settings__title">@T["UserEdit.AboutTheUser"].Value</h2>
     <NpSettings>
-      <NpSettingsRow For="np-user-bio" Label="@T["个人说明"]">
-        <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="@T["分享关于此用户的一些信息。可能会被公开。"]" />
+      <NpSettingsRow For="np-user-bio" Label="@T["AccountPage.BiographicalInfo"].Value">
+        <NpTextarea Id="np-user-bio" Name="bio" Value="@input.Bio" Rows="5" MaxLength="300" Help="@T["UserEdit.ShareALittleBiographicalInformationAboutThisUserThisMay"].Value" />
       </NpSettingsRow>
       @AvatarRow(m)
     </NpSettings>
 
-    <h2 class="np-settings__title">@T["账户管理"]</h2>
+    <h2 class="np-settings__title">@T["AccountPage.AccountManagement"].Value</h2>
     <NpSettings>
       @if (m.CanResetPassword)
       {
-        <NpSettingsRow For="np-user-new-password" Label="@T["新密码"]" id="password">
-          <PasswordField Id="np-user-new-password" Name="newPassword" GenerateLabel="@T["设置新密码"]" Collapsible Open="@(Error(m, "newPassword") is not null || Error(m, "newPasswordConfirm") is not null)" Error="@Error(m, "newPassword")" />
+        <NpSettingsRow For="np-user-new-password" Label="@T["AccountPage.NewPassword"].Value" id="password">
+          <PasswordField Id="np-user-new-password" Name="newPassword" GenerateLabel="@T["AccountPage.SetNewPassword"].Value" Collapsible Open="@(Error(m, "newPassword") is not null || Error(m, "newPasswordConfirm") is not null)" Error="@Error(m, "newPassword")" />
         </NpSettingsRow>
-        <NpSettingsRow For="np-user-new-password-again" Label="@T["重复新密码"]" data-np-pw-confirm="np-user-new-password">
-          <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" autocomplete="new-password" Help="@T["再输入新密码。"]" Error="@Error(m, "newPasswordConfirm")" />
+        <NpSettingsRow For="np-user-new-password-again" Label="@T["AccountPage.RepeatNewPassword"].Value" data-np-pw-confirm="np-user-new-password">
+          <NpInput Id="np-user-new-password-again" Name="newPasswordConfirm" Type="password" autocomplete="new-password" Help="@T["UserEdit.EnterTheNewPasswordAgain"].Value" Error="@Error(m, "newPasswordConfirm")" />
         </NpSettingsRow>
         @WeakRow("np-user-new-password")
-        <NpSettingsRow Label="@T["会话"]" class="pg-user__sessions">
+        <NpSettingsRow Label="@T["AccountPage.Sessions"].Value" class="pg-user__sessions">
           <div class="pg-user__sessions-box">
-            <button type="submit" class="np-btn" form="np-account-actions" name="action" value="@Endpoints.AccountActionEndpoints.DestroySessions" data-np-sessions data-np-sessions-user="@Str(user.Id)">@T["注销所有会话"]</button>
-            <span class="np-help">@T["注销 {0} 的所有会话。", user.DisplayName]</span>
+            <button type="submit" class="np-btn" form="np-account-actions" name="action" value="@Endpoints.AccountActionEndpoints.DestroySessions" data-np-sessions data-np-sessions-user="@Str(user.Id)">@T["UserEdit.LogOutAllSessions"].Value</button>
+            <span class="np-help">@T["UserEdit.LogOutAllSessionsOf", user.DisplayName].Value</span>
           </div>
         </NpSettingsRow>
       }
       else if (m.IsSelf)
       {
-        <NpSettingsRow Label="@T["新密码"]">
+        <NpSettingsRow Label="@T["AccountPage.NewPassword"].Value">
           @* 整句交给翻译器，链接当参数传进去（同 WordPress 的 printf） *@
-          <span>@((MarkupString)T["在{0}里改。", "<a href=\"" + AdminPaths.Account + "\">" + WebUtility.HtmlEncode(T["「个人资料」"]) + "</a>"])</span>
+          <span>@((MarkupString)T["UserEdit.ChangeItIn", "<a href=\"" + AdminPaths.Account + "\">" + WebUtility.HtmlEncode(T["UserEdit.Profile"].Value) + "</a>"].Value)</span>
         </NpSettingsRow>
       }
-      <NpSettingsRow Label="@T["账户状态"]">
+      <NpSettingsRow Label="@T["UserEdit.AccountStatus"].Value">
         @if (user.IsLockedOut)
         {
-          <span>@T["已锁定"]</span>
-          <NpButton Type="submit" name="action" value="@UserEditService.Actions.Unlock">@T["解锁"]</NpButton>
+          <span>@T["UserEdit.Locked"].Value</span>
+          <NpButton Type="submit" name="action" value="@UserEditService.Actions.Unlock">@T["ListView.Unlock"].Value</NpButton>
         }
         else
         {
-          <span>@T["正常"]</span>
+          <span>@T["UserEdit.Normal"].Value</span>
         }
       </NpSettingsRow>
       @if (m.CanDelete)
       {
-        <NpSettingsRow Label="@T["删除用户"]">
-          <a class="np-btn np-btn--danger-quiet" href="@(UsersPath + "?delete=" + Str(user.Id))">@T["删除此用户"]</a>
+        <NpSettingsRow Label="@T["UserEdit.DeleteUsers"].Value">
+          <a class="np-btn np-btn--danger-quiet" href="@(UsersPath + "?delete=" + Str(user.Id))">@T["UserEdit.DeleteThisUser"].Value</a>
         </NpSettingsRow>
       }
     </NpSettings>
 
     <p class="pg-user__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save" data-np-pw-submit>@T["更新用户"]</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@UserEditService.Actions.Save" data-np-pw-submit>@T["UserEdit.UpdateUser"].Value</NpButton>
     </p>
   }
 </form>
@@ -206,7 +206,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _title = Id is null ? T["添加用户"] : T["编辑用户"];
+        _title = Id is null ? T["UserEdit.AddUser"].Value : T["UserEdit.EditUser"].Value;
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         if (!await RequireAsync(Id is null ? NetPress.Users.Capabilities.UsersCreate : NetPress.Users.Capabilities.UsersEdit))
         {
@@ -273,12 +273,12 @@
     /// <summary>角色一行：能改时是复选框列表（NetPress 允许多个角色，WordPress 是单选下拉），不能改时是文字 + 原因。</summary>
     private RenderFragment RolesRow(UserEditModel m) => __builder =>
     {
-        <NpSettingsRow Label="@T["角色"]">
+        <NpSettingsRow Label="@T["AccountPage.Role"].Value">
           @if (m.CanEditRoles)
           {
             <input type="hidden" name="roles.present" value="1" />
             <fieldset class="np-fieldset">
-              <legend class="np-sr">@T["角色"]</legend>
+              <legend class="np-sr">@T["AccountPage.Role"].Value</legend>
               <div class="np-choice-list">
                 @foreach (var role in m.Roles)
                 {
@@ -292,8 +292,8 @@
           }
           else
           {
-            <span class="pg-user__roles">@(Current(m).Count > 0 ? string.Join(", ", Current(m).Select(n => Label(m, n))) : m.IsNew ? Label(m, m.DefaultRole) : T["无此站点的角色"])</span>
-            <span class="np-help">@(m.IsSelf ? T["不能改自己的角色。"] : T["你没有改角色的权限。"])</span>
+            <span class="pg-user__roles">@(Current(m).Count > 0 ? string.Join(", ", Current(m).Select(n => Label(m, n))) : m.IsNew ? Label(m, m.DefaultRole) : T["AccountPage.NoRoleForThisSite"].Value)</span>
+            <span class="np-help">@(m.IsSelf ? T["UserEdit.YouCannotChangeYourOwnRole"].Value : T["UserEdit.YouDoNotHavePermissionToChangeRoles"].Value)</span>
           }
         </NpSettingsRow>
     };
@@ -301,25 +301,25 @@
     /// <summary>「确认密码 · 确认使用弱密码」一行（WordPress .pw-weak）：平时藏着，强度是「非常弱 / 弱」时由 password.ts 露出来。</summary>
     private RenderFragment WeakRow(string passwordId) => __builder =>
     {
-        <NpSettingsRow Label="@T["确认密码"]" class="pg-user__weak" data-np-pw-weak="@passwordId" hidden>
-          <label class="np-check"><input type="checkbox" name="pw_weak" /><span class="np-check__text">@T["确认使用弱密码"]</span></label>
+        <NpSettingsRow Label="@T["AccountPage.ConfirmPassword"].Value" class="pg-user__weak" data-np-pw-weak="@passwordId" hidden>
+          <label class="np-check"><input type="checkbox" name="pw_weak" /><span class="np-check__text">@T["AccountPage.ConfirmUseOfWeakPassword"].Value</span></label>
         </NpSettingsRow>
     };
 
     /// <summary>资料图片一行（WordPress 的「资料图片」）。</summary>
     private RenderFragment AvatarRow(UserEditModel m) => __builder =>
     {
-        <NpSettingsRow For="np-user-avatar" Label="@T["资料图片"]">
-          <NpMediaField Id="np-user-avatar" Name="avatarMediaId" Value="@m.Input.AvatarMediaId" Url="@m.Avatar?.Url" FileName="@m.Avatar?.Name" Mime="image/" Help="@T["正方形，至少 200 × 200。"]" />
+        <NpSettingsRow For="np-user-avatar" Label="@T["AccountPage.ProfilePicture"].Value">
+          <NpMediaField Id="np-user-avatar" Name="avatarMediaId" Value="@m.Input.AvatarMediaId" Url="@m.Avatar?.Url" FileName="@m.Avatar?.Name" Mime="image/" Help="@T["UserEdit.SquareAtLeast"].Value" />
         </NpSettingsRow>
     };
 
     private string SlugHelp(UserEditModel m)
     {
-        var slug = string.IsNullOrEmpty(m.Input.Slug) ? T["别名"] : m.Input.Slug;
+        var slug = string.IsNullOrEmpty(m.Input.Slug) ? T["Rows.Slug"].Value : m.Input.Slug;
         return m.IsNew
-            ? T["作者归档地址：{0}{1}；留空按显示名称生成。", m.SlugPrefix, slug]
-            : T["作者归档地址：{0}{1}；改后旧地址失效。", m.SlugPrefix, slug];
+            ? T["UserEdit.AuthorArchiveURLLeaveItEmptyToGenerateItFrom", (m.SlugPrefix) ?? string.Empty, slug].Value
+            : T["UserEdit.AuthorArchiveURLChangingItBreaksTheOldURL", (m.SlugPrefix) ?? string.Empty, slug].Value;
     }
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -331,5 +331,5 @@
     private static bool Has(UserEditModel model, string name) => Current(model).Contains(name, StringComparer.Ordinal);
 
     private string Label(UserEditModel model, string name) =>
-        model.Roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? T[label] : name;
+        model.Roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? T[label].Value : name;
 }

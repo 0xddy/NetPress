@@ -155,8 +155,8 @@ export function Row({ row, index, flags, actions }: RowProps) {
           </button>
           {(flags.locked || flags.hidden) && (
             <span id={descriptionId} hidden>
-              {flags.locked ? __("此区块已锁定。") : ""}
-              {flags.hidden ? __("区块已隐藏。") : ""}
+              {flags.locked ? __("Row.ThisBlockIsLocked") : ""}
+              {flags.hidden ? __("BlockPanel.BlockIsHidden") : ""}
             </span>
           )}
         </div>
@@ -164,7 +164,7 @@ export function Row({ row, index, flags, actions }: RowProps) {
       <td class="npe-lv__menu-cell" role="gridcell">
         <DropdownMenu
           icon="more-vertical"
-          label={__("选项")}
+          label={__("MoreMenu.Options")}
           groups={() => actions.menu(row)}
           placement="bottom-end"
           toggleProps={{

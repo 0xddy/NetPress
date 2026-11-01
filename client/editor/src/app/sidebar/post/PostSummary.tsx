@@ -47,7 +47,7 @@ function PostCard() {
           ? [
               {
                 id: "view",
-                label: sprintf(__("查看{0}"), label),
+                label: sprintf(__("Actions.View"), label),
                 href: post.url,
                 target: "_blank",
                 icon: "external",
@@ -58,7 +58,7 @@ function PostCard() {
           ? [
               {
                 id: "revisions",
-                label: __("修订"),
+                label: __("PostSummary.Revisions"),
                 href: app.data.urls.revisions.replace("{id}", String(post.id)),
               },
             ]
@@ -70,7 +70,7 @@ function PostCard() {
         ? [
             {
               id: "trash",
-              label: __("移至回收站"),
+              label: __("PostSummary.MoveToTrash"),
               destructive: true,
               onSelect: () => void trash(app),
             },
@@ -84,8 +84,10 @@ function PostCard() {
       <span class="npe-post-card__icon" aria-hidden="true">
         <WpIcon name={typeIcon(app.data.type.icon)} />
       </span>
-      <h2 class="npe-post-card__title">{post.title.trim() || __("无标题")}</h2>
-      {hasMenu && <DropdownMenu icon="more-vertical" label={__("操作")} groups={groups} />}
+      <h2 class="npe-post-card__title">{post.title.trim() || __("Header.Untitled")}</h2>
+      {hasMenu && (
+        <DropdownMenu icon="more-vertical" label={__("PostSummary.Actions")} groups={groups} />
+      )}
     </div>
   );
 }
@@ -119,8 +121,8 @@ function FeaturedImage() {
     void app.store.media
       .pick({
         mime: "image/",
-        title: __("特色图片"),
-        button: __("设为特色图片"),
+        title: __("PostSummary.FeaturedImage"),
+        button: __("PostSummary.SetFeaturedImage"),
         ...(app.post.current().id !== null ? { attachedTo: app.post.current().id! } : {}),
       })
       .then((chosen) => {
@@ -133,7 +135,7 @@ function FeaturedImage() {
     return (
       <div class="npe-post-featured">
         <Button variant="secondary" class="npe-post-featured__toggle" onClick={pick}>
-          {__("设置特色图片")}
+          {__("Content.SetFeaturedImage")}
         </Button>
       </div>
     );
@@ -144,14 +146,14 @@ function FeaturedImage() {
         {url && <img class="npe-post-featured__image" src={url} alt={alt} />}
         <div class="npe-post-featured__actions">
           <Button size="compact" class="npe-post-featured__action" onClick={pick}>
-            {__("替换")}
+            {__("PostSummary.Replace")}
           </Button>
           <Button
             size="compact"
             class="npe-post-featured__action"
             onClick={() => app.post.edit({ featuredMediaId: null })}
           >
-            {__("移除")}
+            {__("MediaControl.Remove")}
           </Button>
         </div>
       </div>
@@ -169,7 +171,7 @@ function Excerpt() {
   return (
     <div class="npe-post-excerpt" ref={host}>
       <Button variant="link" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {excerpt.trim() || __("添加摘要…")}
+        {excerpt.trim() || __("PostSummary.AddExcerpt")}
       </Button>
       {open && (
         <Popover
@@ -178,13 +180,13 @@ function Excerpt() {
           offset={36}
           width={320}
           role="dialog"
-          label={__("摘要")}
+          label={__("PostSummary.Excerpt")}
           onClose={() => setOpen(false)}
         >
           <div class="npe-sb-popover-body">
-            <PopoverHeader title={__("摘要")} onClose={() => setOpen(false)} />
+            <PopoverHeader title={__("PostSummary.Excerpt")} onClose={() => setOpen(false)} />
             <TextControl
-              label={__("摘要")}
+              label={__("PostSummary.Excerpt")}
               hideLabel
               multiline
               value={excerpt}
@@ -234,7 +236,7 @@ export function PostSummary() {
           class="npe-post-trash"
           onClick={() => void trash(app)}
         >
-          {__("移至回收站")}
+          {__("PostSummary.MoveToTrash")}
         </Button>
       )}
     </div>

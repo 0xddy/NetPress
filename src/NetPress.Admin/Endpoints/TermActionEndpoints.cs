@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -43,7 +44,7 @@ public static class TermActionEndpoints
         ITermStore terms,
         ICapabilityChecker checker,
         IAdminFieldEditorRegistry editors,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -61,7 +62,7 @@ public static class TermActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -74,12 +75,12 @@ public static class TermActionEndpoints
 
         if (!await checker.HasAsync(http.User, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken))
         {
-            AdminFlash.Error(http.Response, translator["没有权限管理这些术语。"]);
+            AdminFlash.Error(http.Response, translator["TermAction.YouDoNotHavePermissionToManageTheseTerms"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
 
-        var item = translator[TermListService.Item(taxonomy)];
+        var item = http.RequestServices.GetRequiredService<AdminContext>().Localize(taxonomy.PluginId, TermListService.Item(taxonomy));
         var action = form["action"].ToString();
         if (action == "delete")
         {
@@ -98,7 +99,7 @@ public static class TermActionEndpoints
 
         if (action != "save")
         {
-            AdminFlash.Error(http.Response, translator["不认识的操作。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -106,11 +107,11 @@ public static class TermActionEndpoints
         http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, item, translator, cancellationToken));
     }
 
-    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, string item, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, string item, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
@@ -118,11 +119,11 @@ public static class TermActionEndpoints
         {
             if (await terms.DeleteAsync(id, cancellationToken))
             {
-                AdminFlash.Success(http.Response, translator["{0}已删除。", item]);
+                AdminFlash.Success(http.Response, translator["TermAction.Deleted", item].Value);
             }
             else
             {
-                AdminFlash.Error(http.Response, translator["这一项已经不在了。"]);
+                AdminFlash.Error(http.Response, translator["MenuAction.ThisItemNoLongerExists"].Value);
             }
         }
         catch (ContentException exception)
@@ -131,7 +132,7 @@ public static class TermActionEndpoints
         }
     }
 
-    private static async Task DeleteManyAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, string item, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task DeleteManyAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, string item, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var ids = raw
             .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
@@ -147,7 +148,7 @@ public static class TermActionEndpoints
 
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
@@ -164,7 +165,7 @@ public static class TermActionEndpoints
             return;
         }
 
-        AdminFlash.Success(http.Response, translator["{0}已被删除。", item]);
+        AdminFlash.Success(http.Response, translator["TermAction.HasBeenDeleted", item].Value);
     }
 
     private static async Task<string> SaveAsync(
@@ -175,18 +176,18 @@ public static class TermActionEndpoints
         IFormCollection form,
         string returnUrl,
         string item,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var termName = form["name"].ToString().Trim();
         if (termName.Length == 0)
         {
-            errors.Add(translator["名称不能为空。"]);
+            errors.Add(translator["TermAction.TheNameCannotBeEmpty"].Value);
         }
 
         // 自定义字段经编辑器注册表读（与内容编辑页、设置页同一套）
-        var read = AdminFieldForm.Read(taxonomy.Fields, form, http.RequestServices, editors);
+        var read = AdminFieldForm.Read(taxonomy.Fields, form, http.RequestServices, editors, pluginId: taxonomy.PluginId);
         errors.AddRange(read.Errors.Values);
         var fields = read.Values;
         if (errors.Count > 0)
@@ -211,15 +212,15 @@ public static class TermActionEndpoints
             var result = await terms.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
-                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [translator["{0}未被添加。", item]]);
+                return Failed(returnUrl, result.Messages.Count > 0 ? result.Messages : [translator["TermAction.WasNotAdded", item].Value]);
             }
 
-            AdminFlash.Success(http.Response, id is null ? translator["{0}已添加。", item] : translator["{0}已更新。", item]);
+            AdminFlash.Success(http.Response, id is null ? translator["TermAction.Added", item].Value : translator["Notices.ItemUpdated", item].Value);
             return Done(returnUrl);
         }
         catch (ContentConflictException)
         {
-            return Failed(returnUrl, [translator["这一项刚被人改过，重新打开再试。"]]);
+            return Failed(returnUrl, [translator["TermAction.ThisItemWasJustChangedBySomeoneElseReopenIt"].Value]);
         }
         catch (ContentException exception)
         {
@@ -249,12 +250,12 @@ public static class TermActionEndpoints
         ITaxonomyRegistry taxonomies,
         ITermStore terms,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
         {
-            await WriteAsync(http, StatusCodes.Status401Unauthorized, TermQuickAddResponse.Failure(translator["请先登录。"]), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status401Unauthorized, TermQuickAddResponse.Failure(translator["TermAction.PleaseLogInFirst"].Value), cancellationToken);
             return;
         }
 
@@ -265,20 +266,20 @@ public static class TermActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure(translator["表单已过期，请刷新页面。"]), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value), cancellationToken);
             return;
         }
 
         if (taxonomies.Find(form["taxonomy"].ToString()) is not { Hierarchical: true } taxonomy)
         {
-            await WriteAsync(http, StatusCodes.Status404NotFound, TermQuickAddResponse.Failure(translator["没有这个分类法。"]), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status404NotFound, TermQuickAddResponse.Failure(translator["TermAction.NoSuchTaxonomy"].Value), cancellationToken);
             return;
         }
 
-        var item = translator[TermListService.Item(taxonomy)];
+        var item = http.RequestServices.GetRequiredService<AdminContext>().Localize(taxonomy.PluginId, TermListService.Item(taxonomy));
         if (!await checker.HasAsync(http.User, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken))
         {
-            await WriteAsync(http, StatusCodes.Status403Forbidden, TermQuickAddResponse.Failure(translator["没有权限添加{0}。", item]), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status403Forbidden, TermQuickAddResponse.Failure(translator["TermAction.YouDoNotHavePermissionToAdd", item].Value), cancellationToken);
             return;
         }
 
@@ -286,7 +287,7 @@ public static class TermActionEndpoints
         long? parentId = long.TryParse(form["parentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedParent) && parsedParent > 0 ? parsedParent : null;
         if (parentId is { } requested && all.All(t => t.Id != requested))
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure(translator["父级{0}不存在。", item]), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, TermQuickAddResponse.Failure(translator["TermAction.ParentDoesNotExist", item].Value), cancellationToken);
             return;
         }
 
@@ -302,7 +303,7 @@ public static class TermActionEndpoints
             // 同 WordPress wp_insert_term：同一父级下已有同名的不建
             if (all.Any(t => t.ParentId == parentId && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
-                error ??= translator["父项目中已存在同名项目。"];
+                error ??= translator["TermAction.AnItemWithTheSameNameAlreadyExistsUnderThis"].Value;
                 continue;
             }
 
@@ -316,7 +317,7 @@ public static class TermActionEndpoints
                 }
                 else
                 {
-                    error ??= saved.Messages.Count > 0 ? saved.Messages[0] : translator["{0}未被添加。", item];
+                    error ??= saved.Messages.Count > 0 ? saved.Messages[0] : translator["TermAction.WasNotAdded", item].Value;
                 }
             }
             catch (ContentException exception)

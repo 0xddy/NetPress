@@ -158,8 +158,12 @@ function AttributeRow({
     (item) => binding && bindingKey(fieldBinding(source, item)) === bindingKey(binding),
   );
   const activeSource = compatible.find((item) => item.name === submenu?.name);
-  let label = compatible.length > 0 ? __("未连接") : __("无可用来源");
-  if (binding) label = source ? field?.label || source.label : __("来源未注册");
+  let label =
+    compatible.length > 0
+      ? __("BindingsPanel.NotConnected")
+      : __("BindingsPanel.NoSourcesAvailable");
+  if (binding)
+    label = source ? field?.label || source.label : __("BindingsPanel.SourceNotRegistered");
   const close = () => {
     setOpen(false);
     setSubmenu(null);
@@ -310,20 +314,20 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
   return (
     <section class="npe-bindings" aria-labelledby={heading}>
       <div class="npe-bindings__heading">
-        <h2 id={heading}>{__("属性")}</h2>
+        <h2 id={heading}>{__("BindingsPanel.Attributes")}</h2>
         <DropdownMenu
           icon="more-vertical"
-          label={__("属性 选项")}
+          label={__("BindingsPanel.AttributesOptions")}
           toggleProps={{ size: "small" }}
           groups={[
             {
-              label: __("属性"),
+              label: __("BindingsPanel.Attributes"),
               items: attributes.map((attribute) => ({
                 id: attribute,
                 label: attribute,
                 ariaLabel: visible(attribute)
-                  ? sprintf(__("隐藏并重置 {0}"), attribute)
-                  : sprintf(__("显示 {0}"), attribute),
+                  ? sprintf(__("BindingsPanel.HideAndReset"), attribute)
+                  : sprintf(__("BindingsPanel.Show"), attribute),
                 checked: visible(attribute),
                 closeOnSelect: false,
                 onSelect: () => {
@@ -338,7 +342,7 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
               items: [
                 {
                   id: "reset",
-                  label: __("重置全部"),
+                  label: __("BindingsPanel.ResetAll"),
                   onSelect: () => {
                     setHidden([]);
                     if (Object.keys(bindings).length > 0) change(null, null);
@@ -363,7 +367,9 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
           ))}
         </div>
       )}
-      <p class="npe-bindings__help">{__("与自定义字段或其他动态数据相关的属性。")}</p>
+      <p class="npe-bindings__help">
+        {__("BindingsPanel.AttributesConnectedToCustomFieldsOrOtherDynamicData")}
+      </p>
     </section>
   );
 }

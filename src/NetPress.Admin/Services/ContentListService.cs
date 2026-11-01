@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -230,7 +231,7 @@ public sealed class ContentListService(
     IPermalinkRouter permalinks,
     AdminClock clock,
     IServiceProvider services,
-    ITranslator translator,
+    IStringLocalizer translator,
     ICommentStore? comments = null)
 {
     /// <summary>核心批量操作的 ID。</summary>
@@ -318,9 +319,9 @@ public sealed class ContentListService(
             current = null;
         }
 
-        var tabs = new List<ContentStatusTab> { new(null, translator["全部"], all, query.With("status", null), current is null) };
-        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, translator[s.Label], counts.GetValueOrDefault(s.Name), query.With("status", s.Name), current == s.Name)));
-        tabs.Add(new ContentStatusTab(ContentStatus.Trashed, translator["回收站"], counts.GetValueOrDefault(ContentStatus.Trashed), query.With("status", ContentStatus.Trashed), current == ContentStatus.Trashed));
+        var tabs = new List<ContentStatusTab> { new(null, translator["PatternsPanel.All"].Value, all, query.With("status", null), current is null) };
+        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, admin.Localize(s.PluginId, s.Label), counts.GetValueOrDefault(s.Name), query.With("status", s.Name), current == s.Name)));
+        tabs.Add(new ContentStatusTab(ContentStatus.Trashed, translator["Format.Trash"].Value, counts.GetValueOrDefault(ContentStatus.Trashed), query.With("status", ContentStatus.Trashed), current == ContentStatus.Trashed));
         var inTrash = current == ContentStatus.Trashed;
 
         // 排序与分页
@@ -352,7 +353,7 @@ public sealed class ContentListService(
             if (selected is not null)
             {
                 var label = options.Items.FirstOrDefault(t => t.Slug == selected)?.Name ?? selected;
-                chips.Add(new ContentListChip(Label(taxonomy, translator), label, query.With("term." + taxonomy.Name, null)));
+                chips.Add(new ContentListChip(Label(taxonomy), label, query.With("term." + taxonomy.Name, null)));
             }
         }
 
@@ -366,13 +367,13 @@ public sealed class ContentListService(
         if (editOthers && query.Author is { } selectedAuthor)
         {
             var name = rows.FirstOrDefault(r => r.Content.AuthorId == selectedAuthor)?.AuthorName ?? (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            chips.Add(new ContentListChip(translator["作者"], name, query.With("author", null)));
+            chips.Add(new ContentListChip(translator["Rows.Author"].Value, name, query.With("author", null)));
         }
 
         filterKeys.Add("filter");
         foreach (var filter in activeFilters)
         {
-            chips.Add(new ContentListChip(translator["筛选"], filter.Label, query.With("filter", null)));
+            chips.Add(new ContentListChip(translator["AuditLogPage.Filter"].Value, admin.Localize(filter.PluginId, filter.Label), query.With("filter", null)));
         }
 
         // 快速编辑 / 批量编辑：本页有能编辑的行、不在回收站（同 WordPress：回收站里没有「快速编辑」与「编辑」）
@@ -384,22 +385,22 @@ public sealed class ContentListService(
         var bulk = new List<(string Id, string Label, bool Danger)>();
         if (inTrash)
         {
-            bulk.Add((Actions.Restore, translator["恢复"], false));
-            bulk.Add((Actions.Delete, translator["永久删除"], true));
+            bulk.Add((Actions.Restore, translator["DiagnosticsPage.Restore"].Value, false));
+            bulk.Add((Actions.Delete, translator["Mediapicker.DeletePermanently"].Value, true));
         }
         else
         {
             if (quick is not null)
             {
-                bulk.Add((Actions.Edit, translator["批量编辑"], false));
+                bulk.Add((Actions.Edit, translator["ContentList.BulkEdit"].Value, false));
             }
 
             if (canPublish)
             {
-                bulk.Add((Actions.Publish, translator["发布"], false));
+                bulk.Add((Actions.Publish, translator["Content.Publish"].Value, false));
             }
 
-            bulk.Add((Actions.Trash, translator["移至回收站"], false));
+            bulk.Add((Actions.Trash, translator["PostSummary.MoveToTrash"].Value, false));
         }
 
         if (definition is not null)
@@ -408,7 +409,7 @@ public sealed class ContentListService(
             {
                 if (action.Capability is null || owned.Contains(action.Capability))
                 {
-                    bulk.Add(("bulk:" + action.Id, action.Label, action.Danger));
+                    bulk.Add(("bulk:" + action.Id, admin.Localize(action.PluginId, action.Label), action.Danger));
                 }
             }
         }
@@ -419,7 +420,7 @@ public sealed class ContentListService(
             Query = query,
             Tabs = tabs,
             Taxonomies = taxonomyFilters,
-            Filters = definition?.Filters ?? [],
+            Filters = definition is null ? [] : [.. definition.Filters.Select(f => f with { Label = admin.Localize(f.PluginId, f.Label) })],
             Authors = authorOptions,
             Chips = chips,
             ClearUrl = query.Without(filterKeys),
@@ -552,7 +553,7 @@ public sealed class ContentListService(
                 else
                 {
                     // 不分层的写成标签框里的样子（WordPress 中文的分隔符是「、」）
-                    json.WriteString(taxonomyName, string.Join(translator.TranslateContext("列表分隔符", "、"), list.Select(static t => t.Name)));
+                    json.WriteString(taxonomyName, string.Join(translator.TranslateContext("列表分隔符", "AdminNotice.Label"), list.Select(static t => t.Name)));
                 }
             }
 
@@ -598,7 +599,7 @@ public sealed class ContentListService(
                 {
                     if (seen.Add(child.Id))
                     {
-                        parents.Add((child.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrEmpty(child.Title) ? translator["（无标题）"] : child.Title, level));
+                        parents.Add((child.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrEmpty(child.Title) ? translator["PublishPanel.NoTitle"].Value : child.Title, level));
                         Walk(child.Id, level + 1);
                     }
                 }
@@ -607,7 +608,7 @@ public sealed class ContentListService(
             Walk(0, 0);
             foreach (var orphan in page.Items.Where(c => !seen.Contains(c.Id)))
             {
-                parents.Add((orphan.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrEmpty(orphan.Title) ? translator["（无标题）"] : orphan.Title, 0));
+                parents.Add((orphan.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.IsNullOrEmpty(orphan.Title) ? translator["PublishPanel.NoTitle"].Value : orphan.Title, 0));
             }
         }
 
@@ -620,9 +621,9 @@ public sealed class ContentListService(
         {
             CanPublish = canPublish,
             // 同 WordPress 的 display_name_with_login：「显示名（登录名）」
-            Authors = type.Supports.HasFlag(ContentFeature.Author) ? [.. authors.Select(u => new NpOption(u.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), translator["{0}（{1}）", u.DisplayName, u.UserName]))] : [],
+            Authors = type.Supports.HasFlag(ContentFeature.Author) ? [.. authors.Select(u => new NpOption(u.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), translator["Supports.Label", u.DisplayName, u.UserName].Value))] : [],
             Parents = parents,
-            Templates = [.. templates.Select(t => new NpOption(t.Name, translator[t.Title]))],
+            Templates = [.. templates.Select(t => new NpOption(t.Name, translator[t.Title].Value))],
             Taxonomies = panels,
             HasTitle = type.Supports.HasFlag(ContentFeature.Title),
             HasSlug = type.IsPublic,
@@ -641,14 +642,14 @@ public sealed class ContentListService(
         var columns = new List<ContentListColumn>();
         if (type.Has(ContentFeature.Author) && !hidden.Contains("author"))
         {
-            columns.Add(new ContentListColumn("author", translator["作者"], AdminAlign.Start, null, null, null, ContentColumnKind.Author));
+            columns.Add(new ContentListColumn("author", translator["Rows.Author"].Value, AdminAlign.Start, null, null, null, ContentColumnKind.Author));
         }
 
         foreach (var taxonomy in attached)
         {
             if (!hidden.Contains(taxonomy.Name))
             {
-                columns.Add(new ContentListColumn(taxonomy.Name, Label(taxonomy, translator), AdminAlign.Start, null, null, null, ContentColumnKind.Taxonomy, taxonomy));
+                columns.Add(new ContentListColumn(taxonomy.Name, Label(taxonomy), AdminAlign.Start, null, null, null, ContentColumnKind.Taxonomy, taxonomy));
             }
         }
 
@@ -657,19 +658,19 @@ public sealed class ContentListService(
             foreach (var column in definition.Columns.Where(c => !c.Hidden && !hidden.Contains(c.Id)).OrderBy(static c => c.Order))
             {
                 var key = column.Field is { } field && column.Sortable && type.Field(field)?.Indexed == true ? "field:" + field : null;
-                columns.Add(new ContentListColumn(column.Id, translator[column.Label], column.Align, key, SortUrl(query, key, sortKey, descending), Sorted(key, sortKey, descending), column.Field is null ? ContentColumnKind.Computed : ContentColumnKind.Field, Column: column));
+                columns.Add(new ContentListColumn(column.Id, admin.Localize(column.PluginId, column.Label), column.Align, key, SortUrl(query, key, sortKey, descending), Sorted(key, sortKey, descending), column.Field is null ? ContentColumnKind.Computed : ContentColumnKind.Field, Column: column));
             }
         }
 
         if (comments is not null && type.Has(ContentFeature.Comments) && !hidden.Contains("comments")
             && definition?.Columns.Any(static c => c.Id == "comments") != true && !columns.Any(static c => c.Id == "comments"))
         {
-            columns.Add(new ContentListColumn("comments", translator["评论"], AdminAlign.Start, null, null, null, ContentColumnKind.Comments));
+            columns.Add(new ContentListColumn("comments", translator["Rows.Comment"].Value, AdminAlign.Start, null, null, null, ContentColumnKind.Comments));
         }
 
         if (!hidden.Contains("date"))
         {
-            columns.Add(new ContentListColumn("date", translator["日期"], AdminAlign.Start, "published", SortUrl(query, "published", sortKey, descending), Sorted("published", sortKey, descending), ContentColumnKind.Date));
+            columns.Add(new ContentListColumn("date", translator["DateTimePicker.Date"].Value, AdminAlign.Start, "published", SortUrl(query, "published", sortKey, descending), Sorted("published", sortKey, descending), ContentColumnKind.Date));
         }
 
         return columns;
@@ -745,14 +746,14 @@ public sealed class ContentListService(
     /// <param name="status">状态。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>标签、色调、图标。</returns>
-    internal static (string Label, NpTone Tone, string? Icon)? DescribeStatus(string status, ITranslator translator) => status switch
+    internal static (string Label, NpTone Tone, string? Icon)? DescribeStatus(string status, IStringLocalizer translator) => status switch
     {
         ContentStatus.Published => null,
-        ContentStatus.Pending => (translator["待审"], NpTone.Warning, null),
-        ContentStatus.Scheduled => (translator["定时"], NpTone.Info, "clock"),
-        ContentStatus.Private => (translator["私密"], NpTone.Neutral, "lock"),
-        ContentStatus.Trashed => (translator["回收站"], NpTone.Neutral, "trash"),
-        ContentStatus.Draft => (translator["草稿"], NpTone.Neutral, null),
+        ContentStatus.Pending => (translator["Format.PendingReview"].Value, NpTone.Warning, null),
+        ContentStatus.Scheduled => (translator["ExportPage.Scheduled"].Value, NpTone.Info, "clock"),
+        ContentStatus.Private => (translator["Format.Private"].Value, NpTone.Neutral, "lock"),
+        ContentStatus.Trashed => (translator["Format.Trash"].Value, NpTone.Neutral, "trash"),
+        ContentStatus.Draft => (translator["Format.Draft"].Value, NpTone.Neutral, null),
         _ => (status, NpTone.Neutral, null),
     };
 
@@ -760,13 +761,13 @@ public sealed class ContentListService(
     /// <param name="content">内容。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>标注，一个也没有就是空。</returns>
-    internal static IReadOnlyList<string> DescribeStates(Content content, ITranslator translator)
+    internal static IReadOnlyList<string> DescribeStates(Content content, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(content);
         var states = new List<string>(3);
         if (content.IsProtected)
         {
-            states.Add(translator["密码保护"]);
+            states.Add(translator["Format.PasswordProtected"].Value);
         }
 
         if (DescribeStatus(content.Status, translator) is { } status)
@@ -776,21 +777,21 @@ public sealed class ContentListService(
 
         if (content.Sticky)
         {
-            states.Add(translator["置顶"]);
+            states.Add(translator["Rows.Sticky"].Value);
         }
 
         return states;
     }
 
-    private static (string Label, DateTimeOffset Time) DescribeDate(Content content, ITranslator translator) => content.Status switch
+    private static (string Label, DateTimeOffset Time) DescribeDate(Content content, IStringLocalizer translator) => content.Status switch
     {
-        ContentStatus.Published when content.PublishedAt is { } at => (translator["已发布"], at),
-        ContentStatus.Scheduled when content.PublishedAt is { } at => (translator["定于"], at),
-        ContentStatus.Pending => (translator["提交于"], content.UpdatedAt),
-        _ => (translator["最后修改"], content.UpdatedAt),
+        ContentStatus.Published when content.PublishedAt is { } at => (translator["PublishPanel.Published"].Value, at),
+        ContentStatus.Scheduled when content.PublishedAt is { } at => (translator["ContentList.ScheduledFor"].Value, at),
+        ContentStatus.Pending => (translator["CommentList.SubmittedOn"].Value, content.UpdatedAt),
+        _ => (translator["ContentList.LastModified"].Value, content.UpdatedAt),
     };
 
-    private static string Label(TaxonomyDefinition taxonomy, ITranslator translator) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : translator[taxonomy.Label];
+    private string Label(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : admin.Localize(taxonomy.PluginId, taxonomy.Label);
 
     private static List<(string Slug, string Label)> Flatten(IReadOnlyList<Term> all, bool hierarchical)
     {
@@ -825,14 +826,14 @@ public sealed class ContentListService(
         return result;
     }
 
-    private static string? FormatField(System.Text.Json.JsonElement value, ITranslator translator) => value.ValueKind switch
+    private static string? FormatField(System.Text.Json.JsonElement value, IStringLocalizer translator) => value.ValueKind switch
     {
         System.Text.Json.JsonValueKind.String => value.GetString(),
         System.Text.Json.JsonValueKind.Number => value.GetRawText(),
-        System.Text.Json.JsonValueKind.True => translator["是"],
-        System.Text.Json.JsonValueKind.False => translator["否"],
+        System.Text.Json.JsonValueKind.True => translator["ContentList.Yes"].Value,
+        System.Text.Json.JsonValueKind.False => translator["DiagnosticsPage.No"].Value,
         System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined => null,
-        System.Text.Json.JsonValueKind.Array => string.Join(translator.TranslateContext("列表分隔符", "、"), value.EnumerateArray().Select(static e => e.ValueKind == System.Text.Json.JsonValueKind.String ? e.GetString() : e.GetRawText())),
+        System.Text.Json.JsonValueKind.Array => string.Join(translator.TranslateContext("列表分隔符", "AdminNotice.Label"), value.EnumerateArray().Select(static e => e.ValueKind == System.Text.Json.JsonValueKind.String ? e.GetString() : e.GetRawText())),
         _ => value.GetRawText(),
     };
 }

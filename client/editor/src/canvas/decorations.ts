@@ -20,13 +20,13 @@ export const PLACEHOLDER = "输入 / 来选择一个区块"; // i18n: ignore —
  */
 export const PLACEHOLDERS: Readonly<Record<string, string>> = {
   get [nodeName("core/heading")]() {
-    return __("标题");
+    return __("Decorations.Title");
   },
   get [nodeName("core/code")]() {
-    return __("代码");
+    return __("Decorations.Code");
   },
   get [nodeName("core/button")]() {
-    return __("按钮文字");
+    return __("Decorations.ButtonText");
   },
   [TABLE_CELL]: "",
 };
@@ -48,11 +48,11 @@ function placeholderFor(node: Node, isTarget: boolean): string | null {
   if (isEmptyParagraph(node)) {
     const placeholder = node.attrs[EXTRA_ATTRS]?.placeholder;
     return typeof placeholder === "string" && placeholder !== ""
-      ? __(placeholder)
-      : __("输入 / 来选择一个区块");
+      ? placeholder
+      : __("Decorations.TypeToChooseABlock");
   }
   if (!isTarget) return null;
-  if (canvasKind(node.type) === "caption") return __("写一句说明…");
+  if (canvasKind(node.type) === "caption") return __("Decorations.WriteACaption");
   const text = PLACEHOLDERS[node.type.name];
   return text !== undefined && text !== "" ? text : null;
 }

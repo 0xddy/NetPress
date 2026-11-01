@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Localization;
@@ -73,8 +74,9 @@ public static class BlockEditorPage
     /// <summary>写页面数据（JSON，已按嵌进 script 的要求转义 &lt; &gt; &amp;）。</summary>
     /// <param name="input">输入。</param>
     /// <param name="translator">当前请求的翻译器。</param>
+    /// <param name="admin">当前请求的模块翻译上下文。</param>
     /// <returns>JSON 文本。</returns>
-    public static string Write(Input input, ITranslator translator)
+    public static string Write(Input input, IStringLocalizer translator, AdminContext admin)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(translator);
@@ -87,8 +89,8 @@ public static class BlockEditorPage
             var taxonomy = new JsonObject
             {
                 ["name"] = panel.Taxonomy.Name,
-                ["label"] = translator[TermListService.Label(panel.Taxonomy)],
-                ["itemLabel"] = translator[TermListService.Item(panel.Taxonomy)],
+                ["label"] = admin.Localize(panel.Taxonomy.PluginId, TermListService.Label(panel.Taxonomy)),
+                ["itemLabel"] = admin.Localize(panel.Taxonomy.PluginId, TermListService.Item(panel.Taxonomy)),
                 ["hierarchical"] = panel.Taxonomy.Hierarchical,
                 ["canCreate"] = panel.CanManage,
             };
@@ -143,11 +145,11 @@ public static class BlockEditorPage
                 ["name"] = type.Name,
                 ["label"] = type.Name switch
                 {
-                    "post" => translator.TranslateContext("内容单项", "文章"),
-                    "page" => translator.TranslateContext("内容单项", "页面"),
-                    PatternContent.Type => translator.TranslateContext("内容单项", "样板"),
-                    "region" => translator.TranslateContext("内容单项", "区域"),
-                    _ => translator[type.Label],
+                    "post" => translator.TranslateContext("内容单项", "BlockEditorPage.Post"),
+                    "page" => translator.TranslateContext("内容单项", "BlockEditorPage.Page"),
+                    PatternContent.Type => translator.TranslateContext("内容单项", "BlockEditorPage.Pattern"),
+                    "region" => translator.TranslateContext("内容单项", "BlockEditorPage.Region"),
+                    _ => admin.Localize(type.PluginId, type.Label),
                 },
                 ["icon"] = type.Icon,
                 ["supports"] = supports,
@@ -196,7 +198,7 @@ public static class BlockEditorPage
             ["metaBoxes"] = type.Fields.Count > 0
                 ? new JsonObject
                 {
-                    ["title"] = translator["字段"],
+                    ["title"] = translator["AuditWriter.Field"].Value,
                     ["selector"] = "#" + MetaBoxesId,
                     ["parseUrl"] = Endpoints.ContentEditEndpoints.FieldsPath,
                 }
@@ -213,7 +215,7 @@ public static class BlockEditorPage
     /// <param name="canUnfilteredHtml">能写不过滤的 HTML。</param>
     /// <param name="translator">当前请求的翻译器。</param>
     /// <returns>JSON 文本。</returns>
-    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, ITranslator translator)
+    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(translator);
@@ -222,7 +224,7 @@ public static class BlockEditorPage
         var list = AdminPaths.Regions(model.ThemeId);
         var data = new JsonObject
         {
-            ["type"] = new JsonObject { ["name"] = "region", ["label"] = translator.TranslateContext("内容单项", "区域"), ["icon"] = "layout", ["supports"] = new JsonArray() },
+            ["type"] = new JsonObject { ["name"] = "region", ["label"] = translator.TranslateContext("内容单项", "BlockEditorPage.Region"), ["icon"] = "layout", ["supports"] = new JsonArray() },
             ["contentId"] = null,
             ["can"] = new JsonObject { ["publish"] = true, ["delete"] = false, ["editOthers"] = false, ["unfilteredHtml"] = canUnfilteredHtml },
             ["taxonomies"] = new JsonArray(),
@@ -253,7 +255,7 @@ public static class BlockEditorPage
                 ["theme"] = model.ThemeId,
                 ["themeName"] = model.ThemeName,
                 ["name"] = model.Region,
-                ["label"] = translator[model.Label],
+                ["label"] = translator[model.Label].Value,
                 ["apiPath"] = $"/admin/themes/{Uri.EscapeDataString(model.ThemeId)}/regions/{Uri.EscapeDataString(model.Region)}",
                 ["saved"] = model.Saved is not null,
                 ["defaultBody"] = model.Saved is null && model.Default is { } fallback ? JsonNode.Parse(fallback.ToJson()) : null,

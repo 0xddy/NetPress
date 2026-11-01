@@ -92,7 +92,7 @@ function runUpload(
       view.dispatch(
         view.state.tr.setNodeMarkup(found.pos, undefined, uploadedAttrs(found.node, info)),
       );
-      options.announce?.(sprintf(__("已上传 {0}"), info.fileName || file.name));
+      options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
     })
     .catch((error: unknown) => {
       const found = findById(view.state.doc, id);
@@ -104,7 +104,7 @@ function runUpload(
             media: null,
           }),
         );
-      options.announce?.(error instanceof Error ? error.message : __("上传失败"));
+      options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
     })
     .finally(() => revoke(preview));
 }
@@ -120,7 +120,7 @@ export function uploadInto(
   const kind = fileKind(file);
   if (!node || !kind || node.type.name !== NODE_OF[kind]) return false;
   if (!options.media.canUpload) {
-    options.announce?.(__("你没有上传媒体的权限"));
+    options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
     return false;
   }
   const id = typeof node.attrs.id === "string" && node.attrs.id ? node.attrs.id : newId();
@@ -142,7 +142,7 @@ export function insertUploads(
   const accepted = files.filter((file) => fileKind(file) !== null);
   if (accepted.length === 0) return false;
   if (!options.media.canUpload) {
-    options.announce?.(__("你没有上传媒体的权限"));
+    options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
     return true;
   }
   const { state } = view;
@@ -170,7 +170,9 @@ export function insertUploads(
   view.dispatch(tr.scrollIntoView());
   for (const upload of uploads) runUpload(view, upload.id, upload.file, upload.preview, options);
   options.announce?.(
-    uploads.length === 1 ? __("正在上传…") : sprintf(__("正在上传 {0} 个文件…"), uploads.length),
+    uploads.length === 1
+      ? __("Files.Uploading")
+      : sprintf(__("Files.UploadingFiles"), uploads.length),
   );
   return true;
 }

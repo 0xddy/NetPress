@@ -62,14 +62,14 @@ export function LinkPopover(props: LinkPopoverProps) {
     }
     if (props.onApply) props.onApply(value, newTab);
     else setLink(value, newTab)(view.state, view.dispatch);
-    props.announce?.(__("已加链接"));
+    props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
 
   const drop = () => {
     if (props.onRemove) props.onRemove();
     else removeLink(view.state, view.dispatch);
-    props.announce?.(__("已去掉链接"));
+    props.announce?.(__("LinkPopover.LinkRemoved"));
     close();
   };
 
@@ -77,7 +77,7 @@ export function LinkPopover(props: LinkPopoverProps) {
     <div
       class="np-popover npe-link"
       role="dialog"
-      aria-label={props.label ?? __("链接")}
+      aria-label={props.label ?? __("Common.Link")}
       style={{ top: `${props.top}px`, left: `${props.left}px` }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
@@ -94,7 +94,7 @@ export function LinkPopover(props: LinkPopoverProps) {
       <div class="np-popover__body">
         <div class="np-field">
           <label class="np-label" for={fieldId}>
-            {__("地址")}
+            {__("Common.URL")}
           </label>
           <input
             ref={input}
@@ -111,7 +111,7 @@ export function LinkPopover(props: LinkPopoverProps) {
           />
           {bad && (
             <div class="np-field-error" id={errorId}>
-              {__("地址不对")}
+              {__("LinkPopover.InvalidURL")}
             </div>
           )}
         </div>
@@ -126,7 +126,7 @@ export function LinkPopover(props: LinkPopoverProps) {
             }}
           />
           <span class="np-switch__track"></span>
-          <span class="np-switch__text">{__("新窗口打开")}</span>
+          <span class="np-switch__text">{__("LinkPopover.OpenInANewWindow")}</span>
         </label>
         <div class="np-row npe-link__actions">
           {hasLink && (
@@ -135,15 +135,15 @@ export function LinkPopover(props: LinkPopoverProps) {
               class="np-btn np-btn--sm np-btn--link np-btn--link-danger"
               onClick={drop}
             >
-              {__("去掉链接")}
+              {__("LinkPopover.RemoveLink")}
             </button>
           )}
           <span class="np-spacer"></span>
           <button type="button" class="np-btn np-btn--sm" onClick={close}>
-            {__("取消")}
+            {__("Common.Cancel")}
           </button>
           <button type="button" class="np-btn np-btn--sm np-btn--primary" onClick={apply}>
-            {__("应用")}
+            {__("Linktoolbar.Apply")}
           </button>
         </div>
       </div>

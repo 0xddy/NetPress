@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using NetPress.Abilities;
 
 namespace NetPress.Api.Models;
@@ -44,14 +45,15 @@ public sealed class AbilityResponse
 
     /// <summary>提取操作定义中供客户端展示的描述字段。</summary>
     /// <param name="definition">操作定义。</param>
+    /// <param name="translator">当前请求翻译器。</param>
     /// <returns>操作描述。</returns>
-    internal static AbilityResponse From(AbilityDefinition definition) => new()
+    internal static AbilityResponse From(AbilityDefinition definition, IStringLocalizer translator) => new()
     {
         Name = definition.Name,
-        Title = definition.Title,
-        Description = definition.Description,
-        InputSchema = definition.InputSchema,
-        OutputSchema = definition.OutputSchema,
+        Title = ApiText.Translate(translator, definition.Title),
+        Description = ApiText.Translate(translator, definition.Description),
+        InputSchema = ApiText.Schema(definition.InputSchema, translator),
+        OutputSchema = ApiText.Schema(definition.OutputSchema, translator),
         RequiredCapabilities = definition.RequiredCapabilities,
         ReadOnly = definition.ReadOnly,
         Idempotent = definition.Idempotent,

@@ -4,12 +4,12 @@
 @using System.Globalization
 @inject AdminClock Clock
 <tr id="@("post-" + Content.Id.ToString(CultureInfo.InvariantCulture))" data-np-row="@Content.Id">
-  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Content.Id" form="np-actions" aria-label="@T["选择{0}", Title]" /></th>
+  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Content.Id" form="np-actions" aria-label="@T["BlockTools.Select", Title].Value" /></th>
   <td class="pg-list__col-title" data-np-col-primary>
     <strong>
       @if (Row.CanEdit && !InTrash)
       {
-        <a class="np-cell-title" href="@EditUrl" aria-label="@T["「{0}」（编辑）", Title]">@Dashes@Title</a>
+        <a class="np-cell-title" href="@EditUrl" aria-label="@T["ContentRowView.Edit", Title].Value">@Dashes@Title</a>
       }
       else
       {
@@ -30,41 +30,41 @@
       {
         if (Row.CanEdit)
         {
-          <span><button type="submit" form="np-actions" name="action" value="@("restore:" + Content.Id)" aria-label="@T["从回收站中恢复「{0}」", Title]">@T["恢复"]</button></span>
+          <span><button type="submit" form="np-actions" name="action" value="@("restore:" + Content.Id)" aria-label="@T["ContentRowView.RestoreFromTheTrash", Title].Value">@T["DiagnosticsPage.Restore"].Value</button></span>
         }
         if (Row.CanDelete)
         {
-          <span><button type="submit" form="np-actions" name="action" value="@("delete:" + Content.Id)" class="is-danger" aria-label="@T["永久删除「{0}」", Title]" data-np-confirm="@T["永久删除后不能恢复。"]">@T["永久删除"]</button></span>
+          <span><button type="submit" form="np-actions" name="action" value="@("delete:" + Content.Id)" class="is-danger" aria-label="@T["ContentRowView.DeletePermanently", Title].Value" data-np-confirm="@T["ContentRowView.PermanentlyDeletedItemsCannotBeRestored"].Value">@T["Mediapicker.DeletePermanently"].Value</button></span>
         }
       }
       else
       {
         if (Row.CanEdit)
         {
-          <span><a href="@EditUrl" aria-label="@T["编辑「{0}」", Title]">@T["编辑"]</a></span>
+          <span><a href="@EditUrl" aria-label="@T["Dashboard.Edit", Title].Value">@T["Common.Edit"].Value</a></span>
           @if (Row.Inline is not null)
           {
-            <span class="np-hide-if-no-js"><button type="button" data-np-quick-edit aria-label="@T["快速编辑「{0}」", Title]" aria-expanded="false">@T["快速编辑"]</button></span>
+            <span class="np-hide-if-no-js"><button type="button" data-np-quick-edit aria-label="@T["ContentRowView.QuickEdit", Title].Value" aria-expanded="false">@T["ContentList.QuickEdit"].Value</button></span>
           }
         }
         if (Row.CanDelete)
         {
-          <span><button type="submit" form="np-actions" name="action" value="@("trash:" + Content.Id)" class="is-danger" aria-label="@T["移动「{0}」到回收站", Title]">@T["移至回收站"]</button></span>
+          <span><button type="submit" form="np-actions" name="action" value="@("trash:" + Content.Id)" class="is-danger" aria-label="@T["ContentRowView.MoveToTrash", Title].Value">@T["PostSummary.MoveToTrash"].Value</button></span>
         }
         if (Row.PreviewUrl is not null)
         {
           var isPrivate = Content.Status == ContentStatus.Private;
-          var previewLabel = isPrivate ? T["查看"] : T["预览"];
-          var previewAria = isPrivate ? T["查看「{0}」", Title] : T["预览「{0}」", Title];
+          var previewLabel = isPrivate ? T["PreviewDropdown.View"].Value : T["ContentEdit.Preview"].Value;
+          var previewAria = isPrivate ? T["ContentRowView.View", Title].Value : T["ContentRowView.Preview", Title].Value;
           <span><a href="@Row.PreviewUrl" target="@("np-preview-" + Content.Id.ToString(CultureInfo.InvariantCulture))" rel="bookmark" data-enhance-nav="false" aria-label="@previewAria">@previewLabel</a></span>
         }
         else if (Row.Url is not null)
         {
-          <span><a href="@Row.Url" target="_blank" rel="bookmark noopener" data-enhance-nav="false" aria-label="@T["查看「{0}」", Title]">@T["查看"]</a></span>
+          <span><a href="@Row.Url" target="_blank" rel="bookmark noopener" data-enhance-nav="false" aria-label="@T["ContentRowView.View", Title].Value">@T["PreviewDropdown.View"].Value</a></span>
         }
       }
     </div>
-    <button type="button" class="pg-list__row-toggle" data-np-row-toggle aria-expanded="false" aria-label="@T["显示或隐藏「{0}」的详情", Title]"><NpIcon Name="caret-down" Size="20" Filled /></button>
+    <button type="button" class="pg-list__row-toggle" data-np-row-toggle aria-expanded="false" aria-label="@T["ContentRowView.ShowOrHideDetailsFor", Title].Value"><NpIcon Name="caret-down" Size="20" Filled /></button>
   </td>
   @foreach (var column in Columns)
   {
@@ -108,11 +108,11 @@
         case ContentColumnKind.Comments:
           if (Row.CommentCount == 0)
           {
-            <span aria-hidden="true">—</span><span class="np-sr">@T["没有已批准的评论"]</span>
+            <span aria-hidden="true">—</span><span class="np-sr">@T["ContentRowView.NoApprovedComments"].Value</span>
           }
           else if (Row.CanModerateComments)
           {
-            <a class="np-comment-count" href="@($"/admin/comments?content={Content.Id.ToString(CultureInfo.InvariantCulture)}&status=approved")" aria-label="@T["{0} 条已批准的评论", Row.CommentCount]"><span class="np-comment-count__num">@Row.CommentCount</span></a>
+            <a class="np-comment-count" href="@($"/admin/comments?content={Content.Id.ToString(CultureInfo.InvariantCulture)}&status=approved")" aria-label="@T["Comments.ApprovedComments", Row.CommentCount].Value"><span class="np-comment-count__num">@Row.CommentCount</span></a>
           }
           else
           {
@@ -168,7 +168,7 @@
 
     private Content Content => Row.Content;
 
-    private string Title => string.IsNullOrEmpty(Content.Title) ? T["（无标题）"] : Content.Title;
+    private string Title => string.IsNullOrEmpty(Content.Title) ? T["PublishPanel.NoTitle"].Value : Content.Title;
 
     private string EditUrl => AdminPaths.ContentEdit(Definition.Name, Content.Id);
 

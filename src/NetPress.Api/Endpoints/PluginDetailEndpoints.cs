@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.Plugins;
 using NetPress.Shells;
 
@@ -33,13 +33,13 @@ public static class PluginDetailEndpoints
         IPluginUpdater updater,
         IPluginInstaller installer,
         ShellBuildContext context,
-        ITranslator translator, CancellationToken cancellationToken)
+        IStringLocalizer translator, CancellationToken cancellationToken)
     {
         await catalog.RefreshAsync(cancellationToken);
         var candidates = catalog.Find(id);
         if (candidates.Count == 0)
         {
-            return Problems.NotFound(translator, translator["插件 {0} 不存在", id]);
+            return Problems.NotFound("PluginDetail.PluginDoesNotExist", id);
         }
 
         var descriptor = context.Descriptor;

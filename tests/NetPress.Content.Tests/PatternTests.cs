@@ -28,7 +28,9 @@ public sealed class PatternTests
         var pricing = registry.Find("samples/pricing")!;
         Assert.Equal(("samples/pricing", "netpress.tests.pattern-sample-plugin", BlockPatternSource.Plugin), (pricing.Name, pricing.Owner, pricing.Source));
         Assert.Equal(["重复", "冒充"], PatternSamplePlugin.Refused);
-        Assert.Contains(registry.Categories, static c => c.Name == "featured" && c.Label == "精选");
+        Assert.Contains(registry.Categories, static c => c.Name == "featured" && NetPress.Localization.I18n.Source[c.Label].Value == "精选");
+        var localizedCategories = await site.Services.GetRequiredService<IBlockPatterns>().CategoriesAsync(Ct);
+        Assert.Contains(localizedCategories, static category => category.Name == "featured" && category.Label == "精选");
 
         // —— 步骤：存用户样板（分类先建术语） ——
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/pattern", new { title = "投稿者的样板", status = "draft" }, users.Contributor, cancellationToken: Ct)).StatusCode);

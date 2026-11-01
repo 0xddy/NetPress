@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Localization;
 using NetPress.Localization;
 using NetPress.Themes;
 
@@ -64,7 +65,7 @@ public sealed record TemplateEditorModel
 /// <param name="files">主题文件清单。</param>
 /// <param name="overrides">模板覆盖的存储。</param>
 /// <param name="translator">翻译器。</param>
-public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFileCatalog files, ITemplateOverrideStore overrides, ITranslator translator)
+public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFileCatalog files, ITemplateOverrideStore overrides, IStringLocalizer translator)
 {
     /// <summary>打开页面：读已有的覆盖、候选文件与选中路径的内容。</summary>
     /// <param name="themeId">主题 ID。</param>
@@ -152,9 +153,9 @@ public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFi
     /// <returns>两三个字。</returns>
     public static string LayerLabel(ThemeFileLayer layer) => layer switch
     {
-        ThemeFileLayer.Parent => I18n.Mark("父主题"),
-        ThemeFileLayer.Core => I18n.Mark("核心"),
-        _ => I18n.Mark("主题"),
+        ThemeFileLayer.Parent => I18n.Mark("TemplateEditor.ParentTheme"),
+        ThemeFileLayer.Core => I18n.Mark("JobList.Core"),
+        _ => I18n.Mark("Catalog.Themes"),
     };
 
     /// <summary>把校验文字变成带行号的条目：认出 Fluid 报的位置（<c>(行:列)</c> 或 <c>line 3</c>）就单独列出行号。</summary>
@@ -166,7 +167,7 @@ public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFi
         return [.. messages.Select(static m => new TemplateIssue(LineOf(m), m))];
     }
 
-    private string PathHelp => translator["路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 patterns/ 下的 .json。"];
+    private string PathHelp => translator["TemplateEditor.ThePathMustBeALiquidFileUnderTemplatesParts"].Value;
 
     private static int? LineOf(string message)
     {

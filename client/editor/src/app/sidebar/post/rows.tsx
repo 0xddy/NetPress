@@ -150,16 +150,16 @@ export function StatusRow() {
   };
   return (
     <PostRow
-      label={__("状态")}
+      label={__("Rows.Status")}
       value={statusLabel(post.status)}
-      accessibleLabel={sprintf(__("更改状态：{0}"), statusLabel(post.status))}
+      accessibleLabel={sprintf(__("Rows.ChangeStatus"), statusLabel(post.status))}
       icon={info?.icon ?? "drafts"}
-      title={__("状态与可见性")}
+      title={__("Rows.StatusVisibility")}
     >
       {() => (
         <>
           <RadioControl
-            label={__("状态")}
+            label={__("Rows.Status")}
             options={options}
             selected={post.status}
             onChange={pick}
@@ -168,8 +168,8 @@ export function StatusRow() {
           {canPublish && (
             <div class="npe-post-status__section">
               <CheckboxControl
-                label={__("密码保护")}
-                help={__("仅对知道密码的人可见。")}
+                label={__("Format.PasswordProtected")}
+                help={__("Rows.OnlyVisibleToThoseWhoKnowThePassword")}
                 checked={post.password !== null}
                 onChange={(checked) =>
                   app.post.edit(
@@ -185,9 +185,9 @@ export function StatusRow() {
               {post.password !== null && (
                 <TextControl
                   class="npe-post-status__password"
-                  label={__("密码")}
+                  label={__("Rows.Password")}
                   value={post.password}
-                  placeholder={__("请使用安全的密码")}
+                  placeholder={__("Rows.UseASecurePassword")}
                   onChange={(password) => app.post.edit({ password })}
                 />
               )}
@@ -196,8 +196,8 @@ export function StatusRow() {
           {sticky && (
             <div class="npe-post-status__section">
               <CheckboxControl
-                label={__("置顶")}
-                help={__("将此文章在博客中置顶。")}
+                label={__("Rows.Sticky")}
+                help={__("Rows.StickThisPostToTheTopOfTheBlog")}
                 checked={post.sticky}
                 onChange={(checked) => app.post.edit({ sticky: checked })}
               />
@@ -218,10 +218,10 @@ export function ScheduleRow() {
   const parts = zonedParts(post.publishedAt ? new Date(post.publishedAt) : new Date(), zone);
   return (
     <PostRow
-      label={__("发布")}
+      label={__("Content.Publish")}
       value={scheduleLabel(post.publishedAt, zone)}
-      accessibleLabel={sprintf(__("更改日期：{0}"), scheduleLabel(post.publishedAt, zone))}
-      title={__("发布")}
+      accessibleLabel={sprintf(__("Rows.ChangeDate"), scheduleLabel(post.publishedAt, zone))}
+      title={__("Content.Publish")}
       actions={() => (
         <Button
           variant="tertiary"
@@ -229,7 +229,7 @@ export function ScheduleRow() {
           disabled={post.publishedAt === null}
           onClick={() => app.post.edit({ publishedAt: null })}
         >
-          {__("现在")}
+          {__("Rows.Now")}
         </Button>
       )}
     >
@@ -291,18 +291,20 @@ export function SlugRow() {
   const link = permalinkPreview(app.data.permalink, slug);
   return (
     <PostRow
-      label={__("别名")}
+      label={__("Rows.Slug")}
       value={slug}
-      accessibleLabel={sprintf(__("更改链接：{0}"), slug)}
-      title={__("别名")}
+      accessibleLabel={sprintf(__("Rows.ChangeLink"), slug)}
+      title={__("Rows.Slug")}
     >
       {() => (
         <>
-          <p class="npe-sb-help npe-post-slug__help">{__("自定义固定链接的最后部分。")}</p>
+          <p class="npe-sb-help npe-post-slug__help">
+            {__("Rows.CustomizeTheLastPartOfThePermalink")}
+          </p>
           <SlugInput slug={slug} />
           {link && (
             <p class="npe-post-slug__link">
-              {__("固定链接：")}
+              {__("Rows.Permalink")}
               <br />
               <a href={link} target="_blank" rel="noopener">
                 {link}
@@ -321,7 +323,7 @@ function SlugInput({ slug }: { readonly slug: string }) {
   const [input, setInput] = useState<string | null>(null);
   return (
     <TextControl
-      label={__("别名")}
+      label={__("Rows.Slug")}
       hideLabel
       value={input ?? slug}
       onChange={(value) => {
@@ -343,25 +345,25 @@ export function AuthorRow() {
   const post = app.post.current();
   const authors = app.data.authors;
   const current = authors.find((author) => author.id === post.authorId);
-  const name = current?.name ?? __("（未指定）");
+  const name = current?.name ?? __("Rows.NotSpecified");
   if (!app.data.can.editOthers || authors.length === 0) {
     return (
       <div class="npe-post-row">
-        <span class="npe-post-row__label">{__("作者")}</span>
+        <span class="npe-post-row__label">{__("Rows.Author")}</span>
         <span class="npe-post-row__control">{name}</span>
       </div>
     );
   }
   return (
     <PostRow
-      label={__("作者")}
+      label={__("Rows.Author")}
       value={name}
-      accessibleLabel={sprintf(__("更改作者：{0}"), name)}
-      title={__("作者")}
+      accessibleLabel={sprintf(__("Rows.ChangeAuthor"), name)}
+      title={__("Rows.Author")}
     >
       {() => (
         <SelectControl
-          label={__("作者")}
+          label={__("Rows.Author")}
           hideLabel
           value={post.authorId === null ? "" : String(post.authorId)}
           options={authors.map((author) => ({ value: String(author.id), label: author.name }))}
@@ -382,14 +384,14 @@ export function TemplateRow() {
   const current = templates.find((template) => template.value === value);
   return (
     <PostRow
-      label={__("模板")}
+      label={__("Rows.Templates")}
       value={current?.label ?? value}
-      accessibleLabel={sprintf(__("模板选项：{0}"), current?.label ?? value)}
-      title={__("模板")}
+      accessibleLabel={sprintf(__("Rows.TemplateOptions"), current?.label ?? value)}
+      title={__("Rows.Templates")}
     >
       {() => (
         <SelectControl
-          label={__("模板")}
+          label={__("Rows.Templates")}
           hideLabel
           value={value}
           options={templates.map((template) => ({
@@ -410,23 +412,23 @@ export function DiscussionRow() {
   const post = app.post.current();
   return (
     <PostRow
-      label={__("讨论")}
-      value={post.commentsOpen ? __("开放") : __("已关闭")}
+      label={__("Rows.Discussion")}
+      value={post.commentsOpen ? __("Rows.Open") : __("Rows.Closed")}
       accessibleLabel={sprintf(
-        __("更改讨论选项：{0}"),
-        post.commentsOpen ? __("开放") : __("已关闭"),
+        __("Rows.ChangeDiscussionSettings"),
+        post.commentsOpen ? __("Rows.Open") : __("Rows.Closed"),
       )}
-      title={__("讨论")}
+      title={__("Rows.Discussion")}
     >
       {() => (
         <ToggleGroupControl
-          label={__("评论")}
+          label={__("Rows.Comment")}
           hideLabel={false}
           isBlock
           value={post.commentsOpen ? "open" : "closed"}
           options={[
-            { value: "open", label: __("开放") },
-            { value: "closed", label: __("已关闭") },
+            { value: "open", label: __("Rows.Open") },
+            { value: "closed", label: __("Rows.Closed") },
           ]}
           onChange={(value) => app.post.edit({ commentsOpen: value === "open" })}
         />
@@ -443,14 +445,18 @@ export function ParentRow() {
   const parents = app.data.parents ?? [];
   const current = parents.find((parent) => parent.id === post.parentId);
   return (
-    <PostRow label={__("父级")} value={current?.title ?? __("（无父级）")} title={__("父级")}>
+    <PostRow
+      label={__("Rows.Parent")}
+      value={current?.title ?? __("Rows.NoParent")}
+      title={__("Rows.Parent")}
+    >
       {() => (
         <SelectControl
-          label={__("父级")}
+          label={__("Rows.Parent")}
           hideLabel
           value={post.parentId === null ? "" : String(post.parentId)}
           options={[
-            { value: "", label: __("（无父级）") },
+            { value: "", label: __("Rows.NoParent") },
             ...parents.map((parent) => ({
               value: String(parent.id),
               label: `${" ".repeat(parent.depth * 3)}${parent.title}`,
@@ -469,15 +475,20 @@ export function OrderRow() {
   usePost(app.post);
   const post = app.post.current();
   return (
-    <PostRow label={__("排序")} value={String(post.sortOrder)} title={__("排序")} width={248}>
+    <PostRow
+      label={__("Rows.Order")}
+      value={String(post.sortOrder)}
+      title={__("Rows.Order")}
+      width={248}
+    >
       {() => (
         <TextControl
-          label={__("排序")}
+          label={__("Rows.Order")}
           hideLabel
           type="number"
           value={String(post.sortOrder)}
           onChange={(value) => app.post.edit({ sortOrder: Number(value) || 0 })}
-          help={__("数字小的排在前面。")}
+          help={__("Rows.LowerNumbersAppearFirst")}
         />
       )}
     </PostRow>
@@ -531,11 +542,23 @@ export function VisibilityControl() {
   return (
     <>
       <RadioControl
-        label={__("可见性")}
+        label={__("Rows.Visibility")}
         options={[
-          { value: "public", label: __("公开"), description: __("所有人可见。") },
-          { value: "private", label: __("私密"), description: __("只有站点管理员和编辑可见。") },
-          { value: "password", label: __("密码保护"), description: __("仅对知道密码的人可见。") },
+          {
+            value: "public",
+            label: __("Format.Public"),
+            description: __("Format.VisibleToEveryone"),
+          },
+          {
+            value: "private",
+            label: __("Format.Private"),
+            description: __("Format.OnlyVisibleToSiteAdminsAndEditors"),
+          },
+          {
+            value: "password",
+            label: __("Format.PasswordProtected"),
+            description: __("Rows.OnlyVisibleToThoseWhoKnowThePassword"),
+          },
         ]}
         selected={value}
         onChange={pick}
@@ -543,9 +566,9 @@ export function VisibilityControl() {
       {value === "password" && (
         <TextControl
           class="npe-post-status__password"
-          label={__("密码")}
+          label={__("Rows.Password")}
           value={post.password ?? ""}
-          placeholder={__("请使用安全的密码")}
+          placeholder={__("Rows.UseASecurePassword")}
           onChange={(password) => app.post.edit({ password })}
         />
       )}

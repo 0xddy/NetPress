@@ -60,22 +60,22 @@ export function catalogItems(definition: BlockDefinition): CatalogItem[] {
 /** 分类的显示名（同 WordPress 中文版的区块分类名）；没列的分类按原名显示。 */
 export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   get text() {
-    return __("文字");
+    return __("Catalog.Text");
   },
   get media() {
-    return __("媒体");
+    return __("InserterLibrary.Media");
   },
   get design() {
-    return __("设计");
+    return __("Catalog.Design");
   },
   get widgets() {
-    return __("小工具");
+    return __("Catalog.Widgets");
   },
   get theme() {
-    return __("主题");
+    return __("Catalog.Themes");
   },
   get embed() {
-    return __("嵌入");
+    return __("Embed.Embed");
   },
 };
 

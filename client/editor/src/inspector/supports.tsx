@@ -68,10 +68,10 @@ export function alignOptions(definition: BlockDefinition): SelectOption[] | null
 
 function spacingOptions(palette: ThemePalette): SelectOption[] {
   return [
-    { value: "", label: __("无") },
+    { value: "", label: __("ColorControl.None") },
     ...palette.spacing.map((p) => ({
       value: p.slug,
-      label: sprintf(__("{0}（{1}）"), p.name, p.value),
+      label: sprintf(__("Supports.Label"), p.name, p.value),
     })),
   ];
 }
@@ -85,10 +85,10 @@ export function StylePicker(props: {
 }) {
   const styles = props.definition.styles ?? [];
   if (styles.length === 0) return null;
-  const options = [{ name: "", label: __("缺省") }, ...styles];
+  const options = [{ name: "", label: __("Announce.Default") }, ...styles];
   const group = `${props.prefix}-style`;
   return (
-    <div class="npe-styles" role="radiogroup" aria-label={__("样式")}>
+    <div class="npe-styles" role="radiogroup" aria-label={__("Announce.Style")}>
       {options.map((style) => (
         <label
           class={`npe-style ${props.value === style.name ? "is-current" : ""}`}
@@ -139,7 +139,7 @@ export function SupportsPanels({
   return (
     <>
       {(hasStyles || aligns) && (
-        <Box title={__("样式")} sidebar={sidebar}>
+        <Box title={__("Announce.Style")} sidebar={sidebar}>
           {hasStyles && (
             <StylePicker
               definition={definition}
@@ -151,7 +151,7 @@ export function SupportsPanels({
           {aligns && (
             <SelectControl
               id={`${prefix}-align`}
-              label={__("对齐")}
+              label={__("Announce.Alignment")}
               value={currentAlign}
               options={aligns}
               segmented={aligns.length <= 6}
@@ -171,11 +171,11 @@ export function SupportsPanels({
         />
       )}
       {hasColor && !sidebar && (
-        <Box title={__("颜色")} sidebar={sidebar}>
+        <Box title={__("ColorRow.Color")} sidebar={sidebar}>
           {supports?.backgroundColor && (
             <ColorControl
               id={`${prefix}-bg`}
-              label={__("背景")}
+              label={__("Supports.Background")}
               value={text(node, "backgroundColor") || null}
               palette={palette.colors}
               onChange={(value) =>
@@ -186,7 +186,7 @@ export function SupportsPanels({
           {supports?.textColor && (
             <ColorControl
               id={`${prefix}-color`}
-              label={__("文字")}
+              label={__("Catalog.Text")}
               value={text(node, "textColor") || null}
               palette={palette.colors}
               onChange={(value) => onChangeMany({ textColor: value, customTextColor: null })}
@@ -214,11 +214,11 @@ export function SupportsPanels({
         />
       )}
       {hasSpacing && !sidebar && (
-        <Box title={__("间距")} sidebar={sidebar}>
+        <Box title={__("Supports.Spacing")} sidebar={sidebar}>
           {supports?.padding && (
             <SelectControl
               id={`${prefix}-padding`}
-              label={__("内边距")}
+              label={__("Announce.Padding")}
               value={text(node, "padding")}
               options={spacingOptions(palette)}
               segmented={false}
@@ -237,7 +237,7 @@ export function SupportsPanels({
           {marginTop && (
             <SelectControl
               id={`${prefix}-margin-top`}
-              label={__("上外边距")}
+              label={__("Announce.TopMargin")}
               value={text(node, "marginTop")}
               options={spacingOptions(palette)}
               segmented={false}
@@ -249,7 +249,7 @@ export function SupportsPanels({
           {marginBottom && (
             <SelectControl
               id={`${prefix}-margin-bottom`}
-              label={__("下外边距")}
+              label={__("Announce.BottomMargin")}
               value={text(node, "marginBottom")}
               options={spacingOptions(palette)}
               segmented={false}
@@ -262,16 +262,14 @@ export function SupportsPanels({
       )}
       {beforeAdvanced}
       {hasAdvanced && (
-        <Box title={__("高级")} open={false} sidebar={sidebar}>
+        <Box title={__("QueryPanel.Advanced")} open={false} sidebar={sidebar}>
           {supports?.anchor && (
             <TextControl
               id={`${prefix}-anchor`}
-              label={__("HTML 锚点")}
+              label={__("QueryPanel.HTMLAnchor")}
               value={text(node, "anchor")}
               pattern="^[A-Za-z][A-Za-z0-9_-]*$"
-              help={__(
-                "输入一两个词（无需空格）即可为此区块创建一个唯一网址，称为「锚点」。之后，您就可以直接链接至页面的此部分。",
-              )}
+              help={__("Supports.EnterAWordOrTwoWithoutSpacesToCreateA")}
               onChange={(value) =>
                 onChange("anchor", value === "" || isAnchor(value) ? value || null : null)
               }
@@ -280,8 +278,8 @@ export function SupportsPanels({
           {supportsClassName(definition) && (
             <TextControl
               id={`${prefix}-class`}
-              label={__("额外的 CSS 类")}
-              help={__("多个类请用空格分开")}
+              label={__("QueryPanel.AdditionalCSSClassEs")}
+              help={__("QueryPanel.SeparateMultipleClassesWithSpaces")}
               value={text(node, "className")}
               onChange={(value) => onChange("className", value || null)}
             />

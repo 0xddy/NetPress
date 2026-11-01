@@ -12,10 +12,10 @@
 @using NetPress.Comments
 @inject CommentEditService Edit
 @inject NavigationManager Navigation
-<PageTitle>@T["编辑评论"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["CommentEdit.EditComment"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["编辑评论"]" />
+  <NpPageHeader Title="@T["CommentEdit.EditComment"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -31,7 +31,7 @@
 }
 @if (m.Blocked is { } blocked)
 {
-  <h1 class="np-sr">@T["编辑评论"]</h1>
+  <h1 class="np-sr">@T["CommentEdit.EditComment"].Value</h1>
   <p class="pg-cedit__die">@blocked</p>
   return;
 }
@@ -42,7 +42,7 @@
   {
     <input type="hidden" name="referredby" value="@input.ReferredBy" />
   }
-  <NpPageHeader Title="@T["编辑评论"]" />
+  <NpPageHeader Title="@T["CommentEdit.EditComment"].Value" />
 
   @if (m.Errors.Count > 0 || m.FieldErrors.Count > 0)
   {
@@ -55,27 +55,27 @@
       {
         @* WordPress #comment-link-box：只在已批准时出现 *@
         <div class="pg-cedit__link">
-          <strong>@T["固定链接："]</strong>
+          <strong>@T["Rows.Permalink"].Value</strong>
           <span class="pg-cedit__permalink"><a href="@permalink" data-enhance-nav="false">@permalink</a></span>
         </div>
       }
 
       <div class="pg-cedit__box pg-cedit__author" id="namediv">
-        <h2 class="pg-cedit__title">@T["作者"]</h2>
+        <h2 class="pg-cedit__title">@T["Rows.Author"].Value</h2>
         <fieldset class="np-fieldset">
-          <legend class="np-sr">@T["评论者"]</legend>
+          <legend class="np-sr">@T["CommentEdit.CommentAuthor"].Value</legend>
           <table class="pg-cedit__fields" role="presentation">
             <tbody>
               <tr>
-                <td class="pg-cedit__label"><label for="np-comment-name">@T["显示名称"]</label></td>
+                <td class="pg-cedit__label"><label for="np-comment-name">@T["CreatePatternDialog.DisplayName"].Value</label></td>
                 <td>@Field(m, "np-comment-name", "authorName", input.AuthorName, mono: false, focus: true)</td>
               </tr>
               <tr>
-                <td class="pg-cedit__label"><label for="np-comment-email">@T["邮箱"]</label></td>
+                <td class="pg-cedit__label"><label for="np-comment-email">@T["AuditWriter.Email"].Value</label></td>
                 <td>@Field(m, "np-comment-email", "authorEmail", input.AuthorEmail, mono: true, focus: false)</td>
               </tr>
               <tr>
-                <td class="pg-cedit__label"><label for="np-comment-url">@T["网址"]</label></td>
+                <td class="pg-cedit__label"><label for="np-comment-url">@T["Linkoptions.URL"].Value</label></td>
                 <td>@Field(m, "np-comment-url", "authorUrl", input.AuthorUrl, mono: true, focus: false)</td>
               </tr>
             </tbody>
@@ -84,9 +84,9 @@
       </div>
 
       <div class="pg-cedit__postdiv">
-        <label class="np-sr" for="np-comment-content">@T["评论"]</label>
+        <label class="np-sr" for="np-comment-content">@T["Rows.Comment"].Value</label>
         <div class="pg-cedit__editor">
-          <div class="pg-cedit__qt np-hide-if-no-js" role="toolbar" aria-label="@T["快捷标签"]" aria-controls="np-comment-content" data-np-qt="np-comment-content"></div>
+          <div class="pg-cedit__qt np-hide-if-no-js" role="toolbar" aria-label="@T["Main.QuickTags"].Value" aria-controls="np-comment-content" data-np-qt="np-comment-content"></div>
           <textarea class="pg-cedit__area" id="np-comment-content" name="content" rows="20" cols="40" aria-invalid="@(Error(m, "content") is null ? null : "true")" aria-describedby="@(Error(m, "content") is null ? null : "np-comment-content-error")">@input.Content</textarea>
         </div>
         @if (Error(m, "content") is { } contentError)
@@ -98,13 +98,13 @@
 
     <div class="pg-post__side">
       <div class="pg-cedit__box" id="submitdiv">
-        <h2 class="pg-cedit__title">@T["保存"]</h2>
+        <h2 class="pg-cedit__title">@T["Common.Save"].Value</h2>
         <div class="pg-cedit__misc">
           <div class="pg-misc pg-cedit__status">
             <NpIcon Name="post-status" Size="20" Filled class="pg-misc__icon" />
-            <span>@T["状态："] <strong>@StatusLabel(m.Comment.Status)</strong></span>
+            <span>@T["CommentEdit.Status"].Value <strong>@StatusLabel(m.Comment.Status)</strong></span>
             <fieldset class="np-fieldset pg-cedit__radios">
-              <legend class="np-sr">@T["评论状态"]</legend>
+              <legend class="np-sr">@T["CommentEdit.CommentStatus"].Value</legend>
               @for (var i = 0; i < CommentEditService.Statuses.Count; i++)
               {
                 var (value, label) = CommentEditService.Statuses[i];
@@ -112,34 +112,34 @@
                 {
                   <br />
                 }
-                <label class="np-check"><input type="radio" name="status" value="@value" checked="@(input.Status == value)" />@label</label>
+                <label class="np-check"><input type="radio" name="status" value="@value" checked="@(input.Status == value)" />@T[label].Value</label>
               }
             </fieldset>
           </div>
 
           <div class="pg-misc pg-cedit__curtime">
             <NpIcon Name="calendar" Size="20" Filled class="pg-misc__icon pg-cedit__calendar" />
-            <span class="pg-cedit__stamp" data-np-cedit-label>@T["提交于："]<b>@CommentEditService.Stamp(T, m.Submitted)</b></span>
+            <span class="pg-cedit__stamp" data-np-cedit-label>@T["CommentEdit.SubmittedOn"].Value<b>@CommentEditService.Stamp(T, m.Submitted)</b></span>
             <details class="pg-misc__edit pg-cedit__edit" data-np-slide data-np-cedit-date open="@(dateError is not null || DateChanged(m))">
-              <summary>@T["编辑"]<span class="np-sr">@T["日期和时间"]</span></summary>
+              <summary>@T["Common.Edit"].Value<span class="np-sr">@T["CommentEdit.DateAndTime"].Value</span></summary>
               <div class="pg-misc__panel pg-cedit__panel">
                 <fieldset class="@(dateError is null ? "np-fieldset pg-misc__date pg-cedit__date" : "np-fieldset pg-misc__date pg-cedit__date is-invalid")" data-np-cedit-wrap>
-                  <legend class="np-sr">@T["日期和时间"]</legend>
+                  <legend class="np-sr">@T["CommentEdit.DateAndTime"].Value</legend>
                   @* WordPress 简体中文的顺序：%3$s 年 %1$s %2$s 日 %4$s:%5$s；月份的选项只写「10 月」（data-text 给「确定」改写那一行用） *@
-                  <label class="np-sr" for="np-comment-aa">@T["年"]</label><input class="np-input pg-misc__aa" id="np-comment-aa" name="aa" value="@input.Year" size="4" maxlength="4" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" /> @T["年"]
-                  <label class="np-sr" for="np-comment-mm">@T["月"]</label><select class="np-select pg-misc__mm" id="np-comment-mm" name="mm" aria-invalid="@Invalid(dateError)">
+                  <label class="np-sr" for="np-comment-aa">@T["DateTimePicker.Year"].Value</label><input class="np-input pg-misc__aa" id="np-comment-aa" name="aa" value="@input.Year" size="4" maxlength="4" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" /> @T["DateTimePicker.Year"].Value
+                  <label class="np-sr" for="np-comment-mm">@T["DateTimePicker.Month"].Value</label><select class="np-select pg-misc__mm" id="np-comment-mm" name="mm" aria-invalid="@Invalid(dateError)">
                     @for (var month = 1; month <= 12; month++)
                     {
-                      var text = T["{0} 月", month];
+                      var text = T["Datepicker.Month", month].Value;
                       <option value="@month.ToString("00", CultureInfo.InvariantCulture)" data-text="@text" selected="@(int.TryParse(input.Month, NumberStyles.None, CultureInfo.InvariantCulture, out var chosen) && chosen == month)">@text</option>
                     }
                   </select>
-                  <label class="np-sr" for="np-comment-jj">@T["日"]</label><input class="np-input pg-misc__jj" id="np-comment-jj" name="jj" value="@input.Day" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" /> @T["日"]
-                  <label class="np-sr" for="np-comment-hh">@T["时"]</label><input class="np-input pg-misc__hh" id="np-comment-hh" name="hh" value="@input.Hour" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" />:<label class="np-sr" for="np-comment-mn">@T["分"]</label><input class="np-input pg-misc__mn" id="np-comment-mn" name="mn" value="@input.Minute" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" />
+                  <label class="np-sr" for="np-comment-jj">@T["DateTimePicker.Day"].Value</label><input class="np-input pg-misc__jj" id="np-comment-jj" name="jj" value="@input.Day" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" /> @T["DateTimePicker.Day"].Value
+                  <label class="np-sr" for="np-comment-hh">@T["Datepicker.Hour"].Value</label><input class="np-input pg-misc__hh" id="np-comment-hh" name="hh" value="@input.Hour" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" />:<label class="np-sr" for="np-comment-mn">@T["Datepicker.Minute"].Value</label><input class="np-input pg-misc__mn" id="np-comment-mn" name="mn" value="@input.Minute" size="2" maxlength="2" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(dateError)" />
                 </fieldset>
                 <p class="pg-misc__buttons pg-cedit__buttons np-hide-if-no-js">
-                  <button type="button" class="np-btn" data-np-cedit-ok>@T["确定"]</button>
-                  <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>@T["取消"]</button>
+                  <button type="button" class="np-btn" data-np-cedit-ok>@T["Common.Confirm"].Value</button>
+                  <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>@T["Common.Cancel"].Value</button>
                 </p>
               </div>
             </details>
@@ -147,15 +147,15 @@
 
           <div class="pg-misc pg-cedit__response">
             <NpIcon Name="comments" Size="20" Filled class="pg-misc__icon" />
-            <span>@T["回应给："]<b>@if (m.ContentEditUrl is { } contentEdit)
+            <span>@T["CommentEdit.InResponseTo"].Value<b>@if (m.ContentEditUrl is { } contentEdit)
               {<a href="@contentEdit">@m.ContentTitle</a>}
               else
               {@m.ContentTitle}</b></span>
           </div>
 
           <div class="pg-misc pg-cedit__replyto">
-            <span data-np-cedit-label>@T["回复给："]<b>@if (m.ParentName is null)
-              {<text>@T["无"]</text>}
+            <span data-np-cedit-label>@T["Commentedit.InReplyTo"].Value<b>@if (m.ParentName is null)
+              {<text>@T["ColorControl.None"].Value</text>}
               else if (m.ParentUrl is { } parentUrl)
               {<a href="@parentUrl" data-enhance-nav="false">@m.ParentName</a>}
               else
@@ -164,20 +164,20 @@
             @if (m.CanChangeParent)
             {
               <details class="pg-misc__edit pg-cedit__edit" data-np-slide data-np-cedit-parent open="@parentEdited">
-                <summary>@T["编辑"]<span class="np-sr">@T["上级评论"]</span></summary>
+                <summary>@T["Common.Edit"].Value<span class="np-sr">@T["CommentEdit.ParentComment"].Value</span></summary>
                 <fieldset class="np-fieldset pg-misc__panel pg-cedit__panel pg-cedit__parent">
-                  <legend class="np-sr">@T["上级评论"]</legend>
-                  <label for="np-comment-parent">@T["上级评论"]</label>
+                  <legend class="np-sr">@T["CommentEdit.ParentComment"].Value</legend>
+                  <label for="np-comment-parent">@T["CommentEdit.ParentComment"].Value</label>
                   <select class="np-select" id="np-comment-parent" name="parent">
-                    <option value="0" selected="@(input.ParentId == 0)">@T["无（顶级评论）"]</option>
+                    <option value="0" selected="@(input.ParentId == 0)">@T["CommentEdit.NoneTopLevelComment"].Value</option>
                     @foreach (var option in m.Parents)
                     {
                       <option value="@option.Id.ToString(CultureInfo.InvariantCulture)" data-author="@option.Author" selected="@(input.ParentId == option.Id)">@option.Label</option>
                     }
                   </select>
                   <p class="pg-misc__buttons pg-cedit__buttons np-hide-if-no-js">
-                    <button type="button" class="np-btn" data-np-cedit-ok>@T["确定"]</button>
-                    <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>@T["取消"]</button>
+                    <button type="button" class="np-btn" data-np-cedit-ok>@T["Common.Confirm"].Value</button>
+                    <button type="button" class="np-btn np-btn--link" data-np-cedit-cancel>@T["Common.Cancel"].Value</button>
                   </p>
                 </fieldset>
               </details>
@@ -187,10 +187,10 @@
 
         <div class="pg-publish__major pg-cedit__major">
           <div class="pg-publish__delete">
-            <button type="submit" class="pg-publish__trash" form="np-comment-trash" name="action" value="@("trash:" + Str(m.Comment.Id))">@T["移动至回收站"]</button>
+            <button type="submit" class="pg-publish__trash" form="np-comment-trash" name="action" value="@("trash:" + Str(m.Comment.Id))">@T["CommentEdit.MoveToTrash"].Value</button>
           </div>
           <div class="pg-publish__action">
-            <button type="submit" class="np-btn np-btn--primary" name="save" value="1">@T["更新"]</button>
+            <button type="submit" class="np-btn np-btn--primary" name="save" value="1">@T["Linkoptions.Update"].Value</button>
           </div>
         </div>
       </div>
@@ -283,7 +283,7 @@
         m.Errors.Count + m.FieldErrors.Count > 0
         && (m.Input.Year, m.Input.Month, m.Input.Day, m.Input.Hour, m.Input.Minute) != (m.Submitted.ToString("yyyy", CultureInfo.InvariantCulture), m.Submitted.ToString("MM", CultureInfo.InvariantCulture), m.Submitted.ToString("dd", CultureInfo.InvariantCulture), m.Submitted.ToString("HH", CultureInfo.InvariantCulture), m.Submitted.ToString("mm", CultureInfo.InvariantCulture));
 
-    private static string StatusLabel(string status) => CommentEditService.Statuses.FirstOrDefault(s => s.Value == status).Label ?? status;
+    private string StatusLabel(string status) => CommentEditService.Statuses.FirstOrDefault(s => s.Value == status).Label is { } label ? T[label].Value : status;
 
     private static string? Error(CommentEditModel model, string field) => model.FieldErrors.TryGetValue(field, out var text) ? text : null;
 

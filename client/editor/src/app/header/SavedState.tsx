@@ -25,7 +25,7 @@ export function SavedState() {
         accessibleWhenDisabled
         aria-live="polite"
       >
-        {__("正在保存…")}
+        {__("PublishButton.Saving")}
       </Button>
     );
   }
@@ -38,7 +38,7 @@ export function SavedState() {
         disabled
         accessibleWhenDisabled
       >
-        {__("已保存")}
+        {__("SavedState.Saved")}
       </Button>
     );
   }
@@ -51,7 +51,7 @@ export function SavedState() {
       shortcut="Ctrl+S"
       onClick={() => void saveDraft(app)}
     >
-      {status === "pending" ? __("另存为待审") : __("保存草稿")}
+      {status === "pending" ? __("SavedState.SaveAsPending") : __("SavedState.SaveDraft")}
     </Button>
   );
 }

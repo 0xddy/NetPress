@@ -1,4 +1,5 @@
 using NetPress.Localization.Extraction;
+using NetPress.Localization.Po;
 
 namespace NetPress.Architecture.Tests;
 
@@ -10,7 +11,7 @@ namespace NetPress.Architecture.Tests;
 public sealed class LocalizationTests
 {
     /// <summary>仓库根（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static readonly string Root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(LocalizationTests).Assembly.Location)!, "..", "..", "..", ".."));
+    private static readonly string Root = FindRoot();
 
     /// <summary>整目录扫的范围。</summary>
     private static readonly string[] Directories =
@@ -52,6 +53,31 @@ public sealed class LocalizationTests
         }
 
         Assert.True(hits.Count == 0, $"{hits.Count} 处写死的中文（前 80 处）：\n{string.Join("\n", hits.Take(80))}");
+    }
+
+    [Fact]
+    public void 源码稳定键全部存在于中英文资源中()
+    {
+        var extractor = new PotExtractor(Root);
+        var actual = PotExtractor.ToCatalog(extractor.Scan(extractor.DefaultFiles()), "netpress");
+        var languages = Path.Combine(Root, "src/NetPress.Localization/Languages");
+        var chinese = PoParser.Parse(File.ReadAllText(Path.Combine(languages, "netpress-zh-CN.po")));
+        var english = PoParser.Parse(File.ReadAllText(Path.Combine(languages, "netpress-en-US.po")));
+        var errors = CatalogCompiler.Validate(actual, chinese, english);
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
+    private static string FindRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "agent.md")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("找不到 NetPress 仓库根目录");
     }
 
     private static IEnumerable<string> Sources()

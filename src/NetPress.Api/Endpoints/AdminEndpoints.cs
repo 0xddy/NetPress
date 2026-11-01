@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Audit;
 using NetPress.Jobs;
@@ -48,8 +48,8 @@ public static class AdminEndpoints
         plugins.MapPost("/{id}/resume", ResumePluginAsync).WithName("ResumePlugin").WithSummary("恢复被熔断暂停的插件：清暂停标记、加回站点描述并重建 Shell；没被熔断 404");  // i18n: ignore
         plugins.MapPut("/{id}/auto-update", SetAutoUpdateAsync).WithName("SetPluginAutoUpdate").WithSummary("开关自动更新（体 enabled）：定时检查到新版本就更新；插件没有激活记录 404");  // i18n: ignore
         plugins.MapPost("/{id}/suspend", SuspendPluginAsync).WithName("SuspendPlugin").WithSummary("手动熔断（体 reason）：从站点描述里拿掉它与依赖它的插件并记下原因；内置模块或没启用 409");  // i18n: ignore
-        plugins.MapPost("/{id}/enable", (string id, ShellChanges changes, ITranslator translator, CancellationToken ct) => TogglePluginAsync(id, enable: true, changes, withDependents: false, translator, ct)).WithName("EnablePlugin");
-        plugins.MapPost("/{id}/disable", (HttpContext http, string id, ShellChanges changes, ITranslator translator, CancellationToken ct) => TogglePluginAsync(id, enable: false, changes, Flag(http, "withDependents"), translator, ct))
+        plugins.MapPost("/{id}/enable", (string id, ShellChanges changes, IStringLocalizer translator, CancellationToken ct) => TogglePluginAsync(id, enable: true, changes, withDependents: false, translator, ct)).WithName("EnablePlugin");
+        plugins.MapPost("/{id}/disable", (HttpContext http, string id, ShellChanges changes, IStringLocalizer translator, CancellationToken ct) => TogglePluginAsync(id, enable: false, changes, Flag(http, "withDependents"), translator, ct))
             .WithName("DisablePlugin")
             .WithSummary("停用插件（重建 Shell，不重启进程）：还有已启用的插件必需地依赖它时 409，detail 里列出它们、extensions.dependents 是 ID 数组；withDependents=true 则把它们一并停用");  // i18n: ignore
 
@@ -124,37 +124,37 @@ public static class AdminEndpoints
         return Results.Ok(Describe(updater));
     }
 
-    private static async Task<IResult> UpdatePluginAsync(HttpContext http, string id, IPluginUpdater updater, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdatePluginAsync(HttpContext http, string id, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var version = await ReadVersionAsync(http, cancellationToken);
         if (version is { Length: > 0 } && !SemanticVersion.TryParse(version, out _))
         {
-            return Problems.BadRequest(translator, translator["version 不是合法的语义版本：{0}", version]);
+            return Problems.BadRequest("Admin.VersionIsNotAValidSemanticVersion", version);
         }
 
-        return Switched(id, await updater.UpdateAsync(id, version, cancellationToken), translator["无法更新"], translator);
+        return Switched(id, await updater.UpdateAsync(id, version, cancellationToken), I18n.Mark("Admin.CannotUpdate"), translator);
     }
 
-    private static async Task<IResult> RollbackPluginAsync(string id, IPluginUpdater updater, ITranslator translator, CancellationToken cancellationToken) =>
-        Switched(id, await updater.RollbackAsync(id, cancellationToken), translator["无法回滚"], translator);
+    private static async Task<IResult> RollbackPluginAsync(string id, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        Switched(id, await updater.RollbackAsync(id, cancellationToken), I18n.Mark("Admin.CannotRollBack"), translator);
 
-    private static async Task<IResult> ResumePluginAsync(string id, PluginCircuitBreaker breaker, ITranslator translator, CancellationToken cancellationToken) =>
-        Switched(id, await breaker.ResumeAsync(id, cancellationToken), translator["无法恢复"], translator);
+    private static async Task<IResult> ResumePluginAsync(string id, PluginCircuitBreaker breaker, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        Switched(id, await breaker.ResumeAsync(id, cancellationToken), I18n.Mark("Admin.CannotRestore"), translator);
 
-    private static async Task<IResult> SetAutoUpdateAsync(string id, PluginAutoUpdateRequest body, IPluginUpdater updater, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SetAutoUpdateAsync(string id, PluginAutoUpdateRequest body, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         return await updater.SetAutoUpdateAsync(id, body.Enabled, cancellationToken)
-            ? Results.Ok(new PluginSwitchResponse(id, null, null, body.Enabled ? translator["已开启自动更新"] : translator["已关闭自动更新"]))
-            : Problems.NotFound(translator, translator["插件 {0} 没有激活记录（没启用过就没有），不能设自动更新", id]);
+            ? Results.Ok(new PluginSwitchResponse(id, null, null, body.Enabled ? translator["Admin.AutoUpdatesEnabled"] : translator["Admin.AutoUpdatesDisabled"]))
+            : Problems.NotFound("Admin.PluginHasNoActivationRecordThereIsNoneUntilIt", id);
     }
 
-    private static async Task<IResult> SuspendPluginAsync(string id, PluginSuspendRequest body, PluginCircuitBreaker breaker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SuspendPluginAsync(string id, PluginSuspendRequest body, PluginCircuitBreaker breaker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var reason = string.IsNullOrWhiteSpace(body.Reason) ? translator["管理员手动停用并标记"] : body.Reason;
+        var reason = string.IsNullOrWhiteSpace(body.Reason) ? translator["Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"] : body.Reason;
         var result = await breaker.SuspendAsync(id, reason, cancellationToken);
-        return Switched(id, result.Succeeded ? result with { Message = result.Message is null ? reason : translator["{0}；{1}", reason, result.Message] } : result, translator["无法熔断"], translator);
+        return Switched(id, result.Succeeded ? result with { Message = result.Message is null ? reason : translator["Admin.Label", reason, result.Message] } : result, I18n.Mark("Admin.CannotTripTheBreaker"), translator);
     }
 
     private static PluginUpdatesResponse Describe(IPluginUpdater updater) => new(
@@ -179,24 +179,24 @@ public static class AdminEndpoints
     }
 
     /// <summary>更新 / 回滚 / 恢复的结果 → HTTP：不可变部署模式 403，没启用 / 没被熔断 / 没安装 404，其余失败 422。</summary>
-    private static IResult Switched(string id, PluginUpdateResult result, string title, ITranslator translator)
+    private static IResult Switched(string id, PluginUpdateResult result, string title, IStringLocalizer translator)
     {
         if (result.Succeeded)
         {
             return Results.Ok(new PluginSwitchResponse(id, result.From?.ToNormalizedString(), result.To?.ToNormalizedString(), result.Message));
         }
 
-        var message = result.Message ?? $"{title} {id}";
+        var message = result.Message ?? $"{translator[title]} {id}";
         return result.Code switch
         {
-            "immutable" => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["不可变部署模式"], detail: message),
-            "not-enabled" or "not-suspended" or "not-installed" => Problems.NotFound(translator, message),
-            "built-in" or "auto-suspend-disabled" or "same-version" => Problems.Conflict(translator, message),
-            _ => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: title, detail: message),
+            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
+            "not-enabled" or "not-suspended" or "not-installed" => Problems.NotFoundDetail(message),
+            "built-in" or "auto-suspend-disabled" or "same-version" => Problems.ConflictDetail(message),
+            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, title, message),
         };
     }
 
-    private static async Task<IResult> TogglePluginAsync(string id, bool enable, ShellChanges changes, bool withDependents, ITranslator translator, CancellationToken cancellationToken) =>
+    private static async Task<IResult> TogglePluginAsync(string id, bool enable, ShellChanges changes, bool withDependents, IStringLocalizer translator, CancellationToken cancellationToken) =>
         ToResult(enable ? await changes.EnablePluginAsync(id, cancellationToken) : await changes.DisablePluginAsync(id, withDependents, cancellationToken), translator);
 
     /// <summary>
@@ -204,27 +204,15 @@ public static class AdminEndpoints
     /// 当前主题链要这个插件 409（extensions.requiredByTheme，要先换主题，withDependents 也没用），主题要求没满足 409（extensions.missing），
     /// 构建失败 422（step / pluginId），保存冲突 409。
     /// </summary>
-    private static IResult ToResult(ShellChangeResult result, ITranslator translator) => result.Kind switch
+    private static IResult ToResult(ShellChangeResult result, IStringLocalizer translator) => result.Kind switch
     {
         ShellChangeKind.Applied or ShellChangeKind.Unchanged => Results.Ok(Describe(result)),
-        ShellChangeKind.NotFound => Problems.NotFound(translator, result.Message ?? translator["不存在"]),
-        ShellChangeKind.Blocked when result.RequiredByTheme is { } theme => Results.Problem(
-            statusCode: StatusCodes.Status409Conflict,
-            title: translator["冲突"],
-            detail: result.Message,
-            extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [], ["requiredByTheme"] = theme }),
-        ShellChangeKind.Unmet => Results.Problem(
-            statusCode: StatusCodes.Status409Conflict,
-            title: translator["主题的要求没有满足，站点描述未改动"],
-            detail: result.Message,
-            extensions: new Dictionary<string, object?> { ["missing"] = result.Missing.Select(ThemePackageEndpoints.DescribeRequirement).ToArray() }),
-        ShellChangeKind.Blocked => Results.Problem(
-            statusCode: StatusCodes.Status409Conflict,
-            title: translator["冲突"],
-            detail: translator["{0}；加 withDependents=true 一并停用", result.Message],
-            extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [] }),
-        ShellChangeKind.BuildFailed => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["Shell 构建失败，站点描述未改动"], detail: result.Message, extensions: new Dictionary<string, object?> { ["step"] = result.Step, ["pluginId"] = result.PluginId }),
-        _ => Problems.Conflict(translator, result.Message ?? translator["站点描述刚被改过"]),
+        ShellChangeKind.NotFound => Problems.NotFoundDetail(result.Message ?? translator["Errors.NotFound"]),
+        ShellChangeKind.Blocked when result.RequiredByTheme is { } theme => Problems.Detail(StatusCodes.Status409Conflict, "Errors.Conflict", result.Message, extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [], ["requiredByTheme"] = theme }),
+        ShellChangeKind.Unmet => Problems.Detail(StatusCodes.Status409Conflict, "Admin.TheThemeSRequirementsAreNotMetTheSiteDescription", result.Message, extensions: new Dictionary<string, object?> { ["missing"] = result.Missing.Select(ThemePackageEndpoints.DescribeRequirement).ToArray() }),
+        ShellChangeKind.Blocked => Problems.Problem(StatusCodes.Status409Conflict, "Errors.Conflict", "Admin.AddWithDependentsTrueToDeactivateThemToo", arguments: [result.Message ?? string.Empty], extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [] }),
+        ShellChangeKind.BuildFailed => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.ShellBuildFailedTheSiteDescriptionWasNotChanged", result.Message, extensions: new Dictionary<string, object?> { ["step"] = result.Step, ["pluginId"] = result.PluginId }),
+        _ => Problems.ConflictDetail(result.Message ?? translator["Admin.TheSiteDescriptionWasJustChanged"]),
     };
 
     /// <summary>查询串里的开关：<c>?name=true</c>（大小写不限）为真。</summary>
@@ -263,7 +251,7 @@ public static class AdminEndpoints
         [FromForm] bool? audit,
         IPluginInstaller installer,
         ShellChanges changes,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -290,12 +278,12 @@ public static class AdminEndpoints
         PluginSourceInstallRequest body,
         IPluginInstaller installer,
         ShellChanges changes,
-        ITranslator translator, CancellationToken cancellationToken)
+        IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (string.IsNullOrWhiteSpace(body.Id))
         {
-            return Problems.BadRequest(translator, translator["要给包 ID"]);
+            return Problems.BadRequest("Admin.ThePackageIDIsRequired");
         }
 
         var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit, Source = body.Source };
@@ -316,30 +304,30 @@ public static class AdminEndpoints
         PluginUrlInstallRequest body,
         IPluginInstaller installer,
         ShellChanges changes,
-        ITranslator translator, CancellationToken cancellationToken)
+        IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (!Problems.TryPackageUrl(body.Url, out var url))
         {
-            return Problems.InvalidPackageUrl(translator, translator["url 要是 http:// 或 https:// 开头的完整地址"]);
+            return Problems.InvalidPackageUrl("Admin.UrlMustBeAFullAddressStartingWithHttpOr");
         }
 
         var options = new PluginInstallOptions { ExpectedSha256 = body.Sha256, Force = body.Force, Audit = body.Audit };
         var result = await installer.InstallFromUrlAsync(url, options, cancellationToken);
         if (result.Findings.FirstOrDefault(static f => f.Code == "url") is { } invalid)
         {
-            return Problems.InvalidPackageUrl(translator, invalid.Message);
+            return Problems.InvalidPackageUrlDetail(invalid.Message);
         }
 
         return await CompleteInstallAsync(http, result, body.Enable, changes, translator, cancellationToken);
     }
 
-    private static async Task<IResult> UninstallPackageAsync(HttpContext http, string id, IPluginInstaller installer, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UninstallPackageAsync(HttpContext http, string id, IPluginInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         SemanticVersion? version = null;
         if (ContentEndpoints.Value(http.Request.Query["version"]) is { } raw && !SemanticVersion.TryParse(raw, out version))
         {
-            return Problems.BadRequest(translator, translator["version 不是合法的语义版本：{0}", raw]);
+            return Problems.BadRequest("Admin.VersionIsNotAValidSemanticVersion", raw);
         }
 
         var deleteData = Flag(http, "deleteData");
@@ -353,36 +341,36 @@ public static class AdminEndpoints
                 ObjectType = AuditObjectTypes.Plugin,
                 ObjectId = id,
                 ObjectTitle = id,
-                Summary = translator["删除插件包 {0} {1}{2}", id, which ?? translator["的全部版本"], deleteData ? translator["，数据已删除"] : ""],
+                Summary = translator["Admin.DeletedPluginPackage", id, which ?? translator["Admin.AllVersions"], deleteData ? translator["Admin.DataDeleted"] : ""],
                 Details = PackageAudit.Details(("version", which), ("deleteData", deleteData ? "true" : null)),
             });
             return Results.NoContent();
         }
 
-        var message = result.Message ?? translator["卸载插件包 {0} 失败", id];
+        var message = result.Message ?? translator["Admin.FailedToUninstallPluginPackage", id];
         return result.Code switch
         {
-            "immutable" => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["不可变部署模式"], detail: message),
-            "enabled" => Problems.Conflict(translator, message),
-            "not-installed" => Problems.NotFound(translator, message),
-            _ => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["无法卸载"], detail: message),
+            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
+            "enabled" => Problems.ConflictDetail(message),
+            "not-installed" => Problems.NotFoundDetail(message),
+            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.CannotUninstall", message),
         };
     }
 
     /// <summary>安装结果 → HTTP：不可变部署模式 403、源里没有 404、其余失败 422（体里带发现），成功 200（可顺带启用；装上了就记审计日志）。</summary>
-    private static async Task<IResult> CompleteInstallAsync(HttpContext http, PluginInstallResult result, bool enable, ShellChanges changes, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CompleteInstallAsync(HttpContext http, PluginInstallResult result, bool enable, ShellChanges changes, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var response = DescribeInstall(result);
         if (result.Succeeded && result.Id is { } installedId)
         {
-            var version = result.Version?.ToNormalizedString();
+            var version = result.Version?.ToNormalizedString() ?? string.Empty;
             await PackageAudit.WriteAsync(http, new AuditEntryDraft
             {
                 Action = AuditActions.Install,
                 ObjectType = AuditObjectTypes.Plugin,
                 ObjectId = installedId,
                 ObjectTitle = installedId,
-                Summary = translator["安装插件包 {0} {1}{2}", installedId, version, result.Replaced ? translator["（覆盖了同版本）"] : ""],
+                Summary = translator["Admin.InstalledPluginPackage", installedId, version, result.Replaced ? translator["Admin.OverwroteTheSameVersion"] : ""],
                 Details = PackageAudit.Details(("version", version), ("sha256", result.Sha256), ("replaced", result.Replaced ? "true" : null)),
             });
         }
@@ -391,12 +379,12 @@ public static class AdminEndpoints
         {
             if (result.Findings.FirstOrDefault(static f => string.Equals(f.Code, "runtime-install-disabled", StringComparison.Ordinal)) is { } disabled)
             {
-                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["不可变部署模式"], detail: disabled.Message);
+                return Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", disabled.Message);
             }
 
             if (result.Findings.FirstOrDefault(static f => f.Code is "not-found" or "source") is { } missing)
             {
-                return Problems.NotFound(translator, missing.Message);
+                return Problems.NotFoundDetail(missing.Message);
             }
 
             return Results.Json(response, statusCode: StatusCodes.Status422UnprocessableEntity);
@@ -414,12 +402,7 @@ public static class AdminEndpoints
         }
 
         // 包已落盘，只是没能带着它重建 Shell：状态码与 step / pluginId 照 ApplyAsync 的来，detail 说清包已装好
-        var problem = (toggled as ProblemHttpResult)?.ProblemDetails;
-        return Results.Problem(
-            statusCode: problem?.Status ?? StatusCodes.Status422UnprocessableEntity,
-            title: problem?.Title ?? translator["启用失败"],
-            detail: translator["插件包 {0} {1} 已安装，但启用它时失败：{2}", result.Id, result.Version?.ToNormalizedString(), problem?.Detail],
-            extensions: problem?.Extensions);
+        return Problems.WithDetail(toggled, "Admin.PluginPackageWasInstalledButActivatingItFailed", result.Id!, result.Version?.ToNormalizedString() ?? string.Empty);
     }
 
     private static PluginInstallResponse DescribeInstall(PluginInstallResult result) => new(
@@ -463,7 +446,7 @@ public static class AdminEndpoints
     /// <param name="translator">翻译器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>主题、过期时间与前台地址。</returns>
-    private static async Task<IResult> StartPreviewAsync(HttpContext http, string id, IThemePreview preview, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> StartPreviewAsync(HttpContext http, string id, IThemePreview preview, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         try
         {
@@ -472,11 +455,11 @@ public static class AdminEndpoints
         }
         catch (KeyNotFoundException ex)
         {
-            return Problems.NotFound(translator, ex.Message);
+            return Problems.NotFoundDetail(ex.Message);
         }
         catch (InvalidOperationException ex)
         {
-            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["无法预览"], detail: ex.Message);
+            return Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.CannotPreview", ex.Message);
         }
     }
 
@@ -491,77 +474,77 @@ public static class AdminEndpoints
     }
 
     /// <summary>启用主题；随主题一并启用插件要 <c>site:plugins</c>（没有时装着没启用的必需插件也算没满足，409 的 <c>missing</c> 里码是 <c>plugin-inactive</c>）。</summary>
-    private static async Task<IResult> ActivateThemeAsync(HttpContext http, string id, ShellChanges changes, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken) =>
+    private static async Task<IResult> ActivateThemeAsync(HttpContext http, string id, ShellChanges changes, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken) =>
         ToResult(await changes.ActivateThemeAsync(id, await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken), cancellationToken), translator);
 
-    private static async Task<IResult> ListThemeFilesAsync(string id, IThemeCatalog themes, IThemeFileCatalog files, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListThemeFilesAsync(string id, IThemeCatalog themes, IThemeFileCatalog files, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         return Results.Ok((await files.ListAsync(id, cancellationToken)).Select(static f => new ThemeFileResponse(f.Path, f.Layer.ToString().ToLowerInvariant(), f.Overridden)).ToArray());
     }
 
-    private static async Task<IResult> ListTemplatesAsync(string id, IThemeCatalog themes, ITemplateOverrideStore overrides, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListTemplatesAsync(string id, IThemeCatalog themes, ITemplateOverrideStore overrides, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         return Results.Ok((await overrides.ListAsync(id, cancellationToken)).Select(o => new TemplateOverrideResponse(o.ThemeId, o.Path, o.Content, o.UpdatedAt, o.Version, null)).ToArray());
     }
 
-    private static async Task<IResult> GetTemplateAsync(string id, string path, ITemplateOverrideStore overrides, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetTemplateAsync(string id, string path, ITemplateOverrideStore overrides, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var item = await overrides.GetAsync(id, path, cancellationToken);
-        return item is null ? Problems.NotFound(translator, translator["主题 {0} 没有 {1} 的覆盖", id, path]) : Results.Ok(new TemplateOverrideResponse(item.ThemeId, item.Path, item.Content, item.UpdatedAt, item.Version, null));
+        return item is null ? Problems.NotFound("Admin.ThemeHasNoOverrideFor", id, path) : Results.Ok(new TemplateOverrideResponse(item.ThemeId, item.Path, item.Content, item.UpdatedAt, item.Version, null));
     }
 
-    private static async Task<IResult> SaveTemplateAsync(string id, string path, TemplateWriteRequest body, IThemeCatalog themes, ITemplateOverrideStore overrides, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SaveTemplateAsync(string id, string path, TemplateWriteRequest body, IThemeCatalog themes, ITemplateOverrideStore overrides, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         var result = await overrides.SaveAsync(id, path, body.Content, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         var saved = result.Override!;
         return Results.Ok(new TemplateOverrideResponse(saved.ThemeId, saved.Path, saved.Content, saved.UpdatedAt, saved.Version, result.Warnings.Count > 0 ? result.Warnings : null));
     }
 
-    private static async Task<IResult> DeleteTemplateAsync(string id, string path, ITemplateOverrideStore overrides, ITranslator translator, CancellationToken cancellationToken) =>
-        await overrides.DeleteAsync(id, path, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["主题 {0} 没有 {1} 的覆盖", id, path]);
+    private static async Task<IResult> DeleteTemplateAsync(string id, string path, ITemplateOverrideStore overrides, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await overrides.DeleteAsync(id, path, cancellationToken) ? Results.NoContent() : Problems.NotFound("Admin.ThemeHasNoOverrideFor", id, path);
 
-    private static async Task<IResult> ListRegionsAsync(string id, IThemeCatalog themes, IRegionStore regions, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListRegionsAsync(string id, IThemeCatalog themes, IRegionStore regions, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         return Results.Ok((await regions.ListAsync(id, cancellationToken)).Select(static r => new RegionResponse(r.ThemeId, r.Region, r.Body, r.UpdatedAt, r.Version)).ToArray());
     }
 
-    private static async Task<IResult> GetRegionAsync(string id, string region, IRegionStore regions, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetRegionAsync(string id, string region, IRegionStore regions, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var item = await regions.GetAsync(id, region, cancellationToken);
-        return item is null ? Problems.NotFound(translator, translator["主题 {0} 的区域 {1} 没有内容", id, region]) : Results.Ok(new RegionResponse(item.ThemeId, item.Region, item.Body, item.UpdatedAt, item.Version));
+        return item is null ? Problems.NotFound("Admin.AreaOfThemeHasNoContent", id, region) : Results.Ok(new RegionResponse(item.ThemeId, item.Region, item.Body, item.UpdatedAt, item.Version));
     }
 
-    private static async Task<IResult> SaveRegionAsync(string id, string region, RegionWriteRequest body, IThemeCatalog themes, IRegionStore regions, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SaveRegionAsync(string id, string region, RegionWriteRequest body, IThemeCatalog themes, IRegionStore regions, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var manifest = themes.Find(id);
         if (manifest is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         // 区域可以是父主题声明的（子主题继承）
@@ -574,91 +557,94 @@ public static class AdminEndpoints
 
         if (!declared.Contains(region, StringComparer.Ordinal))
         {
-            return Problems.BadRequest(translator, translator["主题 {0} 没有声明区域 {1}，可选：{2}", id, region, string.Join(", ", declared.Distinct(StringComparer.Ordinal))]);
+            return Problems.BadRequest("Admin.ThemeDoesNotDeclareAreaAvailable", id, region, string.Join(", ", declared.Distinct(StringComparer.Ordinal)));
         }
 
         var tree = body.Body ?? (body.Text is { } text ? Blocks.BlockTree.FromText(text) : null);
         if (tree is null)
         {
-            return Problems.BadRequest(translator, translator["要给 body（区块树）或 text"]);
+            return Problems.BadRequest("Admin.ProvideBodyABlockTreeOrText");
         }
 
         var saved = await regions.SaveAsync(id, region, tree, cancellationToken);
         return Results.Ok(new RegionResponse(saved.ThemeId, saved.Region, saved.Body, saved.UpdatedAt, saved.Version));
     }
 
-    private static async Task<IResult> DeleteRegionAsync(string id, string region, IRegionStore regions, ITranslator translator, CancellationToken cancellationToken) =>
-        await regions.DeleteAsync(id, region, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["主题 {0} 的区域 {1} 没有内容", id, region]);
+    private static async Task<IResult> DeleteRegionAsync(string id, string region, IRegionStore regions, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await regions.DeleteAsync(id, region, cancellationToken) ? Results.NoContent() : Problems.NotFound("Admin.AreaOfThemeHasNoContent", id, region);
 
-    private static async Task<IResult> GetOptionsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetOptionsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
+        var translator = factory.Create(id, string.Empty);
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
-        return Results.Ok(DescribeOptions(settings.Declarations(id), await settings.GetAsync(id, cancellationToken)));
+        return Results.Ok(DescribeOptions(settings.Declarations(id), await settings.GetAsync(id, cancellationToken), translator));
     }
 
-    private static async Task<IResult> SaveOptionsAsync(string id, ThemeOptionsWriteRequest body, IThemeCatalog themes, IThemeSettingsStore settings, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SaveOptionsAsync(string id, ThemeOptionsWriteRequest body, IThemeCatalog themes, IThemeSettingsStore settings, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
+        var translator = factory.Create(id, string.Empty);
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         var current = await settings.GetAsync(id, cancellationToken);
         var result = await settings.SaveAsync(id, current with { Options = body.Values }, cancellationToken);
-        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.Ok(DescribeOptions(settings.Declarations(id), result.Settings!));
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.Ok(DescribeOptions(settings.Declarations(id), result.Settings!, translator));
     }
 
-    private static async Task<IResult> ListVariationsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListVariationsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
+        var translator = factory.Create(id, string.Empty);
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         var active = (await settings.GetAsync(id, cancellationToken)).Variation;
-        return Results.Ok(settings.Variations(id).Select(v => new ThemeVariationResponse(v.Id, v.Title, string.Equals(v.Id, active, StringComparison.Ordinal))).ToArray());
+        return Results.Ok(settings.Variations(id).Select(v => new ThemeVariationResponse(v.Id, ApiText.Translate(translator, v.Title), string.Equals(v.Id, active, StringComparison.Ordinal))).ToArray());
     }
 
-    private static async Task<IResult> GetSettingsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetSettingsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         return Results.Ok(DescribeSettings(await settings.GetAsync(id, cancellationToken)));
     }
 
-    private static async Task<IResult> SaveSettingsAsync(string id, ThemeSettingsWriteRequest body, IThemeCatalog themes, IThemeSettingsStore settings, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SaveSettingsAsync(string id, ThemeSettingsWriteRequest body, IThemeCatalog themes, IThemeSettingsStore settings, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         var next = new ThemeSettings { Variation = body.Variation, Options = body.Options, Styles = body.Styles };
         var result = await settings.SaveAsync(id, next, cancellationToken);
-        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.Ok(DescribeSettings(result.Settings!));
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.Ok(DescribeSettings(result.Settings!));
     }
 
-    private static async Task<IResult> DeleteSettingsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteSettingsAsync(string id, IThemeCatalog themes, IThemeSettingsStore settings, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            return Problems.NotFound(translator, translator["主题 {0} 不存在", id]);
+            return Problems.NotFound("Admin.ThemeDoesNotExist", id);
         }
 
         var result = await settings.SaveAsync(id, ThemeSettings.Empty, cancellationToken);
-        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.NoContent();
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
     }
 
     private static ThemeSettingsResponse DescribeSettings(ThemeSettings settings) => new(settings.Variation, settings.Options, settings.Styles);
 
-    private static ThemeOptionsResponse DescribeOptions(IReadOnlyList<ThemeOptionDeclaration> declarations, ThemeSettings settings)
+    private static ThemeOptionsResponse DescribeOptions(IReadOnlyList<ThemeOptionDeclaration> declarations, ThemeSettings settings, IStringLocalizer translator)
     {
         var values = new JsonObject();
         var effective = new JsonObject();
@@ -676,11 +662,11 @@ public static class AdminEndpoints
             }
         }
 
-        return new ThemeOptionsResponse([.. declarations.Select(DescribeDeclaration)], values, effective);
+        return new ThemeOptionsResponse([.. declarations.Select(declaration => DescribeDeclaration(declaration, translator))], values, effective);
     }
 
-    private static ThemeOptionDeclarationResponse DescribeDeclaration(ThemeOptionDeclaration declaration) =>
-        new(declaration.Name, declaration.Type, declaration.Label, declaration.Group, declaration.Description, declaration.Default, declaration.Options, [.. declaration.Item.Select(DescribeDeclaration)]);
+    private static ThemeOptionDeclarationResponse DescribeDeclaration(ThemeOptionDeclaration declaration, IStringLocalizer translator) =>
+        new(declaration.Name, declaration.Type, ApiText.Translate(translator, declaration.Label), declaration.Group is { } group ? ApiText.Translate(translator, group) : null, declaration.Description is { } description ? ApiText.Translate(translator, description) : null, declaration.Default, declaration.Options, [.. declaration.Item.Select(item => DescribeDeclaration(item, translator))]);
 
     private static JsonNode? ToNode(JsonElement element) => element.ValueKind switch
     {
@@ -698,14 +684,14 @@ public static class AdminEndpoints
         Message = result.Message,
     };
 
-    private static async Task<IResult> ListJobsAsync(HttpContext http, IJobQueue queue, ApiOptions options, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListJobsAsync(HttpContext http, IJobQueue queue, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var q = http.Request.Query;
         var (page, size) = Paging.Read(http, JobQuery.DefaultPageSize, options.MaxPageSize);
         var statuses = ContentEndpoints.Split(q["status"]);
         if (statuses.Any(s => !JobStatus.All.Contains(s, StringComparer.Ordinal)))
         {
-            return Problems.BadRequest(translator, translator["状态只能是：{0}", string.Join(" / ", JobStatus.All)]);
+            return Problems.BadRequest("Admin.StatusMustBeOneOf", string.Join(" / ", JobStatus.All));
         }
 
         var result = await queue.QueryAsync(new JobQuery { Statuses = statuses, Type = ContentEndpoints.Value(q["type"]), PluginId = ContentEndpoints.Value(q["plugin"]), Page = page, PageSize = size }, cancellationToken);
@@ -713,17 +699,17 @@ public static class AdminEndpoints
         return Results.Ok(new PageResponse<JobResponse>([.. result.Items.Select(Mappers.ToResponse)], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetJobAsync(long id, IJobQueue queue, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetJobAsync(long id, IJobQueue queue, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var job = await queue.GetAsync(id, cancellationToken);
-        return job is null ? Problems.NotFound(translator, translator["任务 {0} 不存在", id]) : Results.Ok(Mappers.ToResponse(job));
+        return job is null ? Problems.NotFound("Admin.JobDoesNotExist", id) : Results.Ok(Mappers.ToResponse(job));
     }
 
-    private static async Task<IResult> EnqueueAsync(JobEnqueueRequest body, IJobQueue queue, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> EnqueueAsync(JobEnqueueRequest body, IJobQueue queue, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(body.Type))
         {
-            return Problems.BadRequest(translator, translator["要给任务类型 type"]);
+            return Problems.BadRequest("Admin.TheJobTypeIsRequired");
         }
 
         using var empty = JsonDocument.Parse("{}");
@@ -738,12 +724,12 @@ public static class AdminEndpoints
         return Results.Ok(new JobRunResponse(scheduled, executed, await queue.CountsAsync(cancellationToken)));
     }
 
-    private static async Task<IResult> RetryAsync(long id, IJobQueue queue, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> RetryAsync(long id, IJobQueue queue, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var job = await queue.RetryAsync(id, cancellationToken);
-        return job is null ? Problems.NotFound(translator, translator["任务 {0} 不存在", id]) : Results.Ok(Mappers.ToResponse(job));
+        return job is null ? Problems.NotFound("Admin.JobDoesNotExist", id) : Results.Ok(Mappers.ToResponse(job));
     }
 
-    private static async Task<IResult> DeleteJobAsync(long id, IJobQueue queue, ITranslator translator, CancellationToken cancellationToken) =>
-        await queue.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["任务 {0} 不存在或正在执行", id]);
+    private static async Task<IResult> DeleteJobAsync(long id, IJobQueue queue, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await queue.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound("Admin.JobDoesNotExistOrIsRunning", id);
 }

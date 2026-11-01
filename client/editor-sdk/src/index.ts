@@ -41,5 +41,5 @@ export type { MediaChoice, MediaDisplay, MediaPicker, MediaVariant, PickOptions 
 export { mediaPicker } from "./host";
 export * from "./controls";
 export { Icon, WpIcon, hasWpIcon, iconPath, iconSvg } from "./ui/icon";
-export type { Translations } from "./i18n";
-export { __, _n, _nx, _x, currentLocale, setTranslations, sprintf } from "./i18n";
+export type { Localizer, PluralTranslation, TranslationDomain, Translations } from "./i18n";
+export { __, _n, _nx, _x, createLocalizer, currentLocale, setTranslations, sprintf } from "./i18n";

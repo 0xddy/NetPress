@@ -66,7 +66,7 @@ export function QuerySection(props: {
         <h2>{props.title}</h2>
         <DropdownMenu
           icon={props.empty ? "plus" : "more-vertical"}
-          label={sprintf(__("{0} 选项"), props.title)}
+          label={sprintf(__("QueryPanel.Options"), props.title)}
           groups={props.menu}
           toggleProps={{ size: "small" }}
         />
@@ -212,13 +212,13 @@ export function QueryPanel({
     )
       taxonomies.push({ name: filter.taxonomy, label: filter.taxonomy });
   const fallbackTypes = [
-    { value: "post", label: __("文章") },
-    { value: "page", label: __("页面") },
+    { value: "post", label: __("Linkoptions.Posts") },
+    { value: "page", label: __("Linkoptions.Pages") },
   ];
   const typeOptions =
     apiBase === undefined
       ? fallbackTypes
-      : types.map((type) => ({ value: type.name, label: __(type.label) }));
+      : types.map((type) => ({ value: type.name, label: type.label }));
   const typeLabel =
     typeOptions.find((type) => type.value === postType)?.label ??
     fallbackTypes.find((type) => type.value === postType)?.label ??
@@ -227,30 +227,30 @@ export function QueryPanel({
   if (!typeOptions.some((type) => type.value === postType))
     typeOptions.push({ value: postType, label: typeLabel });
   const sortOptions = [
-    { value: "date/desc", label: __("从最新至最旧排序") },
-    { value: "date/asc", label: __("从最旧至最新排序") },
-    { value: "title/asc", label: __("标题升序排列") },
-    { value: "title/desc", label: __("标题降序排列") },
+    { value: "date/desc", label: __("QueryPanel.NewestToOldest") },
+    { value: "date/asc", label: __("QueryPanel.OldestToNewest") },
+    { value: "title/asc", label: __("QueryPanel.AZ") },
+    { value: "title/desc", label: __("QueryPanel.ZA") },
   ];
   if (!sortOptions.some((option) => option.value === sort))
     sortOptions.push({
       value: sort,
-      label: sprintf(__("已保存的排序（{0} / {1}）"), orderBy, order),
+      label: sprintf(__("QueryPanel.SavedOrder"), orderBy, order),
     });
   const stickyOptions = [
-    { value: "", label: __("包括") },
-    { value: "ignore", label: __("忽略") },
-    { value: "exclude", label: __("排除") },
-    { value: "only", label: __("仅") },
+    { value: "", label: __("QueryPanel.Include") },
+    { value: "ignore", label: __("QueryPanel.Ignore") },
+    { value: "exclude", label: __("QueryPanel.Exclude") },
+    { value: "only", label: __("QueryPanel.Only") },
   ];
   if (!stickyOptions.some((option) => option.value === sticky))
-    stickyOptions.push({ value: sticky, label: sprintf(__("已保存的值（{0}）"), sticky) });
+    stickyOptions.push({ value: sticky, label: sprintf(__("QueryPanel.SavedValue"), sticky) });
   const filters: { name: Filter; label: string; active: boolean; reset: unknown }[] = [
     ...(taxonomies.length > 0
       ? [
           {
             name: "termFilters" as const,
-            label: __("分类法"),
+            label: __("QueryPanel.Taxonomy"),
             active: termFilters.some((filter) =>
               taxonomies.some((taxonomy) => taxonomy.name === filter.taxonomy),
             ),
@@ -258,11 +258,11 @@ export function QueryPanel({
           },
         ]
       : []),
-    { name: "author", label: __("作者"), active: author !== null, reset: null },
-    { name: "search", label: __("关键字"), active: text("search") !== "", reset: "" },
+    { name: "author", label: __("Rows.Author"), active: author !== null, reset: null },
+    { name: "search", label: __("QueryPanel.Keyword"), active: text("search") !== "", reset: "" },
     {
       name: "excludeCurrent",
-      label: __("排除"),
+      label: __("QueryPanel.Exclude"),
       active: node.attrs.excludeCurrent === true,
       reset: false,
     },
@@ -290,13 +290,13 @@ export function QueryPanel({
   };
   const filterMenu: MenuGroup[] = [
     {
-      label: __("筛选条件"),
+      label: __("QueryPanel.Filters"),
       items: filters.map((filter) => ({
         id: filter.name,
         label: filter.label,
         ariaLabel: shown(filter.name)
-          ? sprintf(__("隐藏并重置 {0}"), filter.label)
-          : sprintf(__("显示 {0}"), filter.label),
+          ? sprintf(__("BindingsPanel.HideAndReset"), filter.label)
+          : sprintf(__("BindingsPanel.Show"), filter.label),
         checked: shown(filter.name),
         onSelect: () => {
           if (shown(filter.name)) {
@@ -313,7 +313,7 @@ export function QueryPanel({
       items: [
         {
           id: "reset",
-          label: __("重置全部"),
+          label: __("BindingsPanel.ResetAll"),
           disabled: !filters.some((filter) => shown(filter.name)),
           onSelect: () => {
             setVisible([]);
@@ -331,9 +331,9 @@ export function QueryPanel({
     },
   ];
   const displayFields: { name: DisplayField; label: string; value: number; reset: number }[] = [
-    { name: "perPage", label: __("每页项目"), value: perPage, reset: 10 },
-    { name: "offset", label: __("偏移"), value: offset, reset: 0 },
-    { name: "pages", label: __("要显示的最大页面数"), value: pages, reset: 0 },
+    { name: "perPage", label: __("QueryPanel.ItemsPerPage"), value: perPage, reset: 10 },
+    { name: "offset", label: __("QueryPanel.Offset"), value: offset, reset: 0 },
+    { name: "pages", label: __("QueryPanel.MaxPagesToShow"), value: pages, reset: 0 },
   ];
   const displayShown = (name: DisplayField) =>
     displayVisible.includes(name) ||
@@ -344,14 +344,14 @@ export function QueryPanel({
   };
   const displayMenu: MenuGroup[] = [
     {
-      label: __("显示"),
+      label: __("QueryPanel.Show"),
       items: displayFields.map((field) => ({
         id: field.name,
         closeOnSelect: false,
         label: field.label,
         ariaLabel: displayShown(field.name)
-          ? sprintf(__("隐藏并重置 {0}"), field.label)
-          : sprintf(__("显示 {0}"), field.label),
+          ? sprintf(__("BindingsPanel.HideAndReset"), field.label)
+          : sprintf(__("BindingsPanel.Show"), field.label),
         checked: displayShown(field.name),
         onSelect: () => {
           if (displayShown(field.name)) {
@@ -365,7 +365,7 @@ export function QueryPanel({
       items: [
         {
           id: "reset",
-          label: __("重置全部"),
+          label: __("BindingsPanel.ResetAll"),
           disabled: displayFields.every(
             (field) =>
               field.value === field.reset &&
@@ -380,8 +380,8 @@ export function QueryPanel({
     },
   ];
   const tabs = [
-    { id: "settings", label: __("设置"), icon: "cog" },
-    { id: "styles", label: __("样式"), icon: "styles" },
+    { id: "settings", label: __("CommandPalette.Settings"), icon: "cog" },
+    { id: "styles", label: __("Announce.Style"), icon: "styles" },
   ];
   const tabPrefix = `${prefix}-query`;
   const tag = text("tagName", "div");
@@ -392,7 +392,7 @@ export function QueryPanel({
       <div
         class="npe-query__tabs"
         role="tablist"
-        aria-label={__("循环查询")}
+        aria-label={__("QueryStarter.QueryLoop")}
         onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
           event.preventDefault();
@@ -428,13 +428,13 @@ export function QueryPanel({
         {tab === "settings" ? (
           <>
             <QuerySection
-              title={__("设置")}
+              title={__("CommandPalette.Settings")}
               menu={[
                 {
                   items: [
                     {
                       id: "reset",
-                      label: __("重置全部"),
+                      label: __("BindingsPanel.ResetAll"),
                       onSelect: () =>
                         onChange({
                           inherit: definition.attributes.inherit?.default === true,
@@ -450,27 +450,25 @@ export function QueryPanel({
             >
               <div>
                 <ToggleGroupControl
-                  label={__("查询类型")}
+                  label={__("QueryPanel.QueryType")}
                   hideLabel={false}
                   isBlock
                   value={inherit ? "default" : "custom"}
                   options={[
-                    { value: "default", label: __("默认") },
-                    { value: "custom", label: __("自定义") },
+                    { value: "default", label: __("Common.Default") },
+                    { value: "custom", label: __("ColorRow.Custom") },
                   ]}
                   onChange={(value) => onChange({ inherit: value === "default" })}
                 />
                 <p class="npe-sb-help">
-                  {inherit
-                    ? __("根据当前模板显示文章或自定义文章类型的列表。")
-                    : __("根据特定标准显示文章或自定义文章类型的列表。")}
+                  {inherit ? __("Query.InheritedDescription") : __("Query.CustomDescription")}
                 </p>
               </div>
               {!inherit && (
                 <>
                   <div>
                     <ToggleGroupControl
-                      label={__("文章类型")}
+                      label={__("QueryPanel.PostType")}
                       hideLabel={false}
                       isBlock
                       value={postType}
@@ -478,18 +476,18 @@ export function QueryPanel({
                       onChange={(value) => onChange({ postType: value })}
                     />
                     <p class="npe-sb-help">
-                      {__("选择要显示的内容类型：文章、页面或自定义文章类型。")}
+                      {__("QueryPanel.SelectTheTypeOfContentToDisplayPostsPagesOr")}
                     </p>
                     {apiBase !== undefined && typeState !== "ready" && (
                       <p class="npe-sb-help" role="status">
                         {typeState === "failed"
-                          ? __("无法加载文章类型。")
-                          : __("正在加载文章类型…")}
+                          ? __("QueryPanel.CouldNotLoadPostTypes")
+                          : __("QueryPanel.LoadingPostTypes")}
                       </p>
                     )}
                   </div>
                   <SelectControl
-                    label={__("排序")}
+                    label={__("Rows.Order")}
                     value={sort}
                     options={sortOptions}
                     onChange={(value) => {
@@ -499,11 +497,13 @@ export function QueryPanel({
                     }}
                   />
                   <SelectControl
-                    label={__("置顶文章")}
+                    label={__("QueryPanel.StickyPosts")}
                     value={sticky}
                     options={stickyOptions}
                     help={
-                      sticky === "" ? __("置顶文章始终优先显示，无论其发布日期如何。") : undefined
+                      sticky === ""
+                        ? __("QueryPanel.StickyPostsAlwaysAppearFirstRegardlessOfTheirPublishDate")
+                        : undefined
                     }
                     onChange={(value) => onChange({ sticky: value })}
                   />
@@ -513,17 +513,19 @@ export function QueryPanel({
             {!inherit && (
               <>
                 <QuerySection
-                  title={__("显示")}
+                  title={__("QueryPanel.Show")}
                   menu={displayMenu}
                   empty={!displayFields.some((field) => displayShown(field.name))}
                 >
                   {!displayFields.some((field) => displayShown(field.name)) && (
-                    <p class="npe-sb-visually-hidden">{__("当前全部选项已隐藏")}</p>
+                    <p class="npe-sb-visually-hidden">
+                      {__("QueryPanel.AllOptionsAreCurrentlyHidden")}
+                    </p>
                   )}
                   {displayShown("perPage") && (
                     <QueryNumber
                       id={`${prefix}-perPage`}
-                      label={__("每页项目")}
+                      label={__("QueryPanel.ItemsPerPage")}
                       value={perPage}
                       min={1}
                       max={100}
@@ -534,7 +536,7 @@ export function QueryPanel({
                   {displayShown("offset") && (
                     <QueryNumber
                       id={`${prefix}-offset`}
-                      label={__("偏移")}
+                      label={__("QueryPanel.Offset")}
                       value={offset}
                       min={0}
                       onChange={(value) => changeDisplay("offset", value)}
@@ -543,33 +545,33 @@ export function QueryPanel({
                   {displayShown("pages") && (
                     <QueryNumber
                       id={`${prefix}-pages`}
-                      label={__("要显示的最大页面数")}
+                      label={__("QueryPanel.MaxPagesToShow")}
                       value={pages}
                       min={0}
-                      help={__(
-                        "限制要显示的页面数目，即使有更多查询结果。要显示所有页面，请使用 0（零）。",
-                      )}
+                      help={__("QueryPanel.LimitTheNumberOfPagesToShowEvenIfThe")}
                       onChange={(value) => changeDisplay("pages", value)}
                     />
                   )}
                 </QuerySection>
                 <QuerySection
-                  title={__("筛选条件")}
+                  title={__("QueryPanel.Filters")}
                   menu={filterMenu}
                   empty={!filters.some((filter) => shown(filter.name))}
                 >
                   {!filters.some((filter) => shown(filter.name)) && (
-                    <p class="npe-sb-visually-hidden">{__("当前全部选项已隐藏")}</p>
+                    <p class="npe-sb-visually-hidden">
+                      {__("QueryPanel.AllOptionsAreCurrentlyHidden")}
+                    </p>
                   )}
                   {shown("termFilters") &&
                     taxonomies.flatMap((taxonomy) =>
                       [false, true].flatMap((exclude) => {
                         const label =
                           taxonomy.name === "category"
-                            ? __("分类目录")
+                            ? __("QueryPanel.Categories")
                             : taxonomy.name === "tag"
-                              ? __("标签")
-                              : __(taxonomy.label);
+                              ? __("QueryPanel.Tag")
+                              : taxonomy.label;
                         const matching = termFilters.flatMap((filter, index) =>
                           filter.taxonomy === taxonomy.name && (filter.exclude === true) === exclude
                             ? [{ filter, index }]
@@ -585,7 +587,7 @@ export function QueryPanel({
                             id={`${prefix}-${taxonomy.name}-${exclude ? "exclude" : "include"}-${fieldIndex}`}
                             context={store.context ?? undefined}
                             taxonomy={taxonomy.name}
-                            label={exclude ? sprintf(__("排除：{0}"), label) : label}
+                            label={exclude ? sprintf(__("Query.ExcludedFilter"), label) : label}
                             value={{ ids: filter.ids ?? [], slugs: filter.slugs ?? [] }}
                             unavailable={{
                               ids: termFilters
@@ -611,7 +613,7 @@ export function QueryPanel({
                   {shown("author") && (
                     <RefControl
                       id={`${prefix}-author`}
-                      label={__("作者")}
+                      label={__("Rows.Author")}
                       to="user"
                       apiBase={apiBase}
                       value={author}
@@ -620,33 +622,37 @@ export function QueryPanel({
                   )}
                   {shown("search") && (
                     <TextControl
-                      label={__("关键字")}
+                      label={__("QueryPanel.Keyword")}
                       value={text("search")}
                       onChange={(value) => changeFilter("search", value)}
                     />
                   )}
                   {shown("excludeCurrent") && (
                     <ToggleControl
-                      label={__("排除当前")}
+                      label={__("QueryPanel.ExcludeCurrent")}
                       checked={node.attrs.excludeCurrent === true}
-                      help={sprintf(__("从查询中排除当前的 {0}。"), typeLabel)}
+                      help={sprintf(__("QueryPanel.ExcludeTheCurrentFromTheQuery"), typeLabel)}
                       onChange={(value) => changeFilter("excludeCurrent", value)}
                     />
                   )}
                 </QuerySection>
               </>
             )}
-            <PanelBody title={__("高级")} initialOpen={false} class="npe-query__advanced">
+            <PanelBody
+              title={__("QueryPanel.Advanced")}
+              initialOpen={false}
+              class="npe-query__advanced"
+            >
               <div class="npe-query__fields">
                 <SelectControl
-                  label={__("HTML 元素")}
+                  label={__("QueryPanel.HTMLElement")}
                   value={tag}
                   options={tags.map((value) => ({ value, label: value }))}
                   onChange={(value) => onChange({ tagName: value })}
                 />
                 {definition.supports?.anchor && (
                   <TextControl
-                    label={__("HTML 锚点")}
+                    label={__("QueryPanel.HTMLAnchor")}
                     value={text("anchor")}
                     onChange={(value) =>
                       onChange({ anchor: value === "" || isAnchor(value) ? value || null : null })
@@ -655,9 +661,9 @@ export function QueryPanel({
                 )}
                 {supportsClassName(definition) && (
                   <TextControl
-                    label={__("额外的 CSS 类")}
+                    label={__("QueryPanel.AdditionalCSSClassEs")}
                     value={text("className")}
-                    help={__("多个类请用空格分开")}
+                    help={__("QueryPanel.SeparateMultipleClassesWithSpaces")}
                     onChange={(value) => onChange({ className: value || null })}
                   />
                 )}

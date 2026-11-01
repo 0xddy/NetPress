@@ -1398,9 +1398,9 @@ static readonly NetPress.Mail.MailHooks.Sending -> NetPress.Hooks.FilterHook<Net
 static readonly NetPress.Mail.MailHooks.Sent -> NetPress.Hooks.ActionHook<NetPress.Mail.MailSent!>!
 static readonly NetPress.Users.UserHooks.PasswordChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserPasswordChanged!>!
 NetPress.Mail.AccountMail
-static NetPress.Mail.AccountMail.NewUser(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
-static NetPress.Mail.AccountMail.PasswordChanged(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
-static NetPress.Mail.AccountMail.PasswordReset(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.NewUser(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordChanged(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordReset(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
 
 NetPress.Contents.Content.IsProtected.get -> bool
 NetPress.Contents.Content.Password.get -> string?
@@ -2363,16 +2363,6 @@ static NetPress.Users.OAuthApplicationDraft.operator ==(NetPress.Users.OAuthAppl
 static NetPress.Users.OAuthGrant.operator !=(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
 static NetPress.Users.OAuthGrant.operator ==(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
 NetPress.Localization.I18n
-NetPress.Localization.ITranslator
-NetPress.Localization.ITranslator.Domain.get -> string!
-NetPress.Localization.ITranslator.ForDomain(string! domain) -> NetPress.Localization.ITranslator!
-NetPress.Localization.ITranslator.Locale.get -> string!
-NetPress.Localization.ITranslator.Translate(string! text) -> string!
-NetPress.Localization.ITranslator.TranslateContext(string! context, string! text) -> string!
-NetPress.Localization.ITranslator.TranslatePlural(string! singular, string! plural, long count) -> string!
-NetPress.Localization.ITranslator.TranslatePluralContext(string! context, string! singular, string! plural, long count) -> string!
-NetPress.Localization.ITranslator.this[string! text, params object?[]! args].get -> string!
-NetPress.Localization.ITranslator.this[string! text].get -> string!
 NetPress.Localization.LocaleResolving
 NetPress.Localization.LocaleResolving.<Clone>$() -> NetPress.Localization.LocaleResolving!
 NetPress.Localization.LocaleResolving.Deconstruct(out string! SiteLocale, out System.Security.Claims.ClaimsPrincipal? User, out string? Path) -> void
@@ -2390,7 +2380,6 @@ const NetPress.Localization.TextDomains.Core = "netpress" -> string!
 override NetPress.Localization.LocaleResolving.Equals(object? obj) -> bool
 override NetPress.Localization.LocaleResolving.GetHashCode() -> int
 override NetPress.Localization.LocaleResolving.ToString() -> string!
-static NetPress.Localization.I18n.Mark(string! text) -> string!
 static NetPress.Localization.LocaleResolving.operator !=(NetPress.Localization.LocaleResolving? left, NetPress.Localization.LocaleResolving? right) -> bool
 static NetPress.Localization.LocaleResolving.operator ==(NetPress.Localization.LocaleResolving? left, NetPress.Localization.LocaleResolving? right) -> bool
 static readonly NetPress.Localization.LocalizationHooks.Locale -> NetPress.Hooks.FilterHook<string!, NetPress.Localization.LocaleResolving!>!
@@ -2398,8 +2387,8 @@ static readonly NetPress.Localization.LocalizationHooks.Locale -> NetPress.Hooks
 NetPress.Localization.IClientTranslations
 NetPress.Localization.IClientTranslations.ToJson() -> string!
 
-static NetPress.Localization.I18n.Source.get -> NetPress.Localization.ITranslator!
-NetPress.Users.ICapabilityRegistry.GetDescription(string! name, NetPress.Localization.ITranslator! translator) -> string!
+static NetPress.Localization.I18n.Source.get -> Microsoft.Extensions.Localization.IStringLocalizer!
+NetPress.Users.ICapabilityRegistry.GetDescription(string! name, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
 NetPress.Contents.ContentOrder.TitleDescending = 5 -> NetPress.Contents.ContentOrder
 NetPress.Contents.TermFilter.Exclude.get -> bool
 NetPress.Contents.TermFilter.Exclude.init -> void
@@ -2489,3 +2478,26 @@ NetPress.Blocks.BlockSupports.BlockGap.init -> void
 NetPress.Blocks.BlockRenderResult.Styles.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockRenderResult.Styles.init -> void
 NetPress.Blocks.IBlockRenderer.RenderDocumentAsync(NetPress.Blocks.BlockTree! tree, NetPress.Blocks.BlockRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Blocks.BlockRenderResult!>
+NetPress.Localization.LocalizerExtensions
+NetPress.Localization.PluralTranslation
+NetPress.Localization.PluralTranslation.<Clone>$() -> NetPress.Localization.PluralTranslation!
+NetPress.Localization.PluralTranslation.Count.get -> long
+NetPress.Localization.PluralTranslation.Count.init -> void
+NetPress.Localization.PluralTranslation.Deconstruct(out long Count, out string! FallbackKey) -> void
+NetPress.Localization.PluralTranslation.Equals(NetPress.Localization.PluralTranslation? other) -> bool
+NetPress.Localization.PluralTranslation.FallbackKey.get -> string!
+NetPress.Localization.PluralTranslation.FallbackKey.init -> void
+NetPress.Localization.PluralTranslation.PluralTranslation(long Count, string! FallbackKey) -> void
+override NetPress.Localization.PluralTranslation.Equals(object? obj) -> bool
+override NetPress.Localization.PluralTranslation.GetHashCode() -> int
+override NetPress.Localization.PluralTranslation.ToString() -> string!
+static NetPress.Localization.I18n.Mark(string! key) -> string!
+static NetPress.Localization.LocalizerExtensions.Translate(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! key) -> string!
+static NetPress.Localization.LocalizerExtensions.TranslateContext(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! context, string! key) -> string!
+static NetPress.Localization.LocalizerExtensions.TranslatePlural(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! key, string! pluralKey, long count) -> string!
+static NetPress.Localization.LocalizerExtensions.TranslatePluralContext(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! context, string! key, string! pluralKey, long count) -> string!
+static NetPress.Localization.PluralTranslation.operator !=(NetPress.Localization.PluralTranslation? left, NetPress.Localization.PluralTranslation? right) -> bool
+static NetPress.Localization.PluralTranslation.operator ==(NetPress.Localization.PluralTranslation? left, NetPress.Localization.PluralTranslation? right) -> bool
+static NetPress.Localization.I18n.SourceFactory.get -> Microsoft.Extensions.Localization.IStringLocalizerFactory!
+NetPress.Blocks.BlockPatternCategory.PluginId.get -> string!
+NetPress.Blocks.BlockPatternCategory.PluginId.init -> void

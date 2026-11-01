@@ -42,7 +42,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   if (!SAFE_METHODS.has(method)) {
     const token = csrfToken();
     if (token === null) {
-      throw new ApiError(0, __("页面缺少防伪令牌，刷新后再试"));
+      throw new ApiError(0, __("Api.ThePageIsMissingAnAntiForgeryTokenPleaseReload"));
     }
 
     headers.set(CSRF_HEADER, token);
@@ -52,7 +52,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     return await fetch(path, { ...init, method, headers, credentials: "same-origin" });
   } catch {
     // 离线或请求被掐断
-    throw new ApiError(0, __("网络不通，稍后再试"));
+    throw new ApiError(0, __("Service.NetworkUnavailablePleaseTryAgainLater"));
   }
 }
 
@@ -97,14 +97,14 @@ export function problemText(payload: unknown, status: number): string {
   }
 
   if (status === 401 || status === 403) {
-    return __("没有权限，或者登录已过期");
+    return __("Api.YouDoNotHavePermissionOrYourSessionHasExpired");
   }
 
   if (status === 413) {
-    return __("文件超过大小上限");
+    return __("Api.TheFileExceedsTheMaximumSize");
   }
 
-  return sprintf(__("请求失败（{0}）"), String(status));
+  return sprintf(__("Api.RequestFailed"), String(status));
 }
 
 function header(response: Response, name: string): number {

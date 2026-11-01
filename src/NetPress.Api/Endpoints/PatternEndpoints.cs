@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
@@ -25,7 +26,7 @@ public static class PatternEndpoints
             .WithSummary("插入器的样板：插件、主题、已发布的用户样板（type 只要能在这类内容里用的），加分类（用户样板分类法里有同名术语的带 termId）；要登录");  // i18n: ignore
     }
 
-    private static async Task<IResult> ListAsync(HttpContext http, string? type, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(HttpContext http, string? type, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
@@ -62,13 +63,13 @@ public static class PatternEndpoints
 
         return Results.Ok(new PatternsResponse
         {
-            Items = [.. items.Select(static p => new PatternResponse
+            Items = [.. items.Select(p => new PatternResponse
             {
                 Name = p.Name,
-                Title = p.Title,
-                Description = p.Description,
+                Title = p.Source == BlockPatternSource.User ? p.Title : ApiText.Translate(factory.Create(p.Owner, string.Empty), p.Title),
+                Description = p.Source == BlockPatternSource.User || p.Description is null ? p.Description : ApiText.Translate(factory.Create(p.Owner, string.Empty), p.Description),
                 Categories = p.Categories,
-                Keywords = p.Keywords,
+                Keywords = p.Source == BlockPatternSource.User ? p.Keywords : [.. p.Keywords.Select(keyword => ApiText.Translate(factory.Create(p.Owner, string.Empty), keyword))],
                 Source = p.Source switch
                 {
                     BlockPatternSource.Theme => "theme",

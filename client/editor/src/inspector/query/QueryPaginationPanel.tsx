@@ -21,8 +21,8 @@ export function QueryPaginationPanel({
   const arrow = String(node.attrs.paginationArrow ?? "none");
   const pagination = definition.name === "core/query-pagination";
   const tabs = [
-    { id: "settings", label: __("设置"), icon: "cog" },
-    { id: "styles", label: __("样式"), icon: "styles" },
+    { id: "settings", label: __("CommandPalette.Settings"), icon: "cog" },
+    { id: "styles", label: __("Announce.Style"), icon: "styles" },
   ];
   const tabPrefix = `${prefix}-pagination`;
   return (
@@ -66,13 +66,13 @@ export function QueryPaginationPanel({
         {tab === "settings" ? (
           <>
             <QuerySection
-              title={__("设置")}
+              title={__("CommandPalette.Settings")}
               menu={[
                 {
                   items: [
                     {
                       id: "reset",
-                      label: __("重置全部"),
+                      label: __("BindingsPanel.ResetAll"),
                       onSelect: () =>
                         onChange(
                           pagination
@@ -88,12 +88,12 @@ export function QueryPaginationPanel({
                 <>
                   <div>
                     <RadioControl
-                      label={__("箭")}
+                      label={__("QueryPaginationPanel.Arrow")}
                       hideLabel={false}
                       options={[
-                        { value: "none", label: __("无") },
-                        { value: "arrow", label: __("箭") },
-                        { value: "chevron", label: __("> 形箭头") },
+                        { value: "none", label: __("ColorControl.None") },
+                        { value: "arrow", label: __("QueryPaginationPanel.Arrow") },
+                        { value: "chevron", label: __("QueryPaginationPanel.Chevron") },
                       ]}
                       selected={arrow}
                       onChange={(value) =>
@@ -103,13 +103,15 @@ export function QueryPaginationPanel({
                         })
                       }
                     />
-                    <p class="npe-sb-help">{__("附加到下一页和上一页链接的装饰箭头。")}</p>
+                    <p class="npe-sb-help">
+                      {__("QueryPaginationPanel.ADecorativeArrowAppendedToTheNextAndPreviousPage")}
+                    </p>
                   </div>
                   {arrow !== "none" && (
                     <CheckboxControl
-                      label={__("显示标签文本")}
+                      label={__("QueryPaginationPanel.ShowLabelText")}
                       checked={node.attrs.showLabel !== false}
-                      help={__("使标签文字描述可见，例如「下一页」。")}
+                      help={__("QueryPaginationPanel.MakeTheLabelTextVisibleEGNextPage")}
                       onChange={(value) => onChange({ showLabel: value })}
                     />
                   )}
@@ -117,7 +119,7 @@ export function QueryPaginationPanel({
               ) : (
                 <div class="npe-sb-field">
                   <label class="npe-sb-label" for={`${prefix}-mid-size`}>
-                    {__("链接数")}
+                    {__("QueryPaginationPanel.NumberOfLinks")}
                   </label>
                   <input
                     id={`${prefix}-mid-size`}
@@ -132,9 +134,7 @@ export function QueryPaginationPanel({
                     onInput={(event) => onChange({ midSize: event.currentTarget.valueAsNumber })}
                   />
                   <p id={`${prefix}-mid-size-help`} class="npe-sb-help">
-                    {__(
-                      "指定当前页码之前和之后可以显示的链接数。指向第一页、当前页和最后一页的链接始终可见。",
-                    )}
+                    {__("QueryPaginationPanel.SpecifyTheNumberOfLinksThatCanAppearBeforeAnd")}
                   </p>
                 </div>
               )}

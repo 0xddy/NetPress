@@ -69,11 +69,11 @@ export function QuickInserter({
         at,
       )(view.state, view.dispatch)
     ) {
-      announce(sprintf(__("这里放不下{0}"), item.title));
+      announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), item.title));
       return;
     }
     pushRecent(item.key);
-    announce(sprintf(__("已插入{0}"), item.title));
+    announce(sprintf(__("InserterLibrary.Inserted"), item.title));
     onClose();
     view.focus();
   };
@@ -91,7 +91,7 @@ export function QuickInserter({
       anchor={anchor}
       placement="bottom"
       onClose={onClose}
-      label={__("快速插入区块")}
+      label={__("QuickInserter.QuickBlockInserter")}
       class="npe-quick"
     >
       <div
@@ -99,15 +99,20 @@ export function QuickInserter({
         onKeyDown={(event) => gridKeyDown(event, results.current, search.current)}
       >
         <div class="npe-quick__search">
-          <SearchControl value={query} onChange={setQuery} label={__("搜索")} inputRef={search} />
+          <SearchControl
+            value={query}
+            onChange={setQuery}
+            label={__("Common.Search")}
+            inputRef={search}
+          />
         </div>
         <div class="npe-quick__results" ref={results}>
           {items.length === 0 ? (
-            <p class="npe-quick__none">{sprintf(__("没有叫「{0}」的区块"), trimmed)}</p>
+            <p class="npe-quick__none">{sprintf(__("QuickInserter.NoBlockNamed"), trimmed)}</p>
           ) : (
             <BlockTypesList
               items={items}
-              label={__("区块")}
+              label={__("InserterLibrary.Blocks")}
               onSelect={insert}
               onDragStart={startDrag}
               onDragEnd={() => {
@@ -117,7 +122,7 @@ export function QuickInserter({
           )}
         </div>
         <Button class="npe-quick__browse" onClick={onBrowseAll}>
-          {__("浏览全部")}
+          {__("QuickInserter.BrowseAll")}
         </Button>
       </div>
     </Popover>

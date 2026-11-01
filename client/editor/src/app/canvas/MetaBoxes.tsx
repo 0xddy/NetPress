@@ -46,7 +46,8 @@ export async function parseMetaBoxes(
     headers: { Accept: "application/json" },
     signal: signal ?? null,
   });
-  if (!response.ok) throw new Error(sprintf(__("字段解析失败（HTTP {0}）"), response.status));
+  if (!response.ok)
+    throw new Error(sprintf(__("MetaBoxes.CouldNotParseFieldsHTTP"), response.status));
   return (await response.json()) as FieldsResult;
 }
 
@@ -233,7 +234,7 @@ export function MetaBoxes() {
             type="button"
             class="npe-meta-boxes__separator"
             role="separator"
-            aria-label={__("拖动以调整大小")}
+            aria-label={__("MetaBoxes.DragToResize")}
             aria-valuenow={prefs.height}
             aria-valuemin={MIN}
             aria-orientation="horizontal"

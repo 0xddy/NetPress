@@ -132,7 +132,7 @@ public sealed partial class BlockPatternRegistry : IBlockPatternRegistry, IFreez
 
         public bool Remove(string name) => core.Remove(name);
 
-        public void AddCategory(BlockPatternCategory category) => core.AddCategory(category);
+        public void AddCategory(BlockPatternCategory category) => core.AddCategory(category with { PluginId = pluginId });
 
         public bool RemoveCategory(string name) => core.RemoveCategory(name);
     }
@@ -150,17 +150,17 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
     /// <summary>核心样板分类。</summary>
     internal static IReadOnlyList<BlockPatternCategory> CoreCategories { get; } =
     [
-        new("featured", I18n.Mark("精选")),
-        new("text", I18n.Mark("文本")),
-        new("banner", I18n.Mark("横幅")),
-        new("call-to-action", I18n.Mark("行动号召")),
-        new("columns", I18n.Mark("分栏")),
-        new("gallery", I18n.Mark("图库")),
-        new("header", I18n.Mark("页眉")),
-        new("footer", I18n.Mark("页脚")),
-        new("about", I18n.Mark("关于")),
-        new("contact", I18n.Mark("联系")),
-        new("posts", I18n.Mark("文章")),
+        new("featured", I18n.Mark("BlockPatternRegistry.Featured")),
+        new("text", I18n.Mark("BlockPatternRegistry.Text")),
+        new("banner", I18n.Mark("BlockPatternRegistry.Banner")),
+        new("call-to-action", I18n.Mark("BlockPatternRegistry.CallToAction")),
+        new("columns", I18n.Mark("ThemeSettings.Columns")),
+        new("gallery", I18n.Mark("Gallery.Gallery")),
+        new("header", I18n.Mark("BlockPatternRegistry.Header")),
+        new("footer", I18n.Mark("BlockPatternRegistry.Footer")),
+        new("about", I18n.Mark("BlockPatternRegistry.About")),
+        new("contact", I18n.Mark("BlockPatternRegistry.Contact")),
+        new("posts", I18n.Mark("Linkoptions.Posts")),
     ];
 
     /// <summary>
@@ -172,10 +172,10 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         new()
         {
             Name = "core/query-posts",
-            Title = I18n.Mark("文章列表：标题、日期与摘要"),
-            Description = I18n.Mark("最新的几篇文章，每篇一个链到正文的标题、发布日期与摘要。"),
+            Title = I18n.Mark("BlockPatternRegistry.PostListTitleDateAndExcerpt"),
+            Description = I18n.Mark("BlockPatternRegistry.TheLatestPostsEachWithATitleLinkingToThe"),
             Categories = ["posts"],
-            Keywords = [I18n.Mark("查询循环"), I18n.Mark("最新文章"), "query"],
+            Keywords = [I18n.Mark("BlockPatternRegistry.QueryLoop"), I18n.Mark("BlockPatternRegistry.LatestPosts"), "query"],
             Content = BlockTree.Parse("""
                 { "v": 1, "blocks": [ { "type": "core/query", "attrs": { "perPage": 5 }, "children": [
                   { "type": "core/post-template", "children": [
@@ -189,10 +189,10 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         new()
         {
             Name = "core/query-grid",
-            Title = I18n.Mark("文章列表：特色图与标题"),
-            Description = I18n.Mark("最新的几篇文章，每篇一张特色图加标题。"),
+            Title = I18n.Mark("BlockPatternRegistry.PostListFeaturedImageAndTitle"),
+            Description = I18n.Mark("BlockPatternRegistry.TheLatestPostsEachWithAFeaturedImageAndA"),
             Categories = ["posts"],
-            Keywords = [I18n.Mark("查询循环"), I18n.Mark("图文"), "query"],
+            Keywords = [I18n.Mark("BlockPatternRegistry.QueryLoop"), I18n.Mark("BlockPatternRegistry.MediaText"), "query"],
             Content = BlockTree.Parse("""
                 { "v": 1, "blocks": [ { "type": "core/query", "attrs": { "perPage": 6 }, "children": [
                   { "type": "core/post-template", "attrs": { "className": "is-grid" }, "children": [

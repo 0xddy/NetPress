@@ -48,26 +48,31 @@ const URL_PATTERN = /^((\w+:)?\/\/\w.*|\w+:(?!\/\/$)|\/|\?|#)/;
 /** 挪动后的播报（nav-menus.php 的 menus.moved*）。 */
 const MOVED: Record<Direction, string> = {
   get up() {
-    return __("菜单项已上移");
+    return __("Menus.MenuItemMovedUp");
   },
   get down() {
-    return __("菜单项已下移");
+    return __("Menus.MenuItemMovedDown");
   },
   get top() {
-    return __("菜单项已移至顶部");
+    return __("Menus.MenuItemMovedToTheTop");
   },
   get left() {
-    return __("菜单项已移动至子菜单外");
+    return __("Menus.MenuItemMovedOutOfTheSubmenu");
   },
   get right() {
-    return __("菜单项已是子项目");
+    return __("Menus.TheMenuItemIsAlreadyASubItem");
   },
 };
 
 /** 挪法。 */
 export type Direction = "up" | "down" | "top" | "left" | "right";
 
-const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+const ARROWS: Record<string, Direction> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
 
 let installed = false;
 let searchTimer = 0;
@@ -93,7 +98,9 @@ export function init(): void {
   }
 
   // 「管理位置」：浏览器回退时可能留着改过的选择，按现值对一遍「编辑」链接
-  for (const select of document.querySelectorAll<HTMLSelectElement>("select[data-np-menu-assign]")) {
+  for (const select of document.querySelectorAll<HTMLSelectElement>(
+    "select[data-np-menu-assign]",
+  )) {
     syncAssign(select);
   }
 
@@ -103,7 +110,9 @@ export function init(): void {
   }
 
   // 只有脚本时能用的东西（WordPress 的 hide-if-no-js）
-  for (const element of document.querySelectorAll<HTMLElement>("[data-np-menu-select-all], [data-np-menu-combo]")) {
+  for (const element of document.querySelectorAll<HTMLElement>(
+    "[data-np-menu-select-all], [data-np-menu-combo]",
+  )) {
     element.hidden = false;
   }
 
@@ -130,7 +139,9 @@ export function items(root: ParentNode | null = list()): HTMLLIElement[] {
     return [];
   }
 
-  return [...root.querySelectorAll<HTMLLIElement>(":scope > li[data-np-menu-item]")].filter((li) => !li.classList.contains("is-dragging"));
+  return [...root.querySelectorAll<HTMLLIElement>(":scope > li[data-np-menu-item]")].filter(
+    (li) => !li.classList.contains("is-dragging"),
+  );
 }
 
 /** 一项的深度。 */
@@ -178,7 +189,10 @@ export function childrenOf(item: HTMLLIElement, all: HTMLLIElement[] = items()):
 }
 
 /** 父项；顶层为 null。 */
-export function parentOf(item: HTMLLIElement, all: HTMLLIElement[] = items()): HTMLLIElement | null {
+export function parentOf(
+  item: HTMLLIElement,
+  all: HTMLLIElement[] = items(),
+): HTMLLIElement | null {
   const depth = depthOf(item);
   for (let i = all.indexOf(item) - 1; i >= 0; i--) {
     const previous = all[i];
@@ -274,7 +288,12 @@ export function move(item: HTMLLIElement, direction: Direction): boolean {
       return true;
     default: {
       const previous = all[index - 1];
-      if (previous === undefined || parentOf(item, all) === previous || depthOf(previous) < depth || depth + 1 > MAX_DEPTH) {
+      if (
+        previous === undefined ||
+        parentOf(item, all) === previous ||
+        depthOf(previous) < depth ||
+        depth + 1 > MAX_DEPTH
+      ) {
         return false;
       }
 
@@ -317,7 +336,13 @@ export function refresh(): void {
     }
 
     let under: string | null = null;
-    if (index !== 0 && previous !== undefined && parent !== previous && depthOf(previous) >= depth && depth < MAX_DEPTH) {
+    if (
+      index !== 0 &&
+      previous !== undefined &&
+      parent !== previous &&
+      depthOf(previous) >= depth &&
+      depth < MAX_DEPTH
+    ) {
       for (let j = index - 1; j >= 0; j--) {
         const candidate = all[j];
         if (candidate !== undefined && depthOf(candidate) === depth) {
@@ -332,7 +357,11 @@ export function refresh(): void {
     if (moves !== null) {
       moves.hidden = total <= 1;
       setMove(moves, "up", index !== 0);
-      setMove(moves, "down", (index + 1 !== total && index !== 0) || (index === 0 && sameDepthAfter));
+      setMove(
+        moves,
+        "down",
+        (index + 1 !== total && index !== 0) || (index === 0 && sameDepthAfter),
+      );
       setMove(moves, "top", index !== 0 && depth === 0);
       setMove(
         moves,
@@ -340,7 +369,7 @@ export function refresh(): void {
         outFrom !== null,
         outFrom === null
           ? undefined
-          : [sprintf(__("{0} 之外"), outFrom), sprintf(__("从 {0} 移出"), outFrom)],
+          : [sprintf(__("Menus.Outside"), outFrom), sprintf(__("Menus.MoveOutFromUnder"), outFrom)],
       );
       setMove(
         moves,
@@ -348,7 +377,7 @@ export function refresh(): void {
         under !== null,
         under === null
           ? undefined
-          : [sprintf(__("{0} 下"), under), sprintf(__("移至 {0} 下"), under)],
+          : [sprintf(__("Menus.Under"), under), sprintf(__("Menus.MoveUnder"), under)],
       );
     }
 
@@ -365,12 +394,19 @@ export function refresh(): void {
     element.hidden = !empty;
   }
 
-  for (const element of document.querySelectorAll<HTMLElement>("[data-np-menu-instructions], [data-np-menu-bulk]")) {
+  for (const element of document.querySelectorAll<HTMLElement>(
+    "[data-np-menu-instructions], [data-np-menu-bulk]",
+  )) {
     element.hidden = empty;
   }
 }
 
-function setMove(moves: HTMLElement, direction: Direction, shown: boolean, text?: [string, string]): void {
+function setMove(
+  moves: HTMLElement,
+  direction: Direction,
+  shown: boolean,
+  text?: [string, string],
+): void {
   const button = moves.querySelector<HTMLButtonElement>(`[data-np-menu-move="${direction}"]`);
   if (button === null) {
     return;
@@ -383,12 +419,18 @@ function setMove(moves: HTMLElement, direction: Direction, shown: boolean, text?
   }
 }
 
-function focusLabel(item: HTMLLIElement, all: HTMLLIElement[], primary: HTMLLIElement[], depth: number, parent: HTMLLIElement | null): string {
+function focusLabel(
+  item: HTMLLIElement,
+  all: HTMLLIElement[],
+  primary: HTMLLIElement[],
+  depth: number,
+  parent: HTMLLIElement | null,
+): string {
   const name = titleOf(item);
   const type = typeOf(item);
   if (depth === 0 || parent === null) {
     return sprintf(
-      __("编辑 {0}（{1}，{2} 个中的第 {3} 个）"),
+      __("Menus.EditOf"),
       name,
       type,
       String(primary.length),
@@ -396,12 +438,12 @@ function focusLabel(item: HTMLLIElement, all: HTMLLIElement[], primary: HTMLLIEl
     );
   }
 
-  const siblings = all.filter((other) => depthOf(other) === depth && parentOf(other, all) === parent);
+  const siblings = all.filter(
+    (other) => depthOf(other) === depth && parentOf(other, all) === parent,
+  );
   const position = String(siblings.indexOf(item) + 1);
   return sprintf(
-    depth < 2
-      ? __("编辑 {0}（{1}，{2} 下 {3} 个子项目中的第 {4} 个）")
-      : __("编辑 {0}（{1}，{2} 下 {3} 个子项目中的第 {4} 个，等级 {5}）"),
+    depth < 2 ? __("Menus.EditOfSubItemsUnder") : __("Menus.EditSubItemOfUnderLevel"),
     name,
     type,
     titleOf(parent),
@@ -420,7 +462,7 @@ function refreshCombos(all: HTMLLIElement[]): void {
     const parent = parentOf(item, all);
     if (parentSelect !== null) {
       const excluded = new Set<HTMLLIElement>([item, ...childrenOf(item, all)]);
-      const options = [new Option(__("无父级"), "", false, parent === null)];
+      const options = [new Option(__("Menus.NoParent"), "", false, parent === null)];
       for (const other of all) {
         if (!excluded.has(other)) {
           options.push(new Option(titleOf(other), keyOf(other), false, other === parent));
@@ -431,13 +473,18 @@ function refreshCombos(all: HTMLLIElement[]): void {
     }
 
     if (orderSelect !== null) {
-      const siblings = parent === null ? primary : all.filter((other) => depthOf(other) === depthOf(item) && parentOf(other, all) === parent);
+      const siblings =
+        parent === null
+          ? primary
+          : all.filter(
+              (other) => depthOf(other) === depthOf(item) && parentOf(other, all) === parent,
+            );
       const position = siblings.indexOf(item) + 1;
       orderSelect.replaceChildren(
         ...siblings.map(
           (_, i) =>
             new Option(
-              sprintf(__("第 {0} 个，共 {1} 个"), String(i + 1), String(siblings.length)),
+              sprintf(__("Menus.Of"), String(i + 1), String(siblings.length)),
               String(i + 1),
               false,
               i + 1 === position,
@@ -457,7 +504,8 @@ function changeParent(select: HTMLSelectElement): void {
 
   const all = items();
   const block = [item, ...childrenOf(item, all)];
-  const parent = select.value === "" ? null : all.find((other) => keyOf(other) === select.value) ?? null;
+  const parent =
+    select.value === "" ? null : (all.find((other) => keyOf(other) === select.value) ?? null);
   shift(block, (parent === null ? 0 : depthOf(parent) + 1) - depthOf(item));
   for (const element of block) {
     element.remove();
@@ -476,7 +524,7 @@ function changeParent(select: HTMLSelectElement): void {
   changed();
   refresh();
   item.querySelector<HTMLSelectElement>("[data-np-menu-parent]")?.focus();
-  speak(__("菜单父级已更新"));
+  speak(__("Menus.MenuParentUpdated"));
 }
 
 /** 改「菜单排序」（changeMenuOrder）：在同级里挪到第几个。 */
@@ -488,7 +536,10 @@ function changeOrder(select: HTMLSelectElement): void {
 
   const all = items();
   const parent = parentOf(item, all);
-  const siblings = parent === null ? all.filter((other) => depthOf(other) === 0) : all.filter((other) => depthOf(other) === depthOf(item) && parentOf(other, all) === parent);
+  const siblings =
+    parent === null
+      ? all.filter((other) => depthOf(other) === 0)
+      : all.filter((other) => depthOf(other) === depthOf(item) && parentOf(other, all) === parent);
   const target = siblings[Number.parseInt(select.value, 10) - 1];
   if (target === undefined || target === item) {
     return;
@@ -504,7 +555,7 @@ function changeOrder(select: HTMLSelectElement): void {
   changed();
   refresh();
   item.querySelector<HTMLSelectElement>("[data-np-menu-order]")?.focus();
-  speak(__("菜单排序已更新"));
+  speak(__("Menus.MenuOrderUpdated"));
 }
 
 // ───────── 标脏、标题、取消 ─────────
@@ -522,13 +573,15 @@ function remember(item: HTMLElement): void {
 }
 
 function syncTitle(input: HTMLInputElement): void {
-  const title = input.closest("li[data-np-menu-item]")?.querySelector<HTMLElement>("[data-np-menu-title]");
+  const title = input
+    .closest("li[data-np-menu-item]")
+    ?.querySelector<HTMLElement>("[data-np-menu-title]");
   if (title === undefined || title === null) {
     return;
   }
 
   const value = input.value;
-  title.textContent = value.length > 0 ? value : __("（无标签）");
+  title.textContent = value.length > 0 ? value : __("Menus.NoLabel");
   title.classList.toggle("is-empty", value.length === 0);
 }
 
@@ -553,11 +606,17 @@ export async function remove(item: HTMLLIElement): Promise<void> {
   if (!reducedMotion() && typeof item.animate === "function") {
     const height = `${String(item.offsetHeight)}px`;
     try {
-      await item.animate([{ height, opacity: 1, overflow: "hidden" }, { height: "0px", opacity: 0, overflow: "hidden" }], {
-        duration: REMOVE_MS,
-        easing: SWING,
-        fill: "forwards",
-      }).finished;
+      await item.animate(
+        [
+          { height, opacity: 1, overflow: "hidden" },
+          { height: "0px", opacity: 0, overflow: "hidden" },
+        ],
+        {
+          duration: REMOVE_MS,
+          easing: SWING,
+          fill: "forwards",
+        },
+      ).finished;
     } catch {
       // 被取消也照样删
     }
@@ -567,7 +626,7 @@ export async function remove(item: HTMLLIElement): Promise<void> {
   shift(children, -1);
   changed();
   refresh();
-  speak(__("菜单项已移除"));
+  speak(__("Menus.MenuItemRemoved"));
 }
 
 // ───────── 批量选择 ─────────
@@ -650,13 +709,13 @@ function removeSelected(): void {
     return;
   }
 
-  const names = checked.map((item) => sprintf(__("项目 {0}"), titleOf(item))).join(", ");
+  const names = checked.map((item) => sprintf(__("Menus.Item"), titleOf(item))).join(", ");
   for (const item of checked) {
     void remove(item);
   }
 
   setBulk(false);
-  speak(sprintf(__("已删除菜单项：{0}。"), names));
+  speak(sprintf(__("Menus.DeletedMenuItem"), names));
 }
 
 // ───────── 添加至菜单（addItemToMenu） ─────────
@@ -668,20 +727,29 @@ async function add(form: HTMLFormElement): Promise<void> {
   const button = document.querySelector<HTMLButtonElement>(`button[form="${CSS.escape(formId)}"]`);
   const row = button?.closest(".pg-menus__controls-row") ?? null;
   const target = list();
-  const endpoint = document.querySelector<HTMLElement>("[data-np-menu-page]")?.dataset["npMenuPage"];
+  const endpoint =
+    document.querySelector<HTMLElement>("[data-np-menu-page]")?.dataset["npMenuPage"];
   if (target === null || endpoint === undefined) {
     form.submit();
     return;
   }
 
-  const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[name="target"][form="${CSS.escape(formId)}"]:checked`)];
+  const boxes = [
+    ...document.querySelectorAll<HTMLInputElement>(
+      `input[name="target"][form="${CSS.escape(formId)}"]:checked`,
+    ),
+  ];
   if (kind !== "url" && boxes.length === 0) {
     return;
   }
 
   const custom = document.querySelector<HTMLElement>("[data-np-menu-custom]");
-  const urlInput = document.querySelector<HTMLInputElement>(`input[name="url"][form="${CSS.escape(formId)}"]`);
-  const labelInput = document.querySelector<HTMLInputElement>(`input[name="label"][form="${CSS.escape(formId)}"]`);
+  const urlInput = document.querySelector<HTMLInputElement>(
+    `input[name="url"][form="${CSS.escape(formId)}"]`,
+  );
+  const labelInput = document.querySelector<HTMLInputElement>(
+    `input[name="label"][form="${CSS.escape(formId)}"]`,
+  );
   if (kind === "url" && urlInput !== null && !validUrl(urlInput, custom)) {
     return;
   }
@@ -695,15 +763,24 @@ async function add(form: HTMLFormElement): Promise<void> {
   data.set("kind", kind);
   data.set("start", String(nextKey()));
   try {
-    const response = await apiFetch(endpoint, { method: "POST", body: data, headers: { Accept: "text/html" } });
+    const response = await apiFetch(endpoint, {
+      method: "POST",
+      body: data,
+      headers: { Accept: "text/html" },
+    });
     const text = await response.text();
     if (!response.ok) {
-      throw new Error(text.length > 0 && text.length < 200 ? text : __("没能添加，稍后再试。"));
+      throw new Error(
+        text.length > 0 && text.length < 200 ? text : __("Menus.CouldNotAddPleaseTryAgainLater"),
+      );
     }
 
     const template = document.createElement("template");
     template.innerHTML = text;
-    const added = [...template.content.children].filter((element): element is HTMLLIElement => element instanceof HTMLLIElement && element.matches("li[data-np-menu-item]"));
+    const added = [...template.content.children].filter(
+      (element): element is HTMLLIElement =>
+        element instanceof HTMLLIElement && element.matches("li[data-np-menu-item]"),
+    );
     target.append(...added);
     const bulk = target.classList.contains("is-bulk");
     for (const item of added) {
@@ -743,11 +820,11 @@ async function add(form: HTMLFormElement): Promise<void> {
 
     changed();
     refresh();
-    speak(__("菜单项已添加"));
+    speak(__("Menus.MenuItemAdded"));
   } catch (error) {
     toast({
       tone: "error",
-      text: error instanceof Error ? error.message : __("没能添加，稍后再试。"),
+      text: error instanceof Error ? error.message : __("Menus.CouldNotAddPleaseTryAgainLater"),
     });
   } finally {
     if (spinner !== null) {
@@ -783,7 +860,7 @@ function validUrl(input: HTMLInputElement, custom: HTMLElement | null): boolean 
     input.removeAttribute("aria-invalid");
   } else {
     input.setAttribute("aria-invalid", "true");
-    speak(error?.textContent ?? __("请提供有效链接。"), "assertive");
+    speak(error?.textContent ?? __("Menus.PleaseProvideAValidLink"), "assertive");
   }
 
   return ok;
@@ -814,7 +891,10 @@ async function search(form: HTMLFormElement, announce: boolean, text?: string): 
   const url = new URL(form.action, location.href);
   url.search = query.toString();
   try {
-    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
     const doc = new DOMParser().parseFromString(await response.text(), "text/html");
     const fresh = doc.getElementById(listId);
     if (fresh === null) {
@@ -822,7 +902,9 @@ async function search(form: HTMLFormElement, announce: boolean, text?: string): 
     }
 
     host.replaceChildren(...[...fresh.childNodes].map((node) => document.importNode(node, true)));
-    const all = host.parentElement?.querySelector<HTMLInputElement>("[data-np-menu-select-all] input");
+    const all = host.parentElement?.querySelector<HTMLInputElement>(
+      "[data-np-menu-select-all] input",
+    );
     if (all !== null && all !== undefined) {
       all.checked = false;
     }
@@ -830,7 +912,9 @@ async function search(form: HTMLFormElement, announce: boolean, text?: string): 
     if (announce) {
       const count = host.querySelectorAll("input[type=checkbox]").length;
       speak(
-        count === 0 ? __("未找到结果。") : sprintf(__("找到 {0} 搜索结果"), String(count)),
+        count === 0
+          ? __("CommandPalette.NoResultsFound")
+          : sprintf(__("Menus.FoundSearchResults"), String(count)),
         "assertive",
       );
     }
@@ -860,7 +944,7 @@ function queueSearch(input: HTMLInputElement): void {
     if (value.length <= 1) {
       // 1 个字以下：还原成不带搜索的列表
       void search(form, false, "").then(() => {
-        speak(__("搜索结果已清除"));
+        speak(__("Menus.SearchResultsCleared"));
       });
       return;
     }
@@ -875,7 +959,9 @@ function queueSearch(input: HTMLInputElement): void {
 export function toggleColumn(input: HTMLInputElement): void {
   const form = editorForm();
   if (form !== null) {
-    const hidden = new Set((form.dataset["npMenuHidden"] ?? "").split(" ").filter((name) => name.length > 0));
+    const hidden = new Set(
+      (form.dataset["npMenuHidden"] ?? "").split(" ").filter((name) => name.length > 0),
+    );
     if (input.checked) {
       hidden.delete(input.value);
     } else {
@@ -905,7 +991,9 @@ function saveColumns(group: HTMLElement | null): void {
     }
   }
 
-  const token = document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value;
+  const token = document.querySelector<HTMLInputElement>(
+    "input[name='__RequestVerificationToken']",
+  )?.value;
   if (token !== undefined) {
     data.append("__RequestVerificationToken", token);
   }
@@ -913,7 +1001,7 @@ function saveColumns(group: HTMLElement | null): void {
   void fetch(url, { method: "POST", body: data, credentials: "same-origin", keepalive: true })
     .then((response) => {
       if (response.ok) {
-        speak(__("屏幕选项已更新。"));
+        speak(__("Columns.ScreenOptionsUpdated"));
       }
     })
     .catch(() => {
@@ -925,7 +1013,9 @@ function saveColumns(group: HTMLElement | null): void {
 
 /** 位置下拉：选的是原来挂着的菜单（option[data-np-orig]）才显示「编辑」链接，否则藏起来。 */
 export function syncAssign(select: HTMLSelectElement): void {
-  const edit = document.querySelector<HTMLElement>(`[data-np-menu-assign-edit="${CSS.escape(select.id)}"]`);
+  const edit = document.querySelector<HTMLElement>(
+    `[data-np-menu-assign-edit="${CSS.escape(select.id)}"]`,
+  );
   if (edit === null) {
     return;
   }
@@ -996,7 +1086,9 @@ function onInput(event: Event): void {
   if (target.id === "np-menu-name") {
     window.clearTimeout(nameTimer);
     nameTimer = window.setTimeout(() => {
-      target.closest(".pg-menus__head")?.classList.toggle("is-invalid", target.value.trim().length === 0);
+      target
+        .closest(".pg-menus__head")
+        ?.classList.toggle("is-invalid", target.value.trim().length === 0);
     }, NAME_DELAY);
     return;
   }
@@ -1074,7 +1166,9 @@ function onChange(event: Event): void {
   // 面板里勾一项：全勾上了「全选」也勾上，否则取消
   const listHost = target.closest<HTMLElement>(".pg-menus__list");
   if (listHost !== null) {
-    const all = document.querySelector<HTMLInputElement>(`[data-np-menu-select-all="${CSS.escape(listHost.id)}"] input`);
+    const all = document.querySelector<HTMLInputElement>(
+      `[data-np-menu-select-all="${CSS.escape(listHost.id)}"] input`,
+    );
     if (all !== null) {
       const boxes = [...listHost.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
       all.checked = boxes.length > 0 && boxes.every((box) => box.checked);
@@ -1114,7 +1208,14 @@ function onSubmit(event: SubmitEvent): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   const direction = ARROWS[event.key];
-  if (direction === undefined || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) {
+  if (
+    direction === undefined ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.isComposing
+  ) {
     return;
   }
 
@@ -1132,7 +1233,12 @@ function onKeyDown(event: KeyboardEvent): void {
 function onFocusIn(event: FocusEvent): void {
   const target = event.target;
   const form = editorForm();
-  if (!(target instanceof HTMLElement) || form === null || !form.contains(target) || window.innerWidth < 783) {
+  if (
+    !(target instanceof HTMLElement) ||
+    form === null ||
+    !form.contains(target) ||
+    window.innerWidth < 783
+  ) {
     return;
   }
 
@@ -1179,7 +1285,10 @@ function onPointerDown(event: PointerEvent): void {
 
   const handle = closestFrom<HTMLElement>(event.target, "[data-np-menu-handle]");
   // jQuery UI sortable 的 cancel：在输入框、按钮、下拉上按下不开始拖
-  if (handle === null || closestFrom(event.target, "input, textarea, button, select, option") !== null) {
+  if (
+    handle === null ||
+    closestFrom(event.target, "input, textarea, button, select, option") !== null
+  ) {
     return;
   }
 
@@ -1238,7 +1347,10 @@ function begin(state: Drag): void {
   state.helperHeight = item.offsetHeight;
   placeholder.style.setProperty("height", `${String(Math.max(state.helperHeight - 2, 0))}px`);
   const handleWidth = handle?.offsetWidth ?? 0;
-  placeholder.style.setProperty("width", `${String(Math.max(handleWidth + (maxChildDepth - state.originalDepth) * DEPTH_PX - 2, 0))}px`);
+  placeholder.style.setProperty(
+    "width",
+    `${String(Math.max(handleWidth + (maxChildDepth - state.originalDepth) * DEPTH_PX - 2, 0))}px`,
+  );
   setPlaceholderDepth(placeholder, state.originalDepth);
   item.after(placeholder);
   state.placeholder = placeholder;
@@ -1272,15 +1384,24 @@ function updateShared(state: Drag): void {
   const next = sibling(placeholder, "next");
   state.next = next;
   // 页面坐标（自动滚动时不变）
-  state.previousBottom = previous === null ? 0 : previous.getBoundingClientRect().bottom + window.scrollY;
-  state.nextThreshold = next === null ? 0 : next.getBoundingClientRect().top + window.scrollY + next.getBoundingClientRect().height / 3;
+  state.previousBottom =
+    previous === null ? 0 : previous.getBoundingClientRect().bottom + window.scrollY;
+  state.nextThreshold =
+    next === null
+      ? 0
+      : next.getBoundingClientRect().top + window.scrollY + next.getBoundingClientRect().height / 3;
   state.minDepth = next === null ? 0 : depthOf(next);
   state.maxDepth = previous === null ? 0 : Math.min(depthOf(previous) + 1, MAX_DEPTH);
 }
 
 function sibling(from: Element, direction: "previous" | "next"): HTMLLIElement | null {
   let node = direction === "previous" ? from.previousElementSibling : from.nextElementSibling;
-  while (node !== null && (!(node instanceof HTMLLIElement) || !node.matches("li[data-np-menu-item]") || node.classList.contains("is-dragging"))) {
+  while (
+    node !== null &&
+    (!(node instanceof HTMLLIElement) ||
+      !node.matches("li[data-np-menu-item]") ||
+      node.classList.contains("is-dragging"))
+  ) {
     node = direction === "previous" ? node.previousElementSibling : node.nextElementSibling;
   }
 
@@ -1370,7 +1491,11 @@ function sort(state: Drag): void {
     setPlaceholderDepth(placeholder, depth);
   }
 
-  if (state.next !== null && state.nextThreshold > 0 && top + state.helperHeight > state.nextThreshold) {
+  if (
+    state.next !== null &&
+    state.nextThreshold > 0 &&
+    top + state.helperHeight > state.nextThreshold
+  ) {
     state.next.after(placeholder);
     updateShared(state);
   }

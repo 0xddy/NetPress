@@ -23,10 +23,14 @@ export function LayoutToolbar({
     layout.justifyContent === "left" || layout.justifyContent === "right"
       ? layout.justifyContent
       : "center";
-  const labels = { left: __("左对齐项"), center: __("居中对齐项"), right: __("右对齐项") };
+  const labels = {
+    left: __("LayoutPanel.JustifyItemsLeft"),
+    center: __("LayoutPanel.JustifyItemsCenter"),
+    right: __("LayoutPanel.JustifyItemsRight"),
+  };
   return (
     <ToolbarMenu
-      label={__("更改项目对齐")}
+      label={__("LayoutToolbar.ChangeItemsJustification")}
       icon={`justify-${current}`}
       disabled={layoutBindingBlocked("layout", bindingsOf(node))}
       onClose={onClose}

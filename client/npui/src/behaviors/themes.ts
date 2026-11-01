@@ -52,7 +52,8 @@ export function init(): void {
   armExpiry();
   if (document.querySelector("[data-np-themes]") !== null) {
     document.querySelector("[data-np-themes]")?.classList.add("is-rendered");
-    lastTerm = document.querySelector<HTMLInputElement>("[data-np-theme-search] input")?.value ?? "";
+    lastTerm =
+      document.querySelector<HTMLInputElement>("[data-np-theme-search] input")?.value ?? "";
     const open = currentOverlay();
     if (open !== null) {
       document.body.classList.add("np-modal-open");
@@ -74,7 +75,10 @@ function overlayOf(id: string): HTMLElement | null {
 }
 
 function currentOverlay(): HTMLElement | null {
-  return [...document.querySelectorAll<HTMLElement>("[data-np-theme-overlay]")].find((o) => !o.hidden) ?? null;
+  return (
+    [...document.querySelectorAll<HTMLElement>("[data-np-theme-overlay]")].find((o) => !o.hidden) ??
+    null
+  );
 }
 
 function listUrl(): string {
@@ -109,7 +113,9 @@ function show(id: string, focus: "overlay" | HTMLElement | null): boolean {
     // WordPress containFocus：_.delay 100ms 后把焦点给浮层
     window.setTimeout(() => overlay.querySelector<HTMLElement>("[role='dialog']")?.focus(), 100);
   } else if (focus !== null) {
-    overlay.querySelector<HTMLElement>(`[data-np-theme-nav="${focus.dataset["npThemeNav"] ?? ""}"]`)?.focus();
+    overlay
+      .querySelector<HTMLElement>(`[data-np-theme-nav="${focus.dataset["npThemeNav"] ?? ""}"]`)
+      ?.focus();
   }
 
   return true;
@@ -147,7 +153,9 @@ function step(direction: "prev" | "next", from: HTMLElement | null): void {
   }
 
   const list = visibleCards();
-  const index = list.findIndex((card) => card.dataset["npTheme"] === overlay.dataset["npThemeOverlay"]);
+  const index = list.findIndex(
+    (card) => card.dataset["npTheme"] === overlay.dataset["npThemeOverlay"],
+  );
   const target = list[index + (direction === "prev" ? -1 : 1)];
   if (index < 0 || target === undefined) {
     return;
@@ -159,7 +167,7 @@ function step(direction: "prev" | "next", from: HTMLElement | null): void {
   history.pushState({ npTheme: id }, "", detailUrl(id));
   window.clearTimeout(announceTimer);
   const name = target.dataset["name"] ?? id;
-  announceTimer = window.setTimeout(() => speak(sprintf(__("主题详情：{0}"), name)), 500);
+  announceTimer = window.setTimeout(() => speak(sprintf(__("Themes.ThemeDetails"), name)), 500);
 }
 
 /** 关闭：淡出 130ms 再藏起（WordPress collapse），地址回到列表，焦点回到卡片的「主题详情」。 */
@@ -207,7 +215,14 @@ function sync(): void {
 }
 
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
     return;
   }
 
@@ -220,10 +235,14 @@ function onClick(event: MouseEvent): void {
 
   // 卡片上有包（提示里有「立即更新」）时整条提示都是更新的按钮（theme.js 的 'click .update-message'）；没有包时照常（打开浮层）。
   // 浮层的「更新可用」框只认「立即更新」本身（'click #update-theme'）：点标题或那句话不更新
-  const cardNotice = closestFrom(event.target, "[data-np-themes] [data-np-theme] [data-np-theme-update-message]");
-  const update = cardNotice !== null
-    ? cardNotice.querySelector<HTMLElement>("[data-np-theme-update]")
-    : closestFrom(event.target, "[data-np-theme-overlay] [data-np-theme-update]");
+  const cardNotice = closestFrom(
+    event.target,
+    "[data-np-themes] [data-np-theme] [data-np-theme-update-message]",
+  );
+  const update =
+    cardNotice !== null
+      ? cardNotice.querySelector<HTMLElement>("[data-np-theme-update]")
+      : closestFrom(event.target, "[data-np-theme-overlay] [data-np-theme-update]");
   if (update !== null) {
     event.preventDefault();
     void updateTheme(update.dataset["npThemeUpdate"] ?? "");
@@ -294,14 +313,22 @@ function overlayKeys(event: KeyboardEvent, overlay: HTMLElement): void {
   }
 
   // 焦点在浮层里循环：第一个是头部第一个能用的箭头 / 关闭，最后一个是底部最后一个按钮
-  const first = [...overlay.querySelectorAll<HTMLElement>(".pg-overlay__header a, .pg-overlay__header button")].find((el) => el.getAttribute("aria-disabled") !== "true");
-  const actions = [...overlay.querySelectorAll<HTMLElement>(".pg-overlay__actions a, .pg-overlay__actions button")].filter((el) => el.getClientRects().length > 0);
+  const first = [
+    ...overlay.querySelectorAll<HTMLElement>(".pg-overlay__header a, .pg-overlay__header button"),
+  ].find((el) => el.getAttribute("aria-disabled") !== "true");
+  const actions = [
+    ...overlay.querySelectorAll<HTMLElement>(".pg-overlay__actions a, .pg-overlay__actions button"),
+  ].filter((el) => el.getClientRects().length > 0);
   const last = actions[actions.length - 1];
   if (first === undefined || last === undefined) {
     return;
   }
 
-  if (event.shiftKey && (document.activeElement === first || document.activeElement === overlay.querySelector("[role='dialog']"))) {
+  if (
+    event.shiftKey &&
+    (document.activeElement === first ||
+      document.activeElement === overlay.querySelector("[role='dialog']"))
+  ) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && document.activeElement === last) {
@@ -311,7 +338,9 @@ function overlayKeys(event: KeyboardEvent, overlay: HTMLElement): void {
 }
 
 function searchInput(target: EventTarget | null): HTMLInputElement | null {
-  return target instanceof HTMLInputElement && target.closest("[data-np-theme-search]") !== null ? target : null;
+  return target instanceof HTMLInputElement && target.closest("[data-np-theme-search]") !== null
+    ? target
+    : null;
 }
 
 function onInput(event: Event): void {
@@ -330,7 +359,10 @@ function onKeyUp(event: KeyboardEvent): void {
 }
 
 function onSubmit(event: SubmitEvent): void {
-  if (event.target instanceof HTMLFormElement && event.target.querySelector("[data-np-theme-search]") !== null) {
+  if (
+    event.target instanceof HTMLFormElement &&
+    event.target.querySelector("[data-np-theme-search]") !== null
+  ) {
     event.preventDefault();
     const input = event.target.querySelector<HTMLInputElement>("[data-np-theme-search] input");
     if (input !== null) {
@@ -347,7 +379,11 @@ function scheduleSearch(input: HTMLInputElement): void {
 
 /** 关键词都出现在卡片的检索文字里才算匹配（WordPress 的 (?=.*词) 组合）。 */
 export function matches(haystack: string, term: string): boolean {
-  const words = term.trim().toLowerCase().split(/\s+/).filter((w) => w.length > 0);
+  const words = term
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
   const text = haystack.toLowerCase();
   return words.every((word) => text.includes(word));
 }
@@ -374,7 +410,7 @@ export function search(value: string): void {
   const counter = document.querySelector("[data-np-theme-count]");
   if (counter !== null) {
     counter.textContent = String(count);
-    counter.setAttribute("aria-label", sprintf(__("共 {0} 个主题"), count));
+    counter.setAttribute("aria-label", sprintf(__("Themes.ThemesInTotal"), count));
   }
 
   const none = document.querySelector<HTMLElement>("[data-np-theme-none]");
@@ -382,7 +418,11 @@ export function search(value: string): void {
     none.hidden = count > 0;
   }
 
-  speak(count === 0 ? __("未找到主题，请重新搜索。") : sprintf(__("找到的主题数：{0}"), count));
+  speak(
+    count === 0
+      ? __("Themes.NoThemesFoundTryADifferentSearch")
+      : sprintf(__("Themes.NumberOfThemesFound"), count),
+  );
   const url = new URL(location.href);
   if (term.trim().length > 0) {
     url.searchParams.set("q", term);
@@ -395,7 +435,9 @@ export function search(value: string): void {
 
 /** 卡片（主题页网格里的那张）。 */
 function cardOf(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-np-themes] [data-np-theme="${CSS.escape(id)}"]`);
+  return document.querySelector<HTMLElement>(
+    `[data-np-themes] [data-np-theme="${CSS.escape(id)}"]`,
+  );
 }
 
 /** 计数与「未找到主题」按现在看得见的卡片重算（不播报）。 */
@@ -404,7 +446,7 @@ function recount(): void {
   const counter = document.querySelector("[data-np-theme-count]");
   if (counter !== null) {
     counter.textContent = String(count);
-    counter.setAttribute("aria-label", sprintf(__("共 {0} 个主题"), count));
+    counter.setAttribute("aria-label", sprintf(__("Themes.ThemesInTotal"), count));
   }
 
   const none = document.querySelector<HTMLElement>("[data-np-theme-none]");
@@ -461,8 +503,7 @@ function deleteTheme(button: HTMLElement): void {
 
   if (
     !window.confirm(
-      button.dataset["npThemeConfirm"] ??
-        __("您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。"),
+      button.dataset["npThemeConfirm"] ?? __("Themes.AreYouSureYouWantToDeleteThisThemeCancel"),
     )
   ) {
     return;
@@ -472,21 +513,26 @@ function deleteTheme(button: HTMLElement): void {
 }
 
 async function runDelete(button: HTMLElement, id: string): Promise<void> {
-  const original = button.textContent ?? __("删除");
+  const original = button.textContent ?? __("Common.Delete");
   button.dataset["npDeleting"] = "1";
-  button.textContent = __("删除中…");
-  speak(__("删除中…"));
+  button.textContent = __("Plugins.Deleting");
+  speak(__("Plugins.Deleting"));
   const overlay = button.closest<HTMLElement>("[data-np-theme-overlay]");
   // 先清掉上一次的错误提示（updates.js 的 $( '.theme-info .update-message' ).remove()）
   for (const old of overlay?.querySelectorAll("[data-np-theme-error]") ?? []) {
     old.remove();
   }
 
-  const body = (await enqueue(() => post({ action: `delete:${id}` }, ACTIONS_FORM))) as ThemeResponse;
+  const body = (await enqueue(() =>
+    post({ action: `delete:${id}` }, ACTIONS_FORM),
+  )) as ThemeResponse;
   delete button.dataset["npDeleting"];
   if (!body.success) {
     button.textContent = original;
-    const message = sprintf(__("删除失败：{0}"), body.error ?? __("该请求无法完成。"));
+    const message = sprintf(
+      __("Themes.DeleteFailed"),
+      body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+    );
     errorNotice(overlay, message);
     speak(message, "assertive");
     return;
@@ -498,7 +544,9 @@ async function runDelete(button: HTMLElement, id: string): Promise<void> {
   await close(true);
   overlay?.remove();
   if (card !== null) {
-    card.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue(DELETED_COLOR).trim();
+    card.style.backgroundColor = getComputedStyle(document.documentElement)
+      .getPropertyValue(DELETED_COLOR)
+      .trim();
     await fadeOut(card, 350, (element) => element.remove());
   }
 
@@ -507,8 +555,12 @@ async function runDelete(button: HTMLElement, id: string): Promise<void> {
     decrementThemeUpdates();
   }
 
-  addNotice({ id: "np-flash", tone: "success", text: body.message ?? __("主题已删除。") });
-  speak(__("已删除！"));
+  addNotice({
+    id: "np-flash",
+    tone: "success",
+    text: body.message ?? __("Themes.TheThemeHasBeenDeleted"),
+  });
+  speak(__("Plugins.Deleted"));
   document.dispatchEvent(new CustomEvent("np:theme-delete", { detail: { ...body, theme: id } }));
 }
 
@@ -531,14 +583,26 @@ function errorNotice(overlay: HTMLElement | null, message: string): void {
   }
 }
 
-function setNotice(notice: HTMLElement, tone: "warning" | "success" | "error", state: string | null, text: string): void {
-  notice.classList.remove("pg-plugins__notice--warning", "pg-plugins__notice--success", "pg-plugins__notice--error", "is-updating", "is-updated");
+function setNotice(
+  notice: HTMLElement,
+  tone: "warning" | "success" | "error",
+  state: string | null,
+  text: string,
+): void {
+  notice.classList.remove(
+    "pg-plugins__notice--warning",
+    "pg-plugins__notice--success",
+    "pg-plugins__notice--error",
+    "is-updating",
+    "is-updated",
+  );
   notice.classList.add(`pg-plugins__notice--${tone}`);
   if (state !== null) {
     notice.classList.add(state);
   }
 
-  const slot = notice.querySelector<HTMLElement>("[data-np-notice-text]") ?? notice.querySelector("p");
+  const slot =
+    notice.querySelector<HTMLElement>("[data-np-notice-text]") ?? notice.querySelector("p");
   if (slot !== null) {
     slot.textContent = text;
   }
@@ -546,27 +610,37 @@ function setNotice(notice: HTMLElement, tone: "warning" | "success" | "error", s
 
 /** 从源更新一个主题：卡片上与浮层里的提示一起变（wp.updates.updateTheme 的 $notice 是两处的并集）。 */
 async function updateTheme(id: string): Promise<void> {
-  const notices = [...document.querySelectorAll<HTMLElement>(`[data-np-theme-update-message="${CSS.escape(id)}"]`)];
-  if (id.length === 0 || notices.length === 0 || notices.some((n) => n.classList.contains("is-updating") || n.classList.contains("is-updated"))) {
+  const notices = [
+    ...document.querySelectorAll<HTMLElement>(`[data-np-theme-update-message="${CSS.escape(id)}"]`),
+  ];
+  if (
+    id.length === 0 ||
+    notices.length === 0 ||
+    notices.some((n) => n.classList.contains("is-updating") || n.classList.contains("is-updated"))
+  ) {
     return;
   }
 
   for (const notice of notices) {
     // 浮层里的大提示去掉标题、变成普通提示（removeClass( 'notice-large' ) + find( 'h3' ).remove()）
     notice.classList.add("is-compact");
-    setNotice(notice, "warning", "is-updating", __("正在更新…"));
+    setNotice(notice, "warning", "is-updating", __("Plugins.Updating"));
   }
 
-  speak(__("更新中…请稍等。"));
-  const body = (await enqueue(() => post({ action: `update:${id}` }, ACTIONS_FORM))) as ThemeResponse;
+  speak(__("Themes.UpdatingPleaseWait"));
+  const body = (await enqueue(() =>
+    post({ action: `update:${id}` }, ACTIONS_FORM),
+  )) as ThemeResponse;
   if (body.success) {
     for (const notice of notices) {
-      setNotice(notice, "success", "is-updated", __("已更新！"));
+      setNotice(notice, "success", "is-updated", __("Plugins.Updated"));
     }
 
-    const version = document.querySelector(`[data-np-theme-overlay="${CSS.escape(id)}"] [data-np-theme-version]`);
+    const version = document.querySelector(
+      `[data-np-theme-overlay="${CSS.escape(id)}"] [data-np-theme-version]`,
+    );
     if (version !== null && body.newVersion !== undefined) {
-      version.textContent = sprintf(__("版本：{0}"), body.newVersion);
+      version.textContent = sprintf(__("Themes.Version"), body.newVersion);
     }
 
     const card = cardOf(id);
@@ -574,10 +648,13 @@ async function updateTheme(id: string): Promise<void> {
       delete card.dataset["npThemeHasUpdate"];
     }
 
-    speak(__("更新成功完成。"));
+    speak(__("Plugins.UpdateCompletedSuccessfully"));
     decrementThemeUpdates();
   } else {
-    const message = sprintf(__("更新失败：{0}"), body.error ?? __("该请求无法完成。"));
+    const message = sprintf(
+      __("Errors.UpdateFailedWithReason"),
+      body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+    );
     for (const notice of notices) {
       setNotice(notice, "error", null, message);
     }
@@ -597,18 +674,25 @@ function armExpiry(): void {
 
     const delay = Number(holder.dataset["npUploadExpires"]);
     const warning = document.querySelector<HTMLElement>("[data-np-upload-expired]");
-    if (!Number.isFinite(delay) || warning === null || holder.querySelector("[data-np-upload-overwrite]") === null) {
+    if (
+      !Number.isFinite(delay) ||
+      warning === null ||
+      holder.querySelector("[data-np-upload-overwrite]") === null
+    ) {
       continue;
     }
 
     holder.dataset["npExpiryArmed"] = "1";
-    window.setTimeout(() => {
-      for (const button of holder.querySelectorAll<HTMLElement>("[data-np-upload-overwrite]")) {
-        button.hidden = true;
-      }
+    window.setTimeout(
+      () => {
+        for (const button of holder.querySelectorAll<HTMLElement>("[data-np-upload-overwrite]")) {
+          button.hidden = true;
+        }
 
-      warning.hidden = false;
-      speak(warning.textContent ?? "");
-    }, Math.max(0, delay));
+        warning.hidden = false;
+        speak(warning.textContent ?? "");
+      },
+      Math.max(0, delay),
+    );
   }
 }

@@ -36,68 +36,68 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
   const commands: Command[] = [
     {
       id: "fixed-toolbar",
-      label: __("顶部工具栏"),
-      category: __("命令"),
+      label: __("CommandPalette.TopToolbar"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ fixedToolbar: !ui.fixedToolbar }),
     },
     {
       id: "distraction",
-      label: __("专注模式"),
-      category: __("命令"),
+      label: __("CommandPalette.DistractionFree"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ distractionFree: !ui.distractionFree }),
     },
     {
       id: "spotlight",
-      label: __("焦点模式"),
-      category: __("命令"),
+      label: __("CommandPalette.SpotlightMode"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ spotlight: !ui.spotlight }),
     },
     {
       id: "fullscreen",
-      label: __("全屏模式"),
-      category: __("命令"),
+      label: __("CommandPalette.FullscreenMode"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ fullscreen: !ui.fullscreen }),
     },
     {
       id: "list",
-      label: __("列表视图"),
-      category: __("命令"),
+      label: __("CommandPalette.ListView"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.toggleSecondary("listView"),
     },
     {
       id: "inserter",
-      label: __("区块插入器"),
-      category: __("命令"),
+      label: __("CommandPalette.BlockInserter"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.toggleSecondary("inserter"),
     },
     {
       id: "settings",
-      label: __("设置"),
-      category: __("命令"),
+      label: __("CommandPalette.Settings"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ sidebarOpen: !ui.sidebarOpen }),
     },
     {
       id: "visual",
-      label: __("可视化编辑器"),
-      category: __("命令"),
+      label: __("CommandPalette.VisualEditor"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ mode: "visual" }),
     },
     {
       id: "code",
-      label: __("代码编辑器"),
-      category: __("命令"),
+      label: __("CommandPalette.CodeEditor"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ mode: "code", secondary: null }),
     },
     {
       id: "shortcuts",
-      label: __("键盘快捷键"),
-      category: __("命令"),
+      label: __("CommandPalette.KeyboardShortcuts"),
+      category: __("CommandPalette.Command"),
       run: () => app.ui.set({ modal: "keyboard-shortcuts" }),
     },
     ...navigation.map((command) => ({
       id: `navigation:${command.id}`,
       label: command.label,
-      category: __("导航"),
+      category: __("CommandPalette.Navigation"),
       run: () => window.location.assign(command.url),
     })),
   ];
@@ -110,7 +110,7 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
         ...hits.map((hit) => ({
           id: `content:${hit.url}`,
           label: hit.title,
-          category: __("内容"),
+          category: __("CommandPalette.Content"),
           run: () => window.location.assign(hit.url),
         })),
       ]
@@ -125,14 +125,19 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
   }, [id, selected, normalized]);
 
   return (
-    <Modal title={__("搜索命令和设置")} onClose={onClose} showHeader={false} class="npe-commands">
+    <Modal
+      title={__("CommandPalette.SearchCommandsAndSettings")}
+      onClose={onClose}
+      showHeader={false}
+      class="npe-commands"
+    >
       <div class="npe-commands__search">
         <WpIcon name="search" />
         <input
           ref={input}
           role="combobox"
-          aria-label={__("搜索命令和设置")}
-          placeholder={__("搜索命令和设置")}
+          aria-label={__("CommandPalette.SearchCommandsAndSettings")}
+          placeholder={__("CommandPalette.SearchCommandsAndSettings")}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls={`${id}-list`}
@@ -158,9 +163,14 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
           }}
         />
       </div>
-      <div class="npe-commands__list" id={`${id}-list`} role="listbox" aria-label={__("命令建议")}>
+      <div
+        class="npe-commands__list"
+        id={`${id}-list`}
+        role="listbox"
+        aria-label={__("CommandPalette.SuggestedCommands")}
+      >
         <div class="npe-commands__heading" role="presentation">
-          {normalized ? __("结果") : __("建议")}
+          {normalized ? __("CommandPalette.Results") : __("CommandPalette.Suggestions")}
         </div>
         {items.map((command, index) => (
           <button
@@ -179,7 +189,9 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
             <span class="npe-commands__category">{command.category}</span>
           </button>
         ))}
-        {items.length === 0 && <p class="npe-commands__empty">{__("未找到结果。")}</p>}
+        {items.length === 0 && (
+          <p class="npe-commands__empty">{__("CommandPalette.NoResultsFound")}</p>
+        )}
       </div>
     </Modal>
   );

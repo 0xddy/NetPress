@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Hooks;
 using NetPress.Kernel.Plugins;
@@ -11,7 +12,7 @@ namespace NetPress.Admin.Services;
 /// 站点级通知（35 G1「通知区」）：核心先放入安全模式、被熔断的插件、不可变部署、可用更新、未回收的旧 Shell，再经 <c>Admin.Notices</c> 钩子让插件追加。
 /// 诊断类只给有 <c>site:diagnostics</c> 的人看，插件类只给有 <c>site:plugins</c> 的人看。按危险 → 警告 → 信息排序。请求作用域。
 /// </summary>
-public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IOptions<PluginOptions> pluginOptions, IHooks hooks, AdminContext admin, ITranslator translator)
+public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IOptions<PluginOptions> pluginOptions, IHooks hooks, AdminContext admin, IStringLocalizer translator)
 {
     private IReadOnlyList<AdminNotice>? _notices;
 
@@ -54,10 +55,10 @@ public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore state
             notices.Add(new AdminNotice(
                 "safe-mode",
                 AdminNoticeTone.Danger,
-                translator["站点运行在安全模式"],
-                error.PluginId is null ? translator["构建在「{0}」步失败：{1}", error.Step, error.Message] : translator["插件「{0}」在「{1}」步失败：{2}", error.PluginId, error.Step, error.Message],
+                translator["AdminNotice.TheSiteIsRunningInSafeMode"].Value,
+                error.PluginId is null ? translator["AdminNotice.TheBuildFailedAtStep", error.Step, error.Message].Value : translator["AdminNotice.ThePluginFailedAtStep", error.PluginId, error.Step, error.Message].Value,
                 Dismissible: false,
-                Actions: [new AdminNoticeAction(translator["去诊断"], "/admin/diagnostics")]));
+                Actions: [new AdminNoticeAction(translator["AdminNotice.GoToSiteHealth"].Value, "/admin/diagnostics")]));
         }
 
         var diagnostics = shells.Diagnostics();
@@ -66,10 +67,10 @@ public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore state
             notices.Add(new AdminNotice(
                 "retired-alive",
                 AdminNoticeTone.Info,
-                translator["{0} 个旧的站点运行时还没回收", diagnostics.RetiredAlive],
-                translator["建议在方便时重启以释放内存。"],
+                translator["AdminNotice.OldSiteRuntimesHaveNotBeenCollectedYet", diagnostics.RetiredAlive].Value,
+                translator["AdminNotice.RestartingAtAConvenientTimeIsRecommendedToFreeMemory"].Value,
                 Dismissible: true,
-                Actions: [new AdminNoticeAction(translator["查看加载器"], "/admin/diagnostics")]));
+                Actions: [new AdminNoticeAction(translator["AdminNotice.ViewLoaders"].Value, "/admin/diagnostics")]));
         }
     }
 
@@ -82,10 +83,10 @@ public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore state
             notices.Add(new AdminNotice(
                 "suspended:" + state.Id,
                 AdminNoticeTone.Warning,
-                translator["插件「{0}」已被自动暂停", state.Id],
+                translator["AdminNotice.ThePluginWasPausedAutomatically", state.Id].Value,
                 state.SuspendedReason,
                 Dismissible: false,
-                Actions: [new AdminNoticeAction(translator["查看原因"], "/admin/plugins/" + Uri.EscapeDataString(state.Id)), new AdminNoticeAction(translator["恢复插件"], "/admin/plugins/" + Uri.EscapeDataString(state.Id) + "?action=resume")]));
+                Actions: [new AdminNoticeAction(translator["AdminNotice.ViewTheReason"].Value, "/admin/plugins/" + Uri.EscapeDataString(state.Id)), new AdminNoticeAction(translator["AdminNotice.RestorePlugin"].Value, "/admin/plugins/" + Uri.EscapeDataString(state.Id) + "?action=resume")]));
         }
 
         if (!pluginOptions.Value.AllowRuntimeInstall)
@@ -93,22 +94,22 @@ public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore state
             notices.Add(new AdminNotice(
                 "immutable",
                 AdminNoticeTone.Info,
-                translator["不可变部署模式"],
-                translator["插件由部署流程预置，这里只能启停。"],
+                translator["AdminNotice.ImmutableDeploymentMode"].Value,
+                translator["AdminNotice.PluginsAreProvisionedByTheDeploymentPipelineYouCanOnly"].Value,
                 Dismissible: true));
         }
 
         var updates = updater.Available;
         if (updates.Count > 0)
         {
-            var names = string.Join(translator.TranslateContext("列表分隔符", "、"), updates.Take(3).Select(static u => $"{u.Id} {u.Latest}"));
+            var names = string.Join(translator.TranslateContext("列表分隔符", "AdminNotice.Label"), updates.Take(3).Select(static u => $"{u.Id} {u.Latest}"));
             notices.Add(new AdminNotice(
                 "updates",
                 AdminNoticeTone.Info,
-                translator["{0} 个插件有更新", updates.Count],
-                updates.Count > 3 ? translator["{0} 等。", names] : translator["{0}。", names],
+                translator["AdminNotice.PluginsHaveUpdates", updates.Count].Value,
+                updates.Count > 3 ? translator["AdminNotice.AndOthers", names].Value : translator["MediaAction.Label", names].Value,
                 Dismissible: true,
-                Actions: [new AdminNoticeAction(translator["查看更新"], AdminPaths.PluginUpdates)]));
+                Actions: [new AdminNoticeAction(translator["AdminNotice.ViewUpdates"].Value, AdminPaths.PluginUpdates)]));
         }
     }
 }

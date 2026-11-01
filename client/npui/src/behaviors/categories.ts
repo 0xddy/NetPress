@@ -55,7 +55,9 @@ export function init(): void {
     document.addEventListener("change", onChange);
   }
 
-  for (const box of document.querySelectorAll<HTMLElement>("[data-np-tax]:not([data-np-tax-ready])")) {
+  for (const box of document.querySelectorAll<HTMLElement>(
+    "[data-np-tax]:not([data-np-tax-ready])",
+  )) {
     box.setAttribute("data-np-tax-ready", "");
     if (readString(tabKey(box)) === "pop") {
       const popular = tabs(box).find((tab) => !isAllTab(box, tab));
@@ -108,7 +110,10 @@ function select(box: HTMLElement, tab: HTMLAnchorElement, remember = true): void
 
 function onClick(event: MouseEvent): void {
   const tab = closestFrom<HTMLAnchorElement>(event.target, "[data-np-tax-tab]");
-  const box = (tab ?? (event.target instanceof Element ? event.target : null))?.closest<HTMLElement>("[data-np-tax]") ?? null;
+  const box =
+    (tab ?? (event.target instanceof Element ? event.target : null))?.closest<HTMLElement>(
+      "[data-np-tax]",
+    ) ?? null;
   if (box === null) {
     return;
   }
@@ -177,7 +182,10 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
-  const tab = event.target instanceof HTMLElement && event.target.hasAttribute("data-np-tax-tab") ? (event.target as HTMLAnchorElement) : null;
+  const tab =
+    event.target instanceof HTMLElement && event.target.hasAttribute("data-np-tax-tab")
+      ? (event.target as HTMLAnchorElement)
+      : null;
   const box = tab?.closest<HTMLElement>("[data-np-tax]") ?? null;
   if (tab === null || box === null) {
     return;
@@ -213,7 +221,9 @@ function onChange(event: Event): void {
     return;
   }
 
-  for (const other of box.querySelectorAll<HTMLInputElement>(`input[type='checkbox'][value='${CSS.escape(input.value)}']`)) {
+  for (const other of box.querySelectorAll<HTMLInputElement>(
+    `input[type='checkbox'][value='${CSS.escape(input.value)}']`,
+  )) {
     if (other !== input) {
       other.checked = input.checked;
     }
@@ -222,7 +232,8 @@ function onChange(event: Event): void {
 
 function token(box: HTMLElement): string | null {
   return (
-    box.closest("form")?.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value ??
+    box.closest("form")?.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")
+      ?.value ??
     document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value ??
     null
   );
@@ -255,12 +266,17 @@ async function add(box: HTMLElement): Promise<void> {
 
   button.disabled = true;
   try {
-    const reply = await fetch(QUICK_ADD_PATH, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
+    const reply = await fetch(QUICK_ADD_PATH, {
+      method: "POST",
+      body: data,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
     const result = (await reply.json()) as QuickAddResponse;
     apply(box, result);
   } catch {
     if (response !== null) {
-      response.textContent = __("没有添加成功，请重试。");
+      response.textContent = __("Categories.CouldNotAddPleaseTryAgain");
     }
   } finally {
     button.disabled = false;
@@ -280,7 +296,12 @@ export function apply(box: HTMLElement, result: QuickAddResponse): void {
     return;
   }
 
-  const checked = new Set<string>(Array.from(list.querySelectorAll<HTMLInputElement>("input[type='checkbox']:checked"), (each) => each.value));
+  const checked = new Set<string>(
+    Array.from(
+      list.querySelectorAll<HTMLInputElement>("input[type='checkbox']:checked"),
+      (each) => each.value,
+    ),
+  );
   for (const id of result.added) {
     checked.add(String(id));
   }
@@ -332,7 +353,12 @@ export function apply(box: HTMLElement, result: QuickAddResponse): void {
 }
 
 /** 勾选列表的一项（同服务端渲染：li > label.np-check > 复选框 + 空格 + 名称）。 */
-function item(name: string, term: QuickAddItem, checked: boolean, disabled: boolean): HTMLLIElement {
+function item(
+  name: string,
+  term: QuickAddItem,
+  checked: boolean,
+  disabled: boolean,
+): HTMLLIElement {
   const li = document.createElement("li");
   li.dataset["npTerm"] = String(term.id);
   const label = document.createElement("label");

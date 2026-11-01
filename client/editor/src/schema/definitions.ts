@@ -175,26 +175,26 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/paragraph",
     get title() {
-      return __("段落");
+      return __("Commands.Paragraph");
     },
     get description() {
-      return __("这是文字内容的基本要素，请以此为基础开始撰写。");
+      return __("Common.StartWithTheBasicBuildingBlockOfAllNarrative");
     },
     category: "text",
     icon: "paragraph",
     attributes: {
-      text: richtext(() => __("文字"), true),
+      text: richtext(() => __("Catalog.Text"), true),
       dropCap: {
         type: "boolean",
         get title() {
-          return __("首字下沉");
+          return __("TypographyPanel.DropCap");
         },
         default: false,
       },
       align: {
         type: "enum",
         get title() {
-          return __("对齐");
+          return __("Announce.Alignment");
         },
         values: ["left", "center", "right"],
         default: "left",
@@ -206,19 +206,19 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/heading",
     get title() {
-      return __("标题");
+      return __("Decorations.Title");
     },
     get description() {
-      return __("介绍新章节并组织内容，以帮助访问者和搜索引擎了解您的内容结构。");
+      return __("Common.IntroduceNewSectionsAndOrganizeContentToHelpVisitorsAnd");
     },
     category: "text",
     icon: "heading",
     attributes: {
-      text: richtext(() => __("文字"), true),
+      text: richtext(() => __("Catalog.Text"), true),
       level: {
         type: "integer",
         get title() {
-          return __("级别");
+          return __("Common.Level");
         },
         default: 2,
         min: 1,
@@ -227,7 +227,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       align: {
         type: "enum",
         get title() {
-          return __("对齐");
+          return __("Announce.Alignment");
         },
         values: ["left", "center", "right"],
         default: "left",
@@ -239,10 +239,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/list",
     get title() {
-      return __("列表");
+      return __("Common.List");
     },
     get description() {
-      return __("以特定顺序显示的有组织项目集合。");
+      return __("Common.AnOrganizedCollectionOfItemsDisplayedInASpecificOrder");
     },
     category: "text",
     icon: "list",
@@ -250,14 +250,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       ordered: {
         type: "boolean",
         get title() {
-          return __("有序");
+          return __("Common.Ordered");
         },
         default: false,
       },
       start: {
         type: "integer",
         get title() {
-          return __("起始");
+          return __("Common.Start");
         },
         default: 1,
         min: 0,
@@ -269,14 +269,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/list-item",
     get title() {
-      return __("列表项");
+      return __("Main.ListItem");
     },
     get description() {
-      return __("列表中的单个项目。");
+      return __("Common.AnIndividualItemWithinAList");
     },
     category: "text",
     icon: "list",
-    attributes: { text: richtext(() => __("文字")) },
+    attributes: { text: richtext(() => __("Catalog.Text")) },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/list"] },
     parent: ["core/list"],
     supports: TYPOGRAPHY,
@@ -284,19 +284,19 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/quote",
     get title() {
-      return __("引用");
+      return __("Common.Quote");
     },
     get description() {
-      return __("给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔");
+      return __("Common.GiveQuotedTextVisualEmphasisInQuotingOthersWeCite");
     },
     category: "text",
     icon: "quote",
     attributes: {
-      text: richtext(() => __("文字")),
+      text: richtext(() => __("Catalog.Text")),
       citation: {
         type: "richtext",
         get title() {
-          return __("出处");
+          return __("Common.Citation");
         },
         default: "",
       },
@@ -307,10 +307,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/code",
     get title() {
-      return __("代码");
+      return __("Decorations.Code");
     },
     get description() {
-      return __("显示符合间距和制表符的代码片段。");
+      return __("Common.DisplayCodeSnippetsThatRespectYourSpacingAndTabs");
     },
     category: "text",
     icon: "code",
@@ -318,14 +318,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       text: {
         type: "string",
         get title() {
-          return __("代码");
+          return __("Decorations.Code");
         },
         default: "",
       },
       language: {
         type: "string",
         get title() {
-          return __("语言");
+          return __("Common.Language");
         },
         default: "",
       },
@@ -335,10 +335,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/image",
     get title() {
-      return __("图片");
+      return __("Image.Image");
     },
     get description() {
-      return __("插入图片用于视觉说明。");
+      return __("Common.InsertAnImageToMakeAVisualStatement");
     },
     category: "media",
     icon: "media",
@@ -346,14 +346,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       media: {
         type: "media",
         get title() {
-          return __("媒体");
+          return __("InserterLibrary.Media");
         },
       },
       src: {
         bindable: true,
         type: "url",
         get title() {
-          return __("地址");
+          return __("Common.URL");
         },
         default: "",
       },
@@ -361,7 +361,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         bindable: true,
         type: "string",
         get title() {
-          return __("替代文本");
+          return __("Common.AlternativeText");
         },
         default: "",
       },
@@ -369,26 +369,26 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         bindable: true,
         type: "richtext",
         get title() {
-          return __("说明");
+          return __("Common.Description");
         },
         default: "",
       },
       width: {
         type: "integer",
         get title() {
-          return __("宽");
+          return __("Labels.Width");
         },
       },
       height: {
         type: "integer",
         get title() {
-          return __("高");
+          return __("Common.Height");
         },
       },
       align: {
         type: "enum",
         get title() {
-          return __("对齐");
+          return __("Announce.Alignment");
         },
         values: ["none", "left", "center", "right", "wide", "full"],
         default: "none",
@@ -397,7 +397,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         bindable: true,
         type: "url",
         get title() {
-          return __("链接");
+          return __("Common.Link");
         },
         default: "",
       },
@@ -405,7 +405,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       size: {
         type: "enum",
         get title() {
-          return __("尺寸");
+          return __("DimensionsPanel.Size");
         },
         values: ["thumbnail", "medium", "large", "full"],
         default: "full",
@@ -417,10 +417,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/gallery",
     get title() {
-      return __("图库");
+      return __("Gallery.Gallery");
     },
     get description() {
-      return __("在相册中展示多张图片。");
+      return __("Common.DisplayMultipleImagesInARichGallery");
     },
     category: "media",
     icon: "gallery",
@@ -428,7 +428,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       items: {
         type: "array",
         get title() {
-          return __("媒体");
+          return __("InserterLibrary.Media");
         },
         items: "media",
         default: [],
@@ -436,23 +436,23 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       columns: {
         type: "integer",
         get title() {
-          return __("列数");
+          return __("Common.Columns");
         },
         default: 3,
         min: 1,
         max: 8,
       },
-      caption: richtext(() => __("说明")),
+      caption: richtext(() => __("Common.Description")),
     },
     content: { kind: "none" },
   },
   {
     name: "core/video",
     get title() {
-      return __("视频");
+      return __("Video.Video");
     },
     get description() {
-      return __("嵌入您媒体库中的视频或上传新的视频。");
+      return __("Common.EmbedAVideoFromYourMediaLibraryOrUploadA");
     },
     category: "media",
     icon: "video",
@@ -460,48 +460,48 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       media: {
         type: "media",
         get title() {
-          return __("媒体");
+          return __("InserterLibrary.Media");
         },
       },
       src: {
         type: "url",
         get title() {
-          return __("地址");
+          return __("Common.URL");
         },
         default: "",
       },
       poster: {
         type: "url",
         get title() {
-          return __("封面");
+          return __("Common.Cover");
         },
         default: "",
       },
       autoplay: {
         type: "boolean",
         get title() {
-          return __("自动播放");
+          return __("Common.Autoplay");
         },
         default: false,
       },
       loop: {
         type: "boolean",
         get title() {
-          return __("循环");
+          return __("Common.Loop");
         },
         default: false,
       },
       muted: {
         type: "boolean",
         get title() {
-          return __("静音");
+          return __("Common.Muted");
         },
         default: false,
       },
       controls: {
         type: "boolean",
         get title() {
-          return __("显示控件");
+          return __("Common.ShowControls");
         },
         default: true,
       },
@@ -511,10 +511,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/embed",
     get title() {
-      return __("嵌入");
+      return __("Embed.Embed");
     },
     get description() {
-      return __("添加可显示 Twitter 、 YouTube 等站点嵌入内容的区块。");
+      return __("Common.AddABlockThatDisplaysContentEmbeddedFromSitesLike");
     },
     category: "embed",
     icon: "embed",
@@ -522,14 +522,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       url: {
         type: "url",
         get title() {
-          return __("地址");
+          return __("Common.URL");
         },
         default: "",
       },
       provider: {
         type: "string",
         get title() {
-          return __("来源");
+          return __("Common.Source");
         },
         default: "",
       },
@@ -539,10 +539,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/separator",
     get title() {
-      return __("分隔符");
+      return __("Common.Separator");
     },
     get description() {
-      return __("用水平分隔符在点子或章节之间创造分隔符。");
+      return __("Common.CreateABreakBetweenIdeasOrSectionsWithAHorizontal");
     },
     category: "design",
     icon: "divider",
@@ -552,10 +552,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/html",
     get title() {
-      return __("自定义 HTML");
+      return __("Common.CustomHTML");
     },
     get description() {
-      return __("添加自定义 HTML 代码并在编辑时进行预览。");
+      return __("Common.AddCustomHTMLCodeAndPreviewItAsYouEdit");
     },
     category: "text",
     icon: "code",
@@ -565,10 +565,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/columns",
     get title() {
-      return __("栏目");
+      return __("Blocks.Columns");
     },
     get description() {
-      return __("在多列中显示内容，并在每列中添加区块。");
+      return __("Common.DisplayContentInMultipleColumnsWithBlocksAddedToEach");
     },
     category: "design",
     icon: "columns",
@@ -576,7 +576,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       verticalAlign: {
         type: "enum",
         get title() {
-          return __("垂直对齐");
+          return __("Common.VerticalAlignment");
         },
         values: ["top", "center", "bottom"],
         default: "top",
@@ -588,10 +588,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/column",
     get title() {
-      return __("栏目");
+      return __("Blocks.Columns");
     },
     get description() {
-      return __("多栏区块中的一栏。");
+      return __("Common.ASingleColumnWithinAColumnsBlock");
     },
     category: "design",
     icon: "columns",
@@ -599,7 +599,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       width: {
         type: "string",
         get title() {
-          return __("宽度");
+          return __("Common.Width");
         },
         default: "",
       },
@@ -611,10 +611,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/buttons",
     get title() {
-      return __("多个按钮");
+      return __("Common.Buttons");
     },
     get description() {
-      return __("使用一组按钮式的链接来提示访客进行操作。");
+      return __("Common.PromptVisitorsToTakeActionWithAGroupOfButton");
     },
     category: "design",
     icon: "button",
@@ -624,27 +624,27 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/button",
     get title() {
-      return __("按钮");
+      return __("Common.Button");
     },
     get description() {
-      return __("通过按钮式的链接来提示访客进行操作。");
+      return __("Common.PromptVisitorsToTakeActionWithAButtonStyleLink");
     },
     category: "design",
     icon: "button",
     attributes: {
-      text: richtext(() => __("文字"), true),
+      text: richtext(() => __("Catalog.Text"), true),
       url: {
         bindable: true,
         type: "url",
         get title() {
-          return __("地址");
+          return __("Common.URL");
         },
         default: "",
       },
       target: {
         type: "enum",
         get title() {
-          return __("打开方式");
+          return __("Common.LinkTarget");
         },
         values: ["_self", "_blank"],
         default: "_self",
@@ -652,7 +652,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       style: {
         type: "string",
         get title() {
-          return __("样式");
+          return __("Announce.Style");
         },
         default: "",
       },
@@ -663,10 +663,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/table",
     get title() {
-      return __("表格");
+      return __("Common.Table");
     },
     get description() {
-      return __("在行和列中创建结构化内容以显示信息。");
+      return __("Common.CreateStructuredContentInRowsAndColumnsToDisplayInformation");
     },
     category: "text",
     icon: "table",
@@ -674,7 +674,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       rows: {
         type: "array",
         get title() {
-          return __("行");
+          return __("Common.Rows");
         },
         items: "object",
         default: [],
@@ -682,21 +682,21 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       hasHeader: {
         type: "boolean",
         get title() {
-          return __("有表头");
+          return __("Common.HeaderRow");
         },
         default: false,
       },
-      caption: richtext(() => __("说明")),
+      caption: richtext(() => __("Common.Description")),
     },
     content: { kind: "none" },
   },
   {
     name: "core/group",
     get title() {
-      return __("组");
+      return __("Common.Group");
     },
     get description() {
-      return __("在布局容器里收集区块。");
+      return __("Common.GatherBlocksInALayoutContainer");
     },
     category: "design",
     icon: "package",
@@ -704,7 +704,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       tagName: {
         type: "enum",
         get title() {
-          return __("标签");
+          return __("QueryPanel.Tag");
         },
         values: ["div", "section", "aside", "header", "footer"],
         default: "div",

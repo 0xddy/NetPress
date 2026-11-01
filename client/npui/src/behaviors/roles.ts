@@ -22,7 +22,13 @@ export function init(): void {
 }
 
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  ) {
     return;
   }
 
@@ -34,13 +40,7 @@ function onClick(event: MouseEvent): void {
 
   event.preventDefault();
   event.stopPropagation();
-  if (
-    !window.confirm(
-      __(
-        "您即将从您的站点永久删除这个项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。",
-      ),
-    )
-  ) {
+  if (!window.confirm(__("Mediapicker.YouAreAboutToPermanentlyDeleteThisItemFromYour"))) {
     return;
   }
 
@@ -70,19 +70,33 @@ async function remove(root: HTMLElement, link: HTMLAnchorElement): Promise<void>
     return;
   }
 
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--npa-flash-delete").trim();
+  const color = getComputedStyle(document.documentElement)
+    .getPropertyValue("--npa-flash-delete")
+    .trim();
   setBusy(row, true, color);
   const body = new FormData();
-  body.set("__RequestVerificationToken", document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value ?? "");
+  body.set(
+    "__RequestVerificationToken",
+    document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value ??
+      "",
+  );
   body.set("action", "delete");
   body.set("role", link.dataset["npRoleDelete"] ?? "");
   body.set("ajax", "1");
   let result: { ok?: boolean; message?: string; error?: string };
   try {
-    const response = await fetch(root.dataset["npRoles"] ?? "/admin/_actions/roles", { method: "POST", body, credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch(root.dataset["npRoles"] ?? "/admin/_actions/roles", {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
     result = (await response.json()) as typeof result;
   } catch {
-    result = { ok: false, error: __("处理您的请求时出现错误，请稍后再试。") };
+    result = {
+      ok: false,
+      error: __("Roles.AnErrorOccurredWhileProcessingYourRequestPleaseTryAgain"),
+    };
   }
 
   root.querySelector(".pg-roles__error")?.remove();
@@ -92,7 +106,11 @@ async function remove(root: HTMLElement, link: HTMLAnchorElement): Promise<void>
     banner.setAttribute("role", "alert");
     const text = make("div", "np-banner__body");
     text.append(
-      make("span", "np-banner__text", result.error ?? __("处理您的请求时出现错误，请稍后再试。")),
+      make(
+        "span",
+        "np-banner__text",
+        result.error ?? __("Roles.AnErrorOccurredWhileProcessingYourRequestPleaseTryAgain"),
+      ),
     );
     banner.append(text);
     root.prepend(banner);
@@ -100,15 +118,22 @@ async function remove(root: HTMLElement, link: HTMLAnchorElement): Promise<void>
   }
 
   // 焦点：下一行的标题，没有就上一行，都没有就「名称」框（tags.js 的 nextFocus）
-  const next = (row.nextElementSibling ?? row.previousElementSibling)?.querySelector<HTMLElement>("a.np-cell-title") ?? null;
-  const target = next ?? document.querySelector<HTMLElement>(".pg-terms__form input:not([type='hidden'])");
+  const next =
+    (row.nextElementSibling ?? row.previousElementSibling)?.querySelector<HTMLElement>(
+      "a.np-cell-title",
+    ) ?? null;
+  const target =
+    next ?? document.querySelector<HTMLElement>(".pg-terms__form input:not([type='hidden'])");
   target?.focus();
-  speak(root, result.message ?? __("已删除。"));
+  speak(root, result.message ?? __("Roles.Deleted"));
   await fadeOut(row, NORMAL);
   row.remove();
   for (const total of root.querySelectorAll(".np-pager__total")) {
-    const count = Math.max(0, (Number.parseInt(total.textContent?.replace(/\D/g, "") ?? "", 10) || 0) - 1);
-    total.textContent = sprintf(__("{0} 项"), count);
+    const count = Math.max(
+      0,
+      (Number.parseInt(total.textContent?.replace(/\D/g, "") ?? "", 10) || 0) - 1,
+    );
+    total.textContent = sprintf(__("PatternsPanel.Items"), count);
   }
 }
 

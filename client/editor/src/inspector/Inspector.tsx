@@ -32,9 +32,9 @@ export function Inspector({ store, announce }: InspectorProps) {
   );
   return (
     <div class="np-card npe-insp" data-npe-inspector>
-      <div class="np-tabs npe-insp__tabs" role="tablist" aria-label={__("侧栏")}>
-        {item("block", __("区块"))}
-        {item("document", __("文档"))}
+      <div class="np-tabs npe-insp__tabs" role="tablist" aria-label={__("Inspector.Sidebar")}>
+        {item("block", __("InserterLibrary.Blocks"))}
+        {item("document", __("Inspector.Documents"))}
       </div>
       <div role="tabpanel">
         {tab === "block" ? (

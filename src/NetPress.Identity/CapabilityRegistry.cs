@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Shells;
@@ -32,20 +33,20 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
         ArgumentNullException.ThrowIfNull(taxonomies);
         _types = types;
         _taxonomies = taxonomies;
-        Add(Users.Capabilities.MediaUpload, I18n.Mark("上传媒体"), AdminEditorAuthor, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.CommentsModerate, I18n.Mark("审核评论"), AdminEditor, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.UsersList, I18n.Mark("列出用户"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.UsersCreate, I18n.Mark("创建用户"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.UsersEdit, I18n.Mark("编辑用户"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.UsersDelete, I18n.Mark("删除用户"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.UsersPromote, I18n.Mark("改用户角色"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.SiteSettings, I18n.Mark("站点设置"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.SiteThemes, I18n.Mark("主题管理"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.SitePlugins, I18n.Mark("插件管理"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.SiteDiagnostics, I18n.Mark("诊断页"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.SiteImport, I18n.Mark("导入"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.SiteExport, I18n.Mark("导出"), AdminOnly, RegistrySet.CorePluginId);
-        Add(Users.Capabilities.HtmlUnfiltered, I18n.Mark("提交不经清洗的 HTML"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.MediaUpload, I18n.Mark("MediaLibrary.UploadMedia"), AdminEditorAuthor, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.CommentsModerate, I18n.Mark("CommentModerate.ModerateComments"), AdminEditor, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersList, I18n.Mark("CapabilityRegistry.ListUsers"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersCreate, I18n.Mark("CapabilityRegistry.CreateUsers"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersEdit, I18n.Mark("UserEdit.EditUser"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersDelete, I18n.Mark("UserEdit.DeleteUsers"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.UsersPromote, I18n.Mark("CapabilityRegistry.ChangeUserRoles"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteSettings, I18n.Mark("CapabilityRegistry.SiteSettings"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteThemes, I18n.Mark("CapabilityRegistry.ManageThemes"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SitePlugins, I18n.Mark("CapabilityRegistry.ManagePlugins"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteDiagnostics, I18n.Mark("CapabilityRegistry.ViewDiagnostics"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteImport, I18n.Mark("ImportPage.Import"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteExport, I18n.Mark("ExportPage.Export"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.HtmlUnfiltered, I18n.Mark("CapabilityRegistry.SubmitUnfilteredHTML"), AdminOnly, RegistrySet.CorePluginId);
     }
 
     /// <inheritdoc />
@@ -71,12 +72,12 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
     public bool Contains(string name) => Find(name) is not null;
 
     /// <inheritdoc />
-    public string GetDescription(string name, ITranslator translator)
+    public string GetDescription(string name, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(translator);
         return _descriptions.TryGetValue(name, out var description)
-            ? translator[description.Format, translator[description.Label]]
-            : translator[Find(name)?.Description ?? name];
+            ? translator[description.Format, translator[description.Label].Value].Value
+            : translator[Find(name)?.Description ?? name].Value;
     }
 
     /// <inheritdoc />
@@ -118,14 +119,14 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
 
                 var (format, roles) = action switch
                 {
-                    Users.Capabilities.Create => (I18n.Mark("新建{0}"), writers),
-                    Users.Capabilities.Edit => (I18n.Mark("编辑自己的{0}"), writers),
-                    Users.Capabilities.Delete => (I18n.Mark("删除自己的{0}"), writers),
-                    Users.Capabilities.Publish => (I18n.Mark("发布{0}"), publishers),
-                    Users.Capabilities.EditPublished => (I18n.Mark("编辑已发布的{0}"), publishers),
-                    Users.Capabilities.EditOthers => (I18n.Mark("编辑他人的{0}"), AdminEditor),
-                    Users.Capabilities.DeleteOthers => (I18n.Mark("删除他人的{0}"), AdminEditor),
-                    _ => (I18n.Mark("读私有的{0}"), AdminEditor),
+                    Users.Capabilities.Create => (I18n.Mark("ContentEdit.AddNew"), writers),
+                    Users.Capabilities.Edit => (I18n.Mark("CapabilityRegistry.EditOwn"), writers),
+                    Users.Capabilities.Delete => (I18n.Mark("CapabilityRegistry.DeleteOwn"), writers),
+                    Users.Capabilities.Publish => (I18n.Mark("CapabilityRegistry.Publish"), publishers),
+                    Users.Capabilities.EditPublished => (I18n.Mark("CapabilityRegistry.EditPublished"), publishers),
+                    Users.Capabilities.EditOthers => (I18n.Mark("CapabilityRegistry.EditOthers"), AdminEditor),
+                    Users.Capabilities.DeleteOthers => (I18n.Mark("CapabilityRegistry.DeleteOthers"), AdminEditor),
+                    _ => (I18n.Mark("CapabilityRegistry.ReadPrivate"), AdminEditor),
                 };
                 _descriptions[name] = (format, label);
                 _definitions.Add(new CapabilityDefinition(name, I18n.Source[format, label], roles) { PluginId = type.PluginId.Length > 0 ? type.PluginId : RegistrySet.CorePluginId });
@@ -141,7 +142,7 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
             var manage = Users.Capabilities.Terms(taxonomy.Name, Users.Capabilities.Manage);
             if (Find(manage) is null)
             {
-                var format = I18n.Mark("管理{0}的术语");
+                var format = I18n.Mark("CapabilityRegistry.ManageTerms");
                 _descriptions[manage] = (format, label);
                 _definitions.Add(new CapabilityDefinition(manage, I18n.Source[format, label], AdminEditor) { PluginId = pluginId });
             }
@@ -149,7 +150,7 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
             var assign = Users.Capabilities.Terms(taxonomy.Name, Users.Capabilities.Assign);
             if (Find(assign) is null)
             {
-                var format = I18n.Mark("给内容打{0}");
+                var format = I18n.Mark("CapabilityRegistry.AssignTermsToContent");
                 _descriptions[assign] = (format, label);
                 _definitions.Add(new CapabilityDefinition(assign, I18n.Source[format, label], AllWriters) { PluginId = pluginId });
             }
@@ -205,7 +206,7 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
 
         public CapabilityDefinition? Find(string name) => core.Find(name);
 
-        public string GetDescription(string name, ITranslator translator) => core.GetDescription(name, translator);
+        public string GetDescription(string name, IStringLocalizer translator) => core.GetDescription(name, translator);
 
         public bool Contains(string name) => core.Contains(name);
 

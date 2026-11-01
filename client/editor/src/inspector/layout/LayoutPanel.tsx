@@ -27,8 +27,16 @@ export function LayoutPanel(props: LayoutPanelProps) {
 }
 
 function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
-  const labels = { contentSize: __("内容宽度"), wideSize: __("宽幅"), justifyContent: __("对齐") };
-  const positionLabels = [__("左对齐项"), __("居中对齐项"), __("右对齐项")];
+  const labels = {
+    contentSize: __("LayoutPanel.ContentWidth"),
+    wideSize: __("LayoutPanel.WideWidth"),
+    justifyContent: __("Announce.Alignment"),
+  };
+  const positionLabels = [
+    __("LayoutPanel.JustifyItemsLeft"),
+    __("LayoutPanel.JustifyItemsCenter"),
+    __("LayoutPanel.JustifyItemsRight"),
+  ];
   const raw: unknown = node.attrs.layout;
   const layout: Record<string, unknown> =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -53,21 +61,23 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
   return (
     <section class="npe-layout" aria-labelledby={`${prefix}-layout-heading`}>
       <div class="npe-layout__heading">
-        <h2 id={`${prefix}-layout-heading`}>{__("布局")}</h2>
+        <h2 id={`${prefix}-layout-heading`}>{__("LayoutPanel.Layout")}</h2>
         <DropdownMenu
           icon="more-vertical"
-          label={__("布局 选项")}
+          label={__("LayoutPanel.LayoutOptions")}
           toggleProps={{ size: "small" }}
           groups={[
             {
-              label: __("布局"),
+              label: __("LayoutPanel.Layout"),
               items: [
                 {
                   id: "content",
-                  label: __("使用内容宽度"),
-                  ariaLabel: changed ? __("重置 使用内容宽度") : __("使用内容宽度"),
+                  label: __("LayoutPanel.UseContentWidth"),
+                  ariaLabel: changed
+                    ? __("LayoutPanel.ResetUseContentWidth")
+                    : __("LayoutPanel.UseContentWidth"),
                   checked: changed ? undefined : true,
-                  shortcut: changed ? __("重置") : undefined,
+                  shortcut: changed ? __("ColorRow.Reset") : undefined,
                   disabled: disabled || !changed,
                   closeOnSelect: false,
                   onSelect: () => toggle(false, true),
@@ -76,7 +86,7 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                   id: field,
                   label: labels[field],
                   ariaLabel: sprintf(
-                    visible(field) ? __("隐藏并重置 {0}") : __("显示 {0}"),
+                    visible(field) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
                     labels[field],
                   ),
                   checked: visible(field),
@@ -86,7 +96,7 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                     if (disabled) return;
                     const show = !visible(field);
                     setVisibility((current) => ({ ...current, [field]: show }));
-                    if (show) announce(sprintf(__("{0} 现已可见"), labels[field]));
+                    if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), labels[field]));
                     else patch({ [field]: null }, true);
                   },
                 })),
@@ -96,13 +106,13 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
               items: [
                 {
                   id: "reset",
-                  label: __("重置全部"),
+                  label: __("BindingsPanel.ResetAll"),
                   disabled: disabled || (!changed && !FIELDS.some(visible)),
                   closeOnSelect: false,
                   onSelect: () => {
                     toggle(false, true);
                     setVisibility({ contentSize: false, wideSize: false, justifyContent: false });
-                    announce(__("全部选项已重置"));
+                    announce(__("LayoutPanel.AllOptionsReset"));
                   },
                 },
               ],
@@ -111,14 +121,14 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
         />
       </div>
       <ToggleControl
-        label={__("内部区块使用内容宽度")}
+        label={__("LayoutPanel.InnerBlocksUseContentWidth")}
         checked={constrained}
         disabled={disabled}
         onChange={(checked) => toggle(checked)}
         help={
           constrained
-            ? __("嵌套区块使用内容宽度包含全幅和宽幅的选项。")
-            : __("嵌套区块将填充此容器的宽度。")
+            ? __("LayoutPanel.NestedBlocksUseContentWidthWithOptionsForFullAnd")
+            : __("LayoutPanel.NestedBlocksWillFillTheWidthOfThisContainer")
         }
       />
       {FIELDS.filter((field) => field !== "justifyContent" && visible(field)).map((field) => (
@@ -135,11 +145,13 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
         </div>
       ))}
       {(visible("contentSize") || visible("wideSize")) && (
-        <p class="npe-layout__width-help">{__("自定义所有被分配到中间或宽列的元素的宽度。")}</p>
+        <p class="npe-layout__width-help">
+          {__("LayoutPanel.CustomizeTheWidthForAllElementsThatAreAssignedTo")}
+        </p>
       )}
       {visible("justifyContent") && (
         <div class="npe-layout__field">
-          <span id={`${prefix}-justify-label`}>{__("对齐")}</span>
+          <span id={`${prefix}-justify-label`}>{__("Announce.Alignment")}</span>
           <div
             class="npe-layout__justify"
             role="radiogroup"

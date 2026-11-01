@@ -22,81 +22,141 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
   const SECTIONS: readonly Section[] = [
     {
       title: "",
-      shortcuts: [{ description: __("显示这些键盘快捷键。"), keys: ["Shift", "Alt", "H"] }],
+      shortcuts: [
+        {
+          description: __("KeyboardShortcuts.DisplayTheseKeyboardShortcuts"),
+          keys: ["Shift", "Alt", "H"],
+        },
+      ],
     },
     {
-      title: __("全局快捷键"),
+      title: __("KeyboardShortcuts.GlobalShortcuts"),
       shortcuts: [
-        { description: __("打开命令面板"), keys: ["Ctrl", "K"] },
-        { description: __("导航至最近的工具栏。"), keys: ["Alt", "F10"] },
-        { description: __("启用或禁用全屏模式。"), keys: ["Ctrl", "Shift", "Alt", "F"] },
+        { description: __("KeyboardShortcuts.OpenCommandPalette"), keys: ["Ctrl", "K"] },
+        { description: __("KeyboardShortcuts.NavigateToTheNearestToolbar"), keys: ["Alt", "F10"] },
         {
-          description: __("在可视化编辑器和代码编辑器间切换。"),
+          description: __("KeyboardShortcuts.EnableOrDisableFullscreenMode"),
+          keys: ["Ctrl", "Shift", "Alt", "F"],
+        },
+        {
+          description: __("KeyboardShortcuts.SwitchBetweenVisualEditorAndCodeEditor"),
           keys: ["Ctrl", "Shift", "Alt", "M"],
         },
-        { description: __("保存您的更改。"), keys: ["Ctrl", "S"] },
-        { description: __("撤销您的上一个更改。"), keys: ["Ctrl", "Z"] },
+        { description: __("KeyboardShortcuts.SaveYourChanges"), keys: ["Ctrl", "S"] },
+        { description: __("KeyboardShortcuts.UndoYourLastChanges"), keys: ["Ctrl", "Z"] },
         {
-          description: __("重做您撤销的操作。"),
+          description: __("KeyboardShortcuts.RedoYourLastUndo"),
           keys: ["Ctrl", "Shift", "Z"],
           alternative: ["Ctrl", "Y"],
         },
-        { description: __("显示或隐藏列表视图。"), keys: ["Shift", "Alt", "O"] },
-        { description: __("进入或退出专注模式"), keys: ["Ctrl", "Shift", "\\"] },
-        { description: __("显示或隐藏设置面板。"), keys: ["Ctrl", "Shift", ","] },
-      ],
-    },
-    {
-      title: __("选定快捷键"),
-      shortcuts: [
-        { description: __("在打字时全选文字，再按一次来选择所有的区块。"), keys: ["Ctrl", "A"] },
-        { description: __("清除选择。"), keys: ["escape"] },
-        { description: __("跨多个区块选择文本。"), keys: ["Shift", "Arrow"] },
-      ],
-    },
-    {
-      title: __("区块快捷键"),
-      shortcuts: [
-        { description: __("复制选定的区块。"), keys: ["Ctrl", "C"] },
-        { description: __("剪切选定的区块。"), keys: ["Ctrl", "X"] },
-        { description: __("粘贴选定的区块。"), keys: ["Ctrl", "V"] },
-        { description: __("将复制的样式粘贴到选定的区块。"), keys: ["Ctrl", "Alt", "V"] },
-        { description: __("复制选中的区块。"), keys: ["Ctrl", "Shift", "D"] },
-        { description: __("移除选中的区块。"), keys: ["Shift", "Alt", "Z"] },
-        { description: __("在选中的区块前插入一个新区块。"), keys: ["Ctrl", "Alt", "T"] },
-        { description: __("在选中的区块后插入一个新区块。"), keys: ["Ctrl", "Alt", "Y"] },
-        { description: __("删除所选。"), keys: ["del"], alternative: ["backspace"] },
-        { description: __("向上移动所选区块。"), keys: ["Ctrl", "Shift", "Alt", "T"] },
-        { description: __("向下移动所选区块。"), keys: ["Ctrl", "Shift", "Alt", "Y"] },
-        { description: __("重命名所选区块。"), keys: ["Ctrl", "Alt", "R"] },
-        { description: __("显示或隐藏所选区块。"), keys: ["Ctrl", "Shift", "H"] },
-        { description: __("在新增段落后修改区块类型。"), keys: ["/"] },
-      ],
-    },
-    {
-      title: __("文字内容格式化"),
-      shortcuts: [
-        { description: __("将选中的文字加粗。"), keys: ["Ctrl", "B"] },
-        { description: __("将选中的文字设为斜体。"), keys: ["Ctrl", "I"] },
-        { description: __("将选中的文字转换为链接。"), keys: ["Ctrl", "K"] },
-        { description: __("移除链接。"), keys: ["Ctrl", "Shift", "K"] },
-        { description: __("给选中的文字加下划线。"), keys: ["Ctrl", "U"] },
-        { description: __("为所选文本添加删除线。"), keys: ["Shift", "Alt", "D"] },
-        { description: __("将选定的文本设为内联代码。"), keys: ["Shift", "Alt", "X"] },
+        { description: __("KeyboardShortcuts.ShowOrHideListView"), keys: ["Shift", "Alt", "O"] },
         {
-          description: __("将当前标题转换为段落。"),
+          description: __("KeyboardShortcuts.EnterOrExitDistractionFreeMode"),
+          keys: ["Ctrl", "Shift", "\\"],
+        },
+        {
+          description: __("KeyboardShortcuts.ShowOrHideTheSettingsSidebar"),
+          keys: ["Ctrl", "Shift", ","],
+        },
+      ],
+    },
+    {
+      title: __("KeyboardShortcuts.SelectionShortcuts"),
+      shortcuts: [
+        {
+          description: __("KeyboardShortcuts.SelectAllTextWhenTypingPressAgainToSelectAll"),
+          keys: ["Ctrl", "A"],
+        },
+        { description: __("KeyboardShortcuts.ClearSelection"), keys: ["escape"] },
+        {
+          description: __("KeyboardShortcuts.SelectTextAcrossMultipleBlocks"),
+          keys: ["Shift", "Arrow"],
+        },
+      ],
+    },
+    {
+      title: __("KeyboardShortcuts.BlockShortcuts"),
+      shortcuts: [
+        { description: __("KeyboardShortcuts.CopyTheSelectedBlocks"), keys: ["Ctrl", "C"] },
+        { description: __("KeyboardShortcuts.CutTheSelectedBlocks"), keys: ["Ctrl", "X"] },
+        { description: __("KeyboardShortcuts.PasteTheSelectedBlocks"), keys: ["Ctrl", "V"] },
+        {
+          description: __("KeyboardShortcuts.PasteTheCopiedStyleToTheSelectedBlockS"),
+          keys: ["Ctrl", "Alt", "V"],
+        },
+        {
+          description: __("KeyboardShortcuts.DuplicateTheSelectedBlocks"),
+          keys: ["Ctrl", "Shift", "D"],
+        },
+        {
+          description: __("KeyboardShortcuts.RemoveTheSelectedBlocks"),
+          keys: ["Shift", "Alt", "Z"],
+        },
+        {
+          description: __("KeyboardShortcuts.InsertANewBlockBeforeTheSelectedBlocks"),
+          keys: ["Ctrl", "Alt", "T"],
+        },
+        {
+          description: __("KeyboardShortcuts.InsertANewBlockAfterTheSelectedBlocks"),
+          keys: ["Ctrl", "Alt", "Y"],
+        },
+        {
+          description: __("KeyboardShortcuts.DeleteSelection"),
+          keys: ["del"],
+          alternative: ["backspace"],
+        },
+        {
+          description: __("KeyboardShortcuts.MoveTheSelectedBlocksUp"),
+          keys: ["Ctrl", "Shift", "Alt", "T"],
+        },
+        {
+          description: __("KeyboardShortcuts.MoveTheSelectedBlocksDown"),
+          keys: ["Ctrl", "Shift", "Alt", "Y"],
+        },
+        { description: __("KeyboardShortcuts.RenameTheSelectedBlock"), keys: ["Ctrl", "Alt", "R"] },
+        {
+          description: __("KeyboardShortcuts.ShowOrHideTheSelectedBlocks"),
+          keys: ["Ctrl", "Shift", "H"],
+        },
+        {
+          description: __("KeyboardShortcuts.ChangeTheBlockTypeAfterAddingANewParagraph"),
+          keys: ["/"],
+        },
+      ],
+    },
+    {
+      title: __("KeyboardShortcuts.TextFormatting"),
+      shortcuts: [
+        { description: __("KeyboardShortcuts.MakeTheSelectedTextBold"), keys: ["Ctrl", "B"] },
+        { description: __("KeyboardShortcuts.MakeTheSelectedTextItalic"), keys: ["Ctrl", "I"] },
+        {
+          description: __("KeyboardShortcuts.ConvertTheSelectedTextIntoALink"),
+          keys: ["Ctrl", "K"],
+        },
+        { description: __("KeyboardShortcuts.RemoveALink"), keys: ["Ctrl", "Shift", "K"] },
+        { description: __("KeyboardShortcuts.UnderlineTheSelectedText"), keys: ["Ctrl", "U"] },
+        {
+          description: __("KeyboardShortcuts.StrikethroughTheSelectedText"),
+          keys: ["Shift", "Alt", "D"],
+        },
+        {
+          description: __("KeyboardShortcuts.ConvertTheSelectedTextToInlineCode"),
+          keys: ["Shift", "Alt", "X"],
+        },
+        {
+          description: __("KeyboardShortcuts.TransformTheCurrentHeadingToAParagraph"),
           keys: ["Shift", "Alt", "0"],
           alternative: ["Shift", "Alt", "7"],
         },
         {
-          description: __("将当前段落或标题转换为 1 至 6 级标题。"),
+          description: __("KeyboardShortcuts.ConvertTheCurrentParagraphOrHeadingToAHeadingOf"),
           keys: ["Shift", "Alt", "1-6"],
         },
       ],
     },
   ];
   return (
-    <Modal title={__("键盘快捷键")} onClose={onClose} class="npe-shortcuts">
+    <Modal title={__("CommandPalette.KeyboardShortcuts")} onClose={onClose} class="npe-shortcuts">
       {SECTIONS.map((section) => (
         <section class="npe-shortcuts__section" key={section.title}>
           {section.title && <h2 class="npe-shortcuts__title">{section.title}</h2>}

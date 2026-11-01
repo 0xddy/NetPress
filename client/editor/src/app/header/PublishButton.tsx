@@ -34,20 +34,20 @@ export function PublishButton() {
         shortcut="Ctrl+S"
         onClick={() => void update(app)}
       >
-        {busy ? __("正在保存…") : __("保存")}
+        {busy ? __("PublishButton.Saving") : __("Common.Save")}
       </Button>
     );
   }
   const busy = post.saving === "publish";
   const label = busy
     ? app.data.can.publish
-      ? __("正在发布…")
-      : __("正在提交…")
+      ? __("PublishButton.Publishing")
+      : __("PublishButton.Submitting")
     : !app.data.can.publish
-      ? __("提交审核")
+      ? __("PublishButton.SubmitForReview")
       : isFuture(current.publishedAt)
-        ? __("计划…")
-        : __("发布");
+        ? __("PublishButton.Schedule")
+        : __("Content.Publish");
   return (
     <Button
       class="npe-header__publish"

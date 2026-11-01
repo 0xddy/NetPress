@@ -40,13 +40,13 @@ export function Sidebar() {
   if (!mounted) return null;
   const tabs: readonly { readonly id: SidebarTab; readonly label: string }[] = [
     { id: "post", label: app.data.type.label },
-    { id: "block", label: _x("单个区块", "区块") },
+    { id: "block", label: _x("单个区块", "Sidebar.Block") },
   ];
   return (
     <div
       class={`npe-app__sidebar ${stage === "open" ? "is-open" : ""}`}
       role="region"
-      aria-label={__("编辑器设置")}
+      aria-label={__("Sidebar.EditorSettings")}
       tabIndex={-1}
     >
       <div class="npe-app__sidebar-inner">
@@ -55,13 +55,13 @@ export function Sidebar() {
             tabs={tabs}
             selected={ui.sidebarTab}
             onSelect={(id) => app.ui.set({ sidebarTab: id as SidebarTab })}
-            label={__("设置")}
+            label={__("CommandPalette.Settings")}
             idPrefix="npe-sidebar"
           />
           <Button
             size="compact"
             icon="close-small"
-            label={__("关闭设置")}
+            label={__("Sidebar.CloseSettings")}
             onClick={() => app.ui.set({ sidebarOpen: false })}
           />
         </div>

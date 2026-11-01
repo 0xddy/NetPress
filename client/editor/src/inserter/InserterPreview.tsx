@@ -69,7 +69,7 @@ export function InserterPreview({ item, codec, service, top, left }: InserterPre
       class="npe-ins-preview"
       style={{ top: `${top}px`, left: `${left}px` }}
       role="tooltip"
-      aria-label={sprintf(__("{0}的预览"), item.title)}
+      aria-label={sprintf(__("InserterPreview.PreviewOf"), item.title)}
     >
       <div class="npe-ins-preview__content">
         <div class="npe-ins-preview__area">
@@ -83,7 +83,7 @@ export function InserterPreview({ item, codec, service, top, left }: InserterPre
               class="npe-ins-preview__frame"
             />
           ) : (
-            <div class="npe-ins-preview__missing">{__("无可用预览。")}</div>
+            <div class="npe-ins-preview__missing">{__("InserterPreview.NoPreviewAvailable")}</div>
           )}
         </div>
         <div class="npe-ins-card">
@@ -92,7 +92,7 @@ export function InserterPreview({ item, codec, service, top, left }: InserterPre
               <WpIcon name={blockIcon(item.icon)} />
             </span>
             <h2 class="npe-ins-card__title">{item.title}</h2>
-            {item.plugin && <span class="npe-ins-card__badge">{__("插件")}</span>}
+            {item.plugin && <span class="npe-ins-card__badge">{__("PluginsPanel.Plugins")}</span>}
           </div>
           {item.description && <span class="npe-ins-card__description">{item.description}</span>}
         </div>

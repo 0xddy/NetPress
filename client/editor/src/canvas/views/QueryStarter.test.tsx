@@ -296,14 +296,19 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
 
   setTranslations({
     locale: "en-US",
-    messages: {
-      循环查询: "Query Loop",
-      开始空白: "Start blank",
-      标题和日期: "Title and date",
-      标题和摘要: "Title and excerpt",
-      "标题、日期和摘要": "Title, date and excerpt",
-      "图片、日期和标题": "Image, date and title",
-      "添加当查询返回无结果时所要显示的文本或区块。": "Add text or blocks for an empty query.",
+    domains: {
+      netpress: {
+        messages: {
+          "QueryStarter.QueryLoop": "Query Loop",
+          "QueryStarter.StartBlank": "Start blank",
+          "QueryStarter.TitleDate": "Title and date",
+          "QueryStarter.TitleExcerpt": "Title and excerpt",
+          "QueryStarter.TitleDateExcerpt": "Title, date and excerpt",
+          "QueryStarter.ImageDateTitle": "Image, date and title",
+          "QueryStarter.AddTextOrBlocksThatWillDisplayWhenAQuery":
+            "Add text or blocks for an empty query.",
+        },
+      },
     },
   });
   await act(() => render(<QueryStarter key="translated" onChoose={onChoose} />, root));

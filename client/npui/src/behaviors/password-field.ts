@@ -27,23 +27,57 @@ export type Strength = "empty" | "short" | "bad" | "good" | "strong";
 const LABELS: Record<Strength, string> = {
   empty: "",
   get short() {
-    return __("非常弱");
+    return __("Passwordfield.VeryWeak");
   },
   get bad() {
-    return __("弱");
+    return __("Passwordfield.Weak");
   },
   get good() {
-    return __("中等");
+    return __("Sizes.Medium");
   },
   get strong() {
-    return __("强");
+    return __("Passwordfield.Strong");
   },
 };
 
 const COMMON = [
-  "password", "passw0rd", "admin", "administrator", "qwerty", "qwertyuiop", "asdfgh", "zxcvbn", "letmein", "welcome", "iloveyou", "monkey",
-  "dragon", "master", "sunshine", "princess", "football", "baseball", "shadow", "superman", "trustno1", "login", "abc123", "wordpress",
-  "netpress", "secret", "test", "guest", "root", "user", "default", "changeme", "hello", "freedom", "whatever", "michael", "jennifer",
+  "password",
+  "passw0rd",
+  "admin",
+  "administrator",
+  "qwerty",
+  "qwertyuiop",
+  "asdfgh",
+  "zxcvbn",
+  "letmein",
+  "welcome",
+  "iloveyou",
+  "monkey",
+  "dragon",
+  "master",
+  "sunshine",
+  "princess",
+  "football",
+  "baseball",
+  "shadow",
+  "superman",
+  "trustno1",
+  "login",
+  "abc123",
+  "wordpress",
+  "netpress",
+  "secret",
+  "test",
+  "guest",
+  "root",
+  "user",
+  "default",
+  "changeme",
+  "hello",
+  "freedom",
+  "whatever",
+  "michael",
+  "jennifer",
 ];
 
 let installed = false;
@@ -60,7 +94,9 @@ export function init(): void {
     document.addEventListener("focusout", onFocusOut);
   }
 
-  for (const box of document.querySelectorAll<HTMLElement>("[data-np-pw]:not([data-np-pw-ready])")) {
+  for (const box of document.querySelectorAll<HTMLElement>(
+    "[data-np-pw]:not([data-np-pw-ready])",
+  )) {
     setup(box);
   }
 }
@@ -93,7 +129,10 @@ export function estimate(password: string, disallowed: readonly string[] = []): 
   }
 
   const lower = password.toLowerCase();
-  const words = [...COMMON, ...disallowed.map((w) => w.toLowerCase()).filter((w) => w.length >= 4)].sort((a, b) => b.length - a.length);
+  const words = [
+    ...COMMON,
+    ...disallowed.map((w) => w.toLowerCase()).filter((w) => w.length >= 4),
+  ].sort((a, b) => b.length - a.length);
   let bits = 0;
   let i = 0;
   while (i < password.length) {
@@ -107,7 +146,10 @@ export function estimate(password: string, disallowed: readonly string[] = []): 
 
     const run = runLength(lower, i);
     if (run >= 3) {
-      bits += Math.log2(classSize(password[i]!)) + Math.log2(run) + (password.slice(i, i + run) !== lower.slice(i, i + run) ? 1 : 0);
+      bits +=
+        Math.log2(classSize(password[i]!)) +
+        Math.log2(run) +
+        (password.slice(i, i + run) !== lower.slice(i, i + run) ? 1 : 0);
       i += run;
       continue;
     }
@@ -169,7 +211,9 @@ function related(field: HTMLInputElement, attribute: string): HTMLElement[] {
 }
 
 function submits(field: HTMLInputElement): HTMLButtonElement[] {
-  return field.form === null ? [] : [...field.form.querySelectorAll<HTMLButtonElement>("[data-np-pw-submit]")];
+  return field.form === null
+    ? []
+    : [...field.form.querySelectorAll<HTMLButtonElement>("[data-np-pw-submit]")];
 }
 
 function setup(box: HTMLElement): void {
@@ -220,7 +264,9 @@ function setOpen(box: HTMLElement, field: HTMLInputElement, open: boolean): void
     }
   }
 
-  box.querySelector("[data-np-pw-generate]")?.setAttribute("aria-expanded", open ? "true" : "false");
+  box
+    .querySelector("[data-np-pw-generate]")
+    ?.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 /** 填一个新生成的密码、明文显示。 */
@@ -239,10 +285,13 @@ function setVisible(box: HTMLElement, field: HTMLInputElement, visible: boolean)
     return;
   }
 
-  toggle.setAttribute("aria-label", visible ? __("隐藏密码") : __("显示密码"));
+  toggle.setAttribute(
+    "aria-label",
+    visible ? __("Passwordfield.HidePassword") : __("Passwordfield.ShowPassword"),
+  );
   const text = toggle.querySelector("[data-np-pw-toggle-text]");
   if (text !== null) {
-    text.textContent = visible ? __("隐藏") : __("显示");
+    text.textContent = visible ? __("ListView.Hide") : __("QueryPanel.Show");
   }
 
   for (const icon of toggle.querySelectorAll<HTMLElement>("[data-np-pw-icon]")) {
@@ -254,7 +303,9 @@ function setVisible(box: HTMLElement, field: HTMLInputElement, visible: boolean)
 /** 本页填过的用户名、邮箱、显示名称、别名（WordPress userInputDisallowedList：取现值与原值，按非单词字符拆开，至少 4 个字符）。 */
 function disallowed(field: HTMLInputElement): string[] {
   const controls = [
-    ...(field.form?.querySelectorAll<HTMLInputElement>("input[name='userName'], input[name='email'], input[name='displayName'], input[name='slug']") ?? []),
+    ...(field.form?.querySelectorAll<HTMLInputElement>(
+      "input[name='userName'], input[name='email'], input[name='displayName'], input[name='slug']",
+    ) ?? []),
     ...document.querySelectorAll<HTMLInputElement>("#np-account-login, #np-user-name"),
   ];
   const words: string[] = [];
@@ -280,7 +331,9 @@ function update(box: HTMLElement, field: HTMLInputElement): void {
   field.classList.remove("is-short", "is-bad", "is-good", "is-strong", "is-empty");
   field.classList.add(`is-${strength}`);
   const weakRows = related(field, "data-np-pw-weak");
-  const weak = weakRows.flatMap((row) => [...row.querySelectorAll<HTMLInputElement>("input[type='checkbox']")]);
+  const weak = weakRows.flatMap((row) => [
+    ...row.querySelectorAll<HTMLInputElement>("input[type='checkbox']"),
+  ]);
   const confirmed = weak.some((box) => box.checked);
   const open = !field.disabled;
   for (const row of weakRows) {
@@ -428,7 +481,7 @@ function capsWarning(field: HTMLInputElement): HTMLElement {
     warning.setAttribute("role", "status");
     warning.append(
       make("span", "np-pw__caps-icon", "⇪"),
-      make("span", "np-pw__caps-text", __("大写锁定已打开。")),
+      make("span", "np-pw__caps-text", __("Passwordfield.CapsLockIsOn")),
     );
     warning.firstElementChild?.setAttribute("aria-hidden", "true");
     holder.append(warning);
@@ -439,11 +492,21 @@ function capsWarning(field: HTMLInputElement): HTMLElement {
 
 function onKeyDown(event: KeyboardEvent): void {
   const field = event.target;
-  if (!(field instanceof HTMLInputElement) || !field.closest("[data-np-pw], [data-np-pw-caps]") || !capsSupported()) {
+  if (
+    !(field instanceof HTMLInputElement) ||
+    !field.closest("[data-np-pw], [data-np-pw-caps]") ||
+    !capsSupported()
+  ) {
     return;
   }
 
-  if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || typeof event.getModifierState !== "function") {
+  if (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.key.length !== 1 ||
+    typeof event.getModifierState !== "function"
+  ) {
     return;
   }
 
@@ -455,7 +518,7 @@ function onKeyDown(event: KeyboardEvent): void {
     const text = warning.querySelector(".np-pw__caps-text");
     if (text !== null) {
       text.textContent = "";
-      text.textContent = __("大写锁定已打开。");
+      text.textContent = __("Passwordfield.CapsLockIsOn");
     }
   } else if (!on) {
     warning.hidden = true;
@@ -464,7 +527,11 @@ function onKeyDown(event: KeyboardEvent): void {
 
 function onFocusOut(event: FocusEvent): void {
   const field = event.target;
-  if (field instanceof HTMLInputElement && field.closest("[data-np-pw], [data-np-pw-caps]") && document.hasFocus()) {
+  if (
+    field instanceof HTMLInputElement &&
+    field.closest("[data-np-pw], [data-np-pw-caps]") &&
+    document.hasFocus()
+  ) {
     const warning = field.parentElement?.querySelector<HTMLElement>(".np-pw__caps");
     if (warning !== null && warning !== undefined) {
       warning.hidden = true;

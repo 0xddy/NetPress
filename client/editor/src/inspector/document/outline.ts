@@ -76,15 +76,17 @@ export function documentStats(doc: Node, _codec: Codec): DocumentStats {
 /** 大纲上的提示（没有标题、第一个不是 H2、级别跳跃）；没问题给空数组。 */
 export function outlineProblems(items: readonly OutlineItem[]): string[] {
   const first = items[0];
-  if (!first) return [__("还没有标题，加标题方便跳读")];
+  if (!first) return [__("Outline.NoHeadingsYetAddHeadingsToMakeNavigationEasier")];
   const problems: string[] = [];
   // H1 是文章标题，正文从 H2 起
-  if (first.level !== 2) problems.push(__("第一个标题宜用 H2，H1 是文章标题"));
+  if (first.level !== 2) problems.push(__("Outline.UseH2ForTheFirstHeadingH1IsReservedFor"));
   for (let i = 1; i < items.length; i++) {
     const previous = items[i - 1]!;
     const current = items[i]!;
     if (current.level > previous.level + 1) {
-      problems.push(sprintf(__("级别跳了：H{0} 后面是 H{1}"), previous.level, current.level));
+      problems.push(
+        sprintf(__("Outline.HeadingLevelSkippedHIsFollowedByH"), previous.level, current.level),
+      );
       break;
     }
   }

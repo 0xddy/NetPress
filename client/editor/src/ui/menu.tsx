@@ -38,7 +38,7 @@ export function menuLabel(label: string): MenuItem {
  * 否则读屏念的名字和屏幕上的字对不上（axe 的 label-content-name-mismatch）。
  */
 export function valueLabel(name: string, value: string | null | undefined): string {
-  return value && value !== name ? sprintf(__("{0}：{1}"), name, value) : name;
+  return value && value !== name ? sprintf(__("Announce.Label"), name, value) : name;
 }
 
 export interface DropMenuProps {

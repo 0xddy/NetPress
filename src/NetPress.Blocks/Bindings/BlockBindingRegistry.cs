@@ -110,9 +110,9 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
         ArgumentNullException.ThrowIfNull(registries);
         var registry = new BlockBindingRegistry();
         registries.Add(typeof(IBlockBindingRegistry), registry, RegistrySet.CorePluginId);
-        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Field, Label = I18n.Mark("文章元数据"), UsesContext = ContentContext, GetValue = FieldAsync, GetFields = FieldsAsync });
-        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Content, Label = I18n.Mark("文章数据"), UsesContext = ContentContext, GetValue = ContentAsync, GetFields = ContentFieldsAsync });
-        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Site, Label = I18n.Mark("站点"), GetValue = static binding => ValueTask.FromResult(Site(binding)), GetFields = SiteFieldsAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Field, Label = I18n.Mark("BlockBindingRegistry.PostMeta"), UsesContext = ContentContext, GetValue = FieldAsync, GetFields = FieldsAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Content, Label = I18n.Mark("BlockBindingRegistry.PostData"), UsesContext = ContentContext, GetValue = ContentAsync, GetFields = ContentFieldsAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Site, Label = I18n.Mark("AccountPage.Site"), GetValue = static binding => ValueTask.FromResult(Site(binding)), GetFields = SiteFieldsAsync });
     }
 
     private static async ValueTask<IReadOnlyList<BlockBindingField>> FieldsAsync(BlockBindingFieldsContext input)
@@ -156,20 +156,20 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
 
         return
         [
-            await FieldOptionAsync(input, BlockBindingSources.Content, "title", I18n.Mark("标题"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
-            await FieldOptionAsync(input, BlockBindingSources.Content, "excerpt", I18n.Mark("摘要"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
-            await FieldOptionAsync(input, BlockBindingSources.Content, "url", I18n.Mark("链接"), BlockAttributeType.Url, ContentAsync).ConfigureAwait(false),
-            await FieldOptionAsync(input, BlockBindingSources.Content, "date", I18n.Mark("日期"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
-            await FieldOptionAsync(input, BlockBindingSources.Content, "modified", I18n.Mark("修改日期"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "title", I18n.Mark("Decorations.Title"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "excerpt", I18n.Mark("PostSummary.Excerpt"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "url", I18n.Mark("Common.Link"), BlockAttributeType.Url, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "date", I18n.Mark("DateTimePicker.Date"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "modified", I18n.Mark("BlockBindingRegistry.ModifiedDate"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
             await FieldOptionAsync(input, BlockBindingSources.Content, "id", "ID", BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
         ];
     }
 
     private static async ValueTask<IReadOnlyList<BlockBindingField>> SiteFieldsAsync(BlockBindingFieldsContext input) =>
     [
-        await FieldOptionAsync(input, BlockBindingSources.Site, "title", I18n.Mark("标题"), BlockAttributeType.Text, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
-        await FieldOptionAsync(input, BlockBindingSources.Site, "tagline", I18n.Mark("副标题"), BlockAttributeType.Text, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
-        await FieldOptionAsync(input, BlockBindingSources.Site, "url", I18n.Mark("链接"), BlockAttributeType.Url, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
+        await FieldOptionAsync(input, BlockBindingSources.Site, "title", I18n.Mark("Decorations.Title"), BlockAttributeType.Text, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
+        await FieldOptionAsync(input, BlockBindingSources.Site, "tagline", I18n.Mark("SetupPage.Tagline"), BlockAttributeType.Text, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
+        await FieldOptionAsync(input, BlockBindingSources.Site, "url", I18n.Mark("Common.Link"), BlockAttributeType.Url, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
     ];
 
     private static async ValueTask<BlockBindingField> FieldOptionAsync(BlockBindingFieldsContext input, string source, string key, string label, BlockAttributeType type, Func<BlockBindingContext, ValueTask<BlockBindingValue?>> getValue)

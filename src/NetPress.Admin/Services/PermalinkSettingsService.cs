@@ -1,8 +1,8 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Data;
-using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 
@@ -32,7 +32,7 @@ public sealed record PermalinkChoice(string Value, string Label, string Sample, 
 /// <param name="site">站点信息（样例地址的前缀）。</param>
 /// <param name="time">时间源（样例里的日期）。</param>
 /// <param name="translator">翻译器。</param>
-public sealed class PermalinkSettingsService(ISettingStore store, PermalinkSettingsProvider provider, IContentTypeRegistry types, ISiteInfo site, TimeProvider time, ITranslator translator)
+public sealed class PermalinkSettingsService(ISettingStore store, PermalinkSettingsProvider provider, IContentTypeRegistry types, ISiteInfo site, TimeProvider time, IStringLocalizer translator)
 {
     /// <summary>自定义结构单选的值。</summary>
     public const string Custom = "custom";
@@ -106,11 +106,11 @@ public sealed class PermalinkSettingsService(ISettingStore store, PermalinkSetti
         var structure = PermalinkSettings.NormalizeStructure(input.Selection == Custom ? input.Structure : input.Selection);
         if (structure.Length > 0 && !PermalinkSettings.Tags.Any(tag => structure.Contains(tag, StringComparison.Ordinal)))
         {
-            errors["permalink_structure"] = translator["使用自定义固定链接时需要一个结构标签。"];
+            errors["permalink_structure"] = translator["PermalinkSettings.AStructureTagIsRequiredWhenUsingACustomPermalink"].Value;
         }
         else if (structure.Length > 0 && !structure.Contains("%postname%", StringComparison.Ordinal) && !structure.Contains("%post_id%", StringComparison.Ordinal))
         {
-            errors["permalink_structure"] = translator["结构里要有 %postname% 或 %post_id%。"];
+            errors["permalink_structure"] = translator["PermalinkSettings.TheStructureMustContainPostnameOrPostId"].Value;
         }
 
         if (errors.Count > 0)

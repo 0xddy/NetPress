@@ -16,49 +16,49 @@ export const FORMATS: ReadonlyArray<{ value: string; label: string }> = [
   {
     value: "p",
     get label() {
-      return __("段落");
+      return __("Commands.Paragraph");
     },
   },
   {
     value: "h1",
     get label() {
-      return __("一级标题");
+      return __("Editor.HeadingLevel1");
     },
   },
   {
     value: "h2",
     get label() {
-      return __("二级标题");
+      return __("Editor.HeadingLevel2");
     },
   },
   {
     value: "h3",
     get label() {
-      return __("三级标题");
+      return __("Editor.HeadingLevel3");
     },
   },
   {
     value: "h4",
     get label() {
-      return __("四级标题");
+      return __("Editor.HeadingLevel4");
     },
   },
   {
     value: "h5",
     get label() {
-      return __("五级标题");
+      return __("Editor.HeadingLevel5");
     },
   },
   {
     value: "h6",
     get label() {
-      return __("六级标题");
+      return __("Editor.HeadingLevel6");
     },
   },
   {
     value: "pre",
     get label() {
-      return __("预格式化");
+      return __("Commands.Preformatted");
     },
   },
 ];
@@ -96,7 +96,10 @@ export function setTextColor(color: string | null): Command {
   return (state, dispatch) => {
     const type = marks["textColor"]!;
     const { empty, $from } = state.selection;
-    if ((color !== null && !/^[a-z0-9-]+$/.test(color)) || (empty && !$from.parent.type.allowsMarkType(type))) {
+    if (
+      (color !== null && !/^[a-z0-9-]+$/.test(color)) ||
+      (empty && !$from.parent.type.allowsMarkType(type))
+    ) {
       return false;
     }
     if (dispatch) {
@@ -132,8 +135,9 @@ function updateColor(state: EditorState, tr: Transaction, color: string | null):
 function recolor(type: MarkType, current: Mark | undefined, color: string | null): Mark | null {
   const attributes = { ...(current?.attrs["attributes"] as Record<string, string> | null) };
   const old = current?.attrs["color"];
-  const classes = (attributes["class"] ?? "").split(/\s+/).filter((name) =>
-    name && name !== "has-text-color" && name !== `has-${old}-color`);
+  const classes = (attributes["class"] ?? "")
+    .split(/\s+/)
+    .filter((name) => name && name !== "has-text-color" && name !== `has-${old}-color`);
   if (color !== null) classes.push(`has-${color}-color`);
   if (classes.length) attributes["class"] = classes.join(" ");
   else delete attributes["class"];
@@ -261,7 +265,9 @@ function linkFields(state: EditorState) {
   const selected = selectedLink(state);
   const selection = state.selection;
   const range = selection.empty && selected ? selected : selection;
-  const mark = selected ? marks["link"]!.isInSet(state.doc.resolve(selected.from).nodeAfter?.marks ?? []) : undefined;
+  const mark = selected
+    ? marks["link"]!.isInSet(state.doc.resolve(selected.from).nodeAfter?.marks ?? [])
+    : undefined;
   return {
     from: range.from,
     to: range.to,
@@ -271,9 +277,17 @@ function linkFields(state: EditorState) {
 }
 
 /** 打开经典链接框时读取地址、可见文字与新窗口状态。 */
-export function classicLinkValue(state: EditorState): { href: string; text: string; newTab: boolean } {
+export function classicLinkValue(state: EditorState): {
+  href: string;
+  text: string;
+  newTab: boolean;
+} {
   const { mark, text } = linkFields(state);
-  return { href: String(mark?.attrs["href"] ?? ""), text, newTab: mark?.attrs["target"] === "_blank" };
+  return {
+    href: String(mark?.attrs["href"] ?? ""),
+    text,
+    newTab: mark?.attrs["target"] === "_blank",
+  };
 }
 
 /** 修改链接时只动选区；光标在已有链接内时，编辑整个连续的链接。 */
@@ -291,14 +305,23 @@ export function applyClassicLink(href: string, newTab: boolean, text?: string): 
     if (!address) {
       tr.removeMark(from, to, type);
     } else {
-      const link = type.create({ href: address, target: newTab ? "_blank" : null, title: mark?.attrs["title"] ?? null });
+      const link = type.create({
+        href: address,
+        target: newTab ? "_blank" : null,
+        title: mark?.attrs["title"] ?? null,
+      });
       // 多段选区或包含图片等原子节点时，链接只包住现有内容，不拿输入框的纯文本替换。
       const singleBlock = $from.sameParent(state.doc.resolve(to));
-      const onlyText = singleBlock && $from.parent.content.cut($from.parentOffset, $from.parentOffset + to - from)
-        .content.every((node) => node.isText);
-      const replace = from === to || (onlyText && text !== undefined && text !== "" && text !== original);
+      const onlyText =
+        singleBlock &&
+        $from.parent.content
+          .cut($from.parentOffset, $from.parentOffset + to - from)
+          .content.every((node) => node.isText);
+      const replace =
+        from === to || (onlyText && text !== undefined && text !== "" && text !== original);
       if (replace) {
-        const originalMarks = from === to ? state.storedMarks ?? $from.marks() : $from.nodeAfter?.marks ?? [];
+        const originalMarks =
+          from === to ? (state.storedMarks ?? $from.marks()) : ($from.nodeAfter?.marks ?? []);
         tr.replaceWith(from, to, schema.text(text || address, link.addToSet(originalMarks)));
       } else {
         tr.addMark(from, to, link);

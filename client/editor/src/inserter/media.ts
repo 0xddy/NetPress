@@ -27,10 +27,10 @@ export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
   {
     key: "attached",
     get label() {
-      return __("附加的图片");
+      return __("Media.AttachedImages");
     },
     get searchLabel() {
-      return __("搜索附件");
+      return __("Media.SearchAttachments");
     },
     mime: "image/",
     block: "core/image",
@@ -39,10 +39,10 @@ export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
   {
     key: "image",
     get label() {
-      return __("图片");
+      return __("Image.Image");
     },
     get searchLabel() {
-      return __("搜索图片");
+      return __("Media.SearchImages");
     },
     mime: "image/",
     block: "core/image",
@@ -50,10 +50,10 @@ export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
   {
     key: "video",
     get label() {
-      return __("视频");
+      return __("Video.Video");
     },
     get searchLabel() {
-      return __("搜索视频");
+      return __("Media.SearchVideos");
     },
     mime: "video/",
     block: "core/video",
@@ -61,10 +61,10 @@ export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
   {
     key: "audio",
     get label() {
-      return __("音频");
+      return __("Media.Audio");
     },
     get searchLabel() {
-      return __("搜索音频");
+      return __("Media.SearchAudio");
     },
     mime: "audio/",
     block: "core/audio",

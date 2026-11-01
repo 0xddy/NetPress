@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -44,7 +44,7 @@ public static class UserActionEndpoints
         IRoleDirectory roles,
         ICapabilityChecker checker,
         ICurrentUser current,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -61,7 +61,7 @@ public static class UserActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -76,7 +76,7 @@ public static class UserActionEndpoints
 
         if (form["action"].ToString() is not "delete")
         {
-            AdminFlash.Error(http.Response, translator["不认识的操作。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -86,7 +86,7 @@ public static class UserActionEndpoints
             // 批量「删除」：先去确认页（选内容归属给谁）
             if (ids.Count == 0)
             {
-                AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+                AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
                 http.Response.Redirect(returnUrl);
                 return;
             }
@@ -114,24 +114,24 @@ public static class UserActionEndpoints
     }
 
     /// <summary>「将角色变更为…」：照 users.php 的 promote——没选角色或没勾人由页面脚本先拦；自己的角色不改（WordPress 是不许改成管不了用户的角色）。</summary>
-    private static async Task PromoteAsync(HttpContext http, IFormCollection form, List<long> ids, IUserDirectory users, IRoleDirectory roles, ICapabilityChecker checker, ICurrentUser current, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task PromoteAsync(HttpContext http, IFormCollection form, List<long> ids, IUserDirectory users, IRoleDirectory roles, ICapabilityChecker checker, ICurrentUser current, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
         {
-            AdminFlash.Error(http.Response, translator["没有权限改角色。"]);
+            AdminFlash.Error(http.Response, translator["UserAction.YouDoNotHavePermissionToChangeRoles"].Value);
             return;
         }
 
         var role = form["newRole"].ToString();
         if (role.Length == 0 || (role != NoRole && await roles.FindAsync(role, cancellationToken) is null))
         {
-            AdminFlash.Error(http.Response, translator["抱歉，您不能将此角色给予用户。"]);
+            AdminFlash.Error(http.Response, translator["UserAction.SorryYouAreNotAllowedToGiveUsersThisRole"].Value);
             return;
         }
 
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["请为此操作选择至少一个项目。"]);
+            AdminFlash.Error(http.Response, translator["Lists.PleaseSelectAtLeastOneItemForThisAction"].Value);
             return;
         }
 
@@ -161,15 +161,15 @@ public static class UserActionEndpoints
 
         if (self)
         {
-            AdminFlash.Error(http.Response, changed > 0 ? translator["不能改自己的角色；其他用户的角色已更改。"] : translator["不能改自己的角色。"]);
+            AdminFlash.Error(http.Response, changed > 0 ? translator["UserAction.YouCannotChangeYourOwnRoleTheRolesOfThe"].Value : translator["UserEdit.YouCannotChangeYourOwnRole"].Value);
         }
         else if (changed > 0)
         {
-            AdminFlash.Success(http.Response, translator["角色已改变。"]);
+            AdminFlash.Success(http.Response, translator["UserAction.RolesChanged"].Value);
         }
         else
         {
-            AdminFlash.Error(http.Response, translator["没有改成这些角色。"]);
+            AdminFlash.Error(http.Response, translator["UserAction.TheseRolesWereNotApplied"].Value);
         }
     }
 
@@ -180,18 +180,18 @@ public static class UserActionEndpoints
         IUserDirectory users,
         ICapabilityChecker checker,
         ICurrentUser current,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (!await checker.HasAsync(http.User, Capabilities.UsersDelete, cancellationToken))
         {
-            AdminFlash.Error(http.Response, translator["没有权限删除用户。"]);
+            AdminFlash.Error(http.Response, translator["UserAction.YouDoNotHavePermissionToDeleteUsers"].Value);
             return;
         }
 
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
@@ -199,13 +199,13 @@ public static class UserActionEndpoints
         var targets = ids.Where(id => id != current.Id).ToList();
         if (targets.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["不能删除自己。"]);
+            AdminFlash.Error(http.Response, translator["UserAction.YouCannotDeleteYourself"].Value);
             return;
         }
 
         if (!TryId(form["reassignTo"].ToString(), out var reassignTo) || targets.Contains(reassignTo))
         {
-            AdminFlash.Error(http.Response, translator["先选接收内容的用户。"]);
+            AdminFlash.Error(http.Response, translator["UserAction.FirstChooseTheUserWhoWillReceiveTheContent"].Value);
             return;
         }
 
@@ -233,7 +233,7 @@ public static class UserActionEndpoints
             }
             catch (UserNotFoundException)
             {
-                AdminFlash.Error(http.Response, translator["接收内容的用户已不存在。"]);
+                AdminFlash.Error(http.Response, translator["UserAction.TheUserWhoWasToReceiveTheContentNoLonger"].Value);
                 return;
             }
             catch (UserException)
@@ -244,15 +244,15 @@ public static class UserActionEndpoints
 
         if (deleted.Count == 0)
         {
-            AdminFlash.Error(http.Response, failed == 1 ? translator["这个用户已不存在。"] : translator["没有删除这些用户。"]);
+            AdminFlash.Error(http.Response, failed == 1 ? translator["AccountAction.ThisUserNoLongerExists"].Value : translator["UserAction.TheseUsersWereNotDeleted"].Value);
         }
         else if (deleted.Count == 1 && failed == 0)
         {
-            AdminFlash.Success(http.Response, translator["已删除用户「{0}」。", deleted[0]]);
+            AdminFlash.Success(http.Response, translator["UserAction.DeletedTheUser", deleted[0]].Value);
         }
         else
         {
-            AdminFlash.Success(http.Response, translator["已删除 {0} 个用户。", deleted.Count.ToString(CultureInfo.InvariantCulture)]);
+            AdminFlash.Success(http.Response, translator["UserAction.DeletedUsers", deleted.Count.ToString(CultureInfo.InvariantCulture)].Value);
         }
     }
 

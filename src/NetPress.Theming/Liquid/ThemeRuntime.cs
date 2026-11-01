@@ -7,6 +7,8 @@ using Fluid;
 using Fluid.Ast;
 using Fluid.Values;
 using Fluid.ViewEngine;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using NetPress.Data;
@@ -34,18 +36,20 @@ public sealed partial class ThemeRuntime : IDisposable
     ];
 
     private readonly ILogger _logger;
+    private readonly IHttpContextAccessor? _http;
     private readonly List<IDisposable> _disposables = [];
     private readonly IReadOnlyList<IFileProvider> _layers;
     private ThemeStyleSet _styles;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
-    private readonly NetPress.Localization.ITranslator? _translator;
+    private readonly Microsoft.Extensions.Localization.IStringLocalizer? _translator;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _translationTables = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Blocks.BlockPattern>? _inserterPatterns;
 
-    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null, NetPress.Localization.ITranslator? translator = null)
+    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null, Microsoft.Extensions.Localization.IStringLocalizer? translator = null, IHttpContextAccessor? http = null)
     {
         _logger = logger;
+        _http = http;
         _translator = translator;
         _patternDirectories = patternDirectories ?? [];
         Chain = chain;
@@ -400,13 +404,14 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <returns>译文或原文。</returns>
     public string Translate(string key)
     {
-        var table = _translator is null ? Translations : TranslationsFor(ResolveCulture(_translator.Locale));
+        var culture = _http?.HttpContext?.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture;
+        var table = culture is null ? Translations : TranslationsFor(culture);
         if (table.TryGetValue(key, out var translated))
         {
             return translated;
         }
 
-        return _translator?.Translate(key) ?? key;
+        return _translator?[key].Value ?? NetPress.Localization.I18n.Source[key].Value;
     }
 
     /// <summary>

@@ -142,7 +142,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
         ref={button}
         type="button"
         class={`npe-appender__btn ${open ? "is-pressed" : ""}`}
-        aria-label={__("添加区块")}
+        aria-label={__("ListView.AddBlock")}
         aria-haspopup="dialog"
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
@@ -194,7 +194,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
           view.focus();
         }}
       >
-        {__("输入 / 来选择一个区块")}
+        {__("Decorations.TypeToChooseABlock")}
       </button>
       {toggle}
     </div>

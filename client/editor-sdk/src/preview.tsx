@@ -118,7 +118,8 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           }),
           ...(signal ? { signal } : {}),
         });
-        if (!response.ok) throw new Error(sprintf(__("预览出错（HTTP {0}）"), response.status));
+        if (!response.ok)
+          throw new Error(sprintf(__("Preview.PreviewFailedHTTP"), response.status));
         const body = (await response.json()) as {
           html?: string;
           cacheTags?: string[];
@@ -195,7 +196,7 @@ export function useServerPreview(
           setState((s) => ({
             ...s,
             loading: false,
-            error: error instanceof Error ? error.message : __("预览出错"),
+            error: error instanceof Error ? error.message : __("Preview.PreviewFailed"),
           }));
         },
       );
@@ -228,7 +229,7 @@ export interface ServerPreviewProps {
 /** 预览框：加载中 / 出错 / 空 / 正常四态。HTML 是服务端清洗并渲染过的。 */
 export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
   const { state } = props;
-  const title = props.title ?? __("这块");
+  const title = props.title ?? __("Preview.ThisBlock");
   if (state.error !== null) {
     return (
       <div class="npe-preview npe-preview--error" role="alert">
@@ -242,7 +243,7 @@ export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
           onMouseDown={(event) => event.preventDefault()}
           onClick={state.refresh}
         >
-          {__("重试")}
+          {__("Preview.Retry")}
         </button>
       </div>
     );
@@ -250,14 +251,15 @@ export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
   if (state.html === null) {
     return (
       <div class="npe-preview npe-preview--loading" role="status">
-        {__("正在渲染预览…")}
+        {__("Preview.RenderingPreview")}
       </div>
     );
   }
   if (state.html.trim() === "") {
     return (
       <div class="npe-preview npe-preview--empty">
-        {props.emptyText ?? sprintf(__("{0}还没有内容：在右侧检查器里设置。"), title)}
+        {props.emptyText ??
+          sprintf(__("Preview.HasNoContentYetConfigureItInTheSettingsSidebar"), title)}
       </div>
     );
   }

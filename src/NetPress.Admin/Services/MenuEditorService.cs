@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Themes;
@@ -218,7 +219,7 @@ public sealed class MenuEditorService(
     ITaxonomyRegistry taxonomies,
     IThemeCatalog themes,
     AdminContext admin,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>WordPress 的 <c>globalMaxDepth</c>：最深 11 层。</summary>
     public const int MaxDepth = 11;
@@ -279,10 +280,10 @@ public sealed class MenuEditorService(
             Errors = query.Text("error") is { } packed ? [.. packed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [],
             Creating = creating,
             AddPanel = query.Text("add"),
-            Types = [.. adminTypes.Select(static t => new NpOption(t.Name, t.Label))],
+            Types = [.. adminTypes.Select(t => new NpOption(t.Name, admin.Localize(t.PluginId, t.Label)))],
             Type = type,
             Contents = type is null || locationsTab ? [] : await ContentsAsync(type, query.Text("qc"), cancellationToken),
-            Taxonomies = [.. taxonomies.All.Select(static t => new NpOption(t.Name, string.IsNullOrEmpty(t.Label) ? t.Name : t.Label))],
+            Taxonomies = [.. taxonomies.All.Select(t => new NpOption(t.Name, string.IsNullOrEmpty(t.Label) ? t.Name : admin.Localize(t.PluginId, t.Label)))],
             Taxonomy = taxonomy,
             Terms = taxonomy is null || locationsTab ? [] : await TermsAsync(taxonomy, query.Text("qt"), cancellationToken),
             SelfUrl = query.ToString(),
@@ -370,14 +371,14 @@ public sealed class MenuEditorService(
     /// <param name="key">要挪的项。</param>
     /// <param name="move">挪法。</param>
     /// <returns>挪不动的原因；挪好了为 <see langword="null"/>。</returns>
-    public static string? Move(ITranslator translator, List<MenuFlatItem> flat, string key, MenuItemMove move)
+    public static string? Move(IStringLocalizer translator, List<MenuFlatItem> flat, string key, MenuItemMove move)
     {
         ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(flat);
         var index = flat.FindIndex(i => i.Key == key);
         if (index < 0)
         {
-            return translator["这一项已经不在了。"];
+            return translator["MenuAction.ThisItemNoLongerExists"].Value;
         }
 
         var depth = flat[index].Depth;
@@ -387,7 +388,7 @@ public sealed class MenuEditorService(
             case MenuItemMove.Up:
                 if (index == 0)
                 {
-                    return translator["已经在最上面了。"];
+                    return translator["MenuEditor.AlreadyAtTheTop"].Value;
                 }
 
                 var prevDepth = flat[index - 1].Depth;
@@ -406,7 +407,7 @@ public sealed class MenuEditorService(
                 var after = index + count;
                 if (after >= flat.Count)
                 {
-                    return translator["已经在最下面了。"];
+                    return translator["MenuEditor.AlreadyAtTheBottom"].Value;
                 }
 
                 var next = flat[after];
@@ -422,7 +423,7 @@ public sealed class MenuEditorService(
             case MenuItemMove.Top:
                 if (index == 0)
                 {
-                    return translator["已经在最上面了。"];
+                    return translator["MenuEditor.AlreadyAtTheTop"].Value;
                 }
 
                 Relocate(flat, index, count, 0);
@@ -430,7 +431,7 @@ public sealed class MenuEditorService(
             case MenuItemMove.Left:
                 if (depth == 0)
                 {
-                    return translator["已经是顶层了。"];
+                    return translator["MenuEditor.AlreadyAtTheTopLevel"].Value;
                 }
 
                 Shift(flat, index, count, -1);
@@ -438,12 +439,12 @@ public sealed class MenuEditorService(
             default:
                 if (index == 0 || ParentIndex(flat, index) == index - 1 || flat[index - 1].Depth < depth)
                 {
-                    return translator["上面没有可以放进去的项。"];
+                    return translator["MenuEditor.ThereIsNoItemAboveToMoveItUnder"].Value;
                 }
 
                 if (depth + 1 > MaxDepth)
                 {
-                    return translator["菜单最深 11 层。"];
+                    return translator["MenuEditor.MenusCanBeAtMostLevelsDeep"].Value;
                 }
 
                 Shift(flat, index, count, 1);
@@ -573,14 +574,14 @@ public sealed class MenuEditorService(
     /// <param name="menu">菜单。</param>
     /// <param name="added">要加的项。</param>
     /// <returns>改好的树。</returns>
-    public static MenuTreeEdit Append(ITranslator translator, Menu menu, IReadOnlyList<MenuItemDraft> added)
+    public static MenuTreeEdit Append(IStringLocalizer translator, Menu menu, IReadOnlyList<MenuItemDraft> added)
     {
         ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(menu);
         ArgumentNullException.ThrowIfNull(added);
         if (added.Count == 0)
         {
-            return new MenuTreeEdit(null, translator["没有选中任何项。"]);
+            return new MenuTreeEdit(null, translator["AccountAction.NoItemsSelected"].Value);
         }
 
         var items = menu.ToDraft().Items.ToList();
@@ -641,8 +642,8 @@ public sealed class MenuEditorService(
         }
 
         var declared = DeclaredLocations();
-        var names = menu.Locations.Select(l => declared.TryGetValue(l, out var label) && !string.IsNullOrWhiteSpace(label) ? translator[label] : l);
-        return translator["{0}（当前设置为：{1}）", menu.Name, string.Join(translator.TranslateContext("列表分隔符", "、"), names)];
+        var names = menu.Locations.Select(l => declared.TryGetValue(l, out var label) && !string.IsNullOrWhiteSpace(label) ? translator[label].Value : l);
+        return translator["MenuEditor.CurrentlySetTo", menu.Name, string.Join(translator.TranslateContext("列表分隔符", "AdminNotice.Label"), names)].Value;
     }
 
     private List<MenuLocationRow> Locations(IReadOnlyList<Menu> all, Menu current)
@@ -660,7 +661,7 @@ public sealed class MenuEditorService(
         var rows = new List<MenuLocationRow>();
         foreach (var (key, label) in declared)
         {
-            rows.Add(Row(key, string.IsNullOrWhiteSpace(label) ? key : translator[label], declared: true));
+            rows.Add(Row(key, string.IsNullOrWhiteSpace(label) ? key : translator[label].Value, declared: true));
         }
 
         // 换了主题后仍被占着的旧位置也要列出来，否则一保存就悄悄丢了
@@ -692,7 +693,7 @@ public sealed class MenuEditorService(
             cancellationToken);
         return [.. page.Items.Select(c => new MenuCandidate(
             c.Id,
-            c.Title.Length > 0 ? c.Title : translator["（无标题）"],
+            c.Title.Length > 0 ? c.Title : translator["PublishPanel.NoTitle"].Value,
             ContentListService.DescribeStatus(c.Status, translator)?.Label))];
     }
 
@@ -748,11 +749,11 @@ public sealed class MenuEditorService(
             byTerm = found.Items.ToDictionary(static t => t.Id);
         }
 
-        return new Resolver(byContent, byTerm, types, taxonomies, translator);
+        return new Resolver(byContent, byTerm, types, taxonomies, translator, admin);
     }
 
     /// <summary>把菜单项解析成行：标签、目标、种类徽标。</summary>
-    private sealed class Resolver(Dictionary<long, Content> byContent, Dictionary<long, Term> byTerm, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ITranslator translator)
+    private sealed class Resolver(Dictionary<long, Content> byContent, Dictionary<long, Term> byTerm, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IStringLocalizer translator, AdminContext admin)
     {
         public MenuItemRow Row(MenuItem item, string key, int depth, bool open, string toggleUrl, MenuItemMoves moves, bool pending) => new()
         {
@@ -779,11 +780,11 @@ public sealed class MenuEditorService(
             Moves = moves,
         };
 
-        public string Label(MenuItem item) => item.Label.Length > 0 ? item.Label : Original(item) ?? translator["（无标签）"];
+        public string Label(MenuItem item) => item.Label.Length > 0 ? item.Label : Original(item) ?? translator["Menus.NoLabel"].Value;
 
         private string? Original(MenuItem item) => item.Kind switch
         {
-            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) => content.Title.Length > 0 ? content.Title : translator["（无标题）"],
+            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) => content.Title.Length > 0 ? content.Title : translator["PublishPanel.NoTitle"].Value,
             MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) => term.Name,
             _ => null,
         };
@@ -797,19 +798,19 @@ public sealed class MenuEditorService(
 
         private string Target(MenuItem item) => item.Kind switch
         {
-            MenuItemKinds.Content or MenuItemKinds.Term => Original(item) ?? translator["目标已经不在了"],
+            MenuItemKinds.Content or MenuItemKinds.Term => Original(item) ?? translator["MenuEditor.TheTargetNoLongerExists"].Value,
             MenuItemKinds.Url => item.Url ?? "",
-            _ => translator["不链接"],
+            _ => translator["MenuEditor.NoLink"].Value,
         };
 
         private string Kind(MenuItem item) => item.Kind switch
         {
-            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) && types.Find(content.Type) is { } definition => translator[definition.Label],
-            MenuItemKinds.Content => translator["内容"],
-            MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) && taxonomies.Find(term.Taxonomy) is { Label.Length: > 0 } definition => translator[definition.Label],
-            MenuItemKinds.Term => translator["术语"],
-            MenuItemKinds.Url => translator["自定义链接"],
-            _ => translator["分组标题"],
+            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) && types.Find(content.Type) is { } definition => admin.Localize(definition.PluginId, definition.Label),
+            MenuItemKinds.Content => translator["CommandPalette.Content"].Value,
+            MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) && taxonomies.Find(term.Taxonomy) is { Label.Length: > 0 } definition => admin.Localize(definition.PluginId, definition.Label),
+            MenuItemKinds.Term => translator["MenuEditor.Term"].Value,
+            MenuItemKinds.Url => translator["MenuEditor.CustomLinks"].Value,
+            _ => translator["MenuEditor.GroupTitle"].Value,
         };
     }
 }

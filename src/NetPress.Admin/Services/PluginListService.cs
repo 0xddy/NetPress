@@ -1,8 +1,8 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
@@ -113,7 +113,7 @@ public sealed class PluginListService(
     ShellBuildContext context,
     ShellChanges changes,
     AdminClock clock,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>标签页的键。</summary>
     public static class Filters
@@ -169,7 +169,7 @@ public sealed class PluginListService(
                 Plugin = plugin,
                 Enabled = enabled,
                 OtherVersion = otherVersion,
-                OriginLabel = plugin.Origin switch { PluginOrigin.BuiltIn => translator["内置"], PluginOrigin.Development => translator["开发目录"], _ => translator["已安装"] },
+                OriginLabel = plugin.Origin switch { PluginOrigin.BuiltIn => translator["PluginList.BuiltIn"].Value, PluginOrigin.Development => translator["PluginDetailPage.DevelopmentDirectory"].Value, _ => translator["Plugins.InstalledStatus"].Value },
                 Status = status,
                 State = state,
                 UpdateAvailable = enabled && updates.TryGetValue(plugin.Id, out var update) ? update.Latest.ToNormalizedString() : null,
@@ -183,14 +183,14 @@ public sealed class PluginListService(
         var filter = query.Text("filter");
         var tabs = new List<PluginListTab>
         {
-            Tab(null, translator["全部"], rows.Count, query, filter, alert: false),
-            Tab(Filters.Enabled, translator["已启用"], rows.Count(static r => r.Enabled), query, filter, alert: false),
-            Tab(Filters.Disabled, translator["已停用"], rows.Count(static r => !r.Enabled && !r.OtherVersion), query, filter, alert: false),
-            Tab(Filters.BuiltIn, translator["内置"], rows.Count(static r => r.IsBuiltIn), query, filter, alert: false),
-            Tab(Filters.Installed, translator["已安装"], rows.Count(static r => r.IsInstalled), query, filter, alert: false),
-            Tab(Filters.Development, translator["开发目录"], rows.Count(static r => r.IsDevelopment), query, filter, alert: false),
-            Tab(Filters.Updates, translator["有更新"], rows.Count(static r => r.UpdateAvailable is not null), query, filter, alert: false),
-            Tab(Filters.Suspended, translator["被暂停"], rows.Count(static r => r.Suspended), query, filter, alert: true),
+            Tab(null, translator["PatternsPanel.All"].Value, rows.Count, query, filter, alert: false),
+            Tab(Filters.Enabled, translator["PluginDetailPage.Active"].Value, rows.Count(static r => r.Enabled), query, filter, alert: false),
+            Tab(Filters.Disabled, translator["PluginList.Inactive"].Value, rows.Count(static r => !r.Enabled && !r.OtherVersion), query, filter, alert: false),
+            Tab(Filters.BuiltIn, translator["PluginList.BuiltIn"].Value, rows.Count(static r => r.IsBuiltIn), query, filter, alert: false),
+            Tab(Filters.Installed, translator["Plugins.InstalledStatus"].Value, rows.Count(static r => r.IsInstalled), query, filter, alert: false),
+            Tab(Filters.Development, translator["PluginDetailPage.DevelopmentDirectory"].Value, rows.Count(static r => r.IsDevelopment), query, filter, alert: false),
+            Tab(Filters.Updates, translator["PluginList.UpdateAvailable"].Value, rows.Count(static r => r.UpdateAvailable is not null), query, filter, alert: false),
+            Tab(Filters.Suspended, translator["PluginList.Paused"].Value, rows.Count(static r => r.Suspended), query, filter, alert: true),
         };
 
         IEnumerable<PluginListRow> shown = rows;
@@ -244,20 +244,20 @@ public sealed class PluginListService(
         if (suspended)
         {
             var reason = state?.SuspendedReason;
-            return (translator["已暂停"], NpTone.Danger, reason is { Length: > 0 } ? $"{reason} · {clock.Brief(state!.SuspendedAt ?? clock.Now)}" : null);
+            return (translator["PluginDetailPage.Paused"].Value, NpTone.Danger, reason is { Length: > 0 } ? $"{reason} · {clock.Brief(state!.SuspendedAt ?? clock.Now)}" : null);
         }
 
         if (observation is not null)
         {
-            return (translator["观察期中"], NpTone.Info, translator["至 {0}，出错会自动回滚", clock.Local(observation.Until).ToString("HH:mm", CultureInfo.InvariantCulture)]);
+            return (translator["DiagnosticsPage.InObservationPeriod"].Value, NpTone.Info, translator["PluginList.ToRollsBackAutomaticallyOnError", clock.Local(observation.Until).ToString("HH:mm", CultureInfo.InvariantCulture)].Value);
         }
 
         if (enabled)
         {
-            return (translator["已启用"], NpTone.Success, null);
+            return (translator["PluginDetailPage.Active"].Value, NpTone.Success, null);
         }
 
-        return otherVersion ? (translator["未启用"], NpTone.Neutral, null) : (translator["已停用"], NpTone.Neutral, null);
+        return otherVersion ? (translator["PluginDetailPage.Inactive"].Value, NpTone.Neutral, null) : (translator["PluginList.Inactive"].Value, NpTone.Neutral, null);
     }
 
     private static PluginListTab Tab(string? key, string label, int count, ListQuery query, string? current, bool alert) =>

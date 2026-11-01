@@ -25,15 +25,15 @@ export function NumberControl(props: NumberControlProps) {
     }
     const value = Number(next);
     if (!Number.isFinite(value)) {
-      setError(__("要填数字"));
+      setError(__("NumberControl.EnterANumber"));
       return;
     }
     if (props.min !== undefined && value < props.min) {
-      setError(sprintf(__("不能小于 {0}"), props.min));
+      setError(sprintf(__("NumberControl.MustBeAtLeast"), props.min));
       return;
     }
     if (props.max !== undefined && value > props.max) {
-      setError(sprintf(__("不能大于 {0}"), props.max));
+      setError(sprintf(__("NumberControl.MustBeNoGreaterThan"), props.max));
       return;
     }
     setError(null);

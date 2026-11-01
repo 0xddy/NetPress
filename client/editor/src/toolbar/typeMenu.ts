@@ -26,7 +26,7 @@ export function typeMenuItems(
     ? transformOptions(codec, target).filter((option) => can(transformBlock(codec, option.name)))
     : [];
   if (transforms.length > 0) {
-    items.push(menuLabel(__("变换为")));
+    items.push(menuLabel(__("BlockToolbar.TransformTo")));
     for (const option of transforms)
       items.push({
         id: option.name,
@@ -34,7 +34,10 @@ export function typeMenuItems(
         icon: option.icon,
         checked: option.name === definition?.name,
         onSelect: () =>
-          run(transformBlock(codec, option.name), sprintf(__("已变成{0}"), option.title)),
+          run(
+            transformBlock(codec, option.name),
+            sprintf(__("BlockTools.TransformedTo"), option.title),
+          ),
       });
   }
   const wraps: MenuItem[] = [];
@@ -45,12 +48,13 @@ export function typeMenuItems(
       id: `wrap:${name}`,
       label: wrapper.title,
       icon: wrapper.icon,
-      onSelect: () => run(wrapBlocks(codec, name), sprintf(__("已包进{0}"), wrapper.title)),
+      onSelect: () =>
+        run(wrapBlocks(codec, name), sprintf(__("BlockTools.WrappedIn"), wrapper.title)),
     });
   }
   if (wraps.length > 0) {
     if (items.length > 0) items.push(SEPARATOR);
-    items.push(menuLabel(__("包进")), ...wraps);
+    items.push(menuLabel(__("BlockPanel.WrapIn")), ...wraps);
   }
   return items;
 }

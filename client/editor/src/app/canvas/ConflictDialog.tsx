@@ -28,21 +28,21 @@ export function ConflictDialog() {
   };
   return (
     <Modal
-      title={__("这条内容在你打开后被改过")}
+      title={__("ConflictDialog.ThisContentWasChangedAfterYouOpenedIt")}
       onClose={() => app.post.clearConflict()}
       size="medium"
       class="npe-conflict"
     >
       <p>
-        {__("重新加载会丢掉你这次的改动；覆盖会用你的版本盖掉对方的。")}
+        {__("ConflictDialog.ReloadingWillDiscardYourChangesOverwritingWillReplaceTheOther")}
         {compare &&
           // translators: {0} 是「对比两个版本」的链接。
-          __("你的这版已自动保存，可以先{0}再决定。")
+          __("ConflictDialog.YourVersionHasBeenAutosavedYouCanBeforeDeciding")
             .split(/(\{0\})/)
             .map((part, index) =>
               part === "{0}" ? (
                 <a key={index} href={compare} target="_blank" rel="noopener">
-                  {__("对比两个版本")}
+                  {__("ConflictDialog.CompareTwoVersions")}
                 </a>
               ) : (
                 part
@@ -51,13 +51,13 @@ export function ConflictDialog() {
       </p>
       <div class="npe-conflict__actions">
         <Button variant="tertiary" onClick={() => app.post.clearConflict()}>
-          {__("取消")}
+          {__("Common.Cancel")}
         </Button>
         <Button variant="secondary" onClick={() => window.location.reload()}>
-          {__("重新加载")}
+          {__("ConflictDialog.Reload")}
         </Button>
         <Button variant="primary" destructive onClick={() => void overwrite()}>
-          {__("覆盖")}
+          {__("ConflictDialog.Overwrite")}
         </Button>
       </div>
     </Modal>

@@ -52,7 +52,10 @@ function textOf(button: HTMLElement): string {
 /** 就地显示「已复制！」；找不到就给 false。 */
 function showSuccess(button: HTMLElement): boolean {
   const byId = button.dataset["npCopySuccess"];
-  const success = (byId !== undefined && byId.length > 0 ? document.getElementById(byId) : null) ?? button.closest(".np-copy")?.querySelector<HTMLElement>(".np-copy__success") ?? null;
+  const success =
+    (byId !== undefined && byId.length > 0 ? document.getElementById(byId) : null) ??
+    button.closest(".np-copy")?.querySelector<HTMLElement>(".np-copy__success") ??
+    null;
   if (success === null) {
     return false;
   }
@@ -94,10 +97,10 @@ function onClick(event: MouseEvent): void {
         return;
       }
 
-      toast({ tone: "success", text: __("已复制") });
+      toast({ tone: "success", text: __("BlockToolbar.Copied") });
     },
     () => {
-      toast({ tone: "error", text: __("没有复制成功，请手动选中复制。") });
+      toast({ tone: "error", text: __("Copy.CouldNotCopyPleaseSelectTheTextAndCopyIt") });
     },
   );
 }

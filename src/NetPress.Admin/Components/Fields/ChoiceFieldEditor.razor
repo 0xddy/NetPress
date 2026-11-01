@@ -1,10 +1,10 @@
 @* 选项字段的编辑器：单选是下拉（不必填时多一项「无」），多选是一组同名复选框；设置里有 labels 的按显示名出。 *@
 @using NetPress.Contents.Fields
-<FieldRow For="@(_settings?.Multiple == true ? null : Field.Id)" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
+<FieldRow For="@(_settings?.Multiple == true ? null : Field.Id)" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
 @if (_settings?.Multiple == true)
 {
-  <NpField Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required">
-    <div class="np-choice-list" role="group" aria-label="@T[Field.Field.Label]">
+  <NpField Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required">
+    <div class="np-choice-list" role="group" aria-label="@Metadata[Field.Field.Label].Value">
       @foreach (var option in _settings.Options)
       {
         <NpCheckbox Name="@Field.Name" Text="@Label(option)" SubmitValue="@option" Value="@Field.Texts.Contains(option, StringComparer.Ordinal)" Disabled="@Field.Disabled" />
@@ -14,11 +14,17 @@
 }
 else
 {
-  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
+  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
 }
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+
     private SelectSettings? _settings;
     private IReadOnlyList<NpOption> _options = [];
 
@@ -32,7 +38,7 @@ else
         var options = new List<NpOption>();
         if (!Field.Field.Required)
         {
-            options.Add(new NpOption("", T["无"]));
+            options.Add(new NpOption("", T["ColorControl.None"].Value));
         }
 
         foreach (var option in _settings?.Options ?? [])
@@ -44,5 +50,5 @@ else
     }
 
     /// <summary>可选值的显示名：设置里给了就用，没给按值显示。</summary>
-    private string Label(string option) => _settings?.Labels is { } labels && labels.TryGetValue(option, out var label) ? label : option;
+    private string Label(string option) => _settings?.Labels is { } labels && labels.TryGetValue(option, out var label) ? Metadata[label].Value : option;
 }

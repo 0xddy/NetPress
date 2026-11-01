@@ -69,7 +69,7 @@ export function SearchControl({
             <Button
               size="small"
               icon="close-small"
-              label={__("重置搜索")}
+              label={__("SearchControl.ResetSearch")}
               showTooltip={false}
               class="npe-ins-search__reset"
               onClick={clear}

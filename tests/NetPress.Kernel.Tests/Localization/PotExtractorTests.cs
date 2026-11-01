@@ -1,10 +1,137 @@
 using NetPress.Localization.Extraction;
+using NetPress.Localization.Po;
 
 namespace NetPress.Kernel.Tests.Localization;
 
 /// <summary>源码提取器：C# / Razor 的各种调用形态、Liquid 与 TS、注释与译者说明、未翻译中文扫描、合成 POT 条目。</summary>
 public sealed class PotExtractorTests
 {
+    [Fact]
+    public void API错误延迟翻译入口只提取实际翻译的键和标题()
+    {
+        const string source = """
+            Problems.BadRequest("Errors.Invalid", new[] { "外部错误" }, Get(1, 2));
+            Problems.NotFound(key: "Errors.Missing");
+            Problems.Conflict("Errors.Conflict", "格式参数");
+            Problems.InvalidPackageUrl("Errors.InvalidUrl");
+            Problems.Rejected("Errors.Rejected");
+            Problems.Rejected(messages);
+            Problems.WithDetail(original, "Errors.Activation", "外部说明");
+            Problems.Problem(StatusCodes.Status400BadRequest, "Errors.Title", "Errors.Detail", code: "协议错误码");
+            Problems.Detail(StatusCodes.Status403Forbidden, "Errors.Forbidden", "外部说明", "协议错误码");
+            Problems.Detail(code: "协议错误码", detail: "外部说明", title: "Errors.NamedTitle", statusCode: 400);
+            Problems.BadRequestDetail("已翻译说明", code: "协议错误码");
+            Problems.NotFoundDetail("外部说明");
+            Problems.ConflictDetail("外部说明");
+            Problems.InvalidPackageUrlDetail("外部说明");
+            Problems.BadRequest(dynamicKey);
+            Problems.BadRequest("Errors.Prefix" + suffix);
+            Other.BadRequest("不是翻译入口");
+            // Problems.NotFound("注释里的键");
+            """;
+        var messages = SourceScanner.Scan("src/NetPress.Api/Endpoints/Demo.cs", source);
+        Assert.Equal(new[] { "Errors.Invalid", "Errors.Missing", "Errors.Conflict", "Errors.InvalidUrl", "Errors.Rejected",
+            "Errors.Activation", "Errors.Title", "Errors.Detail", "Errors.Forbidden", "Errors.NamedTitle" }, messages.Select(static m => m.Id));
+
+        // ApiSupport 包装器的裸调用中 title 会翻译，Detail 的正文和 code 均不翻译。
+        var wrappers = SourceScanner.Scan("src/NetPress.Api/ApiSupport.cs", """
+            Problem(400, "Errors.Title", "Errors.Invalid", arguments, code: "url");
+            Detail(400, "Errors.Title", detail, "url");
+            """);
+        Assert.Equal(new[] { "Errors.Title", "Errors.Invalid", "Errors.Title" }, wrappers.Select(static m => m.Id));
+    }
+
+    [Fact]
+    public void 稳定键资源从提取到三端编译保留上下文并拒绝损坏资源()
+    {
+        var messages = SourceScanner.Scan("src/Demo.cs", """
+            var a = T["Common.Save"];
+            var b = translator.TranslatePluralContext("计数", "List.Items", "List.Items", count);
+            var c = Mark("Common.Save");
+            """);
+        var template = PotExtractor.ToCatalog(messages, "netpress");
+        Assert.Equal(2, template.Entries.Count);
+        Assert.Equal("List.Items", template.Entries[1].PluralId);
+        var mixed = messages.Concat([new ExtractedMessage(null, "Common.Save", "Common.Save", "src/Demo.cs", 4, null)]).ToArray();
+        var merged = PotExtractor.ToCatalog(mixed, "netpress");
+        Assert.Equal("Common.Save", merged.Entries[0].PluralId);
+        Assert.Equal(PoWriter.Write(merged), PoWriter.Write(PotExtractor.ToCatalog(mixed.Reverse(), "netpress")));
+        Assert.Throws<InvalidOperationException>(() => PotExtractor.ToCatalog(messages.Concat(
+            [new ExtractedMessage("计数", "List.Items", "List.OtherItems", "src/Demo.cs", 4, null)]), "netpress"));
+
+        var chinese = PoParser.Parse("""
+            msgid ""
+            msgstr ""
+            "Language: zh-CN\n"
+            "Plural-Forms: nplurals=1; plural=0;\n"
+
+            #: src/NetPress.UI/NpText.cs:8 client/demo.tsx:4
+            msgid "Common.Save"
+            msgstr "保存 \"草稿\"\n下一行"
+
+            #: client/demo.ts:5
+            msgctxt "计数"
+            msgid "List.Items"
+            msgid_plural "List.Items"
+            msgstr[0] "{0} 项"
+            """);
+        var english = PoParser.Parse("""
+            msgid ""
+            msgstr ""
+            "Language: en-US\n"
+            "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+            msgid "Common.Save"
+            msgstr "Save draft"
+
+            msgctxt "计数"
+            msgid "List.Items"
+            msgid_plural "List.Items"
+            msgstr[0] "{0} item"
+            msgstr[1] "{0} items"
+            """);
+        Assert.Empty(CatalogCompiler.Validate(template, chinese, english));
+        var sdk = CatalogCompiler.RenderSdk(chinese);
+        Assert.Contains("\\u0004List.Items", sdk, StringComparison.Ordinal);
+        Assert.Contains("IReadOnlyDictionary<string, string[]>", sdk, StringComparison.Ordinal);
+        Assert.Contains("\\n", sdk, StringComparison.Ordinal);
+        var ui = CatalogCompiler.RenderUi(chinese);
+        Assert.Contains("namespace NetPress.UI;", ui, StringComparison.Ordinal);
+        Assert.Contains("Common.Save", ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("List.Items", ui, StringComparison.Ordinal);
+        var script = CatalogCompiler.RenderScript(chinese);
+        Assert.Contains("sourcePlurals", script, StringComparison.Ordinal);
+        Assert.Contains("rule: \"0\"", script, StringComparison.Ordinal);
+        Assert.Contains("\\u0004List.Items", script, StringComparison.Ordinal);
+        var reversed = new PoCatalog(chinese.Headers, chinese.Entries.Reverse().ToArray());
+        Assert.Equal(sdk, CatalogCompiler.RenderSdk(reversed));
+        Assert.Equal(script, CatalogCompiler.RenderScript(reversed));
+        Assert.Equal(ui, CatalogCompiler.RenderUi(reversed));
+
+        // 同一资源集经历损坏：重复 POT、缺项、未知项、空译文与占位符损坏都必须报错。
+        var duplicate = new PoCatalog(template.Headers, template.Entries.Concat([template.Entries[0]]).ToArray());
+        Assert.Contains(CatalogCompiler.Validate(duplicate, chinese, english), static e => e.Contains("POT 重复键", StringComparison.Ordinal));
+        var damaged = new PoCatalog(english.Headers,
+        [
+            new PoEntry { Id = "Unknown.Key", Translations = ["unknown"] },
+            new PoEntry { Context = "计数", Id = "List.Items", PluralId = "List.Items", Translations = ["item", ""] },
+        ]);
+        var errors = CatalogCompiler.Validate(template, chinese, damaged);
+        Assert.Contains(errors, static e => e.Contains("缺失键", StringComparison.Ordinal));
+        Assert.Contains(errors, static e => e.Contains("未知键", StringComparison.Ordinal));
+        Assert.Contains(errors, static e => e.Contains("译文或复数形式不全", StringComparison.Ordinal));
+        Assert.Contains(errors, static e => e.Contains("占位符不一致", StringComparison.Ordinal));
+        var oldKeys = new PoCatalog(template.Headers,
+        [
+            new PoEntry { Id = "旧中文键" },
+            new PoEntry { Id = "Common.Valid", PluralId = "旧复数键" },
+            new PoEntry { Id = "Common.Bad_Key" },
+            new PoEntry { Id = "Common.Bad\n" },
+        ]);
+        Assert.Equal(4, CatalogCompiler.Validate(oldKeys, chinese, english)
+            .Count(static e => e.Contains("POT 非稳定语义键", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void CSharp与Razor的各种调用形态都提取到_逐字内插原始字面量不认()
     {
@@ -13,7 +140,7 @@ public sealed class PotExtractorTests
 
             internal sealed class Demo
             {
-                private readonly ITranslator _translator;
+                private readonly IStringLocalizer _translator;
 
                 public string Title => T["标题"];
 

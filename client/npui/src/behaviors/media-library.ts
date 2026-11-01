@@ -176,7 +176,10 @@ interface Fetched {
 }
 
 async function fetchPage(url: URL): Promise<Fetched | null> {
-  const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    headers: { Accept: "text/html" },
+  });
   if (!response.ok) {
     throw new ApiError(response.status, problemText(null, response.status));
   }
@@ -187,7 +190,9 @@ async function fetchPage(url: URL): Promise<Fetched | null> {
     return null;
   }
 
-  const tiles = [...browser.querySelectorAll<HTMLLIElement>("[data-np-media-tiles] > li")].map((li) => document.importNode(li, true));
+  const tiles = [...browser.querySelectorAll<HTMLLIElement>("[data-np-media-tiles] > li")].map(
+    (li) => document.importNode(li, true),
+  );
   return {
     doc,
     tiles,
@@ -253,11 +258,16 @@ function announce(): void {
 
   const count = tilesOf()?.querySelectorAll("li").length ?? 0;
   if (count === 0) {
-    speak(__("未找到媒体项目，请重新搜索。"));
+    speak(__("Medialibrary.NoMediaItemsFoundPleaseSearchAgain"));
   } else if (grid.page < grid.pages) {
-    speak(sprintf(__("显示的媒体数量：{0}。向下滚动页面来获取更多结果。"), String(count)));
+    speak(
+      sprintf(
+        __("Medialibrary.NumberOfMediaItemsDisplayedScrollDownForMoreResults"),
+        String(count),
+      ),
+    );
   } else {
-    speak(sprintf(__("找到的媒体项目数量：{0}"), String(count)));
+    speak(sprintf(__("Medialibrary.NumberOfMediaItemsFound"), String(count)));
   }
 }
 
@@ -297,7 +307,10 @@ async function loadMore(): Promise<void> {
 
     for (const li of result.tiles) {
       const id = li.querySelector<HTMLElement>("[data-np-media-id]")?.dataset["npMediaId"];
-      if (id === undefined || tiles.querySelector(`[data-np-media-id="${CSS.escape(id)}"]`) === null) {
+      if (
+        id === undefined ||
+        tiles.querySelector(`[data-np-media-id="${CSS.escape(id)}"]`) === null
+      ) {
         tiles.append(li);
       }
     }
@@ -346,7 +359,7 @@ function setSelecting(on: boolean): void {
   browser.classList.toggle("is-selecting", on);
   remove.hidden = !on;
   remove.disabled = true;
-  bulk.textContent = on ? __("取消") : __("批量选择");
+  bulk.textContent = on ? __("Common.Cancel") : __("Medialibrary.BulkSelect");
   bulk.setAttribute("aria-pressed", on ? "true" : "false");
   if (on) {
     markSelectable();
@@ -371,14 +384,19 @@ function markSelectable(): void {
 }
 
 function selectedTiles(): HTMLElement[] {
-  return [...(browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id][aria-checked='true']") ?? [])];
+  return [
+    ...(browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id][aria-checked='true']") ??
+      []),
+  ];
 }
 
 function toggleTile(tile: HTMLElement): void {
   const on = tile.getAttribute("aria-checked") !== "true";
   tile.setAttribute("aria-checked", on ? "true" : "false");
   // 最后选中的那一格是「当前项」（.attachment.details：白框 + 主题色粗框）
-  for (const other of browserOf()?.querySelectorAll<HTMLElement>("[data-np-media-id][aria-current]") ?? []) {
+  for (const other of browserOf()?.querySelectorAll<HTMLElement>(
+    "[data-np-media-id][aria-current]",
+  ) ?? []) {
     other.removeAttribute("aria-current");
   }
 
@@ -399,7 +417,9 @@ async function deleteSelected(): Promise<void> {
   }
 
   spinner(true);
-  const results = await Promise.all(tiles.map(async (tile) => ({ tile, ok: await destroy(tile.dataset["npMediaId"] ?? "") })));
+  const results = await Promise.all(
+    tiles.map(async (tile) => ({ tile, ok: await destroy(tile.dataset["npMediaId"] ?? "") })),
+  );
   spinner(false);
   for (const { tile, ok } of results) {
     if (ok) {
@@ -408,7 +428,7 @@ async function deleteSelected(): Promise<void> {
   }
 
   if (results.some((result) => !result.ok)) {
-    window.alert(__("删除附件时发生错误。"));
+    window.alert(__("Medialibrary.AnErrorOccurredWhileDeletingTheAttachment"));
   }
 
   setSelecting(false);
@@ -422,7 +442,10 @@ function fixToolbar(): void {
     return;
   }
 
-  const bar = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--npa-adminbar-h")) || 32;
+  const bar =
+    Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--npa-adminbar-h"),
+    ) || 32;
   const fixed = selecting && browser.getBoundingClientRect().top < bar + 16 + toolbar.offsetHeight;
   if (fixed && !toolbar.classList.contains("is-fixed")) {
     toolbar.style.setProperty("width", `${String(toolbar.getBoundingClientRect().width)}px`);
@@ -442,7 +465,10 @@ async function openDetail(id: string, push: boolean): Promise<void> {
   url.searchParams.set("media", id);
   let fresh: HTMLElement | null = null;
   try {
-    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
     const doc = new DOMParser().parseFromString(await response.text(), "text/html");
     fresh = doc.querySelector<HTMLElement>("[data-np-media-detail]");
   } catch {
@@ -516,7 +542,10 @@ function syncNav(modal: HTMLElement): void {
     }
 
     const target = neighborOf(id, direction);
-    const label = direction === "prev" ? __("编辑上一媒体项目") : __("编辑下一媒体项目");
+    const label =
+      direction === "prev"
+        ? __("Medialibrary.EditPreviousMediaItem")
+        : __("Medialibrary.EditNextMediaItem");
     const svg = current.querySelector("svg")?.cloneNode(true) ?? icon("close", 24);
     let replacement: HTMLElement;
     if (target === null) {
@@ -546,12 +575,14 @@ async function step(direction: "prev" | "next"): Promise<void> {
   // 焦点留在同一个方向的按钮上；那边到头了就换到另一个（focusNavButton）
   const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
   const same = modal?.querySelector<HTMLElement>(`a[data-np-media-nav="${direction}"]`);
-  const other = modal?.querySelector<HTMLElement>(`a[data-np-media-nav="${direction === "prev" ? "next" : "prev"}"]`);
+  const other = modal?.querySelector<HTMLElement>(
+    `a[data-np-media-nav="${direction === "prev" ? "next" : "prev"}"]`,
+  );
   (same ?? other ?? modal?.querySelector<HTMLElement>(".pg-media__frame"))?.focus();
   window.clearTimeout(announceTimer);
   const title = target?.getAttribute("aria-label") ?? nextId;
   announceTimer = window.setTimeout(
-    () => speak(sprintf(__("正在查看媒体项目：{0}"), title)),
+    () => speak(sprintf(__("Medialibrary.ViewingMediaItem"), title)),
     ANNOUNCE_DELAY,
   );
 }
@@ -577,7 +608,12 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
   const name = field.dataset["npMediaField"];
   // 值没变不存（Attachment.updateSetting：model.get(setting) !== value 才 save）；回车与失焦的 change 也不会存两次
   const value = field.value;
-  if (modal === null || id === undefined || name === undefined || (field.dataset["npSaved"] ?? field.defaultValue) === value) {
+  if (
+    modal === null ||
+    id === undefined ||
+    name === undefined ||
+    (field.dataset["npSaved"] ?? field.defaultValue) === value
+  ) {
     return;
   }
 
@@ -658,7 +694,7 @@ async function deleteCurrent(): Promise<void> {
   }
 
   if (!(await destroy(id))) {
-    window.alert(__("删除附件时发生错误。"));
+    window.alert(__("Medialibrary.AnErrorOccurredWhileDeletingTheAttachment"));
     return;
   }
 
@@ -675,16 +711,21 @@ async function deleteCurrent(): Promise<void> {
 
 /** Tab 关在窗口里（FocusManager.constrainTabbing）。 */
 function trapTab(event: KeyboardEvent, modal: HTMLElement): void {
-  const focusable = [...modal.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])")].filter(
-    (element) => !element.hidden && element.offsetParent !== null,
-  );
+  const focusable = [
+    ...modal.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+    ),
+  ].filter((element) => !element.hidden && element.offsetParent !== null);
   const first = focusable[0];
   const last = focusable.at(-1);
   if (first === undefined || last === undefined) {
     return;
   }
 
-  if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+  if (
+    event.shiftKey &&
+    (document.activeElement === first || !modal.contains(document.activeElement))
+  ) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && document.activeElement === last) {
@@ -758,7 +799,9 @@ async function findSend(): Promise<void> {
   }
 
   try {
-    const rows = await apiJson<Found[]>(`/admin/_actions/media/find-posts?ps=${encodeURIComponent(ps)}`);
+    const rows = await apiJson<Found[]>(
+      `/admin/_actions/media/find-posts?ps=${encodeURIComponent(ps)}`,
+    );
     results.replaceChildren(foundTable(rows));
   } catch (error) {
     results.replaceChildren(make("p", undefined, message(error)));
@@ -775,9 +818,14 @@ function foundTable(rows: readonly Found[]): HTMLElement {
   const headRow = make("tr");
   const radioHead = make("th", "pg-media__found-radio");
   radioHead.setAttribute("scope", "col");
-  radioHead.append(make("span", "np-sr", __("选择")));
+  radioHead.append(make("span", "np-sr", __("MediaControl.Select")));
   headRow.append(radioHead);
-  for (const label of [__("标题"), __("类型"), __("日期"), __("状态")]) {
+  for (const label of [
+    __("Decorations.Title"),
+    __("PatternsPanel.Type"),
+    __("DateTimePicker.Date"),
+    __("Rows.Status"),
+  ]) {
     const cell = make("th", undefined, label);
     cell.setAttribute("scope", "col");
     headRow.append(cell);
@@ -788,7 +836,7 @@ function foundTable(rows: readonly Found[]): HTMLElement {
   const body = make("tbody");
   if (rows.length === 0) {
     const empty = make("tr");
-    const cell = make("td", undefined, __("找不到条目。"));
+    const cell = make("td", undefined, __("Medialibrary.NoEntriesFound"));
     cell.setAttribute("colspan", "5");
     empty.append(cell);
     body.append(empty);
@@ -810,7 +858,13 @@ function foundTable(rows: readonly Found[]): HTMLElement {
     titleCell.append(label);
     const tr = make("tr");
     tr.dataset["npMediaFound"] = "";
-    tr.append(radioCell, titleCell, make("td", undefined, row.typeLabel), make("td", undefined, row.date), make("td", undefined, row.status));
+    tr.append(
+      radioCell,
+      titleCell,
+      make("td", undefined, row.typeLabel),
+      make("td", undefined, row.date),
+      make("td", undefined, row.status),
+    );
     body.append(tr);
   }
 
@@ -820,7 +874,9 @@ function foundTable(rows: readonly Found[]): HTMLElement {
 
 /** 浮层里有没有选中一条内容（#find-posts-submit 没选就不提交）。 */
 function foundChecked(): boolean {
-  return document.querySelector("[data-np-media-find] input[name='found_post_id']:checked") !== null;
+  return (
+    document.querySelector("[data-np-media-find] input[name='found_post_id']:checked") !== null
+  );
 }
 
 // ───────── 上传：网格上方的上传区、整屏蒙层、上传媒体页 ─────────
@@ -906,7 +962,11 @@ function gridTile(item: Item): HTMLElement {
     thumb.append(box);
   }
 
-  const strip = make("span", "np-media-tile__name", isImage(item.mimeType) ? displayName(item) : item.fileName);
+  const strip = make(
+    "span",
+    "np-media-tile__name",
+    isImage(item.mimeType) ? displayName(item) : item.fileName,
+  );
   strip.setAttribute("aria-hidden", "true");
   thumb.append(strip);
   const check = make("span", "np-media-tile__check");
@@ -928,11 +988,11 @@ function uploadError(name: string, text: string): void {
     box = make("div", "np-banner np-banner--danger pg-media__errors");
     box.dataset["npMediaErrors"] = "";
     const list = make("ul", "pg-media__error-list");
-    const dismiss = make("button", "np-btn np-btn--sm", __("忽略错误"));
+    const dismiss = make("button", "np-btn np-btn--sm", __("Medialibrary.DismissError"));
     dismiss.setAttribute("type", "button");
     dismiss.addEventListener("click", () => {
       box?.remove();
-      speak(__("错误驳回。"));
+      speak(__("Medialibrary.ErrorDismissed"));
     });
     box.append(list, dismiss);
     browserOf()?.before(box);
@@ -968,7 +1028,7 @@ async function uploadToPage(form: HTMLFormElement, files: readonly File[]): Prom
         file,
         (ratio) => setProgress(row.bar, row.fill, row.percent, ratio),
         () => {
-          row.percent.textContent = __("处理中…");
+          row.percent.textContent = __("Medialibrary.Processing");
         },
       );
       pageDone(row.element, item);
@@ -978,7 +1038,10 @@ async function uploadToPage(form: HTMLFormElement, files: readonly File[]): Prom
   }
 }
 
-function pageRow(list: HTMLElement, file: File): { element: HTMLElement; bar: HTMLElement; fill: HTMLElement; percent: HTMLElement } {
+function pageRow(
+  list: HTMLElement,
+  file: File,
+): { element: HTMLElement; bar: HTMLElement; fill: HTMLElement; percent: HTMLElement } {
   const row = make("li", "np-upload-item");
   row.dataset["state"] = "uploading";
   const name = make("span", "np-upload-item__filename", file.name);
@@ -987,7 +1050,7 @@ function pageRow(list: HTMLElement, file: File): { element: HTMLElement; bar: HT
   bar.setAttribute("aria-valuemin", "0");
   bar.setAttribute("aria-valuemax", "100");
   bar.setAttribute("aria-valuenow", "0");
-  bar.setAttribute("aria-label", sprintf(__("{0} 的上传进度"), file.name));
+  bar.setAttribute("aria-label", sprintf(__("Medialibrary.UploadProgressFor"), file.name));
   const percent = make("span", "np-upload-item__percent", "0%");
   const fill = make("span", "np-upload-item__bar");
   fill.style.setProperty("width", "0%");
@@ -1010,32 +1073,36 @@ function pageDone(row: HTMLElement, item: Item): void {
   }
 
   const main = make("span", "np-upload-item__main");
-  const edit = make("a", "np-upload-item__edit", __("编辑"));
+  const edit = make("a", "np-upload-item__edit", __("Common.Edit"));
   edit.href = `/admin/media?media=${String(item.id)}`;
   const copy = make("span", "np-copy np-upload-item__copy");
-  const button = make("button", "np-btn np-btn--xs", __("复制网址至剪贴板"));
+  const button = make("button", "np-btn np-btn--xs", __("Medialibrary.CopyURLToClipboard"));
   button.setAttribute("type", "button");
   button.dataset["npCopy"] = item.url;
-  button.dataset["npCopySpeak"] = __("文件 URL 已复制至剪贴板");
-  const success = make("span", "np-copy__success", __("已复制！"));
+  button.dataset["npCopySpeak"] = __("Medialibrary.FileURLCopiedToClipboard");
+  const success = make("span", "np-copy__success", __("PublishPanel.Copied"));
   success.hidden = true;
   success.setAttribute("aria-hidden", "true");
   copy.append(button, success);
   const tools = make("span", "np-upload-item__meta");
   tools.append(edit, copy);
-  main.append(make("strong", "np-upload-item__name", displayName(item)), make("span", "np-upload-item__file", item.fileName), tools);
+  main.append(
+    make("strong", "np-upload-item__name", displayName(item)),
+    make("span", "np-upload-item__file", item.fileName),
+    tools,
+  );
   row.replaceChildren(thumb, main);
 }
 
 function pageFailed(row: HTMLElement, name: string, text: string): void {
   row.dataset["state"] = "failed";
-  const dismiss = make("button", "np-upload-item__dismiss", __("不再显示"));
+  const dismiss = make("button", "np-upload-item__dismiss", __("Medialibrary.Dismiss"));
   dismiss.setAttribute("type", "button");
   dismiss.dataset["npUploadDismiss"] = "";
   const box = make("div", "np-upload-item__error");
   box.append(
     dismiss,
-    make("strong", undefined, sprintf(__("“{0}”上传失败。"), name)),
+    make("strong", undefined, sprintf(__("Medialibrary.UploadFailedFor"), name)),
     make("br"),
     text,
   );
@@ -1073,7 +1140,10 @@ function onClick(event: MouseEvent): void {
   }
 
   if (findBox() !== null) {
-    if (closestFrom(target, "[data-np-media-find-close], .pg-media__find-overlay") !== null && plain) {
+    if (
+      closestFrom(target, "[data-np-media-find-close], .pg-media__find-overlay") !== null &&
+      plain
+    ) {
       event.preventDefault();
       closeFind();
       return;
@@ -1112,7 +1182,9 @@ function onClick(event: MouseEvent): void {
     if (closestFrom(target, "[data-np-bulk-apply]") !== null) {
       const bulk = document.getElementById("np-bulk-action");
       if (bulk instanceof HTMLSelectElement && bulk.value === "attach") {
-        const ids = [...document.querySelectorAll<HTMLInputElement>("input[name='ids']:checked")].map((box) => box.value);
+        const ids = [
+          ...document.querySelectorAll<HTMLInputElement>("input[name='ids']:checked"),
+        ].map((box) => box.value);
         if (ids.length > 0) {
           event.preventDefault();
           openFind(ids.join(","));
@@ -1191,20 +1263,31 @@ function onChange(event: Event): void {
     return;
   }
 
-  const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(target, "[data-np-media-modal] [data-np-media-field]");
+  const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(
+    target,
+    "[data-np-media-modal] [data-np-media-field]",
+  );
   if (field !== null) {
     void autosave(field);
     return;
   }
 
-  if (target instanceof HTMLSelectElement && (target.id === "np-filter-mime" || target.id === "np-filter-date") && browserOf() !== null) {
+  if (
+    target instanceof HTMLSelectElement &&
+    (target.id === "np-filter-mime" || target.id === "np-filter-date") &&
+    browserOf() !== null
+  ) {
     void requery();
   }
 }
 
 function onInput(event: Event): void {
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || target.id !== "np-filter-q" || browserOf() === null) {
+  if (
+    !(target instanceof HTMLInputElement) ||
+    target.id !== "np-filter-q" ||
+    browserOf() === null
+  ) {
     return;
   }
 
@@ -1220,7 +1303,11 @@ function onInput(event: Event): void {
 
 function onSubmit(event: SubmitEvent): void {
   // 查找浮层的搜索（回车或「搜索」）：就地取候选，不整页提交
-  if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-media-find-form" && findBox() !== null) {
+  if (
+    event.target instanceof HTMLFormElement &&
+    event.target.getAttribute("id") === "np-media-find-form" &&
+    findBox() !== null
+  ) {
     event.preventDefault();
     void findSend();
     return;
@@ -1228,9 +1315,16 @@ function onSubmit(event: SubmitEvent): void {
 
   // 表单的 id 用 getAttribute 读：表单里有 name="id" 的控件时 form.id 拿到的是那个控件
   // 附件详情里的输入框回车：就地存这一项（WordPress 的字段不在表单里，回车不提交），不整页提交
-  if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-media-update" && document.querySelector("[data-np-media-modal]") !== null) {
+  if (
+    event.target instanceof HTMLFormElement &&
+    event.target.getAttribute("id") === "np-media-update" &&
+    document.querySelector("[data-np-media-modal]") !== null
+  ) {
     event.preventDefault();
-    const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(document.activeElement, "[data-np-media-modal] [data-np-media-field]");
+    const field = closestFrom<HTMLInputElement | HTMLTextAreaElement>(
+      document.activeElement,
+      "[data-np-media-modal] [data-np-media-field]",
+    );
     if (field !== null) {
       void autosave(field);
     }
@@ -1239,7 +1333,11 @@ function onSubmit(event: SubmitEvent): void {
   }
 
   // 网格的筛选表单（回车）：就地搜，不整页提交
-  if (event.target instanceof HTMLFormElement && event.target.getAttribute("id") === "np-filters" && browserOf() !== null) {
+  if (
+    event.target instanceof HTMLFormElement &&
+    event.target.getAttribute("id") === "np-filters" &&
+    browserOf() !== null
+  ) {
     event.preventDefault();
     window.clearTimeout(searchTimer);
     lastSearch = searchTerm();
@@ -1261,14 +1359,22 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
-  if (modal !== null && !event.defaultPrevented && document.querySelector("dialog[open]") === null) {
+  if (
+    modal !== null &&
+    !event.defaultPrevented &&
+    document.querySelector("dialog[open]") === null
+  ) {
     const typing = closestFrom(event.target, "input, textarea, select, [contenteditable]") !== null;
     if (event.key === "Escape") {
       event.preventDefault();
       closeDetail();
     } else if (event.key === "Tab") {
       trapTab(event, modal);
-    } else if (!typing && event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+    } else if (
+      !typing &&
+      event.altKey &&
+      (event.key === "ArrowLeft" || event.key === "ArrowRight")
+    ) {
       // 7.1：Alt + 方向键才切换（EditAttachments.keyEvent），免得和读屏的方向键冲突
       event.preventDefault();
       void step(event.key === "ArrowLeft" ? "prev" : "next");
@@ -1325,7 +1431,10 @@ function onDragOver(event: DragEvent): void {
 
 function onDragLeave(event: DragEvent): void {
   const zone = closestFrom(event.target, "form[data-np-media-upload] [data-np-dropzone]");
-  if (zone !== null && (event.relatedTarget === null || !zone.contains(event.relatedTarget as Node))) {
+  if (
+    zone !== null &&
+    (event.relatedTarget === null || !zone.contains(event.relatedTarget as Node))
+  ) {
     zone.classList.remove("is-over");
   }
 

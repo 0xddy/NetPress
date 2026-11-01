@@ -6,50 +6,50 @@ import type { SelectOption } from "./controls/types";
 
 const ALIGN: Readonly<Record<string, string>> = {
   get none() {
-    return __("无");
+    return __("ColorControl.None");
   },
   get left() {
-    return __("左");
+    return __("Labels.Left");
   },
   get center() {
-    return __("中");
+    return __("Labels.Middle");
   },
   get right() {
-    return __("右");
+    return __("Labels.Right");
   },
   get wide() {
-    return __("宽");
+    return __("Labels.Width");
   },
   get full() {
-    return __("通栏");
+    return __("Labels.FullWidth");
   },
 };
 
 const VERTICAL: Readonly<Record<string, string>> = {
   get top() {
-    return __("顶");
+    return __("Labels.Top");
   },
   get center() {
-    return __("中");
+    return __("Labels.Middle");
   },
   get bottom() {
-    return __("底");
+    return __("Labels.Bottom");
   },
 };
 
 /** 「附件显示设置」的尺寸档（WordPress 的 image_size_names_choose）。 */
 const SIZE: Readonly<Record<string, string>> = {
   get thumbnail() {
-    return __("缩略图");
+    return __("Labels.Thumbnail");
   },
   get medium() {
-    return __("中等");
+    return __("Sizes.Medium");
   },
   get large() {
-    return __("大");
+    return __("Labels.Large");
   },
   get full() {
-    return __("全尺寸");
+    return __("Labels.FullSize");
   },
 };
 

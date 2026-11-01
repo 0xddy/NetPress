@@ -11,19 +11,19 @@ import { enumLabel } from "./labels";
 /** supports 那几组的属性：定义的 attributes 里没有它们，名字是固定的。 */
 const SUPPORTS_TITLES: Readonly<Record<string, string>> = {
   get align() {
-    return __("对齐");
+    return __("Announce.Alignment");
   },
   get style() {
-    return __("样式");
+    return __("Announce.Style");
   },
   get padding() {
-    return __("内边距");
+    return __("Announce.Padding");
   },
   get marginTop() {
-    return __("上外边距");
+    return __("Announce.TopMargin");
   },
   get marginBottom() {
-    return __("下外边距");
+    return __("Announce.BottomMargin");
   },
 };
 
@@ -53,16 +53,24 @@ export function attributeSaid(
   if (title === undefined) return null;
   if (name === "style")
     return sprintf(
-      __("样式：{0}"),
-      definition.styles?.find((style) => style.name === value)?.label ?? __("缺省"),
+      __("Editor.StyleAnnouncement"),
+      definition.styles?.find((style) => style.name === value)?.label ?? __("Announce.Default"),
     );
   if (SPACING.includes(name))
-    return sprintf(__("{0}：{1}"), title, value ? spacingLabel(palette, String(value)) : __("无"));
+    return sprintf(
+      __("Announce.Label"),
+      title,
+      value ? spacingLabel(palette, String(value)) : __("ColorControl.None"),
+    );
   if (name === "align")
-    return sprintf(__("对齐：{0}"), enumLabel("align", String(value ?? "none")));
+    return sprintf(__("Editor.AlignmentAnnouncement"), enumLabel("align", String(value ?? "none")));
   if (typeof value === "boolean" || schema?.type === "boolean")
-    return sprintf(__("{0}：{1}"), title, value === true ? __("开") : __("关"));
+    return sprintf(
+      __("Announce.Label"),
+      title,
+      value === true ? __("Announce.On") : __("Announce.Off"),
+    );
   if (schema?.type === "enum")
-    return sprintf(__("{0}：{1}"), title, enumLabel(name, String(value ?? "")));
+    return sprintf(__("Announce.Label"), title, enumLabel(name, String(value ?? "")));
   return null;
 }

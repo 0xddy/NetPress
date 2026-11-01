@@ -1,12 +1,12 @@
 using System.Text.Json;
+using Microsoft.Extensions.Localization;
 using NetPress.Abilities;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Abilities;
 
 /// <summary>REST 与 MCP 共用的权限检查、schema 校验和执行入口。</summary>
-internal sealed class AbilityService(AbilityRegistry registry, ICurrentUser user, ICapabilityChecker checker, IServiceProvider services, ITranslator translator) : IAbilityService
+internal sealed class AbilityService(AbilityRegistry registry, ICurrentUser user, ICapabilityChecker checker, IServiceProvider services, IStringLocalizer translator) : IAbilityService
 {
     public async ValueTask<IReadOnlyList<AbilityDefinition>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -31,25 +31,25 @@ internal sealed class AbilityService(AbilityRegistry registry, ICurrentUser user
     {
         if (!user.IsAuthenticated)
         {
-            throw new AbilityException("unauthenticated", translator["请先登录"]);
+            throw new AbilityException("unauthenticated", translator["Ability.PleaseLogIn"]);
         }
 
-        var ability = registry.Get(name) ?? throw new AbilityException("not_found", translator["操作不存在"]);
+        var ability = registry.Get(name) ?? throw new AbilityException("not_found", translator["Ability.AbilityNotFound"]);
         if (!await checker.HasAllAsync(user.Principal, ability.Definition.RequiredCapabilities, cancellationToken))
         {
-            throw new AbilityException("forbidden", translator["没有执行此操作的权限"]);
+            throw new AbilityException("forbidden", translator["Ability.YouDoNotHavePermissionToExecuteThisAbility"]);
         }
 
         if (input.ValueKind != JsonValueKind.Object || !ability.Input.Evaluate(input).IsValid)
         {
-            throw new AbilityException("invalid_input", translator["输入不符合操作的 schema"]);
+            throw new AbilityException("invalid_input", translator["Ability.TheInputDoesNotMatchTheOperationSSchema"]);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         var output = await ability.Definition.Execute(new AbilityExecutionContext(user.Principal, input, services, cancellationToken));
         if (output.ValueKind != JsonValueKind.Object || !ability.Output.Evaluate(output).IsValid)
         {
-            throw new AbilityException("invalid_output", translator["操作返回的数据不符合输出 schema"]);
+            throw new AbilityException("invalid_output", translator["Ability.TheDataReturnedByTheAbilityDoesNotMatchThe"]);
         }
 
         return output;

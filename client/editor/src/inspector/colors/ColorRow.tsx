@@ -47,15 +47,15 @@ export function ColorRow(props: ColorRowProps) {
           colord(color.value).isValid() &&
           colord(color.value).toHex() === colord(value).toHex(),
       );
-  const name = namedColor?.name || __("自定义");
+  const name = namedColor?.name || __("ColorRow.Custom");
   const displayValue = value?.replace(/^var\((.+)\)$/, "$1");
   const customLabel = displayValue
     ? sprintf(
-        __("自定义颜色选择器。当前已选颜色名称为「{0}」，其十六进制值为「{1}」。"),
+        __("ColorRow.CustomColorPickerTheCurrentlySelectedColorIsCalledAnd"),
         name,
         displayValue,
       )
-    : __("自定义颜色选择器");
+    : __("ColorRow.CustomColorPicker");
 
   useLayoutEffect(() => {
     if (disabled) setPanel(null);
@@ -113,14 +113,14 @@ export function ColorRow(props: ColorRowProps) {
         }}
       >
         <span class="npe-color-row__swatch" style={{ background: value }} aria-hidden="true" />
-        <span class="npe-color-row__label">{__("颜色")}</span>
+        <span class="npe-color-row__label">{__("ColorRow.Color")}</span>
       </button>
       {hasLocalValue && (
         <Button
           class="npe-color-row__reset"
           icon="reset"
           size="small"
-          label={__("重置")}
+          label={__("ColorRow.Reset")}
           disabled={disabled}
           onClick={() => {
             onChange(null, null);
@@ -136,7 +136,7 @@ export function ColorRow(props: ColorRowProps) {
           offset={popoverOffset(anchor.current, "--npa-wp-color-row-popover-offset")}
           class="npe-color-palette"
           role="dialog"
-          label={__("颜色")}
+          label={__("ColorRow.Color")}
           trapFocus
           onClose={close}
         >
@@ -152,7 +152,9 @@ export function ColorRow(props: ColorRowProps) {
               onClick={() => setPanel(panel === "picker" ? "palette" : "picker")}
             />
             <div class="npe-color-palette__description">
-              <span class="npe-color-palette__name">{value ? name : __("未选择颜色")}</span>
+              <span class="npe-color-palette__name">
+                {value ? name : __("ColorRow.NoColorSelected")}
+              </span>
               <span class={`npe-color-palette__value${value?.startsWith("#") ? " is-hex" : ""}`}>
                 {displayValue}
               </span>
@@ -163,9 +165,13 @@ export function ColorRow(props: ColorRowProps) {
               {palette.length > 0 && (
                 <>
                   <h3 id={`${id}-theme`} class="npe-color-palette__heading">
-                    {__("主题")}
+                    {__("Catalog.Themes")}
                   </h3>
-                  <div role="listbox" aria-label={__("自定义颜色选择器")} onKeyDown={moveFocus}>
+                  <div
+                    role="listbox"
+                    aria-label={__("ColorRow.CustomColorPicker")}
+                    onKeyDown={moveFocus}
+                  >
                     <div
                       class="npe-color-palette__swatches"
                       role="group"
@@ -173,7 +179,7 @@ export function ColorRow(props: ColorRowProps) {
                     >
                       {palette.map((color, index) => {
                         const selected = slug ? color.slug === slug : color.value === value;
-                        const label = color.name || sprintf(__("颜色代码：{0}"), color.value);
+                        const label = color.name || sprintf(__("ColorRow.ColorCode"), color.value);
                         const parsed = colord(color.value);
                         const lightCheck = parsed.contrast() > parsed.contrast("black");
                         return (
@@ -218,7 +224,7 @@ export function ColorRow(props: ColorRowProps) {
                       customAnchor.current?.focus();
                     }}
                   >
-                    {__("清除")}
+                    {__("RefControl.Clear")}
                   </Button>
                 </div>
               )}
@@ -231,7 +237,7 @@ export function ColorRow(props: ColorRowProps) {
               offset={popoverOffset(customAnchor.current, "--npa-wp-color-row-picker-offset")}
               class="npe-color-palette__picker"
               role="dialog"
-              label={__("自定义颜色选择器")}
+              label={__("ColorRow.CustomColorPicker")}
               trapFocus
               onClose={() => setPanel("palette")}
             >

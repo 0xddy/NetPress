@@ -139,7 +139,7 @@ export function uploadingOverlay(): HTMLElement {
   overlay.setAttribute("contenteditable", "false");
   overlay.setAttribute("role", "status");
   overlay.appendChild(el("span", "npe-uploading__bar"));
-  overlay.appendChild(el("span", "npe-uploading__text", __("上传中…")));
+  overlay.appendChild(el("span", "npe-uploading__text", __("Chrome.Uploading")));
   return overlay;
 }
 

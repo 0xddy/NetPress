@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.Extensions.Localization;
 using NetPress.Shells;
 using NetPress.Sites;
 using NetPress.Users;
@@ -6,11 +7,17 @@ using NetPress.Users;
 namespace NetPress.Admin.Services;
 
 /// <summary>一次后台请求里的共享状态：当前用户、能力集合、站点信息、站点描述。请求作用域，各组件注入同一个实例，能力只查一次。</summary>
-public sealed class AdminContext(ICurrentUser currentUser, ICapabilityChecker capabilities, ISiteInfo site, ShellDescriptor descriptor)
+public sealed class AdminContext(ICurrentUser currentUser, ICapabilityChecker capabilities, ISiteInfo site, ShellDescriptor descriptor, IStringLocalizerFactory localizers)
 {
     private IReadOnlySet<string>? _capabilities;
     private User? _user;
     private bool _userLoaded;
+
+    /// <summary>使用声明所属模块读取标签，用户自定义文本缺译时原样返回。</summary>
+    /// <param name="pluginId">声明所属模块。</param>
+    /// <param name="key">资源键或自定义标签。</param>
+    /// <returns>当前请求语言的显示文本。</returns>
+    public string Localize(string pluginId, string key) => localizers.Create(pluginId, string.Empty)[key].Value;
 
     /// <summary>当前身份。</summary>
     public ClaimsPrincipal Principal => currentUser.Principal;

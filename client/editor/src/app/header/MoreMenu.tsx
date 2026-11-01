@@ -15,56 +15,60 @@ export function MoreMenu() {
   const ui = useUi(app.ui);
   const groups = (): MenuGroup[] => [
     {
-      label: __("视图"),
+      label: __("MoreMenu.View"),
       items: [
         {
           id: "fixed-toolbar",
-          label: __("顶部工具栏"),
-          info: __("在一个位置访问所有的区块和文档工具"),
+          label: __("CommandPalette.TopToolbar"),
+          info: __("MoreMenu.AccessAllBlockAndDocumentToolsInASinglePlace"),
           checked: ui.fixedToolbar,
           onSelect: () => app.ui.set({ fixedToolbar: !ui.fixedToolbar }),
         },
         {
           id: "distraction-free",
-          label: __("专注模式"),
-          info: __("冷静书写"),
+          label: __("CommandPalette.DistractionFree"),
+          info: __("MoreMenu.WriteWithCalmness"),
           shortcut: "Ctrl+Shift+\\",
           checked: ui.distractionFree,
           onSelect: () => app.ui.set({ distractionFree: !ui.distractionFree }),
         },
         {
           id: "spotlight",
-          label: __("焦点模式"),
-          info: __("集中注意力在一个区块上"),
+          label: __("CommandPalette.SpotlightMode"),
+          info: __("MoreMenu.FocusOnOneBlockAtATime"),
           checked: ui.spotlight,
           onSelect: () => app.ui.set({ spotlight: !ui.spotlight }),
         },
         {
           id: "fullscreen",
-          label: __("全屏模式"),
-          info: __("显示和隐藏管理用户界面"),
+          label: __("CommandPalette.FullscreenMode"),
+          info: __("MoreMenu.ShowAndHideTheAdminUserInterface"),
           shortcut: "Ctrl+Shift+Alt+F",
           checked: ui.fullscreen,
           onSelect: () => {
             app.ui.set({ fullscreen: !ui.fullscreen });
-            app.announce(ui.fullscreen ? __("全屏模式已停用") : __("全屏模式已启用"));
+            app.announce(
+              ui.fullscreen
+                ? __("MoreMenu.FullscreenModeDisabled")
+                : __("MoreMenu.FullscreenModeEnabled"),
+            );
           },
         },
       ],
     },
     {
-      label: __("编辑器"),
+      label: __("MoreMenu.Editor"),
       items: [
         {
           id: "visual",
-          label: __("可视化编辑器"),
+          label: __("CommandPalette.VisualEditor"),
           radio: true,
           checked: ui.mode === "visual",
           onSelect: () => app.ui.set({ mode: "visual" }),
         },
         {
           id: "code",
-          label: __("代码编辑器"),
+          label: __("CommandPalette.CodeEditor"),
           radio: true,
           shortcut: "Ctrl+Shift+Alt+M",
           checked: ui.mode === "code",
@@ -73,12 +77,12 @@ export function MoreMenu() {
       ],
     },
     {
-      label: __("面板"),
+      label: __("MoreMenu.Panels"),
       items: app.data.urls.classic
         ? [
             {
               id: "classic",
-              label: __("切换到经典编辑器"),
+              label: __("MoreMenu.SwitchToTheClassicEditor"),
               icon: "classic",
               href: app.data.urls.classic,
             },
@@ -86,17 +90,17 @@ export function MoreMenu() {
         : [],
     },
     {
-      label: __("工具"),
+      label: __("MoreMenu.Tools"),
       items: [
         {
           id: "shortcuts",
-          label: __("键盘快捷键"),
+          label: __("CommandPalette.KeyboardShortcuts"),
           shortcut: "Shift+Alt+H",
           onSelect: () => app.ui.set({ modal: "keyboard-shortcuts" }),
         },
         {
           id: "copy-all",
-          label: __("复制全部区块"),
+          label: __("MoreMenu.CopyAllBlocks"),
           onSelect: () => {
             const { view } = app.store.canvas;
             const doc = view.state.doc;
@@ -108,18 +112,25 @@ export function MoreMenu() {
               count: doc.childCount,
             }).then((ok) =>
               app.notices.notify(
-                ok ? __("已复制全部内容。") : __("复制失败，请按 Ctrl+A 再按 Ctrl+C。"),
+                ok
+                  ? __("MoreMenu.AllContentCopied")
+                  : __("MoreMenu.CopyFailedPleasePressCtrlAThenCtrlC"),
               ),
             );
           },
         },
         ...(app.data.urls.patterns
-          ? [{ id: "patterns", label: __("管理区块样板"), href: app.data.urls.patterns }]
+          ? [{ id: "patterns", label: __("MoreMenu.ManagePatterns"), href: app.data.urls.patterns }]
           : []),
       ],
     },
   ];
   return (
-    <DropdownMenu class="npe-more-menu" icon="more-vertical" label={__("选项")} groups={groups} />
+    <DropdownMenu
+      class="npe-more-menu"
+      icon="more-vertical"
+      label={__("MoreMenu.Options")}
+      groups={groups}
+    />
   );
 }

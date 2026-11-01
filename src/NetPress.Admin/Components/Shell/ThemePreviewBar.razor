@@ -14,17 +14,17 @@
     <p class="pg-previewbar__text">
       @if (_minutesLeft is { } minutes)
       {
-        @((MarkupString)T["正在预览主题 <strong>{0}</strong>（只有您自己能看到），剩余 {1} 分钟。", WebUtility.HtmlEncode(_themeName), minutes])
+        @((MarkupString)T["Themes.PreviewWithExpiry", WebUtility.HtmlEncode(_themeName), minutes].Value)
       }
       else
       {
-        @((MarkupString)T["正在预览主题 <strong>{0}</strong>（只有您自己能看到）。", WebUtility.HtmlEncode(_themeName)])
+        @((MarkupString)T["ThemePreviewBar.YouArePreviewingTheThemeStrongStrongOnlyYouCan", WebUtility.HtmlEncode(_themeName)].Value)
       }
-      <a href="/" target="_blank" rel="noopener">@T["在新标签打开前台"]</a>
+      <a href="/" target="_blank" rel="noopener">@T["ThemePreviewBar.OpenTheFrontEndInANewTab"].Value</a>
     </p>
     <span class="pg-previewbar__actions">
-      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="@T["正在重建站点运行时…"]">@T["启用"]</button>
-      <button type="submit" name="action" value="stop-preview" class="np-btn np-btn--sm">@T["结束预览"]</button>
+      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiscussionSettingsPage.Activate"].Value</button>
+      <button type="submit" name="action" value="stop-preview" class="np-btn np-btn--sm">@T["ThemesPage.EndPreview"].Value</button>
     </span>
   </form>
 }

@@ -3,3 +3,6 @@ node_modules
 pnpm-lock.yaml
 # 生成的图标表
 editor-sdk/src/ui/icons.g.ts
+
+# 由 PO 编译生成的中文回退资源
+i18n/src/source.ts

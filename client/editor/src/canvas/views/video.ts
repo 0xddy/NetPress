@@ -108,10 +108,10 @@ export class VideoView implements NodeView {
         this.chrome.appendChild(
           notice({
             tone: "warning",
-            text: __("视频找不到了，媒体库里已经删除。"),
+            text: __("Video.ThisVideoCouldNotBeFoundItHasBeenDeleted"),
             actions: [
-              { label: __("更换"), onClick: () => void this.pick() },
-              { label: __("删除区块"), onClick: () => this.remove() },
+              { label: __("MediaControl.Replace"), onClick: () => void this.pick() },
+              { label: __("Image.RemoveBlock"), onClick: () => this.remove() },
             ],
           }),
         );
@@ -140,12 +140,17 @@ export class VideoView implements NodeView {
     const { media } = this.context;
     const actions = [];
     if (media.canPick)
-      actions.push({ label: __("选择视频"), primary: true, onClick: () => void this.pick() });
-    if (media.canUpload) actions.push({ label: __("上传"), onClick: () => this.input.click() });
-    let hint = __("mp4 / webm；也可以把视频拖进来。");
-    if (actions.length === 0) hint = __("在右侧检查器里填视频地址。");
-    else if (!media.canUpload) hint = __("从媒体库里选一个。");
-    return placeholderBox({ icon: "video", title: __("视频"), hint, actions });
+      actions.push({
+        label: __("Video.SelectVideo"),
+        primary: true,
+        onClick: () => void this.pick(),
+      });
+    if (media.canUpload)
+      actions.push({ label: __("Gallery.Upload"), onClick: () => this.input.click() });
+    let hint = __("Video.MP4WebMYouCanAlsoDragAndDropAVideo");
+    if (actions.length === 0) hint = __("Video.EnterTheVideoURLInTheInspectorOnTheRight");
+    else if (!media.canUpload) hint = __("Video.ChooseAVideoFromTheMediaLibrary");
+    return placeholderBox({ icon: "video", title: __("Video.Video"), hint, actions });
   }
 
   /** 有媒体 ID 的视频：查一次媒体库，查不到进「找不到」态；地址为空的顺手补上。 */
@@ -170,7 +175,7 @@ export class VideoView implements NodeView {
     if (!info || this.destroyed) return;
     this.checked = { id: info.id, found: true };
     this.setAttrs({ media: info.id, src: info.url });
-    this.context.announce(sprintf(__("已选择 {0}"), info.title || info.fileName));
+    this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
   }
 
   private setAttrs(patch: Record<string, unknown>): void {
@@ -189,7 +194,7 @@ export class VideoView implements NodeView {
     const node = this.view.state.doc.nodeAt(pos);
     if (!node) return;
     this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
-    this.context.announce(__("已删除视频"));
+    this.context.announce(__("Video.VideoDeleted"));
     this.view.focus();
   }
 }

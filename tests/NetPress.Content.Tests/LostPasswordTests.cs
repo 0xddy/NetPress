@@ -46,7 +46,7 @@ public sealed partial class LostPasswordTests
 
         var sent = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
         Assert.Equal(StatusCodes.Status200OK, sent.StatusCode);
-        Assert.Contains(AccountPages.ResetRequested, sent.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, sent.Body, StringComparison.Ordinal);
 
         // 发件走任务队列：跑一次任务才落到投递目录
         Assert.Equal(1, await site.Shell.Services.GetRequiredService<IJobRunner>().RunPendingAsync(cancellationToken: Ct));
@@ -75,7 +75,7 @@ public sealed partial class LostPasswordTests
         // 同一个令牌再用一次被拒
         var again = await PostAsync(site, ResetPath, token, cookie, ("uid", uid), ("token", resetToken), ("password", "Other-Pass-2026"), ("password2", "Other-Pass-2026"));
         Assert.Equal(StatusCodes.Status200OK, again.StatusCode);
-        Assert.Contains(AccountPages.LinkExpired, again.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.LinkExpired].Value, again.Body, StringComparison.Ordinal);
 
         // —— 步骤：给了完成地址就跳回去带已发标记（同一账号两分钟内只发一封，先拨过窗口） ——
         factory.Fixture.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -92,14 +92,14 @@ public sealed partial class LostPasswordTests
 
         var bad = await PostAsync(site, ResetPath, resetFormToken, resetCookie, ("uid", id), ("token", "不是令牌"), ("password", "New-Pass-2026"), ("password2", "New-Pass-2026"));
         Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains(AccountPages.LinkExpired, bad.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.LinkExpired].Value, bad.Body, StringComparison.Ordinal);
 
         var mismatch = await PostAsync(site, ResetPath, resetFormToken, resetCookie, ("uid", id), ("token", "x"), ("password", "New-Pass-2026"), ("password2", "New-Pass-2027"));
         Assert.Contains("两次输入的密码不一样。", mismatch.Body, StringComparison.Ordinal);
 
         // 缺 uid / token 也是失效；给了 failureUrl 就带着整句跳回去（后台页用）
         var missing = await PostAsync(site, ResetPath, resetFormToken, resetCookie, ("password", "New-Pass-2026"), ("password2", "New-Pass-2026"));
-        Assert.Contains(AccountPages.LinkExpired, missing.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.LinkExpired].Value, missing.Body, StringComparison.Ordinal);
         var back = await PostAsync(site, ResetPath, resetFormToken, resetCookie, ("uid", id), ("token", "x"), ("password", "a"), ("password2", "b"), ("failureUrl", "/admin/reset-password?uid=" + id));
         Assert.Equal(StatusCodes.Status302Found, back.StatusCode);
         Assert.Equal($"/admin/reset-password?uid={id}&error=" + Uri.EscapeDataString("两次输入的密码不一样。"), back.Headers.Location.ToString());
@@ -120,14 +120,14 @@ public sealed partial class LostPasswordTests
         // —— 步骤：账号不存在也回同一句但不发信 ——
         var response = await PostAsync(site, LostPath, token, cookie, ("userName", "nobody@example.com"));
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains(AccountPages.ResetRequested, response.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, response.Body, StringComparison.Ordinal);
         Assert.Equal(0, await runner.RunPendingAsync(cancellationToken: Ct));
         Assert.Empty(Mails(site));
 
         // —— 步骤：同一账号两分钟内只发一封 ——
         _ = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
         var second = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
-        Assert.Contains(AccountPages.ResetRequested, second.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, second.Body, StringComparison.Ordinal);
         _ = await runner.RunPendingAsync(cancellationToken: Ct);
         Assert.Single(Mails(site));
 
@@ -147,7 +147,7 @@ public sealed partial class LostPasswordTests
         }
 
         var blocked = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
-        Assert.Contains(AccountPages.ResetRequested, blocked.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, blocked.Body, StringComparison.Ordinal);
         Assert.Equal(0, await runner.RunPendingAsync(cancellationToken: Ct));
 
         // 过了窗口额度回来

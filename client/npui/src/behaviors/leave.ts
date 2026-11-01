@@ -38,7 +38,7 @@ function dirtyForm(): HTMLElement | null {
 function message(): string {
   const form = dirtyForm();
   const text = form?.dataset["npLeaveMessage"] ?? form?.getAttribute("data-np-confirm-leave") ?? "";
-  return text.length > 0 ? text : __("有未保存的改动，确定离开？");
+  return text.length > 0 ? text : __("Leave.YouHaveUnsavedChangesAreYouSureYouWantTo");
 }
 
 function onInput(event: Event): void {

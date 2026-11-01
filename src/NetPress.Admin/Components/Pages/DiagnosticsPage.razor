@@ -9,10 +9,10 @@
 @inject SiteHealthService Health
 @inject AdminClock Clock
 @inject NavigationManager Navigation
-<PageTitle>@T["站点健康"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["DiagnosticsPage.SiteHealth"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["站点健康"]" />
+  <NpPageHeader Title="@T["DiagnosticsPage.SiteHealth"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -32,35 +32,35 @@
 
 <div class="pg-health-head">
   <div class="pg-health-head__title">
-    <h1 class="np-h1">@T["站点健康"]</h1>
+    <h1 class="np-h1">@T["DiagnosticsPage.SiteHealth"].Value</h1>
   </div>
   @Dashboard.Progress(health, "pg-health-head__progress", T, speak: !isDebug)
-  <nav class="pg-health-tabs" aria-label="@T["站点健康"]">
-    <a class="@NpClasses.Join("pg-health-tab", isDebug ? null : "is-active")" href="@AdminPaths.Diagnostics" aria-current="@(isDebug ? null : "page")">@T["状态"]</a>
-    <a class="@NpClasses.Join("pg-health-tab", isDebug ? "is-active" : null)" href="@(AdminPaths.Diagnostics + "?tab=" + DiagnosticsModel.DebugTab)" aria-current="@(isDebug ? "page" : null)">@T["信息"]</a>
+  <nav class="pg-health-tabs" aria-label="@T["DiagnosticsPage.SiteHealth"].Value">
+    <a class="@NpClasses.Join("pg-health-tab", isDebug ? null : "is-active")" href="@AdminPaths.Diagnostics" aria-current="@(isDebug ? null : "page")">@T["Rows.Status"].Value</a>
+    <a class="@NpClasses.Join("pg-health-tab", isDebug ? "is-active" : null)" href="@(AdminPaths.Diagnostics + "?tab=" + DiagnosticsModel.DebugTab)" aria-current="@(isDebug ? "page" : null)">@T["DiagnosticsPage.Info"].Value</a>
   </nav>
 </div>
 
 <div class="pg-health-body">
   @if (!isDebug)
   {
-    <h2>@T["站点健康状态"]</h2>
-    <p>@T["站点健康检查向您显示有关您的 NetPress 配置以及可能需要您注意的项目的信息。"]</p>
+    <h2>@T["Dashboard.SiteHealthStatus"].Value</h2>
+    <p>@T["DiagnosticsPage.SiteHealthChecksShowYouInformationAboutYourNetPressConfiguration"].Value</p>
 
     @if (health.IssueCount == 0)
     {
       <div class="pg-health-clear">
         <p class="pg-health-clear__icon" aria-hidden="true"><NpIcon Name="success" Size="96" /></p>
-        <p class="pg-health-clear__title">@T["好样的！"]</p>
-        <p>@T["一切都在平缓运行。"]</p>
+        <p class="pg-health-clear__title">@T["DiagnosticsPage.GoodJob"].Value</p>
+        <p>@T["DiagnosticsPage.EverythingIsRunningSmoothly"].Value</p>
       </div>
     }
 
     @if (health.Critical.Count > 0)
     {
       <div class="pg-health-issues" id="np-health-critical">
-        <h3>@((MarkupString)T["{0} 个关键问题", "<span>" + Str(health.Critical.Count) + "</span>"])</h3>
-        <p>@T["关键问题是指可能对站点性能或安全性产生重大影响的问题。应优先解决这些问题。"]</p>
+        <h3>@((MarkupString)T["DiagnosticsPage.CriticalIssues", "<span>" + Str(health.Critical.Count) + "</span>"].Value)</h3>
+        <p>@T["DiagnosticsPage.CriticalIssuesAreItemsThatMayHaveAHighImpact"].Value</p>
         @Checks(health.Critical)
       </div>
     }
@@ -68,16 +68,16 @@
     @if (health.Recommended.Count > 0)
     {
       <div class="pg-health-issues" id="np-health-recommended">
-        <h3>@((MarkupString)T["{0} 个推荐的改进", "<span>" + Str(health.Recommended.Count) + "</span>"])</h3>
-        <p>@T["推荐项目对您的站点有益，但其优先级不如关键问题高。这些项目可能包括安全性、性能和用户体验等方面的改进。"]</p>
+        <h3>@((MarkupString)T["DiagnosticsPage.RecommendedImprovements", "<span>" + Str(health.Recommended.Count) + "</span>"].Value)</h3>
+        <p>@T["DiagnosticsPage.RecommendedItemsAreGoodForYourSiteButTheyAre"].Value</p>
         @Checks(health.Recommended)
       </div>
     }
 
     <details class="pg-health-passed">
-      <summary class="np-btn pg-health-passed__toggle">@T["通过测试"]<span class="pg-health-acc__icon" aria-hidden="true"></span></summary>
+      <summary class="np-btn pg-health-passed__toggle">@T["DiagnosticsPage.PassedTests"].Value<span class="pg-health-acc__icon" aria-hidden="true"></span></summary>
       <div class="pg-health-issues" id="np-health-good">
-        <h3>@((MarkupString)T["{0} 个没有问题的项目", "<span>" + Str(health.Passed.Count) + "</span>"])</h3>
+        <h3>@((MarkupString)T["DiagnosticsPage.ItemsWithNoIssues", "<span>" + Str(health.Passed.Count) + "</span>"].Value)</h3>
         @Checks(health.Passed)
       </div>
     </details>
@@ -85,12 +85,12 @@
   else
   {
     var sections = InfoSections(m);
-    <h2>@T["站点健康信息"]</h2>
-    <p>@((MarkupString)T["此页面能向您显示您的 NetPress 站点的每一个配置详情。想知道可被改善之处，请查阅{0}页面。", "<a href=\"" + AdminPaths.Diagnostics + "\">" + T["站点健康状态"] + "</a>"])</p>
-    <p>@T["如果您希望导出此页所有信息的列表，您可以使用下方的按钮将其复制到剪贴板。这样您就可以将其粘贴到文本文件并保存到本地，或粘贴到邮件正文并发送给您的支持工程师或是插件 / 主题开发者。"]</p>
+    <h2>@T["DiagnosticsPage.SiteHealthInfo"].Value</h2>
+    <p>@((MarkupString)T["DiagnosticsPage.ThisPageShowsYouEveryConfigurationDetailOfYourNetPress", "<a href=\"" + AdminPaths.Diagnostics + "\">" + T["Dashboard.SiteHealthStatus"].Value + "</a>"].Value)</p>
+    <p>@T["DiagnosticsPage.IfYouWantToExportAHandyListOfAll"].Value</p>
     <div class="pg-health-copy">
-      <button type="button" class="np-btn" data-np-copy="@CopyText(sections, m)" data-np-copy-success="np-health-copied" data-np-copy-speak="@T["站点信息已被复制到您的剪贴板。"]">@T["复制站点信息到剪贴板"]</button>
-      <span class="pg-health-copy__done" id="np-health-copied" hidden aria-hidden="true">@T["已复制！"]</span>
+      <button type="button" class="np-btn" data-np-copy="@CopyText(sections, m)" data-np-copy-success="np-health-copied" data-np-copy-speak="@T["DiagnosticsPage.SiteInfoHasBeenCopiedToYourClipboard"].Value">@T["DiagnosticsPage.CopySiteInfoToClipboard"].Value</button>
+      <span class="pg-health-copy__done" id="np-health-copied" hidden aria-hidden="true">@T["PublishPanel.Copied"].Value</span>
     </div>
 
     <div class="pg-health-acc" id="np-health-debug">
@@ -208,11 +208,11 @@
         switch (check.Id)
         {
             case SiteHealthService.Keys.Runtime:
-              <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">@T["管理您的插件"]</a></p></div>
+              <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">@T["DiagnosticsPage.ManageYourPlugins"].Value</a></p></div>
               break;
             case SiteHealthService.Keys.Suspended:
-              <NpTable Caption="@T["被熔断暂停的插件"]" Middle class="pg-health-table">
-                <Header><tr><th>@T["插件"]</th><th>@T["原因"]</th><th>@T["暂停时间"]</th><th><span class="np-sr">@T["操作"]</span></th></tr></Header>
+              <NpTable Caption="@T["DiagnosticsPage.PluginsPausedByTheCircuitBreaker"].Value" Middle class="pg-health-table">
+                <Header><tr><th>@T["PluginsPanel.Plugins"].Value</th><th>@T["DiagnosticsPage.Reason"].Value</th><th>@T["DiagnosticsPage.PausedAt"].Value</th><th><span class="np-sr">@T["PostSummary.Actions"].Value</span></th></tr></Header>
                 <ChildContent>
                   @foreach (var row in m.Plugins.Suspended)
                   {
@@ -220,21 +220,21 @@
                       <td><strong>@row.Name</strong> <span class="np-mono np-muted">@row.Id@("@")@row.Version</span></td>
                       <td>@(row.Reason is { Length: > 0 } ? row.Reason : "—")</td>
                       <td>@(row.SuspendedAt is { } at ? Clock.Listed(at) : "—")</td>
-                      <td class="np-col-num"><button type="submit" form="np-diag-plugin-actions" name="action" value="@("resume:" + row.Id)" class="np-btn np-btn--sm" data-np-long="@T["正在重建站点运行时…"]">@T["恢复"]</button></td>
+                      <td class="np-col-num"><button type="submit" form="np-diag-plugin-actions" name="action" value="@("resume:" + row.Id)" class="np-btn np-btn--sm" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiagnosticsPage.Restore"].Value</button></td>
                     </tr>
                   }
                 </ChildContent>
               </NpTable>
               break;
             case SiteHealthService.Keys.Jobs:
-              <div class="pg-health-actions"><p><a href="@(AdminPaths.Jobs + "?status=failed")">@T["查看失败的任务"]</a></p></div>
+              <div class="pg-health-actions"><p><a href="@(AdminPaths.Jobs + "?status=failed")">@T["DiagnosticsPage.ViewFailedJobs"].Value</a></p></div>
               break;
             case SiteHealthService.Keys.Memory:
-              <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug#np-info-loader")">@T["查看加载器信息"]</a></p></div>
+              <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug#np-info-loader")">@T["DiagnosticsPage.ViewLoaderDetails"].Value</a></p></div>
               break;
             case SiteHealthService.Keys.Updates:
-              <NpTable Caption="@T["可用更新"]" class="pg-health-table">
-                <Header><tr><th>@T["插件"]</th><th>@T["当前"]</th><th>@T["最新"]</th></tr></Header>
+              <NpTable Caption="@T["DiagnosticsPage.AvailableUpdates"].Value" class="pg-health-table">
+                <Header><tr><th>@T["PluginsPanel.Plugins"].Value</th><th>@T["DiagnosticsPage.Current"].Value</th><th>@T["DiagnosticsPage.Latest"].Value</th></tr></Header>
                 <ChildContent>
                   @foreach (var u in m.Plugins.Updates)
                   {
@@ -242,13 +242,13 @@
                   }
                 </ChildContent>
               </NpTable>
-              <div class="pg-health-actions"><p><a href="@AdminPaths.PluginUpdates">@T["管理插件更新"]</a></p></div>
+              <div class="pg-health-actions"><p><a href="@AdminPaths.PluginUpdates">@T["DiagnosticsPage.ManagePluginUpdates"].Value</a></p></div>
               break;
             case SiteHealthService.Keys.Hooks:
-              <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug&onlyErrors=1#np-info-hooks")">@T["查看出错的钩子处理器"]</a></p></div>
+              <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug&onlyErrors=1#np-info-hooks")">@T["DiagnosticsPage.ViewHookHandlersThatErrored"].Value</a></p></div>
               break;
             case SiteHealthService.Keys.Faulted:
-              <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">@T["管理您的插件"]</a></p></div>
+              <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">@T["DiagnosticsPage.ManageYourPlugins"].Value</a></p></div>
               break;
         }
     };
@@ -261,37 +261,37 @@
         var o = m.Options;
         var h = m.Hooks;
         var hooksFiltered = h.SelectedHook is not null || h.SelectedPlugin is not null || h.OnlyErrors || h.Sort != DiagnosticsService.HookSort.Duration;
-        var safeMode = T["否"];
+        var safeMode = T["DiagnosticsPage.No"].Value;
         if (s.SafeMode)
         {
-            var failedStep = s.SafeModeStep is { } step ? T["构建到「{0}」这一步失败", step] : T["构建失败"];
-            var byPlugin = s.SafeModePlugin is { } plugin ? T["（插件 {0}）", plugin] : "";
-            safeMode = T["是：{0}{1}：{2}", failedStep, byPlugin, s.SafeModeMessage];
+            var failedStep = s.SafeModeStep is { } step ? T["DiagnosticsPage.TheBuildFailedAtStep", step].Value : T["DiagnosticsPage.BuildFailed"].Value;
+            var byPlugin = s.SafeModePlugin is { } plugin ? T["DiagnosticsPage.Plugin", plugin].Value : "";
+            safeMode = T["DiagnosticsPage.Yes", failedStep, byPlugin, (s.SafeModeMessage) ?? string.Empty].Value;
         }
 
         var sections = new List<InfoSection>
         {
-            new("runtime", T["运行时"], null,
+            new("runtime", T["DiagnosticsPage.Runtime"].Value, null,
             [
-                (T["NetPress 版本"], NetPress.Kernel.NetPressVersion.Current.ToNormalizedString()),
-                (T["描述版本"], Str(s.Version)),
-                (T["构建时间"], Clock.Full(s.BuiltAt)),
-                (T["构建总耗时"], Math.Round(s.TotalMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms"),
-                (T["安全模式"], safeMode),
-                (T["插件数"], Str(s.PluginOrder.Count)),
-                (T["未回收的旧运行时"], Str(s.RetiredAlive)),
+                (T["DiagnosticsPage.NetPressVersion"].Value, NetPress.Kernel.NetPressVersion.Current.ToNormalizedString()),
+                (T["DiagnosticsPage.DescriptorVersion"].Value, Str(s.Version)),
+                (T["DiagnosticsPage.BuildTime"].Value, Clock.Full(s.BuiltAt)),
+                (T["DiagnosticsPage.TotalBuildTime"].Value, Math.Round(s.TotalMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms"),
+                (T["DiagnosticsPage.SafeMode"].Value, safeMode),
+                (T["DiagnosticsPage.PluginCount"].Value, Str(s.PluginOrder.Count)),
+                (T["DiagnosticsPage.OldRuntimesNotReclaimed"].Value, Str(s.RetiredAlive)),
             ]),
-            new("steps", T["各步耗时"], s.Steps.Count, [.. s.Steps.Select(step => (step.Step, Math.Round(step.ElapsedMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms" + (step.Slowest ? T["（最慢）"] : "")))]),
-            new("plugins", T["插件加载顺序"], s.PluginOrder.Count, [.. s.PluginOrder.Select(static (entry, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), entry))])
+            new("steps", T["DiagnosticsPage.TimePerStep"].Value, s.Steps.Count, [.. s.Steps.Select(step => (step.Step, Math.Round(step.ElapsedMs).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms" + (step.Slowest ? T["DiagnosticsPage.Slowest"].Value : "")))]),
+            new("plugins", T["DiagnosticsPage.PluginLoadOrder"].Value, s.PluginOrder.Count, [.. s.PluginOrder.Select(static (entry, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), entry))])
             {
-                Empty = T["没有插件"],
+                Empty = T["DiagnosticsPage.NoPlugins"].Value,
                 Body = s.SkippedSuspended.Count == 0 ? null : __builder =>
                 {
                     @foreach (var skipped in s.SkippedSuspended)
                     {
                       var when = skipped.SuspendedAt is { } at ? Clock.Listed(at) + " " : "";
-                      var why = skipped.Reason is { Length: > 0 } reason ? T["（{0}）", reason] : "";
-                      <p class="pg-health-note">@((MarkupString)T["跳过 {0}：{1}自动暂停{2}。", "<code class=\"np-code-inline\">" + WebUtility.HtmlEncode(skipped.Id) + "</code>", WebUtility.HtmlEncode(when), WebUtility.HtmlEncode(why)])</p>
+                      var why = skipped.Reason is { Length: > 0 } reason ? T["Comments.Label", reason].Value : "";
+                      <p class="pg-health-note">@((MarkupString)T["DiagnosticsPage.SkippedAutoPaused", "<code class=\"np-code-inline\">" + WebUtility.HtmlEncode(skipped.Id) + "</code>", WebUtility.HtmlEncode(when), WebUtility.HtmlEncode(why)].Value)</p>
                     }
                 },
             },
@@ -299,70 +299,70 @@
 
         if (s.ReplacedServices.Count > 0)
         {
-            sections.Add(new("services", T["服务替换"], s.ReplacedServices.Count, [.. s.ReplacedServices.Select(r => (r.ServiceType, r.PluginId + (r.Declared ? T["（已声明）"] : T["（未声明）"])))]));
+            sections.Add(new("services", T["DiagnosticsPage.ServiceReplacements"].Value, s.ReplacedServices.Count, [.. s.ReplacedServices.Select(r => (r.ServiceType, r.PluginId + (r.Declared ? T["DiagnosticsPage.Declared"].Value : T["DiagnosticsPage.NotDeclared"].Value)))]));
         }
 
         if (s.Migrations.Count > 0)
         {
-            sections.Add(new("migrations", T["这次执行的迁移"], s.Migrations.Count, [.. s.Migrations.Select(static mg => (mg.PluginId, Math.Round(mg.Elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms"))]));
+            sections.Add(new("migrations", T["DiagnosticsPage.MigrationsRunThisTime"].Value, s.Migrations.Count, [.. s.Migrations.Select(static mg => (mg.PluginId, Math.Round(mg.Elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms"))]));
         }
 
         var warnings = s.Warnings.Concat(h.Warnings).ToList();
         if (warnings.Count > 0)
         {
-            sections.Add(new("warnings", T["构建告警"], warnings.Count, [.. warnings.Select(static (w, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), w))]));
+            sections.Add(new("warnings", T["DiagnosticsPage.BuildWarnings"].Value, warnings.Count, [.. warnings.Select(static (w, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), w))]));
         }
 
-        sections.Add(new("hooks", T["钩子处理器"], h.TotalCount, [])
+        sections.Add(new("hooks", T["DiagnosticsPage.HookHandlers"].Value, h.TotalCount, [])
         {
             Open = hooksFiltered,
             Before = HooksFilters(h),
             Body = HooksTable(h),
-            CopyLines = [.. h.Handlers.Select(r => T["{0}: {1}（{2}）优先级 {3}，调用 {4}，错误 {5}", r.Hook, r.Id, r.PluginId, r.Priority, r.Calls, r.Errors])],
+            CopyLines = [.. h.Handlers.Select(r => T["DiagnosticsPage.PriorityCallsErrors", r.Hook, r.Id, r.PluginId, r.Priority, r.Calls, r.Errors].Value)],
         });
 
         // 钩子目录（14）：全部声明出来的钩子，不只是有人订阅的；同一份目录生成 docs/reference 的钩子参考
-        sections.Add(new("hook-catalog", T["钩子目录"], m.HookCatalog.Count, [.. m.HookCatalog.Select(c => (c.Name, CatalogLine(c)))]) { Empty = T["没有声明的钩子"] });
+        sections.Add(new("hook-catalog", T["DiagnosticsPage.HookCatalog"].Value, m.HookCatalog.Count, [.. m.HookCatalog.Select(c => (c.Name, CatalogLine(c)))]) { Empty = T["DiagnosticsPage.NoDeclaredHooks"].Value });
 
-        sections.Add(new("registries", T["注册表"], m.Registries.Sum(static g => g.Entries.Count), [.. m.Registries.SelectMany(g => g.Entries.Select(e => (e.Type, T["{0}（{1}）", e.Implementation, g.PluginId])))]) { Empty = T["没有注册表"] });
-        sections.Add(new("blocks", T["区块"], m.Blocks.Count, [.. m.Blocks.Select(b => (b.Title, T["{0}（{1}）", b.Name, b.PluginId]))]) { Empty = T["没有登记的区块"] });
+        sections.Add(new("registries", T["DiagnosticsPage.Registry"].Value, m.Registries.Sum(static g => g.Entries.Count), [.. m.Registries.SelectMany(g => g.Entries.Select(e => (e.Type, T["Supports.Label", e.Implementation, g.PluginId].Value)))]) { Empty = T["DiagnosticsPage.NoRegistry"].Value });
+        sections.Add(new("blocks", T["InserterLibrary.Blocks"].Value, m.Blocks.Count, [.. m.Blocks.Select(b => (b.Title, T["Supports.Label", b.Name, b.PluginId].Value))]) { Empty = T["DiagnosticsPage.NoRegisteredBlocks"].Value });
 
         var l = m.Loader;
-        sections.Add(new("loader", T["加载器"], null,
+        sections.Add(new("loader", T["DiagnosticsPage.Loader"].Value, null,
         [
-            (T["已加载的动态插件"], l.Loaded.Count == 0 ? T["没有从开发目录动态加载的插件"] : string.Join(", ", l.Loaded)),
-            .. l.Unloaded.Select(u => (T["已卸载：{0}", u.Name], u.IsAlive ? T["{0}，仍存活", Clock.Listed(u.UnloadedAt)] : T["{0}，已回收", Clock.Listed(u.UnloadedAt)])),
-            (T["已卸载的上下文"], l.Unloaded.Count == 0 ? T["还没有卸载过"] : T["{0} 个，{1} 个超过宽限期未回收", Str(l.Unloaded.Count), Str(l.Leaked)]),
+            (T["DiagnosticsPage.LoadedDynamicPlugins"].Value, l.Loaded.Count == 0 ? T["DiagnosticsPage.NoPluginsAreDynamicallyLoadedFromTheDevelopmentDirectory"].Value : string.Join(", ", l.Loaded)),
+            .. l.Unloaded.Select(u => (T["DiagnosticsPage.Unloaded", u.Name].Value, u.IsAlive ? T["DiagnosticsPage.StillAlive", Clock.Listed(u.UnloadedAt)].Value : T["DiagnosticsPage.Collected", Clock.Listed(u.UnloadedAt)].Value)),
+            (T["DiagnosticsPage.UnloadedContexts"].Value, l.Unloaded.Count == 0 ? T["DiagnosticsPage.NothingHasBeenUninstalledYet"].Value : T["DiagnosticsPage.TotalNotCollectedAfterTheGracePeriod", Str(l.Unloaded.Count), Str(l.Leaked)].Value),
         ]));
 
-        sections.Add(new("suspended", T["被暂停的插件"], p.Suspended.Count, [.. p.Suspended.Select(r => (T["{0}（{1}@{2}）", r.Name, r.Id, r.Version], (r.Reason is { Length: > 0 } ? r.Reason : "—") + (r.SuspendedAt is { } at ? T["，{0}", Clock.Listed(at)] : "")))])
+        sections.Add(new("suspended", T["DiagnosticsPage.PausedPlugins"].Value, p.Suspended.Count, [.. p.Suspended.Select(r => (T["Diagnostics.PluginVersion", r.Name, r.Id, r.Version].Value, (r.Reason is { Length: > 0 } ? r.Reason : "—") + (r.SuspendedAt is { } at ? T["Diagnostics.Suffix", Clock.Listed(at)].Value : "")))])
         {
-            Empty = T["没有被暂停的插件。本进程共熔断 {0} 次。", Str(p.Trips)],
+            Empty = T["DiagnosticsPage.NoPluginsArePausedThisProcessHasTrippedTheCircuit", Str(p.Trips)].Value,
         });
         if (p.Faulted.Count > 0)
         {
-            sections.Add(new("faulted", T["故障中的插件"], p.Faulted.Count, [.. p.Faulted.Select(static (id, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), id))]));
+            sections.Add(new("faulted", T["DiagnosticsPage.FailingPlugins"].Value, p.Faulted.Count, [.. p.Faulted.Select(static (id, i) => ((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), id))]));
         }
 
-        sections.Add(new("updates", T["可用更新"], p.Updates.Count, [.. p.Updates.Select(u => (u.Id, u.Current.ToNormalizedString() + " → " + u.Latest.ToNormalizedString() + T["（{0}，{1} 检查）", u.Source, Clock.Listed(u.CheckedAt)]))]) { Empty = T["都是最新的"] });
+        sections.Add(new("updates", T["DiagnosticsPage.AvailableUpdates"].Value, p.Updates.Count, [.. p.Updates.Select(u => (u.Id, u.Current.ToNormalizedString() + " → " + u.Latest.ToNormalizedString() + T["DiagnosticsPage.Checked", u.Source, Clock.Listed(u.CheckedAt)].Value))]) { Empty = T["DiagnosticsPage.EverythingIsUpToDate"].Value });
         if (p.Observations.Count > 0)
         {
-            sections.Add(new("observations", T["观察期中"], p.Observations.Count, [.. p.Observations.Select(o => (o.Id, o.From.ToNormalizedString() + " → " + o.To.ToNormalizedString() + T["，至 {0}", Clock.Listed(o.Until)]))]));
+            sections.Add(new("observations", T["DiagnosticsPage.InObservationPeriod"].Value, p.Observations.Count, [.. p.Observations.Select(o => (o.Id, o.From.ToNormalizedString() + " → " + o.To.ToNormalizedString() + T["DiagnosticsPage.Until", Clock.Listed(o.Until)].Value))]));
         }
 
-        sections.Add(new("packages", T["已安装的包"], p.Installed.Count, [.. p.Installed.Select(pkg => (pkg.Id + "@" + pkg.Version, T["{0}，{1}，{2}，SHA-256 {3}", pkg.Source, Clock.Listed(pkg.InstalledAt), pkg.Signer ?? T["未签名"], pkg.Sha256]))]) { Empty = T["还没有安装过插件包"] });
+        sections.Add(new("packages", T["DiagnosticsPage.InstalledPackages"].Value, p.Installed.Count, [.. p.Installed.Select(pkg => (pkg.Id + "@" + pkg.Version, T["DiagnosticsPage.SHA", pkg.Source, Clock.Listed(pkg.InstalledAt), pkg.Signer ?? T["DiagnosticsPage.Unsigned"].Value, pkg.Sha256].Value))]) { Empty = T["DiagnosticsPage.NoPluginPackagesHaveBeenInstalledYet"].Value });
         if (p.Problems.Count > 0)
         {
-            sections.Add(new("problems", T["插件目录的问题"], p.Problems.Count, [.. p.Problems.Select(static pr => (pr.Path, pr.Message))]));
+            sections.Add(new("problems", T["DiagnosticsPage.ProblemsInThePluginDirectory"].Value, p.Problems.Count, [.. p.Problems.Select(static pr => (pr.Path, pr.Message))]));
         }
 
-        sections.Add(new("options", T["运行选项"], null,
+        sections.Add(new("options", T["DiagnosticsPage.RunOptions"].Value, null,
         [
-            (T["部署模式"], o.AllowRuntimeInstall ? T["可运行期装卸"] : T["不可变部署"]),
-            (T["自动暂停"], o.AutoSuspend ? T["开启"] : T["关闭"]),
-            (T["更新检查间隔"], FormatInterval(o.UpdateCheckIntervalSeconds)),
-            (T["更新观察期"], FormatInterval(o.UpdateObservationPeriodSeconds)),
-            (T["包同步"], o.SyncPackages ? T["开启"] : T["关闭"]),
+            (T["DiagnosticsPage.DeploymentMode"].Value, o.AllowRuntimeInstall ? T["DiagnosticsPage.CanBeLoadedAndUnloadedAtRuntime"].Value : T["DiagnosticsPage.ImmutableDeployment"].Value),
+            (T["DiagnosticsPage.AutoPause"].Value, o.AutoSuspend ? T["DiagnosticsPage.Enabled"].Value : T["Common.Close"].Value),
+            (T["DiagnosticsPage.UpdateCheckInterval"].Value, FormatInterval(o.UpdateCheckIntervalSeconds)),
+            (T["DiagnosticsPage.UpdateWatchPeriod"].Value, FormatInterval(o.UpdateObservationPeriodSeconds)),
+            (T["DiagnosticsPage.PackageSync"].Value, o.SyncPackages ? T["DiagnosticsPage.Enabled"].Value : T["Common.Close"].Value),
         ]));
         return sections;
     }
@@ -372,61 +372,61 @@
     {
         var kind = row.Kind switch
         {
-            NetPress.Kernel.Hooks.HookKind.Action => T["事件"],
-            NetPress.Kernel.Hooks.HookKind.Filter => T["过滤"],
-            NetPress.Kernel.Hooks.HookKind.AsyncFilter => T["异步过滤"],
-            _ => T["接管"],
+            NetPress.Kernel.Hooks.HookKind.Action => T["DiagnosticsPage.Event"].Value,
+            NetPress.Kernel.Hooks.HookKind.Filter => T["DiagnosticsPage.Filter"].Value,
+            NetPress.Kernel.Hooks.HookKind.AsyncFilter => T["DiagnosticsPage.AsyncFilters"].Value,
+            _ => T["DiagnosticsPage.Takeover"].Value,
         };
-        var keyed = row.Keyed ? T["（带键）"] : "";
-        var handlers = row.Handlers == 0 ? T["没有订阅"] : T["订阅 {0}", Str(row.Handlers)];
-        var line = T["{0}{1}，{2}。{3}", kind, keyed, handlers, row.Summary.Replace("`", "", StringComparison.Ordinal)];
-        return row.WordPress.Count == 0 ? line : line + T[" WordPress：{0}", string.Join(" / ", row.WordPress)];
+        var keyed = row.Keyed ? T["DiagnosticsPage.Keyed"].Value : "";
+        var handlers = row.Handlers == 0 ? T["DiagnosticsPage.NoSubscriptions"].Value : T["DiagnosticsPage.Subscriptions", Str(row.Handlers)].Value;
+        var line = T["Diagnostics.CheckSummary", kind, keyed, handlers, row.Summary.Replace("`", "", StringComparison.Ordinal)].Value;
+        return row.WordPress.Count == 0 ? line : line + T["DiagnosticsPage.WordPress", string.Join(" / ", row.WordPress)].Value;
     }
 
     /// <summary>钩子表的筛选（GET，回到「信息」标签的钩子这一节）。</summary>
     private RenderFragment HooksFilters(DiagnosticsHooksModel h) => __builder =>
     {
-        <p class="pg-health-note">@(h.CollectsStatistics ? T["统计从运行时重建那一刻起累计，重建后清零。"] : T["统计已关闭（Shell:Hooks:CollectStatistics），调用次数与耗时都是零。"])</p>
+        <p class="pg-health-note">@(h.CollectsStatistics ? T["DiagnosticsPage.StatisticsAccumulateFromTheMomentTheRuntimeWasRebuiltAnd"].Value : T["DiagnosticsPage.StatisticsAreTurnedOffShellHooksCollectStatisticsSoCallCounts"].Value)</p>
         <form method="get" action="@(AdminPaths.Diagnostics + "#np-info-hooks")" class="pg-health-filters">
           <input type="hidden" name="tab" value="@DiagnosticsModel.DebugTab" />
-          <label class="np-sr" for="np-diag-hook">@T["按钩子筛选"]</label>
+          <label class="np-sr" for="np-diag-hook">@T["DiagnosticsPage.FilterByHook"].Value</label>
           <select class="np-select np-select--auto" id="np-diag-hook" name="hook">
-            <option value="">@T["全部钩子"]</option>
+            <option value="">@T["DiagnosticsPage.AllHooks"].Value</option>
             @foreach (var name in h.HookNames)
             {
               <option value="@name" selected="@(name == h.SelectedHook)">@name</option>
             }
           </select>
-          <label class="np-sr" for="np-diag-plugin">@T["按插件筛选"]</label>
+          <label class="np-sr" for="np-diag-plugin">@T["DiagnosticsPage.FilterByPlugin"].Value</label>
           <select class="np-select np-select--auto" id="np-diag-plugin" name="plugin">
-            <option value="">@T["全部插件"]</option>
+            <option value="">@T["DiagnosticsPage.AllPlugins"].Value</option>
             @foreach (var id in h.PluginIds)
             {
               <option value="@id" selected="@(id == h.SelectedPlugin)">@id</option>
             }
           </select>
-          <label class="np-sr" for="np-diag-sort">@T["排序"]</label>
+          <label class="np-sr" for="np-diag-sort">@T["Rows.Order"].Value</label>
           <select class="np-select np-select--auto" id="np-diag-sort" name="sort">
-            <option value="duration" selected="@(h.Sort == "duration")">@T["按总耗时"]</option>
-            <option value="errors" selected="@(h.Sort == "errors")">@T["按错误数"]</option>
-            <option value="calls" selected="@(h.Sort == "calls")">@T["按调用次数"]</option>
-            <option value="name" selected="@(h.Sort == "name")">@T["按钩子名称"]</option>
+            <option value="duration" selected="@(h.Sort == "duration")">@T["DiagnosticsPage.ByTotalTime"].Value</option>
+            <option value="errors" selected="@(h.Sort == "errors")">@T["DiagnosticsPage.ByErrorCount"].Value</option>
+            <option value="calls" selected="@(h.Sort == "calls")">@T["DiagnosticsPage.ByCallCount"].Value</option>
+            <option value="name" selected="@(h.Sort == "name")">@T["DiagnosticsPage.ByHookName"].Value</option>
           </select>
-          <label class="np-check"><input type="checkbox" name="onlyErrors" value="1" checked="@h.OnlyErrors" /><span class="np-check__text">@T["只看出错"]</span></label>
-          <button type="submit" class="np-btn np-btn--sm">@T["筛选"]</button>
+          <label class="np-check"><input type="checkbox" name="onlyErrors" value="1" checked="@h.OnlyErrors" /><span class="np-check__text">@T["DiagnosticsPage.ErrorsOnly"].Value</span></label>
+          <button type="submit" class="np-btn np-btn--sm">@T["AuditLogPage.Filter"].Value</button>
         </form>
     };
 
     private RenderFragment HooksTable(DiagnosticsHooksModel h) => __builder =>
     {
-        <NpTable Caption="@T["钩子处理器"]" Middle class="pg-health-table pg-health-hooks">
+        <NpTable Caption="@T["DiagnosticsPage.HookHandlers"].Value" Middle class="pg-health-table pg-health-hooks">
           <Header>
-            <tr><th>@T["钩子"]</th><th>@T["处理器"]</th><th>@T["种类"]</th><th class="np-col-num">@T["优先级"]</th><th class="np-col-num">@T["调用"]</th><th class="np-col-num">@T["错误"]</th><th class="np-col-num">@T["总耗时 / 平均"]</th></tr>
+            <tr><th>@T["DiagnosticsPage.Hook"].Value</th><th>@T["DiagnosticsPage.Handler"].Value</th><th>@T["DiagnosticsPage.Kind"].Value</th><th class="np-col-num">@T["DiagnosticsPage.Priority"].Value</th><th class="np-col-num">@T["DiagnosticsPage.Calls"].Value</th><th class="np-col-num">@T["Fileeditor.Errors"].Value</th><th class="np-col-num">@T["DiagnosticsPage.TotalTimeAverage"].Value</th></tr>
           </Header>
           <ChildContent>
             @if (h.Handlers.Count == 0)
             {
-              <NpTableEmpty Columns="7" Title="@T["没有匹配的处理器"]" />
+              <NpTableEmpty Columns="7" Title="@T["DiagnosticsPage.NoMatchingHandlers"].Value" />
             }
             @foreach (var row in h.Handlers)
             {
@@ -447,7 +447,7 @@
                       }
                       @if (row.RemovedBy is { } removedBy)
                       {
-                        <span>@T["被 {0} 移除", removedBy]</span>
+                        <span>@T["DiagnosticsPage.RemovedBy", removedBy].Value</span>
                       }
                     </div>
                   }
@@ -461,7 +461,7 @@
             }
           </ChildContent>
         </NpTable>
-        <p class="pg-health-note">@(h.ErrorCount > 0 ? T["共 {0} 个处理器，出错 {1} 个。", h.TotalCount, h.ErrorCount] : T["共 {0} 个处理器。", h.TotalCount])</p>
+        <p class="pg-health-note">@(h.ErrorCount > 0 ? T["DiagnosticsPage.HandlersInTotalWithErrors", h.TotalCount, h.ErrorCount].Value : T["DiagnosticsPage.HandlersInTotal", h.TotalCount].Value)</p>
     };
 
     /// <summary>复制到剪贴板的纯文本（照 WordPress：每节一个 <c>### 标题 ###</c>，下面 <c>键: 值</c>）。</summary>
@@ -489,9 +489,9 @@
 
     private string KindLabel(NetPress.Kernel.Hooks.HookKind kind) => kind switch
     {
-        NetPress.Kernel.Hooks.HookKind.Action => T["动作"],
-        NetPress.Kernel.Hooks.HookKind.Takeover => T["接管"],
-        _ => T["过滤器"],
+        NetPress.Kernel.Hooks.HookKind.Action => T["AuditLogPage.Action"].Value,
+        NetPress.Kernel.Hooks.HookKind.Takeover => T["DiagnosticsPage.Takeover"].Value,
+        _ => T["DiagnosticsPage.Filters"].Value,
     };
 
     private static string FormatDuration(double milliseconds) => milliseconds.ToString(milliseconds < 10 ? "0.00" : "N0", System.Globalization.CultureInfo.InvariantCulture) + " ms";
@@ -500,20 +500,20 @@
     {
         if (seconds <= 0)
         {
-            return T["关闭"];
+            return T["Common.Close"].Value;
         }
 
         var span = TimeSpan.FromSeconds(seconds);
         if (span.TotalHours >= 1 && span.TotalHours == Math.Floor(span.TotalHours))
         {
-            return T["{0} 小时", span.TotalHours.ToString("0", System.Globalization.CultureInfo.InvariantCulture)];
+            return T["Time.HourCount", span.TotalHours.ToString("0", System.Globalization.CultureInfo.InvariantCulture)].Value;
         }
 
         if (span.TotalMinutes >= 1 && span.TotalMinutes == Math.Floor(span.TotalMinutes))
         {
-            return T["{0} 分钟", span.TotalMinutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture)];
+            return T["Time.MinuteCount", span.TotalMinutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture)].Value;
         }
 
-        return T["{0} 秒", seconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)];
+        return T["DiagnosticsPage.Second", seconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)].Value;
     }
 }

@@ -69,9 +69,9 @@ export function PostTitle() {
         class={`wp-block-post-title npe-post-title ${title.length === 0 ? "is-empty" : ""}`}
         contentEditable
         {...({ role: "textbox" } as object)}
-        aria-label={__("添加标题")}
+        aria-label={__("CodeEditor.AddTitle")}
         aria-multiline="false"
-        data-placeholder={__("添加标题")}
+        data-placeholder={__("CodeEditor.AddTitle")}
         spellcheck
         onInput={onInput}
         onKeyDown={onKeyDown}

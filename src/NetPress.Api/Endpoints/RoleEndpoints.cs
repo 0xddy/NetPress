@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -46,7 +46,7 @@ public static class RoleEndpoints
     /// <param name="types">内容类型注册表（取每组的显示名与来源插件）。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>分组。</returns>
-    public static IReadOnlyList<CapabilityGroupResponse> Group(ICapabilityRegistry capabilities, IContentTypeRegistry types, ITranslator translator)
+    public static IReadOnlyList<CapabilityGroupResponse> Group(ICapabilityRegistry capabilities, IContentTypeRegistry types, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(capabilities);
         ArgumentNullException.ThrowIfNull(types);
@@ -74,16 +74,16 @@ public static class RoleEndpoints
             }
         }
 
-        Add(groups, "taxonomy", translator["分类与标签"], "terms:*", Rest(capabilities, translator, taken, static n => n.StartsWith("terms:", StringComparison.Ordinal)));
-        Add(groups, "content-safety", translator["媒体、评论与内容安全"], null, Definitions(capabilities, translator, [Capabilities.MediaUpload, Capabilities.CommentsModerate, Capabilities.HtmlUnfiltered], taken));
-        Add(groups, "users", translator["用户"], "users:*", Rest(capabilities, translator, taken, static n => n.StartsWith("users:", StringComparison.Ordinal)));
-        Add(groups, "site", translator["站点"], "site:*", Rest(capabilities, translator, taken, static n => n.StartsWith("site:", StringComparison.Ordinal)));
+        Add(groups, "taxonomy", translator["RoleList.CategoriesAndTags"], "terms:*", Rest(capabilities, translator, taken, static n => n.StartsWith("terms:", StringComparison.Ordinal)));
+        Add(groups, "content-safety", translator["RoleList.MediaCommentsAndContentSecurity"], null, Definitions(capabilities, translator, [Capabilities.MediaUpload, Capabilities.CommentsModerate, Capabilities.HtmlUnfiltered], taken));
+        Add(groups, "users", translator["PatternsPanel.User"], "users:*", Rest(capabilities, translator, taken, static n => n.StartsWith("users:", StringComparison.Ordinal)));
+        Add(groups, "site", translator["AccountPage.Site"], "site:*", Rest(capabilities, translator, taken, static n => n.StartsWith("site:", StringComparison.Ordinal)));
 
         // 剩下的按登记它的插件分组；核心漏下的（新加的核心能力）归到「其它」
         foreach (var byPlugin in capabilities.All.Where(d => !taken.Contains(d.Name)).GroupBy(static d => d.PluginId, StringComparer.Ordinal))
         {
             var core = byPlugin.Key.Length == 0 || byPlugin.Key == RegistrySet.CorePluginId;
-            Add(groups, core ? "other" : "plugin:" + byPlugin.Key, core ? translator["其它"] : byPlugin.Key, null, Definitions(capabilities, translator, [.. byPlugin.Select(static d => d.Name)], taken));
+            Add(groups, core ? "other" : "plugin:" + byPlugin.Key, core ? translator["RoleList.Other"] : byPlugin.Key, null, Definitions(capabilities, translator, [.. byPlugin.Select(static d => d.Name)], taken));
         }
 
         return groups;
@@ -97,10 +97,10 @@ public static class RoleEndpoints
         }
     }
 
-    private static List<CapabilityResponse> Rest(ICapabilityRegistry capabilities, ITranslator translator, HashSet<string> taken, Func<string, bool> match) =>
+    private static List<CapabilityResponse> Rest(ICapabilityRegistry capabilities, IStringLocalizer translator, HashSet<string> taken, Func<string, bool> match) =>
         Definitions(capabilities, translator, [.. capabilities.All.Where(d => match(d.Name)).Select(static d => d.Name)], taken);
 
-    private static List<CapabilityResponse> Definitions(ICapabilityRegistry capabilities, ITranslator translator, IReadOnlyList<string> names, HashSet<string> taken)
+    private static List<CapabilityResponse> Definitions(ICapabilityRegistry capabilities, IStringLocalizer translator, IReadOnlyList<string> names, HashSet<string> taken)
     {
         var items = new List<CapabilityResponse>(names.Count);
         foreach (var name in names)
@@ -114,7 +114,7 @@ public static class RoleEndpoints
         return items;
     }
 
-    private static async Task<IResult> ListAsync(IRoleDirectory roles, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(IRoleDirectory roles, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var all = await roles.AllAsync(cancellationToken);
         var result = new List<RoleResponse>(all.Count);
@@ -126,27 +126,27 @@ public static class RoleEndpoints
         return Results.Ok(result.ToArray());
     }
 
-    private static IResult ListCapabilities(ICapabilityRegistry capabilities, IContentTypeRegistry types, ITranslator translator) =>
+    private static IResult ListCapabilities(ICapabilityRegistry capabilities, IContentTypeRegistry types, IStringLocalizer translator) =>
         Results.Ok(Group(capabilities, types, translator).ToArray());
 
-    private static async Task<IResult> CreateAsync(RoleCreateRequest body, IRoleDirectory roles, ICapabilityRegistry capabilities, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(RoleCreateRequest body, IRoleDirectory roles, ICapabilityRegistry capabilities, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         var name = body.Name?.Trim() ?? "";
         if (!RoleNames.IsValid(name))
         {
-            return Problems.Rejected(translator, [translator["角色名不合法：小写字母开头，只能含小写字母、数字、连字符"]]);
+            return Problems.Rejected("Role.TheRoleNameIsInvalidItMustStartWithA");
         }
 
         if (await roles.FindAsync(name, cancellationToken) is not null)
         {
-            return Problems.Rejected(translator, [translator["角色 {0} 已存在", name]]);
+            return Problems.Rejected("Role.RoleAlreadyExists", name);
         }
 
         var label = body.Label?.Trim();
         if (string.IsNullOrEmpty(label))
         {
-            return Problems.Rejected(translator, [translator["角色要有显示名"]]);
+            return Problems.Rejected("Role.TheRoleMustHaveADisplayName");
         }
 
         IReadOnlyList<string> granted;
@@ -154,7 +154,7 @@ public static class RoleEndpoints
         {
             if (await roles.FindAsync(source, cancellationToken) is not { } copied)
             {
-                return Problems.Rejected(translator, [translator["角色 {0} 不存在", source]]);
+                return Problems.Rejected("Role.RoleDoesNotExist", source);
             }
 
             granted = [.. copied.Capabilities.Where(capabilities.Contains)];
@@ -174,18 +174,18 @@ public static class RoleEndpoints
         IRoleDirectory roles,
         IUserDirectory users,
         ICapabilityRegistry capabilities,
-        ITranslator translator, CancellationToken cancellationToken)
+        IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (await roles.FindAsync(name, cancellationToken) is not { } role)
         {
-            return Problems.NotFound(translator, translator["角色 {0} 不存在", name]);
+            return Problems.NotFound("Role.RoleDoesNotExist", name);
         }
 
         var wanted = new HashSet<string>((body.Capabilities ?? []).Where(capabilities.Contains), StringComparer.Ordinal);
         if (role.Name == CoreRoles.Administrator && AdministratorLocks.Where(capabilities.Contains).FirstOrDefault(c => !wanted.Contains(c)) is { } locked)
         {
-            return Problems.Rejected(translator, [translator["管理员角色不能去掉 {0}", locked]]);
+            return Problems.Rejected("Role.CannotBeRemovedFromTheAdministratorRole", locked);
         }
 
         // 没注册的能力（停用插件留下的）不参与差集，保持不动
@@ -205,16 +205,16 @@ public static class RoleEndpoints
         return Results.Ok(new RoleResponse(role.Name, role.IsCore ? translator[role.Label] : role.Label, role.IsCore, role.Capabilities, await CountAsync(users, role.Name, cancellationToken)));
     }
 
-    private static async Task<IResult> DeleteAsync(HttpContext http, string name, IRoleDirectory roles, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(HttpContext http, string name, IRoleDirectory roles, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (CoreRoles.IsCore(name))
         {
-            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["不能删除"], detail: translator["核心角色 {0} 不能删除", name]);
+            return Problems.Problem(StatusCodes.Status403Forbidden, "Role.CannotBeDeleted", "Role.TheCoreRoleCannotBeDeleted", arguments: [name]);
         }
 
         if (await roles.FindAsync(name, cancellationToken) is null)
         {
-            return Problems.NotFound(translator, translator["角色 {0} 不存在", name]);
+            return Problems.NotFound("Role.RoleDoesNotExist", name);
         }
 
         var reassignTo = ContentEndpoints.Value(http.Request.Query["reassignTo"]);
@@ -223,12 +223,12 @@ public static class RoleEndpoints
         {
             if (reassignTo is null || reassignTo == name)
             {
-                return Problems.Rejected(translator, [translator["角色 {0} 里还有 {1} 位用户，要给 reassignTo 指定把他们转到哪个角色", name, members.Count]]);
+                return Problems.Rejected("Role.RoleStillHasUsersUseReassignToToSpecifyWhichRole", name, members.Count);
             }
 
             if (await roles.FindAsync(reassignTo, cancellationToken) is null)
             {
-                return Problems.Rejected(translator, [translator["角色 {0} 不存在", reassignTo]]);
+                return Problems.Rejected("Role.RoleDoesNotExist", reassignTo);
             }
 
             foreach (var member in members)
@@ -236,12 +236,12 @@ public static class RoleEndpoints
                 var result = await users.SetRolesAsync(member.Id, Moved(member.Roles, name, reassignTo), cancellationToken);
                 if (result.Vetoed)
                 {
-                    return Problems.Rejected(translator, result.Messages);
+                    return Problems.Rejected(result.Messages);
                 }
             }
         }
 
-        return await roles.DeleteAsync(name, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["角色 {0} 不存在", name]);
+        return await roles.DeleteAsync(name, cancellationToken) ? Results.NoContent() : Problems.NotFound("Role.RoleDoesNotExist", name);
     }
 
     /// <summary>把一位用户的角色里的 <paramref name="from"/> 换成 <paramref name="to"/>（已经有 <paramref name="to"/> 的只去掉旧的）。</summary>

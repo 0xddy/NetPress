@@ -13,8 +13,8 @@
 {
   return;
 }
-<PageTitle>@_page.Title · @Admin.Site.Name</PageTitle>
-<NpPageHeader Title="@_page.Title" />
+<PageTitle>@Admin.Localize(_page.PluginId, _page.Title) · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@Admin.Localize(_page.PluginId, _page.Title)" />
 @if (Forbidden)
 {
   <ForbiddenPanel Required="RequiredCapabilities" />
@@ -22,7 +22,7 @@
 }
 @if (_module is null)
 {
-  <NpAlert Tone="NpTone.Danger" Alert>@T["页面脚本没有加载"]</NpAlert>
+  <NpAlert Tone="NpTone.Danger" Alert>@T["Module.ThePageScriptDidNotLoad"].Value</NpAlert>
   return;
 }
 <div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">
@@ -63,6 +63,6 @@
 
         _style = AdminModuleUrls.Resolve(_page.Style, _page.PluginId, Plugins);
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
-        _ctx = await ModuleContext.WriteAsync(Admin, HttpContext, _page.Url, _page.Title, _page.PluginId, HttpContext?.RequestAborted ?? CancellationToken.None);
+        _ctx = await ModuleContext.WriteAsync(Admin, HttpContext, _page.Url, Admin.Localize(_page.PluginId, _page.Title), _page.PluginId, HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 }

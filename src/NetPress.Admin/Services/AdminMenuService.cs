@@ -1,7 +1,7 @@
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Services;
@@ -17,7 +17,7 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 /// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
 /// 「外观 → 主题」带主题更新计数（<paramref name="themeInstaller"/>，没有主题子系统时为 <see langword="null"/>）。
 /// </summary>
-public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, ITranslator translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
 
@@ -62,7 +62,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
         foreach (var item in registry.Items)
         {
-            var entry = ToEntry(item, translator);
+            var entry = ToEntry(item);
             entries.Add(entry);
             byId[entry.Id] = entry;
         }
@@ -86,7 +86,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             var entry = new AdminMenuEntry
             {
                 Id = id,
-                Label = translator[type.Label],
+                Label = admin.Localize(type.PluginId, type.Label),
                 Icon = type.Icon,
                 Url = AdminPaths.ContentList(type.Name),
                 Group = AdminMenuGroups.Content,
@@ -97,7 +97,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             entry.Children.Add(new AdminMenuEntry
             {
                 Id = id + ":all",
-                Label = translator["所有{0}", translator[type.Label]],
+                Label = translator["ContentEdit.All", admin.Localize(type.PluginId, type.Label)].Value,
                 Url = AdminPaths.ContentList(type.Name),
                 Order = 10,
                 Capabilities = entry.Capabilities,
@@ -106,7 +106,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             entry.Children.Add(new AdminMenuEntry
             {
                 Id = id + ":new",
-                Label = type.NewLabel is { } newLabel ? translator[newLabel] : translator["新建{0}", translator[type.Label]],
+                Label = type.NewLabel is { } newLabel ? admin.Localize(type.PluginId, newLabel) : translator["ContentEdit.AddNew", admin.Localize(type.PluginId, type.Label)].Value,
                 Url = AdminPaths.ContentNew(type.Name),
                 Order = 20,
                 Capabilities = [Capabilities.Content(capabilityType, Capabilities.Create)],
@@ -123,7 +123,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
                 entry.Children.Add(new AdminMenuEntry
                 {
                     Id = AdminMenuIds.Terms(taxonomy.Name) + ":" + type.Name,
-                    Label = string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : translator[taxonomy.Label],
+                    Label = string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : admin.Localize(taxonomy.PluginId, taxonomy.Label),
                     Url = AdminPaths.Terms(taxonomy.Name) + "?type=" + Uri.EscapeDataString(type.Name),
                     Order = order,
                     Capabilities = [Capabilities.Terms(taxonomy.Name, Capabilities.Manage)],
@@ -143,7 +143,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             var child = new AdminMenuEntry
             {
                 Id = AdminMenuIds.ContentType(type.Name),
-                Label = translator[type.Label],
+                Label = admin.Localize(type.PluginId, type.Label),
                 Url = AdminPaths.ContentList(type.Name),
                 Order = type.MenuOrder,
                 Capabilities = capabilities,
@@ -172,7 +172,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
                 settingsEntry.Children.Add(new AdminMenuEntry
                 {
                     Id = "settings:writing",
-                    Label = translator["撰写"],
+                    Label = translator["AdminMenu.Writing"].Value,
                     Url = AdminPaths.WritingSettings,
                     Order = 20,
                     Capabilities = [Capabilities.SiteSettings],
@@ -184,7 +184,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
                 settingsEntry.Children.Add(new AdminMenuEntry
                 {
                     Id = AdminMenuIds.SettingsPage(page.Key),
-                    Label = translator[page.Title],
+                    Label = admin.Localize(page.PluginId, page.Title),
                     Url = AdminPaths.SettingsPage(page.Key),
                     Order = 100 + page.Order,
                     Capabilities = [page.Capability],
@@ -203,7 +203,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
             foreach (var child in children)
             {
-                parent.Children.Add(ToEntry(child, translator));
+                parent.Children.Add(ToEntry(child));
             }
         }
 
@@ -225,10 +225,10 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
         themes?.Badge = installer.Available.Count;
     }
 
-    private static AdminMenuEntry ToEntry(AdminMenuItem item, ITranslator translator) => new()
+    private AdminMenuEntry ToEntry(AdminMenuItem item) => new()
     {
         Id = item.Id,
-        Label = translator[item.Label],
+        Label = admin.Localize(item.PluginId, item.Label),
         Url = item.Url,
         Icon = item.Icon,
         Group = item.Group,

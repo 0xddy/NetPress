@@ -192,12 +192,12 @@ export function ListView(props: ListViewProps) {
           view.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),
         );
         props.announce?.(
-          sprintf(__("已选中 {0} 个区块"), Math.abs(row.childIndex - anchor.childIndex) + 1),
+          sprintf(__("ListView.SelectedBlocks"), Math.abs(row.childIndex - anchor.childIndex) + 1),
         );
         return;
       }
     }
-    if (run(selectBlockAt(row.pos))) props.announce?.(sprintf(__("已选中 {0}"), row.title));
+    if (run(selectBlockAt(row.pos))) props.announce?.(sprintf(__("ListView.Selected"), row.title));
   };
 
   const setOpen = (row: TreeRow, open: boolean): void => {
@@ -227,7 +227,8 @@ export function ListView(props: ListViewProps) {
     const row = rows[cursor];
     if (!row || !canDrag(cursor)) return;
     run(selectBlockAt(row.pos));
-    if (run(moveBlocks(dir))) props.announce?.(dir < 0 ? __("已上移") : __("已下移"));
+    if (run(moveBlocks(dir)))
+      props.announce?.(dir < 0 ? __("Create.MovedUp") : __("Create.MovedDown"));
   };
 
   const grab = (): void => {
@@ -235,13 +236,13 @@ export function ListView(props: ListViewProps) {
     if (!row) return;
     if (grabbed) {
       setGrabbed(false);
-      props.announce?.(__("已放下"));
+      props.announce?.(__("Create.Dropped"));
       return;
     }
     if (!canDrag(cursor)) return;
     run(selectBlockAt(row.pos));
     setGrabbed(true);
-    props.announce?.(sprintf(__("拿起 {0}"), row.title));
+    props.announce?.(sprintf(__("ListView.PickUp"), row.title));
   };
 
   const go = (index: number): void => setCursor(Math.max(0, Math.min(index, rows.length - 1)));
@@ -328,7 +329,7 @@ export function ListView(props: ListViewProps) {
       case "Enter":
         if (grabbed) {
           setGrabbed(false);
-          props.announce?.(__("已放下"));
+          props.announce?.(__("Create.Dropped"));
         } else if (row) {
           run(selectBlockAt(row.pos));
           view.focus();
@@ -367,7 +368,7 @@ export function ListView(props: ListViewProps) {
         items: [
           {
             id: "copy",
-            label: __("复制"),
+            label: __("PublishPanel.Copy"),
             onSelect: () => {
               run(selectBlockAt(row.pos));
               const span = blockSpan(view.state);
@@ -376,9 +377,9 @@ export function ListView(props: ListViewProps) {
           },
           {
             id: "duplicate",
-            label: __("创建副本"),
+            label: __("ListView.Duplicate"),
             disabled: !canInsert || !can(row, duplicateBlocks),
-            onSelect: () => act(row, duplicateBlocks, __("已重复一份")),
+            onSelect: () => act(row, duplicateBlocks, __("ListView.Duplicated")),
           },
         ],
       },
@@ -386,29 +387,31 @@ export function ListView(props: ListViewProps) {
         items: [
           {
             id: "before",
-            label: __("在之前添加"),
+            label: __("ListView.AddBefore"),
             disabled: !canInsert || !can(row, insertParagraph("before")),
-            onSelect: () => act(row, insertParagraph("before"), __("已插入段落"), true),
+            onSelect: () =>
+              act(row, insertParagraph("before"), __("Create.ParagraphInserted"), true),
           },
           {
             id: "after",
-            label: __("在之后添加"),
+            label: __("ListView.AddAfter"),
             disabled: !canInsert || !can(row, insertParagraph("after")),
-            onSelect: () => act(row, insertParagraph("after"), __("已插入段落"), true),
+            onSelect: () =>
+              act(row, insertParagraph("after"), __("Create.ParagraphInserted"), true),
           },
           ...(canMoveBlock(doc, row.pos)
             ? [
                 {
                   id: "up",
-                  label: __("上移"),
+                  label: __("ListView.MoveUp"),
                   disabled: !can(row, moveBlocks(-1)),
-                  onSelect: () => act(row, moveBlocks(-1), __("已上移")),
+                  onSelect: () => act(row, moveBlocks(-1), __("Create.MovedUp")),
                 },
                 {
                   id: "down",
-                  label: __("下移"),
+                  label: __("ListView.MoveDown"),
                   disabled: !can(row, moveBlocks(1)),
-                  onSelect: () => act(row, moveBlocks(1), __("已下移")),
+                  onSelect: () => act(row, moveBlocks(1), __("Create.MovedDown")),
                 },
               ]
             : []),
@@ -425,7 +428,7 @@ export function ListView(props: ListViewProps) {
             ? [
                 {
                   id: "lock",
-                  label: lock.move || lock.remove ? __("解锁") : __("锁定"),
+                  label: lock.move || lock.remove ? __("ListView.Unlock") : __("ListView.Locked"),
                   icon: lock.move || lock.remove ? "unlock" : "lock-outline",
                   onSelect: () => props.onLockBlock?.(row.id!),
                 },
@@ -438,7 +441,7 @@ export function ListView(props: ListViewProps) {
             ? [
                 {
                   id: "rename",
-                  label: __("重命名"),
+                  label: __("ListView.Rename"),
                   shortcut: "Ctrl+Alt+R",
                   closeOnSelect: false,
                   onSelect: () => props.onRenameBlock?.(row.id!),
@@ -452,8 +455,8 @@ export function ListView(props: ListViewProps) {
                   label: visibilityRows(row).every((item) =>
                     isBlockHidden(store.canvas.codec, item.node, currentViewport(state)),
                   )
-                    ? __("显示")
-                    : __("隐藏"),
+                    ? __("QueryPanel.Show")
+                    : __("ListView.Hide"),
                   shortcut: "Ctrl+Shift+H",
                   closeOnSelect: false,
                   onSelect: () =>
@@ -465,7 +468,7 @@ export function ListView(props: ListViewProps) {
             ? [
                 {
                   id: "create-pattern",
-                  label: __("创建新样板"),
+                  label: __("ListView.CreatePattern"),
                   onSelect: () => {
                     run(selectBlockAt(row.pos));
                     const span = blockSpan(view.state);
@@ -482,9 +485,10 @@ export function ListView(props: ListViewProps) {
               items: [
                 {
                   id: "remove",
-                  label: __("删除"),
+                  label: __("Common.Delete"),
                   destructive: true,
-                  onSelect: () => act(row, removeBlocks, sprintf(__("已删除{0}"), row.title), true),
+                  onSelect: () =>
+                    act(row, removeBlocks, sprintf(__("ListView.Deleted"), row.title), true),
                 },
               ],
             },
@@ -538,7 +542,9 @@ export function ListView(props: ListViewProps) {
     const tr = moveTransaction(view.state, source, drop);
     if (tr) {
       view.dispatch(tr);
-      props.announce?.(sprintf(__("已移动 {0}"), rows[source.first]?.title ?? __("区块")));
+      props.announce?.(
+        sprintf(__("ListView.Moved"), rows[source.first]?.title ?? __("InserterLibrary.Blocks")),
+      );
     }
     dragEnd();
   };
@@ -582,7 +588,7 @@ export function ListView(props: ListViewProps) {
         <table
           class={`npe-lv__tree ${source ? "is-dragging" : ""}`}
           role="treegrid"
-          aria-label={__("区块导航结构")}
+          aria-label={__("ListView.BlockNavigationStructure")}
           onKeyDown={onKeyDown}
         >
           <tbody>
@@ -636,7 +642,7 @@ export function ListView(props: ListViewProps) {
               ref={appender}
               type="button"
               class="npe-lv__append"
-              aria-label={__("添加区块")}
+              aria-label={__("ListView.AddBlock")}
               aria-haspopup="dialog"
               aria-expanded={quickOpen}
               onMouseDown={(event) => event.preventDefault()}
@@ -679,7 +685,7 @@ export function ListView(props: ListViewProps) {
           {rows[source.first]?.label ?? ""}
         </div>
       )}
-      {rows.length === 0 && <p class="npe-lv__empty">{__("还没有区块")}</p>}
+      {rows.length === 0 && <p class="npe-lv__empty">{__("ListView.NoBlocksYet")}</p>}
     </div>
   );
 }

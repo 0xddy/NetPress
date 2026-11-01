@@ -57,7 +57,7 @@ export function Breadcrumb() {
     app.ui.set({ sidebarTab: "post" });
   };
   return (
-    <ul class="npe-breadcrumb" role="list" aria-label={__("区块导航")}>
+    <ul class="npe-breadcrumb" role="list" aria-label={__("Breadcrumb.BlockNavigation")}>
       <li class="npe-breadcrumb__item" aria-current={crumbs.length === 0 ? "true" : undefined}>
         {crumbs.length === 0 ? (
           <span class="npe-breadcrumb__current">{app.data.type.label}</span>

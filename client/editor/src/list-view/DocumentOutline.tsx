@@ -21,21 +21,21 @@ export function DocumentOutline({ store }: { readonly store: EditorStore }) {
     <div class="npe-lvo">
       <div class="npe-lvo__stats">
         <div class="npe-lvo__stat">
-          <span>{__("字符数：")}</span>
+          <span>{__("DocumentOutline.Characters")}</span>
           <span>{number(stats.characters)}</span>
         </div>
         <div class="npe-lvo__stat">
-          <span>{__("字数：")}</span>
+          <span>{__("DocumentOutline.Words")}</span>
           <span>{number(stats.words)}</span>
         </div>
         <div class="npe-lvo__stat">
-          <span>{__("阅读时间：")}</span>
+          <span>{__("DocumentOutline.ReadingTime")}</span>
           <span>{readingTimeText(stats.minutes)}</span>
         </div>
       </div>
       {entries.length === 0 ? (
         <p class="npe-lvo__none">
-          {__("这里会列出文档的标题结构，也会指出空标题、错误的标题级别这类问题。")}
+          {__("DocumentOutline.TheDocumentSHeadingStructureAppearsHereAlongWithIssues")}
         </p>
       ) : (
         <ul class="npe-lvo__list">
@@ -56,17 +56,17 @@ export function DocumentOutline({ store }: { readonly store: EditorStore }) {
                 <span class="npe-lvo__dash" aria-hidden="true" />
                 <strong class="npe-lvo__level">{`H${entry.level}`}</strong>
                 <span class={`npe-lvo__text ${entry.empty ? "is-empty" : ""}`}>
-                  {entry.empty ? <em>{__("（空标题）")}</em> : entry.text}
+                  {entry.empty ? <em>{__("DocumentPanel.EmptyHeading")}</em> : entry.text}
                   {entry.incorrectLevel && (
                     <Fragment>
                       <br />
-                      <em>{__("（错误的标题级别）")}</em>
+                      <em>{__("DocumentOutline.IncorrectHeadingLevel")}</em>
                     </Fragment>
                   )}
                   {entry.multipleH1 && (
                     <Fragment>
                       <br />
-                      <em>{__("（不建议用多个 H1 标题）")}</em>
+                      <em>{__("DocumentOutline.MultipleH1HeadingsAreNotRecommended")}</em>
                     </Fragment>
                   )}
                 </span>

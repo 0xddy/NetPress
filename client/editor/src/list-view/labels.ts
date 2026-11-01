@@ -108,7 +108,7 @@ export function rowLabel(codec: Codec, node: Node): RowLabel {
   if (node.type.name === UNKNOWN) {
     const type = attrString(node, "type");
     const last = type.split("/").pop() ?? "";
-    const title = last === "" ? __("未知区块") : last;
+    const title = last === "" ? __("BlockPanel.UnknownBlock") : last;
     return { label: customName || title, title, icon: FALLBACK_ICON };
   }
   const definition = definitionOf(codec, node.type);

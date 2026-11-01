@@ -2,18 +2,18 @@
 @inject AdminCommandService Commands
 @inject AdminNonce Nonce
 <div class="np-scrim np-scrim--top" id="np-cmdk" hidden data-np-cmdk>
-  <div class="np-cmdk" role="dialog" aria-modal="true" aria-label="@T["命令面板"]">
+  <div class="np-cmdk" role="dialog" aria-modal="true" aria-label="@T["AdminCommandPalette.CommandPalette"].Value">
     <div class="np-cmdk__input">
       <NpIcon Name="search" Size="20" />
-      <label class="np-sr" for="np-cmdk-q">@T["搜索或输入命令"]</label>
-      <input id="np-cmdk-q" type="text" role="combobox" aria-expanded="true" aria-controls="np-cmdk-list" autocomplete="off" placeholder="@T["搜索内容，或输入命令…"]" data-np-cmdk-input />
+      <label class="np-sr" for="np-cmdk-q">@T["AdminCommandPalette.SearchOrTypeACommand"].Value</label>
+      <input id="np-cmdk-q" type="text" role="combobox" aria-expanded="true" aria-controls="np-cmdk-list" autocomplete="off" placeholder="@T["AdminCommandPalette.SearchContentOrTypeACommand"].Value" data-np-cmdk-input />
       <kbd class="np-kbd">Esc</kbd>
     </div>
     <div class="np-cmdk__list" id="np-cmdk-list" role="listbox" data-np-cmdk-list></div>
     <div class="np-cmdk__foot">
-      <span><kbd class="np-kbd">↑</kbd><kbd class="np-kbd">↓</kbd>@T["选择"]</span>
-      <span><kbd class="np-kbd">Enter</kbd>@T["打开"]</span>
-      <span><kbd class="np-kbd">Esc</kbd>@T["关闭"]</span>
+      <span><kbd class="np-kbd">↑</kbd><kbd class="np-kbd">↓</kbd>@T["MediaControl.Select"].Value</span>
+      <span><kbd class="np-kbd">Enter</kbd>@T["AdminCommandPalette.Open"].Value</span>
+      <span><kbd class="np-kbd">Esc</kbd>@T["Common.Close"].Value</span>
     </div>
   </div>
 </div>

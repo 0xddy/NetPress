@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Jobs;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -41,7 +41,7 @@ public static class JobActionEndpoints
         IJobRunner runner,
         ICapabilityChecker checker,
         AdminClock clock,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -58,14 +58,14 @@ public static class JobActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteDiagnostics, cancellationToken))
         {
-            AdminFlash.Error(http.Response, translator["没有权限管理任务队列。"]);
+            AdminFlash.Error(http.Response, translator["JobAction.YouDoNotHavePermissionToManageTheJobQueue"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -107,11 +107,11 @@ public static class JobActionEndpoints
             return;
         }
 
-        AdminFlash.Error(http.Response, translator["不认识的操作。"]);
+        AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
         http.Response.Redirect(returnUrl);
     }
 
-    private static async Task RunAsync(HttpContext http, IJobQueue queue, IJobRunner runner, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task RunAsync(HttpContext http, IJobQueue queue, IJobRunner runner, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var scheduled = await runner.ScheduleDueAsync(cancellationToken);
         var executed = await runner.RunPendingAsync(cancellationToken: cancellationToken);
@@ -121,12 +121,12 @@ public static class JobActionEndpoints
         var succeeded = counts.GetValueOrDefault(JobStatus.Succeeded);
         var failed = counts.GetValueOrDefault(JobStatus.Failed);
         var dead = counts.GetValueOrDefault(JobStatus.Dead);
-        var text = translator["已入队 {0} 个、执行 {1} 个；待执行 {2} / 运行中 {3} / 成功 {4} / 失败 {5}", scheduled, executed, pending, running, succeeded, failed]
-            + (dead > 0 ? translator[" / 死信 {0}", dead] : "");
+        var text = translator["JobAction.EnqueuedRanPendingRunningSucceededFailed", scheduled, executed, pending, running, succeeded, failed].Value
+            + (dead > 0 ? translator["JobAction.DeadLetters", dead].Value : "");
         AdminFlash.Success(http.Response, text);
     }
 
-    private static async Task<string> EnqueueAsync(HttpContext http, IJobQueue queue, AdminClock clock, IFormCollection form, string returnUrl, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string> EnqueueAsync(HttpContext http, IJobQueue queue, AdminClock clock, IFormCollection form, string returnUrl, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var selectedType = form["type"].ToString().Trim();
         var customType = form["customType"].ToString().Trim();
@@ -143,7 +143,7 @@ public static class JobActionEndpoints
         var errors = new List<string>();
         if (type.Length == 0)
         {
-            errors.Add(translator["请选择或填写任务类型。"]);
+            errors.Add(translator["JobAction.PleaseSelectOrEnterAJobType"].Value);
         }
 
         JsonDocument? document = null;
@@ -153,7 +153,7 @@ public static class JobActionEndpoints
         }
         catch (JsonException ex)
         {
-            errors.Add(translator["负载不是合法的 JSON：{0}", ex.Message]);
+            errors.Add(translator["JobAction.ThePayloadIsNotValidJSON", ex.Message].Value);
         }
 
         DateTimeOffset? runAt = null;
@@ -165,7 +165,7 @@ public static class JobActionEndpoints
             }
             else
             {
-                errors.Add(translator["计划时间格式不对。"]);
+                errors.Add(translator["JobAction.TheScheduledTimeFormatIsInvalid"].Value);
             }
         }
 
@@ -180,7 +180,7 @@ public static class JobActionEndpoints
             try
             {
                 var job = await queue.EnqueueJsonAsync(type, document!.RootElement, new JobEnqueueOptions { RunAt = runAt, UniqueKey = uniqueKeyRaw.Length > 0 ? uniqueKeyRaw : null }, cancellationToken);
-                AdminFlash.Success(http.Response, translator["已入队：{0}（#{1}）。", type, job.Id]);
+                AdminFlash.Success(http.Response, translator["JobAction.Enqueued", type, job.Id].Value);
                 return returnUrl;
             }
             catch (ArgumentException ex)
@@ -190,25 +190,25 @@ public static class JobActionEndpoints
         }
     }
 
-    private static async Task RetryAsync(HttpContext http, IJobQueue queue, long id, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task RetryAsync(HttpContext http, IJobQueue queue, long id, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var job = await queue.RetryAsync(id, cancellationToken);
         if (job is null)
         {
-            AdminFlash.Error(http.Response, translator["这个任务已不存在。"]);
+            AdminFlash.Error(http.Response, translator["JobAction.ThisJobNoLongerExists"].Value);
             return;
         }
 
-        AdminFlash.Success(http.Response, translator["已重新排队：#{0}。", id]);
+        AdminFlash.Success(http.Response, translator["JobAction.ReQueued", id].Value);
     }
 
     /// <summary>批量重试 / 删除（edit.php 的批量操作）：逐个做，能做的算成功，不能做的（不是失败或死信、正在执行、已不存在）算跳过。</summary>
-    private static async Task BulkAsync(HttpContext http, IJobQueue queue, string action, Microsoft.Extensions.Primitives.StringValues raw, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task BulkAsync(HttpContext http, IJobQueue queue, string action, Microsoft.Extensions.Primitives.StringValues raw, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var ids = raw.Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(static id => id > 0).Distinct().ToList();
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
@@ -227,29 +227,29 @@ public static class JobActionEndpoints
         var retry = action == "retry";
         if (done == 0)
         {
-            AdminFlash.Error(http.Response, retry ? translator["选中的任务都不能重试（只有失败或死信的可以）。"] : translator["选中的任务都没删成（正在执行或已不存在）。"]);
+            AdminFlash.Error(http.Response, retry ? translator["JobAction.NoneOfTheSelectedJobsCanBeRetriedOnlyFailed"].Value : translator["JobAction.NoneOfTheSelectedJobsWereDeletedTheyAreRunning"].Value);
         }
         else if (done == ids.Count)
         {
-            AdminFlash.Success(http.Response, retry ? translator["已重新排队 {0} 个任务。", done] : translator["已删除 {0} 个任务。", done]);
+            AdminFlash.Success(http.Response, retry ? translator["JobAction.ReQueuedJobs", done].Value : translator["JobAction.DeletedJobs", done].Value);
         }
         else
         {
             AdminFlash.Set(http.Response, "warning", retry
-                ? translator["已重新排队 {0} 个任务，{1} 个跳过。", done, ids.Count - done]
-                : translator["已删除 {0} 个任务，{1} 个跳过。", done, ids.Count - done]);
+                ? translator["JobAction.ReQueuedJobsSkipped", done, ids.Count - done].Value
+                : translator["JobAction.DeletedJobsSkipped", done, ids.Count - done].Value);
         }
     }
 
-    private static async Task DeleteAsync(HttpContext http, IJobQueue queue, long id, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task DeleteAsync(HttpContext http, IJobQueue queue, long id, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await queue.DeleteAsync(id, cancellationToken))
         {
-            AdminFlash.Success(http.Response, translator["已删除：#{0}。", id]);
+            AdminFlash.Success(http.Response, translator["JobAction.Deleted", id].Value);
         }
         else
         {
-            AdminFlash.Error(http.Response, translator["这个任务不存在，或正在执行不能删。"]);
+            AdminFlash.Error(http.Response, translator["JobAction.ThisJobDoesNotExistOrItIsRunningAnd"].Value);
         }
     }
 

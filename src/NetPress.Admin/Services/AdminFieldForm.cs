@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents.Fields;
-using NetPress.Localization;
 
 namespace NetPress.Admin.Services;
 
@@ -31,19 +31,22 @@ public static class AdminFieldForm
     /// <param name="services">请求作用域的服务。</param>
     /// <param name="editors">编辑器注册表。</param>
     /// <param name="existing">原值（没有编辑器或表单里没渲染的字段保留它）。</param>
+    /// <param name="pluginId">字段父声明所属模块。</param>
     /// <returns>值与错误。</returns>
     public static AdminFieldFormResult Read(
         IReadOnlyList<FieldDefinition> fields,
         IFormCollection form,
         IServiceProvider services,
         IAdminFieldEditorRegistry editors,
-        IReadOnlyDictionary<string, JsonElement>? existing = null)
+        IReadOnlyDictionary<string, JsonElement>? existing = null,
+        string? pluginId = null)
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(editors);
-        var translator = services.GetRequiredService<ITranslator>();
+        var translator = services.GetRequiredService<IStringLocalizer>();
+        var metadata = pluginId is null ? translator : services.GetRequiredService<IStringLocalizerFactory>().Create(pluginId, string.Empty);
         var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var field in fields)
@@ -61,7 +64,7 @@ public static class AdminFieldForm
                 continue;
             }
 
-            var read = editor.Read(new AdminFieldPost(field, name, form, services));
+            var read = editor.Read(new AdminFieldPost(field with { Label = metadata[field.Label].Value }, name, form, services));
             if (read.Error is not null)
             {
                 errors[field.Name] = read.Error;
@@ -74,7 +77,7 @@ public static class AdminFieldForm
             }
             else if (field.Required)
             {
-                errors[field.Name] = translator["「{0}」必填。", field.Label];
+                errors[field.Name] = translator["AdminFieldForm.IsRequired", metadata[field.Label].Value].Value;
             }
         }
 
@@ -104,7 +107,7 @@ public static class AdminFieldForm
 public static class AdminFieldReaders
 {
     /// <summary>请求里的翻译器（校验错误按当前语言出）。</summary>
-    private static ITranslator Translator(AdminFieldPost post) => post.Services.GetRequiredService<ITranslator>();
+    private static IStringLocalizer Translator(AdminFieldPost post) => post.Services.GetRequiredService<IStringLocalizer>();
 
     /// <summary>站点时区里的本地时间（<c>datetime-local</c> 的 <c>yyyy-MM-ddTHH:mm</c>）→ ISO 8601。</summary>
     /// <param name="post">表单。</param>
@@ -130,7 +133,7 @@ public static class AdminFieldReaders
             return AdminFieldValue.Of(value.ToString("O", CultureInfo.InvariantCulture));
         }
 
-        return AdminFieldValue.Invalid(translator["「{0}」不是有效的时间。", post.Field.Label]);
+        return AdminFieldValue.Invalid(translator["AdminFieldForm.IsNotAValidTime", post.Field.Label].Value);
     }
 
     /// <summary>日期 <c>yyyy-MM-dd</c>。</summary>
@@ -141,7 +144,7 @@ public static class AdminFieldReaders
         ArgumentNullException.ThrowIfNull(post);
         var translator = Translator(post);
         return post.Text() is { } text
-            ? DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? AdminFieldValue.Of(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) : AdminFieldValue.Invalid(translator["「{0}」不是有效的日期。", post.Field.Label])
+            ? DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? AdminFieldValue.Of(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) : AdminFieldValue.Invalid(translator["AdminFieldForm.IsNotAValidDate", post.Field.Label].Value)
             : AdminFieldValue.None;
     }
 
@@ -167,13 +170,13 @@ public static class AdminFieldReaders
         {
             var chosen = post.Values();
             var bad = chosen.FirstOrDefault(c => !options.Contains(c, StringComparer.Ordinal));
-            return bad is not null ? AdminFieldValue.Invalid(translator["「{0}」没有「{1}」这个选项。", post.Field.Label, bad])
+            return bad is not null ? AdminFieldValue.Invalid(translator["AdminFieldForm.HasNoOptionNamed", post.Field.Label, bad].Value)
                 : chosen.Count == 0 ? AdminFieldValue.None
                 : AdminFieldValue.Of(chosen);
         }
 
         return post.Text() is { } one
-            ? options.Contains(one, StringComparer.Ordinal) ? AdminFieldValue.Of(one) : AdminFieldValue.Invalid(translator["「{0}」没有「{1}」这个选项。", post.Field.Label, one])
+            ? options.Contains(one, StringComparer.Ordinal) ? AdminFieldValue.Of(one) : AdminFieldValue.Invalid(translator["AdminFieldForm.HasNoOptionNamed", post.Field.Label, one].Value)
             : AdminFieldValue.None;
     }
 
@@ -185,7 +188,7 @@ public static class AdminFieldReaders
         ArgumentNullException.ThrowIfNull(post);
         var translator = Translator(post);
         return post.Text() is { } text
-            ? long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0 ? AdminFieldValue.Of(id) : AdminFieldValue.Invalid(translator["「{0}」要选一个媒体。", post.Field.Label])
+            ? long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0 ? AdminFieldValue.Of(id) : AdminFieldValue.Invalid(translator["AdminFieldForm.RequiresAMediaItem", post.Field.Label].Value)
             : AdminFieldValue.None;
     }
 
@@ -211,7 +214,7 @@ public static class AdminFieldReaders
             var idText = colon > 0 ? part[(colon + 1)..] : part;
             if (type is null || !long.TryParse(idText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) || id <= 0)
             {
-                return AdminFieldValue.Invalid(translator["「{0}」要填内容 ID（{1}）。", post.Field.Label, settings?.Target is null ? translator["类型:ID"] : translator["数字"]]);
+                return AdminFieldValue.Invalid(translator["AdminFieldForm.MustBeAContentID", post.Field.Label, settings?.Target is null ? translator["AdminFieldForm.TypeID"].Value : translator["AdminFieldForm.Number"].Value].Value);
             }
 
             links.Add(new ContentLink { Type = type, Id = id });

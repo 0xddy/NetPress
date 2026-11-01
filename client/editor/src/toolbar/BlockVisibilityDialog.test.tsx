@@ -408,9 +408,13 @@ it("同一篇文章完成可见性取消、设备与完全省略切换、独立�
   // 完整句子携带强调标记交给翻译，英文按译文中的位置渲染 strong。
   setTranslations({
     locale: "en-US",
-    messages: {
-      "区块将根据所选视口隐藏。它将<strong>包含在前端发布的标记中</strong>。您可以通过列表视图（Shift+Alt+O）重新配置。":
-        "Block will be hidden according to the selected viewports. It will be <strong>included in the published markup on the frontend</strong>. You can configure it again by selecting it in the List View (Shift+Alt+O).",
+    domains: {
+      netpress: {
+        messages: {
+          "BlockVisibilityDialog.BlockWillBeHiddenAccordingToTheSelectedViewportsIt":
+            "Block will be hidden according to the selected viewports. It will be <strong>included in the published markup on the frontend</strong>. You can configure it again by selecting it in the List View (Shift+Alt+O).",
+        },
+      },
     },
   });
   await open("visible");

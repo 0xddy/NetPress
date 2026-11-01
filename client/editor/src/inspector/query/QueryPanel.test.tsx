@@ -449,7 +449,15 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   // 模块导入之后再切换译文，验证标签在渲染时求值。
   setTranslations({
     locale: "en-US",
-    messages: { 查询类型: "Query type", 自定义: "Custom", 设置: "Settings" },
+    domains: {
+      netpress: {
+        messages: {
+          "QueryPanel.QueryType": "Query type",
+          "ColorRow.Custom": "Custom",
+          "CommandPalette.Settings": "Settings",
+        },
+      },
+    },
   });
   mount();
   expect(ui.textContent).toContain("Query type");

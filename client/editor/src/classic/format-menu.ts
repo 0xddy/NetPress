@@ -3,7 +3,9 @@ import { FORMATS } from "./commands";
 
 let nextMenuId = 0;
 export const formatShortcutModifiers =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Ctrl+Alt" : "Shift+Alt";
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+    ? "Ctrl+Alt"
+    : "Shift+Alt";
 
 /** 经典编辑器的段落格式菜单，选中的格式由编辑器选区决定。 */
 export class FormatMenu {
@@ -18,14 +20,14 @@ export class FormatMenu {
     this.element.className = "npc-listbox";
     this.trigger.type = "button";
     this.trigger.className = "npc-format";
-    this.trigger.setAttribute("aria-label", __("段落格式"));
+    this.trigger.setAttribute("aria-label", __("Formatmenu.ParagraphFormat"));
     this.trigger.setAttribute("aria-haspopup", "menu");
     this.trigger.setAttribute("aria-expanded", "false");
     this.menu.id = `npc-format-menu-${++nextMenuId}`;
     this.menu.className = "npc-format-menu";
     this.menu.hidden = true;
     this.menu.setAttribute("role", "menu");
-    this.menu.setAttribute("aria-label", __("段落格式"));
+    this.menu.setAttribute("aria-label", __("Formatmenu.ParagraphFormat"));
     this.trigger.setAttribute("aria-controls", this.menu.id);
     this.element.append(this.trigger, this.menu);
 
@@ -46,27 +48,43 @@ export class FormatMenu {
         shortcut.textContent = `(${formatShortcutModifiers}+${digit})`;
       }
       option.append(label, shortcut);
-      option.addEventListener("click", () => {
-        this.close(true);
-        onSelect(format.value);
-      }, listeners);
+      option.addEventListener(
+        "click",
+        () => {
+          this.close(true);
+          onSelect(format.value);
+        },
+        listeners,
+      );
       this.options.push(option);
       this.menu.append(option);
     }
     this.update("p");
-    this.trigger.addEventListener("click", () => {
-      if (this.menu.hidden) {
-        this.open();
-      } else {
-        this.close(true);
-      }
-    }, listeners);
+    this.trigger.addEventListener(
+      "click",
+      () => {
+        if (this.menu.hidden) {
+          this.open();
+        } else {
+          this.close(true);
+        }
+      },
+      listeners,
+    );
     this.element.addEventListener("keydown", (event) => this.onKeyDown(event), listeners);
-    document.addEventListener("click", (event) => {
-      if (!this.menu.hidden && event.target instanceof Node && !this.element.contains(event.target)) {
-        this.close(false);
-      }
-    }, listeners);
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (
+          !this.menu.hidden &&
+          event.target instanceof Node &&
+          !this.element.contains(event.target)
+        ) {
+          this.close(false);
+        }
+      },
+      listeners,
+    );
   }
 
   update(value: string): void {

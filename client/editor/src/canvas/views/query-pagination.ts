@@ -42,7 +42,7 @@ export class QueryContainerView extends QueryView implements NodeView {
       definition,
     );
     this.contentDOM = this.dom;
-    if (pagination) this.dom.setAttribute("aria-label", __("分页"));
+    if (pagination) this.dom.setAttribute("aria-label", __("Querypagination.Pagination"));
     this.paint();
   }
 
@@ -78,8 +78,13 @@ export class QueryPaginationLinkView extends QueryView implements NodeView {
     );
     this.contentDOM.contentEditable = "true";
     this.contentDOM.setAttribute("role", "textbox");
-    this.contentDOM.setAttribute("aria-label", previous ? __("上一页链接") : __("下一页链接"));
-    this.contentDOM.dataset.placeholder = previous ? __("上一页") : __("下一页");
+    this.contentDOM.setAttribute(
+      "aria-label",
+      previous ? __("Querypagination.PreviousPageLink") : __("Querypagination.NextPageLink"),
+    );
+    this.contentDOM.dataset.placeholder = previous
+      ? __("Querypagination.PreviousPage")
+      : __("Querypagination.NextPage");
     const arrow = el("span", "np-query-pagination__arrow");
     arrow.contentEditable = "false";
     arrow.setAttribute("aria-hidden", "true");

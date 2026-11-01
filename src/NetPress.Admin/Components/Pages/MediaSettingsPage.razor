@@ -7,10 +7,10 @@
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>@T["媒体设置"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["MediaSettingsPage.MediaSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["媒体设置"]" />
+  <NpPageHeader Title="@T["MediaSettingsPage.MediaSettings"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -21,10 +21,10 @@
 @{
   var m = _input;
 }
-<NpPageHeader Title="@T["媒体设置"]" />
+<NpPageHeader Title="@T["MediaSettingsPage.MediaSettings"].Value" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.MediaSettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.MediaSettings" />
 }
 
 <form method="post" @formname="media" @onsubmit="SubmitAsync" class="pg-options">
@@ -34,32 +34,32 @@
     <NpErrorSummary Errors="@([.. _errors.Values])" />
   }
 
-  <h2 class="np-settings__title">@T["图片尺寸"]</h2>
-  <p class="pg-options__note">@T["改了只影响以后上传的图片。"]</p>
+  <h2 class="np-settings__title">@T["MediaSettingsPage.ImageSizes"].Value</h2>
+  <p class="pg-options__note">@T["MediaSettingsPage.ChangesAffectOnlyImagesUploadedFromNowOn"].Value</p>
   <NpSettings>
-    <NpSettingsRow Label="@T["缩略图大小"]">
-      @Size("thumbnailWidth", T["宽度"], m.ThumbnailWidth)
-      @Size("thumbnailHeight", T["高度"], m.ThumbnailHeight)
-      <NpCheckbox Name="thumbnailCrop" Value="@m.ThumbnailCrop" Text="@T["裁剪缩略图到精确尺寸（默认按比例缩放）"]" />
+    <NpSettingsRow Label="@T["MediaSettingsPage.ThumbnailSize"].Value">
+      @Size("thumbnailWidth", T["Common.Width"].Value, m.ThumbnailWidth)
+      @Size("thumbnailHeight", T["MediaImageEdit.Height"].Value, m.ThumbnailHeight)
+      <NpCheckbox Name="thumbnailCrop" Value="@m.ThumbnailCrop" Text="@T["MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"].Value" />
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["中等大小"]">
-      @Size("mediumWidth", T["最大宽度"], m.MediumWidth)
-      @Size("mediumHeight", T["最大高度"], m.MediumHeight)
+    <NpSettingsRow Label="@T["MediaSettingsPage.MediumSize"].Value">
+      @Size("mediumWidth", T["MediaSettingsPage.MaxWidth"].Value, m.MediumWidth)
+      @Size("mediumHeight", T["MediaSettingsPage.MaxHeight"].Value, m.MediumHeight)
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["大尺寸"]">
-      @Size("largeWidth", T["最大宽度"], m.LargeWidth)
-      @Size("largeHeight", T["最大高度"], m.LargeHeight)
+    <NpSettingsRow Label="@T["MediaSettingsPage.LargeSize"].Value">
+      @Size("largeWidth", T["MediaSettingsPage.MaxWidth"].Value, m.LargeWidth)
+      @Size("largeHeight", T["MediaSettingsPage.MaxHeight"].Value, m.LargeHeight)
     </NpSettingsRow>
   </NpSettings>
 
-  <h2 class="np-settings__title">@T["上传文件"]</h2>
+  <h2 class="np-settings__title">@T["Mediapicker.UploadingFiles"].Value</h2>
   <NpSettings>
-    <NpSettingsRow Label="@T["组织方式"]">
-      <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="@T["以年月为基础组织上传的文件"]" />
+    <NpSettingsRow Label="@T["MediaSettingsPage.Organization"].Value">
+      <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="@T["MediaSettingsPage.OrganizeMyUploadsIntoMonthAndYearBasedFolders"].Value" />
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
+  <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
 </form>
 
 @code {

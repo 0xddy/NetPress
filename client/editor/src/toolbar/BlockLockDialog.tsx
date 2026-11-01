@@ -71,7 +71,11 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
   };
 
   return (
-    <Modal title={sprintf(__("锁定 {0}"), definition.title)} class="npe-block-lock" onClose={close}>
+    <Modal
+      title={sprintf(__("BlockLockDialog.Lock"), definition.title)}
+      class="npe-block-lock"
+      onClose={close}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -79,7 +83,7 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
         }}
       >
         <fieldset class="npe-block-lock__options">
-          <legend>{__("选择您想要锁定的功能")}</legend>
+          <legend>{__("BlockLockDialog.ChooseSpecificAttributesToRestrict")}</legend>
           <div class="npe-block-lock__all npe-sb-checkbox">
             <div class="npe-sb-checkbox__field">
               <span class="npe-sb-checkbox__box">
@@ -105,13 +109,13 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
                 )}
               </span>
               <label class="npe-sb-checkbox__label" for={id}>
-                {__("全部锁定")}
+                {__("BlockLockDialog.LockAll")}
               </label>
             </div>
           </div>
           <div class="npe-block-lock__option">
             <CheckboxControl
-              label={__("锁定移动")}
+              label={__("BlockLockDialog.DisableMovement")}
               checked={move}
               onChange={(checked) => setDraft({ ...values, move: checked })}
             />
@@ -119,7 +123,7 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
           </div>
           <div class="npe-block-lock__option">
             <CheckboxControl
-              label={__("锁定移除")}
+              label={__("BlockLockDialog.PreventRemoval")}
               checked={remove}
               onChange={(checked) => setDraft({ ...values, remove: checked })}
             />
@@ -129,7 +133,7 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
         {supportsInside && (
           <div class="npe-block-lock__inside">
             <ToggleControl
-              label={__("应用于所有内部区块")}
+              label={__("BlockLockDialog.ApplyToAllBlocksInside")}
               checked={applyInside}
               onChange={(checked) => setDraft({ ...values, applyInside: checked })}
             />
@@ -137,10 +141,10 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
         )}
         <div class="npe-block-lock__actions">
           <Button variant="tertiary" onClick={close}>
-            {__("取消")}
+            {__("Common.Cancel")}
           </Button>
           <Button variant="primary" type="submit" disabled={!changed}>
-            {__("应用")}
+            {__("Linktoolbar.Apply")}
           </Button>
         </div>
       </form>

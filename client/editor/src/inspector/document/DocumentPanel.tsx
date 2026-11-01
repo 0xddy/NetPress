@@ -52,20 +52,22 @@ export function DocumentPanel(props: DocumentPanelProps) {
     <div class="npe-doc np-stack np-stack--sm">
       <details class="np-box npe-doc-group" open>
         <summary>
-          {__("统计")}
+          {__("DocumentPanel.Statistics")}
           <span class="np-spacer" />
         </summary>
         <div class="np-box__body">
           <dl class="np-dl">
-            <dt>{__("字数")}</dt>
+            <dt>{__("DocumentPanel.Words")}</dt>
             <dd class="np-num">{count(stats.words)}</dd>
-            <dt>{__("区块数")}</dt>
+            <dt>{__("DocumentPanel.Blocks")}</dt>
             <dd class="np-num">{count(stats.blocks)}</dd>
-            <dt>{__("字符数")}</dt>
+            <dt>{__("DocumentPanel.Characters")}</dt>
             <dd class="np-num">{count(stats.characters)}</dd>
-            <dt>{__("阅读时间")}</dt>
+            <dt>{__("DocumentPanel.ReadingTime")}</dt>
             <dd>
-              {stats.readingMinutes === 0 ? "—" : sprintf(__("约 {0} 分钟"), stats.readingMinutes)}
+              {stats.readingMinutes === 0
+                ? "—"
+                : sprintf(__("DocumentPanel.AboutMin"), stats.readingMinutes)}
             </dd>
           </dl>
         </div>
@@ -73,17 +75,17 @@ export function DocumentPanel(props: DocumentPanelProps) {
 
       <details class="np-box npe-doc-group" open>
         <summary>
-          {__("大纲")}
+          {__("ListViewPanel.Outline")}
           <span class="np-spacer" />
           {items.length > 0 && <span class="np-muted np-text-sm">{count(items.length)}</span>}
         </summary>
         <div class="np-box__body">
           {items.length === 0 ? (
             <div class="np-empty np-empty--compact">
-              <p class="np-empty__text">{__("还没有标题")}</p>
+              <p class="np-empty__text">{__("DocumentPanel.NoHeadingsYet")}</p>
             </div>
           ) : (
-            <ul class="npe-doc-outline" aria-label={__("大纲")}>
+            <ul class="npe-doc-outline" aria-label={__("ListViewPanel.Outline")}>
               {items.map((item, index) => (
                 <li
                   class="npe-doc-outline__item"
@@ -102,7 +104,7 @@ export function DocumentPanel(props: DocumentPanelProps) {
                       class={`npe-doc-outline__text${item.text === "" ? " np-muted" : ""}`}
                       title={item.text}
                     >
-                      {item.text === "" ? __("（空标题）") : item.text}
+                      {item.text === "" ? __("DocumentPanel.EmptyHeading") : item.text}
                     </span>
                   </button>
                 </li>

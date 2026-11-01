@@ -155,7 +155,7 @@ function show(options: ToastOptions): void {
   if (duration === 0) {
     const close = make("button", "np-icon-btn np-icon-btn--sm");
     close.type = "button";
-    close.setAttribute("aria-label", __("关闭"));
+    close.setAttribute("aria-label", __("Common.Close"));
     close.append(icon("close", 16));
     close.addEventListener("click", () => {
       dismiss(element);

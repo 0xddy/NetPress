@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Localization;
@@ -391,7 +392,7 @@ internal static partial class PostData
     /// <summary>取翻译器：容器里没有翻译子系统（脱离 Shell 渲染）时用原文翻译器兜底。</summary>
     /// <param name="services">服务。</param>
     /// <returns>翻译器。</returns>
-    internal static ITranslator Translator(IServiceProvider services) => services.GetService<ITranslator>() ?? I18n.Source;
+    internal static IStringLocalizer Translator(IServiceProvider services) => services.GetService<IStringLocalizer>() ?? I18n.Source;
 
     /// <summary>查询循环里每一篇的上下文。</summary>
     internal static Dictionary<string, object?> ContextFor(Content content) => new(StringComparer.Ordinal)
@@ -499,12 +500,12 @@ internal static partial class PostData
     /// <param name="length">截多少字。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>摘要。</returns>
-    internal static string Excerpt(Content content, int length, ITranslator translator)
+    internal static string Excerpt(Content content, int length, IStringLocalizer translator)
     {
         if (!string.IsNullOrEmpty(content.Password))
         {
             // 受密码保护的内容不给摘要（照 WordPress 中文版的说法）
-            return translator["无法提供摘要。这是一篇受保护的文章。"];
+            return translator["QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"].Value;
         }
 
         if (!string.IsNullOrWhiteSpace(content.Excerpt))

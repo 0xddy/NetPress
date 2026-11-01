@@ -38,7 +38,7 @@ export function createPastePlugin(
     // 空树也由本插件消费，避免默认粘贴生成占位或插入 JSON 文字。
     if (tree.blocks.length > 0) {
       insert(view, codec, copyBlocks(tree.blocks));
-      announce(sprintf(__("已粘贴 {0} 个区块"), tree.blocks.length));
+      announce(sprintf(__("Common.PastedBlocks"), tree.blocks.length));
     }
     return true;
   };
@@ -57,7 +57,7 @@ export function createPastePlugin(
       // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的，数一下几块
       transformPasted(slice) {
         if (slice.openStart === 0 && slice.openEnd === 0 && slice.content.childCount > 0)
-          announce(sprintf(__("已粘贴 {0} 个区块"), slice.content.childCount));
+          announce(sprintf(__("Common.PastedBlocks"), slice.content.childCount));
         return slice;
       },
       handlePaste(view, event) {
@@ -70,13 +70,13 @@ export function createPastePlugin(
         if (text.trim() === "") return false;
         // 整段就是一个视频地址：变成嵌入区块
         if (insertEmbed(view, text)) {
-          announce(__("已插入嵌入"));
+          announce(__("Common.EmbedInserted"));
           return true;
         }
         const blocks = looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text);
         if (blocks.length === 0) return false;
         insert(view, codec, blocks);
-        announce(sprintf(__("已粘贴 {0} 个区块"), blocks.length));
+        announce(sprintf(__("Common.PastedBlocks"), blocks.length));
         return true;
       },
     },

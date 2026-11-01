@@ -55,9 +55,13 @@ export function init(): void {
     document.addEventListener("pointerover", onPointerOver);
     document.addEventListener("pointerout", onPointerOut);
     document.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.addEventListener("pointerdown", (event) => {
-      lastPointer = event.pointerType;
-    }, { passive: true });
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        lastPointer = event.pointerType;
+      },
+      { passive: true },
+    );
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
     window.addEventListener("resize", syncSticky, { passive: true });
@@ -92,7 +96,7 @@ function syncToggle(app: HTMLElement): void {
     button.setAttribute("aria-expanded", folded ? "false" : "true");
     // 展开时名字就是看得见的「收起菜单」（axe：可见文字要在名字里）；收起后文字藏起来，名字换成「展开菜单」
     if (folded) {
-      button.setAttribute("aria-label", __("展开菜单"));
+      button.setAttribute("aria-label", __("Sidebar.ExpandMenu"));
     } else {
       button.removeAttribute("aria-label");
     }
@@ -162,7 +166,14 @@ function onPointerOver(event: PointerEvent): void {
 
   let state = intents.get(top);
   if (state === undefined) {
-    state = { sx: event.clientX, sy: event.clientY, x: event.clientX, y: event.clientY, timer: 0, over: false };
+    state = {
+      sx: event.clientX,
+      sy: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      timer: 0,
+      over: false,
+    };
     intents.set(top, state);
   }
 
@@ -234,7 +245,9 @@ function openSub(top: HTMLElement): void {
     return;
   }
 
-  for (const other of top.parentElement?.querySelectorAll<HTMLElement>(":scope > .np-menu__top.is-open") ?? []) {
+  for (const other of top.parentElement?.querySelectorAll<HTMLElement>(
+    ":scope > .np-menu__top.is-open",
+  ) ?? []) {
     if (other !== top) {
       closeSub(other);
     }
@@ -282,7 +295,11 @@ function onFocusIn(event: FocusEvent): void {
 
 function onFocusOut(event: FocusEvent): void {
   const top = closestFrom(event.target, ".np-menu__top.has-sub");
-  if (top !== null && !top.contains(event.relatedTarget as Node | null) && intents.get(top)?.over !== true) {
+  if (
+    top !== null &&
+    !top.contains(event.relatedTarget as Node | null) &&
+    intents.get(top)?.over !== true
+  ) {
     top.classList.remove("is-open");
   }
 }
@@ -291,12 +308,23 @@ function onFocusOut(event: FocusEvent): void {
 
 /** 这次点击能不能接过来走视图过渡；能就返回要去的地址。 */
 function transitionTarget(event: MouseEvent): string | null {
-  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
     return null;
   }
 
   const link = closestFrom<HTMLAnchorElement>(event.target, ".np-body > .np-menu a[href]");
-  if (link === null || typeof document.startViewTransition !== "function" || typeof window.Blazor?.navigateTo !== "function") {
+  if (
+    link === null ||
+    typeof document.startViewTransition !== "function" ||
+    typeof window.Blazor?.navigateTo !== "function"
+  ) {
     return null;
   }
 
@@ -304,7 +332,9 @@ function transitionTarget(event: MouseEvent): string | null {
     return null;
   }
 
-  if (link.closest("[data-enhance-nav]")?.getAttribute("data-enhance-nav")?.toLowerCase() === "false") {
+  if (
+    link.closest("[data-enhance-nav]")?.getAttribute("data-enhance-nav")?.toLowerCase() === "false"
+  ) {
     return null;
   }
 
@@ -323,7 +353,10 @@ function transitionTarget(event: MouseEvent): string | null {
   }
 
   const url = new URL(link.href, location.href);
-  if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search && url.hash.length > 0)) {
+  if (
+    url.origin !== location.origin ||
+    (url.pathname === location.pathname && url.search === location.search && url.hash.length > 0)
+  ) {
     return null;
   }
 
@@ -339,18 +372,21 @@ function onClickCapture(event: MouseEvent): void {
   // Blazor 自己的点击处理看到 defaultPrevented 就不管了
   event.preventDefault();
   const blazor = window.Blazor;
-  const transition = document.startViewTransition(() => new Promise<void>((resolve) => {
-    let timer = 0;
-    const done = (): void => {
-      window.clearTimeout(timer);
-      blazor?.removeEventListener?.("enhancedload", done);
-      resolve();
-    };
+  const transition = document.startViewTransition(
+    () =>
+      new Promise<void>((resolve) => {
+        let timer = 0;
+        const done = (): void => {
+          window.clearTimeout(timer);
+          blazor?.removeEventListener?.("enhancedload", done);
+          resolve();
+        };
 
-    timer = window.setTimeout(done, TRANSITION_WAIT);
-    blazor?.addEventListener?.("enhancedload", done);
-    blazor?.navigateTo?.(href);
-  }));
+        timer = window.setTimeout(done, TRANSITION_WAIT);
+        blazor?.addEventListener?.("enhancedload", done);
+        blazor?.navigateTo?.(href);
+      }),
+  );
   // 被跳过（重名、超时、又点了别的）不算错
   transition.ready.catch(() => undefined);
   transition.finished.catch(() => undefined);
@@ -361,7 +397,8 @@ function onClickCapture(event: MouseEvent): void {
 function onClick(event: MouseEvent): void {
   // 触屏：第一次点有子菜单的项只弹出，第二次才跳转（WordPress wp-mobile-hover）
   if (lastPointer === "touch") {
-    const top = closestFrom(event.target, ".np-menu__top.has-sub > .np-menu__link")?.parentElement ?? null;
+    const top =
+      closestFrom(event.target, ".np-menu__top.has-sub > .np-menu__link")?.parentElement ?? null;
     if (top !== null && touchOpens(top.firstElementChild)) {
       event.preventDefault();
       openSub(top);
@@ -397,12 +434,21 @@ function onClick(event: MouseEvent): void {
 /** 触屏点这个链接是不是只弹出它的子菜单（有子菜单的一级项、还没弹出、子菜单不在流里）。 */
 function touchOpens(link: Element | null): boolean {
   const top = link?.parentElement ?? null;
-  if (link === null || top === null || !link.matches(".np-menu__top.has-sub > .np-menu__link") || isResponsive(top) || top.classList.contains("is-open")) {
+  if (
+    link === null ||
+    top === null ||
+    !link.matches(".np-menu__top.has-sub > .np-menu__link") ||
+    isResponsive(top) ||
+    top.classList.contains("is-open")
+  ) {
     return false;
   }
 
   const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
-  return sub !== null && (getComputedStyle(sub).position === "absolute" || !top.classList.contains("is-current"));
+  return (
+    sub !== null &&
+    (getComputedStyle(sub).position === "absolute" || !top.classList.contains("is-current"))
+  );
 }
 
 function onKeyDown(event: KeyboardEvent): void {

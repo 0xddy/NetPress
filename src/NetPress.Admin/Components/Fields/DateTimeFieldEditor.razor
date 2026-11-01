@@ -2,11 +2,17 @@
 @using System.Globalization
 @using NetPress.Contents.Fields
 @inject AdminClock Clock
-<FieldRow For="@Field.Id" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
-  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Type="@(IsDate ? "date" : "datetime-local")" />
+<FieldRow For="@Field.Id" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
+  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Type="@(IsDate ? "date" : "datetime-local")" />
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+
     /// <summary>字段上下文。</summary>
     [Parameter, EditorRequired]
     public AdminFieldContext Field { get; set; } = null!;

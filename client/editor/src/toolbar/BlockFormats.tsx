@@ -30,40 +30,40 @@ const MORE_FORMATS: readonly {
   {
     mark: "underline",
     get label() {
-      return __("下划线");
+      return __("TypographyPanel.Underline");
     },
     key: "Ctrl+U",
   },
   {
     mark: "code",
     get label() {
-      return __("行内代码");
+      return __("BlockFormats.InlineCode");
     },
     key: "Shift+Alt+X",
   },
   {
     mark: "strike",
     get label() {
-      return __("删除线");
+      return __("Main.Strikethrough");
     },
     key: "Shift+Alt+D",
   },
   {
     mark: "mark",
     get label() {
-      return __("高亮");
+      return __("BlockFormats.Highlight");
     },
   },
   {
     mark: "sup",
     get label() {
-      return __("上标");
+      return __("BlockFormats.Superscript");
     },
   },
   {
     mark: "sub",
     get label() {
-      return __("下标");
+      return __("BlockFormats.Subscript");
     },
   },
 ];
@@ -126,13 +126,13 @@ export function BlockFormats({
       items: [
         {
           id: "clear",
-          label: __("清除格式"),
+          label: __("Main.ClearFormatting"),
           shortcut: "Ctrl+\\",
           disabled: !formattable,
           onSelect: () => {
             clearFormats(view.state, view.dispatch);
             view.focus();
-            announce(__("已清除格式"));
+            announce(__("BlockFormats.FormattingCleared"));
           },
         },
       ],
@@ -142,7 +142,7 @@ export function BlockFormats({
   return (
     <ToolbarGroup class="npe-wbt__group--formats">
       <ToolbarButton
-        label={__("粗体")}
+        label={__("Main.Bold")}
         shortcut="Ctrl+B"
         icon="format-bold"
         pressed={active("strong")}
@@ -151,7 +151,7 @@ export function BlockFormats({
         onClick={() => toggle("strong")}
       />
       <ToolbarButton
-        label={__("斜体")}
+        label={__("Main.Italic")}
         shortcut="Ctrl+I"
         icon="format-italic"
         pressed={active("em")}
@@ -161,7 +161,7 @@ export function BlockFormats({
       />
       <div class="npe-wbt__menu" ref={setLinkButton}>
         <ToolbarButton
-          label={__("链接")}
+          label={__("Common.Link")}
           shortcut="Ctrl+K"
           icon="link"
           pressed={hasLink}
@@ -182,7 +182,7 @@ export function BlockFormats({
         )}
       </div>
       <ToolbarMenu
-        label={__("更多")}
+        label={__("Common.More")}
         icon="chevron-down"
         placement="bottom-end"
         groups={moreGroups}

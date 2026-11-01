@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -58,13 +58,13 @@ public static class MediaEndpoints
         return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(long id, IMediaLibrary media, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(long id, IMediaLibrary media, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var item = await media.GetAsync(id, cancellationToken);
-        return item is null ? Problems.NotFound(translator, translator["媒体 {0} 不存在", id]) : Results.Ok(Mappers.ToResponse(item, media, router));
+        return item is null ? Problems.NotFound("Media.MediaDoesNotExist", id) : Results.Ok(Mappers.ToResponse(item, media, router));
     }
 
-    private static async Task<IResult> DefaultsAsync(HttpContext http, ISiteOptions options, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DefaultsAsync(HttpContext http, ISiteOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
@@ -75,9 +75,9 @@ public static class MediaEndpoints
         // 同 WordPress 的 image_size_names_choose：只列核心三档（full 前端自己补），宽高按「媒体」设置
         MediaSizeResponse[] sizes =
         [
-            new(ImageSizes.Thumbnail, translator["缩略图"], settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop),
-            new(ImageSizes.Medium, translator["中等"], settings.MediumWidth, settings.MediumHeight, false),
-            new(ImageSizes.Large, translator["大"], settings.LargeWidth, settings.LargeHeight, false),
+            new(ImageSizes.Thumbnail, translator["Labels.Thumbnail"], settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop),
+            new(ImageSizes.Medium, translator["Sizes.Medium"], settings.MediumWidth, settings.MediumHeight, false),
+            new(ImageSizes.Large, translator["Labels.Large"], settings.LargeWidth, settings.LargeHeight, false),
         ];
         return Results.Ok(new MediaDefaultsResponse(settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize, [.. sizes.Where(static s => s.Width > 0 || s.Height > 0)]));
     }
@@ -88,7 +88,7 @@ public static class MediaEndpoints
         return Results.Ok(months.Select(static m => new MediaMonthResponse(m.Year, m.Month, m.Count)).ToArray());
     }
 
-    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] long? attachedTo, IMediaLibrary media, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] long? attachedTo, IMediaLibrary media, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         await using var stream = file.OpenReadStream();
@@ -105,13 +105,13 @@ public static class MediaEndpoints
         }, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item, media, router));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MediaUpdateRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MediaUpdateRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
         {
@@ -127,18 +127,18 @@ public static class MediaEndpoints
             }
             catch (ContentNotFoundException)
             {
-                return Problems.Rejected(translator, [translator["「上传至」的内容 {0} 不存在", target]]);
+                return Problems.Rejected("Media.TheUploadedToContentDoesNotExist", target);
             }
             catch (ContentException ex)
             {
-                return Problems.Rejected(translator, [ex.Message]);
+                return Problems.Rejected([ex.Message]);
             }
         }
 
         return Results.Ok(Mappers.ToResponse(item, media, router));
     }
 
-    private static async Task<IResult> EditAsync(HttpContext http, long id, MediaEditRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> EditAsync(HttpContext http, long id, MediaEditRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
@@ -155,7 +155,7 @@ public static class MediaEndpoints
         };
         if (target is null)
         {
-            return Problems.Rejected(translator, [translator["target 只能是 all、thumbnail 或 allButThumbnail"]]);
+            return Problems.Rejected("Media.TargetMustBeAllThumbnailOrAllButThumbnail");
         }
 
         var operations = new List<ImageOperation>(body.Operations.Count);
@@ -170,7 +170,7 @@ public static class MediaEndpoints
             };
             if (step.Flip is { Length: > 0 } && flip is null)
             {
-                return Problems.Rejected(translator, [translator["flip 只能是 horizontal 或 vertical"]]);
+                return Problems.Rejected("Media.FlipMustBeHorizontalOrVertical");
             }
 
             operations.Add(new ImageOperation
@@ -188,11 +188,11 @@ public static class MediaEndpoints
         }
         catch (ContentException ex)
         {
-            return Problems.Rejected(translator, [ex.Message]);
+            return Problems.Rejected([ex.Message]);
         }
     }
 
-    private static async Task<IResult> RestoreAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> RestoreAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
         {
@@ -205,11 +205,11 @@ public static class MediaEndpoints
         }
         catch (ContentException ex)
         {
-            return Problems.Rejected(translator, [ex.Message]);
+            return Problems.Rejected([ex.Message]);
         }
     }
 
-    private static async Task<IResult> DeleteAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(HttpContext http, long id, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await Authorize(http, id, ContentOperation.Delete, contents, authorizer, translator, cancellationToken) is { } denied)
         {
@@ -220,12 +220,12 @@ public static class MediaEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult?> Authorize(HttpContext http, long id, ContentOperation operation, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult?> Authorize(HttpContext http, long id, ContentOperation operation, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var content = await contents.GetAsync(id, cancellationToken);
         if (content is null || content.Type != MediaContentType.Name)
         {
-            return Problems.NotFound(translator, translator["媒体 {0} 不存在", id]);
+            return Problems.NotFound("Media.MediaDoesNotExist", id);
         }
 
         if (!RequestIdentity.IsAuthenticated(http.User))
