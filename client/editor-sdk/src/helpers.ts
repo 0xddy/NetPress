@@ -2,8 +2,8 @@
  * 编辑模块里常用的小工具：控件 id、插件自己的 API 基址、带防伪头的 JSON 请求。
  * 都是从示例插件写下来时重复出现的代码里抽的（Events 的「近期活动」）。
  */
-import type { BlockDefinitionInfo, BlockEditContext, BlockEditProps } from "./editor";
-import { __, sprintf } from "./i18n";
+import type { BlockDefinitionInfo, BlockEditContext, BlockEditProps } from "./editor.js";
+import { __, sprintf } from "./i18n.js";
 
 /** 控件的表单元素 id：与编辑器自动生成的那组同一套规则（`npe-{区块 id}-{属性名}`），不会撞。 */
 export function controlId(props: Pick<BlockEditProps, "id">, name: string): string {

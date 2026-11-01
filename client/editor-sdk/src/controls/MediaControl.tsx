@@ -3,11 +3,11 @@
  * 选择走后台的 window.npui.pickMedia（规范 P11）；编辑器单独跑（没有 npui）时退化成一个媒体 ID 输入框。
  */
 import { useState } from "preact/hooks";
-import { mediaPicker } from "../host";
-import { __, sprintf } from "../i18n";
-import { Icon } from "../ui/icon";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { MediaControlProps, MediaValue } from "./types";
+import { mediaPicker } from "../host.js";
+import { __, sprintf } from "../i18n.js";
+import { Icon } from "../ui/icon.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { MediaControlProps, MediaValue } from "./types.js";
 
 /** 媒体控件。 */
 export function MediaControl(props: MediaControlProps) {

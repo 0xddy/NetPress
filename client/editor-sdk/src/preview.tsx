@@ -7,9 +7,9 @@
  */
 import type { ComponentChildren } from "preact";
 import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Block, BlockTree } from "./blocks";
-import { __, sprintf } from "./i18n";
-import { Icon } from "./ui/icon";
+import type { Block, BlockTree } from "./blocks.js";
+import { __, sprintf } from "./i18n.js";
+import { Icon } from "./ui/icon.js";
 
 /** 一次渲染的结果。 */
 export interface PreviewResult {

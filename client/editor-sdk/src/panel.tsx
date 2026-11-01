@@ -2,7 +2,7 @@
  * 检查器里的一组（E5 的折叠组）：编辑模块的 inspector 用它把自己的控件装成与自动生成的那组一样的样子。
  */
 import type { ComponentChildren } from "preact";
-import { Icon } from "./ui/icon";
+import { Icon } from "./ui/icon.js";
 
 export interface InspectorPanelProps {
   readonly title: string;

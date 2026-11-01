@@ -2,9 +2,9 @@
  * 数字控件：integer / number 属性。清空给 null；越界或不是数字只显示错误，不提交。
  */
 import { useEffect, useState } from "preact/hooks";
-import { __, sprintf } from "../i18n";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { NumberControlProps } from "./types";
+import { __, sprintf } from "../i18n.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { NumberControlProps } from "./types.js";
 
 /** 数字控件。 */
 export function NumberControl(props: NumberControlProps) {

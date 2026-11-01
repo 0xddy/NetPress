@@ -3,7 +3,7 @@
  * 不知道区块、不碰 ProseMirror；检查器把属性 schema 映射成控件、把 onChange 变成改属性，
  * 插件的编辑模块在 inspector / edit 里也直接用它们。props 形状是公开契约，要稳。
  */
-import type { MediaDisplay, MediaVariant } from "../host";
+import type { MediaDisplay, MediaVariant } from "../host.js";
 
 /** 主题预设（调色板 / 字号 / 间距），与 GET /blocks/palette 的一项一致。 */
 export interface ThemePreset {

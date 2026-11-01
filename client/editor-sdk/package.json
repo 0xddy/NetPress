@@ -17,10 +17,12 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build && node ../scripts/package-notices.mjs editor-sdk",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

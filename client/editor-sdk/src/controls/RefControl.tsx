@@ -4,10 +4,10 @@
  * 没有 apiBase（编辑器单独跑）时退化成一个 ID 输入框。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { __, sprintf } from "../i18n";
-import { Icon } from "../ui/icon";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { RefControlProps } from "./types";
+import { __, sprintf } from "../i18n.js";
+import { Icon } from "../ui/icon.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { RefControlProps } from "./types.js";
 
 /** 防抖。 */
 const DELAY = 250;

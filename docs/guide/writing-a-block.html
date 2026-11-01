@@ -198,13 +198,13 @@ public sealed class CalloutBlock : BlockRenderer&lt;CalloutAttrs&gt;
 <pre data-title="blocks/callout/render.liquid"><code class="liquid">&lt;div {{ block.wrapper_attributes }}&gt;
   &lt;div class="ac-callout ac-callout--{{ attrs.tone }}"&gt;
     {% if attrs.title != "" %}&lt;strong class="ac-callout__title"&gt;{{ attrs.title }}&lt;/strong&gt;{% endif %}
-    &lt;p&gt;{{ attrs.text }}&lt;/p&gt;
+    &lt;p&gt;{{ attrs.text | raw }}&lt;/p&gt;
   &lt;/div&gt;
 &lt;/div&gt;</code></pre>
 <p>模板里能看到 <code>block</code>（<code>id</code>、<code>type</code>、<code>wrapper_attributes</code>、<code>attrs</code>）、<code>attrs</code>、<code>children</code>（已渲染的子区块）、<code>context</code>；过滤器、标签、翻译表与页面模板完全一样。两点注意：</p>
 <ul>
   <li><code>block.wrapper_attributes</code> 已经包含 <code>class="…"</code>，所以根元素上别再写 <code>class</code>——自己的 class 放到内层元素，或改用 C# 渲染器的 <code>context.Wrapper("自己的 class")</code> 合并。</li>
-  <li>模板上下文里的属性是纯字符串，输出时会被 HTML 转义。<strong>富文本属性要原样输出 HTML 就得用 C# 渲染器。</strong></li>
+  <li>属性默认按 HTML 编码。对于保存时经过白名单清洗的 <code>richtext</code> 属性，模板可以用 <code>{{ attrs.text | raw }}</code> 显示保留下来的行内标签。标题、普通字符串及 <code>PlainText</code> 源码使用默认编码。</li>
   <li>空字符串在 Liquid 里算真，所以判断「填了没」要写成 <code>{% if attrs.title != "" %}</code>。</li>
 </ul>
 
@@ -214,16 +214,7 @@ public sealed class CalloutBlock : BlockRenderer&lt;CalloutAttrs&gt;
 <h3>样式与前台模块</h3>
 <p><code>.Assets(style, viewModule)</code> 里写相对插件 <code>wwwroot</code> 的路径（<strong>不带</strong> <code>wwwroot/</code> 前缀），装上后对外是 <code>/_plugins/{插件 ID}/{版本}/…</code>，长期缓存。</p>
 <pre data-title="登记区块资源"><code class="cs">.Assets("callout.css", viewModule: "callout-view.js")     // → /_plugins/acme.sample/0.1.0/callout.css</code></pre>
-<div class="callout warn">
-  <div class="ct">现在还要自己排队</div>
-  <p>管线第七步「资源」还没接上，定义里的 <code>style</code> / <code>viewModule</code> 目前只随 <code>GET /blocks</code> 下发给编辑器。要保证前台加载，仍按资源注册表的老办法来（注意这里的路径<strong>要带</strong> <code>wwwroot/</code>）：</p>
-</div>
-<pre data-title="EventsPlugin.cs 的做法"><code class="cs">shell.Assets.Style("acme-callout", "wwwroot/callout.css");
-shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
-{
-    e.Queue.Enqueue("acme-callout");
-    return ValueTask.CompletedTask;
-}, id: "enqueue");</code></pre>
+<p>宿主在构建 Shell 时登记区块定义中的资源。前台渲染到这个区块时加载对应的样式与模块，同页重复出现只加载一次。编辑器样式通过 <code>.Editor(module, style)</code> 的第二个参数单独登记。</p>
 
 <h2>四、零 JS 就能用</h2>
 <p>定义 + 渲染器写完，装上插件，编辑器里立刻就有这块，不需要任何前端构建：</p>
@@ -275,6 +266,35 @@ export default defineBlockEditor&lt;{ tone: string; title: string; text: string 
   <tr><td><code>children</code></td><td>子区块（容器型才有）</td></tr>
 </table></div>
 <p>SDK 同时导出检查器用的控件库，与自动检查器用的是同一批，样式现成：<code>TextControl</code>、<code>NumberControl</code>、<code>ToggleControl</code>、<code>SelectControl</code>、<code>ColorControl</code>、<code>MediaControl</code>、<code>RefControl</code>、<code>JsonControl</code>、<code>RichTextControl</code>、<code>FieldFrame</code>，加上 <code>InspectorPanel</code>（折叠组）、<code>Icon</code>（规范图标）、<code>mediaPicker()</code>（宿主的媒体库选择器）、<code>createPreviewClient</code> / <code>useServerPreview</code> / <code>ServerPreview</code>（服务端预览）。控件都是受控的：<code>id</code> / <code>label</code> / <code>value</code> / <code>onChange</code>，再加各自的几个。</p>
+
+<h3>后台基础 CSS 类约定</h3>
+<p>插件检查器优先使用 SDK 控件，通过 <code>label</code>、<code>help</code>、<code>disabled</code>、<code>multiline</code> 等控件 props 配置行为；SDK 会处理标签关联、帮助文字与校验提示。自画原生表单或按钮时，可以依赖下面这份基础类清单：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>确切类名</th><th>用途</th></tr>
+  <tr><td><code>np-field</code>、<code>np-label</code>、<code>np-help</code>、<code>np-field-error</code></td><td>字段外壳、标签、帮助文字、错误提示</td></tr>
+  <tr><td><code>np-input</code>、<code>np-select</code>、<code>np-textarea</code></td><td>原生输入框、下拉框、文本域</td></tr>
+  <tr><td><code>np-btn</code></td><td>按钮基础样式</td></tr>
+  <tr><td><code>np-btn--sm</code>、<code>np-btn--primary</code>、<code>np-btn--ghost</code></td><td>与 <code>np-btn</code> 组合：紧凑尺寸、主操作、无边框操作</td></tr>
+</table></div>
+<p><strong>NetPress 后台宿主</strong>提供表中 11 个基础类及其主题变量。在插件检查器里，自画字段可以使用这些类。颜色、间距和控件内部结构由宿主负责，插件前台需要自己的样式表。</p>
+<pre data-title="插件 inspector 中的自画字段（JSX）"><code class="ts">import { FieldFrame } from "@netpress/editor-sdk";
+
+export function CalloutTitle({ id, value, onChange }: {
+  id: string; value: string; onChange: (value: string) =&gt; void;
+}) {
+  return (
+    &lt;div class="acme-callout__fields"&gt;
+      &lt;FieldFrame id={id} label="标题" help="显示在提示框顶部。"&gt;
+        &lt;input id={id} class="np-input" value={value}
+          aria-describedby={`${id}-help`}
+          onInput={(event) =&gt; onChange(event.currentTarget.value)} /&gt;
+      &lt;/FieldFrame&gt;
+      &lt;button type="button" class="np-btn np-btn--sm np-btn--ghost"
+        onClick={() =&gt; onChange("")}&gt;清空标题&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p>插件自己的布局和装饰使用自有前缀（如 <code>acme-callout__fields</code>），写入自己的样式表，并通过 <code>.Editor("admin/callout.js", "admin/callout-editor.css")</code> 的第二个参数登记编辑器样式入口。<code>np-*</code> 与 <code>npe-*</code> 前缀保留给宿主。对于普通文字字段，可以直接使用 <code>TextControl</code>。</p>
 
 <h3>写法一：不打包</h3>
 <p>共享依赖由后台的 import map 提供，所以不加构建步骤也能写——只是不能用 JSX，直接 <code>h()</code>。示例插件的「近期活动」区块就是这样（<code>samples/Events/wwwroot/admin/upcoming-block.js</code>）：</p>
@@ -391,6 +411,10 @@ export default defineConfig({
   <li>编辑模块的单元测试用 vitest 直接调 <code>edit()</code> / <code>inspector()</code>（props 自己造，<code>preview: () =&gt; null</code>）；整条路（插入器 → 画布 → 检查器）留给 Playwright，不是每个区块都要。</li>
 </ul>
 
+<p>仓库内控件测试会核对上述公开基础类存在于后台宿主 CSS，并用 SDK 的 <code>FieldFrame</code> 验证字段类实际渲染。从仓库根目录运行下面的命令，可验证独立插件通过本地 tarball 安装 SDK 并完成构建。</p>
+<pre data-title="本地 SDK 包消费验收"><code class="sh">pwsh -File .\eng\smoke-editor-sdk.ps1</code></pre>
+<p>该命令用于验收本地 <code>@netpress/editor-sdk</code> + <code>@netpress/i18n</code> tarball 的独立消费；外部 registry 正式发布需要另行执行与验收，发布状态见项目路线图。</p>
+
 <h2>七、常见问题</h2>
 <h3>属性改了名怎么办</h3>
 <p>把 <code>Version</code> 加一，再给一个 <code>Migrate</code>。读取时发现存储里的 <code>v</code> 低于定义的版本就调用它，已存的内容不用动，也不会「区块校验失败」。</p>
@@ -421,7 +445,7 @@ export default defineConfig({
 <p>宿主的 import map 已经提供 <code>preact</code>、<code>preact/hooks</code>、<code>react</code>（实为 <code>preact/compat</code>）、<code>react-dom</code>、<code>react/jsx-runtime</code>、<code>prosemirror-*</code>、<code>@netpress/editor-sdk</code>。打一份副本进插件包，轻则体积翻倍，重则两份 preact / ProseMirror 各有一套内部状态，hooks 和插件键会撞，表现是「控件点了没反应」。<code>external</code> 列表照抄上面那份。</p>
 
 <h3>富文本属性会被清洗</h3>
-<p>保存时按白名单清洗所有已登记区块的 <code>richtext</code> 属性（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>、<code>sup</code>、<code>br</code> 等），脚本、事件属性、危险协议一律去掉；<code>PlainText</code> 声明的属性不清洗但输出时整段编码。所以：别想在富文本属性里塞 <code>&lt;iframe&gt;</code> 或行内样式，那是区块结构该做的事。渲染器里拿到的富文本已经干净，可以直接输出；其他字符串一律 <code>Html.Escape</code>。</p>
+<p>保存时按白名单清洗所有已登记区块的 <code>richtext</code> 属性（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>、<code>sup</code>、<code>br</code> 等），脚本、事件属性、危险协议一律去掉；<code>PlainText</code> 声明的属性原样存储，由渲染器安全转换或编码后输出。所以：别想在富文本属性里塞 <code>&lt;iframe&gt;</code> 或行内样式，那是区块结构该做的事。渲染器里拿到的富文本已经干净，可以直接输出；其他字符串一律 <code>Html.Escape</code>。</p>
 
 <h3>几个零碎的坑</h3>
 <ul>

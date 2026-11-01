@@ -3,7 +3,7 @@
  * 路径表由 scripts/icons.mjs 从设计规范生成（与 Blazor 的 NpIcon 同源）；不认识的名字画成 code。
  */
 import { h } from "preact";
-import { ICON_PATHS, WP_ICONS } from "./icons.g";
+import { ICON_PATHS, WP_ICONS } from "./icons.g.js";
 
 const FALLBACK = "code";
 

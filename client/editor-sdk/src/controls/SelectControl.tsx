@@ -2,8 +2,8 @@
  * 选择控件：enum 属性。4 项以内（或要求 segmented）画分段按钮 np-seg，多了画下拉 np-select。
  * 分段是一组原生单选，左右键与选中由浏览器管。
  */
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { SelectControlProps } from "./types";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { SelectControlProps } from "./types.js";
 
 /** 画成分段按钮的上限。 */
 const SEG_MAX = 4;

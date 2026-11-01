@@ -49,6 +49,7 @@ public sealed class BlockThemingTests
           "category": "widgets",
           "attributes": {
             "heading": { "type": "string", "default": "无题" },
+            "note": { "type": "richtext" },
             "tone": { "type": "string", "default": "plain" }
           },
           "content": { "kind": "blocks" },
@@ -66,13 +67,14 @@ public sealed class BlockThemingTests
     private const string PluginTemplate =
         "<section{{ block.wrapper_attributes }} data-from=\"plugin\" data-type=\"{{ block.type }}\" data-tone=\"{{ attrs.tone }}\">"
         + "<h3>{{ attrs.heading }}</h3>{{ children }}"
+        + "<p class=\"encoded\">{{ attrs.note }}</p><p class=\"formatted\">{{ attrs.note | raw }}</p>"
         + "<footer>{{ context.contentType }}#{{ context.contentId }}/{{ block.attrs.heading }}</footer></section>";
 
     private const string CardBlock = """
         {
           "id": "card-block",
           "type": "acme/card",
-          "attrs": { "heading": "卡片标题", "align": "wide", "backgroundColor": "primary", "textColor": "muted", "anchor": "card-1" },
+          "attrs": { "heading": "卡片标题", "note": "<strong>注</strong><script>badRawMarker()</script>", "align": "wide", "backgroundColor": "primary", "textColor": "muted", "anchor": "card-1" },
           "children": [ { "type": "core/paragraph", "attrs": { "text": "子段落" } } ]
         }
         """;
@@ -114,6 +116,9 @@ public sealed class BlockThemingTests
             Assert.Contains("data-type=\"acme/card\"", html, StringComparison.Ordinal);
             Assert.Contains("data-tone=\"plain\"", html, StringComparison.Ordinal);
             Assert.Contains("<h3>卡片标题</h3>", html, StringComparison.Ordinal);
+            Assert.Contains("<p class=\"encoded\">&lt;strong&gt;注&lt;/strong&gt;</p>", html, StringComparison.Ordinal);
+            Assert.Contains("<p class=\"formatted\"><strong>注</strong></p>", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("badRawMarker()", html, StringComparison.Ordinal);
             Assert.Contains("<p>子段落</p>", html, StringComparison.Ordinal);
             Assert.Contains("class=\"alignwide has-background has-primary-background-color has-text-color has-muted-color\"", html, StringComparison.Ordinal);
             Assert.Contains("id=\"card-1\"", html, StringComparison.Ordinal);

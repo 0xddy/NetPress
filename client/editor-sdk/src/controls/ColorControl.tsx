@@ -3,9 +3,9 @@
  * 一组 role=radio：焦点只落在当前项，←→↑↓ 换焦点、空格 / 回车才选（走动不改值）。
  */
 import { useRef, useState } from "preact/hooks";
-import { __ } from "../i18n";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { ColorControlProps } from "./types";
+import { __ } from "../i18n.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { ColorControlProps } from "./types.js";
 
 /** 颜色控件。 */
 export function ColorControl(props: ColorControlProps) {

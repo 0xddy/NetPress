@@ -16,7 +16,7 @@
  * ```
  */
 import type { ComponentChildren } from "preact";
-import type { Block, BlockAttributes } from "./blocks";
+import type { Block, BlockAttributes } from "./blocks.js";
 
 /** 编辑模块拿到的宿主信息：后台挂载上下文里的那几样 + 正在编辑的内容。 */
 export interface BlockEditContext {

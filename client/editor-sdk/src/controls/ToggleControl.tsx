@@ -1,8 +1,8 @@
 /**
  * 开关控件：boolean 属性。标签文字在开关里（E5 的 np-switch），所以外壳不再画 np-label。
  */
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { ToggleControlProps } from "./types";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { ToggleControlProps } from "./types.js";
 
 /** 开关控件。 */
 export function ToggleControl(props: ToggleControlProps) {

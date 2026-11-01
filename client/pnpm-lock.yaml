@@ -110,7 +110,11 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
-  i18n: {}
+  i18n:
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
 
   npui:
     dependencies:

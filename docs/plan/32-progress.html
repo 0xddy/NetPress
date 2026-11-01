@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-11-02 · 第 8 周，插件 SDK 独立消费与开发契约核对</h2>
+<p>打包 editor-sdk 与 i18n 时生成可被 Node ESM 和 TypeScript 解析的 JS 与声明文件，SDK 包提供对应源码及许可说明。插件指南列出后台宿主提供的 11 个基础表单和按钮类。独立消费者从两个本地 tarball 安装，插件模板通过类型检查，真实 Vite 构建只包含插件源码，SDK 和 Preact 通过宿主共享说明符加载。普通安装与离线安装均通过，两个包仍为 private。可用 eng/smoke-editor-sdk.ps1 复验。</p>
+<p>真实站点已验证区块 Liquid 模板的默认编码、显式 raw 输出及富文本保存清洗。对照参考站 WordPress 7.1.4 实际服务的 block-editor.js，Ctrl/Meta 点击没有离散多选分支，Shift 连选支持共同层级。总计划已据此修正。编辑器 627 项、NP/UI 234 项与真实 Chromium 插件区块场景通过。Debug / Release 各 695 项通过、55 项按环境跳过，构建零警告、格式检查通过。日志位于 artifacts/editor-sdk-release/ 和 artifacts/block-liquid-raw/。</p>
+
 <h2>2026-11-02 · 第 8 周，审核评论的删除语义</h2>
 <p>核心存储实现 <code>TrashOrDeleteAsync</code>。待审和已批准评论先入回收站，保留回复与原状态；垃圾及回收站评论的永久删除核对当前版本与状态。独立请求恢复了父评论后，过时的删除动作返回冲突，回复仍保留。显式 <code>DeleteAsync</code> 保留原有永久删除用途。</p>
 <p>单条、混合批量和 AJAX 共用该规则，同次请求的重复 ID 只处理一次。页面按照实际结果显示已移至回收站、已永久删除的数量，只给可恢复条目提供撤销。真实 Chromium 评论管理场景通过，后台前端 234 项通过。Debug / Release 全量各 695 项通过、55 项按环境跳过，构建零警告。日志位于 artifacts/comment-moderation/。</p>

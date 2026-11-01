@@ -1,6 +1,6 @@
 /** 浏览器按模块域读取稳定语义键；增强导航替换页面表后自动重新读取。 */
-import { pluralIndex } from "./plural";
-import { sourceMessages, sourcePlurals } from "./source";
+import { pluralIndex } from "./plural.js";
+import { sourceMessages, sourcePlurals } from "./source.js";
 
 /** gettext 复数形式和选形规则。 */
 export interface PluralTranslation {
