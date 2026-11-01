@@ -3176,7 +3176,7 @@ msgid "Commentedit.SubmittedOn"
 msgstr ""
 
 #: client/npui/src/behaviors/comments.ts:226
-#: client/npui/src/behaviors/comments.ts:636
+#: client/npui/src/behaviors/comments.ts:638
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:150
 msgid "Comments.ApproveAndReply"
 msgstr ""
@@ -3187,11 +3187,11 @@ msgstr ""
 msgid "Comments.ApprovedComments"
 msgstr ""
 
-#: client/npui/src/behaviors/comments.ts:584
+#: client/npui/src/behaviors/comments.ts:586
 msgid "Comments.AreYouSureYouWantToDoThisTheChanges"
 msgstr ""
 
-#: client/npui/src/behaviors/comments.ts:868
+#: client/npui/src/behaviors/comments.ts:870
 msgid "Comments.AreYouSureYouWantToEditThisCommentThe"
 msgstr ""
 
@@ -3214,7 +3214,7 @@ msgstr ""
 msgid "Comments.CommentsPendingReview"
 msgstr ""
 
-#: client/npui/src/behaviors/comments.ts:553
+#: client/npui/src/behaviors/comments.ts:555
 msgid "Comments.CouldNotUndo"
 msgstr ""
 
@@ -3243,7 +3243,7 @@ msgstr ""
 msgid "Comments.NoComments"
 msgstr ""
 
-#: client/npui/src/behaviors/comments.ts:786
+#: client/npui/src/behaviors/comments.ts:788
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:300
 #: src/NetPress.Admin/Services/ContentEditService.cs:577
 #: src/NetPress.Admin/Services/UserEditService.cs:291
@@ -3260,7 +3260,7 @@ msgid "Comments.PostComment"
 msgstr ""
 
 #: client/npui/src/behaviors/comments.ts:226
-#: client/npui/src/behaviors/comments.ts:637
+#: client/npui/src/behaviors/comments.ts:639
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:150
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:203
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:274
@@ -3274,11 +3274,11 @@ msgstr ""
 msgid "Comments.ReplyToLabel"
 msgstr ""
 
-#: client/npui/src/behaviors/comments.ts:520
+#: client/npui/src/behaviors/comments.ts:522
 msgid "Comments.SCommentHasBeenMarkedAsSpam"
 msgstr ""
 
-#: client/npui/src/behaviors/comments.ts:519
+#: client/npui/src/behaviors/comments.ts:521
 msgid "Comments.SCommentHasBeenMovedToTheTrash"
 msgstr ""
 
@@ -6730,7 +6730,7 @@ msgstr ""
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
 #: client/editor/src/ui/Bar.tsx:55
-#: client/npui/src/behaviors/comments.ts:522
+#: client/npui/src/behaviors/comments.ts:524
 #: client/npui/src/behaviors/dashboard.ts:746
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:102
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:51

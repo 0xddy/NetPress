@@ -42,4 +42,13 @@ export { mediaPicker } from "./host.js";
 export * from "./controls/index.js";
 export { Icon, WpIcon, hasWpIcon, iconPath, iconSvg } from "./ui/icon.js";
 export type { Localizer, PluralTranslation, TranslationDomain, Translations } from "./i18n.js";
-export { __, _n, _nx, _x, createLocalizer, currentLocale, setTranslations, sprintf } from "./i18n.js";
+export {
+  __,
+  _n,
+  _nx,
+  _x,
+  createLocalizer,
+  currentLocale,
+  setTranslations,
+  sprintf,
+} from "./i18n.js";

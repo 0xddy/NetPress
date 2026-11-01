@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "exports": {
       ".": {

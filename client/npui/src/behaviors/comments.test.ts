@@ -57,10 +57,16 @@ function page(): void {
 let sent: Array<Record<string, string>> = [];
 
 function respond(body: object): void {
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
-    sent.push(Object.fromEntries((init.body as FormData).entries()) as Record<string, string>);
-    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      sent.push(Object.fromEntries((init.body as FormData).entries()) as Record<string, string>);
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }),
+  );
 }
 
 const counts = { all: 2, pending: 1, approved: 1, spam: 0, trashed: 1, pendingTotal: 1, total: 2 };
@@ -80,7 +86,12 @@ describe("行操作", () => {
     click(document.querySelector("[data-np-comment-act='dim']")!);
     await flush();
     await flush();
-    expect(sent[0]).toMatchObject({ action: "approve:7", ajax: "1", __RequestVerificationToken: "tok", returnUrl: "/admin/comments" });
+    expect(sent[0]).toMatchObject({
+      action: "approve:7",
+      ajax: "1",
+      __RequestVerificationToken: "tok",
+      returnUrl: "/admin/comments",
+    });
     const row = document.getElementById("comment-7")!;
     expect(row.classList.contains("is-unapproved")).toBe(false);
     expect(row.dataset["npStatus"]).toBe("approved");
@@ -91,7 +102,9 @@ describe("行操作", () => {
     expect(document.querySelector(".np-ab__link .np-sr")!.textContent).toBe("1 条评论待审");
     expect(document.querySelector(".np-pager__total")!.textContent).toBe("2 项");
     expect(document.querySelector("[data-np-count='approved']")!.textContent).toBe("2");
-    expect(document.querySelector("[data-np-count-sr='pending']")!.textContent).toBe("1 条待审评论");
+    expect(document.querySelector("[data-np-count-sr='pending']")!.textContent).toBe(
+      "1 条待审评论",
+    );
   });
 
   it("移至回收站：行藏起来、勾选去掉，前面插撤销行；撤销把原状态带回去", async () => {
@@ -171,13 +184,27 @@ describe("回复 / 快速编辑", () => {
     const reply = document.getElementById("np-replyrow")!;
     expect((reply.querySelector("textarea") as HTMLTextAreaElement).value).toBe("登山杖选哪种？");
     expect((reply.querySelector("#np-author-name") as HTMLInputElement).value).toBe("王磊");
-    expect((reply.querySelector("#np-author-url") as HTMLInputElement).value).toBe("https://wanglei.example");
+    expect((reply.querySelector("#np-author-url") as HTMLInputElement).value).toBe(
+      "https://wanglei.example",
+    );
     (reply.querySelector("textarea") as HTMLTextAreaElement).value = "改过的正文";
-    respond({ ok: true, status: "pending", counts, post: { id: 3, approved: 1, pending: 2 }, row: '<tr id="comment-7" data-np-comment="7"><td class="pg-comments__text">改过的正文</td></tr>' });
+    respond({
+      ok: true,
+      status: "pending",
+      counts,
+      post: { id: 3, approved: 1, pending: 2 },
+      row: '<tr id="comment-7" data-np-comment="7"><td class="pg-comments__text">改过的正文</td></tr>',
+    });
     click(reply.querySelector("[data-np-reply-save]")!);
     await flush();
     await flush();
-    expect(sent[0]).toMatchObject({ action: "edit:7", body: "改过的正文", authorName: "王磊", authorEmail: "w@example.com", authorUrl: "https://wanglei.example" });
+    expect(sent[0]).toMatchObject({
+      action: "edit:7",
+      body: "改过的正文",
+      authorName: "王磊",
+      authorEmail: "w@example.com",
+      authorUrl: "https://wanglei.example",
+    });
     expect(document.getElementById("comment-7")!.textContent).toContain("改过的正文");
   });
 

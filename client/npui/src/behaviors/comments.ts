@@ -480,7 +480,9 @@ async function remove(
   // 旧页面上的“永久删除”也可能实际移入回收站。撤销应使用服务端记录的前态。
   const deleteAction = button.value.startsWith("delete:");
   const kind = deleteAction
-    ? result.status === "trashed" ? "trash" : null
+    ? result.status === "trashed"
+      ? "trash"
+      : null
     : button.dataset["npUndo"];
   if (kind === "trash" || kind === "spam") {
     const undoRow = buildUndo(row, id, deleteAction ? "" : from, kind);
