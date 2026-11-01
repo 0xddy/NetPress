@@ -79,6 +79,8 @@ function blockToNode(codec: Codec, block: Block): Node | null {
       id: isId(block.id) ? block.id : null,
       type: block.type,
       json: JSON.stringify(block),
+      lock: block.attrs?.lock ?? null,
+      templateLock: block.attrs?.templateLock ?? null,
     });
   }
 

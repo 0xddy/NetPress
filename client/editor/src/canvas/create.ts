@@ -10,18 +10,12 @@ import {
   exitCode,
   joinBackward,
   selectNodeBackward,
-  setBlockType,
   toggleMark,
 } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { history, redo, undo } from "prosemirror-history";
-import {
-  type InputRule,
-  inputRules,
-  textblockTypeInputRule,
-  wrappingInputRule,
-} from "prosemirror-inputrules";
+import { type InputRule, inputRules } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
@@ -53,6 +47,8 @@ import { queryPreviewPlugin } from "./query";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
 import { moveBlocksAnimated } from "./move";
+import { blockLocksPlugin } from "./locks";
+import { setTextblockType, textblockRule, wrappingRule } from "./conversions";
 import {
   enterNavigationMode,
   exitNavigationMode,
@@ -111,28 +107,36 @@ export interface Canvas {
 }
 
 /** 新插入的区块没有 id：每个事务后给缺 id 的节点补上（复制粘贴出来的重复 id 也换掉）。 */
+function identifyBlocks(state: EditorState): Transaction | null {
+  const seen = new Set<string>();
+  let tr: Transaction | null = null;
+  state.doc.descendants((node, pos) => {
+    if (!node.isBlock || !("id" in node.attrs)) return true;
+    const id = node.attrs.id as string | null;
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      return true;
+    }
+    const fresh = newId();
+    seen.add(fresh);
+    tr ??= state.tr;
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: fresh });
+    return true;
+  });
+  return tr;
+}
+
 export function idsPlugin(): Plugin {
   return new Plugin({
-    appendTransaction(transactions, _old, state) {
-      if (!transactions.some((tr) => tr.docChanged)) return null;
-      const seen = new Set<string>();
-      let tr: Transaction | null = null;
-      state.doc.descendants((node, pos) => {
-        if (!node.isBlock || node.type.name === "doc" || !("id" in node.attrs)) return true;
-        const id = node.attrs.id as string | null;
-        if (id && !seen.has(id)) {
-          seen.add(id);
-          return true;
-        }
-        const fresh = newId();
-        seen.add(fresh);
-        tr ??= state.tr;
-        tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: fresh });
-        return true;
-      });
-      return tr;
-    },
+    appendTransaction: (transactions, _old, state) =>
+      transactions.some((tr) => tr.docChanged) ? identifyBlocks(state) : null,
   });
+}
+
+/** 打开旧正文时先补齐 ID，使第一次编辑和锁定检查也有稳定的区块身份。 */
+function identifyInitialState(state: EditorState): EditorState {
+  const tr = identifyBlocks(state);
+  return tr ? EditorState.create({ doc: tr.doc, plugins: state.plugins }) : state;
 }
 
 /**
@@ -187,9 +191,9 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
     "Mod-e": toggleMark(schema.marks.code!),
     "Shift-Alt-x": toggleMark(schema.marks.code!),
     "Mod-\\": clearFormats,
-    "Shift-Mod-0": setBlockType(paragraph),
-    "Shift-Alt-0": setBlockType(paragraph),
-    "Shift-Alt-7": setBlockType(paragraph),
+    "Shift-Mod-0": setTextblockType(paragraph),
+    "Shift-Alt-0": setTextblockType(paragraph),
+    "Shift-Alt-7": setTextblockType(paragraph),
     Backspace: chainCommands(removeSelectedBlock, joinBackward, selectNodeBackward),
   };
   // Esc：进导航模式（整块选中）；再按一次回到编辑（同 WordPress）
@@ -234,8 +238,8 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
   }
   if (heading) {
     for (let level = 1; level <= 6; level++) {
-      bindings[`Shift-Mod-${level}`] = setBlockType(heading, { level });
-      bindings[`Shift-Alt-${level}`] = setBlockType(heading, { level });
+      bindings[`Shift-Mod-${level}`] = setTextblockType(heading, { level });
+      bindings[`Shift-Alt-${level}`] = setTextblockType(heading, { level });
     }
   }
   const code = schema.nodes[nodeName("core/code")];
@@ -272,13 +276,11 @@ function buildInputRules(schema: Schema): Plugin {
   const quote = schema.nodes[nodeName("core/quote")];
   const code = schema.nodes[nodeName("core/code")];
   if (heading)
-    rules.push(
-      textblockTypeInputRule(/^(#{1,6})\s$/, heading, (match) => ({ level: match[1]!.length })),
-    );
+    rules.push(textblockRule(/^(#{1,6})\s$/, heading, (match) => ({ level: match[1]!.length })));
   if (list) {
-    rules.push(wrappingInputRule(/^\s*([-*])\s$/, list, { ordered: false }));
+    rules.push(wrappingRule(/^\s*([-*])\s$/, list, { ordered: false }));
     rules.push(
-      wrappingInputRule(
+      wrappingRule(
         /^(\d+)\.\s$/,
         list,
         (match) => ({ ordered: true, start: Number(match[1]) }),
@@ -286,8 +288,8 @@ function buildInputRules(schema: Schema): Plugin {
       ),
     );
   }
-  if (quote) rules.push(wrappingInputRule(/^\s*>\s$/, quote));
-  if (code) rules.push(textblockTypeInputRule(/^```$/, code));
+  if (quote) rules.push(wrappingRule(/^\s*>\s$/, quote));
+  if (code) rules.push(textblockRule(/^```$/, code));
   return inputRules({ rules });
 }
 
@@ -319,6 +321,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     dropCursor({ class: "npe-dropcursor", width: 2 }),
     gapCursor(),
     idsPlugin(),
+    blockLocksPlugin(),
     decorationsPlugin(),
     queryPreviewPlugin(),
     blockMarksPlugin(),
@@ -327,7 +330,9 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     createPastePlugin(codec, announce),
     announcePlugin(announce),
   ];
-  const state = EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() });
+  const state = identifyInitialState(
+    EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() }),
+  );
   element.classList.add("npe-canvas");
   const view = new EditorView(element, {
     state,
@@ -344,8 +349,10 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       "aria-label": __("正文"),
     },
     dispatchTransaction(transaction) {
-      const next = view.state.apply(transaction);
+      const previous = view.state;
+      const next = previous.apply(transaction);
       view.updateState(next);
+      if (next === previous) return;
       options.onTransaction?.(transaction);
       if (transaction.docChanged) emitChange();
     },
@@ -375,7 +382,11 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     patterns,
     getTree: () => docToTree(codec, view.state.doc),
     setTree(tree) {
-      view.updateState(EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }));
+      view.updateState(
+        identifyInitialState(
+          EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }),
+        ),
+      );
     },
     destroy() {
       view.destroy();

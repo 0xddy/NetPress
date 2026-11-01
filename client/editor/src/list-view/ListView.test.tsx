@@ -9,7 +9,7 @@ import { createCanvas, type Canvas } from "../canvas/create";
 import { blockMarksKey } from "../canvas/decorations";
 import type { PatternService } from "../patterns/service";
 import { fakePatternService, PATTERN_REF_DEFINITION } from "../patterns/testing";
-import { CORE_BLOCKS } from "../schema/definitions";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createStore, type EditorStore } from "../ui/store";
 import { DocumentOutline } from "./DocumentOutline";
 import { ListView } from "./ListView";
@@ -44,17 +44,23 @@ interface Harness {
   readonly store: EditorStore;
   readonly closed: string[];
   readonly said: string[];
+  readonly lockRequests: string[];
 }
 
 let open: Harness | null = null;
 
-function mount(tree: unknown = SAMPLE, outline = false, patterns?: PatternService): Harness {
+function mount(
+  tree: unknown = SAMPLE,
+  outline = false,
+  patterns?: PatternService,
+  definitions: readonly BlockDefinition[] = [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
+): Harness {
   const host = document.createElement("div");
   const panel = document.createElement("div");
   document.body.append(host, panel);
   let notify = (): void => {};
   const canvas = createCanvas(host, {
-    definitions: [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
+    definitions,
     patterns,
     tree: tree as never,
     onTransaction: () => notify(),
@@ -63,6 +69,7 @@ function mount(tree: unknown = SAMPLE, outline = false, patterns?: PatternServic
   notify = store.notify;
   const closed: string[] = [];
   const said: string[] = [];
+  const lockRequests: string[] = [];
   render(
     outline ? (
       <DocumentOutline store={store} />
@@ -71,11 +78,12 @@ function mount(tree: unknown = SAMPLE, outline = false, patterns?: PatternServic
         store={store}
         onClose={() => closed.push("close")}
         announce={(text) => said.push(text)}
+        onLockBlock={(id) => lockRequests.push(id)}
       />
     ),
     panel,
   );
-  open = { host, panel, canvas, store, closed, said };
+  open = { host, panel, canvas, store, closed, said, lockRequests };
   return open;
 }
 
@@ -122,6 +130,20 @@ function press(element: Element, key: string): void {
 
 function button(row: HTMLElement): HTMLElement {
   return row.querySelector<HTMLElement>(".npe-lv__button")!;
+}
+
+function toggleMenu(row: HTMLElement): void {
+  click(row.querySelector('[aria-label="选项"]')!);
+}
+
+function menuItems(row: HTMLElement): Map<string, HTMLButtonElement> {
+  toggleMenu(row);
+  return new Map(
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((item) => [
+      item.textContent ?? "",
+      item,
+    ]),
+  );
 }
 
 describe("列表视图", () => {
@@ -285,6 +307,256 @@ describe("列表视图", () => {
       undefined,
     ]);
     expect(h.said.at(-1)).toBe("已删除段落");
+  });
+
+  it("单项锁显示原始小锁和说明，按能力隐藏菜单并通过稳定 ID 打开设置", () => {
+    const h = mount({
+      ...SAMPLE,
+      blocks: SAMPLE.blocks.map((block, index) => ({
+        ...block,
+        attrs: {
+          ...block.attrs,
+          lock: index === 0 ? { move: true } : index === 1 ? { remove: true } : {},
+        },
+      })),
+    });
+    const view = h.canvas.view;
+    const original = view.state;
+    const moveLocked = rows(h)[0]!;
+    const removeLocked = rows(h)[1]!;
+    const icon = moveLocked.querySelector(".npe-lv__lock svg")!;
+    expect(icon.getAttribute("width")).toBe("24");
+    expect(icon.getAttribute("height")).toBe("24");
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
+    expect(icon.querySelector("path")?.getAttribute("fill-rule")).toBe("evenodd");
+    expect(icon.querySelector("path")?.getAttribute("d")).toBe(
+      "M15 11h-.2V9c0-1.5-1.2-2.8-2.8-2.8S9.2 7.5 9.2 9v2H9c-.6 0-1 .4-1 1v4c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-4c0-.6-.4-1-1-1zm-1.8 0h-2.5V9c0-.7.6-1.2 1.2-1.2s1.2.6 1.2 1.2v2z",
+    );
+    expect(moveLocked.querySelector(".npe-lv__lock")?.tagName).toBe("SPAN");
+    expect(moveLocked.querySelector(".npe-lv__title")?.nextElementSibling?.className).toBe(
+      "npe-lv__lock",
+    );
+    const descriptionId = moveLocked.getAttribute("aria-describedby")!;
+    expect(document.getElementById(descriptionId)?.textContent).toBe("此区块已锁定。");
+    expect(button(moveLocked).getAttribute("aria-describedby")).toBe(descriptionId);
+    expect(moveLocked.draggable).toBe(false);
+    expect(removeLocked.draggable).toBe(true);
+    expect(rows(h)[2]!.querySelector(".npe-lv__lock")).toBeNull();
+    expect(rows(h)[2]!.hasAttribute("aria-describedby")).toBe(false);
+
+    const moving = menuItems(moveLocked);
+    expect(moving.has("上移")).toBe(false);
+    expect(moving.has("下移")).toBe(false);
+    expect(moving.has("删除")).toBe(true);
+    expect(moving.get("复制")?.disabled).toBe(false);
+    expect(moving.get("创建副本")?.disabled).toBe(false);
+    click(moving.get("解锁")!);
+    expect(h.lockRequests).toEqual([SAMPLE.blocks[0]!.id]);
+    expect(view.state.doc).toBe(original.doc);
+    expect(view.state.selection.eq(original.selection)).toBe(true);
+
+    const removing = menuItems(removeLocked);
+    expect(removing.has("删除")).toBe(false);
+    expect(removing.has("剪切")).toBe(false);
+    expect(removing.has("组合")).toBe(false);
+    expect(removing.has("上移")).toBe(true);
+    expect(removing.has("下移")).toBe(true);
+    expect(removing.get("复制")?.disabled).toBe(false);
+    expect(removing.get("创建副本")?.disabled).toBe(false);
+    click(removing.get("创建副本")!);
+    expect(view.state.doc.childCount).toBe(original.doc.childCount + 1);
+    expect(view.state.doc.child(2).attrs.lock).toEqual({ remove: true });
+
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs,
+        lock: { move: false, remove: false },
+      }),
+    );
+    expect(rows(h)[0]!.querySelector(".npe-lv__lock")).toBeNull();
+    expect(rows(h)[0]!.draggable).toBe(true);
+    click(menuItems(rows(h)[0]!).get("锁定")!);
+    expect(h.lockRequests).toEqual([SAMPLE.blocks[0]!.id, SAMPLE.blocks[0]!.id]);
+  });
+
+  it("模板锁继承、单项 false 覆盖和子块锁隔离都反映到行与菜单", () => {
+    const h = mount({
+      v: 1,
+      blocks: [
+        {
+          id: "gggggggggggggggggggggg",
+          type: "core/group",
+          attrs: { templateLock: "all" },
+          children: [
+            { id: "aaaaaaaaaaaaaaaaaaaaaa", type: "core/paragraph", attrs: { text: "继承" } },
+            {
+              id: "bbbbbbbbbbbbbbbbbbbbbb",
+              type: "core/paragraph",
+              attrs: { text: "可移动", lock: { move: false } },
+            },
+            {
+              id: "cccccccccccccccccccccc",
+              type: "core/paragraph",
+              attrs: { text: "可删除", lock: { remove: false } },
+            },
+            {
+              id: "dddddddddddddddddddddd",
+              type: "core/paragraph",
+              attrs: { text: "全覆盖", lock: { move: false, remove: false } },
+            },
+          ],
+        },
+      ],
+    });
+    const group = rows(h)[0]!;
+    expect(group.querySelector(".npe-lv__lock")).toBeNull();
+    expect(group.draggable).toBe(true);
+    const parentMenu = menuItems(group);
+    expect(parentMenu.has("删除")).toBe(true);
+    expect(parentMenu.has("下移")).toBe(true);
+    expect(parentMenu.get("创建副本")?.disabled).toBe(false);
+    expect(parentMenu.has("锁定")).toBe(true);
+    toggleMenu(group);
+    if (group.getAttribute("aria-expanded") === "false")
+      click(group.querySelector(".npe-lv__expander")!);
+    expect(rows(h).map((row) => row.draggable)).toEqual([true, false, true, false, true]);
+    expect(rows(h).map((row) => !!row.querySelector(".npe-lv__lock"))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    const inherited = menuItems(rows(h)[1]!);
+    expect(inherited.has("删除")).toBe(false);
+    expect(inherited.has("上移")).toBe(false);
+    expect(inherited.get("复制")?.disabled).toBe(false);
+    expect(inherited.get("创建副本")?.disabled).toBe(true);
+    expect(inherited.get("在之前添加")?.disabled).toBe(true);
+    expect(inherited.get("在之后添加")?.disabled).toBe(true);
+    expect(inherited.has("解锁")).toBe(true);
+    toggleMenu(rows(h)[1]!);
+    const movable = menuItems(rows(h)[2]!);
+    expect(movable.has("上移")).toBe(true);
+    expect(movable.has("删除")).toBe(false);
+    toggleMenu(rows(h)[2]!);
+    const removable = menuItems(rows(h)[3]!);
+    expect(removable.has("上移")).toBe(false);
+    expect(removable.has("删除")).toBe(true);
+    toggleMenu(rows(h)[3]!);
+    const overridden = menuItems(rows(h)[4]!);
+    expect(overridden.has("锁定")).toBe(true);
+    expect(overridden.has("删除")).toBe(true);
+    expect(overridden.get("创建副本")?.disabled).toBe(true);
+    toggleMenu(rows(h)[4]!);
+
+    const view = h.canvas.view;
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs,
+        templateLock: "insert",
+      }),
+    );
+    expect(rows(h)[1]!.draggable).toBe(true);
+    expect(rows(h)[1]!.querySelector(".npe-lv__lock")).not.toBeNull();
+    expect(menuItems(rows(h)[1]!).has("删除")).toBe(false);
+    toggleMenu(rows(h)[1]!);
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs,
+        templateLock: false,
+      }),
+    );
+    expect(h.panel.querySelector(".npe-lv__lock")).toBeNull();
+    expect(menuItems(rows(h)[1]!).get("创建副本")?.disabled).toBe(false);
+    toggleMenu(rows(h)[1]!);
+    view.dispatch(
+      view.state.tr.setNodeMarkup(1, undefined, {
+        ...view.state.doc.firstChild!.firstChild!.attrs,
+        lock: { move: true, remove: true },
+      }),
+    );
+    expect(rows(h)[1]!.draggable).toBe(false);
+    expect(rows(h)[0]!.draggable).toBe(true);
+    expect(rows(h)[0]!.querySelector(".npe-lv__lock")).toBeNull();
+    const unlockedParent = menuItems(rows(h)[0]!);
+    expect(unlockedParent.has("删除")).toBe(true);
+    expect(unlockedParent.has("下移")).toBe(true);
+    expect(unlockedParent.has("锁定")).toBe(true);
+  });
+
+  it("移动锁阻止原生和键盘拿起，多选不提供锁定操作且按整段限制拖动", () => {
+    const h = mount({
+      ...SAMPLE,
+      blocks: SAMPLE.blocks.map((block, index) => ({
+        ...block,
+        attrs: { ...block.attrs, lock: { move: index === 0 } },
+      })),
+    });
+    const drag = (row: HTMLElement): Event => {
+      const event = new Event("dragstart", { bubbles: true, cancelable: true });
+      row.dispatchEvent(event);
+      row.dispatchEvent(new Event("dragend", { bubbles: true }));
+      return event;
+    };
+    const original = h.canvas.view.state.doc;
+    expect(drag(rows(h)[0]!).defaultPrevented).toBe(true);
+    press(tree(h), " ");
+    expect(h.said).not.toContain("拿起 标题");
+    press(tree(h), "ArrowDown");
+    expect(h.canvas.view.state.doc).toBe(original);
+    expect(document.activeElement).toBe(button(rows(h)[1]!));
+
+    click(button(rows(h)[0]!));
+    click(button(rows(h)[1]!), { shiftKey: true });
+    expect(rows(h)[1]!.draggable).toBe(false);
+    expect(drag(rows(h)[1]!).defaultPrevented).toBe(true);
+    const multiple = menuItems(rows(h)[1]!);
+    expect(multiple.has("锁定")).toBe(false);
+    expect(multiple.has("解锁")).toBe(false);
+    toggleMenu(rows(h)[1]!);
+    click(button(rows(h)[1]!));
+    expect(rows(h)[1]!.draggable).toBe(true);
+    expect(drag(rows(h)[1]!).defaultPrevented).toBe(false);
+    press(tree(h), " ");
+    expect(h.said.at(-1)).toBe("拿起 段落");
+    press(tree(h), " ");
+    expect(h.said.at(-1)).toBe("已放下");
+  });
+
+  it("未知区块、显式不支持锁和未接回调时均不提供锁定菜单", () => {
+    const h = mount(
+      {
+        v: 1,
+        blocks: [
+          { id: "aaaaaaaaaaaaaaaaaaaaaa", type: "acme/unknown", attrs: { lock: { move: true } } },
+          {
+            id: "bbbbbbbbbbbbbbbbbbbbbb",
+            type: "core/paragraph",
+            attrs: { text: "不支持", lock: { remove: true } },
+          },
+          { id: "cccccccccccccccccccccc", type: "core/heading", attrs: { text: "可锁定" } },
+        ],
+      },
+      false,
+      undefined,
+      CORE_BLOCKS.map((definition) =>
+        definition.name === "core/paragraph"
+          ? { ...definition, supports: { ...definition.supports, lock: false } }
+          : definition,
+      ),
+    );
+    for (const row of rows(h).slice(0, 2)) {
+      expect(row.querySelector(".npe-lv__lock")).not.toBeNull();
+      const items = menuItems(row);
+      expect(items.has("锁定")).toBe(false);
+      expect(items.has("解锁")).toBe(false);
+      toggleMenu(row);
+    }
+    click(menuItems(rows(h)[2]!).get("锁定")!);
+    expect(h.lockRequests).toEqual(["cccccccccccccccccccccc"]);
+    render(<ListView store={h.store} />, h.panel);
+    expect(menuItems(rows(h)[2]!).has("锁定")).toBe(false);
   });
 
   it("Esc 关掉", () => {

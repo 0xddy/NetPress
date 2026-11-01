@@ -15,7 +15,7 @@ KEEP = {
     # 头部与外壳
     "plus", "close", "close-small", "undo", "redo", "list-view", "chevron-left", "chevron-right", "chevron-up", "chevron-down",
     "chevron-left-small", "chevron-right-small", "drawer-left", "drawer-right", "desktop", "tablet", "mobile", "more-vertical",
-    "check", "external", "search", "cog", "styles", "help", "keyboard", "copy", "trash", "lock", "unlock", "info",
+    "check", "external", "search", "cog", "styles", "help", "keyboard", "copy", "trash", "lock", "lock-small", "lock-outline", "unlock", "info",
     "arrow-left", "arrow-right", "arrow-up", "arrow-down", "drag-handle", "funnel", "seen", "unseen", "pencil", "edit",
     "post", "page", "post-featured-image", "post-title", "post-date", "post-excerpt", "post-author", "post-list", "loop", "layout",
     "symbol", "symbol-filled", "pin", "home", "file", "media", "audio", "video", "upload", "settings", "plugins", "reset", "rotate-left",

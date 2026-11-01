@@ -1,17 +1,21 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>登记一个区块与一条区块样式的插件：区块定义接口的测试数据（属性按 event → showMap 的声明顺序）。</summary>
+/// <summary>登记两个区块与一条区块样式的插件，覆盖默认与显式锁定能力，活动卡片属性按 event → showMap 的声明顺序。</summary>
 public sealed class AcmePlugin : Plugin
 {
     /// <summary>这个插件登记的区块名。</summary>
     public const string EventCard = "acme/event-card";
+
+    /// <summary>显式关闭锁定控件并开启模板锁定的容器区块名。</summary>
+    public const string Group = "acme/group";
 
     public override void Configure(IShellBuilder shell)
     {
@@ -25,6 +29,10 @@ public sealed class AcmePlugin : Plugin
             .Supports(new BlockSupports { Align = ["wide", "full"], BackgroundColor = true, Anchor = true })
             .Editor("admin/event-card.js", "admin/event-card.css"));
         shell.Registry<IBlockStyleRegistry>().AddStyle(EventCard, "wide", "宽卡");
+        shell.Blocks.Add(Group, b => b
+            .Title("分组")
+            .Content(BlockContent.Blocks())
+            .Supports(new BlockSupports { Lock = false, TemplateLock = true }));
     }
 }
 
@@ -32,6 +40,7 @@ public sealed class AcmePlugin : Plugin
 /// <c>GET /api/v1/blocks</c>（38 第 2 周），一个站点走完：全部区块定义，编辑器按它生成 schema 与控件。要登录；
 /// 字段一律出现、顺序固定，区块样式并在定义的 <c>styles</c> 里，纯文本属性带 <c>plain</c>；
 /// 响应带内容哈希的强 ETag，带 <c>If-None-Match</c> 回来是 304，换一个标签就重新给正文。
+/// 锁定能力与 SDK 定义一致，内容写入按调用者权限授权。
 /// </summary>
 public sealed class BlocksApiTests
 {
@@ -117,7 +126,9 @@ public sealed class BlocksApiTests
                 "margin": [],
                 "anchor": true,
                 "className": true,
-                "inserter": true
+                "inserter": true,
+                "lock": true,
+                "templateLock": false
               },
               "parent": [],
               "providesContext": [],
@@ -134,6 +145,28 @@ public sealed class BlocksApiTests
             }
             """;
         Assert.Equal(Compact(JsonDocument.Parse(expected).RootElement), Compact(card));
+
+        // —— 步骤：SDK 锁定能力按值映射，核心结构容器开启模板锁定 ——
+        var registry = site.Shell.Services.GetRequiredService<IBlockRegistry>();
+        Assert.Equal(registry.All.Count, items.GetArrayLength());
+        foreach (var item in items.EnumerateArray())
+        {
+            var definition = registry.Find(item.GetProperty("name").GetString()!);
+            Assert.NotNull(definition);
+            var supports = item.GetProperty("supports");
+            Assert.Equal(definition.Supports.Lock, supports.GetProperty("lock").GetBoolean());
+            Assert.Equal(definition.Supports.TemplateLock, supports.GetProperty("templateLock").GetBoolean());
+        }
+
+        var core = items.EnumerateArray().Where(static i => i.GetProperty("name").GetString()!.StartsWith("core/", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(32, core.Length);
+        Assert.All(core, static i => Assert.True(i.GetProperty("supports").GetProperty("lock").GetBoolean()));
+        Assert.Equal(
+            ["core/column", "core/columns", "core/group"],
+            core.Where(static i => i.GetProperty("supports").GetProperty("templateLock").GetBoolean()).Select(static i => i.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        var groupSupports = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == AcmePlugin.Group).GetProperty("supports");
+        Assert.False(groupSupports.GetProperty("lock").GetBoolean());
+        Assert.True(groupSupports.GetProperty("templateLock").GetBoolean());
 
         // plain：代码区块的 text 是「纯文本的行内内容」（不清洗、输出时整段编码），编辑器据此按纯文本编辑；
         // 普通富文本不带这个字段（只有 true 时才序列化）
@@ -159,6 +192,45 @@ public sealed class BlocksApiTests
         var stale = await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, ApiClient.Headers(("If-None-Match", "\"nope\"")), Ct);
         Assert.Equal(StatusCodes.Status200OK, stale.StatusCode);
         Assert.Equal(response.Body, stale.Body);
+
+        // —— 步骤：锁定属性按普通内容保存，内容写入仍按用户权限授权 ——
+        using var lockedPost = JsonDocument.Parse($$"""
+            {
+              "title": "锁定区块",
+              "body": {
+                "v": 1,
+                "blocks": [
+                  {
+                    "type": "{{AcmePlugin.Group}}",
+                    "attrs": { "lock": { "move": true, "remove": true }, "templateLock": "all" },
+                    "children": [
+                      { "type": "core/paragraph", "attrs": { "text": "正文", "lock": { "move": true, "remove": true } } }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", lockedPost.RootElement, users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", lockedPost.RootElement, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var saved = ApiClient.Json(created);
+        var savedGroup = Assert.Single(saved.GetProperty("body").GetProperty("blocks").EnumerateArray());
+        Assert.True(savedGroup.GetProperty("attrs").GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.True(savedGroup.GetProperty("attrs").GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.Equal("all", savedGroup.GetProperty("attrs").GetProperty("templateLock").GetString());
+        var savedParagraph = Assert.Single(savedGroup.GetProperty("children").EnumerateArray());
+        Assert.True(savedParagraph.GetProperty("attrs").GetProperty("lock").GetProperty("remove").GetBoolean());
+
+        // 作者可以移除带锁的容器及其内部区块，订阅者缺少内容编辑权限。
+        var path = $"/api/v1/content/post/{saved.GetProperty("id").GetInt64()}";
+        var cleared = new { body = new { v = 1, blocks = Array.Empty<object>() } };
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", path, cleared, users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var updated = await ApiClient.SendAsync(site, "PUT", path, cleared, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+        var read = await ApiClient.GetAsync(site, path, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, read.StatusCode);
+        Assert.Empty(ApiClient.Json(read).GetProperty("body").GetProperty("blocks").EnumerateArray());
     }
 
     private static string Compact(JsonElement element) => JsonSerializer.Serialize(element, Canonical);

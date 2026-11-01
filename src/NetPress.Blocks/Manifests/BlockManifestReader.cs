@@ -332,5 +332,7 @@ public static class BlockManifestReader
         Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
+        Lock = supports.Lock ?? true,
+        TemplateLock = supports.TemplateLock ?? false,
     };
 }

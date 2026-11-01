@@ -15,6 +15,7 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { subtreeEnd, type TreeRow } from "./tree";
+import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 
 /** 行高。 */
 export const ROW_HEIGHT = 32;
@@ -108,6 +109,14 @@ export function canDrop(
   index: number,
 ): boolean {
   if (parentPos !== null && parentPos >= source.from && parentPos < source.to) return false;
+  if (!canChangeBlocks(doc, source.from, source.to, "move")) return false;
+  const $from = doc.resolve(source.from);
+  const sourceParent = $from.depth > 0 ? $from.before() : null;
+  if (
+    sourceParent !== parentPos &&
+    (!canInsertChildren(doc, parentPos) || !canChangeBlocks(doc, source.from, source.to, "remove"))
+  )
+    return false;
   const parent = parentNode(doc, parentPos);
   if (!parent) return false;
   return parent.canReplace(index, index, Fragment.from(source.nodes));
@@ -222,6 +231,7 @@ export function moveTransaction(
   drop: DropTarget,
 ): Transaction | null {
   if (drop.at >= source.from && drop.at <= source.to) return null;
+  if (!canDrop(state.doc, source, drop.parentPos, drop.index)) return null;
   const content = state.doc.slice(source.from, source.to).content;
   const tr = state.tr.delete(source.from, source.to);
   const at = tr.mapping.map(drop.at);

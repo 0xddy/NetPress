@@ -6,6 +6,7 @@ import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node } from "prosemirror-model";
 import { Selection, type Command, type Transaction } from "prosemirror-state";
 import { insertionPoint } from "../canvas/blocks";
+import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { nodeName } from "../schema/schema";
 import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
 import { PATTERN_REF, type PatternInfo } from "./service";
@@ -52,6 +53,11 @@ function replaceRange(tr: Transaction, from: number, to: number, nodes: readonly
   const $from = tr.doc.resolve(from);
   const $to = tr.doc.resolve(to);
   if ($from.parent !== $to.parent) return false;
+  if (
+    !canInsertChildren(tr.doc, $from.depth > 0 ? $from.before() : null) ||
+    (from !== to && !canChangeBlocks(tr.doc, from, to, "remove"))
+  )
+    return false;
   const fragment = Fragment.from(nodes);
   if (!$from.parent.canReplace($from.index(), $to.index(), fragment)) return false;
   tr.replaceWith(from, to, fragment);

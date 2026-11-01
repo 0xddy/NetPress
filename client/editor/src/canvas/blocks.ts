@@ -15,6 +15,7 @@ import { canvasModel } from "../schema/canvas";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
 import { UNKNOWN, canvasKind, nodeName } from "../schema/schema";
 import { tableRows, type Codec } from "../serialize/json";
+import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 
 /** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
 export interface DocState {
@@ -175,7 +176,7 @@ function shiftSelection(sel: Selection, doc: Node, delta: number): Selection {
 export function moveBlocks(dir: -1 | 1): Command {
   return (state, dispatch) => {
     const span = blockSpan(state);
-    if (!span) return false;
+    if (!span || !canChangeBlocks(state.doc, span.from, span.to, "move")) return false;
     const lastIndex = span.index + span.count - 1;
     if (dir < 0 ? span.index === 0 : lastIndex >= span.parent.childCount - 1) return false;
     if (dispatch) {
@@ -194,6 +195,8 @@ export function moveBlocks(dir: -1 | 1): Command {
 export const duplicateBlocks: Command = (state, dispatch) => {
   const span = blockSpan(state);
   if (!span) return false;
+  const $from = state.doc.resolve(span.from);
+  if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
   if (dispatch) {
     const content = state.doc.slice(span.from, span.to).content;
     const tr = state.tr.insert(span.to, content);
@@ -206,7 +209,7 @@ export const duplicateBlocks: Command = (state, dispatch) => {
 /** 删除选中的区块；删光了容器会补一个空段落（schema 要求至少一个区块），光标落在前一块末尾。 */
 export const removeBlocks: Command = (state, dispatch) => {
   const span = blockSpan(state);
-  if (!span) return false;
+  if (!span || !canChangeBlocks(state.doc, span.from, span.to, "remove")) return false;
   if (dispatch) {
     const tr = state.tr.delete(span.from, span.to);
     const pos = Math.min(span.from, tr.doc.content.size);
@@ -222,6 +225,8 @@ export function insertParagraph(where: "before" | "after"): Command {
     const span = blockSpan(state);
     const paragraph = state.schema.nodes[nodeName("core/paragraph")];
     if (!span || !paragraph) return false;
+    const $from = state.doc.resolve(span.from);
+    if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
     const index = where === "before" ? span.index : span.index + span.count;
     if (!span.parent.canReplaceWith(index, index, paragraph)) return false;
     if (dispatch) {
@@ -240,6 +245,12 @@ export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): C
     const span = blockSpan(state);
     const type = codec.schema.nodes[nodeName(name)];
     if (!span || !type) return false;
+    const $from = state.doc.resolve(span.from);
+    if (
+      !canChangeBlocks(state.doc, span.from, span.to, "remove") ||
+      !canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)
+    )
+      return false;
     const content = state.doc.slice(span.from, span.to).content;
     let wrapper: Node | null | undefined;
     try {
@@ -257,6 +268,8 @@ export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): C
     if (!span.parent.canReplaceWith(span.index, span.index + span.count, type)) return false;
     if (dispatch) {
       const tr = state.tr.replaceWith(span.from, span.to, wrapper);
+      // 包进新容器是变换；已按移除锁检查，不把它当作跨容器拖动。
+      tr.setMeta("npe.block-wrap", { from: span.from, to: span.to });
       tr.setSelection(Selection.near(tr.doc.resolve(span.from + 1), 1));
       dispatch(tr.scrollIntoView());
     }
@@ -348,6 +361,8 @@ export function transformBlock(
       return true;
     }
 
+    if (!canRemoveBlock(state.doc, target.pos)) return false;
+
     const contents = inlineContents(codec, target.node);
     if (contents.length === 0) return false;
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
@@ -355,18 +370,19 @@ export function transformBlock(
     const prepare = (fragment: Fragment) =>
       toType.spec.marks === "" ? stripMarks(fragment) : fragment;
     const id = target.node.attrs.id as string | null;
+    const lock = target.node.attrs.lock;
     let replacement: Node[];
     try {
       switch (toDefinition.content.kind) {
         case "inline":
           replacement = contents.map((content, i) =>
-            toType.createChecked({ ...attrs, id: i === 0 ? id : null }, prepare(content)),
+            toType.createChecked({ ...attrs, lock, id: i === 0 ? id : null }, prepare(content)),
           );
           break;
         case "textblocks":
           replacement = [
             toType.createChecked(
-              { ...attrs, id },
+              { ...attrs, lock, id },
               contents.map((content) => paragraph.create(null, content)),
             ),
           ];
@@ -377,7 +393,7 @@ export function transformBlock(
           if (!itemType) return false;
           replacement = [
             toType.createChecked(
-              { ...attrs, id },
+              { ...attrs, lock, id },
               contents.map((content) =>
                 itemType.createChecked(null, [paragraph.create(null, content)]),
               ),
@@ -517,7 +533,10 @@ export function createTableNode(
 export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
   const $pos = doc.resolve(pos);
   const index = $pos.index();
-  return $pos.parent.canReplaceWith(index, index, type);
+  return (
+    canInsertChildren(doc, $pos.depth > 0 ? $pos.before() : null) &&
+    $pos.parent.canReplaceWith(index, index, type)
+  );
 }
 
 /** 新区块进文档后把选区放进去：原子与带说明的媒体选中整块（空态先选图），别的把光标放在第一个文字位置。 */
@@ -537,6 +556,7 @@ export interface InsertionPoint {
   readonly to: number;
   readonly parent: Node;
   readonly index: number;
+  readonly allowed: boolean;
 }
 
 /**
@@ -551,20 +571,26 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
     from = to = at;
   } else if (!target) {
     from = to = state.doc.content.size;
-  } else if (isEmptyParagraph(target.node)) {
+  } else if (isEmptyParagraph(target.node) && canRemoveBlock(state.doc, target.pos)) {
     from = target.pos;
     to = target.end;
   } else {
     from = to = target.end;
   }
   const $from = state.doc.resolve(from);
-  return { from, to, parent: $from.parent, index: $from.index() };
+  return {
+    from,
+    to,
+    parent: $from.parent,
+    index: $from.index(),
+    allowed: canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null),
+  };
 }
 
 /** 这个插入点能不能放这种节点。 */
 export function canInsert(point: InsertionPoint, type: NodeType): boolean {
   const end = point.from === point.to ? point.index : point.index + 1;
-  return point.parent.canReplaceWith(point.index, end, type);
+  return point.allowed && point.parent.canReplaceWith(point.index, end, type);
 }
 
 /** 在事务上插入新区块（见 insertionPoint）；`attrs` 是变体的预设属性。返回 false 表示那里放不下。 */

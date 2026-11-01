@@ -80,6 +80,10 @@ export interface BlockSupportsModel {
   readonly className?: boolean;
   /** false：不进插入器与斜杠菜单（同步样板的 core/pattern-ref 由「样板」页签插）；没有表示 true。 */
   readonly inserter?: boolean;
+  /** 是否提供锁定与解锁控件，默认 true。 */
+  readonly lock?: boolean;
+  /** 容器可通过 templateLock 锁定内部结构。 */
+  readonly templateLock?: boolean;
 }
 
 /** 区块样式（主题 / 插件登记的 is-style-*）。 */
@@ -531,7 +535,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "blocks", allowed: ["core/column"] },
-    supports: { align: ["wide", "full"] },
+    supports: { align: ["wide", "full"], templateLock: true },
   },
   {
     name: "core/column",
@@ -554,6 +558,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     content: { kind: "blocks" },
     parent: ["core/columns"],
+    supports: { templateLock: true },
   },
   {
     name: "core/buttons",
@@ -663,6 +668,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       textColor: true,
       padding: true,
       anchor: true,
+      templateLock: true,
     },
   },
 ];

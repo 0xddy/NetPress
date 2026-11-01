@@ -8,6 +8,7 @@ import { NodeSelection, type Command } from "prosemirror-state";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import { blockTarget } from "./blocks";
+import { canInsertChildren, canRemoveBlock } from "./locks";
 
 export interface ColumnsPreset {
   readonly id: string;
@@ -103,11 +104,23 @@ export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset): Command
     const found = columnsAt(codec, state);
     const columnType = codec.schema.nodes[nodeName("core/column")];
     if (!found || !columnType) return false;
+    const count = preset.widths.length;
+    if (count > found.node.childCount && !canInsertChildren(state.doc, found.pos)) return false;
+    let removable = true;
+    found.node.forEach((_column, offset, index) => {
+      if (index >= count && !canRemoveBlock(state.doc, found.pos + 1 + offset)) removable = false;
+      if (
+        index === count - 1 &&
+        count < found.node.childCount &&
+        !canInsertChildren(state.doc, found.pos + 1 + offset)
+      )
+        removable = false;
+    });
+    if (!removable) return false;
     if (dispatch) {
       const { node, pos } = found;
       const existing: Node[] = [];
       node.forEach((column) => existing.push(column));
-      const count = preset.widths.length;
       const kept = existing.slice(0, count);
       // 多出来的栏：内容并进最后保留的那一栏
       const extra = existing.slice(count);

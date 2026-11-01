@@ -26,6 +26,7 @@ import {
   type BlockTarget,
 } from "../canvas/blocks";
 import { markDragging } from "../canvas/decorations";
+import { canChangeBlocks, canRemoveBlock, lockAt } from "../canvas/locks";
 import { moveBlocksAnimated } from "../canvas/move";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
@@ -117,6 +118,8 @@ export interface BlockToolsProps {
   /** 打开「创建样板」（工具栏会随焦点进出卸掉，对话框挂在外壳里）。 */
   readonly onCreatePattern?:
     ((span: { readonly from: number; readonly to: number }) => void) | undefined;
+  /** 按稳定 ID 交给外壳打开锁定弹窗。 */
+  readonly onLockBlock?: ((id: string) => void) | undefined;
   /** 外壳保留 Ctrl K 的打开请求，直到链接浮层关闭。 */
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
@@ -210,6 +213,20 @@ export function BlockTools(props: BlockToolsProps) {
   };
   const can = (command: Command) => command(view.state);
   const focus = () => view.focus();
+  const span = blockSpan(state);
+  const moveLocked = span !== null && !canChangeBlocks(state.doc, span.from, span.to, "move");
+  const removable =
+    span !== null && canChangeBlocks(state.doc, span.from, span.to, "remove") && can(removeBlocks);
+  const definition = target ? definitionOf(codec, target.node.type) : undefined;
+  const lock = target ? lockAt(state.doc, target.pos) : null;
+  const blockId = target?.node.attrs.id;
+  const openLock =
+    definition &&
+    definition.supports?.lock !== false &&
+    typeof blockId === "string" &&
+    props.onLockBlock
+      ? () => props.onLockBlock?.(blockId)
+      : undefined;
   const openCreate =
     store.canvas.patterns.available && props.onCreatePattern
       ? () => {
@@ -224,12 +241,20 @@ export function BlockTools(props: BlockToolsProps) {
     view.focus();
   };
   const cut = async () => {
-    const span = blockSpan(view.state);
-    if (!span) return;
+    const before = view.state;
+    const span = blockSpan(before);
+    if (
+      !span ||
+      !canChangeBlocks(before.doc, span.from, span.to, "remove") ||
+      !removeBlocks(before)
+    )
+      return;
     if (!(await copyBlocks(view, span))) {
       announce(__("复制不了，请用 Ctrl X"));
       return;
     }
+    // 剪贴板写入期间选区或文档可能变化，避免删除另一块或刚锁定的区块。
+    if (view.state.doc !== before.doc || !view.state.selection.eq(before.selection)) return;
     run(removeBlocks, __("已剪切"));
   };
   const copyHtml = async () => {
@@ -244,7 +269,9 @@ export function BlockTools(props: BlockToolsProps) {
     {
       items: [
         { id: "copy", label: __("复制"), shortcut: "Ctrl+C", onSelect: () => void copy() },
-        { id: "cut", label: __("剪切"), shortcut: "Ctrl+X", onSelect: () => void cut() },
+        ...(removable
+          ? [{ id: "cut", label: __("剪切"), shortcut: "Ctrl+X", onSelect: () => void cut() }]
+          : []),
         {
           id: "duplicate",
           label: __("创建副本"),
@@ -279,6 +306,16 @@ export function BlockTools(props: BlockToolsProps) {
               },
             ]
           : []),
+        ...(openLock
+          ? [
+              {
+                id: "lock",
+                label: lock?.move || lock?.remove ? __("解锁") : __("锁定"),
+                icon: lock?.move || lock?.remove ? "unlock" : "lock-outline",
+                onSelect: openLock,
+              },
+            ]
+          : []),
         ...(openCreate ? [{ id: "pattern", label: __("创建新样板"), onSelect: openCreate }] : []),
         ...(store.context
           ? [{ id: "html", label: __("复制 HTML"), onSelect: () => void copyHtml() }]
@@ -286,40 +323,49 @@ export function BlockTools(props: BlockToolsProps) {
       ],
     },
     {
-      items: [
-        {
-          id: "remove",
-          label: __("删除"),
-          shortcut: "Shift+Alt+Z",
-          destructive: true,
-          onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
-        },
-      ],
+      items: removable
+        ? [
+            {
+              id: "remove",
+              label: __("删除"),
+              shortcut: "Shift+Alt+Z",
+              destructive: true,
+              onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
+            },
+          ]
+        : [],
     },
   ];
 
   const movers = (
-    <div class="npe-wbt__mover-group">
-      <DragHandle store={store} announce={announce} />
-      <div class="npe-wbt__mover">
-        <ToolbarButton
-          label={__("上移")}
-          icon="chevron-up"
-          class="npe-wbt__mover-btn"
-          disabled={!can(moveBlocksAnimated(-1))}
-          accessibleWhenDisabled
-          onClick={() => run(moveBlocksAnimated(-1), __("已上移"))}
-        />
-        <ToolbarButton
-          label={__("下移")}
-          icon="chevron-down"
-          class="npe-wbt__mover-btn"
-          disabled={!can(moveBlocksAnimated(1))}
-          accessibleWhenDisabled
-          onClick={() => run(moveBlocksAnimated(1), __("已下移"))}
-        />
-      </div>
-    </div>
+    <>
+      {openLock && (lock?.move || lock?.remove) && (
+        <ToolbarButton label={__("解锁")} icon="lock" aria-haspopup="dialog" onClick={openLock} />
+      )}
+      {!moveLocked && (
+        <div class="npe-wbt__mover-group">
+          <DragHandle store={store} announce={announce} />
+          <div class="npe-wbt__mover">
+            <ToolbarButton
+              label={__("上移")}
+              icon="chevron-up"
+              class="npe-wbt__mover-btn"
+              disabled={!can(moveBlocksAnimated(-1))}
+              accessibleWhenDisabled
+              onClick={() => run(moveBlocksAnimated(-1), __("已上移"))}
+            />
+            <ToolbarButton
+              label={__("下移")}
+              icon="chevron-down"
+              class="npe-wbt__mover-btn"
+              disabled={!can(moveBlocksAnimated(1))}
+              accessibleWhenDisabled
+              onClick={() => run(moveBlocksAnimated(1), __("已下移"))}
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 
   // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
@@ -355,14 +401,15 @@ export function BlockTools(props: BlockToolsProps) {
                 <span class="npe-wbt__count">{sprintf(__("{0} 个区块"), range.count)}</span>
                 {movers}
               </ToolbarGroup>
-              <ToolbarGroup>
-                <ToolbarButton
-                  label={__("组合")}
-                  icon="group"
-                  disabled={!can(wrapBlocks(codec, "core/group"))}
-                  onClick={() => run(wrapBlocks(codec, "core/group"), __("已组合"))}
-                />
-              </ToolbarGroup>
+              {can(wrapBlocks(codec, "core/group")) && (
+                <ToolbarGroup>
+                  <ToolbarButton
+                    label={__("组合")}
+                    icon="group"
+                    onClick={() => run(wrapBlocks(codec, "core/group"), __("已组合"))}
+                  />
+                </ToolbarGroup>
+              )}
               <ToolbarGroup>
                 <ToolbarMenu
                   label={__("选项")}
@@ -443,7 +490,13 @@ function SingleBlockTools(props: SingleProps) {
   useEffect(() => setLinkEdit(null), [targetId]);
 
   // 「变换为 / 包进」
-  const transforms = definition ? transformOptions(codec, target) : [];
+  const removable = canRemoveBlock(props.state.doc, target.pos);
+  const transforms = definition
+    ? transformOptions(codec, target).filter(
+        (option) =>
+          (option.name === definition.name || removable) && can(transformBlock(codec, option.name)),
+      )
+    : [];
   const wraps = (["core/group", "core/columns"] as const)
     .map((name) => ({ name, wrapper: codec.definitions.get(name) }))
     .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
@@ -471,7 +524,8 @@ function SingleBlockTools(props: SingleProps) {
       })),
     },
   ];
-  const switchable = switcherGroups.some((group) => group.items.length > 0);
+  const switchable =
+    transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文本对齐与版式宽度共用既有 align 属性，按区块定义区分语义。
   const align: AttributeSchema | undefined = definition?.attributes.align;
@@ -595,6 +649,13 @@ function DragHandle({
     chip.current?.remove();
     chip.current = null;
   };
+  useLayoutEffect(
+    () => () => {
+      // 锁状态变化会卸载把手，正在进行的拖动也要一起清理。
+      if (chip.current) clear();
+    },
+    [view],
+  );
 
   return (
     <button
@@ -607,7 +668,11 @@ function DragHandle({
       data-npe-tb-item="1"
       onDragStart={(event) => {
         const span = blockSpan(view.state);
-        if (!span || !event.dataTransfer) {
+        if (
+          !span ||
+          !event.dataTransfer ||
+          !canChangeBlocks(view.state.doc, span.from, span.to, "move")
+        ) {
           event.preventDefault();
           return;
         }

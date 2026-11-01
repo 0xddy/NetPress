@@ -408,7 +408,13 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     atom: true,
     draggable: true,
     selectable: true,
-    attrs: { id: { default: null }, type: { default: "" }, json: { default: "{}" } },
+    attrs: {
+      id: { default: null },
+      type: { default: "" },
+      json: { default: "{}" },
+      lock: { default: null },
+      templateLock: { default: null },
+    },
     toDOM: (node) => [
       "div",
       { class: "npe-atom npe-unknown", "data-block": node.attrs.type },

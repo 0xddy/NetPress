@@ -973,6 +973,12 @@ public sealed class BlockSupportsResponse
 
     /// <summary>是否出现在插入器与斜杠菜单里。</summary>
     public bool Inserter { get; set; } = true;
+
+    /// <summary>是否提供锁定与解锁控件。</summary>
+    public bool Lock { get; set; } = true;
+
+    /// <summary>是否提供内部区块的模板锁定。</summary>
+    public bool TemplateLock { get; set; }
 }
 
 /// <summary>一个可选的区块样式。</summary>

@@ -38,6 +38,7 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
             store={app.store}
             announce={app.announce}
             onCreatePattern={setCreating}
+            onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
             onBrowseAll={(at) => app.ui.toggleSecondary("inserter", at)}
           />
         )}

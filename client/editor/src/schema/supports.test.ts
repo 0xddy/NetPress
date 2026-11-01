@@ -31,9 +31,11 @@ describe("supports 的隐含属性", () => {
       "anchor",
       "className",
       "style",
+      "lock",
+      "templateLock",
     ]);
     const paragraph = CORE_BLOCKS.find((d) => d.name === "core/paragraph")!;
-    expect(supportAttributes(paragraph)).toEqual(["className", "style"]);
+    expect(supportAttributes(paragraph)).toEqual(["className", "style", "lock", "templateLock"]);
     // 定义自己有 align 属性（图片）就不再当隐含属性
     const image = {
       ...CORE_BLOCKS.find((d) => d.name === "core/image")!,

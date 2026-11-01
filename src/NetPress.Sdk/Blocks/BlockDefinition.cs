@@ -378,7 +378,13 @@ public sealed record BlockSupports
     /// <summary>是否出现在插入器与斜杠菜单里（相当于 WordPress supports 的 <c>inserter</c>）；<see langword="false"/> 的只能由别的入口插入（同步样板的引用区块）。</summary>
     public bool Inserter { get; init; } = true;
 
-    /// <summary>什么都不支持（自定义 class 仍可用）。</summary>
+    /// <summary>是否允许编辑器显示锁定与解锁控件；锁定是编辑提示，不是服务端权限。</summary>
+    public bool Lock { get; init; } = true;
+
+    /// <summary>容器是否支持「应用于所有内部区块」，通过 templateLock 限制内部结构的编辑。</summary>
+    public bool TemplateLock { get; init; }
+
+    /// <summary>不提供外观能力（自定义 class 与区块锁定仍可用）。</summary>
     public static BlockSupports None { get; } = new();
 }
 

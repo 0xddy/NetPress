@@ -183,7 +183,7 @@ internal static class CoreBlocks
             .Description(I18n.Mark("在多列中显示内容，并在每列中添加区块。"))
             .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], I18n.Mark("垂直对齐"), "top"))
             .Content(BlockContent.Blocks("core/column"))
-            .Supports(new BlockSupports { Align = WideAligns })
+            .Supports(new BlockSupports { Align = WideAligns, TemplateLock = true })
             .RenderWith<ColumnsBlock>());
 
         registry.Add("core/column", b => b
@@ -192,6 +192,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("width", I18n.Mark("宽度")))
             .Content(BlockContent.Blocks())
             .Parent("core/columns")
+            .Supports(new BlockSupports { TemplateLock = true })
             .RenderWith<ColumnBlock>());
 
         registry.Add("core/group", b => b
@@ -206,6 +207,7 @@ internal static class CoreBlocks
                 TextColor = true,
                 Padding = true,
                 Anchor = true,
+                TemplateLock = true,
             })
             .RenderWith<GroupBlock>());
 

@@ -4,6 +4,7 @@
  * 行本身可拖动；选中、分支选中、拖动中、要放进去（is-nesting）各有样式。
  */
 import { __, WpIcon } from "@netpress/editor-sdk";
+import { useId } from "preact/hooks";
 import { DropdownMenu, type MenuGroup } from "../app/components/DropdownMenu";
 import { isPatternRef } from "../patterns/commands";
 import { INDENT, ROW_HEIGHT } from "./drag";
@@ -26,6 +27,10 @@ export interface RowFlags {
   readonly displace: number;
   /** 键盘焦点停在这一行（roving tabindex）。 */
   readonly focused: boolean;
+  /** 当前区块的移动或删除受限（含继承的模板锁）。 */
+  readonly locked: boolean;
+  /** 当前行或多选范围允许发起拖动。 */
+  readonly draggable: boolean;
 }
 
 /** 行上要用到的动作。 */
@@ -56,6 +61,7 @@ function keepFocus(event: MouseEvent): void {
 
 /** 列表视图的一行。 */
 export function Row({ row, index, flags, actions }: RowProps) {
+  const descriptionId = useId();
   const classes = [
     "npe-lv__leaf",
     isPatternRef(row.node) ? "is-synced" : "",
@@ -78,12 +84,13 @@ export function Row({ row, index, flags, actions }: RowProps) {
       aria-posinset={row.posInSet}
       aria-setsize={row.setSize}
       aria-selected={flags.selected}
+      aria-describedby={flags.locked ? descriptionId : undefined}
       aria-expanded={row.expandable ? row.expanded : undefined}
       data-expanded={row.expandable ? String(row.expanded) : undefined}
       style={
         flags.displace === 0 ? undefined : `transform: translateY(${flags.displace * ROW_HEIGHT}px)`
       }
-      draggable={true}
+      draggable={flags.draggable}
       onMouseEnter={() => actions.hover(row.pos)}
       onMouseLeave={() => actions.hover(null)}
       onDragStart={(event) => actions.dragStart(index, event)}
@@ -117,12 +124,20 @@ export function Row({ row, index, flags, actions }: RowProps) {
             type="button"
             class="npe-lv__button"
             tabIndex={flags.focused ? 0 : -1}
+            aria-describedby={flags.locked ? descriptionId : undefined}
             onClick={(event) => actions.select(index, event)}
           >
             <span class="npe-lv__icon" aria-hidden="true">
               <WpIcon name={row.icon} />
             </span>
-            <span class="npe-lv__title">{row.label}</span>
+            <span class="npe-lv__label">
+              <span class="npe-lv__title">{row.label}</span>
+              {flags.locked && (
+                <span class="npe-lv__lock" aria-hidden="true">
+                  <WpIcon name="lock-small" size={24} />
+                </span>
+              )}
+            </span>
             {row.anchor !== "" && <span class="npe-lv__anchor">{row.anchor}</span>}
             {row.image !== "" && (
               <span
@@ -132,6 +147,11 @@ export function Row({ row, index, flags, actions }: RowProps) {
               />
             )}
           </button>
+          {flags.locked && (
+            <span id={descriptionId} hidden>
+              {__("此区块已锁定。")}
+            </span>
+          )}
         </div>
       </td>
       <td class="npe-lv__menu-cell" role="gridcell">

@@ -19,6 +19,7 @@ import {
   wrapBlocks,
   type BlockTarget,
 } from "../canvas/blocks";
+import { canChangeBlocks, lockAt } from "../canvas/locks";
 import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
@@ -26,6 +27,7 @@ import { DropMenu, SEPARATOR, valueLabel, type MenuItem } from "../ui/menu";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
+import { BlockLockDialog } from "./BlockLockDialog";
 import { LinkPopover } from "./LinkPopover";
 import { IconButton, Sep } from "./parts";
 import { BlockSegment, type LinkEdit } from "./segments";
@@ -70,6 +72,8 @@ export interface BlockToolbarProps {
    */
   readonly onCreatePattern?:
     ((span: { readonly from: number; readonly to: number }) => void) | undefined;
+  /** 外壳接管锁定弹窗；未提供时在本地显示，供独立使用与测试。 */
+  readonly onLockBlock?: ((id: string) => void) | undefined;
 }
 
 interface Placement {
@@ -79,7 +83,13 @@ interface Placement {
 }
 
 /** 区块工具栏。 */
-export function BlockToolbar({ store, container, announce, onCreatePattern }: BlockToolbarProps) {
+export function BlockToolbar({
+  store,
+  container,
+  announce,
+  onCreatePattern,
+  onLockBlock,
+}: BlockToolbarProps) {
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const range = blockRange(state);
@@ -88,6 +98,7 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
   const [placement, setPlacement] = useState<Placement | null>(null);
   // 「创建样板」对话框：打开时的范围（多选或当前区块）
   const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
+  const [locking, setLocking] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     if (anchorPos === undefined || !container) {
@@ -134,14 +145,21 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
         if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to });
       }
     : undefined;
-  const dialog = creating && (
-    <CreatePatternDialog
-      store={store}
-      from={creating.from}
-      to={creating.to}
-      onClose={() => setCreating(null)}
-      announce={announce}
-    />
+  const dialog = (
+    <>
+      {creating && (
+        <CreatePatternDialog
+          store={store}
+          from={creating.from}
+          to={creating.to}
+          onClose={() => setCreating(null)}
+          announce={announce}
+        />
+      )}
+      {locking && (
+        <BlockLockDialog store={store} blockId={locking} onClose={() => setLocking(null)} />
+      )}
+    </>
   );
 
   const run = (command: Command, said?: string) => {
@@ -165,6 +183,8 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
 
   if (range) {
     const label = sprintf(__("已选 {0} 个区块"), range.count);
+    const moveLocked = !canChangeBlocks(state.doc, range.from, range.to, "move");
+    const removeLocked = !canChangeBlocks(state.doc, range.from, range.to, "remove");
     return (
       <>
         <div
@@ -175,24 +195,30 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
         >
           <span class="npe-bt__count">{sprintf(__("{0} 个区块"), range.count)}</span>
           <Sep />
-          <IconButton
-            label={__("上移")}
-            icon="chevron-up"
-            disabled={!can(moveBlocks(-1))}
-            onClick={() => run(moveBlocks(-1), __("已上移"))}
-          />
-          <IconButton
-            label={__("下移")}
-            icon="chevron-down"
-            disabled={!can(moveBlocks(1))}
-            onClick={() => run(moveBlocks(1), __("已下移"))}
-          />
-          <IconButton
-            label={__("组合")}
-            icon="package"
-            disabled={!can(wrapBlocks(codec, "core/group"))}
-            onClick={() => run(wrapBlocks(codec, "core/group"), __("已包进分组"))}
-          />
+          {!moveLocked && (
+            <>
+              <IconButton
+                label={__("上移")}
+                icon="chevron-up"
+                disabled={!can(moveBlocks(-1))}
+                onClick={() => run(moveBlocks(-1), __("已上移"))}
+              />
+              <IconButton
+                label={__("下移")}
+                icon="chevron-down"
+                disabled={!can(moveBlocks(1))}
+                onClick={() => run(moveBlocks(1), __("已下移"))}
+              />
+            </>
+          )}
+          {!removeLocked && (
+            <IconButton
+              label={__("组合")}
+              icon="package"
+              disabled={!can(wrapBlocks(codec, "core/group"))}
+              onClick={() => run(wrapBlocks(codec, "core/group"), __("已包进分组"))}
+            />
+          )}
           {openCreate && (
             <IconButton
               label={__("创建新样板")}
@@ -201,11 +227,14 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
               onClick={openCreate}
             />
           )}
-          <IconButton
-            label={__("删除")}
-            icon="trash"
-            onClick={() => run(removeBlocks, sprintf(__("已删除 {0} 个区块"), range.count))}
-          />
+          {!removeLocked && (
+            <IconButton
+              label={__("删除")}
+              icon="trash"
+              disabled={!can(removeBlocks)}
+              onClick={() => run(removeBlocks, sprintf(__("已删除 {0} 个区块"), range.count))}
+            />
+          )}
         </div>
         {dialog}
       </>
@@ -223,6 +252,7 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
         copy={copy}
         copyHtml={copyHtml}
         createPattern={openCreate}
+        lockBlock={onLockBlock ?? setLocking}
         announce={announce}
       />
       {dialog}
@@ -240,6 +270,7 @@ interface SingleProps {
   readonly copyHtml: () => void;
   /** 打开「创建新样板」；没有宿主时不给（「选项」里不列）。 */
   readonly createPattern?: (() => void) | undefined;
+  readonly lockBlock: (id: string) => void;
   readonly announce: (text: string) => void;
 }
 
@@ -252,12 +283,16 @@ function SingleToolbar({
   copy,
   copyHtml,
   createPattern,
+  lockBlock,
   announce,
 }: SingleProps) {
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
   const title = definition?.title ?? String(target.node.attrs.type ?? __("区块"));
   const icon = definition?.icon ?? "code";
+  const lock = lockAt(view.state.doc, target.pos);
+  const canLock = definition !== undefined && definition.supports?.lock !== false;
+  const openLock = () => lockBlock(String(target.node.attrs.id));
   const focus = () => view.focus();
 
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
@@ -318,6 +353,7 @@ function SingleToolbar({
       label: __("创建副本"),
       icon: "plus",
       kbd: "Ctrl Shift D",
+      disabled: !can(duplicateBlocks),
       onSelect: () => run(duplicateBlocks, __("已重复一份")),
     },
   ];
@@ -330,14 +366,23 @@ function SingleToolbar({
       icon: "layout",
       onSelect: createPattern,
     });
-  moreItems.push(SEPARATOR, {
-    id: "remove",
-    label: __("删除"),
-    icon: "trash",
-    kbd: "Del",
-    danger: true,
-    onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
-  });
+  if (canLock)
+    moreItems.push(SEPARATOR, {
+      id: "lock",
+      label: lock.move || lock.remove ? __("解锁") : __("锁定"),
+      icon: "lock",
+      onSelect: openLock,
+    });
+  if (!lock.remove)
+    moreItems.push(SEPARATOR, {
+      id: "remove",
+      label: __("删除"),
+      icon: "trash",
+      kbd: "Del",
+      danger: true,
+      disabled: !can(removeBlocks),
+      onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
+    });
 
   return (
     <div
@@ -362,18 +407,26 @@ function SingleToolbar({
         </span>
       )}
       <Sep />
-      <IconButton
-        label={__("上移")}
-        icon="chevron-up"
-        disabled={!can(moveBlocks(-1))}
-        onClick={() => run(moveBlocks(-1), __("已上移"))}
-      />
-      <IconButton
-        label={__("下移")}
-        icon="chevron-down"
-        disabled={!can(moveBlocks(1))}
-        onClick={() => run(moveBlocks(1), __("已下移"))}
-      />
+      {lock.move ? (
+        canLock && (
+          <IconButton label={__("解锁")} icon="lock" haspopup="dialog" onClick={openLock} />
+        )
+      ) : (
+        <>
+          <IconButton
+            label={__("上移")}
+            icon="chevron-up"
+            disabled={!can(moveBlocks(-1))}
+            onClick={() => run(moveBlocks(-1), __("已上移"))}
+          />
+          <IconButton
+            label={__("下移")}
+            icon="chevron-down"
+            disabled={!can(moveBlocks(1))}
+            onClick={() => run(moveBlocks(1), __("已下移"))}
+          />
+        </>
+      )}
       {(alignItems.length > 0 || widthItems.length > 0) && <Sep />}
       {alignItems.length > 0 && (
         <DropMenu label={__("对齐")} icon="layout" items={alignItems} onClose={focus} />

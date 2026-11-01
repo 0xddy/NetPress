@@ -5,6 +5,7 @@
  * 弹出层落在最外层的 .npe-app__popovers。外壳级的快捷键、离开页面前的提醒、冲突时先自动保存也在这里。
  */
 import { __ } from "@netpress/editor-sdk";
+import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { useEffect } from "preact/hooks";
 import { isPublished, saveDraft, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
@@ -168,6 +169,13 @@ export function App({ services, canvasHost }: AppProps) {
           <CommandPalette onClose={() => services.ui.set({ modal: null })} />
         )}
         <ConflictDialog />
+        {ui.lockBlockId && (
+          <BlockLockDialog
+            store={services.store}
+            blockId={ui.lockBlockId}
+            onClose={() => services.ui.set({ lockBlockId: null })}
+          />
+        )}
       </div>
     </AppContext.Provider>
   );

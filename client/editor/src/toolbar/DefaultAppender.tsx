@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TextSelection, type Command } from "prosemirror-state";
 import { __, WpIcon } from "@netpress/editor-sdk";
 import { isEmptyParagraph, selectBlockAt } from "../canvas/blocks";
+import { canRemoveBlock } from "../canvas/locks";
 import { QuickInserter } from "../inserter/QuickInserter";
 import { nodeName } from "../schema/schema";
 import { px, relativeRect } from "../ui/position";
@@ -57,6 +58,7 @@ function dropTrailingEmpty(): Command {
     if (doc.childCount < 2) return false;
     const last = doc.lastChild;
     if (!last || !isEmptyParagraph(last)) return false;
+    if (!canRemoveBlock(doc, doc.content.size - last.nodeSize)) return false;
     dispatch?.(state.tr.delete(doc.content.size - last.nodeSize, doc.content.size));
     return true;
   };

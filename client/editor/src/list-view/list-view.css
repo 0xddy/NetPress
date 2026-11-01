@@ -64,6 +64,10 @@
   cursor: grab;
 }
 
+.npe-lv__leaf[draggable="false"] {
+  cursor: default;
+}
+
 .npe-lv__leaf.is-displaced {
   transition: transform var(--npa-wp-lv-displace);
 }
@@ -211,11 +215,24 @@
   margin-right: var(--npa-wp-lv-gutter);
 }
 
+.npe-lv__label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .npe-lv__title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.npe-lv__lock {
+  flex: none;
+  line-height: 0;
 }
 
 .npe-lv__anchor {

@@ -22,7 +22,9 @@ export function typeMenuItems(
 ): MenuItem[] {
   const definition = definitionOf(codec, target.node.type);
   const items: MenuItem[] = [];
-  const transforms = definition ? transformOptions(codec, target) : [];
+  const transforms = definition
+    ? transformOptions(codec, target).filter((option) => can(transformBlock(codec, option.name)))
+    : [];
   if (transforms.length > 0) {
     items.push(menuLabel(__("变换为")));
     for (const option of transforms)

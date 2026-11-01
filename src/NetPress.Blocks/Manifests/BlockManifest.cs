@@ -148,6 +148,12 @@ public sealed class BlockManifestSupports
 
     /// <summary>自定义 class。</summary>
     public bool? ClassName { get; set; }
+
+    /// <summary>是否提供锁定与解锁控件。</summary>
+    public bool? Lock { get; set; }
+
+    /// <summary>是否提供内部区块的模板锁定。</summary>
+    public bool? TemplateLock { get; set; }
 }
 
 /// <summary><c>supports.color</c>。</summary>

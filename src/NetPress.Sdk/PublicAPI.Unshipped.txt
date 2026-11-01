@@ -2405,3 +2405,7 @@ NetPress.Contents.ContentQuery.Offset.get -> int
 NetPress.Contents.ContentQuery.Offset.init -> void
 NetPress.Routing.PermalinkRouterExtensions
 static NetPress.Routing.PermalinkRouterExtensions.PageFor(this NetPress.Routing.IPermalinkRouter! router, NetPress.Routing.RouteValues! route, int page) -> string!
+NetPress.Blocks.BlockSupports.Lock.get -> bool
+NetPress.Blocks.BlockSupports.Lock.init -> void
+NetPress.Blocks.BlockSupports.TemplateLock.get -> bool
+NetPress.Blocks.BlockSupports.TemplateLock.init -> void

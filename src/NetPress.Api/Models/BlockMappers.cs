@@ -49,6 +49,8 @@ internal static class BlockMappers
                 Anchor = definition.Supports.Anchor,
                 ClassName = definition.Supports.ClassName,
                 Inserter = definition.Supports.Inserter,
+                Lock = definition.Supports.Lock,
+                TemplateLock = definition.Supports.TemplateLock,
             },
             Parent = definition.Parent,
             ProvidesContext = definition.ProvidesContext,

@@ -43,7 +43,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   if (supports?.margin?.includes("bottom")) names.push("marginBottom");
   if (supports?.anchor) names.push("anchor");
   if (supportsClassName(definition)) names.push("className");
-  names.push("style");
+  names.push("style", "lock", "templateLock");
   return names;
 }
 

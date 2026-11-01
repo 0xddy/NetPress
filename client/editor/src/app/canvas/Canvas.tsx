@@ -127,6 +127,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       announce={announce}
       fixed={ui.fixedToolbar}
       onCreatePattern={setCreating}
+      onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       linkRequested={linkRequested}
       onLinkClose={() => setLinkRequested(false)}
     />

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Kernel.Shells;
 using NuGet.Versioning;
@@ -196,6 +197,26 @@ public sealed class CoreBlockDefinitionTests
         // 同步样板的引用不包元素，没有自定义 class，也不进插入器；别的都有自定义 class、都进插入器
         Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
         Assert.Equal((false, false), (registry.Find(PatternContent.RefBlock)!.Supports.ClassName, registry.Find(PatternContent.RefBlock)!.Supports.Inserter));
+
+        // 锁定控件默认开启，只有三个结构容器提供内部模板锁定。
+        Assert.True(new BlockSupports().Lock);
+        Assert.False(new BlockSupports().TemplateLock);
+        Assert.True(BlockSupports.None.Lock);
+        Assert.False(BlockSupports.None.TemplateLock);
+        Assert.All(registry.All, static d => Assert.True(d.Supports.Lock));
+        Assert.Equal(
+            ["core/column", "core/columns", "core/group"],
+            registry.All.Where(static d => d.Supports.TemplateLock).Select(static d => d.Name).Order(StringComparer.Ordinal));
+
+        // API 源生成序列化始终输出两个布尔字段，包括缺省值与显式关闭。
+        var defaults = JsonSerializer.SerializeToElement(new BlockDefinitionResponse(), ApiJsonContext.Default.BlockDefinitionResponse).GetProperty("supports");
+        Assert.True(defaults.GetProperty("lock").GetBoolean());
+        Assert.False(defaults.GetProperty("templateLock").GetBoolean());
+        var explicitSupports = JsonSerializer.SerializeToElement(
+            new BlockDefinitionResponse { Supports = new BlockSupportsResponse { Lock = false, TemplateLock = true } },
+            ApiJsonContext.Default.BlockDefinitionResponse).GetProperty("supports");
+        Assert.False(explicitSupports.GetProperty("lock").GetBoolean());
+        Assert.True(explicitSupports.GetProperty("templateLock").GetBoolean());
     }
 }
 
@@ -233,11 +254,15 @@ public sealed class BlockSchemaTests
         CoreBlocks.Register(registry);
         var paragraph = registry.Find("core/paragraph")!;
 
-        var filled = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "extra": 1 }"""));
+        var filled = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "extra": 1, "lock": { "move": true, "remove": false }, "templateLock": false }"""));
         Assert.Equal("甲", filled.GetProperty("text").GetString());
         Assert.Equal("left", filled.GetProperty("align").GetString());
         Assert.False(filled.GetProperty("dropCap").GetBoolean());
         Assert.Equal(1, filled.GetProperty("extra").GetInt32());
+        Assert.True(filled.GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.False(filled.GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.False(filled.GetProperty("templateLock").GetBoolean());
+        Assert.Empty(BlockSchema.Validate(paragraph, filled));
 
         // 没有属性、不是对象时也补
         Assert.Equal("left", BlockSchema.ApplyDefaults(paragraph, null).GetProperty("align").GetString());
@@ -415,6 +440,8 @@ public sealed class BlockManifestTests
         Assert.Equal(["top", "bottom"], definition.Supports.Margin);
         Assert.True(definition.Supports.Anchor);
         Assert.True(definition.Supports.ClassName);
+        Assert.True(definition.Supports.Lock);
+        Assert.False(definition.Supports.TemplateLock);
         Assert.Equal(["contentId"], definition.UsesContext);
         Assert.Equal(["attrs"], definition.Cache!.Vary);
         Assert.Equal(["content:{attrs.event}"], definition.Cache!.Tags);
@@ -447,6 +474,8 @@ public sealed class BlockManifestTests
         Assert.Equal(("warn", "警示", "alert"), (variation.Name, variation.Title, variation.Icon));
         Assert.Equal("注意", variation.Attributes.GetProperty("text").GetString());
         Assert.Equal(BlockRenderKind.None, note.Render.Kind);
+        Assert.True(note.Supports.Lock);
+        Assert.False(note.Supports.TemplateLock);
 
         // 没有 render 的清单进注册表也不报错
         var registry = new BlockRegistry();
@@ -462,6 +491,7 @@ public sealed class BlockManifestTests
                   "name": "acme/card",
                   "title": "卡片",
                   "attributes": { "title": { "type": "string", "default": "" } },
+                  "supports": { "lock": false, "templateLock": true },
                   "render": "render.liquid"
                 }
                 """);
@@ -478,6 +508,8 @@ public sealed class BlockManifestTests
             Assert.NotNull(card);
             Assert.Equal("acme.cards", card.PluginId);
             Assert.Equal(Path.Combine(root, "blocks", "card", "render.liquid"), card.Render.Template);
+            Assert.False(card.Supports.Lock);
+            Assert.True(card.Supports.TemplateLock);
 
             // 核心区块照样在，抢名字的与名字不合法的都被跳过
             Assert.Equal(33, scanned.All.Count);
@@ -500,6 +532,8 @@ public sealed class BlockManifestTests
     [InlineData("""{ "name": "acme/card", "title": "卡片", "content": { "kind": "inline" } }""", "content.attribute")]
     [InlineData("""{ "name": "acme/card", "title": "卡片", "content": { "kind": "bogus" } }""", "content.kind")]
     [InlineData("""{ "name": "acme/card", "title": "卡片", "variations": [ { "name": "a" } ] }""", "变体缺少")]
+    [InlineData("""{ "name": "acme/card", "title": "卡片", "supports": { "lock": "false" } }""", "不是合法的 JSON")]
+    [InlineData("""{ "name": "acme/card", "title": "卡片", "supports": { "templateLock": "all" } }""", "不是合法的 JSON")]
     [InlineData("{ oops", "不是合法的 JSON")]
     public void 坏清单报错并带上路径(string json, string expected)
     {
@@ -590,7 +624,7 @@ public sealed class BlockDispatcherTests
         Assert.Equal("", FreeformBlock.Autop("  \n "));
 
         // —— 步骤：异步入口与同步入口一致 ——
-        var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ] } ] }""");
+        var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "attrs": { "lock": { "move": true, "remove": true }, "templateLock": "all" }, "children": [ { "type": "core/paragraph", "attrs": { "text": "甲", "lock": { "move": false, "remove": true } } } ] } ] }""");
         var plain = new CoreBlockRenderer();
 
         Assert.Equal(
@@ -640,6 +674,47 @@ public sealed class BlockSanitizerDefinitionTests
         // 幂等：干净的树原样返回同一个实例
         Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
 
+        // —— 步骤：嵌套锁定属性经过清洗与保存格式往返仍保留，子区块照常清洗 ——
+        var locked = BlockTree.Parse("""
+            {
+              "blocks": [
+                {
+                  "type": "core/group",
+                  "attrs": { "lock": { "move": true, "remove": false }, "templateLock": "all" },
+                  "children": [
+                    {
+                      "type": "core/columns",
+                      "attrs": { "templateLock": "insert" },
+                      "children": [
+                        {
+                          "type": "core/column",
+                          "attrs": { "templateLock": false },
+                          "children": [
+                            { "type": "core/paragraph", "attrs": { "text": "好<script>x()</script>", "lock": { "move": false, "remove": true } } }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """);
+        var restored = BlockTree.Parse(sanitizer.Sanitize(locked, new SanitizeContext(AllowUnfilteredHtml: false)).ToJson());
+        var group = Assert.Single(restored.Blocks);
+        var columns = Assert.Single(group.Children);
+        var column = Assert.Single(columns.Children);
+        var paragraph = Assert.Single(column.Children);
+
+        Assert.True(group.Attrs!.Value.GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.False(group.Attrs!.Value.GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.Equal("all", group.GetString("templateLock"));
+        Assert.Equal("insert", columns.GetString("templateLock"));
+        Assert.False(column.Attrs!.Value.GetProperty("templateLock").GetBoolean());
+        Assert.False(paragraph.Attrs!.Value.GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.True(paragraph.Attrs!.Value.GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.Equal("好", paragraph.GetString("text"));
+
         // —— 步骤：列表的旧 items 升级成子区块，渲染器仍认 items ——
         var plain = new BlockSanitizer(new RichTextSanitizer());
         var listTree = BlockTree.Parse("""
@@ -680,7 +755,7 @@ public sealed class BlockSanitizerDefinitionTests
               "v": 1,
               "blocks": [
                 { "type": "core/code", "attrs": { "text": "<script>alert(1)</script>" } },
-                { "type": "core/html", "attrs": { "html": "<div>x</div><script>z()</script>" } }
+                { "type": "core/html", "attrs": { "html": "<div>x</div><script>z()</script>", "lock": { "move": true, "remove": true } } }
               ]
             }
             """);

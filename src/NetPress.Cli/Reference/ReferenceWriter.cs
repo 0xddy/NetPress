@@ -362,6 +362,16 @@ internal static partial class ReferenceWriter
             parts.Add("不许自定义类");
         }
 
+        if (!supports.Lock)
+        {
+            parts.Add("不显示锁定控件");
+        }
+
+        if (supports.TemplateLock)
+        {
+            parts.Add("内部区块锁定");
+        }
+
         return parts.Count == 0 ? "—" : string.Join("；", parts);
     }
 

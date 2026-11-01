@@ -36,6 +36,8 @@ export interface UiState {
   readonly mode: "visual" | "code";
   /** 打开的对话框（「keyboard-shortcuts」等）。 */
   readonly modal: string | null;
+  /** 正在修改锁定选项的区块。 */
+  readonly lockBlockId: string | null;
 }
 
 /** 界面状态源。 */
@@ -91,6 +93,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     device: "desktop",
     mode: "visual",
     modal: null,
+    lockBlockId: null,
     ...initial,
   };
   const listeners = new Set<() => void>();

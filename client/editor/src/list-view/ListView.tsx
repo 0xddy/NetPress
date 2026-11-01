@@ -10,6 +10,7 @@ import { TextSelection } from "prosemirror-state";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockSpan,
+  definitionOf,
   duplicateBlocks,
   insertParagraph,
   moveBlocks,
@@ -17,6 +18,13 @@ import {
   selectBlockAt,
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
+import {
+  canChangeBlocks,
+  canInsertChildren,
+  canMoveBlock,
+  canRemoveBlock,
+  lockAt,
+} from "../canvas/locks";
 import { QuickInserter } from "../inserter/QuickInserter";
 import { copyBlocks } from "../toolbar/clipboard";
 import { scrollBehavior } from "../ui/motion";
@@ -53,6 +61,8 @@ export interface ListViewProps {
   readonly onCreatePattern?: ((span: { from: number; to: number }) => void) | undefined;
   /** 追加器的「浏览全部」：保留末尾插入点，打开完整插入器。 */
   readonly onBrowseAll?: ((at: number) => void) | undefined;
+  /** 锁定与解锁设置交给外壳，按稳定 ID 打开。 */
+  readonly onLockBlock?: ((id: string) => void) | undefined;
 }
 
 /** 透明的拖动影子：行自己画小片，不要浏览器那张截图。 */
@@ -190,10 +200,20 @@ export function ListView(props: ListViewProps) {
 
   const toggle = (row: TreeRow): void => setOpen(row, !row.expanded);
 
+  /** 多选拖动按整段判断；容器内部的锁由锁契约处理。 */
+  const canDrag = (index: number): boolean => {
+    const row = rows[index];
+    if (!row || !canMoveBlock(view.state.doc, row.pos)) return false;
+    return (
+      !selection?.rows.includes(index) ||
+      canChangeBlocks(view.state.doc, selection.from, selection.to, "move")
+    );
+  };
+
   /** 拿起之后 ↑↓ 移动这一行对应的区块。 */
   const nudge = (dir: -1 | 1): void => {
     const row = rows[cursor];
-    if (!row) return;
+    if (!row || !canDrag(cursor)) return;
     run(selectBlockAt(row.pos));
     if (run(moveBlocks(dir))) props.announce?.(dir < 0 ? __("已上移") : __("已下移"));
   };
@@ -206,6 +226,7 @@ export function ListView(props: ListViewProps) {
       props.announce?.(__("已放下"));
       return;
     }
+    if (!canDrag(cursor)) return;
     run(selectBlockAt(row.pos));
     setGrabbed(true);
     props.announce?.(sprintf(__("拿起 {0}"), row.title));
@@ -263,84 +284,117 @@ export function ListView(props: ListViewProps) {
   };
 
   /** 行菜单（照 WP 的区块选项，只留我们支持的那些）。 */
-  const menu = (row: TreeRow): readonly MenuGroup[] => [
-    {
-      items: [
-        {
-          id: "copy",
-          label: __("复制"),
-          onSelect: () => {
-            run(selectBlockAt(row.pos));
-            const span = blockSpan(view.state);
-            if (span) void copyBlocks(view, span);
-          },
-        },
-        {
-          id: "duplicate",
-          label: __("创建副本"),
-          onSelect: () => act(row, duplicateBlocks, __("已重复一份")),
-        },
-      ],
-    },
-    {
-      items: [
-        {
-          id: "before",
-          label: __("在之前添加"),
-          disabled: !can(row, insertParagraph("before")),
-          onSelect: () => act(row, insertParagraph("before"), __("已插入段落"), true),
-        },
-        {
-          id: "after",
-          label: __("在之后添加"),
-          disabled: !can(row, insertParagraph("after")),
-          onSelect: () => act(row, insertParagraph("after"), __("已插入段落"), true),
-        },
-        {
-          id: "up",
-          label: __("上移"),
-          disabled: !can(row, moveBlocks(-1)),
-          onSelect: () => act(row, moveBlocks(-1), __("已上移")),
-        },
-        {
-          id: "down",
-          label: __("下移"),
-          disabled: !can(row, moveBlocks(1)),
-          onSelect: () => act(row, moveBlocks(1), __("已下移")),
-        },
-      ],
-    },
-    ...(props.onCreatePattern && store.canvas.patterns.available
-      ? [
+  const menu = (row: TreeRow): readonly MenuGroup[] => {
+    const doc = view.state.doc;
+    const lock = lockAt(doc, row.pos);
+    const definition = definitionOf(store.canvas.codec, row.node.type);
+    const canInsert = canInsertChildren(doc, row.parentPos);
+    return [
+      {
+        items: [
           {
-            items: [
-              {
-                id: "create-pattern",
-                label: __("创建新样板"),
-                onSelect: () => {
-                  run(selectBlockAt(row.pos));
-                  const span = blockSpan(view.state);
-                  if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
-                },
-              },
-            ],
+            id: "copy",
+            label: __("复制"),
+            onSelect: () => {
+              run(selectBlockAt(row.pos));
+              const span = blockSpan(view.state);
+              if (span) void copyBlocks(view, span);
+            },
           },
-        ]
-      : []),
-    {
-      items: [
-        {
-          id: "remove",
-          label: __("删除"),
-          destructive: true,
-          onSelect: () => act(row, removeBlocks, sprintf(__("已删除{0}"), row.title), true),
-        },
-      ],
-    },
-  ];
+          {
+            id: "duplicate",
+            label: __("创建副本"),
+            disabled: !canInsert || !can(row, duplicateBlocks),
+            onSelect: () => act(row, duplicateBlocks, __("已重复一份")),
+          },
+        ],
+      },
+      {
+        items: [
+          {
+            id: "before",
+            label: __("在之前添加"),
+            disabled: !canInsert || !can(row, insertParagraph("before")),
+            onSelect: () => act(row, insertParagraph("before"), __("已插入段落"), true),
+          },
+          {
+            id: "after",
+            label: __("在之后添加"),
+            disabled: !canInsert || !can(row, insertParagraph("after")),
+            onSelect: () => act(row, insertParagraph("after"), __("已插入段落"), true),
+          },
+          ...(canMoveBlock(doc, row.pos)
+            ? [
+                {
+                  id: "up",
+                  label: __("上移"),
+                  disabled: !can(row, moveBlocks(-1)),
+                  onSelect: () => act(row, moveBlocks(-1), __("已上移")),
+                },
+                {
+                  id: "down",
+                  label: __("下移"),
+                  disabled: !can(row, moveBlocks(1)),
+                  onSelect: () => act(row, moveBlocks(1), __("已下移")),
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        items: [
+          ...(props.onLockBlock &&
+          row.id &&
+          definition &&
+          definition.supports?.lock !== false &&
+          (selection?.rows.length ?? 0) <= 1
+            ? [
+                {
+                  id: "lock",
+                  label: lock.move || lock.remove ? __("解锁") : __("锁定"),
+                  icon: lock.move || lock.remove ? "unlock" : "lock-outline",
+                  onSelect: () => props.onLockBlock?.(row.id!),
+                },
+              ]
+            : []),
+          ...(props.onCreatePattern && store.canvas.patterns.available
+            ? [
+                {
+                  id: "create-pattern",
+                  label: __("创建新样板"),
+                  onSelect: () => {
+                    run(selectBlockAt(row.pos));
+                    const span = blockSpan(view.state);
+                    if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
+      ...(canRemoveBlock(doc, row.pos)
+        ? [
+            {
+              items: [
+                {
+                  id: "remove",
+                  label: __("删除"),
+                  destructive: true,
+                  onSelect: () => act(row, removeBlocks, sprintf(__("已删除{0}"), row.title), true),
+                },
+              ],
+            },
+          ]
+        : []),
+    ];
+  };
 
   const dragStart = (index: number, event: DragEvent): void => {
     const picked = dragSource(rows, index, selection?.rows ?? []);
+    if (!canChangeBlocks(view.state.doc, picked.from, picked.to, "move")) {
+      event.preventDefault();
+      return;
+    }
     // 浏览器建立原生拖动后再隐藏源行，否则 dragstart 内的重画会取消拖动。
     dragTimer.current = window.setTimeout(() => setSource(picked), 0);
     setDrop(null);
@@ -435,6 +489,7 @@ export function ListView(props: ListViewProps) {
             )}
             {rows.slice(first, last).map((row, offset) => {
               const index = first + offset;
+              const lock = lockAt(state.doc, row.pos);
               return (
                 <Row
                   key={row.key}
@@ -449,6 +504,8 @@ export function ListView(props: ListViewProps) {
                     nesting: drop?.nestIn === index,
                     displace: source ? displacement(source, drop, index) : 0,
                     focused: index === cursor,
+                    locked: lock.move || lock.remove,
+                    draggable: canDrag(index),
                   }}
                   actions={{
                     select,

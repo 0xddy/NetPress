@@ -1,10 +1,12 @@
 import { render } from "preact";
+import type { BlockTree } from "@netpress/editor-sdk";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setBlockLock } from "../canvas/locks";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { PatternService } from "../patterns/service";
 import { PATTERN_REF_DEFINITION, fakePatternService } from "../patterns/testing";
-import { CORE_BLOCKS } from "../schema/definitions";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
 import { BlockToolbar } from "./BlockToolbar";
@@ -20,18 +22,28 @@ const THREE = {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
+const canvases: Canvas[] = [];
 
-async function setup(select: (canvas: Canvas) => void, patterns?: PatternService) {
+async function setup(
+  select: (canvas: Canvas) => void,
+  patterns?: PatternService,
+  options: {
+    tree?: BlockTree;
+    definitions?: readonly BlockDefinition[];
+    onLockBlock?: (id: string) => void;
+  } = {},
+) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
   const canvas = createCanvas(host, {
-    definitions: [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
-    tree: THREE,
+    definitions: options.definitions ?? [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
+    tree: options.tree ?? THREE,
     patterns,
   });
+  canvases.push(canvas);
   const store = createStore(canvas, null);
   canvas.view.setProps({
     dispatchTransaction(tr) {
@@ -41,12 +53,22 @@ async function setup(select: (canvas: Canvas) => void, patterns?: PatternService
   });
   select(canvas);
   store.notify();
-  render(<BlockToolbar store={store} container={host} announce={(t) => said.push(t)} />, ui);
+  render(
+    <BlockToolbar
+      store={store}
+      container={host}
+      announce={(t) => said.push(t)}
+      onLockBlock={options.onLockBlock}
+    />,
+    ui,
+  );
   await flush();
   return { canvas, store, ui, said };
 }
 
 afterEach(() => {
+  for (const el of mounts) render(null, el);
+  for (const canvas of canvases.splice(0)) canvas.view.destroy();
   for (const el of mounts) el.remove();
   mounts = [];
 });
@@ -58,6 +80,164 @@ function click(root: ParentNode, label: string): void {
 }
 
 describe("区块工具栏", () => {
+  it("锁定菜单本地打开弹窗，应用后菜单改为解锁，移除锁仍允许同父级移动", async () => {
+    const { ui, canvas } = await setup((c) =>
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),
+    );
+    click(ui, "选项");
+    await flush();
+    const lockItem = [...ui.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === "锁定",
+    )!;
+    lockItem.click();
+    await flush();
+    const dialog = document.querySelector('.npe-block-lock[role="dialog"]')!;
+    expect(dialog.getAttribute("aria-label")).toBe("锁定 标题");
+    [...dialog.querySelectorAll<HTMLInputElement>("input")]
+      .find((input) => input.labels?.[0]?.textContent === "锁定移除")!
+      .click();
+    await flush();
+    dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    click(ui, "选项");
+    await flush();
+    expect(ui.querySelector('[role="menu"]')!.textContent).toContain("解锁");
+    expect(ui.querySelector('[role="menu"]')!.textContent).not.toContain("删除");
+    expect(ui.querySelector('[role="menu"]')!.textContent).not.toContain("剪切");
+    click(ui, "选项");
+    await flush();
+    click(ui, "标题，变换为");
+    await flush();
+    expect(
+      [...ui.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent),
+    ).toEqual(["标题"]);
+    expect(ui.querySelector('[role="menu"]')!.textContent).not.toContain("包进");
+    click(ui, "标题，变换为");
+    await flush();
+    click(ui, "下移");
+    await flush();
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks.map((block) => block.id)).toEqual([
+      "a",
+      "c",
+      "b",
+    ]);
+  });
+
+  it("移动锁用解锁入口替代上下移，交由外壳打开，并保留删除与不同类型转换", async () => {
+    const onLockBlock = vi.fn();
+    const { ui, canvas } = await setup(
+      (c) => {
+        c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4)));
+        setBlockLock("b", { move: true, remove: false })(c.view.state, c.view.dispatch);
+      },
+      undefined,
+      { onLockBlock },
+    );
+    expect(ui.querySelector('[aria-label="上移"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="下移"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="解锁"] svg')!.getAttribute("width")).toBe("24");
+    click(ui, "解锁");
+    await flush();
+    expect(onLockBlock).toHaveBeenCalledWith("b");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    click(ui, "选项");
+    await flush();
+    expect(ui.querySelector('[role="menu"]')!.textContent).toContain("删除");
+    const unlock = [...ui.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === "解锁",
+    )!;
+    unlock.click();
+    await flush();
+    expect(onLockBlock).toHaveBeenCalledTimes(2);
+    click(ui, "标题，变换为");
+    await flush();
+    expect(
+      [...ui.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent),
+    ).toEqual(["段落", "标题", "列表", "引用", "代码"]);
+    ui.querySelector<HTMLButtonElement>('[role="menuitemradio"]')!.click();
+    await flush();
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[1]!.type).toBe("core/paragraph");
+  });
+
+  it("继承锁隐藏移动、删除和不同类型转换，显式解锁后恢复", async () => {
+    const { ui, canvas } = await setup(
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 2))),
+      undefined,
+      {
+        tree: {
+          v: 1,
+          blocks: [
+            { id: "g", type: "core/group", attrs: { templateLock: "all" }, children: THREE.blocks },
+          ],
+        },
+      },
+    );
+    expect(ui.querySelector('[aria-label="上移"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="解锁"]')).not.toBeNull();
+    click(ui, "段落，变换为");
+    await flush();
+    expect(
+      [...ui.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent),
+    ).toEqual(["段落"]);
+    expect(ui.querySelector('[role="menu"]')!.textContent).not.toContain("包进");
+    click(ui, "段落，变换为");
+    await flush();
+    setBlockLock("a", { move: false, remove: false })(canvas.view.state, canvas.view.dispatch);
+    await flush();
+    expect(ui.querySelector('[aria-label="下移"]')).not.toBeNull();
+    click(ui, "选项");
+    await flush();
+    expect(ui.querySelector('[role="menu"]')!.textContent).toContain("锁定");
+    expect(ui.querySelector('[role="menu"]')!.textContent).toContain("删除");
+  });
+
+  it("未知块及不支持锁定的定义不提供编辑锁入口", async () => {
+    const { ui, canvas } = await setup(
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1))),
+      undefined,
+      {
+        tree: { v: 1, blocks: [...THREE.blocks, { id: "unknown", type: "plugin/unknown" }] },
+        definitions: CORE_BLOCKS.map((definition) =>
+          definition.name === "core/paragraph"
+            ? { ...definition, supports: { ...definition.supports, lock: false } }
+            : definition,
+        ),
+      },
+    );
+    click(ui, "选项");
+    await flush();
+    expect(ui.querySelector('[role="menu"]')!.textContent).not.toContain("锁定");
+    click(ui, "选项");
+    await flush();
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 9)),
+    );
+    await flush();
+    click(ui, "选项");
+    await flush();
+    expect(ui.querySelector('[role="menu"]')!.textContent).not.toContain("锁定");
+    expect(ui.querySelector('[aria-label="解锁"]')).toBeNull();
+  });
+
+  it("多选按每个选中块的有效锁隐藏组合、删除与移动", async () => {
+    const { ui, canvas } = await setup((c) => {
+      setBlockLock("b", { move: false, remove: true })(c.view.state, c.view.dispatch);
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 8)));
+    });
+    expect(ui.querySelector('[aria-label="组合"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="删除"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="上移"]')).not.toBeNull();
+    setBlockLock("b", { move: true, remove: false })(canvas.view.state, canvas.view.dispatch);
+    await flush();
+    expect(ui.querySelector('[aria-label="上移"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="下移"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="组合"]')).not.toBeNull();
+    expect(ui.querySelector('[aria-label="删除"]')).not.toBeNull();
+  });
+
   it("锚在当前块上：类型、上移下移、选项", async () => {
     const { ui, canvas, said } = await setup((c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),
