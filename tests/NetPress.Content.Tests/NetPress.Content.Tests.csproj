@@ -32,6 +32,7 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
+    <ProjectReference Include="../../samples/Forms/NetPress.Samples.Forms.csproj" />
     <ProjectReference Include="../../samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
   </ItemGroup>
 

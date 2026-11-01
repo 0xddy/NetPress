@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.samples.forms",
+  "name": "Forms 表单示例",
+  "version": "0.0.0",
+  "description": "使用 SDK 接收联系表单、保存文档并向管理员排队通知。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Samples.Forms.dll",
+  "category": "sample"
+}

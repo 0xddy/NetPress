@@ -196,6 +196,8 @@ dotnet test Acme.Events/tests/Acme.Events.Tests
 
 示例插件在 `samples/`（钩子、带字段与 API 的内容类型、Liquid 过滤器与头部输出），都只依赖 SDK。
 
+[Forms 联系表单示例](samples/Forms/README.md) 演示匿名防伪、字段校验、插件文档存储和固定管理员邮件通知，附打包安装与主题模板嵌入方式。
+
 主题继承示例见 [AuroraChild](samples/AuroraChild/README.md)：只覆盖页脚片段，其余模板与资源继承 Aurora；附 ZIP 打包、上传与地址安装命令。当前阶段状态和剩余计划见 [阶段 8 状态核对](docs/plan/42-ecosystem-phase8.html#status-20261102)。
 
 装一个插件包（`dotnet pack` 出来的 nupkg，或配置了 `Plugins:Sources` 后按包 ID 从插件源取）：
@@ -225,7 +227,7 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 | `themes/` | 默认主题 Aurora 与主题开发模板 |
 | `build/NetPress.Plugin.Sdk` | 插件用的 MSBuild SDK |
 | `templates/` | `dotnet new` 模板：`netpress-plugin`、`netpress-theme` |
-| `samples/` | 示例插件：HelloHooks（文档存储）、Events（导出契约、自建表与迁移、生命周期回调）、EventReminders（依赖 Events）、ReadingTime；示例子主题 AuroraChild |
+| `samples/` | 示例插件：HelloHooks（文档存储）、Events（导出契约、自建表与迁移、生命周期回调）、EventReminders（依赖 Events）、ReadingTime、Forms（联系表单与邮件通知）；示例子主题 AuroraChild |
 | `client/` | 前端工作区（区块编辑器、编辑器 SDK、后台脚本） |
 | `tests/` | 架构、单元、快照、集成测试 |
 | `docs/` | 技术方案与实施日志 |
