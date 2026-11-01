@@ -24,6 +24,9 @@ public interface IShellContextBuilder
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>构建好但还没有激活的 Shell。</returns>
     Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default);
+
+    /// <summary>构建启动回退的 Shell。自定义构建器默认沿用原有的描述构建入口。</summary>
+    Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) => BuildAsync(descriptor, cancellationToken);
 }
 
 /// <summary>
@@ -104,7 +107,14 @@ public sealed class ShellBuilder : IShellContextBuilder
     }
 
     /// <inheritdoc />
-    public async Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+    public Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+        BuildCoreAsync(descriptor, false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+        BuildCoreAsync(descriptor, true, cancellationToken);
+
+    private async Task<ShellContext> BuildCoreAsync(ShellDescriptor descriptor, bool isSafeMode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         var options = _options.Value;
@@ -150,7 +160,11 @@ public sealed class ShellBuilder : IShellContextBuilder
         timings.Add(new ShellBuildStepTiming(ShellBuildStep.Load, Stopwatch.GetElapsedTime(step)));
 
         var final = descriptor with { Plugins = [.. plugins.Select(static p => new PluginRef(p.Context.Id, p.Context.Version))] };
-        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host) { PluginAssemblies = [.. plugins.Select(static p => p.Loaded.Assembly)] };
+        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host)
+        {
+            IsSafeMode = isSafeMode,
+            PluginAssemblies = [.. plugins.Select(static p => p.Loaded.Assembly)],
+        };
         var hookOptions = options.Hooks;
 
         try

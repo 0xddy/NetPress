@@ -14866,27 +14866,28 @@ msgstr ""
 msgid "ThemeInstallPage.YouNeedToInstallTheParentThemeBeforeYouCan"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:163
+#: src/NetPress.Admin/Services/ThemeListService.cs:172
 msgid "ThemeList.ParentThemeChainFormsALoop"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:169
+#: src/NetPress.Admin/Services/ThemeListService.cs:178
 msgid "ThemeList.TheParentThemeIsMissingPleaseInstallTheParentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:105
+#: src/NetPress.Admin/Services/ThemeListService.cs:107
+#: src/NetPress.Admin/Services/ThemeListService.cs:114
 msgid "ThemeList.TheThemeManifestThemeJsonIsMissingOrInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:133
+#: src/NetPress.Admin/Services/ThemeListService.cs:142
 msgid "ThemeList.ThisThemeCannotBeActivatedBecauseARequiredPluginIs"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:132
+#: src/NetPress.Admin/Services/ThemeListService.cs:141
 msgid "ThemeList.ThisThemeIsNotCompatibleWithYourCurrentVersionOf"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:162
+#: src/NetPress.Admin/Services/ThemeListService.cs:171
 msgid "ThemeList.ThisThemeNamesItselfAsItsOwnParentThemePlease"
 msgstr ""
 
@@ -15180,7 +15181,7 @@ msgstr ""
 msgid "Themes.DeleteFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeListService.cs:131
+#: src/NetPress.Admin/Services/ThemeListService.cs:140
 msgid "Themes.IncompatibleVersionAndDependencies"
 msgstr ""
 

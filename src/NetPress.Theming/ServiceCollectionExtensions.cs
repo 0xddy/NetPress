@@ -46,7 +46,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellServiceContributor>(static sp => new DelegateShellServiceContributor((shell, context) =>
         {
             var host = context.HostServices;
-            shell.AddSingleton(host.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton(host.GetRequiredService<ThemeDirectory>().ForShell(context));
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddScoped<IThemePreview, ThemePreviewService>();
             shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
@@ -152,7 +152,7 @@ public static class ServiceCollectionExtensions
                 IReadOnlyList<ThemeInfo> chain = [];
                 try
                 {
-                    chain = directory.ResolveChain(themeId);
+                    chain = directory.ForShell(context).ResolveChain(themeId);
                 }
                 catch (InvalidOperationException)
                 {
@@ -278,7 +278,7 @@ public static class ServiceCollectionExtensions
             IReadOnlyList<ThemeInfo> chain;
             try
             {
-                chain = directory.ResolveChain(themeId);
+                chain = directory.ForShell(context).ResolveChain(themeId);
             }
             catch (InvalidOperationException)
             {

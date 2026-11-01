@@ -22,7 +22,7 @@ public sealed class ThemeConfigurator(ThemeDirectory directory, ThemeAssemblyLoa
         IReadOnlyList<ThemeInfo> chain;
         try
         {
-            chain = directory.ResolveChain(themeId);
+            chain = directory.ForShell(context).ResolveChain(themeId);
         }
         catch (InvalidOperationException)
         {

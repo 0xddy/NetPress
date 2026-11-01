@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
 using NetPress.Plugins;
 using NetPress.Themes;
@@ -60,7 +61,7 @@ public sealed record ThemeProblem(string Id, string Name, string Directory, Them
 /// 没有 <c>current</c> 指针的 ID 目录看不见（删除或装到一半的残留，启动时清掉）。不缓存：每次现读磁盘，装上、删掉立刻可见。
 /// <see cref="ResolveChain"/> 给出子 → 父的主题链。
 /// </summary>
-public sealed class ThemeDirectory : IThemeCatalog
+public sealed class ThemeDirectory : IThemeCatalog, IBundledThemeDiagnostics
 {
     /// <summary>清单文件名。</summary>
     public const string ManifestFileName = "theme.json";
@@ -78,6 +79,12 @@ public sealed class ThemeDirectory : IThemeCatalog
         InstallRoot = string.IsNullOrWhiteSpace(value.InstallDirectory) ? null : System.IO.Path.GetFullPath(value.InstallDirectory);
         Root = ResolveRoot(value.Path, environment?.ContentRootPath ?? System.IO.Directory.GetCurrentDirectory(), InstallRoot);
     }
+
+    private ThemeDirectory(string bundledRoot) => Root = bundledRoot;
+
+    /// <summary>安全模式从随部署根读取整条主题链，普通 Shell 继续使用安装目录。</summary>
+    internal ThemeDirectory ForShell(ShellBuildContext context) =>
+        context.IsSafeMode && InstallRoot is not null ? new ThemeDirectory(Root) : this;
 
     /// <summary>随部署的主题根目录（只读）。</summary>
     public string Root { get; }
@@ -244,17 +251,7 @@ public sealed class ThemeDirectory : IThemeCatalog
             }
         }
 
-        if (System.IO.Directory.Exists(Root))
-        {
-            foreach (var directory in System.IO.Directory.EnumerateDirectories(Root))
-            {
-                var name = System.IO.Path.GetFileName(directory);
-                if (!name.StartsWith('.') && Load(directory, name, ThemeOrigin.Bundled, null, out var problem) is null && problem is not null)
-                {
-                    problems.Add(problem);
-                }
-            }
-        }
+        problems.AddRange(BundledProblems());
 
         // 父主题：只看生效的那份（安装根遮住随部署的）
         foreach (var theme in List())
@@ -287,6 +284,26 @@ public sealed class ThemeDirectory : IThemeCatalog
             return byId != 0 ? byId : a.Origin == b.Origin ? string.CompareOrdinal(a.Code, b.Code) : a.Origin == ThemeOrigin.Installed ? -1 : 1;
         });
         return problems;
+    }
+
+    IEnumerable<BundledThemeProblem> IBundledThemeDiagnostics.InvalidBundledManifests() =>
+        BundledProblems().Select(static problem => new BundledThemeProblem(problem.Id, problem.Name));
+
+    private IEnumerable<ThemeProblem> BundledProblems()
+    {
+        if (!System.IO.Directory.Exists(Root))
+        {
+            yield break;
+        }
+
+        foreach (var directory in System.IO.Directory.EnumerateDirectories(Root))
+        {
+            var name = System.IO.Path.GetFileName(directory);
+            if (!name.StartsWith('.') && Load(directory, name, ThemeOrigin.Bundled, null, out var problem) is null && problem is not null)
+            {
+                yield return problem;
+            }
+        }
     }
 
     /// <summary>解析主题链：子主题在前，父主题在后。</summary>

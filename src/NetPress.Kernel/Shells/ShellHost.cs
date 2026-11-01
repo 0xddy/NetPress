@@ -226,6 +226,10 @@ public sealed class ShellHost : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(extraPlugins);
         var current = Current;
+        if (current.IsSafeMode)
+        {
+            throw new ShellBuildException(ShellBuildStep.Theme, themeId, "安全模式下无法启动主题预览。");
+        }
         var extras = extraPlugins.GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => g.Last()).OrderBy(static p => p.Id, StringComparer.Ordinal).ToList();
         var key = new PreviewKey(current.Descriptor.Version, themeId, string.Join(",", extras.Select(static p => $"{p.Id}@{p.Version.ToNormalizedString()}")));
         var lazy = _previews.GetOrAdd(key, _ =>
@@ -359,7 +363,9 @@ public sealed class ShellHost : IAsyncDisposable
             ShellContext candidate;
             try
             {
-                candidate = await _builder.BuildAsync(next, cancellationToken);
+                candidate = safeMode is null
+                    ? await _builder.BuildAsync(next, cancellationToken)
+                    : await _builder.BuildSafeModeAsync(next, cancellationToken);
             }
             catch (ShellBuildException ex)
             {

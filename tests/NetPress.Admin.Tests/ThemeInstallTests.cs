@@ -56,6 +56,9 @@ public sealed partial class ThemeInstallTests
         Assert.Contains("下列主题已安装但不完整。", html, StringComparison.Ordinal);
         Assert.Contains("缺失父级主题。请安装「nope」父级主题。", html, StringComparison.Ordinal);
         Assert.DoesNotContain("value=\"delete:orphan\"", html, StringComparison.Ordinal);
+        Assert.Contains("<td>broken-manifest</td>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-theme=\"broken-manifest\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"delete:broken-manifest\"", html, StringComparison.Ordinal);
 
         // 都是随部署的主题：没有一个能删
         Assert.DoesNotContain("data-np-theme-delete", html, StringComparison.Ordinal);
@@ -435,6 +438,7 @@ public sealed partial class ThemeInstallTests
             await File.WriteAllBytesAsync(Path.Combine(themes, "ink", "assets", "screenshot.png"), Pixel, cancellationToken);
             Write(themes, "paper", """{ "id": "paper", "name": "Paper", "version": "2.0.0" }""");
             Write(themes, "orphan", """{ "id": "orphan", "name": "Orphan", "version": "1.0.0", "parent": "nope" }""");
+            Write(themes, "broken-manifest", "{");
             Write(themes, "needy", """{ "id": "needy", "name": "Needy", "version": "1.0.0", "requires": { "plugins": { "acme.missing": "*" } } }""");
             Directory.CreateDirectory(result.Feed);
 

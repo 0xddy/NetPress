@@ -44,6 +44,11 @@ public sealed class ThemePreviewService(
             throw new InvalidOperationException("预览需要登录用户");
         }
 
+        if (context.IsSafeMode)
+        {
+            throw new InvalidOperationException("安全模式下无法启动主题预览。");
+        }
+
         if (directory.Find(themeId) is not { } theme)
         {
             throw new KeyNotFoundException($"主题 {themeId} 不存在");
@@ -97,7 +102,7 @@ public sealed class ThemePreviewService(
     public async ValueTask<string?> ResolveAsync(HttpContext http, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(http);
-        if (!http.Request.Cookies.TryGetValue(CookieName, out var raw) || string.IsNullOrEmpty(raw))
+        if (context.IsSafeMode || !http.Request.Cookies.TryGetValue(CookieName, out var raw) || string.IsNullOrEmpty(raw))
         {
             return null;
         }
@@ -168,6 +173,10 @@ public sealed class ThemePreviewPipeline : IShellPipelineContributor
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(context);
+        if (context.IsSafeMode)
+        {
+            return;
+        }
         var shells = context.HostServices.GetRequiredService<ShellHost>();
         var directory = context.HostServices.GetRequiredService<ThemeDirectory>();
         var catalog = context.HostServices.GetRequiredService<IPluginCatalog>();

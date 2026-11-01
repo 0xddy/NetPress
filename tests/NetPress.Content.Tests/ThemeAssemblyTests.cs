@@ -1,11 +1,14 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Menus;
 using NetPress.Modules.Posts;
 using NetPress.Rendering;
@@ -98,6 +101,23 @@ public sealed class CoreNamePlugin : Plugin
     }
 }
 
+/// <summary>记录实际执行程序集的主题目录，并由目录内标记模拟安装副本启动失败。</summary>
+public sealed class SafeModeSourceTheme : Theme
+{
+    public override void Configure(IThemeBuilder theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var source = File.ReadAllText(Path.Combine(theme.Theme.Directory, "source.txt"));
+        ThemeConfigureLog.Add($"{theme.Theme.Id}:{source}");
+        if (File.Exists(Path.Combine(theme.Theme.Directory, "broken.txt")))
+        {
+            throw new InvalidOperationException("安装主题启动失败");
+        }
+
+        theme.Liquid.Filter(theme.Theme.ParentId is null ? "parent_source" : "child_source", (input, _, _) => ValueTask.FromResult<object?>(source));
+    }
+}
+
 /// <summary>
 /// 主题程序集（父子 <c>Configure</c> 顺序；只放行呈现钩子与程序集加载的错误都在主题这一步失败）；
 /// 仓库里的主题上：插件登记的 Liquid 扩展、主题预览 cookie、切换主题保留菜单、核心过滤器名不能占用。
@@ -105,6 +125,133 @@ public sealed class CoreNamePlugin : Plugin
 public sealed class ThemeAssemblyTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 安装主题启动失败仅安全模式隔离整条主题链并禁用预览且修复后恢复()
+    {
+        ThemeConfigureLog.Clear();
+        var themes = await CreateThemesAsync(
+            ("p", """{ "id": "p", "name": "Parent", "version": "1.0.0" }"""),
+            ("aurora", """{ "id": "aurora", "name": "Default", "version": "1.0.0", "parent": "p" }"""));
+        var installs = Path.Combine(themes, ".installed");
+        const string installedVersion = "2.0.0_12345678";
+        try
+        {
+            foreach (var id in new[] { "p", "aurora" })
+            {
+                var bundled = Path.Combine(themes, id);
+                var installed = Path.Combine(installs, id, installedVersion);
+                Directory.CreateDirectory(installed);
+                await File.WriteAllTextAsync(Path.Combine(installs, id, ThemeDirectory.CurrentFileName), installedVersion, Ct);
+                await File.WriteAllTextAsync(Path.Combine(installed, "theme.json"), File.ReadAllText(Path.Combine(bundled, "theme.json")).Replace("1.0.0", "2.0.0", StringComparison.Ordinal), Ct);
+                foreach (var (directory, source) in new[] { (bundled, "bundled"), (installed, "installed") })
+                {
+                    Directory.CreateDirectory(Path.Combine(directory, "assets"));
+                    Directory.CreateDirectory(Path.Combine(directory, "templates"));
+                    Directory.CreateDirectory(Path.Combine(directory, "layouts"));
+                    await File.WriteAllTextAsync(Path.Combine(directory, "source.txt"), source, Ct);
+                    await File.WriteAllTextAsync(Path.Combine(directory, "assets", "main.css"), $"/* {source}:{id} */", Ct);
+                    if (id == "p")
+                    {
+                        await File.WriteAllTextAsync(Path.Combine(directory, "layouts", "base.liquid"), $"<html><head>{{% head %}}</head><body>{source}-layout:{{{{ '' | parent_source }}}}:{{% renderbody %}}{{% footer %}}</body></html>", Ct);
+                        await File.WriteAllTextAsync(Path.Combine(directory, "templates", "index.liquid"), $"{{% layout 'base' %}}{source}-template:{{{{ '' | child_source }}}}", Ct);
+                    }
+                }
+            }
+
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync(
+                [typeof(PostsPlugin)],
+                kernel => kernel.Services.Configure<ThemingOptions>(o =>
+                {
+                    o.InstallDirectory = installs;
+                    o.AssemblyTypes["p"] = typeof(SafeModeSourceTheme);
+                    o.AssemblyTypes["aurora"] = typeof(SafeModeSourceTheme);
+                }),
+                "aurora", themes, install: true, Ct,
+                services => services.AddSingleton<IWebHostEnvironment>(new ThemeTestWebEnvironment(themes)));
+            await SeedAsync(site);
+            var users = await TestUsers.CreateAsync(site, Ct);
+            var cookie = PreviewCookie(site, "p", users.Admin.GetUserId()!.Value, factory.Fixture.Clock.GetUtcNow().AddHours(1));
+            Assert.False(site.Shell.Services.GetRequiredService<ShellBuildContext>().IsSafeMode);
+            Assert.Equal(["p:installed", "aurora:installed"], ThemeConfigureLog.Entries);
+            await AssertThemeSourceAsync(site, "installed", installedVersion);
+
+            // 同一次启动失败后的回退才能进入安全模式；正常重建失败保留当前 Shell。
+            var broken = Path.Combine(installs, "aurora", installedVersion, "broken.txt");
+            await File.WriteAllTextAsync(broken, "broken", Ct);
+            Assert.False((await Reload(site, "aurora")).Succeeded);
+            Assert.False(site.Shell.IsSafeMode);
+            Assert.False(site.Shell.Services.GetRequiredService<ShellBuildContext>().IsSafeMode);
+            ThemeConfigureLog.Clear();
+            Assert.True((await site.ShellHost.BootAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1 }, Ct)).Succeeded);
+            Assert.True(site.Shell.IsSafeMode);
+            Assert.True(site.Shell.Services.GetRequiredService<ShellBuildContext>().IsSafeMode);
+            Assert.Equal(ShellBuildStep.Theme, site.ShellHost.SafeMode!.Error.Step);
+            Assert.Equal("aurora", site.ShellHost.SafeMode.Error.PluginId);
+            Assert.Equal(["p:installed", "aurora:installed", "p:bundled", "aurora:bundled"], ThemeConfigureLog.Entries);
+            Assert.All(site.Shell.Services.GetRequiredService<ThemeDirectory>().ResolveChain("aurora"), static t => Assert.Equal(ThemeOrigin.Bundled, t.Origin));
+            await AssertThemeSourceAsync(site, "bundled", "1.0.0");
+
+            // 管理目录仍然能发现安装副本，前台执行目录则被隔离。
+            var hostDirectory = site.HostServices.GetRequiredService<ThemeDirectory>();
+            Assert.Equal(ThemeOrigin.Installed, hostDirectory.Find("aurora")!.Origin);
+            Assert.True(hostDirectory.Find("aurora")!.ShadowsBundled);
+            Assert.Equal("2.0.0", site.Shell.Services.GetRequiredService<IThemeCatalog>().Find("aurora")!.Version);
+            var preview = await SendAsync(site, "/", users.Admin, cookie);
+            Assert.Equal(200, preview.StatusCode);
+            Assert.Contains("bundled-template:bundled", preview.Body, StringComparison.Ordinal);
+            var denied = await Assert.ThrowsAsync<ShellBuildException>(() => site.ShellHost.GetPreviewAsync("aurora", Ct));
+            Assert.Equal(ShellBuildStep.Theme, denied.Step);
+            await Assert.ThrowsAsync<ShellBuildException>(() => site.ShellHost.GetPreviewAsync("aurora", [], Ct));
+            Assert.Equal(0, site.ShellHost.PreviewCount);
+            Assert.Equal(4, ThemeConfigureLog.Entries.Count);
+            Assert.Equal(404, (await site.SendAsync($"/_themes/aurora/{installedVersion}/main.css", Ct)).StatusCode);
+
+            // 修复安装副本后，显式正常重建重新启用安装主题及预览。
+            File.Delete(broken);
+            ThemeConfigureLog.Clear();
+            Assert.True((await Reload(site, "aurora")).Succeeded);
+            Assert.False(site.Shell.IsSafeMode);
+            Assert.False(site.Shell.Services.GetRequiredService<ShellBuildContext>().IsSafeMode);
+            Assert.Null(site.ShellHost.SafeMode);
+            Assert.Equal(["p:installed", "aurora:installed"], ThemeConfigureLog.Entries);
+            await AssertThemeSourceAsync(site, "installed", installedVersion);
+            Assert.False((await site.ShellHost.GetPreviewAsync("aurora", Ct)).IsSafeMode);
+            Assert.Equal(1, site.ShellHost.PreviewCount);
+        }
+        finally
+        {
+            TryDelete(themes);
+        }
+    }
+
+    private static async Task AssertThemeSourceAsync(TestSite site, string source, string version)
+    {
+        var response = await site.SendAsync("/", Ct);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Contains($"{source}-layout:{source}:", response.Body, StringComparison.Ordinal);
+        Assert.Contains($"{source}-template:{source}", response.Body, StringComparison.Ordinal);
+        foreach (var id in new[] { "p", "aurora" })
+        {
+            var url = $"/_themes/{id}/{version}/main.css";
+            Assert.Contains(url, response.Body, StringComparison.Ordinal);
+            var asset = await site.SendAsync(url, Ct);
+            Assert.Equal(200, asset.StatusCode);
+            Assert.Equal($"/* {source}:{id} */", asset.Body);
+        }
+    }
+
+    /// <summary>给内存站点启用真实主题静态文件管线的最小 Web 环境。</summary>
+    private sealed class ThemeTestWebEnvironment(string root) : IWebHostEnvironment
+    {
+        public string ApplicationName { get; set; } = typeof(ThemeAssemblyTests).Assembly.GetName().Name!;
+        public string EnvironmentName { get; set; } = "Development";
+        public string ContentRootPath { get; set; } = root;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = root;
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    }
 
     [Fact]
     public async Task 主题程序集父先子后配置并可按ID移除()

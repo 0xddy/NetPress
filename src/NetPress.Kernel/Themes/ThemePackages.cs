@@ -5,6 +5,16 @@ using NuGet.Versioning;
 
 namespace NetPress.Kernel.Themes;
 
+/// <summary>随部署目录里的主题清单损坏时，后台仍能显示其目录名和已知的主题名称。</summary>
+public sealed record BundledThemeProblem(string Id, string Name);
+
+/// <summary>主题目录提供给后台的只读诊断。</summary>
+public interface IBundledThemeDiagnostics
+{
+    /// <summary>列出清单缺失、无效或 ID 与目录名不一致的随部署主题。</summary>
+    IEnumerable<BundledThemeProblem> InvalidBundledManifests();
+}
+
 /// <summary>主题从哪来。</summary>
 public enum ThemeOrigin
 {

@@ -34,8 +34,9 @@
   <li><strong>已完成：</strong>修订恢复后的提示由 <code>client/editor/src/revisions/RevisionsApp.tsx</code> 写入 <code>np_flash</code> 再跳转；审计 IP 归一与主题包默认禁程序集已在第 1 周完成。NumberControl 的 null 和 Word 清洗同上，不再留在待办。</li>
   <li><strong>仍缺。</strong><code>list-view/ListView.tsx</code> 仍需补 Ctrl/Meta 点击跳选。</li>
   <li><strong>SDK 部分完成。</strong> autoInspector 兼容原有布尔值，也接受属性名映射。映射中为 false 的属性交给插件面板，其余仍由检查器生成。pnpm check:sample-blocks 按宿主的模块映射检查仓库示例编辑模块。CSS 类公开契约与正式发布继续作为交付待办。</li>
-  <li><strong>主题诊断与升级：</strong><code>ThemeListService</code> 能列父主题问题及安装包坏清单，但没有把 <code>ThemeDirectory.Problems()</code> 的随部署清单错误接到后台；<code>ThemeActionEndpoints</code> 有单主题 update，没有批量升级页。</li>
-  <li><strong>仍需修复并回归的边界：</strong><code>ShellHost</code> 安全模式只选择 DefaultTheme，主题目录仍允许安装副本遮住随部署版本；<code>ThemeInstaller.SyncAsync</code> 对共享库里缺失、非当前链且带 .stored 标记的主题执行删除，尚无换库/还原库身份保护；<code>CommentActionEndpoints</code> 的 delete 仍直接调用 DeleteAsync，确认页规则不能覆盖所有动作入口。</li>
+  <li><strong>主题诊断与升级：</strong><code>ThemeListService</code> 已列出父主题问题、损坏的安装包清单及随部署主题清单错误。随部署目录的问题仅显示诊断；<code>ThemeActionEndpoints</code> 有单主题 update，没有批量升级页。</li>
+  <li><strong>仍需修复并回归的边界：</strong><code>ShellHost</code> 已在安全模式构建前隔离安装目录；验证覆盖默认主题及其父主题的程序集、模板、资源和预览。<code>ThemeInstaller.SyncAsync</code> 对共享库里缺失、非当前链且带 .stored 标记的主题执行删除，尚无换库/还原库保护。共享包行缺失和本地版本目录标记都不能证明另一节点主动卸载，换库或回滚可能误删本地主题；<code>CommentActionEndpoints</code> 的 delete 仍直接调用 DeleteAsync，确认页规则不能覆盖所有动作入口。</li>
+  <li><strong>主题同步下一项。</strong>共享包存储当前只记录仍存在的包，卸载会物理删除记录。下一项验收需要同一共享库的主动卸载能传播，新库、还原到安装前的旧库以及缺少可靠证据的旧标记均保留本地主题。跨节点场景须覆盖重复同步和重新安装。</li>
   <li><strong>尚无完成证据：</strong>手机物理设备及系统软键盘尚未验收；Liquid 区块 raw 过滤器专项验收、逐项动画录屏对照也未找到关闭记录，保留验收项，不宣称完全未实现。</li>
 </ul>
 

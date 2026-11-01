@@ -99,7 +99,16 @@ public sealed class ThemeListService(
             });
         }
 
-        // 装进安装根、清单却读不出来的（install.json 在、theme.json 缺失或不合法）：目录里没有它，只能从安装记录里认出来
+        // 随部署主题没有安装记录，清单损坏时由目录报告，只允许在部署目录中修复。
+        if (catalog is IBundledThemeDiagnostics diagnostics)
+        {
+            foreach (var problem in diagnostics.InvalidBundledManifests())
+            {
+                broken.Add(new BrokenThemeRow(problem.Id, problem.Name, translator["ThemeList.TheThemeManifestThemeJsonIsMissingOrInvalid"].Value, false, null));
+            }
+        }
+
+        // 安装副本缺失清单时仍可从安装记录里发现。
         foreach (var info in installed.Where(i => !ids.Contains(i.Id)))
         {
             broken.Add(new BrokenThemeRow(info.Id, info.Id, translator["ThemeList.TheThemeManifestThemeJsonIsMissingOrInvalid"].Value, canInstall && !chain.Contains(info.Id), null));
