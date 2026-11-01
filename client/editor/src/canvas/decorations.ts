@@ -9,7 +9,13 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirr
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { TABLE_CELL } from "../schema/canvas";
 import { EXTRA_ATTRS, canvasKind, nodeName } from "../schema/schema";
-import { blockRange, blockTarget, isEmptyParagraph, isFreeContainer } from "./blocks";
+import {
+  blockRange,
+  blockTarget,
+  forEachSelectedBlock,
+  isEmptyParagraph,
+  isFreeContainer,
+} from "./blocks";
 
 /** 段落的占位文案（同 WordPress 的「Type / to choose a block」）。 */
 export const PLACEHOLDER = "输入 / 来选择一个区块"; // i18n: ignore — 源文案供既有调用方引用，显示时翻译。
@@ -92,10 +98,7 @@ function build(state: EditorState): DecorationSet {
     }
   };
 
-  if (range)
-    doc.forEach((node, offset) => {
-      if (offset >= range.from && offset < range.to) mark(offset, node, "npe-multi", null);
-    });
+  if (range) forEachSelectedBlock(range, (node, pos) => mark(pos, node, "npe-multi", null));
   if (target) mark(target.pos, target.node, "npe-selected", placeholderFor(target.node, true));
   // 光标所在的更深的空文本块（列表项的段落、表格的格、按钮、说明）
   const $from = state.selection.$from;

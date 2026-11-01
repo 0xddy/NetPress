@@ -8,12 +8,8 @@
  * 行高固定（--npa-wp-lv-row），所以不量每一行，按下标算位置。
  */
 import { Fragment, type Node } from "prosemirror-model";
-import {
-  NodeSelection,
-  TextSelection,
-  type EditorState,
-  type Transaction,
-} from "prosemirror-state";
+import { NodeSelection, type EditorState, type Transaction } from "prosemirror-state";
+import { SiblingSelection } from "../canvas/block-selection";
 import { subtreeEnd, type TreeRow } from "./tree";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 
@@ -27,7 +23,7 @@ export interface DragSource {
   /** 文档范围。 */
   readonly from: number;
   readonly to: number;
-  /** 被拖的区块（顶层多选时不止一个）。 */
+  /** 被拖的区块（同级多选时不止一个）。 */
   readonly nodes: readonly Node[];
   /** 被拖的行（含展开着的子孙行）的下标。 */
   readonly rows: ReadonlySet<number>;
@@ -35,7 +31,7 @@ export interface DragSource {
   readonly first: number;
 }
 
-/** 拖第 index 行；它在顶层多选里时拖整段多选（selected 是选中行的下标）。 */
+/** 拖第 index 行；它在同级多选里时拖整段多选（selected 是选中行的下标）。 */
 export function dragSource(
   rows: readonly TreeRow[],
   index: number,
@@ -239,6 +235,6 @@ export function moveTransaction(
   const size = content.size;
   if (source.nodes.length === 1 && NodeSelection.isSelectable(source.nodes[0]!))
     tr.setSelection(NodeSelection.create(tr.doc, at));
-  else tr.setSelection(TextSelection.between(tr.doc.resolve(at), tr.doc.resolve(at + size)));
+  else tr.setSelection(SiblingSelection.fromJSON(tr.doc, { anchor: at, head: at + size }));
   return tr.scrollIntoView();
 }

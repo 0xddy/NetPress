@@ -6,7 +6,7 @@ import { Plugin, PluginKey, type Command, type EditorState } from "prosemirror-s
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { VISIBILITY_ATTR } from "../schema/schema";
 import type { Codec } from "../serialize/json";
-import { blockRange, blockTarget, definitionOf } from "./blocks";
+import { blockRange, blockTarget, definitionOf, forEachSelectedBlock } from "./blocks";
 import "./visibility.css";
 
 export type BlockViewport = "desktop" | "tablet" | "mobile";
@@ -81,11 +81,7 @@ export function visibilityTargets(
     if (typeof node.attrs.id === "string" && canChangeVisibility(codec, node))
       result.push({ node, pos, id: node.attrs.id });
   };
-  if (range)
-    state.doc.nodesBetween(range.from, range.to, (node, pos) => {
-      add(node, pos);
-      return false;
-    });
+  if (range) forEachSelectedBlock(range, add);
   else if (target) add(target.node, target.pos);
   return result;
 }

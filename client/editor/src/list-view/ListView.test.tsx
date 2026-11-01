@@ -7,6 +7,8 @@ import { AppContext, type AppServices } from "../app/services";
 import { createUiStore } from "../app/ui";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { blockMarksKey } from "../canvas/decorations";
+import { blockRange } from "../canvas/blocks";
+import { SiblingSelection } from "../canvas/block-selection";
 import type { PatternService } from "../patterns/service";
 import { fakePatternService, PATTERN_REF_DEFINITION } from "../patterns/testing";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
@@ -283,12 +285,87 @@ describe("列表视图", () => {
     expect(h.said.at(-1)).toBe("已选中 段落");
   });
 
-  it("Shift 点第二行连选一段顶层区块", () => {
-    const h = mount();
+  it("Shift 点击和键盘按同级范围扩选、倒选收缩，跨父不改选区，祖孙对齐父层", () => {
+    const h = mount({
+      ...SAMPLE,
+      blocks: [
+        ...SAMPLE.blocks.slice(0, 3),
+        {
+          ...SAMPLE.blocks[3],
+          children: [
+            ...SAMPLE.blocks[3]!.children!,
+            {
+              id: "gggggggggggggggggggggg",
+              type: "core/group",
+              children: [
+                { id: "hhhhhhhhhhhhhhhhhhhhhh", type: "core/paragraph", attrs: { text: "孙" } },
+              ],
+            },
+            { id: "iiiiiiiiiiiiiiiiiiiiii", type: "core/separator" },
+          ],
+        },
+        {
+          id: "jjjjjjjjjjjjjjjjjjjjjj",
+          type: "core/group",
+          children: [
+            { id: "kkkkkkkkkkkkkkkkkkkkkk", type: "core/paragraph", attrs: { text: "另父" } },
+          ],
+        },
+      ],
+    });
+    const picked = () =>
+      rows(h)
+        .filter((row) => row.getAttribute("aria-selected") === "true")
+        .map((row) => Number(row.dataset.row));
+    const shiftPress = (key: string) =>
+      tree(h).dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true }));
     click(button(rows(h)[0]!));
     click(button(rows(h)[2]!), { shiftKey: true });
-    expect(rows(h).filter((row) => row.getAttribute("aria-selected") === "true")).toHaveLength(3);
+    expect(picked()).toEqual([0, 1, 2]);
     expect(h.said.at(-1)).toBe("已选中 3 个区块");
+
+    click(rows(h)[3]!.querySelector(".npe-lv__expander")!);
+    click(rows(h)[6]!.querySelector(".npe-lv__expander")!);
+    click(rows(h)[9]!.querySelector(".npe-lv__expander")!);
+    // 行 4、5、6、8 是同父兄弟；行 7 是孙，行 10 属于另一父节点。
+    click(button(rows(h)[8]!));
+    expect(picked()).toEqual([8]);
+    expect(h.canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(blockRange(h.canvas.view.state)).toBeNull();
+    click(button(rows(h)[4]!), { shiftKey: true });
+    expect(picked()).toEqual([4, 5, 6, 8]);
+    expect(h.canvas.view.state.selection).toBeInstanceOf(SiblingSelection);
+    expect(blockRange(h.canvas.view.state)?.count).toBe(4);
+    expect(h.canvas.view.state.selection.anchor).toBeGreaterThan(
+      h.canvas.view.state.selection.head,
+    );
+    click(button(rows(h)[5]!), { shiftKey: true });
+    expect(picked()).toEqual([5, 6, 8]);
+    const sameParent = h.canvas.view.state.selection;
+    click(button(rows(h)[10]!), { shiftKey: true });
+    expect(h.canvas.view.state.selection.eq(sameParent)).toBe(true);
+    expect(picked()).toEqual([5, 6, 8]);
+
+    click(button(rows(h)[6]!));
+    click(button(rows(h)[7]!), { shiftKey: true });
+    expect(picked()).toEqual([6]);
+    expect(h.canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    click(button(rows(h)[4]!));
+    click(button(rows(h)[7]!), { shiftKey: true });
+    expect(picked()).toEqual([4, 5, 6]);
+
+    click(button(rows(h)[5]!));
+    shiftPress("ArrowUp");
+    expect(picked()).toEqual([4, 5]);
+    shiftPress("ArrowDown");
+    expect(picked()).toEqual([5]);
+    shiftPress("ArrowDown");
+    expect(picked()).toEqual([5, 6]);
+    shiftPress("Home");
+    expect(picked()).toEqual([0, 1, 2, 3]);
+    click(button(rows(h)[4]!));
+    shiftPress("End");
+    expect(picked()).toEqual([4]);
   });
 
   it("↑↓ Home End 走，→← 展开收起，回车把焦点交给画布", () => {

@@ -193,5 +193,24 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await multi.Locator("button[aria-label=组合]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveCountAsync(2);
+
+        // 从最后一个子段倒选到第一个，创建副本后保存重开；父组和组外段落都只保留一份。
+        await page.Locator(".npe-doc > .npe-group > p").First.ClickAsync();
+        var overview = page.Locator(".npe-header__overview-toggle");
+        if (await overview.GetAttributeAsync("aria-expanded") != "true")
+            await overview.ClickAsync();
+        var children = list.Locator("tr[role=row][aria-level='2']");
+        await Assertions.Expect(children).ToHaveCountAsync(2);
+        await children.Last.Locator(".npe-lv__button").ClickAsync();
+        await children.First.Locator(".npe-lv__button").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
+        await Assertions.Expect(list.Locator("tr[aria-selected=true][aria-level='2']")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.Locator(".npe-doc > .npe-group > .npe-multi")).ToHaveCountAsync(2);
+        await children.First.GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "创建副本", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveTextAsync(["二", "三", "二", "三"]);
+        await SaveDraftAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveTextAsync("一");
+        await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveTextAsync(["二", "三", "二", "三"]);
     }
 }

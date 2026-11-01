@@ -12,7 +12,7 @@ import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { LAYOUT_ATTRIBUTES, copiedLayout, layoutBindingBlocked } from "../schema/layout";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
-import { blockRange, blockTarget, definitionOf } from "./blocks";
+import { blockRange, blockTarget, definitionOf, forEachSelectedBlock } from "./blocks";
 
 export interface StyleTarget {
   readonly node: Node;
@@ -65,11 +65,7 @@ export function styleTargets(state: EditorState): StyleTarget[] {
   const add = (node: Node, pos: number) => {
     if (typeof node.attrs.id === "string") targets.push({ node, pos, id: node.attrs.id });
   };
-  if (range)
-    state.doc.nodesBetween(range.from, range.to, (node, pos) => {
-      add(node, pos);
-      return false;
-    });
+  if (range) forEachSelectedBlock(range, add);
   else if (target) add(target.node, target.pos);
   return targets;
 }

@@ -1,4 +1,5 @@
 import type { Node } from "prosemirror-model";
+import { history, undo } from "prosemirror-history";
 import {
   EditorState,
   NodeSelection,
@@ -12,6 +13,7 @@ import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { idsPlugin } from "./create";
+import { SiblingSelection } from "./block-selection";
 import {
   blockRange,
   blockTarget,
@@ -96,6 +98,75 @@ describe("当前区块", () => {
 });
 
 describe("多选范围", () => {
+  it("嵌套同级整块复制、创建副本、移动、删除及撤销都保留父容器", () => {
+    const initial = stateOf(
+      JSON.stringify({
+        v: 1,
+        blocks: [
+          {
+            id: "g",
+            type: "core/group",
+            children: [
+              { id: "a", type: "core/paragraph", attrs: { text: "一" } },
+              { id: "b", type: "core/paragraph", attrs: { text: "二" } },
+              { id: "s", type: "core/separator" },
+            ],
+          },
+          { id: "out", type: "core/paragraph", attrs: { text: "外" } },
+        ],
+      }),
+      (doc) => SiblingSelection.betweenBlocks(doc, 7, 4),
+    ).reconfigure({ plugins: [idsPlugin(), history()] });
+    const range = blockRange(initial)!;
+    expect([range.from, range.to, range.index, range.count]).toEqual([4, 8, 1, 2]);
+    expect(range.parent).toBe(initial.doc.firstChild);
+    const copied = initial.selection.content();
+    expect([copied.openStart, copied.openEnd]).toEqual([0, 0]);
+    expect(copied.content.childCount).toBe(2);
+    expect(copied.content.child(0).textContent).toBe("二");
+    expect(copied.content.child(1).type.name).toBe(nodeName("core/separator"));
+
+    // 每个编辑动作都从同一倒选范围开始，撤销必须恢复方向和完整边界。
+    for (const [command, expected] of [
+      [
+        duplicateBlocks,
+        ["core/paragraph", "core/paragraph", "core/separator", "core/paragraph", "core/separator"],
+      ],
+      [moveBlocks(-1), ["core/paragraph", "core/separator", "core/paragraph"]],
+      [removeBlocks, ["core/paragraph"]],
+    ] as const) {
+      const next = run(command, initial)!;
+      const blocks = docToTree(codec, next.doc).blocks;
+      expect(blocks.map((block) => block.id)).toEqual(["g", "out"]);
+      expect(blocks[0]!.children!.map((block) => block.type)).toEqual(expected);
+      expect(next.doc.firstChild!.textContent).toBe(
+        command === duplicateBlocks ? "一二二" : command === removeBlocks ? "一" : "二一",
+      );
+      const childIds = blocks[0]!.children!.map((block) => block.id);
+      expect(new Set(childIds).size).toBe(childIds.length);
+      expect(blocks[1]).toEqual(docToTree(codec, initial.doc).blocks[1]);
+      if (command !== removeBlocks) {
+        expect(next.selection).toBeInstanceOf(SiblingSelection);
+        expect(next.selection.anchor).toBeGreaterThan(next.selection.head);
+        expect(blockRange(next)?.parent.attrs.id).toBe("g");
+      }
+      const restored = run(undo, next)!;
+      expect(restored.doc.eq(initial.doc)).toBe(true);
+      expect(restored.selection.eq(initial.selection)).toBe(true);
+    }
+
+    // 最后一项是原子节点，单选不能冒充父容器；向上扩展再向下收缩仍选回它。
+    const atom = initial.apply(initial.tr.setSelection(NodeSelection.create(initial.doc, 7)));
+    expect(blockTarget(atom)?.node.attrs.id).toBe("s");
+    expect(blockRange(atom)).toBeNull();
+    expect(run(extendBlockSelection(1), atom)).toBeNull();
+    const expanded = run(extendBlockSelection(-1), atom)!;
+    expect(blockRange(expanded)?.count).toBe(2);
+    const shrunk = run(extendBlockSelection(1), expanded)!;
+    expect(shrunk.selection).toBeInstanceOf(NodeSelection);
+    expect(blockTarget(shrunk)?.node.attrs.id).toBe("s");
+  });
+
   it("跨过三块", () => {
     const range = blockRange(stateOf(THREE, acrossAll))!;
     expect([range.from, range.to, range.count, range.index]).toEqual([0, 9, 3, 0]);

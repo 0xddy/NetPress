@@ -116,7 +116,9 @@ export function BlockToolbar({
     let below = rect.top + rect.height + 6;
     const multi = blockRange(state);
     if (multi) {
-      const last = view.nodeDOM(multi.to - state.doc.child(multi.index + multi.count - 1).nodeSize);
+      const last = view.nodeDOM(
+        multi.to - multi.parent.child(multi.index + multi.count - 1).nodeSize,
+      );
       if (last instanceof HTMLElement) {
         const lastRect = relativeRect(last, container);
         below = lastRect.top + lastRect.height + 6;

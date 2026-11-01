@@ -1,5 +1,5 @@
 /**
- * 区块级操作（第 5 周）：当前区块（工具栏锚点）、顶层多选范围、移动 / 重复 / 删除 / 变换 / 包进 / 在前后插入 / 插入新区块。
+ * 区块级操作（第 5 周）：当前区块（工具栏锚点）、同级多选范围、移动 / 重复 / 删除 / 变换 / 包进 / 在前后插入 / 插入新区块。
  * 全是纯 ProseMirror 命令（state, dispatch），界面在 ui/ 与 toolbar/ 里；界面层只负责把这些命令挂到按钮和快捷键上。
  */
 import { Fragment, type Node, type NodeType } from "prosemirror-model";
@@ -28,6 +28,7 @@ import {
 import { tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
+import { SiblingSelection } from "./block-selection";
 
 /** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
 export interface DocState {
@@ -49,12 +50,13 @@ export interface BlockTarget {
   readonly index: number;
 }
 
-/** 顶层多选：选区跨过多个顶层区块时的范围。 */
+/** 完整的同级区块范围。普通文字选区仍沿用顶层多选规则。 */
 export interface BlockRange {
   readonly from: number;
   readonly to: number;
   readonly count: number;
-  /** 第一个区块在文档里的序号。 */
+  readonly parent: Node;
+  /** 第一个区块在父节点里的序号。 */
   readonly index: number;
 }
 
@@ -136,14 +138,22 @@ function childPos(parent: Node, index: number): number {
   return pos;
 }
 
-/** 顶层多选范围：文字选区跨过两个以上顶层区块、或全选。只在一个区块里的选区给 null。 */
+/** 显式整块选区返回同级范围；跨顶层的文字选区和全选仍沿用原有规则。 */
 export function blockRange(state: DocState): BlockRange | null {
   const sel = state.selection;
   const doc = state.doc;
   if (sel instanceof AllSelection)
     return doc.childCount > 1
-      ? { from: 0, to: doc.content.size, count: doc.childCount, index: 0 }
+      ? { from: 0, to: doc.content.size, count: doc.childCount, index: 0, parent: doc }
       : null;
+  if (sel instanceof SiblingSelection)
+    return {
+      from: sel.from,
+      to: sel.to,
+      index: sel.$from.index(),
+      count: sel.$to.index() - sel.$from.index(),
+      parent: sel.$from.parent,
+    };
   if (sel.empty || sel instanceof NodeSelection) return null;
   const $from = sel.$from;
   const $to = sel.$to;
@@ -156,7 +166,20 @@ export function blockRange(state: DocState): BlockRange | null {
   if (last <= first) return null;
   const from = childPos(doc, first);
   const to = childPos(doc, last) + doc.child(last).nodeSize;
-  return { from, to, count: last - first + 1, index: first };
+  return { from, to, count: last - first + 1, index: first, parent: doc };
+}
+
+/** 只访问范围里的同级节点，位置为文档坐标。 */
+export function forEachSelectedBlock(
+  range: BlockRange,
+  visit: (node: Node, pos: number) => void,
+): void {
+  let pos = range.from;
+  for (let i = range.index; i < range.index + range.count; i++) {
+    const node = range.parent.child(i);
+    visit(node, pos);
+    pos += node.nodeSize;
+  }
 }
 
 /** 命令作用的那一段：多选范围，或当前区块。 */
@@ -171,7 +194,7 @@ export interface BlockSpan {
 /** 多选优先，其次当前区块。 */
 export function blockSpan(state: DocState): BlockSpan | null {
   const range = blockRange(state);
-  if (range) return { ...range, parent: state.doc };
+  if (range) return range;
   const target = blockTarget(state);
   return target
     ? { from: target.pos, to: target.end, parent: target.parent, index: target.index, count: 1 }
@@ -179,6 +202,8 @@ export function blockSpan(state: DocState): BlockSpan | null {
 }
 
 function shiftSelection(sel: Selection, doc: Node, delta: number): Selection {
+  if (sel instanceof SiblingSelection)
+    return SiblingSelection.fromJSON(doc, { anchor: sel.anchor + delta, head: sel.head + delta });
   if (sel instanceof NodeSelection) return NodeSelection.create(doc, sel.from + delta);
   if (sel instanceof AllSelection) return new AllSelection(doc);
   return TextSelection.create(doc, sel.anchor + delta, sel.head + delta);
@@ -191,12 +216,17 @@ export function moveBlocks(dir: -1 | 1): Command {
     if (!span || !canChangeBlocks(state.doc, span.from, span.to, "move")) return false;
     const lastIndex = span.index + span.count - 1;
     if (dir < 0 ? span.index === 0 : lastIndex >= span.parent.childCount - 1) return false;
+    const sibling = span.parent.child(dir < 0 ? span.index - 1 : lastIndex + 1);
+    const content = state.doc.slice(span.from, span.to).content;
+    const adjacent = Fragment.from(sibling);
+    const swapped = dir < 0 ? content.append(adjacent) : adjacent.append(content);
+    const startIndex = dir < 0 ? span.index - 1 : span.index;
+    if (!span.parent.canReplace(startIndex, startIndex + span.count + 1, swapped)) return false;
     if (dispatch) {
-      const sibling = span.parent.child(dir < 0 ? span.index - 1 : lastIndex + 1);
-      const content = state.doc.slice(span.from, span.to).content;
-      const insertAt = dir < 0 ? span.from - sibling.nodeSize : span.from + sibling.nodeSize;
+      // 分开记录移除和插入，使锁与稳定 ID 插件能区分被搬动的区块和原地保留的兄弟。
+      const insertAt = span.from + dir * sibling.nodeSize;
       const tr = state.tr.delete(span.from, span.to).insert(insertAt, content);
-      tr.setSelection(shiftSelection(state.selection, tr.doc, insertAt - span.from));
+      tr.setSelection(shiftSelection(state.selection, tr.doc, dir * sibling.nodeSize));
       dispatch(tr.scrollIntoView());
     }
     return true;
@@ -209,8 +239,10 @@ export const duplicateBlocks: Command = (state, dispatch) => {
   if (!span) return false;
   const $from = state.doc.resolve(span.from);
   if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
+  const content = state.doc.slice(span.from, span.to).content;
+  const after = span.index + span.count;
+  if (!span.parent.canReplace(after, after, content)) return false;
   if (dispatch) {
-    const content = state.doc.slice(span.from, span.to).content;
     const tr = state.tr.insert(span.to, content);
     tr.setSelection(shiftSelection(state.selection, tr.doc, span.to - span.from));
     dispatch(tr.scrollIntoView());
@@ -692,21 +724,34 @@ export function selectBlockAt(pos: number): Command {
   };
 }
 
-/** 把多选向上 / 向下再扩一个顶层区块（Shift ↑ / ↓ 在整块选中时）。 */
+/** 从整块选区的活动端移到相邻兄弟，再按反方向可收缩到锚点。 */
 export function extendBlockSelection(dir: -1 | 1): Command {
   return (state, dispatch) => {
     const sel = state.selection;
     const doc = state.doc;
+    if (sel instanceof NodeSelection || sel instanceof SiblingSelection) {
+      if (sel.$from.parent.inlineContent) return false;
+      const forward = sel.anchor <= sel.head;
+      const first = sel.from;
+      const last = sel.to - sel.$to.nodeBefore!.nodeSize;
+      const anchor = forward ? first : last;
+      const head = forward ? last : first;
+      const $head = doc.resolve(head);
+      const next =
+        dir > 0 ? head + $head.nodeAfter!.nodeSize : head - ($head.nodeBefore?.nodeSize ?? 0);
+      if (next === head || next >= $head.end() || doc.resolve(next).parent !== $head.parent)
+        return false;
+      dispatch?.(
+        state.tr.setSelection(SiblingSelection.betweenBlocks(doc, anchor, next)).scrollIntoView(),
+      );
+      return true;
+    }
     let first: number;
     let last: number;
-    if (sel instanceof NodeSelection && sel.$from.depth === 0) {
-      first = last = sel.$from.index(0);
-    } else {
-      const range = blockRange(state);
-      if (!range) return false;
-      first = range.index;
-      last = range.index + range.count - 1;
-    }
+    const range = blockRange(state);
+    if (!range) return false;
+    first = range.index;
+    last = range.index + range.count - 1;
     if (dir < 0 ? first === 0 : last >= doc.childCount - 1) return false;
     if (dispatch) {
       if (dir < 0) first--;

@@ -1,12 +1,12 @@
 /**
  * 列表视图（照 WordPress 的 block-editor-list-view）：整篇文档的区块树，一行一个区块。
- * 点一行选中画布里的区块（按住 Shift 连选顶层的一段），拖一行把区块搬到别处（能放进容器、也能往外提），
+ * 点一行选中画布里的区块（按住 Shift 连选同父区块），拖一行把区块搬到别处（能放进容器、也能往外提），
  * 键盘 ↑↓ 走、Home / End 到头尾、←→ 收起展开 / 进出容器、回车把焦点交给画布、空格拿起放下、Esc 关。
  * 画布里换了选区，这边自动展开祖先、滚到那一行；容器缺省收起。很长的文档只渲染看得见的那些行。
  */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
-import { TextSelection } from "prosemirror-state";
+import { SiblingSelection } from "../canvas/block-selection";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockSpan,
@@ -135,10 +135,12 @@ export function ListView(props: ListViewProps) {
   }, [selectedPos, state.doc]);
 
   // 当前行跟着画布的选区走
-  const firstSelected = selection?.rows[0] ?? -1;
+  const activeRow =
+    (state.selection.anchor > state.selection.head ? selection?.rows[0] : selection?.rows.at(-1)) ??
+    -1;
   useEffect(() => {
-    if (firstSelected >= 0) setCursor(firstSelected);
-  }, [firstSelected]);
+    if (activeRow >= 0) setCursor(activeRow);
+  }, [activeRow]);
 
   // 当前行滚进视野（jsdom 里没有 scrollIntoView）
   useEffect(() => {
@@ -158,10 +160,17 @@ export function ListView(props: ListViewProps) {
   }, [cursor]);
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);
+  const inRange = (row: TreeRow) =>
+    selection !== null &&
+    selection.rows.length > 1 &&
+    selection.rows.some((index) => rows[index] === row);
+  const selectForAction = (row: TreeRow): void => {
+    if (!inRange(row)) run(selectBlockAt(row.pos));
+  };
 
   /** 先把那一行选成当前区块，再执行区块命令。 */
   const act = (row: TreeRow, command: Command, said: string, focusCanvas = false): void => {
-    run(selectBlockAt(row.pos));
+    selectForAction(row);
     if (run(command)) props.announce?.(said);
     if (focusCanvas) view.focus();
   };
@@ -169,6 +178,7 @@ export function ListView(props: ListViewProps) {
   /** 选中那一行之后的状态（菜单项灰不灰按它算）。 */
   const stateAt = (row: TreeRow): EditorState => {
     let next = view.state;
+    if (inRange(row)) return next;
     selectBlockAt(row.pos)(view.state, (tr) => {
       next = view.state.apply(tr);
     });
@@ -177,25 +187,36 @@ export function ListView(props: ListViewProps) {
 
   const can = (row: TreeRow, command: Command): boolean => command(stateAt(row), undefined);
 
-  /** 选中一行对应的区块；按住 Shift 从当前选区连选到这一行（只在顶层）。 */
-  const select = (index: number, event: MouseEvent): void => {
+  /** 把两端提升至较浅一行的层级；只有同父的行可以组成范围。 */
+  const select = (index: number, event: MouseEvent | KeyboardEvent, fallback = index): void => {
     const row = rows[index];
     if (!row) return;
     setCursor(index);
-    if (event.shiftKey && selection && row.depth === 0) {
-      const anchor = rows[selection.rows[0] ?? index];
-      if (anchor && anchor.depth === 0) {
-        const from = Math.min(anchor.pos, row.pos);
-        const to = Math.max(anchor.pos + anchor.node.nodeSize, row.pos + row.node.nodeSize);
-        const doc = view.state.doc;
-        view.dispatch(
-          view.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),
-        );
-        props.announce?.(
-          sprintf(__("ListView.SelectedBlocks"), Math.abs(row.childIndex - anchor.childIndex) + 1),
-        );
-        return;
-      }
+    if (event.shiftKey && (selection || event.type === "keydown")) {
+      event.preventDefault();
+      const reversed = state.selection.anchor > state.selection.head;
+      const anchor = reversed ? selection?.rows.at(-1) : selection?.rows[0];
+      const focused = rows[fallback]!;
+      const fromFocus =
+        event.type === "keydown" &&
+        !selection?.rows.some((at) => {
+          const picked = rows[at]!;
+          return focused.pos >= picked.pos && focused.pos < picked.pos + picked.node.nodeSize;
+        });
+      let start = rows[fromFocus ? fallback : (anchor ?? fallback)]!;
+      let end = row;
+      while (start.depth > end.depth) start = rows[start.parent]!;
+      while (end.depth > start.depth) end = rows[end.parent]!;
+      if (start.parent !== end.parent) return;
+      view.dispatch(
+        view.state.tr.setSelection(SiblingSelection.betweenBlocks(state.doc, start.pos, end.pos)),
+      );
+      props.announce?.(
+        start === end
+          ? sprintf(__("ListView.Selected"), start.title)
+          : sprintf(__("ListView.SelectedBlocks"), Math.abs(start.childIndex - end.childIndex) + 1),
+      );
+      return;
     }
     if (run(selectBlockAt(row.pos))) props.announce?.(sprintf(__("ListView.Selected"), row.title));
   };
@@ -226,7 +247,7 @@ export function ListView(props: ListViewProps) {
   const nudge = (dir: -1 | 1): void => {
     const row = rows[cursor];
     if (!row || !canDrag(cursor)) return;
-    run(selectBlockAt(row.pos));
+    selectForAction(row);
     if (run(moveBlocks(dir)))
       props.announce?.(dir < 0 ? __("Create.MovedUp") : __("Create.MovedDown"));
   };
@@ -240,7 +261,7 @@ export function ListView(props: ListViewProps) {
       return;
     }
     if (!canDrag(cursor)) return;
-    run(selectBlockAt(row.pos));
+    selectForAction(row);
     setGrabbed(true);
     props.announce?.(sprintf(__("ListView.PickUp"), row.title));
   };
@@ -304,17 +325,21 @@ export function ListView(props: ListViewProps) {
     switch (event.key) {
       case "ArrowDown":
         if (grabbed) nudge(1);
+        else if (event.shiftKey) select(Math.min(cursor + 1, rows.length - 1), event, cursor);
         else go(cursor + 1);
         break;
       case "ArrowUp":
         if (grabbed) nudge(-1);
+        else if (event.shiftKey) select(Math.max(cursor - 1, 0), event, cursor);
         else go(cursor - 1);
         break;
       case "Home":
-        go(0);
+        if (event.shiftKey) select(0, event, cursor);
+        else go(0);
         break;
       case "End":
-        go(rows.length - 1);
+        if (event.shiftKey) select(rows.length - 1, event, cursor);
+        else go(rows.length - 1);
         break;
       case "ArrowRight":
         if (!row) break;
@@ -370,7 +395,7 @@ export function ListView(props: ListViewProps) {
             id: "copy",
             label: __("PublishPanel.Copy"),
             onSelect: () => {
-              run(selectBlockAt(row.pos));
+              selectForAction(row);
               const span = blockSpan(view.state);
               if (span) void copyBlocks(view, span);
             },
@@ -470,7 +495,7 @@ export function ListView(props: ListViewProps) {
                   id: "create-pattern",
                   label: __("ListView.CreatePattern"),
                   onSelect: () => {
-                    run(selectBlockAt(row.pos));
+                    selectForAction(row);
                     const span = blockSpan(view.state);
                     if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
                   },
@@ -485,6 +510,7 @@ export function ListView(props: ListViewProps) {
               items: [
                 {
                   id: "remove",
+                  disabled: !can(row, removeBlocks),
                   label: __("Common.Delete"),
                   destructive: true,
                   onSelect: () =>

@@ -1,7 +1,7 @@
 /**
  * 列表视图的区块树（纯函数，不碰 DOM）：文档 → 一行一个区块的扁平表。
  * 照 WordPress 的 ListView：容器缺省收起，展开了的才列孩子；列表项 / 引用在 ProseMirror 里第一段是自己的文字，
- * 那一段不单独列一行。另有选中行的计算（单选 / 顶层多选 / 分支）与选中区块的祖先（自动展开用）。
+ * 那一段不单独列一行。另有选中行的计算（单选 / 同级多选 / 分支）与选中区块的祖先（自动展开用）。
  */
 import type { Node } from "prosemirror-model";
 import { blockRange, blockTarget, definitionOf, type DocState } from "../canvas/blocks";
@@ -141,14 +141,15 @@ export interface RowSelection {
   readonly pos: number;
 }
 
-/** 当前选区对应的行：顶层多选是那一段顶层行，否则是当前区块那一行。 */
+/** 当前选区对应的行：多选是范围内的同级行，否则是当前区块那一行。 */
 export function selectedRows(rows: readonly TreeRow[], state: DocState): RowSelection | null {
   const range = blockRange(state);
   if (range) {
-    const last = range.index + range.count - 1;
+    const parentPos = state.doc.resolve(range.from);
+    const parent = parentPos.depth > 0 ? parentPos.before() : null;
     const picked: number[] = [];
     rows.forEach((row, index) => {
-      if (row.depth === 0 && row.childIndex >= range.index && row.childIndex <= last)
+      if (row.parentPos === parent && row.pos >= range.from && row.pos < range.to)
         picked.push(index);
     });
     return { rows: picked, from: range.from, to: range.to, pos: range.from };
