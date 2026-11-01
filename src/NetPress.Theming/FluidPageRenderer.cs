@@ -666,14 +666,5 @@ public sealed class FluidPageRenderer : IPageRenderer
         return string.Join(' ', classes);
     }
 
-    private string PageUrl(RouteValues route, int page) => route.Kind switch
-    {
-        RouteKind.Archive when route.PostsPage && route.Slug is { } postsSlug => page <= 1 ? "/" + postsSlug : string.Create(CultureInfo.InvariantCulture, $"/{postsSlug}/page/{page}"),   // 「阅读」设置的文章页
-        RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
-        RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => _router.TermArchiveFor(taxonomy, term, page) ?? "/",
-        RouteKind.AuthorArchive when route.Author is { } author => _router.AuthorArchiveFor(author, page),
-        RouteKind.DateArchive when route.Year is { } year => _router.DateArchiveFor(new DateArchive(year, route.Month, route.Day), page),
-        RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
-        _ => _router.FrontPage(page),
-    };
+    private string PageUrl(RouteValues route, int page) => _router.PageFor(route, page);
 }

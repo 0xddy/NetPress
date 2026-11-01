@@ -27,6 +27,7 @@ import { attributeSaid } from "./announce";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
 import { QueryPanel } from "./query/QueryPanel";
+import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -152,8 +153,11 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const autoInspector = module?.autoInspector !== false;
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>) => {
-    // 术语的增删是一次完整操作，不与前后输入合并成同一个撤销步骤。
-    const separate = definition.name === "core/query" && "termFilters" in patch;
+    // 术语增删与分页设置各自独立，不与前后输入合并成同一个撤销步骤。
+    const separate =
+      (definition.name === "core/query" && "termFilters" in patch) ||
+      definition.name === "core/query-pagination" ||
+      definition.name === "core/query-pagination-numbers";
     if (
       !setBlockAttrs(patch)(view.state, (transaction) => {
         view.dispatch(separate ? closeHistory(transaction) : transaction);
@@ -183,6 +187,10 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const menu = typeMenuItems(codec, target, run, can);
   const attributes = editableAttributes(definition);
   const queryPanel = sidebar && definition.name === "core/query";
+  const paginationPanel =
+    sidebar &&
+    (definition.name === "core/query-pagination" ||
+      definition.name === "core/query-pagination-numbers");
 
   return (
     <div class="npe-insp__body">
@@ -226,7 +234,17 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           onChange={setAttrs}
         />
       )}
-      {!queryPanel && autoInspector && attributes.length > 0 && (
+      {paginationPanel && (
+        <QueryPaginationPanel
+          key={prefix}
+          store={store}
+          node={node}
+          definition={definition}
+          prefix={prefix}
+          onChange={setAttrs}
+        />
+      )}
+      {!queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
         <Box
           title={sidebar && definition.name === "core/paragraph" ? __("排版") : definition.title}
           sidebar={sidebar}
@@ -258,7 +276,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           )}
         </div>
       )}
-      {!queryPanel && (
+      {!queryPanel && !paginationPanel && (
         <SupportsPanels
           sidebar={sidebar}
           definition={definition}

@@ -15,6 +15,11 @@ import type { NodeViewMap, ViewContext } from "./types";
 import { videoView } from "./video";
 import { PostTemplateView } from "./query";
 import { QueryBlockView } from "./query-block";
+import {
+  QueryContainerView,
+  QueryPaginationLinkView,
+  QueryPaginationNumbersView,
+} from "./query-pagination";
 
 export { EMBED_EDIT_EVENT, type NodeViewMap, type PluginSupport, type ViewContext } from "./types";
 
@@ -38,7 +43,17 @@ export function createNodeViews(
   for (const definition of definitions) {
     const name = nodeName(definition.name);
     if (name in views) continue;
-    if (definition.name === PATTERN_REF) views[name] = patternRefView(context, codec, definition);
+    if (definition.name === "core/query-pagination" || definition.name === "core/query-no-results")
+      views[name] = (node) => new QueryContainerView(node, definition);
+    else if (
+      definition.name === "core/query-pagination-previous" ||
+      definition.name === "core/query-pagination-next"
+    )
+      views[name] = (node) => new QueryPaginationLinkView(node, definition);
+    else if (definition.name === "core/query-pagination-numbers")
+      views[name] = (node) => new QueryPaginationNumbersView(node, definition);
+    else if (definition.name === PATTERN_REF)
+      views[name] = patternRefView(context, codec, definition);
     else if (usesPluginView(definition)) views[name] = pluginView(context, codec, definition);
   }
   return views;

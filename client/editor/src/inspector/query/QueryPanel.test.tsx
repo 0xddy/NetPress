@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
-import { redo, undo } from "prosemirror-history";
+import { closeHistory, redo, undo } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
 import { setTranslations } from "@netpress/editor-sdk";
 import { setBlockAttrs } from "../../canvas/blocks";
@@ -24,7 +24,8 @@ const query: BlockDefinition = {
     order: { type: "enum", values: ["desc", "asc"], default: "desc" },
     sticky: { type: "enum", values: ["", "ignore", "exclude", "only"], default: "" },
     perPage: { type: "integer", min: 1, max: 100, default: 10 },
-    offset: { type: "integer", min: 0, max: 100, default: 0 },
+    offset: { type: "integer", min: 0, default: 0 },
+    pages: { type: "integer", min: 0, default: 0 },
     search: { type: "string" },
     author: { type: "integer", min: 1 },
     excludeCurrent: { type: "boolean", default: false },
@@ -132,7 +133,12 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
         {
           id: "query",
           type: "core/query",
-          attrs: { inherit: true, orderBy: "menu_order", order: "asc" },
+          attrs: {
+            inherit: true,
+            orderBy: "menu_order",
+            order: "asc",
+            customQuery: { enabled: true },
+          },
         },
       ],
     },
@@ -202,6 +208,27 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
 
   const perPage = ui.querySelector<HTMLInputElement>("#npe-query-perPage")!;
   expect(perPage.value).toBe("10");
+  expect(perPage.min).toBe("1");
+  expect(perPage.max).toBe("100");
+  expect(ui.querySelector("#npe-query-offset")).toBeNull();
+  expect(ui.querySelector("#npe-query-pages")).toBeNull();
+  click(byLabel(ui, "显示 选项"));
+  expect(document.querySelector('[role="group"][aria-label="显示"]')).not.toBeNull();
+  for (const [label, checked] of [
+    ["隐藏并重置 每页项目", "true"],
+    ["显示 偏移", "false"],
+    ["显示 要显示的最大页面数", "false"],
+  ]) {
+    const item = byLabel(document.body, label!);
+    expect(item.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(item.getAttribute("aria-checked")).toBe(checked);
+  }
+  expect(button(document.body, "重置全部").disabled).toBe(true);
+  act(() => {
+    byLabel(document.body, "隐藏并重置 每页项目").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
   edit(perPage, "25");
   expect(attrs().perPage).toBe(25);
   edit(ui.querySelector<HTMLInputElement>('input[type="range"]')!, "33");
@@ -212,6 +239,112 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   }
   edit(perPage, "100");
   expect(attrs().perPage).toBe(100);
+
+  const displayMenu = (name: string) => {
+    const toggle = byLabel(ui, "显示 选项");
+    if (toggle.getAttribute("aria-expanded") !== "true") click(toggle);
+    const item = button(document.body, name);
+    click(item);
+    if (name !== "重置全部") {
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      act(() => {
+        item.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+    }
+  };
+  const beforeShow = editor.view.state.doc;
+  displayMenu("偏移");
+  displayMenu("要显示的最大页面数");
+  expect(editor.view.state.doc).toBe(beforeShow);
+  expect(ui.querySelectorAll('input[type="range"]')).toHaveLength(1);
+  expect(ui.textContent).toContain(
+    "限制要显示的页面数目，即使有更多查询结果。要显示所有页面，请使用 0（零）。",
+  );
+  for (const [name, label, value] of [
+    ["offset", "偏移", "130"],
+    ["pages", "要显示的最大页面数", "2"],
+  ]) {
+    const input = byLabel<HTMLInputElement>(ui, label!);
+    expect(input.type).toBe("number");
+    expect(input.min).toBe("0");
+    expect(input.hasAttribute("max")).toBe(false);
+    expect(input.closest(".npe-query__range")).toBeNull();
+    edit(input, "2147483647");
+    expect(attrs()[name!]).toBe(2147483647);
+    for (const invalid of ["", "-1", "1.5", "2147483648"]) {
+      const beforeEdit = editor.view.state.doc;
+      edit(input, invalid);
+      expect(editor.view.state.doc).toBe(beforeEdit);
+    }
+    edit(input, "");
+    expect(input.value).toBe("");
+    act(() => {
+      input.focus();
+      input.blur();
+    });
+    expect(input.value).toBe("2147483647");
+    edit(input, "0");
+    expect(attrs()[name!]).toBe(0);
+    expect(input.isConnected).toBe(true);
+    edit(input, value!);
+  }
+  expect(editor.getTree().blocks[0]!.attrs).toMatchObject({
+    perPage: 100,
+    offset: 130,
+    pages: 2,
+    customQuery: { enabled: true },
+  });
+  click(button(ui, "默认"));
+  expect(attrs()).toMatchObject({ inherit: true, perPage: 100, offset: 130, pages: 2 });
+  expect(ui.querySelector("#npe-query-offset")).toBeNull();
+  click(button(ui, "自定义"));
+  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("130");
+  expect(byLabel<HTMLInputElement>(ui, "要显示的最大页面数").value).toBe("2");
+
+  // 重挂侧栏时直接从持久化值显示字段，渲染本身不创建文档事务。
+  const savedDisplay = editor.view.state.doc;
+  act(() => render(null, ui));
+  mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(editor.view.state.doc).toBe(savedDisplay);
+  click(byLabel(ui, "显示 选项"));
+  for (const label of ["每页项目", "偏移", "要显示的最大页面数"])
+    expect(byLabel(document.body, `隐藏并重置 ${label}`).getAttribute("aria-checked")).toBe("true");
+  act(() => {
+    editor.view.dispatch(closeHistory(editor.view.state.tr));
+  });
+  click(byLabel(document.body, "隐藏并重置 偏移"));
+  expect(attrs().offset).toBe(0);
+  expect(ui.querySelector("#npe-query-offset")).toBeNull();
+  act(() => {
+    undo(editor.view.state, editor.view.dispatch);
+  });
+  expect(attrs().offset).toBe(130);
+  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("130");
+  act(() => {
+    redo(editor.view.state, editor.view.dispatch);
+  });
+  expect(ui.querySelector("#npe-query-offset")).toBeNull();
+  displayMenu("要显示的最大页面数");
+  displayMenu("每页项目");
+  expect(attrs()).toMatchObject({ perPage: 10, offset: 0, pages: 0 });
+  expect(ui.querySelector("#npe-query-perPage")).toBeNull();
+  expect(ui.querySelector("#npe-query-pages")).toBeNull();
+  displayMenu("重置全部");
+  expect(ui.querySelector<HTMLInputElement>("#npe-query-perPage")!.value).toBe("10");
+  expect(ui.querySelector("#npe-query-offset")).toBeNull();
+  expect(ui.querySelector("#npe-query-pages")).toBeNull();
+  patch({ perPage: 25, offset: 130, pages: 2 });
+  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("130");
+  expect(byLabel<HTMLInputElement>(ui, "要显示的最大页面数").value).toBe("2");
+  displayMenu("重置全部");
+  expect(attrs()).toMatchObject({ perPage: 10, offset: 0, pages: 0 });
+  expect(ui.querySelector("#npe-query-offset")).toBeNull();
+  expect(ui.querySelector("#npe-query-pages")).toBeNull();
+  expect(editor.getTree().blocks[0]!.attrs!.customQuery).toEqual({ enabled: true });
+  edit(ui.querySelector<HTMLInputElement>("#npe-query-perPage")!, "100");
 
   const filterMenu = (name: string) => {
     click(byLabel(ui, "筛选条件 选项"));
@@ -279,7 +412,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   act(() => {
     excludedGenre.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
-  edit(byLabel<HTMLInputElement>(ui, "跳过几篇"), "5");
+  edit(byLabel<HTMLInputElement>(ui, "偏移"), "5");
   expect(attrs()).toMatchObject({
     taxonomy: "",
     terms: "",

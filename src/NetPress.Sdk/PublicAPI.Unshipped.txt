@@ -2399,3 +2399,9 @@ NetPress.Users.ICapabilityRegistry.GetDescription(string! name, NetPress.Localiz
 NetPress.Contents.ContentOrder.TitleDescending = 5 -> NetPress.Contents.ContentOrder
 NetPress.Contents.TermFilter.Exclude.get -> bool
 NetPress.Contents.TermFilter.Exclude.init -> void
+NetPress.Contents.ContentQuery.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.ExcludeIds.init -> void
+NetPress.Contents.ContentQuery.Offset.get -> int
+NetPress.Contents.ContentQuery.Offset.init -> void
+NetPress.Routing.PermalinkRouterExtensions
+static NetPress.Routing.PermalinkRouterExtensions.PageFor(this NetPress.Routing.IPermalinkRouter! router, NetPress.Routing.RouteValues! route, int page) -> string!

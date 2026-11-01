@@ -68,6 +68,52 @@ describe("区块树 ↔ 文档", () => {
     expect(JSON.stringify(docToTree(codec, treeToDoc(codec, back)))).toBe(JSON.stringify(sample));
   });
 
+  it("已知区块保留暂未注册的扩展属性，重新识别后仍遵循缺省值与编辑值", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        {
+          id: "extended",
+          type: "core/paragraph",
+          attrs: {
+            text: "原文",
+            align: "center",
+            extension: { enabled: false, ids: [3, 7], absent: null },
+            placeholder: "空态提示",
+          },
+        },
+      ],
+    };
+    const doc = treeToDoc(codec, tree);
+    const paragraph = doc.child(0);
+    const changed = doc.type.create(
+      doc.attrs,
+      paragraph.type.create({ ...paragraph.attrs, align: "right" }, schema.text("改写")),
+    );
+    const saved = docToTree(codec, changed);
+    expect(saved.blocks[0]!.attrs).toEqual({
+      ...tree.blocks[0]!.attrs,
+      text: "改写",
+      align: "right",
+    });
+    expect(docToTree(codec, treeToDoc(codec, saved))).toEqual(saved);
+    const definitions = CORE_BLOCKS.map((definition) =>
+      definition.name === "core/paragraph"
+        ? {
+            ...definition,
+            attributes: {
+              ...definition.attributes,
+              placeholder: { type: "string" as const, default: "空态提示" },
+            },
+          }
+        : definition,
+    );
+    const upgraded = createCodec(buildSchema(definitions), indexDefinitions(definitions));
+    const reloaded = docToTree(upgraded, treeToDoc(upgraded, saved));
+    expect(reloaded.blocks[0]!.attrs?.placeholder).toBeUndefined();
+    expect(reloaded.blocks[0]!.attrs?.extension).toEqual(tree.blocks[0]!.attrs?.extension);
+  });
+
   it("接口形状的定义（parent 是空数组、attribute 是 null）也能生成 schema 并填出段落", () => {
     const apiShaped = CORE_BLOCKS.map((d) => ({
       ...d,

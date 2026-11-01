@@ -184,6 +184,79 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(panel.GetByText(terms.ChildName, new() { Exact = true }));
         await ExpectVisibleAsync(panel.GetByText(terms.TagName, new() { Exact = true }));
         Assert.Equal(savedBody, await FetchBodyAsync(page, id));
+
+        // 分页参数改变前台结果，编辑器仍编辑同一份模板；无结果内容始终可以在画布编辑。
+        await panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true }).FillAsync("1");
+        await ExpectResultsAsync(page, beta);
+        var emptyMessage = "没有符合条件的文章 " + prefix[^8..];
+        await page.Locator(".npe-doc [data-block='core/query-no-results'] > p").FillAsync(emptyMessage);
+        var paginationPanel = await SelectBlockAsync(page, "分页");
+        await paginationPanel.GetByRole(AriaRole.Radio, new() { Name = "箭", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination")).ToContainTextAsync("→");
+        await paginationPanel.GetByRole(AriaRole.Checkbox, new() { Name = "显示标签文本", Exact = true }).UncheckAsync();
+        await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination")).ToContainTextAsync("←");
+        await paginationPanel.GetByRole(AriaRole.Checkbox, new() { Name = "显示标签文本", Exact = true }).CheckAsync();
+        await page.Locator(".npe-doc .np-query-pagination-next").GetByRole(AriaRole.Textbox, new() { Name = "下一页链接", Exact = true }).FillAsync("继续阅读");
+        Assert.Equal("18px", await page.Locator(".npe-doc .np-query-pagination").EvaluateAsync<string>("e => getComputedStyle(e).fontSize"));
+        Assert.Equal("19.2px", await page.Locator(".npe-doc .np-query-pagination").EvaluateAsync<string>("e => getComputedStyle(e).marginTop"));
+        await ScreenshotAsync(page, "editor-query-pagination-settings.png");
+        var numbersPanel = await SelectBlockAsync(page, "页码");
+        await numbersPanel.GetByRole(AriaRole.Slider, new() { Name = "链接数", Exact = true }).PressAsync("Home");
+        await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination-numbers .current")).ToHaveTextAsync("1");
+        await ScreenshotAsync(page, "editor-query-page-numbers.png");
+        Assert.DoesNotContain((await page.RunAxe()).Violations, v => v.Impact is "critical" or "serious");
+        await UpdateAsync(page);
+
+        var permalink = await PermalinkAsync(page, id);
+        await guest.Page.GotoAsync(permalink + (permalink.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "keep=query-test");
+        await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([beta]);
+        var navigation = guest.Page.GetByRole(AriaRole.Navigation, new() { Name = "分页", Exact = true });
+        await ExpectVisibleAsync(navigation);
+        await Assertions.Expect(navigation.Locator(".np-query-pagination-previous")).ToHaveCountAsync(0);
+        await Assertions.Expect(guest.Page.Locator(".np-query-no-results")).ToHaveCountAsync(0);
+        await navigation.GetByRole(AriaRole.Link, new() { Name = "继续阅读", Exact = true }).ClickAsync();
+        Assert.Contains("keep=query-test", guest.Page.Url, StringComparison.Ordinal);
+        await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([gamma]);
+        await Assertions.Expect(navigation.Locator("[aria-current=page]")).ToHaveTextAsync("2");
+        await Assertions.Expect(navigation.Locator(".np-query-pagination-next")).ToHaveCountAsync(0);
+        await navigation.GetByRole(AriaRole.Link, new() { Name = "上一页", Exact = true }).ClickAsync();
+        await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([beta]);
+        Assert.DoesNotContain("-page=", guest.Page.Url, StringComparison.Ordinal);
+        Assert.Contains("keep=query-test", guest.Page.Url, StringComparison.Ordinal);
+
+        panel = await SelectQueryAsync(page);
+        await ShowDisplayFieldAsync(page, panel, "要显示的最大页面数");
+        var maximumPages = panel.GetByRole(AriaRole.Spinbutton, new() { Name = "要显示的最大页面数", Exact = true });
+        await maximumPages.FillAsync("1");
+        await UpdateAsync(page);
+        await guest.Page.ReloadAsync();
+        await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([beta]);
+        await Assertions.Expect(navigation).ToHaveCountAsync(0);
+        await maximumPages.FillAsync("0");
+        await ShowDisplayFieldAsync(page, panel, "偏移");
+        var offset = panel.GetByRole(AriaRole.Spinbutton, new() { Name = "偏移", Exact = true });
+        await offset.FillAsync("1");
+        await ExpectResultsAsync(page, gamma);
+        await UpdateAsync(page);
+        await guest.Page.ReloadAsync();
+        await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([gamma]);
+        await Assertions.Expect(navigation).ToHaveCountAsync(0);
+        await offset.FillAsync("0");
+        await panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true }).FillAsync(prefix + "-no-match");
+        await Assertions.Expect(notice).ToHaveTextAsync("未找到结果。");
+        await UpdateAsync(page);
+        await guest.Page.ReloadAsync();
+        await Assertions.Expect(front).ToHaveCountAsync(0);
+        await Assertions.Expect(guest.Page.Locator(".np-query-no-results")).ToHaveTextAsync(emptyMessage);
+        await Assertions.Expect(navigation).ToHaveCountAsync(0);
+        await panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true }).FillAsync(prefix);
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        await ExpectVisibleAsync(page.Locator(".npe-doc .np-query-pagination"));
+        await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination-next")).ToContainTextAsync("继续阅读");
+        await Assertions.Expect(page.Locator(".npe-doc [data-block='core/query-no-results']")).ToContainTextAsync(emptyMessage);
+        await SelectQueryAsync(page);
+        await ScreenshotAsync(page, "editor-query-pagination.png");
     }
 
     /// <summary>以固定发布日期建三篇公开文章与一篇置顶草稿，并核验 REST 写入结果。</summary>
@@ -326,7 +399,9 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
             Assert.Equal([expected.Id], filter.GetProperty("ids").EnumerateArray().Select(static item => item.GetInt64()));
         }
 
-        var template = Assert.Single(query.GetProperty("children").EnumerateArray());
+        var queryChildren = query.GetProperty("children").EnumerateArray().ToArray();
+        Assert.Equal(["core/post-template", "core/query-pagination", "core/query-no-results"], queryChildren.Select(child => child.GetProperty("type").GetString()));
+        var template = queryChildren[0];
         Assert.Equal("core/post-template", template.GetProperty("type").GetString());
         var children = template.GetProperty("children").EnumerateArray().ToArray();
         Assert.Equal(["core/post-title", "core/post-date"], children.Select(child => child.GetProperty("type").GetString()).ToArray());
@@ -352,6 +427,36 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
                 yield return child;
             }
         }
+    }
+
+    /// <summary>从文档概览选择唯一名称的查询子区块。</summary>
+    private static async Task<ILocator> SelectBlockAsync(IPage page, string name)
+    {
+        await page.Locator(".npe-header__overview-toggle").ClickAsync();
+        var overview = page.Locator(".npe-list-view-panel");
+        foreach (var ancestor in name == "页码" ? new[] { "循环查询", "分页" } : ["循环查询"])
+        {
+            var row = overview.GetByRole(AriaRole.Row).Filter(new() { Has = page.GetByText(ancestor, new() { Exact = true }) });
+            // 列表视图先自动展开当前区块的祖先；编辑链接文本时选择仍可能停留在分页容器。
+            if (ancestor == "分页" && await row.GetAttributeAsync("aria-expanded") == "false")
+            {
+                await row.Locator(".npe-lv__expander").ClickAsync();
+            }
+
+            await Assertions.Expect(row).ToHaveAttributeAsync("aria-expanded", "true");
+        }
+
+        await overview.Locator(".npe-lv__button", new LocatorLocatorOptions { HasText = name }).ClickAsync();
+        await overview.GetByRole(AriaRole.Button, new() { Name = "关闭", Exact = true }).ClickAsync();
+        return page.Locator(".npe-sidebar__panel");
+    }
+
+    /// <summary>通过显示菜单启用尚未显示的查询字段。</summary>
+    private static async Task ShowDisplayFieldAsync(IPage page, ILocator panel, string name)
+    {
+        await panel.GetByRole(AriaRole.Button, new() { Name = "显示 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + name, Exact = true }).ClickAsync();
+        await page.Keyboard.PressAsync("Escape");
     }
 
     /// <summary>设置栏可见、预览就绪且布局稳定后禁用动画截图。</summary>

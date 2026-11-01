@@ -26,6 +26,9 @@ namespace NetPress.Blocks;
 /// </remarks>
 public sealed class CoreBlockRenderer : IBlockRenderer
 {
+    // 树中的稳定位置：没有持久 ID 的旧区块也能区分分页参数；循环重复渲染不会改变兄弟位置。
+    internal const string RenderPathKey = "netpress.renderPath";
+
     private static readonly IReadOnlyDictionary<string, object?> EmptyContext = new Dictionary<string, object?>(StringComparer.Ordinal);
 
     private readonly IBlockRegistry _registry;
@@ -85,9 +88,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         }
 
         var builder = new StringBuilder(1024);
-        foreach (var block in tree.Blocks)
+        for (var i = 0; i < tree.Blocks.Count; i++)
         {
-            builder.Append((await run.RenderAsync(block, run.Options.Context).ConfigureAwait(false)).Value);
+            builder.Append((await run.RenderAsync(tree.Blocks[i], run.Options.Context, i).ConfigureAwait(false)).Value);
         }
 
         return new Html(builder.ToString());
@@ -187,8 +190,14 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         /// <summary>插钩子区块（单块）。</summary>
         public Block Expand(Block block) => HookedBlocks.ExpandBlock(block, _owner.HookIndex(), _owner._registry, _hooks, Options);
 
-        public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context)
+        public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context, int index = 0)
         {
+            var path = context.TryGetValue(RenderPathKey, out var parentPath) ? parentPath + "." : "";
+            context = new Dictionary<string, object?>(context, StringComparer.Ordinal)
+            {
+                [RenderPathKey] = path + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            };
+
             // 1. 解析：没有定义的类型交给 Blocks.Unknown
             if (_owner._registry.Find(block.Type) is not { } definition)
             {
@@ -229,7 +238,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
             // 4. 缓存：定义声明了 cache、不是预览、有缓存服务才走
             Html html;
-            if (definition.Cache is { } cache && !Options.Preview && _cache is not null)
+            if (definition.Cache is { } cache && !Options.Preview && _cache is not null && !ContainsQuery(ready))
             {
                 var staticTags = StaticTags(definition, cache, attrs);
                 var entry = await _cache.GetOrCreateAsync(
@@ -250,6 +259,10 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             // 6. 过滤
             return Rendered(definition, html, args);
         }
+
+        // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
+        private static bool ContainsQuery(Block block)
+            => block.Type is "core/query" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。
@@ -280,7 +293,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             var children = definition.RendersChildren ? [] : new Html[ready.Children.Count];
             for (var i = 0; i < children.Length; i++)
             {
-                children[i] = await RenderAsync(ready.Children[i], childContext).ConfigureAwait(false);
+                children[i] = await RenderAsync(ready.Children[i], childContext, i).ConfigureAwait(false);
             }
 
             var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles);
@@ -344,9 +357,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             }
 
             var builder = new StringBuilder(256);
-            foreach (var child in children)
+            for (var i = 0; i < children.Count; i++)
             {
-                builder.Append((await RenderAsync(child, context).ConfigureAwait(false)).Value);
+                builder.Append((await RenderAsync(children[i], context, i).ConfigureAwait(false)).Value);
             }
 
             return new Html(builder.ToString());

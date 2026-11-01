@@ -31,6 +31,9 @@ public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, str
 {
     /// <summary>按分类法包含或排除术语；不同条件之间全部满足，与旧的单分类法条件叠加。</summary>
     public IReadOnlyList<QueryTermFilter>? TermFilters { get; set; }
+
+    /// <summary>独立查询最多显示几页；零或未设置表示不限。</summary>
+    public int? Pages { get; set; }
 }
 
 /// <summary>循环查询中的一条分类法条件，同一条件内命中任一术语即匹配。</summary>
@@ -58,7 +61,7 @@ public sealed record QueryTermFilter
 /// </summary>
 public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 {
-    /// <summary>上下文里放「沿用主查询」结果的键（<see cref="ContentPage"/>）。</summary>
+    /// <summary>本循环已执行的查询结果，文章模板、分页和无结果区块共用。</summary>
     internal const string InheritedKey = "netpress.queryResult";
 
     private static readonly string[] Tags = ["div", "section", "main", "aside"];
@@ -69,10 +72,12 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs ?? new QueryAttrs(null, null, null, null, null, null, null, null, null, null, null, null, null);
         var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
+        QueryPaginationState pagination;
         if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.Route.Kind != RouteKind.NotFound && !request.IsSingular)
         {
             extra[InheritedKey] = request.Contents;
             extra[BlockContextKeys.Query] = ContentQuery.FromRoute(request.Route);
+            pagination = QueryPaginationState.Inherited(context, request);
         }
         else
         {
@@ -84,15 +89,31 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
                 query = query with { TermFilters = [.. query.TermFilters.Where(filter => names.Contains(filter.Taxonomy))] };
             }
 
-            extra[BlockContextKeys.Query] = query;
             if (attrs.ExcludeCurrent == true && PostData.ContentId(context.Context) is { } current)
             {
-                extra[PostTemplateBlock.ExcludeKey] = current;
+                query = query with { ExcludeIds = [current] };
             }
 
-            extra[PostTemplateBlock.OffsetKey] = Math.Clamp(attrs.Offset ?? 0, 0, 100);
+            var parameter = QueryPaginationState.Parameter(context);
+            query = query with { Page = QueryPaginationState.RequestedPage(context, parameter), Offset = Math.Max(attrs.Offset ?? 0, 0) };
+            var result = context.Services.GetService<IContentStore>() is { } store
+                ? await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false)
+                : ContentPage.Empty;
+            if (attrs.Pages is > 0)
+            {
+                result = result with
+                {
+                    Total = (int)Math.Min(result.Total, (long)attrs.Pages.Value * result.PageSize),
+                    Items = query.Page > attrs.Pages.Value ? [] : result.Items,
+                };
+            }
+
+            extra[BlockContextKeys.Query] = query;
+            extra[InheritedKey] = result;
+            pagination = QueryPaginationState.Independent(context, result, parameter);
         }
 
+        extra[QueryPaginationState.ContextKey] = pagination;
         var tag = attrs.TagName is { } name && Tags.Contains(name, StringComparer.Ordinal) ? name : "div";
         var inner = await context.RenderChildrenAsync(extra).ConfigureAwait(false);
         return new Html($"<{tag}{context.Wrapper("np-query")}>\n{inner.Value}</{tag}>\n");
@@ -155,12 +176,6 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 /// </summary>
 public sealed class PostTemplateBlock : BlockRenderer
 {
-    /// <summary>上下文里「不列这篇」的键。</summary>
-    internal const string ExcludeKey = "netpress.queryExclude";
-
-    /// <summary>上下文里「跳过前几篇」的键。</summary>
-    internal const string OffsetKey = "netpress.queryOffset";
-
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
@@ -172,11 +187,7 @@ public sealed class PostTemplateBlock : BlockRenderer
         }
         else if (context.Context.TryGetValue(BlockContextKeys.Query, out var value) && value is ContentQuery query && context.Services.GetService<IContentStore>() is { } store)
         {
-            var offset = context.Context.TryGetValue(OffsetKey, out var raw) && raw is int skip ? skip : 0;
-            var exclude = context.Context.TryGetValue(ExcludeKey, out var current) && current is long id ? id : (long?)null;
-            var take = query.PageSize;
-            var result = await store.QueryAsync(query with { Page = 1, PageSize = Math.Min(take + offset + (exclude is null ? 0 : 1), ContentQuery.MaxPageSize) }, context.CancellationToken).ConfigureAwait(false);
-            items = [.. result.Items.Where(c => c.Id != exclude).Skip(offset).Take(take)];
+            items = (await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false)).Items;
         }
         else
         {

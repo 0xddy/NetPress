@@ -122,6 +122,9 @@ public sealed record ContentQuery
     /// <summary>只要这些 ID。</summary>
     public IReadOnlyList<long> Ids { get; init; } = [];
 
+    /// <summary>排除这些 ID；先过滤，再计数和分页。</summary>
+    public IReadOnlyList<long> ExcludeIds { get; init; } = [];
+
     /// <summary>父内容；<see langword="null"/> 不限。</summary>
     public long? ParentId { get; init; }
 
@@ -136,6 +139,9 @@ public sealed record ContentQuery
 
     /// <summary>每页条数。</summary>
     public int PageSize { get; init; } = DefaultPageSize;
+
+    /// <summary>在分页前跳过的条数；负数按零处理，总条数不含跳过的内容。</summary>
+    public int Offset { get; init; }
 
     /// <summary>排序。</summary>
     public ContentOrder Order { get; init; } = ContentOrder.PublishedDescending;

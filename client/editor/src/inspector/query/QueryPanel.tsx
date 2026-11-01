@@ -50,9 +50,10 @@ interface QueryTermFilter {
 }
 
 type Filter = "termFilters" | "author" | "search" | "excludeCurrent";
+type DisplayField = "perPage" | "offset" | "pages";
 
 /** 使用侧栏原有菜单与标题样式，设置组本身常开。 */
-function QuerySection(props: {
+export function QuerySection(props: {
   readonly title: string;
   readonly menu: readonly MenuGroup[];
   readonly empty?: boolean;
@@ -80,7 +81,9 @@ function QueryNumber(props: {
   readonly label: string;
   readonly value: number;
   readonly min: number;
+  readonly max?: number;
   readonly range?: boolean;
+  readonly help?: string;
   readonly onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState(String(props.value));
@@ -88,7 +91,12 @@ function QueryNumber(props: {
   const edit = (value: string) => {
     setDraft(value);
     const number = Number(value);
-    if (value !== "" && Number.isInteger(number) && number >= props.min && number <= 100)
+    if (
+      value !== "" &&
+      Number.isInteger(number) &&
+      number >= props.min &&
+      number <= (props.max ?? 2147483647)
+    )
       props.onChange(number);
   };
   return (
@@ -103,7 +111,7 @@ function QueryNumber(props: {
             type="range"
             aria-label={props.label}
             min={props.min}
-            max={100}
+            max={props.max}
             step={1}
             value={props.value}
             style={{
@@ -117,13 +125,19 @@ function QueryNumber(props: {
           class="npe-sb-input"
           type="number"
           min={props.min}
-          max={100}
+          max={props.max}
           step={1}
           value={draft}
+          aria-describedby={props.help ? `${props.id}-help` : undefined}
           onInput={(event) => edit(event.currentTarget.value)}
           onBlur={() => setDraft(String(props.value))}
         />
       </div>
+      {props.help && (
+        <p id={`${props.id}-help`} class="npe-sb-help">
+          {props.help}
+        </p>
+      )}
     </div>
   );
 }
@@ -134,6 +148,7 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
   const [types, setTypes] = useState<readonly ContentType[]>([]);
   const [typeState, setTypeState] = useState<"loading" | "ready" | "failed">("loading");
   const [visible, setVisible] = useState<readonly Filter[]>([]);
+  const [displayVisible, setDisplayVisible] = useState<readonly DisplayField[]>(["perPage"]);
   const apiBase = store.context?.apiBase;
   useEffect(() => {
     if (apiBase === undefined) return;
@@ -167,6 +182,7 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
   const sticky = text("sticky");
   const perPage = Number(node.attrs.perPage ?? 10);
   const offset = Number(node.attrs.offset ?? 0);
+  const pages = Number(node.attrs.pages ?? 0);
   const author = typeof node.attrs.author === "number" ? node.attrs.author : null;
   const termFilters = [...((node.attrs.termFilters ?? []) as readonly QueryTermFilter[])];
   const legacyTaxonomy = text("taxonomy");
@@ -301,6 +317,55 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
               taxonomy: "",
               terms: "",
             });
+          },
+        },
+      ],
+    },
+  ];
+  const displayFields: { name: DisplayField; label: string; value: number; reset: number }[] = [
+    { name: "perPage", label: __("每页项目"), value: perPage, reset: 10 },
+    { name: "offset", label: __("偏移"), value: offset, reset: 0 },
+    { name: "pages", label: __("要显示的最大页面数"), value: pages, reset: 0 },
+  ];
+  const displayShown = (name: DisplayField) =>
+    displayVisible.includes(name) ||
+    displayFields.some((field) => field.name === name && field.value !== field.reset);
+  const changeDisplay = (name: DisplayField, value: number) => {
+    setDisplayVisible((current) => (current.includes(name) ? current : [...current, name]));
+    onChange({ [name]: value });
+  };
+  const displayMenu: MenuGroup[] = [
+    {
+      label: __("显示"),
+      items: displayFields.map((field) => ({
+        id: field.name,
+        closeOnSelect: false,
+        label: field.label,
+        ariaLabel: displayShown(field.name)
+          ? sprintf(__("隐藏并重置 {0}"), field.label)
+          : sprintf(__("显示 {0}"), field.label),
+        checked: displayShown(field.name),
+        onSelect: () => {
+          if (displayShown(field.name)) {
+            setDisplayVisible(displayVisible.filter((name) => name !== field.name));
+            onChange({ [field.name]: field.reset });
+          } else setDisplayVisible([...displayVisible, field.name]);
+        },
+      })),
+    },
+    {
+      items: [
+        {
+          id: "reset",
+          label: __("重置全部"),
+          disabled: displayFields.every(
+            (field) =>
+              field.value === field.reset &&
+              displayShown(field.name) === (field.name === "perPage"),
+          ),
+          onSelect: () => {
+            setDisplayVisible(["perPage"]);
+            onChange({ perPage: 10, offset: 0, pages: 0 });
           },
         },
       ],
@@ -441,33 +506,42 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
               <>
                 <QuerySection
                   title={__("显示")}
-                  menu={[
-                    {
-                      items: [
-                        {
-                          id: "reset",
-                          label: __("重置全部"),
-                          onSelect: () => onChange({ perPage: 10, offset: 0 }),
-                        },
-                      ],
-                    },
-                  ]}
+                  menu={displayMenu}
+                  empty={!displayFields.some((field) => displayShown(field.name))}
                 >
-                  <QueryNumber
-                    id={`${prefix}-perPage`}
-                    label={__("每页项目")}
-                    value={perPage}
-                    min={1}
-                    range
-                    onChange={(value) => onChange({ perPage: value })}
-                  />
-                  {offset !== 0 && (
+                  {!displayFields.some((field) => displayShown(field.name)) && (
+                    <p class="npe-sb-visually-hidden">{__("当前全部选项已隐藏")}</p>
+                  )}
+                  {displayShown("perPage") && (
+                    <QueryNumber
+                      id={`${prefix}-perPage`}
+                      label={__("每页项目")}
+                      value={perPage}
+                      min={1}
+                      max={100}
+                      range
+                      onChange={(value) => changeDisplay("perPage", value)}
+                    />
+                  )}
+                  {displayShown("offset") && (
                     <QueryNumber
                       id={`${prefix}-offset`}
-                      label={__("跳过几篇")}
+                      label={__("偏移")}
                       value={offset}
                       min={0}
-                      onChange={(value) => onChange({ offset: value })}
+                      onChange={(value) => changeDisplay("offset", value)}
+                    />
+                  )}
+                  {displayShown("pages") && (
+                    <QueryNumber
+                      id={`${prefix}-pages`}
+                      label={__("要显示的最大页面数")}
+                      value={pages}
+                      min={0}
+                      help={__(
+                        "限制要显示的页面数目，即使有更多查询结果。要显示所有页面，请使用 0（零）。",
+                      )}
+                      onChange={(value) => changeDisplay("pages", value)}
                     />
                   )}
                 </QuerySection>

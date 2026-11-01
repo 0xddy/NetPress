@@ -25,6 +25,9 @@ export const BINDINGS_ATTR = "npBindings";
 /** 节点（与文档根）上放钩子忽略表（区块树的 `ignoredHookedBlocks`）的属性名。 */
 export const IGNORED_HOOKS_ATTR = "npIgnoredHooked";
 
+/** 当前定义尚未识别的属性，只用于原样往返，不参与画布 DOM。 */
+export const EXTRA_ATTRS = "npExtraAttrs";
+
 /**
  * 区块类型 → 节点名（内容表达式里只能用字母数字下划线）：`core/list-item` → `core_list_item`，
  * 命名空间里的点（插件 ID）→ 双下划线：`netpress.samples.events/event-card` → `netpress__samples__events_event_card`。
@@ -302,6 +305,7 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     [BINDINGS_ATTR]: { default: null },
     // 区块钩子的忽略表（42 第 4 周）：钩子区块实体化后、或在「插件」面板关掉后记在锚点上
     [IGNORED_HOOKS_ATTR]: { default: null },
+    [EXTRA_ATTRS]: { default: null },
   };
   const content = contentAttribute(definition.content);
   const consumed = consumedAttribute(definition);

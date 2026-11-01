@@ -104,6 +104,28 @@ export function QueryStarter({
                           type,
                         })),
                       },
+                      {
+                        id: newBlockId(),
+                        type: "core/query-pagination",
+                        children: [
+                          "core/query-pagination-previous",
+                          "core/query-pagination-numbers",
+                          "core/query-pagination-next",
+                        ].map((type) => ({ id: newBlockId(), type })),
+                      },
+                      {
+                        id: newBlockId(),
+                        type: "core/query-no-results",
+                        children: [
+                          {
+                            id: newBlockId(),
+                            type: "core/paragraph",
+                            attrs: {
+                              placeholder: __("添加当查询返回无结果时所要显示的文本或区块。"),
+                            },
+                          },
+                        ],
+                      },
                     ])
                   }
                 >

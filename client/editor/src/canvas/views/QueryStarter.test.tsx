@@ -1,10 +1,13 @@
 import { setTranslations, type Block } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
+import { redo, undo } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
 import { nullPatternService } from "../../patterns/service";
 import { fakePatternService, patternInfo } from "../../patterns/testing";
 import { QueryStarter } from "./QueryStarter";
+import { createCanvas } from "../create";
+import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
 
 const mounts: HTMLElement[] = [];
 
@@ -15,6 +18,111 @@ afterEach(() => {
   }
   setTranslations(undefined);
   vi.restoreAllMocks();
+});
+
+it("查询样板导入保留原内容与扩展区块，随后编辑和选择分别撤销重做", async () => {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const definitions: BlockDefinition[] = [
+    ...CORE_BLOCKS,
+    {
+      name: "core/query",
+      title: "循环查询",
+      category: "theme",
+      icon: "loop",
+      attributes: {
+        perPage: { type: "integer", default: 10 },
+        search: { type: "string", default: "" },
+      },
+      content: { kind: "blocks" },
+    },
+    {
+      name: "core/post-template",
+      title: "文章模板",
+      category: "theme",
+      icon: "posts",
+      attributes: {},
+      content: { kind: "blocks" },
+      parent: ["core/query"],
+    },
+  ];
+  const pattern = patternInfo({
+    name: "theme/query",
+    title: "保留样板",
+    content: {
+      v: 1,
+      blocks: [
+        {
+          id: "original",
+          type: "core/query",
+          attrs: { perPage: 6 },
+          children: [
+            {
+              id: "template",
+              type: "core/post-template",
+              attrs: { futureLayout: { gap: 19.2 } },
+              children: [{ id: "parafirst", type: "core/paragraph", attrs: { text: "样板文章" } }],
+            },
+            { id: "extraone", type: "plugin/custom", attrs: { future: { keep: true } } },
+          ],
+        },
+      ],
+    },
+  });
+  const original = structuredClone(pattern);
+  const canvas = createCanvas(root, {
+    definitions,
+    tree: {
+      v: 1,
+      blocks: [
+        { id: "queryone", type: "core/query", attrs: { search: "原查询", futureQuery: true } },
+        { id: "tailtext", type: "core/paragraph", attrs: { text: "后文" } },
+      ],
+    },
+    patterns: fakePatternService({ items: [pattern] }),
+  });
+  const { view } = canvas;
+  try {
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await act(() => button(root, "选择").click());
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    await act(() => button(dialog, "保留样板").click());
+    const imported = canvas.getTree();
+    expect(imported.blocks[0]!.attrs).toEqual({ perPage: 6, search: "原查询", futureQuery: true });
+    expect(imported.blocks[0]!.children!.map((child) => child.type)).toEqual([
+      "core/post-template",
+      "plugin/custom",
+    ]);
+    expect(imported.blocks[0]!.children![1]!.attrs).toEqual({ future: { keep: true } });
+    expect(imported.blocks[0]!.children![0]!.attrs).toEqual({ futureLayout: { gap: 19.2 } });
+    expect(pattern).toEqual(original);
+    await act(() => {
+      view.dispatch(view.state.tr.insertText("继续", view.state.doc.firstChild!.nodeSize + 1));
+    });
+    expect(canvas.getTree().blocks[1]!.attrs!.text).toBe("继续后文");
+    await act(() => {
+      expect(undo(view.state, view.dispatch)).toBe(true);
+    });
+    expect(canvas.getTree()).toEqual(imported);
+    await act(() => {
+      expect(undo(view.state, view.dispatch)).toBe(true);
+    });
+    expect(canvas.getTree().blocks[0]!.attrs).toEqual({ search: "原查询", futureQuery: true });
+    expect(button(root, "开始空白")).toBeTruthy();
+    await act(() => {
+      expect(redo(view.state, view.dispatch)).toBe(true);
+    });
+    expect(canvas.getTree()).toEqual(imported);
+    await act(() => {
+      expect(redo(view.state, view.dispatch)).toBe(true);
+    });
+    expect(canvas.getTree().blocks[1]!.attrs!.text).toBe("继续后文");
+  } finally {
+    canvas.destroy();
+    root.remove();
+  }
 });
 
 function button(root: HTMLElement, title: string): HTMLButtonElement {
@@ -58,9 +166,24 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
     await act(() => button(root, title).click());
     expect(onChoose).toHaveBeenCalledOnce();
     const children = onChoose.mock.calls[0]![0];
-    expect(children).toHaveLength(1);
-    expect(children[0]!.type).toBe("core/post-template");
+    expect(children.map((child) => child.type)).toEqual([
+      "core/post-template",
+      "core/query-pagination",
+      "core/query-no-results",
+    ]);
     expect(children[0]!.children?.map((child) => child.type)).toEqual(types);
+    expect(children[1]!.children?.map((child) => child.type)).toEqual([
+      "core/query-pagination-previous",
+      "core/query-pagination-numbers",
+      "core/query-pagination-next",
+    ]);
+    expect(children[2]!.children).toEqual([
+      {
+        id: expect.any(String),
+        type: "core/paragraph",
+        attrs: { placeholder: "添加当查询返回无结果时所要显示的文本或区块。" },
+      },
+    ]);
     for (const child of children[0]!.children!) {
       expect(child.attrs).toBeUndefined();
     }
@@ -180,6 +303,7 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
       标题和摘要: "Title and excerpt",
       "标题、日期和摘要": "Title, date and excerpt",
       "图片、日期和标题": "Image, date and title",
+      "添加当查询返回无结果时所要显示的文本或区块。": "Add text or blocks for an empty query.",
     },
   });
   await act(() => render(<QueryStarter key="translated" onChoose={onChoose} />, root));
@@ -193,6 +317,11 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
     "Title, date and excerpt",
     "Image, date and title",
   ]);
+  onChoose.mockClear();
+  await act(() => button(root, "Title and date").click());
+  expect(onChoose.mock.calls[0]![0][2]!.children![0]!.attrs!.placeholder).toBe(
+    "Add text or blocks for an empty query.",
+  );
   setTranslations(undefined);
   await act(() => render(<QueryStarter key="translated" onChoose={onChoose} />, root));
   expect(

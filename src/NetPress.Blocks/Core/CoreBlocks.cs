@@ -3,8 +3,8 @@ using NetPress.Localization;
 namespace NetPress.Blocks;
 
 /// <summary>
-/// 核心区块的定义（第一期 18 个，见 38 的决定 6；42 第 2 周加了同步样板的引用 <c>core/pattern-ref</c>，第 3 周加了查询循环与五个文章区块）：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
-/// 18 个全部有 C# 渲染器（<see cref="BlockRenderer{TAttrs}"/> 的子类），由渲染管线按定义分发。
+/// 核心区块的定义：名字、标题、分类、图标、属性 schema、内容模型、supports、渲染器。
+/// 全部有 C# 渲染器，由渲染管线按定义分发。
 /// 与编辑器侧的镜像 <c>client/editor/src/schema/definitions.ts</c> 形状一致：属性名、缺省值、内容模型、parent 都按它。
 /// 由 <see cref="BlockRegistryContributor"/> 在建 Shell 时登记；插件与主题可以在 <c>Plugin.Configure</c> 里 <c>shell.Blocks.Remove</c> 掉不想要的。
 /// </summary>
@@ -32,7 +32,8 @@ internal static class CoreBlocks
         "core/image", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
-        "core/query", "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
+        "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
+        "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
     ];
 
     /// <summary>查询循环里可选的排序。</summary>
@@ -252,7 +253,8 @@ internal static class CoreBlocks
             .Keywords(I18n.Mark("查询"), I18n.Mark("循环"), I18n.Mark("文章列表"), "query")
             .Attribute(BlockAttributeDefinition.Text("postType", I18n.Mark("内容类型"), "post"))
             .Attribute(BlockAttributeDefinition.WholeNumber("perPage", I18n.Mark("每页几篇"), 10, 1, 100))
-            .Attribute(BlockAttributeDefinition.WholeNumber("offset", I18n.Mark("跳过几篇"), 0, 0, 100))
+            .Attribute(BlockAttributeDefinition.WholeNumber("offset", I18n.Mark("偏移"), 0, 0))
+            .Attribute(BlockAttributeDefinition.WholeNumber("pages", I18n.Mark("要显示的最大页面数"), 0, 0))
             .Attribute(BlockAttributeDefinition.Text("taxonomy", I18n.Mark("按分类法筛")))
             .Attribute(BlockAttributeDefinition.Text("terms", I18n.Mark("术语（slug，逗号分隔）")))
             .Attribute(BlockAttributeDefinition.List("termFilters", BlockAttributeType.Record, I18n.Mark("分类法")))
@@ -269,6 +271,58 @@ internal static class CoreBlocks
             .Supports(new BlockSupports { Align = WideAligns, Anchor = true })
             .RendersChildren()
             .RenderWith<QueryBlock>());
+
+        registry.Add("core/query-pagination", b => b
+            .Title(I18n.Mark("分页")).Category(BlockCategories.Theme).Icon("query-pagination")
+            .Description(I18n.Mark("如果适用，显示下一组 / 上一组文章的分页导航。"))
+            .Attribute(BlockAttributeDefinition.Enum("paginationArrow", ["none", "arrow", "chevron"], I18n.Mark("箭"), "none"))
+            .Attribute(BlockAttributeDefinition.Boolean("showLabel", I18n.Mark("显示标签文本"), true))
+            .Content(BlockContent.Blocks("core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next"))
+            .Parent("core/query")
+            .UsesContext(BlockContextKeys.Query)
+            .Supports(new BlockSupports { Align = WideAligns, BackgroundColor = true, TextColor = true, Anchor = true })
+            .RendersChildren()
+            .RenderWith<QueryPaginationBlock>());
+
+        registry.Add("core/query-pagination-previous", b => b
+            .Title(I18n.Mark("上一页")).Category(BlockCategories.Theme).Icon("query-pagination-previous")
+            .Description(I18n.Mark("显示「上一篇文章」的页面链接。"))
+            .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("上一页链接")))
+            .Content(BlockContent.Inline("label"))
+            .Parent("core/query-pagination")
+            .UsesContext(BlockContextKeys.Query)
+            .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
+            .RenderWith<QueryPaginationLinkBlock>());
+
+        registry.Add("core/query-pagination-numbers", b => b
+            .Title(I18n.Mark("页码")).Category(BlockCategories.Theme).Icon("query-pagination-numbers")
+            .Description(I18n.Mark("显示分页的页码列表"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("midSize", I18n.Mark("链接数"), 2, 0, 5))
+            .Content(BlockContent.None)
+            .Parent("core/query-pagination")
+            .UsesContext(BlockContextKeys.Query)
+            .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
+            .RenderWith<QueryPaginationNumbersBlock>());
+
+        registry.Add("core/query-pagination-next", b => b
+            .Title(I18n.Mark("下一页")).Category(BlockCategories.Theme).Icon("query-pagination-next")
+            .Description(I18n.Mark("显示「下一篇文章」的页面链接。"))
+            .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("下一页链接")))
+            .Content(BlockContent.Inline("label"))
+            .Parent("core/query-pagination")
+            .UsesContext(BlockContextKeys.Query)
+            .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
+            .RenderWith<QueryPaginationLinkBlock>());
+
+        registry.Add("core/query-no-results", b => b
+            .Title(I18n.Mark("无结果")).Category(BlockCategories.Theme).Icon("loop")
+            .Description(I18n.Mark("包含在没有找到查询结果的时候用于渲染内容的区块元素。"))
+            .Content(BlockContent.Blocks())
+            .Parent("core/query")
+            .UsesContext(BlockContextKeys.Query)
+            .Supports(new BlockSupports { BackgroundColor = true, TextColor = true, Anchor = true })
+            .RendersChildren()
+            .RenderWith<QueryNoResultsBlock>());
 
         registry.Add("core/post-template", b => b
             .Title(I18n.Mark("文章模板")).Category(BlockCategories.Theme).Icon("posts")

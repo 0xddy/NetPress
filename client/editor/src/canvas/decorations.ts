@@ -8,7 +8,7 @@ import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { TABLE_CELL } from "../schema/canvas";
-import { canvasKind, nodeName } from "../schema/schema";
+import { EXTRA_ATTRS, canvasKind, nodeName } from "../schema/schema";
 import { blockRange, blockTarget, isEmptyParagraph, isFreeContainer } from "./blocks";
 
 /** 段落的占位文案（同 WordPress 的「Type / to choose a block」）。 */
@@ -45,7 +45,12 @@ function nodeDecoration(pos: number, node: Node, classes: string[], placeholder:
 /** 光标所在的空文本块该显示的占位；不该显示给 null。 */
 function placeholderFor(node: Node, isTarget: boolean): string | null {
   if (node.childCount !== 0 || !node.isTextblock) return null;
-  if (isEmptyParagraph(node)) return __("输入 / 来选择一个区块");
+  if (isEmptyParagraph(node)) {
+    const placeholder = node.attrs[EXTRA_ATTRS]?.placeholder;
+    return typeof placeholder === "string" && placeholder !== ""
+      ? __(placeholder)
+      : __("输入 / 来选择一个区块");
+  }
   if (!isTarget) return null;
   if (canvasKind(node.type) === "caption") return __("写一句说明…");
   const text = PLACEHOLDERS[node.type.name];
@@ -99,7 +104,7 @@ function build(state: EditorState): DecorationSet {
     const placeholder = placeholderFor($from.parent, true);
     if (placeholder !== null) mark(pos, $from.parent, null, placeholder);
   }
-  emptyParagraphs(doc, (node, pos) => mark(pos, node, null, __("输入 / 来选择一个区块")));
+  emptyParagraphs(doc, (node, pos) => mark(pos, node, null, placeholderFor(node, false)));
 
   const decorations: Decoration[] = [];
   for (const [pos, entry] of marks)

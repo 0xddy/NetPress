@@ -47,6 +47,11 @@ describe("占位提示", () => {
     const view = setup([
       { id: "h", type: "core/heading", attrs: { text: "有字", level: 2 } },
       { id: "p", type: "core/paragraph" },
+      {
+        id: "empty",
+        type: "core/paragraph",
+        attrs: { placeholder: "添加当查询返回无结果时所要显示的文本或区块。" },
+      },
     ]);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     expect(view.dom.querySelector("h2")!.hasAttribute("data-placeholder")).toBe(false);
@@ -56,6 +61,9 @@ describe("占位提示", () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
     expect(view.dom.querySelector("p")!.getAttribute("data-placeholder")).toBe(
       "输入 / 来选择一个区块",
+    );
+    expect(view.dom.querySelectorAll("p")[1]!.getAttribute("data-placeholder")).toBe(
+      "添加当查询返回无结果时所要显示的文本或区块。",
     );
   });
 

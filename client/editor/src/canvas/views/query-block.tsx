@@ -66,6 +66,7 @@ export class QueryBlockView implements NodeView {
     );
     tr.setSelection(NodeSelection.create(tr.doc, pos));
     this.view.dispatch(tr);
+    this.view.dispatch(closeHistory(this.view.state.tr));
     this.view.focus();
   };
 

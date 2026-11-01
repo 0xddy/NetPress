@@ -1,12 +1,15 @@
 using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
 using NetPress.Media;
 using NetPress.Modules.Posts;
+using NetPress.Routing;
 using NetPress.Sites;
+using NetPress.Testing;
 using NetPress.Themes;
 using NetPress.Users;
 using EventsSample = NetPress.Samples.Events.EventsPlugin;
@@ -19,6 +22,7 @@ namespace NetPress.Contents.Tests;
 /// 标题绑到内容本身、段落绑到站点名，没登记的数据源与没有的字段保留原值；插件登记的数据源也能用；REST 存取区块树时绑定原样往返。
 /// 同站点的独立文章验证日期与标题双向排序、四种置顶语义、分页排除当前文章、草稿过滤与 REST 标题倒序。
 /// 同一批文章验证多分类法包含排除、ID 与 slug 并集、后代开关、默认 JSON 字段与旧条件叠加的真实渲染。
+/// 同站点继续验证分页存储、独立与继承查询、嵌套与同步样板隔离、导航可访问性，以及缓存父容器下的更新。
 /// </summary>
 public sealed class QueryLoopBindingTests
 {
@@ -305,6 +309,8 @@ public sealed class QueryLoopBindingTests
 
         Assert.Equal(["重复"], WeatherBindingPlugin.Refused);
 
+        await VerifyPaginationAsync(site, users.Admin);
+
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
         {
             var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
@@ -326,7 +332,381 @@ public sealed class QueryLoopBindingTests
         }
     }
 
-    /// <summary>登记一个返回「晴」的数据源；重名登记被拒。</summary>
+    /// <summary>在同一站点上走完存储分页、前台链接、嵌套与缓存失效。</summary>
+    private static async Task VerifyPaginationAsync(TestSite site, System.Security.Claims.ClaimsPrincipal admin)
+    {
+        const string search = "LoopPaginationRegression";
+        var posts = new List<Content>();
+        Term category;
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            category = (await scope.ServiceProvider.GetRequiredService<ITermStore>().SaveAsync(new TermDraft("category") { Name = "分页回归", Slug = "pagination-regression" }, Ct)).Term!;
+            for (var number = 1; number <= 12; number++)
+            {
+                var saved = await store.SaveAsync(new ContentDraft("post")
+                {
+                    Title = $"{search} {number:D2}",
+                    Slug = $"pagination-{number}",
+                    Status = ContentStatus.Published,
+                    PublishedAt = new DateTimeOffset(2025, 8, number, 0, 0, 0, TimeSpan.Zero),
+                    Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [category.Id] },
+                }, Ct);
+                Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+                posts.Add(saved.Content!);
+            }
+
+            Assert.False((await store.SaveAsync(new ContentDraft("post") { Title = search + " Draft", Status = ContentStatus.Draft }, Ct)).Vetoed);
+
+            // 相同搜索与排序交替命中缓存，仅改变 offset 或排除列表也必须得到各自的结果。
+            var query = ContentQuery.For("post").WithStatus(ContentStatus.Published).OrderBy(ContentOrder.TitleAscending).Paged(1, 2) with { Search = search };
+            Assert.Equal(0, query.Offset);
+            Assert.Empty(query.ExcludeIds);
+            var filtered = query with { ExcludeIds = [posts[0].Id, posts[4].Id], Offset = 1 };
+            var expected = posts.Where(post => !filtered.ExcludeIds.Contains(post.Id)).Skip(1).Select(static post => post.Id).ToArray();
+            var actual = new List<long>();
+            for (var number = 1; number <= 5; number++)
+            {
+                var page = await store.QueryAsync(filtered with { Page = number }, Ct);
+                Assert.Equal(9, page.Total);
+                Assert.Equal(5, page.TotalPages);
+                Assert.Equal(number, page.Page);
+                Assert.Equal(number < 5, page.HasNext);
+                actual.AddRange(page.Items.Select(static post => post.Id));
+            }
+
+            Assert.Equal(expected, actual);
+            foreach (var variant in new (ContentQuery Query, long[] Ids, int Total)[]
+            {
+                (query, [posts[0].Id, posts[1].Id], 12),
+                (query with { Offset = 1 }, [posts[1].Id, posts[2].Id], 11),
+                (query with { ExcludeIds = [posts[0].Id] }, [posts[1].Id, posts[2].Id], 11),
+                (query with { ExcludeIds = [posts[1].Id] }, [posts[0].Id, posts[2].Id], 11),
+                (filtered, expected[..2], 9),
+                (query with { Offset = -1 }, [posts[0].Id, posts[1].Id], 12),
+            })
+            {
+                var page = await store.QueryAsync(variant.Query, Ct);
+                Assert.Equal(variant.Ids, page.Items.Select(static post => post.Id));
+                Assert.Equal(variant.Total, page.Total);
+            }
+
+            Assert.Equal(posts.Take(2).Select(static post => post.Id), (await store.QueryAsync(query, Ct)).Items.Select(static post => post.Id));
+            var overflow = await store.QueryAsync(filtered with { Page = int.MaxValue, PageSize = ContentQuery.MaxPageSize }, Ct);
+            Assert.Empty(overflow.Items);
+            Assert.Equal(9, overflow.Total);
+            Assert.Equal(int.MaxValue, overflow.Page);
+            var skippedAll = await store.QueryAsync(query with { Offset = int.MaxValue }, Ct);
+            Assert.Empty(skippedAll.Items);
+            Assert.Equal(0, skippedAll.Total);
+            var largeOffset = await store.QueryAsync(query with { Offset = 101 }, Ct);
+            Assert.Empty(largeOffset.Items);
+            Assert.Equal(0, largeOffset.Total);
+            var counts = await store.CountByStatusAsync(filtered with { Offset = int.MaxValue }, Ct);
+            Assert.Equal(10, counts[ContentStatus.Published]);
+            Assert.Equal(1, counts[ContentStatus.Draft]);
+        }
+
+        // 两个带相同持久 ID 的查询位于缓存容器中，链接从真实输出提取，避免绑定参数拼接实现。
+        var left = PaginationQuery(new { search, perPage = 2, offset = 1, orderBy = "title", order = "asc", sticky = "ignore" }, "repeated-query");
+        var right = PaginationQuery(new { search, perPage = 1, orderBy = "title", order = "asc", sticky = "ignore" }, "repeated-query");
+        var wrapper = new Block { Type = "tests/cached-query-wrapper", Children = [left, right] };
+        await SetTemplateAsync("index", wrapper);
+        const string note = "\"><script>alert(1)</script>&尾";
+        var initialUrl = "/?tag=one&tag=two&note=" + Uri.EscapeDataString(note);
+        var first = await ReadAsync(initialUrl);
+        var loops = Elements(first, "np-query");
+        Assert.Equal(2, loops.Length);
+        Assert.Equal(posts.Skip(1).Take(2).Select(static post => post.Title), Titles(loops[0]));
+        Assert.Equal([posts[0].Title], Titles(loops[1]));
+        Assert.Empty(Elements(first, "np-query-no-results"));
+        Assert.Empty(Elements(loops[0], "np-query-pagination-previous"));
+        Assert.Equal("1", Assert.Single(loops[0].Descendants(), static element => (string?)element.Attribute("aria-current") == "page").Value);
+        var leftNext = Href(loops[0], "np-query-pagination-next");
+        var leftParameter = PageParameter(leftNext);
+        var rightParameter = PageParameter(Href(loops[1], "np-query-pagination-next"));
+        Assert.NotEqual(leftParameter, rightParameter);
+        var preserved = QueryHelpers.ParseQuery(new Uri("https://example.test" + leftNext).Query);
+        Assert.Equal(["one", "two"], preserved["tag"].ToArray());
+        Assert.Equal(note, preserved["note"].ToString());
+        Assert.Empty(first.Descendants("script"));
+        Assert.Contains("&amp;", first.ToString(SaveOptions.DisableFormatting), StringComparison.Ordinal);
+        Assert.Equal("继续", Assert.Single(Assert.Single(Elements(loops[0], "np-query-pagination-next")).Descendants("em")).Value);
+        Assert.Equal("→", Assert.Single(Elements(loops[0], "np-query-pagination__arrow")).Value);
+        Assert.Equal("true", (string?)Assert.Single(Elements(loops[0], "np-query-pagination__arrow")).Attribute("aria-hidden"));
+        Assert.Single(Elements(loops[0], "screen-reader-text"));
+
+        var second = await ReadAsync(leftNext);
+        loops = Elements(second, "np-query");
+        Assert.Equal(posts.Skip(3).Take(2).Select(static post => post.Title), Titles(loops[0]));
+        Assert.Equal([posts[0].Title], Titles(loops[1]));
+        Assert.Equal("返回", Assert.Single(Assert.Single(Elements(loops[0], "np-query-pagination-previous")).Descendants("strong")).Value);
+        var bothUrl = Href(loops[1], "np-query-pagination-next");
+        loops = Elements(await ReadAsync(bothUrl), "np-query");
+        Assert.Equal(posts.Skip(3).Take(2).Select(static post => post.Title), Titles(loops[0]));
+        Assert.Equal([posts[1].Title], Titles(loops[1]));
+        var back = Href(loops[0], "np-query-pagination-previous");
+        var backQuery = QueryHelpers.ParseQuery(new Uri("https://example.test" + back).Query);
+        Assert.False(backQuery.ContainsKey(leftParameter));
+        Assert.Equal("2", backQuery[rightParameter].ToString());
+        Assert.Equal(["one", "two"], backQuery["tag"].ToArray());
+        Assert.Equal(note, backQuery["note"].ToString());
+        Assert.Equal(posts.Skip(1).Take(2).Select(static post => post.Title), Titles(Elements(await ReadAsync(back), "np-query")[0]));
+
+        foreach (var invalid in new[] { "", "0", "-1", "invalid", "2147483648", "2&" + leftParameter + "=3" })
+        {
+            var page = await ReadAsync(initialUrl + "&" + leftParameter + "=" + invalid);
+            Assert.Equal(posts.Skip(1).Take(2).Select(static post => post.Title), Titles(Elements(page, "np-query")[0]));
+        }
+
+        var beyond = Elements(await ReadAsync(QueryHelpers.AddQueryString(initialUrl, leftParameter, "2147483647")), "np-query");
+        Assert.Empty(Titles(beyond[0]));
+        Assert.Single(Elements(beyond[0], "np-query-no-results"));
+        Assert.Empty(Elements(beyond[0], "np-query-pagination-next"));
+        Assert.Equal("6", QueryHelpers.ParseQuery(new Uri("https://example.test" + Href(beyond[0], "np-query-pagination-previous")).Query)[leftParameter].ToString());
+        Assert.Empty(Elements(beyond[1], "np-query-no-results"));
+
+        var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render?" + leftParameter + "=2", new { block = wrapper }, admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        var previewRoot = XElement.Parse(ApiClient.Json(preview).GetProperty("html").GetString()!);
+        Assert.Equal(posts.Skip(1).Take(2).Select(static post => post.Title), Titles(Elements(previewRoot, "np-query")[0]));
+        Assert.All(previewRoot.Descendants("a"), static link => Assert.Equal("#", (string?)link.Attribute("href")));
+
+        // 缓存容器下先更新已查询到的文章，再新增排在最前的文章，均立即反映到结果与总页数。
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            Assert.False((await store.SaveAsync(posts[3].ToDraft() with { Title = posts[3].Title + " updated" }, Ct)).Vetoed);
+        }
+
+        Assert.Equal([posts[3].Title + " updated", posts[4].Title], Titles(Elements(await ReadAsync(leftNext), "np-query")[0]));
+        await using (var scope = site.CreateScope())
+        {
+            Assert.False((await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post") { Title = search + " 00", Status = ContentStatus.Published }, Ct)).Vetoed);
+        }
+
+        loops = Elements(await ReadAsync(initialUrl), "np-query");
+        Assert.Equal([posts[0].Title, posts[1].Title], Titles(loops[0]));
+        Assert.Equal([search + " 00"], Titles(loops[1]));
+        Assert.Contains(Elements(loops[1], "page-numbers"), static element => element.Value == "13");
+
+        // 旧树没有 ID，两个查询在不同父节点的同一子索引处，完整父路径必须参与隔离。
+        var legacy = PaginationQuery(new { search, perPage = 1, orderBy = "title", order = "asc", sticky = "ignore" });
+        await SetTemplateAsync("index", new Block { Type = "core/group", Children = [legacy] }, new Block { Type = "core/group", Children = [legacy] });
+        loops = Elements(await ReadAsync("/"), "np-query");
+        var legacyNext = Href(loops[0], "np-query-pagination-next");
+        Assert.NotEqual(PageParameter(legacyNext), PageParameter(Href(loops[1], "np-query-pagination-next")));
+        Assert.Equal(legacyNext, Href(Elements(await ReadAsync("/"), "np-query")[0], "np-query-pagination-next"));
+        loops = Elements(await ReadAsync(legacyNext), "np-query");
+        Assert.Equal([posts[0].Title], Titles(loops[0]));
+        Assert.Equal([search + " 00"], Titles(loops[1]));
+
+        // 页码窗口、箭头与标签使用真实 renderer 输出；单页和空查询均没有导航。
+        foreach (var window in new (int? Size, string[] Pages)[]
+        {
+            (null, ["1", "5", "6", "7", "8", "9", "13"]),
+            (0, ["1", "7", "13"]),
+            (5, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]),
+        })
+        {
+            await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 1 }, midSize: window.Size));
+            var next = Href(await ReadAsync("/"), "np-query-pagination-next");
+            var middle = await ReadAsync(QueryHelpers.AddQueryString("/", PageParameter(next), "7"));
+            var numbers = Assert.Single(Elements(middle, "np-query-pagination-numbers"));
+            Assert.Equal(window.Pages, numbers.Elements().Where(static element => element.Value != "…").Select(static element => element.Value));
+            Assert.Equal(window.Size == 5 ? 0 : 2, Elements(numbers, "dots").Length);
+            Assert.Equal("7", Assert.Single(Elements(numbers, "current")).Value);
+            var last = await ReadAsync(QueryHelpers.AddQueryString("/", PageParameter(next), "13"));
+            Assert.Empty(Elements(last, "np-query-pagination-next"));
+            Assert.Single(Elements(last, "np-query-pagination-previous"));
+        }
+
+        foreach (var arrow in new[] { "none", "chevron" })
+        {
+            await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 1 }, arrow: arrow));
+            var page = await ReadAsync("/");
+            Assert.Equal(arrow == "none" ? 0 : 1, Elements(page, "np-query-pagination__arrow").Length);
+            Assert.Equal(arrow == "none" ? 1 : 0, Elements(page, "np-query-pagination__label").Length);
+            if (arrow == "chevron")
+            {
+                Assert.Equal("»", Assert.Single(Elements(page, "np-query-pagination__arrow")).Value);
+            }
+        }
+
+        await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 100 }), PaginationQuery(new { search = search + " missing" }));
+        loops = Elements(await ReadAsync("/"), "np-query");
+        Assert.All(loops, static loop => Assert.Empty(Elements(loop, "np-query-pagination")));
+        Assert.Empty(Elements(loops[0], "np-query-no-results"));
+        Assert.Single(Elements(loops[1], "np-query-no-results"));
+
+        // 页数上限只限制独立查询；零表示无限，乘以每页条数时使用足够大的整数范围。
+        await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 2, pages = 0 }));
+        var unlimited = await ReadAsync("/");
+        var cappedParameter = PageParameter(Href(unlimited, "np-query-pagination-next"));
+        Assert.Contains(Elements(unlimited, "page-numbers"), static element => element.Value == "7");
+        await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 2, pages = 1 }));
+        var capped = await ReadAsync("/");
+        Assert.Equal(2, Titles(capped).Length);
+        Assert.Empty(Elements(capped, "np-query-pagination"));
+        Assert.Empty(Elements(capped, "np-query-no-results"));
+        var cappedSecond = await ReadAsync(QueryHelpers.AddQueryString("/", cappedParameter, "2"));
+        Assert.Empty(Titles(cappedSecond));
+        Assert.Empty(Elements(cappedSecond, "np-query-pagination"));
+        Assert.Single(Elements(cappedSecond, "np-query-no-results"));
+        foreach (var pages in new[] { 0, int.MaxValue })
+        {
+            await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 2, pages }));
+            var restored = await ReadAsync(QueryHelpers.AddQueryString("/", cappedParameter, "2"));
+            Assert.Equal(2, Titles(restored).Length);
+            Assert.Single(Elements(restored, "np-query-pagination"));
+            Assert.Contains(Elements(restored, "page-numbers"), static element => element.Value == "7");
+            Assert.Empty(Elements(restored, "np-query-no-results"));
+        }
+
+        await SetTemplateAsync("index", PaginationQuery(new { search, perPage = 2, offset = 101 }));
+        var offsetBeyond = await ReadAsync("/");
+        Assert.Empty(Titles(offsetBeyond));
+        Assert.Empty(Elements(offsetBeyond, "np-query-pagination"));
+        Assert.Single(Elements(offsetBeyond, "np-query-no-results"));
+
+        // 嵌套查询覆盖父结果，空子查询也只控制自己的 no-results；返回外层后仍保留外层文章。
+        var outer = PaginationQuery(new { search = posts[0].Title, perPage = 1 });
+        outer.Children[0].Children =
+        [
+            new Block { Type = "core/post-title" },
+            PaginationQuery(new { search = posts[1].Title }),
+            PaginationQuery(new { search = search + " missing" }),
+            new Block { Type = "core/post-title" },
+        ];
+        await SetTemplateAsync("index", outer);
+        var nested = await ReadAsync("/");
+        Assert.Equal([posts[0].Title, posts[1].Title, posts[0].Title], Titles(nested));
+        loops = Elements(nested, "np-query");
+        Assert.Empty(Elements(loops[1], "np-query-no-results"));
+        Assert.Single(Elements(loops[2], "np-query-no-results"));
+
+        // 同一同步样板在缓存父节点中引用两次，内部 blockId 相同也各有分页状态。
+        Content pattern;
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft(PatternContent.Type)
+            {
+                Title = "分页同步样板",
+                Status = ContentStatus.Published,
+                Body = new BlockTree { Blocks = [PaginationQuery(new { search, perPage = 1, orderBy = "title", order = "asc", sticky = "ignore" }, "pattern-query")] },
+            }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            pattern = saved.Content!;
+        }
+
+        var reference = new Block { Type = PatternContent.RefBlock, Attrs = JsonSerializer.SerializeToElement(new { @ref = pattern.Id }) };
+        await SetTemplateAsync("index", new Block { Type = "tests/cached-query-wrapper", Children = [reference, reference] });
+        loops = Elements(await ReadAsync("/"), "np-query");
+        var patternNext = Href(loops[0], "np-query-pagination-next");
+        Assert.NotEqual(PageParameter(patternNext), PageParameter(Href(loops[1], "np-query-pagination-next")));
+        loops = Elements(await ReadAsync(patternNext), "np-query");
+        Assert.Equal([posts[0].Title], Titles(loops[0]));
+        Assert.Equal([search + " 00"], Titles(loops[1]));
+        await using (var scope = site.CreateScope())
+        {
+            Assert.False((await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(pattern.ToDraft() with { Body = BlockTree.FromText("样板已更新") }, Ct)).Vetoed);
+        }
+
+        Assert.Equal(["样板已更新", "样板已更新"], (await ReadAsync(patternNext)).Descendants("p").Select(static element => element.Value));
+
+        // 继承真实分类与搜索主查询，沿路由翻页，保留额外的多值查询串。
+        await SetTemplateAsync("taxonomy-category", PaginationQuery(new { inherit = true, search = "不应使用", perPage = 1, pages = 1 }));
+        await SetTemplateAsync("search", PaginationQuery(new { inherit = true, search = "不应使用", perPage = 1, pages = 1 }));
+        foreach (var path in new[] { "/category/" + category.Slug, "/search?q=" + search })
+        {
+            var start = QueryHelpers.AddQueryString(path, "keep", "a") + "&keep=b";
+            var page = await ReadAsync(start);
+            Assert.Equal(10, Titles(page).Length);
+            var next = Href(page, "np-query-pagination-next");
+            Assert.Contains("/page/2?", next, StringComparison.Ordinal);
+            Assert.Equal(["a", "b"], QueryHelpers.ParseQuery(new Uri("https://example.test" + next).Query)["keep"].ToArray());
+            var last = await ReadAsync(next);
+            Assert.Empty(Elements(last, "np-query-pagination-next"));
+            var previous = Href(last, "np-query-pagination-previous");
+            Assert.DoesNotContain("/page/", previous, StringComparison.Ordinal);
+            Assert.Equal(Titles(page), Titles(await ReadAsync(previous)));
+            Assert.Empty(Titles(page).Intersect(Titles(last), StringComparer.Ordinal));
+            Assert.Equal(path.StartsWith("/search", StringComparison.Ordinal) ? 13 : 12, Titles(page).Length + Titles(last).Length);
+            if (path.StartsWith("/search", StringComparison.Ordinal))
+            {
+                Assert.Equal(search, QueryHelpers.ParseQuery(new Uri("https://example.test" + next).Query)["q"].ToString());
+            }
+        }
+
+        var router = site.Services.GetRequiredService<IPermalinkRouter>();
+        foreach (var route in new (RouteValues Values, string First, string Second)[]
+        {
+            (new() { Kind = RouteKind.FrontPage, Path = "/" }, "/", "/page/2"),
+            (new() { Kind = RouteKind.Archive, Path = "/events", Types = ["event"] }, "/events", "/events/page/2"),
+            (new() { Kind = RouteKind.Archive, Path = "/blog", PostsPage = true, Slug = "blog" }, "/blog", "/blog/page/2"),
+            (new() { Kind = RouteKind.TermArchive, Path = "/category/news", Taxonomy = "category", Term = "news" }, "/category/news", "/category/news/page/2"),
+            (new() { Kind = RouteKind.AuthorArchive, Path = "/author/alice", Author = "alice" }, "/author/alice", "/author/alice/page/2"),
+            (new() { Kind = RouteKind.DateArchive, Path = "/2025/08/01", Year = 2025, Month = 8, Day = 1 }, "/2025/08/01", "/2025/08/01/page/2"),
+            (new() { Kind = RouteKind.Search, Path = "/search", Search = "A&B 空" }, "/search?q=A%26B%20%E7%A9%BA", "/search/page/2?q=A%26B%20%E7%A9%BA"),
+        })
+        {
+            Assert.Equal(route.First, router.PageFor(route.Values, 1));
+            Assert.Equal(route.Second, router.PageFor(route.Values, 2));
+        }
+
+        async Task SetTemplateAsync(string name, params Block[] blocks)
+        {
+            await using var scope = site.CreateScope();
+            var template = "<main>{% blocks '" + new BlockTree { Blocks = blocks }.ToJson() + "' %}</main>";
+            var saved = await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/" + name + ".liquid", template, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        }
+
+        async Task<XElement> ReadAsync(string path)
+        {
+            var response = await site.SendAsync(path, Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            return XElement.Parse(response.Body);
+        }
+    }
+
+    /// <summary>完整的文章模板、三个分页子区块和空结果提示。</summary>
+    private static Block PaginationQuery(object attrs, string? id = null, int? midSize = null, string arrow = "arrow") => new()
+    {
+        Type = "core/query",
+        Id = id,
+        Attrs = JsonSerializer.SerializeToElement(attrs),
+        Children =
+        [
+            new Block { Type = "core/post-template", Children = [new Block { Type = "core/post-title" }] },
+            new Block
+            {
+                Type = "core/query-pagination",
+                Attrs = JsonSerializer.SerializeToElement(new { paginationArrow = arrow, showLabel = false }),
+                Children =
+                [
+                    new Block { Type = "core/query-pagination-previous", Attrs = JsonSerializer.SerializeToElement(new { label = "<strong>返回</strong>" }) },
+                    new Block { Type = "core/query-pagination-numbers", Attrs = midSize is { } size ? JsonSerializer.SerializeToElement(new { midSize = size }) : null },
+                    new Block { Type = "core/query-pagination-next", Attrs = JsonSerializer.SerializeToElement(new { label = "<em>继续</em>" }) },
+                ],
+            },
+            new Block { Type = "core/query-no-results", Children = [BlockTree.Paragraph("本查询没有结果")] },
+        ],
+    };
+
+    /// <summary>按 CSS class 找子元素，保留文档顺序。</summary>
+    private static XElement[] Elements(XElement root, string className) => root.Descendants().Where(element => ((string?)element.Attribute("class") ?? "").Split(' ').Contains(className, StringComparer.Ordinal)).ToArray();
+
+    /// <summary>文章标题的完整序列。</summary>
+    private static string[] Titles(XElement root) => Elements(root, "np-post-title").Select(static element => element.Value).ToArray();
+
+    /// <summary>浏览器解码后的分页链接。</summary>
+    private static string Href(XElement root, string className) => (string)Assert.Single(Elements(root, className)).Attribute("href")!;
+
+    /// <summary>从首次下一页链接解析这个查询实例的分页参数。</summary>
+    private static string PageParameter(string href) => Assert.Single(QueryHelpers.ParseQuery(new Uri("https://example.test" + href).Query).Keys, static key => key.StartsWith("query-", StringComparison.Ordinal) && key.EndsWith("-page", StringComparison.Ordinal));
+
+    /// <summary>登记一个返回「晴」的数据源与带缓存的查询容器；重名数据源登记被拒。</summary>
     public sealed class WeatherBindingPlugin : Plugin
     {
         /// <summary>被拒的登记（显示名）。</summary>
@@ -336,6 +716,10 @@ public sealed class QueryLoopBindingTests
         {
             ArgumentNullException.ThrowIfNull(shell);
             Refused.Clear();
+            shell.Blocks.Add("tests/cached-query-wrapper", block => block.Title("缓存查询容器")
+                .Content(BlockContent.Blocks())
+                .Cache(new BlockCache { Vary = ["attrs"] })
+                .RenderWith<CachedQueryWrapper>());
             shell.Bindings.Add(new BlockBindingSource { Name = "tests/weather", Label = "天气", GetValue = static _ => ValueTask.FromResult<BlockBindingValue?>(BlockBindingValue.Text("晴")) });
             try
             {
@@ -345,6 +729,16 @@ public sealed class QueryLoopBindingTests
             {
                 Refused.Add("重复");
             }
+        }
+    }
+
+    /// <summary>父输出带缓存声明，用于验证查询与同步样板子树保持动态渲染。</summary>
+    public sealed class CachedQueryWrapper : BlockRenderer
+    {
+        public override ValueTask<Html> RenderAsync(BlockRenderContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            return ValueTask.FromResult(new Html("<section>" + context.ChildrenHtml.Value + "</section>"));
         }
     }
 }

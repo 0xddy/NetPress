@@ -107,6 +107,9 @@ public abstract partial class E2EFlow(HostFixture host)
     protected static async Task UpdateAsync(IPage page)
     {
         await page.ClickAsync(".npe-header__publish");
+        // 旧提示条可能尚未消失；按钮结束保存且不再有未保存改动，才可以重载前台。
+        await Assertions.Expect(page.Locator(".npe-header__publish:not(.is-busy)")).ToHaveAttributeAsync(
+            "aria-disabled", "true", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
         await ExpectSnackbarAsync(page, "已更新");
     }
 

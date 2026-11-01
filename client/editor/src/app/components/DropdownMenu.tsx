@@ -32,6 +32,8 @@ export interface MenuEntry {
   readonly href?: string | undefined;
   readonly target?: string | undefined;
   readonly onSelect?: (() => void) | undefined;
+  /** 多项设置可连续切换；缺省选择后关闭。 */
+  readonly closeOnSelect?: boolean | undefined;
 }
 
 /** 一组菜单项。 */
@@ -131,7 +133,7 @@ function MenuItemView({
         tabIndex={-1}
         onClick={() => {
           item.onSelect?.();
-          onClose();
+          if (item.closeOnSelect !== false) onClose();
         }}
       >
         {body}
@@ -148,7 +150,7 @@ function MenuItemView({
       disabled={item.disabled}
       tabIndex={-1}
       onClick={() => {
-        onClose();
+        if (item.closeOnSelect !== false) onClose();
         item.onSelect?.();
       }}
     >

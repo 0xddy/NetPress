@@ -15,7 +15,13 @@ import {
   type TableRowData,
 } from "../schema/canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
-import { BINDINGS_ATTR, IGNORED_HOOKS_ATTR, UNKNOWN, nodeName } from "../schema/schema";
+import {
+  BINDINGS_ATTR,
+  EXTRA_ATTRS,
+  IGNORED_HOOKS_ATTR,
+  UNKNOWN,
+  nodeName,
+} from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
@@ -76,6 +82,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     });
   }
 
+  block = upgradeList(block);
   const attrs: Record<string, unknown> = {
     id: isId(block.id) ? block.id : null,
     v: typeof block.v === "number" ? block.v : null,
@@ -95,6 +102,11 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? null : value;
   }
+  const known = new Set([...Object.keys(definition.attributes), ...supportAttributes(definition)]);
+  const extra = Object.fromEntries(
+    Object.entries(block.attrs ?? {}).filter(([name]) => !known.has(name)),
+  );
+  attrs[EXTRA_ATTRS] = Object.keys(extra).length > 0 ? extra : null;
 
   // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
   if (model.kind === "caption") {
@@ -120,7 +132,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
       return type.createAndFill(attrs, [first, ...children]) ?? type.create(attrs, [first]);
     }
     case "blocks": {
-      const children = childrenOf(codec, upgradeList(block), allowedChildren(content));
+      const children = childrenOf(codec, block, allowedChildren(content));
       return (
         type.createAndFill(attrs, children.length > 0 ? children : undefined) ??
         type.create(attrs, children)
@@ -206,6 +218,10 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     const value = node.attrs[name];
     if (value === undefined || value === null || value === "") continue;
     attrs[name] = value;
+  }
+  const known = new Set([...Object.keys(definition.attributes), ...supportAttributes(definition)]);
+  for (const [name, value] of Object.entries(node.attrs[EXTRA_ATTRS] ?? {})) {
+    if (!known.has(name)) attrs[name] = value;
   }
 
   const block: {

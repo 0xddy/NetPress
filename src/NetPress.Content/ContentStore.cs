@@ -471,6 +471,12 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => ids.Contains(c.Id));
         }
 
+        if (query.ExcludeIds.Count > 0)
+        {
+            var excluded = query.ExcludeIds;
+            rows = rows.Where(c => !excluded.Contains(c.Id));
+        }
+
         if (query.ParentId is { } parentId)
         {
             rows = rows.Where(c => c.ParentId == parentId);
@@ -559,7 +565,15 @@ public sealed class ContentStore : IContentStore
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
         var rows = BuildRows(query, user, termIds, applyStatuses: true);
 
-        var total = await rows.CountAsync(cancellationToken);
+        var rawTotal = await rows.CountAsync(cancellationToken);
+        var offset = Math.Max(query.Offset, 0);
+        var total = Math.Max(rawTotal - offset, 0);
+        var skip = (long)(page - 1) * size + offset;
+        if (skip >= rawTotal)
+        {
+            return new ContentPage([], page, size, total);
+        }
+
         IOrderedQueryable<IContentRow> ordered;
         if (query.OrderByField is { } fieldOrder)
         {
@@ -575,7 +589,7 @@ public sealed class ContentStore : IContentStore
                 : Order(rows, query.Order, publishedOnly);
         }
 
-        var records = (await ordered.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
+        var records = (await ordered.Skip((int)skip).Take(size).ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
 
         static IOrderedQueryable<IContentRow> Order(IQueryable<IContentRow> rows, ContentOrder order, bool publishedOnly) => order switch
         {
@@ -619,11 +633,13 @@ public sealed class ContentStore : IContentStore
         text.AppendJoin(',', query.Statuses).Append('|');
         text.Append(query.Slug).Append('|');
         text.AppendJoin(',', query.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.AppendJoin(',', query.ExcludeIds.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.Append(query.ParentId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.AuthorId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Search).Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.Append(query.Offset.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Order.ToString()).Append('|');
         text.Append(query.Sticky switch { true => "s1", false => "s0", null => "" }).Append('|');
         text.Append(query.StickyFirst ? "f" : "").Append('|');
