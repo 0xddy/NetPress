@@ -14,6 +14,10 @@ public sealed class Block
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; set; }
 
+    /// <summary>区块可见性；<c>false</c> 从前台输出中省略，<c>{ "viewport": { "desktop": false, "tablet": false, "mobile": false } }</c> 按指定设备隐藏。相当于 WordPress 的 <c>metadata.blockVisibility</c>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Visibility { get; set; }
+
     /// <summary>区块类型，如 <c>core/paragraph</c>。</summary>
     [JsonRequired]
     public string Type { get; set; } = "";

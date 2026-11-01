@@ -19,6 +19,7 @@ import {
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
 import { canRenameBlock } from "../canvas/names";
+import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
 import {
   canChangeBlocks,
   canInsertChildren,
@@ -65,6 +66,7 @@ export interface ListViewProps {
   /** 锁定与解锁设置交给外壳，按稳定 ID 打开。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
   readonly onRenameBlock?: ((id: string) => void) | undefined;
+  readonly onVisibilityBlock?: ((ids: readonly string[]) => void) | undefined;
 }
 
 /** 透明的拖动影子：行自己画小片，不要浏览器那张截图。 */
@@ -236,8 +238,29 @@ export function ListView(props: ListViewProps) {
 
   const go = (index: number): void => setCursor(Math.max(0, Math.min(index, rows.length - 1)));
 
+  const visibilityRows = (row: TreeRow): TreeRow[] => {
+    const selected =
+      selection && selection.rows.length > 1 ? selection.rows.map((index) => rows[index]!) : [row];
+    return selected.filter((item) => item.id && canChangeVisibility(store.canvas.codec, item.node));
+  };
+
   const onKeyDown = (event: KeyboardEvent): void => {
     const row = rows[cursor];
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      event.shiftKey &&
+      event.code === "KeyH"
+    ) {
+      if (!row || !props.onVisibilityBlock) return;
+      const targets = visibilityRows(row);
+      if (targets.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if ((selection?.rows.length ?? 0) <= 1) run(selectBlockAt(row.pos));
+      props.onVisibilityBlock(targets.map((item) => item.id!));
+      return;
+    }
     if (
       (event.ctrlKey || event.metaKey) &&
       event.altKey &&
@@ -392,6 +415,22 @@ export function ListView(props: ListViewProps) {
                 },
               ]
             : []),
+          ...(props.onVisibilityBlock && visibilityRows(row).length > 0
+            ? [
+                {
+                  id: "visibility",
+                  label: visibilityRows(row).every((item) =>
+                    isBlockHidden(store.canvas.codec, item.node, currentViewport(state)),
+                  )
+                    ? __("显示")
+                    : __("隐藏"),
+                  shortcut: "Ctrl+Shift+H",
+                  closeOnSelect: false,
+                  onSelect: () =>
+                    props.onVisibilityBlock?.(visibilityRows(row).map((item) => item.id!)),
+                },
+              ]
+            : []),
           ...(props.onCreatePattern && store.canvas.patterns.available
             ? [
                 {
@@ -540,6 +579,7 @@ export function ListView(props: ListViewProps) {
                     displace: source ? displacement(source, drop, index) : 0,
                     focused: index === cursor,
                     locked: lock.move || lock.remove,
+                    hidden: isBlockHidden(store.canvas.codec, row.node, currentViewport(state)),
                     draggable: canDrag(index),
                   }}
                   actions={{

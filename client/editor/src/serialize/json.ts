@@ -20,6 +20,7 @@ import {
   EXTRA_ATTRS,
   IGNORED_HOOKS_ATTR,
   NAME_ATTR,
+  VISIBILITY_ATTR,
   UNKNOWN,
   nodeName,
 } from "../schema/schema";
@@ -80,6 +81,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
       id: isId(block.id) ? block.id : null,
       type: block.type,
       [NAME_ATTR]: block.name ?? null,
+      [VISIBILITY_ATTR]: block.visibility ?? null,
       json: JSON.stringify(block),
       lock: block.attrs?.lock ?? null,
       templateLock: block.attrs?.templateLock ?? null,
@@ -91,6 +93,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     id: isId(block.id) ? block.id : null,
     v: typeof block.v === "number" ? block.v : null,
     [NAME_ATTR]: block.name ?? null,
+    [VISIBILITY_ATTR]: block.visibility ?? null,
     [BINDINGS_ATTR]: block.bindings && typeof block.bindings === "object" ? block.bindings : null,
     [IGNORED_HOOKS_ATTR]: stringList(block.ignoredHookedBlocks),
   };
@@ -233,6 +236,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     id: string;
     type: string;
     name?: string;
+    visibility?: NonNullable<Block["visibility"]>;
     v?: number;
     attrs?: Record<string, unknown>;
     children?: Block[];
@@ -245,6 +249,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   if (typeof node.attrs.v === "number") block.v = node.attrs.v;
   if (typeof node.attrs[NAME_ATTR] === "string" && node.attrs[NAME_ATTR] !== "")
     block.name = node.attrs[NAME_ATTR];
+  if (node.attrs[VISIBILITY_ATTR] !== null) block.visibility = node.attrs[VISIBILITY_ATTR];
   if (Object.keys(attrs).length > 0) block.attrs = attrs;
   if (content.kind === "blocks" || content.kind === "textblocks") {
     const children: Block[] = [];

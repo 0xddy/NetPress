@@ -2455,3 +2455,7 @@ NetPress.Blocks.Block.Name.get -> string?
 NetPress.Blocks.Block.Name.set -> void
 NetPress.Blocks.BlockSupports.Renaming.get -> bool
 NetPress.Blocks.BlockSupports.Renaming.init -> void
+NetPress.Blocks.Block.Visibility.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.Block.Visibility.set -> void
+NetPress.Blocks.BlockSupports.Visibility.get -> bool
+NetPress.Blocks.BlockSupports.Visibility.init -> void

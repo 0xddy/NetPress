@@ -17,6 +17,7 @@ import {
 } from "../canvas/blocks";
 import { isPluginBlock } from "../inserter/catalog";
 import { blockName } from "../canvas/names";
+import { blockVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
 import { UNKNOWN } from "../schema/schema";
 import { hasTransforms, typeMenuItems } from "../toolbar/typeMenu";
 import { Icon } from "../ui/icon";
@@ -206,12 +207,31 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   return (
     <div class="npe-insp__body">
       {sidebar ? (
-        <BlockCard
-          icon={definition.icon}
-          title={definition.title}
-          name={blockName(node)}
-          description={definition.description}
-        />
+        <>
+          <BlockCard
+            icon={definition.icon}
+            title={definition.title}
+            name={blockName(node)}
+            description={definition.description}
+          />
+          {isBlockHidden(codec, node, currentViewport(state)) && (
+            <span class="npe-block-visibility-info">
+              <WpIcon name="unseen" size={24} />
+              <span>
+                {blockVisibility(node) === false
+                  ? __("区块已隐藏。")
+                  : sprintf(
+                      __("区块在 {0} 上已隐藏"),
+                      currentViewport(state) === "desktop"
+                        ? __("桌面端")
+                        : currentViewport(state) === "tablet"
+                          ? __("平板电脑")
+                          : __("移动端"),
+                    )}
+              </span>
+            </span>
+          )}
+        </>
       ) : (
         <div class="npe-insp__head">
           <span class="npe-insp__icon">

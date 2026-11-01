@@ -25,7 +25,7 @@ export interface ToolbarButtonProps extends Omit<ButtonProps, "size" | "variant"
   readonly label: string;
 }
 
-/** 工具栏按钮；按下不抢画布焦点，否则多选与光标位置会先没掉，命令就作用错了。 */
+/** 工具栏按钮默认保留画布焦点与选区。 */
 export function ToolbarButton(props: ToolbarButtonProps) {
   const { class: className, onMouseDown, ...rest } = props;
   return (

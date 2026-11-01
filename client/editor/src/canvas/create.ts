@@ -43,6 +43,7 @@ import {
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
+import { visibilityPlugin } from "./visibility";
 import { queryPreviewPlugin } from "./query";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
@@ -325,6 +326,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     blockLocksPlugin(),
     ...(options.plugins ? [bindingsPlugin(codec)] : []),
     decorationsPlugin(),
+    visibilityPlugin(codec),
     queryPreviewPlugin(),
     blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传

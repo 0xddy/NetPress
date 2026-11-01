@@ -1,0 +1,25 @@
+/* WP is-block-hidden：留在文档和列表中，画布不占高度，也不显示编辑占位。 */
+/* stylelint-disable declaration-no-important -- 与 WP 一致，隐藏状态必须盖过主题和区块的内联间距 */
+.npe-doc .npe-block-hidden,
+.npe-doc .np-block-omitted,
+.is-device-desktop .npe-doc .np-block-hidden-desktop,
+.is-device-tablet .npe-doc .np-block-hidden-tablet,
+.is-device-mobile .npe-doc .np-block-hidden-mobile {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  visibility: hidden;
+  border: none !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+}
+
+.npe-doc :is(.np-buttons, .np-columns, .np-group.is-layout-row) > .npe-block-hidden {
+  align-self: stretch;
+  height: auto;
+  width: 0;
+  margin-inline: 0 !important;
+  white-space: nowrap !important;
+}
+/* stylelint-enable declaration-no-important */

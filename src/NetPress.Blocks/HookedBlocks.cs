@@ -155,7 +155,7 @@ internal static class HookedBlocks
 
             return ReferenceEquals(children, block.Children)
                 ? block
-                : new Block { Id = block.Id, Name = block.Name, Type = block.Type, Attrs = block.Attrs, Version = block.Version, Children = children, Bindings = block.Bindings, IgnoredHookedBlocks = block.IgnoredHookedBlocks };
+                : new Block { Id = block.Id, Name = block.Name, Visibility = block.Visibility, Type = block.Type, Attrs = block.Attrs, Version = block.Version, Children = children, Bindings = block.Bindings, IgnoredHookedBlocks = block.IgnoredHookedBlocks };
         }
 
         /// <summary>某个锚点某个位置上要插的区块（已过滤）。</summary>

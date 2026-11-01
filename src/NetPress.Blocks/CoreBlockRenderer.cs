@@ -140,6 +140,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         private readonly BlockRegistry? _assets;
         private readonly CancellationToken _cancellationToken;
         private readonly Dictionary<Type, BlockRenderer> _renderers = [];
+        private bool _visibilityStyleQueued;
 
         public Run(CoreBlockRenderer owner, BlockRenderOptions options, CancellationToken cancellationToken)
         {
@@ -204,6 +205,12 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 return _hooks is null ? Html.Empty : _hooks.Apply(BlockHooks.Unknown, Html.Empty, new BlockUnknownArgs(block, Options));
             }
 
+            // 完全省略不会执行子树、绑定或渲染钩子；编辑器预览仍取原内容供恢复编辑。
+            if (!Options.Preview && BlockVisibilitySupport.IsOmitted(block))
+            {
+                return Html.Empty;
+            }
+
             // 2. 属性：迁移、缺省值、Blocks.Attributes
             var migrated = BlockSchema.Migrate(definition, block);
             var attrs = BlockSchema.ApplyDefaults(definition, migrated.Attrs);
@@ -220,7 +227,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 attrs = JsonSerializer.SerializeToElement(filtered, BlockRenderer.JsonOptions);
             }
 
-            var ready = new Block { Id = migrated.Id, Name = migrated.Name, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
+            var ready = new Block { Id = migrated.Id, Name = migrated.Name, Visibility = migrated.Visibility, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
             args = new BlockHookArgs(ready, definition, context, Options);
 
             // 3. 上下文：按 providesContext 把属性下传给子区块
@@ -283,7 +290,22 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 }
             }
 
-            return _hooks is null ? html : _hooks.Apply(BlockHooks.Rendered.For(definition.Name), html, args);
+            html = _hooks is null ? html : _hooks.Apply(BlockHooks.Rendered.For(definition.Name), html, args);
+            if (definition.Supports.Visibility || BlockVisibilitySupport.IsOmitted(args.Block))
+            {
+                html = BlockVisibilitySupport.Apply(html, args.Block, Options.Preview);
+            }
+
+            if (!Options.Preview)
+            {
+                if (!_visibilityStyleQueued && _queue is not null && BlockVisibilitySupport.NeedsStyle(args.Block, _owner._registry))
+                {
+                    _queue.AddInlineStyle(BlockVisibilitySupport.Css);
+                    _visibilityStyleQueued = true;
+                }
+            }
+
+            return html;
         }
 
         /// <summary>5. 渲染：先子后父，渲染器或模板，带上 supports 包装；返回 HTML 与这块的缓存标签。</summary>
@@ -476,6 +498,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             var material = new StringBuilder();
             material.Append(ready.Attrs?.GetRawText() ?? "{}");
+            material.Append("|visibility=").Append(ready.Visibility?.GetRawText() ?? "unset");
             material.Append("|name=").Append(ready.Name?.Length ?? -1).Append(':').Append(ready.Name);
             if (ready.Children.Count > 0)
             {

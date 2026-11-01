@@ -129,6 +129,7 @@ public sealed class BlocksApiTests
                 "inserter": true,
                 "lock": true,
                 "renaming": true,
+                "visibility": true,
                 "templateLock": false
               },
               "parent": [],
@@ -158,6 +159,7 @@ public sealed class BlocksApiTests
             Assert.Equal(definition.Supports.Lock, supports.GetProperty("lock").GetBoolean());
             Assert.Equal(definition.Supports.TemplateLock, supports.GetProperty("templateLock").GetBoolean());
             Assert.Equal(definition.Supports.Renaming, supports.GetProperty("renaming").GetBoolean());
+            Assert.Equal(definition.Supports.Visibility, supports.GetProperty("visibility").GetBoolean());
         }
 
         var core = items.EnumerateArray().Where(static i => i.GetProperty("name").GetString()!.StartsWith("core/", StringComparison.Ordinal)).ToArray();

@@ -984,6 +984,9 @@ public sealed class BlockSupportsResponse
     /// <summary>是否提供区块重命名控件。</summary>
     public bool Renaming { get; set; } = true;
 
+    /// <summary>是否提供区块可见性控件与按设备隐藏。</summary>
+    public bool Visibility { get; set; } = true;
+
     /// <summary>是否提供内部区块的模板锁定。</summary>
     public bool TemplateLock { get; set; }
 }

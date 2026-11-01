@@ -181,6 +181,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
         {
             Id = block.Id,
             Name = block.Name,
+            Visibility = block.Visibility,
             Type = block.Type,
             Attrs = attrsChanged ? ToElement(attrs!) : block.Attrs,
             Version = block.Version,

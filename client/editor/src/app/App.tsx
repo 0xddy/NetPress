@@ -7,8 +7,10 @@
 import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
+import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
 import { blockRange, blockTarget } from "../canvas/blocks";
 import { canRenameBlock } from "../canvas/names";
+import { visibilityTargets } from "../canvas/visibility";
 import { useEffect } from "preact/hooks";
 import { isPublished, saveDraft, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
@@ -41,8 +43,17 @@ function useShortcuts(app: AppServices) {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
-      if (mod && event.altKey && !event.shiftKey && event.code === "KeyR") {
-        if (ui.modal || ui.lockBlockId || ui.renameBlockId || ui.mode !== "visual") return;
+      const rename = mod && event.altKey && !event.shiftKey && event.code === "KeyR";
+      const visibility = mod && !event.altKey && event.shiftKey && event.code === "KeyH";
+      if (rename || visibility) {
+        if (
+          ui.modal ||
+          ui.lockBlockId ||
+          ui.renameBlockId ||
+          ui.visibilityBlockIds ||
+          ui.mode !== "visual"
+        )
+          return;
         const element = event.target instanceof Element ? event.target : null;
         // 列表视图按键盘光标所在行处理，可能不同于画布当前选区。
         if (element?.closest(".npe-lv")) return;
@@ -50,10 +61,15 @@ function useShortcuts(app: AppServices) {
           return;
         const { view, codec } = app.store.canvas;
         const target = blockRange(view.state) ? null : blockTarget(view.state);
-        if (!target || !canRenameBlock(codec, target.node)) return;
+        const targets = visibilityTargets(codec, view.state);
+        if (rename ? !target || !canRenameBlock(codec, target.node) : targets.length === 0) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        app.ui.set({ renameBlockId: String(target.node.attrs.id) });
+        app.ui.set(
+          rename
+            ? { renameBlockId: String(target!.node.attrs.id) }
+            : { visibilityBlockIds: targets.map((item) => item.id) },
+        );
         return;
       }
       if (
@@ -187,6 +203,13 @@ export function App({ services, canvasHost }: AppProps) {
           <CommandPalette onClose={() => services.ui.set({ modal: null })} />
         )}
         <ConflictDialog />
+        {ui.visibilityBlockIds && (
+          <BlockVisibilityDialog
+            store={services.store}
+            blockIds={ui.visibilityBlockIds}
+            onClose={() => services.ui.set({ visibilityBlockIds: null })}
+          />
+        )}
         {ui.renameBlockId && (
           <BlockRenameDialog
             store={services.store}

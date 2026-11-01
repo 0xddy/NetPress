@@ -4,7 +4,7 @@ import { InputRule } from "prosemirror-inputrules";
 import type { Attrs, Node, NodeType } from "prosemirror-model";
 import type { Command } from "prosemirror-state";
 import { canJoin, findWrapping } from "prosemirror-transform";
-import { BINDINGS_ATTR, EXTRA_ATTRS, NAME_ATTR } from "../schema/schema";
+import { BINDINGS_ATTR, EXTRA_ATTRS, NAME_ATTR, VISIBILITY_ATTR } from "../schema/schema";
 import { canInsertChildren, canRemoveBlock } from "./locks";
 
 /** 多个文本区块分别保留属性；只改变目标类型声明的属性。 */
@@ -75,6 +75,7 @@ export function wrappingRule(
       lock: null,
       [BINDINGS_ATTR]: null,
       [NAME_ATTR]: null,
+      [VISIBILITY_ATTR]: null,
       [EXTRA_ATTRS]: null,
     });
     const range = tr.doc.resolve(start).blockRange();
@@ -86,10 +87,12 @@ export function wrappingRule(
     if (
       !original.lock &&
       !original[NAME_ATTR] &&
+      original[VISIBILITY_ATTR] == null &&
       before &&
       before.type === type &&
       !before.attrs.lock &&
       !before.attrs[NAME_ATTR] &&
+      before.attrs[VISIBILITY_ATTR] == null &&
       canRemoveBlock(state.doc, pos - before.nodeSize) &&
       canJoin(tr.doc, pos) &&
       (!join || join(match, before))

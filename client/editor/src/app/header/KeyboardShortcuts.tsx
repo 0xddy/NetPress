@@ -68,6 +68,7 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
         { description: __("向上移动所选区块。"), keys: ["Ctrl", "Shift", "Alt", "T"] },
         { description: __("向下移动所选区块。"), keys: ["Ctrl", "Shift", "Alt", "Y"] },
         { description: __("重命名所选区块。"), keys: ["Ctrl", "Alt", "R"] },
+        { description: __("显示或隐藏所选区块。"), keys: ["Ctrl", "Shift", "H"] },
         { description: __("在新增段落后修改区块类型。"), keys: ["/"] },
       ],
     },

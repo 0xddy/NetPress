@@ -390,6 +390,9 @@ public sealed record BlockSupports
     /// <summary>是否允许编辑器重命名区块；关闭控件仍保留已有名称。</summary>
     public bool Renaming { get; init; } = true;
 
+    /// <summary>是否提供可见性控件与按设备隐藏；关闭后仍遵守已有的完全省略设置。</summary>
+    public bool Visibility { get; init; } = true;
+
     /// <summary>容器是否支持「应用于所有内部区块」，通过 templateLock 限制内部结构的编辑。</summary>
     public bool TemplateLock { get; init; }
 

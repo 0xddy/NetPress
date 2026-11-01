@@ -1,0 +1,114 @@
+/* WordPress 实测：未选择 400×350.203125，完全省略 400×270.203125。 */
+.npe-c-modal__frame.npe-block-visibility {
+  width: 400px;
+  min-width: 0;
+  font-family: var(--npa-font);
+}
+
+.npe-block-visibility .npe-c-modal__header .npe-c-button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.npe-block-visibility .npe-c-modal__content {
+  padding-top: 4px;
+}
+
+.npe-block-visibility__fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.npe-block-visibility__fieldset legend {
+  padding: 0 2px;
+  line-height: 1.4em;
+}
+
+.npe-block-visibility__options {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 24px 0;
+}
+
+.npe-block-visibility__all {
+  font-weight: 600;
+}
+
+.npe-block-visibility .npe-sb-checkbox__field {
+  align-items: center;
+  gap: 8px;
+}
+
+.npe-block-visibility .npe-sb-checkbox__box {
+  margin-top: 0;
+}
+
+.npe-block-visibility .npe-sb-checkbox__label {
+  line-height: 16px;
+}
+
+.npe-block-visibility .npe-sb-checkbox__check svg {
+  width: 24px;
+  height: 24px;
+}
+
+.npe-block-visibility__mixed .npe-sb-checkbox__input:indeterminate {
+  border-color: var(--npa-wp-accent);
+  background: var(--npa-wp-accent);
+}
+
+.npe-block-visibility__mixed .npe-sb-checkbox__box::after {
+  position: absolute;
+  width: 8px;
+  height: 2px;
+  background: var(--npa-wp-on-dark);
+  content: "";
+  pointer-events: none;
+}
+
+.npe-block-visibility__devices {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 12px;
+  list-style: none;
+}
+
+.npe-block-visibility__device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 24px;
+  margin: 0 0 16px;
+}
+
+.npe-block-visibility__device:last-child {
+  margin-bottom: 0;
+}
+
+.npe-block-visibility__device.is-checked > .npe-wp-icon {
+  fill: var(--npa-wp-separator);
+}
+
+.npe-block-visibility__description {
+  margin: 12px 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  line-height: 1.5;
+}
+
+.npe-block-visibility__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.npe-block-visibility__actions .npe-c-button {
+  height: 40px;
+  padding: 0 12px;
+}

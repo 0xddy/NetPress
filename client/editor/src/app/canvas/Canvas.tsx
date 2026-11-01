@@ -14,6 +14,7 @@ import { BlockTools } from "../../toolbar/BlockTools";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { isTypingTransaction } from "../../ui/typing";
 import { canFormat, linkAt } from "../../canvas/marks";
+import { setVisibilityViewport } from "../../canvas/visibility";
 import { useApp } from "../services";
 import { useUi } from "../ui";
 import { CodeEditor } from "./CodeEditor";
@@ -39,6 +40,8 @@ export function Canvas({ canvasHost }: CanvasProps) {
   );
   const hasTitle = app.data.type.supports.includes("title");
   const toolbarDock = ui.fixedToolbar ? document.getElementById("npe-toolbar-dock") : null;
+
+  useLayoutEffect(() => setVisibilityViewport(view, ui.device), [view, ui.device]);
 
   // 标题挂在画布根里、文档前面（主题的 h1 样式在 .npe-canvas 作用域里才管得到）
   const titleHost = useMemo(() => {
@@ -69,7 +72,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       }
       // 工具栏自己开的菜单与浮层画在外壳最外层的 .npe-app__popovers 里：焦点进去了也还算在画布上
       const inPopover = focused.closest(".npe-app__popovers") !== null;
-      setActive(body.contains(focused) || inPopover);
+      setActive(body.contains(focused) || inPopover || focused.closest(".npe-lv") !== null);
     };
     const onFocusOut = () => queueMicrotask(update);
     body.addEventListener("focusin", update);
@@ -131,6 +134,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
+      onVisibilityBlock={(visibilityBlockIds) => app.ui.set({ visibilityBlockIds })}
       linkRequested={linkRequested}
       onLinkClose={() => setLinkRequested(false)}
     />

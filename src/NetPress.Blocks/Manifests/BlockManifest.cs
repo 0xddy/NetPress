@@ -158,6 +158,9 @@ public sealed class BlockManifestSupports
     /// <summary>是否提供区块重命名控件；缺省为 true。</summary>
     public bool? Renaming { get; set; }
 
+    /// <summary>是否允许修改区块可见性；缺省允许。</summary>
+    public bool? Visibility { get; set; }
+
     /// <summary>是否提供内部区块的模板锁定。</summary>
     public bool? TemplateLock { get; set; }
 }

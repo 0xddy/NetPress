@@ -5,6 +5,9 @@
 /** 区块属性：按区块的 schema 校验，服务端为准。 */
 export type BlockAttributes = Record<string, unknown>;
 
+/** 可见性：false 从发布内容省略；viewport 中为 false 的设备保留标记但隐藏。 */
+export type BlockVisibility = false | { readonly viewport?: Readonly<Record<string, boolean>> };
+
 /** 属性绑定：属性的值由数据源在渲染时给（`{ source: "core/field", args: { key: "venue" } }`）。 */
 export interface BlockBinding {
   readonly source: string;
@@ -17,6 +20,7 @@ export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly type: string;
   /** 编辑器显示名称；不改变区块类型与正文。 */
   readonly name?: string;
+  readonly visibility?: BlockVisibility;
   /** 属性结构的版本；没有表示 1。 */
   readonly v?: number;
   readonly attrs?: TAttrs;

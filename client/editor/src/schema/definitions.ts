@@ -86,6 +86,8 @@ export interface BlockSupportsModel {
   readonly lock?: boolean;
   /** 是否允许重命名；未声明时允许。 */
   readonly renaming?: boolean;
+  /** 是否允许编辑可见性及按设备隐藏；完全省略仍有效。 */
+  readonly visibility?: boolean;
   /** 容器可通过 templateLock 锁定内部结构。 */
   readonly templateLock?: boolean;
 }

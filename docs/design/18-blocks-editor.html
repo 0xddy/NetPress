@@ -62,6 +62,7 @@
 </table></div>
 
 <h2>区块定义</h2>
+<p>可选的 <code>Block.visibility</code> 对应 WordPress 的 <code>metadata.blockVisibility</code>：<code>false</code> 从前台完全省略区块及子树，<code>{ "viewport": { "mobile": false } }</code> 则保留 HTML、按设备隐藏。默认断点为移动端 ≤480px、平板 480px&lt;宽度≤782px、桌面端 &gt;782px；三个设备全选仍保留 HTML。<code>supports.visibility</code> 缺省开启，关闭后忽略设备条件但仍尊重完全省略。存储、修订、清洗和迁移保留完整 JSON；前台只解释已知设备键，缓存命中仍收集子树样式。编辑器预览保留原内容供恢复，自动摘要跳过完全省略的子树。</p>
 <p><strong>实现状态（阶段 7 第 2 周，见 <a href="../plan/32-progress.html">32</a>）</strong>：定义进了 SDK <code>NetPress.Blocks.BlockDefinition</code>，C# 写法是 <code>shell.Blocks.Add("ns/name", b =&gt; b.Title(…).Attribute(BlockAttributeDefinition.Ref("event", "content:event", "活动")).Content(BlockContent.None).Supports(…).RenderWith&lt;EventCardBlock&gt;())</code>；包里的 <code>blocks/{name}/block.json</code>（schema <a href="../schemas/block.v1.json">block.v1.json</a>）由区块子系统在 Shell 构建时扫描登记。属性类型在 C# 里叫 Text / WholeNumber / Number / Boolean / Enum / List / Record / RichText / Media / Ref / Color / Url（JSON 名仍是 string / integer / …）。多了一项「内容模型」（none / inline / textblocks / blocks），编辑器据它决定节点形状。渲染器是 <code>BlockRenderer&lt;TAttrs&gt;</code>，返回 <code>ValueTask&lt;Html&gt;</code>；每个区块可带 <code>v</code>（属性结构版本），读取时按定义的迁移函数升级。渲染管线、缓存、supports 包装在第 3 周。</p>
 <pre data-title="blocks/event-card/block.json"><code class="json">{
   "$schema": "https://netpress.dev/schemas/block.v1.json",

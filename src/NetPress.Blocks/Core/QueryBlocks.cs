@@ -513,7 +513,7 @@ internal static partial class PostData
         }
 
         var text = new StringBuilder();
-        foreach (var block in content.Body.Flatten())
+        foreach (var block in BlockVisibilitySupport.PublishedBlocks(content.Body.Blocks))
         {
             foreach (var name in (string[])["text", "html", "caption", "citation"])
             {

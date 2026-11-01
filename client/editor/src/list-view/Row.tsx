@@ -29,6 +29,7 @@ export interface RowFlags {
   readonly focused: boolean;
   /** 当前区块的移动或删除受限（含继承的模板锁）。 */
   readonly locked: boolean;
+  readonly hidden: boolean;
   /** 当前行或多选范围允许发起拖动。 */
   readonly draggable: boolean;
 }
@@ -84,7 +85,7 @@ export function Row({ row, index, flags, actions }: RowProps) {
       aria-posinset={row.posInSet}
       aria-setsize={row.setSize}
       aria-selected={flags.selected}
-      aria-describedby={flags.locked ? descriptionId : undefined}
+      aria-describedby={flags.locked || flags.hidden ? descriptionId : undefined}
       aria-expanded={row.expandable ? row.expanded : undefined}
       data-expanded={row.expandable ? String(row.expanded) : undefined}
       style={
@@ -124,7 +125,7 @@ export function Row({ row, index, flags, actions }: RowProps) {
             type="button"
             class="npe-lv__button"
             tabIndex={flags.focused ? 0 : -1}
-            aria-describedby={flags.locked ? descriptionId : undefined}
+            aria-describedby={flags.locked || flags.hidden ? descriptionId : undefined}
             onClick={(event) => actions.select(index, event)}
           >
             <span class="npe-lv__icon" aria-hidden="true">
@@ -137,6 +138,11 @@ export function Row({ row, index, flags, actions }: RowProps) {
                   <WpIcon name="lock-small" size={24} />
                 </span>
               )}
+              {flags.hidden && (
+                <span class="npe-lv__lock" aria-hidden="true">
+                  <WpIcon name="unseen" size={24} />
+                </span>
+              )}
             </span>
             {row.anchor !== "" && <span class="npe-lv__anchor">{row.anchor}</span>}
             {row.image !== "" && (
@@ -147,9 +153,10 @@ export function Row({ row, index, flags, actions }: RowProps) {
               />
             )}
           </button>
-          {flags.locked && (
+          {(flags.locked || flags.hidden) && (
             <span id={descriptionId} hidden>
-              {__("此区块已锁定。")}
+              {flags.locked ? __("此区块已锁定。") : ""}
+              {flags.hidden ? __("区块已隐藏。") : ""}
             </span>
           )}
         </div>

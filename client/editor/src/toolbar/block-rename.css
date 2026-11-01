@@ -2,7 +2,7 @@
 .npe-c-modal__frame.npe-block-rename {
   width: 400px;
   min-width: 0;
-  font-family: var(--npa-wp-font-components);
+  font-family: var(--npa-font);
 }
 
 .npe-block-rename .npe-c-modal__header .npe-c-button {
@@ -18,6 +18,7 @@
 .npe-block-rename__label {
   display: block;
   margin-bottom: 8px;
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-xs);
   font-weight: 600;
   line-height: 1.4;
@@ -35,7 +36,7 @@
   border-radius: var(--npa-wp-r-xs);
   background: var(--npa-wp-surface);
   color: var(--npa-wp-text);
-  font-family: inherit;
+  font-family: var(--npa-wp-font-components);
   font-size: var(--npa-wp-fs-md);
   line-height: normal;
 }

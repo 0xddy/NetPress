@@ -25,6 +25,9 @@ export const BINDINGS_ATTR = "npBindings";
 /** 区块树 name 对应的编辑器显示名称，与区块自身属性分开。 */
 export const NAME_ATTR = "npName";
 
+/** 发布可见性独立于区块自身属性，避免污染主题包装与插件属性。 */
+export const VISIBILITY_ATTR = "npVisibility";
+
 /** 节点（与文档根）上放钩子忽略表（区块树的 `ignoredHookedBlocks`）的属性名。 */
 export const IGNORED_HOOKS_ATTR = "npIgnoredHooked";
 
@@ -305,6 +308,7 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     id: { default: null },
     v: { default: null },
     [NAME_ATTR]: { default: null },
+    [VISIBILITY_ATTR]: { default: null },
     // 属性绑定（服务端渲染时按数据源换值）：编辑器不改它，只原样带着走
     [BINDINGS_ATTR]: { default: null },
     // 区块钩子的忽略表（42 第 4 周）：钩子区块实体化后、或在「插件」面板关掉后记在锚点上
@@ -417,6 +421,7 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
       type: { default: "" },
       json: { default: "{}" },
       [NAME_ATTR]: { default: null },
+      [VISIBILITY_ATTR]: { default: null },
       lock: { default: null },
       templateLock: { default: null },
     },

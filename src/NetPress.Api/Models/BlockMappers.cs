@@ -51,6 +51,7 @@ internal static class BlockMappers
                 Inserter = definition.Supports.Inserter,
                 Lock = definition.Supports.Lock,
                 Renaming = definition.Supports.Renaming,
+                Visibility = definition.Supports.Visibility,
                 TemplateLock = definition.Supports.TemplateLock,
             },
             Parent = definition.Parent,

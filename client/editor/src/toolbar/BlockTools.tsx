@@ -28,6 +28,7 @@ import {
 import { markDragging } from "../canvas/decorations";
 import { canChangeBlocks, canRemoveBlock, lockAt } from "../canvas/locks";
 import { canRenameBlock } from "../canvas/names";
+import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/visibility";
 import { moveBlocksAnimated } from "../canvas/move";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
@@ -123,6 +124,7 @@ export interface BlockToolsProps {
   /** 按稳定 ID 交给外壳打开锁定弹窗。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
   readonly onRenameBlock?: ((id: string) => void) | undefined;
+  readonly onVisibilityBlock?: ((ids: readonly string[]) => void) | undefined;
   /** 外壳保留 Ctrl K 的打开请求，直到链接浮层关闭。 */
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
@@ -223,6 +225,14 @@ export function BlockTools(props: BlockToolsProps) {
   const definition = target ? definitionOf(codec, target.node.type) : undefined;
   const lock = target ? lockAt(state.doc, target.pos) : null;
   const blockId = target?.node.attrs.id;
+  const visibilitySelection = visibilityTargets(codec, state);
+  const hidden =
+    visibilitySelection.length > 0 &&
+    visibilitySelection.every((item) => isBlockHidden(codec, item.node, currentViewport(state)));
+  const openVisibility =
+    visibilitySelection.length > 0 && props.onVisibilityBlock
+      ? () => props.onVisibilityBlock?.(visibilitySelection.map((item) => item.id))
+      : undefined;
   const openRename =
     target &&
     canRenameBlock(codec, target.node) &&
@@ -337,6 +347,17 @@ export function BlockTools(props: BlockToolsProps) {
               },
             ]
           : []),
+        ...(openVisibility
+          ? [
+              {
+                id: "visibility",
+                label: hidden ? __("显示") : __("隐藏"),
+                shortcut: "Ctrl+Shift+H",
+                closeOnSelect: false,
+                onSelect: openVisibility,
+              },
+            ]
+          : []),
         ...(openCreate ? [{ id: "pattern", label: __("创建新样板"), onSelect: openCreate }] : []),
         ...(store.context
           ? [{ id: "html", label: __("复制 HTML"), onSelect: () => void copyHtml() }]
@@ -361,7 +382,15 @@ export function BlockTools(props: BlockToolsProps) {
   const movers = (
     <>
       {openLock && (lock?.move || lock?.remove) && (
-        <ToolbarButton label={__("解锁")} icon="lock" aria-haspopup="dialog" onClick={openLock} />
+        <ToolbarButton
+          label={__("解锁")}
+          icon="lock"
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            openLock();
+          }}
+        />
       )}
       {!moveLocked && (
         <div class="npe-wbt__mover-group">
@@ -420,9 +449,21 @@ export function BlockTools(props: BlockToolsProps) {
             <>
               <ToolbarGroup class="npe-wbt__group--block">
                 <span class="npe-wbt__count">{sprintf(__("{0} 个区块"), range.count)}</span>
-                {movers}
+                {hidden ? (
+                  <ToolbarButton
+                    label={__("隐藏")}
+                    icon="unseen"
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      openVisibility?.();
+                    }}
+                    aria-haspopup="dialog"
+                  />
+                ) : (
+                  movers
+                )}
               </ToolbarGroup>
-              {can(wrapBlocks(codec, "core/group")) && (
+              {!hidden && can(wrapBlocks(codec, "core/group")) && (
                 <ToolbarGroup>
                   <ToolbarButton
                     label={__("组合")}
@@ -447,6 +488,8 @@ export function BlockTools(props: BlockToolsProps) {
                 store={store}
                 state={state}
                 target={target}
+                hidden={hidden}
+                onVisibility={openVisibility}
                 movers={movers}
                 run={run}
                 can={can}
@@ -483,6 +526,8 @@ function parentOf(
 }
 
 interface SingleProps {
+  readonly hidden: boolean;
+  readonly onVisibility?: (() => void) | undefined;
   readonly store: EditorStore;
   readonly state: EditorState;
   readonly target: BlockTarget;
@@ -573,7 +618,7 @@ function SingleBlockTools(props: SingleProps) {
   return (
     <>
       <ToolbarGroup class={`npe-wbt__group--block${hasBindings(target.node) ? " is-bound" : ""}`}>
-        {switchable ? (
+        {switchable && !props.hidden ? (
           <ToolbarMenu
             label={sprintf(__("{0}：更改区块类型或样式"), title)}
             icon={icon}
@@ -590,52 +635,68 @@ function SingleBlockTools(props: SingleProps) {
             accessibleWhenDisabled
           />
         )}
-        {props.movers}
-      </ToolbarGroup>
-      <ToolbarGroup class="npe-wbt__group--controls">
-        {hasAlign && (
-          <ToolbarMenu
-            label={textAlign ? __("对齐文本") : __("更改对齐方式")}
-            icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
-            groups={alignGroups}
-            onClose={focus}
+        {props.hidden ? (
+          <ToolbarButton
+            label={__("隐藏")}
+            icon="unseen"
+            onClick={(event) => {
+              event.currentTarget.focus();
+              props.onVisibility?.();
+            }}
+            aria-haspopup="dialog"
           />
+        ) : (
+          props.movers
         )}
-        <div class="npe-wbt__slot" ref={linkHost}>
-          {definition && (
-            <BlockSegment
+      </ToolbarGroup>
+      {!props.hidden && (
+        <>
+          <ToolbarGroup class="npe-wbt__group--controls">
+            {hasAlign && (
+              <ToolbarMenu
+                label={textAlign ? __("对齐文本") : __("更改对齐方式")}
+                icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
+                groups={alignGroups}
+                onClose={focus}
+              />
+            )}
+            <div class="npe-wbt__slot" ref={linkHost}>
+              {definition && (
+                <BlockSegment
+                  store={store}
+                  target={target}
+                  definition={definition}
+                  run={run}
+                  can={can}
+                  announce={announce}
+                  openLink={setLinkEdit}
+                />
+              )}
+            </div>
+            {linkEdit && (
+              <WpLinkPopover
+                store={store}
+                anchor={linkHost.current}
+                label={linkEdit.label}
+                value={linkEdit.value}
+                newTab={linkEdit.newTab}
+                onApply={linkEdit.onApply}
+                onRemove={linkEdit.onRemove}
+                announce={announce}
+                onClose={() => setLinkEdit(null)}
+              />
+            )}
+          </ToolbarGroup>
+          {target.node.inlineContent && (!definition || !boundContent(target.node, definition)) && (
+            <BlockFormats
               store={store}
-              target={target}
-              definition={definition}
-              run={run}
-              can={can}
+              state={props.state}
+              linkRequested={props.linkRequested}
+              onLinkClose={props.onLinkClose}
               announce={announce}
-              openLink={setLinkEdit}
             />
           )}
-        </div>
-        {linkEdit && (
-          <WpLinkPopover
-            store={store}
-            anchor={linkHost.current}
-            label={linkEdit.label}
-            value={linkEdit.value}
-            newTab={linkEdit.newTab}
-            onApply={linkEdit.onApply}
-            onRemove={linkEdit.onRemove}
-            announce={announce}
-            onClose={() => setLinkEdit(null)}
-          />
-        )}
-      </ToolbarGroup>
-      {target.node.inlineContent && (!definition || !boundContent(target.node, definition)) && (
-        <BlockFormats
-          store={store}
-          state={props.state}
-          linkRequested={props.linkRequested}
-          onLinkClose={props.onLinkClose}
-          announce={announce}
-        />
+        </>
       )}
       <ToolbarGroup>
         <ToolbarMenu

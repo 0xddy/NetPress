@@ -127,6 +127,7 @@ public static partial class BlockSchema
         {
             Id = block.Id,
             Name = block.Name,
+            Visibility = block.Visibility,
             Type = block.Type,
             Attrs = attrs,
             Version = definition.Version,
