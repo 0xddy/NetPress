@@ -138,14 +138,14 @@ export const schema = new Schema({
       toDOM: (): DOMOutputSpec => ["hr"],
     },
     more: {
-      group: "block",
+      group: "inline",
+      inline: true,
       atom: true,
       selectable: true,
-      parseDOM: [{ tag: "hr[data-np-more]", priority: 60 }],
+      parseDOM: [{ tag: "span[data-np-more], hr[data-np-more]", priority: 60 }],
       toDOM: (): DOMOutputSpec => [
-        "div",
-        { class: "npc-more", "data-np-more": "", contenteditable: "false" },
-        ["span", __("更多")],
+        "span",
+        { class: "npc-more", "data-np-more": "", contenteditable: "false", role: "img", "aria-label": __("更多") },
       ],
     },
     raw: {

@@ -21,7 +21,7 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
     private static readonly HashSet<string> DropWithContent = new(["script", "style", "iframe", "frame", "frameset", "object", "embed", "applet", "noscript", "template", "textarea", "select", "option", "svg", "math", "head", "title", "meta", "link", "base", "form", "input", "button"], StringComparer.OrdinalIgnoreCase);
 
     private readonly HtmlSanitizer _inline = Create(InlineTags);
-    private readonly HtmlSanitizer _block = Create([.. InlineTags, .. BlockTags]);
+    private readonly HtmlSanitizer _block = Create([.. InlineTags, .. BlockTags], keepMore: true);
 
     /// <inheritdoc />
     public string SanitizeInline(string html)
@@ -37,7 +37,7 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
         return html.Length == 0 ? html : _block.Sanitize(html);
     }
 
-    private static HtmlSanitizer Create(IEnumerable<string> tags)
+    private static HtmlSanitizer Create(IEnumerable<string> tags, bool keepMore = false)
     {
         var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
         {
@@ -52,6 +52,11 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
             KeepChildNodes = true,
             AllowDataAttributes = false,
         };
+        if (keepMore)
+        {
+            sanitizer.RemovingComment += static (_, e) => e.Cancel = e.Comment.Data.Trim().Equals("more", StringComparison.OrdinalIgnoreCase);
+        }
+
         sanitizer.RemovingTag += static (_, e) =>
         {
             if (DropWithContent.Contains(e.Tag.LocalName))

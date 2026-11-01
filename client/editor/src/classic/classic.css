@@ -310,26 +310,18 @@
 .npc-content a {
   color: var(--npa-link);
 }
-/* 「阅读更多」：一道虚线 + 中间小字（TinyMCE 的 wp-more-tag） */
-.npc-more {
-  position: relative;
-  height: 16px;
-  margin: 15px 0;
-  border-top: 1px dashed var(--npa-border-strong);
-}
-.npc-more > span {
+/* 图像来自 WordPress 的 TinyMCE 皮肤 images/more.png（GPL-2.0-or-later）。 */
+.npc-content .ProseMirror-separator:has(+ .npc-more) {
   position: absolute;
-  top: -9px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 6px;
-  background: var(--npa-surface);
-  color: var(--npa-text-3);
-  font-family: var(--npa-font);
-  font-size: var(--npa-fs-sm);
+  width: 0;
+  height: 0;
 }
-.npc-more.ProseMirror-selectednode {
-  border-top-color: var(--npa-accent);
+.npc-more {
+  display: block;
+  width: 96%;
+  height: 16px;
+  margin: 15px auto 0;
+  background: url("./assets/wp-more.png") center / auto repeat-y;
 }
 /* 认不出的块：原样预览，虚线框，不可编辑 */
 .npc-raw {

@@ -25,6 +25,13 @@ describe("经典编辑器的 HTML 转换", () => {
     expect(serializeHtml(parseHtml(html))).toBe(html);
   });
 
+  it("段落内的阅读更多标记保留光标两侧的文字，原样 HTML 块内的注释也不丢失", () => {
+    const html = '前文<!--more-->后文\n\n<div>原样<!--more-->内容</div>';
+    const doc = parseHtml(html);
+    expect(doc.firstChild?.child(1).type.name).toBe("more");
+    expect(serializeHtml(doc)).toBe(html);
+  });
+
   it("字数统计：去掉标签与空白后的字符数", () => {
     expect(countWords("<p>你好 world</p>\n<!--more-->")).toBe(7);
   });

@@ -622,6 +622,9 @@ public sealed class BlockDispatcherTests
         Assert.Equal("<p>第一段<br>\n还是第一段</p>\n<p>第二段</p>\n", FreeformBlock.Autop("第一段\n还是第一段\n\n第二段"));
         Assert.Equal("<p>甲</p>\n<ul><li>一</li></ul>\n<p>乙</p>\n", FreeformBlock.Autop("<p>甲</p><ul><li>一</li></ul>乙"));
         Assert.Equal("", FreeformBlock.Autop("  \n "));
+        var more = new RichTextSanitizer().SanitizeBlock("甲<!--more--><!--普通注释-->乙");
+        Assert.Equal("甲<!--more-->乙", more);
+        Assert.Equal("<p>甲<!--more-->乙</p>\n", FreeformBlock.Autop(more));
 
         // —— 步骤：异步入口与同步入口一致 ——
         var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "attrs": { "lock": { "move": true, "remove": true }, "templateLock": "all" }, "children": [ { "type": "core/paragraph", "attrs": { "text": "甲", "lock": { "move": false, "remove": true } } } ] } ] }""");

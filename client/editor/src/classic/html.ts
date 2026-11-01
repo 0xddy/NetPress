@@ -3,7 +3,7 @@
 // - 回代码：同 WordPress 的 removep——没带属性的段落去掉 <p>，段与段之间空一行，段内 <br> 变换行；别的块原样，列表一项一行。
 
 import { DOMParser as PmDOMParser, DOMSerializer, type Node as PmNode } from "prosemirror-model";
-import { schema } from "./schema";
+import { RAW_TAGS, schema } from "./schema";
 
 const BLOCK_TAGS = new Set(
   "p h1 h2 h3 h4 h5 h6 ul ol li blockquote pre figure figcaption table thead tbody tfoot tr td th caption div hr dl dt dd details summary section article aside header footer nav address iframe video audio form fieldset legend style script noscript".split(
@@ -41,8 +41,12 @@ export function autop(html: string): string {
     inline += text.slice(position, match.index);
     const end = match.index + match[0].length;
     if (match[1] !== undefined) {
-      flush();
-      out += match[0] + "\n";
+      if (/^<!--\s*more\s*-->$/i.test(match[0])) {
+        inline += match[0];
+      } else {
+        flush();
+        out += match[0] + "\n";
+      }
       position = end;
       continue;
     }
@@ -87,11 +91,23 @@ function closeOf(text: string, name: string, from: number): number {
 
 /** 经典 HTML → 可视化文档。 */
 export function parseHtml(html: string): PmNode {
-  const prepared = autop(html.replace(/<!--\s*more\s*-->/gi, '<hr data-np-more="">'));
+  const prepared = autop(html);
   const dom = new window.DOMParser().parseFromString(
     `<!doctype html><body>${prepared}</body>`,
     "text/html",
   );
+  // 仅替换真实的 HTML 注释；原样保留的表格等块仍由 raw 节点负责。
+  const comments = dom.createTreeWalker(dom.body, NodeFilter.SHOW_COMMENT);
+  const markers: Node[] = [];
+  while (comments.nextNode()) {
+    const node = comments.currentNode;
+    if (/^\s*more\s*$/i.test(node.nodeValue ?? "") && !node.parentElement?.closest(RAW_TAGS.join(","))) markers.push(node);
+  }
+  for (const marker of markers) {
+    const span = dom.createElement("span");
+    span.setAttribute("data-np-more", "");
+    marker.parentNode?.replaceChild(span, marker);
+  }
   return PmDOMParser.fromSchema(schema).parse(dom.body);
 }
 
