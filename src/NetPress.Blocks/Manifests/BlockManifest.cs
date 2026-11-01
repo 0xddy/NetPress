@@ -152,6 +152,9 @@ public sealed class BlockManifestSupports
     /// <summary>尺寸。</summary>
     public BlockManifestDimensionsSupport? Dimensions { get; set; }
 
+    /// <summary>容器布局；<c>true</c> 或配置对象表示启用。</summary>
+    public JsonElement? Layout { get; set; }
+
     /// <summary>锚点。</summary>
     public bool? Anchor { get; set; }
 
@@ -212,6 +215,9 @@ public sealed class BlockManifestTypographySupport
 /// <summary><c>supports.spacing</c>。</summary>
 public sealed class BlockManifestSpacingSupport
 {
+    /// <summary>布局容器的相邻子区块间距。</summary>
+    public bool? BlockGap { get; set; }
+
     /// <summary>内边距。</summary>
     public bool? Padding { get; set; }
 

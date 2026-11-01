@@ -22,6 +22,11 @@ public static partial class BlockWrapper
         ArgumentNullException.ThrowIfNull(definition);
         var supports = definition.Supports;
         var classes = new List<string>();
+        if (BlockLayout.Build(supports, attrs) is { } layout)
+        {
+            classes.Add("is-layout-" + layout.Mode);
+            classes.Add(layout.ClassName);
+        }
 
         // none = 没有对齐 class（图片的缺省）；只认定义 supports 里声明过的值
         if (supports.Align.Count > 0 && Text(attrs, "align") is { } align && !string.Equals(align, "none", StringComparison.Ordinal) && supports.Align.Contains(align, StringComparer.Ordinal) && Slug().IsMatch(align))

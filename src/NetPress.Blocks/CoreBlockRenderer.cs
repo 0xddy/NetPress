@@ -73,18 +73,22 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
     /// <inheritdoc />
     public async ValueTask<Html> RenderAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
+        => (await RenderDocumentAsync(tree, options, cancellationToken).ConfigureAwait(false)).Html;
+
+    /// <inheritdoc />
+    public async ValueTask<BlockRenderResult> RenderDocumentAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tree);
         if (tree.IsEmpty && options?.HookAnchor is null)
         {
-            return Html.Empty;
+            return new BlockRenderResult(Html.Empty, []);
         }
 
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
         tree = run.Expand(tree);
         if (tree.IsEmpty)
         {
-            return Html.Empty;
+            return new BlockRenderResult(Html.Empty, []);
         }
 
         var builder = new StringBuilder(1024);
@@ -93,7 +97,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             builder.Append((await run.RenderAsync(tree.Blocks[i], run.Options.Context, i).ConfigureAwait(false)).Value);
         }
 
-        return new Html(builder.ToString());
+        return new BlockRenderResult(new Html(builder.ToString()), [.. run.Tags.Order(StringComparer.Ordinal)]) { Styles = [.. run.Styles.Order(StringComparer.Ordinal)] };
     }
 
     /// <inheritdoc />
@@ -102,7 +106,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         ArgumentNullException.ThrowIfNull(block);
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
         var html = await run.RenderAsync(run.Expand(block), run.Options.Context).ConfigureAwait(false);
-        return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)]);
+        return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)]) { Styles = [.. run.Styles.Order(StringComparer.Ordinal)] };
     }
 
     /// <summary>区块钩子的索引：登记表变了（插件启用、Shell 重建前的登记阶段）就重建。</summary>
@@ -183,6 +187,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         /// <summary>这次渲染收集到的缓存标签（定义声明的 + 渲染器加的）。</summary>
         public HashSet<string> Tags { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>整棵树需要的布局样式，缓存命中时同样收集。</summary>
+        public HashSet<string> Styles { get; } = new(StringComparer.Ordinal);
+
         public ValueTask DisposeAsync() => _scope?.DisposeAsync() ?? default;
 
         /// <summary>插钩子区块（见 <see cref="HookedBlocks"/>）。</summary>
@@ -191,7 +198,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         /// <summary>插钩子区块（单块）。</summary>
         public Block Expand(Block block) => HookedBlocks.ExpandBlock(block, _owner.HookIndex(), _owner._registry, _hooks, Options);
 
-        public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context, int index = 0)
+        public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context, int index = 0, HashSet<string>? parentStyles = null)
         {
             var path = context.TryGetValue(RenderPathKey, out var parentPath) ? parentPath + "." : "";
             context = new Dictionary<string, object?>(context, StringComparer.Ordinal)
@@ -239,32 +246,45 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 var takeover = await _hooks.TakeoverAsync(BlockHooks.Takeover.For(definition.Name), args, _cancellationToken).ConfigureAwait(false);
                 if (takeover.Handled)
                 {
+                    if (BlockLayout.Build(definition.Supports, attrs) is { } layout)
+                    {
+                        RegisterStyles([layout.Css], parentStyles);
+                    }
+
                     return Rendered(definition, takeover.Value, args);
                 }
             }
 
             // 4. 缓存：定义声明了 cache、不是预览、有缓存服务才走
-            Html html;
+            CachedBlock rendered;
             if (definition.Cache is { } cache && !Options.Preview && _cache is not null && !ContainsQuery(ready))
             {
                 var staticTags = StaticTags(definition, cache, attrs);
-                var entry = await _cache.GetOrCreateAsync(
+                rendered = await _cache.GetOrCreateAsync(
                     CacheKey(definition, ready, cache, childContext),
                     async _ => await RenderCoreAsync(definition, ready, childContext).ConfigureAwait(false),
                     staticTags,
                     cancellationToken: _cancellationToken).ConfigureAwait(false);
-                Tags.UnionWith(entry.Tags);
-                html = entry.Html;
             }
             else
             {
-                var rendered = await RenderCoreAsync(definition, ready, childContext).ConfigureAwait(false);
-                Tags.UnionWith(rendered.Tags);
-                html = rendered.Html;
+                rendered = await RenderCoreAsync(definition, ready, childContext).ConfigureAwait(false);
             }
 
+            Tags.UnionWith(rendered.Tags);
+            RegisterStyles(rendered.Styles, parentStyles);
             // 6. 过滤
-            return Rendered(definition, html, args);
+            return Rendered(definition, rendered.Html, args);
+        }
+
+        private void RegisterStyles(IEnumerable<string> styles, HashSet<string>? parentStyles)
+        {
+            foreach (var css in styles)
+            {
+                parentStyles?.Add(css);
+                if (Styles.Add(css))
+                    _queue?.AddInlineStyle(css);
+            }
         }
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
@@ -311,17 +331,20 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         /// <summary>5. 渲染：先子后父，渲染器或模板，带上 supports 包装；返回 HTML 与这块的缓存标签。</summary>
         private async ValueTask<CachedBlock> RenderCoreAsync(BlockDefinition definition, Block ready, IReadOnlyDictionary<string, object?> childContext)
         {
+            var styles = new HashSet<string>(StringComparer.Ordinal);
+            if (BlockLayout.Build(definition.Supports, ready.Attrs ?? default) is { } layout)
+                styles.Add(layout.Css);
             // 自己渲染子区块的（查询循环）：先不渲染，给渲染器一个可以换上下文、渲染多次的入口
             var children = definition.RendersChildren ? [] : new Html[ready.Children.Count];
             for (var i = 0; i < children.Length; i++)
             {
-                children[i] = await RenderAsync(ready.Children[i], childContext, i).ConfigureAwait(false);
+                children[i] = await RenderAsync(ready.Children[i], childContext, i, styles).ConfigureAwait(false);
             }
 
             var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles);
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
             {
-                ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra) : null,
+                ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra, styles) : null,
             };
             var html = Html.Empty;
             // 主题的 blocks/{命名空间}/{名字}.liquid 覆盖优先于定义里的渲染方式（C# 渲染器也让位）
@@ -356,11 +379,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 tags.UnionWith(StaticTags(definition, cache, ready.Attrs ?? default));
             }
 
-            return new CachedBlock(html, [.. tags]);
+            return new CachedBlock(html, [.. tags], [.. styles.Order(StringComparer.Ordinal)]);
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>
-        private async ValueTask<Html> RenderChildrenAsync(IReadOnlyList<Block> children, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra)
+        private async ValueTask<Html> RenderChildrenAsync(IReadOnlyList<Block> children, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra, HashSet<string> styles)
         {
             if (children.Count == 0)
             {
@@ -381,7 +404,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             var builder = new StringBuilder(256);
             for (var i = 0; i < children.Count; i++)
             {
-                builder.Append((await RenderAsync(children[i], context, i).ConfigureAwait(false)).Value);
+                builder.Append((await RenderAsync(children[i], context, i, styles).ConfigureAwait(false)).Value);
             }
 
             return new Html(builder.ToString());
@@ -594,7 +617,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
     }
 
     /// <summary>缓存里的一块：HTML 与这块的缓存标签。</summary>
-    private sealed record CachedBlock(Html Html, IReadOnlyList<string> Tags);
+    private sealed record CachedBlock(Html Html, IReadOnlyList<string> Tags, IReadOnlyList<string> Styles);
 
     /// <summary>什么都解析不出来的容器：没有 Shell 时让 <see cref="ActivatorUtilities"/> 走无参构造。</summary>
     private sealed class EmptyServices : IServiceProvider

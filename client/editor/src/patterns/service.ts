@@ -212,7 +212,7 @@ export function createPatternService(
       const key = JSON.stringify(tree);
       let found = previews.get(key);
       if (!found) {
-        const rendering = request<{ html?: string }>("/blocks/render", {
+        const rendering = request<{ html?: string; styles?: string[] }>("/blocks/render", {
           method: "POST",
           body: {
             tree,
@@ -221,7 +221,12 @@ export function createPatternService(
               contentType: options.contentType ?? null,
             },
           },
-        }).then((body) => body.html ?? "");
+        }).then((body) => {
+          const styles = body.styles?.length
+            ? `<style>${body.styles.join("\n").replace(/<\/style/gi, "<\\/style")}</style>`
+            : "";
+          return styles + (body.html ?? "");
+        });
         // 失败不留在缓存里，下次再发
         rendering.catch(() => {
           if (previews.get(key) === rendering) previews.delete(key);

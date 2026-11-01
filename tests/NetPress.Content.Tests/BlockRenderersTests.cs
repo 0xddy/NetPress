@@ -136,7 +136,7 @@ public sealed class CoreBlockRendererHtmlTests
         // —— 步骤：老渲染器的根元素都带上 supports 包装 ——
         // 分组的 tagName 生效，宽屏对齐与背景色由管线算好
         Assert.Equal(
-            "<section class=\"np-group alignwide has-background has-brand-background-color\">\n<p>甲</p>\n</section>\n",
+            "<section class=\"np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4 alignwide has-background has-brand-background-color\">\n<p>甲</p>\n</section>\n",
             (await RenderAsync("""
                 {
                   "type": "core/group",

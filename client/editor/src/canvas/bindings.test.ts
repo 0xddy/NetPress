@@ -62,6 +62,7 @@ it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、�
         JSON.stringify({
           html: `<${tag}>${request.context.draft?.title ?? "站点标题"}</${tag}>`,
           cacheTags: [],
+          styles: [`p{--title:"${request.context.draft?.title ?? "site"}"}`],
         }),
       );
     },
@@ -76,8 +77,10 @@ it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、�
   view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
   run(canvas, setBinding("bound", "text", { source: "core/content", args: { key: "title" } }));
   await flush();
-  expect(view.dom.querySelector(".npe-bound-block")?.textContent).toBe("站点标题");
+  expect(view.dom.querySelector(".npe-bound-block p")?.textContent).toBe("站点标题");
   expect(canvas.getTree().blocks[0]?.attrs).toMatchObject(initial.attrs!);
+  const styles = () => view.dom.querySelector(".npe-bound-block > style");
+  expect(styles()?.textContent).toBe('p{--title:"site"}');
 
   // 原生光标进入绑定文字时回到整块选择，不能把预览或键盘输入写进 fallback。
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
@@ -92,9 +95,12 @@ it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、�
     draft: { title: "未保存标题", excerpt: null, fields: {} },
   });
   await flush();
-  expect(view.dom.querySelector(".npe-bound-block")?.textContent).toBe("未保存标题");
+  expect(view.dom.querySelector(".npe-bound-block p")?.textContent).toBe("未保存标题");
   expect(canvas.getTree().blocks[0]?.attrs?.text).toBe(initial.attrs?.text);
 
+  expect(styles()?.textContent).toContain("未保存标题");
+  expect(view.dom.querySelectorAll(".npe-bound-block > style")).toHaveLength(1);
+  expect(JSON.stringify(canvas.getTree())).not.toContain("--title");
   run(canvas, transformBlock(canvas.codec, "core/heading"));
   await flush();
   expect(view.dom.querySelector(".npe-bound-block h2")?.textContent).toBe("未保存标题");
@@ -107,7 +113,10 @@ it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、�
   expect(canvas.getTree().blocks).toHaveLength(2);
   expect(canvas.getTree().blocks[1]?.bindings).toEqual(canvas.getTree().blocks[0]?.bindings);
   run(canvas, undo);
+  const mountedStyle = styles()!;
   run(canvas, setBinding("bound", "text", null));
+  expect(mountedStyle.isConnected).toBe(false);
+  expect(styles()).toBeNull();
   expect(view.dom.querySelector(".npe-bound-block")).toBeNull();
   expect(view.dom.querySelector("h2 strong")?.textContent).toBe("原始文字");
   run(canvas, undo);
@@ -154,6 +163,7 @@ it("查询模板里的绑定随所选文章更新，不借用编辑页标题，�
         JSON.stringify({
           html: `<ul class="np-post-template">${["第一篇文章", "第二篇文章"].map((title) => `<li><p>${paragraph?.bindings?.text ? title : paragraph?.attrs?.text}</p></li>`).join("")}</ul>`,
           cacheTags: [],
+          styles: ["p{display:grid}"],
         }),
       );
     },
@@ -188,7 +198,7 @@ it("查询模板里的绑定随所选文章更新，不借用编辑页标题，�
     definitions,
   );
   const active = () =>
-    canvas.view.dom.querySelector(".npe-query-template__active .npe-bound-block")?.textContent;
+    canvas.view.dom.querySelector(".npe-query-template__active .npe-bound-block p")?.textContent;
   await vi.waitFor(() => expect(active()).toBe("第一篇文章"));
   canvas.view.dispatch(
     canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 2)),
@@ -221,6 +231,12 @@ it("查询模板里的绑定随所选文章更新，不借用编辑页标题，�
   const tree = canvas.getTree();
   canvas.view.dom.querySelector<HTMLElement>(".npe-query-template__preview")!.click();
   await vi.waitFor(() => expect(active()).toBe("第二篇文章"));
+  expect(canvas.view.dom.querySelector(".npe-bound-block > style")?.textContent).toBe(
+    "p{display:grid}",
+  );
+  expect(canvas.view.dom.querySelector(".npe-query-template > style")?.textContent).toBe(
+    "p{display:grid}",
+  );
   expect(canvas.getTree()).toEqual(tree);
   expect(requests.every((block) => block.type === "core/query")).toBe(true);
   run(canvas, setBinding("bound-title", "text", null));
@@ -245,6 +261,7 @@ it("仅绑定图片属性时说明仍可编辑，只有绑定说明后才只读�
         JSON.stringify({
           html: `<figure><img src="/dynamic.png" alt="动态图片"><figcaption>${caption}</figcaption></figure>`,
           cacheTags: [],
+          styles: request.block.attrs?.caption === "原说明" ? ["figure{display:grid}"] : [],
         }),
       );
     },
@@ -265,6 +282,9 @@ it("仅绑定图片属性时说明仍可编辑，只有绑定说明后才只读�
   const caption = view.dom.querySelector("figcaption");
   expect(view.dom.querySelector("img")?.getAttribute("src")).toBe("/dynamic.png");
   expect(caption?.textContent).toBe("原说明");
+  const style = view.dom.querySelector(".npe-bound-block > style")!;
+  expect(style.textContent).toBe("figure{display:grid}");
+  expect(caption?.contains(style)).toBe(false);
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
   expect(view.state.selection).toBeInstanceOf(TextSelection);
   view.dispatch(view.state.tr.insertText("新"));
@@ -275,6 +295,8 @@ it("仅绑定图片属性时说明仍可编辑，只有绑定说明后才只读�
   preview.setContext!({ contentId: 1, contentType: "post" });
   await flush();
   expect(view.dom.querySelector("figcaption")).toBe(caption);
+  expect(view.dom.querySelector(".npe-bound-block > style")).toBeNull();
+  expect(style.isConnected).toBe(false);
   expect(caption?.textContent).toBe("原新说明");
   expect(selection.anchorNode).toBe(caret.node);
   expect(selection.anchorOffset).toBe(caret.offset);

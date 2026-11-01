@@ -14,8 +14,15 @@ import { Icon } from "./ui/icon";
 /** 一次渲染的结果。 */
 export interface PreviewResult {
   readonly html: string;
+  /** 与预览 HTML 配套的动态布局样式。 */
+  readonly styles?: readonly string[];
   /** 这次渲染收集到的缓存失效标签。 */
   readonly cacheTags: readonly string[];
+}
+
+/** 预览样式跟随当前视图挂载和移除，不写入正文或全局常驻缓存。 */
+export function PreviewStyles({ styles }: { readonly styles?: readonly string[] | undefined }) {
+  return styles?.length ? <style data-np-preview-styles>{styles.join("\n")}</style> : null;
 }
 
 /** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
@@ -112,8 +119,16 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           ...(signal ? { signal } : {}),
         });
         if (!response.ok) throw new Error(sprintf(__("预览出错（HTTP {0}）"), response.status));
-        const body = (await response.json()) as { html?: string; cacheTags?: string[] };
-        const result = { html: body.html ?? "", cacheTags: body.cacheTags ?? [] };
+        const body = (await response.json()) as {
+          html?: string;
+          cacheTags?: string[];
+          styles?: string[];
+        };
+        const result = {
+          html: body.html ?? "",
+          cacheTags: body.cacheTags ?? [],
+          ...(body.styles?.length ? { styles: body.styles } : {}),
+        };
         if (requestedContext === contextKey && !signal?.aborted) cache.set(key, result);
         return result;
       })();
@@ -127,6 +142,8 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
 export interface ServerPreviewState {
   /** 还没拿到过结果时为 null（第一次加载中）；之后改属性期间保留上一次的 HTML。 */
   readonly html: string | null;
+  /** 当前显示的 HTML 对应的动态样式。 */
+  readonly styles?: readonly string[];
   readonly loading: boolean;
   readonly error: string | null;
   /** 再试一次（出错后）。 */
@@ -145,6 +162,7 @@ export function useServerPreview(
   const key = previewKey(block);
   const [state, setState] = useState<{
     html: string | null;
+    styles?: readonly string[];
     loading: boolean;
     error: string | null;
   }>({ html: null, loading: true, error: null });
@@ -165,7 +183,12 @@ export function useServerPreview(
       client.render(latest.current, controller.signal).then(
         (result) => {
           if (controller.signal.aborted) return;
-          setState({ html: result.html, loading: false, error: null });
+          setState({
+            html: result.html,
+            ...(result.styles?.length ? { styles: result.styles } : {}),
+            loading: false,
+            error: null,
+          });
         },
         (error: unknown) => {
           if (controller.signal.aborted) return;
@@ -191,7 +214,7 @@ export function useServerPreview(
   }, [client, key, attempt, contextVersion, debounceMs]);
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
-  return { html: state.html, loading: state.loading, error: state.error, refresh };
+  return { ...state, refresh };
 }
 
 export interface ServerPreviewProps {
@@ -239,10 +262,13 @@ export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
     );
   }
   return (
-    <div
-      class={state.loading ? "npe-preview is-stale" : "npe-preview"}
-      // 服务端已按白名单清洗并渲染；画布里只展示，不可交互（样式里 pointer-events: none）
-      dangerouslySetInnerHTML={{ __html: state.html }}
-    />
+    <>
+      <PreviewStyles styles={state.styles} />
+      <div
+        class={state.loading ? "npe-preview is-stale" : "npe-preview"}
+        // 服务端已按白名单清洗并渲染；画布里只展示，不可交互（样式里 pointer-events: none）
+        dangerouslySetInnerHTML={{ __html: state.html }}
+      />
+    </>
   );
 }

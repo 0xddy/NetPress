@@ -376,6 +376,17 @@
 </ul>
 <p>参考站记录在 <code>artifacts/wp-minimum-dimensions-source.txt</code>，真实浏览器截图在 <code>artifacts-typography/block-minimum-dimensions/</code>，验证日志在 <code>artifacts/minimum-*</code>；最终门禁见 <a href="32-progress.html">实施日志</a>。</p>
 
+<h2>二十二、2026-11-01 · 容器布局与区块间距</h2>
+<p>先在 WordPress 7.1.4 参考站操作组的内容宽度开关、布局选项、对齐和区块间距，核对安装版本源码，再补齐普通流与受限布局。核心组开启布局和间距能力；行、堆叠和网格尚无实现，不显示转换入口。</p>
+<ul>
+  <li>「布局」位于背景后、尺寸前，使用参考站的 16px 内边距、32×16 开关、40px 宽度输入和三项图标对齐。内容宽度、宽幅与对齐默认按保存值显示，菜单可以显示、隐藏并重置及重置全部。开关切换清除旧的已知布局设置，保留未知扩展字段。</li>
+  <li>受限布局使用主题内容与宽幅尺寸，也支持六单位的自定义宽度。侧栏和工具栏「更改项目对齐」共用左、居中、右对齐设置。只填一个宽度时，两种宽度共用该值；全幅子块抵达父级内边距外沿，修正旧 width:100% 与负边距叠加导致右侧少一段的问题。</li>
+  <li>「区块间距」位于外边距之后，默认显示、只能重置，复用预设、自定义单位和滑轨。零是明确的无间距；嵌套容器独立计算，子区块已设置的外边距仍优先。主题间距预设补齐 CSS 变量，主题全局 blockGap 与画布、前台一致。</li>
+  <li>动态 CSS 作用于各容器直接子块，随整个子树的 HTML 一起缓存，并在缓存命中时重放。单块及整树预览返回 styles，原生画布、服务端预览、查询模板、绑定区块和样板预览一起更新样式，并在卸载时清理。</li>
+  <li>SDK、清单、REST、保存、修订、撤销和样式复制贯通。复制仅处理已支持字段，目标扩展与绑定保持；底层编辑命令也保护间距字段对，未知布局模式原样保存而不输出不支持的 CSS。</li>
+</ul>
+<p>参考站记录在 <code>artifacts/wp-layout-source.txt</code>，真实 Chrome 截图在 <code>artifacts-typography/block-layout/</code>，测试日志在 <code>artifacts/layout-*</code>；最终门禁见 <a href="32-progress.html">实施日志</a>。</p>
+
 </article></main>
 </body>
 </html>

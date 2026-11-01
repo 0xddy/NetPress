@@ -1,0 +1,8 @@
+/* WordPress 布局面板的独立测量值，其余复用尺寸令牌。 */
+:root {
+  --npa-wp-layout-help-size: 12px;
+  --npa-wp-layout-help-height: 18px;
+  --npa-wp-layout-toggle-height: 16px;
+  --npa-wp-layout-help-indent: 40px;
+  --npa-wp-layout-justify-width: 116px;
+}

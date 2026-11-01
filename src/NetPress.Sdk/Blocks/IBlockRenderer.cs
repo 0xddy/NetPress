@@ -46,6 +46,14 @@ public interface IBlockRenderer
     /// <returns>HTML。</returns>
     ValueTask<Html> RenderAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default) => new(Render(tree));
 
+    /// <summary>渲染整棵树，同时返回布局样式与缓存标签，供服务端预览使用。</summary>
+    /// <param name="tree">区块树。</param>
+    /// <param name="options">选项。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>HTML、动态样式和缓存标签。</returns>
+    async ValueTask<BlockRenderResult> RenderDocumentAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default) =>
+        new(await RenderAsync(tree, options, cancellationToken).ConfigureAwait(false), []);
+
     /// <summary>渲染一个区块（编辑器的服务端预览用）。</summary>
     /// <param name="block">区块。</param>
     /// <param name="options">选项。</param>
@@ -61,4 +69,8 @@ public interface IBlockRenderer
 /// <summary>渲染一个区块的结果。</summary>
 /// <param name="Html">HTML。</param>
 /// <param name="CacheTags">这块输出的缓存失效标签。</param>
-public sealed record BlockRenderResult(Html Html, IReadOnlyList<string> CacheTags);
+public sealed record BlockRenderResult(Html Html, IReadOnlyList<string> CacheTags)
+{
+    /// <summary>该次渲染所需的动态 CSS；布局与 HTML 一起缓存，页面请求同时排入资源队列。</summary>
+    public IReadOnlyList<string> Styles { get; init; } = [];
+}

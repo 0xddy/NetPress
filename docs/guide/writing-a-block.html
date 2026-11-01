@@ -109,6 +109,8 @@
   <tr><td><code>Margin = ["top", "bottom", "left", "right"]</code></td><td><code>marginTop</code> / <code>customMarginTop</code> 等四边字段</td><td>预设为 <code>has-margin-top-{槽名}</code> 等；自定义为对应方向的行内 <code>margin</code></td></tr>
   <tr><td><code>MinHeight = true</code></td><td><code>minHeight</code></td><td>行内 <code>min-height</code></td></tr>
   <tr><td><code>MinWidth = true</code></td><td><code>minWidth</code></td><td>行内 <code>min-width</code></td></tr>
+  <tr><td><code>Layout = true</code></td><td><code>layout</code> 对象</td><td><code>is-layout-flow</code> / <code>is-layout-constrained</code> 与作用于直接子块的动态 CSS</td></tr>
+  <tr><td><code>Layout = true, BlockGap = true</code></td><td><code>blockGap</code> / <code>customBlockGap</code></td><td>直接子块间距；预设引用 <code>--np-spacing-{槽名}</code></td></tr>
   <tr><td><code>Anchor = true</code></td><td><code>anchor</code></td><td><code>id="…"</code></td></tr>
   <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
   <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
@@ -121,6 +123,9 @@
 <p>排版能力缺省关闭；清单使用 <code>supports.typography</code> 对象中的同名驼峰布尔字段，例如 <code>{"fontSize":true,"lineHeight":true}</code>。排版属性均为字符串，清空用 null；编辑器切换字号预设与自定义值时原子清除另一项。字号支持 px、em、rem、vw、vh；字间距另外接受百分比和负值。未知属性仍可原样保存，未声明的排版能力不输出对应 CSS。主题字体列表经 <code>IThemePalette.FontFamilies</code> 与 <code>GET /api/v1/blocks/palette</code> 提供。</p>
 
 <p>最小高度与最小宽度分别由 <code>supports.dimensions.minHeight</code> / <code>minWidth</code> 声明，缺省关闭；核心组同时支持两项。属性为非负数字加 px、%、em、rem、vw、vh 单位的字符串，亦接受 <code>"0"</code>，清空为 null。数值不受编辑器滑块上限限制；不支持或无效的值不输出 CSS，但正文仍保留。两项遵守绑定约束，样式复制只处理双方支持的尺寸，不改变正文和其他元数据。</p>
+
+<p>布局由清单 <code>supports.layout</code>（true 或对象）声明，区块间距另由 <code>supports.spacing.blockGap</code> 开启；核心组同时开启。<code>attrs.layout</code> 支持 <code>type: "default"</code>（普通流）和 <code>"constrained"</code>（内容宽度），以及 <code>contentSize</code>、<code>wideSize</code>、<code>justifyContent: "left" | "center" | "right"</code>。只指定一个宽度时两种宽度共用它；都未指定时使用主题内容/宽幅令牌。未知模式与扩展字段保留，不生成不支持的布局规则。</p>
+<p>宽度和自定义间距接受非负六单位长度或无单位零。间距预设优先，缺省使用主题 <code>styles.spacing.blockGap</code>，再缺省为 1.2rem；嵌套容器不会继承外层间距。<code>settings.spacing.spacingSizes</code> 同时生成间距令牌。布局和间距遵守绑定保护，复制只覆盖已支持的布局字段并保留目标扩展。动态样式随区块缓存重放；<code>RenderDocumentAsync</code>、<code>RenderBlockAsync</code> 与预览 API 的 <code>styles</code> 返回完整子树所需样式，预览消费者应将其与 HTML 一起更新和移除。</p>
 
 <h3>缓存</h3>
 

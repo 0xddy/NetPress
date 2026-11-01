@@ -405,6 +405,12 @@ public sealed record BlockSupports
     /// <summary>自定义最小宽度。</summary>
     public bool MinWidth { get; init; }
 
+    /// <summary>容器的普通流与内容宽度布局；属性为 <c>layout</c>。</summary>
+    public bool Layout { get; init; }
+
+    /// <summary>布局容器的相邻子区块间距；与 <see cref="Layout"/> 一起启用。</summary>
+    public bool BlockGap { get; init; }
+
     /// <summary>锚点（<c>id</c>）。</summary>
     public bool Anchor { get; init; }
 

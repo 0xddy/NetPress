@@ -173,7 +173,7 @@ msgid "HTML 片段，保存时按你的能力清洗。"
 msgstr "An HTML snippet, sanitized on save according to your capabilities."
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:649
-#: client/editor/src/inspector/supports.tsx:256
+#: client/editor/src/inspector/supports.tsx:269
 msgid "HTML 锚点"
 msgstr "HTML anchor"
 
@@ -460,9 +460,9 @@ msgid "{0} 个关键问题"
 msgstr "{0} critical issues"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:196
-#: client/editor/src/toolbar/BlockTools.tsx:460
-#: client/editor/src/toolbar/BlockTools.tsx:489
-#: client/editor/src/toolbar/BlockTools.tsx:776
+#: client/editor/src/toolbar/BlockTools.tsx:461
+#: client/editor/src/toolbar/BlockTools.tsx:490
+#: client/editor/src/toolbar/BlockTools.tsx:785
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:158
 #, csharp-format
 msgid "{0} 个区块"
@@ -825,7 +825,8 @@ msgstr "Version {0}"
 msgid "{0} 现已上线。"
 msgstr "{0} is now live."
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:495
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:89
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:513
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:644
 #, csharp-format
 msgid "{0} 现已可见"
@@ -1190,7 +1191,7 @@ msgstr "{0} must be a color name from the palette"
 msgid "{0}超出范围"
 msgstr "{0} is out of range"
 
-#: client/editor-sdk/src/preview.tsx:237
+#: client/editor-sdk/src/preview.tsx:260
 #, csharp-format
 msgid "{0}还没有内容：在右侧检查器里设置。"
 msgstr "{0} has no content yet. Configure it in the settings sidebar."
@@ -1215,7 +1216,7 @@ msgstr "{0} (UTC{1}, now {2})"
 msgid "{0}（{1}@{2}）"
 msgstr "{0} ({1}@{2})"
 
-#: client/editor/src/inspector/supports.tsx:73
+#: client/editor/src/inspector/supports.tsx:74
 #: client/npui/src/behaviors/quicktags.ts:140
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:222
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:251
@@ -1323,7 +1324,7 @@ msgstr "{0}: {1}"
 msgid "{0}：文件是空的"
 msgstr "{0}: the file is empty"
 
-#: client/editor/src/toolbar/BlockTools.tsx:632
+#: client/editor/src/toolbar/BlockTools.tsx:633
 #, csharp-format
 msgid "{0}：更改区块类型或样式"
 msgstr "{0}: Change block type or style"
@@ -1528,7 +1529,7 @@ msgstr "“Profile”"
 msgid "「别名」是名称的 URL 友好版本。它通常都是小写的，并且只包含字母、数字和连字符。"
 msgstr "The “slug” is the URL-friendly version of the name. It is usually all lowercase and contains only letters, numbers, and hyphens."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:386
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:388
 msgid "「阅读更多」文字"
 msgstr "“Read more” Text"
 
@@ -1541,7 +1542,7 @@ msgstr "” or “"
 msgid "一个<a href=\"{0}\">静态页面</a>（在下方选择）"
 msgstr "A <a href=\"{0}\">static page</a> (select below)"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:277
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:279
 msgid "一个可以根据不同的查询参数和视觉配置来显示文章类型的高级区块。"
 msgstr "An advanced block that allows displaying post types based on different query parameters and visual configurations."
 
@@ -1637,7 +1638,7 @@ msgid "上一版本是 {0}。"
 msgstr "The previous version was {0}."
 
 #: client/editor/src/canvas/views/query-pagination.ts:82
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:313
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:315
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
@@ -1645,7 +1646,7 @@ msgid "上一页"
 msgstr "Previous page"
 
 #: client/editor/src/canvas/views/query-pagination.ts:81
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:315
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:317
 msgid "上一页链接"
 msgstr "Previous page link"
 
@@ -1749,7 +1750,7 @@ msgid "上午或下午"
 msgstr "AM or PM"
 
 #: client/editor/src/inspector/announce.ts:23
-#: client/editor/src/inspector/supports.tsx:227
+#: client/editor/src/inspector/supports.tsx:240
 #: client/editor/src/revisions/diff.ts:92
 msgid "上外边距"
 msgstr "Top margin"
@@ -1794,7 +1795,7 @@ msgstr "Last edited {0} ago."
 #: client/editor/src/list-view/ListView.tsx:403
 #: client/editor/src/toolbar/BlockToolbar.tsx:201
 #: client/editor/src/toolbar/BlockToolbar.tsx:417
-#: client/editor/src/toolbar/BlockTools.tsx:409
+#: client/editor/src/toolbar/BlockTools.tsx:410
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:135
 msgid "上移"
 msgstr "Move up"
@@ -1841,7 +1842,7 @@ msgid "下一步是什么？"
 msgstr "What's next?"
 
 #: client/editor/src/canvas/views/query-pagination.ts:82
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:333
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:335
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
@@ -1849,7 +1850,7 @@ msgid "下一页"
 msgstr "Next page"
 
 #: client/editor/src/canvas/views/query-pagination.ts:81
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:335
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:337
 msgid "下一页链接"
 msgstr "Next page link"
 
@@ -1876,7 +1877,7 @@ msgid "下午"
 msgstr "pm"
 
 #: client/editor/src/inspector/announce.ts:26
-#: client/editor/src/inspector/supports.tsx:239
+#: client/editor/src/inspector/supports.tsx:252
 #: client/editor/src/revisions/diff.ts:95
 msgid "下外边距"
 msgstr "Bottom margin"
@@ -1889,7 +1890,7 @@ msgstr "Subscript"
 #: client/editor/src/list-view/ListView.tsx:409
 #: client/editor/src/toolbar/BlockToolbar.tsx:207
 #: client/editor/src/toolbar/BlockToolbar.tsx:423
-#: client/editor/src/toolbar/BlockTools.tsx:417
+#: client/editor/src/toolbar/BlockTools.tsx:418
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:136
 msgid "下移"
 msgstr "Move down"
@@ -1928,7 +1929,7 @@ msgstr "Dismiss"
 msgid "不再自动重试"
 msgstr "No longer retried automatically"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:292
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:294
 msgid "不列当前内容"
 msgstr "Exclude Current Content"
 
@@ -1975,7 +1976,7 @@ msgid "不存在"
 msgstr "Not found"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:39
-#: client/editor/src/toolbar/BlockTools.tsx:56
+#: client/editor/src/toolbar/BlockTools.tsx:57
 msgid "不对齐"
 msgstr "Align none"
 
@@ -2475,7 +2476,7 @@ msgstr "Today {0}"
 msgid "今天 · {0}"
 msgstr "Today · {0}"
 
-#: client/editor/src/schema/definitions.ts:210
+#: client/editor/src/schema/definitions.ts:212
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:85
 msgid "介绍新章节并组织内容，以帮助访问者和搜索引擎了解您的内容结构。"
 msgstr "Introduce new sections and organize content to help visitors and search engines understand the structure of your content."
@@ -2557,8 +2558,8 @@ msgstr "From:"
 
 #: client/editor/src/canvas/decorations.ts:26
 #: client/editor/src/classic/main.ts:429
-#: client/editor/src/schema/definitions.ts:308
-#: client/editor/src/schema/definitions.ts:319
+#: client/editor/src/schema/definitions.ts:310
+#: client/editor/src/schema/definitions.ts:321
 #: client/npui/src/behaviors/quicktags.ts:81
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:330
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:522
@@ -2607,7 +2608,7 @@ msgstr "The following plugins depend on it and will be deactivated too"
 msgid "以年月为基础组织上传的文件"
 msgstr "Organize my uploads into month- and year-based folders"
 
-#: client/editor/src/schema/definitions.ts:243
+#: client/editor/src/schema/definitions.ts:245
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:95
 msgid "以特定顺序显示的有组织项目集合。"
 msgstr "An organized collection of items displayed in a specific order."
@@ -2692,7 +2693,7 @@ msgstr "Location name “{0}” is invalid: it must start with a lowercase lette
 #: src/NetPress.Admin/Services/ContentListService.cs:369
 #: src/NetPress.Admin/Services/ContentListService.cs:644
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:151
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:402
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:404
 msgid "作者"
 msgstr "Author"
 
@@ -2701,7 +2702,7 @@ msgctxt "角色"
 msgid "作者"
 msgstr "Author"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:286
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:288
 msgid "作者 ID"
 msgstr "Author ID"
 
@@ -2776,7 +2777,7 @@ msgstr "Your version has been autosaved. You can {0} before deciding."
 msgid "使标签文字描述可见，例如「下一页」。"
 msgstr "Make the label text visible, e.g. 'Next Page'."
 
-#: client/editor/src/schema/definitions.ts:615
+#: client/editor/src/schema/definitions.ts:617
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:186
 msgid "使用一组按钮式的链接来提示访客进行操作。"
 msgstr "Prompt visitors to take action with a group of button-style links."
@@ -2784,6 +2785,11 @@ msgstr "Prompt visitors to take action with a group of button-style links."
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:82
 msgid "使用上传的版本替换已安装版本"
 msgstr "Replace the installed version with the uploaded version"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:67
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:68
+msgid "使用内容宽度"
+msgstr "Use content width"
 
 #: client/editor/src/revisions/RevisionsApp.tsx:698
 msgid "使用左右方向键更改版本"
@@ -2801,7 +2807,7 @@ msgstr "Use This Page"
 msgid "使用自定义固定链接时需要一个结构标签。"
 msgstr "A structure tag is required when using a custom permalink."
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:318
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:328
 msgid "使用预设"
 msgstr "Use preset"
 
@@ -2957,7 +2963,7 @@ msgstr "Revisions: "
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:335
 #: client/editor/src/inspector/query/QueryPanel.tsx:537
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:281
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:283
 msgid "偏移"
 msgstr "Offset"
 
@@ -3066,7 +3072,7 @@ msgstr "Enqueue"
 msgid "入队并处理任务队列里的任务。"
 msgstr "Enqueue and process the jobs in the queue."
 
-#: client/editor/src/toolbar/BlockTools.tsx:86
+#: client/editor/src/toolbar/BlockTools.tsx:87
 msgid "全宽"
 msgstr "Full width"
 
@@ -3175,7 +3181,8 @@ msgstr "All users"
 msgid "全部类型"
 msgstr "All types"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:517
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:105
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:536
 msgid "全部选项已重置"
 msgstr "All options reset"
 
@@ -3423,7 +3430,11 @@ msgstr "Content deleted as well"
 msgid "内容不存在。"
 msgstr "The content does not exist."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:279
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:30
+msgid "内容宽度"
+msgstr "Content width"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:281
 msgid "内容类型"
 msgstr "Content Type"
 
@@ -3474,11 +3485,15 @@ msgid "内置模块，没有独立的安装包。"
 msgstr "A built-in module, with no separate installation package."
 
 #: client/editor/src/inspector/announce.ts:20
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:43
-#: client/editor/src/inspector/supports.tsx:208
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:44
+#: client/editor/src/inspector/supports.tsx:221
 #: client/editor/src/revisions/diff.ts:89
 msgid "内边距"
 msgstr "Padding"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:114
+msgid "内部区块使用内容宽度"
+msgstr "Inner blocks use content width"
 
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:79
 msgid "再次输入密码。"
@@ -3534,7 +3549,7 @@ msgstr "Decrease indent"
 msgid "凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。"
 msgstr "Update a draft’s title, plain-text body, or excerpt using its post ID and current version number."
 
-#: client/editor/src/schema/definitions.ts:297
+#: client/editor/src/schema/definitions.ts:299
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:115
 msgid "出处"
 msgstr "Citation"
@@ -3602,7 +3617,7 @@ msgstr "Categories, unlike tags, can have a hierarchy. You might have a category
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:217
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:227
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:241
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:285
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:287
 msgid "分类法"
 msgstr "Taxonomy"
 
@@ -3660,7 +3675,7 @@ msgstr "Minute"
 msgid "分钟，形如 43。"
 msgstr "Minutes, for example 43."
 
-#: client/editor/src/schema/definitions.ts:540
+#: client/editor/src/schema/definitions.ts:542
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:179
 msgid "分隔符"
 msgstr "Separator"
@@ -3671,7 +3686,7 @@ msgstr "Separator"
 
 #: client/editor/src/canvas/views/query-pagination.ts:45
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:301
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:303
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:100
 msgid "分页"
 msgstr "Pagination"
@@ -3709,7 +3724,7 @@ msgstr "List users"
 msgid "列出要点"
 msgstr "List the main points"
 
-#: client/editor/src/schema/definitions.ts:437
+#: client/editor/src/schema/definitions.ts:439
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:150
 msgid "列数"
 msgstr "Columns"
@@ -3719,13 +3734,13 @@ msgstr "Columns"
 msgid "列数：{0} 列"
 msgstr "Columns: {0}"
 
-#: client/editor/src/schema/definitions.ts:240
+#: client/editor/src/schema/definitions.ts:242
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:182
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:94
 msgid "列表"
 msgstr "List"
 
-#: client/editor/src/schema/definitions.ts:273
+#: client/editor/src/schema/definitions.ts:275
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:104
 msgid "列表中的单个项目。"
 msgstr "An individual item within a list."
@@ -3742,7 +3757,7 @@ msgid "列表视图"
 msgstr "List view"
 
 #: client/editor/src/classic/main.ts:428
-#: client/editor/src/schema/definitions.ts:270
+#: client/editor/src/schema/definitions.ts:272
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:183
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:103
 msgid "列表项"
@@ -3767,7 +3782,7 @@ msgstr "Create Token"
 
 #: client/editor/src/list-view/ListView.tsx:379
 #: client/editor/src/toolbar/BlockToolbar.tsx:353
-#: client/editor/src/toolbar/BlockTools.tsx:305
+#: client/editor/src/toolbar/BlockTools.tsx:306
 msgid "创建副本"
 msgstr "Duplicate"
 
@@ -3791,7 +3806,7 @@ msgstr "Create a post draft"
 #: client/editor/src/list-view/ListView.tsx:468
 #: client/editor/src/toolbar/BlockToolbar.tsx:224
 #: client/editor/src/toolbar/BlockToolbar.tsx:365
-#: client/editor/src/toolbar/BlockTools.tsx:370
+#: client/editor/src/toolbar/BlockTools.tsx:371
 msgid "创建新样板"
 msgstr "Create pattern"
 
@@ -3803,7 +3818,7 @@ msgstr "Create a New Privacy Policy Page"
 msgid "创建时间"
 msgstr "Created"
 
-#: client/editor/src/patterns/service.ts:282
+#: client/editor/src/patterns/service.ts:287
 msgid "创建样板失败：服务端没有给 ID"
 msgstr "Could not create the pattern: the server did not return an ID"
 
@@ -3818,7 +3833,7 @@ msgstr "Create Menu"
 #: client/editor/src/list-view/ListView.tsx:485
 #: client/editor/src/toolbar/BlockToolbar.tsx:232
 #: client/editor/src/toolbar/BlockToolbar.tsx:379
-#: client/editor/src/toolbar/BlockTools.tsx:381
+#: client/editor/src/toolbar/BlockTools.tsx:382
 #: client/npui/src/behaviors/plugins.ts:383
 #: client/npui/src/behaviors/themes.ts:475
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:61
@@ -4013,11 +4028,11 @@ msgid "前往回收站"
 msgstr "Go to Trash"
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:208
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:403
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:405
 msgid "前缀"
 msgstr "Prefix"
 
-#: client/editor/src/toolbar/BlockTools.tsx:301
+#: client/editor/src/toolbar/BlockTools.tsx:302
 msgid "剪切"
 msgstr "Cut"
 
@@ -4079,11 +4094,11 @@ msgstr "Select “Force install”, choose the file again, and install once more
 msgid "包同步"
 msgstr "Package sync"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:344
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:346
 msgid "包含在没有找到查询结果的时候用于渲染内容的区块元素。"
 msgstr "Contains the block elements used to render content when no query results are found."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:354
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:356
 msgid "包含用于呈现文章的区块元素，如标题、日期、特色图片、内容或摘要等。"
 msgstr "Contains the block elements used to render a post, like the title, date, featured image, content or excerpt, and more."
 
@@ -4099,7 +4114,7 @@ msgstr "The package was not installed."
 #: client/editor/src/inspector/BlockPanel.tsx:249
 #: client/editor/src/inspector/BlockPanel.tsx:255
 #: client/editor/src/toolbar/BlockToolbar.tsx:396
-#: client/editor/src/toolbar/BlockTools.tsx:593
+#: client/editor/src/toolbar/BlockTools.tsx:594
 #: client/editor/src/toolbar/typeMenu.ts:53
 msgid "包进"
 msgstr "Wrap in"
@@ -4109,8 +4124,8 @@ msgstr "Wrap in"
 #: client/editor/src/inspector/Inspector.tsx:36
 #: client/editor/src/list-view/ListView.tsx:541
 #: client/editor/src/toolbar/BlockToolbar.tsx:291
-#: client/editor/src/toolbar/BlockTools.tsx:557
-#: client/editor/src/toolbar/BlockTools.tsx:776
+#: client/editor/src/toolbar/BlockTools.tsx:558
+#: client/editor/src/toolbar/BlockTools.tsx:785
 #: client/editor/src/toolbar/styles.ts:67
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
 msgid "区块"
@@ -4159,7 +4174,7 @@ msgstr "Block will be hidden in the editor and omitted from the published markup
 msgid "区块将根据所选视口隐藏。它将<strong>包含在前端发布的标记中</strong>。您可以通过列表视图（Shift+Alt+O）重新配置。"
 msgstr "Block will be hidden according to the selected viewports. It will be <strong>included in the published markup on the frontend</strong>. You can configure it again by selecting it in the List View (Shift+Alt+O)."
 
-#: client/editor/src/toolbar/BlockTools.tsx:432
+#: client/editor/src/toolbar/BlockTools.tsx:433
 msgid "区块工具"
 msgstr "Block tools"
 
@@ -4208,6 +4223,13 @@ msgstr "Block pattern categories"
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:26
 msgid "区块编辑器需要脚本。"
 msgstr "The block editor requires JavaScript."
+
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:86
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:438
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:556
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:558
+msgid "区块间距"
+msgstr "Block spacing"
 
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:12
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:15
@@ -4452,7 +4474,7 @@ msgid "变换"
 msgstr "Transform"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:396
-#: client/editor/src/toolbar/BlockTools.tsx:580
+#: client/editor/src/toolbar/BlockTools.tsx:581
 #: client/editor/src/toolbar/typeMenu.ts:29
 msgid "变换为"
 msgstr "Transform to"
@@ -4550,15 +4572,20 @@ msgid "可选依赖"
 msgstr "Optional dependencies"
 
 #: client/editor/src/inspector/labels.ts:18
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:34
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:35
 #: client/npui/src/behaviors/media-picker.ts:220
 msgid "右"
 msgstr "Right"
 
 #: client/editor/src/classic/main.ts:266
-#: client/editor/src/toolbar/BlockTools.tsx:74
+#: client/editor/src/toolbar/BlockTools.tsx:75
 msgid "右对齐"
 msgstr "Align right"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:31
+#: client/editor/src/toolbar/LayoutToolbar.tsx:26
+msgid "右对齐项"
+msgstr "Justify items right"
 
 #: client/editor/src/canvas/views/gallery.ts:154
 msgid "右移"
@@ -4572,11 +4599,11 @@ msgstr "Text in the right column, displayed alongside the left column."
 msgid "各步耗时"
 msgstr "Time per step"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:364
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:374
 msgid "各边分别调整"
 msgstr "Unlink sides"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:364
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:374
 msgid "各边统一调整"
 msgstr "Link sides"
 
@@ -4603,12 +4630,12 @@ msgstr "Delete its data as well"
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:97
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:113
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:115
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:268
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:270
 msgid "同步"
 msgstr "Synced"
 
 #: client/editor/src/inserter/PatternsPanel.tsx:103
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:266
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:268
 msgid "同步样板"
 msgstr "Synced Pattern"
 
@@ -4968,7 +4995,7 @@ msgid "图像旋转"
 msgstr "Image rotation"
 
 #: client/editor/src/canvas/views/gallery.ts:127
-#: client/editor/src/schema/definitions.ts:418
+#: client/editor/src/schema/definitions.ts:420
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:147
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:158
 msgid "图库"
@@ -4980,7 +5007,7 @@ msgstr "Media & Text"
 
 #: client/editor/src/canvas/views/image.ts:166
 #: client/editor/src/inserter/media.ts:42
-#: client/editor/src/schema/definitions.ts:336
+#: client/editor/src/schema/definitions.ts:338
 #: client/npui/src/behaviors/media-picker.ts:277
 #: client/npui/src/behaviors/media-picker.ts:1840
 #: src/NetPress.Admin/Services/MediaListService.cs:207
@@ -5065,13 +5092,13 @@ msgstr "Edit your menu below, or <a href=\"{0}\">create a new menu</a>. Do not f
 
 #: client/editor/src/list-view/ListView.tsx:389
 #: client/editor/src/toolbar/BlockToolbar.tsx:335
-#: client/editor/src/toolbar/BlockTools.tsx:312
+#: client/editor/src/toolbar/BlockTools.tsx:313
 msgid "在之前添加"
 msgstr "Add before"
 
 #: client/editor/src/list-view/ListView.tsx:395
 #: client/editor/src/toolbar/BlockToolbar.tsx:343
-#: client/editor/src/toolbar/BlockTools.tsx:319
+#: client/editor/src/toolbar/BlockTools.tsx:320
 msgid "在之后添加"
 msgstr "Add after"
 
@@ -5111,7 +5138,7 @@ msgstr "It is in the Trash. Saving will restore it as a draft."
 msgid "在多个位置同步此图案。"
 msgstr "Sync this pattern across multiple locations."
 
-#: client/editor/src/schema/definitions.ts:569
+#: client/editor/src/schema/definitions.ts:571
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:203
 msgid "在多列中显示内容，并在每列中添加区块。"
 msgstr "Display content in multiple columns, with blocks added to each column."
@@ -5120,7 +5147,7 @@ msgstr "Display content in multiple columns, with blocks added to each column."
 msgid "在左侧插入列"
 msgstr "Insert column before"
 
-#: client/editor/src/schema/definitions.ts:697
+#: client/editor/src/schema/definitions.ts:699
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:220
 msgid "在布局容器里收集区块。"
 msgstr "Gather blocks in a layout container."
@@ -5167,13 +5194,13 @@ msgstr "Create your first menu here."
 msgid "在每个页面顶部显示"
 msgstr "Show at the top of every page"
 
-#: client/editor/src/schema/definitions.ts:421
+#: client/editor/src/schema/definitions.ts:423
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:148
 msgid "在相册中展示多张图片。"
 msgstr "Display multiple images in a rich gallery."
 
-#: client/editor/src/schema/definitions.ts:667
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:242
+#: client/editor/src/schema/definitions.ts:669
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:244
 msgid "在行和列中创建结构化内容以显示信息。"
 msgstr "Create structured content in rows and columns to display information."
 
@@ -5197,10 +5224,10 @@ msgstr "Insert a new block after the selected blocks."
 msgid "在选定日期自动发布。"
 msgstr "Publish automatically on the selected date."
 
-#: client/editor/src/schema/definitions.ts:354
-#: client/editor/src/schema/definitions.ts:467
-#: client/editor/src/schema/definitions.ts:523
-#: client/editor/src/schema/definitions.ts:638
+#: client/editor/src/schema/definitions.ts:356
+#: client/editor/src/schema/definitions.ts:469
+#: client/editor/src/schema/definitions.ts:525
+#: client/editor/src/schema/definitions.ts:640
 #: client/editor/src/toolbar/LinkPopover.tsx:97
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:134
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:159
@@ -5223,11 +5250,11 @@ msgstr "Invalid URL"
 msgid "块引用"
 msgstr "Blockquote"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:35
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:36
 msgid "垂直"
 msgstr "Vertical"
 
-#: client/editor/src/schema/definitions.ts:577
+#: client/editor/src/schema/definitions.ts:579
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:204
 msgid "垂直对齐"
 msgstr "Vertical Alignment"
@@ -5317,7 +5344,7 @@ msgstr "The processed post title (slug)."
 #: client/editor/src/inspector/colors/ColorPicker.tsx:286
 #: client/editor/src/list-view/ListView.tsx:370
 #: client/editor/src/toolbar/BlockToolbar.tsx:350
-#: client/editor/src/toolbar/BlockTools.tsx:299
+#: client/editor/src/toolbar/BlockTools.tsx:300
 #: client/npui/src/behaviors/account.ts:226
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:183
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:185
@@ -5326,7 +5353,7 @@ msgid "复制"
 msgstr "Copy"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:361
-#: client/editor/src/toolbar/BlockTools.tsx:372
+#: client/editor/src/toolbar/BlockTools.tsx:373
 msgid "复制 HTML"
 msgstr "Copy as HTML"
 
@@ -5335,16 +5362,16 @@ msgid "复制 URL"
 msgstr "Copy URL"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:180
-#: client/editor/src/toolbar/BlockTools.tsx:291
+#: client/editor/src/toolbar/BlockTools.tsx:292
 msgid "复制不了"
 msgstr "Could not copy"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:174
-#: client/editor/src/toolbar/BlockTools.tsx:268
+#: client/editor/src/toolbar/BlockTools.tsx:269
 msgid "复制不了，请用 Ctrl C"
 msgstr "Could not copy. Use Ctrl+C"
 
-#: client/editor/src/toolbar/BlockTools.tsx:281
+#: client/editor/src/toolbar/BlockTools.tsx:282
 msgid "复制不了，请用 Ctrl X"
 msgstr "Could not copy. Please use Ctrl+X"
 
@@ -5400,7 +5427,7 @@ msgstr "Appearance"
 msgid "外观与扩展"
 msgstr "Appearance and extensions"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:43
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:44
 msgid "外边距"
 msgstr "Margin"
 
@@ -5411,17 +5438,17 @@ msgstr "Margin"
 msgid "多个{0}请用英文逗号（,）分开"
 msgstr "Separate multiple {0} with commas (,)"
 
-#: client/editor/src/schema/definitions.ts:612
+#: client/editor/src/schema/definitions.ts:614
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:185
 msgid "多个按钮"
 msgstr "Buttons"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:660
-#: client/editor/src/inspector/supports.tsx:271
+#: client/editor/src/inspector/supports.tsx:284
 msgid "多个类请用空格分开"
 msgstr "Separate multiple classes with spaces"
 
-#: client/editor/src/schema/definitions.ts:592
+#: client/editor/src/schema/definitions.ts:594
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:211
 msgid "多栏区块中的一栏。"
 msgstr "A single column within a columns block."
@@ -5533,15 +5560,15 @@ msgstr "If you did not change your password, reset it right away from the login 
 msgid "如果这个账号存在，重置链接已发到它的邮箱。"
 msgstr "If that account exists, a reset link has been sent to its email address."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:302
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:304
 msgid "如果适用，显示下一组 / 上一组文章的分页导航。"
 msgstr "Displays a paginated navigation to next/previous set of posts, when applicable."
 
 #: client/editor/src/inserter/InserterLibrary.tsx:84
 #: client/editor/src/inserter/catalog.ts:66
-#: client/editor/src/schema/definitions.ts:347
-#: client/editor/src/schema/definitions.ts:429
-#: client/editor/src/schema/definitions.ts:461
+#: client/editor/src/schema/definitions.ts:349
+#: client/editor/src/schema/definitions.ts:431
+#: client/editor/src/schema/definitions.ts:463
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:72
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:60
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:157
@@ -5864,17 +5891,18 @@ msgid "客户端 ID"
 msgstr "Client ID"
 
 #: client/editor/src/inspector/labels.ts:21
-#: client/editor/src/schema/definitions.ts:377
+#: client/editor/src/schema/definitions.ts:379
 #: client/editor/src/toolbar/BlockToolbar.tsx:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:137
 msgid "宽"
 msgstr "Width"
 
-#: client/editor/src/toolbar/BlockTools.tsx:80
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:30
+#: client/editor/src/toolbar/BlockTools.tsx:81
 msgid "宽幅"
 msgstr "Wide width"
 
-#: client/editor/src/schema/definitions.ts:600
+#: client/editor/src/schema/definitions.ts:602
 #: client/editor/src/toolbar/BlockToolbar.tsx:436
 #: client/editor/src/toolbar/BlockToolbar.tsx:441
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
@@ -5959,11 +5987,13 @@ msgid "对象"
 msgstr "Object"
 
 #: client/editor/src/inspector/announce.ts:14
-#: client/editor/src/inspector/supports.tsx:150
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:30
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:142
+#: client/editor/src/inspector/supports.tsx:154
 #: client/editor/src/revisions/diff.ts:80
-#: client/editor/src/schema/definitions.ts:195
-#: client/editor/src/schema/definitions.ts:228
-#: client/editor/src/schema/definitions.ts:389
+#: client/editor/src/schema/definitions.ts:197
+#: client/editor/src/schema/definitions.ts:230
+#: client/editor/src/schema/definitions.ts:391
 #: client/editor/src/toolbar/BlockToolbar.tsx:432
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:77
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:88
@@ -5971,7 +6001,7 @@ msgstr "Object"
 msgid "对齐"
 msgstr "Alignment"
 
-#: client/editor/src/toolbar/BlockTools.tsx:666
+#: client/editor/src/toolbar/BlockTools.tsx:667
 msgid "对齐文本"
 msgstr "Align text"
 
@@ -6057,7 +6087,7 @@ msgstr "The navigation label cannot be empty."
 msgid "导航至最近的工具栏。"
 msgstr "Navigate to the nearest toolbar."
 
-#: client/editor/src/schema/definitions.ts:474
+#: client/editor/src/schema/definitions.ts:476
 #: client/editor/src/toolbar/segments.tsx:230
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:160
 msgid "封面"
@@ -6169,17 +6199,17 @@ msgstr "Not ready to publish."
 msgid "尝试"
 msgstr "Attempts"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:457
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:467
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:475
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:485
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:453
-#: client/editor/src/schema/definitions.ts:406
+#: client/editor/src/schema/definitions.ts:408
 #: client/npui/src/behaviors/media-picker.ts:531
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:141
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:394
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:396
 msgid "尺寸"
 msgstr "Size"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:460
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:478
 msgid "尺寸 选项"
 msgstr "Dimensions options"
 
@@ -6201,9 +6231,14 @@ msgstr "levels deep"
 msgid "居中"
 msgstr "Align center"
 
-#: client/editor/src/toolbar/BlockTools.tsx:68
+#: client/editor/src/toolbar/BlockTools.tsx:69
 msgid "居中对齐"
 msgstr "Align center"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:31
+#: client/editor/src/toolbar/LayoutToolbar.tsx:26
+msgid "居中对齐项"
+msgstr "Justify items center"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:48
 msgid "居右"
@@ -6239,7 +6274,7 @@ msgstr "Attributes options"
 #: client/editor/src/canvas/views/embed.ts:179
 #: client/editor/src/canvas/views/embed.ts:331
 #: client/editor/src/inserter/catalog.ts:78
-#: client/editor/src/schema/definitions.ts:512
+#: client/editor/src/schema/definitions.ts:514
 #: client/editor/src/schema/schema.ts:167
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:171
 msgid "嵌入"
@@ -6249,10 +6284,18 @@ msgstr "Embed"
 msgid "嵌入地址"
 msgstr "Embed URL"
 
-#: client/editor/src/schema/definitions.ts:453
+#: client/editor/src/schema/definitions.ts:455
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:157
 msgid "嵌入您媒体库中的视频或上传新的视频。"
 msgstr "Embed a video from your media library or upload a new one."
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:120
+msgid "嵌套区块使用内容宽度包含全幅和宽幅的选项。"
+msgstr "Nested blocks use content width with options for full and wide widths."
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:121
+msgid "嵌套区块将填充此容器的宽度。"
+msgstr "Nested blocks will fill the width of this container."
 
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:61
 msgid "嵌套层数"
@@ -6276,15 +6319,20 @@ msgid "工具栏开关"
 msgstr "Toolbar Toggle"
 
 #: client/editor/src/inspector/labels.ts:12
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:33
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:34
 #: client/npui/src/behaviors/media-picker.ts:208
 msgid "左"
 msgstr "Left"
 
 #: client/editor/src/classic/main.ts:264
-#: client/editor/src/toolbar/BlockTools.tsx:62
+#: client/editor/src/toolbar/BlockTools.tsx:63
 msgid "左对齐"
 msgstr "Align left"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:31
+#: client/editor/src/toolbar/LayoutToolbar.tsx:26
+msgid "左对齐项"
+msgstr "Justify items left"
 
 #: client/editor/src/canvas/views/gallery.ts:152
 msgid "左移"
@@ -6330,23 +6378,23 @@ msgstr "Uploaded {0} files."
 msgid "已上传 {0} 个，{1} 个失败：{2}。"
 msgstr "Uploaded {0}, {1} failed: {2}."
 
-#: client/editor/src/canvas/create.ts:215
-#: client/editor/src/canvas/create.ts:217
+#: client/editor/src/canvas/create.ts:216
+#: client/editor/src/canvas/create.ts:218
 #: client/editor/src/list-view/ListView.tsx:230
 #: client/editor/src/list-view/ListView.tsx:405
 #: client/editor/src/toolbar/BlockToolbar.tsx:204
 #: client/editor/src/toolbar/BlockToolbar.tsx:420
-#: client/editor/src/toolbar/BlockTools.tsx:414
+#: client/editor/src/toolbar/BlockTools.tsx:415
 msgid "已上移"
 msgstr "Moved up"
 
-#: client/editor/src/canvas/create.ts:216
-#: client/editor/src/canvas/create.ts:218
+#: client/editor/src/canvas/create.ts:217
+#: client/editor/src/canvas/create.ts:219
 #: client/editor/src/list-view/ListView.tsx:230
 #: client/editor/src/list-view/ListView.tsx:411
 #: client/editor/src/toolbar/BlockToolbar.tsx:210
 #: client/editor/src/toolbar/BlockToolbar.tsx:426
-#: client/editor/src/toolbar/BlockTools.tsx:422
+#: client/editor/src/toolbar/BlockTools.tsx:423
 msgid "已下移"
 msgstr "Moved down"
 
@@ -6452,8 +6500,8 @@ msgstr "Media file detached."
 msgid "已切换到「{0}」，{1}"
 msgstr "Switched to “{0}”, {1}"
 
-#: client/editor/src/canvas/create.ts:219
-#: client/editor/src/toolbar/BlockTools.tsx:308
+#: client/editor/src/canvas/create.ts:220
+#: client/editor/src/toolbar/BlockTools.tsx:309
 msgid "已创建副本"
 msgstr "Duplicated"
 
@@ -6508,7 +6556,7 @@ msgstr "Deleted {0} users."
 
 #: client/editor/src/list-view/ListView.tsx:487
 #: client/editor/src/toolbar/BlockToolbar.tsx:384
-#: client/editor/src/toolbar/BlockTools.tsx:384
+#: client/editor/src/toolbar/BlockTools.tsx:385
 #, csharp-format
 msgid "已删除{0}"
 msgstr "Deleted {0}"
@@ -6519,7 +6567,7 @@ msgstr "Deleted {0}"
 msgid "已删除。"
 msgstr "Deleted."
 
-#: client/editor/src/canvas/create.ts:222
+#: client/editor/src/canvas/create.ts:223
 msgid "已删除区块"
 msgstr "Block deleted"
 
@@ -6561,7 +6609,7 @@ msgstr "Deleted:"
 msgid "已删除：#{0}。"
 msgstr "Deleted: #{0}."
 
-#: client/editor/src/toolbar/BlockTools.tsx:286
+#: client/editor/src/toolbar/BlockTools.tsx:287
 msgid "已剪切"
 msgstr "Cut to clipboard"
 
@@ -6602,7 +6650,7 @@ msgstr "Loaded dynamic plugins"
 msgid "已加链接"
 msgstr "Link added"
 
-#: client/editor/src/toolbar/BlockTools.tsx:598
+#: client/editor/src/toolbar/BlockTools.tsx:599
 #: client/editor/src/toolbar/typeMenu.ts:48
 #, csharp-format
 msgid "已包进{0}"
@@ -6658,7 +6706,7 @@ msgstr "Header row removed"
 msgid "已取消链接"
 msgstr "Link removed"
 
-#: client/editor/src/toolbar/BlockTools.tsx:589
+#: client/editor/src/toolbar/BlockTools.tsx:590
 #: client/editor/src/toolbar/typeMenu.ts:37
 #, csharp-format
 msgid "已变成{0}"
@@ -6724,11 +6772,11 @@ msgstr "Reply posted."
 msgid "已回滚到 {0}。"
 msgstr "Rolled back to {0}."
 
-#: client/editor/src/toolbar/BlockTools.tsx:315
+#: client/editor/src/toolbar/BlockTools.tsx:316
 msgid "已在前面插入段落"
 msgstr "Paragraph inserted before"
 
-#: client/editor/src/toolbar/BlockTools.tsx:322
+#: client/editor/src/toolbar/BlockTools.tsx:323
 msgid "已在后面插入段落"
 msgstr "Paragraph inserted after"
 
@@ -6737,14 +6785,14 @@ msgid "已填入区域。"
 msgstr "Filled into the area."
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:174
-#: client/editor/src/toolbar/BlockTools.tsx:268
+#: client/editor/src/toolbar/BlockTools.tsx:269
 #: client/npui/src/behaviors/copy.ts:97
 #: src/NetPress.UI/NpText.cs:47
 msgid "已复制"
 msgstr "Copied"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:180
-#: client/editor/src/toolbar/BlockTools.tsx:291
+#: client/editor/src/toolbar/BlockTools.tsx:292
 msgid "已复制 HTML"
 msgstr "HTML copied"
 
@@ -6918,15 +6966,15 @@ msgstr "Embed inserted"
 msgid "已插入样板「{0}」"
 msgstr "Inserted pattern “{0}”"
 
-#: client/editor/src/canvas/create.ts:220
 #: client/editor/src/canvas/create.ts:221
+#: client/editor/src/canvas/create.ts:222
 #: client/editor/src/list-view/ListView.tsx:391
 #: client/editor/src/list-view/ListView.tsx:397
 msgid "已插入段落"
 msgstr "Paragraph inserted"
 
 #: client/editor/src/app/header/Header.tsx:57
-#: client/editor/src/canvas/create.ts:187
+#: client/editor/src/canvas/create.ts:188
 #: client/editor/src/ui/Bar.tsx:58
 msgid "已撤销"
 msgstr "Undone"
@@ -6936,7 +6984,7 @@ msgstr "Undone"
 msgid "已改密码。"
 msgstr "Password changed."
 
-#: client/editor/src/canvas/create.ts:153
+#: client/editor/src/canvas/create.ts:154
 #: client/editor/src/list-view/ListView.tsx:238
 #: client/editor/src/list-view/ListView.tsx:331
 msgid "已放下"
@@ -7068,7 +7116,7 @@ msgstr "Privately published."
 msgid "已移到回收站。"
 msgstr "Moved to the Trash."
 
-#: client/editor/src/canvas/create.ts:153
+#: client/editor/src/canvas/create.ts:154
 msgid "已移动"
 msgstr "Moved"
 
@@ -7112,8 +7160,8 @@ msgstr "Tag removed."
 msgid "已粘贴 {0} 个区块"
 msgstr "Pasted {0} blocks"
 
-#: client/editor/src/toolbar/BlockTools.tsx:334
-#: client/editor/src/toolbar/BlockTools.tsx:480
+#: client/editor/src/toolbar/BlockTools.tsx:335
+#: client/editor/src/toolbar/BlockTools.tsx:481
 msgid "已组合"
 msgstr "Grouped"
 
@@ -7204,10 +7252,10 @@ msgstr "Expired"
 msgid "已还原到主题文件。"
 msgstr "Reverted to the theme file."
 
-#: client/editor/src/canvas/create.ts:164
+#: client/editor/src/canvas/create.ts:165
 #: client/editor/src/inspector/BlockPanel.tsx:115
 #: client/editor/src/toolbar/BlockToolbar.tsx:185
-#: client/editor/src/toolbar/BlockTools.tsx:432
+#: client/editor/src/toolbar/BlockTools.tsx:433
 #, csharp-format
 msgid "已选 {0} 个区块"
 msgstr "{0} blocks selected"
@@ -7232,7 +7280,7 @@ msgstr "Selected {0}"
 msgid "已选中 {0} 个区块"
 msgstr "Selected {0} blocks"
 
-#: client/editor/src/toolbar/BlockTools.tsx:444
+#: client/editor/src/toolbar/BlockTools.tsx:445
 #, csharp-format
 msgid "已选中{0}"
 msgstr "Selected {0}"
@@ -7248,8 +7296,8 @@ msgid "已选择 {0}"
 msgstr "Selected {0}"
 
 #: client/editor/src/app/header/Header.tsx:67
-#: client/editor/src/canvas/create.ts:188
 #: client/editor/src/canvas/create.ts:189
+#: client/editor/src/canvas/create.ts:190
 #: client/editor/src/ui/Bar.tsx:69
 msgid "已重做"
 msgstr "Redone"
@@ -7305,9 +7353,15 @@ msgstr "Media file attached."
 msgid "已驳回 {0} 条评论。"
 msgstr "Unapproved {0} comments."
 
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:56
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:63
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:243
 msgid "布局"
 msgstr "Layout"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:59
+msgid "布局 选项"
+msgstr "Layout options"
 
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:556
 msgid "布局宽度"
@@ -7420,7 +7474,7 @@ msgstr "Apply crop"
 msgid "底"
 msgstr "Bottom"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:32
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:33
 msgid "底部"
 msgstr "Bottom"
 
@@ -7460,7 +7514,7 @@ msgstr "Development directory"
 msgid "开启"
 msgstr "Enabled"
 
-#: client/editor/src/toolbar/BlockTools.tsx:781
+#: client/editor/src/toolbar/BlockTools.tsx:790
 msgid "开始拖动"
 msgstr "Start dragging"
 
@@ -7492,13 +7546,13 @@ msgstr "Exposes its own REST API routes."
 msgid "异步过滤"
 msgstr "Async filters"
 
-#: client/editor/src/schema/definitions.ts:285
+#: client/editor/src/schema/definitions.ts:287
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:184
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:112
 msgid "引用"
 msgstr "Quote"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:267
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:269
 msgid "引用一个同步样板：样板改了，用到它的地方一起变。"
 msgstr "References a synced pattern: when the pattern changes, every place that uses it changes too."
 
@@ -7555,7 +7609,7 @@ msgstr "Current revision by {0}"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:521
 #: client/editor/src/inspector/query/QueryPanel.tsx:562
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:527
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:546
 msgid "当前全部选项已隐藏"
 msgstr "All options are currently hidden"
 
@@ -7631,15 +7685,15 @@ msgstr "Pending"
 msgid "待执行"
 msgstr "Pending"
 
-#: client/editor/src/schema/definitions.ts:488
+#: client/editor/src/schema/definitions.ts:490
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:162
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:278
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:280
 msgid "循环"
 msgstr "Loop"
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:84
 #: client/editor/src/inspector/query/QueryPanel.tsx:395
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:276
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:278
 msgid "循环查询"
 msgstr "Query Loop"
 
@@ -8065,7 +8119,7 @@ msgstr "or assign the posts to an existing user:"
 msgid "或链接到站点中的内容"
 msgstr "Or link to existing content"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:385
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:387
 msgid "截取字数"
 msgstr "Excerpt Length"
 
@@ -8151,7 +8205,7 @@ msgstr "Open command palette"
 msgid "打开媒体库"
 msgstr "Open Media Library"
 
-#: client/editor/src/schema/definitions.ts:645
+#: client/editor/src/schema/definitions.ts:647
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:195
 msgid "打开方式"
 msgstr "Link Target"
@@ -8318,8 +8372,8 @@ msgstr "Sorry, that page cannot be found. It may have been deleted, or the link 
 msgid "拉伸图片"
 msgstr "Scale image"
 
-#: client/editor/src/toolbar/BlockTools.tsx:755
-#: client/editor/src/toolbar/BlockTools.tsx:756
+#: client/editor/src/toolbar/BlockTools.tsx:764
+#: client/editor/src/toolbar/BlockTools.tsx:765
 msgid "拖动"
 msgstr "Drag"
 
@@ -8383,7 +8437,7 @@ msgstr "Fix the problems listed above, then reload this page."
 msgid "按作者筛选"
 msgstr "Filter by author"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:283
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:285
 msgid "按分类法筛"
 msgstr "Filter by Taxonomy"
 
@@ -8446,7 +8500,7 @@ msgstr "By hook name"
 msgid "按钩子筛选"
 msgstr "Filter by hook"
 
-#: client/editor/src/schema/definitions.ts:625
+#: client/editor/src/schema/definitions.ts:627
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:191
 msgid "按钮"
 msgstr "Button"
@@ -8495,7 +8549,7 @@ msgstr "Authorized at"
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:448
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:408
 #: src/NetPress.Admin/Services/AuditListService.cs:367
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:288
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:290
 msgid "排序"
 msgstr "Order"
 
@@ -8787,7 +8841,7 @@ msgstr "Insert block"
 msgid "插入图片"
 msgstr "Insert image"
 
-#: client/editor/src/schema/definitions.ts:339
+#: client/editor/src/schema/definitions.ts:341
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:132
 msgid "插入图片用于视觉说明。"
 msgstr "Insert an image to make a visual statement."
@@ -8942,7 +8996,7 @@ msgstr "Search log"
 msgid "搜索评论"
 msgstr "Search comments"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:287
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:289
 msgid "搜索词"
 msgstr "Search Term"
 
@@ -8971,7 +9025,7 @@ msgstr "Search: {0}"
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:84
 #: src/NetPress.Admin/Services/AuditListService.cs:359
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:160
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:383
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:385
 msgid "摘要"
 msgstr "Excerpt"
 
@@ -9176,12 +9230,12 @@ msgid "文件：{0}"
 msgstr "File: {0}"
 
 #: client/editor/src/inserter/catalog.ts:63
-#: client/editor/src/inspector/supports.tsx:185
-#: client/editor/src/schema/definitions.ts:184
-#: client/editor/src/schema/definitions.ts:215
-#: client/editor/src/schema/definitions.ts:277
-#: client/editor/src/schema/definitions.ts:293
-#: client/editor/src/schema/definitions.ts:633
+#: client/editor/src/inspector/supports.tsx:189
+#: client/editor/src/schema/definitions.ts:186
+#: client/editor/src/schema/definitions.ts:217
+#: client/editor/src/schema/definitions.ts:279
+#: client/editor/src/schema/definitions.ts:295
+#: client/editor/src/schema/definitions.ts:635
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:76
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:86
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:105
@@ -9203,7 +9257,7 @@ msgstr "Text color"
 msgid "文本"
 msgstr "Text"
 
-#: client/editor/src/toolbar/BlockTools.tsx:111
+#: client/editor/src/toolbar/BlockTools.tsx:112
 msgid "文本右对齐"
 msgstr "Align text right"
 
@@ -9211,11 +9265,11 @@ msgstr "Align text right"
 msgid "文本域："
 msgstr "Text domain:"
 
-#: client/editor/src/toolbar/BlockTools.tsx:105
+#: client/editor/src/toolbar/BlockTools.tsx:106
 msgid "文本居中对齐"
 msgstr "Align text center"
 
-#: client/editor/src/toolbar/BlockTools.tsx:99
+#: client/editor/src/toolbar/BlockTools.tsx:100
 msgid "文本左对齐"
 msgstr "Align text left"
 
@@ -9263,7 +9317,7 @@ msgstr "Post not found"
 msgid "文章元数据"
 msgstr "Post Meta"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:278
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:280
 msgid "文章列表"
 msgstr "Post List"
 
@@ -9283,11 +9337,11 @@ msgstr "The post has been restored to the version from {date}."
 msgid "文章数据"
 msgstr "Post Data"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:353
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:355
 msgid "文章模板"
 msgstr "Post Template"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:392
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:394
 msgid "文章特色图片"
 msgstr "Post Featured Image"
 
@@ -9400,7 +9454,7 @@ msgstr "Open in a new window"
 msgid "新角色的能力与「{0}」相同。"
 msgstr "The new role has the same capabilities as “{0}”."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:289
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:291
 msgid "方向"
 msgstr "Order"
 
@@ -9413,10 +9467,10 @@ msgstr "Rotate 180°"
 #: client/editor/src/inspector/announce.ts:60
 #: client/editor/src/inspector/labels.ts:9
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:94
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:91
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:96
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:240
-#: client/editor/src/inspector/supports.tsx:70
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:97
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:102
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:249
+#: client/editor/src/inspector/supports.tsx:71
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:561
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:585
 #: client/editor/src/toolbar/segments.tsx:54
@@ -9586,7 +9640,7 @@ msgstr "Cannot preview: {0}."
 msgid "无父级"
 msgstr "No parent"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:343
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:345
 msgid "无结果"
 msgstr "No results"
 
@@ -9615,7 +9669,7 @@ msgstr "Day"
 #: src/NetPress.Admin/Services/ContentListService.cs:672
 #: src/NetPress.Admin/Services/MediaListService.cs:300
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:162
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:373
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:375
 msgid "日期"
 msgstr "Date"
 
@@ -9638,7 +9692,7 @@ msgstr "The date format is wrong"
 msgid "日期格式不对。"
 msgstr "The date format is invalid."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:375
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:377
 msgid "日期格式（空为站点设置）"
 msgstr "Date Format (empty uses the site setting)"
 
@@ -9736,29 +9790,30 @@ msgstr "Yes: {0}{1}: {2}"
 #: client/editor/src/inspector/query/QueryPanel.tsx:347
 #: client/editor/src/inspector/query/QueryPanel.tsx:516
 #: client/editor/src/list-view/ListView.tsx:455
-#: client/editor/src/toolbar/BlockTools.tsx:363
+#: client/editor/src/toolbar/BlockTools.tsx:364
 #: client/npui/src/behaviors/password-field.ts:245
 #: client/npui/src/behaviors/password.ts:233
 #: client/npui/src/behaviors/reveal.ts:29
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:158
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:376
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:378
 msgid "显示"
 msgstr "Show"
 
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:326
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:79
 #: client/editor/src/inspector/query/QueryPanel.tsx:299
 #: client/editor/src/inspector/query/QueryPanel.tsx:354
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:487
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:505
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:636
 #, csharp-format
 msgid "显示 {0}"
 msgstr "Show {0}"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:314
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:316
 msgid "显示「上一篇文章」的页面链接。"
 msgstr "Displays the previous posts page link."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:334
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:336
 msgid "显示「下一篇文章」的页面链接。"
 msgstr "Displays the next posts page link."
 
@@ -9774,7 +9829,7 @@ msgstr "Show previous theme"
 msgid "显示下一个主题"
 msgstr "Show next theme"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:324
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:326
 msgid "显示分页的页码列表"
 msgstr "Displays a list of page numbers for pagination"
 
@@ -9847,25 +9902,25 @@ msgstr "Show or hide panels"
 msgid "显示或隐藏面板：{0}"
 msgstr "Show or hide panel: {0}"
 
-#: client/editor/src/schema/definitions.ts:502
+#: client/editor/src/schema/definitions.ts:504
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:164
 msgid "显示控件"
 msgstr "Show Controls"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:364
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:366
 msgid "显示文章、页面或任何其他内容类型的标题。"
 msgstr "Display the title of a post, page, or any other content type."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:384
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:386
 msgid "显示文章的摘要。"
 msgstr "Display the post excerpt."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:393
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:395
 msgid "显示文章的特色图片。"
 msgstr "Display a post's featured image."
 
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:110
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:304
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:306
 msgid "显示标签文本"
 msgstr "Show label text"
 
@@ -9875,12 +9930,12 @@ msgstr "Show label text"
 msgid "显示的媒体数量：{0}。向下滚动页面来获取更多结果。"
 msgstr "Number of media items displayed: {0}. Scroll down for more results."
 
-#: client/editor/src/schema/definitions.ts:311
+#: client/editor/src/schema/definitions.ts:313
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:124
 msgid "显示符合间距和制表符的代码片段。"
 msgstr "Display code snippets that respect your spacing and tabs."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:374
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:376
 msgid "显示自定义日期。"
 msgstr "Display a custom date."
 
@@ -9958,7 +10013,7 @@ msgstr "Change"
 msgid "更改作者：{0}"
 msgstr "Change author: {0}"
 
-#: client/editor/src/toolbar/BlockTools.tsx:666
+#: client/editor/src/toolbar/BlockTools.tsx:667
 msgid "更改对齐方式"
 msgstr "Change alignment"
 
@@ -9985,6 +10040,10 @@ msgstr "Change discussion settings: {0}"
 #, csharp-format
 msgid "更改链接：{0}"
 msgstr "Change link: {0}"
+
+#: client/editor/src/toolbar/LayoutToolbar.tsx:29
+msgid "更改项目对齐"
+msgstr "Change items justification"
 
 #: client/editor/src/classic/link-options.ts:100
 #: client/npui/src/behaviors/classic.ts:386
@@ -10058,7 +10117,7 @@ msgstr "Update Role"
 msgid "更新评论"
 msgstr "Update Comment"
 
-#: client/editor/src/schema/definitions.ts:362
+#: client/editor/src/schema/definitions.ts:364
 #: client/npui/src/behaviors/media-picker.ts:473
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:493
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:135
@@ -10108,11 +10167,11 @@ msgstr "Max width"
 msgid "最大高度"
 msgstr "Max height"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:41
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:42
 msgid "最小宽度"
 msgstr "Minimum width"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:41
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:42
 msgid "最小高度"
 msgstr "Minimum height"
 
@@ -10226,7 +10285,7 @@ msgstr "Anyone posts a comment"
 msgid "有关键问题"
 msgstr "Critical issues"
 
-#: client/editor/src/schema/definitions.ts:251
+#: client/editor/src/schema/definitions.ts:253
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:96
 msgid "有序"
 msgstr "Ordered"
@@ -10271,8 +10330,8 @@ msgstr "You have unsaved changes"
 msgid "有未保存的改动，确定离开？"
 msgstr "You have unsaved changes. Are you sure you want to leave?"
 
-#: client/editor/src/schema/definitions.ts:683
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:244
+#: client/editor/src/schema/definitions.ts:685
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:246
 msgid "有表头"
 msgstr "Header Row"
 
@@ -10363,7 +10422,7 @@ msgstr "No users found."
 
 #: client/editor/src/app/header/CommandPalette.tsx:182
 #: client/editor/src/canvas/views/QueryStarter.tsx:204
-#: client/editor/src/canvas/views/query.ts:128
+#: client/editor/src/canvas/views/query.ts:134
 #: client/editor/src/inserter/InserterLibrary.tsx:349
 #: client/npui/src/behaviors/menus.ts:833
 #: client/npui/src/behaviors/tag-suggest.ts:171
@@ -10430,7 +10489,7 @@ msgstr "Term"
 msgid "术语 {0} 不存在"
 msgstr "Term {0} does not exist"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:284
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:286
 msgid "术语（slug，逗号分隔）"
 msgstr "Terms (slugs, comma-separated)"
 
@@ -10446,7 +10505,7 @@ msgstr "comments"
 msgid "条顶级评论"
 msgstr "top-level comments"
 
-#: client/editor/src/schema/definitions.ts:530
+#: client/editor/src/schema/definitions.ts:532
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:513
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:174
 msgid "来源"
@@ -10617,7 +10676,7 @@ msgstr "View preview"
 msgid "查看："
 msgstr "View it:"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:278
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:280
 msgid "查询"
 msgstr "Query"
 
@@ -10631,10 +10690,10 @@ msgid "查询类型"
 msgstr "Query type"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:571
-#: client/editor/src/schema/definitions.ts:705
+#: client/editor/src/schema/definitions.ts:707
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:77
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:221
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:293
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:295
 msgid "标签"
 msgstr "Tag"
 
@@ -10665,7 +10724,7 @@ msgstr "Identifier"
 
 #: client/editor/src/canvas/decorations.ts:23
 #: client/editor/src/revisions/RevisionsApp.tsx:773
-#: client/editor/src/schema/definitions.ts:207
+#: client/editor/src/schema/definitions.ts:209
 #: client/npui/src/behaviors/media-library.ts:780
 #: client/npui/src/behaviors/media-picker.ts:501
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:549
@@ -10680,7 +10739,7 @@ msgstr "Identifier"
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:159
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:170
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:84
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:363
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:365
 msgid "标题"
 msgstr "Title"
 
@@ -10712,8 +10771,8 @@ msgstr "Z → A"
 msgid "栏"
 msgstr "Columns"
 
-#: client/editor/src/schema/definitions.ts:566
-#: client/editor/src/schema/definitions.ts:589
+#: client/editor/src/schema/definitions.ts:568
+#: client/editor/src/schema/definitions.ts:591
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:14
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:202
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:210
@@ -10727,10 +10786,10 @@ msgstr "Validation result"
 #: client/editor/src/inspector/announce.ts:17
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:25
 #: client/editor/src/inspector/query/QueryPanel.tsx:384
-#: client/editor/src/inspector/supports.tsx:90
-#: client/editor/src/inspector/supports.tsx:138
+#: client/editor/src/inspector/supports.tsx:91
+#: client/editor/src/inspector/supports.tsx:142
 #: client/editor/src/revisions/diff.ts:104
-#: client/editor/src/schema/definitions.ts:653
+#: client/editor/src/schema/definitions.ts:655
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:196
 msgid "样式"
 msgstr "Style"
@@ -10745,8 +10804,8 @@ msgid "样式：{0}"
 msgstr "Style: {0}"
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:82
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:268
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:269
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:270
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:271
 msgid "样板"
 msgstr "Pattern"
 
@@ -11050,7 +11109,7 @@ msgstr "Updating and rebuilding the site runtime…"
 msgid "正在查看媒体项目：{0}"
 msgstr "Viewing media item: {0}"
 
-#: client/editor-sdk/src/preview.tsx:230
+#: client/editor-sdk/src/preview.tsx:253
 msgid "正在渲染预览…"
 msgstr "Rendering preview…"
 
@@ -11119,7 +11178,7 @@ msgstr "You are previewing the theme <strong>{0}</strong> (only you can see this
 msgid "正常"
 msgstr "Normal"
 
-#: client/editor/src/canvas/create.ts:353
+#: client/editor/src/canvas/create.ts:355
 #: client/editor/src/classic/main.ts:196
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:334
@@ -11219,7 +11278,7 @@ msgstr "Dead letters"
 
 #: client/editor/src/classic/commands.ts:19
 #: client/editor/src/classic/tools-dialog.ts:214
-#: client/editor/src/schema/definitions.ts:176
+#: client/editor/src/schema/definitions.ts:178
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:179
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:74
 msgid "段落"
@@ -11238,7 +11297,7 @@ msgstr "One URI per line. Use HTTPS. Loopback URIs may use HTTP."
 msgid "每页"
 msgstr "Per page"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:280
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:282
 msgid "每页几篇"
 msgstr "Posts per Page"
 
@@ -11273,7 +11332,7 @@ msgstr "Compare Revisions of “{0}”"
 msgid "比较任意两个版本"
 msgstr "Compare any two revisions"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:36
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:37
 msgid "水平"
 msgstr "Horizontal"
 
@@ -11792,7 +11851,7 @@ msgstr "Could not detach from sync"
 msgid "没能脱离同步：{0}"
 msgstr "Could not detach the pattern: {0}"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:291
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:293
 msgid "沿用页面的主查询"
 msgstr "Inherit query from template"
 
@@ -11909,7 +11968,7 @@ msgstr "Add {0}"
 msgid "添加区块"
 msgstr "Add block"
 
-#: client/editor/src/schema/definitions.ts:515
+#: client/editor/src/schema/definitions.ts:517
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:172
 msgid "添加可显示 Twitter 、 YouTube 等站点嵌入内容的区块。"
 msgstr "Add a block that displays content embedded from sites like Twitter and YouTube."
@@ -11967,8 +12026,8 @@ msgstr "Add pattern"
 msgid "添加用户"
 msgstr "Add User"
 
-#: client/editor/src/schema/definitions.ts:556
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:251
+#: client/editor/src/schema/definitions.ts:558
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:253
 msgid "添加自定义 HTML 代码并在编辑时进行预览。"
 msgstr "Add custom HTML code and preview it as you edit."
 
@@ -12095,7 +12154,7 @@ msgstr "Parent theme {0}"
 msgid "父主题链成环：{0} → {1}。"
 msgstr "Parent theme chain forms a loop: {0} → {1}."
 
-#: client/editor/src/toolbar/BlockTools.tsx:532
+#: client/editor/src/toolbar/BlockTools.tsx:533
 msgid "父区块"
 msgstr "Parent block"
 
@@ -12400,7 +12459,7 @@ msgstr "Elapsed"
 msgid "用标题、纯文本正文和可选摘要创建文章草稿，作者为当前用户。"
 msgstr "Create a post draft with a title, plain-text body, and optional excerpt, using the current user as the author."
 
-#: client/editor/src/schema/definitions.ts:543
+#: client/editor/src/schema/definitions.ts:545
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:180
 msgid "用水平分隔符在点子或章节之间创造分隔符。"
 msgstr "Create a break between ideas or sections with a horizontal separator."
@@ -13045,7 +13104,7 @@ msgstr "Manage the inclusion of blocks automatically added by plugins."
 
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:91
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:95
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:303
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:305
 msgid "箭"
 msgstr "Arrow"
 
@@ -13126,11 +13185,11 @@ msgstr "System"
 msgid "约 {0} 分钟"
 msgstr "About {0} min"
 
-#: client/editor/src/schema/definitions.ts:219
+#: client/editor/src/schema/definitions.ts:221
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:521
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:497
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:87
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:365
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:367
 msgid "级别"
 msgstr "Level"
 
@@ -13139,14 +13198,14 @@ msgstr "Level"
 msgid "级别跳了：H{0} 后面是 H{1}"
 msgstr "Heading level skipped: H{0} is followed by H{1}"
 
-#: client/editor/src/schema/definitions.ts:694
+#: client/editor/src/schema/definitions.ts:696
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:219
 msgid "组"
 msgstr "Group"
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:216
-#: client/editor/src/toolbar/BlockTools.tsx:333
-#: client/editor/src/toolbar/BlockTools.tsx:478
+#: client/editor/src/toolbar/BlockTools.tsx:334
+#: client/editor/src/toolbar/BlockTools.tsx:479
 msgid "组合"
 msgstr "Group"
 
@@ -13158,7 +13217,7 @@ msgstr "Organization"
 msgid "细体"
 msgstr "Light"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:258
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:260
 msgid "经典"
 msgstr "Classic"
 
@@ -13194,7 +13253,7 @@ msgstr "Loading results…"
 msgid "给内容打{0}"
 msgstr "Assign {0} terms to content"
 
-#: client/editor/src/schema/definitions.ts:288
+#: client/editor/src/schema/definitions.ts:290
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:113
 msgid "给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔"
 msgstr "Give quoted text visual emphasis. “In quoting others, we cite ourselves.” — Julio Cortázar"
@@ -13460,7 +13519,7 @@ msgid "缺少父主题 {0}"
 msgstr "Missing parent theme {0}"
 
 #: client/editor/src/inspector/announce.ts:57
-#: client/editor/src/inspector/supports.tsx:87
+#: client/editor/src/inspector/supports.tsx:88
 msgid "缺省"
 msgstr "Default"
 
@@ -13499,7 +13558,7 @@ msgstr "The network is offline. Your changes are kept on this page; save them on
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:632
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:635
 #: src/NetPress.Admin/Services/ContentListService.cs:779
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:290
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:292
 msgid "置顶"
 msgstr "Sticky"
 
@@ -13525,7 +13584,7 @@ msgstr "Contact"
 msgid "联系信息"
 msgstr "Contact Info"
 
-#: client/editor/src/inspector/supports.tsx:174
+#: client/editor/src/inspector/supports.tsx:178
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:726
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:733
 msgid "背景"
@@ -13573,7 +13632,7 @@ msgstr "Autosave failed. Please try again later"
 msgid "自动关闭发布"
 msgstr "Automatically close comments on posts older than"
 
-#: client/editor/src/schema/definitions.ts:481
+#: client/editor/src/schema/definitions.ts:483
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:161
 msgid "自动播放"
 msgstr "Autoplay"
@@ -13609,8 +13668,8 @@ msgstr "Custom"
 msgid "自定义 CSS"
 msgstr "Custom CSS"
 
-#: client/editor/src/schema/definitions.ts:553
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:250
+#: client/editor/src/schema/definitions.ts:555
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:252
 msgid "自定义 HTML"
 msgstr "Custom HTML"
 
@@ -13626,6 +13685,10 @@ msgstr "Customize {0}"
 #: client/editor/src/app/sidebar/post/rows.tsx:301
 msgid "自定义固定链接的最后部分。"
 msgstr "Customize the last part of the permalink."
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:138
+msgid "自定义所有被分配到中间或宽列的元素的宽度。"
+msgstr "Customize the width for all elements that are assigned to the center or wide columns."
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:196
 msgid "自定义日期"
@@ -13659,7 +13722,7 @@ msgstr "Custom color picker"
 msgid "自定义颜色选择器。当前已选颜色名称为「{0}」，其十六进制值为「{1}」。"
 msgstr "Custom color picker. The currently selected color is called \"{0}\" and has a value of \"{1}\"."
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:248
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:257
 #, csharp-format
 msgid "自定义（{0}）"
 msgstr "Custom ({0})"
@@ -13849,8 +13912,8 @@ msgstr "Menu item removed"
 msgid "菜单：{0}"
 msgstr "Menu: {0}"
 
-#: client/editor/src/schema/definitions.ts:675
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:243
+#: client/editor/src/schema/definitions.ts:677
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:245
 msgid "行"
 msgstr "Rows"
 
@@ -13903,9 +13966,9 @@ msgstr "The form has expired; please try again"
 msgid "表单已过期，请重试。"
 msgstr "The form has expired. Please try again."
 
-#: client/editor/src/schema/definitions.ts:664
+#: client/editor/src/schema/definitions.ts:666
 #: client/editor/src/toolbar/segments.tsx:318
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:241
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:243
 msgid "表格"
 msgstr "Table"
 
@@ -13990,7 +14053,7 @@ msgstr "Content to export"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:336
 #: client/editor/src/inspector/query/QueryPanel.tsx:546
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:282
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:284
 msgid "要显示的最大页面数"
 msgstr "Max pages to show"
 
@@ -14082,7 +14145,7 @@ msgstr "View"
 
 #: client/editor/src/canvas/views/video.ts:148
 #: client/editor/src/inserter/media.ts:53
-#: client/editor/src/schema/definitions.ts:450
+#: client/editor/src/schema/definitions.ts:452
 #: client/editor/src/schema/schema.ts:156
 #: client/npui/src/behaviors/media-picker.ts:289
 #: client/npui/src/behaviors/media-picker.ts:1844
@@ -14180,8 +14243,8 @@ msgstr "Could not resolve this URL. Try again later"
 #: client/editor/src/list-view/ListView.tsx:428
 #: client/editor/src/toolbar/BlockToolbar.tsx:372
 #: client/editor/src/toolbar/BlockToolbar.tsx:412
-#: client/editor/src/toolbar/BlockTools.tsx:342
-#: client/editor/src/toolbar/BlockTools.tsx:395
+#: client/editor/src/toolbar/BlockTools.tsx:343
+#: client/editor/src/toolbar/BlockTools.tsx:396
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:164
 msgid "解锁"
 msgstr "Unlock"
@@ -14310,7 +14373,7 @@ msgstr "Set featured image"
 msgid "设置状态"
 msgstr "Set status"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:318
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:328
 msgid "设置自定义值"
 msgstr "Set custom value"
 
@@ -14460,7 +14523,7 @@ msgstr "The request could not be completed."
 msgid "详情"
 msgstr "Details"
 
-#: client/editor/src/schema/definitions.ts:326
+#: client/editor/src/schema/definitions.ts:328
 #: client/editor/src/toolbar/segments.tsx:498
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:555
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
@@ -14480,9 +14543,9 @@ msgstr "Language {0} does not exist."
 msgid "语言：{0}"
 msgstr "Language: {0}"
 
-#: client/editor/src/schema/definitions.ts:370
-#: client/editor/src/schema/definitions.ts:443
-#: client/editor/src/schema/definitions.ts:687
+#: client/editor/src/schema/definitions.ts:372
+#: client/editor/src/schema/definitions.ts:445
+#: client/editor/src/schema/definitions.ts:689
 #: client/npui/src/behaviors/media-picker.ts:483
 #: client/npui/src/behaviors/media-picker.ts:1305
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:561
@@ -14490,7 +14553,7 @@ msgstr "Language: {0}"
 #: src/NetPress.Admin/Services/AuditListService.cs:369
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:136
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:151
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:245
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:247
 msgid "说明"
 msgstr "Description"
 
@@ -14728,7 +14791,7 @@ msgstr "Account Management"
 msgid "资料图片"
 msgstr "Profile Picture"
 
-#: client/editor/src/schema/definitions.ts:258
+#: client/editor/src/schema/definitions.ts:260
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:97
 msgid "起始"
 msgstr "Start"
@@ -14811,7 +14874,7 @@ msgstr "older"
 msgid "输入 / 来选择一个区块"
 msgstr "Type / to choose a block"
 
-#: client/editor/src/inspector/supports.tsx:260
+#: client/editor/src/inspector/supports.tsx:273
 msgid "输入一两个词（无需空格）即可为此区块创建一个唯一网址，称为「锚点」。之后，您就可以直接链接至页面的此部分。"
 msgstr "Enter a word or two without spaces to create a unique web address for this block, called an anchor. You can then link directly to this section of the page."
 
@@ -15196,7 +15259,7 @@ msgstr "Which role should these users be reassigned to?"
 msgid "这份覆盖会被删掉，前台改回主题自带的模板。"
 msgstr "This override will be deleted and the front end will go back to the theme's own template."
 
-#: client/editor-sdk/src/preview.tsx:208
+#: client/editor-sdk/src/preview.tsx:231
 msgid "这块"
 msgstr "This block"
 
@@ -15218,7 +15281,7 @@ msgstr "This is a child theme of {0}."
 msgid "这是 {0} 的子主题，但找不到父主题，不能预览或启用。"
 msgstr "This is a child theme of {0}, but the parent theme cannot be found, so it cannot be previewed or activated."
 
-#: client/editor/src/schema/definitions.ts:179
+#: client/editor/src/schema/definitions.ts:181
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:75
 msgid "这是文字内容的基本要素，请以此为基础开始撰写。"
 msgstr "Start with the basic building block of all narrative."
@@ -15389,7 +15452,7 @@ msgstr "Selection shortcuts"
 msgid "选择"
 msgstr "Select"
 
-#: client/editor/src/toolbar/BlockTools.tsx:442
+#: client/editor/src/toolbar/BlockTools.tsx:443
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:213
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:113
 #: src/NetPress.Admin/Components/Pages/Terms.razor:180
@@ -15425,7 +15488,8 @@ msgstr "Select job {0}"
 msgid "选择修订"
 msgstr "Select a revision"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:208
+#: client/editor/src/inspector/layout/UnitInput.tsx:114
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:217
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:239
 msgid "选择单位"
 msgstr "Select unit"
@@ -15550,8 +15614,8 @@ msgstr "Select at least one capability."
 #: client/editor/src/app/header/MoreMenu.tsx:123
 #: client/editor/src/list-view/Row.tsx:167
 #: client/editor/src/toolbar/BlockToolbar.tsx:456
-#: client/editor/src/toolbar/BlockTools.tsx:486
-#: client/editor/src/toolbar/BlockTools.tsx:712
+#: client/editor/src/toolbar/BlockTools.tsx:487
+#: client/editor/src/toolbar/BlockTools.tsx:721
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:52
 msgid "选项"
 msgstr "Options"
@@ -15585,7 +15649,7 @@ msgstr "Use the checkboxes to show or hide screen elements. Click a heading to e
 msgid "通过使用复选框，可以显示或隐藏某些界面元素。通过单击标题展开或折叠元素，并通过拖动标题或单击向上和向下箭头来排列它们。"
 msgstr "Use the checkboxes to show or hide screen elements. Click a heading to expand or collapse an element, and arrange them by dragging a heading or clicking the up and down arrows."
 
-#: client/editor/src/schema/definitions.ts:628
+#: client/editor/src/schema/definitions.ts:630
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:192
 msgid "通过按钮式的链接来提示访客进行操作。"
 msgstr "Prompt visitors to take action with a button-style link."
@@ -15663,7 +15727,7 @@ msgstr "Redo (Ctrl+Y)"
 
 #: client/editor/src/list-view/ListView.tsx:441
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:80
-#: client/editor/src/toolbar/BlockTools.tsx:352
+#: client/editor/src/toolbar/BlockTools.tsx:353
 msgid "重命名"
 msgstr "Rename"
 
@@ -15704,15 +15768,20 @@ msgid "重新申请"
 msgstr "Request again"
 
 #: client/editor/src/inspector/colors/ColorRow.tsx:123
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:480
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:70
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:498
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:201
 msgid "重置"
 msgstr "Reset"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:485
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:503
 #, csharp-format
 msgid "重置 {0}"
 msgstr "Reset {0}"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:68
+msgid "重置 使用内容宽度"
+msgstr "Reset Use content width"
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:194
 #, csharp-format
@@ -15724,11 +15793,12 @@ msgid "重置为默认"
 msgstr "Reset to Default"
 
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:341
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:99
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:75
 #: client/editor/src/inspector/query/QueryPanel.tsx:316
 #: client/editor/src/inspector/query/QueryPanel.tsx:368
 #: client/editor/src/inspector/query/QueryPanel.tsx:437
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:504
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:522
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:654
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:742
 msgid "重置全部"
@@ -15751,9 +15821,9 @@ msgstr "Reinstalled theme {0} {1}"
 msgid "重要："
 msgstr "Important:"
 
-#: client/editor-sdk/src/preview.tsx:222
-#: client/editor/src/canvas/views/bindings.ts:217
-#: client/editor/src/canvas/views/query.ts:107
+#: client/editor-sdk/src/preview.tsx:245
+#: client/editor/src/canvas/views/bindings.ts:221
+#: client/editor/src/canvas/views/query.ts:113
 #: client/editor/src/inserter/PatternsPanel.tsx:168
 #: client/npui/src/behaviors/media-picker.ts:1017
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:62
@@ -15782,17 +15852,17 @@ msgstr "No hook handlers have failed"
 msgid "钩子目录"
 msgstr "Hook catalog"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:404
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:406
 msgid "链到作者归档"
 msgstr "Link to Author Archive"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:366
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:377
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:395
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:368
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:379
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:397
 msgid "链到这篇"
 msgstr "Link to Post"
 
-#: client/editor/src/schema/definitions.ts:398
+#: client/editor/src/schema/definitions.ts:400
 #: client/editor/src/toolbar/BlockFormats.tsx:164
 #: client/editor/src/toolbar/InlineToolbar.tsx:135
 #: client/editor/src/toolbar/InlineToolbar.tsx:136
@@ -15817,7 +15887,7 @@ msgstr "Link to"
 
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:120
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:92
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:325
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:327
 msgid "链接数"
 msgstr "Number of links"
 
@@ -15845,7 +15915,7 @@ msgstr "Link (set)"
 
 #: client/editor/src/list-view/ListView.tsx:428
 #: client/editor/src/toolbar/BlockToolbar.tsx:372
-#: client/editor/src/toolbar/BlockTools.tsx:342
+#: client/editor/src/toolbar/BlockTools.tsx:343
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:567
 #: src/NetPress.Admin/Services/AuditListService.cs:375
 msgid "锁定"
@@ -15898,7 +15968,7 @@ msgstr "Keyboard shortcuts"
 msgid "长宽比："
 msgstr "Aspect ratio:"
 
-#: client/editor/src/inspector/supports.tsx:204
+#: client/editor/src/inspector/supports.tsx:217
 msgid "间距"
 msgstr "Spacing"
 
@@ -15979,9 +16049,9 @@ msgid "隐私设置"
 msgstr "Privacy Settings"
 
 #: client/editor/src/list-view/ListView.tsx:456
-#: client/editor/src/toolbar/BlockTools.tsx:363
-#: client/editor/src/toolbar/BlockTools.tsx:463
-#: client/editor/src/toolbar/BlockTools.tsx:649
+#: client/editor/src/toolbar/BlockTools.tsx:364
+#: client/editor/src/toolbar/BlockTools.tsx:464
+#: client/editor/src/toolbar/BlockTools.tsx:650
 #: client/npui/src/behaviors/password-field.ts:245
 #: client/npui/src/behaviors/password.ts:233
 #: client/npui/src/behaviors/reveal.ts:29
@@ -16002,9 +16072,10 @@ msgid "隐藏密码"
 msgstr "Hide password"
 
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:325
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:79
 #: client/editor/src/inspector/query/QueryPanel.tsx:298
 #: client/editor/src/inspector/query/QueryPanel.tsx:353
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:487
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:505
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:636
 #, csharp-format
 msgid "隐藏并重置 {0}"
@@ -16027,7 +16098,7 @@ msgstr "The “{0}” capability is required."
 msgid "需要用户同意应用访问"
 msgstr "User consent is required for application access"
 
-#: client/editor/src/schema/definitions.ts:495
+#: client/editor/src/schema/definitions.ts:497
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:163
 msgid "静音"
 msgstr "Muted"
@@ -16052,7 +16123,7 @@ msgstr "Audio"
 msgid "页眉"
 msgstr "Header"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:323
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:325
 msgid "页码"
 msgstr "Page numbers"
 
@@ -16105,7 +16176,7 @@ msgstr "of {0}"
 msgid "顶"
 msgstr "Top"
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:31
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:32
 msgid "顶部"
 msgstr "Top"
 
@@ -16166,13 +16237,13 @@ msgstr "Preview"
 msgid "预览「{0}」"
 msgstr "Preview “{0}”"
 
-#: client/editor-sdk/src/preview.tsx:175
-#: client/editor/src/canvas/views/bindings.ts:216
-#: client/editor/src/canvas/views/query.ts:106
+#: client/editor-sdk/src/preview.tsx:198
+#: client/editor/src/canvas/views/bindings.ts:220
+#: client/editor/src/canvas/views/query.ts:112
 msgid "预览出错"
 msgstr "Preview failed"
 
-#: client/editor-sdk/src/preview.tsx:114
+#: client/editor-sdk/src/preview.tsx:121
 #, csharp-format
 msgid "预览出错（HTTP {0}）"
 msgstr "Preview failed (HTTP {0})"
@@ -16203,7 +16274,7 @@ msgstr "Preview:"
 
 #: client/editor/src/inspector/colors/ColorRow.tsx:116
 #: client/editor/src/inspector/colors/ColorRow.tsx:139
-#: client/editor/src/inspector/supports.tsx:170
+#: client/editor/src/inspector/supports.tsx:174
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:451
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:735
 msgid "颜色"
@@ -16219,7 +16290,7 @@ msgid "颜色格式"
 msgstr "Color format"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:658
-#: client/editor/src/inspector/supports.tsx:270
+#: client/editor/src/inspector/supports.tsx:283
 msgid "额外的 CSS 类"
 msgstr "Additional CSS class(es)"
 
@@ -16234,7 +16305,7 @@ msgid "风格变体已保存。"
 msgstr "The style variation has been saved."
 
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:428
-#: client/editor/src/schema/definitions.ts:188
+#: client/editor/src/schema/definitions.ts:190
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:78
 msgid "首字下沉"
 msgstr "Drop Cap"
@@ -16260,7 +16331,7 @@ msgstr "Unapprove"
 msgid "驳回此评论"
 msgstr "Unapprove this comment"
 
-#: client/editor/src/schema/definitions.ts:383
+#: client/editor/src/schema/definitions.ts:385
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:138
 msgid "高"
 msgstr "Height"
@@ -16276,7 +16347,7 @@ msgid "高度"
 msgstr "Height"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:639
-#: client/editor/src/inspector/supports.tsx:252
+#: client/editor/src/inspector/supports.tsx:265
 msgid "高级"
 msgstr "Advanced"
 

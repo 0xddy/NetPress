@@ -17,6 +17,7 @@ import {
   type SpacingValue,
 } from "../../schema/spacing";
 import { dimensionAttributes, type MinimumDimension } from "../../schema/dimensions";
+import { layoutBindingBlocked } from "../../schema/layout";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
 import { SpacingIcon } from "./SpacingIcon";
@@ -36,7 +37,7 @@ function sideLabel(side: RowSide) {
     horizontal: __("水平"),
   }[side];
 }
-type DimensionKind = SpacingKind | MinimumDimension;
+type DimensionKind = SpacingKind | MinimumDimension | "blockGap";
 const minimumLabel = (kind: MinimumDimension) =>
   kind === "minHeight" ? __("最小高度") : __("最小宽度");
 const KINDS = ["padding", "margin"] as const;
@@ -80,7 +81,12 @@ function SpacingRow({
           ? 50
           : 10
         : 100;
-  const label = minimum ? minimumLabel(kind) : `${sideLabel(side!)} ${kindLabel(kind)}`;
+  const label =
+    kind === "blockGap"
+      ? __("区块间距")
+      : minimum
+        ? minimumLabel(kind)
+        : `${sideLabel(side!)} ${kindLabel(kind)}`;
   const rangeValue = custom
     ? parsed
       ? Math.max(0, Math.min(maximum, Number(quantity)))
@@ -101,7 +107,10 @@ function SpacingRow({
       onChange({ preset: null, custom: null });
     } else if (LENGTH.test(text) && (kind === "margin" || Number.parseFloat(text) >= 0)) {
       setCustomMode(true);
-      onChange({ preset: null, custom: text });
+      onChange({
+        preset: null,
+        custom: kind === "blockGap" && Number.parseFloat(text) === 0 ? "0" : text,
+      });
     }
   };
   const increment = (number: number) => {
@@ -221,7 +230,7 @@ function SpacingRow({
           </select>
         </div>
       )}
-      {!custom && presets.length + 1 > 8 ? (
+      {!custom && kind !== "blockGap" && presets.length + 1 > 8 ? (
         <select
           class="npe-spacing-row__preset-select"
           aria-label={label}
@@ -256,6 +265,7 @@ function SpacingRow({
           <input
             type="range"
             aria-label={label}
+            name={kind === "blockGap" ? label : undefined}
             min={0}
             max={rangeMax}
             step={custom ? step : 1}
@@ -409,7 +419,12 @@ function DimensionsSession({
   announce,
 }: DimensionsPanelProps) {
   const minimums = dimensionAttributes(definition);
-  const supported = [...spacingAttributes(definition), ...minimums];
+  const gap = !!definition.supports?.layout && !!definition.supports.blockGap;
+  const supported = [
+    ...spacingAttributes(definition),
+    ...(gap ? ["blockGap", "customBlockGap"] : []),
+    ...minimums,
+  ];
   const bindings = bindingsOf(node);
   const defaultsVisible = definition.name === "core/group";
   const [visibility, setVisibility] = useState<Partial<Record<DimensionKind, boolean>>>({});
@@ -420,14 +435,17 @@ function DimensionsSession({
   })).filter((group) => group.sides.length);
   const groups = [
     ...spacingGroups,
+    ...(gap ? [{ kind: "blockGap" as const, label: __("区块间距"), sides: [] }] : []),
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
   ];
   const defaultVisible = (kind: DimensionKind) =>
-    defaultsVisible && (kind === "padding" || kind === "margin");
+    defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap");
   const blocked = (name: string) =>
-    minimums.some((kind) => kind === name)
-      ? Object.hasOwn(bindings, name)
-      : spacingBindingBlocked(name, bindings);
+    name === "blockGap" || name === "customBlockGap"
+      ? layoutBindingBlocked(name, bindings)
+      : minimums.some((kind) => kind === name)
+        ? Object.hasOwn(bindings, name)
+        : spacingBindingBlocked(name, bindings);
   const visible = (kind: DimensionKind) =>
     defaultVisible(kind) ||
     (visibility[kind] ??
@@ -511,6 +529,7 @@ function DimensionsSession({
                     setVisibility({
                       padding: false,
                       margin: false,
+                      blockGap: false,
                       minHeight: false,
                       minWidth: false,
                     });
@@ -530,7 +549,33 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "minHeight" || kind === "minWidth" ? (
+          kind === "blockGap" ? (
+            <fieldset
+              key={kind}
+              class="npe-spacing-control npe-gap-control"
+              aria-label={__("区块间距")}
+            >
+              <legend>{__("区块间距")}</legend>
+              <div class="npe-spacing-control__rows">
+                <SpacingRow
+                  kind={kind}
+                  presets={palette.spacing}
+                  disabled={blocked(kind)}
+                  value={{
+                    preset: typeof node.attrs.blockGap === "string" ? node.attrs.blockGap : null,
+                    custom:
+                      typeof node.attrs.customBlockGap === "string"
+                        ? node.attrs.customBlockGap
+                        : null,
+                  }}
+                  onChange={(value) => {
+                    if (!blocked(kind))
+                      onChange({ blockGap: value.preset, customBlockGap: value.custom });
+                  }}
+                />
+              </div>
+            </fieldset>
+          ) : kind === "minHeight" || kind === "minWidth" ? (
             <fieldset
               key={kind}
               class="npe-spacing-control npe-minimum-control"

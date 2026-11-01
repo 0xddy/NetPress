@@ -57,7 +57,8 @@ class BoundBlockView implements NodeView {
   private key = "";
   private controller: AbortController | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private pendingPaint: DocumentFragment | null = null;
+  private readonly styles = document.createElement("style");
+  private pendingPaint: { fragment: DocumentFragment; styles: readonly string[] } | null = null;
   private readonly unsubscribe: (() => void) | undefined;
 
   constructor(
@@ -69,6 +70,7 @@ class BoundBlockView implements NodeView {
     private readonly definition: BlockDefinition,
   ) {
     this.node = node;
+    this.styles.dataset.npPreviewStyles = "";
     this.dom.dataset.block = definition.name;
     this.dom.contentEditable = "false";
     if (boundContent(node, definition)) this.dom.dataset.bindingContent = "true";
@@ -120,6 +122,7 @@ class BoundBlockView implements NodeView {
 
   destroy(): void {
     this.pendingPaint = null;
+    this.styles.remove();
     this.view.dom.removeEventListener("compositionend", this.afterComposition);
     this.unsubscribe?.();
     this.controller?.abort();
@@ -133,9 +136,9 @@ class BoundBlockView implements NodeView {
     this.paint(fragment);
   }
 
-  private paint(fragment: DocumentFragment): void {
+  private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
     if (this.contentDOM && this.view.composing) {
-      this.pendingPaint = fragment;
+      this.pendingPaint = { fragment, styles };
       return;
     }
     const selection = this.dom.ownerDocument.getSelection();
@@ -163,7 +166,8 @@ class BoundBlockView implements NodeView {
       else if (slot) slot.replaceWith(this.contentDOM);
       else (fragment.querySelector("figure") ?? fragment).append(this.contentDOM);
     }
-    this.dom.replaceChildren(fragment);
+    this.styles.textContent = styles.join("\n");
+    this.dom.replaceChildren(...(styles.length ? [this.styles, fragment] : [fragment]));
     if (saved)
       selection!.setBaseAndExtent(saved.anchor, saved.anchorOffset, saved.focus, saved.focusOffset);
   }
@@ -172,7 +176,7 @@ class BoundBlockView implements NodeView {
     queueMicrotask(() => {
       const pending = this.pendingPaint;
       this.pendingPaint = null;
-      if (pending) this.paint(pending);
+      if (pending) this.paint(pending.fragment, pending.styles);
     });
   };
 
@@ -205,7 +209,7 @@ class BoundBlockView implements NodeView {
           const template = document.createElement("template");
           // 服务端行尾换行属于 HTML 排版；画布继承 pre-wrap，不能让它多占一行。
           template.innerHTML = html.trim();
-          this.paint(template.content);
+          this.paint(template.content, result.styles);
         },
         () => {
           if (controller.signal.aborted) return;

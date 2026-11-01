@@ -43,6 +43,7 @@ import { copyBlocks, copyBlocksHtml } from "./clipboard";
 import { BlockSegment, type LinkEdit } from "./segments";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
 import { WpLinkPopover } from "./WpLinkPopover";
+import { LayoutToolbar } from "./LayoutToolbar";
 import "./wp-block-tools.css";
 
 /** 工具栏高度与它离区块的距离（同 WP：48 高、margin 8）。 */
@@ -666,6 +667,14 @@ function SingleBlockTools(props: SingleProps) {
                 label={textAlign ? __("对齐文本") : __("更改对齐方式")}
                 icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
                 groups={alignGroups}
+                onClose={focus}
+              />
+            )}
+            {definition && (
+              <LayoutToolbar
+                definition={definition}
+                node={target.node}
+                onChange={(value) => run(setBlockAttr("layout", value))}
                 onClose={focus}
               />
             )}

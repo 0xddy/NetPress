@@ -6,7 +6,9 @@ import {
   type PreviewClient,
 } from "@netpress/editor-sdk";
 import { render } from "preact";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createPatternService } from "../patterns/service";
+import { PreviewFrame } from "../inserter/PreviewFrame";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let hosts: HTMLElement[] = [];
@@ -86,7 +88,8 @@ describe("服务端预览客户端", () => {
 
   it("POST /blocks/render 带防伪头与内容上下文；同样的块只发一次", async () => {
     const { fetcher, calls } = fakeFetch(
-      () => new Response(JSON.stringify({ html: "<p>x</p>", cacheTags: ["content:1"] })),
+      () =>
+        new Response(JSON.stringify({ html: "<p>x</p>", cacheTags: ["content:1"], styles: [] })),
     );
     const client = createPreviewClient({
       apiBase: "/api/v1",
@@ -141,6 +144,95 @@ describe("useServerPreview + ServerPreview", () => {
     );
     return <ServerPreview state={state} title="卡片" />;
   }
+
+  it("缓存样式随 HTML 切换，等待与过期响应不拆散结果，旧响应清样式且卸载不残留", async () => {
+    const pending: Array<(response: Response) => void> = [];
+    const { fetcher, calls } = fakeFetch(
+      () => new Promise<Response>((resolve) => pending.push(resolve)),
+    );
+    const client = createPreviewClient({ apiBase: "/api/v1", csrf: CSRF, fetcher });
+    const el = host();
+    const show = (event: number) => render(<Harness client={client} attrs={{ event }} />, el);
+    const resolve = (index: number, label: string, styles?: string[]) =>
+      pending[index]!(new Response(JSON.stringify({ html: `<b>${label}</b>`, styles })));
+    const css = () => el.querySelector("style")?.textContent;
+    show(1);
+    resolve(0, "一", [".one{display:grid}"]);
+    await vi.waitFor(() => expect(css()).toBe(".one{display:grid}"));
+    show(2);
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    expect(el.querySelector("b")?.textContent).toBe("一");
+    expect(css()).toBe(".one{display:grid}");
+    show(3);
+    await vi.waitFor(() => expect(pending).toHaveLength(3));
+    resolve(2, "三", [".three{display:flex}"]);
+    await vi.waitFor(() => expect(css()).toBe(".three{display:flex}"));
+    resolve(1, "过期", [".stale{display:none}"]);
+    await flush();
+    expect(el.querySelector("b")?.textContent).toBe("三");
+    expect(css()).toBe(".three{display:flex}");
+    show(1);
+    await vi.waitFor(() => expect(el.querySelector("b")?.textContent).toBe("一"));
+    expect(css()).toBe(".one{display:grid}");
+    expect(calls).toHaveLength(3);
+    show(4);
+    await vi.waitFor(() => expect(pending).toHaveLength(4));
+    resolve(3, "旧版");
+    await vi.waitFor(() => expect(el.querySelector("b")?.textContent).toBe("旧版"));
+    expect(css()).toBeUndefined();
+    show(1);
+    await vi.waitFor(() => expect(css()).toBe(".one{display:grid}"));
+    const style = el.querySelector("style")!;
+    render(null, el);
+    expect(style.isConnected).toBe(false);
+    expect(document.head.querySelector("[data-np-preview-styles]")).toBeNull();
+    await expect(
+      client.render({ id: "a", type: "acme/card", attrs: { event: 4 } }),
+    ).resolves.toEqual({
+      html: "<b>旧版</b>",
+      cacheTags: [],
+    });
+  });
+
+  it("样板整树缓存携带 CSS，缩略图替换与卸载清理样式且转义结束标签", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          html: "<p>样板</p>",
+          styles: ["p{display:grid}", 'p::after{content:"</STYLE>"}'],
+        }),
+      ),
+    );
+    const service = createPatternService(
+      {
+        apiBase: "/api/v1",
+        csrf: CSRF,
+        locale: "zh-CN",
+        user: { id: 1, name: "编辑", capabilities: [] },
+        page: { url: "/edit", title: "编辑", pluginId: "netpress" },
+      },
+      { fetcher },
+    );
+    const tree = { v: 1 as const, blocks: [{ id: "pattern", type: "core/paragraph" }] };
+    const html = await service.preview(tree);
+    expect(await service.preview(tree)).toBe(html);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).tree).toEqual(tree);
+    const el = host();
+    render(<PreviewFrame html={html} width={200} viewport={500} />, el);
+    expect(el.querySelectorAll("style")).toHaveLength(1);
+    expect(el.querySelector("style")?.textContent).toBe(
+      'p{display:grid}\np::after{content:"<\\/style>"}',
+    );
+    expect(el.querySelector("p")?.textContent).toBe("样板");
+    expect(document.head.innerHTML).not.toContain("p{display:grid}");
+    render(<PreviewFrame html="<p>本地</p>" width={200} viewport={500} />, el);
+    expect(el.querySelector("style")).toBeNull();
+    render(<PreviewFrame html={html} width={200} viewport={500} />, el);
+    const style = el.querySelector("style")!;
+    render(null, el);
+    expect(style.isConnected).toBe(false);
+  });
 
   it("第一次立刻渲染；空结果给提示；改属性后防抖重渲染", async () => {
     const seen: unknown[] = [];

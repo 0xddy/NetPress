@@ -26,6 +26,7 @@ import {
 } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
+import { LAYOUT_ATTRIBUTES } from "../schema/layout";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
 
@@ -222,14 +223,15 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     attrs[name] = value;
   }
-  // 隐含属性：有值才存；最小尺寸保留导入的空字符串。
+  // 隐含属性：有值才存；最小尺寸与布局保留导入的空字符串。
   for (const name of supportAttributes(definition)) {
     const value = node.attrs[name];
-    // 最小尺寸用 null 表示清空；导入的空字符串仍是原始数据，不因一次保存被迁移。
+    // 尺寸与布局用 null 表示清空；导入的空字符串仍是原始数据，不因一次保存被迁移。
     if (
       value === undefined ||
       value === null ||
-      (value === "" && !MINIMUM_DIMENSIONS.some((field) => field === name))
+      (value === "" &&
+        ![...MINIMUM_DIMENSIONS, ...LAYOUT_ATTRIBUTES].some((field) => field === name))
     )
       continue;
     attrs[name] = value;

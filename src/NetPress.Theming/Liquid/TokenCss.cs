@@ -6,7 +6,7 @@ namespace NetPress.Theming.Liquid;
 
 /// <summary>
 /// 把合并后的 <c>settings</c> 编译成 CSS 自定义属性（16「theme.json」）：<c>color.palette → --np-color-{slug}</c>、<c>typography.fontFamilies → --np-font-family-{slug}</c>、
-/// <c>typography.fontSizes → --np-font-size-{slug}</c>、<c>layout.contentSize / wideSize → --np-layout-content / --np-layout-wide</c>、<c>spacing.scale → --np-spacing-{序号}</c>。
+/// <c>typography.fontSizes → --np-font-size-{slug}</c>、<c>layout.contentSize / wideSize → --np-layout-content / --np-layout-wide</c>、<c>spacing.scale → --np-spacing-{序号}</c>、<c>spacing.spacingSizes → --np-spacing-{slug}</c>。
 /// 值经 <see cref="Sanitize"/> 清洗（去掉能逃出 style 块的字符）。
 /// </summary>
 public static class TokenCss
@@ -74,6 +74,11 @@ public static class TokenCss
 
                 index++;
             }
+        }
+
+        if (StyleMerge.Get(root, "spacing.spacingSizes") is { } spacingSizes)
+        {
+            AddSlugValues(tokens, "spacing", spacingSizes, "size");
         }
 
         if (tokens.Count == 0)

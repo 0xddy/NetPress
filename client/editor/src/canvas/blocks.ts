@@ -14,6 +14,7 @@ import {
 import { canvasModel } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
 import { spacingBindingBlocked } from "../schema/spacing";
+import { layoutBindingBlocked } from "../schema/layout";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
 import {
   BINDINGS_ATTR,
@@ -463,7 +464,8 @@ export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command
         return (
           !bindings[name] &&
           !(counterpart && bindings[counterpart]) &&
-          !spacingBindingBlocked(name, bindings)
+          !spacingBindingBlocked(name, bindings) &&
+          !layoutBindingBlocked(name, bindings)
         );
       }),
     );

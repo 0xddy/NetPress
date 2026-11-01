@@ -471,12 +471,12 @@ public static class SiteEndpoints
         {
             var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);
             var single = await renderer.RenderBlockAsync(sanitized.Blocks.Count > 0 ? sanitized.Blocks[0] : block, options, cancellationToken);
-            return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags));
+            return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags) { Styles = single.Styles });
         }
 
         var tree = sanitizer.Sanitize(body.Tree ?? body.Body ?? BlockTree.Empty, clean);
-        var html = await renderer.RenderAsync(tree, options, cancellationToken);
-        return Results.Ok(new BlockRenderResponse(html.ToString(), []));
+        var result = await renderer.RenderDocumentAsync(tree, options, cancellationToken);
+        return Results.Ok(new BlockRenderResponse(result.Html.ToString(), result.CacheTags) { Styles = result.Styles });
     }
 
     private static async Task<IResult> BindingsAsync(HttpContext http, BlockRenderRequest body, IBlockRegistry blocks, IBlockBindingRegistry bindings, ITranslator translator, CancellationToken cancellationToken)

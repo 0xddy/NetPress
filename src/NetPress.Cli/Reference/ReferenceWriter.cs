@@ -380,6 +380,16 @@ internal static partial class ReferenceWriter
             parts.Add("最小宽度");
         }
 
+        if (supports.Layout)
+        {
+            parts.Add("布局");
+        }
+
+        if (supports.Layout && supports.BlockGap)
+        {
+            parts.Add("区块间距");
+        }
+
         if (supports.Anchor)
         {
             parts.Add("锚点");

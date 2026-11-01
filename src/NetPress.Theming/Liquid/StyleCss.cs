@@ -99,6 +99,11 @@ public static class StyleCss
             AppendDeclarations(body, typography, tokens, null);
         }
 
+        if (StyleMerge.Get(root, "spacing.blockGap") is { ValueKind: JsonValueKind.String } gap)
+        {
+            body.Add("--np-style-block-gap:" + Resolve(gap.GetString()!, "spacing", tokens));
+        }
+
         AppendRule(css, "body", body);
 
         if (root.TryGetProperty("elements", out var elements) && elements.ValueKind == JsonValueKind.Object)
@@ -236,6 +241,7 @@ public static class StyleCss
             ["color"] = Slugs(StyleMerge.Get(settings, "color.palette")),
             ["font-family"] = Slugs(StyleMerge.Get(settings, "typography.fontFamilies")),
             ["font-size"] = Slugs(StyleMerge.Get(settings, "typography.fontSizes")),
+            ["spacing"] = ThemePalette.Read(settings, ThemePalette.SpacingPath, "size").Select(static preset => preset.Slug).ToHashSet(StringComparer.Ordinal),
         };
         return result;
 

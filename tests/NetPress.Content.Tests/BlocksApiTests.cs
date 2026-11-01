@@ -134,6 +134,8 @@ public sealed class BlocksApiTests
                 "margin": [],
                 "minHeight": false,
                 "minWidth": false,
+                "layout": false,
+                "blockGap": false,
                 "anchor": true,
                 "className": true,
                 "inserter": true,

@@ -229,6 +229,8 @@ internal static class CoreBlocks
                 Margin = ["top", "bottom"],
                 MinHeight = true,
                 MinWidth = true,
+                Layout = true,
+                BlockGap = true,
                 Anchor = true,
                 TemplateLock = true,
             })

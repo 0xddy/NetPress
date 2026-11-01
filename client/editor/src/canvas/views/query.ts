@@ -15,6 +15,7 @@ export class PostTemplateView implements NodeView {
   readonly contentDOM = el("li", "npe-query-template__active");
   private readonly list = el("ul", "np-post-template npe-query-template__list");
   private readonly notice = el("div", "npe-query-template__notice");
+  private readonly styles = document.createElement("style");
   private node: Node;
   private key = "";
   private html: string | null = null;
@@ -30,6 +31,7 @@ export class PostTemplateView implements NodeView {
     private readonly codec: Codec,
   ) {
     this.node = node;
+    this.styles.dataset.npPreviewStyles = "";
     this.dom.dataset.block = "core/post-template";
     this.notice.contentEditable = "false";
     this.notice.hidden = true;
@@ -64,6 +66,7 @@ export class PostTemplateView implements NodeView {
   }
 
   destroy(): void {
+    this.styles.remove();
     this.unsubscribe?.();
     this.controller?.abort();
     if (this.timer !== null) clearTimeout(this.timer);
@@ -97,6 +100,9 @@ export class PostTemplateView implements NodeView {
           if (controller.signal.aborted) return;
           this.dom.removeAttribute("aria-busy");
           this.html = result.html;
+          this.styles.textContent = result.styles?.join("\n") ?? "";
+          if (result.styles?.length) this.dom.prepend(this.styles);
+          else this.styles.remove();
           this.paint();
         },
         () => {

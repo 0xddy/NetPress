@@ -64,6 +64,10 @@ describe("循环查询画布", () => {
       if (block.attrs?.search === "slow") return new Promise((resolve) => delayed.push(resolve));
       return Promise.resolve({
         html: markup(block),
+        styles:
+          block.attrs?.search === "none"
+            ? []
+            : [`ul{order:${block.attrs?.order === "desc" ? 2 : 1}}`],
         cacheTags: [],
       });
     };
@@ -112,14 +116,18 @@ describe("循环查询画布", () => {
       await vi.waitFor(() => expect(activeTitle()).toBe("Alpha"));
       expect(host.querySelectorAll(".npe-query-template__list > li")).toHaveLength(2);
       expect(requests.every((request) => request.type === "core/query")).toBe(true);
+      const styles = () => host.querySelector(".npe-query-template > style");
+      expect(styles()?.textContent).toBe("ul{order:1}");
+      expect(host.querySelector(".npe-query-template__active")?.contains(styles()!)).toBe(false);
       const original = canvas.getTree();
       host.querySelector<HTMLElement>(".npe-query-template__preview")!.click();
       await vi.waitFor(() => expect(activeTitle()).toBe("Beta"));
       expect(queryContext(view.state, 2)?.index).toBe(1);
       expect(canvas.getTree()).toEqual(original);
+      expect(styles()?.textContent).toBe("ul{order:1}");
       expect(
         Array.from(host.querySelectorAll(".npe-query-template__list > li")).map(
-          (item) => item.textContent,
+          (item) => item.querySelector("h2")?.textContent,
         ),
       ).toEqual(["Alpha", "Beta"]);
 
@@ -129,19 +137,27 @@ describe("循环查询画布", () => {
       );
       await vi.waitFor(() => expect(activeTitle()).toBe("Beta"));
       expect(queryContext(view.state, 2)?.index).toBe(0);
+      expect(styles()?.textContent).toBe("ul{order:2}");
       expect(undo(view.state, view.dispatch)).toBe(true);
       await vi.waitFor(() => expect(activeTitle()).toBe("Alpha"));
 
       change({ search: "slow" });
       await vi.waitFor(() => expect(delayed.length).toBeGreaterThan(0));
+      expect(styles()?.textContent).toBe("ul{order:1}");
       change({ search: "none" });
       await vi.waitFor(() =>
         expect(host.querySelector(".npe-query-template__notice")?.textContent).toBe("未找到结果。"),
       );
       for (const resolve of delayed)
-        resolve({ html: '<ul class="np-post-template"><li>过期结果</li></ul>', cacheTags: [] });
+        resolve({
+          html: '<ul class="np-post-template"><li>过期结果</li></ul>',
+          cacheTags: [],
+          styles: [".stale{display:none}"],
+        });
       await Promise.resolve();
       expect(host.textContent).not.toContain("过期结果");
+      expect(styles()).toBeNull();
+      expect(JSON.stringify(canvas.getTree())).not.toContain("ul{order");
       expect(host.querySelectorAll(".npe-query-template__preview")).toHaveLength(0);
       expect(canvas.getTree().blocks[0]?.children?.[0]?.children).toHaveLength(1);
       expect(canvas.getTree().blocks[0]?.children?.[0]?.children?.[0]?.type).toBe(
@@ -181,6 +197,10 @@ describe("循环查询画布", () => {
       outerList.querySelector<HTMLElement>(":scope > .npe-query-template__preview")!.click();
       await vi.waitFor(() => expect(nestedTitle()).toBe("Beta child"));
       expect(queryContext(view.state, 4)?.parent?.index).toBe(1);
+      const mountedStyles = Array.from(host.querySelectorAll("style[data-np-preview-styles]"));
+      expect(mountedStyles.length).toBeGreaterThan(0);
+      canvas.setTree({ v: 1, blocks: [] });
+      expect(mountedStyles.every((style) => !style.isConnected)).toBe(true);
     } finally {
       canvas.destroy();
       host.remove();

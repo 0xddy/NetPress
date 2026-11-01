@@ -341,6 +341,8 @@ public static class BlockManifestReader
         Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
         MinHeight = supports.Dimensions?.MinHeight ?? false,
         MinWidth = supports.Dimensions?.MinWidth ?? false,
+        Layout = supports.Layout is { ValueKind: JsonValueKind.True or JsonValueKind.Object },
+        BlockGap = supports.Spacing?.BlockGap ?? false,
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
         Lock = supports.Lock ?? true,

@@ -56,6 +56,8 @@ internal static class BlockMappers
                 Margin = definition.Supports.Margin,
                 MinHeight = definition.Supports.MinHeight,
                 MinWidth = definition.Supports.MinWidth,
+                Layout = definition.Supports.Layout,
+                BlockGap = definition.Supports.BlockGap,
                 Anchor = definition.Supports.Anchor,
                 ClassName = definition.Supports.ClassName,
                 Inserter = definition.Supports.Inserter,

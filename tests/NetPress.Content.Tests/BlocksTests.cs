@@ -633,7 +633,7 @@ public sealed class BlockDispatcherTests
         Assert.Equal(
             plain.Render(grouped).Value,
             (await plain.RenderAsync(grouped, cancellationToken: TestContext.Current.CancellationToken)).Value);
-        Assert.Equal("<div class=\"np-group\">\n<p>甲</p>\n</div>\n", plain.Render(grouped).Value);
+        Assert.Equal("<div class=\"np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4\">\n<p>甲</p>\n</div>\n", plain.Render(grouped).Value);
         Assert.True(plain.Render(BlockTree.Empty).IsEmpty);
     }
 }

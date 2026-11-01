@@ -13,6 +13,7 @@ import type { SelectOption, ThemePalette } from "./controls/types";
 import { enumOptions } from "./labels";
 import { TypographyPanel } from "./typography/TypographyPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
+import { LayoutPanel } from "./layout/LayoutPanel";
 
 export interface SupportsPanelsProps {
   readonly sidebar?: boolean | undefined;
@@ -128,7 +129,10 @@ export function SupportsPanels({
   const marginBottom = supports?.margin?.includes("bottom") === true;
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
-  const hasDimensions = supports?.minHeight === true || supports?.minWidth === true;
+  const hasDimensions =
+    supports?.minHeight === true ||
+    supports?.minWidth === true ||
+    (supports?.layout === true && supports.blockGap === true);
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
@@ -189,6 +193,15 @@ export function SupportsPanels({
             />
           )}
         </Box>
+      )}
+      {sidebar && supports?.layout && (
+        <LayoutPanel
+          announce={announce}
+          definition={definition}
+          node={node}
+          prefix={prefix}
+          onChange={onChangeMany}
+        />
       )}
       {(hasSpacing || hasDimensions) && sidebar && (
         <DimensionsPanel

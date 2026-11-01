@@ -999,6 +999,12 @@ public sealed class BlockSupportsResponse
     /// <summary>最小宽度。</summary>
     public bool MinWidth { get; set; }
 
+    /// <summary>普通流与内容宽度布局。</summary>
+    public bool Layout { get; set; }
+
+    /// <summary>布局容器的相邻子区块间距。</summary>
+    public bool BlockGap { get; set; }
+
     /// <summary>锚点。</summary>
     public bool Anchor { get; set; }
 
@@ -1138,8 +1144,12 @@ public sealed class BlockBindingFieldResponse
 
 /// <summary>预览结果。</summary>
 /// <param name="Html">HTML。</param>
-/// <param name="CacheTags">这次渲染收集到的缓存失效标签（整棵树时为空）。</param>
-public sealed record BlockRenderResponse(string Html, IReadOnlyList<string> CacheTags);
+/// <param name="CacheTags">这次渲染收集到的缓存失效标签。</param>
+public sealed record BlockRenderResponse(string Html, IReadOnlyList<string> CacheTags)
+{
+    /// <summary>与预览 HTML 配套的动态布局样式。</summary>
+    public IReadOnlyList<string> Styles { get; set; } = [];
+}
 
 /// <summary>调色板里的一个槽。</summary>
 /// <param name="Slug">槽名。</param>

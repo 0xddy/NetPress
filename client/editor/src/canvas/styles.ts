@@ -9,6 +9,7 @@ import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { COLOR_ATTRIBUTES, colorCounterpart } from "../schema/colors";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
+import { LAYOUT_ATTRIBUTES, copiedLayout, layoutBindingBlocked } from "../schema/layout";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
 import { blockRange, blockTarget, definitionOf } from "./blocks";
@@ -24,6 +25,7 @@ const STYLE_ATTRIBUTES = new Set([
   ...COLOR_ATTRIBUTES,
   ...SPACING_ATTRIBUTES,
   ...MINIMUM_DIMENSIONS,
+  ...LAYOUT_ATTRIBUTES,
   "align",
   "className",
   "style",
@@ -111,8 +113,15 @@ export function pasteBlockStyles(
           const counterpart = colorCounterpart(name);
           if (counterpart && bindings[counterpart]) continue;
           if (spacingBindingBlocked(name, bindings)) continue;
+          if (layoutBindingBlocked(name, bindings)) continue;
           if (name === "align" && textAlign(from) !== textAlign(to)) continue;
-          let value = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (name === "layout") {
+            value = copiedLayout(target.node.attrs.layout, value);
+            if (JSON.stringify(target.node.attrs.layout) !== JSON.stringify(value))
+              tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
           if (value !== null && typeof value !== "string") continue;
           if (name === "className" && typeof value === "string" && !isClassName(value)) continue;
           if (name === "style" && value && !to.styles?.some((style) => style.name === value))

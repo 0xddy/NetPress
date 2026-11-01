@@ -78,6 +78,7 @@ it("同一画布中最小尺寸独立显隐、六单位编辑和重置保留绑�
     expect([...host.querySelectorAll("legend")].map((item) => item.textContent)).toEqual([
       "内边距",
       "外边距",
+      "区块间距",
       "最小高度",
       "最小宽度",
     ]);
@@ -143,7 +144,7 @@ it("同一画布中最小尺寸独立显隐、六单位编辑和重置保留绑�
     await click(resetAll());
     expect(change.mock.lastCall![1]).toBe(true);
     expect(attrs.minWidth).toBeNull();
-    expect(host.querySelectorAll("fieldset")).toHaveLength(2);
+    expect(host.querySelectorAll("fieldset")).toHaveLength(3);
     expect(attrs[EXTRA_ATTRS]).toEqual({ aspectRatio: "16/9", future: "keep" });
     await click(button("尺寸 选项"));
 
@@ -177,7 +178,7 @@ it("同一画布中最小尺寸独立显隐、六单位编辑和重置保留绑�
     expect(change.mock.lastCall![0]).toHaveProperty("minHeight", null);
     expect(change.mock.lastCall![0]).not.toHaveProperty("minWidth");
     expect(attrs.minWidth).toBe("320px");
-    expect(host.querySelectorAll("fieldset")).toHaveLength(2);
+    expect(host.querySelectorAll("fieldset")).toHaveLength(3);
     await click(button("尺寸 选项"));
 
     definition = plugin;

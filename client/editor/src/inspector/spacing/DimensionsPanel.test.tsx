@@ -11,7 +11,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
   document.body.append(host);
   const group: BlockDefinition = {
     ...CORE_BLOCKS.find((item) => item.name === "core/group")!,
-    supports: { padding: true, margin: ["top", "bottom"] },
+    supports: { padding: true, margin: ["top", "bottom"], layout: true, blockGap: true },
   };
   const paragraph: BlockDefinition = {
     ...CORE_BLOCKS.find((item) => item.name === "core/paragraph")!,
@@ -77,8 +77,29 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     expect([...host.querySelectorAll("fieldset legend")].map((item) => item.textContent)).toEqual([
       "内边距",
       "外边距",
+      "区块间距",
     ]);
-    expect(host.querySelectorAll(".npe-spacing-row")).toHaveLength(3);
+    expect(host.querySelectorAll(".npe-spacing-row")).toHaveLength(4);
+    expect(row("区块间距").querySelector(".npe-spacing-row__icon")).toBeNull();
+    expect(row("区块间距").querySelector("input")!.name).toBe("区块间距");
+    await click(button("尺寸 选项"));
+    expect(menu("区块间距").disabled).toBe(true);
+    expect(menu("区块间距").getAttribute("aria-checked")).toBe("true");
+    await click(button("尺寸 选项"));
+    await key(row("区块间距").querySelector("input")!, "End");
+    expect(change.mock.lastCall![0]).toEqual({ blockGap: "30", customBlockGap: null });
+    await click(row("区块间距").querySelector("button")!);
+    await input(row("区块间距").querySelector<HTMLInputElement>('input[type="number"]')!, "0");
+    expect(change.mock.lastCall![0]).toEqual({ blockGap: null, customBlockGap: "0" });
+    await input(row("区块间距").querySelector<HTMLInputElement>('input[type="number"]')!, "");
+    expect(change.mock.lastCall![0]).toEqual({ blockGap: null, customBlockGap: null });
+    await key(row("区块间距").querySelector<HTMLInputElement>('input[type="number"]')!, "ArrowUp");
+    await click(button("尺寸 选项"));
+    await click(menu("重置 区块间距"));
+    await show();
+    expect(attrs.customBlockGap).toBeNull();
+    await click(button("尺寸 选项"));
+    change.mockClear();
     await click(button("各边分别调整"));
     await click(button("各边统一调整"));
     await click(row("垂直 内边距").querySelector("button")!);
@@ -145,7 +166,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     await show();
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
     expect(menu("内边距").disabled).toBe(true);
-    expect(host.querySelectorAll("fieldset")).toHaveLength(2);
+    expect(host.querySelectorAll("fieldset")).toHaveLength(3);
     expect(
       Object.entries(attrs).some(
         ([key, value]) => key.startsWith("customPadding") && value != null,
@@ -158,13 +179,23 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
       customPaddingTop: "17px",
       marginTop: "unknown",
       customMarginBottom: "-3px",
-      [BINDINGS_ATTR]: { customPaddingLeft: { source: "test" }, marginTop: { source: "test" } },
+      [BINDINGS_ATTR]: {
+        customPaddingLeft: { source: "test" },
+        marginTop: { source: "test" },
+        customBlockGap: { source: "test" },
+      },
+      blockGap: "20",
     };
     await show();
     expect(
       [...host.querySelectorAll<HTMLInputElement>('fieldset[aria-label="内边距"] input')].every(
         (item) => item.disabled,
       ),
+    ).toBe(true);
+    expect(
+      [
+        ...row("区块间距").querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button"),
+      ].every((item) => item.disabled),
     ).toBe(true);
     const boundMargin = host.querySelector('fieldset[aria-label="外边距"]')!;
     expect(
@@ -184,7 +215,8 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     expect(change.mock.lastCall![0]).toEqual({ marginBottom: null, customMarginBottom: null });
     expect(attrs.customPaddingTop).toBe("17px");
     expect(attrs.marginTop).toBe("unknown");
-    expect(host.querySelectorAll("fieldset")).toHaveLength(2);
+    expect(attrs.blockGap).toBe("20");
+    expect(host.querySelectorAll("fieldset")).toHaveLength(3);
     expect(announce).toHaveBeenLastCalledWith("全部选项已重置");
     await click(button("尺寸 选项"));
 

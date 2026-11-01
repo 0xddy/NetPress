@@ -88,6 +88,8 @@ export interface BlockSupportsModel {
   readonly margin?: readonly string[];
   readonly minHeight?: boolean;
   readonly minWidth?: boolean;
+  readonly layout?: boolean;
+  readonly blockGap?: boolean;
   readonly anchor?: boolean;
   readonly className?: boolean;
   /** false：不进插入器与斜杠菜单（同步样板的 core/pattern-ref 由「样板」页签插）；没有表示 true。 */
@@ -717,6 +719,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       margin: ["top", "bottom"],
       minHeight: true,
       minWidth: true,
+      layout: true,
+      blockGap: true,
       anchor: true,
       templateLock: true,
     },

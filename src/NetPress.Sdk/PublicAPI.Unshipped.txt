@@ -2482,3 +2482,10 @@ NetPress.Blocks.BlockSupports.TextTransform.init -> void
 NetPress.Blocks.BlockWrapperAttributes.Style.get -> string?
 NetPress.Blocks.BlockWrapperAttributes.Style.init -> void
 NetPress.Themes.IThemePalette.FontFamilies.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Blocks.BlockSupports.Layout.get -> bool
+NetPress.Blocks.BlockSupports.Layout.init -> void
+NetPress.Blocks.BlockSupports.BlockGap.get -> bool
+NetPress.Blocks.BlockSupports.BlockGap.init -> void
+NetPress.Blocks.BlockRenderResult.Styles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockRenderResult.Styles.init -> void
+NetPress.Blocks.IBlockRenderer.RenderDocumentAsync(NetPress.Blocks.BlockTree! tree, NetPress.Blocks.BlockRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Blocks.BlockRenderResult!>
