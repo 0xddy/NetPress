@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -42,7 +41,7 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         }
         catch
         {
-            await ScreenshotAsync(page, "failure");
+            await CaptureEditorAsync(page, "block-colors", "failure");
             throw;
         }
     }
@@ -58,8 +57,8 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         await SaveDraftAsync(page);
         var id = ContentIdOf(page.Url);
         var expected = JsonNode.Parse(await FetchBodyAsync(page, id))!;
-        await OpenPanelsAsync(page);
-        await SelectAsync(page, 0);
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
         var paragraph = page.Locator(".npe-doc > p.colors-source");
 
         // 第一次打开默认显示白色，不把默认值写进文章。
@@ -71,7 +70,7 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         Assert.Equal(64d, paletteSize.GetProperty("card").GetDouble(), 2);
         Assert.Equal(260d, paletteSize.GetProperty("panel").GetDouble(), 2);
         Assert.Equal(0, paletteSize.GetProperty("headers").GetInt32());
-        await ScreenshotAsync(page, "01-palette");
+        await CaptureEditorAsync(page, "block-colors", "01-palette");
         await CustomButton(page).ClickAsync();
         await Assertions.Expect(Format(page)).ToHaveValueAsync("hex");
         await Assertions.Expect(Hex(page)).ToHaveValueAsync("FFFFFF");
@@ -84,14 +83,14 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         var pickerWidth = await Format(page).EvaluateAsync<double>("element => element.closest('.npe-c-popover__content').getBoundingClientRect().width");
         Assert.Equal(216d, pickerWidth, 2);
         Assert.Equal("visible", await Format(page).EvaluateAsync<string>("element => getComputedStyle(element.closest('.npe-c-popover__content')).overflow"));
-        await ScanAsync(page, "02-picker");
-        await ScreenshotAsync(page, "02-picker");
+        await AssertNoSevereAccessibilityAsync(page, "02-picker");
+        await CaptureEditorAsync(page, "block-colors", "02-picker");
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(Format(page)).ToHaveCountAsync(0);
         await Assertions.Expect(CustomButton(page)).ToBeFocusedAsync();
         await Assertions.Expect(Palette(page)).ToBeVisibleAsync();
         await page.Keyboard.PressAsync("Escape");
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, expected);
 
         // Hex、RGB、HSL 和 Alpha 编辑同一颜色；格式切换和复制不改变文章。
         await OpenPickerAsync(page, "排版");
@@ -139,15 +138,15 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         // 先以可读颜色扫描完整页面；后续透明浅色是用户主动选定的正文样式。
         await Number(page, "Lightness").FillAsync("10");
         await Number(page, "Alpha").FillAsync("100");
-        await ScreenshotAsync(page, "03-hsl");
-        await ScanAsync(page, "03-hsl");
+        await CaptureEditorAsync(page, "block-colors", "03-hsl");
+        await AssertNoSevereAccessibilityAsync(page, "03-hsl");
         await Number(page, "Lightness").FillAsync("50");
         await Number(page, "Alpha").FillAsync("50");
         await SetFormatAsync(page, "hex");
         await Assertions.Expect(Hex(page)).ToHaveValueAsync("00FF0080");
         await CloseColorsAsync(page);
-        Attrs(expected, 0)["customTextColor"] = "#00ff0080";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0)["customTextColor"] = "#00ff0080";
+        await SaveBodyAndAssertAsync(page, id, expected);
 
         // 完全透明仍是明确的颜色，保留颜色标记；再恢复可读的正文色。
         await OpenPickerAsync(page, "排版");
@@ -155,13 +154,13 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         await Number(page, "Alpha").FillAsync("0");
         await Assertions.Expect(paragraph).ToHaveClassAsync(new Regex(@"\bhas-text-color\b"));
         await CloseColorsAsync(page);
-        Attrs(expected, 0)["customTextColor"] = "#00ff0000";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0)["customTextColor"] = "#00ff0000";
+        await SaveBodyAndAssertAsync(page, id, expected);
         await SetHexAsync(page, "排版", "204060");
-        Attrs(expected, 0)["customTextColor"] = "#204060";
+        BlockAttrs(expected, 0)["customTextColor"] = "#204060";
         await SetHexAsync(page, "背景", "FFCC0080");
-        Attrs(expected, 0)["customBackgroundColor"] = "#ffcc0080";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0)["customBackgroundColor"] = "#ffcc0080";
+        await SaveBodyAndAssertAsync(page, id, expected);
         await Assertions.Expect(paragraph).ToHaveClassAsync(new Regex(@"\bhas-background\b"));
 
         // 预设、自定义互斥；复点预设清除，行尾重置关闭面板并还原焦点。
@@ -170,59 +169,59 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         await preset.ClickAsync();
         await Assertions.Expect(preset).ToHaveAttributeAsync("aria-selected", "true");
         await page.Keyboard.PressAsync("Escape");
-        Attrs(expected, 0).Remove("customBackgroundColor");
-        Attrs(expected, 0)["backgroundColor"] = "primary";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0).Remove("customBackgroundColor");
+        BlockAttrs(expected, 0)["backgroundColor"] = "primary";
+        await SaveBodyAndAssertAsync(page, id, expected);
         await OpenColorAsync(page, "背景");
         await preset.ClickAsync();
         await Assertions.Expect(Palette(page).Locator("[aria-selected=true]")).ToHaveCountAsync(0);
         await page.Keyboard.PressAsync("Escape");
-        Attrs(expected, 0).Remove("backgroundColor");
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0).Remove("backgroundColor");
+        await SaveBodyAndAssertAsync(page, id, expected);
         await SetHexAsync(page, "背景", "FFCC0080");
         await Region(page, "背景").GetByRole(AriaRole.Button, new() { Name = "重置", Exact = true }).ClickAsync();
         await Assertions.Expect(Region(page, "背景").GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToBeFocusedAsync();
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, expected);
         await SetHexAsync(page, "背景", "FFCC0080");
-        Attrs(expected, 0)["customBackgroundColor"] = "#ffcc0080";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0)["customBackgroundColor"] = "#ffcc0080";
+        await SaveBodyAndAssertAsync(page, id, expected);
 
         // 未知预设不因打开或关闭而丢失；不支持颜色的区块保留属性但没有空面板。
-        await SelectAsync(page, 2);
+        await SelectTopLevelBlockAsync(page, 2);
         await OpenColorAsync(page, "排版");
         await Assertions.Expect(Palette(page).Locator("[aria-selected=true]")).ToHaveCountAsync(0);
         await page.Keyboard.PressAsync("Escape");
-        await SelectAsync(page, 3);
+        await SelectTopLevelBlockAsync(page, 3);
         await Assertions.Expect(page.Locator(".npe-typography")).ToHaveCountAsync(0);
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, expected);
 
         // 复制样式携带两种自定义颜色，正文、名称和未知字段保持，整次粘贴一步撤销。
-        await SelectAsync(page, 0);
-        await Row(page, 0).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await SelectTopLevelBlockAsync(page, 0);
+        await TopLevelBlockRow(page, 0).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "复制样式", Exact = true }).ClickAsync();
         await ExpectSnackbarAsync(page, "样式已复制到剪贴板。");
         await page.Keyboard.PressAsync("Escape");
         var beforePaste = expected.DeepClone();
-        await SelectAsync(page, 1);
+        await SelectTopLevelBlockAsync(page, 1);
         await page.Keyboard.PressAsync("Control+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 标题。");
-        Attrs(expected, 1).Remove("textColor");
-        Attrs(expected, 1).Remove("customFontSize");
+        BlockAttrs(expected, 1).Remove("textColor");
+        BlockAttrs(expected, 1).Remove("customFontSize");
         foreach (var name in new[] { "customTextColor", "customBackgroundColor", "fontWeight", "className" })
-            Attrs(expected, 1)[name] = Attrs(expected, 0)[name]!.DeepClone();
-        await SaveAndAssertAsync(page, id, expected);
-        await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
-        await SaveAndAssertAsync(page, id, beforePaste);
+            BlockAttrs(expected, 1)[name] = BlockAttrs(expected, 0)[name]!.DeepClone();
+        await SaveBodyAndAssertAsync(page, id, expected);
+        await UndoEditorAsync(page);
+        await SaveBodyAndAssertAsync(page, id, beforePaste);
         await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "重做", Exact = true }).ClickAsync();
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, expected);
         await page.ReloadAsync();
         await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
-        await OpenPanelsAsync(page);
-        await SelectAsync(page, 0);
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
         await OpenPickerAsync(page, "背景");
         await Assertions.Expect(Hex(page)).ToHaveValueAsync("FFCC0080");
-        await ScreenshotAsync(page, "04-reopened");
-        await ScanAsync(page, "04-reopened");
+        await CaptureEditorAsync(page, "block-colors", "04-reopened");
+        await AssertNoSevereAccessibilityAsync(page, "04-reopened");
         await CloseColorsAsync(page);
         await PublishAsync(page);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
@@ -239,19 +238,16 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         }
         await Assertions.Expect(front.Locator("p.colors-source strong")).ToHaveTextAsync("强调");
         await Assertions.Expect(front.Locator("#colors-heading")).ToHaveTextAsync("保留目标标题");
-        await ScreenshotAsync(front, "05-published");
-        await ScanAsync(front, "05-published");
+        await CaptureEditorAsync(front, "block-colors", "05-published");
+        await AssertNoSevereAccessibilityAsync(front, "05-published");
     }
 
     private static ILocator Region(IPage page, string name) => page.GetByRole(AriaRole.Region, new() { Name = name, Exact = true });
-    private static ILocator Row(IPage page, int index) => page.Locator(".npe-lv tr[role=row][aria-level='1']").Nth(index);
-    private static Task SelectAsync(IPage page, int index) => Row(page, index).Locator(".npe-lv__button").ClickAsync();
     private static ILocator Palette(IPage page) => page.GetByRole(AriaRole.Listbox, new() { Name = "自定义颜色选择器", Exact = true });
     private static ILocator CustomButton(IPage page) => page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^自定义颜色选择器") });
     private static ILocator Format(IPage page) => page.GetByRole(AriaRole.Combobox, new() { Name = "颜色格式", Exact = true });
     private static ILocator Hex(IPage page) => page.GetByRole(AriaRole.Textbox, new() { Name = "十六进制颜色", Exact = true });
     private static ILocator Number(IPage page, string name) => page.GetByRole(AriaRole.Spinbutton, new() { Name = name, Exact = true });
-    private static JsonObject Attrs(JsonNode tree, int index) => tree["blocks"]![index]!["attrs"]!.AsObject();
     private static Task OpenColorAsync(IPage page, string section) => Region(page, section).GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true }).ClickAsync();
 
     /// <summary>先聚焦真实格式选择框，避免自动化直接触发 change 后焦点留在已卸载的输入框。</summary>
@@ -281,42 +277,5 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         await OpenPickerAsync(page, section);
         await Hex(page).FillAsync(value);
         await CloseColorsAsync(page);
-    }
-
-    private static async Task OpenPanelsAsync(IPage page)
-    {
-        foreach (var selector in new[] { ".npe-header__overview-toggle", ".npe-header__sidebar-toggle" })
-        {
-            var toggle = page.Locator(selector);
-            if (await toggle.GetAttributeAsync("aria-expanded") != "true")
-                await toggle.ClickAsync();
-        }
-        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
-    }
-
-    private static async Task SaveAndAssertAsync(IPage page, long id, JsonNode expected)
-    {
-        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+KeyS"),
-            response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
-        Assert.True(response.Ok, await response.TextAsync());
-        await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
-        var actual = JsonNode.Parse(await FetchBodyAsync(page, id));
-        Assert.True(JsonNode.DeepEquals(expected, actual), $"预期 {expected.ToJsonString()}{Environment.NewLine}实际 {actual}");
-    }
-
-    private static async Task ScreenshotAsync(IPage page, string name)
-    {
-        var directory = Path.Combine(RepoPaths.Artifacts, "block-colors");
-        Directory.CreateDirectory(directory);
-        await page.ScreenshotAsync(new() { Path = Path.Combine(directory, name + ".png"), Animations = ScreenshotAnimations.Disabled });
-    }
-
-    private static async Task ScanAsync(IPage page, string name)
-    {
-        var result = await page.RunAxe();
-        var severe = result.Violations.Where(static violation => violation.Impact is "critical" or "serious").ToArray();
-        var report = string.Join(Environment.NewLine, result.Violations.Select(violation => $"[{violation.Impact}] {violation.Id}: " + string.Join("; ", violation.Nodes.Select(static node => node.Html))));
-        Console.WriteLine($"{name} axe serious/critical {severe.Length}{Environment.NewLine}{report}");
-        Assert.Empty(severe);
     }
 }

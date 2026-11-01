@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data;
@@ -27,10 +25,11 @@ public sealed class CliTests : IDisposable
     /// <summary>依赖关系用例里依赖者借的程序集（见 <see cref="PackVariantAsync"/>）。</summary>
     private const string DependentPackageId = "NetPress.Samples.ReadingTime";
 
-    private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-tests", $"cli-{Guid.NewGuid():N}");
+    private readonly CliTestSite _site = new();
 
-    /// <summary>仓库根：themes/ 与 appsettings 的起点（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!, "..", "..", "..", ".."));
+    private string DataDirectory => _site.DataDirectory;
+
+    private static string RepositoryRoot => CliTestSite.RepositoryRoot;
 
     /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。不需要项目引用，只要路径。</summary>
     private static string SampleDirectory => SampleDirectoryOf(SamplePackageId);
@@ -102,13 +101,13 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, tagged.ExitCode);
         Assert.Contains("已创建 post #3「带术语」", tagged.Output, StringComparison.Ordinal);
 
-        var pixel = Path.Combine(_dataDirectory, "pixel.png");
+        var pixel = Path.Combine(DataDirectory, "pixel.png");
         await File.WriteAllBytesAsync(pixel, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), Ct);
         var upload = await RunAsync("media", "upload", pixel, "--alt", "像素");
         Assert.Equal(0, upload.ExitCode);
         Assert.Contains("已上传媒体 #4「pixel」：image/png，", upload.Output, StringComparison.Ordinal);
         Assert.Contains("，1×1，地址 /media/", upload.Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("media", "upload", Path.Combine(_dataDirectory, "missing.png"))).ExitCode);
+        Assert.Equal(1, (await RunAsync("media", "upload", Path.Combine(DataDirectory, "missing.png"))).ExitCode);
         Assert.Contains("媒体 1 个", (await RunAsync("media", "list")).Output, StringComparison.Ordinal);
         var withImage = await RunAsync("content", "create", "--title", "带图", "--status", "published", "--featured", "4");
         Assert.Equal(0, withImage.ExitCode);
@@ -311,7 +310,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("[当前] dark 深色", (await RunAsync("theme", "variation", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "nope")).ExitCode);
         Assert.Contains("已切换 aurora 的风格变体为 （默认）", (await RunAsync("theme", "variation", "use", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        var stylesFile = Path.Combine(_dataDirectory, "styles.json");
+        var stylesFile = Path.Combine(DataDirectory, "styles.json");
         await File.WriteAllTextAsync(stylesFile, """{ "settings": { "color": { "palette": [ { "slug": "primary", "value": "#ff0000" } ] } } }""", Ct);
         Assert.Contains("已保存 aurora 的用户全局样式", (await RunAsync("theme", "styles", "set", "--theme", "aurora", "--file", stylesFile)).Output, StringComparison.Ordinal);
         Assert.Contains("#ff0000", (await RunAsync("theme", "styles", "get", "--theme", "aurora")).Output, StringComparison.Ordinal);
@@ -382,14 +381,14 @@ public sealed class CliTests : IDisposable
     public async Task 插件包校验失败_安装启用停用卸载_卸载时删除数据()
     {
         Assert.Equal(0, (await RunAsync("install", "--name", "插件包站")).ExitCode);
-        var packages = Path.Combine(_dataDirectory, "packages");
+        var packages = Path.Combine(DataDirectory, "packages");
         var (nupkg, version) = await PackSampleAsync(packages);
 
         // —— 步骤：校验失败——哈希不符不落盘、不是插件包的 zip、文件不存在、地址是本机 ——
         var hash = await RunAsync("plugin", "install", nupkg, "--sha256", "deadbeef");
         Assert.Equal(1, hash.ExitCode);
         Assert.Contains("[错误] hash", hash.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "校验失败却落盘了");
+        Assert.False(Directory.Exists(Path.Combine(DataDirectory, "plugins", SampleId)), "校验失败却落盘了");
 
         var bare = Path.Combine(packages, "bare.nupkg");
         using (var zip = ZipFile.Open(bare, ZipArchiveMode.Create))
@@ -415,7 +414,7 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, install.ExitCode);
         Assert.Contains($"已安装 {SampleId}", install.Output, StringComparison.Ordinal);
         Assert.Contains($"用 plugin enable {SampleId} 启用", install.Output, StringComparison.Ordinal);
-        var directory = Path.Combine(_dataDirectory, "plugins", SampleId, version);
+        var directory = Path.Combine(DataDirectory, "plugins", SampleId, version);
         Assert.True(File.Exists(Path.Combine(directory, "plugin.json")), $"没有解包 plugin.json：{directory}");
         Assert.True(File.Exists(Path.Combine(directory, "install.json")), $"没有写 install.json：{directory}");
         Assert.True(File.Exists(Path.Combine(directory, $"{SamplePackageId}.dll")), $"没有平铺主程序集：{directory}");
@@ -443,7 +442,7 @@ public sealed class CliTests : IDisposable
         var uninstall = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
         Assert.Equal(0, uninstall.ExitCode);
         Assert.Contains($"已删除插件包 {SampleId} {version}", uninstall.Output, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "卸载后目录仍在");
+        Assert.False(Directory.Exists(Path.Combine(DataDirectory, "plugins", SampleId)), "卸载后目录仍在");
         Assert.Contains("已安装的插件包 0 个", (await RunAsync("plugin", "installed")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", version)).ExitCode);
 
@@ -478,7 +477,7 @@ public sealed class CliTests : IDisposable
         const string BaseId = "netpress.tests.dep-base";
         const string DependentId = "netpress.tests.dep-user";
         Assert.Equal(0, (await RunAsync("install", "--name", "依赖站")).ExitCode);
-        var packages = Path.Combine(_dataDirectory, "packages");
+        var packages = Path.Combine(DataDirectory, "packages");
         var (basePackage, version) = await PackVariantAsync(packages, BaseId, null);
         var (dependentPackage, _) = await PackVariantAsync(packages, DependentId, BaseId);
 
@@ -516,7 +515,7 @@ public sealed class CliTests : IDisposable
         const string Newer = "1.1.0";
         Assert.Contains("没有配置插件源（Plugins:Sources）", (await RunAsync("plugin", "sources")).Output, StringComparison.Ordinal);
         Assert.Equal(0, (await RunAsync("install", "--name", "插件源站")).ExitCode);
-        var feed = Path.Combine(_dataDirectory, "feed");
+        var feed = Path.Combine(DataDirectory, "feed");
         var (_, version) = await PackSampleAsync(feed);
         await PackUpdatableAsync(feed, UpdatableId, Older);
         await PackUpdatableAsync(feed, UpdatableId, Newer);
@@ -621,23 +620,9 @@ public sealed class CliTests : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(_dataDirectory))
-            {
-                Directory.Delete(_dataDirectory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // 影子副本里的插件程序集在加载上下文回收前还映射着（删不掉会报拒绝访问），留给系统临时目录清理
-        }
-    }
+    public void Dispose() => _site.Dispose();
 
-    private string ConnectionString => $"Data Source={Path.Combine(_dataDirectory, "netpress.db")}";
+    private string ConnectionString => $"Data Source={Path.Combine(DataDirectory, "netpress.db")}";
 
     /// <summary>示例插件的清单（构建时版本号会被改写，不能写死）。</summary>
     private static async Task<string> ReadSampleManifestAsync()
@@ -761,11 +746,5 @@ public sealed class CliTests : IDisposable
         await writer.WriteAsync(content);
     }
 
-    private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
-    {
-        using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var error = new StringWriter(CultureInfo.InvariantCulture);
-        var exitCode = await CliApp.RunAsync(["--data-directory", _dataDirectory, .. args], output, error, RepositoryRoot, Ct);
-        return (exitCode, output.ToString(), error.ToString());
-    }
+    private Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args) => _site.RunAsync(args);
 }

@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -41,7 +40,7 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
         }
         catch
         {
-            await ScreenshotAsync(page, "failure");
+            await CaptureEditorAsync(page, "block-minimum-dimensions", "failure");
             throw;
         }
     }
@@ -57,8 +56,8 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
         var id = ContentIdOf(page.Url);
         var expected = JsonNode.Parse(await FetchBodyAsync(page, id))!;
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Fixture), expected), $"初次保存的正文：{expected}");
-        await OpenPanelsAsync(page);
-        await SelectAsync(page, 0);
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
 
         // 可选尺寸初始隐藏；展开与空值切单位不写正文。
         await Assertions.Expect(Number(page, "最小高度")).ToHaveCountAsync(0);
@@ -76,73 +75,73 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
         await Unit(page, "最小高度").SelectOptionAsync("px");
         await Assertions.Expect(Number(page, "最小高度")).ToHaveValueAsync("60");
         await Number(page, "最小高度").FillAsync("0");
-        Attrs(expected, 0)["minHeight"] = "0px";
+        BlockAttrs(expected, 0)["minHeight"] = "0px";
         await SaveAndAssertAsync(page, id, expected);
         await Number(page, "最小高度").FillAsync("320");
         await Unit(page, "最小宽度").SelectOptionAsync("%");
         await Number(page, "最小宽度").FillAsync("75");
-        Attrs(expected, 0)["minHeight"] = "320px";
-        Attrs(expected, 0)["minWidth"] = "75%";
+        BlockAttrs(expected, 0)["minHeight"] = "320px";
+        BlockAttrs(expected, 0)["minWidth"] = "75%";
         await Assertions.Expect(page.Locator(".npe-doc #minimum-source")).ToHaveCSSAsync("min-height", "320px");
         await Assertions.Expect(page.Locator(".npe-doc #minimum-source")).ToHaveCSSAsync("min-width", "75%");
         await SaveAndAssertAsync(page, id, expected);
-        await ScreenshotAsync(page, "01-controls");
-        await ScanAsync(page, "01-controls");
+        await CaptureEditorAsync(page, "block-minimum-dimensions", "01-controls");
+        await AssertNoSevereAccessibilityAsync(page, "01-controls");
 
         // 重置是单独一步撤销；组默认的间距控件仍可见。
         await ToggleAsync(page, "隐藏并重置 最小高度");
         var reset = expected.DeepClone();
-        Attrs(reset, 0).Remove("minHeight");
+        BlockAttrs(reset, 0).Remove("minHeight");
         await SaveAndAssertAsync(page, id, reset);
-        await UndoAsync(page);
+        await UndoEditorAsync(page);
         await SaveAndAssertAsync(page, id, expected);
         await Panel(page).GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
         await page.Keyboard.PressAsync("Escape");
-        Attrs(reset, 0).Remove("minWidth");
+        BlockAttrs(reset, 0).Remove("minWidth");
         await Assertions.Expect(Number(page, "最小高度")).ToHaveCountAsync(0);
         await Assertions.Expect(Number(page, "最小宽度")).ToHaveCountAsync(0);
         await Assertions.Expect(Panel(page).GetByRole(AriaRole.Group, new() { Name = "内边距", Exact = true })).ToBeVisibleAsync();
         await SaveAndAssertAsync(page, id, reset);
-        await UndoAsync(page);
+        await UndoEditorAsync(page);
         await SaveAndAssertAsync(page, id, expected);
 
-        await Row(page, 0).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await TopLevelBlockRow(page, 0).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "复制样式", Exact = true }).ClickAsync();
         await ExpectSnackbarAsync(page, "样式已复制到剪贴板。");
         await page.Keyboard.PressAsync("Escape");
-        await SelectAsync(page, 1);
+        await SelectTopLevelBlockAsync(page, 1);
         await page.Keyboard.PressAsync("Control+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 组。");
-        Attrs(expected, 1)["minHeight"] = "320px";
-        Attrs(expected, 1)["minWidth"] = "75%";
+        BlockAttrs(expected, 1)["minHeight"] = "320px";
+        BlockAttrs(expected, 1)["minWidth"] = "75%";
         await SaveAndAssertAsync(page, id, expected);
 
-        await SelectAsync(page, 3);
+        await SelectTopLevelBlockAsync(page, 3);
         await Assertions.Expect(Number(page, "最小宽度")).ToBeDisabledAsync();
         await page.Keyboard.PressAsync("Control+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 组。");
-        Attrs(expected, 3)["minHeight"] = "320px";
+        BlockAttrs(expected, 3)["minHeight"] = "320px";
         await SaveAndAssertAsync(page, id, expected);
         await Assertions.Expect(Number(page, "最小宽度")).ToHaveValueAsync("40");
 
         // 不支持尺寸的区块不出现对应入口；未来表达式只保留，不当作 CSS 执行。
-        await SelectAsync(page, 2);
+        await SelectTopLevelBlockAsync(page, 2);
         await Panel(page).GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 最小高度", Exact = true })).ToHaveCountAsync(0);
         await page.Keyboard.PressAsync("Escape");
-        await SelectAsync(page, 4);
+        await SelectTopLevelBlockAsync(page, 4);
         Assert.DoesNotContain("min-height", await page.Locator(".npe-doc #minimum-unknown").GetAttributeAsync("style") ?? "", StringComparison.Ordinal);
         await SaveAndAssertAsync(page, id, expected);
         await page.ReloadAsync();
-        await OpenPanelsAsync(page);
-        await SelectAsync(page, 0);
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
         await Assertions.Expect(Number(page, "最小高度")).ToHaveValueAsync("320");
         await Assertions.Expect(Number(page, "最小宽度")).ToHaveValueAsync("75");
         await Assertions.Expect(Unit(page, "最小宽度")).ToHaveValueAsync("%");
         await SaveAndAssertAsync(page, id, expected);
-        await ScreenshotAsync(page, "02-reopened");
-        await ScanAsync(page, "02-reopened");
+        await CaptureEditorAsync(page, "block-minimum-dimensions", "02-reopened");
+        await AssertNoSevereAccessibilityAsync(page, "02-reopened");
         await PublishAsync(page);
         await Assertions.Expect(page.Locator(".npe-c-snackbar__dismiss").Filter(new() { HasText = "草稿已保存。" })).ToHaveCountAsync(0);
 
@@ -157,35 +156,20 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(front.Locator("#minimum-bound")).ToHaveCSSAsync("min-width", "40px");
         await Assertions.Expect(front.Locator("#minimum-target")).ToHaveTextAsync("目标正文保持。");
         Assert.DoesNotContain("min-height", await front.Locator("#minimum-unknown").GetAttributeAsync("style") ?? "", StringComparison.Ordinal);
-        await ScreenshotAsync(front, "03-published");
-        await ScanAsync(front, "03-published");
+        await CaptureEditorAsync(front, "block-minimum-dimensions", "03-published");
+        await AssertNoSevereAccessibilityAsync(front, "03-published");
     }
 
     private static ILocator Panel(IPage page) => page.Locator(".npe-dimensions");
     private static ILocator Number(IPage page, string name) => Panel(page).GetByRole(AriaRole.Spinbutton, new() { Name = name, Exact = true });
     private static ILocator Slider(IPage page, string name) => Panel(page).GetByRole(AriaRole.Slider, new() { Name = name, Exact = true });
     private static ILocator Unit(IPage page, string name) => Panel(page).GetByRole(AriaRole.Group, new() { Name = name, Exact = true }).GetByRole(AriaRole.Combobox, new() { Name = "选择单位", Exact = true });
-    private static ILocator Row(IPage page, int index) => page.Locator(".npe-lv tr[role=row][aria-level='1']").Nth(index);
-    private static Task SelectAsync(IPage page, int index) => Row(page, index).Locator(".npe-lv__button").ClickAsync();
-    private static JsonObject Attrs(JsonNode tree, int index) => tree["blocks"]![index]!["attrs"]!.AsObject();
-    private static Task UndoAsync(IPage page) => page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
 
     private static async Task ToggleAsync(IPage page, string name)
     {
         await Panel(page).GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = name, Exact = true }).ClickAsync();
         await page.Keyboard.PressAsync("Escape");
-    }
-
-    private static async Task OpenPanelsAsync(IPage page)
-    {
-        foreach (var selector in new[] { ".npe-header__overview-toggle", ".npe-header__sidebar-toggle" })
-        {
-            var toggle = page.Locator(selector);
-            if (await toggle.GetAttributeAsync("aria-expanded") != "true")
-                await toggle.ClickAsync();
-        }
-        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
     }
 
     private static async Task SaveAndAssertAsync(IPage page, long id, JsonNode expected)
@@ -197,20 +181,5 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-c-snackbar__dismiss").Filter(new() { HasText = "草稿已保存。" })).ToHaveCountAsync(1);
         var actual = JsonNode.Parse(await FetchBodyAsync(page, id));
         Assert.True(JsonNode.DeepEquals(expected, actual), $"预期 {expected.ToJsonString()}{Environment.NewLine}实际 {actual}");
-    }
-
-    private static async Task ScreenshotAsync(IPage page, string name)
-    {
-        var directory = Path.Combine(RepoPaths.Artifacts, "block-minimum-dimensions");
-        Directory.CreateDirectory(directory);
-        await page.ScreenshotAsync(new() { Path = Path.Combine(directory, name + ".png"), Animations = ScreenshotAnimations.Disabled });
-    }
-
-    private static async Task ScanAsync(IPage page, string name)
-    {
-        var result = await page.RunAxe();
-        var severe = result.Violations.Where(static violation => violation.Impact is "critical" or "serious").ToArray();
-        Console.WriteLine($"{name} axe serious/critical {severe.Length}");
-        Assert.Empty(severe);
     }
 }

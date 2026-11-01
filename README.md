@@ -149,6 +149,10 @@ pwsh eng/verify-template.ps1
 
 ## 测试
 
+测试保持独立站点和业务场景，公共运行步骤集中维护：CLI 使用 `CliTestSite`，编辑器浏览器流程使用 `E2EFlow`。收拢辅助代码时保留场景、断言和原有等待条件，不以减少测试条数代替去重。
+
+默认构建统一写入 `artifacts/`；临时日志、截图和验收输出放在 `artifacts/<任务>/`，不要再在仓库根创建 `artifacts-xxx`。2026-11-02 清理的旧目录中，截图与日志已归档到 `artifacts/archive/20261102/`（按原目录名分组），目录清单见其中的 `cleanup-manifest.json`。
+
 ```bash
 dotnet test
 ```

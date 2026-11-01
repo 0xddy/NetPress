@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -47,7 +46,7 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         }
         catch
         {
-            await ScreenshotAsync(page, "failure");
+            await CaptureEditorAsync(page, "block-layout", "failure");
             throw;
         }
     }
@@ -64,8 +63,8 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         var id = ContentIdOf(page.Url);
         var expected = JsonNode.Parse(Fixture)!;
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
-        await OpenPanelsAsync(page);
-        await SelectAsync(page, 0);
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
 
         // 原生 group 的 DOMSerializer contentDOM 就是组本身，没有额外内容包装层。
         var outer = page.Locator(".npe-doc #layout-outer");
@@ -79,28 +78,28 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
 
         // 流布局同样支持预设、明确的零、自定义间距；嵌套容器保持自己的 8px。
         await GapSlider(page).PressAsync("ArrowRight");
-        Attrs(expected)["blockGap"] = "10";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0)["blockGap"] = "10";
+        await SaveBodyAndAssertAsync(page, id, expected);
         await AssertGapAsync(page, "8px");
         await GapSlider(page).PressAsync("Home");
-        Attrs(expected).Remove("blockGap");
-        Attrs(expected)["customBlockGap"] = "0";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0).Remove("blockGap");
+        BlockAttrs(expected, 0)["customBlockGap"] = "0";
+        await SaveBodyAndAssertAsync(page, id, expected);
         await AssertGapAsync(page, "0px");
         await GapRow(page).GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true }).ClickAsync();
         await GapNumber(page).FillAsync("24");
-        Attrs(expected)["customBlockGap"] = "24px";
-        await SaveAndAssertAsync(page, id, expected);
+        BlockAttrs(expected, 0)["customBlockGap"] = "24px";
+        await SaveBodyAndAssertAsync(page, id, expected);
         await AssertGapAsync(page, "24px");
-        await ScreenshotAsync(page, "01-flow");
-        await ScanAsync(page, "01-flow");
+        await CaptureEditorAsync(page, "block-layout", "01-flow");
+        await AssertNoSevereAccessibilityAsync(page, "01-flow");
 
         await LayoutSwitch(page).CheckAsync();
         Layout(expected)["type"] = "constrained";
         foreach (var label in new[] { "内容宽度", "宽幅", "对齐" })
             await LayoutOptionAsync(page, "显示 " + label, AriaRole.Menuitemcheckbox);
         // 只展开选项不写入值，完整树中仍保留插件扩展字段。
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, expected);
         await LayoutNumber(page, "内容宽度").FillAsync("320");
         await LayoutNumber(page, "宽幅").FillAsync("480");
         Layout(expected)["contentSize"] = "320px";
@@ -110,7 +109,7 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         {
             await Radio(page, label).ClickAsync();
             Layout(expected)["justifyContent"] = value;
-            await SaveAndAssertAsync(page, id, expected);
+            await SaveBodyAndAssertAsync(page, id, expected);
             await AssertGeometryAsync(page, value);
             await OpenAlignmentMenuAsync(page);
             await Assertions.Expect(page.GetByRole(AriaRole.Menuitem)).ToHaveTextAsync(["左对齐项", "居中对齐项", "右对齐项"]);
@@ -125,12 +124,12 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
             await page.GetByRole(AriaRole.Menuitem, new() { Name = label, Exact = true }).ClickAsync();
             Layout(expected)["justifyContent"] = value;
             await Assertions.Expect(Radio(page, label)).ToHaveAttributeAsync("aria-checked", "true");
-            await SaveAndAssertAsync(page, id, expected);
+            await SaveBodyAndAssertAsync(page, id, expected);
             await AssertGeometryAsync(page, value);
         }
         await AssertGapAsync(page, "24px");
-        await ScreenshotAsync(page, "02-constrained");
-        await ScanAsync(page, "02-constrained");
+        await CaptureEditorAsync(page, "block-layout", "02-constrained");
+        await AssertNoSevereAccessibilityAsync(page, "02-constrained");
 
         // 分别重置布局与间距，撤销必须恢复完整树，未知 layout 键从未被清除。
         await LayoutOptionAsync(page, "重置全部", AriaRole.Menuitem);
@@ -139,20 +138,20 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
             Layout(reset).Remove(name);
         Layout(reset)["type"] = "default";
         await Assertions.Expect(LayoutSwitch(page)).Not.ToBeCheckedAsync();
-        await SaveAndAssertAsync(page, id, reset);
-        await UndoAsync(page);
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, reset);
+        await UndoEditorAsync(page);
+        await SaveBodyAndAssertAsync(page, id, expected);
         await page.Locator(".npe-dimensions").GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置 区块间距", Exact = true }).ClickAsync();
         await page.Keyboard.PressAsync("Escape");
         reset = expected.DeepClone();
-        Attrs(reset).Remove("customBlockGap");
+        BlockAttrs(reset, 0).Remove("customBlockGap");
         await Assertions.Expect(GapSlider(page)).ToBeVisibleAsync();
-        await SaveAndAssertAsync(page, id, reset);
-        await UndoAsync(page);
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, reset);
+        await UndoEditorAsync(page);
+        await SaveBodyAndAssertAsync(page, id, expected);
 
-        await SelectAsync(page, 1);
+        await SelectTopLevelBlockAsync(page, 1);
         await Assertions.Expect(LayoutSwitch(page)).ToBeDisabledAsync();
         await Assertions.Expect(LayoutNumber(page, "内容宽度")).ToBeDisabledAsync();
         await Assertions.Expect(LayoutNumber(page, "宽幅")).ToBeDisabledAsync();
@@ -161,16 +160,16 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(GapSlider(page)).ToBeDisabledAsync();
         await Assertions.Expect(GapRow(page).GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true })).ToBeDisabledAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "更改项目对齐", Exact = true })).ToBeDisabledAsync();
-        await SelectAsync(page, 2);
+        await SelectTopLevelBlockAsync(page, 2);
         await Assertions.Expect(page.Locator(".npe-layout")).ToHaveCountAsync(0);
         await Assertions.Expect(GapSlider(page)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc .layout-unsupported")).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-layout-"));
-        await SaveAndAssertAsync(page, id, expected);
+        await SaveBodyAndAssertAsync(page, id, expected);
 
         await page.ReloadAsync();
         await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
-        await OpenPanelsAsync(page);
-        await SelectAsync(page, 0);
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
         await Assertions.Expect(LayoutNumber(page, "内容宽度")).ToHaveValueAsync("320");
         await Assertions.Expect(LayoutNumber(page, "宽幅")).ToHaveValueAsync("480");
         await Assertions.Expect(GapNumber(page)).ToHaveValueAsync("24");
@@ -179,8 +178,8 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         await AssertGeometryAsync(page, "right");
         await AssertGapAsync(page, "24px");
         await AssertPreviewAsync(page, expected);
-        await ScreenshotAsync(page, "03-reopened");
-        await ScanAsync(page, "03-reopened");
+        await CaptureEditorAsync(page, "block-layout", "03-reopened");
+        await AssertNoSevereAccessibilityAsync(page, "03-reopened");
         await PublishAsync(page);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
 
@@ -190,8 +189,8 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         await front.GotoAsync(await PermalinkAsync(page, id));
         await AssertGeometryAsync(front, "right");
         await AssertGapAsync(front, "24px");
-        await ScreenshotAsync(front, "04-published");
-        await ScanAsync(front, "04-published");
+        await CaptureEditorAsync(front, "block-layout", "04-published");
+        await AssertNoSevereAccessibilityAsync(front, "04-published");
     }
 
     /// <summary>比较容器内相对几何，避免编辑器与前台各自的页面宽度影响断言。</summary>
@@ -308,20 +307,17 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
             Assert.Contains(name, classes);
     }
 
-    private static JsonObject Attrs(JsonNode tree) => tree["blocks"]![0]!["attrs"]!.AsObject();
-    private static JsonObject Layout(JsonNode tree) => Attrs(tree)["layout"]!.AsObject();
+    private static JsonObject Layout(JsonNode tree) => BlockAttrs(tree, 0)["layout"]!.AsObject();
     private static ILocator LayoutSwitch(IPage page) => page.Locator(".npe-layout").GetByRole(AriaRole.Switch, new() { Name = "内部区块使用内容宽度", Exact = true });
     private static ILocator LayoutNumber(IPage page, string label) => page.Locator(".npe-layout").GetByRole(AriaRole.Spinbutton, new() { Name = label, Exact = true });
     private static ILocator Radio(IPage page, string label) => page.Locator(".npe-layout").GetByRole(AriaRole.Radio, new() { Name = label, Exact = true });
     private static ILocator GapSlider(IPage page) => page.Locator(".npe-dimensions").GetByRole(AriaRole.Slider, new() { Name = "区块间距", Exact = true });
     private static ILocator GapNumber(IPage page) => page.Locator(".npe-dimensions").GetByRole(AriaRole.Spinbutton, new() { Name = "区块间距", Exact = true });
     private static ILocator GapRow(IPage page) => page.Locator(".npe-dimensions .npe-spacing-row").Filter(new() { Has = page.GetByRole(AriaRole.Slider, new() { Name = "区块间距", Exact = true }) });
-    private static Task SelectAsync(IPage page, int index) => page.Locator(".npe-lv tr[role=row][aria-level='1']").Nth(index).Locator(".npe-lv__button").ClickAsync();
-    private static Task UndoAsync(IPage page) => page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
     private static async Task OpenAlignmentMenuAsync(IPage page)
     {
         // 侧栏输入或保存后浮动工具栏收起；通过真实列表选择恢复根组工具栏。
-        await SelectAsync(page, 0);
+        await SelectTopLevelBlockAsync(page, 0);
         await page.GetByRole(AriaRole.Button, new() { Name = "更改项目对齐", Exact = true }).ClickAsync();
     }
 
@@ -330,41 +326,5 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
         await page.Locator(".npe-layout").GetByRole(AriaRole.Button, new() { Name = "布局 选项", Exact = true }).ClickAsync();
         await page.GetByRole(role, new() { Name = name, Exact = true }).ClickAsync();
         await page.Keyboard.PressAsync("Escape");
-    }
-
-    private static async Task OpenPanelsAsync(IPage page)
-    {
-        foreach (var selector in new[] { ".npe-header__overview-toggle", ".npe-header__sidebar-toggle" })
-        {
-            var toggle = page.Locator(selector);
-            if (await toggle.GetAttributeAsync("aria-expanded") != "true")
-                await toggle.ClickAsync();
-        }
-        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
-    }
-
-    private static async Task SaveAndAssertAsync(IPage page, long id, JsonNode expected)
-    {
-        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+KeyS"),
-            response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
-        Assert.True(response.Ok, await response.TextAsync());
-        await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
-        var actual = JsonNode.Parse(await FetchBodyAsync(page, id));
-        Assert.True(JsonNode.DeepEquals(expected, actual), $"预期 {expected.ToJsonString()}{Environment.NewLine}实际 {actual}");
-    }
-
-    private static async Task ScreenshotAsync(IPage page, string name)
-    {
-        var directory = Path.Combine(RepoPaths.Artifacts, "block-layout");
-        Directory.CreateDirectory(directory);
-        await page.ScreenshotAsync(new() { Path = Path.Combine(directory, name + ".png"), Animations = ScreenshotAnimations.Disabled });
-    }
-
-    private static async Task ScanAsync(IPage page, string name)
-    {
-        var result = await page.RunAxe();
-        var severe = result.Violations.Where(static violation => violation.Impact is "critical" or "serious").ToArray();
-        Console.WriteLine($"{name} axe serious/critical {severe.Length}" + Environment.NewLine + string.Join(Environment.NewLine, severe.Select(violation => violation.Id + ": " + string.Join("; ", violation.Nodes.Select(static node => node.Html)))));
-        Assert.Empty(severe);
     }
 }
