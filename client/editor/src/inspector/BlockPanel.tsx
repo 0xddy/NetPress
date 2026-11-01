@@ -164,9 +164,10 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const module = useModule(store, definition);
   const autoInspector = module?.autoInspector !== false;
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
-  const setAttrs = (patch: Readonly<Record<string, unknown>>) => {
-    // 术语增删与分页设置各自独立，不与前后输入合并成同一个撤销步骤。
+  const setAttrs = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
+    // 重置、术语增删与分页设置各自独立，不与前后输入合并成同一个撤销步骤。
     const separate =
+      separateHistory ||
       (definition.name === "core/query" && "termFilters" in patch) ||
       definition.name === "core/query-pagination" ||
       definition.name === "core/query-pagination-numbers";

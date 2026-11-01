@@ -187,6 +187,8 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         Attrs(expected, 5)["align"] = "wide";
         Attrs(expected, 5)["backgroundColor"] = "surface";
         Attrs(expected, 5)["padding"] = "30";
+        // 组已支持垂直外边距，来源未设置时粘贴样式会清除目标旧值。
+        Attrs(expected, 5).Remove("marginTop");
         Attrs(expected, 5)["className"] = "source-group";
         var childAttrs = Blocks(expected)[5]!["children"]![0]!["attrs"]!.AsObject();
         childAttrs["align"] = "center";
@@ -201,6 +203,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         Attrs(expected, 4)["className"] = "source-group";
         Attrs(expected, 4)["backgroundColor"] = "surface";
         Attrs(expected, 4)["textColor"] = "primary";
+        Attrs(expected, 4)["padding"] = "30";
         await SaveAndAssertAsync(page, id, expected);
 
         // 新页面没有来源状态，仍能读取原生剪贴板粘贴样式。
@@ -219,6 +222,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("source-group", Attrs(crossPageBody, 0)["className"]!.GetValue<string>());
         Assert.Equal("surface", Attrs(crossPageBody, 0)["backgroundColor"]!.GetValue<string>());
         Assert.Equal("primary", Attrs(crossPageBody, 0)["textColor"]!.GetValue<string>());
+        Assert.Equal("30", Attrs(crossPageBody, 0)["padding"]!.GetValue<string>());
 
         // 普通完整复制与原生 CtrlC 都输出同一 v1 树，CtrlV 保留已知及未知子树数据并重发所有 ID。
         await page.BringToFrontAsync();

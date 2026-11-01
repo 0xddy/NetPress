@@ -13,6 +13,7 @@ import {
 } from "prosemirror-state";
 import { canvasModel } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
+import { spacingBindingBlocked } from "../schema/spacing";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
 import {
   BINDINGS_ATTR,
@@ -459,7 +460,11 @@ export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command
     const editablePatch = Object.fromEntries(
       Object.entries(patch).filter(([name]) => {
         const counterpart = colorCounterpart(name);
-        return !bindings[name] && !(counterpart && bindings[counterpart]);
+        return (
+          !bindings[name] &&
+          !(counterpart && bindings[counterpart]) &&
+          !spacingBindingBlocked(name, bindings)
+        );
       }),
     );
     const names = Object.keys(editablePatch);

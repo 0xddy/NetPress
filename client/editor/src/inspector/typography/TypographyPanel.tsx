@@ -621,6 +621,7 @@ function TypographySession({
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-typography-heading`}>{__("排版")}</h2>
             <DropdownMenu
+              toggleProps={{ size: "small" }}
               icon="more-vertical"
               label={__("排版 选项")}
               groups={[
@@ -724,6 +725,7 @@ function TypographySession({
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-background-heading`}>{__("背景")}</h2>
             <DropdownMenu
+              toggleProps={{ size: "small" }}
               icon="more-vertical"
               label={__("背景 选项")}
               groups={[

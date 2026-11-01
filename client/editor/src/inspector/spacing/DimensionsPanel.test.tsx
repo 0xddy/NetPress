@@ -1,0 +1,254 @@
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { expect, it, vi } from "vitest";
+import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { BINDINGS_ATTR, buildSchema, nodeName } from "../../schema/schema";
+import { DimensionsPanel } from "./DimensionsPanel";
+import type { ThemePalette } from "../controls/types";
+
+it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，未知值和绑定保留", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const group: BlockDefinition = {
+    ...CORE_BLOCKS.find((item) => item.name === "core/group")!,
+    supports: { padding: true, margin: ["top", "bottom"] },
+  };
+  const paragraph: BlockDefinition = {
+    ...CORE_BLOCKS.find((item) => item.name === "core/paragraph")!,
+    supports: { padding: true, margin: ["top", "bottom", "left", "right"] },
+  };
+  const schema = buildSchema([group, paragraph]);
+  const palette: ThemePalette = {
+    colors: [],
+    fontSizes: [],
+    spacing: [
+      { slug: "20", name: "小", value: "2em" },
+      { slug: "30", name: "中", value: "24px" },
+    ],
+  };
+  let attrs: Record<string, unknown> = { id: "group", padding: "20" };
+  let definition = group;
+  let currentPalette = palette;
+  const announce = vi.fn();
+  const change = vi.fn((patch: Readonly<Record<string, unknown>>) => {
+    attrs = { ...attrs, ...patch };
+  });
+  const show = async () => {
+    await act(() =>
+      render(
+        <DimensionsPanel
+          definition={definition}
+          node={schema.nodes[nodeName(definition.name)]!.create(attrs)}
+          palette={currentPalette}
+          prefix="test"
+          announce={announce}
+          onChange={change}
+        />,
+        host,
+      ),
+    );
+  };
+  const button = (label: string) =>
+    document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const click = async (element: HTMLElement) => {
+    await act(() => element.click());
+  };
+  const row = (label: string) =>
+    host
+      .querySelector<HTMLInputElement>(`input[type="range"][aria-label="${label}"]`)!
+      .closest<HTMLElement>(".npe-spacing-row")!;
+  const input = async (element: HTMLInputElement, value: string) => {
+    await act(() => {
+      element.value = value;
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await show();
+  };
+  const key = async (element: HTMLElement, key: string) => {
+    await act(() => {
+      element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+    await show();
+  };
+  const menu = (label: string) => button(label);
+  try {
+    await show();
+    expect(host.querySelector("section.npe-dimensions h2")?.textContent).toBe("尺寸");
+    expect([...host.querySelectorAll("fieldset legend")].map((item) => item.textContent)).toEqual([
+      "内边距",
+      "外边距",
+    ]);
+    expect(host.querySelectorAll(".npe-spacing-row")).toHaveLength(3);
+    await click(button("各边分别调整"));
+    await click(button("各边统一调整"));
+    await click(row("垂直 内边距").querySelector("button")!);
+    expect(row("垂直 内边距").querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe(
+      "2",
+    );
+    expect(change).not.toHaveBeenCalled();
+    const unit = row("垂直 内边距").querySelector("select")!;
+    await act(() => {
+      unit.value = "px";
+      unit.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await show();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(change.mock.lastCall![0]).toEqual({
+      padding: null,
+      paddingTop: null,
+      customPaddingTop: "2px",
+      paddingBottom: null,
+      customPaddingBottom: "2px",
+      paddingLeft: "20",
+      customPaddingLeft: null,
+      paddingRight: "20",
+      customPaddingRight: null,
+    });
+    await key(row("水平 内边距").querySelector("input")!, "Home");
+    expect(change.mock.lastCall![0]).toEqual({
+      paddingLeft: null,
+      customPaddingLeft: "0",
+      paddingRight: null,
+      customPaddingRight: "0",
+    });
+    expect(row("水平 内边距").querySelector('input[type="number"]')).toBeNull();
+    await click(row("垂直 外边距").querySelector("button")!);
+    const margin = row("垂直 外边距").querySelector<HTMLInputElement>('input[type="number"]')!;
+    const range = row("垂直 外边距").querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(margin.getAttribute("min")).toBeNull();
+    expect([range.min, range.max, range.step]).toEqual(["0", "300", "1"]);
+    await input(margin, "-24");
+    expect(change.mock.lastCall![0]).toEqual({
+      marginTop: null,
+      customMarginTop: "-24px",
+      marginBottom: null,
+      customMarginBottom: "-24px",
+    });
+    await input(row("垂直 外边距").querySelector<HTMLInputElement>('input[type="number"]')!, "");
+    expect(change.mock.lastCall![0]).toEqual({
+      marginTop: null,
+      customMarginTop: null,
+      marginBottom: null,
+      customMarginBottom: null,
+    });
+    await input(row("垂直 内边距").querySelector<HTMLInputElement>('input[type="number"]')!, "450");
+    expect(attrs.customPaddingTop).toBe("450px");
+    const paddingUnit = row("垂直 内边距").querySelector("select")!;
+    await act(() => {
+      paddingUnit.value = "em";
+      paddingUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await show();
+    expect(attrs.customPaddingTop).toBe("450em");
+    await click(button("尺寸 选项"));
+    await click(menu("重置 内边距"));
+    await show();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    expect(menu("内边距").disabled).toBe(true);
+    expect(host.querySelectorAll("fieldset")).toHaveLength(2);
+    expect(
+      Object.entries(attrs).some(
+        ([key, value]) => key.startsWith("customPadding") && value != null,
+      ),
+    ).toBe(false);
+    await click(menu("尺寸 选项"));
+
+    attrs = {
+      id: "bound",
+      customPaddingTop: "17px",
+      marginTop: "unknown",
+      customMarginBottom: "-3px",
+      [BINDINGS_ATTR]: { customPaddingLeft: { source: "test" }, marginTop: { source: "test" } },
+    };
+    await show();
+    expect(
+      [...host.querySelectorAll<HTMLInputElement>('fieldset[aria-label="内边距"] input')].every(
+        (item) => item.disabled,
+      ),
+    ).toBe(true);
+    const boundMargin = host.querySelector('fieldset[aria-label="外边距"]')!;
+    expect(
+      boundMargin.querySelector<HTMLInputElement>('input[aria-label="顶部 外边距"]')!.disabled,
+    ).toBe(true);
+    expect(
+      boundMargin.querySelector<HTMLInputElement>('input[aria-label="底部 外边距"]')!.disabled,
+    ).toBe(false);
+    change.mockClear();
+    await click(button("尺寸 选项"));
+    await click(
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+        (item) => item.textContent === "重置全部",
+      )!,
+    );
+    await show();
+    expect(change.mock.lastCall![0]).toEqual({ marginBottom: null, customMarginBottom: null });
+    expect(attrs.customPaddingTop).toBe("17px");
+    expect(attrs.marginTop).toBe("unknown");
+    expect(host.querySelectorAll("fieldset")).toHaveLength(2);
+    expect(announce).toHaveBeenLastCalledWith("全部选项已重置");
+    await click(button("尺寸 选项"));
+
+    attrs = { id: "unknown", paddingTop: "unknown", customPaddingBottom: "calc(1em + 2px)" };
+    await show();
+    change.mockClear();
+    expect(row("顶部 内边距").querySelector("input")!.getAttribute("aria-valuetext")).toBe(
+      "unknown",
+    );
+    await click(row("顶部 内边距").querySelector("button")!);
+    expect(row("顶部 内边距").querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe(
+      "unknown",
+    );
+    expect(row("底部 内边距").querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe(
+      "calc(1em + 2px)",
+    );
+    expect(change).not.toHaveBeenCalled();
+
+    attrs = { id: "many", customPaddingTop: "0", customPaddingBottom: "0" };
+    currentPalette = {
+      ...palette,
+      spacing: Array.from({ length: 8 }, (_, index) => ({
+        slug: `size-${index}`,
+        name: `尺寸 ${index}`,
+        value: `${index + 1}px`,
+      })),
+    };
+    await show();
+    const presetSelect = host.querySelector<HTMLSelectElement>('select[aria-label="垂直 内边距"]')!;
+    expect(presetSelect.options).toHaveLength(9);
+    expect(presetSelect.value).toBe("0");
+    expect(host.querySelector('input[type="range"][aria-label="垂直 内边距"]')).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+    await act(() => {
+      presetSelect.value = "1";
+      presetSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(change.mock.lastCall![0]).toEqual({
+      paddingTop: "size-0",
+      customPaddingTop: null,
+      paddingBottom: "size-0",
+      customPaddingBottom: null,
+    });
+
+    definition = paragraph;
+    attrs = { id: "text" };
+    currentPalette = { ...palette, spacing: [] };
+    await show();
+    expect(host.querySelector("fieldset")).toBeNull();
+    const describedBy = button("尺寸 选项").getAttribute("aria-describedby");
+    expect(document.getElementById(describedBy!)?.textContent).toBe("当前全部选项已隐藏");
+    expect(
+      document.getElementById(describedBy!)?.classList.contains("npe-sb-visually-hidden"),
+    ).toBe(true);
+    expect(button("尺寸 选项").querySelector("path")?.getAttribute("d")).toBe(
+      "M11 12.5V17.5H12.5V12.5H17.5V11H12.5V6H11V11H6V12.5H11Z",
+    );
+    await click(button("尺寸 选项"));
+    await click(menu("显示 内边距"));
+    expect(button("尺寸 选项").getAttribute("aria-describedby")).toBeNull();
+    expect(row("垂直 内边距").querySelector('input[type="number"]')).not.toBeNull();
+    expect(row("垂直 内边距").querySelector("button")).toBeNull();
+  } finally {
+    await act(() => render(null, host));
+    host.remove();
+  }
+});

@@ -84,7 +84,7 @@ export interface BlockSupportsModel {
   readonly textDecoration?: boolean;
   readonly textTransform?: boolean;
   readonly padding?: boolean;
-  /** top / bottom。 */
+  /** 允许的外边距方向：top / bottom / left / right。 */
   readonly margin?: readonly string[];
   readonly anchor?: boolean;
   readonly className?: boolean;
@@ -162,6 +162,8 @@ const TYPOGRAPHY: BlockSupportsModel = {
   letterSpacing: true,
   textDecoration: true,
   textTransform: true,
+  padding: true,
+  margin: ["top", "bottom", "left", "right"],
 };
 
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
@@ -710,6 +712,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       backgroundColor: true,
       textColor: true,
       padding: true,
+      margin: ["top", "bottom"],
       anchor: true,
       templateLock: true,
     },

@@ -5,6 +5,7 @@
  */
 import type { BlockDefinition } from "./definitions";
 import { colorAttrs } from "./colors";
+import { spacingAttributes, spacingAttrs } from "./spacing";
 import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -41,9 +42,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
   if (supports?.textColor) names.push("textColor", "customTextColor");
   names.push(...typographyAttributes(definition));
-  if (supports?.padding) names.push("padding");
-  if (supports?.margin?.includes("top")) names.push("marginTop");
-  if (supports?.margin?.includes("bottom")) names.push("marginBottom");
+  names.push(...spacingAttributes(definition));
   if (supports?.anchor) names.push("anchor");
   if (supportsClassName(definition)) names.push("className");
   names.push("style", "lock", "templateLock");
@@ -67,14 +66,8 @@ export function wrapperAttrs(
     classes.push(`align${align}`);
   const colors = colorAttrs(definition, attrs);
   classes.push(...colors.classes);
-  const padding = text(attrs, "padding");
-  if (supports?.padding && padding && SLUG.test(padding)) classes.push(`has-padding-${padding}`);
-  const top = text(attrs, "marginTop");
-  if (supports?.margin?.includes("top") && top && SLUG.test(top))
-    classes.push(`has-margin-top-${top}`);
-  const bottom = text(attrs, "marginBottom");
-  if (supports?.margin?.includes("bottom") && bottom && SLUG.test(bottom))
-    classes.push(`has-margin-bottom-${bottom}`);
+  const spacing = spacingAttrs(definition, attrs);
+  classes.push(...spacing.classes);
   const style = text(attrs, "style");
   if (style && SLUG.test(style) && definition.styles?.some((s) => s.name === style))
     classes.push(`is-style-${style}`);
@@ -87,6 +80,8 @@ export function wrapperAttrs(
   return {
     class: classes.length > 0 ? classes.join(" ") : null,
     id,
-    style: [typographyStyle(definition, attrs), colors.style].filter(Boolean).join(";") || null,
+    style:
+      [typographyStyle(definition, attrs), colors.style, spacing.style].filter(Boolean).join(";") ||
+      null,
   };
 }

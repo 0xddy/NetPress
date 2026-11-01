@@ -105,14 +105,16 @@
   <tr><td><code>FontWeight</code> / <code>FontStyle</code></td><td><code>fontWeight</code> / <code>fontStyle</code></td><td>字重与正体、斜体</td></tr>
   <tr><td><code>LineHeight</code> / <code>LetterSpacing</code></td><td><code>lineHeight</code> / <code>letterSpacing</code></td><td>无单位行高与带单位字间距</td></tr>
   <tr><td><code>TextDecoration</code> / <code>TextTransform</code></td><td><code>textDecoration</code> / <code>textTransform</code></td><td>下划线、删除线与字母大小写</td></tr>
-  <tr><td><code>Padding = true</code></td><td><code>padding</code></td><td><code>has-padding-{槽名}</code></td></tr>
-  <tr><td><code>Margin = ["top", "bottom"]</code></td><td><code>marginTop</code> / <code>marginBottom</code></td><td><code>has-margin-top-{槽名}</code> …</td></tr>
+  <tr><td><code>Padding = true</code></td><td>旧整体 <code>padding</code>；四边 <code>paddingTop</code> / <code>customPaddingTop</code> 等</td><td>预设为 <code>has-padding-{槽名}</code> 或 <code>has-padding-top-{槽名}</code> 等；自定义为行内 <code>padding-top</code> 等</td></tr>
+  <tr><td><code>Margin = ["top", "bottom", "left", "right"]</code></td><td><code>marginTop</code> / <code>customMarginTop</code> 等四边字段</td><td>预设为 <code>has-margin-top-{槽名}</code> 等；自定义为对应方向的行内 <code>margin</code></td></tr>
   <tr><td><code>Anchor = true</code></td><td><code>anchor</code></td><td><code>id="…"</code></td></tr>
   <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
   <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
 </table></div>
 
 <p>纯色沿用已有文字色与背景色能力。自定义值支持 3、4、6、8 位 Hex（含透明度），取色器统一保存小写完整 Hex。预设与自定义同时存在时，合法预设槽名优先，即使当前主题没有该槽；打开控件不会删除未知预设。选择预设、输入自定义或清除时，成对更新这两个字段。同组任一字段已动态绑定时，颜色控件和样式粘贴都保留该组属性。</p>
+
+<p>间距只渲染已声明的方向。四边字段后缀为 <code>Top</code>、<code>Bottom</code>、<code>Left</code>、<code>Right</code>，预设与自定义成对保存，合法预设优先；自定义接受 <code>0</code> 或带 px、%、em、rem、vw、vh 单位的数字，只有外边距允许负值。旧 <code>padding</code> 不因读取而迁移，实际编辑时才展开四边，未编辑的边保留原预设。四边预设规则在所有整体预设之后生成。任一内边距字段绑定时保留整个内边距组，外边距按每边的字段对保护。</p>
 
 <p>排版能力缺省关闭；清单使用 <code>supports.typography</code> 对象中的同名驼峰布尔字段，例如 <code>{"fontSize":true,"lineHeight":true}</code>。排版属性均为字符串，清空用 null；编辑器切换字号预设与自定义值时原子清除另一项。字号支持 px、em、rem、vw、vh；字间距另外接受百分比和负值。未知属性仍可原样保存，未声明的排版能力不输出对应 CSS。主题字体列表经 <code>IThemePalette.FontFamilies</code> 与 <code>GET /api/v1/blocks/palette</code> 提供。</p>
 

@@ -38,6 +38,8 @@ internal static class CoreBlocks
         LetterSpacing = true,
         TextDecoration = true,
         TextTransform = true,
+        Padding = true,
+        Margin = ["top", "bottom", "left", "right"],
     };
 
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
@@ -224,6 +226,7 @@ internal static class CoreBlocks
                 BackgroundColor = true,
                 TextColor = true,
                 Padding = true,
+                Margin = ["top", "bottom"],
                 Anchor = true,
                 TemplateLock = true,
             })

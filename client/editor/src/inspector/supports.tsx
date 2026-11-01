@@ -6,11 +6,13 @@ import type { Node } from "prosemirror-model";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import { isAnchor, supportsClassName } from "../schema/supports";
+import { PADDING_ATTRIBUTES, SPACING_SIDES } from "../schema/spacing";
 import { Icon } from "../ui/icon";
 import { ColorControl, SelectControl, TextControl } from "./controls";
 import type { SelectOption, ThemePalette } from "./controls/types";
 import { enumOptions } from "./labels";
 import { TypographyPanel } from "./typography/TypographyPanel";
+import { DimensionsPanel } from "./spacing/DimensionsPanel";
 
 export interface SupportsPanelsProps {
   readonly sidebar?: boolean | undefined;
@@ -19,7 +21,10 @@ export interface SupportsPanelsProps {
   readonly palette: ThemePalette;
   readonly prefix: string;
   readonly onChange: (name: string, value: unknown) => void;
-  readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
+  readonly onChangeMany: (
+    patch: Readonly<Record<string, unknown>>,
+    separateHistory?: boolean,
+  ) => void;
   readonly announce: (text: string) => void;
   readonly beforeAdvanced?: preact.ComponentChildren;
 }
@@ -121,7 +126,8 @@ export function SupportsPanels({
   const hasColor = supports?.backgroundColor === true || supports?.textColor === true;
   const marginTop = supports?.margin?.includes("top") === true;
   const marginBottom = supports?.margin?.includes("bottom") === true;
-  const hasSpacing = supports?.padding === true || marginTop || marginBottom;
+  const hasSpacing =
+    supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
@@ -183,7 +189,17 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {hasSpacing && (
+      {hasSpacing && sidebar && (
+        <DimensionsPanel
+          announce={announce}
+          definition={definition}
+          node={node}
+          palette={palette}
+          prefix={prefix}
+          onChange={onChangeMany}
+        />
+      )}
+      {hasSpacing && !sidebar && (
         <Box title={__("间距")} sidebar={sidebar}>
           {supports?.padding && (
             <SelectControl
@@ -192,7 +208,16 @@ export function SupportsPanels({
               value={text(node, "padding")}
               options={spacingOptions(palette)}
               segmented={false}
-              onChange={(value) => onChange("padding", value || null)}
+              onChange={(value) =>
+                onChangeMany(
+                  Object.fromEntries(
+                    PADDING_ATTRIBUTES.map((name) => [
+                      name,
+                      name === "padding" ? value || null : null,
+                    ]),
+                  ),
+                )
+              }
             />
           )}
           {marginTop && (
@@ -202,7 +227,9 @@ export function SupportsPanels({
               value={text(node, "marginTop")}
               options={spacingOptions(palette)}
               segmented={false}
-              onChange={(value) => onChange("marginTop", value || null)}
+              onChange={(value) =>
+                onChangeMany({ marginTop: value || null, customMarginTop: null })
+              }
             />
           )}
           {marginBottom && (
@@ -212,7 +239,9 @@ export function SupportsPanels({
               value={text(node, "marginBottom")}
               options={spacingOptions(palette)}
               segmented={false}
-              onChange={(value) => onChange("marginBottom", value || null)}
+              onChange={(value) =>
+                onChangeMany({ marginBottom: value || null, customMarginBottom: null })
+              }
             />
           )}
         </Box>

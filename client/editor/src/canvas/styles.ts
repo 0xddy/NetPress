@@ -7,6 +7,7 @@ import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { COLOR_ATTRIBUTES, colorCounterpart } from "../schema/colors";
+import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
 import { blockRange, blockTarget, definitionOf } from "./blocks";
@@ -20,10 +21,8 @@ export interface StyleTarget {
 const STYLE_ATTRIBUTES = new Set([
   ...TYPOGRAPHY_ATTRIBUTES,
   ...COLOR_ATTRIBUTES,
+  ...SPACING_ATTRIBUTES,
   "align",
-  "padding",
-  "marginTop",
-  "marginBottom",
   "className",
   "style",
 ]);
@@ -109,6 +108,7 @@ export function pasteBlockStyles(
           if (!accepted.has(name) || !(name in target.node.attrs) || bindings[name]) continue;
           const counterpart = colorCounterpart(name);
           if (counterpart && bindings[counterpart]) continue;
+          if (spacingBindingBlocked(name, bindings)) continue;
           if (name === "align" && textAlign(from) !== textAlign(to)) continue;
           let value = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
           if (value !== null && typeof value !== "string") continue;

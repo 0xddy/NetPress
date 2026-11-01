@@ -148,8 +148,8 @@ public static class StyleCss
 
     /// <summary>
     /// 预设与对齐的类规则（核心默认，接在三级规则之后）：调色板每个槽出 <c>.has-{slug}-color</c> 与 <c>.has-{slug}-background-color</c>（指向
-    /// <c>--np-color-{slug}</c> 令牌，所以换风格变体不用换样式表），间距每个槽出 <c>.has-padding-{slug}</c>、<c>.has-margin-top-{slug}</c>、
-    /// <c>.has-margin-bottom-{slug}</c>，再加上 supports 包装会输出的对齐类（<c>.alignwide</c> 用 <c>layout.wideSize</c>，没写按 1200px）与
+    /// <c>--np-color-{slug}</c> 令牌，所以换风格变体不用换样式表），间距每个槽出 <c>.has-padding-{slug}</c> 与四边的
+    /// <c>.has-padding-{方向}-{slug}</c>、<c>.has-margin-{方向}-{slug}</c>，再加上 supports 包装会输出的对齐类（<c>.alignwide</c> 用 <c>layout.wideSize</c>，没写按 1200px）与
     /// <c>.has-text-align-*</c>。类选择器比 <c>styles</c> 里的元素 / 区块规则更具体或更靠后，所以编辑器里选的颜色与间距压得住主题默认；
     /// 主题自己的样式表（<c>assets/main.css</c>）在它之后加载，想改仍能改。
     /// </summary>
@@ -164,7 +164,8 @@ public static class StyleCss
             css.Append(".has-").Append(preset.Slug).Append("-background-color{background-color:var(--np-color-").Append(preset.Slug).Append(")}\n");
         }
 
-        foreach (var preset in ThemePalette.Read(settings, ThemePalette.SpacingPath, "size"))
+        var spacingPresets = ThemePalette.Read(settings, ThemePalette.SpacingPath, "size");
+        foreach (var preset in spacingPresets)
         {
             var size = TokenCss.Sanitize(preset.Value).Trim();
             if (size.Length == 0)
@@ -173,8 +174,25 @@ public static class StyleCss
             }
 
             css.Append(".has-padding-").Append(preset.Slug).Append("{padding:").Append(size).Append("}\n");
-            css.Append(".has-margin-top-").Append(preset.Slug).Append("{margin-top:").Append(size).Append("}\n");
-            css.Append(".has-margin-bottom-").Append(preset.Slug).Append("{margin-bottom:").Append(size).Append("}\n");
+        }
+
+        // 独立边放在所有整体预设之后，避免主题预设的声明顺序覆盖某一边。
+        foreach (var preset in spacingPresets)
+        {
+            var size = TokenCss.Sanitize(preset.Value).Trim();
+            if (size.Length == 0)
+            {
+                continue;
+            }
+
+            foreach (var kind in new[] { "padding", "margin" })
+            {
+                foreach (var side in new[] { "top", "bottom", "left", "right" })
+                {
+                    css.Append(".has-").Append(kind).Append('-').Append(side).Append('-').Append(preset.Slug)
+                        .Append('{').Append(kind).Append('-').Append(side).Append(':').Append(size).Append("}\n");
+                }
+            }
         }
 
         var wide = StyleMerge.Get(settings, "layout.wideSize") is { ValueKind: JsonValueKind.String } declared && TokenCss.Sanitize(declared.GetString()!).Trim() is { Length: > 0 } value

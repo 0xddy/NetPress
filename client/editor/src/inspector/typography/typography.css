@@ -3,6 +3,7 @@
   box-sizing: border-box;
   width: 100%;
   padding: 16px;
+  margin-top: var(--npa-wp-typography-panel-offset);
   border-top: 1px solid var(--npa-wp-separator);
   color: var(--npa-wp-text);
   font-family: var(--npa-wp-typography-font-admin);
@@ -19,6 +20,10 @@
 
 .npe-typography__heading {
   margin-bottom: 16px;
+}
+
+.npe-typography__heading > .npe-c-dropdown {
+  margin-block: var(--npa-wp-typography-options-offset);
 }
 
 .npe-typography__heading h2 {

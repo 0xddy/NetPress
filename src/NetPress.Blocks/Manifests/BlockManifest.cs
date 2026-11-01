@@ -212,7 +212,7 @@ public sealed class BlockManifestSpacingSupport
     /// <summary>内边距。</summary>
     public bool? Padding { get; set; }
 
-    /// <summary>外边距的方向（<c>top</c> / <c>bottom</c>）。</summary>
+    /// <summary>外边距的方向（<c>top</c> / <c>bottom</c> / <c>left</c> / <c>right</c>）。</summary>
     public List<string>? Margin { get; set; }
 }
 

@@ -68,6 +68,10 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
                 return {
                     optionsRightInset: panelRect.right - optionsRect.right,
                     optionsCenterOffset: optionsRect.top + optionsRect.height / 2 - (headerRect.top + headerRect.height / 2),
+                    optionsHeight: optionsRect.height,
+                    headerHeight: headerRect.height,
+                    titleLineHeight: header.querySelector('h2').getBoundingClientRect().height,
+                    titleTextHeight: titleRect.height,
                     titleLeftInset: titleRect.left - panelRect.left,
                     titleToControlGap: controlRect.top - titleRect.bottom,
                     optionsToControlGap: controlRect.top - optionsRect.bottom,
@@ -79,9 +83,15 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         Assert.InRange(layout.GetProperty("optionsRightInset").GetDouble(), 15.5, 16.5);
         Assert.InRange(layout.GetProperty("optionsCenterOffset").GetDouble(), -0.5, 0.5);
         Assert.InRange(layout.GetProperty("titleLeftInset").GetDouble(), 15.5, 16.5);
-        // 标题在 32px 高的选项按钮旁居中，文本矩形另有字体度量差异。
-        Assert.InRange(layout.GetProperty("titleToControlGap").GetDouble(), 20, 32);
-        Assert.InRange(layout.GetProperty("optionsToControlGap").GetDouble(), 15.5, 16.5);
+        // WordPress 的 24px 按钮上下各负 4px，不撑高标题行；normal 行高随浏览器所用字体变化。
+        // 本机 Chrome 中文标题行 19px，首项距文字底边 17px；测试 Chromium 按自身字形度量验同一关系。
+        Assert.InRange(layout.GetProperty("optionsHeight").GetDouble(), 23.5, 24.5);
+        var headerHeight = layout.GetProperty("headerHeight").GetDouble();
+        Assert.Equal(layout.GetProperty("titleLineHeight").GetDouble(), headerHeight);
+        var textGap = 16 + (headerHeight - layout.GetProperty("titleTextHeight").GetDouble()) / 2;
+        Assert.InRange(layout.GetProperty("titleToControlGap").GetDouble(), textGap - 0.5, textGap + 0.5);
+        var optionsGap = 16 + (headerHeight - 24) / 2;
+        Assert.InRange(layout.GetProperty("optionsToControlGap").GetDouble(), optionsGap - 0.5, optionsGap + 0.5);
         Assert.InRange(layout.GetProperty("controlLeftInset").GetDouble(), 15.5, 16.5);
         Assert.InRange(layout.GetProperty("controlRightInset").GetDouble(), 15.5, 16.5);
 
@@ -135,12 +145,11 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(colorPopup).ToHaveCountAsync(0);
 
-        // —— 步骤：间距：选一个内边距预设 ——
-        var padding = block.Locator("select[id$='-padding']");
-        var options = await padding.Locator("option").AllInnerTextsAsync();
-        Assert.True(options.Count > 1, "主题应给出间距预设");
-        await padding.SelectOptionAsync(new SelectOptionValue { Index = 1 });
-        await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveClassAsync(new Regex("has-padding-[a-z0-9-]+"));
+        // —— 步骤：尺寸面板按轴向选择内边距预设 ——
+        var padding = block.GetByRole(AriaRole.Slider, new() { Name = "垂直 内边距", Exact = true });
+        await Assertions.Expect(padding).ToHaveAttributeAsync("max", new Regex("^[1-9][0-9]*$"));
+        await padding.PressAsync("ArrowRight");
+        await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveClassAsync(new Regex("has-padding-top-[a-z0-9-]+ has-padding-bottom-[a-z0-9-]+"));
 
         // —— 步骤：画布样式表：来自当前主题，调色板的类在里面有定义 ——
         var styles = await page.EvaluateAsync<string>("() => fetch('/_np/editor/styles.css').then(r => r.text())");

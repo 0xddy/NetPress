@@ -6,7 +6,8 @@ namespace NetPress.Blocks;
 /// <summary>
 /// supports 包装：按定义的 <see cref="BlockSupports"/> 与区块属性算出根元素的 class 与 id（相当于 WordPress 的 <c>get_block_wrapper_attributes</c>）。
 /// 读的是「隐含属性」——定义里不声明、编辑器按 supports 写进 attrs 的：<c>align</c>、<c>backgroundColor</c>、<c>textColor</c>、<c>padding</c>、
-/// <c>customBackgroundColor</c> / <c>customTextColor</c>、<c>marginTop</c> / <c>marginBottom</c>、<c>anchor</c>、<c>className</c>，以及样式变体 <c>style</c>（要在样式注册表里登记过）。
+/// <c>customBackgroundColor</c> / <c>customTextColor</c>、四边 <c>paddingTop</c> / <c>customPaddingTop</c> 与 <c>marginTop</c> / <c>customMarginTop</c> 等间距、
+/// <c>anchor</c>、<c>className</c>，以及样式变体 <c>style</c>（要在样式注册表里登记过）。
 /// 值都按白名单或正则过滤，不会把任意字符串写进 HTML。
 /// </summary>
 public static partial class BlockWrapper
@@ -30,20 +31,7 @@ public static partial class BlockWrapper
 
         var colors = BlockColors.Build(supports, attrs, classes);
 
-        if (supports.Padding && Text(attrs, "padding") is { } padding && Slug().IsMatch(padding))
-        {
-            classes.Add($"has-padding-{padding}");
-        }
-
-        if (supports.Margin.Contains("top", StringComparer.Ordinal) && Text(attrs, "marginTop") is { } top && Slug().IsMatch(top))
-        {
-            classes.Add($"has-margin-top-{top}");
-        }
-
-        if (supports.Margin.Contains("bottom", StringComparer.Ordinal) && Text(attrs, "marginBottom") is { } bottom && Slug().IsMatch(bottom))
-        {
-            classes.Add($"has-margin-bottom-{bottom}");
-        }
+        var spacing = BlockSpacing.Build(supports, attrs, classes);
 
         if (Text(attrs, "style") is { } style && Slug().IsMatch(style) && (styles is null || styles.For(definition.Name).Any(s => string.Equals(s.Name, style, StringComparison.Ordinal))))
         {
@@ -66,6 +54,11 @@ public static partial class BlockWrapper
         if (colors is not null)
         {
             inlineStyle = inlineStyle is null ? colors : inlineStyle + ";" + colors;
+        }
+
+        if (spacing is not null)
+        {
+            inlineStyle = inlineStyle is null ? spacing : inlineStyle + ";" + spacing;
         }
 
         return classes.Count == 0 && id is null && inlineStyle is null

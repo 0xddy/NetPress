@@ -393,10 +393,10 @@ public sealed record BlockSupports
     /// <summary>字母大小写。</summary>
     public bool TextTransform { get; init; }
 
-    /// <summary>内边距。</summary>
+    /// <summary>整体预设及四边独立的预设、自定义内边距。</summary>
     public bool Padding { get; init; }
 
-    /// <summary>外边距（<c>top</c> / <c>bottom</c>；空表示不支持）。</summary>
+    /// <summary>允许设置预设或自定义外边距的方向（<c>top</c> / <c>bottom</c> / <c>left</c> / <c>right</c>；空表示不支持）。</summary>
     public IReadOnlyList<string> Margin { get; init; } = [];
 
     /// <summary>锚点（<c>id</c>）。</summary>
