@@ -526,9 +526,9 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(FieldPredicate(query.Types, filter));
         }
 
-        foreach (var ids in termIds)
+        for (var i = 0; i < termIds.Count; i++)
         {
-            rows = ApplyTermFilter(rows, ids);
+            rows = ApplyTermFilter(rows, termIds[i], query.TermFilters[i].Exclude);
         }
 
         rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
@@ -641,7 +641,7 @@ public sealed class ContentStore : IContentStore
         text.Append('|');
         foreach (var filter in query.TermFilters)
         {
-            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(';');
+            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(':').Append(filter.Exclude ? '1' : '0').Append(';');
         }
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
@@ -1021,7 +1021,7 @@ public sealed class ContentStore : IContentStore
         }
     }
 
-    /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。一个术语都解析不到就什么都不匹配。</summary>
+    /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。包含与排除共用解析结果。</summary>
     private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken)
     {
         var taxonomy = _taxonomies.Find(filter.Taxonomy) ?? throw new ContentException($"分类法 {filter.Taxonomy} 没有注册");
@@ -1057,16 +1057,18 @@ public sealed class ContentStore : IContentStore
         }, [CacheTags.Terms], TermResolveTtl, cancellationToken);
     }
 
-    /// <summary>术语过滤翻译成关联表的 EXISTS 子查询。</summary>
-    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids)
+    /// <summary>术语过滤翻译成关联表的 EXISTS / NOT EXISTS 子查询。</summary>
+    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids, bool exclude)
     {
         if (ids.Count == 0)
         {
-            return rows.Where(static c => false);
+            return exclude ? rows : rows.Where(static c => false);
         }
 
         var links = _db.ContentTerms;
-        return rows.Where(c => links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)));
+        return exclude
+            ? rows.Where(c => !links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)))
+            : rows.Where(c => links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)));
     }
 
     /// <summary>从属行（索引、术语关联、修订）只写不读：写完就不再跟踪，免得下次整体替换或删内容时跟踪器按旧行级联、与库里对不上。</summary>

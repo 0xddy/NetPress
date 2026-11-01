@@ -1,0 +1,319 @@
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { __, apiFetch, sprintf, WpIcon } from "@netpress/editor-sdk";
+import type { MountContext } from "../../context";
+import "./query-terms.css";
+
+export interface QueryTermSelection {
+  readonly ids: readonly number[];
+  readonly slugs: readonly string[];
+}
+
+interface Term {
+  readonly id: number;
+  readonly name: string;
+  readonly slug: string;
+  readonly parentId: number | null;
+}
+
+interface Token {
+  readonly key: string;
+  readonly name: string;
+  readonly id?: number;
+  readonly slug?: string;
+}
+
+/** 循环查询的现有术语多选；解析名称只更新界面，用户增删才写回筛选值。 */
+export function QueryTermPicker({
+  context,
+  taxonomy,
+  id,
+  label,
+  value,
+  unavailable,
+  onChange,
+}: {
+  readonly context: MountContext | undefined;
+  readonly taxonomy: string;
+  readonly id: string;
+  readonly label: string;
+  readonly value: QueryTermSelection;
+  readonly unavailable?: QueryTermSelection;
+  readonly onChange: (value: QueryTermSelection) => void;
+}) {
+  // 调用方每次渲染都会构造数组，以序列为依赖避免重新解析和请求循环。
+  const idsKey = JSON.stringify(value.ids);
+  const slugsKey = JSON.stringify(value.slugs);
+  const ids = useMemo(() => [...new Set(value.ids)], [idsKey]);
+  const slugs = useMemo(() => [...new Set(value.slugs)], [slugsKey]);
+  const base = `${context?.apiBase.replace(/\/$/u, "")}/terms/${encodeURIComponent(taxonomy)}`;
+  const [names, setNames] = useState<{ base: string; terms: readonly Term[] }>({ base, terms: [] });
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [result, setResult] = useState<{
+    key: string;
+    terms: readonly Term[];
+    failed: boolean;
+  }>();
+  const input = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  const searchRequest = useRef<AbortController | undefined>(undefined);
+  const searchKey = JSON.stringify([base, query.trim()]);
+  const listId = `${id}-suggestions`;
+
+  useEffect(() => {
+    setQuery("");
+    setOpen(false);
+    setActiveId(null);
+  }, [context, taxonomy]);
+
+  useEffect(() => {
+    if (!context) return;
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    const requests: Promise<readonly Term[]>[] = ids.map((termId) =>
+      apiFetch<Term>(context, `${base}/${termId}`, options).then((term) => [term]),
+    );
+    if (slugs.length > 0)
+      requests.push(
+        apiFetch<{ items: readonly Term[] }>(
+          context,
+          `${base}?slug=${encodeURIComponent(slugs.join(","))}&pageSize=${Math.max(20, slugs.length)}`,
+          options,
+        ).then((page) => page.items),
+      );
+    void Promise.allSettled(requests).then((responses) => {
+      if (controller.signal.aborted) return;
+      const found = responses.flatMap((response) =>
+        response.status === "fulfilled" ? response.value : [],
+      );
+      setNames((previous) => ({
+        base,
+        terms: [
+          ...new Map(
+            [...(previous.base === base ? previous.terms : []), ...found].map((term) => [
+              term.id,
+              term,
+            ]),
+          ).values(),
+        ],
+      }));
+    });
+    return () => controller.abort();
+  }, [context, base, ids, slugs]);
+
+  useEffect(() => {
+    setResult(undefined);
+    if (!context || !open) return;
+    const controller = new AbortController();
+    searchRequest.current = controller;
+    const timer = window.setTimeout(() => {
+      void apiFetch<{ items: readonly Term[] }>(
+        context,
+        `${base}?search=${encodeURIComponent(query.trim())}&pageSize=20`,
+        { signal: controller.signal },
+      )
+        .then((page) => {
+          if (!controller.signal.aborted)
+            setResult({ key: searchKey, terms: page.items, failed: false });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setResult({ key: searchKey, terms: [], failed: true });
+        });
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [context, base, open, query, searchKey]);
+
+  const currentResult = result?.key === searchKey ? result : undefined;
+  const known = new Map(
+    [...(names.base === base ? names.terms : []), ...(currentResult?.terms ?? [])].map((term) => [
+      term.id,
+      term,
+    ]),
+  );
+  const bySlug = new Map([...known.values()].map((term) => [term.slug, term]));
+  const tokens: Token[] = ids.map((termId) => ({
+    key: `id-${termId}`,
+    id: termId,
+    name: known.get(termId)?.name ?? sprintf(__("#{0}"), termId),
+  }));
+  for (const slug of slugs) {
+    const term = bySlug.get(slug);
+    if (term) {
+      if (!tokens.some((token) => token.id === term.id))
+        tokens.push({ key: `id-${term.id}`, id: term.id, name: term.name });
+    } else tokens.push({ key: `slug-${slug}`, slug, name: slug });
+  }
+  const candidates = [
+    ...new Map((currentResult?.terms ?? []).map((term) => [term.id, term])).values(),
+  ].filter(
+    (term) =>
+      !tokens.some((token) => token.id === term.id || token.slug === term.slug) &&
+      !unavailable?.ids.includes(term.id) &&
+      !unavailable?.slugs.includes(term.slug),
+  );
+  const active = candidates.find((term) => term.id === activeId);
+  const expanded = open && context !== undefined;
+
+  const close = () => {
+    searchRequest.current?.abort();
+    setOpen(false);
+    setActiveId(null);
+  };
+  const change = (next: readonly Token[]) => {
+    onChange({
+      ids: next.flatMap((token) => (token.id === undefined ? [] : [token.id])),
+      slugs: next.flatMap((token) => (token.slug === undefined ? [] : [token.slug])),
+    });
+  };
+  const add = (term: Term) => {
+    setNames({ base, terms: [...known.values()] });
+    change([...tokens, { key: `id-${term.id}`, id: term.id, name: term.name }]);
+    setQuery("");
+    setActiveId(null);
+    input.current?.focus();
+  };
+  const remove = (token: Token) => {
+    change(tokens.filter((item) => item.key !== token.key));
+    input.current?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (composing.current || event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setOpen(true);
+      const index = candidates.findIndex((term) => term.id === activeId);
+      const next =
+        event.key === "ArrowDown"
+          ? (index + 1) % candidates.length
+          : (index <= 0 ? candidates.length : index) - 1;
+      setActiveId(candidates[next]?.id ?? null);
+    } else if (event.key === "Enter" && expanded) {
+      event.preventDefault();
+      const term = active ?? candidates[0];
+      if (term) add(term);
+    } else if (event.key === "Backspace" && query === "" && tokens.length > 0) {
+      event.preventDefault();
+      remove(tokens[tokens.length - 1]!);
+    }
+  };
+
+  return (
+    <div class="npe-query-terms">
+      <label class="npe-query-terms__label" for={id}>
+        {label}
+      </label>
+      <div
+        class="npe-query-terms__box"
+        onFocusOut={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close();
+        }}
+      >
+        <div class="npe-query-terms__entry" onClick={() => input.current?.focus()}>
+          {tokens.map((token, index) => (
+            <span class="npe-query-terms__token" key={token.key}>
+              <span class="npe-query-terms__name" id={`${id}-token-${index}`}>
+                <span class="npe-sb-visually-hidden">
+                  {sprintf(__("{0}（{1}，共{2}）"), token.name, index + 1, tokens.length)}
+                </span>
+                <span aria-hidden="true">{token.name}</span>
+              </span>
+              <button
+                type="button"
+                class="npe-query-terms__remove"
+                aria-label={__("移除项目")}
+                aria-describedby={`${id}-token-${index}`}
+                onClick={() => remove(token)}
+              >
+                <WpIcon name="close-small" size={24} />
+              </button>
+            </span>
+          ))}
+          <input
+            ref={input}
+            id={id}
+            type="text"
+            class="npe-query-terms__input"
+            role="combobox"
+            autoComplete="off"
+            aria-autocomplete="list"
+            aria-expanded={expanded}
+            aria-controls={expanded ? listId : undefined}
+            aria-activedescendant={expanded && active ? `${listId}-${active.id}` : undefined}
+            value={query}
+            onFocus={() => setOpen(true)}
+            onInput={(event) => {
+              if (event.currentTarget.value !== query) searchRequest.current?.abort();
+              setQuery(event.currentTarget.value);
+              setActiveId(null);
+              setOpen(true);
+            }}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={() => {
+              composing.current = false;
+            }}
+            onKeyDown={onKeyDown}
+          />
+        </div>
+        {expanded && (
+          <>
+            <ul
+              class="npe-query-terms__suggestions"
+              id={listId}
+              role="listbox"
+              aria-label={label}
+              aria-busy={!currentResult}
+            >
+              {candidates.map((term) => (
+                <li
+                  key={term.id}
+                  id={`${listId}-${term.id}`}
+                  class="npe-query-terms__option"
+                  role="option"
+                  aria-selected={active?.id === term.id}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseMove={() => setActiveId(term.id)}
+                  onClick={() => add(term)}
+                >
+                  <TermName name={term.name} query={query.trim()} />
+                </li>
+              ))}
+            </ul>
+            {candidates.length === 0 && (
+              <div class="npe-query-terms__status" role="status">
+                {!currentResult
+                  ? __("正在加载…")
+                  : currentResult.failed
+                    ? __("无法加载项目。")
+                    : __("未找到项目")}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 候选名称保留完整可访问名称，仅把命中的文字加粗。 */
+function TermName({ name, query }: { readonly name: string; readonly query: string }) {
+  const at = query ? name.toLocaleLowerCase().indexOf(query.toLocaleLowerCase()) : -1;
+  return at < 0 ? (
+    name
+  ) : (
+    <span aria-label={name}>
+      {name.slice(0, at)}
+      <strong>{name.slice(at, at + query.length)}</strong>
+      {name.slice(at + query.length)}
+    </span>
+  );
+}

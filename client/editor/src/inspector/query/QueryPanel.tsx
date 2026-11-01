@@ -18,6 +18,7 @@ import { isAnchor, supportsClassName } from "../../schema/supports";
 import type { EditorStore } from "../../ui/store";
 import { RefControl } from "../controls";
 import { SupportsPanels } from "../supports";
+import { QueryTermPicker, type QueryTermSelection } from "./QueryTermPicker";
 import "./query.css";
 
 export interface QueryPanelProps {
@@ -32,9 +33,23 @@ interface ContentType {
   readonly name: string;
   readonly label: string;
   readonly isPublic: boolean;
+  readonly taxonomies: readonly QueryTaxonomy[];
 }
 
-type Filter = "author" | "search" | "excludeCurrent";
+interface QueryTaxonomy {
+  readonly name: string;
+  readonly label: string;
+}
+
+interface QueryTermFilter {
+  readonly taxonomy: string;
+  readonly ids?: readonly number[];
+  readonly slugs?: readonly string[];
+  readonly exclude?: boolean;
+  readonly includeChildren?: boolean;
+}
+
+type Filter = "termFilters" | "author" | "search" | "excludeCurrent";
 
 /** 使用侧栏原有菜单与标题样式，设置组本身常开。 */
 function QuerySection(props: {
@@ -153,6 +168,25 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
   const perPage = Number(node.attrs.perPage ?? 10);
   const offset = Number(node.attrs.offset ?? 0);
   const author = typeof node.attrs.author === "number" ? node.attrs.author : null;
+  const termFilters = [...((node.attrs.termFilters ?? []) as readonly QueryTermFilter[])];
+  const legacyTaxonomy = text("taxonomy");
+  const legacySlugs = text("terms")
+    .split(/[,，]/u)
+    .map((slug) => slug.trim())
+    .filter(Boolean);
+  if (legacyTaxonomy && legacySlugs.length > 0)
+    termFilters.push({ taxonomy: legacyTaxonomy, slugs: legacySlugs });
+  const taxonomies = [...(types.find((type) => type.name === postType)?.taxonomies ?? [])];
+  const registeredTaxonomies = new Set(
+    types.flatMap((type) => type.taxonomies.map((taxonomy) => taxonomy.name)),
+  );
+  // 已保存的分类法即使已不在类型注册表里，也保留可见的移除入口。
+  for (const filter of termFilters)
+    if (
+      !registeredTaxonomies.has(filter.taxonomy) &&
+      !taxonomies.some((taxonomy) => taxonomy.name === filter.taxonomy)
+    )
+      taxonomies.push({ name: filter.taxonomy, label: filter.taxonomy });
   const fallbackTypes = [
     { value: "post", label: __("文章") },
     { value: "page", label: __("页面") },
@@ -187,7 +221,19 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
   ];
   if (!stickyOptions.some((option) => option.value === sticky))
     stickyOptions.push({ value: sticky, label: sprintf(__("已保存的值（{0}）"), sticky) });
-  const filters = [
+  const filters: { name: Filter; label: string; active: boolean; reset: unknown }[] = [
+    ...(taxonomies.length > 0
+      ? [
+          {
+            name: "termFilters" as const,
+            label: __("分类法"),
+            active: termFilters.some((filter) =>
+              taxonomies.some((taxonomy) => taxonomy.name === filter.taxonomy),
+            ),
+            reset: [],
+          },
+        ]
+      : []),
     { name: "author", label: __("作者"), active: author !== null, reset: null },
     { name: "search", label: __("关键字"), active: text("search") !== "", reset: "" },
     {
@@ -196,7 +242,7 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
       active: node.attrs.excludeCurrent === true,
       reset: false,
     },
-  ] satisfies { name: Filter; label: string; active: boolean; reset: unknown }[];
+  ];
   const shown = (name: Filter) =>
     visible.includes(name) || filters.some((filter) => filter.name === name && filter.active);
   // 编辑已保存的筛选项时保留入口，清空值后仍可继续输入。
@@ -204,7 +250,20 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
     setVisible((current) => (current.includes(name) ? current : [...current, name]));
     onChange({ [name]: value });
   };
-  const hasTaxonomy = text("taxonomy") !== "" || text("terms") !== "";
+  const changeTermFilter = (index: number, filter: QueryTermFilter, value: QueryTermSelection) => {
+    const next = [...termFilters];
+    const updated = { ...filter, ...value };
+    if (index < 0) next.push(updated);
+    else next[index] = updated;
+    setVisible((current) =>
+      current.includes("termFilters") ? current : [...current, "termFilters"],
+    );
+    onChange({
+      termFilters: next.filter((item) => (item.ids?.length ?? 0) + (item.slugs?.length ?? 0) > 0),
+      taxonomy: "",
+      terms: "",
+    });
+  };
   const filterMenu: MenuGroup[] = [
     {
       label: __("筛选条件"),
@@ -218,7 +277,10 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
         onSelect: () => {
           if (shown(filter.name)) {
             setVisible(visible.filter((name) => name !== filter.name));
-            onChange({ [filter.name]: filter.reset });
+            onChange({
+              [filter.name]: filter.reset,
+              ...(filter.name === "termFilters" ? { taxonomy: "", terms: "" } : {}),
+            });
           } else setVisible([...visible, filter.name]);
         },
       })),
@@ -228,10 +290,17 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
         {
           id: "reset",
           label: __("重置全部"),
-          disabled: !filters.some((filter) => shown(filter.name)) && !hasTaxonomy,
+          disabled: !filters.some((filter) => shown(filter.name)),
           onSelect: () => {
             setVisible([]);
-            onChange({ author: null, search: "", excludeCurrent: false, taxonomy: "", terms: "" });
+            onChange({
+              author: null,
+              search: "",
+              excludeCurrent: false,
+              termFilters: [],
+              taxonomy: "",
+              terms: "",
+            });
           },
         },
       ],
@@ -405,11 +474,58 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
                 <QuerySection
                   title={__("筛选条件")}
                   menu={filterMenu}
-                  empty={!filters.some((filter) => shown(filter.name)) && !hasTaxonomy}
+                  empty={!filters.some((filter) => shown(filter.name))}
                 >
-                  {!filters.some((filter) => shown(filter.name)) && !hasTaxonomy && (
+                  {!filters.some((filter) => shown(filter.name)) && (
                     <p class="npe-sb-visually-hidden">{__("当前全部选项已隐藏")}</p>
                   )}
+                  {shown("termFilters") &&
+                    taxonomies.flatMap((taxonomy) =>
+                      [false, true].flatMap((exclude) => {
+                        const label =
+                          taxonomy.name === "category"
+                            ? __("分类目录")
+                            : taxonomy.name === "tag"
+                              ? __("标签")
+                              : __(taxonomy.label);
+                        const matching = termFilters.flatMap((filter, index) =>
+                          filter.taxonomy === taxonomy.name && (filter.exclude === true) === exclude
+                            ? [{ filter, index }]
+                            : [],
+                        );
+                        const fields: { filter: QueryTermFilter; index: number }[] =
+                          matching.length > 0
+                            ? matching
+                            : [{ filter: { taxonomy: taxonomy.name, exclude }, index: -1 }];
+                        return fields.map(({ filter, index }, fieldIndex) => (
+                          <QueryTermPicker
+                            key={`${taxonomy.name}-${exclude}-${fieldIndex}`}
+                            id={`${prefix}-${taxonomy.name}-${exclude ? "exclude" : "include"}-${fieldIndex}`}
+                            context={store.context ?? undefined}
+                            taxonomy={taxonomy.name}
+                            label={exclude ? sprintf(__("排除：{0}"), label) : label}
+                            value={{ ids: filter.ids ?? [], slugs: filter.slugs ?? [] }}
+                            unavailable={{
+                              ids: termFilters
+                                .filter(
+                                  (item) =>
+                                    item.taxonomy === taxonomy.name &&
+                                    (item.exclude === true) !== exclude,
+                                )
+                                .flatMap((item) => item.ids ?? []),
+                              slugs: termFilters
+                                .filter(
+                                  (item) =>
+                                    item.taxonomy === taxonomy.name &&
+                                    (item.exclude === true) !== exclude,
+                                )
+                                .flatMap((item) => item.slugs ?? []),
+                            }}
+                            onChange={(value) => changeTermFilter(index, filter, value)}
+                          />
+                        ));
+                      }),
+                    )}
                   {shown("author") && (
                     <RefControl
                       id={`${prefix}-author`}
@@ -434,20 +550,6 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
                       help={sprintf(__("从查询中排除当前的 {0}。"), typeLabel)}
                       onChange={(value) => changeFilter("excludeCurrent", value)}
                     />
-                  )}
-                  {hasTaxonomy && (
-                    <>
-                      <TextControl
-                        label={__("按分类法筛")}
-                        value={text("taxonomy")}
-                        onChange={(value) => onChange({ taxonomy: value })}
-                      />
-                      <TextControl
-                        label={__("术语（slug，逗号分隔）")}
-                        value={text("terms")}
-                        onChange={(value) => onChange({ terms: value })}
-                      />
-                    </>
                   )}
                 </QuerySection>
               </>

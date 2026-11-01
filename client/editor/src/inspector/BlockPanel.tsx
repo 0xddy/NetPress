@@ -6,6 +6,7 @@
  */
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockRange,
@@ -151,7 +152,15 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const autoInspector = module?.autoInspector !== false;
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>) => {
-    if (!setBlockAttrs(patch)(view.state, view.dispatch)) return;
+    // 术语的增删是一次完整操作，不与前后输入合并成同一个撤销步骤。
+    const separate = definition.name === "core/query" && "termFilters" in patch;
+    if (
+      !setBlockAttrs(patch)(view.state, (transaction) => {
+        view.dispatch(separate ? closeHistory(transaction) : transaction);
+        if (separate) view.dispatch(closeHistory(view.state.tr));
+      })
+    )
+      return;
     for (const [name, value] of Object.entries(patch)) {
       const said = attributeSaid(definition, store.palette, name, value);
       if (said !== null) {

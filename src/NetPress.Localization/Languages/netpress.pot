@@ -35,6 +35,11 @@ msgstr ""
 msgid " 被成功删除。"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:141
+#, csharp-format
+msgid "#{0}"
+msgstr ""
+
 #: src/NetPress.Admin/Services/CommentEditService.cs:315
 #: src/NetPress.Admin/Services/CommentEditService.cs:535
 #: src/NetPress.Admin/Services/CommentListService.cs:369
@@ -162,7 +167,7 @@ msgstr ""
 msgid "Feed 条数要在 {0} 到 {1} 之间。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:458
+#: client/editor/src/inspector/query/QueryPanel.tsx:560
 msgid "HTML 元素"
 msgstr ""
 
@@ -170,7 +175,7 @@ msgstr ""
 msgid "HTML 片段，保存时按你的能力清洗。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:465
+#: client/editor/src/inspector/query/QueryPanel.tsx:567
 #: client/editor/src/inspector/supports.tsx:206
 msgid "HTML 锚点"
 msgstr ""
@@ -901,7 +906,7 @@ msgstr ""
 msgid "{0} 设置"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:52
+#: client/editor/src/inspector/query/QueryPanel.tsx:67
 #, csharp-format
 msgid "{0} 选项"
 msgstr ""
@@ -1225,6 +1230,11 @@ msgstr ""
 msgid "{0}（{1}）"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:224
+#, csharp-format
+msgid "{0}（{1}，共{2}）"
+msgstr ""
+
 #: client/editor-sdk/src/controls/MediaControl.tsx:30
 #, csharp-format
 msgid "{0}（媒体 ID）"
@@ -1515,7 +1525,7 @@ msgstr ""
 msgid "「别名」是名称的 URL 友好版本。它通常都是小写的，并且只包含字母、数字和连字符。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:306
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:307
 msgid "「阅读更多」文字"
 msgstr ""
 
@@ -1568,7 +1578,7 @@ msgstr ""
 msgid "一条新评论正在等待审核。"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:103
+#: client/editor/src/inspector/BlockPanel.tsx:104
 msgid "一次改一个区块的设置。"
 msgstr ""
 
@@ -1886,7 +1896,7 @@ msgstr ""
 msgid "不再自动重试"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:264
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:265
 msgid "不列当前内容"
 msgstr ""
 
@@ -2393,7 +2403,7 @@ msgstr ""
 msgid "事件"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:186
+#: client/editor/src/inspector/query/QueryPanel.tsx:220
 msgid "仅"
 msgstr ""
 
@@ -2478,15 +2488,15 @@ msgstr ""
 msgid "从批量编辑中移除「{0}」"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:172
+#: client/editor/src/inspector/query/QueryPanel.tsx:206
 msgid "从最新至最旧排序"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:173
+#: client/editor/src/inspector/query/QueryPanel.tsx:207
 msgid "从最旧至最新排序"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:434
+#: client/editor/src/inspector/query/QueryPanel.tsx:550
 #, csharp-format
 msgid "从查询中排除当前的 {0}。"
 msgstr ""
@@ -2616,8 +2626,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:357
 #: client/editor/src/app/sidebar/post/rows.tsx:360
 #: client/editor/src/app/sidebar/post/rows.tsx:364
-#: client/editor/src/inspector/query/QueryPanel.tsx:191
-#: client/editor/src/inspector/query/QueryPanel.tsx:416
+#: client/editor/src/inspector/query/QueryPanel.tsx:237
+#: client/editor/src/inspector/query/QueryPanel.tsx:532
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:556
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:64
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:238
@@ -2632,7 +2642,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/ContentListService.cs:369
 #: src/NetPress.Admin/Services/ContentListService.cs:644
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:151
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:322
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:323
 msgid "作者"
 msgstr ""
 
@@ -2641,7 +2651,7 @@ msgctxt "角色"
 msgid "作者"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:258
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:259
 msgid "作者 ID"
 msgstr ""
 
@@ -3159,8 +3169,8 @@ msgstr ""
 msgid "关于该用户"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:192
-#: client/editor/src/inspector/query/QueryPanel.tsx:425
+#: client/editor/src/inspector/query/QueryPanel.tsx:238
+#: client/editor/src/inspector/query/QueryPanel.tsx:541
 msgid "关键字"
 msgstr ""
 
@@ -3493,9 +3503,11 @@ msgstr ""
 msgid "分类和标签不同，它可以有层级关系。您可以有一个名为「音乐」的分类，在该分类下可以有名为「流行」和「古典」的子分类（完全可选）。"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:229
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:217
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:227
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:241
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:258
 msgid "分类法"
 msgstr ""
 
@@ -3508,6 +3520,7 @@ msgstr ""
 msgid "分类法 {0} 没有注册"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:487
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:71
 msgid "分类目录"
 msgstr ""
@@ -3901,7 +3914,7 @@ msgid "前往回收站"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:208
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:323
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:324
 msgid "前缀"
 msgstr ""
 
@@ -3966,11 +3979,11 @@ msgstr ""
 msgid "包同步"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:274
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:275
 msgid "包含用于呈现文章的区块元素，如标题、日期、特色图片、内容或摘要等。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:183
+#: client/editor/src/inspector/query/QueryPanel.tsx:217
 msgid "包括"
 msgstr ""
 
@@ -3979,8 +3992,8 @@ msgstr ""
 msgid "包没有装上。"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:198
-#: client/editor/src/inspector/BlockPanel.tsx:204
+#: client/editor/src/inspector/BlockPanel.tsx:207
+#: client/editor/src/inspector/BlockPanel.tsx:213
 #: client/editor/src/toolbar/BlockToolbar.tsx:351
 #: client/editor/src/toolbar/BlockTools.tsx:465
 #: client/editor/src/toolbar/typeMenu.ts:51
@@ -4281,8 +4294,8 @@ msgstr ""
 msgid "受信"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:198
-#: client/editor/src/inspector/BlockPanel.tsx:204
+#: client/editor/src/inspector/BlockPanel.tsx:207
+#: client/editor/src/inspector/BlockPanel.tsx:213
 msgid "变换"
 msgstr ""
 
@@ -4846,7 +4859,7 @@ msgid "图片链接"
 msgstr ""
 
 #: client/editor/src/inserter/InserterLibrary.tsx:269
-#: client/editor/src/inspector/BlockPanel.tsx:90
+#: client/editor/src/inspector/BlockPanel.tsx:91
 #, csharp-format
 msgid "在{0}里"
 msgstr ""
@@ -5208,7 +5221,7 @@ msgstr ""
 msgid "多个按钮"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:476
+#: client/editor/src/inspector/query/QueryPanel.tsx:578
 #: client/editor/src/inspector/supports.tsx:221
 msgid "多个类请用空格分开"
 msgstr ""
@@ -5936,7 +5949,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:356
 #: client/npui/src/behaviors/media-picker.ts:531
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:120
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:314
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:315
 msgid "尺寸"
 msgstr ""
 
@@ -6133,12 +6146,12 @@ msgstr ""
 msgid "已保存「{0}」的能力。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:189
+#: client/editor/src/inspector/query/QueryPanel.tsx:223
 #, csharp-format
 msgid "已保存的值（{0}）"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:180
+#: client/editor/src/inspector/query/QueryPanel.tsx:214
 #, csharp-format
 msgid "已保存的排序（{0} / {1}）"
 msgstr ""
@@ -6950,7 +6963,7 @@ msgid "已还原到主题文件。"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:158
-#: client/editor/src/inspector/BlockPanel.tsx:102
+#: client/editor/src/inspector/BlockPanel.tsx:103
 #: client/editor/src/toolbar/BlockToolbar.tsx:167
 #: client/editor/src/toolbar/BlockTools.tsx:327
 #, csharp-format
@@ -7287,7 +7300,7 @@ msgstr ""
 msgid "当前修订版本由 {0} 作出"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:411
+#: client/editor/src/inspector/query/QueryPanel.tsx:480
 msgid "当前全部选项已隐藏"
 msgstr ""
 
@@ -7370,7 +7383,7 @@ msgid "循环"
 msgstr ""
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:84
-#: client/editor/src/inspector/query/QueryPanel.tsx:253
+#: client/editor/src/inspector/query/QueryPanel.tsx:322
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:250
 msgid "循环查询"
 msgstr ""
@@ -7423,7 +7436,7 @@ msgstr ""
 msgid "快速草稿"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:184
+#: client/editor/src/inspector/query/QueryPanel.tsx:218
 msgid "忽略"
 msgstr ""
 
@@ -7793,7 +7806,7 @@ msgstr ""
 msgid "或将文章分配给已有用户："
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:305
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:306
 msgid "截取字数"
 msgstr ""
 
@@ -8103,7 +8116,6 @@ msgstr ""
 msgid "按作者筛选"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:441
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:256
 msgid "按分类法筛"
 msgstr ""
@@ -8206,27 +8218,32 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:472
 #: client/editor/src/app/sidebar/post/rows.tsx:475
-#: client/editor/src/inspector/query/QueryPanel.tsx:350
+#: client/editor/src/inspector/query/QueryPanel.tsx:419
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:559
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:648
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:448
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:408
 #: src/NetPress.Admin/Services/AuditListService.cs:367
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:260
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:261
 msgid "排序"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:222
+#: client/editor/src/inspector/BlockPanel.tsx:231
 msgid "排版"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:185
-#: client/editor/src/inspector/query/QueryPanel.tsx:195
+#: client/editor/src/inspector/query/QueryPanel.tsx:219
+#: client/editor/src/inspector/query/QueryPanel.tsx:241
 msgid "排除"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:432
+#: client/editor/src/inspector/query/QueryPanel.tsx:548
 msgid "排除当前"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:506
+#, csharp-format
+msgid "排除：{0}"
 msgstr ""
 
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:236
@@ -8638,7 +8655,7 @@ msgstr ""
 msgid "搜索评论"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:259
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:260
 msgid "搜索词"
 msgstr ""
 
@@ -8666,7 +8683,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:747
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:84
 #: src/NetPress.Admin/Services/AuditListService.cs:359
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:303
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:304
 msgid "摘要"
 msgstr ""
 
@@ -8933,7 +8950,7 @@ msgstr ""
 msgid "文档概览"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:157
+#: client/editor/src/inspector/query/QueryPanel.tsx:191
 #: client/editor/src/toolbar/WpLinkPopover.tsx:19
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:54
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:33
@@ -8966,11 +8983,11 @@ msgstr ""
 msgid "文章已还原到在 {date} 的版本。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:273
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:274
 msgid "文章模板"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:312
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:313
 msgid "文章特色图片"
 msgstr ""
 
@@ -8982,7 +8999,7 @@ msgstr ""
 msgid "文章的年份，四位数字，形如 2004。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:331
+#: client/editor/src/inspector/query/QueryPanel.tsx:400
 msgid "文章类型"
 msgstr ""
 
@@ -9081,7 +9098,7 @@ msgstr ""
 msgid "新角色的能力与「{0}」相同。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:261
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:262
 msgid "方向"
 msgstr ""
 
@@ -9167,8 +9184,12 @@ msgstr ""
 msgid "无法删除主题 {0}"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:344
+#: client/editor/src/inspector/query/QueryPanel.tsx:413
 msgid "无法加载文章类型。"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:296
+msgid "无法加载项目。"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:368
@@ -9208,7 +9229,7 @@ msgstr ""
 msgid "无法提交此表单，请刷新并重试。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:453
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:495
 msgid "无法提供摘要。这是一篇受保护的文章。"
 msgstr ""
 
@@ -9257,7 +9278,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:684
 #: src/NetPress.Admin/Services/ContentListService.cs:672
 #: src/NetPress.Admin/Services/MediaListService.cs:300
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:293
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:294
 msgid "日期"
 msgstr ""
 
@@ -9280,7 +9301,7 @@ msgstr ""
 msgid "日期格式不对。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:295
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:296
 msgid "日期格式（空为站点设置）"
 msgstr ""
 
@@ -9375,16 +9396,16 @@ msgstr ""
 msgid "是：{0}{1}：{2}"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:374
+#: client/editor/src/inspector/query/QueryPanel.tsx:443
 #: client/npui/src/behaviors/password-field.ts:245
 #: client/npui/src/behaviors/password.ts:233
 #: client/npui/src/behaviors/reveal.ts:29
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:158
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:296
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:297
 msgid "显示"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:216
+#: client/editor/src/inspector/query/QueryPanel.tsx:275
 #, csharp-format
 msgid "显示 {0}"
 msgstr ""
@@ -9462,15 +9483,15 @@ msgstr ""
 msgid "显示控件"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:284
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:285
 msgid "显示文章、页面或任何其他内容类型的标题。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:304
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:305
 msgid "显示文章的摘要。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:313
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:314
 msgid "显示文章的特色图片。"
 msgstr ""
 
@@ -9485,7 +9506,7 @@ msgstr ""
 msgid "显示符合间距和制表符的代码片段。"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:294
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:295
 msgid "显示自定义日期。"
 msgstr ""
 
@@ -9954,13 +9975,17 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:182
 #: client/editor/src/canvas/views/QueryStarter.tsx:182
-#: client/editor/src/canvas/views/query.ts:119
+#: client/editor/src/canvas/views/query.ts:121
 #: client/editor/src/inserter/InserterLibrary.tsx:349
 #: client/npui/src/behaviors/menus.ts:833
 #: client/npui/src/behaviors/tag-suggest.ts:171
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:205
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:244
 msgid "未找到结果。"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:297
+msgid "未找到项目"
 msgstr ""
 
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:315
@@ -9976,8 +10001,8 @@ msgstr ""
 msgid "未满足"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:120
-#: client/editor/src/inspector/BlockPanel.tsx:137
+#: client/editor/src/inspector/BlockPanel.tsx:121
+#: client/editor/src/inspector/BlockPanel.tsx:138
 #: client/editor/src/list-view/labels.ts:104
 msgid "未知区块"
 msgstr ""
@@ -10006,7 +10031,6 @@ msgstr ""
 msgid "术语 {0} 不存在"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:446
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:257
 msgid "术语（slug，逗号分隔）"
 msgstr ""
@@ -10041,7 +10065,7 @@ msgstr ""
 msgid "来源："
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:87
+#: client/editor/src/inspector/BlockPanel.tsx:88
 #, csharp-format
 msgid "来自插件 {0}"
 msgstr ""
@@ -10199,14 +10223,15 @@ msgstr ""
 msgid "查询循环"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:311
+#: client/editor/src/inspector/query/QueryPanel.tsx:380
 msgid "查询类型"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:489
 #: client/editor/src/schema/definitions.ts:653
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:77
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:199
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:265
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:266
 msgid "标签"
 msgstr ""
 
@@ -10250,7 +10275,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:357
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:180
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:65
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:283
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:284
 msgid "标题"
 msgstr ""
 
@@ -10286,7 +10311,7 @@ msgstr ""
 msgid "标题不能为空。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:174
+#: client/editor/src/inspector/query/QueryPanel.tsx:208
 msgid "标题升序排列"
 msgstr ""
 
@@ -10298,7 +10323,7 @@ msgstr ""
 msgid "标题和日期"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:175
+#: client/editor/src/inspector/query/QueryPanel.tsx:209
 msgid "标题降序排列"
 msgstr ""
 
@@ -10319,7 +10344,7 @@ msgid "校验结果"
 msgstr ""
 
 #: client/editor/src/inspector/announce.ts:17
-#: client/editor/src/inspector/query/QueryPanel.tsx:242
+#: client/editor/src/inspector/query/QueryPanel.tsx:311
 #: client/editor/src/inspector/supports.tsx:81
 #: client/editor/src/inspector/supports.tsx:124
 #: client/editor/src/revisions/diff.ts:104
@@ -10371,11 +10396,11 @@ msgstr ""
 msgid "核心角色 {0} 不能删除"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:323
+#: client/editor/src/inspector/query/QueryPanel.tsx:392
 msgid "根据当前模板显示文章或自定义文章类型的列表。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:324
+#: client/editor/src/inspector/query/QueryPanel.tsx:393
 msgid "根据特定标准显示文章或自定义文章类型的列表。"
 msgstr ""
 
@@ -10519,11 +10544,12 @@ msgstr ""
 msgid "正在保存…"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:294
 #: src/NetPress.UI/NpText.cs:16
 msgid "正在加载…"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:345
+#: client/editor/src/inspector/query/QueryPanel.tsx:414
 msgid "正在加载文章类型…"
 msgstr ""
 
@@ -10838,7 +10864,7 @@ msgstr ""
 msgid "每页篇数要在 1 到 200 之间。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:389
+#: client/editor/src/inspector/query/QueryPanel.tsx:458
 msgid "每页项目"
 msgstr ""
 
@@ -11318,8 +11344,8 @@ msgstr ""
 msgid "没有选中任何项。"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:111
-#: client/editor/src/inspector/BlockPanel.tsx:146
+#: client/editor/src/inspector/BlockPanel.tsx:112
+#: client/editor/src/inspector/BlockPanel.tsx:147
 msgid "没有选中的区块"
 msgstr ""
 
@@ -11363,7 +11389,7 @@ msgstr ""
 msgid "没能脱离同步：{0}"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:263
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:264
 msgid "沿用页面的主查询"
 msgstr ""
 
@@ -11633,7 +11659,7 @@ msgstr ""
 msgid "点击图片来修改或更新"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:112
+#: client/editor/src/inspector/BlockPanel.tsx:113
 msgid "点画布里的区块，这里显示它的设置。"
 msgstr ""
 
@@ -12248,6 +12274,10 @@ msgstr ""
 msgid "移除链接。"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:231
+msgid "移除项目"
+msgstr ""
+
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:168
 msgid "程序集"
 msgstr ""
@@ -12444,7 +12474,7 @@ msgstr ""
 msgid "第 2 页起的列表页不收录"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:88
+#: client/editor/src/inspector/BlockPanel.tsx:89
 #, csharp-format
 msgid "第 {0} 个区块"
 msgstr ""
@@ -12500,8 +12530,8 @@ msgstr ""
 msgid "筛选区块样板"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:210
-#: client/editor/src/inspector/query/QueryPanel.tsx:406
+#: client/editor/src/inspector/query/QueryPanel.tsx:269
+#: client/editor/src/inspector/query/QueryPanel.tsx:475
 msgid "筛选条件"
 msgstr ""
 
@@ -12644,7 +12674,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:521
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:497
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:68
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:285
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:286
 msgid "级别"
 msgstr ""
 
@@ -13007,15 +13037,15 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:632
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:635
 #: src/NetPress.Admin/Services/ContentListService.cs:779
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:262
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:263
 msgid "置顶"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:360
+#: client/editor/src/inspector/query/QueryPanel.tsx:429
 msgid "置顶文章"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:364
+#: client/editor/src/inspector/query/QueryPanel.tsx:433
 msgid "置顶文章始终优先显示，无论其发布日期如何。"
 msgstr ""
 
@@ -13099,7 +13129,7 @@ msgstr ""
 msgid "自动更新已禁用"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:317
+#: client/editor/src/inspector/query/QueryPanel.tsx:386
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:108
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:288
 msgid "自定义"
@@ -13720,8 +13750,8 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:75
 #: client/editor/src/app/header/Header.tsx:141
 #: client/editor/src/app/sidebar/Sidebar.tsx:58
-#: client/editor/src/inspector/query/QueryPanel.tsx:241
-#: client/editor/src/inspector/query/QueryPanel.tsx:289
+#: client/editor/src/inspector/query/QueryPanel.tsx:310
+#: client/editor/src/inspector/query/QueryPanel.tsx:358
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:340
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:302
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:179
@@ -13872,8 +13902,8 @@ msgstr ""
 msgid "该主题需要父主题的支持。正在检查是否安装了正确的父主题…"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:126
-#: client/editor/src/inspector/BlockPanel.tsx:141
+#: client/editor/src/inspector/BlockPanel.tsx:127
+#: client/editor/src/inspector/BlockPanel.tsx:142
 msgid "该插件没有启用，这里不能编辑，保存时原样保留。"
 msgstr ""
 
@@ -14214,7 +14244,7 @@ msgstr ""
 msgid "跳过 {0}：{1}自动暂停{2}。"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:398
+#: client/editor/src/inspector/query/QueryPanel.tsx:467
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:255
 msgid "跳过几篇"
 msgstr ""
@@ -14930,7 +14960,7 @@ msgstr ""
 msgid "选择要导出的内容"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:339
+#: client/editor/src/inspector/query/QueryPanel.tsx:408
 msgid "选择要显示的内容类型：文章、页面或自定义文章类型。"
 msgstr ""
 
@@ -15118,9 +15148,9 @@ msgstr ""
 msgid "重置为默认"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:230
-#: client/editor/src/inspector/query/QueryPanel.tsx:295
-#: client/editor/src/inspector/query/QueryPanel.tsx:380
+#: client/editor/src/inspector/query/QueryPanel.tsx:292
+#: client/editor/src/inspector/query/QueryPanel.tsx:364
+#: client/editor/src/inspector/query/QueryPanel.tsx:449
 msgid "重置全部"
 msgstr ""
 
@@ -15142,7 +15172,7 @@ msgid "重要："
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:187
-#: client/editor/src/canvas/views/query.ts:99
+#: client/editor/src/canvas/views/query.ts:101
 #: client/editor/src/inserter/PatternsPanel.tsx:168
 #: client/npui/src/behaviors/media-picker.ts:1017
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:62
@@ -15171,13 +15201,13 @@ msgstr ""
 msgid "钩子目录"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:324
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:325
 msgid "链到作者归档"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:286
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:297
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:315
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:287
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:298
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:316
 msgid "链到这篇"
 msgstr ""
 
@@ -15347,7 +15377,7 @@ msgstr ""
 msgid "隐藏密码"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:215
+#: client/editor/src/inspector/query/QueryPanel.tsx:274
 #, csharp-format
 msgid "隐藏并重置 {0}"
 msgstr ""
@@ -15398,7 +15428,7 @@ msgstr ""
 msgid "页脚"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:158
+#: client/editor/src/inspector/query/QueryPanel.tsx:192
 #: client/editor/src/toolbar/WpLinkPopover.tsx:22
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:61
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:53
@@ -15499,7 +15529,7 @@ msgid "预览「{0}」"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:140
-#: client/editor/src/canvas/views/query.ts:98
+#: client/editor/src/canvas/views/query.ts:100
 msgid "预览出错"
 msgstr ""
 
@@ -15536,7 +15566,7 @@ msgstr ""
 msgid "颜色"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:474
+#: client/editor/src/inspector/query/QueryPanel.tsx:576
 #: client/editor/src/inspector/supports.tsx:220
 msgid "额外的 CSS 类"
 msgstr ""
@@ -15587,12 +15617,12 @@ msgstr ""
 msgid "高度"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:455
+#: client/editor/src/inspector/query/QueryPanel.tsx:557
 #: client/editor/src/inspector/supports.tsx:202
 msgid "高级"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:316
+#: client/editor/src/inspector/query/QueryPanel.tsx:385
 msgid "默认"
 msgstr ""
 

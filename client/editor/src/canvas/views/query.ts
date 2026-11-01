@@ -32,6 +32,8 @@ export class PostTemplateView implements NodeView {
     this.dom.dataset.block = "core/post-template";
     this.notice.contentEditable = "false";
     this.notice.hidden = true;
+    // 编辑画布里的非当前文章是选择按钮，列表语义留给前台输出。
+    this.list.setAttribute("role", "presentation");
     this.list.append(this.contentDOM);
     this.dom.append(this.notice, this.list);
     this.refresh();

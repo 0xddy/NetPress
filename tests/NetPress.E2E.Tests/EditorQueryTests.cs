@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -16,14 +17,14 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
           const header = ctx?.csrf?.header ?? meta?.dataset.header ?? 'X-CSRF-Token';
           const token = ctx?.csrf?.token ?? meta?.content ?? '';
           if (!token) throw new Error('缺少 CSRF 令牌');
-          const response = await fetch(apiBase + '/content/post', {
+          const response = await fetch(apiBase + payload.path, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', [header]: token },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(payload.body),
           });
           const text = await response.text();
-          if (!response.ok) throw new Error('POST /content/post ' + response.status + ' ' + text.slice(0, 400));
+          if (!response.ok) throw new Error('POST ' + payload.path + ' ' + response.status + ' ' + text.slice(0, 400));
           return JSON.parse(text);
         }
         """;
@@ -43,7 +44,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         var beta = prefix + " Beta";
         var gamma = prefix + " Gamma";
         var draft = prefix + " Draft";
-        await SeedAsync(page, prefix);
+        var terms = await SeedAsync(page, prefix);
 
         await OpenBlockEditorAsync(page);
         var title = "循环查询验收文章 " + Guid.NewGuid().ToString("N")[..8];
@@ -98,6 +99,27 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await ExpectResultsAsync(page, beta);
         await sticky.SelectOptionAsync("");
         await ExpectResultsAsync(page, beta, gamma, alpha);
+        await panel.GetByRole(AriaRole.Button, new() { Name = "筛选条件 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 分类法", Exact = true }).ClickAsync();
+        await SelectTermAsync(panel, "分类目录", terms.CategoryName);
+        await ExpectResultsAsync(page, beta, gamma, alpha);
+        await SelectTermAsync(panel, "排除：分类目录", terms.ChildName);
+        await ExpectResultsAsync(page, beta, gamma);
+        await SelectTermAsync(panel, "标签", terms.TagName);
+        await ExpectResultsAsync(page, beta, gamma);
+        var excludedTags = panel.GetByRole(AriaRole.Combobox, new() { Name = "排除：标签", Exact = true });
+        await excludedTags.FillAsync(terms.TagName);
+        await ExpectVisibleAsync(panel.GetByRole(AriaRole.Option, new() { Name = terms.ExcludedTagName, Exact = true }));
+        await Assertions.Expect(panel.GetByRole(AriaRole.Option, new() { Name = terms.TagName, Exact = true })).ToHaveCountAsync(0);
+        await SelectTermAsync(panel, "排除：标签", terms.ExcludedTagName);
+        await Assertions.Expect(page.Locator(".npe-query-template__notice"))
+            .ToHaveTextAsync("未找到结果。", new() { Timeout = Timeout });
+        await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+        await ExpectResultsAsync(page, beta, gamma);
+        await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "移除项目", Exact = true })).ToHaveCountAsync(3);
+        await ScreenshotAsync(page, "editor-query-taxonomies.png");
+        var accessibility = await page.RunAxe();
+        Assert.DoesNotContain(accessibility.Violations, static violation => violation.Impact is "critical" or "serious");
         await panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true }).FillAsync("2");
         await ExpectResultsAsync(page, beta, gamma);
 
@@ -113,7 +135,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
             .ToHaveCountAsync(2);
         await SaveDraftAsync(page);
         var id = ContentIdOf(page.Url);
-        AssertQueryBody(await FetchBodyAsync(page, id), prefix);
+        AssertQueryBody(await FetchBodyAsync(page, id), prefix, terms);
 
         panel = await SelectQueryAsync(page);
         // 受控输入只填一次，顶栏的一次撤销必须恢复整条搜索条件。
@@ -136,7 +158,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("published", published.RootElement.GetProperty("status").GetString());
         Assert.Equal(title, published.RootElement.GetProperty("title").GetString());
         var savedBody = published.RootElement.GetProperty("body").GetRawText();
-        AssertQueryBody(savedBody, prefix);
+        AssertQueryBody(savedBody, prefix, terms);
 
         await using var guest = await VisitAsync();
         await guest.Page.GotoAsync(await PermalinkAsync(page, id));
@@ -158,12 +180,27 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "排序", Exact = true })).ToHaveValueAsync("title/desc");
         await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "置顶文章", Exact = true })).ToHaveValueAsync("");
         await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true })).ToHaveValueAsync("2");
+        await ExpectVisibleAsync(panel.GetByText(terms.CategoryName, new() { Exact = true }));
+        await ExpectVisibleAsync(panel.GetByText(terms.ChildName, new() { Exact = true }));
+        await ExpectVisibleAsync(panel.GetByText(terms.TagName, new() { Exact = true }));
         Assert.Equal(savedBody, await FetchBodyAsync(page, id));
     }
 
     /// <summary>以固定发布日期建三篇公开文章与一篇置顶草稿，并核验 REST 写入结果。</summary>
-    private static async Task SeedAsync(IPage page, string prefix)
+    private static async Task<QueryTerms> SeedAsync(IPage page, string prefix)
     {
+        var categoryName = "分类" + prefix[^8..];
+        var childName = "子分类" + prefix[^8..];
+        var tagName = "标签" + prefix[^8..];
+        var excludedTagName = "排除标签" + prefix[^8..];
+        var category = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/category", body = new { name = categoryName } });
+        var categoryId = category.GetProperty("id").GetInt64();
+        var child = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/category", body = new { name = childName, parentId = categoryId } });
+        var childId = child.GetProperty("id").GetInt64();
+        var tag = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/tag", body = new { name = tagName } });
+        var tagId = tag.GetProperty("id").GetInt64();
+        var excludedTag = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/tag", body = new { name = excludedTagName } });
+        var excludedTagId = excludedTag.GetProperty("id").GetInt64();
         var posts = new[]
         {
             (Suffix: "Alpha", Date: "2025-02-01T00:00:00Z", Sticky: false, Status: "published"),
@@ -175,11 +212,20 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         {
             var created = await page.EvaluateAsync<JsonElement>(CreateScript, new
             {
-                title = prefix + " " + post.Suffix,
-                status = post.Status,
-                publishedAt = post.Date,
-                sticky = post.Sticky,
-                text = "查询场景的种子正文。",
+                path = "/content/post",
+                body = new
+                {
+                    title = prefix + " " + post.Suffix,
+                    status = post.Status,
+                    publishedAt = post.Date,
+                    sticky = post.Sticky,
+                    text = "查询场景的种子正文。",
+                    terms = new Dictionary<string, long[]>
+                    {
+                        ["category"] = [post.Suffix == "Alpha" ? childId : categoryId],
+                        ["tag"] = post.Suffix == "Alpha" ? [] : [tagId, excludedTagId],
+                    },
+                },
             });
             using var content = JsonDocument.Parse(await FetchContentAsync(page, created.GetProperty("id").GetInt64()));
             var stored = content.RootElement;
@@ -187,6 +233,23 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
             Assert.Equal(post.Status, stored.GetProperty("status").GetString());
             Assert.Equal(post.Sticky, stored.GetProperty("sticky").GetBoolean());
         }
+
+        return new QueryTerms(categoryId, childId, tagId, categoryName, childName, tagName, excludedTagName);
+    }
+
+    /// <summary>当前站点场景的分类与标签。</summary>
+    private sealed record QueryTerms(long Category, long Child, long Tag, string CategoryName, string ChildName, string TagName, string ExcludedTagName);
+
+    /// <summary>通过真实候选列表选中既有术语。</summary>
+    private static async Task SelectTermAsync(ILocator panel, string label, string name)
+    {
+        var input = panel.GetByRole(AriaRole.Combobox, new() { Name = label, Exact = true });
+        await input.FillAsync(name);
+        var option = panel.GetByRole(AriaRole.Option, new() { Name = name, Exact = true });
+        await ExpectVisibleAsync(option);
+        await option.ClickAsync();
+        await Assertions.Expect(input).ToHaveValueAsync("");
+        await input.PressAsync("Escape");
     }
 
     /// <summary>通过真实插入器搜索并插入循环查询。</summary>
@@ -241,7 +304,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
     }
 
     /// <summary>默认属性按序列化契约省略，非默认查询条件与唯一模板必须完整持久化。</summary>
-    private static void AssertQueryBody(string body, string prefix)
+    private static void AssertQueryBody(string body, string prefix, QueryTerms terms)
     {
         using var document = JsonDocument.Parse(body);
         var blocks = document.RootElement.GetProperty("blocks").EnumerateArray().SelectMany(Descendants).ToArray();
@@ -254,6 +317,14 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("", attrs.TryGetProperty("sticky", out var sticky) ? sticky.GetString() : "");
         Assert.Equal("post", attrs.TryGetProperty("postType", out var postType) ? postType.GetString() : "post");
         Assert.False(attrs.TryGetProperty("inherit", out var inherit) && inherit.GetBoolean());
+        var filters = attrs.GetProperty("termFilters").EnumerateArray().ToArray();
+        Assert.Equal(3, filters.Length);
+        foreach (var expected in new[] { (Taxonomy: "category", Id: terms.Category, Exclude: false), (Taxonomy: "category", Id: terms.Child, Exclude: true), (Taxonomy: "tag", Id: terms.Tag, Exclude: false) })
+        {
+            var filter = Assert.Single(filters, item => item.GetProperty("taxonomy").GetString() == expected.Taxonomy
+                && (item.TryGetProperty("exclude", out var exclude) && exclude.GetBoolean()) == expected.Exclude);
+            Assert.Equal([expected.Id], filter.GetProperty("ids").EnumerateArray().Select(static item => item.GetInt64()));
+        }
 
         var template = Assert.Single(query.GetProperty("children").EnumerateArray());
         Assert.Equal("core/post-template", template.GetProperty("type").GetString());

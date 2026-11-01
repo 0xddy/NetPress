@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
+import { redo, undo } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
 import { setTranslations } from "@netpress/editor-sdk";
 import { setBlockAttrs } from "../../canvas/blocks";
@@ -29,6 +30,7 @@ const query: BlockDefinition = {
     excludeCurrent: { type: "boolean", default: false },
     taxonomy: { type: "string" },
     terms: { type: "string" },
+    termFilters: { type: "array", items: "object", default: [] },
     tagName: { type: "enum", values: ["div", "section", "main", "aside"], default: "div" },
   },
   content: { kind: "blocks" },
@@ -93,16 +95,29 @@ function edit(element: HTMLInputElement | HTMLSelectElement, value: string) {
 }
 
 it("一个站点的循环查询从默认切换自定义，编辑与重置扁平属性并保留旧值入口", async () => {
-  const fetcher = vi.fn(async () => ({
+  const fetcher = vi.fn(async (input: string | Request) => ({
     ok: true,
-    json: async () => ({
-      types: [
-        { name: "post", label: "文章", isPublic: true, taxonomies: [] },
-        { name: "page", label: "页面", isPublic: true, taxonomies: [] },
-        { name: "book", label: "图书", isPublic: true, taxonomies: [{ name: "genre" }] },
-        { name: "private", label: "内部资料", isPublic: false, taxonomies: [] },
-      ],
-    }),
+    json: async () =>
+      String(input).includes("/terms/")
+        ? {
+            items: [
+              { id: 21, name: "小说", slug: "fiction", parentId: null },
+              { id: 22, name: "诗歌", slug: "poetry", parentId: null },
+            ],
+          }
+        : {
+            types: [
+              { name: "post", label: "文章", isPublic: true, taxonomies: [] },
+              { name: "page", label: "页面", isPublic: true, taxonomies: [] },
+              {
+                name: "book",
+                label: "图书",
+                isPublic: true,
+                taxonomies: [{ name: "genre", label: "体裁" }],
+              },
+              { name: "private", label: "内部资料", isPublic: false, taxonomies: [] },
+            ],
+          },
   }));
   vi.stubGlobal("fetch", fetcher);
   const host = document.createElement("div");
@@ -224,12 +239,51 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   expect(attrs().author).toBeNull();
   expect(ui.querySelector("#npe-query-author")).not.toBeNull();
   expect(byLabel<HTMLSelectElement>(ui, "排序").value).toBe("modified/desc");
-  expect(byLabel<HTMLInputElement>(ui, "按分类法筛").value).toBe("genre");
-  edit(byLabel<HTMLInputElement>(ui, "术语（slug，逗号分隔）"), "poetry");
+  await vi.waitFor(() => expect(ui.textContent).toContain("小说"));
+  expect(attrs()).toMatchObject({ taxonomy: "genre", terms: "fiction", termFilters: [] });
+  click(byLabel(ui, "移除项目"));
+  expect(attrs()).toMatchObject({ taxonomy: "", terms: "", termFilters: [] });
+  const genre = byLabel<HTMLInputElement>(ui, "体裁");
+  act(() => genre.focus());
+  edit(genre, "诗歌");
+  await vi.waitFor(() => expect(ui.querySelector('[role="option"]')).not.toBeNull());
+  const poetry = [...ui.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (option) => option.textContent === "诗歌",
+  )!;
+  click(poetry);
+  expect(attrs().termFilters).toEqual([
+    { taxonomy: "genre", ids: [22], slugs: [], exclude: false },
+  ]);
+  act(() => {
+    undo(editor.view.state, editor.view.dispatch);
+  });
+  expect(attrs()).toMatchObject({ taxonomy: "", terms: "", termFilters: [], search: "保留排序" });
+  act(() => {
+    redo(editor.view.state, editor.view.dispatch);
+  });
+  click(button(ui, "页面"));
+  expect(ui.querySelector('[aria-label="体裁"]')).toBeNull();
+  expect(ui.textContent).not.toContain("排除：体裁");
+  expect(attrs().termFilters).toEqual([
+    { taxonomy: "genre", ids: [22], slugs: [], exclude: false },
+  ]);
+  click(button(ui, "图书"));
+  expect(byLabel<HTMLInputElement>(ui, "体裁")).toBeTruthy();
+  const excludedGenre = byLabel<HTMLInputElement>(ui, "排除：体裁");
+  act(() => excludedGenre.focus());
+  edit(excludedGenre, "诗歌");
+  await vi.waitFor(() => expect(ui.querySelector('[role="option"]')).not.toBeNull());
+  expect(
+    [...ui.querySelectorAll('[role="option"]')].map((option) => option.textContent),
+  ).not.toContain("诗歌");
+  act(() => {
+    excludedGenre.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
   edit(byLabel<HTMLInputElement>(ui, "跳过几篇"), "5");
   expect(attrs()).toMatchObject({
-    taxonomy: "genre",
-    terms: "poetry",
+    taxonomy: "",
+    terms: "",
+    termFilters: [{ taxonomy: "genre", ids: [22], slugs: [], exclude: false }],
     offset: 5,
     orderBy: "modified",
   });
@@ -240,6 +294,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
     excludeCurrent: false,
     taxonomy: "",
     terms: "",
+    termFilters: [],
     offset: 5,
     orderBy: "modified",
     order: "desc",

@@ -18,6 +18,7 @@ namespace NetPress.Contents.Tests;
 /// 受密码保护的不给摘要、特色图、作者）；分类模板「沿用主查询」；活动正文里的段落绑到「地点」字段，改字段前台跟着变（纯文本会编码），
 /// 标题绑到内容本身、段落绑到站点名，没登记的数据源与没有的字段保留原值；插件登记的数据源也能用；REST 存取区块树时绑定原样往返。
 /// 同站点的独立文章验证日期与标题双向排序、四种置顶语义、分页排除当前文章、草稿过滤与 REST 标题倒序。
+/// 同一批文章验证多分类法包含排除、ID 与 slug 并集、后代开关、默认 JSON 字段与旧条件叠加的真实渲染。
 /// </summary>
 public sealed class QueryLoopBindingTests
 {
@@ -86,16 +87,24 @@ public sealed class QueryLoopBindingTests
         const string beta = querySearch + " Beta";
         const string gamma = querySearch + " Gamma";
         var queryPostIds = new Dictionary<string, long>(StringComparer.Ordinal);
+        Term queryRoot;
+        Term queryChild;
+        Term queryTag;
         await using (var scope = site.CreateScope())
         {
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            foreach (var post in new (string Title, string Slug, int Day, string Status, bool Sticky)[]
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            queryRoot = (await terms.SaveAsync(new TermDraft("category") { Name = "循环分类", Slug = "loop-root" }, Ct)).Term!;
+            queryChild = (await terms.SaveAsync(new TermDraft("category") { Name = "循环子分类", Slug = "loop-child", ParentId = queryRoot.Id }, Ct)).Term!;
+            var other = (await terms.SaveAsync(new TermDraft("category") { Name = "循环其他分类", Slug = "loop-other" }, Ct)).Term!;
+            queryTag = (await terms.SaveAsync(new TermDraft("tag") { Name = "循环标签", Slug = "loop-tag" }, Ct)).Term!;
+            foreach (var post in new (string Title, string Slug, int Day, string Status, bool Sticky, long Category, long[] Tags)[]
             {
-                (alpha, "loop-sort-alpha", 3, ContentStatus.Published, false),
-                (beta, "loop-sort-beta", 1, ContentStatus.Published, true),
-                (gamma, "loop-sort-gamma", 2, ContentStatus.Published, false),
-                (querySearch + " Draft", "loop-sort-draft", 4, ContentStatus.Draft, false),
-                (querySearch + " StickyDraft", "loop-sort-sticky-draft", 5, ContentStatus.Draft, true),
+                (alpha, "loop-sort-alpha", 3, ContentStatus.Published, false, queryRoot.Id, []),
+                (beta, "loop-sort-beta", 1, ContentStatus.Published, true, queryChild.Id, [queryTag.Id]),
+                (gamma, "loop-sort-gamma", 2, ContentStatus.Published, false, other.Id, [queryTag.Id]),
+                (querySearch + " Draft", "loop-sort-draft", 4, ContentStatus.Draft, false, queryChild.Id, [queryTag.Id]),
+                (querySearch + " StickyDraft", "loop-sort-sticky-draft", 5, ContentStatus.Draft, true, queryChild.Id, [queryTag.Id]),
             })
             {
                 var result = await contents.SaveAsync(new ContentDraft("post")
@@ -106,10 +115,18 @@ public sealed class QueryLoopBindingTests
                     PublishedAt = new DateTimeOffset(2025, 9, post.Day, 2, 0, 0, TimeSpan.Zero),
                     Sticky = post.Sticky,
                     AuthorId = authorId,
+                    Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [post.Category], ["tag"] = post.Tags },
                 }, Ct);
                 Assert.False(result.Vetoed, string.Join("；", result.Messages));
                 queryPostIds.Add(post.Title, result.Content!.Id);
             }
+
+            var queryPage = await contents.SaveAsync(new ContentDraft("page")
+            {
+                Title = querySearch + " Page",
+                Status = ContentStatus.Published,
+            }, Ct);
+            Assert.False(queryPage.Vetoed, string.Join("；", queryPage.Messages));
         }
 
         // 按完整标题序列断言；普通与置顶草稿均匹配搜索词，管理员预览也只能列已发布的文章。
@@ -159,6 +176,74 @@ public sealed class QueryLoopBindingTests
         var titleDescending = await ApiClient.GetAsync(site, "/api/v1/content/post?search=" + querySearch + "&order=title_desc", users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, titleDescending.StatusCode);
         Assert.Equal([gamma, beta, alpha], ApiClient.Json(titleDescending).GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("title").GetString()));
+
+        // REST 输入直接省略可选 JSON 字段，验证属性反序列化保留 exclude=false、includeChildren=true。
+        foreach (var selection in new (object[] Filters, string[] Expected)[]
+        {
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id } }], [alpha, beta]),
+            ([new { taxonomy = "category", slugs = new[] { queryRoot.Slug } }], [alpha, beta]),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id }, includeChildren = false }], [alpha]),
+            ([new { taxonomy = "category", slugs = new[] { queryRoot.Slug }, includeChildren = false }], [alpha]),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id }, exclude = true }], [gamma]),
+            ([new { taxonomy = "category", slugs = new[] { queryRoot.Slug }, exclude = true, includeChildren = false }], [beta, gamma]),
+            ([new { taxonomy = "category", ids = new[] { queryChild.Id }, slugs = new[] { "loop-other" } }], [beta, gamma]),
+            ([new { taxonomy = "category", ids = new[] { queryChild.Id }, slugs = new[] { "loop-other" }, exclude = true }], [alpha]),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id, queryChild.Id }, includeChildren = false }], [alpha, beta]),
+            ([new { taxonomy = "category", slugs = new[] { "loop-child", "loop-other" } }], [beta, gamma]),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id } }, new { taxonomy = "tag", slugs = new[] { queryTag.Slug } }], [beta]),
+            ([new { taxonomy = "category", slugs = new[] { queryRoot.Slug } }, new { taxonomy = "tag", ids = new[] { queryTag.Id }, exclude = true }], [alpha]),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id }, exclude = true }, new { taxonomy = "tag", slugs = new[] { queryTag.Slug } }], [gamma]),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id } }, new { taxonomy = "category", ids = new[] { queryRoot.Id }, exclude = true }], []),
+            ([new { taxonomy = "tag", slugs = new[] { "missing" }, exclude = true }], [alpha, beta, gamma]),
+            ([new { taxonomy = "tag", ids = new[] { long.MaxValue }, exclude = true }], [alpha, beta, gamma]),
+            ([new { taxonomy = "tag", slugs = new[] { "missing" } }], []),
+            ([], [alpha, beta, gamma]),
+            ([new { }, new { taxonomy = "category" }, new { taxonomy = "tag", ids = Array.Empty<long>(), slugs = Array.Empty<string>(), exclude = true }], [alpha, beta, gamma]),
+            ([new { taxonomy = "category" }, new { taxonomy = "tag", ids = new[] { queryTag.Id } }], [beta, gamma]),
+        })
+        {
+            Assert.Equal(selection.Expected, await RenderQueryTitlesAsync(new
+            {
+                search = querySearch,
+                orderBy = "title",
+                order = "asc",
+                sticky = "ignore",
+                termFilters = selection.Filters,
+            }));
+        }
+
+        // 切换到未挂接分类法的类型时忽略这些条件，正文仍可保留它们以便切回。
+        Assert.Equal([querySearch + " Page"], await RenderQueryTitlesAsync(new
+        {
+            postType = "page",
+            search = querySearch,
+            taxonomy = "category",
+            terms = queryRoot.Slug,
+            termFilters = new object[] { new { taxonomy = "tag", ids = new[] { queryTag.Id } } },
+        }));
+
+        // 旧 taxonomy/terms 与新列表继续取交集，空项也保留旧条件的作用。
+        foreach (var selection in new (object[] Filters, string[] Expected)[]
+        {
+            ([new { taxonomy = "tag", ids = new[] { queryTag.Id } }], [beta]),
+            ([new { taxonomy = "tag", slugs = new[] { queryTag.Slug }, exclude = true }], [alpha]),
+            ([new { taxonomy = "category", slugs = new[] { "loop-other" } }], []),
+            ([new { taxonomy = "category", ids = new[] { queryRoot.Id }, exclude = true, includeChildren = false }], [beta]),
+            ([], [alpha, beta]),
+            ([new { taxonomy = "tag" }], [alpha, beta]),
+        })
+        {
+            Assert.Equal(selection.Expected, await RenderQueryTitlesAsync(new
+            {
+                search = querySearch,
+                orderBy = "title",
+                order = "asc",
+                sticky = "ignore",
+                taxonomy = "category",
+                terms = queryRoot.Slug,
+                termFilters = selection.Filters,
+            }));
+        }
 
         // 分类模板沿用主查询：四篇新闻都在，别的分类不在
         var category = (await site.SendAsync("/category/news", Ct)).Body;

@@ -255,6 +255,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.WholeNumber("offset", I18n.Mark("跳过几篇"), 0, 0, 100))
             .Attribute(BlockAttributeDefinition.Text("taxonomy", I18n.Mark("按分类法筛")))
             .Attribute(BlockAttributeDefinition.Text("terms", I18n.Mark("术语（slug，逗号分隔）")))
+            .Attribute(BlockAttributeDefinition.List("termFilters", BlockAttributeType.Record, I18n.Mark("分类法")))
             .Attribute(BlockAttributeDefinition.WholeNumber("author", I18n.Mark("作者 ID"), min: 1))
             .Attribute(BlockAttributeDefinition.Text("search", I18n.Mark("搜索词")))
             .Attribute(BlockAttributeDefinition.Enum("orderBy", QueryOrderBy, I18n.Mark("排序"), "date"))

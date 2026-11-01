@@ -64,12 +64,16 @@ public sealed record FieldFilter(string Field, FieldOp Op, string Value)
 /// <param name="Descending">是否倒序。</param>
 public sealed record FieldOrder(string Field, bool Descending);
 
-/// <summary>一条术语过滤：挂着某分类法下这些术语（slug 或 ID，任一命中）之一的内容；分层分类法默认连后代术语一起算。多条过滤之间是「都满足」。</summary>
+/// <summary>一条术语过滤：按分类法下的术语（slug 或 ID，任一命中）包含或排除内容；分层分类法默认连后代术语一起算。多条过滤之间是「都满足」。</summary>
 /// <param name="Taxonomy">分类法。</param>
 /// <param name="Slugs">术语 slug。</param>
 /// <param name="Ids">术语 ID。</param>
 /// <param name="IncludeChildren">分层分类法是否包含后代术语。</param>
-public sealed record TermFilter(string Taxonomy, IReadOnlyList<string> Slugs, IReadOnlyList<long> Ids, bool IncludeChildren = true);
+public sealed record TermFilter(string Taxonomy, IReadOnlyList<string> Slugs, IReadOnlyList<long> Ids, bool IncludeChildren = true)
+{
+    /// <summary>排除命中任一术语的内容；未解析到术语时不排除任何内容。缺省为只保留命中的内容。</summary>
+    public bool Exclude { get; init; }
+}
 
 /// <summary>排序。</summary>
 public enum ContentOrder

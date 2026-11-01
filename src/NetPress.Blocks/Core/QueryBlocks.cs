@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Routing;
@@ -26,7 +27,30 @@ namespace NetPress.Blocks;
 /// <param name="Inherit">沿用当前页面的主查询（归档、搜索模板里用）。</param>
 /// <param name="ExcludeCurrent">不列当前内容。</param>
 /// <param name="TagName">外层标签：<c>div</c>、<c>section</c>、<c>main</c>、<c>aside</c>。</param>
-public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, string? Taxonomy, string? Terms, long? Author, string? Search, string? OrderBy, string? Order, string? Sticky, bool? Inherit, bool? ExcludeCurrent, string? TagName);
+public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, string? Taxonomy, string? Terms, long? Author, string? Search, string? OrderBy, string? Order, string? Sticky, bool? Inherit, bool? ExcludeCurrent, string? TagName)
+{
+    /// <summary>按分类法包含或排除术语；不同条件之间全部满足，与旧的单分类法条件叠加。</summary>
+    public IReadOnlyList<QueryTermFilter>? TermFilters { get; set; }
+}
+
+/// <summary>循环查询中的一条分类法条件，同一条件内命中任一术语即匹配。</summary>
+public sealed record QueryTermFilter
+{
+    /// <summary>分类法名称。</summary>
+    public string? Taxonomy { get; set; }
+
+    /// <summary>术语 ID。</summary>
+    public IReadOnlyList<long>? Ids { get; set; }
+
+    /// <summary>术语别名；旧查询转为多条件时保留，不依赖异步加载名字。</summary>
+    public IReadOnlyList<string>? Slugs { get; set; }
+
+    /// <summary>排除命中的术语。</summary>
+    public bool Exclude { get; set; }
+
+    /// <summary>分层分类法默认包含后代术语。</summary>
+    public bool IncludeChildren { get; set; } = true;
+}
 
 /// <summary>
 /// 查询循环（<c>core/query</c>）：按属性组好 <see cref="ContentQuery"/>（只取已发布的），作为上下文 <see cref="BlockContextKeys.Query"/> 交给子区块
@@ -52,7 +76,15 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         }
         else
         {
-            extra[BlockContextKeys.Query] = Build(attrs);
+            var query = Build(attrs);
+            if (context.Services.GetService<IContentTypeRegistry>()?.Find(query.Types[0]) is { } contentType
+                && context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
+            {
+                var names = taxonomies.ForContentType(contentType).Select(static taxonomy => taxonomy.Name).ToHashSet(StringComparer.Ordinal);
+                query = query with { TermFilters = [.. query.TermFilters.Where(filter => names.Contains(filter.Taxonomy))] };
+            }
+
+            extra[BlockContextKeys.Query] = query;
             if (attrs.ExcludeCurrent == true && PostData.ContentId(context.Context) is { } current)
             {
                 extra[PostTemplateBlock.ExcludeKey] = current;
@@ -84,6 +116,16 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             {
                 query = query.InTerms(taxonomy.Trim(), slugs);
             }
+        }
+
+        if (attrs.TermFilters is { Count: > 0 } filters)
+        {
+            query = query with
+            {
+                TermFilters = [.. query.TermFilters, .. filters
+                    .Where(static filter => !string.IsNullOrWhiteSpace(filter.Taxonomy) && (filter.Ids is { Count: > 0 } || filter.Slugs is { Count: > 0 }))
+                    .Select(static filter => new TermFilter(filter.Taxonomy!.Trim(), filter.Slugs ?? [], filter.Ids ?? [], filter.IncludeChildren) { Exclude = filter.Exclude })],
+            };
         }
 
         if (attrs.Author is { } author && author > 0)
