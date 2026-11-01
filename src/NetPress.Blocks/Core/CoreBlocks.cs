@@ -25,6 +25,21 @@ internal static class CoreBlocks
     /// <summary>文本区块的三档对齐。</summary>
     private static readonly string[] TextAligns = ["left", "center", "right"];
 
+    /// <summary>文本区块共享的排版与颜色能力。</summary>
+    private static readonly BlockSupports Typography = new()
+    {
+        BackgroundColor = true,
+        TextColor = true,
+        FontSize = true,
+        FontFamily = true,
+        FontWeight = true,
+        FontStyle = true,
+        LineHeight = true,
+        LetterSpacing = true,
+        TextDecoration = true,
+        TextTransform = true,
+    };
+
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
     internal static IReadOnlyList<string> Names { get; } =
     [
@@ -60,6 +75,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("对齐"), "left"))
             .Attribute(BlockAttributeDefinition.Boolean("dropCap", I18n.Mark("首字下沉")))
             .Content(BlockContent.Inline("text"))
+            .Supports(Typography)
             .RenderWith<ParagraphBlock>());
 
         registry.Add("core/heading", b => b
@@ -69,7 +85,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("级别"), 2, 1, 6))
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("对齐"), "left"))
             .Content(BlockContent.Inline("text"))
-            .Supports(new BlockSupports { Anchor = true })
+            .Supports(Typography with { Anchor = true })
             .RenderWith<HeadingBlock>());
 
         registry.Add("core/list", b => b
@@ -78,6 +94,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("ordered", I18n.Mark("有序")))
             .Attribute(BlockAttributeDefinition.WholeNumber("start", I18n.Mark("起始"), 1, 0))
             .Content(BlockContent.Blocks("core/list-item"))
+            .Supports(Typography)
             .RenderWith<ListBlock>());
 
         registry.Add("core/list-item", b => b
@@ -86,6 +103,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("文字")))
             .Content(BlockContent.TextBlocks("text", "core/list"))
             .Parent("core/list")
+            .Supports(Typography)
             .RenderWith<ListItemBlock>());
 
         registry.Add("core/quote", b => b

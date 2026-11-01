@@ -34,6 +34,8 @@ export interface AttributeControlsProps {
   readonly onChange: (name: string, value: unknown) => void;
   /** 一次改多个属性（媒体选完填 src / width / height）。 */
   readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
+  /** 已由专用面板呈现的属性。 */
+  readonly exclude?: readonly string[];
 }
 
 /** 在画布里就地编辑、检查器不重复出控件的属性（图集的图在格子里加删，嵌入的来源由地址算出）。 */
@@ -55,9 +57,13 @@ export function isEditableAttribute(definition: BlockDefinition, name: string): 
 export function editableAttributes(
   definition: BlockDefinition,
   node?: Node,
+  exclude: readonly string[] = [],
 ): [string, AttributeSchema][] {
   return Object.entries(definition.attributes).filter(
-    ([name]) => isEditableAttribute(definition, name) && (!node || !bindingsOf(node)[name]),
+    ([name]) =>
+      isEditableAttribute(definition, name) &&
+      !exclude.includes(name) &&
+      (!node || !bindingsOf(node)[name]),
   );
 }
 
@@ -217,7 +223,7 @@ export function AttributeControl(props: {
 
 /** 区块一组里的全部属性控件。 */
 export function AttributeControls(props: AttributeControlsProps) {
-  const entries = editableAttributes(props.definition, props.node);
+  const entries = editableAttributes(props.definition, props.node, props.exclude);
   if (entries.length === 0) return null;
   return (
     <>

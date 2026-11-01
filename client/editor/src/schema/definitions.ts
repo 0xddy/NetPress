@@ -75,6 +75,14 @@ export interface BlockSupportsModel {
   readonly align?: readonly string[];
   readonly backgroundColor?: boolean;
   readonly textColor?: boolean;
+  readonly fontSize?: boolean;
+  readonly fontFamily?: boolean;
+  readonly fontWeight?: boolean;
+  readonly fontStyle?: boolean;
+  readonly lineHeight?: boolean;
+  readonly letterSpacing?: boolean;
+  readonly textDecoration?: boolean;
+  readonly textTransform?: boolean;
   readonly padding?: boolean;
   /** top / bottom。 */
   readonly margin?: readonly string[];
@@ -143,6 +151,19 @@ const richtext = (title: () => string, bindable = false): AttributeSchema => ({
   default: "",
 });
 
+const TYPOGRAPHY: BlockSupportsModel = {
+  backgroundColor: true,
+  textColor: true,
+  fontSize: true,
+  fontFamily: true,
+  fontWeight: true,
+  fontStyle: true,
+  lineHeight: true,
+  letterSpacing: true,
+  textDecoration: true,
+  textTransform: true,
+};
+
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
 export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
@@ -157,6 +178,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "paragraph",
     attributes: {
       text: richtext(() => __("文字"), true),
+      dropCap: {
+        type: "boolean",
+        get title() {
+          return __("首字下沉");
+        },
+        default: false,
+      },
       align: {
         type: "enum",
         get title() {
@@ -167,6 +195,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
+    supports: TYPOGRAPHY,
   },
   {
     name: "core/heading",
@@ -199,7 +228,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
-    supports: { anchor: true },
+    supports: { ...TYPOGRAPHY, anchor: true },
   },
   {
     name: "core/list",
@@ -229,6 +258,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "blocks", allowed: ["core/list-item"] },
+    supports: TYPOGRAPHY,
   },
   {
     name: "core/list-item",
@@ -243,6 +273,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: { text: richtext(() => __("文字")) },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/list"] },
     parent: ["core/list"],
+    supports: TYPOGRAPHY,
   },
   {
     name: "core/quote",

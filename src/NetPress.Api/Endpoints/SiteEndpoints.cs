@@ -420,7 +420,7 @@ public static class SiteEndpoints
     /// 当前主题合并后的颜色、字号、间距预设（要登录）。和 <c>/blocks</c> 一样带内容哈希的强 ETag：
     /// 预设随 Shell（主题、变体、用户覆盖层）固定，重建 Shell 后哈希自然变。
     /// </summary>
-    /// <remarks>主题子系统还没把 <see cref="IThemePalette"/> 注册进来的站点返回三个空数组，而不是 500。</remarks>
+    /// <remarks>主题子系统还没把 <see cref="IThemePalette"/> 注册进来的站点返回空预设数组，而不是 500。</remarks>
     private static IResult Palette(HttpContext http)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
@@ -433,6 +433,7 @@ public static class SiteEndpoints
         {
             Colors = Presets(palette?.Colors),
             FontSizes = Presets(palette?.FontSizes),
+            FontFamilies = Presets(palette?.FontFamilies),
             Spacing = Presets(palette?.Spacing),
         };
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockPaletteResponse);

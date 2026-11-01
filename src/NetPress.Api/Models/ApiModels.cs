@@ -963,6 +963,30 @@ public sealed class BlockSupportsResponse
     /// <summary>文字色。</summary>
     public bool TextColor { get; set; }
 
+    /// <summary>字号预设与自定义字号。</summary>
+    public bool FontSize { get; set; }
+
+    /// <summary>主题字体预设。</summary>
+    public bool FontFamily { get; set; }
+
+    /// <summary>字重。</summary>
+    public bool FontWeight { get; set; }
+
+    /// <summary>正体与斜体。</summary>
+    public bool FontStyle { get; set; }
+
+    /// <summary>行高。</summary>
+    public bool LineHeight { get; set; }
+
+    /// <summary>字间距。</summary>
+    public bool LetterSpacing { get; set; }
+
+    /// <summary>文字装饰。</summary>
+    public bool TextDecoration { get; set; }
+
+    /// <summary>字母大小写。</summary>
+    public bool TextTransform { get; set; }
+
     /// <summary>内边距。</summary>
     public bool Padding { get; set; }
 
@@ -1125,6 +1149,9 @@ public sealed class BlockPaletteResponse
 
     /// <summary>字号。</summary>
     public IReadOnlyList<ThemePresetResponse> FontSizes { get; set; } = [];
+
+    /// <summary>字体。</summary>
+    public IReadOnlyList<ThemePresetResponse> FontFamilies { get; set; } = [];
 
     /// <summary>间距。</summary>
     public IReadOnlyList<ThemePresetResponse> Spacing { get; set; } = [];

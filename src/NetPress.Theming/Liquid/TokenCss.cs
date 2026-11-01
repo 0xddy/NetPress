@@ -33,19 +33,19 @@ public static class TokenCss
         var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
         if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object && color.TryGetProperty("palette", out var palette))
         {
-            AddSlugValues(tokens, "color", palette);
+            AddSlugValues(tokens, "color", palette, "color");
         }
 
         if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
         {
             if (typography.TryGetProperty("fontFamilies", out var families))
             {
-                AddSlugValues(tokens, "font-family", families);
+                AddSlugValues(tokens, "font-family", families, "fontFamily");
             }
 
             if (typography.TryGetProperty("fontSizes", out var sizes))
             {
-                AddSlugValues(tokens, "font-size", sizes);
+                AddSlugValues(tokens, "font-size", sizes, "size");
             }
         }
 
@@ -132,7 +132,7 @@ public static class TokenCss
         return builder.ToString();
     }
 
-    private static void AddSlugValues(Dictionary<string, string> tokens, string prefix, JsonElement array)
+    private static void AddSlugValues(Dictionary<string, string> tokens, string prefix, JsonElement array, string alias)
     {
         if (array.ValueKind != JsonValueKind.Array)
         {
@@ -143,7 +143,8 @@ public static class TokenCss
         {
             if (item.ValueKind == JsonValueKind.Object
                 && item.TryGetProperty("slug", out var slug) && slug.ValueKind == JsonValueKind.String
-                && item.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String
+                && ((item.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String)
+                    || (item.TryGetProperty(alias, out value) && value.ValueKind == JsonValueKind.String))
                 && IsSlug(slug.GetString()!))
             {
                 tokens[prefix + "-" + slug.GetString()] = value.GetString()!;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -67,7 +68,11 @@ public sealed class HeadingBlock : BlockRenderer<HeadingAttrs>
 /// <summary>列表的属性。</summary>
 /// <param name="Ordered">有序。</param>
 /// <param name="Items">旧写法的列表项（字符串数组）；新内容用 <c>core/list-item</c> 子区块，保存时会升级过去。</param>
-public sealed record ListAttrs(bool? Ordered, IReadOnlyList<JsonElement>? Items);
+public sealed record ListAttrs(bool? Ordered, IReadOnlyList<JsonElement>? Items)
+{
+    /// <summary>有序列表的起始编号；未设置时由浏览器从 1 开始。</summary>
+    public int? Start { get; set; }
+}
 
 /// <summary><c>core/list</c> 的渲染器：<c>&lt;ul&gt;</c> / <c>&lt;ol&gt;</c>，先输出旧写法的 <c>items</c>，再接子区块。</summary>
 public sealed class ListBlock : BlockRenderer<ListAttrs>
@@ -78,7 +83,13 @@ public sealed class ListBlock : BlockRenderer<ListAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var tag = context.TypedAttrs?.Ordered == true ? "ol" : "ul";
         var html = new StringBuilder(128);
-        html.Append('<').Append(tag).Append(context.Wrapper()).Append(">\n");
+        html.Append('<').Append(tag).Append(context.Wrapper());
+        if (tag == "ol" && context.TypedAttrs?.Start is >= 0 and not 1)
+        {
+            html.Append(" start=\"").Append(context.TypedAttrs.Start.Value.ToString(CultureInfo.InvariantCulture)).Append('"');
+        }
+
+        html.Append(">\n");
         if (context.TypedAttrs?.Items is { } items)
         {
             foreach (var item in items)

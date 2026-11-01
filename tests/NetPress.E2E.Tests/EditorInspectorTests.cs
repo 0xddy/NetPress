@@ -44,42 +44,44 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("段落");
         await Assertions.Expect(block.Locator(".npe-block-card__where")).ToHaveCountAsync(0);
 
-        // —— 步骤：展开面板的箭头贴右居中，标题与首个控件留白，面板外框保留分隔线 ——
-        var paragraphPanel = block.Locator("details.npe-insp__box").First;
-        var summary = paragraphPanel.Locator("summary");
-        await Assertions.Expect(paragraphPanel).ToHaveAttributeAsync("open", "");
-        await Assertions.Expect(summary).ToHaveTextAsync("排版");
-        await ExpectVisibleAsync(paragraphPanel.Locator(".np-box__body > .np-field").First);
-        await Assertions.Expect(summary).ToHaveCSSAsync("border-bottom-color", "rgba(0, 0, 0, 0)");
-        await Assertions.Expect(summary).ToHaveCSSAsync("padding-bottom", "16px");
+        // —— 步骤：静态排版区的选项按钮贴右居中，标题与首行颜色控件留白，面板外框保留分隔线 ——
+        var paragraphPanel = block.GetByRole(AriaRole.Region, new() { Name = "排版", Exact = true });
+        var header = paragraphPanel.Locator(".npe-typography__heading");
+        await Assertions.Expect(paragraphPanel.Locator("details, summary")).ToHaveCountAsync(0);
+        await Assertions.Expect(header.GetByRole(AriaRole.Heading)).ToHaveTextAsync("排版");
+        await ExpectVisibleAsync(header.GetByRole(AriaRole.Button, new() { Name = "排版 选项", Exact = true }));
+        await ExpectVisibleAsync(paragraphPanel.Locator(".npe-typography__grid > :first-child .npe-typography__color"));
+        await Assertions.Expect(header).ToHaveCSSAsync("border-bottom-width", "0px");
+        await Assertions.Expect(header).ToHaveCSSAsync("margin-bottom", "16px");
+        await Assertions.Expect(paragraphPanel).ToHaveCSSAsync("padding", "16px");
         await Assertions.Expect(paragraphPanel).ToHaveCSSAsync("border-top-width", "1px");
         var layout = await paragraphPanel.EvaluateAsync<JsonElement>("""
             panel => {
-                const summary = panel.querySelector('summary');
-                const summaryRect = summary.getBoundingClientRect();
-                const chevronRect = summary.querySelector('.np-box__chev').getBoundingClientRect();
+                const panelRect = panel.getBoundingClientRect();
+                const header = panel.querySelector('.npe-typography__heading');
+                const headerRect = header.getBoundingClientRect();
+                const optionsRect = header.querySelector('button').getBoundingClientRect();
                 const titleRange = document.createRange();
-                titleRange.selectNodeContents(summary.firstChild);
+                titleRange.selectNodeContents(header.querySelector('h2'));
                 const titleRect = titleRange.getBoundingClientRect();
-                const controlRect = panel.querySelector('.np-box__body > .np-field').getBoundingClientRect();
+                const controlRect = panel.querySelector('.npe-typography__grid > :first-child .npe-typography__color').getBoundingClientRect();
                 return {
-                    chevronRightInset: summaryRect.right - chevronRect.right,
-                    chevronCenterOffset: chevronRect.top + chevronRect.height / 2 - (summaryRect.top + summaryRect.height / 2),
-                    titleLeftInset: titleRect.left - summaryRect.left,
+                    optionsRightInset: panelRect.right - optionsRect.right,
+                    optionsCenterOffset: optionsRect.top + optionsRect.height / 2 - (headerRect.top + headerRect.height / 2),
+                    titleLeftInset: titleRect.left - panelRect.left,
                     titleToControlGap: controlRect.top - titleRect.bottom,
-                    chevronToControlGap: controlRect.top - chevronRect.bottom,
-                    controlLeftInset: controlRect.left - summaryRect.left,
-                    controlRightInset: summaryRect.right - controlRect.right
+                    optionsToControlGap: controlRect.top - optionsRect.bottom,
+                    controlLeftInset: controlRect.left - panelRect.left,
+                    controlRightInset: panelRect.right - controlRect.right
                 };
             }
             """);
-        // WP 标题按钮包含 1px 透明边框，内容在 16px 内边距以内。
-        Assert.InRange(layout.GetProperty("chevronRightInset").GetDouble(), 16.5, 17.5);
-        Assert.InRange(layout.GetProperty("chevronCenterOffset").GetDouble(), -0.5, 0.5);
-        Assert.InRange(layout.GetProperty("titleLeftInset").GetDouble(), 16.5, 17.5);
-        // 文本矩形受字体度量影响，允许行框内的少量差异。
-        Assert.InRange(layout.GetProperty("titleToControlGap").GetDouble(), 15, 24);
-        Assert.InRange(layout.GetProperty("chevronToControlGap").GetDouble(), 15, 24);
+        Assert.InRange(layout.GetProperty("optionsRightInset").GetDouble(), 15.5, 16.5);
+        Assert.InRange(layout.GetProperty("optionsCenterOffset").GetDouble(), -0.5, 0.5);
+        Assert.InRange(layout.GetProperty("titleLeftInset").GetDouble(), 15.5, 16.5);
+        // 标题在 32px 高的选项按钮旁居中，文本矩形另有字体度量差异。
+        Assert.InRange(layout.GetProperty("titleToControlGap").GetDouble(), 20, 32);
+        Assert.InRange(layout.GetProperty("optionsToControlGap").GetDouble(), 15.5, 16.5);
         Assert.InRange(layout.GetProperty("controlLeftInset").GetDouble(), 15.5, 16.5);
         Assert.InRange(layout.GetProperty("controlRightInset").GetDouble(), 15.5, 16.5);
 
@@ -119,13 +121,19 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         block = await OpenBlockTabAsync(page);
         await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("组");
 
-        // —— 步骤：颜色一组：调色板来自主题；点第二个圆点（第一个是「无」） ——
-        var swatches = block.Locator("[aria-label=背景] [role=radio]");
+        // —— 步骤：背景区域打开颜色弹层，调色板来自主题；点第二个圆点（第一个是「无」） ——
+        await block.GetByRole(AriaRole.Region, new() { Name = "背景", Exact = true })
+            .GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true }).ClickAsync();
+        var colorPopup = page.Locator(".npe-typography__color-popover");
+        var swatches = colorPopup.GetByRole(AriaRole.Radio);
         await Assertions.Expect(swatches.First).ToHaveAttributeAsync("aria-label", "无");
         var count = await swatches.CountAsync();
         Assert.True(count > 1, "主题应给出调色板");
         await swatches.Nth(1).ClickAsync();
+        await Assertions.Expect(swatches.Nth(1)).ToHaveAttributeAsync("aria-checked", "true");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveClassAsync(new Regex("has-background has-[a-z0-9-]+-background-color"));
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(colorPopup).ToHaveCountAsync(0);
 
         // —— 步骤：间距：选一个内边距预设 ——
         var padding = block.Locator("select[id$='-padding']");

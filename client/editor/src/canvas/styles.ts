@@ -5,6 +5,7 @@ import { closeHistory } from "prosemirror-history";
 import type { Command, EditorState } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
+import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
 import { blockRange, blockTarget, definitionOf } from "./blocks";
@@ -16,6 +17,7 @@ export interface StyleTarget {
 }
 
 const STYLE_ATTRIBUTES = new Set([
+  ...TYPOGRAPHY_ATTRIBUTES,
   "align",
   "backgroundColor",
   "textColor",

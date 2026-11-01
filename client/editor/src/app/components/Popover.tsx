@@ -148,7 +148,7 @@ export function Popover(props: PopoverProps) {
   useLayoutEffect(() => {
     if (!focusOnMount) return;
     const first = box.current?.querySelector<HTMLElement>(
-      'input:not([type=hidden]), textarea, select, [role="menuitem"], [role="menuitemradio"], [role="option"], button:not(.npe-c-popover__close), [tabindex="0"]',
+      ':is(input:not([type=hidden]), textarea, select, [role="menuitem"], [role="menuitemradio"], [role="option"], button:not(.npe-c-popover__close), [tabindex="0"]):not(:disabled)',
     );
     (first ?? box.current)?.focus();
   }, [focusOnMount]);

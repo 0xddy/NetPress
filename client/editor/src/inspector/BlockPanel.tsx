@@ -197,7 +197,8 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   };
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
-  const attributes = editableAttributes(definition, node);
+  const dedicatedAttributes = sidebar && definition.name === "core/paragraph" ? ["dropCap"] : [];
+  const attributes = editableAttributes(definition, node, dedicatedAttributes);
   const queryPanel = sidebar && definition.name === "core/query";
   const paginationPanel =
     sidebar &&
@@ -258,6 +259,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       )}
       {queryPanel && (
         <QueryPanel
+          announce={announce}
           key={prefix}
           store={store}
           node={node}
@@ -268,6 +270,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       )}
       {paginationPanel && (
         <QueryPaginationPanel
+          announce={announce}
           key={prefix}
           store={store}
           node={node}
@@ -290,6 +293,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
             prefix={prefix}
             onChange={(name, value) => setAttrs({ [name]: value })}
             onChangeMany={setAttrs}
+            exclude={dedicatedAttributes}
           />
         </Box>
       )}
@@ -310,12 +314,14 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       )}
       {!queryPanel && !paginationPanel && (
         <SupportsPanels
+          announce={announce}
           sidebar={sidebar}
           definition={definition}
           node={node}
           palette={store.palette}
           prefix={prefix}
           onChange={(name, value) => setAttrs({ [name]: value })}
+          onChangeMany={setAttrs}
           beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
         />
       )}

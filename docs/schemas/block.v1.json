@@ -56,7 +56,7 @@
     },
     "supports": {
       "$ref": "#/$defs/supports",
-      "description": "通用能力：对齐、颜色、间距、锚点、自定义 class。"
+      "description": "通用能力：对齐、颜色、排版、间距、锚点、自定义 class。"
     },
     "parent": {
       "type": "array",
@@ -222,6 +222,20 @@
           "properties": {
             "background": { "type": "boolean", "description": "背景色（取主题调色板）。" },
             "text": { "type": "boolean", "description": "文字色（取主题调色板）。" }
+          },
+          "additionalProperties": false
+        },
+        "typography": {
+          "type": "object",
+          "properties": {
+            "fontSize": { "type": "boolean", "description": "字号预设与自定义字号。" },
+            "fontFamily": { "type": "boolean", "description": "主题字体预设。" },
+            "fontWeight": { "type": "boolean", "description": "字重。" },
+            "fontStyle": { "type": "boolean", "description": "正体与斜体。" },
+            "lineHeight": { "type": "boolean", "description": "行高。" },
+            "letterSpacing": { "type": "boolean", "description": "字间距。" },
+            "textDecoration": { "type": "boolean", "description": "文字装饰。" },
+            "textTransform": { "type": "boolean", "description": "字母大小写。" }
           },
           "additionalProperties": false
         },

@@ -13,8 +13,11 @@ public sealed record BlockWrapperAttributes(IReadOnlyList<string> Classes, strin
     /// <summary>什么都没有。</summary>
     public static BlockWrapperAttributes None { get; } = new([], null);
 
+    /// <summary>按区块能力校验后的行内样式；没有为空。</summary>
+    public string? Style { get; init; }
+
     /// <summary>是否为空。</summary>
-    public bool IsEmpty => Classes.Count == 0 && Id is null;
+    public bool IsEmpty => Classes.Count == 0 && Id is null && string.IsNullOrEmpty(Style);
 
     /// <summary>
     /// 输出成属性串，放在开标签里（以空格开头，如 <c> class="np-group alignwide" id="x"</c>）；
@@ -34,6 +37,11 @@ public sealed record BlockWrapperAttributes(IReadOnlyList<string> Classes, strin
         if (Id is not null)
         {
             text += " id=\"" + Html.Escape(Id) + "\"";
+        }
+
+        if (!string.IsNullOrEmpty(Style))
+        {
+            text += " style=\"" + Html.Escape(Style) + "\"";
         }
 
         return text;

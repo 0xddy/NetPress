@@ -72,7 +72,10 @@ public static partial class BlockWrapper
         }
 
         var id = supports.Anchor && Text(attrs, "anchor") is { } anchor && Anchor().IsMatch(anchor) ? anchor : null;
-        return classes.Count == 0 && id is null ? BlockWrapperAttributes.None : new BlockWrapperAttributes(classes, id);
+        var typography = BlockTypography.Build(supports, attrs);
+        return classes.Count == 0 && id is null && typography is null
+            ? BlockWrapperAttributes.None
+            : new BlockWrapperAttributes(classes, id) { Style = typography };
     }
 
     private static string? Text(JsonElement attrs, string name) =>

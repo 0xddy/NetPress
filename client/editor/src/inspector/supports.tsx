@@ -10,6 +10,7 @@ import { Icon } from "../ui/icon";
 import { ColorControl, SelectControl, TextControl } from "./controls";
 import type { SelectOption, ThemePalette } from "./controls/types";
 import { enumOptions } from "./labels";
+import { TypographyPanel } from "./typography/TypographyPanel";
 
 export interface SupportsPanelsProps {
   readonly sidebar?: boolean | undefined;
@@ -18,6 +19,8 @@ export interface SupportsPanelsProps {
   readonly palette: ThemePalette;
   readonly prefix: string;
   readonly onChange: (name: string, value: unknown) => void;
+  readonly onChangeMany: (patch: Readonly<Record<string, unknown>>) => void;
+  readonly announce: (text: string) => void;
   readonly beforeAdvanced?: preact.ComponentChildren;
 }
 
@@ -107,6 +110,8 @@ export function SupportsPanels({
   palette,
   prefix,
   onChange,
+  onChangeMany,
+  announce,
   sidebar = false,
   beforeAdvanced,
 }: SupportsPanelsProps) {
@@ -144,7 +149,17 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {hasColor && (
+      {sidebar && (
+        <TypographyPanel
+          announce={announce}
+          definition={definition}
+          node={node}
+          palette={palette}
+          prefix={prefix}
+          onChange={onChangeMany}
+        />
+      )}
+      {hasColor && !sidebar && (
         <Box title={__("颜色")} sidebar={sidebar}>
           {supports?.backgroundColor && (
             <ColorControl

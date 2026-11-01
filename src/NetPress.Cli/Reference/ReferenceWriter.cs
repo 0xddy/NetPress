@@ -342,6 +342,24 @@ internal static partial class ReferenceWriter
             parts.Add("文字色");
         }
 
+        foreach (var (enabled, label) in new[]
+        {
+            (supports.FontSize, "字号"),
+            (supports.FontFamily, "字体"),
+            (supports.FontWeight, "字重"),
+            (supports.FontStyle, "字体样式"),
+            (supports.LineHeight, "行高"),
+            (supports.LetterSpacing, "字间距"),
+            (supports.TextDecoration, "文字装饰"),
+            (supports.TextTransform, "字母大小写"),
+        })
+        {
+            if (enabled)
+            {
+                parts.Add(label);
+            }
+        }
+
         if (supports.Padding)
         {
             parts.Add("内边距");

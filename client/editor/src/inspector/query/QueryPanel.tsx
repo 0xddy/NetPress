@@ -27,6 +27,7 @@ export interface QueryPanelProps {
   readonly definition: BlockDefinition;
   readonly prefix: string;
   readonly onChange: (patch: Readonly<Record<string, unknown>>) => void;
+  readonly announce: (text: string) => void;
 }
 
 interface ContentType {
@@ -143,7 +144,14 @@ function QueryNumber(props: {
 }
 
 /** 设置与样式分别呈现，高级属性只在设置页出现一次。 */
-export function QueryPanel({ store, node, definition, prefix, onChange }: QueryPanelProps) {
+export function QueryPanel({
+  store,
+  node,
+  definition,
+  prefix,
+  onChange,
+  announce,
+}: QueryPanelProps) {
   const [tab, setTab] = useState("settings");
   const [types, setTypes] = useState<readonly ContentType[]>([]);
   const [typeState, setTypeState] = useState<"loading" | "ready" | "failed">("loading");
@@ -658,6 +666,7 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
           </>
         ) : (
           <SupportsPanels
+            announce={announce}
             sidebar
             definition={{
               ...definition,
@@ -667,6 +676,7 @@ export function QueryPanel({ store, node, definition, prefix, onChange }: QueryP
             palette={store.palette}
             prefix={prefix}
             onChange={(name, value) => onChange({ [name]: value })}
+            onChangeMany={onChange}
           />
         )}
       </TabPanel>

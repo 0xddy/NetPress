@@ -199,6 +199,8 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Control+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 标题。");
         Attrs(expected, 4)["className"] = "source-group";
+        Attrs(expected, 4)["backgroundColor"] = "surface";
+        Attrs(expected, 4)["textColor"] = "primary";
         await SaveAndAssertAsync(page, id, expected);
 
         // 新页面没有来源状态，仍能读取原生剪贴板粘贴样式。
@@ -215,6 +217,8 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         var crossPageBody = JsonNode.Parse(await FetchBodyAsync(other, otherId))!;
         Assert.Equal("跨页目标正文。", Attrs(crossPageBody, 0)["text"]!.GetValue<string>());
         Assert.Equal("source-group", Attrs(crossPageBody, 0)["className"]!.GetValue<string>());
+        Assert.Equal("surface", Attrs(crossPageBody, 0)["backgroundColor"]!.GetValue<string>());
+        Assert.Equal("primary", Attrs(crossPageBody, 0)["textColor"]!.GetValue<string>());
 
         // 普通完整复制与原生 CtrlC 都输出同一 v1 树，CtrlV 保留已知及未知子树数据并重发所有 ID。
         await page.BringToFrontAsync();
@@ -460,7 +464,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
             await element.WaitForElementStateAsync(ElementState.Stable);
         }
 
-        var directory = Path.Combine(RepoPaths.Root, "artifacts", "block-styles");
+        var directory = Path.Combine(RepoPaths.Artifacts, "block-styles");
         Directory.CreateDirectory(directory);
         await page.ScreenshotAsync(new() { Path = Path.Combine(directory, name + ".png"), Animations = ScreenshotAnimations.Disabled });
     }
@@ -476,7 +480,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
                 + string.Join(Environment.NewLine, violation.Nodes.Select(static node => node.Html))));
         Console.WriteLine(report);
         _accessibilityFailures.AddRange(severe.Select(violation => $"{stage} {violation.Id}"));
-        var directory = Path.Combine(RepoPaths.Root, "artifacts", "block-styles");
+        var directory = Path.Combine(RepoPaths.Artifacts, "block-styles");
         Directory.CreateDirectory(directory);
         await File.WriteAllTextAsync(Path.Combine(directory, stage + "-axe.txt"), report, TestContext.Current.CancellationToken);
     }

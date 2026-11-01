@@ -16,11 +16,17 @@ export interface ThemePreset {
 export interface ThemePalette {
   readonly colors: readonly ThemePreset[];
   readonly fontSizes: readonly ThemePreset[];
+  readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing: readonly ThemePreset[];
 }
 
 /** 空调色板（没有宿主、取不到时）。 */
-export const EMPTY_PALETTE: ThemePalette = { colors: [], fontSizes: [], spacing: [] };
+export const EMPTY_PALETTE: ThemePalette = {
+  colors: [],
+  fontSizes: [],
+  fontFamilies: [],
+  spacing: [],
+};
 
 /** 所有控件共有的 props。 */
 export interface ControlProps<T> {

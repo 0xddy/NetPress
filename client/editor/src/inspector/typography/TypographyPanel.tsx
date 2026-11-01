@@ -1,0 +1,809 @@
+/** WordPress 静态排版面板；每次属性操作只发出一个补丁。 */
+import type { ComponentChildren } from "preact";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { Node } from "prosemirror-model";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
+import { Button } from "../../app/components/Button";
+import { DropdownMenu, type MenuEntry } from "../../app/components/DropdownMenu";
+import { Popover } from "../../app/components/Popover";
+import { ToggleControl } from "../../app/sidebar/controls/controls";
+import { bindingsOf } from "../../bindings/service";
+import type { BlockDefinition } from "../../schema/definitions";
+import { typographyAttributes } from "../../schema/typography";
+import { ColorControl } from "../controls";
+import type { ThemePalette, ThemePreset } from "../controls/types";
+import "../../tokens/wp-typography.css";
+import "./typography.css";
+
+interface TypographyPanelProps {
+  readonly definition: BlockDefinition;
+  readonly node: Node;
+  readonly palette: ThemePalette;
+  readonly prefix: string;
+  readonly onChange: (patch: Readonly<Record<string, unknown>>) => void;
+  readonly announce: (text: string) => void;
+}
+
+interface Choice {
+  readonly value: string;
+  readonly label: string;
+  readonly content?: ComponentChildren;
+}
+
+interface ChoiceProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly Choice[];
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+}
+
+/** 字体、外观和长预设列表共用按钮式选择器，弹层内按方向键移动焦点。 */
+function TypographySelect({ id, label, value, options, disabled, onChange }: ChoiceProps) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const selected = options.find((option) => option.value === value);
+  useLayoutEffect(() => {
+    if (open) {
+      const current = list.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      const first = list.current?.querySelector<HTMLElement>('[role="option"]');
+      (current ?? first)?.focus();
+    }
+  }, [open]);
+  return (
+    <>
+      <button
+        ref={anchor}
+        id={id}
+        type="button"
+        class="npe-typography__select"
+        role="combobox"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-list` : undefined}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <span>{selected?.label ?? (value || __("默认"))}</span>
+        <WpIcon name="chevron-down" size={18} />
+      </button>
+      {open && !disabled && (
+        <Popover
+          anchor={anchor.current}
+          placement="bottom-start"
+          onClose={() => setOpen(false)}
+          focusOnMount={false}
+          class="npe-typography__popover"
+          width={anchor.current?.offsetWidth}
+        >
+          <div
+            ref={list}
+            id={`${id}-list`}
+            class="npe-typography__list"
+            role="listbox"
+            aria-label={label}
+            onKeyDown={(event) => {
+              const buttons = [
+                ...event.currentTarget.querySelectorAll<HTMLButtonElement>("button"),
+              ];
+              const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              let next = -1;
+              if (event.key === "ArrowDown") next = (index + 1) % buttons.length;
+              else if (event.key === "ArrowUp")
+                next = (index - 1 + buttons.length) % buttons.length;
+              else if (event.key === "Home") next = 0;
+              else if (event.key === "End") next = buttons.length - 1;
+              else if (event.key === "Tab") setOpen(false);
+              if (next >= 0) {
+                event.preventDefault();
+                buttons[next]?.focus();
+              }
+            }}
+          >
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                class="npe-typography__option"
+                role="option"
+                aria-selected={value === option.value}
+                tabIndex={-1}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                  anchor.current?.focus();
+                }}
+              >
+                <span>{option.label}</span>
+                {value === option.value && <WpIcon name="check" size={18} />}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+/** 分段按钮保留主题名称作为读屏标签，字号复点不取消。 */
+function TypographyChoices({
+  id,
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+  icons = false,
+}: ChoiceProps & { readonly icons?: boolean }) {
+  const selected = options.findIndex((option) => option.value === value);
+  return (
+    <div
+      id={id}
+      class={`npe-typography__choices${icons ? " is-icons" : ""}`}
+      role={icons ? "group" : "radiogroup"}
+      aria-label={label}
+      aria-disabled={disabled}
+      onKeyDown={(event) => {
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        let next = -1;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown")
+          next = (index + 1) % options.length;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+          next = (index - 1 + options.length) % options.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = options.length - 1;
+        if (disabled || next < 0) return;
+        event.preventDefault();
+        onChange(options[next]!.value);
+        buttons[next]?.focus();
+      }}
+    >
+      {options.map((option, index) => (
+        <button
+          key={option.value}
+          type="button"
+          role={icons ? undefined : "radio"}
+          aria-label={option.label}
+          aria-checked={icons ? undefined : option.value === value}
+          aria-pressed={icons ? option.value === value : undefined}
+          title={option.label}
+          disabled={disabled}
+          tabIndex={icons || index === Math.max(0, selected) ? 0 : -1}
+          onClick={() => onChange(icons && option.value === value ? "" : option.value)}
+        >
+          {option.content ?? option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const SIZE_UNITS = ["px", "em", "rem", "vw", "vh"];
+const SPACING_UNITS = ["px", "%", "em", "rem", "vw", "vh"];
+const QUANTITY = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+/** 单位切换保留数值；空值只记录单位，不生成 CSS 属性。 */
+function LengthControl({
+  id,
+  label,
+  value,
+  disabled,
+  spacing = false,
+  onChange,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly disabled: boolean;
+  readonly spacing?: boolean;
+  readonly onChange: (value: string | null) => void;
+}) {
+  const [emptyUnit, setEmptyUnit] = useState("px");
+  const parsed = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|%|em|rem|vw|vh)?$/.exec(value);
+  const quantity = parsed?.[1] ?? "";
+  const unit = parsed?.[2] ?? emptyUnit;
+  const units = spacing ? SPACING_UNITS : SIZE_UNITS;
+  const step = unit === "px" ? 1 : ["em", "rem"].includes(unit) ? 0.01 : 0.1;
+  const maximum = unit === "px" ? 100 : 10;
+  return (
+    <div class={`npe-typography__length ${spacing ? "" : "has-slider"}`}>
+      <div class="npe-typography__unit-input">
+        <input
+          id={id}
+          type="number"
+          aria-label={label}
+          value={quantity}
+          min={spacing ? undefined : 0}
+          step={step}
+          disabled={disabled}
+          onInput={(event) => {
+            const input = event.currentTarget;
+            if (input.validity.badInput) return;
+            if (input.value === "") onChange(null);
+            else if (QUANTITY.test(input.value) && (spacing || !input.value.startsWith("-")))
+              onChange(`${input.value}${unit}`);
+          }}
+        />
+        <select
+          aria-label={__("选择单位")}
+          value={unit}
+          disabled={disabled}
+          onChange={(event) => {
+            const nextUnit = event.currentTarget.value;
+            setEmptyUnit(nextUnit);
+            if (quantity !== "") onChange(`${quantity}${nextUnit}`);
+          }}
+        >
+          {units.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!spacing && (
+        <input
+          class="npe-typography__range"
+          type="range"
+          aria-label={label}
+          min={0}
+          max={maximum}
+          step={unit === "px" ? 1 : 0.1}
+          value={quantity === "" ? maximum / 2 : Number(quantity)}
+          disabled={disabled}
+          onInput={(event) => onChange(`${event.currentTarget.value}${unit}`)}
+        />
+      )}
+    </div>
+  );
+}
+
+function FontSizeControl({
+  node,
+  palette,
+  prefix,
+  disabled,
+  onChange,
+}: {
+  readonly node: Node;
+  readonly palette: ThemePalette;
+  readonly prefix: string;
+  readonly disabled: boolean;
+  readonly onChange: TypographyPanelProps["onChange"];
+}) {
+  const [custom, setCustom] = useState(!!node.attrs.customFontSize);
+  const preset = palette.fontSizes.find((item) => item.slug === node.attrs.fontSize);
+  const labels = ["S", "M", "L", "XL", "XXL"];
+  const options = palette.fontSizes.map((item, index) => ({
+    value: item.slug,
+    label: item.name || item.slug,
+    content: labels[index],
+  }));
+  const choose = (value: string) => onChange({ fontSize: value || null, customFontSize: null });
+  return (
+    <div class="npe-typography__full">
+      <div class="npe-typography__size-heading">
+        <label class="npe-typography__label" for={`${prefix}-fontSize`}>
+          {__("字号")}
+        </label>
+        <Button
+          icon="settings"
+          size="small"
+          label={custom ? __("使用预设尺寸") : __("设置自定义尺寸")}
+          pressed={custom}
+          onClick={() => setCustom(!custom)}
+        />
+      </div>
+      {custom ? (
+        <LengthControl
+          id={`${prefix}-fontSize`}
+          label={__("字号")}
+          value={node.attrs.customFontSize ?? preset?.value ?? ""}
+          disabled={disabled}
+          onChange={(value) => onChange({ customFontSize: value, fontSize: null })}
+        />
+      ) : palette.fontSizes.length > 5 ? (
+        <TypographySelect
+          id={`${prefix}-fontSize`}
+          label={__("字号")}
+          value={node.attrs.fontSize ?? ""}
+          options={[{ value: "", label: __("默认") }, ...options]}
+          disabled={disabled}
+          onChange={choose}
+        />
+      ) : (
+        <TypographyChoices
+          id={`${prefix}-fontSize`}
+          label={__("字号")}
+          value={node.attrs.customFontSize ? "" : (node.attrs.fontSize ?? "")}
+          options={options}
+          disabled={disabled}
+          onChange={choose}
+        />
+      )}
+    </div>
+  );
+}
+
+function ColorRow({
+  id,
+  value,
+  palette,
+  disabled,
+  onChange,
+}: {
+  readonly id: string;
+  readonly value: string | null;
+  readonly palette: readonly ThemePreset[];
+  readonly disabled: boolean;
+  readonly onChange: (value: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const preset = palette.find((item) => item.slug === value);
+  return (
+    <div class="npe-typography__full">
+      <button
+        ref={anchor}
+        type="button"
+        class="npe-typography__color"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+      >
+        <span
+          class={`npe-typography__swatch ${preset ? "" : "is-empty"}`}
+          style={preset ? { background: preset.value } : undefined}
+          aria-hidden="true"
+        />
+        <span>{__("颜色")}</span>
+      </button>
+      {open && !disabled && (
+        <Popover
+          anchor={anchor.current}
+          placement="left-start"
+          title={__("颜色")}
+          class="npe-typography__color-popover"
+          width={248}
+          onClose={() => setOpen(false)}
+        >
+          <ColorControl
+            id={id}
+            label={__("颜色")}
+            value={value}
+            palette={palette}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+function LineHeightControl({
+  id,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly id: string;
+  readonly value: string;
+  readonly disabled: boolean;
+  readonly onChange: (value: string | null) => void;
+}) {
+  const step = (direction: number) =>
+    onChange(
+      String(Math.max(0, Math.round((Number(value || 1.5) + direction * 0.01) * 100) / 100)),
+    );
+  return (
+    <div class="npe-typography__number">
+      <input
+        id={id}
+        type="number"
+        min={0}
+        step={0.01}
+        placeholder="1.5"
+        value={value}
+        disabled={disabled}
+        onInput={(event) => {
+          const input = event.currentTarget;
+          if (input.validity.badInput) return;
+          if (input.value === "") onChange(null);
+          else if (QUANTITY.test(input.value) && !input.value.startsWith("-"))
+            onChange(input.value);
+        }}
+      />
+      <span class="npe-typography__steppers">
+        <button type="button" aria-label={__("递增")} disabled={disabled} onClick={() => step(1)}>
+          <WpIcon name="plus" />
+        </button>
+        <button type="button" aria-label={__("递减")} disabled={disabled} onClick={() => step(-1)}>
+          <WpIcon name="reset" />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** SDK 图标表尚无这三个图标，路径取自参考站的 WordPress 图标源码。 */
+const CASE_PATHS = {
+  uppercase:
+    "M6.1 6.8L2.1 18h1.6l1.1-3h4.3l1.1 3h1.6l-4-11.2H6.1zm-.8 6.8L7 8.9l1.7 4.7H5.3zm15.1-.7c-.4-.5-.9-.8-1.6-1 .4-.2.7-.5.8-.9.2-.4.3-.9.3-1.4 0-.9-.3-1.6-.8-2-.6-.5-1.3-.7-2.4-.7h-3.5V18h4.2c1.1 0 2-.3 2.6-.8.6-.6 1-1.4 1-2.4-.1-.8-.3-1.4-.6-1.9zm-5.7-4.7h1.8c.6 0 1.1.1 1.4.4.3.2.5.7.5 1.3 0 .6-.2 1.1-.5 1.3-.3.2-.8.4-1.4.4h-1.8V8.2zm4 8c-.4.3-.9.5-1.5.5h-2.6v-3.8h2.6c1.4 0 2 .6 2 1.9.1.6-.1 1-.5 1.4z",
+  lowercase:
+    "M11 16.8c-.1-.1-.2-.3-.3-.5v-2.6c0-.9-.1-1.7-.3-2.2-.2-.5-.5-.9-.9-1.2-.4-.2-.9-.3-1.6-.3-.5 0-1 .1-1.5.2s-.9.3-1.2.6l.2 1.2c.4-.3.7-.4 1.1-.5.3-.1.7-.2 1-.2.6 0 1 .1 1.3.4.3.2.4.7.4 1.4-1.2 0-2.3.2-3.3.7s-1.4 1.1-1.4 2.1c0 .7.2 1.2.7 1.6.4.4 1 .6 1.8.6.9 0 1.7-.4 2.4-1.2.1.3.2.5.4.7.1.2.3.3.6.4.3.1.6.1 1.1.1h.1l.2-1.2h-.1c-.4.1-.6 0-.7-.1zM9.2 16c-.2.3-.5.6-.9.8-.3.1-.7.2-1.1.2-.4 0-.7-.1-.9-.3-.2-.2-.3-.5-.3-.9 0-.6.2-1 .7-1.3.5-.3 1.3-.4 2.5-.5v2zm10.6-3.9c-.3-.6-.7-1.1-1.2-1.5-.6-.4-1.2-.6-1.9-.6-.5 0-.9.1-1.4.3-.4.2-.8.5-1.1.8V6h-1.4v12h1.3l.2-1c.2.4.6.6 1 .8.4.2.9.3 1.4.3.7 0 1.2-.2 1.8-.5.5-.4 1-.9 1.3-1.5.3-.6.5-1.3.5-2.1-.1-.6-.2-1.3-.5-1.9zm-1.7 4c-.4.5-.9.8-1.6.8s-1.2-.2-1.7-.7c-.4-.5-.7-1.2-.7-2.1 0-.9.2-1.6.7-2.1.4-.5 1-.7 1.7-.7s1.2.3 1.6.8c.4.5.6 1.2.6 2s-.2 1.4-.6 2z",
+  capitalize:
+    "M7.1 6.8L3.1 18h1.6l1.1-3h4.3l1.1 3h1.6l-4-11.2H7.1zm-.8 6.8L8 8.9l1.7 4.7H6.3zm14.5-1.5c-.3-.6-.7-1.1-1.2-1.5-.6-.4-1.2-.6-1.9-.6-.5 0-.9.1-1.4.3-.4.2-.8.5-1.1.8V6h-1.4v12h1.3l.2-1c.2.4.6.6 1 .8.4.2.9.3 1.4.3.7 0 1.2-.2 1.8-.5.5-.4 1-.9 1.3-1.5.3-.6.5-1.3.5-2.1-.1-.6-.2-1.3-.5-1.9zm-1.7 4c-.4.5-.9.8-1.6.8s-1.2-.2-1.7-.7c-.4-.5-.7-1.2-.7-2.1 0-.9.2-1.6.7-2.1.4-.5 1-.7 1.7-.7s1.2.3 1.6.8c.4.5.6 1.2.6 2 .1.8-.2 1.4-.6 2z",
+};
+
+/** 区块切换后重新登记可选项；属性更新仍沿用本次显隐状态。 */
+export function TypographyPanel(props: TypographyPanelProps) {
+  return (
+    <TypographySession
+      key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}`}
+      {...props}
+    />
+  );
+}
+
+function TypographySession({
+  definition,
+  node,
+  palette,
+  prefix,
+  onChange,
+  announce,
+}: TypographyPanelProps) {
+  const supports = definition.supports;
+  const supported = typographyAttributes(definition);
+  const dropCap =
+    definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
+  const bindings = bindingsOf(node);
+  const text = (name: string): string => node.attrs[name] ?? "";
+  const bound = (names: readonly string[]) => names.some((name) => !!bindings[name]);
+  const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>({});
+
+  const optional = [
+    { id: "fontFamily", label: __("字体"), attrs: ["fontFamily"] },
+    { id: "appearance", label: __("外观"), attrs: ["fontWeight", "fontStyle"] },
+    { id: "lineHeight", label: __("行高"), attrs: ["lineHeight"] },
+    { id: "letterSpacing", label: __("字间距"), attrs: ["letterSpacing"] },
+    { id: "textDecoration", label: __("装饰"), attrs: ["textDecoration"] },
+    { id: "textTransform", label: __("字母实例"), attrs: ["textTransform"] },
+    { id: "dropCap", label: __("首字下沉"), attrs: ["dropCap"] },
+  ]
+    .map((item) => ({
+      ...item,
+      attrs: item.attrs.filter(
+        (name) => supported.includes(name) || (name === "dropCap" && dropCap),
+      ),
+    }))
+    .filter((item) => item.attrs.length > 0);
+  const visible = (item: (typeof optional)[number]) =>
+    visibility[item.id] ??
+    item.attrs.some((name) => (name === "dropCap" ? node.attrs[name] === true : !!text(name)));
+  const reset = (names: readonly string[]) => {
+    const entries = names
+      .filter((name) => !bindings[name])
+      .map((name) => [name, name === "dropCap" ? false : null]);
+    if (entries.length) onChange(Object.fromEntries(entries));
+  };
+  const fixed: MenuEntry[] = [];
+  if (supports?.textColor)
+    fixed.push({ id: "textColor", label: __("颜色"), checked: true, disabled: true });
+  if (supports?.fontSize)
+    fixed.push({ id: "fontSize", label: __("尺寸"), checked: true, disabled: true });
+  const hasTypography = fixed.length > 0 || optional.length > 0;
+  if (!hasTypography && !supports?.backgroundColor) return null;
+
+  // 主题契约没有字体字面集合，按 WP 系统字体分支提供完整外观表。
+  const weights = [
+    __("超细体"),
+    __("特细体"),
+    __("细体"),
+    __("普通"),
+    __("中等"),
+    __("半粗体"),
+    __("粗体"),
+    __("特粗体"),
+    __("超粗体"),
+    __("特粗"),
+  ];
+  const weightOptions = supports?.fontWeight
+    ? weights.map((label, index) => ({ value: String((index + 1) * 100), label }))
+    : [{ value: "", label: "" }];
+  const styleOptions = supports?.fontStyle ? ["normal", "italic"] : [""];
+  const appearanceOptions = [
+    { value: "", label: __("默认") },
+    ...styleOptions.flatMap((style) =>
+      weightOptions.map((weight) => ({
+        value: `${style}/${weight.value}`,
+        label:
+          style === "italic"
+            ? [weight.label, __("斜体")].filter(Boolean).join(" ")
+            : weight.label || __("普通"),
+      })),
+    ),
+  ];
+  const weight = text("fontWeight");
+  const style = text("fontStyle");
+  const appearanceValue =
+    (supports?.fontWeight && weight) || (supports?.fontStyle && style)
+      ? `${supports?.fontStyle ? style || "normal" : ""}/${supports?.fontWeight ? ({ normal: "400", bold: "700" }[weight] ?? weight) || "400" : ""}`
+      : "";
+
+  const field = (item: (typeof optional)[number]) => {
+    const id = `${prefix}-${item.id}`;
+    const disabled = bound(item.attrs);
+    const change = (value: string | null) => onChange({ [item.id]: value });
+    switch (item.id) {
+      case "fontFamily":
+        return (
+          <TypographySelect
+            id={id}
+            label={item.label}
+            value={text("fontFamily")}
+            options={[
+              { value: "", label: __("默认") },
+              ...(palette.fontFamilies ?? []).map((preset) => ({
+                value: preset.slug,
+                label: preset.name || preset.slug,
+              })),
+            ]}
+            disabled={disabled}
+            onChange={(value) => change(value || null)}
+          />
+        );
+      case "appearance":
+        return (
+          <TypographySelect
+            id={id}
+            label={item.label}
+            value={appearanceValue}
+            options={appearanceOptions}
+            disabled={disabled}
+            onChange={(value) => {
+              const [nextStyle, nextWeight] = value.split("/");
+              onChange(
+                Object.fromEntries(
+                  item.attrs.map((name) => [
+                    name,
+                    (name === "fontWeight" ? nextWeight : nextStyle) || null,
+                  ]),
+                ),
+              );
+            }}
+          />
+        );
+      case "lineHeight":
+        return (
+          <LineHeightControl id={id} value={text(item.id)} disabled={disabled} onChange={change} />
+        );
+      case "letterSpacing":
+        return (
+          <LengthControl
+            id={id}
+            label={item.label}
+            value={text(item.id)}
+            disabled={disabled}
+            spacing
+            onChange={change}
+          />
+        );
+      case "textDecoration":
+        return (
+          <TypographyChoices
+            icons
+            id={id}
+            label={item.label}
+            value={text(item.id)}
+            disabled={disabled}
+            onChange={(value) => change(value || null)}
+            options={[
+              { value: "none", label: __("无"), content: <WpIcon name="reset" /> },
+              {
+                value: "underline",
+                label: __("下划线"),
+                content: <WpIcon name="format-underline" />,
+              },
+              {
+                value: "line-through",
+                label: __("删除线"),
+                content: <WpIcon name="format-strikethrough" />,
+              },
+            ]}
+          />
+        );
+      case "textTransform":
+        return (
+          <TypographyChoices
+            icons
+            id={id}
+            label={item.label}
+            value={text(item.id)}
+            disabled={disabled}
+            onChange={(value) => change(value || null)}
+            options={[
+              { value: "none", label: __("无"), content: <WpIcon name="reset" /> },
+              ...(["uppercase", "lowercase", "capitalize"] as const).map((value, index) => ({
+                value,
+                label: [__("大写"), __("小写"), __("首字母大写")][index]!,
+                content: (
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d={CASE_PATHS[value]} />
+                  </svg>
+                ),
+              })),
+            ]}
+          />
+        );
+      case "dropCap":
+        return (
+          <ToggleControl
+            label={item.label}
+            checked={node.attrs.dropCap === true}
+            disabled={disabled}
+            help={node.attrs.dropCap === true ? __("显示大型首字母。") : __("显示一个大的首字母。")}
+            onChange={(value) => onChange({ dropCap: value })}
+          />
+        );
+    }
+  };
+
+  return (
+    <div class="npe-typography-panels">
+      {hasTypography && (
+        <section class="npe-typography" aria-labelledby={`${prefix}-typography-heading`}>
+          <div class="npe-typography__heading">
+            <h2 id={`${prefix}-typography-heading`}>{__("排版")}</h2>
+            <DropdownMenu
+              icon="more-vertical"
+              label={__("排版 选项")}
+              groups={[
+                {
+                  label: __("排版"),
+                  items: [
+                    ...fixed,
+                    ...optional.map((item) => ({
+                      id: item.id,
+                      label: item.label,
+                      ariaLabel: sprintf(
+                        visible(item) ? __("隐藏并重置 {0}") : __("显示 {0}"),
+                        item.label,
+                      ),
+                      checked: visible(item),
+                      closeOnSelect: false,
+                      onSelect: () => {
+                        const show = !visible(item);
+                        setVisibility((current) => ({ ...current, [item.id]: show }));
+                        if (show) announce(sprintf(__("{0} 现已可见"), item.label));
+                        else reset(item.attrs);
+                      },
+                    })),
+                  ],
+                },
+                {
+                  items: [
+                    {
+                      id: "reset",
+                      label: __("重置全部"),
+                      disabled:
+                        !optional.some(visible) &&
+                        ![...supported, ...(supports?.textColor ? ["textColor"] : [])].some(
+                          (name) => !!text(name),
+                        ),
+                      onSelect: () => {
+                        reset([
+                          ...supported,
+                          ...(supports?.textColor ? ["textColor"] : []),
+                          ...(dropCap ? ["dropCap"] : []),
+                        ]);
+                        setVisibility(Object.fromEntries(optional.map((item) => [item.id, false])));
+                      },
+                    },
+                  ],
+                },
+              ]}
+            />
+          </div>
+          <div class="npe-typography__grid">
+            {supports?.textColor && (
+              <ColorRow
+                id={`${prefix}-textColor`}
+                value={node.attrs.textColor ?? null}
+                palette={palette.colors}
+                disabled={bound(["textColor"])}
+                onChange={(value) => onChange({ textColor: value })}
+              />
+            )}
+            {supports?.fontSize && (
+              <FontSizeControl
+                node={node}
+                palette={palette}
+                prefix={prefix}
+                disabled={bound(["fontSize", "customFontSize"])}
+                onChange={onChange}
+              />
+            )}
+            {optional.filter(visible).map((item) => (
+              <div
+                key={item.id}
+                class={
+                  [
+                    "fontFamily",
+                    "appearance",
+                    "textDecoration",
+                    "textTransform",
+                    "dropCap",
+                  ].includes(item.id)
+                    ? "npe-typography__full"
+                    : "npe-typography__field"
+                }
+              >
+                {item.id !== "dropCap" && (
+                  <label class="npe-typography__label" for={`${prefix}-${item.id}`}>
+                    {item.label}
+                  </label>
+                )}
+                {field(item)}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {supports?.backgroundColor && (
+        <section class="npe-typography" aria-labelledby={`${prefix}-background-heading`}>
+          <div class="npe-typography__heading">
+            <h2 id={`${prefix}-background-heading`}>{__("背景")}</h2>
+            <DropdownMenu
+              icon="more-vertical"
+              label={__("背景 选项")}
+              groups={[
+                {
+                  label: __("背景"),
+                  items: [
+                    { id: "backgroundColor", label: __("颜色"), checked: true, disabled: true },
+                  ],
+                },
+                {
+                  items: [
+                    {
+                      id: "reset",
+                      label: __("重置全部"),
+                      disabled: !node.attrs.backgroundColor,
+                      onSelect: () => reset(["backgroundColor"]),
+                    },
+                  ],
+                },
+              ]}
+            />
+          </div>
+          <ColorRow
+            id={`${prefix}-backgroundColor`}
+            value={node.attrs.backgroundColor ?? null}
+            palette={palette.colors}
+            disabled={bound(["backgroundColor"])}
+            onChange={(value) => onChange({ backgroundColor: value })}
+          />
+        </section>
+      )}
+    </div>
+  );
+}

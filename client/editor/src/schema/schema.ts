@@ -54,7 +54,7 @@ export function canvasKind(type: NodeType): "default" | "caption" | "table" {
 function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Node): DOMOutputSpec {
   if (!Array.isArray(spec)) return spec;
   const extra = wrapperAttrs(definition, node.attrs);
-  if (!extra.class && !extra.id) return spec;
+  if (!extra.class && !extra.id && !extra.style) return spec;
   const [tag, second, ...rest] = spec as [string, ...unknown[]];
   const hasAttrs =
     second !== undefined && second !== null && typeof second === "object" && !Array.isArray(second);
@@ -62,6 +62,8 @@ function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Nod
   if (extra.class)
     attrs.class = typeof attrs.class === "string" ? `${attrs.class} ${extra.class}` : extra.class;
   if (extra.id) attrs.id = extra.id;
+  if (extra.style)
+    attrs.style = typeof attrs.style === "string" ? `${attrs.style};${extra.style}` : extra.style;
   const tail = hasAttrs ? rest : second === undefined ? [] : [second, ...rest];
   return [tag, attrs, ...tail] as unknown as DOMOutputSpec;
 }
@@ -83,7 +85,14 @@ function text(value: unknown): string {
 function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   switch (definition.name) {
     case "core/paragraph":
-      return (node) => ["p", { class: "npe-p", "data-align": alignAttr(node.attrs.align) }, 0];
+      return (node) => [
+        "p",
+        {
+          class: node.attrs.dropCap ? "npe-p has-drop-cap" : "npe-p",
+          "data-align": alignAttr(node.attrs.align),
+        },
+        0,
+      ];
     case "core/heading":
       return (node) => [
         `h${clampLevel(node.attrs.level)}`,

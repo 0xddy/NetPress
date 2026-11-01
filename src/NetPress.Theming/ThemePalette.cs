@@ -6,8 +6,8 @@ namespace NetPress.Theming;
 
 /// <summary>
 /// <see cref="IThemePalette"/>：从合并后的 <c>settings</c>（核心默认 → 父 → 子 → 变体 → 用户，与 <see cref="ThemeRuntime.Settings"/> 同一份）
-/// 读出设计预设——<c>color.palette</c>、<c>typography.fontSizes</c>、<c>spacing.spacingSizes</c>。
-/// 槽的值优先读 <c>value</c>（NetPress 的 theme.json 用它），也认 WordPress 风格的 <c>color</c> / <c>size</c>；
+/// 读出设计预设——<c>color.palette</c>、<c>typography.fontSizes</c>、<c>typography.fontFamilies</c>、<c>spacing.spacingSizes</c>。
+/// 槽的值优先读 <c>value</c>（NetPress 的 theme.json 用它），也认 WordPress 风格的 <c>color</c> / <c>size</c> / <c>fontFamily</c>；
 /// <c>name</c> 没写就用 slug。slug 不合法（见 <see cref="TokenCss.IsSlug"/>）的槽跳过：class 名与令牌名都由它拼出来。
 /// </summary>
 public sealed class ThemePalette : IThemePalette
@@ -17,6 +17,9 @@ public sealed class ThemePalette : IThemePalette
 
     /// <summary><c>typography.fontSizes</c> 在 <c>settings</c> 里的路径。</summary>
     public const string FontSizesPath = "typography.fontSizes";
+
+    /// <summary><c>typography.fontFamilies</c> 在 <c>settings</c> 里的路径。</summary>
+    public const string FontFamiliesPath = "typography.fontFamilies";
 
     /// <summary><c>spacing.spacingSizes</c> 在 <c>settings</c> 里的路径。</summary>
     public const string SpacingPath = "spacing.spacingSizes";
@@ -36,6 +39,9 @@ public sealed class ThemePalette : IThemePalette
 
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> FontSizes => Read(_runtime.Settings, FontSizesPath, "size");
+
+    /// <inheritdoc />
+    public IReadOnlyList<ThemePreset> FontFamilies => Read(_runtime.Settings, FontFamiliesPath, "fontFamily");
 
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Spacing => Read(_runtime.Settings, SpacingPath, "size");

@@ -18,6 +18,9 @@ public interface IThemePalette
     /// <summary>字号。</summary>
     IReadOnlyList<ThemePreset> FontSizes { get; }
 
+    /// <summary>字体；未实现此预设的主题服务返回空列表。</summary>
+    IReadOnlyList<ThemePreset> FontFamilies => [];
+
     /// <summary>间距。</summary>
     IReadOnlyList<ThemePreset> Spacing { get; }
 }

@@ -94,18 +94,25 @@
 </div>
 
 <h3>supports</h3>
-<p>声明了的能力，核心自动出检查器控件，并在渲染时算成根元素的 class 与 id（相当于 WordPress 的 <code>get_block_wrapper_attributes</code>）。值都过白名单和正则，任意字符串进不了 HTML。</p>
+<p>声明了的能力，核心自动出检查器控件，并在渲染时算成根元素的 class、id 与 style（相当于 WordPress 的 <code>get_block_wrapper_attributes</code>）。值都过白名单和正则，任意字符串进不了 HTML。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>声明</th><th>编辑器写进 <code>attrs</code> 的隐含属性</th><th>渲染出的 class / id</th></tr>
+  <tr><th>声明</th><th>编辑器写进 <code>attrs</code> 的隐含属性</th><th>渲染出的 class / id / style</th></tr>
   <tr><td><code>Align = ["wide", "full"]</code></td><td><code>align</code></td><td><code>alignwide</code> / <code>alignfull</code>（<code>none</code> 不出 class）</td></tr>
   <tr><td><code>BackgroundColor = true</code></td><td><code>backgroundColor</code></td><td><code>has-background has-{槽名}-background-color</code></td></tr>
   <tr><td><code>TextColor = true</code></td><td><code>textColor</code></td><td><code>has-text-color has-{槽名}-color</code></td></tr>
+  <tr><td><code>FontSize = true</code></td><td><code>fontSize</code> / <code>customFontSize</code></td><td>预设使用 <code>font-size:var(--np-font-size-{槽名})</code>；有效的自定义长度优先</td></tr>
+  <tr><td><code>FontFamily = true</code></td><td><code>fontFamily</code></td><td><code>font-family:var(--np-font-family-{槽名})</code></td></tr>
+  <tr><td><code>FontWeight</code> / <code>FontStyle</code></td><td><code>fontWeight</code> / <code>fontStyle</code></td><td>字重与正体、斜体</td></tr>
+  <tr><td><code>LineHeight</code> / <code>LetterSpacing</code></td><td><code>lineHeight</code> / <code>letterSpacing</code></td><td>无单位行高与带单位字间距</td></tr>
+  <tr><td><code>TextDecoration</code> / <code>TextTransform</code></td><td><code>textDecoration</code> / <code>textTransform</code></td><td>下划线、删除线与字母大小写</td></tr>
   <tr><td><code>Padding = true</code></td><td><code>padding</code></td><td><code>has-padding-{槽名}</code></td></tr>
   <tr><td><code>Margin = ["top", "bottom"]</code></td><td><code>marginTop</code> / <code>marginBottom</code></td><td><code>has-margin-top-{槽名}</code> …</td></tr>
   <tr><td><code>Anchor = true</code></td><td><code>anchor</code></td><td><code>id="…"</code></td></tr>
   <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
   <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
 </table></div>
+
+<p>排版能力缺省关闭；清单使用 <code>supports.typography</code> 对象中的同名驼峰布尔字段，例如 <code>{"fontSize":true,"lineHeight":true}</code>。排版属性均为字符串，清空用 null；编辑器切换字号预设与自定义值时原子清除另一项。字号支持 px、em、rem、vw、vh；字间距另外接受百分比和负值。未知属性仍可原样保存，未声明的排版能力不输出对应 CSS。主题字体列表经 <code>IThemePalette.FontFamilies</code> 与 <code>GET /api/v1/blocks/palette</code> 提供。</p>
 
 <h3>缓存</h3>
 <p><code>Cache(new BlockCache { Vary = […], Tags = […] })</code>，不声明就不缓存。</p>

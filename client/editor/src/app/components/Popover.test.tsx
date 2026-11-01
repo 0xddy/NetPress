@@ -11,16 +11,20 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
   const show = (onClose: () => void) =>
     render(
       <Popover anchor={anchor} onClose={onClose}>
+        <button type="button" role="menuitemcheckbox" disabled>
+          固定选项
+        </button>
         <button type="button">选择</button>
       </Popover>,
       host,
     );
   const escape = () =>
     document
-      .querySelector(".npe-c-popover button")!
+      .querySelector(".npe-c-popover button:not(:disabled)")!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   try {
     show(firstClose);
+    expect(document.activeElement?.textContent).toBe("选择");
     escape();
     expect(firstClose).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(anchor);

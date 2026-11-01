@@ -6,6 +6,7 @@ import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/t
 interface PaletteResponse {
   readonly colors?: readonly ThemePreset[];
   readonly fontSizes?: readonly ThemePreset[];
+  readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing?: readonly ThemePreset[];
 }
 
@@ -30,6 +31,7 @@ export async function loadPalette(
     return {
       colors: presets(body.colors),
       fontSizes: presets(body.fontSizes),
+      fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),
     };
   } catch (error) {

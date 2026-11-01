@@ -188,6 +188,12 @@ public static class StyleCss
         css.Append(".has-text-align-left{text-align:left}\n");
         css.Append(".has-text-align-center{text-align:center}\n");
         css.Append(".has-text-align-right{text-align:right}\n");
+        // 与 WordPress 段落区块一致，前台和画布共享首字下沉规则。
+        css.Append(".has-drop-cap:not(:focus)::first-letter{float:left;font-size:8.4em;line-height:.68;font-weight:100;margin:.05em .1em 0 0;text-transform:uppercase;font-style:normal}\n");
+        css.Append("[dir=rtl] .has-drop-cap:not(:focus)::first-letter{float:initial;margin-left:.1em}\n");
+        css.Append("p.has-drop-cap.has-background{overflow:hidden}\n");
+        css.Append(":where(p.has-background){padding:1.25em 2.375em}\n");
+        css.Append(":where(p.has-text-color) a{color:inherit}\n");
         // 经典编辑器的段落缩进通过类名保存，步长与 WordPress 经典编辑器一致。
         for (var level = 1; level <= 8; level++)
         {

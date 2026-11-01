@@ -15,12 +15,9 @@
 
 /* —— 画布里的区块外框（同 WP：编辑态不画框，只有原子区块选中、容器悬停、多选、高亮才有） —— */
 
-/* 老外壳的「每块一个圆角框」在新外壳里全撤掉 */
+/* 新外壳的区块间距由画布与主题决定；旧外壳装饰仅留在 .npe-editor。 */
 .npe-app .npe-doc > * {
   margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
 }
 
 /* 分隔线本身就是内容边框，不能随选中态外框一起清掉。 */
@@ -32,13 +29,6 @@
 /* 名称已在列表和区块卡里显示，画布去掉旧外壳贴在正文上的小标。 */
 .npe-app .npe-plugin__tag {
   display: none;
-}
-
-.npe-app .npe-doc > *:hover,
-.npe-app .npe-doc > .npe-multi,
-.npe-app .npe-doc .npe-selected {
-  background: none;
-  box-shadow: none;
 }
 
 /* 画布本身不画聚焦环（WP 的正文区也没有；后台的全局 :focus 样式会套上来） */

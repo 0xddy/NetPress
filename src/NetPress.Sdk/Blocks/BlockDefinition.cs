@@ -369,6 +369,30 @@ public sealed record BlockSupports
     /// <summary>文字色（取主题调色板）。</summary>
     public bool TextColor { get; init; }
 
+    /// <summary>字号预设与自定义字号。</summary>
+    public bool FontSize { get; init; }
+
+    /// <summary>主题字体预设。</summary>
+    public bool FontFamily { get; init; }
+
+    /// <summary>字重。</summary>
+    public bool FontWeight { get; init; }
+
+    /// <summary>正体与斜体。</summary>
+    public bool FontStyle { get; init; }
+
+    /// <summary>行高。</summary>
+    public bool LineHeight { get; init; }
+
+    /// <summary>字间距。</summary>
+    public bool LetterSpacing { get; init; }
+
+    /// <summary>文字装饰。</summary>
+    public bool TextDecoration { get; init; }
+
+    /// <summary>字母大小写。</summary>
+    public bool TextTransform { get; init; }
+
     /// <summary>内边距。</summary>
     public bool Padding { get; init; }
 

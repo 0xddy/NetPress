@@ -14,6 +14,7 @@ export function QueryPaginationPanel({
   definition,
   prefix,
   onChange,
+  announce,
 }: QueryPanelProps) {
   const [tab, setTab] = useState("settings");
   const midSize = Number(node.attrs.midSize ?? 2);
@@ -139,6 +140,7 @@ export function QueryPaginationPanel({
               )}
             </QuerySection>
             <SupportsPanels
+              announce={announce}
               sidebar
               definition={{
                 ...definition,
@@ -152,10 +154,12 @@ export function QueryPaginationPanel({
               palette={store.palette}
               prefix={prefix}
               onChange={(name, value) => onChange({ [name]: value })}
+              onChangeMany={onChange}
             />
           </>
         ) : (
           <SupportsPanels
+            announce={announce}
             sidebar
             definition={{
               ...definition,
@@ -165,6 +169,7 @@ export function QueryPaginationPanel({
             palette={store.palette}
             prefix={prefix}
             onChange={(name, value) => onChange({ [name]: value })}
+            onChangeMany={onChange}
           />
         )}
       </TabPanel>

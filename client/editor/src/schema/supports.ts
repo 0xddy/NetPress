@@ -4,6 +4,7 @@
  * 以及画布上节点的 class / id（与 src/NetPress.Blocks/BlockWrapper.cs 的 Build 一致，所见即所得靠它）。
  */
 import type { BlockDefinition } from "./definitions";
+import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const CLASS_TOKEN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
@@ -38,6 +39,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
     names.push("align");
   if (supports?.backgroundColor) names.push("backgroundColor");
   if (supports?.textColor) names.push("textColor");
+  names.push(...typographyAttributes(definition));
   if (supports?.padding) names.push("padding");
   if (supports?.margin?.includes("top")) names.push("marginTop");
   if (supports?.margin?.includes("bottom")) names.push("marginBottom");
@@ -56,7 +58,7 @@ function text(attrs: Readonly<Record<string, unknown>>, name: string): string | 
 export function wrapperAttrs(
   definition: BlockDefinition,
   attrs: Readonly<Record<string, unknown>>,
-): { readonly class: string | null; readonly id: string | null } {
+): { readonly class: string | null; readonly id: string | null; readonly style: string | null } {
   const supports = definition.supports;
   const classes: string[] = [];
   const align = text(attrs, "align");
@@ -85,5 +87,9 @@ export function wrapperAttrs(
       if (CLASS_TOKEN.test(token)) classes.push(token);
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
-  return { class: classes.length > 0 ? classes.join(" ") : null, id };
+  return {
+    class: classes.length > 0 ? classes.join(" ") : null,
+    id,
+    style: typographyStyle(definition, attrs),
+  };
 }

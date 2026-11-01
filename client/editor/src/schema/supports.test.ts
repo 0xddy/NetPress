@@ -35,7 +35,23 @@ describe("supports 的隐含属性", () => {
       "templateLock",
     ]);
     const paragraph = CORE_BLOCKS.find((d) => d.name === "core/paragraph")!;
-    expect(supportAttributes(paragraph)).toEqual(["className", "style", "lock", "templateLock"]);
+    expect(supportAttributes(paragraph)).toEqual([
+      "backgroundColor",
+      "textColor",
+      "fontSize",
+      "customFontSize",
+      "fontFamily",
+      "fontWeight",
+      "fontStyle",
+      "lineHeight",
+      "letterSpacing",
+      "textDecoration",
+      "textTransform",
+      "className",
+      "style",
+      "lock",
+      "templateLock",
+    ]);
     // 定义自己有 align 属性（图片）就不再当隐含属性
     const image = {
       ...CORE_BLOCKS.find((d) => d.name === "core/image")!,
@@ -59,10 +75,12 @@ describe("supports 的隐含属性", () => {
       class:
         "alignwide has-background has-primary-background-color has-padding-30 has-margin-top-20 is-style-boxed promo x-1",
       id: "intro",
+      style: null,
     });
     expect(wrapperAttrs(group, { align: "left", style: "unknown", anchor: "1abc" })).toEqual({
       class: null,
       id: null,
+      style: null,
     });
   });
 

@@ -42,18 +42,21 @@
 .npe-column {
   flex: 1 1 0;
   min-width: 0;
+}
+
+.npe-editor .npe-column {
   padding: var(--npa-sp-2);
   border: 1px dashed var(--npa-border);
   border-radius: var(--npa-r-sm);
 }
 
-.npe-group {
+.npe-editor .npe-group {
   padding: var(--npa-sp-3);
   border: 1px dashed var(--npa-border);
   border-radius: var(--npa-r-sm);
 }
 
-.npe-atom {
+.npe-editor .npe-atom {
   padding: var(--npa-sp-3);
   border: 1px dashed var(--npa-border-strong);
   border-radius: var(--npa-r-sm);
@@ -73,6 +76,17 @@
 
 .npe-doc [data-align="right"] {
   text-align: right;
+}
+
+/* ProseMirror 由文档根持有焦点；编辑当前段落时像 WP 一样暂时收起首字下沉。 */
+.npe-doc:focus .has-drop-cap.npe-selected::first-letter {
+  float: none;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: inherit;
+  text-transform: inherit;
 }
 
 .npe-doc pre {
@@ -115,24 +129,24 @@
   pointer-events: none;
 }
 
-.npe-doc .npe-selected {
+.npe-editor .npe-doc .npe-selected {
   border-color: var(--npa-border-strong);
   box-shadow: var(--npa-shadow-2);
 }
 
 /* 第 5 周：顶层多选 */
-.npe-doc > .npe-multi {
+.npe-editor .npe-doc > .npe-multi {
   border-color: var(--npa-focus);
   background: var(--npa-accent-soft);
 }
 
-.npe-doc > * {
+.npe-editor .npe-doc > * {
   border: 1px solid transparent;
   border-radius: var(--npa-r-md);
   padding: var(--npa-sp-1) var(--npa-sp-2);
 }
 
-.npe-doc > *:hover {
+.npe-editor .npe-doc > *:hover {
   border-color: var(--npa-border);
   background: var(--npa-surface-subtle);
 }
