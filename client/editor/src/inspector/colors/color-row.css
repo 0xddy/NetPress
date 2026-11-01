@@ -1,0 +1,295 @@
+.npe-color-row {
+  position: relative;
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: var(--npa-wp-color-row-border-width) solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-xs);
+}
+
+.npe-color-row__button {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-wp-color-row-gap);
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--npa-wp-color-row-height);
+  margin: 0;
+  padding: var(--npa-wp-color-row-padding-block) var(--npa-wp-color-row-padding-inline);
+  border: var(--npa-wp-color-row-border-width) solid transparent;
+  border-radius: inherit;
+  background: none;
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-typography-font-admin);
+  font-size: var(--npa-wp-fs-md);
+  font-weight: var(--npa-wp-color-row-font-weight);
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-color-row__button:hover:not(:disabled),
+.npe-color-row__button.is-open {
+  color: var(--npa-wp-accent);
+}
+
+.npe-color-row__button.is-open {
+  background: var(--npa-wp-surface-subtle);
+}
+
+.npe-color-row__button:focus-visible {
+  outline: var(--npa-wp-color-row-focus-width) solid transparent;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-color-row__button:disabled {
+  color: var(--npa-wp-text-disabled);
+  cursor: default;
+}
+
+.npe-color-row__swatch {
+  flex-shrink: 0;
+  width: var(--npa-wp-color-row-swatch-size);
+  height: var(--npa-wp-color-row-swatch-size);
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-surface) var(--npa-wp-sb-swatch-slash);
+  box-shadow: var(--npa-wp-sb-ring-swatch);
+}
+
+.npe-color-row__label {
+  max-width: calc(100% - var(--npa-wp-color-row-label-reserve));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-color-row > .npe-color-row__reset {
+  position: absolute;
+  top: var(--npa-wp-color-row-reset-inset);
+  right: var(--npa-wp-color-row-reset-inset);
+  width: var(--npa-wp-color-row-reset-size);
+  height: var(--npa-wp-color-row-reset-size);
+  border-radius: var(--npa-wp-r-xs);
+  opacity: 0;
+}
+
+.npe-color-row:hover > .npe-color-row__reset,
+.npe-color-row:focus-within > .npe-color-row__reset {
+  opacity: 1;
+}
+
+.npe-color-palette > .npe-c-popover__content {
+  box-sizing: border-box;
+  width: var(--npa-wp-color-row-popover-width);
+  min-height: var(--npa-wp-color-row-popover-min-height);
+  padding: var(--npa-wp-color-row-popover-padding);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: var(--npa-wp-color-row-line-height);
+}
+
+.npe-color-palette__picker > .npe-c-popover__content {
+  box-sizing: border-box;
+  width: var(--npa-wp-color-row-picker-width);
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  font-family: var(--npa-wp-font-components);
+}
+
+.npe-color-palette__custom {
+  position: relative;
+  isolation: isolate;
+}
+
+.npe-color-palette__preview {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--npa-wp-color-row-preview-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-sm) var(--npa-wp-r-sm) 0 0;
+  outline: var(--npa-wp-color-row-border-width) solid transparent;
+  background: none;
+  box-shadow: var(--npa-wp-sb-ring-swatch);
+  font: inherit;
+  cursor: pointer;
+}
+
+.npe-color-palette__preview::after {
+  content: "";
+  position: absolute;
+  inset: var(--npa-wp-color-row-border-width);
+  z-index: calc(var(--npa-wp-z-raised) * -1);
+  border-radius: var(--npa-wp-color-row-checker-radius) var(--npa-wp-color-row-checker-radius) 0 0;
+  background-image: var(--npa-wp-sb-checkerboard);
+  background-position:
+    0 0,
+    var(--npa-wp-color-row-checker-offset) var(--npa-wp-color-row-checker-offset);
+  background-size: var(--npa-wp-color-row-checker-size) var(--npa-wp-color-row-checker-size);
+}
+
+.npe-color-palette__preview:focus {
+  outline-width: var(--npa-wp-color-row-focus-width);
+  box-shadow: var(--npa-wp-color-row-preview-focus-ring);
+}
+
+.npe-color-palette__description {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-wp-color-row-text-gap);
+  padding: var(--npa-wp-color-row-card-gap) var(--npa-wp-color-row-popover-padding);
+  border-radius: 0 0 var(--npa-wp-r-sm) var(--npa-wp-r-sm);
+  box-shadow: var(--npa-wp-color-row-description-ring);
+}
+
+.npe-color-palette__name {
+  margin: 0 var(--npa-wp-color-row-border-width);
+  color: var(--npa-wp-text);
+}
+
+.npe-color-palette__value {
+  color: var(--npa-wp-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.npe-color-palette__value.is-hex {
+  text-transform: uppercase;
+}
+
+.npe-color-palette__value:empty::after {
+  content: "\200b";
+  visibility: hidden;
+}
+
+.npe-color-palette__presets {
+  margin-top: var(--npa-wp-color-row-card-gap);
+}
+
+.npe-color-palette__heading {
+  margin: 0 0 var(--npa-wp-color-row-gap);
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: var(--npa-wp-color-row-font-weight);
+  line-height: var(--npa-wp-color-row-heading-line-height);
+  text-transform: uppercase;
+}
+
+.npe-color-palette__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-wp-color-row-card-gap);
+}
+
+.npe-color-palette__option-wrapper {
+  position: relative;
+  isolation: isolate;
+  width: var(--npa-wp-color-row-option-size);
+  height: var(--npa-wp-color-row-option-size);
+}
+
+.npe-color-palette__option-wrapper::before {
+  content: "";
+  position: absolute;
+  inset: var(--npa-wp-color-row-border-width);
+  z-index: calc(var(--npa-wp-z-raised) * -1);
+  border-radius: var(--npa-wp-r-full);
+  background-image: var(--npa-wp-sb-checkerboard);
+  background-size: var(--npa-wp-color-row-selected-inset) var(--npa-wp-color-row-selected-inset);
+}
+
+.npe-color-palette__option-wrapper:hover {
+  transform: var(--npa-wp-color-row-hover-transform);
+}
+
+.npe-color-palette__option {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  box-shadow: var(--npa-wp-color-row-option-ring);
+  cursor: pointer;
+}
+
+.npe-color-palette__option[aria-selected="true"] {
+  box-shadow: var(--npa-wp-color-row-option-selected-ring);
+}
+
+.npe-color-palette__option::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--npa-wp-color-row-border-width) * -1);
+  box-sizing: inherit;
+  border: var(--npa-wp-color-row-border-width) solid transparent;
+  border-radius: var(--npa-wp-r-full);
+  box-shadow: var(--npa-wp-sb-ring-swatch);
+}
+
+.npe-color-palette__option:focus,
+.npe-color-palette__option:hover {
+  outline: none;
+  box-shadow: var(--npa-wp-color-row-option-ring);
+}
+
+.npe-color-palette__option:focus::after {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: calc(100% + var(--npa-wp-color-row-focus-growth));
+  height: calc(100% + var(--npa-wp-color-row-focus-growth));
+  transform: translate(-50%, -50%);
+  border: var(--npa-wp-color-row-focus-width) solid var(--npa-wp-text-muted);
+  box-shadow: var(--npa-wp-color-row-option-focus-ring);
+}
+
+.npe-color-palette__check {
+  position: absolute;
+  top: var(--npa-wp-color-row-check-inset);
+  left: var(--npa-wp-color-row-check-inset);
+  display: flex;
+  color: var(--npa-wp-color-row-check-dark);
+  pointer-events: none;
+}
+
+.npe-color-palette__check.is-light {
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-color-palette__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--npa-wp-color-row-card-gap);
+}
+
+.npe-color-palette__actions > .npe-color-palette__clear {
+  height: var(--npa-wp-color-row-height);
+}
+
+@media (hover: none) {
+  .npe-color-row > .npe-color-row__reset {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .npe-color-row > .npe-color-row__reset {
+    transition: var(--npa-wp-color-row-reset-transition);
+  }
+
+  .npe-color-palette__option-wrapper {
+    transition: var(--npa-wp-color-row-option-transition);
+  }
+
+  .npe-color-palette__option {
+    transition: var(--npa-wp-color-row-ring-transition);
+  }
+}

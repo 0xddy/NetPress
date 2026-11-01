@@ -24,7 +24,9 @@ describe("supports 的隐含属性", () => {
     expect(supportAttributes(group)).toEqual([
       "align",
       "backgroundColor",
+      "customBackgroundColor",
       "textColor",
+      "customTextColor",
       "padding",
       "marginTop",
       "marginBottom",
@@ -37,7 +39,9 @@ describe("supports 的隐含属性", () => {
     const paragraph = CORE_BLOCKS.find((d) => d.name === "core/paragraph")!;
     expect(supportAttributes(paragraph)).toEqual([
       "backgroundColor",
+      "customBackgroundColor",
       "textColor",
+      "customTextColor",
       "fontSize",
       "customFontSize",
       "fontFamily",

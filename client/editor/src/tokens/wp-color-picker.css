@@ -1,0 +1,53 @@
+/* WordPress components.js 31390–32209 的 ColorPicker 与 Input/RangeControl 令牌。 */
+:root {
+  --npa-wp-picker-width: 216px;
+  --npa-wp-picker-bar-width: 184px;
+  --npa-wp-picker-bar-height: 16px;
+  --npa-wp-picker-thumb-size: 16px;
+  --npa-wp-picker-interactive-inset: 4px;
+  --npa-wp-picker-space-small: 8px;
+  --npa-wp-picker-space-medium: 12px;
+  --npa-wp-picker-space-large: 16px;
+  --npa-wp-picker-space-bottom: 20px;
+  --npa-wp-picker-compact-height: 32px;
+  --npa-wp-picker-input-height: 40px;
+  --npa-wp-picker-number-width: 96px;
+  --npa-wp-picker-hex-width: 9em;
+  --npa-wp-picker-input-padding: 12px;
+  --npa-wp-picker-input-gap: 4px;
+  --npa-wp-picker-select-padding: 26px;
+  --npa-wp-picker-copy-width: 32px;
+  --npa-wp-picker-line-height: 1.4;
+  --npa-wp-picker-select-line-height: 1.3;
+  --npa-wp-picker-border-width: 1px;
+  --npa-wp-picker-outline-width: 2px;
+  --npa-wp-picker-focus-width: 1.5px;
+  --npa-wp-picker-radius-bar: 9999px;
+  --npa-wp-picker-pointer-transform: translate(-50%, -50%);
+  --npa-wp-picker-pointer-focus-transform: translate(-50%, -50%) scale(1.5);
+  --npa-wp-picker-pointer-transition: transform 160ms ease-in-out;
+  --npa-wp-picker-pointer-shadow: 0 0 2px 0 rgb(0 0 0 / 25%);
+  --npa-wp-picker-pointer-focus-shadow: 0 0 0 1.5px #fff;
+  --npa-wp-picker-pointer-fill-shadow: inset 0 0 0 1.5px #fff;
+  --npa-wp-picker-plane-shadow: inset 0 0 0 1px rgb(0 0 0 / 5%);
+  --npa-wp-picker-pointer-focus-border: #000;
+  --npa-wp-picker-plane-gradient:
+    linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, hsl(0deg 0% 100% / 0%));
+  --npa-wp-picker-hue-gradient: linear-gradient(
+    90deg,
+    red 0%,
+    #ff0 17%,
+    #0f0 33%,
+    #0ff 50%,
+    #00f 67%,
+    #f0f 83%,
+    red 100%
+  );
+  --npa-wp-picker-checker: url('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill-opacity=".05"><path d="M8 0h8v8H8zM0 8h8v8H0z"/></svg>');
+  --npa-wp-picker-range-height: 30px;
+  --npa-wp-picker-range-rail-height: 4px;
+  --npa-wp-picker-range-thumb-size: 12px;
+  --npa-wp-picker-range-thumb-offset: -4px;
+  --npa-wp-picker-range-track: #ddd;
+  --npa-wp-picker-range-focus-shadow: 0 0 0 4px rgb(56 88 233 / 40%);
+}

@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@netpress/editor-sdk": "workspace:*",
+    "colord": "2.9.3",
     "preact": "^11.0.1",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",

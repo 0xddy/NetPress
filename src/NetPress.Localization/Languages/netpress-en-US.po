@@ -173,7 +173,7 @@ msgid "HTML 片段，保存时按你的能力清洗。"
 msgstr "An HTML snippet, sanitized on save according to your capabilities."
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:649
-#: client/editor/src/inspector/supports.tsx:224
+#: client/editor/src/inspector/supports.tsx:226
 msgid "HTML 锚点"
 msgstr "HTML anchor"
 
@@ -825,7 +825,7 @@ msgstr "Version {0}"
 msgid "{0} 现已上线。"
 msgstr "{0} is now live."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:696
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:643
 #, csharp-format
 msgid "{0} 现已可见"
 msgstr "{0} is now visible"
@@ -1748,7 +1748,7 @@ msgid "上午或下午"
 msgstr "AM or PM"
 
 #: client/editor/src/inspector/announce.ts:23
-#: client/editor/src/inspector/supports.tsx:199
+#: client/editor/src/inspector/supports.tsx:201
 #: client/editor/src/revisions/diff.ts:92
 msgid "上外边距"
 msgstr "Top margin"
@@ -1857,7 +1857,7 @@ msgstr "Next page link"
 msgid "下个月"
 msgstr "Next month"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:617
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:564
 #: client/editor/src/toolbar/BlockFormats.tsx:33
 #: client/editor/src/toolbar/InlineToolbar.tsx:129
 msgid "下划线"
@@ -1875,7 +1875,7 @@ msgid "下午"
 msgstr "pm"
 
 #: client/editor/src/inspector/announce.ts:26
-#: client/editor/src/inspector/supports.tsx:209
+#: client/editor/src/inspector/supports.tsx:211
 #: client/editor/src/revisions/diff.ts:95
 msgid "下外边距"
 msgstr "Bottom margin"
@@ -2151,7 +2151,7 @@ msgid "中"
 msgstr "Medium"
 
 #: client/editor/src/inspector/labels.ts:46
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:516
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:463
 #: client/npui/src/behaviors/password-field.ts:36
 #: client/npui/src/behaviors/password.ts:24
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:79
@@ -2204,6 +2204,7 @@ msgid "主页："
 msgstr "Homepage: "
 
 #: client/editor/src/inserter/catalog.ts:75
+#: client/editor/src/inspector/colors/ColorRow.tsx:166
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:38
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:15
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:18
@@ -2799,7 +2800,7 @@ msgstr "Use This Page"
 msgid "使用自定义固定链接时需要一个结构标签。"
 msgstr "A structure tag is required when using a custom permalink."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:302
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:303
 msgid "使用预设尺寸"
 msgstr "Use size preset"
 
@@ -3254,7 +3255,7 @@ msgid "关键问题是指可能对站点性能或安全性产生重大影响的�
 msgstr "Critical issues are items that may have a high impact on your site's performance or security. Resolving these issues should be prioritized."
 
 #: client/editor/src/app/components/Modal.tsx:97
-#: client/editor/src/app/components/Popover.tsx:200
+#: client/editor/src/app/components/Popover.tsx:252
 #: client/editor/src/app/secondary/ListViewPanel.tsx:33
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
 #: client/editor/src/classic/link-options.ts:71
@@ -3464,7 +3465,7 @@ msgid "内置模块，没有独立的安装包。"
 msgstr "A built-in module, with no separate installation package."
 
 #: client/editor/src/inspector/announce.ts:20
-#: client/editor/src/inspector/supports.tsx:189
+#: client/editor/src/inspector/supports.tsx:191
 #: client/editor/src/revisions/diff.ts:89
 msgid "内边距"
 msgstr "Padding"
@@ -3940,7 +3941,7 @@ msgid "删除的文本（删除线）"
 msgstr "Deleted text (strikethrough)"
 
 #: client/editor/src/classic/main.ts:275
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:622
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:569
 #: client/editor/src/toolbar/BlockFormats.tsx:47
 #: client/editor/src/toolbar/InlineToolbar.tsx:130
 msgid "删除线"
@@ -4235,12 +4236,16 @@ msgstr "Regions are areas in the theme layout where you can place blocks, such a
 msgid "匿名"
 msgstr "Anonymous"
 
+#: client/editor/src/inspector/colors/ColorPicker.tsx:405
+msgid "十六进制颜色"
+msgstr "Hex color"
+
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:361
 #, csharp-format
 msgid "升级主题 {0}：{1} → {2}"
 msgstr "Upgraded theme {0}: {1} → {2}"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:517
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:464
 msgid "半粗体"
 msgstr "Semi Bold"
 
@@ -5286,6 +5291,7 @@ msgid "处理过的文章标题（别名）。"
 msgstr "The processed post title (slug)."
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:109
+#: client/editor/src/inspector/colors/ColorPicker.tsx:286
 #: client/editor/src/list-view/ListView.tsx:370
 #: client/editor/src/toolbar/BlockToolbar.tsx:350
 #: client/editor/src/toolbar/BlockTools.tsx:299
@@ -5362,7 +5368,7 @@ msgstr "Duplicate the selected blocks."
 msgid "复制选定的区块。"
 msgstr "Copy the selected blocks."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:479
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:423
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:161
 msgid "外观"
 msgstr "Appearance"
@@ -5384,7 +5390,7 @@ msgid "多个按钮"
 msgstr "Buttons"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:660
-#: client/editor/src/inspector/supports.tsx:239
+#: client/editor/src/inspector/supports.tsx:241
 msgid "多个类请用空格分开"
 msgstr "Separate multiple classes with spaces"
 
@@ -5398,7 +5404,7 @@ msgstr "A single column within a columns block."
 msgid "大"
 msgstr "Large"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:641
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:588
 msgid "大写"
 msgstr "Uppercase"
 
@@ -5572,15 +5578,15 @@ msgstr "Media Settings"
 msgid "子项目"
 msgstr "Child items"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:478
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:422
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:554
 msgid "字体"
 msgstr "Font"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:297
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:310
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:318
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:327
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:298
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:311
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:319
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:328
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:555
 msgid "字号"
 msgstr "Font size"
@@ -5619,7 +5625,7 @@ msgstr "Invalid field"
 msgid "字段解析失败（HTTP {0}）"
 msgstr "Could not parse fields (HTTP {0})"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:483
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:427
 msgid "字母实例"
 msgstr "Letter case"
 
@@ -5631,7 +5637,7 @@ msgstr "Characters"
 msgid "字符数："
 msgstr "Characters:"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:481
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:425
 msgid "字间距"
 msgstr "Letter spacing"
 
@@ -6090,7 +6096,7 @@ msgstr "Convert the selected text into a link."
 msgid "将选定的文本设为内联代码。"
 msgstr "Convert the selected text to inline code."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:641
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:588
 msgid "小写"
 msgstr "Lowercase"
 
@@ -6136,7 +6142,7 @@ msgstr "Not ready to publish."
 msgid "尝试"
 msgstr "Attempts"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:506
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:453
 #: client/editor/src/schema/definitions.ts:402
 #: client/npui/src/behaviors/media-picker.ts:531
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:139
@@ -6713,6 +6719,7 @@ msgid "已复制全部内容。"
 msgstr "All content copied."
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:109
+#: client/editor/src/inspector/colors/ColorPicker.tsx:286
 #: client/npui/src/behaviors/account.ts:229
 #: client/npui/src/behaviors/media-library.ts:1020
 #: client/npui/src/behaviors/media-picker.ts:493
@@ -8454,12 +8461,12 @@ msgid "排序"
 msgstr "Order"
 
 #: client/editor/src/inspector/BlockPanel.tsx:284
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:675
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:681
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:622
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:628
 msgid "排版"
 msgstr "Typography"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:678
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:625
 msgid "排版 选项"
 msgstr "Typography options"
 
@@ -9130,7 +9137,7 @@ msgid "文件：{0}"
 msgstr "File: {0}"
 
 #: client/editor/src/inserter/catalog.ts:63
-#: client/editor/src/inspector/supports.tsx:176
+#: client/editor/src/inspector/supports.tsx:178
 #: client/editor/src/schema/definitions.ts:180
 #: client/editor/src/schema/definitions.ts:211
 #: client/editor/src/schema/definitions.ts:273
@@ -9268,7 +9275,7 @@ msgstr "Post: “{0}”"
 
 #: client/editor/src/classic/main.ts:420
 #: client/editor/src/classic/tools-dialog.ts:206
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:534
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:481
 #: client/editor/src/toolbar/BlockFormats.tsx:154
 #: client/editor/src/toolbar/InlineToolbar.tsx:128
 #: client/npui/src/behaviors/quicktags.ts:37
@@ -9368,8 +9375,8 @@ msgstr "Rotate 180°"
 #: client/editor/src/inspector/labels.ts:9
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:94
 #: client/editor/src/inspector/supports.tsx:65
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:614
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:638
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:561
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:585
 #: client/editor/src/toolbar/segments.tsx:54
 #: client/npui/src/behaviors/comment-edit.ts:165
 #: client/npui/src/behaviors/media-picker.ts:226
@@ -9699,7 +9706,7 @@ msgstr "Show"
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:326
 #: client/editor/src/inspector/query/QueryPanel.tsx:299
 #: client/editor/src/inspector/query/QueryPanel.tsx:354
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:688
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:635
 #, csharp-format
 msgid "显示 {0}"
 msgstr "Show {0}"
@@ -9712,7 +9719,7 @@ msgstr "Displays the previous posts page link."
 msgid "显示「下一篇文章」的页面链接。"
 msgstr "Displays the next posts page link."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:663
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:610
 msgid "显示一个大的首字母。"
 msgstr "Show a large initial letter."
 
@@ -9753,7 +9760,7 @@ msgstr "Display name (required)"
 msgid "显示和隐藏管理用户界面"
 msgstr "Show and hide the admin user interface"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:663
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:610
 msgid "显示大型首字母。"
 msgstr "Showing large initial letter."
 
@@ -9850,8 +9857,8 @@ msgstr "Screen Options"
 msgid "显示高级菜单属性"
 msgstr "Show advanced menu properties"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:515
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:535
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:462
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:482
 msgid "普通"
 msgstr "Regular"
 
@@ -10356,6 +10363,10 @@ msgstr "The parent theme could not be found."
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:161
 msgid "未连接"
 msgstr "Not connected"
+
+#: client/editor/src/inspector/colors/ColorRow.tsx:155
+msgid "未选择颜色"
+msgstr "No color selected"
 
 #: src/NetPress.Admin/Services/MenuEditorService.cs:810
 msgid "术语"
@@ -11951,6 +11962,7 @@ msgstr "Empty Trash"
 
 #: client/editor-sdk/src/controls/RefControl.tsx:173
 #: client/editor/src/classic/color-control.ts:75
+#: client/editor/src/inspector/colors/ColorRow.tsx:221
 #: client/npui/src/behaviors/datepicker.ts:525
 #: client/npui/src/behaviors/media-picker.ts:557
 #: src/NetPress.UI/NpText.cs:19
@@ -12108,15 +12120,15 @@ msgstr "Features:"
 msgid "特殊字符"
 msgstr "Special character"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:521
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:468
 msgid "特粗"
 msgstr "Extra Black"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:519
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:466
 msgid "特粗体"
 msgstr "Extra Bold"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:513
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:460
 msgid "特细体"
 msgstr "Extra Light"
 
@@ -13003,7 +13015,7 @@ msgstr "When Type is set to “Other…”, enter the job type name here."
 
 #: client/editor/src/classic/main.ts:419
 #: client/editor/src/classic/tools-dialog.ts:205
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:518
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:465
 #: client/editor/src/toolbar/BlockFormats.tsx:145
 #: client/editor/src/toolbar/InlineToolbar.tsx:127
 #: client/npui/src/behaviors/quicktags.ts:26
@@ -13087,7 +13099,7 @@ msgstr "Group"
 msgid "组织方式"
 msgstr "Organization"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:514
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:461
 msgid "细体"
 msgstr "Light"
 
@@ -13459,12 +13471,12 @@ msgid "联系信息"
 msgstr "Contact Info"
 
 #: client/editor/src/inspector/supports.tsx:167
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:774
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:780
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:725
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:731
 msgid "背景"
 msgstr "Background"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:777
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:728
 msgid "背景 选项"
 msgstr "Background options"
 
@@ -13530,6 +13542,7 @@ msgstr "Auto-updates enabled"
 msgid "自动更新已禁用"
 msgstr "Auto-updates disabled"
 
+#: client/editor/src/inspector/colors/ColorRow.tsx:50
 #: client/editor/src/inspector/query/QueryPanel.tsx:459
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:108
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:288
@@ -13579,6 +13592,17 @@ msgstr "Custom Structure"
 #: src/NetPress.Admin/Services/MenuEditorService.cs:811
 msgid "自定义链接"
 msgstr "Custom Links"
+
+#: client/editor/src/inspector/colors/ColorRow.tsx:58
+#: client/editor/src/inspector/colors/ColorRow.tsx:168
+#: client/editor/src/inspector/colors/ColorRow.tsx:234
+msgid "自定义颜色选择器"
+msgstr "Custom color picker"
+
+#: client/editor/src/inspector/colors/ColorRow.tsx:54
+#, csharp-format
+msgid "自定义颜色选择器。当前已选颜色名称为「{0}」，其十六进制值为「{1}」。"
+msgstr "Custom color picker. The currently selected color is called \"{0}\" and has a value of \"{1}\"."
 
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:151
 msgid "自定义："
@@ -13779,7 +13803,7 @@ msgstr "Inline code"
 msgid "行动号召"
 msgstr "Call to Action"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:480
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:424
 msgid "行高"
 msgstr "Line height"
 
@@ -13872,7 +13896,7 @@ msgstr "Crop thumbnails to exact dimensions (normally thumbnails are proportiona
 msgid "装完启用"
 msgstr "Activate after install"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:482
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:426
 msgid "装饰"
 msgstr "Decoration"
 
@@ -14226,7 +14250,7 @@ msgstr "Set featured image"
 msgid "设置状态"
 msgstr "Set status"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:302
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:303
 msgid "设置自定义尺寸"
 msgstr "Set custom size"
 
@@ -14649,11 +14673,11 @@ msgstr "Start"
 msgid "起始坐标："
 msgstr "Start coordinates:"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:520
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:467
 msgid "超粗体"
 msgstr "Black"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:512
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:459
 msgid "超细体"
 msgstr "Thin"
 
@@ -14723,7 +14747,7 @@ msgstr "older"
 msgid "输入 / 来选择一个区块"
 msgstr "Type / to choose a block"
 
-#: client/editor/src/inspector/supports.tsx:228
+#: client/editor/src/inspector/supports.tsx:230
 msgid "输入一两个词（无需空格）即可为此区块创建一个唯一网址，称为「锚点」。之后，您就可以直接链接至页面的此部分。"
 msgstr "Enter a word or two without spaces to create a unique web address for this block, called an anchor. You can then link directly to this section of the page."
 
@@ -15337,7 +15361,7 @@ msgstr "Select job {0}"
 msgid "选择修订"
 msgstr "Select a revision"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:238
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:239
 msgid "选择单位"
 msgstr "Select unit"
 
@@ -15475,11 +15499,11 @@ msgstr "Options, style variations and global styles are all cleared. Content in 
 msgid "选项已保存。"
 msgstr "Options saved."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:432
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:376
 msgid "递减"
 msgstr "Decrement"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:429
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:373
 msgid "递增"
 msgstr "Increment"
 
@@ -15614,6 +15638,7 @@ msgstr "Reloading discards the changes you just made; overwriting replaces the o
 msgid "重新申请"
 msgstr "Request again"
 
+#: client/editor/src/inspector/colors/ColorRow.tsx:123
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:201
 msgid "重置"
 msgstr "Reset"
@@ -15632,8 +15657,8 @@ msgstr "Reset to Default"
 #: client/editor/src/inspector/query/QueryPanel.tsx:316
 #: client/editor/src/inspector/query/QueryPanel.tsx:368
 #: client/editor/src/inspector/query/QueryPanel.tsx:437
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:706
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:789
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:653
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:740
 msgid "重置全部"
 msgstr "Reset all"
 
@@ -15801,7 +15826,7 @@ msgstr "Keyboard shortcuts"
 msgid "长宽比："
 msgstr "Aspect ratio:"
 
-#: client/editor/src/inspector/supports.tsx:185
+#: client/editor/src/inspector/supports.tsx:187
 msgid "间距"
 msgstr "Spacing"
 
@@ -15907,7 +15932,7 @@ msgstr "Hide password"
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:325
 #: client/editor/src/inspector/query/QueryPanel.tsx:298
 #: client/editor/src/inspector/query/QueryPanel.tsx:353
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:688
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:635
 #, csharp-format
 msgid "隐藏并重置 {0}"
 msgstr "Hide and reset {0}"
@@ -16099,17 +16124,25 @@ msgstr "Preview the mobile viewport."
 msgid "预览："
 msgstr "Preview:"
 
+#: client/editor/src/inspector/colors/ColorRow.tsx:116
+#: client/editor/src/inspector/colors/ColorRow.tsx:139
 #: client/editor/src/inspector/supports.tsx:163
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:370
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:376
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:383
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:504
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:782
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:451
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:733
 msgid "颜色"
 msgstr "Color"
 
+#: client/editor/src/inspector/colors/ColorRow.tsx:176
+#, csharp-format
+msgid "颜色代码：{0}"
+msgstr "Color code: {0}"
+
+#: client/editor/src/inspector/colors/ColorPicker.tsx:374
+msgid "颜色格式"
+msgstr "Color format"
+
 #: client/editor/src/inspector/query/QueryPanel.tsx:658
-#: client/editor/src/inspector/supports.tsx:238
+#: client/editor/src/inspector/supports.tsx:240
 msgid "额外的 CSS 类"
 msgstr "Additional CSS class(es)"
 
@@ -16123,13 +16156,13 @@ msgstr "Style Variations"
 msgid "风格变体已保存。"
 msgstr "The style variation has been saved."
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:484
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:428
 #: client/editor/src/schema/definitions.ts:184
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:76
 msgid "首字下沉"
 msgstr "Drop Cap"
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:641
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:588
 msgid "首字母大写"
 msgstr "Capitalize"
 
@@ -16166,15 +16199,15 @@ msgid "高度"
 msgstr "Height"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:639
-#: client/editor/src/inspector/supports.tsx:220
+#: client/editor/src/inspector/supports.tsx:222
 msgid "高级"
 msgstr "Advanced"
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:458
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:76
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:320
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:528
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:558
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:77
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:321
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:475
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:505
 msgid "默认"
 msgstr "Default"
 

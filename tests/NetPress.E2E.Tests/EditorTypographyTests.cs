@@ -427,8 +427,8 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
     {
         await page.GetByRole(AriaRole.Region, new() { Name = section, Exact = true })
             .GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true }).ClickAsync();
-        var popup = page.Locator(".npe-typography__color-popover");
-        await popup.GetByRole(AriaRole.Radio, new() { Name = name, Exact = true }).ClickAsync();
+        var popup = page.GetByRole(AriaRole.Listbox, new() { Name = "自定义颜色选择器", Exact = true });
+        await popup.GetByRole(AriaRole.Option, new() { Name = name, Exact = true }).ClickAsync();
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(popup).ToHaveCountAsync(0);
     }

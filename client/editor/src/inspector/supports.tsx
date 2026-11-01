@@ -167,7 +167,9 @@ export function SupportsPanels({
               label={__("背景")}
               value={text(node, "backgroundColor") || null}
               palette={palette.colors}
-              onChange={(value) => onChange("backgroundColor", value)}
+              onChange={(value) =>
+                onChangeMany({ backgroundColor: value, customBackgroundColor: null })
+              }
             />
           )}
           {supports?.textColor && (
@@ -176,7 +178,7 @@ export function SupportsPanels({
               label={__("文字")}
               value={text(node, "textColor") || null}
               palette={palette.colors}
-              onChange={(value) => onChange("textColor", value)}
+              onChange={(value) => onChangeMany({ textColor: value, customTextColor: null })}
             />
           )}
         </Box>

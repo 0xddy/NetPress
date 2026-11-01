@@ -10,8 +10,9 @@ import { ToggleControl } from "../../app/sidebar/controls/controls";
 import { bindingsOf } from "../../bindings/service";
 import type { BlockDefinition } from "../../schema/definitions";
 import { typographyAttributes } from "../../schema/typography";
-import { ColorControl } from "../controls";
-import type { ThemePalette, ThemePreset } from "../controls/types";
+import { ColorRow } from "../colors/ColorRow";
+import { colorCounterpart } from "../../schema/colors";
+import type { ThemePalette } from "../controls/types";
 import "../../tokens/wp-typography.css";
 import "./typography.css";
 
@@ -335,63 +336,6 @@ function FontSizeControl({
   );
 }
 
-function ColorRow({
-  id,
-  value,
-  palette,
-  disabled,
-  onChange,
-}: {
-  readonly id: string;
-  readonly value: string | null;
-  readonly palette: readonly ThemePreset[];
-  readonly disabled: boolean;
-  readonly onChange: (value: string | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  const preset = palette.find((item) => item.slug === value);
-  return (
-    <div class="npe-typography__full">
-      <button
-        ref={anchor}
-        type="button"
-        class="npe-typography__color"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        disabled={disabled}
-        onClick={() => setOpen(!open)}
-      >
-        <span
-          class={`npe-typography__swatch ${preset ? "" : "is-empty"}`}
-          style={preset ? { background: preset.value } : undefined}
-          aria-hidden="true"
-        />
-        <span>{__("颜色")}</span>
-      </button>
-      {open && !disabled && (
-        <Popover
-          anchor={anchor.current}
-          placement="left-start"
-          title={__("颜色")}
-          class="npe-typography__color-popover"
-          width={248}
-          onClose={() => setOpen(false)}
-        >
-          <ColorControl
-            id={id}
-            label={__("颜色")}
-            value={value}
-            palette={palette}
-            disabled={disabled}
-            onChange={onChange}
-          />
-        </Popover>
-      )}
-    </div>
-  );
-}
-
 function LineHeightControl({
   id,
   value,
@@ -495,7 +439,10 @@ function TypographySession({
     item.attrs.some((name) => (name === "dropCap" ? node.attrs[name] === true : !!text(name)));
   const reset = (names: readonly string[]) => {
     const entries = names
-      .filter((name) => !bindings[name])
+      .filter((name) => {
+        const counterpart = colorCounterpart(name);
+        return !bindings[name] && !(counterpart && bindings[counterpart]);
+      })
       .map((name) => [name, name === "dropCap" ? false : null]);
     if (entries.length) onChange(Object.fromEntries(entries));
   };
@@ -706,13 +653,14 @@ function TypographySession({
                       label: __("重置全部"),
                       disabled:
                         !optional.some(visible) &&
-                        ![...supported, ...(supports?.textColor ? ["textColor"] : [])].some(
-                          (name) => !!text(name),
-                        ),
+                        ![
+                          ...supported,
+                          ...(supports?.textColor ? ["textColor", "customTextColor"] : []),
+                        ].some((name) => !!text(name)),
                       onSelect: () => {
                         reset([
                           ...supported,
-                          ...(supports?.textColor ? ["textColor"] : []),
+                          ...(supports?.textColor ? ["textColor", "customTextColor"] : []),
                           ...(dropCap ? ["dropCap"] : []),
                         ]);
                         setVisibility(Object.fromEntries(optional.map((item) => [item.id, false])));
@@ -727,10 +675,13 @@ function TypographySession({
             {supports?.textColor && (
               <ColorRow
                 id={`${prefix}-textColor`}
-                value={node.attrs.textColor ?? null}
+                preset={node.attrs.textColor ?? null}
+                custom={node.attrs.customTextColor ?? null}
                 palette={palette.colors}
-                disabled={bound(["textColor"])}
-                onChange={(value) => onChange({ textColor: value })}
+                disabled={bound(["textColor", "customTextColor"])}
+                onChange={(preset, custom) =>
+                  onChange({ textColor: preset, customTextColor: custom })
+                }
               />
             )}
             {supports?.fontSize && (
@@ -787,8 +738,8 @@ function TypographySession({
                     {
                       id: "reset",
                       label: __("重置全部"),
-                      disabled: !node.attrs.backgroundColor,
-                      onSelect: () => reset(["backgroundColor"]),
+                      disabled: !node.attrs.backgroundColor && !node.attrs.customBackgroundColor,
+                      onSelect: () => reset(["backgroundColor", "customBackgroundColor"]),
                     },
                   ],
                 },
@@ -797,10 +748,13 @@ function TypographySession({
           </div>
           <ColorRow
             id={`${prefix}-backgroundColor`}
-            value={node.attrs.backgroundColor ?? null}
+            preset={node.attrs.backgroundColor ?? null}
+            custom={node.attrs.customBackgroundColor ?? null}
             palette={palette.colors}
-            disabled={bound(["backgroundColor"])}
-            onChange={(value) => onChange({ backgroundColor: value })}
+            disabled={bound(["backgroundColor", "customBackgroundColor"])}
+            onChange={(preset, custom) =>
+              onChange({ backgroundColor: preset, customBackgroundColor: custom })
+            }
           />
         </section>
       )}

@@ -12,6 +12,7 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { canvasModel } from "../schema/canvas";
+import { colorCounterpart } from "../schema/colors";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
 import {
   BINDINGS_ATTR,
@@ -454,8 +455,12 @@ export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command
   return (state, dispatch) => {
     const target = blockTarget(state);
     if (!target) return false;
+    const bindings = bindingsOf(target.node);
     const editablePatch = Object.fromEntries(
-      Object.entries(patch).filter(([name]) => !bindingsOf(target.node)[name]),
+      Object.entries(patch).filter(([name]) => {
+        const counterpart = colorCounterpart(name);
+        return !bindings[name] && !(counterpart && bindings[counterpart]);
+      }),
     );
     const names = Object.keys(editablePatch);
     if (names.length === 0 || !names.every((name) => name in target.node.attrs)) return false;

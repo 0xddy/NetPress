@@ -98,8 +98,8 @@
 <div class="tbl-wrap"><table>
   <tr><th>声明</th><th>编辑器写进 <code>attrs</code> 的隐含属性</th><th>渲染出的 class / id / style</th></tr>
   <tr><td><code>Align = ["wide", "full"]</code></td><td><code>align</code></td><td><code>alignwide</code> / <code>alignfull</code>（<code>none</code> 不出 class）</td></tr>
-  <tr><td><code>BackgroundColor = true</code></td><td><code>backgroundColor</code></td><td><code>has-background has-{槽名}-background-color</code></td></tr>
-  <tr><td><code>TextColor = true</code></td><td><code>textColor</code></td><td><code>has-text-color has-{槽名}-color</code></td></tr>
+  <tr><td><code>BackgroundColor = true</code></td><td><code>backgroundColor</code> / <code>customBackgroundColor</code></td><td>预设为 <code>has-background has-{槽名}-background-color</code>；自定义为 <code>has-background</code> 与行内 <code>background-color</code></td></tr>
+  <tr><td><code>TextColor = true</code></td><td><code>textColor</code> / <code>customTextColor</code></td><td>预设为 <code>has-text-color has-{槽名}-color</code>；自定义为 <code>has-text-color</code> 与行内 <code>color</code></td></tr>
   <tr><td><code>FontSize = true</code></td><td><code>fontSize</code> / <code>customFontSize</code></td><td>预设使用 <code>font-size:var(--np-font-size-{槽名})</code>；有效的自定义长度优先</td></tr>
   <tr><td><code>FontFamily = true</code></td><td><code>fontFamily</code></td><td><code>font-family:var(--np-font-family-{槽名})</code></td></tr>
   <tr><td><code>FontWeight</code> / <code>FontStyle</code></td><td><code>fontWeight</code> / <code>fontStyle</code></td><td>字重与正体、斜体</td></tr>
@@ -111,6 +111,8 @@
   <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
   <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
 </table></div>
+
+<p>纯色沿用已有文字色与背景色能力。自定义值支持 3、4、6、8 位 Hex（含透明度），取色器统一保存小写完整 Hex。预设与自定义同时存在时，合法预设槽名优先，即使当前主题没有该槽；打开控件不会删除未知预设。选择预设、输入自定义或清除时，成对更新这两个字段。同组任一字段已动态绑定时，颜色控件和样式粘贴都保留该组属性。</p>
 
 <p>排版能力缺省关闭；清单使用 <code>supports.typography</code> 对象中的同名驼峰布尔字段，例如 <code>{"fontSize":true,"lineHeight":true}</code>。排版属性均为字符串，清空用 null；编辑器切换字号预设与自定义值时原子清除另一项。字号支持 px、em、rem、vw、vh；字间距另外接受百分比和负值。未知属性仍可原样保存，未声明的排版能力不输出对应 CSS。主题字体列表经 <code>IThemePalette.FontFamilies</code> 与 <code>GET /api/v1/blocks/palette</code> 提供。</p>
 

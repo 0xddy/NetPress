@@ -1,4 +1,6 @@
 import { render } from "preact";
+import { useRef, useState } from "preact/hooks";
+import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import { Popover } from "./Popover";
 
@@ -41,6 +43,69 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
     expect(nextClose).toHaveBeenCalledTimes(2);
   } finally {
     render(null, host);
+    host.remove();
+    anchor.remove();
+  }
+});
+
+it("两级 portal 弹层内操作不关闭父层，Tab 循环与 Escape 逐层返回焦点", async () => {
+  const host = document.createElement("div");
+  const anchor = document.createElement("button");
+  document.body.append(host, anchor);
+  const closeParent = vi.fn();
+  const rectangles = vi
+    .spyOn(HTMLElement.prototype, "getClientRects")
+    .mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+  function Nested() {
+    const [open, setOpen] = useState(false);
+    const childAnchor = useRef<HTMLButtonElement>(null);
+    return (
+      <Popover anchor={anchor} trapFocus onClose={closeParent}>
+        <button type="button" ref={childAnchor} onClick={() => setOpen(true)}>
+          自定义
+        </button>
+        <button type="button">清除</button>
+        {open && (
+          <Popover anchor={childAnchor.current} trapFocus onClose={() => setOpen(false)}>
+            <button type="button">色相</button>
+            <button type="button">复制</button>
+          </Popover>
+        )}
+      </Popover>
+    );
+  }
+  const button = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (element) => element.textContent === text,
+    )!;
+  try {
+    await act(() => render(<Nested />, host));
+    await act(() => button("自定义").click());
+    expect(document.querySelectorAll(".npe-c-popover")).toHaveLength(2);
+    expect(document.activeElement).toBe(button("色相"));
+    button("色相").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(closeParent).not.toHaveBeenCalled();
+    button("复制").focus();
+    button("复制").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(button("色相"));
+    button("色相").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(button("复制"));
+    await act(() => {
+      button("复制").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(document.querySelectorAll(".npe-c-popover")).toHaveLength(1);
+    expect(closeParent).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button("自定义"));
+    button("自定义").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(closeParent).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(anchor);
+  } finally {
+    render(null, host);
+    rectangles.mockRestore();
     host.remove();
     anchor.remove();
   }

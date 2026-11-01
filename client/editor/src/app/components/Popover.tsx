@@ -5,9 +5,9 @@
  * 渲染到外壳的 .npe-app__popovers（没有就 body），position: fixed。
  */
 import { __ } from "@netpress/editor-sdk";
-import type { ComponentChildren } from "preact";
-import { createPortal } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren, RefObject } from "preact";
+import { createContext, createPortal } from "preact";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "./Button";
 
 export type Placement =
@@ -33,6 +33,8 @@ export interface PopoverProps {
   readonly title?: string | undefined;
   /** 打开时把焦点放进第一个可聚焦元素。 */
   readonly focusOnMount?: boolean | undefined;
+  /** Tab 在当前弹层内循环；嵌套弹层各自管理焦点。 */
+  readonly trapFocus?: boolean | undefined;
   readonly class?: string | undefined;
   /** 内容区宽度（WP 侧栏弹出层是 248 + padding）。 */
   readonly width?: number | undefined;
@@ -48,6 +50,21 @@ interface Position {
 }
 
 const MARGIN = 8;
+
+interface PopoverScope {
+  readonly box: RefObject<HTMLDivElement | null>;
+  readonly children: Set<PopoverScope>;
+}
+
+const ParentPopover = createContext<PopoverScope | null>(null);
+
+/** 子弹层通过 portal 呈现，外部点击仍按组件所属关系判断。 */
+function contains(scope: PopoverScope, target: Node): boolean {
+  return (
+    !!scope.box.current?.contains(target) ||
+    [...scope.children].some((child) => contains(child, target))
+  );
+}
 
 function opposite(side: Position["side"]): Position["side"] {
   return side === "top" ? "bottom" : side === "bottom" ? "top" : side === "left" ? "right" : "left";
@@ -117,7 +134,16 @@ export function Popover(props: PopoverProps) {
     children,
   } = props;
   const box = useRef<HTMLDivElement>(null);
+  const parent = useContext(ParentPopover);
+  const scope = useMemo<PopoverScope>(() => ({ box, children: new Set() }), [box]);
   const [position, setPosition] = useState<Position | null>(null);
+
+  useLayoutEffect(() => {
+    parent?.children.add(scope);
+    return () => {
+      parent?.children.delete(scope);
+    };
+  }, [parent, scope]);
 
   useLayoutEffect(() => {
     const element = box.current;
@@ -156,16 +182,42 @@ export function Popover(props: PopoverProps) {
   useLayoutEffect(() => {
     const down = (event: MouseEvent) => {
       const target = event.target as Node | null;
-      if (!target || box.current?.contains(target) || anchor?.contains(target)) return;
+      if (!target || contains(scope, target) || anchor?.contains(target)) return;
       // 菜单打开的模态框接管交互；关闭后返回原菜单项。
       if (target instanceof Element && target.closest(".npe-c-modal")) return;
       onClose();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      onClose();
-      anchor?.focus();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        anchor?.focus();
+      } else if (event.key === "Tab" && props.trapFocus) {
+        const focusable = [
+          ...(box.current?.querySelectorAll<HTMLElement>(
+            "button, input:not([type=hidden]), select, textarea, a[href], [tabindex]",
+          ) ?? []),
+        ].filter(
+          (element) =>
+            element.tabIndex >= 0 &&
+            !element.matches(":disabled") &&
+            element.getClientRects().length > 0,
+        );
+        const first = focusable[0],
+          last = focusable.at(-1);
+        if (!first || !last) {
+          event.preventDefault();
+          return;
+        }
+        if (
+          (event.shiftKey && document.activeElement === first) ||
+          (!event.shiftKey && document.activeElement === last)
+        ) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
     };
     document.addEventListener("mousedown", down, true);
     box.current?.addEventListener("keydown", key);
@@ -174,7 +226,7 @@ export function Popover(props: PopoverProps) {
       document.removeEventListener("mousedown", down, true);
       current?.removeEventListener("keydown", key);
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, scope, props.trapFocus]);
 
   const side = position?.side ?? (placement.split("-")[0] as Position["side"]);
   return createPortal(
@@ -202,7 +254,7 @@ export function Popover(props: PopoverProps) {
             />
           </div>
         )}
-        {children}
+        <ParentPopover.Provider value={scope}>{children}</ParentPopover.Provider>
       </div>
     </div>,
     slot(),

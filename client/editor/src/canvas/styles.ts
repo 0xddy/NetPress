@@ -6,6 +6,7 @@ import type { Command, EditorState } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
+import { COLOR_ATTRIBUTES, colorCounterpart } from "../schema/colors";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
 import { blockRange, blockTarget, definitionOf } from "./blocks";
@@ -18,9 +19,8 @@ export interface StyleTarget {
 
 const STYLE_ATTRIBUTES = new Set([
   ...TYPOGRAPHY_ATTRIBUTES,
+  ...COLOR_ATTRIBUTES,
   "align",
-  "backgroundColor",
-  "textColor",
   "padding",
   "marginTop",
   "marginBottom",
@@ -107,6 +107,8 @@ export function pasteBlockStyles(
         const bindings = bindingsOf(target.node);
         for (const name of styleAttributes(from)) {
           if (!accepted.has(name) || !(name in target.node.attrs) || bindings[name]) continue;
+          const counterpart = colorCounterpart(name);
+          if (counterpart && bindings[counterpart]) continue;
           if (name === "align" && textAlign(from) !== textAlign(to)) continue;
           let value = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
           if (value !== null && typeof value !== "string") continue;

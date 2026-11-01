@@ -50,7 +50,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(paragraphPanel.Locator("details, summary")).ToHaveCountAsync(0);
         await Assertions.Expect(header.GetByRole(AriaRole.Heading)).ToHaveTextAsync("排版");
         await ExpectVisibleAsync(header.GetByRole(AriaRole.Button, new() { Name = "排版 选项", Exact = true }));
-        await ExpectVisibleAsync(paragraphPanel.Locator(".npe-typography__grid > :first-child .npe-typography__color"));
+        await ExpectVisibleAsync(paragraphPanel.Locator(".npe-typography__grid > :first-child"));
         await Assertions.Expect(header).ToHaveCSSAsync("border-bottom-width", "0px");
         await Assertions.Expect(header).ToHaveCSSAsync("margin-bottom", "16px");
         await Assertions.Expect(paragraphPanel).ToHaveCSSAsync("padding", "16px");
@@ -64,7 +64,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
                 const titleRange = document.createRange();
                 titleRange.selectNodeContents(header.querySelector('h2'));
                 const titleRect = titleRange.getBoundingClientRect();
-                const controlRect = panel.querySelector('.npe-typography__grid > :first-child .npe-typography__color').getBoundingClientRect();
+                const controlRect = panel.querySelector('.npe-typography__grid > :first-child').getBoundingClientRect();
                 return {
                     optionsRightInset: panelRect.right - optionsRect.right,
                     optionsCenterOffset: optionsRect.top + optionsRect.height / 2 - (headerRect.top + headerRect.height / 2),
@@ -121,16 +121,16 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         block = await OpenBlockTabAsync(page);
         await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("组");
 
-        // —— 步骤：背景区域打开颜色弹层，调色板来自主题；点第二个圆点（第一个是「无」） ——
+        // —— 步骤：背景区域打开颜色弹层，主题预设使用 listbox 与 option ——
         await block.GetByRole(AriaRole.Region, new() { Name = "背景", Exact = true })
             .GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true }).ClickAsync();
-        var colorPopup = page.Locator(".npe-typography__color-popover");
-        var swatches = colorPopup.GetByRole(AriaRole.Radio);
-        await Assertions.Expect(swatches.First).ToHaveAttributeAsync("aria-label", "无");
+        var colorPopup = page.GetByRole(AriaRole.Listbox, new() { Name = "自定义颜色选择器", Exact = true });
+        var swatches = colorPopup.GetByRole(AriaRole.Option);
+        await Assertions.Expect(colorPopup.Locator("[aria-selected=true]")).ToHaveCountAsync(0);
         var count = await swatches.CountAsync();
-        Assert.True(count > 1, "主题应给出调色板");
-        await swatches.Nth(1).ClickAsync();
-        await Assertions.Expect(swatches.Nth(1)).ToHaveAttributeAsync("aria-checked", "true");
+        Assert.True(count > 0, "主题应给出调色板");
+        await swatches.First.ClickAsync();
+        await Assertions.Expect(swatches.First).ToHaveAttributeAsync("aria-selected", "true");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveClassAsync(new Regex("has-background has-[a-z0-9-]+-background-color"));
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(colorPopup).ToHaveCountAsync(0);

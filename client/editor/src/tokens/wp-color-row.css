@@ -1,0 +1,45 @@
+/* WordPress 颜色行、ColorPalette 与两级弹层尺寸，通用视觉复用外壳令牌。 */
+:root {
+  --npa-wp-color-row-height: 40px;
+  --npa-wp-color-row-padding-block: 10px;
+  --npa-wp-color-row-padding-inline: 12px;
+  --npa-wp-color-row-gap: 8px;
+  --npa-wp-color-row-border-width: 1px;
+  --npa-wp-color-row-swatch-size: 20px;
+  --npa-wp-color-row-reset-size: 24px;
+  --npa-wp-color-row-reset-inset: 8px;
+  --npa-wp-color-row-label-reserve: 44px;
+  --npa-wp-color-row-popover-offset: 36px;
+  --npa-wp-color-row-picker-offset: 34px;
+  --npa-wp-color-row-popover-width: 260px;
+  --npa-wp-color-row-popover-min-height: 160px;
+  --npa-wp-color-row-popover-padding: 16px;
+  --npa-wp-color-row-picker-width: 216px;
+  --npa-wp-color-row-preview-height: 64px;
+  --npa-wp-color-row-card-gap: 12px;
+  --npa-wp-color-row-text-gap: 2px;
+  --npa-wp-color-row-line-height: 1.4;
+  --npa-wp-color-row-heading-line-height: 24px;
+  --npa-wp-color-row-font-weight: 600;
+  --npa-wp-color-row-checker-size: 48px;
+  --npa-wp-color-row-checker-offset: 24px;
+  --npa-wp-color-row-checker-radius: 3px;
+  --npa-wp-color-row-option-size: 28px;
+  --npa-wp-color-row-option-inset: 14px;
+  --npa-wp-color-row-selected-inset: 4px;
+  --npa-wp-color-row-focus-width: 2px;
+  --npa-wp-color-row-focus-growth: 4px;
+  --npa-wp-color-row-check-inset: 2px;
+  --npa-wp-color-row-check-dark: #000;
+  --npa-wp-color-row-option-ring: inset 0 0 0 var(--npa-wp-color-row-option-inset);
+  --npa-wp-color-row-option-selected-ring: inset 0 0 0 var(--npa-wp-color-row-selected-inset);
+  --npa-wp-color-row-option-focus-ring: inset 0 0 0 2px var(--npa-wp-surface);
+  --npa-wp-color-row-preview-focus-ring: inset 0 0 0 2px var(--npa-wp-accent);
+  --npa-wp-color-row-description-ring:
+    inset 0 -1px 0 0 rgb(0 0 0 / 20%), inset 1px 0 0 0 rgb(0 0 0 / 20%),
+    inset -1px 0 0 0 rgb(0 0 0 / 20%);
+  --npa-wp-color-row-hover-transform: scale(1.2);
+  --npa-wp-color-row-reset-transition: opacity 0.1s ease-in-out;
+  --npa-wp-color-row-option-transition: transform 100ms ease;
+  --npa-wp-color-row-ring-transition: box-shadow 100ms ease;
+}

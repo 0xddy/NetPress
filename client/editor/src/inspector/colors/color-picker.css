@@ -1,0 +1,312 @@
+.npe-color-picker,
+.npe-color-picker * {
+  box-sizing: border-box;
+}
+
+.npe-color-picker {
+  width: var(--npa-wp-picker-width);
+  color: var(--npa-wp-text);
+  background: var(--npa-wp-surface);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: var(--npa-wp-picker-line-height);
+}
+
+.npe-color-picker__plane,
+.npe-color-picker__hue,
+.npe-color-picker__alpha {
+  position: relative;
+  user-select: none;
+  cursor: default;
+}
+
+.npe-color-picker__plane {
+  height: var(--npa-wp-picker-width);
+  margin-bottom: var(--npa-wp-picker-space-large);
+  background-image: var(--npa-wp-picker-plane-gradient);
+  box-shadow: var(--npa-wp-picker-plane-shadow);
+}
+
+.npe-color-picker__hue,
+.npe-color-picker__alpha {
+  width: var(--npa-wp-picker-bar-width);
+  height: var(--npa-wp-picker-bar-height);
+  margin: 0 auto var(--npa-wp-picker-space-small);
+  border-radius: var(--npa-wp-picker-radius-bar);
+}
+
+.npe-color-picker__hue {
+  background-image: var(--npa-wp-picker-hue-gradient);
+}
+
+.npe-color-picker__alpha,
+.npe-color-picker__pointer {
+  background-color: var(--npa-wp-surface);
+  background-image: var(--npa-wp-picker-checker);
+}
+
+.npe-color-picker__alpha::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border-radius: inherit;
+  box-shadow: var(--npa-wp-picker-plane-shadow);
+  background-image: linear-gradient(
+    to right,
+    var(--npe-color-picker-transparent),
+    var(--npe-color-picker-opaque)
+  );
+}
+
+.npe-color-picker__interactive {
+  position: absolute;
+  inset: 0;
+  width: calc(100% - var(--npa-wp-picker-space-small));
+  margin-left: var(--npa-wp-picker-interactive-inset);
+  border-radius: inherit;
+  outline: none;
+  touch-action: none;
+}
+
+/* 焦点显示在取色点或输入框外壳上，不叠加后台的通用焦点框。 */
+.npe-color-picker__interactive:focus,
+.npe-color-picker__field input:focus,
+.npe-color-picker__range:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.npe-color-picker__pointer {
+  position: absolute;
+  z-index: var(--npa-wp-z-raised);
+  width: var(--npa-wp-picker-thumb-size);
+  height: var(--npa-wp-picker-thumb-size);
+  border-radius: var(--npa-wp-r-full);
+  transform: var(--npa-wp-picker-pointer-transform);
+  box-shadow: var(--npa-wp-picker-pointer-shadow);
+  outline: var(--npa-wp-picker-outline-width) solid transparent;
+  pointer-events: none;
+}
+
+.npe-color-picker__pointer-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--npa-wp-picker-pointer-fill-shadow);
+}
+
+.npe-color-picker__interactive:focus .npe-color-picker__pointer {
+  border: var(--npa-wp-picker-focus-width) solid var(--npa-wp-picker-pointer-focus-border);
+  box-shadow: var(--npa-wp-picker-pointer-focus-shadow);
+  transform: var(--npa-wp-picker-pointer-focus-transform);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .npe-color-picker__pointer {
+    transition: var(--npa-wp-picker-pointer-transition);
+  }
+}
+
+.npe-color-picker__auxiliary {
+  padding-top: var(--npa-wp-picker-space-small);
+}
+
+.npe-color-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--npa-wp-picker-space-large);
+}
+
+.npe-color-picker__format {
+  position: relative;
+  margin-left: calc(-1 * var(--npa-wp-picker-space-small));
+}
+
+.npe-color-picker__format select,
+.npe-color-picker__copy {
+  height: var(--npa-wp-picker-compact-height);
+  margin: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.npe-color-picker__format select {
+  display: block;
+  padding: 0 var(--npa-wp-picker-select-padding) 0 var(--npa-wp-picker-space-small);
+  line-height: var(--npa-wp-picker-select-line-height);
+  appearance: none;
+  field-sizing: content;
+}
+
+.npe-color-picker__format > svg {
+  position: absolute;
+  top: 50%;
+  right: var(--npa-wp-picker-interactive-inset);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.npe-color-picker__copy {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--npa-wp-picker-copy-width);
+  padding: 0;
+}
+
+.npe-color-picker__tooltip {
+  display: none;
+}
+
+.npe-color-picker__copy:hover .npe-color-picker__tooltip,
+.npe-color-picker__copy:focus-visible .npe-color-picker__tooltip {
+  display: block;
+}
+
+.npe-color-picker__copy:hover,
+.npe-color-picker__format:hover {
+  color: var(--npa-wp-accent);
+}
+
+.npe-color-picker__inputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-wp-picker-space-small);
+  padding: var(--npa-wp-picker-space-large) var(--npa-wp-picker-space-medium)
+    var(--npa-wp-picker-space-bottom) var(--npa-wp-picker-space-large);
+}
+
+.npe-color-picker__field {
+  display: flex;
+  align-items: center;
+  height: var(--npa-wp-picker-input-height);
+  min-width: 0;
+  padding-left: var(--npa-wp-picker-input-padding);
+  border: var(--npa-wp-picker-border-width) solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+}
+
+.npe-color-picker__field > span {
+  flex-shrink: 0;
+  color: var(--npa-wp-accent);
+}
+
+.npe-color-picker__field input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--npa-wp-picker-input-padding) 0 var(--npa-wp-picker-input-gap);
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  appearance: textfield;
+}
+
+.npe-color-picker__hex {
+  align-self: flex-start;
+  width: var(--npa-wp-picker-hex-width);
+}
+
+.npe-color-picker__number {
+  width: var(--npa-wp-picker-number-width);
+  flex-shrink: 0;
+}
+
+.npe-color-picker__number input {
+  touch-action: none;
+}
+
+.npe-color-picker__number input::-webkit-inner-spin-button,
+.npe-color-picker__number input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.npe-color-picker__channel {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-wp-picker-space-large);
+}
+
+.npe-color-picker__field:focus-within {
+  border-color: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-color-picker__copy:focus-visible,
+.npe-color-picker__format select:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-color-picker__range {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: var(--npa-wp-picker-range-height);
+  margin: 0 var(--npa-wp-picker-space-small) 0 0;
+  padding: 0;
+  background: none;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.npe-color-picker__range::-webkit-slider-runnable-track {
+  height: var(--npa-wp-picker-range-rail-height);
+  border-radius: var(--npa-wp-picker-radius-bar);
+  background: linear-gradient(
+    to right,
+    var(--npa-wp-accent) var(--npe-color-picker-progress),
+    var(--npa-wp-picker-range-track) var(--npe-color-picker-progress)
+  );
+}
+
+.npe-color-picker__range::-moz-range-track {
+  height: var(--npa-wp-picker-range-rail-height);
+  border-radius: var(--npa-wp-picker-radius-bar);
+  background: var(--npa-wp-picker-range-track);
+}
+
+.npe-color-picker__range::-moz-range-progress {
+  height: var(--npa-wp-picker-range-rail-height);
+  border-radius: var(--npa-wp-picker-radius-bar);
+  background: var(--npa-wp-accent);
+}
+
+.npe-color-picker__range::-webkit-slider-thumb {
+  width: var(--npa-wp-picker-range-thumb-size);
+  height: var(--npa-wp-picker-range-thumb-size);
+  margin-top: var(--npa-wp-picker-range-thumb-offset);
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+  appearance: none;
+}
+
+.npe-color-picker__range::-moz-range-thumb {
+  width: var(--npa-wp-picker-range-thumb-size);
+  height: var(--npa-wp-picker-range-thumb-size);
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+}
+
+.npe-color-picker__range:focus::-webkit-slider-thumb {
+  box-shadow: var(--npa-wp-picker-range-focus-shadow);
+}
+
+.npe-color-picker__range:focus::-moz-range-thumb {
+  box-shadow: var(--npa-wp-picker-range-focus-shadow);
+}

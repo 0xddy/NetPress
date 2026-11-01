@@ -4,6 +4,7 @@
  * 以及画布上节点的 class / id（与 src/NetPress.Blocks/BlockWrapper.cs 的 Build 一致，所见即所得靠它）。
  */
 import type { BlockDefinition } from "./definitions";
+import { colorAttrs } from "./colors";
 import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -37,8 +38,8 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   const names: string[] = [];
   if (!("align" in definition.attributes) && supports?.align && supports.align.length > 0)
     names.push("align");
-  if (supports?.backgroundColor) names.push("backgroundColor");
-  if (supports?.textColor) names.push("textColor");
+  if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
+  if (supports?.textColor) names.push("textColor", "customTextColor");
   names.push(...typographyAttributes(definition));
   if (supports?.padding) names.push("padding");
   if (supports?.margin?.includes("top")) names.push("marginTop");
@@ -64,12 +65,8 @@ export function wrapperAttrs(
   const align = text(attrs, "align");
   if (align && align !== "none" && supports?.align?.includes(align) && SLUG.test(align))
     classes.push(`align${align}`);
-  const background = text(attrs, "backgroundColor");
-  if (supports?.backgroundColor && background && SLUG.test(background))
-    classes.push("has-background", `has-${background}-background-color`);
-  const color = text(attrs, "textColor");
-  if (supports?.textColor && color && SLUG.test(color))
-    classes.push("has-text-color", `has-${color}-color`);
+  const colors = colorAttrs(definition, attrs);
+  classes.push(...colors.classes);
   const padding = text(attrs, "padding");
   if (supports?.padding && padding && SLUG.test(padding)) classes.push(`has-padding-${padding}`);
   const top = text(attrs, "marginTop");
@@ -90,6 +87,6 @@ export function wrapperAttrs(
   return {
     class: classes.length > 0 ? classes.join(" ") : null,
     id,
-    style: typographyStyle(definition, attrs),
+    style: [typographyStyle(definition, attrs), colors.style].filter(Boolean).join(";") || null,
   };
 }

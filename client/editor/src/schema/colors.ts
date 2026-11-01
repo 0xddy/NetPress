@@ -1,0 +1,73 @@
+/** 颜色能力的预设与自定义属性；与服务端 BlockColors 使用相同优先级。 */
+import type { BlockDefinition } from "./definitions";
+
+export const COLOR_ATTRIBUTES = [
+  "backgroundColor",
+  "customBackgroundColor",
+  "textColor",
+  "customTextColor",
+] as const;
+
+export function isColorSlug(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value) && value === value.trim();
+}
+
+export function isCustomColor(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value) &&
+    value === value.trim()
+  );
+}
+
+/** 同一颜色的两个字段共同受动态绑定控制。 */
+export function colorCounterpart(name: string): string | undefined {
+  switch (name) {
+    case "textColor":
+      return "customTextColor";
+    case "customTextColor":
+      return "textColor";
+    case "backgroundColor":
+      return "customBackgroundColor";
+    case "customBackgroundColor":
+      return "backgroundColor";
+    default:
+      return undefined;
+  }
+}
+
+export function colorAttrs(
+  definition: BlockDefinition,
+  attrs: Readonly<Record<string, unknown>>,
+): {
+  readonly classes: readonly string[];
+  readonly style: string | null;
+} {
+  const classes: string[] = [];
+  const declarations: string[] = [];
+  const add = (
+    supported: boolean | undefined,
+    presetName: string,
+    customName: string,
+    marker: string,
+    property: string,
+  ) => {
+    if (!supported) return;
+    const preset = attrs[presetName],
+      custom = attrs[customName];
+    if (isColorSlug(preset)) classes.push(marker, `has-${preset}-${property}`);
+    else if (isCustomColor(custom)) {
+      classes.push(marker);
+      declarations.push(`${property}:${custom}`);
+    }
+  };
+  add(
+    definition.supports?.backgroundColor,
+    "backgroundColor",
+    "customBackgroundColor",
+    "has-background",
+    "background-color",
+  );
+  add(definition.supports?.textColor, "textColor", "customTextColor", "has-text-color", "color");
+  return { classes, style: declarations.length ? declarations.join(";") : null };
+}
