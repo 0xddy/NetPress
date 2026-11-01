@@ -1,6 +1,6 @@
-using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
+using NetPress.Kernel.Networking;
 
 namespace NetPress.Transfer;
 
@@ -38,13 +38,30 @@ public sealed class HttpAttachmentFetcher : IAttachmentFetcher, IDisposable
     /// <param name="options">配置。</param>
     /// <param name="logger">日志。</param>
     public HttpAttachmentFetcher(TransferOptions options, ILogger<HttpAttachmentFetcher> logger)
+        : this(options, logger, CreateHandler(options))
     {
-        ArgumentNullException.ThrowIfNull(options);
+    }
+
+    internal HttpAttachmentFetcher(TransferOptions options, ILogger<HttpAttachmentFetcher> logger, SocketsHttpHandler handler)
+    {
         ArgumentNullException.ThrowIfNull(logger);
         _options = options;
         _logger = logger;
-        _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 }) { Timeout = options.AttachmentTimeout };
+        _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("NetPress-Importer/1.0");
+    }
+
+    internal static SocketsHttpHandler CreateHandler(TransferOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 5,
+            UseCookies = false,
+            UseProxy = options.AllowPrivateAddresses,
+            ConnectCallback = options.AllowPrivateAddresses ? null : DownloadConnection.ConnectPublicAsync,
+        };
     }
 
     /// <inheritdoc />
@@ -56,14 +73,13 @@ public sealed class HttpAttachmentFetcher : IAttachmentFetcher, IDisposable
             return null;
         }
 
+        // ResponseHeadersRead 把正文读取交给调用方，超时也须覆盖下载正文的阶段。
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(_options.AttachmentTimeout);
+        var token = deadline.Token;
         try
         {
-            if (!_options.AllowPrivateAddresses && await IsPrivateAsync(url.Host, cancellationToken))
-            {
-                return null;
-            }
-
-            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
@@ -75,11 +91,11 @@ public sealed class HttpAttachmentFetcher : IAttachmentFetcher, IDisposable
             }
 
             var buffer = new MemoryStream();
-            await using (var body = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var body = await response.Content.ReadAsStreamAsync(token))
             {
                 var chunk = new byte[81920];
                 int read;
-                while ((read = await body.ReadAsync(chunk, cancellationToken)) > 0)
+                while ((read = await body.ReadAsync(chunk, token)) > 0)
                 {
                     buffer.Write(chunk, 0, read);
                     if (buffer.Length > _options.MaxAttachmentBytes)
@@ -99,7 +115,7 @@ public sealed class HttpAttachmentFetcher : IAttachmentFetcher, IDisposable
 
             return new FetchedAttachment(buffer, fileName, response.Content.Headers.ContentType?.MediaType);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or SocketException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or SocketException)
         {
             TransferLog.FetchFailed(_logger, ex, url);
             return null;
@@ -108,57 +124,4 @@ public sealed class HttpAttachmentFetcher : IAttachmentFetcher, IDisposable
 
     /// <inheritdoc />
     public void Dispose() => _http.Dispose();
-
-    /// <summary>主机名解析出来的地址里有一个是本机 / 内网 / 链路本地的就算私有。</summary>
-    private static async Task<bool> IsPrivateAsync(string host, CancellationToken cancellationToken)
-    {
-        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        IPAddress[] addresses;
-        if (IPAddress.TryParse(host.Trim('[', ']'), out var literal))
-        {
-            addresses = [literal];
-        }
-        else
-        {
-            try
-            {
-                addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
-            }
-            catch (SocketException)
-            {
-                return true;
-            }
-        }
-
-        return addresses.Length == 0 || addresses.Any(IsPrivate);
-    }
-
-    private static bool IsPrivate(IPAddress address)
-    {
-        if (address.IsIPv4MappedToIPv6)
-        {
-            address = address.MapToIPv4();
-        }
-
-        if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
-        {
-            return true;
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            return address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal;
-        }
-
-        var bytes = address.GetAddressBytes();
-        return bytes[0] == 10
-            || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-            || (bytes[0] == 192 && bytes[1] == 168)
-            || (bytes[0] == 169 && bytes[1] == 254)
-            || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127);
-    }
 }

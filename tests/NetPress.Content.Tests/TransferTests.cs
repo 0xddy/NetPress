@@ -1,6 +1,15 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents.Taxonomies;
@@ -232,6 +241,138 @@ public sealed class TransferTests
             var comment = Assert.Single((await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = classic.Id }, Ct)).Items);
             Assert.Equal(("老读者", CommentStatus.Approved, new DateTimeOffset(2024, 1, 16, 1, 0, 0, TimeSpan.Zero)), (comment.AuthorName, comment.Status, comment.CreatedAt));
         }
+
+        // —— 步骤：WXR 中的附件地址不可信，真实 HTTP 重定向也不能绕过内网检查 ——
+        await 验证附件下载的连接边界与正文超时Async();
+    }
+
+    private static async Task 验证附件下载的连接边界与正文超时Async()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(static options => options.Listen(IPAddress.Loopback, 0));
+        await using var app = builder.Build();
+        var privateRequests = 0;
+        var originRequests = 0;
+        var headersSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        app.Run(async context =>
+        {
+            if (context.Request.Path == "/private.png")
+            {
+                Interlocked.Increment(ref privateRequests);
+            }
+            else
+            {
+                Interlocked.Increment(ref originRequests);
+            }
+
+            if (context.Request.Path.StartsWithSegments("/redirect"))
+            {
+                var host = context.Request.Path == "/redirect/ip" ? "127.0.0.1" : "localhost";
+                context.Response.Redirect($"http://{host}:{context.Connection.LocalPort}/private.png");
+                return;
+            }
+
+            context.Response.ContentType = "image/png";
+            if (context.Request.Path == "/stalled.png")
+            {
+                context.Response.ContentLength = ApiClient.Pixel.Length;
+                await context.Response.StartAsync(context.RequestAborted);
+                headersSent.SetResult();
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted);
+                }
+                catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                {
+                    // 下载器必须取消正文读取并关闭连接，测试服务器随之结束响应。
+                }
+
+                return;
+            }
+
+            await context.Response.Body.WriteAsync(ApiClient.Pixel, context.RequestAborted);
+        });
+        await app.StartAsync(Ct);
+        var address = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
+        var checkedHosts = new ConcurrentQueue<string>();
+        var options = new TransferOptions();
+
+        SocketsHttpHandler CreatePublicHandler(TransferOptions settings)
+        {
+            var handler = HttpAttachmentFetcher.CreateHandler(settings);
+            Assert.False(handler.UseProxy);
+            var productionConnect = handler.ConnectCallback;
+            Assert.NotNull(productionConnect);
+            handler.ConnectCallback = async (context, cancellationToken) =>
+            {
+                if (context.DnsEndPoint.Host != "public-origin.invalid")
+                {
+                    checkedHosts.Enqueue(context.DnsEndPoint.Host);
+                    return await productionConnect(context, cancellationToken);
+                }
+
+                // 仅把模拟的公开源站接到本机；每一次重定向仍走生产连接检查，不依赖公网或 DNS。
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    await socket.ConnectAsync(IPAddress.Loopback, address.Port, cancellationToken);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            };
+            return handler;
+        }
+
+        using var fetcher = new HttpAttachmentFetcher(options, NullLogger<HttpAttachmentFetcher>.Instance, CreatePublicHandler(options));
+        var origin = new Uri($"http://public-origin.invalid:{address.Port}");
+        using (var fetched = await fetcher.FetchAsync(new Uri(origin, "/normal.png"), Ct))
+        {
+            Assert.NotNull(fetched);
+            Assert.Equal(("normal.png", "image/png"), (fetched.FileName, fetched.ContentType));
+            using var buffer = new MemoryStream();
+            await fetched.Content.CopyToAsync(buffer, Ct);
+            Assert.Equal(ApiClient.Pixel, buffer.ToArray());
+        }
+
+        Assert.Null(await fetcher.FetchAsync(new Uri(origin, "/redirect/ip"), Ct));
+        Assert.Null(await fetcher.FetchAsync(new Uri(origin, "/redirect/localhost"), Ct));
+        Assert.Contains("127.0.0.1", checkedHosts);
+        Assert.Contains("localhost", checkedHosts);
+        Assert.Equal(3, Volatile.Read(ref originRequests));
+        Assert.Equal(0, Volatile.Read(ref privateRequests));
+
+        using (var defaults = new HttpAttachmentFetcher(options, NullLogger<HttpAttachmentFetcher>.Instance))
+        {
+            Assert.Null(await defaults.FetchAsync(new Uri(address, "/private.png"), Ct));
+            Assert.Null(await defaults.FetchAsync(new Uri($"http://localhost:{address.Port}/private.png"), Ct));
+        }
+
+        Assert.Equal(0, Volatile.Read(ref privateRequests));
+        var privateOptions = new TransferOptions { AllowPrivateAddresses = true };
+        using (var privateHandler = HttpAttachmentFetcher.CreateHandler(privateOptions))
+        {
+            Assert.Null(privateHandler.ConnectCallback);
+            // 显式内网迁移的验证固定直连，避免测试机代理设置改变本机服务器的可达性。
+            privateHandler.UseProxy = false;
+            using var allowed = new HttpAttachmentFetcher(privateOptions, NullLogger<HttpAttachmentFetcher>.Instance, privateHandler);
+            using var fetched = await allowed.FetchAsync(new Uri(address, "/private.png"), Ct);
+            Assert.NotNull(fetched);
+            Assert.Equal(ApiClient.Pixel.Length, fetched.Content.Length);
+        }
+
+        Assert.Equal(1, Volatile.Read(ref privateRequests));
+
+        // 响应头已返回但正文停滞，仍须受单个附件的超时限制。
+        var timeoutOptions = new TransferOptions { AttachmentTimeout = TimeSpan.FromSeconds(1) };
+        using var timeoutFetcher = new HttpAttachmentFetcher(timeoutOptions, NullLogger<HttpAttachmentFetcher>.Instance, CreatePublicHandler(timeoutOptions));
+        var stalled = timeoutFetcher.FetchAsync(new Uri(origin, "/stalled.png"), Ct);
+        await headersSent.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Null(await stalled.WaitAsync(TimeSpan.FromSeconds(5), Ct));
     }
 
     [Theory]

@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Sockets;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -9,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Networking;
 using NetPress.Kernel.Plugins;
 using NuGet.Common;
 using NuGet.Packaging;
@@ -381,7 +381,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 while (true)
                 {
                     // 本机名先挡掉；IP 字面量与域名在连接时按（解析出的）地址判断（ConnectAsync）
-                    if (!options.Value.AllowPrivatePackageUrls && IsLocalName(current.IdnHost))
+                    if (!options.Value.AllowPrivatePackageUrls && DownloadConnection.IsLocalName(current.IdnHost))
                     {
                         return Refused(source, current.IdnHost);
                     }
@@ -498,41 +498,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     /// </summary>
     /// <param name="address">地址。</param>
     /// <returns>是本机或内网地址为 <see langword="true"/>。</returns>
-    public static bool IsPrivateAddress(IPAddress address)
-    {
-        ArgumentNullException.ThrowIfNull(address);
-        if (address.IsIPv4MappedToIPv6)
-        {
-            address = address.MapToIPv4();
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal || address.IsIPv6Multicast)
-            {
-                return true;
-            }
-
-            Span<byte> bytes = stackalloc byte[16];
-            _ = address.TryWriteBytes(bytes, out _);
-            var compatible = bytes[..12].IndexOfAnyExcept((byte)0) < 0;
-            var nat64 = bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xff && bytes[3] == 0x9b && bytes[4..12].IndexOfAnyExcept((byte)0) < 0;
-            return (compatible || nat64) && IsPrivateAddress(new IPAddress(bytes[12..]));
-        }
-
-        if (address.AddressFamily != AddressFamily.InterNetwork)
-        {
-            return true;   // 别的地址族一律不连
-        }
-
-        Span<byte> v4 = stackalloc byte[4];
-        _ = address.TryWriteBytes(v4, out _);
-        return v4[0] is 0 or 10 or 127 or >= 224
-            || (v4[0] == 100 && v4[1] is >= 64 and <= 127)
-            || (v4[0] == 169 && v4[1] == 254)
-            || (v4[0] == 172 && v4[1] is >= 16 and <= 31)
-            || (v4[0] == 192 && v4[1] == 168);
-    }
+    public static bool IsPrivateAddress(IPAddress address) => DownloadConnection.IsPrivateAddress(address);
 
     /// <summary>释放从地址下载用的 HTTP 客户端。宿主容器释放单例时调用，可重入。</summary>
     public void Dispose()
@@ -1316,13 +1282,6 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     private static bool IsRedirect(HttpStatusCode status) =>
         status is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect;
 
-    /// <summary><c>localhost</c> 与 <c>*.localhost</c>（RFC 6761：一律指本机）。</summary>
-    private static bool IsLocalName(string host)
-    {
-        var name = host.TrimEnd('.');
-        return name.Length == 0 || name.Equals("localhost", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
-    }
-
     /// <summary>连接时挡下的本机或内网地址：异常一路包在 <see cref="HttpRequestException"/> 里出来，<see cref="FindRefused"/> 认它。</summary>
     private static AddressRefusedException? FindRefused(Exception exception)
     {
@@ -1336,8 +1295,6 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
 
         return null;
     }
-
-    private bool IsAllowed(IPEndPoint endpoint) => TreatAsPublic?.Invoke(endpoint) == true || !IsPrivateAddress(endpoint.Address);
 
     private SpooledPackage Refused(string source, string host)
     {
@@ -1378,35 +1335,8 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     }
 
     /// <summary>建连接：自己解析主机名，只连允许的地址（没打开 <c>AllowPrivatePackageUrls</c> 时剔掉本机与内网地址，一个不剩就拒绝）。</summary>
-    private async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
-    {
-        var host = context.DnsEndPoint.Host.Trim('[', ']');
-        var port = context.DnsEndPoint.Port;
-        var allowPrivate = options.Value.AllowPrivatePackageUrls;
-        if (!allowPrivate && IsLocalName(host))
-        {
-            throw new AddressRefusedException(host);
-        }
-
-        var addresses = IPAddress.TryParse(host, out var literal) ? [literal] : await Dns.GetHostAddressesAsync(host, cancellationToken);
-        var allowed = allowPrivate ? addresses : [.. addresses.Where(a => IsAllowed(new IPEndPoint(a, port)))];
-        if (allowed.Length == 0)
-        {
-            throw addresses.Length == 0 ? new IOException($"解析不出 {host} 的地址") : new AddressRefusedException(host);
-        }
-
-        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-        try
-        {
-            await socket.ConnectAsync(allowed, port, cancellationToken);
-            return new NetworkStream(socket, ownsSocket: true);
-        }
-        catch
-        {
-            socket.Dispose();
-            throw;
-        }
-    }
+    private ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken) =>
+        DownloadConnection.ConnectAsync(context, options.Value.AllowPrivatePackageUrls, TreatAsPublic, rejectMixed: false, cancellationToken);
 
     /// <summary>清掉上次没删成的旧目录（<c>.{name}.old-*</c>）；暂存目录可能正被并发的解包用着，不动。</summary>
     private void CleanupStale(string parent, string name)
@@ -1481,12 +1411,5 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
         {
             findings.Add(new PluginAuditFinding(PluginAuditSeverity.Info, "audit-unavailable", "配置的插件源都不提供漏洞库，跳过漏洞检查"));
         }
-    }
-
-    /// <summary>连接时挡下了本机或内网地址。</summary>
-    /// <param name="host">主机。</param>
-    private sealed class AddressRefusedException(string host) : IOException($"{host} 是本机或内网地址")
-    {
-        public string Host { get; } = host;
     }
 }
