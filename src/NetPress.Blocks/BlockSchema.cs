@@ -96,6 +96,46 @@ public static partial class BlockSchema
         return errors;
     }
 
+    /// <summary>按渲染时的版本和缺省值检查存储属性。诊断只标记区块，不改写持久化的值，也不在保存时读取绑定数据源。</summary>
+    internal static bool NeedsReview(BlockDefinition? definition, Block block, JsonElement? storedAttrs)
+    {
+        if (definition is null || block.Version > definition.Version)
+        {
+            return block.NeedsReview;
+        }
+
+        if (storedAttrs is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null) })
+        {
+            return true;
+        }
+
+        try
+        {
+            if ((block.Version ?? 1) < definition.Version && definition.Migrate is not null)
+            {
+                storedAttrs = Migrate(definition, new Block { Type = block.Type, Version = block.Version, Attrs = storedAttrs }).Attrs;
+            }
+
+            var effective = ApplyDefaults(definition, storedAttrs);
+            foreach (var error in Validate(definition, effective))
+            {
+                // 缺失的绑定属性要到前台才有值；显式填写的回退值仍按定义检查。
+                if (block.Bindings?.ContainsKey(error.Attribute) != true ||
+                    (effective.TryGetProperty(error.Attribute, out var fallback) && fallback.ValueKind != JsonValueKind.Null))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException or FormatException or OverflowException or RegexMatchTimeoutException)
+        {
+            // 历史属性无法按新版定义迁移，或校验模式未能处理提交值，仍可保存并打开修正。
+            return true;
+        }
+    }
+
     /// <summary>
     /// 版本迁移：存储里的版本低于定义的版本时调用定义的 <see cref="BlockDefinition.Migrate"/>，没有迁移函数就只盖上新版本号。
     /// 版本已经够新时原样返回同一个实例。
@@ -129,6 +169,7 @@ public static partial class BlockSchema
             Id = block.Id,
             Name = block.Name,
             Visibility = block.Visibility,
+            NeedsReview = block.NeedsReview,
             Type = block.Type,
             Attrs = attrs,
             Version = definition.Version,

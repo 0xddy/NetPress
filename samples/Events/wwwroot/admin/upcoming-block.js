@@ -16,6 +16,8 @@ import {
   pluginApi,
 } from "@netpress/editor-sdk";
 
+/** @typedef {import("@netpress/editor-sdk").BlockEditProps} BlockEditProps */
+
 /** count 属性的缺省值与上限，与服务端的属性 schema 一致。 */
 const DEFAULT_COUNT = 3;
 const MAX_COUNT = 10;
@@ -23,24 +25,31 @@ const MAX_COUNT = 10;
 /** 统计一次取多少条（够说明「还有多少」了）。 */
 const STAT_LIMIT = MAX_COUNT;
 
-/** 插件端点的地址：SDK 的 pluginApi 从 context.apiBase 与定义的 pluginId 拼出 /api/{插件}/v1；不是插件区块给 null。 */
+/**
+ * 插件端点的地址：SDK 的 pluginApi 从 context.apiBase 与定义的 pluginId 拼出 /api/{插件}/v1；不是插件区块给 null。
+ * @param {BlockEditProps} props
+ */
 function upcomingUrl(props) {
   const base = pluginApi(props.context, props.definition);
   return base === null ? null : `${base}/upcoming?limit=${STAT_LIMIT}`;
 }
 
-/** 「共 N 条即将开始」：从插件自己的端点取；取不到就给 null，界面上这一行不出。 */
+/**
+ * 「共 N 条即将开始」：从插件自己的端点取；取不到就给 null，界面上这一行不出。
+ * @param {BlockEditProps} props
+ */
 function useUpcomingCount(props) {
   // 依赖是字符串而不是新对象，免得 effect 每次都重跑
   const url = upcomingUrl(props);
-  const [count, setCount] = useState(null);
+  const [count, setCount] = useState(/** @type {number | null} */ (null));
 
   useEffect(() => {
     if (url === null) return undefined;
     const abort = new AbortController();
     apiFetch(props.context, url, { signal: abort.signal })
       .then((items) => {
-        if (!abort.signal.aborted) setCount(Array.isArray(items) ? items.length : null);
+        if (!abort.signal.aborted)
+          setCount(Array.isArray(items) ? items.length : null);
       })
       .catch(() => {
         // 编辑态不该为一个统计报错：取不到就不显示
@@ -53,7 +62,11 @@ function useUpcomingCount(props) {
   return count;
 }
 
-/** 控件 id：区块 id + 属性名（检查器里也是这个规矩）。 */
+/**
+ * 控件 id：区块 id + 属性名（检查器里也是这个规矩）。
+ * @param {BlockEditProps} props
+ * @param {string} name
+ */
 function fieldId(props, name) {
   return `ev-up-${props.id}-${name}`;
 }
@@ -74,7 +87,13 @@ export default defineBlockEditor({
         "div",
         { class: "ev-up__head" },
         h("span", { key: "title", class: "ev-up__title" }, heading),
-        count === null ? null : h("span", { key: "stat", class: "ev-up__stat" }, `共 ${count} 条即将开始`),
+        count === null
+          ? null
+          : h(
+              "span",
+              { key: "stat", class: "ev-up__stat" },
+              `共 ${count} 条即将开始`,
+            ),
       ),
       h("div", { class: "ev-up__preview" }, props.preview()),
     );
@@ -83,35 +102,37 @@ export default defineBlockEditor({
   /** 检查器：整组自己画（autoInspector 关掉），三个属性三个控件。 */
   inspector: (props) => {
     const { attrs, setAttrs } = props;
-    return h(
-      InspectorPanel,
-      { title: "近期活动" },
-      h(TextControl, {
-        key: "heading",
-        id: fieldId(props, "heading"),
-        label: "标题",
-        value: typeof attrs.heading === "string" ? attrs.heading : "",
-        maxLength: 60,
-        onChange: (value) => setAttrs({ heading: value }),
-      }),
-      h(NumberControl, {
-        key: "count",
-        id: fieldId(props, "count"),
-        label: "条数",
-        value: typeof attrs.count === "number" ? attrs.count : DEFAULT_COUNT,
-        min: 1,
-        max: MAX_COUNT,
-        // 清空给 null，这里换回缺省：属性 schema 里 count 是 1–10 的整数
-        onChange: (value) => setAttrs({ count: value === null ? DEFAULT_COUNT : value }),
-      }),
-      h(ToggleControl, {
-        key: "showVenue",
-        id: fieldId(props, "showVenue"),
-        label: "显示地点",
-        value: attrs.showVenue !== false,
-        onChange: (value) => setAttrs({ showVenue: value }),
-      }),
-    );
+    return h(InspectorPanel, {
+      title: "近期活动",
+      children: [
+        h(TextControl, {
+          key: "heading",
+          id: fieldId(props, "heading"),
+          label: "标题",
+          value: typeof attrs.heading === "string" ? attrs.heading : "",
+          maxLength: 60,
+          onChange: (value) => setAttrs({ heading: value }),
+        }),
+        h(NumberControl, {
+          key: "count",
+          id: fieldId(props, "count"),
+          label: "条数",
+          value: typeof attrs.count === "number" ? attrs.count : DEFAULT_COUNT,
+          min: 1,
+          max: MAX_COUNT,
+          // 清空给 null，这里换回缺省：属性 schema 里 count 是 1–10 的整数
+          onChange: (value) =>
+            setAttrs({ count: value === null ? DEFAULT_COUNT : value }),
+        }),
+        h(ToggleControl, {
+          key: "showVenue",
+          id: fieldId(props, "showVenue"),
+          label: "显示地点",
+          value: attrs.showVenue !== false,
+          onChange: (value) => setAttrs({ showVenue: value }),
+        }),
+      ],
+    });
   },
 
   /** 工具栏：地点的开关，按下状态跟着属性。 */
@@ -126,7 +147,8 @@ export default defineBlockEditor({
         "aria-pressed": on,
         title: "显示地点",
         // 按下前不抢画布的焦点，不然选中的区块会丢
-        onMouseDown: (event) => event.preventDefault(),
+        onMouseDown: (/** @type {MouseEvent} */ event) =>
+          event.preventDefault(),
         onClick: () => setAttrs({ showVenue: !on }),
       },
       h(Icon, { name: "globe" }),

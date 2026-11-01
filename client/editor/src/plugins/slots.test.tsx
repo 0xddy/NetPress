@@ -1,4 +1,9 @@
-import { InspectorPanel, defineBlockEditor, type PreviewClient } from "@netpress/editor-sdk";
+import {
+  InspectorPanel,
+  defineBlockEditor,
+  type BlockEditorDefinition,
+  type PreviewClient,
+} from "@netpress/editor-sdk";
 import { render } from "preact";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it } from "vitest";
@@ -26,7 +31,10 @@ const CARD: BlockDefinition = {
   title: "活动卡片",
   category: "widgets",
   icon: "calendar",
-  attributes: { showMap: { type: "boolean", title: "显示地图", default: false } },
+  attributes: {
+    showMap: { type: "boolean", title: "显示地图", default: false },
+    title: { type: "string", title: "卡片标题", default: "活动" },
+  },
   content: { kind: "none" },
   pluginId: "acme",
   editor: "/_plugins/acme/1.0.0/admin/card.js",
@@ -36,8 +44,10 @@ const preview: PreviewClient = {
   render: () => Promise.resolve({ html: "<p>预览</p>", cacheTags: [] }),
 };
 
-async function setup(autoInspector: boolean) {
-  const editor = defineBlockEditor<{ showMap: boolean }>({
+type CardAttributes = { showMap: boolean; title: string };
+
+async function setup(autoInspector: BlockEditorDefinition<CardAttributes>["autoInspector"]) {
+  const editor = defineBlockEditor<CardAttributes>({
     edit: ({ preview: p }) => <>{p()}</>,
     inspector: ({ attrs }) => (
       <InspectorPanel title="插件面板">地图：{attrs.showMap ? "开" : "关"}</InspectorPanel>
@@ -109,10 +119,43 @@ describe("编辑模块的检查器与工具栏插槽", () => {
     expect(panel.querySelector(".npe-insp__module")?.textContent).toContain("地图：开");
   });
 
-  it("autoInspector 关掉后只剩模块自己的面板", async () => {
-    const { panel } = await setup(false);
-    const boxes = [...panel.querySelectorAll("details summary")].map((s) => s.textContent?.trim());
-    expect(boxes).not.toContain("活动卡片");
-    expect(boxes).toContain("插件面板");
-  });
+  it.each([false, { showMap: false, title: false }] as const)(
+    "autoInspector 关闭整组或排除所有属性时只剩模块自己的面板：%j",
+    async (autoInspector) => {
+      const { panel } = await setup(autoInspector);
+      const boxes = [...panel.querySelectorAll("details summary")].map((s) =>
+        s.textContent?.trim(),
+      );
+      expect(boxes).not.toContain("活动卡片");
+      expect(boxes).toContain("插件面板");
+    },
+  );
+
+  it.each([{ showMap: false }, { showMap: false, title: true }] as const)(
+    "只隐藏指定属性，未列出或显式开启的属性仍可编辑：%j",
+    async (autoInspector) => {
+      const { panel, bar, canvas } = await setup(autoInspector);
+      const boxes = [...panel.querySelectorAll("details summary")].map((s) =>
+        s.textContent?.trim(),
+      );
+      expect(boxes[0]).toBe("活动卡片");
+      expect(boxes).toContain("插件面板");
+      expect(panel.textContent).not.toContain("显示地图");
+      expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
+      const title = panel.querySelector<HTMLInputElement>('input[type="text"]')!;
+      expect(title).not.toBeNull();
+      expect(title.value).toBe("活动");
+      title.value = "新活动";
+      title.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(canvas.view.state.doc.child(0).attrs.title).toBe("新活动");
+      expect(canvas.view.state.doc.child(0).attrs.showMap).toBe(false);
+
+      const button = [...bar.querySelectorAll("button")].find((b) => b.textContent === "切换地图")!;
+      button.click();
+      await flush();
+      expect(canvas.view.state.doc.child(0).attrs.showMap).toBe(true);
+      expect(panel.querySelector(".npe-insp__module")?.textContent).toContain("地图：开");
+    },
+  );
 });

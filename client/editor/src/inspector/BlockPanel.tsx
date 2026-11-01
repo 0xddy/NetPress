@@ -200,7 +200,14 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   };
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
-  const dedicatedAttributes = sidebar && definition.name === "core/paragraph" ? ["dropCap"] : [];
+  const dedicatedAttributes = [
+    ...(sidebar && definition.name === "core/paragraph" ? ["dropCap"] : []),
+    ...(module?.autoInspector && typeof module.autoInspector === "object"
+      ? Object.entries(module.autoInspector)
+          .filter(([, enabled]) => enabled === false)
+          .map(([name]) => name)
+      : []),
+  ];
   const attributes = editableAttributes(definition, node, dedicatedAttributes);
   const queryPanel = sidebar && definition.name === "core/query";
   const paginationPanel =

@@ -15,6 +15,7 @@
 <p class="lead"><a href="30-roadmap.html">30</a> 把阶段 7 写成四行和一条验收；<a href="../design/18-blocks-editor.html">18</a> 定了存储格式、区块定义、渲染管线和编辑器的层次，但编辑内核（<a href="31-decisions.html">31</a> 的 D2）一直等原型 S4 来定，S4 没有做过；后台界面设计（<a href="34-admin-ui-brief.html">34</a> / <a href="35-admin-pages-spec.html">35</a> / <a href="../prototype/ui/P05-ContentEdit.html">P05</a>）只给编辑器留了一个插槽，画布、插入器、检查器都没有画。本文是进入阶段 7 时的细化：先把要拍板的方案列出来（§二），再给服务端与编辑器的契约（§四、§五）和十周划分（§六）。<strong>§二的八个决定确认之后才开工</strong>；做出来的东西按周记在 <a href="32-progress.html">32</a>。</p>
 
 <h2>一、现状与缺口</h2>
+<p>阶段 8 第 8 周已接入正式保存的区块属性检查。服务端使用迁移与缺省后的属性校验，保留原始属性和修订数据，待检查的区块在 JSON 中带 <code>needsReview: true</code>。修正后再次正式保存会清除标记。插件编辑模块还可按属性关闭自动检查器控件，示例见<a href="../guide/writing-a-block.html">区块编写指南</a>。</p>
 <p><strong>状态更新（2026-11-02）：</strong>本节是开工前快照。十周主体已交付，当前外壳以 43 的 WordPress 重做为准。Word / Google 文档粘贴清洗已有实现及专项测试，NumberControl 清空 null 已落地；表格进阶、独立 Markdown 区块与手机布局完整验收仍待收尾。当前清单见 <a href="42-ecosystem-phase8.html#status-20261102">42 状态核对</a>，不按旧缺口重复施工。</p>
 <p>阶段 3 到 6 已经把区块的「存」和「渲」打了底，但没有「定义」，编辑器是过渡品。摸底结果（文件与行号见代码）：</p>
 <div class="tbl-wrap"><table>

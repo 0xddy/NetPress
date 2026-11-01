@@ -24,6 +24,8 @@ export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   /** 属性结构的版本；没有表示 1。 */
   readonly v?: number;
   readonly attrs?: TAttrs;
+  /** 服务端保存时标记属性需要检查；修正后再次保存会清除。 */
+  readonly needsReview?: boolean;
   readonly children?: readonly Block[];
   /** 属性名 → 数据源；与原始属性分开存储，解除绑定后恢复原值。 */
   readonly bindings?: Readonly<Record<string, BlockBinding>>;

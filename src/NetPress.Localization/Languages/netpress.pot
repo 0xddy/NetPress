@@ -1764,12 +1764,12 @@ msgstr ""
 msgid "BlockPanel.Block"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:226
+#: client/editor/src/inspector/BlockPanel.tsx:233
 #: client/editor/src/list-view/Row.tsx:159
 msgid "BlockPanel.BlockIsHidden"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:228
+#: client/editor/src/inspector/BlockPanel.tsx:235
 msgid "BlockPanel.BlockIsHiddenOn"
 msgstr ""
 
@@ -1795,12 +1795,12 @@ msgstr ""
 msgid "BlockPanel.ThisPluginIsInactiveItsContentCannotBeEditedHere"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:252
 #: client/editor/src/inspector/BlockPanel.tsx:259
+#: client/editor/src/inspector/BlockPanel.tsx:266
 msgid "BlockPanel.Transform"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:291
+#: client/editor/src/inspector/BlockPanel.tsx:298
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:649
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:656
 msgid "BlockPanel.Typography"
@@ -1811,8 +1811,8 @@ msgstr ""
 msgid "BlockPanel.UnknownBlock"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:252
 #: client/editor/src/inspector/BlockPanel.tsx:259
+#: client/editor/src/inspector/BlockPanel.tsx:266
 #: client/editor/src/toolbar/BlockToolbar.tsx:420
 #: client/editor/src/toolbar/BlockTools.tsx:625
 #: client/editor/src/toolbar/typeMenu.ts:57
@@ -1923,75 +1923,75 @@ msgstr ""
 msgid "BlockSchema.CannotBeEmpty"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:275
+#: src/NetPress.Blocks/BlockSchema.cs:316
 msgid "BlockSchema.CannotBeGreaterThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:274
+#: src/NetPress.Blocks/BlockSchema.cs:315
 msgid "BlockSchema.CannotBeLessThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:258
+#: src/NetPress.Blocks/BlockSchema.cs:299
 msgid "BlockSchema.HasTheWrongFormat"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:276
+#: src/NetPress.Blocks/BlockSchema.cs:317
 msgid "BlockSchema.IsOutOfRange"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:253
+#: src/NetPress.Blocks/BlockSchema.cs:294
 msgid "BlockSchema.MayBeAtMostCharacters"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:182
+#: src/NetPress.Blocks/BlockSchema.cs:223
 msgid "BlockSchema.MustBe"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:227
+#: src/NetPress.Blocks/BlockSchema.cs:268
 msgid "BlockSchema.MustBeAColorNameFromThePalette"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:220
+#: src/NetPress.Blocks/BlockSchema.cs:261
 msgid "BlockSchema.MustBeAContentID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:213
+#: src/NetPress.Blocks/BlockSchema.cs:254
 msgid "BlockSchema.MustBeAMediaID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:166
+#: src/NetPress.Blocks/BlockSchema.cs:207
 msgid "BlockSchema.MustBeANumber"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:234
+#: src/NetPress.Blocks/BlockSchema.cs:275
 msgid "BlockSchema.MustBeAnAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:187
+#: src/NetPress.Blocks/BlockSchema.cs:228
 msgid "BlockSchema.MustBeAnArrayOfValues"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:240
+#: src/NetPress.Blocks/BlockSchema.cs:281
 msgid "BlockSchema.MustBeAnHttpSAddressOrASiteAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:157
+#: src/NetPress.Blocks/BlockSchema.cs:198
 msgid "BlockSchema.MustBeAnInteger"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:208
+#: src/NetPress.Blocks/BlockSchema.cs:249
 msgid "BlockSchema.MustBeAnObject"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:273
+#: src/NetPress.Blocks/BlockSchema.cs:314
 msgid "BlockSchema.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:147
+#: src/NetPress.Blocks/BlockSchema.cs:188
 msgid "BlockSchema.MustBeText"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:175
+#: src/NetPress.Blocks/BlockSchema.cs:216
 msgid "BlockSchema.MustBeYesOrNo"
 msgstr ""
 
@@ -11651,12 +11651,12 @@ msgid "Preview.ThisBlock"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:21
-#: client/editor/src/inspector/BlockPanel.tsx:230
+#: client/editor/src/inspector/BlockPanel.tsx:237
 msgid "PreviewDropdown.Desktop"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:33
-#: client/editor/src/inspector/BlockPanel.tsx:233
+#: client/editor/src/inspector/BlockPanel.tsx:240
 msgid "PreviewDropdown.Mobile"
 msgstr ""
 
@@ -11677,7 +11677,7 @@ msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:27
-#: client/editor/src/inspector/BlockPanel.tsx:232
+#: client/editor/src/inspector/BlockPanel.tsx:239
 msgid "PreviewDropdown.Tablet"
 msgstr ""
 

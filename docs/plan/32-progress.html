@@ -14,6 +14,12 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-11-02 · 阶段 8 第 8 周，区块保存校验与检查器</h2>
+<p>正式保存清洗正文时检查已注册且版本可识别的区块。属性校验使用迁移并应用缺省值的视图，保留原始存储形状及未知属性。不合法的区块带 <code>needsReview: true</code>，修正后再次保存会清除标记。绑定值在渲染时才解析，保存时检查显式回退值。自动保存保留工作副本，恢复时经正式保存重新判定。前台编辑器向作者展示诊断仍待接入。</p>
+<p>核对仓库留存的 WordPress 参考站区块侧栏截图后，接入 <code>autoInspector</code> 属性映射。插件可把某个属性交给自定义面板，其他属性照常生成控件。已有的布尔开关继续可用。整组排除时不产生空面板，编辑、工具栏和插件面板共享同一份属性。</p>
+<p>手写示例区块模块已纳入 client 的 pnpm typecheck，约定路径为 samples/*/wwwroot/admin/*-block.js。检查直接使用工作区 SDK 源码，能报出错写的导出名、模块说明符、控件值及属性名。Events 示例补齐类型说明，并显式传递 InspectorPanel 的子控件。</p>
+<p>验收结果为 Debug / Release 构建零警告，全量回归各 743 项（692 通过、51 环境门控跳过），.NET 格式检查通过。编辑器 105 个测试文件共 607 项通过，真实 Chromium 插件区块、属性绑定、修订恢复场景 3/3 通过。构建、测试与宿主证据在 artifacts/ecosystem-samples/ 和 artifacts/week8-save-review/。</p>
+
 <h2>2026-11-02 · 阶段 8 第 7 周，SEO 增强与整组包安装验收</h2>
 <p>SeoEnhancements 演示两个 SDK 扩展点。管理员可以关闭分类法站点地图，索引和直接访问的子地图共用 SitemapHooks.IncludeTaxonomies。公开文章或页面可在内置 SEO 输出之外追加面包屑 JSON-LD。整站测试验证了设置生效、停用恢复、站点可见性优先，以及密码文章、预览页和非公开内容的处理。</p>
 <p>Forms、Membership、SeoEnhancements 三个包已在一个新站点通过 HTTP 地址逐一下载、核对 SHA-256 并启用。真实宿主通过了表单防伪字段、会员入口匿名 401、页面 BreadcrumbList 与站点地图 XML 的检查。脚本位于 eng/smoke-ecosystem-samples.ps1，证据位于 artifacts/ecosystem-samples/smoke-9bb3b004314e42f1831ad0d6189aa425/。结合已验证的 AuroraChild 页脚覆盖，第 7 周验收完成。</p>

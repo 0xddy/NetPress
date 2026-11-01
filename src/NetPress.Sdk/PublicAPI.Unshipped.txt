@@ -2503,3 +2503,6 @@ NetPress.Blocks.BlockPatternCategory.PluginId.get -> string!
 NetPress.Blocks.BlockPatternCategory.PluginId.init -> void
 NetPress.Sites.SitemapHooks
 static readonly NetPress.Sites.SitemapHooks.IncludeTaxonomies -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Sites.SiteInfo!>!
+NetPress.Blocks.Block.NeedsReview.get -> bool
+NetPress.Blocks.Block.NeedsReview.set -> void
+~NetPress.Blocks.BlockTreeJsonContext.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>

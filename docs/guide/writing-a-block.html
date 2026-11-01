@@ -258,9 +258,10 @@ export default defineBlockEditor&lt;{ tone: string; title: string; text: string 
   ),
   /** 可选：区块工具栏中间那一段追加的按钮。 */
   toolbar: ({ attrs, setAttrs }) =&gt; null,
-  /** 可选：关掉按属性 schema 自动生成的那组控件（自己全画了才关）。 */
-  autoInspector: false,
+  /** 可选：只接管 tone；title、text 仍按已有 schema 规则生成控件。 */
+  autoInspector: { tone: false },
 });</code></pre>
+<p><code>autoInspector</code> 缺省或设为 <code>true</code> 时沿用自动属性控件；设为 <code>false</code> 时关闭整组。也可按属性名配置：值为 <code>false</code> 的属性交给插件面板，<code>true</code> 或未列出的属性仍按原有规则生成控件；全部排除时不显示空组。此配置不影响插件自画面板与 supports 面板。</p>
 <p>三个插槽拿到的是同一份 props（<code>BlockEditProps</code>）：</p>
 <div class="tbl-wrap"><table>
   <tr><th>props</th><th>是什么</th></tr>

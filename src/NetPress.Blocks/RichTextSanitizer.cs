@@ -176,7 +176,9 @@ public sealed class BlockSanitizer : IBlockSanitizer
             childrenChanged = true;
         }
 
-        if (!attrsChanged && !childrenChanged)
+        var storedAttrs = attrsChanged ? ToElement(attrs!) : block.Attrs;
+        var needsReview = BlockSchema.NeedsReview(definition, block, storedAttrs);
+        if (!attrsChanged && !childrenChanged && needsReview == block.NeedsReview)
         {
             return block;
         }
@@ -188,7 +190,8 @@ public sealed class BlockSanitizer : IBlockSanitizer
             Name = block.Name,
             Visibility = block.Visibility,
             Type = block.Type,
-            Attrs = attrsChanged ? ToElement(attrs!) : block.Attrs,
+            Attrs = storedAttrs,
+            NeedsReview = needsReview,
             Version = block.Version,
             Children = children ?? block.Children,
             Bindings = block.Bindings,

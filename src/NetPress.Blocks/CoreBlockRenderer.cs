@@ -234,7 +234,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 attrs = JsonSerializer.SerializeToElement(filtered, BlockRenderer.JsonOptions);
             }
 
-            var ready = new Block { Id = migrated.Id, Name = migrated.Name, Visibility = migrated.Visibility, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
+            var ready = new Block { Id = migrated.Id, Name = migrated.Name, Visibility = migrated.Visibility, NeedsReview = migrated.NeedsReview, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
             args = new BlockHookArgs(ready, definition, context, Options);
 
             // 3. 上下文：按 providesContext 把属性下传给子区块

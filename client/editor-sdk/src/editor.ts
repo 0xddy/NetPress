@@ -88,8 +88,9 @@ export interface BlockEditorDefinition<TAttrs extends BlockAttributes = BlockAtt
   readonly inspector?: ((props: BlockEditProps<TAttrs>) => ComponentChildren) | undefined;
   /** 区块工具栏中间那一段追加的按钮。 */
   readonly toolbar?: ((props: BlockEditProps<TAttrs>) => ComponentChildren) | undefined;
-  /** 检查器里要不要按属性 schema 自动生成的那组控件；缺省要。自己全画了就关掉。 */
-  readonly autoInspector?: boolean | undefined;
+  /** 缺省生成属性控件。false 关闭整组；属性映射中值为 false 的键由插件自行呈现。 */
+  readonly autoInspector?:
+    boolean | Readonly<Partial<Record<keyof TAttrs & string, boolean>>> | undefined;
 }
 
 /** 声明一个区块编辑模块（给类型推断用，原样返回）。 */

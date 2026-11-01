@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "pnpm -r run build",
-    "typecheck": "pnpm -r run typecheck",
+    "typecheck": "pnpm -r run typecheck && pnpm check:sample-blocks",
+    "check:sample-blocks": "tsc -p tsconfig.sample-blocks.json",
     "lint": "eslint . && pnpm --filter @netpress/npui run lint",
     "format": "prettier --check .",
     "dev": "pnpm --filter @netpress/editor run dev"

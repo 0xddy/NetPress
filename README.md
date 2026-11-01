@@ -202,6 +202,8 @@ dotnet test Acme.Events/tests/Acme.Events.Tests
 
 [SEO 增强示例](samples/SeoEnhancements/README.md) 允许管理员控制分类法站点地图，并给公开文章和页面添加面包屑结构化数据。三个示例的包各取一个版本放进同一目录，可以用 `pwsh -File eng/smoke-ecosystem-samples.ps1 -PackagesDirectory <包目录>` 在新站点验证从地址安装、启用及实际访问。
 
+在 `client/` 执行 `pnpm check:sample-blocks` 可检查仓库手写的 `samples/*/wwwroot/admin/*-block.js` 区块编辑模块。`pnpm typecheck` 也包含这一步，按宿主的模块映射读取 SDK 类型。
+
 主题继承示例见 [AuroraChild](samples/AuroraChild/README.md)：只覆盖页脚片段，其余模板与资源继承 Aurora；附 ZIP 打包、上传与地址安装命令。当前阶段状态和剩余计划见 [阶段 8 状态核对](docs/plan/42-ecosystem-phase8.html#status-20261102)。
 
 装一个插件包（`dotnet pack` 出来的 nupkg，或配置了 `Plugins:Sources` 后按包 ID 从插件源取）：
