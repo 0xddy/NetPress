@@ -308,8 +308,8 @@
                   <button type="button" class="np-btn np-btn--xs np-hide-if-no-js" data-np-slug-edit aria-label="@T["编辑固定链接"]">@T["编辑"]</button>
                 </span>
                 <span class="pg-post__slug-field" data-np-slug-field hidden>
-                  <span>@m.PermalinkPrefix</span><input class="np-input np-input--sm pg-post__slug-input" id="np-edit-slug" name="slug" value="@input.Slug" maxlength="200" aria-label="@T["URL 别名"]" autocomplete="off" spellcheck="false" />@m.PermalinkSuffix
-                  <button type="button" class="np-btn np-btn--xs" data-np-slug-ok>@T["确定"]</button>
+                  <span class="pg-post__slug-address">@m.PermalinkPrefix<input class="np-input np-input--sm pg-post__slug-input" id="np-edit-slug" name="slug" value="@input.Slug" maxlength="200" aria-label="@T["URL 别名"]" autocomplete="off" spellcheck="false" />@m.PermalinkSuffix</span>
+                  <button type="button" class="np-btn np-btn--sm" data-np-slug-ok>@T["确定"]</button>
                   <button type="button" class="np-btn np-btn--link" data-np-slug-cancel>@T["取消"]</button>
                 </span>
               </div>
