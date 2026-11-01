@@ -169,6 +169,15 @@ public sealed class TranslatorTests : IDisposable
         Assert.True(localizer["Scenario.PluginOnly"].ResourceNotFound);
         Assert.True(demo["Common.Save"].ResourceNotFound);
         Assert.Equal("Plugin panel", demo["Scenario.PluginOnly"].Value);
+        // 插件缺译仍按数量选择回退键，不能把上下文分隔符泄漏到界面。
+        Assert.Equal("Scenario.Missing", demo.TranslatePlural("Scenario.Missing", "Scenario.MissingPlural", 1));
+        Assert.Equal("Scenario.MissingPlural", demo.TranslatePlural("Scenario.Missing", "Scenario.MissingPlural", 0));
+        Assert.Equal("Scenario.MissingPlural", demo.TranslatePlural("Scenario.Missing", "Scenario.MissingPlural", (long)int.MaxValue + 1));
+        Assert.Equal("Scenario.Missing", demo.TranslateContext("summary", "Scenario.Missing"));
+        Assert.Equal("Scenario.MissingPlural", demo.TranslatePluralContext("summary", "Scenario.Missing", "Scenario.MissingPlural", 2));
+        var missing = demo["summary\u0004Scenario.Missing", new PluralTranslation(2, "summary\u0004Scenario.MissingPlural")];
+        Assert.True(missing.ResourceNotFound);
+        Assert.Equal("summary\u0004Scenario.Missing", missing.Name);
         var all = localizer.GetAllStrings(true).ToDictionary(static value => value.Name, static value => value.Value, StringComparer.Ordinal);
         Assert.Equal("Core label", all["Scenario.Shared"]);
         Assert.Equal("Only in en", all["Scenario.ParentOnly"]);

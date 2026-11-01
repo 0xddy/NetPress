@@ -73,7 +73,9 @@ internal sealed class PoStringLocalizer(TranslationCatalogs catalogs, ISiteInfo?
             return plural is null ? I18n.Source[name] : I18n.Source[name, plural];
         }
 
-        return new LocalizedString(name, name, resourceNotFound: true);
+        var fallback = plural is not null && plural.Count != 1 ? plural.FallbackKey : name;
+        var fallbackSeparator = fallback.IndexOf('\u0004');
+        return new LocalizedString(name, fallbackSeparator < 0 ? fallback : fallback[(fallbackSeparator + 1)..], resourceNotFound: true);
     }
 
     private IEnumerable<PoCatalog> Layers(bool includeParentCultures)
