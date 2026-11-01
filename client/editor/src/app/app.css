@@ -284,6 +284,13 @@ html:has(.npe-app) {
   overflow: hidden;
 }
 
+/* 诊断长列表自行滚动，为当前画布保留编辑空间。 */
+.npe-review-notice {
+  flex-shrink: 0;
+  max-height: 30%;
+  overflow: auto;
+}
+
 /* 侧栏：外层宽度过渡、里层宽度固定（WP 的 sidebar 用 framer-motion 补 width） */
 .npe-app__secondary,
 .npe-app__sidebar {

@@ -41,6 +41,34 @@ export function consumedAttribute(definition: BlockDefinition): string | null {
 /** 一行表格数据的形状（与服务端 TableBlock / RichTextSanitizer 的约定一致）。 */
 export interface TableRowData {
   readonly cells: readonly string[];
+  readonly alignments?: readonly TableCellAlignment[];
+}
+
+/** 单元格只接受明确的文字方向。 */
+export type TableCellAlignment = "left" | "center" | "right" | null;
+
+export function tableCellAlignment(value: unknown): TableCellAlignment {
+  return value === "left" || value === "center" || value === "right" ? value : null;
+}
+
+/** 从粘贴或画布 DOM 中提取安全方向，不保留任意样式。 */
+export function tableCellAlignmentFromDOM(element: HTMLElement): TableCellAlignment {
+  const style = tableCellAlignment(element.style.textAlign.toLowerCase());
+  if (style) return style;
+  for (const align of ["left", "center", "right"] as const)
+    if (element.classList.contains(`has-text-align-${align}`)) return align;
+  return tableCellAlignment(element.getAttribute("align")?.toLowerCase());
+}
+
+/** 在旧 rows 的补齐规则上读取与格数一致的方向数组。 */
+export function readTableRowData(value: unknown): TableRowData[] {
+  return readTableRows(value).map((cells, index) => {
+    const raw = Array.isArray(value) ? value[index]?.alignments : undefined;
+    const alignments = cells.map((_, col) =>
+      tableCellAlignment(Array.isArray(raw) ? raw[col] : null),
+    );
+    return alignments.some(Boolean) ? { cells, alignments } : { cells };
+  });
 }
 
 /** 把属性里的 rows 读成规整的二维数组：不是数组 / 格不是字符串的都按空处理；至少一行一格。 */

@@ -6,9 +6,12 @@ import type { MountContext } from "../../context";
 import { CORE_BLOCKS } from "../../schema/definitions";
 import { createStore } from "../../ui/store";
 import { createNotices } from "../components/Snackbars";
+import { ReviewNotice } from "../components/ReviewNotice";
+import { CodeEditor } from "../canvas/CodeEditor";
 import type { EditorPageData } from "../data";
 import { Header } from "../header/Header";
 import { createPostStore, emptyPost, type PostRecord } from "../post";
+import { createRegionStore } from "../region";
 import { AppContext, createAutosaveHub, useApp, type AppServices } from "../services";
 import { createUiStore, useUi } from "../ui";
 import { PublishPanel } from "./PublishPanel";
@@ -98,6 +101,13 @@ function Actions() {
   return ui.publishPanel !== null ? <PublishPanel /> : null;
 }
 
+/** 与外壳相同，仅在代码模式挂载本地 JSON 编辑状态。 */
+function CodeMode() {
+  const app = useApp();
+  const ui = useUi(app.ui);
+  return ui.mode === "code" ? <CodeEditor /> : null;
+}
+
 async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData = data) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
@@ -105,16 +115,21 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
   mounts.push(host, ui);
   const canvas = createCanvas(host, {
     definitions: [...CORE_BLOCKS],
-    tree: { v: 1, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "一段文字。" } }] },
+    tree: record.body ?? {
+      v: 1,
+      blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "一段文字。" } }],
+    },
   });
   const store = createStore(canvas, context);
-  const post = createPostStore({
+  const postOptions = {
     context,
     data: pageData,
     initial: { ...emptyPost("posts"), id: 7, title: "研究用文章", ...record },
-    getBody: () => ({ v: 1, blocks: [] }),
-    replaceUrl: () => {},
-  });
+    getBody: () => canvas.getTree(),
+  };
+  const post = pageData.region
+    ? createRegionStore({ ...postOptions, region: pageData.region })
+    : createPostStore({ ...postOptions, replaceUrl: () => {} });
   const app: AppServices = {
     store,
     ui: createUiStore({ sidebarOpen: true, sidebarTab: "post" }),
@@ -128,6 +143,8 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
   render(
     <AppContext.Provider value={app}>
       <Header />
+      <ReviewNotice />
+      <CodeMode />
       <Sidebar />
       <Actions />
     </AppContext.Provider>,
@@ -142,6 +159,170 @@ const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
 describe("设置栏的「文章」标签", () => {
+  it("区域也使用正式保存响应的诊断，失败保持提示，再次通过后清除且不覆盖画布", async () => {
+    const { app, ui } = await setup(
+      {
+        body: {
+          v: 1,
+          blocks: [
+            {
+              id: "region",
+              type: "core/paragraph",
+              needsReview: true,
+              attrs: { text: "区域正文" },
+            },
+          ],
+        },
+      },
+      {
+        ...data,
+        region: {
+          theme: "test",
+          themeName: "测试主题",
+          name: "footer",
+          label: "页脚",
+          apiPath: "/admin/themes/test/regions/footer",
+          saved: true,
+          defaultBody: null,
+        },
+      },
+    );
+    const { view } = app.store.canvas;
+    view.dispatch(view.state.tr.insertText("未保存", 1));
+    app.post.markBodyChanged();
+    const doc = view.state.doc;
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ message: "失败" }, { status: 500 }))
+      .mockResolvedValueOnce(Response.json({ body: { v: 1, blocks: [] }, version: 2 }));
+    vi.stubGlobal("fetch", fetcher);
+    expect((await app.post.save("save")).ok).toBe(false);
+    await flush();
+    expect(ui.querySelector(".npe-review-notice")).not.toBeNull();
+    expect(app.post.isDirty()).toBe(true);
+    expect((await app.post.save("save")).ok).toBe(true);
+    await flush();
+    expect(ui.querySelector(".npe-review-notice")).toBeNull();
+    expect(view.state.doc).toBe(doc);
+    expect(JSON.parse(String(fetcher.mock.calls[1]![1].body)).body.blocks[0].attrs.text).toContain(
+      "未保存",
+    );
+  });
+
+  it("正式保存的多层诊断只定位唯一同类型区块，保留未保存编辑，修正保存后清除", async () => {
+    const { app, ui } = await setup({
+      body: {
+        v: 1,
+        blocks: [
+          {
+            id: "group",
+            type: "core/group",
+            children: [
+              {
+                id: "target",
+                type: "core/paragraph",
+                name: "自定义段落",
+                attrs: { text: "原文" },
+                needsReview: true,
+              },
+              { id: "", type: "core/paragraph", needsReview: true },
+            ],
+          },
+          { id: "unknown", type: "sample/missing", needsReview: true },
+          { id: "duplicate", type: "core/paragraph", needsReview: true },
+          { id: "duplicate", type: "core/heading" },
+          { id: "title", type: "core/heading", needsReview: true },
+        ],
+      },
+    });
+    const notice = () => ui.querySelector<HTMLElement>(".npe-review-notice");
+    expect(notice()?.textContent).toContain("1.1 · 自定义段落");
+    expect(notice()?.textContent).toContain("1.2 · 段落");
+    expect(notice()?.textContent).toContain("2 · sample/missing");
+    expect(notice()?.textContent).toContain("5 · 标题");
+    expect(notice()?.querySelectorAll("button")).toHaveLength(3);
+    app.ui.set({ mode: "code" });
+    await flush();
+    const json = ui.querySelector<HTMLTextAreaElement>(".npe-code-editor__body")!;
+    json.focus();
+    json.value = '{ "blocks": [未完成';
+    json.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    json.blur();
+    await flush();
+    expect(json.getAttribute("aria-invalid")).toBe("true");
+    expect(notice()?.querySelector("button")).toBeNull();
+    expect(notice()?.textContent).toContain("1.1 · 自定义段落");
+    notice()!.querySelector<HTMLElement>("li span")!.click();
+    await flush();
+    expect(app.ui.get().mode).toBe("code");
+    expect(ui.querySelector(".npe-code-editor__body")).toBe(json);
+    expect(json.value).toBe('{ "blocks": [未完成');
+    // 显式返回视觉模式后才恢复导航；诊断本身不切换编辑模式。
+    app.ui.set({ mode: "visual" });
+    await flush();
+    expect(notice()?.querySelectorAll("button")).toHaveLength(3);
+    const { view } = app.store.canvas;
+    // 在前面插入未保存区块，原层级索引不再指向同一节点。
+    view.dispatch(
+      view.state.tr.insert(
+        0,
+        app.store.canvas.codec.schema.nodes.core_paragraph!.create({ id: "new" }),
+      ),
+    );
+    app.store.notify();
+    app.post.markBodyChanged();
+    await flush();
+    const before = view.state.doc;
+    [...notice()!.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("自定义段落"))!
+      .click();
+    expect(
+      view.state.selection.$from.parent.attrs.id === "target" ||
+        view.state.selection.$from.nodeAfter?.attrs.id === "target",
+    ).toBe(true);
+    expect(view.state.doc).toBe(before);
+    expect(app.post.isDirty()).toBe(true);
+
+    // 当前同 ID 的区块被改成其他类型，诊断仍保留但不能误选。
+    let targetPos = 0;
+    view.state.doc.descendants((node, pos) => {
+      if (node.attrs.id === "target") targetPos = pos;
+    });
+    view.dispatch(
+      view.state.tr.setNodeMarkup(targetPos, app.store.canvas.codec.schema.nodes.core_heading, {
+        id: "target",
+      }),
+    );
+    app.store.notify();
+    await flush();
+    expect(
+      [...notice()!.querySelectorAll("button")].some((button) =>
+        button.textContent?.includes("自定义段落"),
+      ),
+    ).toBe(false);
+    const edited = app.store.canvas.getTree();
+    const fetcher = vi.fn(async () =>
+      Response.json({ ...app.post.current(), body: edited, version: 2 }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const liveDoc = view.state.doc;
+    expect((await app.post.save("draft")).ok).toBe(true);
+    await flush();
+    // 未知区块会保留原始标记；服务端响应才是诊断消失的依据。
+    expect(notice()?.textContent).toContain("sample/missing");
+    expect(view.state.doc).toBe(liveDoc);
+    fetcher.mockImplementation(async () =>
+      Response.json({ ...app.post.current(), body: { v: 1, blocks: [] }, version: 3 }),
+    );
+    expect((await app.post.save("draft")).ok).toBe(true);
+    await flush();
+    expect(notice()).toBeNull();
+    expect(view.state.doc).toBe(liveDoc);
+    const normal = await setup();
+    expect(normal.ui.querySelector(".npe-review-notice")).toBeNull();
+  });
+
   it("页面语言表切换后，顶栏、发布按钮、状态与日历使用英文并恢复中文", async () => {
     // 组件已导入后才提供页面译文，覆盖模块级标签过早求值的回归。
     const catalog = document.createElement("script");

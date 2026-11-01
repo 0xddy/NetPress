@@ -219,6 +219,34 @@ describe.each([
     expect(canvas.view.state.doc.child(6).childCount).toBe(2);
   });
 
+  it("表格列对齐：无格选中时禁用，在格内可以选取方向并再次清除", async () => {
+    const { ui, canvas, select } = await setup();
+    await select("t");
+    const alignmentButton = () =>
+      ui.querySelector<HTMLButtonElement>('[aria-label="更改列对齐方式"]')!;
+    expect(alignmentButton().disabled).toBe(true);
+    const pos = posOf(canvas, "t");
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, pos + 3)),
+    );
+    await flush();
+    expect(alignmentButton().disabled).toBe(false);
+    alignmentButton().click();
+    await flush();
+    clickText(document.body.querySelector('[role="menu"]')!, "列右对齐");
+    await flush();
+    expect(canvas.view.state.doc.child(6).child(0).child(0).attrs.align).toBe("right");
+    alignmentButton().click();
+    await flush();
+    const option = [...document.body.querySelectorAll('[role="menuitemradio"]')].find(
+      (item) => item.textContent?.trim() === "列右对齐",
+    )!;
+    expect(option.getAttribute("aria-checked")).toBe("true");
+    clickText(document.body.querySelector('[role="menu"]')!, "列右对齐");
+    await flush();
+    expect(canvas.view.state.doc.child(6).child(0).child(0).attrs.align).toBeNull();
+  });
+
   it("图片的版式宽度沿用 align，专属按钮使用统一零件", async () => {
     const { ui, canvas, select } = await setup();
     await select("img");

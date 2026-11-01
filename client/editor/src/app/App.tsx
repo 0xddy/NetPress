@@ -19,6 +19,7 @@ import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
 import { MetaBoxes } from "./canvas/MetaBoxes";
 import { Snackbars } from "./components/Snackbars";
+import { ReviewNotice } from "./components/ReviewNotice";
 import { Breadcrumb } from "./footer/Breadcrumb";
 import { Header } from "./header/Header";
 import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
@@ -200,6 +201,7 @@ export function App({ services, canvasHost }: AppProps) {
             aria-label={__("App.EditorContent")}
             tabIndex={-1}
           >
+            <ReviewNotice />
             <Canvas canvasHost={canvasHost} />
             <MetaBoxes />
             <Snackbars notices={services.notices} />

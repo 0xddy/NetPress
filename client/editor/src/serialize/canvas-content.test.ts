@@ -1,4 +1,5 @@
-import { DOMSerializer } from "prosemirror-model";
+import { cleanPastedHtml } from "../paste/html";
+import { DOMParser, DOMSerializer } from "prosemirror-model";
 import { describe, expect, it } from "vitest";
 import { TABLE_CELL, TABLE_ROW } from "../schema/canvas";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
@@ -126,4 +127,46 @@ describe("画布侧展开的内容往返", () => {
       '<figure class="npe-embed np-embed" data-provider="youtube" data-url="https://www.youtube.com/watch?v=x">https://www.youtube.com/watch?v=x</figure>',
     );
   });
+});
+
+it("表格方向安全往返与 HTML 粘贴保留表头、数据格及原富文本", () => {
+  const source =
+    '<table><thead><tr><th style="text-align: right; color: red" onclick="bad()"><strong>题</strong></th><th align="LEFT">名</th></tr></thead><tbody><tr><td class="has-text-align-center extra"><a href="/x"><em>甲</em></a></td><td style="text-align: justify">乙</td></tr></tbody></table>';
+  const clean = cleanPastedHtml(source);
+  expect(clean).not.toContain("style=");
+  expect(clean).not.toContain("onclick");
+  expect(clean).not.toContain("extra");
+  const body = document.createElement("div");
+  body.innerHTML = clean;
+  const doc = DOMParser.fromSchema(schema).parse(body);
+  const tree = docToTree(codec, doc);
+  expect(tree.blocks[0]!.attrs!.rows).toEqual([
+    { cells: ["<strong>题</strong>", "名"], alignments: ["right", "left"] },
+    { cells: ['<a href="/x"><em>甲</em></a>', "乙"], alignments: ["center", null] },
+  ]);
+  const saved = JSON.stringify(tree);
+  expect(roundTrip(saved)).toBe(saved);
+  expect(html(saved)).toContain('<td class="has-text-align-right"><strong>题</strong></td>');
+  expect(html(saved)).toContain(
+    '<td class="has-text-align-center"><a href="/x"><em>甲</em></a></td>',
+  );
+  const dirty = JSON.stringify({
+    v: 1,
+    blocks: [
+      {
+        id: "safe",
+        type: "core/table",
+        attrs: {
+          rows: [
+            { cells: ["a", "b"], alignments: ["invalid", "left", "right"] },
+            { cells: ["c"], alignments: ["justify"] },
+          ],
+        },
+      },
+    ],
+  });
+  expect(JSON.parse(roundTrip(dirty)).blocks[0].attrs.rows).toEqual([
+    { cells: ["a", "b"], alignments: [null, "left"] },
+    { cells: ["c", ""] },
+  ]);
 });

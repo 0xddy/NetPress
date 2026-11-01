@@ -15043,6 +15043,18 @@ msgstr "保存密码"
 msgid "ResetPassword.ThisLinkIsNoLongerValidRequestANewOne"
 msgstr "这个链接已失效，重新申请一次。"
 
+#: client/editor/src/app/components/ReviewNotice.tsx:76
+msgid "ReviewNotice.Description"
+msgstr "上次保存时，以下区块的属性需要修正。修正并保存后，提示会消失。"
+
+#: client/editor/src/app/components/ReviewNotice.tsx:75
+msgid "ReviewNotice.Title"
+msgstr "区块需要检查"
+
+#: client/editor/src/app/components/ReviewNotice.tsx:86
+msgid "ReviewNotice.Unavailable"
+msgstr "无法在当前画布中唯一定位此区块。"
+
 #. 已添加：
 #: client/editor/src/revisions/RevisionsApp.tsx:243
 msgid "Revisions.AddedLabel"
@@ -17042,6 +17054,22 @@ msgstr "{0}（{1}）"
 #: client/editor/src/inspector/supports.tsx:217
 msgid "Supports.Spacing"
 msgstr "间距"
+
+#: client/editor/src/toolbar/segments.tsx:272
+msgid "Table.AlignColumnCenter"
+msgstr "列居中对齐"
+
+#: client/editor/src/toolbar/segments.tsx:271
+msgid "Table.AlignColumnLeft"
+msgstr "列左对齐"
+
+#: client/editor/src/toolbar/segments.tsx:273
+msgid "Table.AlignColumnRight"
+msgstr "列右对齐"
+
+#: client/editor/src/toolbar/segments.tsx:339
+msgid "Table.ChangeColumnAlignment"
+msgstr "更改列对齐方式"
 
 #. {0} 列
 #: client/editor/src/toolbar/segments.tsx:188

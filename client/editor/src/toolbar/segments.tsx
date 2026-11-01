@@ -15,7 +15,15 @@ import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { addButton } from "../canvas/buttons";
 import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
-import { addColumn, addRow, removeColumn, removeRow, tableAt, toggleHeader } from "../canvas/table";
+import {
+  addColumn,
+  addRow,
+  removeColumn,
+  removeRow,
+  setColumnAlignment,
+  tableAt,
+  toggleHeader,
+} from "../canvas/table";
 import { EMBED_EDIT_EVENT } from "../canvas/views";
 import { detachPatternRef, findPatternRef } from "../patterns/commands";
 import { PATTERN_REF, patternEditUrl } from "../patterns/service";
@@ -255,6 +263,15 @@ function TableSegment(props: SegmentProps) {
   const location = tableAt(props.store.state);
   const inCell = location?.row !== null && location?.row !== undefined;
   const hasHeader = props.target.node.attrs.hasHeader === true;
+  const cellAlign =
+    location && location.row !== null && location.col !== null
+      ? location.table.child(location.row).child(location.col).attrs.align
+      : null;
+  const columnAlignments = [
+    { align: "left", label: __("Table.AlignColumnLeft") },
+    { align: "center", label: __("Table.AlignColumnCenter") },
+    { align: "right", label: __("Table.AlignColumnRight") },
+  ] as const;
   const groups: MenuGroup[] = [
     {
       items: [
@@ -318,6 +335,24 @@ function TableSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
+      <ToolbarMenu
+        label={__("Table.ChangeColumnAlignment")}
+        icon={`align-${cellAlign || "left"}`}
+        disabled={!inCell}
+        groups={[
+          {
+            items: columnAlignments.map(({ align, label }) => ({
+              id: `column-align-${align}`,
+              label,
+              icon: `align-${align}`,
+              checked: cellAlign === align,
+              radio: true,
+              onSelect: () => run(setColumnAlignment(align)),
+            })),
+          },
+        ]}
+        onClose={() => props.store.canvas.view.focus()}
+      />
       <ToolbarMenu
         label={__("Common.Table")}
         icon="table"

@@ -11,7 +11,8 @@ import {
   TABLE_ROW,
   canvasModel,
   consumedAttribute,
-  readTableRows,
+  readTableRowData,
+  tableCellAlignment,
   type TableRowData,
 } from "../schema/canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "../schema/definitions";
@@ -124,7 +125,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     return type.create(attrs, parseInline(codec.schema, textOf(block, model.attribute), shell));
   }
   if (model.kind === "table")
-    return type.create(attrs, tableRows(codec, readTableRows(block.attrs?.[model.attribute])));
+    return type.create(attrs, tableRows(codec, readTableRowData(block.attrs?.[model.attribute])));
 
   switch (content.kind) {
     case "inline": {
@@ -294,16 +295,27 @@ export function blocksToNodes(codec: Codec, blocks: readonly Block[]): Node[] {
 }
 
 /** 表格数据 → 行 / 格节点（至少一行一格，readTableRows 已补齐）。 */
-export function tableRows(codec: Codec, rows: readonly (readonly string[])[]): Node[] {
+export function tableRows(
+  codec: Codec,
+  rows: readonly (TableRowData | readonly string[])[],
+): Node[] {
   const row = codec.schema.nodes[TABLE_ROW]!;
   const cell = codec.schema.nodes[TABLE_CELL]!;
   const shell = cell.create();
-  return rows.map((cells) =>
-    row.create(
+  return rows.map((data) => {
+    const { cells, alignments } = Array.isArray(data)
+      ? { cells: data as readonly string[], alignments: undefined }
+      : (data as TableRowData);
+    return row.create(
       null,
-      cells.map((html) => cell.create(null, parseInline(codec.schema, html, shell))),
-    ),
-  );
+      cells.map((html, index) =>
+        cell.create(
+          { align: tableCellAlignment(alignments?.[index]) },
+          parseInline(codec.schema, html, shell),
+        ),
+      ),
+    );
+  });
 }
 
 /** 表格节点 → rows 数据（`[{ cells: [richtext] }]`）。 */
@@ -312,7 +324,9 @@ export function rowsOf(codec: Codec, table: Node): TableRowData[] {
   table.forEach((row) => {
     const cells: string[] = [];
     row.forEach((cell) => cells.push(serializeInline(codec.schema, cell.content)));
-    rows.push({ cells });
+    const alignments: ReturnType<typeof tableCellAlignment>[] = [];
+    row.forEach((cell) => alignments.push(tableCellAlignment(cell.attrs.align)));
+    rows.push(alignments.some(Boolean) ? { cells, alignments } : { cells });
   });
   return rows;
 }

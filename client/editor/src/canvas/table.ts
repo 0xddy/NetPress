@@ -11,7 +11,12 @@ import type { Command, EditorState } from "prosemirror-state";
 import type { Plugin, Transaction } from "prosemirror-state";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { keymap } from "prosemirror-keymap";
-import { TABLE_CELL, TABLE_ROW } from "../schema/canvas";
+import {
+  TABLE_CELL,
+  TABLE_ROW,
+  tableCellAlignment,
+  type TableCellAlignment,
+} from "../schema/canvas";
 import { canvasKind, nodeName } from "../schema/schema";
 
 /** 光标 / 选区所在的表格与格。 */
@@ -222,6 +227,30 @@ export const removeColumn: Command = (state, dispatch) => {
   }
   return true;
 };
+
+/** 设置当前格所在整列的文字方向；重选当前方向清除，不选中格时不操作。 */
+export function setColumnAlignment(align: Exclude<TableCellAlignment, null>): Command {
+  return (state, dispatch) => {
+    const loc = tableAt(state);
+    if (!loc || loc.row === null || loc.col === null) return false;
+    if (dispatch) {
+      const current = tableCellAlignment(loc.table.child(loc.row).child(loc.col).attrs.align);
+      const next = current === align ? null : align;
+      const tr = state.tr;
+      loc.table.forEach((row, rowOffset) => {
+        row.forEach((cell, cellOffset, col) => {
+          if (col === loc.col)
+            tr.setNodeMarkup(loc.tablePos + 2 + rowOffset + cellOffset, undefined, {
+              ...cell.attrs,
+              align: next,
+            });
+        });
+      });
+      dispatch(tr);
+    }
+    return true;
+  };
+}
 
 /** 切换「第一行是表头」。 */
 export const toggleHeader: Command = (state, dispatch) => {

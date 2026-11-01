@@ -757,9 +757,11 @@ public sealed partial class HtmlBlockConverter
         foreach (var tr in table.QuerySelectorAll("tr"))
         {
             var cells = new JsonArray();
+            var alignments = new JsonArray();
             foreach (var cell in tr.Children.Where(static c => c.LocalName is "td" or "th"))
             {
                 cells.Add(cell.InnerHtml.Trim());
+                alignments.Add(TextAlign(null, cell, tableCell: true));
             }
 
             if (cells.Count == 0)
@@ -773,7 +775,13 @@ public sealed partial class HtmlBlockConverter
                 first = false;
             }
 
-            rows.Add(new JsonObject { ["cells"] = cells });
+            var row = new JsonObject { ["cells"] = cells };
+            if (alignments.Any(static item => item is not null))
+            {
+                row["alignments"] = alignments;
+            }
+
+            rows.Add(row);
         }
 
         return Make("core/table", Attrs(("rows", rows), ("hasHeader", hasHeader ? true : null), ("caption", string.IsNullOrWhiteSpace(caption) ? null : caption)));
@@ -835,8 +843,8 @@ public sealed partial class HtmlBlockConverter
         return null;
     }
 
-    /// <summary>文字对齐：注释属性优先，再看 <c>has-text-align-*</c> 类与 <c>style="text-align:…"</c>；左对齐是缺省，不写。</summary>
-    private static string? TextAlign(string? fromAttributes, IElement? element)
+    /// <summary>文字对齐：注释属性优先，再看样式类与内联样式。表格还认旧 align 属性，并保留显式左对齐（表头默认通常居中）。</summary>
+    private static string? TextAlign(string? fromAttributes, IElement? element, bool tableCell = false)
     {
         var align = fromAttributes;
         if (align is null && element is not null)
@@ -849,7 +857,12 @@ public sealed partial class HtmlBlockConverter
             }
         }
 
-        return align is "center" or "right" ? align : null;
+        if (tableCell && align is null)
+        {
+            align = element?.GetAttribute("align")?.Trim().ToLowerInvariant();
+        }
+
+        return align is "center" or "right" || (tableCell && align == "left") ? align : null;
     }
 
     private static bool IsEmbedHost(string host) => EmbedHosts.Contains(host) || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase);

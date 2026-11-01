@@ -12,7 +12,14 @@ import {
   type NodeSpec,
   type NodeType,
 } from "prosemirror-model";
-import { TABLE_CELL, TABLE_ROW, canvasModel, consumedAttribute } from "./canvas";
+import {
+  TABLE_CELL,
+  TABLE_ROW,
+  canvasModel,
+  consumedAttribute,
+  tableCellAlignment,
+  tableCellAlignmentFromDOM,
+} from "./canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 import { supportAttributes, wrapperAttrs } from "./supports";
 
@@ -416,8 +423,15 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     nodes[TABLE_CELL] = {
       content: "inline*",
       isolating: true,
-      parseDOM: [{ tag: "td" }, { tag: "th" }],
-      toDOM: () => ["td", 0],
+      attrs: { align: { default: null } },
+      parseDOM: ["td", "th"].map((tag) => ({
+        tag,
+        getAttrs: (element: HTMLElement) => ({ align: tableCellAlignmentFromDOM(element) }),
+      })),
+      toDOM: (node) => {
+        const align = tableCellAlignment(node.attrs.align);
+        return ["td", { class: align ? `has-text-align-${align}` : null }, 0];
+      },
     };
   }
   nodes[UNKNOWN] = {

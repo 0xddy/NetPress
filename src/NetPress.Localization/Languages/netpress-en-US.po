@@ -15043,6 +15043,18 @@ msgstr "Save Password"
 msgid "ResetPassword.ThisLinkIsNoLongerValidRequestANewOne"
 msgstr "This link is no longer valid. Request a new one."
 
+#: client/editor/src/app/components/ReviewNotice.tsx:76
+msgid "ReviewNotice.Description"
+msgstr "These blocks had invalid attributes at the last save. Correct them and save again to clear this notice."
+
+#: client/editor/src/app/components/ReviewNotice.tsx:75
+msgid "ReviewNotice.Title"
+msgstr "Blocks need review"
+
+#: client/editor/src/app/components/ReviewNotice.tsx:86
+msgid "ReviewNotice.Unavailable"
+msgstr "This block cannot be uniquely located in the current canvas."
+
 #. 已添加：
 #: client/editor/src/revisions/RevisionsApp.tsx:243
 msgid "Revisions.AddedLabel"
@@ -17042,6 +17054,22 @@ msgstr "{0} ({1})"
 #: client/editor/src/inspector/supports.tsx:217
 msgid "Supports.Spacing"
 msgstr "Spacing"
+
+#: client/editor/src/toolbar/segments.tsx:272
+msgid "Table.AlignColumnCenter"
+msgstr "Align column center"
+
+#: client/editor/src/toolbar/segments.tsx:271
+msgid "Table.AlignColumnLeft"
+msgstr "Align column left"
+
+#: client/editor/src/toolbar/segments.tsx:273
+msgid "Table.AlignColumnRight"
+msgstr "Align column right"
+
+#: client/editor/src/toolbar/segments.tsx:339
+msgid "Table.ChangeColumnAlignment"
+msgstr "Change column alignment"
 
 #. {0} 列
 #: client/editor/src/toolbar/segments.tsx:188

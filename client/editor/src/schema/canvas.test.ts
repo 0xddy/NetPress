@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvasModel, consumedAttribute, readTableRows } from "./canvas";
+import { canvasModel, consumedAttribute, readTableRows, readTableRowData } from "./canvas";
 import { CORE_BLOCKS, indexDefinitions } from "./definitions";
 
 const defs = indexDefinitions(CORE_BLOCKS);
@@ -28,4 +28,20 @@ describe("画布内容模型", () => {
     expect(readTableRows([{}])).toEqual([[""]]);
     expect(readTableRows("nope")).toEqual([[""]]);
   });
+});
+
+it("方向与原行对应，异常行不挤掉相邻行，非法和多余方向丢弃", () => {
+  expect(
+    readTableRowData([
+      { cells: ["a", "b"], alignments: ["right", null, "left"] },
+      null,
+      { cells: ["c"], alignments: ["center"] },
+      { cells: ["d"], alignments: ["RIGHT", "justify"] },
+    ]),
+  ).toEqual([
+    { cells: ["a", "b"], alignments: ["right", null] },
+    { cells: ["", ""] },
+    { cells: ["c", ""], alignments: ["center", null] },
+    { cells: ["d", ""] },
+  ]);
 });

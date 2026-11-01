@@ -3,6 +3,7 @@
  * 一层层无语义的 span 与 div、行内 style），ProseMirror 解析之前先在这里抹掉，只留结构与行内语义。
  * 只做字符串 → 字符串（`transformPastedHTML` 的签名），不碰 schema。
  */
+import { tableCellAlignmentFromDOM } from "../schema/canvas";
 
 /** 每个标签允许留下的属性；其余（style / class / id / lang / dir ……）一律删掉。 */
 const KEEP_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
@@ -220,6 +221,8 @@ function safeUrl(value: string): boolean {
 
 function stripAttributes(root: Element): void {
   for (const element of elements(root, "*")) {
+    const isCell = ["td", "th"].includes(element.tagName.toLowerCase());
+    const align = isCell ? tableCellAlignmentFromDOM(element as HTMLElement) : null;
     const keep = KEEP_ATTRIBUTES[element.tagName.toLowerCase()] ?? [];
     for (const attribute of [...element.attributes]) {
       const name = attribute.name.toLowerCase();
@@ -227,6 +230,7 @@ function stripAttributes(root: Element): void {
       else if ((name === "href" || name === "src") && !safeUrl(attribute.value))
         element.removeAttribute(attribute.name);
     }
+    if (align) element.setAttribute("class", `has-text-align-${align}`);
   }
 }
 

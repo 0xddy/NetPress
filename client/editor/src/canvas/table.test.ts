@@ -1,3 +1,4 @@
+import { history, undo, redo } from "prosemirror-history";
 import { DOMParser, type Node } from "prosemirror-model";
 import {
   EditorState,
@@ -21,6 +22,7 @@ import {
   goToNextRow,
   removeColumn,
   removeRow,
+  setColumnAlignment,
   tableAt,
   tableKeymap,
   toggleHeader,
@@ -37,7 +39,7 @@ const ONE = `{"v":1,"blocks":[{"id":"t","type":"core/table","attrs":{"rows":[{"c
 
 function stateOf(json: string, select?: (doc: Node) => Selection): EditorState {
   const doc = treeToDoc(codec, JSON.parse(json));
-  const plugins = [tableKeymap()];
+  const plugins = [tableKeymap(), history()];
   return select
     ? EditorState.create({ doc, selection: select(doc), plugins })
     : EditorState.create({ doc, plugins });
@@ -401,5 +403,31 @@ describe("新建与粘贴", () => {
       ["a", "b"],
       ["1", "2"],
     ]);
+  });
+});
+
+describe("列文字对齐", () => {
+  it("从当前格作用整列，可清除、撤销重做、保存重开，结构移动保留方向", () => {
+    let state = stateOf(TABLE, inCell(1, 1));
+    const rows = (current: EditorState) => docToTree(codec, current.doc).blocks[0]!.attrs!.rows;
+    state = run(setColumnAlignment("right"), state)!;
+    expect(rows(state)).toEqual([
+      { cells: ["甲", "<strong>乙</strong>"], alignments: [null, "right"] },
+      { cells: ["1", "2"], alignments: [null, "right"] },
+    ]);
+    expect(at(state)).toEqual([1, 1]);
+    const saved = JSON.stringify(docToTree(codec, state.doc));
+    expect(rows(stateOf(saved))).toEqual(rows(state));
+    const undone = run(undo, state)!;
+    expect(rows(undone)).toEqual(rows(stateOf(TABLE)));
+    expect(rows(run(redo, undone)!)).toEqual(rows(state));
+    expect(rows(run(setColumnAlignment("right"), state)!)).toEqual(rows(stateOf(TABLE)));
+    state = run(addColumn(-1), state)!;
+    expect(state.doc.child(0).child(0).child(2).attrs.align).toBe("right");
+    expect(state.doc.child(0).child(0).child(1).attrs.align).toBeNull();
+    state = run(removeColumn, state)!;
+    expect(rows(state)).toEqual([{ cells: ["甲", ""] }, { cells: ["1", ""] }]);
+    const selected = stateOf(saved, (doc) => NodeSelection.create(doc, 0));
+    expect(setColumnAlignment("center")(selected)).toBe(false);
   });
 });

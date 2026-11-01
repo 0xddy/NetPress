@@ -18,7 +18,7 @@
 <p>阶段 7「区块编辑器」十周做完，本文各节的落地情况如下；每周的细节在各节末尾的「实现状态（阶段 7 第 N 周）」段里，验收对照见 <a href="../plan/32-progress.html">32</a>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>节</th><th>状态</th><th>要点与出入</th></tr>
-  <tr><td>存储格式：JSON 区块树</td><td>保存校验已接入</td><td>正式保存先清洗，再按迁移和缺省后的属性检查，保留原始存储属性。非法区块写入 <code>needsReview: true</code>，修正后再保存即清除。自动保存保留工作副本，恢复修订走正式保存。编辑器中的诊断提示待补。</td></tr>
+  <tr><td>存储格式：JSON 区块树</td><td>保存校验与编辑器诊断已接入</td><td>正式保存按迁移和缺省后的属性检查，保留原始存储属性。编辑器按层级位置显示 <code>needsReview: true</code> 的区块。视觉模式可按唯一 ID 和类型定位，修正并正式保存后提示清除。自动保存保留工作副本，恢复修订走正式保存。</td></tr>
   <tr><td>区块定义</td><td>已做</td><td><code>shell.Blocks</code> / <code>BlockDefinition</code>（属性类型与 schema、内容模型、supports、缓存、变体、editor / editorStyle / style / viewModule）、block.json 读取与扫描、核心 18 个区块、<code>GET /api/v1/blocks</code> 全量定义。出入：block.json 路线不支持 C# 渲染器与 Migrate</td></tr>
   <tr><td>服务端渲染</td><td>已做</td><td>每块一个渲染器：C#（<code>ValueTask&lt;Html&gt; RenderAsync(BlockRenderContext&lt;TAttrs&gt;)</code>）或 Liquid（<code>blocks/{命名空间}/{名字}.liquid</code>，主题可覆盖且优先于 C#）。出入：Liquid 方式属性被转义、没有 raw 过滤器，富文本属性要用 C# 渲染器</td></tr>
   <tr><td>渲染管线</td><td>已做</td><td>七步（属性 → 接管 → 渲染 → supports 包装 → 渲染后 → 未知 → 资源）与 <code>Blocks.Attributes / Takeover / Rendered / Unknown</code> 钩子、区块级缓存与标签、<code>BlockAssetContributor</code> 的资源句柄随区块出现进队列</td></tr>

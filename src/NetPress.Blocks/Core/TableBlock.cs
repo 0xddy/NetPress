@@ -1,10 +1,15 @@
 using System.Text;
+using System.Text.Json;
 
 namespace NetPress.Blocks;
 
 /// <summary>表格的一行。</summary>
 /// <param name="Cells">单元格，按列顺序；每格是行内富文本（保存时按行内白名单清洗，渲染时原样输出）。</param>
-public sealed record TableRow(IReadOnlyList<string>? Cells);
+public sealed record TableRow(IReadOnlyList<string>? Cells)
+{
+    /// <summary>按格顺序存储的可选对齐，null 表示继承。读取历史或扩展数据时只采用支持的方向。</summary>
+    public JsonElement? Alignments { get; set; }
+}
 
 /// <summary>表格的属性。</summary>
 /// <param name="Rows">行。</param>
@@ -62,9 +67,18 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
     private static void AppendRow(StringBuilder html, TableRow row, string cell)
     {
         html.Append("<tr>");
+        var alignments = row?.Alignments;
+        var directions = alignments is { ValueKind: JsonValueKind.Array } values ? values.EnumerateArray() : default;
         foreach (var value in row?.Cells ?? [])
         {
-            html.Append('<').Append(cell).Append('>').Append(value).Append("</").Append(cell).Append('>');
+            html.Append('<').Append(cell);
+            if (alignments?.ValueKind == JsonValueKind.Array && directions.MoveNext() && directions.Current.ValueKind == JsonValueKind.String
+                && directions.Current.GetString() is ("left" or "center" or "right") and var direction)
+            {
+                html.Append(" class=\"has-text-align-").Append(direction).Append('"');
+            }
+
+            html.Append('>').Append(value).Append("</").Append(cell).Append('>');
         }
 
         html.Append("</tr>\n");

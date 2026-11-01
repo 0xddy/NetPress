@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -98,6 +99,13 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await slot.Locator("button[aria-label=表格]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "第一行是表头" }).ClickAsync();
         await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
+        // 选择第二列的正文格，整列（含表头）右对齐，第一列继续继承默认方向。
+        await table.Locator("tr").Nth(1).Locator("td").Nth(1).ClickAsync();
+        await slot.GetByRole(AriaRole.Button, new() { Name = "更改列对齐方式", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitemradio, new() { Name = "列右对齐", Exact = true }).ClickAsync();
+        await Assertions.Expect(table.Locator("td:nth-child(2).has-text-align-right")).ToHaveCountAsync(3);
+        await Assertions.Expect(table.Locator("tr").First.Locator("td").Nth(1)).ToHaveCSSAsync("text-align", "right");
+        await Assertions.Expect(table.Locator("td:nth-child(1)[class*='has-text-align-']")).ToHaveCountAsync(0);
         await page.Keyboard.PressAsync("Escape");
 
         // —— 步骤：按钮：文字 + 链接浮层（回车应用）；再加一条分隔符 ——
@@ -119,6 +127,20 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         // —— 步骤：发布 → 前台：核心区块按基础样式渲染 ——
         await PublishAsync(page);
         var permalink = await PermalinkAsync(page, ContentIdOf(page.Url));
+        using (var body = JsonDocument.Parse(await FetchBodyAsync(page, ContentIdOf(page.Url))))
+        {
+            var savedTable = Descendants(body.RootElement.GetProperty("blocks"))
+                .Single(block => block.GetProperty("type").GetString() == "core/table");
+            var rows = savedTable.GetProperty("attrs").GetProperty("rows").EnumerateArray().ToArray();
+            Assert.Equal(3, rows.Length);
+            foreach (var row in rows)
+            {
+                var alignments = row.GetProperty("alignments").EnumerateArray().ToArray();
+                Assert.Equal(2, alignments.Length);
+                Assert.Equal(JsonValueKind.Null, alignments[0].ValueKind);
+                Assert.Equal("right", alignments[1].GetString());
+            }
+        }
 
         var front = await page.Context.NewPageAsync();
         front.SetDefaultTimeout(Timeout);
@@ -134,10 +156,20 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("flex", await main.Locator(".np-columns").EvaluateAsync<string>("el => getComputedStyle(el).display"));
         await Assertions.Expect(main.Locator("table.np-table th")).ToHaveCountAsync(2);
         await Assertions.Expect(main.Locator("table.np-table tbody tr")).ToHaveCountAsync(2);
+        await Assertions.Expect(main.Locator("table.np-table thead th:nth-child(2)"))
+            .ToHaveClassAsync("has-text-align-right");
+        await Assertions.Expect(main.Locator("table.np-table tbody td:nth-child(2).has-text-align-right")).ToHaveCountAsync(2);
+        await Assertions.Expect(main.Locator("table.np-table thead th:nth-child(2)")).ToHaveCSSAsync("text-align", "right");
+        await Assertions.Expect(main.Locator("table.np-table tbody td:nth-child(2)").First).ToHaveCSSAsync("text-align", "right");
+        await Assertions.Expect(main.Locator("table.np-table tr > :first-child[class*='has-text-align-']")).ToHaveCountAsync(0);
         await Assertions.Expect(main.Locator(".np-buttons a.np-button")).ToHaveAttributeAsync("href", "https://example.com/photos");
         await Assertions.Expect(main.Locator(".np-buttons a.np-button")).ToHaveTextAsync("看全部照片");
         await Assertions.Expect(main.Locator("hr")).ToHaveCountAsync(1);
         await front.CloseAsync();
+        await page.ReloadAsync();
+        await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
+        await Assertions.Expect(table.Locator("td:nth-child(2).has-text-align-right")).ToHaveCountAsync(3);
+        await Assertions.Expect(table.Locator("td:nth-child(1)[class*='has-text-align-']")).ToHaveCountAsync(0);
 
         // —— 步骤：新开一篇；嵌入：地址表单 → 回车 → 服务端按白名单解析 → 来源与预览 ——
         page = await OpenEditorAsync(session);
@@ -181,5 +213,20 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(main.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
         await Assertions.Expect(main.Locator("figure.np-gallery img")).ToHaveCountAsync(2);
         Assert.Equal("grid", await main.Locator("figure.np-gallery").EvaluateAsync<string>("el => getComputedStyle(el).display"));
+    }
+
+    private static IEnumerable<JsonElement> Descendants(JsonElement blocks)
+    {
+        foreach (var block in blocks.EnumerateArray())
+        {
+            yield return block;
+            if (block.TryGetProperty("children", out var children))
+            {
+                foreach (var child in Descendants(children))
+                {
+                    yield return child;
+                }
+            }
+        }
     }
 }

@@ -87,13 +87,14 @@ public sealed class CoreBlockRendererHtmlTests
         // —— 步骤：表格的表头、说明与单元格 ——
         Assert.Equal(
             "<table class=\"np-table\"><caption>季度</caption>\n"
-            + "<thead>\n<tr><th>甲</th><th>乙</th></tr>\n</thead>\n"
-            + "<tbody>\n<tr><td>1</td><td><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table>\n",
+            + "<thead>\n<tr><th class=\"has-text-align-left\">甲</th><th>乙</th></tr>\n</thead>\n"
+            + "<tbody>\n<tr><td>1</td><td class=\"has-text-align-right\"><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table>\n",
             (await RenderAsync("""
                 {
                   "type": "core/table",
                   "attrs": {
-                    "rows": [ { "cells": ["甲", "乙"] }, { "cells": ["1", "<strong>2</strong>"] }, { } ],
+                    "rows": [ { "cells": ["甲", "乙"], "alignments": ["left", "other class"] },
+                      { "cells": ["1", "<strong>2</strong>"], "alignments": [null, "right"] }, { } ],
                     "hasHeader": true,
                     "caption": "季度"
                   }

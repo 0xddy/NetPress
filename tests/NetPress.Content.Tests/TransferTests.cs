@@ -251,6 +251,24 @@ public sealed class TransferTests
         Assert.Equal(expected, string.Join(',', tree.Flatten().Select(static b => b.Type)));
     }
 
+    [Fact]
+    public void 导入表格只保留显式有效的单元格对齐()
+    {
+        const string html = """
+            <!-- wp:table --><figure><table><thead><tr><th class="has-text-align-left">标题</th></tr></thead>
+            <tbody><tr><td>原样</td><td style="text-align:center"><strong>中</strong></td><td align="RIGHT">右</td></tr>
+            <tr><td align="other">缺省</td></tr></tbody></table></figure><!-- /wp:table -->
+            """;
+        var block = Assert.Single(new HtmlBlockConverter().Convert(html).Blocks);
+        var rows = block.Attrs!.Value.GetProperty("rows");
+        Assert.Equal("left", rows[0].GetProperty("alignments")[0].GetString());
+        Assert.Null(rows[1].GetProperty("alignments")[0].GetString());
+        Assert.Equal("center", rows[1].GetProperty("alignments")[1].GetString());
+        Assert.Equal("<strong>中</strong>", rows[1].GetProperty("cells")[1].GetString());
+        Assert.Equal("right", rows[1].GetProperty("alignments")[2].GetString());
+        Assert.False(rows[2].TryGetProperty("alignments", out _));
+    }
+
     private static int CountOf(string text, string needle)
     {
         var count = 0;

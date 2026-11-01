@@ -208,9 +208,9 @@ public static class StyleCss
         css.Append(".alignleft{float:left;margin-right:1.5rem;margin-bottom:1rem}\n");
         css.Append(".alignright{float:right;margin-left:1.5rem;margin-bottom:1rem}\n");
         css.Append(".aligncenter{margin-left:auto;margin-right:auto;text-align:center}\n");
-        css.Append(".has-text-align-left{text-align:left}\n");
-        css.Append(".has-text-align-center{text-align:center}\n");
-        css.Append(".has-text-align-right{text-align:right}\n");
+        css.Append(".np-table .has-text-align-left,.has-text-align-left{text-align:left}\n");
+        css.Append(".np-table .has-text-align-center,.has-text-align-center{text-align:center}\n");
+        css.Append(".np-table .has-text-align-right,.has-text-align-right{text-align:right}\n");
         // 与 WordPress 段落区块一致，前台和画布共享首字下沉规则。
         css.Append(".has-drop-cap:not(:focus)::first-letter{float:left;font-size:8.4em;line-height:.68;font-weight:100;margin:.05em .1em 0 0;text-transform:uppercase;font-style:normal}\n");
         css.Append("[dir=rtl] .has-drop-cap:not(:focus)::first-letter{float:initial;margin-left:.1em}\n");
