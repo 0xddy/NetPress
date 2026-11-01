@@ -287,8 +287,8 @@
         @if (_definition.Supports.HasFlag(ContentFeature.Title))
         {
           <div class="pg-post__titlediv">
-            <label class="np-sr" for="np-edit-title">@T["添加标题"]</label>
-            <input class="pg-post__title" id="np-edit-title" name="title" value="@input.Title" placeholder="@T["添加标题"]" maxlength="200" spellcheck="true" autocomplete="off" autofocus="@(m.IsNew)" />
+            <label class="pg-post__title-prompt" for="np-edit-title">@T["添加标题"]</label>
+            <input class="pg-post__title" id="np-edit-title" name="title" value="@input.Title" placeholder=" " maxlength="200" spellcheck="true" autocomplete="off" autofocus="@(m.IsNew)" />
             @if (m.PermalinkPrefix is not null)
             {
               @* 新建还没有别名时先藏着：标题框失焦后脚本按标题问一次 sample-permalink 再露出来（WordPress 自动草稿后出现 #edit-slug-box） *@

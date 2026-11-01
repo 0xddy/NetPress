@@ -11614,7 +11614,6 @@ msgstr "Add new {0}"
 #: client/editor/src/app/canvas/PostTitle.tsx:72
 #: client/editor/src/app/canvas/PostTitle.tsx:74
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:290
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:291
 msgid "添加标题"
 msgstr "Add title"
 

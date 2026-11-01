@@ -47,7 +47,18 @@
 }
 
 /* 标题框：40 高、1.7em（22px）字、内边距 3 / 8；下面一行固定链接 */
-.pg-post__titlediv { min-height: 73px; }
+.pg-post__titlediv { position: relative; min-height: 73px; }
+.pg-post__title-prompt {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  padding: 10px;
+  color: var(--npa-text-3);
+  font-size: 1.7em;
+  line-height: calc(var(--npa-fs-md) * 1.4);
+  pointer-events: none;
+}
+.pg-post__titlediv:has(> .pg-post__title:not(:placeholder-shown)) > .pg-post__title-prompt { opacity: 0; }
 .pg-post__title {
   width: 100%;
   height: 40px;
@@ -61,8 +72,6 @@
   line-height: 100%;
   outline: none;
 }
-.pg-post__title::placeholder { color: var(--npa-text-3); }
-.pg-post__title:placeholder-shown { padding-block: 2px 4px; }
 .pg-post__title:focus { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
 .pg-post__slug { min-height: 25px; margin-top: 5px; padding: 0 10px; color: var(--npa-text-3); line-height: 24px; }
 .pg-post__slug strong { color: var(--npa-text-body); font-weight: var(--npa-fw-semibold); }
