@@ -36,8 +36,8 @@
 
 /* ── 经典编辑器（照 WordPress 经典编辑器的 post-new.php / post.php）── */
 /* 两栏：左边标题、编辑器、下方编辑框；右边 280 宽的编辑框（WordPress #post-body.columns-2：右侧外边距 300） */
-/* 标题框离页头 11（WordPress：hr.wp-header-end 上提 2 + #poststuff 顶内边距 10） */
-.pg-edit-form:has(> .pg-post) { gap: 11px; }
+/* 与 WordPress #poststuff 顶部的 10px 留白对齐。 */
+.pg-edit-form:has(> .pg-post) { gap: 10px; }
 .pg-post { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 20px; align-items: start; }
 .pg-post__main { min-width: 0; }
 .pg-post__side { min-width: 0; }
@@ -62,6 +62,7 @@
   outline: none;
 }
 .pg-post__title::placeholder { color: var(--npa-text-3); }
+.pg-post__title:placeholder-shown { padding-block: 2px 4px; }
 .pg-post__title:focus { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
 .pg-post__slug { min-height: 25px; margin-top: 5px; padding: 0 10px; color: var(--npa-text-3); line-height: 24px; }
 .pg-post__slug strong { color: var(--npa-text-body); font-weight: var(--npa-fw-semibold); }
@@ -126,8 +127,9 @@
 .pg-publish__minor { display: flex; justify-content: space-between; gap: 8px; padding: 10px 10px 0; }
 .pg-publish__misc { padding: 6px 0 0; }
 .pg-misc { padding: 6px 10px 8px; line-height: 1.4; }
-.pg-misc__icon { display: inline-block; margin: 0 3px 0 -1px; vertical-align: top; color: var(--npa-text-3); }
+.pg-misc__icon { display: inline-block; margin: 0 3px 0 -1px; vertical-align: top; color: var(--npa-text-body); }
 .pg-misc strong { font-weight: var(--npa-fw-semibold); }
+.pg-misc strong[data-np-misc-label] { margin-inline-start: .25em; }
 .pg-misc__edit { display: inline; }
 .pg-misc__edit > summary { display: inline; white-space: nowrap; list-style: none; color: var(--npa-link); text-decoration: underline; cursor: pointer; }
 .pg-misc__edit > summary::-webkit-details-marker { display: none; }
@@ -152,7 +154,7 @@
 .pg-misc__date .np-input.pg-misc__aa { width: 41px; }
 .pg-misc__date .np-select { width: auto; min-width: 0; margin: 0 1px; padding: 0 24px 0 12px; font-size: var(--npa-fs-sm); }
 .pg-misc__edit[hidden] { display: none; }
-.pg-publish__major { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 10px; border-top: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
+.pg-publish__major { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border-top: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
 .pg-publish__trash { padding: 0; border: 0; background: none; color: var(--npa-danger-link); font-size: var(--npa-fs-md); text-decoration: underline; cursor: pointer; }
 .pg-publish__trash:hover { color: var(--npa-danger-solid-hover); }
 

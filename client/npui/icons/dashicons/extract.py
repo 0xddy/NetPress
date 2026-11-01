@@ -45,6 +45,7 @@ MAP = {
     "arrow-up-alt2": "arrow-up-alt2",
     "arrow-down-alt2": "arrow-down-alt2",
     # 「发布」框
+    "publish-date": "calendar",
     "post-status": "post-status",
     "visibility": "visibility",
     "backup": "backup",
