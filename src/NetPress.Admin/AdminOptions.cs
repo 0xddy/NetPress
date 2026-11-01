@@ -172,6 +172,9 @@ public static class AdminPaths
     /// <summary>主题列表。</summary>
     public const string Themes = "/admin/themes";
 
+    /// <summary>检查并批量升级主题。</summary>
+    public const string ThemeUpdates = "/admin/themes/updates";
+
     /// <summary>某个主题的设置页。</summary>
     /// <param name="id">主题 ID。</param>
     /// <returns>地址。</returns>

@@ -1,0 +1,182 @@
+@* 主题更新：GET 检查更新，命名 POST 仅处理用户确认过的 id@version；复用列表全选行为，无脚本时逐项选择。 *@
+@page "/admin/themes/updates"
+@inherits AdminPage
+@using NetPress.Kernel.Plugins
+@using NetPress.Themes
+@inject ThemeInstallService Install
+@inject IThemeCatalog Themes
+
+<PageTitle>@T["ThemeBatch.UpdateThemes"].Value · @Admin.Site.Name</PageTitle>
+@* 始终保留处理器，禁止写入时也由授权检查返回 403。 *@
+<form method="post" @formname="theme-updates" @onsubmit="UpdateAsync" id="np-theme-updates" class="np-sr"><AntiforgeryToken /></form>
+<NpPageHeader Title="@T["ThemeBatch.UpdateThemes"].Value">
+  <Actions>
+    <NpButton Href="@AdminPaths.Themes" Size="NpSize.Sm">@T["Catalog.Themes"].Value</NpButton>
+    @if (!Forbidden && !_blocked)
+    {
+      <NpButton Href="@AdminPaths.ThemeUpdates" Size="NpSize.Sm">@T["PluginsPage.CheckForUpdates"].Value</NpButton>
+    }
+  </Actions>
+</NpPageHeader>
+@if (Forbidden)
+{
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_blocked)
+{
+  <NpBanner Tone="NpTone.Warning" Title="@(Install.Immutable ? T["PluginInstallPage.ImmutableDeploymentMode"].Value : T["ThemeBatch.UpdateUnavailable"].Value)">@T["ThemeInstall.SorryYouAreNotAllowedToUpdateThemesOnThis"].Value</NpBanner>
+  return;
+}
+@if (_error is not null)
+{
+  <NpBanner Tone="NpTone.Danger" Alert Title="@_error" />
+}
+@if (_noSelection)
+{
+  <NpBanner Tone="NpTone.Warning" Alert Title="@T["ThemeBatch.NoSelection"].Value" />
+}
+@if (_results.Count > 0)
+{
+  <NpTable Caption="@T["ThemeBatch.UpdateResults"].Value" class="pg-theme-updates">
+    <Header>
+      <tr><th scope="col">@T["Catalog.Themes"].Value</th><th scope="col">@T["ThemeBatch.CurrentVersion"].Value</th><th scope="col">@T["ThemeBatch.NewVersion"].Value</th><th scope="col">@T["ThemeBatch.UpdateResults"].Value</th></tr>
+    </Header>
+    <ChildContent>
+      @foreach (var result in _results)
+      {
+        var item = _submitted[result.Selection];
+        <tr data-np-theme-update-result="@result.Selection" data-status="@(result.Error is null ? "success" : "failed")">
+          <th scope="row">@item.Name</th><td>@item.Current</td><td>@item.Target</td>
+          <td>@(result.Error ?? T["ThemeBatch.Updated"].Value)</td>
+        </tr>
+      }
+    </ChildContent>
+  </NpTable>
+}
+@if (_checked)
+{
+  @if (_updates.Count == 0)
+  {
+    <NpBanner Tone="NpTone.Success" Title="@T["ThemeBatch.NoUpdates"].Value" />
+  }
+  else
+  {
+    <p>@T["ThemeBatch.SelectThemes"].Value</p>
+    <NpTable Caption="@T["ThemeBatch.UpdateThemes"].Value" class="pg-theme-updates">
+      <Header>
+        <tr><td class="np-col-check"><input type="checkbox" data-np-check-all="np-theme-updates" aria-label="@T["CommentList.SelectAll"].Value" /></td><th scope="col">@T["Catalog.Themes"].Value</th><th scope="col">@T["ThemeBatch.CurrentVersion"].Value</th><th scope="col">@T["ThemeBatch.NewVersion"].Value</th></tr>
+      </Header>
+      <ChildContent>
+        @foreach (var update in _updates)
+        {
+          var selection = $"{update.Id}@{update.Latest.ToNormalizedString()}";
+          var name = Themes.Find(update.Id)?.Name ?? update.Id;
+          <tr>
+            <td class="np-col-check"><input type="checkbox" name="ids" value="@selection" form="np-theme-updates" aria-label="@T["BlockTools.Select", name].Value" /></td>
+            <th scope="row">@name</th><td>@update.Current.ToNormalizedString()</td><td>@update.Latest.ToNormalizedString()</td>
+          </tr>
+        }
+      </ChildContent>
+    </NpTable>
+    <p class="pg-theme-install__actions">
+      <NpButton Type="submit" form="np-theme-updates" Variant="NpVariant.Primary">@T["ThemeBatch.UpdateSelected"].Value</NpButton>
+    </p>
+  }
+}
+
+@code {
+    [CascadingParameter(Name = "RefreshAdminMenu")] private Func<Task>? RefreshMenu { get; set; }
+    private IReadOnlyList<PluginUpdateInfo> _updates = [];
+    private IReadOnlyList<ThemeBatchUpdateItem> _results = [];
+    private readonly Dictionary<string, SubmittedTheme> _submitted = new(StringComparer.Ordinal);
+    private bool _blocked;
+    private bool _checked;
+    private bool _noSelection;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        _blocked = !Install.CanInstall;
+        if (_blocked || HttpContext?.Request.Method != HttpMethods.Get)
+        {
+            return;
+        }
+
+        // POST 的重新检查由提交处理器负责，初始化不得额外扫描源。
+        await CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
+        try
+        {
+            _updates = await Install.CheckUpdatesAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+            _checked = true;
+            if (RefreshMenu is not null)
+            {
+                await RefreshMenu();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException)
+        {
+            _error = T["Errors.UpdateFailedWithReason", ex.Message].Value;
+        }
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (HttpContext is null || !await RequireAsync(Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        _blocked = !Install.CanInstall;
+        if (_blocked)
+        {
+            SetStatus(StatusCodes.Status403Forbidden);
+            return;
+        }
+
+        var form = await HttpContext.Request.ReadFormAsync(HttpContext.RequestAborted);
+        var selected = form["ids"].Where(static value => !string.IsNullOrWhiteSpace(value)).Select(static value => value!).Distinct(StringComparer.Ordinal).ToArray();
+        if (selected.Length == 0)
+        {
+            _noSelection = true;
+            await CheckAsync();
+            return;
+        }
+
+        foreach (var selection in selected)
+        {
+            var separator = selection.LastIndexOf('@');
+            var id = separator > 0 ? selection[..separator] : selection;
+            var theme = Themes.Find(id);
+            _submitted[selection] = new(theme?.Name ?? id, theme?.Version ?? "—", separator > 0 ? selection[(separator + 1)..] : "—");
+        }
+
+        try
+        {
+            _results = await Install.UpdateSelectedAsync(selected, HttpContext.RequestAborted);
+            if (RefreshMenu is not null)
+            {
+                await RefreshMenu();
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Forbid([Capabilities.SiteThemes]);
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException)
+        {
+            _error = T["Errors.UpdateFailedWithReason", ex.Message].Value;
+        }
+    }
+
+    private sealed record SubmittedTheme(string Name, string Current, string Target);
+}

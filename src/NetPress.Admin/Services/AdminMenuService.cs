@@ -20,20 +20,22 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
+    private int _themeUpdateCount;
 
-    /// <summary>当前用户的菜单（请求内只组装一次）。</summary>
+    /// <summary>当前用户的菜单。请求内复用，主题更新数变动时重新应用菜单钩子。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>各段。</returns>
     public async ValueTask<IReadOnlyList<AdminMenuSection>> GetAsync(CancellationToken cancellationToken = default)
     {
-        if (_sections is not null)
+        var themeUpdateCount = themeInstaller is { CanInstall: true } installer ? installer.Available.Count : 0;
+        if (_sections is not null && _themeUpdateCount == themeUpdateCount)
         {
             return _sections;
         }
 
         var owned = await admin.GetCapabilitiesAsync(cancellationToken);
         var entries = Compose();
-        ThemeUpdates(entries);
+        ThemeUpdates(entries, themeUpdateCount);
         IList<AdminMenuEntry> tree = entries;
         if (hooks.HasHandlers(AdminHooks.Menu))
         {
@@ -50,6 +52,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             }
         }
 
+        _themeUpdateCount = themeUpdateCount;
         _sections = Arrange(visible);
         return _sections;
     }
@@ -214,15 +217,15 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
     /// 「主题」后面的更新计数（WordPress 的「主题 %s」带 <c>span.update-plugins</c>）：上次检查到的可用主题更新数；
     /// 不能在运行时更新（不可变部署、没有安装根）时不出，同 WordPress 没有 <c>update_themes</c> 能力时不出。
     /// </summary>
-    private void ThemeUpdates(List<AdminMenuEntry> entries)
+    private static void ThemeUpdates(List<AdminMenuEntry> entries, int count)
     {
-        if (themeInstaller is not { CanInstall: true } installer || installer.Available.Count == 0)
+        if (count == 0)
         {
             return;
         }
 
         var themes = entries.FirstOrDefault(static e => e.Id == AdminMenuIds.Appearance)?.Children.FirstOrDefault(static c => c.Id == "themes");
-        themes?.Badge = installer.Available.Count;
+        themes?.Badge = count;
     }
 
     private AdminMenuEntry ToEntry(AdminMenuItem item) => new()

@@ -330,8 +330,14 @@ public sealed class ThemeInstaller(
                 return Failed("no-source", $"主题 {themeId} 是上传安装的，没有可以更新的来源：上传新版本的包替换它", themeId);
             }
 
-            using var spooled = await pipeline.FetchAsync(packageId, version, cancellationToken: cancellationToken);
-            var result = await InstallSpooledAsync(spooled, install, new InstallRequest(RequiredId: themeId, PackageId: packageId), cancellationToken);
+            var target = options?.UpgradeTarget;
+            if (target is not null && (!SemanticVersion.TryParse(info.Version, out var current) || current >= target))
+            {
+                return Failed("not-newer", "所选版本已不再高于当前版本。", themeId);
+            }
+
+            using var spooled = await pipeline.FetchAsync(packageId, target?.ToNormalizedString() ?? version, target is null ? null : options?.Source, cancellationToken: cancellationToken);
+            var result = await InstallSpooledAsync(spooled, install, new InstallRequest(RequiredId: themeId, PackageId: packageId, UpgradeTarget: target), cancellationToken);
             if (result.Succeeded)
             {
                 _available.TryRemove(themeId, out _);
@@ -569,6 +575,10 @@ public sealed class ThemeInstaller(
         var uploaded = Header(manifest);
         var existing = directory.Find(id);
         var current = existing is null ? null : Header(existing.Manifest);
+        if (request.UpgradeTarget is { } expected && (version != expected || existing is null || existing.Origin != ThemeOrigin.Installed || existing.Version >= version))
+        {
+            return Failed("update-changed", "可用更新已变化，请重新检查更新。", id, version, sha256);
+        }
 
         // 2. 程序集：清单写的 assembly 解开后必须在；nupkg 的 lib/{tfm}/ 平铺到主题根（assembly 只写文件名时）
         string? libPrefix = null;
@@ -1433,7 +1443,7 @@ public sealed class ThemeInstaller(
     }
 
     /// <summary>一次安装的来历：从源装时要求的主题 ID 与包 ID、是否来自共享存储（同步）、沿用的安装时间。</summary>
-    private sealed record InstallRequest(string? RequiredId = null, string? PackageId = null, bool FromStore = false, DateTimeOffset? InstalledAt = null);
+    private sealed record InstallRequest(string? RequiredId = null, string? PackageId = null, bool FromStore = false, DateTimeOffset? InstalledAt = null, SemanticVersion? UpgradeTarget = null);
 }
 
 /// <summary>暂存的包的说明（<c>.pending/{id}.json</c>）。</summary>

@@ -47,11 +47,14 @@ public sealed class ThemeInstallOptions
     /// <summary>是否审计（宿主版本、程序集的 SDK 版本、共享副本、漏洞库）。</summary>
     public bool Audit { get; set; } = true;
 
-    /// <summary>从源装时指定源名；<see langword="null"/> 依次试全部源（<c>Plugins:Sources</c>）。</summary>
+    /// <summary>从源安装或批量升级时指定源名；<see langword="null"/> 依次试全部源（<c>Plugins:Sources</c>）。</summary>
     public string? Source { get; set; }
 
     /// <summary>同 ID 已装（或随部署）时直接替换（升级或降级）；为 <see langword="false"/> 时结果是 <see cref="ThemeInstallOutcome.Exists"/>，上传的包暂存待确认。</summary>
     public bool Replace { get; set; }
+
+    /// <summary>批量升级时固定管理员选中的目标版本。仅当它仍高于安装版本，且取回的清单确实是该版本时才替换。</summary>
+    public SemanticVersion? UpgradeTarget { get; set; }
 
     /// <summary>
     /// 包里带程序集时是否允许。带程序集等于在站点上执行代码，所以缺省不允许：后台与 REST 按用户有没有 <c>site:plugins</c> 打开，

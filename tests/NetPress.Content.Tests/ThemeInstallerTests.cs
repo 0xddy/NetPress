@@ -561,6 +561,14 @@ public sealed class ThemeInstallerTests
             Assert.Equal("1.1.0", Themes(site).Find("srcthm")!.Manifest.Version);
             Assert.Empty(installer.Available);
 
+            // 批量表单在检查和执行之间可能已过期；重送不重装，包版本与清单不符也不换指针。
+            var pinned = new ThemeInstallOptions { Source = available.Source, UpgradeTarget = available.Latest };
+            Assert.Equal("not-newer", Assert.Single((await installer.UpdateAsync("srcthm", null, pinned, Ct)).Errors).Code);
+            await File.WriteAllBytesAsync(Path.Combine(feed, "srcthm.1.2.0.nupkg"), Theme("srcthm", "0.9.0", nuspecId: "srcthm", nuspecVersion: "1.2.0"), Ct);
+            pinned.UpgradeTarget = NuGet.Versioning.SemanticVersion.Parse("1.2.0");
+            Assert.Equal("update-changed", Assert.Single((await installer.UpdateAsync("srcthm", null, pinned, Ct)).Errors).Code);
+            Assert.Equal("1.1.0", Themes(site).Find("srcthm")!.Manifest.Version);
+
             // 上传装的没有来源；随部署的随程序升级
             Assert.True((await installer.InstallAsync(new MemoryStream(Theme("uploaded")), cancellationToken: Ct)).Succeeded);
             Assert.Equal("no-source", Assert.Single((await installer.UpdateAsync("uploaded", cancellationToken: Ct)).Errors).Code);

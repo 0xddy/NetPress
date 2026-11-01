@@ -23,7 +23,7 @@
   <ChildContent>
     <ThemePreviewBar />
     <AdminNotices Items="_notices" />
-    @Body
+    <CascadingValue Name="RefreshAdminMenu" Value="@((Func<Task>)RefreshMenuAsync)" IsFixed="true">@Body</CascadingValue>
   </ChildContent>
   <Footer>
     <footer class="np-footer">
@@ -52,8 +52,19 @@
             return;
         }
 
-        var sections = await Menu.GetAsync();
+        await LoadMenuAsync();
         _notices = await NoticeService.GetAsync();
+    }
+
+    private async Task RefreshMenuAsync()
+    {
+        await LoadMenuAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadMenuAsync()
+    {
+        var sections = await Menu.GetAsync();
         _sections = Project(sections, "/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         _pendingComments = sections.SelectMany(static s => s.Items).FirstOrDefault(static i => i.Id == AdminMenuIds.Comments)?.Badge ?? 0;
     }

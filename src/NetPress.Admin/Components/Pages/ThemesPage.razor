@@ -29,6 +29,10 @@
     @if (_model.CanInstall)
     {
       <NpButton Href="@Endpoints.ThemeActionEndpoints.AddPath" Size="NpSize.Sm">@T["ThemeInstallPage.InstallThemes"].Value</NpButton>
+      @if (_model.HasSources)
+      {
+        <NpButton Href="@AdminPaths.ThemeUpdates" Size="NpSize.Sm">@T["ThemeBatch.UpdateThemes"].Value</NpButton>
+      }
     }
   </Actions>
 </NpPageHeader>

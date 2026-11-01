@@ -19343,3 +19343,54 @@ msgstr "Markdown"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:132
 msgid "Markdown.Description"
 msgstr "用 Markdown 编写标题、列表和段落。"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:9
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:12
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:66
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:34
+msgid "ThemeBatch.UpdateThemes"
+msgstr "更新主题"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
+msgid "ThemeBatch.NewVersion"
+msgstr "可用版本"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
+msgid "ThemeBatch.CurrentVersion"
+msgstr "当前版本"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:37
+msgid "ThemeBatch.NoSelection"
+msgstr "请选择至少一个要更新的主题。"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:61
+msgid "ThemeBatch.NoUpdates"
+msgstr "所有主题均已是最新版本。"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:65
+msgid "ThemeBatch.SelectThemes"
+msgstr "选择要更新的主题，然后点击“更新所选主题”。"
+
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:432
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:501
+msgid "ThemeBatch.UpdateChanged"
+msgstr "这项更新已变化或不再可用，请重新检查。"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:51
+msgid "ThemeBatch.Updated"
+msgstr "已更新"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:41
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+msgid "ThemeBatch.UpdateResults"
+msgstr "主题更新结果"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:83
+msgid "ThemeBatch.UpdateSelected"
+msgstr "更新所选主题"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
+msgid "ThemeBatch.UpdateUnavailable"
+msgstr "无法更新主题"

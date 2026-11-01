@@ -18,6 +18,9 @@ using NuGet.Versioning;
 
 namespace NetPress.Admin.Services;
 
+/// <summary>主题批量升级的一行结果。保留选择时的 ID 与目标版本，失败时附上该主题的原因。</summary>
+public sealed record ThemeBatchUpdateItem(string Selection, string? Error);
+
 /// <summary>这次装的包从哪来（决定结果页的标题与步骤行）。</summary>
 public enum ThemeInstallSource
 {
@@ -404,10 +407,55 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
     /// <summary>从源更新到最新版（主题卡片与详情浮层的「立即更新」）；新版本带程序集时同安装，要 <c>site:plugins</c>。</summary>
     /// <param name="id">主题 ID。</param>
     /// <returns>结果。</returns>
-    public async Task<ThemeInstallResult> UpdateAsync(string id)
+    public Task<ThemeInstallResult> UpdateAsync(string id) => UpdateAsync(id, null);
+
+    /// <summary>检查已安装主题的更新。候选来自配置的主题源。</summary>
+    public Task<IReadOnlyList<PluginUpdateInfo>> CheckUpdatesAsync(CancellationToken cancellationToken) =>
+        installer.CheckAsync(cancellationToken);
+
+    /// <summary>处理表单中选择的 id@version，逐项返回结果。已变化或不再可用的条目由用户重新选择。</summary>
+    public async Task<IReadOnlyList<ThemeBatchUpdateItem>> UpdateSelectedAsync(IEnumerable<string> selected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(selected);
+        if (!CanInstall || !await admin.HasAsync(Capabilities.SiteThemes, cancellationToken))
+        {
+            throw new UnauthorizedAccessException();
+        }
+
+        var candidates = (await CheckUpdatesAsync(cancellationToken)).ToDictionary(static u => $"{u.Id}@{u.Latest.ToNormalizedString()}", StringComparer.Ordinal);
+        var results = new List<ThemeBatchUpdateItem>();
+        foreach (var key in selected.Distinct(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!candidates.TryGetValue(key, out var update))
+            {
+                results.Add(new(key, translator["ThemeBatch.UpdateChanged"].Value));
+                continue;
+            }
+
+            try
+            {
+                var result = await UpdateAsync(update.Id, update);
+                results.Add(new(key, UpdateFailure(translator, result)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
+            {
+                results.Add(new(key, translator["Errors.UpdateFailedWithReason", ex.Message].Value));
+            }
+        }
+
+        return results;
+    }
+
+    private async Task<ThemeInstallResult> UpdateAsync(string id, PluginUpdateInfo? update)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        var options = new ThemeInstallOptions { AllowAssembly = await admin.HasAsync(Capabilities.SitePlugins, CancellationToken.None) };
+        var options = new ThemeInstallOptions
+        {
+            AllowAssembly = await admin.HasAsync(Capabilities.SitePlugins, CancellationToken.None),
+            UpgradeTarget = update?.Latest,
+            Source = update?.Source,
+        };
         var result = await installer.UpdateAsync(id, null, options, CancellationToken.None);
         await AuditAsync(result, "主题源"); // i18n: ignore（写进审计表的来源，按写入时的原文存）
         return result;
@@ -446,6 +494,11 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
         if (result.Findings.Any(static f => f.Code is "runtime-install-disabled" or "install-directory"))
         {
             return translator["ThemeInstall.SorryYouAreNotAllowedToUpdateThemesOnThis"].Value;
+        }
+
+        if (result.Findings.Any(static f => f.Code is "not-newer" or "update-changed"))
+        {
+            return translator["ThemeBatch.UpdateChanged"].Value;
         }
 
         return result.Errors.LastOrDefault() is { } error ? Sentence(translator, error.Message) : translator["ThemeInstallPage.TheThemeCouldNotBeUpgraded"].Value;

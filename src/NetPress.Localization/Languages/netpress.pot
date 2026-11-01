@@ -999,7 +999,7 @@ msgstr ""
 msgid "AdminLayout.Version"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminMenuService.cs:175
+#: src/NetPress.Admin/Services/AdminMenuService.cs:178
 msgid "AdminMenu.Writing"
 msgstr ""
 
@@ -1025,7 +1025,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/ContentListService.cs:836
 #: src/NetPress.Admin/Services/MenuEditorService.cs:646
 #: src/NetPress.Admin/Services/SiteHealthService.cs:170
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:208
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:211
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:769
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:770
 msgctxt "列表分隔符"
@@ -1535,7 +1535,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Terms.razor:56
 #: src/NetPress.Admin/Components/Pages/Terms.razor:123
 #: src/NetPress.Admin/Components/Pages/Terms.razor:325
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:147
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:151
 #: src/NetPress.Admin/Services/AuditListService.cs:368
 msgid "AuditWriter.Name"
 msgstr ""
@@ -2153,6 +2153,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:213
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:113
 #: src/NetPress.Admin/Components/Pages/Terms.razor:180
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:76
 #: src/NetPress.Admin/Components/Pages/UserList.razor:111
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:7
 msgid "BlockTools.Select"
@@ -2330,6 +2331,9 @@ msgstr ""
 #: client/editor/src/inserter/catalog.ts:75
 #: client/editor/src/inspector/colors/ColorRow.tsx:168
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:38
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:14
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:15
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:18
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:26
@@ -2491,8 +2495,8 @@ msgstr ""
 
 #: client/editor/src/inspector/colors/ColorRow.tsx:50
 #: client/editor/src/inspector/query/QueryPanel.tsx:459
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:108
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:288
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:112
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:292
 msgid "ColorRow.Custom"
 msgstr ""
 
@@ -2664,7 +2668,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:383
 #: client/editor/src/inspector/query/QueryPanel.tsx:431
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:340
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:302
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:306
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
 #: src/NetPress.Admin/Services/AuditListService.cs:137
 #: src/NetPress.Admin/Services/AuditListService.cs:287
@@ -3066,6 +3070,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:441
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:266
 #: src/NetPress.Admin/Components/Pages/Terms.razor:324
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
 #: src/NetPress.Admin/Components/Pages/UserList.razor:302
 msgid "CommentList.SelectAll"
 msgstr ""
@@ -3486,8 +3491,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Terms.razor:149
 #: src/NetPress.Admin/Components/Pages/Terms.razor:189
 #: src/NetPress.Admin/Components/Pages/Terms.razor:245
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:168
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:309
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:172
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:313
 #: src/NetPress.Admin/Components/Pages/UserList.razor:137
 #: src/NetPress.Admin/Components/Pages/UserList.razor:274
 #: src/NetPress.Admin/Services/AuditListService.cs:128
@@ -3889,7 +3894,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:93
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:262
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40
-#: src/NetPress.Admin/Services/AdminMenuService.cs:109
+#: src/NetPress.Admin/Services/AdminMenuService.cs:112
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:72
 #: src/NetPress.Identity/CapabilityRegistry.cs:122
 msgid "ContentEdit.AddNew"
@@ -3901,7 +3906,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:559
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:120
-#: src/NetPress.Admin/Services/AdminMenuService.cs:100
+#: src/NetPress.Admin/Services/AdminMenuService.cs:103
 msgid "ContentEdit.All"
 msgstr ""
 
@@ -5854,7 +5859,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:302
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:349
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:108
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:391
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:395
 #: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:26
 #: src/NetPress.Admin/Services/AuditListService.cs:132
 msgid "DiscussionSettingsPage.Activate"
@@ -6218,7 +6223,10 @@ msgstr ""
 
 #: client/npui/src/behaviors/plugins.ts:374
 #: client/npui/src/behaviors/themes.ts:655
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:128
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:177
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:300
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:443
 msgid "Errors.UpdateFailedWithReason"
 msgstr ""
 
@@ -6278,7 +6286,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:55
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:372
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:227
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:231
 msgid "ExportPage.Author"
 msgstr ""
 
@@ -8040,7 +8048,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:337
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:349
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:108
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:390
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:394
 #: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:26
 msgid "Long.RebuildingTheSiteRuntime"
 msgstr ""
@@ -9213,7 +9221,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:268
 #: src/NetPress.Admin/Components/Pages/Terms.razor:68
 #: src/NetPress.Admin/Components/Pages/Terms.razor:129
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:148
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:152
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:82
 #: src/NetPress.Admin/Services/TermListService.cs:159
 msgid "MenuEditor.Description"
@@ -10807,8 +10815,8 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:475
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:431
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:84
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:253
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:88
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:257
 msgid "PluginDetailPage.UpdateNow"
 msgstr ""
 
@@ -10822,7 +10830,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:213
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:194
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:361
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:151
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:154
 msgid "PluginDetailPage.Version"
 msgstr ""
 
@@ -10843,22 +10851,22 @@ msgid "PluginInstall.APackageIDIsRequired"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginInstallService.cs:105
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:239
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:242
 msgid "PluginInstall.AllSources"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginInstallService.cs:264
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:473
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:526
 msgid "PluginInstall.CanBeForced"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginInstallService.cs:264
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:473
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:526
 msgid "PluginInstall.CannotBeForced"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginInstallService.cs:261
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:473
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:526
 msgid "PluginInstall.DoesNotBlockInstallation"
 msgstr ""
 
@@ -10871,7 +10879,7 @@ msgid "PluginInstall.SelectANupkgFile"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginInstallService.cs:195
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:344
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:347
 msgid "PluginInstall.TheURLIsNotValidOnlyFullURLsStartingWith"
 msgstr ""
 
@@ -10962,6 +10970,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:39
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:65
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:31
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
 msgid "PluginInstallPage.ImmutableDeploymentMode"
 msgstr ""
 
@@ -11377,13 +11386,13 @@ msgid "Plugins.WasSuccessfullyDeleted"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:429
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:253
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:257
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:261
 msgid "PluginsPage.ANewVersionOfIsAvailable"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:349
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:389
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:393
 msgid "PluginsPage.Activate"
 msgstr ""
 
@@ -11392,6 +11401,7 @@ msgid "PluginsPage.AfterFixingTheListClickCheckForUpdatesToScan"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:54
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:17
 msgid "PluginsPage.CheckForUpdates"
 msgstr ""
 
@@ -11424,8 +11434,8 @@ msgid "PluginsPage.ItIsStillActiveDeactivateItBeforeDeletingIt"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:432
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:253
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:486
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:257
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:539
 msgid "PluginsPage.Label"
 msgstr ""
 
@@ -11466,8 +11476,8 @@ msgid "PluginsPage.TheFollowingPluginsDependOnItAndWillBeDeactivated"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:431
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:84
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:253
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:88
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:257
 msgid "PluginsPage.UpdateNow"
 msgstr ""
 
@@ -12858,7 +12868,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:364
 #: src/NetPress.Admin/Services/ContentListService.cs:370
 #: src/NetPress.Admin/Services/ContentListService.cs:645
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:152
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:155
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:411
 msgid "Rows.Author"
 msgstr ""
@@ -13047,8 +13057,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:638
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:453
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:592
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:289
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:303
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:293
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:307
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:165
 #: src/NetPress.Admin/Services/AuditListService.cs:362
 msgid "Rows.Templates"
@@ -14130,7 +14140,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:292
 #: src/NetPress.Admin/Components/Pages/UserList.razor:245
 #: src/NetPress.Admin/Services/ContentListService.cs:624
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:208
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:211
 #: src/NetPress.Admin/Services/TransferService.cs:175
 msgid "Supports.Label"
 msgstr ""
@@ -14249,7 +14259,7 @@ msgid "TemplateAction.YouDoNotHavePermissionToEditTemplates"
 msgstr ""
 
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:156
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:161
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:164
 msgid "TemplateEditor.ParentTheme"
 msgstr ""
 
@@ -14554,80 +14564,132 @@ msgstr ""
 msgid "ThemeAction.YouDoNotHavePermissionToManageThemes"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:169
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
+msgid "ThemeBatch.CurrentVersion"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
+msgid "ThemeBatch.NewVersion"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:37
+msgid "ThemeBatch.NoSelection"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:61
+msgid "ThemeBatch.NoUpdates"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:65
+msgid "ThemeBatch.SelectThemes"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:432
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:501
+msgid "ThemeBatch.UpdateChanged"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:41
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+msgid "ThemeBatch.UpdateResults"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:83
+msgid "ThemeBatch.UpdateSelected"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:9
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:12
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:66
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:34
+msgid "ThemeBatch.UpdateThemes"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
+msgid "ThemeBatch.UpdateUnavailable"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:51
+msgid "ThemeBatch.Updated"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:172
 msgid "ThemeInstall.Assembly"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:130
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:131
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:133
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:134
 msgid "ThemeInstall.InstallingTheTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:132
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:135
 msgid "ThemeInstall.InstallingTheThemeYouUploaded"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:316
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:319
 msgid "ThemeInstall.NoThemeWasSpecified"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:160
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:163
 msgid "ThemeInstall.NotFound"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:288
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:291
 msgid "ThemeInstall.OnlyZipOrNupkgArchivesCanBeUploaded"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:281
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:284
 msgid "ThemeInstall.PleaseChooseAFile"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:339
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:342
 msgid "ThemeInstall.PleaseEnterTheURLOfTheThemePackage"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:153
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:156
 msgid "ThemeInstall.RequiredNetPressVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:166
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:169
 msgid "ThemeInstall.RequiredPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:426
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:474
 msgid "ThemeInstall.SorryYouAreNotAllowedToDeleteThemesOnThis"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:448
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:496
 msgid "ThemeInstall.SorryYouAreNotAllowedToUpdateThemesOnThis"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:188
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:191
 msgid "ThemeInstall.TheCurrentNetPressVersionIsButTheUploadedThemeRequires"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:427
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:475
 msgid "ThemeInstall.TheRequestedThemeDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:429
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:477
 msgid "ThemeInstall.TheThemeCouldNotBeDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:443
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:491
 msgid "ThemeInstall.TheThemeIsAlreadyUpToDate"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:150
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:153
 msgid "ThemeInstall.ThemeName"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:169
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:172
 msgid "ThemeInstall.Yes"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:428
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:476
 msgid "ThemeInstall.YouCannotDeleteAThemeThatHasAnActiveChild"
 msgstr ""
 
@@ -14685,7 +14747,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:28
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:154
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:31
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:133
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:137
 msgid "ThemeInstallPage.InstallThemes"
 msgstr ""
 
@@ -14700,9 +14762,9 @@ msgid "ThemeInstallPage.ItsParentThemeIsCurrentlyInstalled"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:103
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:403
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:409
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:425
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:407
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:413
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:429
 msgid "ThemeInstallPage.LivePreview"
 msgstr ""
 
@@ -14735,7 +14797,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:78
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:418
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:158
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:368
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:371
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:210
 msgid "ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd"
 msgstr ""
@@ -14763,7 +14825,7 @@ msgid "ThemeInstallPage.TheThemeCouldNotBeUpdatedForTheFollowingReasons"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:467
-#: src/NetPress.Admin/Services/ThemeInstallService.cs:451
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:504
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:33
 msgid "ThemeInstallPage.TheThemeCouldNotBeUpgraded"
 msgstr ""
@@ -14791,7 +14853,7 @@ msgid "ThemeInstallPage.TheThemeWasUpgradedSuccessfully"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:251
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:76
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:80
 msgid "ThemeInstallPage.ThemeDetails"
 msgstr ""
 
@@ -14831,7 +14893,7 @@ msgid "ThemeInstallPage.ThisThemeRequiresAParentThemeCheckingWhetherTheCorrect"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:108
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:391
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:395
 msgid "ThemeInstallPage.ThisThemeShipsAssembliesActivatingItRebuildsTheSiteRuntime"
 msgstr ""
 
@@ -15175,7 +15237,7 @@ msgid "ThemeSettingsPage.YouMustFirstCheckIUnderstandThisCannotBeUndone"
 msgstr ""
 
 #: client/npui/src/behaviors/themes.ts:506
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:320
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:324
 msgid "Themes.AreYouSureYouWantToDeleteThisThemeCancel"
 msgstr ""
 
@@ -15194,7 +15256,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/themes.ts:423
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:223
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:61
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:65
 msgid "Themes.NoThemesFoundTryADifferentSearch"
 msgstr ""
 
@@ -15217,7 +15279,7 @@ msgid "Themes.TheThemeHasBeenDeleted"
 msgstr ""
 
 #: client/npui/src/behaviors/themes.ts:170
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:67
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:71
 msgid "Themes.ThemeDetails"
 msgstr ""
 
@@ -15232,125 +15294,125 @@ msgid "Themes.UpdatingPleaseWait"
 msgstr ""
 
 #: client/npui/src/behaviors/themes.ts:643
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:224
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:228
 msgid "Themes.Version"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:84
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:88
 msgid "ThemesPage.ANewVersionIsAvailable"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:88
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:92
 msgid "ThemesPage.ANewVersionIsAvailableNow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:101
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:105
 msgid "ThemesPage.Active"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:218
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:222
 msgid "ThemesPage.ActiveTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:143
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:147
 msgid "ThemesPage.BrokenThemes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:404
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:408
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:412
 msgid "ThemesPage.CannotActivate"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:39
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:43
 msgid "ThemesPage.CannotActivateTheTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:404
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:408
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:412
 msgid "ThemesPage.CannotBeActivated"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:200
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:204
 msgid "ThemesPage.CloseTheDetailsDialog"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:108
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:112
 msgid "ThemesPage.Customize"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:168
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:308
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:172
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:312
 msgid "ThemesPage.Delete"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:421
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:425
 #: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:27
 msgid "ThemesPage.EndPreview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:281
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:285
 msgid "ThemesPage.Features"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:176
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:180
 msgid "ThemesPage.InstallParentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:176
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:180
 msgid "ThemesPage.InstallingTheParentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:403
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:409
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:425
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:407
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:413
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:429
 msgid "ThemesPage.LivePreview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:112
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:116
 msgid "ThemesPage.MissingParentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:222
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:226
 msgid "ThemesPage.Previewing"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:207
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:211
 msgid "ThemesPage.Screenshot"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:57
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:61
 msgid "ThemesPage.SearchInstalledThemes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:199
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:203
 msgid "ThemesPage.ShowNextTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:198
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:202
 msgid "ThemesPage.ShowPreviousTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:144
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:148
 msgid "ThemesPage.TheFollowingThemesAreInstalledButIncomplete"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:238
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:242
 msgid "ThemesPage.ThemeID"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:275
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:279
 msgid "ThemesPage.ThisIsAChildThemeOf"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:271
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:275
 msgid "ThemesPage.ThisIsAChildThemeOfButTheParentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:250
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:254
 msgid "ThemesPage.UpdateAvailable"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:281
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:285
 msgid "ThemesPage.WithAssembliesActivatingRebuildsTheSiteRuntime"
 msgstr ""
 

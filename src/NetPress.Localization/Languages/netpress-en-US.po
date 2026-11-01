@@ -19343,3 +19343,54 @@ msgstr "Markdown"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:132
 msgid "Markdown.Description"
 msgstr "Write headings, lists, and paragraphs in Markdown."
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:9
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:12
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:66
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:34
+msgid "ThemeBatch.UpdateThemes"
+msgstr "Update Themes"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
+msgid "ThemeBatch.NewVersion"
+msgstr "Available version"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
+msgid "ThemeBatch.CurrentVersion"
+msgstr "Current version"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:37
+msgid "ThemeBatch.NoSelection"
+msgstr "Select at least one theme to update."
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:61
+msgid "ThemeBatch.NoUpdates"
+msgstr "All themes are up to date."
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:65
+msgid "ThemeBatch.SelectThemes"
+msgstr "Select the themes to upgrade, then choose Update selected themes."
+
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:432
+#: src/NetPress.Admin/Services/ThemeInstallService.cs:501
+msgid "ThemeBatch.UpdateChanged"
+msgstr "This update has changed or is no longer available. Check again."
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:51
+msgid "ThemeBatch.Updated"
+msgstr "Updated"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:41
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:43
+msgid "ThemeBatch.UpdateResults"
+msgstr "Theme update results"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:83
+msgid "ThemeBatch.UpdateSelected"
+msgstr "Update selected themes"
+
+#: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:28
+msgid "ThemeBatch.UpdateUnavailable"
+msgstr "Theme updates unavailable"
