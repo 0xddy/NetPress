@@ -88,6 +88,9 @@ public enum ContentOrder
 
     /// <summary>手动排序值，再按标题。</summary>
     SortOrder,
+
+    /// <summary>标题倒序。</summary>
+    TitleDescending,
 }
 
 /// <summary>

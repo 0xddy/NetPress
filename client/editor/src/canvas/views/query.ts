@@ -1,0 +1,157 @@
+/** 文章模板：一份可编辑模板，其余查询结果是服务端预览，点选后在对应文章上编辑。 */
+import { __, PREVIEW_DEBOUNCE, previewKey } from "@netpress/editor-sdk";
+import type { Node } from "prosemirror-model";
+import { NodeSelection } from "prosemirror-state";
+import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
+import { blockOf, type Codec } from "../../serialize/json";
+import { wrapperAttrs } from "../../schema/supports";
+import { queryContext, queryContextItems, queryPreviewBlock, queryPreviewKey } from "../query";
+import { el } from "./chrome";
+import type { ViewContext } from "./types";
+import "./query.css";
+
+export class PostTemplateView implements NodeView {
+  readonly dom = el("div", "npe-query-template");
+  readonly contentDOM = el("li", "npe-query-template__active");
+  private readonly list = el("ul", "np-post-template npe-query-template__list");
+  private readonly notice = el("div", "npe-query-template__notice");
+  private node: Node;
+  private key = "";
+  private items: HTMLElement[] | null = null;
+  private controller: AbortController | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    node: Node,
+    private readonly view: EditorView,
+    private readonly getPos: () => number | undefined,
+    private readonly context: ViewContext,
+    private readonly codec: Codec,
+  ) {
+    this.node = node;
+    this.dom.dataset.block = "core/post-template";
+    this.notice.contentEditable = "false";
+    this.notice.hidden = true;
+    this.list.append(this.contentDOM);
+    this.dom.append(this.notice, this.list);
+    this.refresh();
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.node.type) return false;
+    this.node = node;
+    this.refresh();
+    return true;
+  }
+
+  ignoreMutation(record: ViewMutationRecord): boolean {
+    if (record.type === "attributes" && record.target === this.contentDOM) return true;
+    return record.type !== "selection" && !this.contentDOM.contains(record.target);
+  }
+
+  stopEvent(event: Event): boolean {
+    return (
+      event.target instanceof Element &&
+      event.target.closest(".npe-query-template__preview") !== null
+    );
+  }
+
+  destroy(): void {
+    this.controller?.abort();
+    if (this.timer !== null) clearTimeout(this.timer);
+  }
+
+  private refresh(): void {
+    const attrs = wrapperAttrs(this.codec.definitions.get("core/post-template")!, this.node.attrs);
+    this.list.className = `np-post-template npe-query-template__list ${attrs.class ?? ""}`.trim();
+    if (attrs.id) this.list.id = attrs.id;
+    else this.list.removeAttribute("id");
+    const query = queryContext(this.view.state, this.getPos());
+    const client = this.context.plugins?.preview;
+    if (!query || !client) return;
+    const block = queryPreviewBlock(this.codec, query, blockOf(this.codec, this.node));
+    const key = previewKey(block);
+    if (key === this.key) {
+      this.paint();
+      return;
+    }
+    const first = this.key === "";
+    this.key = key;
+    this.controller?.abort();
+    if (this.timer !== null) clearTimeout(this.timer);
+    const controller = new AbortController();
+    this.controller = controller;
+    const run = () => {
+      this.timer = null;
+      this.dom.setAttribute("aria-busy", "true");
+      void client.render(block, controller.signal).then(
+        (result) => {
+          if (controller.signal.aborted) return;
+          this.dom.removeAttribute("aria-busy");
+          this.items = queryContextItems(result.html, query);
+          this.paint();
+        },
+        () => {
+          if (controller.signal.aborted) return;
+          this.dom.removeAttribute("aria-busy");
+          this.notice.hidden = false;
+          this.notice.replaceChildren(document.createTextNode(__("预览出错")));
+          const retry = el("button", "np-btn np-btn--sm", __("重试"));
+          retry.type = "button";
+          retry.onclick = () => {
+            this.key = "";
+            this.refresh();
+          };
+          this.notice.append(retry);
+        },
+      );
+    };
+    if (first) run();
+    else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
+  }
+
+  private paint(): void {
+    if (this.items === null) return;
+    const query = queryContext(this.view.state, this.getPos());
+    if (!query) return;
+    const selected = Math.min(query.index, Math.max(0, this.items.length - 1));
+    this.notice.hidden = this.items.length !== 0;
+    this.notice.textContent = this.items.length === 0 ? __("未找到结果。") : "";
+    this.contentDOM.hidden = this.items.length === 0;
+    // 保留 ProseMirror 正在管理的 DOM，只替换不可编辑的文章预览。
+    for (const item of Array.from(this.list.children)) {
+      if (item !== this.contentDOM) item.remove();
+    }
+    this.items.forEach((source, index) => {
+      if (index === selected) return;
+      const item = source.cloneNode(true) as HTMLElement;
+      item.classList.add("npe-query-template__preview");
+      item.contentEditable = "false";
+      item.setAttribute("role", "button");
+      item.tabIndex = 0;
+      for (const link of item.querySelectorAll("a,button,input,select,textarea,[tabindex]")) {
+        link.setAttribute("tabindex", "-1");
+      }
+      const select = () => {
+        const pos = this.getPos();
+        if (pos === undefined) return;
+        const tr = this.view.state.tr.setMeta(queryPreviewKey, { pos: query.pos, index });
+        tr.setSelection(NodeSelection.create(tr.doc, pos));
+        this.view.dispatch(tr);
+        this.view.focus();
+      };
+      item.addEventListener("mousedown", (event) => event.preventDefault());
+      item.addEventListener("click", (event) => {
+        event.preventDefault();
+        select();
+      });
+      item.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          select();
+        }
+      });
+      this.list.insertBefore(item, index < selected ? this.contentDOM : null);
+    });
+  }
+}

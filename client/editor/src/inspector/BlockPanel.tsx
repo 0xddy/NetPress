@@ -25,6 +25,7 @@ import { useModule } from "../plugins/useModule";
 import { attributeSaid } from "./announce";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
+import { QueryPanel } from "./query/QueryPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -172,6 +173,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const attributes = editableAttributes(definition);
+  const queryPanel = sidebar && definition.name === "core/query";
 
   return (
     <div class="npe-insp__body">
@@ -205,7 +207,17 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           )}
         </div>
       )}
-      {autoInspector && attributes.length > 0 && (
+      {queryPanel && (
+        <QueryPanel
+          key={prefix}
+          store={store}
+          node={node}
+          definition={definition}
+          prefix={prefix}
+          onChange={setAttrs}
+        />
+      )}
+      {!queryPanel && autoInspector && attributes.length > 0 && (
         <Box
           title={sidebar && definition.name === "core/paragraph" ? __("排版") : definition.title}
           sidebar={sidebar}
@@ -237,14 +249,16 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           )}
         </div>
       )}
-      <SupportsPanels
-        sidebar={sidebar}
-        definition={definition}
-        node={node}
-        palette={store.palette}
-        prefix={prefix}
-        onChange={(name, value) => setAttrs({ [name]: value })}
-      />
+      {!queryPanel && (
+        <SupportsPanels
+          sidebar={sidebar}
+          definition={definition}
+          node={node}
+          palette={store.palette}
+          prefix={prefix}
+          onChange={(name, value) => setAttrs({ [name]: value })}
+        />
+      )}
       {footer?.(target)}
     </div>
   );

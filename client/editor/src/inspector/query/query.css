@@ -1,0 +1,122 @@
+/* 循环查询侧栏沿用 WordPress 字体、控件和颜色变量。 */
+.npe-query {
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  color: var(--npa-wp-text);
+}
+
+.npe-query__tabs {
+  display: flex;
+  border-bottom: 1px solid var(--npa-wp-separator);
+}
+
+.npe-query__tabs .npe-query__tab {
+  flex: 1;
+  height: 48px;
+  justify-content: center;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.npe-query__tab[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+  color: var(--npa-wp-text);
+}
+
+.npe-query__section {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+}
+
+.npe-query__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.npe-query__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.npe-query__fields > * + * {
+  margin-top: 16px;
+}
+
+.npe-query__heading.is-empty {
+  margin-bottom: 0;
+}
+
+.npe-query__range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px;
+  align-items: center;
+  gap: 16px;
+}
+
+.npe-query__slider {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: linear-gradient(
+    to right,
+    var(--npa-wp-accent) var(--query-range-progress),
+    var(--npa-wp-border-disabled) var(--query-range-progress)
+  );
+  appearance: none;
+}
+
+.npe-query__slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+  appearance: none;
+}
+
+.npe-query__slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+}
+
+.npe-query__slider:focus-visible {
+  outline: var(--npa-wp-focus-width) solid var(--npa-wp-accent);
+  outline-offset: 4px;
+}
+
+.npe-query__range .npe-sb-input {
+  min-width: 0;
+}
+
+.npe-query__advanced {
+  border-bottom-color: var(--npa-wp-separator);
+}
+
+.npe-query .npe-sb-toggle-group {
+  flex-wrap: wrap;
+  padding: 0;
+  border: 1px solid var(--npa-wp-border-strong);
+  background: var(--npa-wp-surface);
+}
+
+.npe-query .npe-sb-toggle-group__option {
+  min-height: 38px;
+  color: var(--npa-wp-text-control);
+  line-height: 1;
+}
+
+.npe-query .npe-sb-toggle-group__option.is-checked {
+  background: var(--npa-wp-surface-selected);
+  box-shadow: var(--npa-wp-ring-control);
+  color: var(--npa-wp-text);
+}

@@ -59,6 +59,15 @@ describe("服务端预览客户端", () => {
     expect(calls[0]).toEqual({ block, context: { contentId: 7, contentType: "post" } });
     expect(previewKey(block)).toBe(previewKey({ ...block, id: "zzz" }));
     expect(previewKey(block)).not.toBe(previewKey({ ...block, attrs: { event: 2 } }));
+    expect(previewKey(block)).not.toBe(
+      previewKey({
+        ...block,
+        bindings: { event: { source: "core/field", args: { key: "event" } } },
+      }),
+    );
+    expect(previewKey(block)).not.toBe(
+      previewKey({ ...block, ignoredHookedBlocks: ["acme/banner"] }),
+    );
   });
 
   it("出错不缓存，下次再发", async () => {

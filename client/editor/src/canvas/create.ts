@@ -49,6 +49,7 @@ import {
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
+import { queryPreviewPlugin } from "./query";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
 import { moveBlocksAnimated } from "./move";
@@ -319,6 +320,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     gapCursor(),
     idsPlugin(),
     decorationsPlugin(),
+    queryPreviewPlugin(),
     blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
     filesPlugin({ media, announce }),

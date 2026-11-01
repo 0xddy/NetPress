@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
@@ -16,6 +17,7 @@ namespace NetPress.Contents.Tests;
 /// 区块上下文、查询循环与绑定（42 第 3 周）。一条场景——首页模板用查询循环列出「新闻」分类最新三篇（标题链接、站点格式的日期、摘要、
 /// 受密码保护的不给摘要、特色图、作者）；分类模板「沿用主查询」；活动正文里的段落绑到「地点」字段，改字段前台跟着变（纯文本会编码），
 /// 标题绑到内容本身、段落绑到站点名，没登记的数据源与没有的字段保留原值；插件登记的数据源也能用；REST 存取区块树时绑定原样往返。
+/// 同站点的独立文章验证日期与标题双向排序、四种置顶语义、分页排除当前文章、草稿过滤与 REST 标题倒序。
 /// </summary>
 public sealed class QueryLoopBindingTests
 {
@@ -78,6 +80,86 @@ public sealed class QueryLoopBindingTests
         Assert.Equal(1, home.Split("<figure class=\"np-post-featured-image\">").Length - 1);
         Assert.Equal(3, home.Split("<span class=\"np-post-author__prefix\">作者：</span>").Length - 1);
 
+        // —— 步骤：独立搜索数据；最旧的 Beta 置顶，日期顺序与标题顺序交错 ——
+        const string querySearch = "LoopSortRegression";
+        const string alpha = querySearch + " Alpha";
+        const string beta = querySearch + " Beta";
+        const string gamma = querySearch + " Gamma";
+        var queryPostIds = new Dictionary<string, long>(StringComparer.Ordinal);
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            foreach (var post in new (string Title, string Slug, int Day, string Status, bool Sticky)[]
+            {
+                (alpha, "loop-sort-alpha", 3, ContentStatus.Published, false),
+                (beta, "loop-sort-beta", 1, ContentStatus.Published, true),
+                (gamma, "loop-sort-gamma", 2, ContentStatus.Published, false),
+                (querySearch + " Draft", "loop-sort-draft", 4, ContentStatus.Draft, false),
+                (querySearch + " StickyDraft", "loop-sort-sticky-draft", 5, ContentStatus.Draft, true),
+            })
+            {
+                var result = await contents.SaveAsync(new ContentDraft("post")
+                {
+                    Title = post.Title,
+                    Slug = post.Slug,
+                    Status = post.Status,
+                    PublishedAt = new DateTimeOffset(2025, 9, post.Day, 2, 0, 0, TimeSpan.Zero),
+                    Sticky = post.Sticky,
+                    AuthorId = authorId,
+                }, Ct);
+                Assert.False(result.Vetoed, string.Join("；", result.Messages));
+                queryPostIds.Add(post.Title, result.Content!.Id);
+            }
+        }
+
+        // 按完整标题序列断言；普通与置顶草稿均匹配搜索词，管理员预览也只能列已发布的文章。
+        foreach (var sort in new (string OrderBy, string Order, string[] Natural, string[] StickyFirst, string[] WithoutSticky)[]
+        {
+            ("date", "desc", [alpha, gamma, beta], [beta, alpha, gamma], [alpha, gamma]),
+            ("date", "asc", [beta, gamma, alpha], [beta, gamma, alpha], [gamma, alpha]),
+            ("title", "desc", [gamma, beta, alpha], [beta, gamma, alpha], [gamma, alpha]),
+            ("title", "asc", [alpha, beta, gamma], [beta, alpha, gamma], [alpha, gamma]),
+        })
+        {
+            foreach (var mode in new (string? Sticky, string[] Expected)[]
+            {
+                (null, sort.StickyFirst),
+                ("", sort.StickyFirst),
+                ("ignore", sort.Natural),
+                ("exclude", sort.WithoutSticky),
+                ("only", [beta]),
+            })
+            {
+                var titles = await RenderQueryTitlesAsync(new
+                {
+                    search = querySearch,
+                    orderBy = sort.OrderBy,
+                    order = sort.Order,
+                    sticky = mode.Sticky,
+                    perPage = 10,
+                });
+                Assert.Equal(mode.Expected, titles);
+            }
+        }
+
+        // REST 渲染会补 schema 默认值：未填方向按标题倒序，未填 sticky 仍优先置顶。
+        Assert.Equal([beta, gamma, alpha], await RenderQueryTitlesAsync(new { search = querySearch, orderBy = "title" }));
+        Assert.Equal([beta], await RenderQueryTitlesAsync(new { search = querySearch, orderBy = "title", order = "desc", perPage = 1 }));
+        // 先排除当前置顶文章，再跳过 Gamma，最后取一篇 Alpha。
+        Assert.Equal([alpha], await RenderQueryTitlesAsync(new
+        {
+            search = querySearch,
+            orderBy = "title",
+            order = "desc",
+            perPage = 1,
+            offset = 1,
+            excludeCurrent = true,
+        }, queryPostIds[beta]));
+
+        var titleDescending = await ApiClient.GetAsync(site, "/api/v1/content/post?search=" + querySearch + "&order=title_desc", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, titleDescending.StatusCode);
+        Assert.Equal([gamma, beta, alpha], ApiClient.Json(titleDescending).GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("title").GetString()));
+
         // 分类模板沿用主查询：四篇新闻都在，别的分类不在
         var category = (await site.SendAsync("/category/news", Ct)).Body;
         Assert.All((string[])["新闻一", "新闻二", "新闻三", "新闻四"], title => Assert.Contains($"<h2 class=\"np-post-title\">{title}</h2>", category, StringComparison.Ordinal));
@@ -137,6 +219,26 @@ public sealed class QueryLoopBindingTests
         Assert.DoesNotContain("上海图书馆", moved, StringComparison.Ordinal);
 
         Assert.Equal(["重复"], WeatherBindingPlugin.Refused);
+
+        async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
+        {
+            var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
+            {
+                block = new
+                {
+                    type = "core/query",
+                    attrs,
+                    children = new[]
+                    {
+                        new { type = "core/post-template", children = new[] { new { type = "core/post-title" } } },
+                    },
+                },
+                context = new { contentId = currentId, contentType = "post" },
+            }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            var html = ApiClient.Json(response).GetProperty("html").GetString()!;
+            return XDocument.Parse(html).Descendants("h2").Select(static heading => heading.Value).ToArray();
+        }
     }
 
     /// <summary>登记一个返回「晴」的数据源；重名登记被拒。</summary>

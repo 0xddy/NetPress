@@ -90,7 +90,7 @@ public static class LiquidReference
         new("menu", LiquidEntryKind.Tag, "{% menu 'primary' %}", "某个位置上的菜单：`<nav class=\"np-menu\">` 里的 `<ul class=\"menu\">`，每项的类名照 WordPress 的 Walker_Nav_Menu；位置没挂菜单就是空容器。", "wp_nav_menu()"),
         new("region", LiquidEntryKind.Tag, "{% region 'footer-widgets' %}", "主题声明的区域：用户在后台放进去的区块，经 `Render.Region` 钩子。", "dynamic_sidebar()"),
         new("blocks", LiquidEntryKind.Tag, "{% blocks content.body %} / {% blocks 'pattern:hero' %}", "渲染一棵区块树：内容正文、JSON 字面量或样板。"),
-        new("query", LiquidEntryKind.Tag, "{% query type: 'post', term: 'category:tech', order: 'published', limit: 3 as latest %}", "在模板里另起一次内容查询，结果放进变量：`type(s)` / `status` / `search` / `author` / `parent` / `term(s)` / `where`（字段条件）/ `order` / `limit`（最多 50）/ `page` / `exclude`。", "new WP_Query()"),
+        new("query", LiquidEntryKind.Tag, "{% query type: 'post', term: 'category:tech', order: 'published', limit: 3 as latest %}", "在模板里另起一次内容查询，结果放进变量：`type(s)` / `status` / `search` / `author` / `parent` / `term(s)` / `where`（字段条件）/ `order`（`title` 为标题升序，`title_desc` 为标题降序）/ `limit`（最多 50）/ `page` / `exclude`。", "new WP_Query()"),
         new("csrf", LiquidEntryKind.Tag, "{% csrf %}", "防伪令牌的隐藏输入框（同 `{{ csrf_field }}`）。", "wp_nonce_field()"),
         new("form", LiquidEntryKind.Block, "{% form 'contact' %}…{% endform %}", "插件经 `shell.Forms` 登记的前台表单：输出 `<form>`（方法、地址、类名照登记），里面带防伪令牌；没登记时只留一行注释。"),
     ];

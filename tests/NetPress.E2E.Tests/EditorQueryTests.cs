@@ -1,0 +1,305 @@
+using System.Text.Json;
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>真实插入器建立循环查询，经设置、切换预览、撤销、发布与重开验证同一份文章模板。</summary>
+public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
+{
+    /// <summary>使用已登录页面的 cookie 与防伪令牌创建查询数据。</summary>
+    private const string CreateScript = """
+        async (payload) => {
+          const script = document.querySelector('script[data-np-ctx]');
+          const ctx = script ? JSON.parse(script.textContent) : null;
+          const meta = document.querySelector("meta[name='np-csrf']");
+          const apiBase = ctx?.apiBase ?? '/api/v1';
+          const header = ctx?.csrf?.header ?? meta?.dataset.header ?? 'X-CSRF-Token';
+          const token = ctx?.csrf?.token ?? meta?.content ?? '';
+          if (!token) throw new Error('缺少 CSRF 令牌');
+          const response = await fetch(apiBase + '/content/post', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', [header]: token },
+            body: JSON.stringify(payload),
+          });
+          const text = await response.text();
+          if (!response.ok) throw new Error('POST /content/post ' + response.status + ' ' + text.slice(0, 400));
+          return JSON.parse(text);
+        }
+        """;
+
+    /// <summary>一个站点中完整验证查询结果与持久化模板的边界。</summary>
+    [Fact]
+    public async Task 循环查询从插入选择样式到筛选排序切换预览撤销发布并重开()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        page.PageError += static (_, error) => Console.WriteLine("[query 页面错误] " + error);
+
+        var prefix = "E2EQuery" + Guid.NewGuid().ToString("N");
+        var alpha = prefix + " Alpha";
+        var beta = prefix + " Beta";
+        var gamma = prefix + " Gamma";
+        var draft = prefix + " Draft";
+        await SeedAsync(page, prefix);
+
+        await OpenBlockEditorAsync(page);
+        var title = "循环查询验收文章 " + Guid.NewGuid().ToString("N")[..8];
+        await FillTitleAsync(page, title);
+        await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
+        await InsertQueryAsync(page);
+        var panel = await SelectQueryAsync(page);
+        var starter = page.Locator(".npe-query-starter");
+        await starter.GetByRole(AriaRole.Button, new() { Name = "选择", Exact = true }).ClickAsync();
+        var picker = page.GetByRole(AriaRole.Dialog, new() { Name = "选择一个样板", Exact = true });
+        await ExpectVisibleAsync(picker);
+        await picker.GetByRole(AriaRole.Searchbox, new() { Name = "搜索", Exact = true }).FillAsync("特色图");
+        var pattern = picker.GetByRole(AriaRole.Option, new() { Name = "文章列表：特色图与标题", Exact = true });
+        await ExpectVisibleAsync(pattern);
+        await Assertions.Expect(picker.GetByRole(AriaRole.Option)).ToHaveCountAsync(1);
+        await pattern.ClickAsync();
+        await Assertions.Expect(picker).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-query-template__list.is-grid")).ToHaveCountAsync(1);
+        await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true })).ToHaveValueAsync("6");
+        await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+        await ExpectVisibleAsync(starter);
+        await starter.GetByRole(AriaRole.Button, new() { Name = "开始空白", Exact = true }).ClickAsync();
+        var variation = starter.GetByRole(AriaRole.Button, new() { Name = "标题和日期", Exact = true });
+        await ExpectVisibleAsync(variation);
+        await ScreenshotAsync(page, "editor-query-starter.png");
+        await variation.ClickAsync();
+        await Assertions.Expect(starter).ToHaveCountAsync(0);
+
+        panel = await SelectQueryAsync(page);
+        await panel.GetByRole(AriaRole.Radio, new() { Name = "自定义", Exact = true }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "筛选条件 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 关键字", Exact = true }).ClickAsync();
+        var search = panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true });
+        await search.FillAsync(prefix);
+        await ExpectResultsAsync(page, beta, gamma, alpha);
+        var list = page.Locator(".npe-query-template__list");
+        await Assertions.Expect(list).Not.ToContainTextAsync(title);
+        await Assertions.Expect(list).Not.ToContainTextAsync(draft);
+        await Assertions.Expect(list.Locator("li .np-post-date time").Nth(0))
+            .ToHaveAttributeAsync("datetime", "2025-01-01T00:00:00Z");
+        await Assertions.Expect(list.Locator("li .np-post-date time").Nth(1))
+            .ToHaveAttributeAsync("datetime", "2025-03-01T00:00:00Z");
+        await Assertions.Expect(list.Locator("li .np-post-date time").Nth(2))
+            .ToHaveAttributeAsync("datetime", "2025-02-01T00:00:00Z");
+
+        var sort = panel.GetByRole(AriaRole.Combobox, new() { Name = "排序", Exact = true });
+        var sticky = panel.GetByRole(AriaRole.Combobox, new() { Name = "置顶文章", Exact = true });
+        await sort.SelectOptionAsync("title/desc");
+        await sticky.SelectOptionAsync("ignore");
+        await ExpectResultsAsync(page, gamma, beta, alpha);
+        await sticky.SelectOptionAsync("only");
+        await ExpectResultsAsync(page, beta);
+        await sticky.SelectOptionAsync("");
+        await ExpectResultsAsync(page, beta, gamma, alpha);
+        await panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true }).FillAsync("2");
+        await ExpectResultsAsync(page, beta, gamma);
+
+        // 点击第二条服务端预览只切换文章上下文，正文仍然只有一份可编辑模板。
+        var second = list.Locator(":scope > li").Nth(1);
+        await Assertions.Expect(second).ToHaveAttributeAsync("role", "button");
+        await second.ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-query-template__active .np-post-title"))
+            .ToHaveTextAsync(gamma, new() { Timeout = Timeout });
+        await ExpectResultsAsync(page, beta, gamma);
+        await Assertions.Expect(page.Locator(".npe-doc [data-block='core/post-template']")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".npe-query-template__active > [data-block]"))
+            .ToHaveCountAsync(2);
+        await SaveDraftAsync(page);
+        var id = ContentIdOf(page.Url);
+        AssertQueryBody(await FetchBodyAsync(page, id), prefix);
+
+        panel = await SelectQueryAsync(page);
+        // 受控输入只填一次，顶栏的一次撤销必须恢复整条搜索条件。
+        await panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true })
+            .FillAsync(prefix + "-no-match");
+        var notice = page.Locator(".npe-query-template__notice");
+        await Assertions.Expect(notice).ToHaveTextAsync("未找到结果。", new() { Timeout = Timeout });
+        await ExpectVisibleAsync(notice);
+        await Assertions.Expect(list.Locator(":scope > li:visible")).ToHaveCountAsync(0);
+        await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+        await Assertions.Expect(panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true }))
+            .ToHaveValueAsync(prefix);
+        await ExpectResultsAsync(page, beta, gamma);
+        await Assertions.Expect(notice).ToBeHiddenAsync();
+        await ScreenshotAsync(page, "editor-query.png");
+
+        await SaveDraftAsync(page);
+        await PublishAsync(page);
+        using var published = JsonDocument.Parse(await FetchContentAsync(page, id));
+        Assert.Equal("published", published.RootElement.GetProperty("status").GetString());
+        Assert.Equal(title, published.RootElement.GetProperty("title").GetString());
+        var savedBody = published.RootElement.GetProperty("body").GetRawText();
+        AssertQueryBody(savedBody, prefix);
+
+        await using var guest = await VisitAsync();
+        await guest.Page.GotoAsync(await PermalinkAsync(page, id));
+        var front = guest.Page.Locator(".np-query .np-post-template");
+        await Assertions.Expect(front).ToHaveCountAsync(1);
+        await Assertions.Expect(front.Locator(":scope > li")).ToHaveCountAsync(2);
+        await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([beta, gamma], new() { Timeout = Timeout });
+        await Assertions.Expect(front.Locator(".np-post-date time")).ToHaveCountAsync(2);
+        await Assertions.Expect(front).Not.ToContainTextAsync(draft);
+        await Assertions.Expect(front).Not.ToContainTextAsync(title);
+
+        await page.ReloadAsync();
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync(title);
+        await ExpectResultsAsync(page, beta, gamma);
+        panel = await SelectQueryAsync(page);
+        await Assertions.Expect(panel.GetByRole(AriaRole.Radio, new() { Name = "自定义", Exact = true })).ToBeCheckedAsync();
+        await Assertions.Expect(panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true })).ToHaveValueAsync(prefix);
+        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "排序", Exact = true })).ToHaveValueAsync("title/desc");
+        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "置顶文章", Exact = true })).ToHaveValueAsync("");
+        await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true })).ToHaveValueAsync("2");
+        Assert.Equal(savedBody, await FetchBodyAsync(page, id));
+    }
+
+    /// <summary>以固定发布日期建三篇公开文章与一篇置顶草稿，并核验 REST 写入结果。</summary>
+    private static async Task SeedAsync(IPage page, string prefix)
+    {
+        var posts = new[]
+        {
+            (Suffix: "Alpha", Date: "2025-02-01T00:00:00Z", Sticky: false, Status: "published"),
+            (Suffix: "Beta", Date: "2025-01-01T00:00:00Z", Sticky: true, Status: "published"),
+            (Suffix: "Gamma", Date: "2025-03-01T00:00:00Z", Sticky: false, Status: "published"),
+            (Suffix: "Draft", Date: "2025-04-01T00:00:00Z", Sticky: true, Status: "draft"),
+        };
+        foreach (var post in posts)
+        {
+            var created = await page.EvaluateAsync<JsonElement>(CreateScript, new
+            {
+                title = prefix + " " + post.Suffix,
+                status = post.Status,
+                publishedAt = post.Date,
+                sticky = post.Sticky,
+                text = "查询场景的种子正文。",
+            });
+            using var content = JsonDocument.Parse(await FetchContentAsync(page, created.GetProperty("id").GetInt64()));
+            var stored = content.RootElement;
+            Assert.Equal(prefix + " " + post.Suffix, stored.GetProperty("title").GetString());
+            Assert.Equal(post.Status, stored.GetProperty("status").GetString());
+            Assert.Equal(post.Sticky, stored.GetProperty("sticky").GetBoolean());
+        }
+    }
+
+    /// <summary>通过真实插入器搜索并插入循环查询。</summary>
+    private static async Task InsertQueryAsync(IPage page)
+    {
+        await page.Locator(".npe-header__inserter-toggle").ClickAsync();
+        var inserter = page.Locator(".npe-ins");
+        await Assertions.Expect(inserter.Locator(".npe-ins-search__input")).ToBeFocusedAsync();
+        await inserter.Locator(".npe-ins-search__input").FillAsync("循环查询");
+        await inserter.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = "循环查询" }).ClickAsync();
+        await inserter.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器", Exact = true }).ClickAsync();
+        await Assertions.Expect(inserter).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-doc [data-block='core/query']")).ToHaveCountAsync(1);
+    }
+
+    /// <summary>从文档概览选中循环查询，并展开右栏的区块设置。</summary>
+    private static async Task<ILocator> SelectQueryAsync(IPage page)
+    {
+        await page.Locator(".npe-header__overview-toggle").ClickAsync();
+        var overview = page.Locator(".npe-list-view-panel");
+        await overview.Locator(".npe-lv__button", new LocatorLocatorOptions { HasText = "循环查询" }).ClickAsync();
+        await overview.GetByRole(AriaRole.Button, new() { Name = "关闭", Exact = true }).ClickAsync();
+        await Assertions.Expect(overview).ToHaveCountAsync(0);
+        var settings = page.Locator(".npe-header__sidebar-toggle");
+        if (await settings.GetAttributeAsync("aria-expanded") != "true")
+        {
+            await settings.ClickAsync();
+        }
+
+        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
+        var panel = page.Locator(".npe-query");
+        await ExpectVisibleAsync(panel);
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "设置", Exact = true }).ClickAsync();
+        return panel;
+    }
+
+    /// <summary>同时核验全部结果、唯一编辑项与其余预览项，等待真实标题完成刷新。</summary>
+    private static async Task ExpectResultsAsync(IPage page, params string[] titles)
+    {
+        var template = page.Locator(".npe-query-template");
+        await Assertions.Expect(template).ToHaveCountAsync(1);
+        await Assertions.Expect(template.Locator(".npe-query-template__list > li"))
+            .ToHaveCountAsync(titles.Length, new() { Timeout = Timeout });
+        await Assertions.Expect(template.Locator(".npe-query-template__list > li .np-post-title"))
+            .ToHaveTextAsync(titles, new() { Timeout = Timeout });
+        await Assertions.Expect(template.Locator(".npe-query-template__active:visible")).ToHaveCountAsync(1);
+        await Assertions.Expect(template.Locator("li.npe-query-template__preview[role=button]"))
+            .ToHaveCountAsync(titles.Length - 1);
+        await Assertions.Expect(template.Locator(".np-post-date time")).ToHaveCountAsync(titles.Length);
+        await Assertions.Expect(template.Locator("[data-state=loading], [aria-busy=true]"))
+            .ToHaveCountAsync(0, new() { Timeout = Timeout });
+    }
+
+    /// <summary>默认属性按序列化契约省略，非默认查询条件与唯一模板必须完整持久化。</summary>
+    private static void AssertQueryBody(string body, string prefix)
+    {
+        using var document = JsonDocument.Parse(body);
+        var blocks = document.RootElement.GetProperty("blocks").EnumerateArray().SelectMany(Descendants).ToArray();
+        var query = Assert.Single(blocks, block => block.GetProperty("type").GetString() == "core/query");
+        var attrs = query.GetProperty("attrs");
+        Assert.Equal(prefix, attrs.GetProperty("search").GetString());
+        Assert.Equal(2, attrs.GetProperty("perPage").GetInt32());
+        Assert.Equal("title", attrs.GetProperty("orderBy").GetString());
+        Assert.Equal("desc", attrs.TryGetProperty("order", out var order) ? order.GetString() : "desc");
+        Assert.Equal("", attrs.TryGetProperty("sticky", out var sticky) ? sticky.GetString() : "");
+        Assert.Equal("post", attrs.TryGetProperty("postType", out var postType) ? postType.GetString() : "post");
+        Assert.False(attrs.TryGetProperty("inherit", out var inherit) && inherit.GetBoolean());
+
+        var template = Assert.Single(query.GetProperty("children").EnumerateArray());
+        Assert.Equal("core/post-template", template.GetProperty("type").GetString());
+        var children = template.GetProperty("children").EnumerateArray().ToArray();
+        Assert.Equal(["core/post-title", "core/post-date"], children.Select(child => child.GetProperty("type").GetString()).ToArray());
+        Assert.False(children[0].TryGetProperty("attrs", out var titleAttrs)
+            && titleAttrs.TryGetProperty("isLink", out var isLink)
+            && isLink.GetBoolean());
+        Assert.Single(blocks, block => block.GetProperty("type").GetString() == "core/post-template");
+        Assert.Single(blocks, block => block.GetProperty("type").GetString() == "core/post-title");
+        Assert.Single(blocks, block => block.GetProperty("type").GetString() == "core/post-date");
+        var ids = blocks.Select(block => block.GetProperty("id").GetString()).ToArray();
+        Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>遍历持久化正文，捕捉被误写成多个副本的模板及子块。</summary>
+    private static IEnumerable<JsonElement> Descendants(JsonElement block)
+    {
+        yield return block;
+        if (block.TryGetProperty("children", out var children))
+        {
+            foreach (var child in children.EnumerateArray().SelectMany(Descendants))
+            {
+                yield return child;
+            }
+        }
+    }
+
+    /// <summary>设置栏可见、预览就绪且布局稳定后禁用动画截图。</summary>
+    private static async Task ScreenshotAsync(IPage page, string fileName)
+    {
+        await ExpectVisibleAsync(page.Locator(".npe-query"));
+        await Assertions.Expect(page.Locator(".npe-doc [aria-busy=true], .npe-doc [data-state=loading]"))
+            .ToHaveCountAsync(0, new() { Timeout = Timeout });
+        await page.EvaluateAsync("() => document.fonts.ready.then(() => undefined)");
+        await page.Mouse.MoveAsync(1000, 800);
+        var app = await page.Locator(".npe-app").ElementHandleAsync();
+        Assert.NotNull(app);
+        await app.WaitForElementStateAsync(ElementState.Stable);
+        var directory = Path.Combine(RepoPaths.Root, "artifacts", "query");
+        Directory.CreateDirectory(directory);
+        await page.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Path = Path.Combine(directory, fileName),
+            Animations = ScreenshotAnimations.Disabled,
+        });
+    }
+}

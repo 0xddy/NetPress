@@ -2396,3 +2396,4 @@ NetPress.Localization.IClientTranslations.ToJson() -> string!
 
 static NetPress.Localization.I18n.Source.get -> NetPress.Localization.ITranslator!
 NetPress.Users.ICapabilityRegistry.GetDescription(string! name, NetPress.Localization.ITranslator! translator) -> string!
+NetPress.Contents.ContentOrder.TitleDescending = 5 -> NetPress.Contents.ContentOrder

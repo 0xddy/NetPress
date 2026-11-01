@@ -18,6 +18,7 @@
   --npa-wp-canvas-font: Manrope, sans-serif;
   --npa-wp-canvas-text: #111;
   --npa-wp-canvas-font-size: 22px;
+  --npa-wp-canvas-small-size: 14px;
   --npa-wp-canvas-font-weight: 300;
   --npa-wp-canvas-line-height: 1.4;
   --npa-wp-canvas-letter-spacing: -0.1px;
@@ -38,6 +39,7 @@
   --npa-wp-text: #1e1e1e;
   --npa-wp-text-soft: #2f2f2f;
   --npa-wp-text-muted: #757575;
+  --npa-wp-text-control: #707070;
   --npa-wp-text-disabled: #949494;
   --npa-wp-on-dark: #fff;
   --npa-wp-on-dark-muted: #ccc;
@@ -46,6 +48,7 @@
   --npa-wp-pressed-bg: #1e1e1e;
   --npa-wp-pressed-text: #fcfcfc;
   --npa-wp-surface: #fff;
+  --npa-wp-surface-selected: #fcfcfc;
   --npa-wp-surface-subtle: #f0f0f0;
   --npa-wp-surface-hover: #e0e0e0;
   --npa-wp-surface-translucent: hsl(0deg 0% 100% / 80%);
@@ -78,11 +81,14 @@
   --npa-wp-r-xs: 2px;
   --npa-wp-r-sm: 4px;
   --npa-wp-r-md: 8px;
+  --npa-wp-r-full: 50%;
 
   /* 焦点与描边 */
   --npa-wp-focus-width: 1.5px;
   --npa-wp-ring-focus: 0 0 0 1.5px #3858e9;
   --npa-wp-ring-accent: inset 0 0 0 1px #3858e9;
+  --npa-wp-ring-text: inset 0 0 0 1px #1e1e1e;
+  --npa-wp-ring-control: 0 0 0 1px #707070;
   --npa-wp-ring-accent-active: inset 0 0 0 1px #183ad6;
   --npa-wp-ring-disabled: inset 0 0 0 1px #dbdbdb;
   --npa-wp-ring-danger: inset 0 0 0 1px #cc1818;

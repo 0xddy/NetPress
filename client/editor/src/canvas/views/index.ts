@@ -13,6 +13,8 @@ import { patternRefView } from "./pattern";
 import { pluginView, usesPluginView } from "./plugin";
 import type { NodeViewMap, ViewContext } from "./types";
 import { videoView } from "./video";
+import { PostTemplateView } from "./query";
+import { QueryBlockView } from "./query-block";
 
 export { EMBED_EDIT_EVENT, type NodeViewMap, type PluginSupport, type ViewContext } from "./types";
 
@@ -29,6 +31,10 @@ export function createNodeViews(
     [nodeName("core/embed")]: embedView(context),
   };
   if (!codec) return views;
+  views[nodeName("core/query")] = (node, view, getPos) =>
+    new QueryBlockView(node, view, getPos, context, codec);
+  views[nodeName("core/post-template")] = (node, view, getPos) =>
+    new PostTemplateView(node, view, getPos, context, codec);
   for (const definition of definitions) {
     const name = nodeName(definition.name);
     if (name in views) continue;

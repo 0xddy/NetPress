@@ -39,6 +39,8 @@ export function previewKey(block: Block): string {
     type: block.type,
     attrs: block.attrs ?? null,
     children: block.children ?? null,
+    bindings: block.bindings ?? null,
+    ignoredHookedBlocks: block.ignoredHookedBlocks ?? null,
   });
 }
 

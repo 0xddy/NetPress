@@ -14,6 +14,8 @@ import { Popover, type Placement } from "./Popover";
 export interface MenuEntry {
   readonly id: string;
   readonly label: string;
+  /** 读屏的动作说明；可见标签仍保持简短。 */
+  readonly ariaLabel?: string | undefined;
   /** 第二行灰字说明。 */
   readonly info?: string | undefined;
   readonly shortcut?: string | undefined;
@@ -122,6 +124,7 @@ function MenuItemView({
       <a
         class={className}
         role={role}
+        aria-label={item.ariaLabel}
         href={item.href}
         target={item.target}
         rel={item.target === "_blank" ? "noopener" : undefined}
@@ -140,6 +143,7 @@ function MenuItemView({
       type="button"
       class={className}
       role={role}
+      aria-label={item.ariaLabel}
       aria-checked={item.checked === undefined ? undefined : item.checked}
       disabled={item.disabled}
       tabIndex={-1}

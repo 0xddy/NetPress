@@ -1,0 +1,97 @@
+/** 循环查询的空态选择器；选择后仍是一棵普通的可编辑区块树。 */
+import type { Block } from "@netpress/editor-sdk";
+import { h, render } from "preact";
+import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
+import { NodeSelection } from "prosemirror-state";
+import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
+import { nodeName } from "../../schema/schema";
+import { wrapperAttrs } from "../../schema/supports";
+import { blockOf, treeToDoc, type Codec } from "../../serialize/json";
+import { el } from "./chrome";
+import { QueryStarter } from "./QueryStarter";
+import type { ViewContext } from "./types";
+
+export class QueryBlockView implements NodeView {
+  readonly dom = el("div", "npe-block npe-query-block");
+  readonly contentDOM = el("div", "npe-query-block__content");
+  private readonly starter = el("div", "npe-query-block__starter");
+  private node: Node;
+  private classes: string[] = [];
+
+  constructor(
+    node: Node,
+    private readonly view: EditorView,
+    private readonly getPos: () => number | undefined,
+    private readonly context: ViewContext,
+    private readonly codec: Codec,
+  ) {
+    this.node = node;
+    this.dom.dataset.block = "core/query";
+    this.starter.contentEditable = "false";
+    this.dom.append(this.starter, this.contentDOM);
+    this.paint();
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.node.type) return false;
+    this.node = node;
+    this.paint();
+    return true;
+  }
+
+  stopEvent(event: Event): boolean {
+    return event.target instanceof globalThis.Node && this.starter.contains(event.target);
+  }
+
+  ignoreMutation(record: ViewMutationRecord): boolean {
+    if (record.type === "attributes" && record.target === this.contentDOM) return true;
+    return record.type !== "selection" && !this.contentDOM.contains(record.target);
+  }
+
+  destroy(): void {
+    render(null, this.starter);
+  }
+
+  private choose = (children: readonly Block[], attrs?: Block["attrs"]): void => {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    const current = blockOf(this.codec, this.node);
+    const block = { ...current, attrs: { ...current.attrs, ...attrs }, children };
+    const replacement = treeToDoc(this.codec, { v: 1, blocks: [block] }).firstChild!;
+    const tr = closeHistory(this.view.state.tr).replaceWith(
+      pos,
+      pos + this.node.nodeSize,
+      replacement,
+    );
+    tr.setSelection(NodeSelection.create(tr.doc, pos));
+    this.view.dispatch(tr);
+    this.view.focus();
+  };
+
+  private paint(): void {
+    const definition = this.codec.definitions.get("core/query")!;
+    const attrs = wrapperAttrs(definition, this.node.attrs);
+    this.dom.classList.remove(...this.classes);
+    this.classes = attrs.class?.split(/\s+/).filter(Boolean) ?? [];
+    this.dom.classList.add(...this.classes);
+    if (attrs.id) this.dom.id = attrs.id;
+    else this.dom.removeAttribute("id");
+    const child = this.node.firstChild;
+    const placeholder = child ? blockOf(this.codec, child) : null;
+    const empty =
+      this.node.childCount === 0 ||
+      (this.node.childCount === 1 &&
+        child?.type.name === nodeName("core/paragraph") &&
+        child.content.size === 0 &&
+        !placeholder?.bindings &&
+        !placeholder?.ignoredHookedBlocks &&
+        Object.keys(placeholder?.attrs ?? {}).length === 0);
+    this.starter.hidden = !empty;
+    this.contentDOM.hidden = empty;
+    render(
+      empty ? h(QueryStarter, { onChoose: this.choose, patterns: this.context.patterns }) : null,
+      this.starter,
+    );
+  }
+}

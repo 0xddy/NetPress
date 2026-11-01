@@ -21,8 +21,8 @@ namespace NetPress.Blocks;
 /// <param name="Author">作者用户 ID。</param>
 /// <param name="Search">搜索词。</param>
 /// <param name="OrderBy">排序：<c>date</c>、<c>title</c>、<c>modified</c>、<c>menu_order</c>。</param>
-/// <param name="Order">方向：<c>desc</c>、<c>asc</c>（只对发布时间有效）。</param>
-/// <param name="Sticky">置顶：空（照常）、<c>exclude</c>（不要置顶）、<c>only</c>（只要置顶）。</param>
+/// <param name="Order">方向：<c>desc</c>、<c>asc</c>（对发布时间、标题有效）。</param>
+/// <param name="Sticky">置顶：空（优先显示）、<c>ignore</c>（不优先）、<c>exclude</c>（不要置顶）、<c>only</c>（只要置顶）。</param>
 /// <param name="Inherit">沿用当前页面的主查询（归档、搜索模板里用）。</param>
 /// <param name="ExcludeCurrent">不列当前内容。</param>
 /// <param name="TagName">外层标签：<c>div</c>、<c>section</c>、<c>main</c>、<c>aside</c>。</param>
@@ -72,7 +72,7 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var type = string.IsNullOrWhiteSpace(attrs.PostType) ? "post" : attrs.PostType.Trim();
         var query = ContentQuery.For(type).WithStatus(ContentStatus.Published).Paged(1, Math.Clamp(attrs.PerPage ?? 10, 1, 100)).OrderBy(attrs.OrderBy switch
         {
-            "title" => ContentOrder.TitleAscending,
+            "title" => attrs.Order == "desc" ? ContentOrder.TitleDescending : ContentOrder.TitleAscending,
             "modified" => ContentOrder.UpdatedDescending,
             "menu_order" => ContentOrder.SortOrder,
             _ => attrs.Order == "asc" ? ContentOrder.PublishedAscending : ContentOrder.PublishedDescending,
@@ -98,9 +98,10 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 
         return attrs.Sticky switch
         {
+            "ignore" => query,
             "exclude" => query with { Sticky = false },
             "only" => query with { Sticky = true },
-            _ => query,
+            _ => query with { StickyFirst = true },
         };
     }
 }

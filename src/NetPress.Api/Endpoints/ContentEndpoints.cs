@@ -463,6 +463,7 @@ public static class ContentEndpoints
         "published_asc" or "oldest" => ContentOrder.PublishedAscending,
         "updated_desc" or "updated" => ContentOrder.UpdatedDescending,
         "title" or "title_asc" => ContentOrder.TitleAscending,
+        "title_desc" => ContentOrder.TitleDescending,
         "sort" or "sort_order" => ContentOrder.SortOrder,
         _ => ContentOrder.PublishedDescending,
     };

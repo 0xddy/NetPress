@@ -47,7 +47,7 @@ export interface BlockRange {
 
 /** 自由容器：孩子可以是任何区块（文档、分组、栏）；多列与列表的孩子是固定类型，不算。 */
 export function isFreeContainer(type: NodeType): boolean {
-  return type.name === "doc" || type.spec.content === "block+";
+  return type.name === "doc" || type.spec.freeContainer === true;
 }
 
 /**

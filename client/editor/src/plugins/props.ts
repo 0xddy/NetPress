@@ -16,6 +16,12 @@ import type { EditorView } from "prosemirror-view";
 import type { BlockDefinition } from "../schema/definitions";
 import { blockOf, type Codec } from "../serialize/json";
 import type { PluginSupport } from "../canvas/views/types";
+import {
+  queryContext,
+  queryContextItems,
+  queryPreviewBlock,
+  type QueryContext,
+} from "../canvas/query";
 
 export interface EditPropsOptions {
   readonly codec: Codec;
@@ -36,9 +42,18 @@ function PreviewOf(props: {
   readonly block: Block;
   readonly title: string;
   readonly emptyText?: string | undefined;
+  readonly query?: QueryContext | null | undefined;
 }) {
   const state = useServerPreview(props.client, props.block);
-  return h(ServerPreview, { state, title: props.title, emptyText: props.emptyText });
+  const items =
+    props.query && state.html !== null ? queryContextItems(state.html, props.query) : null;
+  const preview = items
+    ? {
+        ...state,
+        html: items[Math.min(props.query?.index ?? 0, items.length - 1)]?.innerHTML ?? "",
+      }
+    : state;
+  return h(ServerPreview, { state: preview, title: props.title, emptyText: props.emptyText });
 }
 
 /** 节点的属性（按定义顺序，缺的用缺省；内容属性也带上）。 */
@@ -80,6 +95,7 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
   const { codec, view, plugins, definition, node } = options;
   const block = blockOf(codec, node);
   const attrs = editAttrs(definition, node, block);
+  const query = queryContext(view.state, options.pos());
   return {
     id: block.id,
     name: definition.name,
@@ -92,7 +108,8 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
     preview: () =>
       h(PreviewOf, {
         client: plugins.preview,
-        block,
+        block: query ? queryPreviewBlock(codec, query, block) : block,
+        query,
         title: definition.title,
         emptyText: options.emptyText,
         key: block.id,

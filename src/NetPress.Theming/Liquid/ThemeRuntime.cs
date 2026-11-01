@@ -1308,6 +1308,7 @@ public sealed partial class ThemeRuntime : IDisposable
                 "published_asc" or "oldest" => query.OrderBy(Contents.ContentOrder.PublishedAscending),
                 "updated" or "updated_desc" => query.OrderBy(Contents.ContentOrder.UpdatedDescending),
                 "title" => query.OrderBy(Contents.ContentOrder.TitleAscending),
+                "title_desc" => query.OrderBy(Contents.ContentOrder.TitleDescending),
                 "sort" or "sort_order" => query.OrderBy(Contents.ContentOrder.SortOrder),
                 var field => query.OrderByFieldValue(field, descending),
             };

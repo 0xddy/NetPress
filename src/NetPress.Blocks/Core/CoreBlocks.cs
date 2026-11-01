@@ -247,7 +247,7 @@ internal static class CoreBlocks
 
         // 查询循环（WordPress 的 core/query）：查询条件摊平成属性；自己渲染子区块，把组好的查询作为上下文 query 交下去
         registry.Add("core/query", b => b
-            .Title(I18n.Mark("循环查询")).Category(BlockCategories.Theme).Icon("list")
+            .Title(I18n.Mark("循环查询")).Category(BlockCategories.Theme).Icon("loop")
             .Description(I18n.Mark("一个可以根据不同的查询参数和视觉配置来显示文章类型的高级区块。"))
             .Keywords(I18n.Mark("查询"), I18n.Mark("循环"), I18n.Mark("文章列表"), "query")
             .Attribute(BlockAttributeDefinition.Text("postType", I18n.Mark("内容类型"), "post"))
@@ -259,7 +259,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("search", I18n.Mark("搜索词")))
             .Attribute(BlockAttributeDefinition.Enum("orderBy", QueryOrderBy, I18n.Mark("排序"), "date"))
             .Attribute(BlockAttributeDefinition.Enum("order", ["desc", "asc"], I18n.Mark("方向"), "desc"))
-            .Attribute(BlockAttributeDefinition.Enum("sticky", ["", "exclude", "only"], I18n.Mark("置顶"), ""))
+            .Attribute(BlockAttributeDefinition.Enum("sticky", ["", "ignore", "exclude", "only"], I18n.Mark("置顶"), ""))
             .Attribute(BlockAttributeDefinition.Boolean("inherit", I18n.Mark("沿用页面的主查询")))
             .Attribute(BlockAttributeDefinition.Boolean("excludeCurrent", I18n.Mark("不列当前内容")))
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "main", "aside"], I18n.Mark("标签"), "div"))

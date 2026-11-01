@@ -262,21 +262,30 @@ export function clampColumns(value: unknown): number {
 }
 
 /** 内容表达式：按内容模型；同一组定义里按名字限定父子；画布侧的展开优先。 */
-function contentExpression(definition: BlockDefinition): string | undefined {
+function contentExpression(
+  definition: BlockDefinition,
+  definitions: readonly BlockDefinition[],
+): string | undefined {
   const model = canvasModel(definition);
   if (model.kind === "caption") return "inline*";
   if (model.kind === "table") return `${TABLE_ROW}+`;
   const content = definition.content;
+  const children = definitions.filter((child) => child.parent?.includes(definition.name));
+  const anyBlock = ["block", ...children.map((child) => nodeName(child.name))].join(" | ");
   switch (content.kind) {
     case "inline":
       return "inline*";
     case "textblocks": {
       const allowed = allowedChildren(content);
-      return `${nodeName("core/paragraph")} (${allowed ? allowed.map(nodeName).join(" | ") : "block"})*`;
+      return `${nodeName("core/paragraph")} (${allowed ? allowed.map(nodeName).join(" | ") : anyBlock})*`;
     }
     case "blocks": {
       const allowed = allowedChildren(content);
-      return allowed ? `(${allowed.map(nodeName).join(" | ")})+` : "block+";
+      return allowed
+        ? `(${allowed.map(nodeName).join(" | ")})+`
+        : children.length > 0
+          ? `(${anyBlock})+`
+          : "block+";
     }
     case "none":
       return undefined;
@@ -351,8 +360,10 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";
     const rules = parseDOM(definition);
     if (rules) spec.parseDOM = rules;
-    const content = contentExpression(definition);
+    const content = contentExpression(definition, definitions);
     if (content) spec.content = content;
+    spec.freeContainer =
+      definition.content.kind === "blocks" && !allowedChildren(definition.content);
     if (model.kind !== "default") {
       // 展开成内容的原子：边界不让退格 / 回车跨过去，整块可拖
       (spec as Record<string, unknown>).canvasModel = model.kind;
