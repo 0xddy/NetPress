@@ -227,6 +227,59 @@ public sealed class ThemeSystemTests
     }
 
     [Fact]
+    public async Task Aurora示例子主题继承父布局与模板且只覆盖页脚()
+    {
+        var themes = Path.Combine(Path.GetTempPath(), "netpress-tests", $"themes-{Guid.NewGuid():N}");
+        var parent = Path.Combine(SiteFactory.ThemesPath, "aurora");
+        var parentFiles = Directory.GetFiles(parent, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => Path.GetRelativePath(parent, path), File.ReadAllBytes, StringComparer.Ordinal);
+        try
+        {
+            CopyDirectory(parent, Path.Combine(themes, "aurora"));
+            CopyDirectory(Path.GetFullPath(Path.Combine(SiteFactory.ThemesPath, "..", "samples", "AuroraChild")), Path.Combine(themes, "aurora-child"));
+
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "aurora-child", themes, Ct);
+            await SeedAsync(site);
+            var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+            Assert.Equal(["aurora-child", "aurora"], runtime.Chain.Select(static t => t.Id));
+
+            var home = await site.SendAsync("/", Ct);
+            var single = await site.SendAsync("/hello-world", Ct);
+            foreach (var response in new[] { home, single })
+            {
+                Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+                Assert.Contains("<!doctype html>", response.Body, StringComparison.Ordinal);
+                Assert.Contains("<main id=\"main\" tabindex=\"-1\">", response.Body, StringComparison.Ordinal);
+                Assert.Contains("site-header", response.Body, StringComparison.Ordinal);
+                Assert.Contains("<footer class=\"site-footer aurora-child-footer\">", response.Body, StringComparison.Ordinal);
+                Assert.Contains("data-region=\"footer-widgets\"", response.Body, StringComparison.Ordinal);
+                Assert.Contains("<p class=\"colophon\">主题站", response.Body, StringComparison.Ordinal);
+            }
+
+            Assert.Contains("<article class=\"card\">", home.Body, StringComparison.Ordinal);
+            Assert.Contains("href=\"/hello-world\">Hello World</a>", home.Body, StringComparison.Ordinal);
+            Assert.Contains("<article class=\"entry\">", single.Body, StringComparison.Ordinal);
+            Assert.Contains("<h1>Hello World</h1>", single.Body, StringComparison.Ordinal);
+            Assert.Contains("<p>你好，世界</p>", single.Body, StringComparison.Ordinal);
+
+            // 运行时读取与子片段覆盖不会写回父主题，仓库原件和临时副本均保持完整。
+            foreach (var directory in new[] { parent, Path.Combine(themes, "aurora") })
+            {
+                Assert.Equal(parentFiles.Keys.Order(StringComparer.Ordinal), Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(directory, path)).Order(StringComparer.Ordinal));
+                foreach (var (path, bytes) in parentFiles)
+                {
+                    Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(directory, path), Ct));
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(themes, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task 翻译表按站点区域性合并()
     {
         await using var factory = new SiteFactory();

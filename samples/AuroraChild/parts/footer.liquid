@@ -1,0 +1,5 @@
+<footer class="site-footer aurora-child-footer">
+  {% region 'footer-widgets' %}
+  <div class="site-nav">{% menu 'footer' %}</div>
+  <p class="colophon">{{ site.name }}{% if site.privacy_policy_url %} · <a class="privacy-policy-link" href="{{ site.privacy_policy_url }}">{{ '隐私政策' | t }}</a>{% endif %}</p>
+</footer>

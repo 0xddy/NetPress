@@ -1,0 +1,10 @@
+{
+  "$schema": "https://netpress.dev/schemas/theme.v1.json",
+  "id": "aurora-child",
+  "name": "Aurora Child",
+  "version": "0.1.0",
+  "author": "NetPress",
+  "description": "仅覆盖页脚片段的 Aurora 子主题示例。",
+  "parent": "aurora",
+  "requires": { "netpress": ">=0.1.0" }
+}
