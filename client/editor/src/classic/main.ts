@@ -18,7 +18,6 @@ import {
   currentAlign,
   currentFormat,
   currentLink,
-  FORMATS,
   indent,
   inQuote,
   insertBlock,
@@ -34,6 +33,7 @@ import {
 } from "./commands";
 import { countWords, parseHtml, serializeHtml } from "./html";
 import { schema } from "./schema";
+import { FormatMenu, formatShortcutModifiers } from "./format-menu";
 import "./classic.css";
 
 /** 挂载点 ctx（服务端写在 script[data-np-ctx] 里）。 */
@@ -65,6 +65,7 @@ class ClassicEditor {
   private readonly container: HTMLElement;
   private readonly textarea: HTMLTextAreaElement;
   private readonly toolbar: HTMLElement;
+  private readonly formatMenu = new FormatMenu((value) => this.run(setFormat(value)));
   private readonly quicktags: HTMLElement;
   private readonly surface: HTMLElement;
   private readonly counter: HTMLElement | null;
@@ -106,6 +107,7 @@ class ClassicEditor {
 
     this.view?.destroy();
     this.view = null;
+    this.formatMenu.destroy();
     for (const undo of this.cleanup) {
       undo();
     }
@@ -181,6 +183,15 @@ class ClassicEditor {
         "aria-label": __("正文"),
       },
       transformPastedHTML: (html) => (this.pastePlain ? escapeText(stripTags(html)) : html),
+      handleKeyDown: (view, event) => {
+        // 使用物理数字键，兼容 Shift+数字在不同键盘布局上产生的符号。
+        const digit = /^Digit([1-7])$/.exec(event.code)?.[1];
+        const mac = formatShortcutModifiers === "Ctrl+Alt";
+        if (!digit || !event.altKey || event.metaKey || event.ctrlKey !== mac || event.shiftKey === mac || event.isComposing) {
+          return false;
+        }
+        return setFormat(digit === "7" ? "p" : `h${digit}`)(view.state, view.dispatch);
+      },
       dispatchTransaction: (tr) => {
         const view = this.view;
         if (view === null) {
@@ -229,18 +240,8 @@ class ClassicEditor {
     bar.setAttribute("role", "toolbar");
     bar.setAttribute("aria-label", __("格式"));
     const row1 = el("div", "npc-toolbar__row");
-    const select = document.createElement("select");
-    select.className = "npc-format";
-    select.setAttribute("aria-label", __("段落格式"));
-    for (const format of FORMATS) {
-      select.append(new Option(format.label, format.value));
-    }
-
-    this.on(select, "change", () => {
-      this.run(setFormat(select.value));
-    });
     row1.append(
-      wrapIn("npc-listbox", select),
+      this.formatMenu.element,
       button("bold", __("粗体（Ctrl+B）"), icon("editor-bold")),
       button("italic", __("斜体（Ctrl+I）"), icon("editor-italic")),
       button("ul", __("项目符号列表"), icon("editor-ul")),
@@ -277,10 +278,7 @@ class ClassicEditor {
     }
 
     const state = view.state;
-    const select = this.toolbar.querySelector<HTMLSelectElement>(".npc-format");
-    if (select !== null) {
-      select.value = currentFormat(state);
-    }
+    this.formatMenu.update(currentFormat(state));
 
     const align = currentAlign(state);
     const list = listType(state);
@@ -638,12 +636,6 @@ function el(tag: string, className: string): HTMLElement {
   const node = document.createElement(tag);
   node.className = className;
   return node;
-}
-
-function wrapIn(className: string, child: HTMLElement): HTMLElement {
-  const box = el("span", className);
-  box.append(child);
-  return box;
 }
 
 function svg(name: string): string {

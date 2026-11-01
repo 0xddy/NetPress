@@ -10,7 +10,7 @@ import { isAlignable, schema } from "./schema";
 const nodes = schema.nodes as Record<string, NodeType>;
 const marks = schema.marks as Record<string, MarkType>;
 
-/** 段落格式下拉的选项（WordPress：段落、标题 1–6、预格式化）。 */
+/** 段落格式下拉的选项（WordPress：段落、一级至六级标题、预格式化）。 */
 export const FORMATS: ReadonlyArray<{ value: string; label: string }> = [
   {
     value: "p",
@@ -21,37 +21,37 @@ export const FORMATS: ReadonlyArray<{ value: string; label: string }> = [
   {
     value: "h1",
     get label() {
-      return __("标题 1");
+      return __("一级标题");
     },
   },
   {
     value: "h2",
     get label() {
-      return __("标题 2");
+      return __("二级标题");
     },
   },
   {
     value: "h3",
     get label() {
-      return __("标题 3");
+      return __("三级标题");
     },
   },
   {
     value: "h4",
     get label() {
-      return __("标题 4");
+      return __("四级标题");
     },
   },
   {
     value: "h5",
     get label() {
-      return __("标题 5");
+      return __("五级标题");
     },
   },
   {
     value: "h6",
     get label() {
-      return __("标题 6");
+      return __("六级标题");
     },
   },
   {

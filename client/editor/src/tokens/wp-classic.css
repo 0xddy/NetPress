@@ -1,0 +1,5 @@
+/* WordPress TinyMCE 格式菜单的选中底色与快捷键文字。 */
+.npc-format-menu {
+  --npc-menu-active: #2271b1;
+  --npc-shortcut: #aaa;
+}

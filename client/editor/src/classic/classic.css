@@ -1,3 +1,5 @@
+@import "../tokens/wp-classic.css";
+
 /* 经典编辑器（照 WordPress 的 TinyMCE 与快捷标签）：可视化工具条、代码视图的快捷标签、可视化正文、链接小框、无干扰写作。
    外壳（添加媒体、两个标签、文本框、字数统计）是服务端渲染的，样式在 NetPress.Admin 的 pages/editor.css。 */
 
@@ -14,7 +16,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  padding: 3px 32px 3px 3px;
+  padding: 5px 32px 5px 3px;
 }
 .npc-toolbar__row[hidden] {
   display: none;
@@ -24,7 +26,7 @@
 }
 .npc-btn {
   width: 28px;
-  height: 28px;
+  height: 26px;
   margin: 2px;
   padding: 0;
   display: inline-flex;
@@ -87,12 +89,13 @@
 .npc-format {
   width: 113px;
   height: 26px;
-  padding: 2px 20px 2px 6px;
+  padding: 2px 20px 2px 9px;
   border: 1px solid var(--npa-border-light);
   border-radius: 0;
   background: var(--npa-surface);
   color: var(--npa-text-2);
   font-size: var(--npa-fs-md);
+  text-align: start;
   line-height: 20px;
   appearance: none;
   -webkit-appearance: none;
@@ -109,10 +112,58 @@
   pointer-events: none;
 }
 .npc-format:hover,
-.npc-format:focus {
+.npc-format:focus,
+.npc-format[aria-expanded="true"] {
   box-shadow: var(--npa-focus-shadow);
   outline: 2px solid transparent;
 }
+.npc-format[aria-expanded="true"] { color: var(--npa-text-heading); border-color: var(--npa-text-heading); }
+.npc-listbox:has(.npc-format[aria-expanded="true"])::after {
+  border-top-color: var(--npa-text-heading);
+  transform: rotate(180deg);
+}
+.npc-format-menu {
+  position: absolute;
+  z-index: var(--npa-z-popover);
+  inset-block-start: calc(100% + 2px);
+  inset-inline-start: 0;
+  width: 278px;
+  max-width: calc(100vw - 48px);
+  max-height: min(65vh, 360px);
+  overflow-y: auto;
+  padding: 5px 0;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-menu);
+}
+.npc-format-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 31px;
+  margin: 0 0 2px;
+  padding: 4px 10px 4px 16px;
+  border: 0;
+  color: var(--npa-text-body);
+  background: transparent;
+  cursor: pointer;
+}
+.npc-format-label { font: 16px/1.15 Georgia, serif; }
+.npc-format-option[data-format^="h"] .npc-format-label { font-weight: bold; }
+.npc-format-option[data-format="h1"] .npc-format-label { font-size: calc(var(--npa-fs-content) * 2); }
+.npc-format-option[data-format="h2"] .npc-format-label { font-size: calc(var(--npa-fs-content) * 1.5); }
+.npc-format-option[data-format="h3"] .npc-format-label { font-size: calc(var(--npa-fs-content) * 1.17); }
+.npc-format-option[data-format="h5"] .npc-format-label { font-size: calc(var(--npa-fs-content) * .83); }
+.npc-format-option[data-format="h6"] .npc-format-label { font-size: calc(var(--npa-fs-content) * .67); }
+.npc-format-option[data-format="pre"] .npc-format-label { font-family: Consolas, monospace; }
+.npc-format-shortcut { color: var(--npc-shortcut); font: 12.6px/1.4 var(--npa-font); }
+.npc-format-option:is(:hover, :focus, [aria-checked="true"]) {
+  outline-offset: -2px;
+  background: var(--npc-menu-active);
+  color: var(--npa-surface);
+}
+.npc-format-option:is(:hover, :focus, [aria-checked="true"]) .npc-format-shortcut { color: inherit; }
 
 /* 代码视图的快捷标签：小号描边按钮 */
 .npc-quicktags {
