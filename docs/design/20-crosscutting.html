@@ -140,7 +140,9 @@
   <li><strong>命令行</strong> <code>netpress</code>：安装、迁移、用户管理、插件安装与启停、主题切换、缓存清除、搜索重建、导入导出、Shell 诊断。对应 WP-CLI，但是核心自带。</li>
   <li><strong>升级</strong>：换新版本镜像；启动时拿锁执行核心迁移（只进不退、先扩后收），多实例滚动升级不停服。也可用 <code>netpress migrate</code> 先单独跑迁移。</li>
   <li><strong>反向代理</strong>：NetPress 不直接对外，前置 nginx / Caddy 等；主机名与协议从转发头取，本机回环代理零配置，容器里设 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>（评论的作者 IP、按 IP 搜评论、注册 / 找回密码的限流、审计日志都读 <code>RemoteIpAddress</code>，不设的话在代理后面全是代理的地址；IPv4 映射的 IPv6 地址统一转回 IPv4）。不做“受信代理”配置项，域名限制交给反向代理（打开 <code>NetPress:Site:UrlFromRequest</code> 时这一点必须做到，否则伪造的 Host 头会进到页面链接里）。</li>
-  <li><strong>备份</strong>：数据库 + 上传文件 + 插件包；<code>netpress export</code> 导出站点内容为可移植的 JSON 包（含区块树和字段），用于站点之间搬迁。</li>
+  <li><strong>站点搬迁。</strong><code>netpress export</code> 生成 WXR，NetPress 区块树随内容保留。整站恢复还需要数据库、上传文件、安装的插件与主题，以及持久化密钥。</li>
+  <li><strong>SQLite 停机备份。</strong>先停止所有写入该站点的宿主、CLI 和任务工作进程，再复制整个数据目录及配置到其他路径的持久文件。保留可能存在的 WAL 和 SHM 文件。将备份放在独立目录，记录相对路径、大小和 SHA256。将快照恢复到另一个空目录，启动前验证清单，使用独立连接串与文件路径启动恢复站。</li>
+  <li><strong>恢复验收。</strong>验证一篇备份前发布的页面可访问、备份后发布的页面返回 404，核对上传原件和媒体记录、插件启用状态与站点设置。验证管理员能重新登录，并在相同密钥保护环境下检查已有登录 cookie。本机演练范围与结果见 <a href="../plan/32-progress.html">实施日志</a>。</li>
 </ul>
 
 <h2>性能目标（初稿）</h2>
