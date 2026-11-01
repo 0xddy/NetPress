@@ -138,6 +138,11 @@
           "description": "必填：属性缺失或为 null 时报错。",
           "default": false
         },
+        "bindable": {
+          "type": "boolean",
+          "description": "是否在编辑器的属性面板提供动态绑定入口。关闭不影响已有绑定的渲染。",
+          "default": false
+        },
         "values": {
           "type": "array",
           "description": "enum 的取值；type 是 enum 时必须给且非空。",

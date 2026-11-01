@@ -7,6 +7,7 @@
  * 对齐 / 宽度与「选项」由外层工具栏提供，这里复用统一的按钮与菜单。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
+import { bindingsOf } from "../bindings/service";
 import type { Command } from "prosemirror-state";
 import { useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
@@ -127,6 +128,7 @@ function patch(props: SegmentProps, values: Record<string, unknown>, said?: stri
 function ImageSegment(props: SegmentProps) {
   const { media } = props.store;
   const attrs = props.target.node.attrs;
+  const bindings = bindingsOf(props.target.node);
   const replace = async () => {
     const chosen = await media.pick({ mime: "image/" });
     const info = chosen?.[0];
@@ -147,12 +149,15 @@ function ImageSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {media.canPick && <TextButton label={__("更换")} onClick={() => void replace()} />}
+      {media.canPick && !bindings.src && !bindings.media && (
+        <TextButton label={__("更换")} onClick={() => void replace()} />
+      )}
       <IconButton
         label={link ? __("链接（已设置）") : __("链接")}
         icon="link"
         pressed={link !== ""}
         haspopup="dialog"
+        disabled={!!bindings.link}
         onClick={() =>
           props.openLink({
             label: __("图片链接"),
@@ -389,6 +394,7 @@ function ButtonSegment(props: SegmentProps) {
       <IconButton
         label={url ? __("链接（已设置）") : __("链接")}
         icon="link"
+        disabled={!!bindingsOf(props.target.node).url}
         pressed={url !== ""}
         haspopup="dialog"
         onClick={() =>

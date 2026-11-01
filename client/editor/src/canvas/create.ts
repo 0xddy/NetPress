@@ -48,6 +48,7 @@ import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
 import { moveBlocksAnimated } from "./move";
 import { blockLocksPlugin } from "./locks";
+import { bindingsPlugin } from "./bindings";
 import { setTextblockType, textblockRule, wrappingRule } from "./conversions";
 import {
   enterNavigationMode,
@@ -322,6 +323,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     gapCursor(),
     idsPlugin(),
     blockLocksPlugin(),
+    ...(options.plugins ? [bindingsPlugin(codec)] : []),
     decorationsPlugin(),
     queryPreviewPlugin(),
     blockMarksPlugin(),

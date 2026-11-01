@@ -13,9 +13,10 @@ import {
 } from "prosemirror-state";
 import { canvasModel } from "../schema/canvas";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
-import { UNKNOWN, canvasKind, nodeName } from "../schema/schema";
+import { BINDINGS_ATTR, EXTRA_ATTRS, UNKNOWN, canvasKind, nodeName } from "../schema/schema";
 import { tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
+import { bindingsOf } from "../bindings/service";
 
 /** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
 export interface DocState {
@@ -363,6 +364,16 @@ export function transformBlock(
 
     if (!canRemoveBlock(state.doc, target.pos)) return false;
 
+    // 只允许把绑定带到同类属性，避免转换成列表后留下不再生效的动态文字。
+    if (
+      Object.keys(bindingsOf(target.node)).some(
+        (name) =>
+          !toDefinition.attributes[name]?.bindable ||
+          toDefinition.attributes[name]?.type !== fromDefinition.attributes[name]?.type,
+      )
+    )
+      return false;
+
     const contents = inlineContents(codec, target.node);
     if (contents.length === 0) return false;
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
@@ -371,18 +382,25 @@ export function transformBlock(
       toType.spec.marks === "" ? stripMarks(fragment) : fragment;
     const id = target.node.attrs.id as string | null;
     const lock = target.node.attrs.lock;
+    const retained = {
+      [BINDINGS_ATTR]: target.node.attrs[BINDINGS_ATTR],
+      [EXTRA_ATTRS]: target.node.attrs[EXTRA_ATTRS],
+    };
     let replacement: Node[];
     try {
       switch (toDefinition.content.kind) {
         case "inline":
           replacement = contents.map((content, i) =>
-            toType.createChecked({ ...attrs, lock, id: i === 0 ? id : null }, prepare(content)),
+            toType.createChecked(
+              { ...attrs, ...(i === 0 ? retained : {}), lock, id: i === 0 ? id : null },
+              prepare(content),
+            ),
           );
           break;
         case "textblocks":
           replacement = [
             toType.createChecked(
-              { ...attrs, lock, id },
+              { ...attrs, ...retained, lock, id },
               contents.map((content) => paragraph.create(null, content)),
             ),
           ];
@@ -393,7 +411,7 @@ export function transformBlock(
           if (!itemType) return false;
           replacement = [
             toType.createChecked(
-              { ...attrs, lock, id },
+              { ...attrs, ...retained, lock, id },
               contents.map((content) =>
                 itemType.createChecked(null, [paragraph.create(null, content)]),
               ),
@@ -426,10 +444,16 @@ export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command
   return (state, dispatch) => {
     const target = blockTarget(state);
     if (!target) return false;
-    const names = Object.keys(patch);
+    const editablePatch = Object.fromEntries(
+      Object.entries(patch).filter(([name]) => !bindingsOf(target.node)[name]),
+    );
+    const names = Object.keys(editablePatch);
     if (names.length === 0 || !names.every((name) => name in target.node.attrs)) return false;
     if (dispatch) {
-      const tr = state.tr.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, ...patch });
+      const tr = state.tr.setNodeMarkup(target.pos, undefined, {
+        ...target.node.attrs,
+        ...editablePatch,
+      });
       if (state.selection instanceof NodeSelection && state.selection.from === target.pos)
         tr.setSelection(NodeSelection.create(tr.doc, target.pos));
       dispatch(tr);

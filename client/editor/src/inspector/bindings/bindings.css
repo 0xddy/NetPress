@@ -1,0 +1,168 @@
+/* 属性面板与两级来源菜单，尺寸遵循 WordPress 实测。 */
+.npe-bindings {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px;
+  border-top: 1px solid var(--npa-wp-separator);
+  color: var(--npa-wp-text);
+  font-family: var(--npa-font);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 19px;
+}
+
+.npe-bindings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.npe-bindings__heading h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 19px;
+}
+
+.npe-bindings__list {
+  overflow: hidden;
+  border: 1px solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-xs);
+}
+
+.npe-bindings__row {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54.16px;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--npa-wp-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-bindings__row + .npe-bindings__row {
+  border-top: 1px solid var(--npa-wp-separator);
+}
+
+.npe-bindings__row > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-bindings__row:disabled {
+  cursor: default;
+}
+
+.npe-bindings__row:hover:not(:disabled) {
+  color: var(--npa-wp-accent);
+}
+
+.npe-bindings__row:hover:not(:disabled) .npe-bindings__value {
+  color: inherit;
+}
+
+.npe-bindings__row:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: -2px;
+}
+
+.npe-bindings__value,
+.npe-bindings__help {
+  color: var(--npa-wp-text-control);
+}
+
+.npe-bindings__value.is-invalid {
+  color: var(--npa-wp-danger);
+}
+
+.npe-bindings__help {
+  margin: 16px 0 0;
+  line-height: 19.5px;
+}
+
+.npe-bindings__popover {
+  font-family: var(--npa-font);
+}
+
+/* 子菜单保留在同一弹层内，允许超出一级菜单的边界。 */
+.npe-bindings__popover > .npe-c-popover__content {
+  overflow: visible;
+}
+
+.npe-bindings__sources,
+.npe-bindings__submenu .npe-c-menu {
+  box-sizing: border-box;
+  min-width: 160px;
+  padding: 4px;
+}
+
+.npe-bindings__sources {
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+
+.npe-bindings__source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: none;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-bindings__source > span {
+  flex: 1;
+}
+
+.npe-bindings__source:hover,
+.npe-bindings__source:focus {
+  outline: none;
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-surface);
+}
+
+.npe-bindings__submenu {
+  position: absolute;
+  width: 160px;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-shadow-popover);
+}
+
+.npe-bindings__submenu .npe-c-menu__item {
+  min-height: 48px;
+  padding: 4px 12px;
+  line-height: 20px;
+}
+
+.npe-bindings__submenu .npe-c-menu__text {
+  margin-right: 0;
+}
+
+.npe-bindings__submenu .npe-c-menu__text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.npe-bindings__submenu .npe-c-menu__info {
+  font-size: var(--npa-wp-fs-md);
+}

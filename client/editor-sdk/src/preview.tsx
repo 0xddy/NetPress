@@ -2,12 +2,12 @@
  * 服务端预览（38 决定 7）：没有编辑模块的区块在画布里就是 POST /api/v1/blocks/render 的单块渲染结果；
  * 有编辑模块的也能用 `props.preview()` 把它嵌进自己的界面。
  * - 防抖 300 ms（第一次立刻渲染，之后改属性才等）；
- * - 按「类型 + 属性 + 子区块」缓存，同样的请求只发一次；
+ * - 按「类型 + 属性 + 子区块 + 绑定」缓存已完成的结果，文章上下文变动时清空；
  * - 属性又变了就取消上一次（AbortController）。
  */
 import type { ComponentChildren } from "preact";
 import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Block } from "./blocks";
+import type { Block, BlockTree } from "./blocks";
 import { __, sprintf } from "./i18n";
 import { Icon } from "./ui/icon";
 
@@ -21,6 +21,24 @@ export interface PreviewResult {
 /** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
 export interface PreviewClient {
   render(block: Block, signal?: AbortSignal): Promise<PreviewResult>;
+  /** 外壳更新文章草稿后，清除旧预览并通知正在显示的区块。 */
+  setContext?(context: PreviewContext): void;
+  getContext?(): PreviewContext;
+  subscribe?(listener: () => void): () => void;
+}
+
+/** 服务端预览的文章上下文；draft 只参与渲染，不保存。 */
+export interface PreviewContext {
+  readonly contentId?: number | null | undefined;
+  readonly contentType?: string | null | undefined;
+  readonly draft?:
+    | {
+        readonly title: string;
+        readonly excerpt: string | null;
+        readonly fields: Readonly<Record<string, unknown>>;
+        readonly body?: BlockTree | undefined;
+      }
+    | undefined;
 }
 
 export interface PreviewClientOptions {
@@ -52,12 +70,32 @@ export const nullPreviewClient: PreviewClient = {
 /** 建预览客户端。 */
 export function createPreviewClient(options: PreviewClientOptions): PreviewClient {
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const cache = new Map<string, Promise<PreviewResult>>();
+  const cache = new Map<string, PreviewResult>();
+  let context: PreviewContext = {
+    contentId: options.contentId ?? null,
+    contentType: options.contentType ?? null,
+  };
+  let contextKey = JSON.stringify(context);
+  const listeners = new Set<() => void>();
   return {
+    getContext: () => context,
+    setContext(next) {
+      const key = JSON.stringify(next);
+      if (key === contextKey) return;
+      context = next;
+      contextKey = key;
+      cache.clear();
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     render(block, signal) {
       const key = previewKey(block);
       const cached = cache.get(key);
-      if (cached) return cached;
+      if (cached) return Promise.resolve(cached);
+      const requestedContext = contextKey;
       const pending = (async (): Promise<PreviewResult> => {
         const response = await fetcher(`${options.apiBase}/blocks/render`, {
           method: "POST",
@@ -69,22 +107,17 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           },
           body: JSON.stringify({
             block,
-            context: {
-              contentId: options.contentId ?? null,
-              contentType: options.contentType ?? null,
-            },
+            context,
           }),
           ...(signal ? { signal } : {}),
         });
         if (!response.ok) throw new Error(sprintf(__("预览出错（HTTP {0}）"), response.status));
         const body = (await response.json()) as { html?: string; cacheTags?: string[] };
-        return { html: body.html ?? "", cacheTags: body.cacheTags ?? [] };
+        const result = { html: body.html ?? "", cacheTags: body.cacheTags ?? [] };
+        if (requestedContext === contextKey && !signal?.aborted) cache.set(key, result);
+        return result;
       })();
-      cache.set(key, pending);
-      // 失败（含取消）不留在缓存里，下次再发
-      pending.catch(() => {
-        if (cache.get(key) === pending) cache.delete(key);
-      });
+      // 只缓存完成的结果：两个相同区块各自拥有取消令牌，卸载一个不会取消另一个。
       return pending;
     },
   };
@@ -116,6 +149,8 @@ export function useServerPreview(
     error: string | null;
   }>({ html: null, loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
+  const [contextVersion, setContextVersion] = useState(0);
+  useLayoutEffect(() => client.subscribe?.(() => setContextVersion((n) => n + 1)), [client]);
   const first = useRef(true);
   const latest = useRef(block);
   latest.current = block;
@@ -153,7 +188,7 @@ export function useServerPreview(
       if (timer !== null) clearTimeout(timer);
       controller.abort();
     };
-  }, [client, key, attempt, debounceMs]);
+  }, [client, key, attempt, contextVersion, debounceMs]);
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   return { html: state.html, loading: state.loading, error: state.error, refresh };

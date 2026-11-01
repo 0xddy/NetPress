@@ -8,7 +8,7 @@
  * 运行期这是后台 import map 里的一个共享模块（/_content/NetPress.Admin/editor/editor-sdk.js），编辑器本体与插件模块
  * 拿到的是同一份；React（实为 preact/compat）、preact 等也由 import map 提供，插件包里不要再打包副本。
  */
-export type { Block, BlockAttributes, BlockTree } from "./blocks";
+export type { Block, BlockAttributes, BlockBinding, BlockTree } from "./blocks";
 export { newBlockId } from "./blocks";
 export type {
   AttributeSchemaInfo,
@@ -22,6 +22,7 @@ export { defineBlockEditor, isBlockEditor } from "./editor";
 export type {
   PreviewClient,
   PreviewClientOptions,
+  PreviewContext,
   PreviewResult,
   ServerPreviewProps,
   ServerPreviewState,

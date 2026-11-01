@@ -386,7 +386,7 @@ internal static partial class PostData
     internal const int DefaultExcerptLength = 120;
 
     /// <summary>上下文里放查询循环当前那篇（<see cref="Content"/>）的键，免得每个区块再查一次。</summary>
-    internal const string ContentKey = "netpress.content";
+    internal const string ContentKey = BlockContextKeys.Content;
 
     /// <summary>取翻译器：容器里没有翻译子系统（脱离 Shell 渲染）时用原文翻译器兜底。</summary>
     /// <param name="services">服务。</param>
@@ -443,7 +443,8 @@ internal static partial class PostData
     internal static string? Permalink(BlockRenderContext context, Content content) => Permalink(context.Services, content);
 
     /// <summary>固定链接。</summary>
-    internal static string? Permalink(IServiceProvider services, Content content) => services.GetService<IPermalinkRouter>()?.PermalinkFor(content);
+    internal static string? Permalink(IServiceProvider services, Content content) =>
+        content.Id > 0 && content.Slug.Length > 0 ? services.GetService<IPermalinkRouter>()?.PermalinkFor(content) : null;
 
     /// <summary>按站点时区、区域性与日期格式（区块给的优先，没给用「常规」设置的）格式化。</summary>
     internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) => FormatDateAsync(context.Services, at, format, context.CancellationToken);

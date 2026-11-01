@@ -18,6 +18,7 @@ export interface SupportsPanelsProps {
   readonly palette: ThemePalette;
   readonly prefix: string;
   readonly onChange: (name: string, value: unknown) => void;
+  readonly beforeAdvanced?: preact.ComponentChildren;
 }
 
 function text(node: Node, name: string): string {
@@ -107,6 +108,7 @@ export function SupportsPanels({
   prefix,
   onChange,
   sidebar = false,
+  beforeAdvanced,
 }: SupportsPanelsProps) {
   const supports = definition.supports;
   const aligns = sidebar ? null : alignOptions(definition);
@@ -198,6 +200,7 @@ export function SupportsPanels({
           )}
         </Box>
       )}
+      {beforeAdvanced}
       {hasAdvanced && (
         <Box title={__("高级")} open={false} sidebar={sidebar}>
           {supports?.anchor && (

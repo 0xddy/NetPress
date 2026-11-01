@@ -433,8 +433,14 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                         : null;
                 case BlockAttributeType.Boolean:
                     return raw.ValueKind is JsonValueKind.True or JsonValueKind.False ? JsonValue.Create(raw.GetBoolean()) : null;
+                case BlockAttributeType.RichText or BlockAttributeType.Text or BlockAttributeType.Enum or BlockAttributeType.Color or BlockAttributeType.Url:
+                    return null;
+                case BlockAttributeType.List:
+                    return raw.ValueKind == JsonValueKind.Array ? JsonNode.Parse(raw.GetRawText()) : null;
+                case BlockAttributeType.Record:
+                    return raw.ValueKind == JsonValueKind.Object ? JsonNode.Parse(raw.GetRawText()) : null;
                 default:
-                    return raw.ValueKind is JsonValueKind.Undefined ? null : JsonNode.Parse(raw.GetRawText());
+                    return null;
             }
         }
 

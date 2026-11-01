@@ -110,9 +110,74 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
         ArgumentNullException.ThrowIfNull(registries);
         var registry = new BlockBindingRegistry();
         registries.Add(typeof(IBlockBindingRegistry), registry, RegistrySet.CorePluginId);
-        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Field, Label = I18n.Mark("字段"), UsesContext = ContentContext, GetValue = FieldAsync });
-        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Content, Label = I18n.Mark("内容"), UsesContext = ContentContext, GetValue = ContentAsync });
-        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Site, Label = I18n.Mark("站点"), GetValue = static binding => ValueTask.FromResult(Site(binding)) });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Field, Label = I18n.Mark("文章元数据"), UsesContext = ContentContext, GetValue = FieldAsync, GetFields = FieldsAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Content, Label = I18n.Mark("文章数据"), UsesContext = ContentContext, GetValue = ContentAsync, GetFields = ContentFieldsAsync });
+        registry.Add(new BlockBindingSource { Name = BlockBindingSources.Site, Label = I18n.Mark("站点"), GetValue = static binding => ValueTask.FromResult(Site(binding)), GetFields = SiteFieldsAsync });
+    }
+
+    private static async ValueTask<IReadOnlyList<BlockBindingField>> FieldsAsync(BlockBindingFieldsContext input)
+    {
+        if (await PostData.CurrentAsync(input.Context, input.Services, input.CancellationToken).ConfigureAwait(false) is not { } content
+            || input.Services.GetRequiredService<IContentTypeRegistry>().Find(content.Type) is not { } type)
+        {
+            return [];
+        }
+
+        var fields = new List<BlockBindingField>();
+        foreach (var field in type.Fields)
+        {
+            var valueType = field.Type switch
+            {
+                FieldTypes.Integer => BlockAttributeType.WholeNumber,
+                FieldTypes.Decimal => BlockAttributeType.Number,
+                FieldTypes.Boolean => BlockAttributeType.Boolean,
+                FieldTypes.Media => BlockAttributeType.Media,
+                FieldTypes.RichText => BlockAttributeType.RichText,
+                FieldTypes.Url => BlockAttributeType.Url,
+                FieldTypes.Color => BlockAttributeType.Color,
+                FieldTypes.Text or FieldTypes.Textarea or FieldTypes.Select or FieldTypes.Email or FieldTypes.Date or FieldTypes.DateTime => BlockAttributeType.Text,
+                _ => (BlockAttributeType?)null,
+            };
+            if (valueType is { } supported)
+            {
+                fields.Add(await FieldOptionAsync(input, BlockBindingSources.Field, field.Name, field.Label, supported, FieldAsync).ConfigureAwait(false));
+            }
+        }
+
+        return fields;
+    }
+
+    private static async ValueTask<IReadOnlyList<BlockBindingField>> ContentFieldsAsync(BlockBindingFieldsContext input)
+    {
+        if (await PostData.CurrentAsync(input.Context, input.Services, input.CancellationToken).ConfigureAwait(false) is null)
+        {
+            return [];
+        }
+
+        return
+        [
+            await FieldOptionAsync(input, BlockBindingSources.Content, "title", I18n.Mark("标题"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "excerpt", I18n.Mark("摘要"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "url", I18n.Mark("链接"), BlockAttributeType.Url, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "date", I18n.Mark("日期"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "modified", I18n.Mark("修改日期"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+            await FieldOptionAsync(input, BlockBindingSources.Content, "id", "ID", BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
+        ];
+    }
+
+    private static async ValueTask<IReadOnlyList<BlockBindingField>> SiteFieldsAsync(BlockBindingFieldsContext input) =>
+    [
+        await FieldOptionAsync(input, BlockBindingSources.Site, "title", I18n.Mark("标题"), BlockAttributeType.Text, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
+        await FieldOptionAsync(input, BlockBindingSources.Site, "tagline", I18n.Mark("副标题"), BlockAttributeType.Text, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
+        await FieldOptionAsync(input, BlockBindingSources.Site, "url", I18n.Mark("链接"), BlockAttributeType.Url, static binding => ValueTask.FromResult(Site(binding))).ConfigureAwait(false),
+    ];
+
+    private static async ValueTask<BlockBindingField> FieldOptionAsync(BlockBindingFieldsContext input, string source, string key, string label, BlockAttributeType type, Func<BlockBindingContext, ValueTask<BlockBindingValue?>> getValue)
+    {
+        var args = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["key"] = key }, BlockTreeJsonContext.Default.DictionaryStringString);
+        var binding = new BlockBinding { Source = source, Args = args };
+        var value = await getValue(new BlockBindingContext(input.Block, "", binding, input.Context, input.Services, input.CancellationToken)).ConfigureAwait(false);
+        return new BlockBindingField { Name = key, Label = label, Type = type, Args = args, Value = value?.Value };
     }
 
     /// <summary>当前内容的字段（<c>args.key</c>）：字符串照原样（富文本字段算 HTML），数字、布尔原值，多选用顿号连起来。</summary>

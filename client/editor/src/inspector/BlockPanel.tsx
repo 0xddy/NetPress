@@ -28,6 +28,7 @@ import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
 import { QueryPanel } from "./query/QueryPanel";
 import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
+import { BindingsPanel } from "./bindings/BindingsPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -185,7 +186,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   };
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
-  const attributes = editableAttributes(definition);
+  const attributes = editableAttributes(definition, node);
   const queryPanel = sidebar && definition.name === "core/query";
   const paginationPanel =
     sidebar &&
@@ -284,6 +285,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           palette={store.palette}
           prefix={prefix}
           onChange={(name, value) => setAttrs({ [name]: value })}
+          beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
         />
       )}
       {footer?.(target)}

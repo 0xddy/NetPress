@@ -82,8 +82,37 @@ public sealed record BlockBindingSource
     /// <summary>取值。</summary>
     public required Func<BlockBindingContext, ValueTask<BlockBindingValue?>> GetValue { get; init; }
 
+    /// <summary>编辑器可选的字段；没有回调时，已有绑定仍可渲染，但编辑器不提供新建选项。</summary>
+    public Func<BlockBindingFieldsContext, ValueTask<IReadOnlyList<BlockBindingField>>>? GetFields { get; init; }
+
     /// <summary>登记它的插件（注册表填）。</summary>
     public string PluginId { get; init; } = "";
+}
+
+/// <summary>编辑器列出字段时的上下文；预览入口已检查当前内容的编辑权限。</summary>
+/// <param name="Block">正在配置的区块。</param>
+/// <param name="Context">当前内容的渲染上下文。</param>
+/// <param name="Services">请求作用域的服务。</param>
+/// <param name="CancellationToken">取消令牌。</param>
+public sealed record BlockBindingFieldsContext(Block Block, IReadOnlyDictionary<string, object?> Context, IServiceProvider Services, CancellationToken CancellationToken);
+
+/// <summary>绑定数据源在编辑器里提供的一个字段；参数原样存进 <see cref="BlockBinding.Args"/>。</summary>
+public sealed record BlockBindingField
+{
+    /// <summary>源内唯一的字段名。</summary>
+    public required string Name { get; init; }
+
+    /// <summary>显示名。</summary>
+    public required string Label { get; init; }
+
+    /// <summary>字段值的类型，编辑器据此匹配区块属性。</summary>
+    public required BlockAttributeType Type { get; init; }
+
+    /// <summary>选中后保存的绑定参数。</summary>
+    public JsonElement? Args { get; init; }
+
+    /// <summary>当前值，仅供选项中的预览；没有值时为 <see langword="null"/>。</summary>
+    public JsonElement? Value { get; init; }
 }
 
 /// <summary>绑定数据源注册表（<c>shell.Bindings</c>）：同名只能登记一次。冻结后只读。</summary>

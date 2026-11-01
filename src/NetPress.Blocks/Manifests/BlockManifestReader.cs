@@ -271,6 +271,7 @@ public static class BlockManifestReader
 
         return new BlockAttributeDefinition
         {
+            Bindable = schema.Bindable,
             Name = name,
             Type = type,
             Title = schema.Title,

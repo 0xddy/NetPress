@@ -1,0 +1,292 @@
+import { createPreviewClient, type Block, type PreviewClient } from "@netpress/editor-sdk";
+import { closeHistory, redo, undo } from "prosemirror-history";
+import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
+import { afterEach, expect, it, vi } from "vitest";
+import { loadBindingSources, setBinding } from "../bindings/service";
+import { createModuleRegistry } from "../plugins/modules";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
+import { createCanvas, type Canvas } from "./create";
+import { blockTarget, duplicateBlocks, removeBlocks, transformBlock } from "./blocks";
+import { createStore } from "../ui/store";
+
+const mounted: Canvas[] = [];
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const canvas of mounted.splice(0)) canvas.destroy();
+  document.body.replaceChildren();
+});
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function mount(
+  blocks: readonly Block[],
+  preview: PreviewClient,
+  definitions: readonly BlockDefinition[] = CORE_BLOCKS,
+): Canvas {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const canvas = createCanvas(element, {
+    definitions,
+    tree: { v: 1, blocks },
+    plugins: {
+      preview,
+      modules: createModuleRegistry(),
+      host: {
+        apiBase: "/api/v1",
+        csrf: { header: "X-CSRF", token: "t" },
+        locale: "zh-CN",
+        user: { id: 1, name: "admin", capabilities: [] },
+        contentId: 1,
+        contentType: "post",
+      },
+    },
+  });
+  mounted.push(canvas);
+  return canvas;
+}
+
+function run(canvas: Canvas, command: Command): void {
+  expect(command(canvas.view.state, canvas.view.dispatch, canvas.view)).toBe(true);
+  canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+}
+
+it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、复制、撤销、解除后保存都不丢数据", async () => {
+  const requests: { block: Block; context: { draft?: { title: string } } }[] = [];
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X-CSRF", token: "t" },
+    fetcher: async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as (typeof requests)[number];
+      requests.push(request);
+      const tag = request.block.type === "core/heading" ? "h2" : "p";
+      return new Response(
+        JSON.stringify({
+          html: `<${tag}>${request.context.draft?.title ?? "站点标题"}</${tag}>`,
+          cacheTags: [],
+        }),
+      );
+    },
+  });
+  const initial: Block = {
+    id: "bound",
+    type: "core/paragraph",
+    attrs: { text: "<strong>原始文字</strong>", future: "保留" },
+  };
+  const canvas = mount([initial], preview);
+  const { view } = canvas;
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+  run(canvas, setBinding("bound", "text", { source: "core/content", args: { key: "title" } }));
+  await flush();
+  expect(view.dom.querySelector(".npe-bound-block")?.textContent).toBe("站点标题");
+  expect(canvas.getTree().blocks[0]?.attrs).toMatchObject(initial.attrs!);
+
+  // 原生光标进入绑定文字时回到整块选择，不能把预览或键盘输入写进 fallback。
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  view.dispatch(view.state.tr.insertText("错误改写", 1, 3));
+  expect(canvas.getTree().blocks[0]?.attrs?.text).toBe(initial.attrs?.text);
+
+  expect(transformBlock(canvas.codec, "core/list")(view.state)).toBe(false);
+  preview.setContext!({
+    contentId: 1,
+    contentType: "post",
+    draft: { title: "未保存标题", excerpt: null, fields: {} },
+  });
+  await flush();
+  expect(view.dom.querySelector(".npe-bound-block")?.textContent).toBe("未保存标题");
+  expect(canvas.getTree().blocks[0]?.attrs?.text).toBe(initial.attrs?.text);
+
+  run(canvas, transformBlock(canvas.codec, "core/heading"));
+  await flush();
+  expect(view.dom.querySelector(".npe-bound-block h2")?.textContent).toBe("未保存标题");
+  expect(canvas.getTree().blocks[0]?.bindings).toEqual({
+    text: { source: "core/content", args: { key: "title" } },
+  });
+  expect(canvas.getTree().blocks[0]?.attrs?.future).toBe("保留");
+  run(canvas, duplicateBlocks);
+  await flush();
+  expect(canvas.getTree().blocks).toHaveLength(2);
+  expect(canvas.getTree().blocks[1]?.bindings).toEqual(canvas.getTree().blocks[0]?.bindings);
+  run(canvas, undo);
+  run(canvas, setBinding("bound", "text", null));
+  expect(view.dom.querySelector(".npe-bound-block")).toBeNull();
+  expect(view.dom.querySelector("h2 strong")?.textContent).toBe("原始文字");
+  run(canvas, undo);
+  await flush();
+  expect(view.dom.querySelector(".npe-bound-block h2")?.textContent).toBe("未保存标题");
+  run(canvas, redo);
+  expect(canvas.getTree().blocks[0]?.bindings).toBeUndefined();
+  expect(canvas.getTree().blocks[0]?.attrs?.text).toBe(initial.attrs?.text);
+  expect(requests.every((request) => request.block.attrs?.text === initial.attrs?.text)).toBe(true);
+  run(canvas, removeBlocks);
+  expect(canvas.getTree().blocks.some((block) => block.id === "bound")).toBe(false);
+});
+
+it("查询模板里的绑定随所选文章更新，不借用编辑页标题，解除后各结果保留同一原文", async () => {
+  const definitions: BlockDefinition[] = [
+    ...CORE_BLOCKS,
+    {
+      name: "core/query",
+      title: "循环查询",
+      category: "theme",
+      icon: "list",
+      attributes: { postType: { type: "string", default: "post" } },
+      content: { kind: "blocks" },
+    },
+    {
+      name: "core/post-template",
+      title: "文章模板",
+      category: "theme",
+      icon: "posts",
+      attributes: {},
+      content: { kind: "blocks" },
+      parent: ["core/query"],
+    },
+  ];
+  const requests: Block[] = [];
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X", token: "t" },
+    fetcher: async (_input, init) => {
+      const { block } = JSON.parse(String(init?.body)) as { block: Block };
+      requests.push(block);
+      const paragraph = block.children?.[0]?.children?.[0];
+      return new Response(
+        JSON.stringify({
+          html: `<ul class="np-post-template">${["第一篇文章", "第二篇文章"].map((title) => `<li><p>${paragraph?.bindings?.text ? title : paragraph?.attrs?.text}</p></li>`).join("")}</ul>`,
+          cacheTags: [],
+        }),
+      );
+    },
+  });
+  preview.setContext!({
+    contentId: 99,
+    contentType: "page",
+    draft: { title: "编辑页标题", excerpt: null, fields: {} },
+  });
+  const canvas = mount(
+    [
+      {
+        id: "query",
+        type: "core/query",
+        children: [
+          {
+            id: "template",
+            type: "core/post-template",
+            children: [
+              {
+                id: "bound-title",
+                type: "core/paragraph",
+                attrs: { text: "模板原文" },
+                bindings: { text: { source: "core/content", args: { key: "title" } } },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    preview,
+    definitions,
+  );
+  const active = () =>
+    canvas.view.dom.querySelector(".npe-query-template__active .npe-bound-block")?.textContent;
+  await vi.waitFor(() => expect(active()).toBe("第一篇文章"));
+  canvas.view.dispatch(
+    canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 2)),
+  );
+  const metadata = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        items: [
+          {
+            name: "core/content",
+            label: "文章数据",
+            fields: [{ name: "title", label: "标题", type: "string", value: "错误的编辑页标题" }],
+          },
+        ],
+      }),
+    ),
+  );
+  const store = createStore(canvas, {
+    apiBase: "/api/v1",
+    csrf: { header: "X", token: "t" },
+    locale: "zh-CN",
+    user: { id: 1, name: "作者", capabilities: [] },
+    page: { url: "/admin/content/page/99", title: "编辑", pluginId: "netpress" },
+  });
+  const fields = await loadBindingSources(store, blockTarget(canvas.view.state)!);
+  expect(JSON.parse(String(metadata.mock.calls[0]?.[1]?.body)).context).toEqual({
+    contentType: "post",
+  });
+  expect(fields[0]?.fields[0]?.value).toBeUndefined();
+  const tree = canvas.getTree();
+  canvas.view.dom.querySelector<HTMLElement>(".npe-query-template__preview")!.click();
+  await vi.waitFor(() => expect(active()).toBe("第二篇文章"));
+  expect(canvas.getTree()).toEqual(tree);
+  expect(requests.every((block) => block.type === "core/query")).toBe(true);
+  run(canvas, setBinding("bound-title", "text", null));
+  await vi.waitFor(() =>
+    expect(canvas.view.dom.querySelector(".npe-query-template__preview")?.textContent).toBe(
+      "模板原文",
+    ),
+  );
+  expect(canvas.view.dom.querySelector(".npe-query-template__active")?.textContent).toBe(
+    "模板原文",
+  );
+});
+
+it("仅绑定图片属性时说明仍可编辑，只有绑定说明后才只读，服务端刷新保留同一 contentDOM", async () => {
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X-CSRF", token: "t" },
+    fetcher: async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as { block: Block };
+      const caption = request.block.bindings?.caption ? "动态说明" : request.block.attrs?.caption;
+      return new Response(
+        JSON.stringify({
+          html: `<figure><img src="/dynamic.png" alt="动态图片"><figcaption>${caption}</figcaption></figure>`,
+          cacheTags: [],
+        }),
+      );
+    },
+  });
+  const canvas = mount(
+    [
+      {
+        id: "picture",
+        type: "core/image",
+        attrs: { src: "/fallback.png", alt: "原图", caption: "原说明" },
+        bindings: { src: { source: "core/field", args: { key: "cover" } } },
+      },
+    ],
+    preview,
+  );
+  const { view } = canvas;
+  await flush();
+  const caption = view.dom.querySelector("figcaption");
+  expect(view.dom.querySelector("img")?.getAttribute("src")).toBe("/dynamic.png");
+  expect(caption?.textContent).toBe("原说明");
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+  expect(view.state.selection).toBeInstanceOf(TextSelection);
+  view.dispatch(view.state.tr.insertText("新"));
+  expect(canvas.getTree().blocks[0]?.attrs?.caption).toBe("原新说明");
+  view.focus();
+  const selection = document.getSelection()!;
+  const caret = { node: selection.anchorNode, offset: selection.anchorOffset };
+  preview.setContext!({ contentId: 1, contentType: "post" });
+  await flush();
+  expect(view.dom.querySelector("figcaption")).toBe(caption);
+  expect(caption?.textContent).toBe("原新说明");
+  expect(selection.anchorNode).toBe(caret.node);
+  expect(selection.anchorOffset).toBe(caret.offset);
+  run(canvas, setBinding("picture", "caption", { source: "core/field", args: { key: "caption" } }));
+  await flush();
+  expect(view.dom.querySelector("figcaption")?.textContent).toBe("动态说明");
+  expect(canvas.getTree().blocks[0]?.attrs).toMatchObject({
+    src: "/fallback.png",
+    alt: "原图",
+    caption: "原新说明",
+  });
+  run(canvas, setBinding("picture", null, null));
+  expect(view.dom.querySelector("figcaption")?.textContent).toBe("原新说明");
+  expect(view.dom.querySelector("img")?.getAttribute("src")).toBe("/fallback.png");
+});

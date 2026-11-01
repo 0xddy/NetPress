@@ -33,6 +33,7 @@ import type { AttributeSchema } from "../schema/definitions";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { BlockFormats } from "./BlockFormats";
+import { boundContent, hasBindings } from "../bindings/service";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
 import { BlockSegment, type LinkEdit } from "./segments";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
@@ -551,7 +552,7 @@ function SingleBlockTools(props: SingleProps) {
 
   return (
     <>
-      <ToolbarGroup class="npe-wbt__group--block">
+      <ToolbarGroup class={`npe-wbt__group--block${hasBindings(target.node) ? " is-bound" : ""}`}>
         {switchable ? (
           <ToolbarMenu
             label={sprintf(__("{0}：更改区块类型或样式"), title)}
@@ -607,7 +608,7 @@ function SingleBlockTools(props: SingleProps) {
           />
         )}
       </ToolbarGroup>
-      {target.node.inlineContent && (
+      {target.node.inlineContent && (!definition || !boundContent(target.node, definition)) && (
         <BlockFormats
           store={store}
           state={props.state}

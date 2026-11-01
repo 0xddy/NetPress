@@ -2409,3 +2409,45 @@ NetPress.Blocks.BlockSupports.Lock.get -> bool
 NetPress.Blocks.BlockSupports.Lock.init -> void
 NetPress.Blocks.BlockSupports.TemplateLock.get -> bool
 NetPress.Blocks.BlockSupports.TemplateLock.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Bindable.get -> bool
+NetPress.Blocks.BlockAttributeDefinition.Bindable.init -> void
+NetPress.Blocks.BlockBindingField
+NetPress.Blocks.BlockBindingField.<Clone>$() -> NetPress.Blocks.BlockBindingField!
+NetPress.Blocks.BlockBindingField.Args.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockBindingField.Args.init -> void
+NetPress.Blocks.BlockBindingField.BlockBindingField() -> void
+NetPress.Blocks.BlockBindingField.Equals(NetPress.Blocks.BlockBindingField? other) -> bool
+NetPress.Blocks.BlockBindingField.Label.get -> string!
+NetPress.Blocks.BlockBindingField.Label.init -> void
+NetPress.Blocks.BlockBindingField.Name.get -> string!
+NetPress.Blocks.BlockBindingField.Name.init -> void
+NetPress.Blocks.BlockBindingField.Type.get -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockBindingField.Type.init -> void
+NetPress.Blocks.BlockBindingField.Value.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockBindingField.Value.init -> void
+NetPress.Blocks.BlockBindingFieldsContext
+NetPress.Blocks.BlockBindingFieldsContext.<Clone>$() -> NetPress.Blocks.BlockBindingFieldsContext!
+NetPress.Blocks.BlockBindingFieldsContext.Block.get -> NetPress.Blocks.Block!
+NetPress.Blocks.BlockBindingFieldsContext.Block.init -> void
+NetPress.Blocks.BlockBindingFieldsContext.BlockBindingFieldsContext(NetPress.Blocks.Block! Block, System.Collections.Generic.IReadOnlyDictionary<string!, object?>! Context, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Blocks.BlockBindingFieldsContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Blocks.BlockBindingFieldsContext.CancellationToken.init -> void
+NetPress.Blocks.BlockBindingFieldsContext.Context.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+NetPress.Blocks.BlockBindingFieldsContext.Context.init -> void
+NetPress.Blocks.BlockBindingFieldsContext.Deconstruct(out NetPress.Blocks.Block! Block, out System.Collections.Generic.IReadOnlyDictionary<string!, object?>! Context, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Blocks.BlockBindingFieldsContext.Equals(NetPress.Blocks.BlockBindingFieldsContext? other) -> bool
+NetPress.Blocks.BlockBindingFieldsContext.Services.get -> System.IServiceProvider!
+NetPress.Blocks.BlockBindingFieldsContext.Services.init -> void
+NetPress.Blocks.BlockBindingSource.GetFields.get -> System.Func<NetPress.Blocks.BlockBindingFieldsContext!, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockBindingField!>!>>?
+NetPress.Blocks.BlockBindingSource.GetFields.init -> void
+const NetPress.Blocks.BlockContextKeys.Content = "netpress.content" -> string!
+override NetPress.Blocks.BlockBindingField.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingField.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingField.ToString() -> string!
+override NetPress.Blocks.BlockBindingFieldsContext.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingFieldsContext.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingFieldsContext.ToString() -> string!
+static NetPress.Blocks.BlockBindingField.operator !=(NetPress.Blocks.BlockBindingField? left, NetPress.Blocks.BlockBindingField? right) -> bool
+static NetPress.Blocks.BlockBindingField.operator ==(NetPress.Blocks.BlockBindingField? left, NetPress.Blocks.BlockBindingField? right) -> bool
+static NetPress.Blocks.BlockBindingFieldsContext.operator !=(NetPress.Blocks.BlockBindingFieldsContext? left, NetPress.Blocks.BlockBindingFieldsContext? right) -> bool
+static NetPress.Blocks.BlockBindingFieldsContext.operator ==(NetPress.Blocks.BlockBindingFieldsContext? left, NetPress.Blocks.BlockBindingFieldsContext? right) -> bool

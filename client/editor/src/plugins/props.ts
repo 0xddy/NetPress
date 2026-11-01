@@ -15,6 +15,7 @@ import type { Node } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { BlockDefinition } from "../schema/definitions";
 import { blockOf, type Codec } from "../serialize/json";
+import { bindingsOf } from "../bindings/service";
 import type { PluginSupport } from "../canvas/views/types";
 import {
   queryContext,
@@ -81,7 +82,7 @@ export function setNodeAttrs(
   const next: Record<string, unknown> = { ...node.attrs };
   let changed = false;
   for (const [name, value] of Object.entries(patch)) {
-    if (!(name in node.attrs) || node.attrs[name] === value) continue;
+    if (!(name in node.attrs) || node.attrs[name] === value || bindingsOf(node)[name]) continue;
     next[name] = value;
     changed = true;
   }

@@ -46,7 +46,7 @@ export function startApp(
   };
   const canvasHost = document.createElement("div");
   const announcer = createAnnouncer(element);
-  const content = { id: record.id, type: data.type.name };
+  const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
   const media = createMediaService(context, undefined, record.id);
   const plugins = createPluginSupport(context, content);
   const patterns = createPatternService(context, {
@@ -56,6 +56,26 @@ export function startApp(
   const autosave = createAutosaveHub();
   let store: EditorStore | null = null;
   let post: AppServices["post"] | null = null;
+  let previewTimer: ReturnType<typeof setTimeout> | null = null;
+  const schedulePreview = () => {
+    if (previewTimer !== null) clearTimeout(previewTimer);
+    previewTimer = setTimeout(updatePreview, 300);
+  };
+  const updatePreview = () => {
+    previewTimer = null;
+    if (!post || data.region) return;
+    const current = post.current();
+    plugins.preview.setContext?.({
+      contentId: current.id,
+      contentType: current.type,
+      draft: {
+        title: current.title,
+        excerpt: current.excerpt,
+        fields: current.fields,
+        body: canvas.getTree(),
+      },
+    });
+  };
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: record.body,
@@ -68,6 +88,7 @@ export function startApp(
       if (transaction.docChanged) {
         post?.markBodyChanged();
         autosave.current?.markChanged();
+        schedulePreview();
       }
     },
   });
@@ -108,6 +129,8 @@ export function startApp(
         },
       });
   if (record.id !== null && !data.region) startAutosave(record.id);
+  updatePreview();
+  const unsubscribePreview = post.subscribe(schedulePreview);
   const ui = createUiStore();
   const services: AppServices = {
     store,
@@ -131,6 +154,8 @@ export function startApp(
   return {
     services,
     destroy() {
+      unsubscribePreview();
+      if (previewTimer !== null) clearTimeout(previewTimer);
       autosave.current?.destroy();
       render(null, root);
       root.remove();

@@ -34,12 +34,17 @@ function writePrefs(prefs: MetaPrefs) {
 }
 
 /** 把元框表单交给后台解析。 */
-export async function parseMetaBoxes(form: HTMLFormElement, url: string): Promise<FieldsResult> {
+export async function parseMetaBoxes(
+  form: HTMLFormElement,
+  url: string,
+  signal?: AbortSignal,
+): Promise<FieldsResult> {
   const response = await fetch(url, {
     method: "POST",
     body: new FormData(form),
     credentials: "same-origin",
     headers: { Accept: "application/json" },
+    signal: signal ?? null,
   });
   if (!response.ok) throw new Error(sprintf(__("字段解析失败（HTTP {0}）"), response.status));
   return (await response.json()) as FieldsResult;
@@ -92,22 +97,80 @@ export function MetaBoxes() {
     form.hidden = false;
   }, [form]);
 
-  // 改字段算有改动；保存时交给后台解析
+  // 输入只同步合法字段供预览使用；逐字段报错仍由真正保存负责。
   useEffect(() => {
     if (!form || !meta) return;
-    const changed = () => app.post.markBodyChanged();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let previewController: AbortController | undefined;
+    let saveController: AbortController | undefined;
+    let lastValues: [string, FormDataEntryValue][] | undefined;
+    const cancelPreview = () => {
+      clearTimeout(timer);
+      previewController?.abort();
+    };
+    const preview = async () => {
+      const controller = new AbortController();
+      previewController = controller;
+      try {
+        const result = await parseMetaBoxes(form, meta.parseUrl, controller.signal);
+        // 即使请求端未响应取消，也不能让旧结果覆盖新的字段。
+        if (
+          !controller.signal.aborted &&
+          result.fields &&
+          (!result.errors || Object.keys(result.errors).length === 0)
+        ) {
+          app.post.edit({ fields: result.fields });
+        }
+      } catch {
+        // 输入时的网络或解析失败保持当前预览，保存时再报告错误。
+      }
+    };
+    const changed = () => {
+      app.post.markBodyChanged();
+      const values = [...new FormData(form).entries()];
+      // 文本框失焦的 change 可能晚于预览请求，只按表单值去重。
+      if (
+        lastValues?.length === values.length &&
+        values.every(([name, value], index) => {
+          const [lastName, lastValue] = lastValues![index]!;
+          return (
+            name === lastName &&
+            (value === lastValue ||
+              // 未选择文件时，FormData 每次都会生成一个新的空 File。
+              (value instanceof File &&
+                lastValue instanceof File &&
+                !value.name &&
+                !lastValue.name))
+          );
+        })
+      )
+        return;
+      lastValues = values;
+      cancelPreview();
+      timer = setTimeout(() => void preview(), 300);
+    };
+    const submit = (event: Event) => event.preventDefault();
     form.addEventListener("input", changed);
     form.addEventListener("change", changed);
-    form.addEventListener("submit", (event) => event.preventDefault());
+    form.addEventListener("submit", submit);
     app.post.setFieldsProvider(async () => {
-      const result = await parseMetaBoxes(form, meta.parseUrl);
+      cancelPreview();
+      lastValues = [...new FormData(form).entries()];
+      saveController?.abort();
+      const controller = new AbortController();
+      saveController = controller;
+      const result = await parseMetaBoxes(form, meta.parseUrl, controller.signal);
+      controller.signal.throwIfAborted();
       markErrors(form, result.errors);
       if (result.errors && Object.keys(result.errors).length > 0) update({ open: true });
       return result;
     });
     return () => {
+      cancelPreview();
+      saveController?.abort();
       form.removeEventListener("input", changed);
       form.removeEventListener("change", changed);
+      form.removeEventListener("submit", submit);
       app.post.setFieldsProvider(null);
     };
   }, [form, meta, app]);

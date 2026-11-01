@@ -19,7 +19,7 @@ export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly v?: number;
   readonly attrs?: TAttrs;
   readonly children?: readonly Block[];
-  /** 属性名 → 数据源；编辑器原样带着走（选数据源的界面以后照 WordPress 做）。 */
+  /** 属性名 → 数据源；与原始属性分开存储，解除绑定后恢复原值。 */
   readonly bindings?: Readonly<Record<string, BlockBinding>>;
   /** 以这个区块为锚点时不再自动插的钩子区块（区块钩子；WordPress 的 `metadata.ignoredHookedBlocks`）。 */
   readonly ignoredHookedBlocks?: readonly string[];

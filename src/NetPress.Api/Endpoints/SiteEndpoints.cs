@@ -67,6 +67,7 @@ public static class SiteEndpoints
         blocks.MapGet("/", Definitions).WithName("ListBlockDefinitions").WithSummary("全部区块定义：编辑器按它生成 schema 与控件");  // i18n: ignore
         blocks.MapGet("/palette", Palette).WithName("GetBlockPalette").WithSummary("当前主题的颜色、字号、间距预设：编辑器的对应控件按它出选项（要登录）");  // i18n: ignore
         blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：整棵树（tree）或单个区块（block + context），清洗后渲染成 HTML 与缓存标签（要登录）");  // i18n: ignore
+        blocks.MapPost("/bindings", BindingsAsync).WithName("ListBlockBindingFields").WithSummary("当前区块可选的绑定数据源与字段（要登录，有内容上下文时要能编辑）");  // i18n: ignore
 
         api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")  // i18n: ignore
             .WithSummary("把地址解析成嵌入：只认白名单里的提供者，不认识的 422（要 media:upload）")  // i18n: ignore
@@ -457,34 +458,62 @@ public static class SiteEndpoints
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
+        var (context, error) = await BlockPreviewContext.ReadAsync(http, body.Context, cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var options = new BlockRenderOptions { Preview = true, Context = context };
         var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken));
         if (body.Block is { } block)
         {
             var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);
-            var options = new BlockRenderOptions { Preview = true, Context = RenderContext(body.Context) };
             var single = await renderer.RenderBlockAsync(sanitized.Blocks.Count > 0 ? sanitized.Blocks[0] : block, options, cancellationToken);
             return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags));
         }
 
         var tree = sanitizer.Sanitize(body.Tree ?? body.Body ?? BlockTree.Empty, clean);
-        var html = await renderer.RenderAsync(tree, new BlockRenderOptions { Preview = true }, cancellationToken);
+        var html = await renderer.RenderAsync(tree, options, cancellationToken);
         return Results.Ok(new BlockRenderResponse(html.ToString(), []));
     }
 
-    private static Dictionary<string, object?> RenderContext(BlockRenderContextRequest? context)
+    private static async Task<IResult> BindingsAsync(HttpContext http, BlockRenderRequest body, IBlockRegistry blocks, IBlockBindingRegistry bindings, ITranslator translator, CancellationToken cancellationToken)
     {
-        var map = new Dictionary<string, object?>(StringComparer.Ordinal);
-        if (context?.ContentId is { } id)
+        if (!RequestIdentity.IsAuthenticated(http.User))
         {
-            map["contentId"] = id;
+            return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        if (context?.ContentType is { Length: > 0 } type)
+        if (body.Block is not { } block || blocks.Find(block.Type) is null)
         {
-            map["contentType"] = type;
+            return Problems.BadRequest(translator, translator["要给已注册的区块 block"], ["block"]);
         }
 
-        return map;
+        var (context, error) = await BlockPreviewContext.ReadAsync(http, body.Context, cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var input = new BlockBindingFieldsContext(block, context, http.RequestServices, cancellationToken);
+        var sources = new List<BlockBindingSourceResponse>();
+        foreach (var source in bindings.All)
+        {
+            var fields = source.GetFields is { } getFields ? await getFields(input) : [];
+            sources.Add(new BlockBindingSourceResponse
+            {
+                Name = source.Name,
+                Label = translator[source.Label],
+                Fields = [.. fields.Select(field => new BlockBindingFieldResponse
+                {
+                    Name = field.Name, Label = translator[field.Label], Type = BlockMappers.Name(field.Type), Args = field.Args, Value = field.Value,
+                })],
+            });
+        }
+
+        http.Response.Headers.CacheControl = "private, no-store";
+        return Results.Ok(new BlockBindingSourcesResponse { Items = sources });
     }
 
     /// <summary>把一个地址解析成嵌入：白名单之外的地址 422。结果由编辑器写进 <c>core/embed</c> 的属性，前台渲染时再按同样规则重新生成。</summary>

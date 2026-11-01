@@ -289,7 +289,7 @@ internal static partial class ReferenceWriter
             }
 
             html.Append("</td><td>");
-            html.Append(string.Join("<br>", block.Attributes.Select(static a => "<code>" + Esc(a.Name) + "</code> " + Esc(AttributeType(a)) + (a.Default is { } d ? " = <code>" + Esc(d.GetRawText()) + "</code>" : "") + (a.Title is { } t ? "（" + Esc(t) + "）" : ""))));
+            html.Append(string.Join("<br>", block.Attributes.Select(static a => "<code>" + Esc(a.Name) + "</code> " + Esc(AttributeType(a)) + (a.Default is { } d ? " = <code>" + Esc(d.GetRawText()) + "</code>" : "") + (a.Title is { } t ? "（" + Esc(t) + "）" : "") + (a.Bindable ? " · 可绑定" : ""))));
             html.Append("</td><td>").Append(Esc(ContentModel(block.Content))).Append("</td><td>").Append(Esc(Supports(block.Supports))).Append("</td></tr>\n");
         }
 

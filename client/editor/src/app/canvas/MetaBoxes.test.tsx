@@ -1,0 +1,340 @@
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MountContext } from "../../context";
+import type { EditorPageData } from "../data";
+import { createPostStore, emptyPost } from "../post";
+import type { AppServices } from "../services";
+import { MetaBoxes } from "./MetaBoxes";
+
+let app: Pick<AppServices, "post" | "data">;
+vi.mock("../services", () => ({ useApp: () => app }));
+
+const context: MountContext = {
+  apiBase: "/api/v1",
+  csrf: { header: "X-Csrf", token: "token" },
+  user: { id: 1, name: "作者", capabilities: [] },
+  locale: "zh-CN",
+  page: { url: "/admin/content/posts/7", title: "编辑", pluginId: "netpress" },
+};
+
+const data: EditorPageData = {
+  type: { name: "posts", label: "文章", icon: "posts", supports: ["body"] },
+  contentId: 7,
+  can: { publish: true, delete: true, editOthers: true, unfilteredHtml: true },
+  taxonomies: [],
+  templates: [],
+  authors: [],
+  site: {
+    name: "测试站",
+    url: "http://np.test",
+    dateFormat: "yyyy-MM-dd",
+    timeFormat: "HH:mm",
+    timeZone: "Asia/Shanghai",
+    weekStart: 1,
+  },
+  urls: {
+    list: "/admin/content/posts",
+    new: "/admin/content/posts/new",
+    edit: "/admin/content/posts/{id}",
+    classic: null,
+    revisions: null,
+    patterns: null,
+  },
+  newerAutosave: null,
+  metaBoxes: { title: "文章字段", selector: "#np-meta-boxes", parseUrl: "/meta/parse" },
+};
+
+interface Request {
+  url: string;
+  init: RequestInit | undefined;
+  reply: (body: unknown, status?: number) => void;
+  reject: (error: Error) => void;
+}
+
+let requests: Request[];
+let host: HTMLDivElement;
+let form: HTMLFormElement;
+let rating: HTMLInputElement;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  requests = [];
+  // 故意允许已取消的请求仍然返回，验证迟到响应不会写回。
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(
+      (url, init) =>
+        new Promise((resolve, reject) => {
+          requests.push({
+            url: String(url),
+            init,
+            reply: (body, status = 200) =>
+              resolve(
+                new Response(JSON.stringify(body), {
+                  status,
+                  headers: { "Content-Type": "application/json" },
+                }),
+              ),
+            reject,
+          });
+        }),
+    ),
+  );
+  // 测试表单只使用简单字段名，补齐 jsdom 缺少的浏览器接口。
+  vi.stubGlobal("CSS", { escape: (value: string) => value });
+  host = document.createElement("div");
+  form = document.createElement("form");
+  form.id = "np-meta-boxes";
+  form.hidden = true;
+  form.innerHTML = `
+    <input type="hidden" name="__RequestVerificationToken" value="csrf">
+    <div class="np-field"><input name="field.rating" value="1"></div>
+    <input type="checkbox" name="field.featured" value="true">
+    <input type="file" name="field.attachment">
+    <select name="field.tags" multiple>
+      <option selected value="news">新闻</option>
+      <option selected value="tech">技术</option>
+    </select>`;
+  rating = form.querySelector<HTMLInputElement>('[name="field.rating"]')!;
+  document.body.append(form, host);
+  app = {
+    data,
+    post: createPostStore({
+      context,
+      data,
+      initial: { ...emptyPost("posts"), id: 7, fields: { rating: 1 } },
+      getBody: () => ({ v: 1, blocks: [] }),
+    }),
+  };
+  act(() => render(<MetaBoxes />, host));
+});
+
+afterEach(() => {
+  act(() => render(null, host));
+  host.remove();
+  form.remove();
+  window.localStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function tick(milliseconds = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
+  });
+}
+
+function enter(value: string, event = "input") {
+  act(() => {
+    rating.value = value;
+    rating.dispatchEvent(new Event(event, { bubbles: true }));
+  });
+}
+
+function toggle() {
+  return host.querySelector<HTMLButtonElement>(".npe-meta-boxes__toggle")!;
+}
+
+describe("元框字段的预览与保存", () => {
+  it("连续输入在停顿 300ms 后同步解析字段，失焦不重发，change 控件也能更新", async () => {
+    const changed = vi.spyOn(app.post, "markBodyChanged");
+    expect(form.hidden).toBe(false);
+    expect(host.contains(form)).toBe(true);
+    expect(requests).toHaveLength(0);
+
+    enter("2");
+    await tick(200);
+    enter("23");
+    enter("23", "change");
+    expect(changed).toHaveBeenCalledTimes(3);
+    expect(app.post.isDirty()).toBe(true);
+    await tick(299);
+    expect(requests).toHaveLength(0);
+    await tick(1);
+    expect(requests).toHaveLength(1);
+    expect(app.post.current().fields).toEqual({ rating: 1 });
+    const request = requests[0]!;
+    expect(request.url).toBe("/meta/parse");
+    expect(request.init).toMatchObject({ method: "POST", credentials: "same-origin" });
+    const body = request.init?.body as FormData;
+    expect(body.get("field.rating")).toBe("23");
+    expect(body.getAll("field.tags")).toEqual(["news", "tech"]);
+    expect(body.get("__RequestVerificationToken")).toBe("csrf");
+    request.reply({ fields: { rating: 23 }, errors: {} });
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 23 });
+
+    enter("23", "change");
+    await tick(400);
+    expect(changed).toHaveBeenCalledTimes(4);
+    expect(requests).toHaveLength(1);
+    const checkbox = form.querySelector<HTMLInputElement>('[type="checkbox"]')!;
+    act(() => {
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await tick(300);
+    expect(requests).toHaveLength(2);
+    expect((requests[1]!.init?.body as FormData).get("field.featured")).toBe("true");
+    requests[1]!.reply({ fields: { rating: 23, featured: true } });
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 23, featured: true });
+  });
+
+  it("无效值、缺少字段和请求失败保留上次预览且不报错，后续合法输入可恢复", async () => {
+    act(() => toggle().click());
+    enter("无效");
+    await tick(300);
+    requests[0]!.reply({ fields: { rating: null }, errors: { rating: "请输入数字" } });
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 1 });
+    expect(form.querySelector(".npe-meta-error")).toBeNull();
+    expect(rating.hasAttribute("aria-invalid")).toBe(false);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+
+    enter("2");
+    await tick(300);
+    requests[1]!.reply({ errors: {} });
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 1 });
+    enter("3");
+    await tick(300);
+    requests[2]!.reply({}, 503);
+    await tick();
+    enter("4");
+    await tick(300);
+    requests[3]!.reject(new TypeError("网络不可用"));
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 1 });
+    expect(app.post.get().error).toBeNull();
+    expect(form.querySelector(".npe-meta-error")).toBeNull();
+
+    enter("");
+    await tick(300);
+    requests[4]!.reply({ fields: {} });
+    await tick();
+    expect(app.post.current().fields).toEqual({});
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("新输入立即取消旧解析，旧请求迟到也不能覆盖新预览", async () => {
+    enter("2");
+    await tick(300);
+    const old = requests[0]!;
+    expect(old.init?.signal?.aborted).toBe(false);
+    enter("3");
+    expect(old.init?.signal?.aborted).toBe(true);
+    await tick(300);
+    requests[1]!.reply({ fields: { rating: 3 } });
+    await tick();
+    old.reply({ fields: { rating: 2 } });
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 3 });
+    expect(requests).toHaveLength(2);
+  });
+
+  it("防抖期间保存会立即解析当前表单，保存成功后没有预览请求使文章重新变脏", async () => {
+    enter("2");
+    await tick(300);
+    requests[0]!.reply({ fields: { rating: 2 } });
+    await tick();
+    enter("3");
+    const saving = app.post.save("save");
+    expect(requests).toHaveLength(2);
+    expect((requests[1]!.init?.body as FormData).get("field.rating")).toBe("3");
+    requests[1]!.reply({ fields: { rating: 3 } });
+    await tick();
+    expect(requests[2]!.url).toBe("/api/v1/content/posts/7");
+    expect(JSON.parse(requests[2]!.init?.body as string)).toMatchObject({ fields: { rating: 3 } });
+    requests[2]!.reply({ id: 7, version: 1, fields: { rating: 3 } });
+    expect(await saving).toMatchObject({ ok: true });
+    await tick(600);
+    expect(requests).toHaveLength(3);
+    expect(app.post.current().fields).toEqual({ rating: 3 });
+    expect(app.post.isDirty()).toBe(false);
+  });
+
+  it("保存取消进行中的预览，校验失败展开并标错，修正后重新解析并保存", async () => {
+    enter("2");
+    await tick(300);
+    const oldPreview = requests[0]!;
+    act(() => toggle().click());
+    // 表单也可能被宿主程序直接修改，真正保存必须现取值。
+    rating.value = "错误";
+    const invalidSave = app.post.save("save");
+    expect(oldPreview.init?.signal?.aborted).toBe(true);
+    expect((requests[1]!.init?.body as FormData).get("field.rating")).toBe("错误");
+    requests[1]!.reply({ fields: { rating: null }, errors: { rating: "请输入数字" } });
+    expect(await invalidSave).toEqual({ ok: false, message: "请输入数字" });
+    await tick();
+    expect(requests).toHaveLength(2);
+    expect(app.post.get().error).toBe("请输入数字");
+    expect(form.querySelector(".npe-meta-error")?.textContent).toBe("请输入数字");
+    expect(rating.getAttribute("aria-invalid")).toBe("true");
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+
+    enter("4");
+    expect(form.querySelectorAll(".npe-meta-error")).toHaveLength(1);
+    const validSave = app.post.save("save");
+    requests[2]!.reply({ fields: { rating: 4 } });
+    await tick();
+    expect(form.querySelector(".npe-meta-error")).toBeNull();
+    expect(rating.hasAttribute("aria-invalid")).toBe(false);
+    expect(JSON.parse(requests[3]!.init?.body as string)).toMatchObject({ fields: { rating: 4 } });
+    requests[3]!.reply({ id: 7, version: 1, fields: { rating: 4 } });
+    expect(await validSave).toMatchObject({ ok: true });
+    oldPreview.reply({ fields: { rating: 2 } });
+    await tick(600);
+    expect(app.post.current().fields).toEqual({ rating: 4 });
+    expect(app.post.isDirty()).toBe(false);
+    expect(requests).toHaveLength(4);
+  });
+
+  it.each(["防抖", "解析"])(
+    "在%s期间卸载会清除事件、计时器和 provider，忽略迟到结果",
+    async (stage) => {
+      const changed = vi.spyOn(app.post, "markBodyChanged");
+      const submit = new Event("submit", { bubbles: true, cancelable: true });
+      form.dispatchEvent(submit);
+      expect(submit.defaultPrevented).toBe(true);
+      enter("2");
+      if (stage === "解析") await tick(300);
+      const old = requests[0];
+      act(() => render(null, host));
+      if (old) {
+        expect(old.init?.signal?.aborted).toBe(true);
+        old.reply({ fields: { rating: 2 } });
+      }
+      enter("3");
+      enter("3", "change");
+      const detachedSubmit = new Event("submit", { bubbles: true, cancelable: true });
+      form.dispatchEvent(detachedSubmit);
+      expect(detachedSubmit.defaultPrevented).toBe(false);
+      await tick(600);
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(app.post.current().fields).toEqual({ rating: 1 });
+      expect(requests).toHaveLength(old ? 1 : 0);
+      expect(vi.getTimerCount()).toBe(0);
+
+      const saving = app.post.save("save");
+      expect(requests.at(-1)!.url).toBe("/api/v1/content/posts/7");
+      requests.at(-1)!.reply({ id: 7, fields: { rating: 1 } });
+      expect(await saving).toMatchObject({ ok: true });
+    },
+  );
+
+  it("保存解析期间卸载会取消请求，迟到的校验结果不会标错或提交文章", async () => {
+    const saving = app.post.save("save");
+    const request = requests[0]!;
+    act(() => render(null, host));
+    expect(request.init?.signal?.aborted).toBe(true);
+    request.reply({ fields: { rating: 2 }, errors: { rating: "旧错误" } });
+    expect(await saving).toMatchObject({ ok: false });
+    await tick(600);
+    expect(form.querySelector(".npe-meta-error")).toBeNull();
+    expect(requests).toHaveLength(1);
+    expect(app.post.current().fields).toEqual({ rating: 1 });
+  });
+});

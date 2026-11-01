@@ -114,7 +114,7 @@ public sealed class BlockPreviewApiTests
         Assert.Equal("", gone.GetProperty("html").GetString());
 
         // 单块也按能力清洗：订阅者没有 html:unfiltered
-        var raw = new { block = new { type = "core/paragraph", attrs = new { text = "你好 <script>x()</script>" } }, context = new { contentId = 1, contentType = "post" } };
+        var raw = new { block = new { type = "core/paragraph", attrs = new { text = "你好 <script>x()</script>" } } };
         var clean = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", raw, users.Subscriber, cancellationToken: Ct));
         Assert.Equal("<p>你好 </p>\n", clean.GetProperty("html").GetString());
 

@@ -20,6 +20,7 @@ import {
 } from "./controls";
 import type { MediaValue, ThemePalette } from "./controls/types";
 import { enumOptions } from "./labels";
+import { bindingsOf } from "../bindings/service";
 
 export interface AttributeControlsProps {
   readonly definition: BlockDefinition;
@@ -51,9 +52,12 @@ export function isEditableAttribute(definition: BlockDefinition, name: string): 
 }
 
 /** 可编辑的属性（按定义顺序）。 */
-export function editableAttributes(definition: BlockDefinition): [string, AttributeSchema][] {
-  return Object.entries(definition.attributes).filter(([name]) =>
-    isEditableAttribute(definition, name),
+export function editableAttributes(
+  definition: BlockDefinition,
+  node?: Node,
+): [string, AttributeSchema][] {
+  return Object.entries(definition.attributes).filter(
+    ([name]) => isEditableAttribute(definition, name) && (!node || !bindingsOf(node)[name]),
   );
 }
 
@@ -213,7 +217,7 @@ export function AttributeControl(props: {
 
 /** 区块一组里的全部属性控件。 */
 export function AttributeControls(props: AttributeControlsProps) {
-  const entries = editableAttributes(props.definition);
+  const entries = editableAttributes(props.definition, props.node);
   if (entries.length === 0) return null;
   return (
     <>

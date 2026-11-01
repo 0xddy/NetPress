@@ -931,6 +931,10 @@ public sealed class BlockAttributeResponse
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Plain { get; set; }
+
+    /// <summary>编辑器可为此属性选择动态绑定。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Bindable { get; set; }
 }
 
 /// <summary>内容模型。</summary>
@@ -1036,6 +1040,64 @@ public sealed class BlockRenderContextRequest
 
     /// <summary>内容类型。</summary>
     public string? ContentType { get; set; }
+
+    /// <summary>编辑器尚未保存的内容快照；只用于本次预览，不写入存储。</summary>
+    public BlockPreviewContentRequest? Draft { get; set; }
+}
+
+/// <summary>预览使用的编辑中内容；标题、摘要和字段是当前完整值，正文不给时使用已保存的正文。</summary>
+public sealed class BlockPreviewContentRequest
+{
+    /// <summary>当前标题。</summary>
+    public string Title { get; set; } = "";
+
+    /// <summary>当前摘要。</summary>
+    public string? Excerpt { get; set; }
+
+    /// <summary>当前字段值。</summary>
+    public Dictionary<string, JsonElement> Fields { get; set; } = [];
+
+    /// <summary>当前正文。</summary>
+    public BlockTree? Body { get; set; }
+}
+
+/// <summary>区块绑定数据源与当前可选字段。</summary>
+public sealed class BlockBindingSourcesResponse
+{
+    /// <summary>已注册的数据源，含没有编辑选项的数据源。</summary>
+    public IReadOnlyList<BlockBindingSourceResponse> Items { get; set; } = [];
+}
+
+/// <summary>一个绑定数据源。</summary>
+public sealed class BlockBindingSourceResponse
+{
+    /// <summary>数据源名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>当前上下文可选的字段。</summary>
+    public IReadOnlyList<BlockBindingFieldResponse> Fields { get; set; } = [];
+}
+
+/// <summary>一个绑定字段。</summary>
+public sealed class BlockBindingFieldResponse
+{
+    /// <summary>源内字段名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>值的类型，与区块属性 schema 的类型名一致。</summary>
+    public string Type { get; set; } = "";
+
+    /// <summary>选择字段时保存的参数。</summary>
+    public JsonElement? Args { get; set; }
+
+    /// <summary>当前值，仅用于菜单预览。</summary>
+    public JsonElement? Value { get; set; }
 }
 
 /// <summary>预览结果。</summary>
@@ -1942,6 +2004,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(BlockDefinitionsResponse))]
 [JsonSerializable(typeof(BlockRenderRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
+[JsonSerializable(typeof(BlockBindingSourcesResponse))]
 [JsonSerializable(typeof(BlockPaletteResponse))]
 [JsonSerializable(typeof(PatternsResponse))]
 [JsonSerializable(typeof(EmbedRequest))]

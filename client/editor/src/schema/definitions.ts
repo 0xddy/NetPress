@@ -37,6 +37,8 @@ export interface AttributeSchema {
   readonly to?: string | null;
   /** richtext 但不清洗、不按富文本编辑（代码的源码）：控件给多行文本。 */
   readonly plain?: boolean;
+  /** 是否在动态属性面板提供绑定入口。 */
+  readonly bindable?: boolean;
 }
 
 /** 内容模型的种类（与服务端 BlockContentKind 一致，GET /blocks 用小写）。 */
@@ -128,8 +130,9 @@ export interface BlockDefinition {
   readonly blockHooks?: Readonly<Record<string, "before" | "after" | "firstChild" | "lastChild">>;
 }
 
-const richtext = (title: () => string): AttributeSchema => ({
+const richtext = (title: () => string, bindable = false): AttributeSchema => ({
   type: "richtext",
+  bindable,
   get title() {
     return title();
   },
@@ -149,7 +152,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "text",
     icon: "paragraph",
     attributes: {
-      text: richtext(() => __("文字")),
+      text: richtext(() => __("文字"), true),
       align: {
         type: "enum",
         get title() {
@@ -172,7 +175,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "text",
     icon: "heading",
     attributes: {
-      text: richtext(() => __("文字")),
+      text: richtext(() => __("文字"), true),
       level: {
         type: "integer",
         get title() {
@@ -306,6 +309,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
       },
       src: {
+        bindable: true,
         type: "url",
         get title() {
           return __("地址");
@@ -313,6 +317,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "",
       },
       alt: {
+        bindable: true,
         type: "string",
         get title() {
           return __("替代文本");
@@ -320,6 +325,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "",
       },
       caption: {
+        bindable: true,
         type: "richtext",
         get title() {
           return __("说明");
@@ -347,6 +353,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "none",
       },
       link: {
+        bindable: true,
         type: "url",
         get title() {
           return __("链接");
@@ -584,8 +591,9 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "button",
     attributes: {
-      text: richtext(() => __("文字")),
+      text: richtext(() => __("文字"), true),
       url: {
+        bindable: true,
         type: "url",
         get title() {
           return __("地址");

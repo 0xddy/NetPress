@@ -114,6 +114,7 @@ internal static class BlockMappers
         Items = attribute.Items is { } items ? Name(items) : null,
         To = attribute.To,
         Plain = attribute.Plain,
+        Bindable = attribute.Bindable,
     };
 
     private static string Name(BlockContentKind kind) => kind switch

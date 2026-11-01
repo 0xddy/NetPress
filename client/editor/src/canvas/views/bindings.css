@@ -1,0 +1,19 @@
+.npe-bound-block > :first-child {
+  margin-block-start: 0;
+}
+
+.npe-bound-block > :last-child {
+  margin-block-end: 0;
+}
+
+.npe-bound-block > figure {
+  margin-inline: 0;
+}
+
+.npe-bound-block img {
+  max-width: 100%;
+  height: auto;
+}
+.npe-doc .npe-bound-block[data-binding-content]::before {
+  content: none;
+}

@@ -39,6 +39,51 @@ function fakeFetch(handler: (body: unknown, init: RequestInit) => Response | Pro
 const CSRF = { header: "X-CSRF-Token", token: "t" };
 
 describe("服务端预览客户端", () => {
+  it("相同区块独立取消，文章上下文更新后不复用旧结果", async () => {
+    const pending: { resolve: (response: Response) => void; reject: (error: Error) => void }[] = [];
+    const { fetcher, calls } = fakeFetch(
+      (_body, init) =>
+        new Promise<Response>((resolve, reject) => {
+          pending.push({ resolve, reject });
+          init.signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Aborted", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const client = createPreviewClient({ apiBase: "/api/v1", csrf: CSRF, fetcher });
+    const block = {
+      id: "a",
+      type: "core/paragraph",
+      bindings: { text: { source: "core/content", args: { key: "title" } } },
+    };
+    const canceled = new AbortController();
+    const first = client.render(block, canceled.signal);
+    const second = client.render({ ...block, id: "b" }, new AbortController().signal);
+    canceled.abort();
+    await expect(first).rejects.toThrow("Aborted");
+    pending[1]!.resolve(new Response(JSON.stringify({ html: "原标题" })));
+    expect((await second).html).toBe("原标题");
+    expect((await client.render(block)).html).toBe("原标题");
+    expect(calls).toHaveLength(2);
+
+    let changed = 0;
+    const unsubscribe = client.subscribe!(() => changed++);
+    client.setContext!({
+      contentId: 4,
+      contentType: "post",
+      draft: { title: "新标题", excerpt: null, fields: {} },
+    });
+    const third = client.render(block);
+    expect(calls).toHaveLength(3);
+    pending[2]!.resolve(new Response(JSON.stringify({ html: "新标题" })));
+    expect((await third).html).toBe("新标题");
+    expect(changed).toBe(1);
+    expect(calls[2]).toMatchObject({ context: { contentId: 4, draft: { title: "新标题" } } });
+    unsubscribe();
+  });
+
   it("POST /blocks/render 带防伪头与内容上下文；同样的块只发一次", async () => {
     const { fetcher, calls } = fakeFetch(
       () => new Response(JSON.stringify({ html: "<p>x</p>", cacheTags: ["content:1"] })),

@@ -1,0 +1,364 @@
+using System.Globalization;
+using System.Text.Json;
+using Deque.AxeCore.Playwright;
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>同一站点验证文章标题与活动元数据绑定的草稿预览、原值恢复、持久化和前台动态输出。</summary>
+public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
+{
+    private const string FallbackText = "解除绑定后保留的手写正文。";
+    private const string EditedFallbackText = "解除绑定后仍然可以编辑的正文。";
+    private readonly List<string> _accessibilityFailures = [];
+
+    /// <summary>从未保存的新文绑定标题，经撤销、解除与重置恢复原值，再保存重开并验证发布后的动态更新。</summary>
+    [Fact]
+    public async Task 属性绑定随草稿标题预览_撤销解除重置恢复原值_保存重开及前台动态更新()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        page.PageError += static (_, error) => Console.WriteLine("[block-bindings 页面错误] " + error);
+        var title = "动态绑定验收 " + Guid.NewGuid().ToString("N")[..8];
+        var draftTitle = title + " 草稿修改";
+        var publishedTitle = title + " 发布后修改";
+
+        // 尚无内容 ID 时，来源字段和服务端预览也应使用当前草稿。
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, title);
+        var paragraph = page.Locator(".npe-doc > p");
+        await paragraph.FillAsync(FallbackText);
+        await OpenBindingsAsync(page, paragraph);
+        var field = await OpenTitleFieldAsync(page);
+        await field.ClickAsync();
+        await Assertions.Expect(field).ToBeCheckedAsync();
+        var bound = page.Locator(".npe-doc > .npe-bound-block[data-block='core/paragraph']");
+        await ExpectPreviewAsync(bound, title);
+        await ScreenshotAsync(page, "01-title-binding-menu.png");
+        await ScanAccessibilityAsync(page, "01-title-binding-menu");
+        await CloseBindingMenuAsync(page);
+
+        // 撤销的是绑定声明，不能把先前输入的原文一并撤销。
+        await UndoAsync(page);
+        await Assertions.Expect(paragraph).ToHaveTextAsync(FallbackText);
+        await BindTitleAsync(page);
+        await ExpectPreviewAsync(bound, title);
+        await FillTitleAsync(page, draftTitle);
+        await ExpectPreviewAsync(bound, draftTitle);
+
+        // 预览只读，真实键盘输入不能污染后续解除绑定时恢复的原文。
+        await bound.ClickAsync();
+        await page.Keyboard.TypeAsync("这段文字不应写入绑定正文");
+        await ExpectPreviewAsync(bound, draftTitle);
+        await ScreenshotAsync(page, "02-unsaved-title-preview.png");
+        await OpenBindingsAsync(page, bound);
+        field = await OpenTitleFieldAsync(page);
+        await Assertions.Expect(field).ToBeCheckedAsync();
+        await field.ClickAsync();
+        await Assertions.Expect(field).Not.ToBeCheckedAsync();
+        await CloseBindingMenuAsync(page);
+        await Assertions.Expect(paragraph).ToHaveTextAsync(FallbackText);
+        await Assertions.Expect(paragraph).ToBeEditableAsync();
+        await paragraph.FillAsync(EditedFallbackText);
+
+        // 属性选项的重置全部同样恢复原值，其撤销应恢复绑定。
+        await BindTitleAsync(page);
+        await ExpectPreviewAsync(bound, draftTitle);
+        await page.Locator(".npe-bindings").GetByRole(AriaRole.Button, new() { Name = "属性 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
+        await Assertions.Expect(paragraph).ToHaveTextAsync(EditedFallbackText);
+        await Assertions.Expect(paragraph).ToBeEditableAsync();
+        await ScreenshotAsync(page, "03-reset-fallback.png");
+        await UndoAsync(page);
+        await ExpectPreviewAsync(bound, draftTitle);
+
+        await SaveDraftAsync(page);
+        await Assertions.Expect(page).ToHaveURLAsync(EditUrl(), new() { Timeout = Timeout });
+        var id = ContentIdOf(page.Url);
+        AssertSavedBinding(await FetchBodyAsync(page, id));
+        await page.ReloadAsync();
+        await ExpectPreviewAsync(bound, draftTitle);
+        await OpenBindingsAsync(page, bound);
+        field = await OpenTitleFieldAsync(page);
+        await Assertions.Expect(field).ToBeCheckedAsync();
+        await CloseBindingMenuAsync(page);
+        await ScreenshotAsync(page, "04-reopened-binding.png");
+        await ScanAccessibilityAsync(page, "04-reopened-binding");
+
+        await PublishAsync(page);
+        await page.Locator(".npe-publish-panel.is-post").GetByRole(AriaRole.Button, new() { Name = "关闭面板", Exact = true }).ClickAsync();
+        await using var guest = await VisitAsync();
+        guest.Page.SetDefaultTimeout(Timeout);
+        await guest.Page.GotoAsync(await PermalinkAsync(page, id));
+        await ExpectPublishedTextAsync(guest.Page, draftTitle);
+
+        // 再改标题验证前台重新解析来源，同时持久化正文仍保存独立的原值与绑定。
+        await FillTitleAsync(page, publishedTitle);
+        await ExpectPreviewAsync(bound, publishedTitle);
+        await UpdateAsync(page);
+        AssertSavedBinding(await FetchBodyAsync(page, id));
+        await guest.Page.ReloadAsync();
+        await ExpectPublishedTextAsync(guest.Page, publishedTitle);
+        await ScreenshotAsync(guest.Page, "05-published-dynamic-content.png");
+        await ScanAccessibilityAsync(guest.Page, "05-published-dynamic-content");
+        await VerifyMetadataBindingAsync(page);
+        Assert.Empty(_accessibilityFailures);
+    }
+
+    /// <summary>复用 Events 安装与清理流程，验证元框解析驱动未保存的地点预览及保存重开。</summary>
+    private async Task VerifyMetadataBindingAsync(IPage page)
+    {
+        await InstallEventsAsync(page);
+        try
+        {
+            const string venue = "活动初始地点";
+            const string editedVenue = "实时修改后的活动地点";
+            await OpenBlockEditorAsync(page, "event");
+            await FillTitleAsync(page, "元数据绑定验收 " + Guid.NewGuid().ToString("N")[..8]);
+            var paragraph = page.Locator(".npe-doc > p");
+            await paragraph.FillAsync(FallbackText);
+
+            var metaBoxes = page.Locator(".npe-meta-boxes");
+            var toggle = metaBoxes.Locator(".npe-meta-boxes__toggle");
+            if (await toggle.GetAttributeAsync("aria-expanded") != "true")
+            {
+                await toggle.ClickAsync();
+            }
+
+            // 开始时间必填，先让整份元框表单合法，随后地点输入即可实时解析。
+            await metaBoxes.Locator("input[name='field.starts_at']").FillAsync(
+                TimeProvider.System.GetUtcNow().AddDays(7).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture));
+            var venueInput = metaBoxes.GetByRole(AriaRole.Textbox, new() { Name = "地点", Exact = true });
+            await venueInput.FillAsync(venue);
+            await OpenBindingsAsync(page, paragraph);
+            var field = await OpenFieldAsync(page, "文章元数据", "地点");
+            await field.ClickAsync();
+            await Assertions.Expect(field).ToBeCheckedAsync();
+            var bound = page.Locator(".npe-doc > .npe-bound-block[data-block='core/paragraph']");
+            await ExpectPreviewAsync(bound, venue);
+            await ScreenshotAsync(page, "06-metadata-binding-menu.png");
+            await ScanAccessibilityAsync(page, "06-metadata-binding-menu");
+            await CloseBindingMenuAsync(page);
+
+            await venueInput.FillAsync(editedVenue);
+            await ExpectPreviewAsync(bound, editedVenue);
+            await ScreenshotAsync(page, "07-unsaved-metadata-preview.png");
+            await SaveDraftAsync(page);
+            await Assertions.Expect(page).ToHaveURLAsync(EditUrl(), new() { Timeout = Timeout });
+            var id = ContentIdOf(page.Url);
+            using var saved = JsonDocument.Parse(await FetchContentAsync(page, id, "event"));
+            Assert.Equal(editedVenue, saved.RootElement.GetProperty("fields").GetProperty("venue").GetString());
+            AssertSavedBinding(saved.RootElement.GetProperty("body").GetRawText(), "core/field", "venue", FallbackText);
+
+            await page.ReloadAsync();
+            await ExpectPreviewAsync(bound, editedVenue);
+            await Assertions.Expect(venueInput).ToHaveValueAsync(editedVenue);
+            await OpenBindingsAsync(page, bound);
+            field = await OpenFieldAsync(page, "文章元数据", "地点");
+            await Assertions.Expect(field).ToBeCheckedAsync();
+            await CloseBindingMenuAsync(page);
+            await ScreenshotAsync(page, "08-reopened-metadata.png");
+            await ScanAccessibilityAsync(page, "08-reopened-metadata");
+        }
+        finally
+        {
+            await UninstallEventsAsync(page);
+        }
+    }
+
+    /// <summary>沿用插件区块场景的上传安装流程；现有 helper 为另一测试类的私有方法。</summary>
+    private static async Task InstallEventsAsync(IPage page)
+    {
+        await page.GotoAsync("/admin/plugins/add?tab=upload");
+        var form = page.Locator("#np-install-upload");
+        await ExpectVisibleAsync(form);
+        await page.SetInputFilesAsync("#np-install-file", new FilePayload
+        {
+            Name = $"{EventsPluginPackage.Id}.{EventsPluginPackage.Version}.nupkg",
+            MimeType = "application/octet-stream",
+            Buffer = EventsPluginPackage.Build(),
+        });
+        await form.Locator("input[name=enable]").CheckAsync();
+        await form.Locator("input[name=audit]").UncheckAsync();
+        await form.Locator("button[type=submit]").ClickAsync();
+        var done = page.Locator("#np-install-done");
+        await ExpectVisibleAsync(done);
+        await Assertions.Expect(done).ToContainTextAsync("已安装");
+        await Assertions.Expect(done).ToContainTextAsync(EventsPluginPackage.Id);
+        await Assertions.Expect(done).ToContainTextAsync("已生效");
+    }
+
+    /// <summary>沿用插件区块场景的清理流程，在 finally 中停用并卸载 Events。</summary>
+    private static async Task UninstallEventsAsync(IPage page)
+    {
+        await page.GotoAsync("/admin/plugins");
+        var row = page.Locator($"tbody tr[data-plugin='{EventsPluginPackage.Id}']").First;
+        await ExpectVisibleAsync(row);
+        var disable = row.Locator($"button[value='disable:{EventsPluginPackage.Id}']");
+        if (await disable.CountAsync() > 0)
+        {
+            await disable.ClickAsync();
+            await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效");
+        }
+
+        await page.GotoAsync($"/admin/plugins?uninstall={EventsPluginPackage.Id}");
+        var dialog = page.Locator("#np-plugin-uninstall");
+        await ExpectVisibleAsync(dialog);
+        await dialog.Locator("input[name=deleteData]").CheckAsync();
+        await dialog.Locator("input[name=confirm]").CheckAsync();
+        await dialog.Locator("button[type=submit]").ClickAsync();
+        await Assertions.Expect(page.Locator($"tbody tr[data-plugin='{EventsPluginPackage.Id}']")).ToHaveCountAsync(0);
+    }
+
+    /// <summary>选中画布区块并打开 WordPress 式设置栏的区块标签。</summary>
+    private static async Task OpenBindingsAsync(IPage page, ILocator block)
+    {
+        await block.ClickAsync();
+        var settings = page.Locator(".npe-header__sidebar-toggle");
+        if (await settings.GetAttributeAsync("aria-expanded") != "true")
+        {
+            await settings.ClickAsync();
+        }
+
+        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
+        await ExpectVisibleAsync(page.Locator(".npe-bindings"));
+    }
+
+    /// <summary>按属性原名定位行，避免把动态来源或字段标签当作属性名。</summary>
+    private static ILocator TextRow(IPage page) =>
+        page.Locator(".npe-bindings .npe-bindings__row")
+            .Filter(new() { Has = page.GetByText("text", new() { Exact = true }) });
+
+    /// <summary>通过属性行、来源菜单和字段复选菜单打开文章标题，字段名称旁允许显示当前值。</summary>
+    private static Task<ILocator> OpenTitleFieldAsync(IPage page) =>
+        OpenFieldAsync(page, "文章数据", "标题");
+
+    /// <summary>按来源和字段的可见标签选择两级菜单，保留字段当前值的附加说明。</summary>
+    private static async Task<ILocator> OpenFieldAsync(IPage page, string sourceLabel, string fieldLabel)
+    {
+        await TextRow(page).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = sourceLabel, Exact = true }).ClickAsync();
+        var field = page.Locator(".npe-bindings__submenu").GetByRole(AriaRole.Menuitemcheckbox)
+            .Filter(new() { Has = page.GetByText(fieldLabel, new() { Exact = true }) });
+        await ExpectVisibleAsync(field);
+        return field;
+    }
+
+    /// <summary>用真实字段菜单建立 text 到 core/content 的标题绑定。</summary>
+    private static async Task BindTitleAsync(IPage page)
+    {
+        var field = await OpenTitleFieldAsync(page);
+        await field.ClickAsync();
+        await CloseBindingMenuAsync(page);
+    }
+
+    /// <summary>再次点击属性行关闭两级菜单，后续操作回到画布或顶栏。</summary>
+    private static async Task CloseBindingMenuAsync(IPage page)
+    {
+        await TextRow(page).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-bindings__popover")).ToHaveCountAsync(0);
+    }
+
+    /// <summary>等待服务端预览呈现当前标题，并验证绑定内容处于只读状态。</summary>
+    private static async Task ExpectPreviewAsync(ILocator bound, string title)
+    {
+        await Assertions.Expect(bound.Locator("p")).ToHaveTextAsync(title, new() { Timeout = Timeout });
+        await Assertions.Expect(bound).ToHaveAttributeAsync("contenteditable", "false");
+    }
+
+    /// <summary>通过顶栏撤销绑定操作，沿用编辑器真实历史。</summary>
+    private static Task UndoAsync(IPage page) =>
+        page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+
+    /// <summary>核对保存的原文与绑定声明，防止服务端预览被反写入 attrs。</summary>
+    private static void AssertSavedBinding(string body, string source = "core/content", string key = "title", string fallback = EditedFallbackText)
+    {
+        using var document = JsonDocument.Parse(body);
+        var paragraph = Assert.Single(document.RootElement.GetProperty("blocks").EnumerateArray());
+        Assert.Equal("core/paragraph", paragraph.GetProperty("type").GetString());
+        Assert.Equal(fallback, paragraph.GetProperty("attrs").GetProperty("text").GetString());
+        var binding = paragraph.GetProperty("bindings").GetProperty("text");
+        Assert.Equal(source, binding.GetProperty("source").GetString());
+        Assert.Equal(key, binding.GetProperty("args").GetProperty("key").GetString());
+    }
+
+    /// <summary>只检查前台正文段落，防止页面自身的文章标题掩盖绑定渲染失败。</summary>
+    private static Task ExpectPublishedTextAsync(IPage page, string title) =>
+        Assertions.Expect(page.Locator("main p").Filter(new() { HasText = title }))
+            .ToHaveTextAsync(title, new() { Timeout = Timeout });
+
+    /// <summary>完整记录 axe 违例，场景结束时统一断言 critical 与 serious 为零。</summary>
+    private async Task ScanAccessibilityAsync(IPage page, string stage)
+    {
+        var result = await page.RunAxe();
+        var report = string.Join(Environment.NewLine, result.Violations.Select(violation =>
+            $"[{violation.Impact}] {violation.Id} {violation.Help}{Environment.NewLine}"
+            + string.Join(Environment.NewLine, violation.Nodes.Select(node =>
+                $"  {node.Target} {node.Html}{Environment.NewLine}"
+                + string.Join(Environment.NewLine, node.Any.Concat(node.All).Concat(node.None)
+                    .Select(check => $"    {check.Id} {check.Message} {check.Data}"))))));
+        var severe = result.Violations.Where(static violation => violation.Impact is "critical" or "serious").ToArray();
+        var summary = $"{stage} axe 违例 {result.Violations.Length} 项，critical/serious {severe.Length} 项。";
+        Console.WriteLine(summary + Environment.NewLine + report);
+        _accessibilityFailures.AddRange(severe.Select(violation => $"{stage} [{violation.Impact}] {violation.Id}"));
+        var directory = Path.Combine(RepoPaths.Root, "artifacts", "block-bindings");
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(Path.Combine(directory, stage + "-axe.txt"), summary + Environment.NewLine + report, TestContext.Current.CancellationToken);
+        if (severe.Length > 0)
+        {
+            // 当前 NuGet 的结果模型省略 failureSummary，保留浏览器原始 axe 结果供定位。
+            var raw = await page.EvaluateAsync<string>("async () => JSON.stringify((await axe.run()).violations, null, 2)");
+            await File.WriteAllTextAsync(Path.Combine(directory, stage + "-axe-raw.json"), raw, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>预览与字体就绪、浮层定位稳定后禁用动画截图。</summary>
+    private static async Task ScreenshotAsync(IPage page, string fileName)
+    {
+        await Assertions.Expect(page.Locator(".npe-bound-block[aria-busy=true]"))
+            .ToHaveCountAsync(0, new() { Timeout = Timeout });
+        await page.EvaluateAsync("() => document.fonts.ready.then(() => undefined)");
+        var overlay = page.Locator("[role=menu]:visible").Last;
+        var target = await overlay.CountAsync() > 0 ? overlay : page.Locator("body");
+        var element = await target.ElementHandleAsync();
+        Assert.NotNull(element);
+        await element.WaitForElementStateAsync(ElementState.Stable);
+        var directory = Path.Combine(RepoPaths.Root, "artifacts", "block-bindings");
+        Directory.CreateDirectory(directory);
+        await page.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Path = Path.Combine(directory, fileName),
+            Animations = ScreenshotAnimations.Disabled,
+        });
+        var metrics = await page.EvaluateAsync<string>(
+            """
+            () => {
+              const measure = element => {
+                const style = getComputedStyle(element);
+                return {
+                  tag: element.tagName, className: element.className,
+                  text: element.textContent, rect: element.getBoundingClientRect().toJSON(),
+                  color: style.color, backgroundColor: style.backgroundColor,
+                  margin: style.margin, padding: style.padding, minHeight: style.minHeight,
+                  height: style.height, lineHeight: style.lineHeight, display: style.display,
+                  opacity: style.opacity, transition: style.transition,
+                  hovered: element.matches(':hover'), focused: element.matches(':focus'),
+                  disabled: element.matches(':disabled'), ariaDisabled: element.getAttribute('aria-disabled'),
+                };
+              };
+              const values = [...document.querySelectorAll('.npe-bindings__value')].map(element => ({
+                element: measure(element),
+                parents: [element.parentElement, element.parentElement?.parentElement,
+                  element.closest('.npe-bindings')].filter(Boolean).map(measure),
+              }));
+              const blocks = [...document.querySelectorAll('.npe-bound-block')].map(element => ({
+                element: measure(element), paragraphs: [...element.querySelectorAll('p')].map(measure),
+              }));
+              return JSON.stringify({ values, blocks }, null, 2);
+            }
+            """);
+        await File.WriteAllTextAsync(Path.Combine(directory, Path.ChangeExtension(fileName, ".metrics.json")), metrics, TestContext.Current.CancellationToken);
+    }
+}

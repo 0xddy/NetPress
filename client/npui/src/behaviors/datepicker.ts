@@ -87,6 +87,7 @@ function enhance(input: HTMLInputElement): void {
   input.value = parsed === null ? raw : format(parsed, kind);
   input.autocomplete = "off";
   input.classList.add("np-num");
+  input.setAttribute("role", "combobox");
   input.setAttribute("aria-haspopup", "dialog");
   input.setAttribute("aria-expanded", "false");
   if (input.placeholder.length === 0) {

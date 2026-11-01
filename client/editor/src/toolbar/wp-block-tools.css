@@ -5,6 +5,14 @@
  */
 @import "../tokens/wp-block-tools.css";
 
+.npe-wbt__group--block.is-bound :is(.npe-wbt__switcher, .npe-wbt__switcher-static) svg {
+  color: var(--npa-wp-bound);
+}
+
+.npe-bound-block {
+  --npa-wp-block-outline: var(--npa-wp-bound);
+}
+
 /* —— 画布里的区块外框（同 WP：编辑态不画框，只有原子区块选中、容器悬停、多选、高亮才有） —— */
 
 /* 老外壳的「每块一个圆角框」在新外壳里全撤掉 */

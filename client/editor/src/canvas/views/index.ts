@@ -15,6 +15,7 @@ import type { NodeViewMap, ViewContext } from "./types";
 import { videoView } from "./video";
 import { PostTemplateView } from "./query";
 import { QueryBlockView } from "./query-block";
+import { bindingView } from "./bindings";
 import {
   QueryContainerView,
   QueryPaginationLinkView,
@@ -55,6 +56,11 @@ export function createNodeViews(
     else if (definition.name === PATTERN_REF)
       views[name] = patternRefView(context, codec, definition);
     else if (usesPluginView(definition)) views[name] = pluginView(context, codec, definition);
+  }
+  for (const definition of definitions) {
+    if (definition.content.kind === "blocks" || definition.content.kind === "textblocks") continue;
+    const name = nodeName(definition.name);
+    views[name] = bindingView(views[name], context, codec, definition);
   }
   return views;
 }

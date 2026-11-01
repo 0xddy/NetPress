@@ -162,6 +162,9 @@ public static class BlockContextKeys
     /// <summary>当前内容的引用（<see cref="Contents.ContentRef"/>）。</summary>
     public const string ContentRef = "contentRef";
 
+    /// <summary>当前内容的快照（<see cref="Contents.Content"/>）；查询循环与编辑器预览用它传递已读取或尚未保存的内容。</summary>
+    public const string Content = "netpress.content";
+
     /// <summary>查询循环的查询（<see cref="Contents.ContentQuery"/>，<c>core/query</c> 给它的子区块；WordPress 的 <c>query</c>）。</summary>
     public const string Query = "query";
 }
@@ -247,6 +250,9 @@ public sealed record BlockAttributeDefinition
 
     /// <summary>纯文本的行内内容：类型是 <see cref="BlockAttributeType.RichText"/>（这样才能做内容属性）但保存时不按白名单清洗、输出时整段编码（代码区块的文字）。</summary>
     public bool Plain { get; init; }
+
+    /// <summary>编辑器是否提供此属性的动态绑定入口；不影响已有绑定的服务端渲染。</summary>
+    public bool Bindable { get; init; }
 
     /// <summary>字符串。</summary>
     public static BlockAttributeDefinition Text(string name, string? title = null, string? defaultValue = "", int? maxLength = null, string? pattern = null) =>

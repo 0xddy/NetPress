@@ -17,9 +17,10 @@ export class PostTemplateView implements NodeView {
   private readonly notice = el("div", "npe-query-template__notice");
   private node: Node;
   private key = "";
-  private items: HTMLElement[] | null = null;
+  private html: string | null = null;
   private controller: AbortController | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly unsubscribe: (() => void) | undefined;
 
   constructor(
     node: Node,
@@ -36,6 +37,10 @@ export class PostTemplateView implements NodeView {
     this.list.setAttribute("role", "presentation");
     this.list.append(this.contentDOM);
     this.dom.append(this.notice, this.list);
+    this.unsubscribe = context.plugins?.preview.subscribe?.(() => {
+      this.key = "";
+      this.refresh();
+    });
     this.refresh();
   }
 
@@ -59,6 +64,7 @@ export class PostTemplateView implements NodeView {
   }
 
   destroy(): void {
+    this.unsubscribe?.();
     this.controller?.abort();
     if (this.timer !== null) clearTimeout(this.timer);
   }
@@ -90,7 +96,7 @@ export class PostTemplateView implements NodeView {
         (result) => {
           if (controller.signal.aborted) return;
           this.dom.removeAttribute("aria-busy");
-          this.items = queryContextItems(result.html, query);
+          this.html = result.html;
           this.paint();
         },
         () => {
@@ -113,18 +119,19 @@ export class PostTemplateView implements NodeView {
   }
 
   private paint(): void {
-    if (this.items === null) return;
+    if (this.html === null) return;
     const query = queryContext(this.view.state, this.getPos());
     if (!query) return;
-    const selected = Math.min(query.index, Math.max(0, this.items.length - 1));
-    this.notice.hidden = this.items.length !== 0;
-    this.notice.textContent = this.items.length === 0 ? __("未找到结果。") : "";
-    this.contentDOM.hidden = this.items.length === 0;
+    const items = queryContextItems(this.html, query);
+    const selected = Math.min(query.index, Math.max(0, items.length - 1));
+    this.notice.hidden = items.length !== 0;
+    this.notice.textContent = items.length === 0 ? __("未找到结果。") : "";
+    this.contentDOM.hidden = items.length === 0;
     // 保留 ProseMirror 正在管理的 DOM，只替换不可编辑的文章预览。
     for (const item of Array.from(this.list.children)) {
       if (item !== this.contentDOM) item.remove();
     }
-    this.items.forEach((source, index) => {
+    items.forEach((source, index) => {
       if (index === selected) return;
       const item = source.cloneNode(true) as HTMLElement;
       item.classList.add("npe-query-template__preview");

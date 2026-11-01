@@ -410,6 +410,11 @@ export default defineConfig({
   <li><strong>开发时改了 JS 模块没生效</strong>：插件静态资源按版本段长期缓存（<code>immutable</code>），改完硬刷新，或把插件版本号加一。</li>
 </ul>
 
+<h2>让属性连接动态数据</h2>
+<p>在属性定义设置 <code>Bindable = true</code>，或在 block.json 对应属性写 <code>"bindable": true</code>，编辑器便在「属性」面板列出类型兼容的数据源。核心提供 <code>core/field</code>（当前内容字段）、<code>core/content</code>（标题、摘要、链接与日期）和 <code>core/site</code>（站点信息）。渲染结果不会改写保存的属性；解除连接后恢复原值。</p>
+<p>插件通过 <code>shell.Bindings.Add(new BlockBindingSource { ... })</code> 登记来源。必填 <code>Name</code>、<code>Label</code> 和 <code>GetValue</code>；返回 <code>null</code> 表示沿用原属性。纯文本用 <code>BlockBindingValue.Text</code>，富文本用 <code>Markup</code>，管线仍会按目标属性清洗。需要在编辑器供用户选择时，再实现可选的 <code>GetFields</code>：返回 <code>BlockBindingField</code> 列表，每项包含 <code>Name</code>、<code>Label</code>、<code>Type</code>，以及可选 <code>Args</code>、<code>Value</code>。用户选择后保存该项的 <code>Args</code>，运行时原样交给 <code>GetValue</code>。</p>
+<p>两种回调的 <code>Context[BlockContextKeys.Content]</code> 在内容上下文存在时是 <code>NetPress.Contents.Content</code>：编辑器可能提供尚未保存的标题、摘要、字段和正文；新文章 ID 为 0。需要显示当前草稿时优先使用这个快照，不要只按 ID 重新读数据库。查询循环会将其替换成当前结果文章。回调通过 <code>CancellationToken</code> 取消过期请求，且不应在列字段或渲染时写入内容。没有 <code>GetFields</code> 的已有来源继续生效；<code>Bindable</code> 只控制编辑入口，不禁用旧正文中的绑定。</p>
+
 <h2>相关</h2>
 <ul>
   <li><a href="../design/18-blocks-editor.html">18 区块与编辑器</a>——存储格式、渲染管线七步与三个钩子、编辑器架构、自动生成的编辑界面。</li>

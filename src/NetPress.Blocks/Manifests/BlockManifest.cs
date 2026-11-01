@@ -84,6 +84,9 @@ public sealed class BlockManifest
 /// <summary><c>block.json</c> 里一个属性的 schema。</summary>
 public sealed class BlockManifestAttributeSchema
 {
+    /// <summary>编辑器可为此属性选择动态绑定。</summary>
+    public bool Bindable { get; set; }
+
     /// <summary>类型：<c>string</c>、<c>integer</c>、<c>number</c>、<c>boolean</c>、<c>enum</c>、<c>array</c>、<c>object</c>、<c>richtext</c>、<c>media</c>、<c>ref</c>、<c>color</c>、<c>url</c>。</summary>
     public string? Type { get; set; }
 
