@@ -1,5 +1,5 @@
 /**
- * 画布 DOM 快照：15 个核心区块各一份，锁住 toDOM 的类名与结构（与前台同一套 np-* 类名，主题样式表才认得）。
+ * 画布 DOM 快照：核心区块各一份，锁住 toDOM 的类名与结构（与前台同一套 np-* 类名，主题样式表才认得）。
  * 改了 toDOM 要同步前台 / 主题样式再更新快照（`npx vitest run -u`）。
  */
 import { DOMSerializer } from "prosemirror-model";
@@ -60,6 +60,11 @@ const SAMPLES: Record<string, object> = {
     id: "a",
     type: "core/code",
     attrs: { text: "let x = 1;\nx++;", language: "javascript" },
+  },
+  "core/markdown": {
+    id: "a",
+    type: "core/markdown",
+    attrs: { source: "# 标题\n\n&amp; <tag>\n  源码" },
   },
   "core/image": {
     id: "a",
@@ -155,7 +160,7 @@ describe("核心区块的画布 DOM", () => {
     });
   }
 
-  it("十五个核心区块都在镜像里", () => {
+  it("核心区块都在镜像里", () => {
     const names = CORE_BLOCKS.map((d) => d.name).filter(
       (n) => n !== "core/list-item" && n !== "core/column" && n !== "core/button",
     );

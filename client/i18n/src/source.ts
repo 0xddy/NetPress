@@ -695,6 +695,8 @@ export const sourceMessages: Record<string, string> = {
   "Main.Strikethrough": "\u5220\u9664\u7EBF",
   "Main.ToolbarToggle": "\u5DE5\u5177\u680F\u5F00\u5173",
   "Main.UndoCtrlZ": "\u64A4\u9500\uFF08Ctrl\u002BZ\uFF09",
+  "Markdown.Description": "\u7528 Markdown \u7F16\u5199\u6807\u9898\u3001\u5217\u8868\u548C\u6BB5\u843D\u3002",
+  "Markdown.Title": "Markdown",
   "Media.AttachedImages": "\u9644\u52A0\u7684\u56FE\u7247",
   "Media.Audio": "\u97F3\u9891",
   "Media.SearchAttachments": "\u641C\u7D22\u9644\u4EF6",

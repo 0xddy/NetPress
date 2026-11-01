@@ -333,6 +333,28 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "inline", attribute: "text" },
   },
   {
+    name: "core/markdown",
+    get title() {
+      return __("Markdown.Title");
+    },
+    get description() {
+      return __("Markdown.Description");
+    },
+    category: "text",
+    icon: "code",
+    attributes: {
+      source: {
+        type: "richtext",
+        plain: true,
+        get title() {
+          return __("Common.Source");
+        },
+        default: "",
+      },
+    },
+    content: { kind: "inline", attribute: "source" },
+  },
+  {
     name: "core/image",
     get title() {
       return __("Image.Image");

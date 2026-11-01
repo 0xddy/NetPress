@@ -926,8 +926,8 @@ public sealed class BlockAttributeResponse
     public string? To { get; set; }
 
     /// <summary>
-    /// 纯文本的行内内容（<c>core/code</c> 的 <c>text</c>）：类型是 <c>richtext</c>，但不按白名单清洗、输出时整段编码，
-    /// 编辑器据此把它当纯文本编辑。只有 <see langword="true"/> 时出现。
+    /// 纯文本内容属性，如代码区块的 text、Markdown 区块的 source。编辑器可以据此保留源码，
+    /// 服务端渲染器负责安全输出。只有 <see langword="true"/> 时出现。
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Plain { get; set; }

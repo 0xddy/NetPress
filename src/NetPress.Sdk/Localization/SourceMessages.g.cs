@@ -1659,6 +1659,8 @@ internal static class SourceMessages
         ["Main.Strikethrough"] = ["\u5220\u9664\u7EBF"],
         ["Main.ToolbarToggle"] = ["\u5DE5\u5177\u680F\u5F00\u5173"],
         ["Main.UndoCtrlZ"] = ["\u64A4\u9500\uFF08Ctrl\u002BZ\uFF09"],
+        ["Markdown.Description"] = ["\u7528 Markdown \u7F16\u5199\u6807\u9898\u3001\u5217\u8868\u548C\u6BB5\u843D\u3002"],
+        ["Markdown.Title"] = ["Markdown"],
         ["McpPlugin.AbilityExecutionFailed"] = ["\u64CD\u4F5C\u6267\u884C\u5931\u8D25"],
         ["McpPlugin.MissingToolCallArguments"] = ["\u7F3A\u5C11\u5DE5\u5177\u8C03\u7528\u53C2\u6570"],
         ["Media.AttachToExistingContent"] = ["\u9644\u52A0\u5230\u5DF2\u6709\u5185\u5BB9"],

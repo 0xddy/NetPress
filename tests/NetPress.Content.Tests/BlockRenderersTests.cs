@@ -84,6 +84,16 @@ public sealed class CoreBlockRendererHtmlTests
     [Fact]
     public async Task 结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列()
     {
+        var markdown = (await RenderAsync("""
+            { "type": "core/markdown", "attrs": { "source": "# 标题\n\n- **加粗**\n- [链接](/safe)\n\n```\n<x>\n```\n\n<script>alert(1)</script>\n\n[危险](javascript:alert(1))" } }
+            """)).Html.Value;
+        Assert.Contains("<h1>标题</h1>", markdown, StringComparison.Ordinal);
+        Assert.Contains("<li><strong>加粗</strong></li>", markdown, StringComparison.Ordinal);
+        Assert.Contains("href=\"/safe\"", markdown, StringComparison.Ordinal);
+        Assert.Contains("<pre><code>&lt;x&gt;", markdown, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;", markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", markdown, StringComparison.OrdinalIgnoreCase);
+
         // —— 步骤：表格的表头、说明与单元格 ——
         Assert.Equal(
             "<table class=\"np-table\"><caption>季度</caption>\n"
@@ -363,7 +373,8 @@ public sealed class BlockSanitizerPlainTests
               "v": 1,
               "blocks": [
                 { "type": "acme/snippet", "attrs": { "code": "<script>alert(1)</script>", "note": "好<script>x()</script>" } },
-                { "type": "core/code", "attrs": { "text": "<script>alert(1)</script>" } }
+                { "type": "core/code", "attrs": { "text": "<script>alert(1)</script>" } },
+                { "type": "core/markdown", "attrs": { "source": "# 正文\n\n<script>alert(1)</script>" } }
               ]
             }
             """);
@@ -377,6 +388,7 @@ public sealed class BlockSanitizerPlainTests
         // core/code 的 text 走的也是 Plain，不再按区块名硬编码
         Assert.True(registry.Find("core/code")!.Attribute("text")!.Plain);
         Assert.Equal("<script>alert(1)</script>", clean.Blocks[1].GetString("text"));
+        Assert.Equal("# 正文\n\n<script>alert(1)</script>", clean.Blocks[2].GetString("source"));
 
         // —— 步骤：表格的单元格按行内白名单清洗 ——
         var tableSanitizer = new BlockSanitizer(new RichTextSanitizer());

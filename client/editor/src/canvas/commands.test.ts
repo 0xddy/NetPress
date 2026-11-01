@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { createCanvas } from "./create";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { decorationsKey, decorationsPlugin, PLACEHOLDER } from "./decorations";
 
@@ -113,4 +114,40 @@ describe("装饰", () => {
   it("节点名映射", () => {
     expect(nodeName("core/paragraph")).toBe("core_paragraph");
   });
+});
+
+it("Markdown 源码回车连续换行，继续编辑与重开仍保留同一源码块", () => {
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const canvas = createCanvas(element, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{ id: "md", type: "core/markdown", attrs: { source: "# 开始" } }] },
+  });
+  try {
+    const view = canvas.view;
+    view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+    const enter = () => {
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      expect(view.someProp("handleKeyDown", (handler) => handler(view, event))).toBe(true);
+    };
+    enter();
+    enter();
+    view.dispatch(view.state.tr.insertText("  <tag> &amp;"));
+    const source = "# 开始\n\n  <tag> &amp;";
+    expect(canvas.getTree().blocks).toEqual([
+      { id: "md", type: "core/markdown", attrs: { source } },
+    ]);
+    canvas.setTree(canvas.getTree());
+    expect(view.state.doc.firstChild!.textContent).toBe(source);
+    view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+    enter();
+    view.dispatch(view.state.tr.insertText("继续"));
+    expect(canvas.getTree().blocks[0]!.attrs!.source).toBe(source + "\n继续");
+    expect(view.dom.querySelector("pre[data-np-markdown] > code")!.textContent).toBe(
+      source + "\n继续",
+    );
+  } finally {
+    canvas.destroy();
+    element.remove();
+  }
 });

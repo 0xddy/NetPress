@@ -446,6 +446,22 @@ describe("区块级对比", () => {
 });
 
 describe("区块摘要", () => {
+  it("Markdown 源码的标签与实体在摘要、整块新增和字级修改中保留", () => {
+    const markdown = (source: string): Block => ({
+      id: "m",
+      type: "core/markdown",
+      attrs: { source },
+    });
+    const before = markdown("<old> &amp;");
+    const after = markdown("<new> &amp;");
+    expect(blockSummary(before, definitions)).toBe("<old> &amp;");
+    expect(diffTrees(tree(), tree(before), definitions).rows[0]?.text).toEqual([
+      { kind: "ins", text: "<old> &amp;" },
+    ]);
+    expect(diffTrees(tree(before), tree(after), definitions).rows[0]?.text).toEqual(
+      diffText("<old> &amp;", "<new> &amp;"),
+    );
+  });
   it("有文字的区块用文字，截到 120 字", () => {
     expect(blockSummary(para("p", "<strong>报名</strong>须知"), definitions)).toBe("报名须知");
     const long = "字".repeat(130);

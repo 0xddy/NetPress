@@ -42,13 +42,27 @@ export function createPastePlugin(
     }
     return true;
   };
+  // 在原生解析前消费源码粘贴：包括 JSON、URL 和富文本的 text/plain 表示。
+  const pasteSource = (view: EditorView, event: ClipboardEvent): boolean => {
+    const { $from, $to } = view.state.selection;
+    if ($from.parent.type.name !== nodeName("core/markdown") || !$from.sameParent($to))
+      return false;
+    if (!event.clipboardData) return false;
+    const text = event.clipboardData.getData("text/plain");
+    if (text !== "") view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+    return true;
+  };
   return new Plugin({
     props: {
       clipboardTextSerializer: (slice) => blockClipboardText(codec, slice),
       handleDOMEvents: {
         paste(view, event) {
           // 原生解析先于 handlePaste；提前消费自己的树，避免 HTML 切片误播报。
-          if (!pasteBlocks(view, event.clipboardData?.getData("text/plain") ?? "")) return false;
+          if (
+            !pasteSource(view, event) &&
+            !pasteBlocks(view, event.clipboardData?.getData("text/plain") ?? "")
+          )
+            return false;
           event.preventDefault();
           return true;
         },
@@ -61,6 +75,7 @@ export function createPastePlugin(
         return slice;
       },
       handlePaste(view, event) {
+        if (pasteSource(view, event)) return true;
         const data = event.clipboardData;
         if (!data) return false;
         const text = data.getData("text/plain");

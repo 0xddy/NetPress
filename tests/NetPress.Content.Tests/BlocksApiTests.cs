@@ -175,7 +175,7 @@ public sealed class BlocksApiTests
         }
 
         var core = items.EnumerateArray().Where(static i => i.GetProperty("name").GetString()!.StartsWith("core/", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(32, core.Length);
+        Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), core.Select(static item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         Assert.All(core, static i => Assert.True(i.GetProperty("supports").GetProperty("lock").GetBoolean()));
         Assert.Equal(
             ["core/column", "core/columns", "core/group"],
@@ -189,6 +189,8 @@ public sealed class BlocksApiTests
         var code = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == "core/code").GetProperty("attributes").GetProperty("text");
         Assert.Equal("richtext", code.GetProperty("type").GetString());
         Assert.True(code.GetProperty("plain").GetBoolean());
+        var source = core.Single(static item => item.GetProperty("name").GetString() == "core/markdown").GetProperty("attributes").GetProperty("source");
+        Assert.True(source.GetProperty("plain").GetBoolean());
         var paragraph = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == "core/paragraph").GetProperty("attributes").GetProperty("text");
         Assert.Equal("richtext", paragraph.GetProperty("type").GetString());
         Assert.False(paragraph.TryGetProperty("plain", out _));

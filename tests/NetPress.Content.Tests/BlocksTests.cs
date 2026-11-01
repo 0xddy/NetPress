@@ -101,6 +101,7 @@ public sealed class CoreBlockDefinitionTests
         // 代码的 text 在镜像里是 string，服务端声明成 richtext 才满足注册表的内容模型规则；渲染时整段编码、保存时不清洗
         ("core/code", "text", "richtext", "\"\""),
         ("core/code", "language", "string", "\"\""),
+        ("core/markdown", "source", "richtext", "\"\""),
         ("core/image", "media", "media", null),
         ("core/image", "src", "url", "\"\""),
         ("core/image", "alt", "string", "\"\""),
@@ -137,7 +138,6 @@ public sealed class CoreBlockDefinitionTests
         CoreBlocks.Register(registry);
 
         // —— 步骤：名字、标题、分类与渲染方式 ——
-        Assert.Equal(32, registry.All.Count);
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
         Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "embed", "theme" }, StringComparer.Ordinal));
@@ -512,7 +512,7 @@ public sealed class BlockManifestTests
             Assert.True(card.Supports.TemplateLock);
 
             // 核心区块照样在，抢名字的与名字不合法的都被跳过
-            Assert.Equal(33, scanned.All.Count);
+            Assert.Equal(CoreBlocks.Names.Count + 1, scanned.All.Count);
             Assert.Equal("netpress", scanned.Find("core/paragraph")!.PluginId);
         }
         finally
@@ -582,8 +582,8 @@ public sealed class BlockDispatcherTests
         // SupportedTypes 跟着注册表走
         Assert.DoesNotContain("core/separator", renderer.SupportedTypes);
         Assert.Contains("core/paragraph", renderer.SupportedTypes);
-        Assert.Equal(31, renderer.SupportedTypes.Count);
-        Assert.Equal(32, new CoreBlockRenderer().SupportedTypes.Count);
+        Assert.Equal(CoreBlocks.Names.Count - 1, renderer.SupportedTypes.Count);
+        Assert.Equal(CoreBlocks.Names.Count, new CoreBlockRenderer().SupportedTypes.Count);
 
         // —— 步骤：渲染前补缺省值与迁移，属性读不出来的区块不输出 ——
         var versioned = new BlockRegistry();

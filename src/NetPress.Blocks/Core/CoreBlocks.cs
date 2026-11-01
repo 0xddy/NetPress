@@ -45,7 +45,7 @@ internal static class CoreBlocks
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
     internal static IReadOnlyList<string> Names { get; } =
     [
-        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code",
+        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown",
         "core/image", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
@@ -126,6 +126,13 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("language", I18n.Mark("Common.Language")))
             .Content(BlockContent.Inline("text"))
             .RenderWith<CodeBlock>());
+
+        registry.Add("core/markdown", b => b
+            .Title(I18n.Mark("Markdown.Title")).Category(BlockCategories.Text).Icon("code")
+            .Description(I18n.Mark("Markdown.Description"))
+            .Attribute(BlockAttributeDefinition.PlainText("source", I18n.Mark("Common.Source")))
+            .Content(BlockContent.Inline("source"))
+            .RenderWith<MarkdownBlock>());
 
         registry.Add("core/image", b => b
             .Title(I18n.Mark("Image.Image")).Category(BlockCategories.Media).Icon("media")

@@ -35,6 +35,7 @@
     <PackageVersion Include="Fluid.Core" Version="2.40.0" />
     <PackageVersion Include="Fluid.ViewEngine" Version="2.40.0" />
     <PackageVersion Include="HtmlSanitizer" Version="9.2.1039" />
+    <PackageVersion Include="Markdig" Version="1.5.1" />
     <!-- 导入导出子系统直接用它解析经典 HTML（HtmlSanitizer 传递引用的就是这一版，钉住免得两边版本不一致） -->
     <PackageVersion Include="AngleSharp" Version="1.7.2" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />

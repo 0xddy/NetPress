@@ -27,7 +27,7 @@
   <tr><td>自动生成的区块编辑界面</td><td>已做</td><td>属性 schema 生成控件，supports 的隐含属性各成一组。<code>autoInspector: false</code> 关闭整个自动属性组，<code>autoInspector: { tone: false }</code> 只排除 tone 控件。没有编辑模块的原子区块在画布里显示服务端预览。</td></tr>
   <tr><td>JS 编辑模块</td><td>已做</td><td><code>@netpress/editor-sdk</code> 运行时（<code>defineBlockEditor</code> 的 edit / inspector / toolbar 三插槽、预览客户端与 hook、面板、控件库、图标、<code>apiFetch</code> / <code>pluginApi</code> / <code>controlId</code>、vite 外部清单）；按需动态 import，失败退回预览；模板 editor 工程与指南。出入：只对原子区块生效；SDK 未发布、dist 不进仓库；插件能依赖的 CSS 类没有契约</td></tr>
   <tr><td>编辑内核选型</td><td>已做</td><td>第 1 周验证页 200 块输入延迟 p95 14.8 ms（go）；第 10 周真编辑页 200 区块 p95 ≈ 15 ms（p50 5 ms，样本 111）、1000 区块 p95 ≈ 21 ms（E2E <code>EditorBenchmarkTests</code>，2026-10-25）</td></tr>
-  <tr><td>分期</td><td>第二期进行中</td><td>第一期除 HTML / Markdown 区块（38 列在缓冲周）外都做了；第二期按 <a href="../plan/42-ecosystem-phase8.html">42</a> 做：样板与同步样板、上下文 / 查询循环 / 绑定已做（服务端为主，编辑器侧只做最小改动——编辑器以后照 WordPress 重做），区块钩子、区域可视化编辑第 4 周做了，编辑器外壳同周照 WordPress 重做（43）——第二期到此落地，与 WordPress 还差的列在 43 §五</td></tr>
+  <tr><td>分期</td><td>第二期进行中</td><td>第一期的 HTML 与 Markdown 区块均已接入；第二期按 <a href="../plan/42-ecosystem-phase8.html">42</a> 做：样板与同步样板、上下文 / 查询循环 / 绑定已做（服务端为主，编辑器侧只做最小改动——编辑器以后照 WordPress 重做），区块钩子、区域可视化编辑第 4 周做了，编辑器外壳同周照 WordPress 重做（43）——第二期到此落地，与 WordPress 还差的列在 43 §五</td></tr>
 </table></div>
 
 <h2>存储格式：JSON 区块树</h2>
@@ -50,6 +50,7 @@
 <ul>
   <li>每个区块：<code>id</code>（稳定，用于修订对比、协作、锚点）、<code>type</code>、<code>attrs</code>（按区块的 schema 校验）、<code>children</code>（可选）。可选的 <code>name</code> 是编辑器显示名称，相当于 WordPress 的 <code>metadata.name</code>，与类型、正文和属性分开；列表、面包屑与区块卡使用它，默认前台渲染不输出。空名称清除，输入的首尾空白保留；清洗、迁移和钩子展开不丢名称。<code>supports.renaming</code> 缺省为 true，false 只关闭编辑入口。</li>
   <li><strong>行内富文本</strong>用受限的 HTML 字符串（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>/<code>sup</code>……），保存时按区块声明的白名单和用户能力清洗。比起把行内格式也拆成 JSON 标记，这样渲染简单、编辑器库导入导出方便。</li>
+  <li><code>core/markdown</code> 的 <code>attrs.source</code> 保存纯文本源码。画布按原文编辑，修订保留字面标签与实体。前台按 CommonMark 转换，原始 HTML 显示为文字；输出经区块 HTML 白名单清洗。</li>
   <li>存在 <code>jsonb</code> 里，可以直接查询：“哪些内容用到了媒体 42”“哪些页面用了 <code>acme/event-card</code>”。</li>
 </ul>
 

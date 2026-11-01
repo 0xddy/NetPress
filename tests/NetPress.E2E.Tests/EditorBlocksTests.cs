@@ -41,6 +41,65 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
     private static FilePayload Png(string name, (byte R, byte G, byte B) color) =>
         new() { Name = name, MimeType = "image/png", Buffer = TestImage.Png(320, 200, color) };
 
+    /// <summary>从插入器写入 Markdown 源码，保存重开后逐字保留，并在草稿预览中安全渲染语义。</summary>
+    [Fact]
+    public async Task Markdown源码保存重开保留空行与实体_草稿预览渲染语义并阻止脚本链接()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = await OpenEditorAsync(session);
+        await FillTitleAsync(page, "E2E Markdown " + Guid.NewGuid().ToString("N")[..6]);
+        await page.Locator(".npe-doc[contenteditable=true]").ClickAsync();
+        await InsertAsync(page, "Markdown");
+
+        const string source = """
+            ## 源码标题
+
+            *强调*与**加粗**，保留 <tag> 和 &amp;。
+
+            [安全链接](https://example.com/markdown)
+
+            [危险链接](javascript:alert%281%29)
+
+            <script>alert('markdown-e2e')</script>
+            """;
+        var code = page.Locator(".npe-doc pre[data-np-markdown] > code");
+        await ExpectVisibleAsync(code);
+        // 使用浏览器剪贴板与原生粘贴键，确保空行和 Markdown 标记经过真实作者输入路径。
+        await session.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"], new() { Origin = Host.BaseUrl });
+        await page.EvaluateAsync("text => navigator.clipboard.writeText(text)", source);
+        await page.Locator(".npe-doc pre[data-np-markdown]").ClickAsync();
+        await page.Keyboard.PressAsync("Control+V");
+        // 系统剪贴板可能转换换行格式；先验证输入完整，再以实际粘贴值检查持久化的逐字往返。
+        await Assertions.Expect(code).ToHaveTextAsync(new Regex("^" + Regex.Escape(source.ReplaceLineEndings("\n")).Replace("\\n", "\\r?\\n", StringComparison.Ordinal) + "$"));
+        var pastedSource = await code.TextContentAsync();
+        Assert.NotNull(pastedSource);
+        Assert.Equal(source.ReplaceLineEndings("\n"), pastedSource.ReplaceLineEndings("\n"));
+        await Assertions.Expect(code.Locator("h2, em, strong, tag, script")).ToHaveCountAsync(0);
+
+        await SaveDraftAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(code).ToHaveTextAsync(new Regex("^" + Regex.Escape(pastedSource) + "$"));
+        Assert.Equal(pastedSource, await code.TextContentAsync());
+
+        var preview = await page.RunAndWaitForPopupAsync(async () =>
+        {
+            await page.ClickAsync(".npe-preview-dropdown button");
+            await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "在新标签页中预览" }).ClickAsync();
+        });
+        preview.SetDefaultTimeout(Timeout);
+        var rendered = preview.Locator("main .np-markdown");
+        await Assertions.Expect(rendered).ToHaveCountAsync(1);
+        await Assertions.Expect(rendered.Locator("h2")).ToHaveTextAsync("源码标题");
+        await Assertions.Expect(rendered.Locator("em")).ToHaveTextAsync("强调");
+        await Assertions.Expect(rendered.Locator("strong")).ToHaveTextAsync("加粗");
+        await Assertions.Expect(rendered.Locator("a[href='https://example.com/markdown']")).ToHaveTextAsync("安全链接");
+        await Assertions.Expect(rendered).ToContainTextAsync("保留 <tag> 和 &。");
+        await Assertions.Expect(rendered).ToContainTextAsync("<script>alert('markdown-e2e')</script>");
+        await Assertions.Expect(rendered.Locator("script, tag, [onclick], a[href^='javascript:' i]")).ToHaveCountAsync(0);
+        await preview.CloseAsync();
+    }
+
     [Fact]
     public async Task 排出落地页并在前台渲染正确_嵌入填地址出预览图库上传出格子()
     {

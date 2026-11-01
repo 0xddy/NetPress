@@ -1,3 +1,4 @@
+import type { BlockTree } from "@netpress/editor-sdk";
 import { Slice } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -12,12 +13,12 @@ const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
 
 const views: EditorView[] = [];
 
-function open(announce?: (text: string) => void): EditorView {
+function open(announce?: (text: string) => void, tree?: BlockTree): EditorView {
   const element = document.createElement("div");
   document.body.appendChild(element);
   const view = new EditorView(element, {
     state: EditorState.create({
-      doc: treeToDoc(codec, null),
+      doc: treeToDoc(codec, tree),
       plugins: [createPastePlugin(codec, announce)],
     }),
   });
@@ -130,4 +131,40 @@ describe("粘贴插件", () => {
     expect(paste(view, { "text/plain": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })).toBe(true);
     expect(said).toEqual(["已插入嵌入"]);
   });
+});
+
+it("Markdown 源码连续粘贴文本、富文本、JSON 和 URL，保持单块和字面内容", () => {
+  const said: string[] = [];
+  const view = open((text) => said.push(text), {
+    v: 1,
+    blocks: [{ id: "md", type: "core/markdown" }],
+  });
+  const texts = [
+    "# 标题\n\n- 一项\n  ",
+    "&amp; <tag>\n",
+    JSON.stringify({ v: 1, blocks: [{ type: "core/paragraph", attrs: { text: "树" } }] }),
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "\n\n  \t",
+  ];
+  for (const text of texts) {
+    expect(paste(view, { "text/plain": text, "text/html": "<p><strong>富文本</strong></p>" })).toBe(
+      true,
+    );
+  }
+  expect(view.state.doc.childCount).toBe(1);
+  expect(view.state.doc.firstChild!.textContent).toBe(texts.join(""));
+  expect(docToTree(codec, view.state.doc).blocks[0]!.attrs!.source).toBe(texts.join(""));
+  expect(said).toEqual([]);
+  // 原生事件入口应在 HTML 解析与 JSON 区块识别之前消费源码。
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: {
+      getData: (type: string) => (type === "text/plain" ? "\n原生 <tag> &amp;" : "<b>原生</b>"),
+    },
+  });
+  view.dom.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(view.state.doc.firstChild!.textContent).toBe(texts.join("") + "\n原生 <tag> &amp;");
+  const restored = treeToDoc(codec, docToTree(codec, view.state.doc));
+  expect(restored.firstChild!.textContent).toBe(view.state.doc.firstChild!.textContent);
 });

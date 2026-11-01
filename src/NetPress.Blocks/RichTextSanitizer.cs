@@ -84,7 +84,7 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
 /// </summary>
 /// <remarks>
 /// 例外由定义自己声明：<see cref="BlockAttributeDefinition.Plain"/> 为真的 richtext 属性（<c>core/code</c> 的 <c>text</c> 就是
-/// 用 <see cref="BlockAttributeDefinition.PlainText"/> 声明的）是纯文本的行内内容，保存时不清洗、渲染时整段 HTML 编码，
+/// 用 <see cref="BlockAttributeDefinition.PlainText"/> 声明的）是纯文本的行内内容，保存时保留源码，由渲染器安全输出，
 /// 所以这里跳过——不再按区块名硬编码。
 /// 「对象元素的数组」属性按表格约定处理：每个元素的 <c>cells</c> 数组里的字符串按行内白名单清洗（见 <see cref="TableBlock"/>）。
 /// </remarks>

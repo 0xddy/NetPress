@@ -19333,3 +19333,13 @@ msgstr "The {0} you chose no longer exists; please choose again."
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:18
 msgid "WritingSettingsPage.WritingSettings"
 msgstr "Writing Settings"
+
+#: client/editor/src/schema/definitions.ts:338
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:131
+msgid "Markdown.Title"
+msgstr "Markdown"
+
+#: client/editor/src/schema/definitions.ts:341
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:132
+msgid "Markdown.Description"
+msgstr "Write headings, lists, and paragraphs in Markdown."

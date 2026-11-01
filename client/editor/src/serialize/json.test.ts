@@ -1,3 +1,4 @@
+import { DOMParser, DOMSerializer } from "prosemirror-model";
 import type { BlockTree } from "@netpress/editor-sdk";
 import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
@@ -255,5 +256,47 @@ describe("区块树 ↔ 文档", () => {
     const back = docToTree(codec, treeToDoc(codec, tree));
     expect(back.blocks[0]!.attrs!.text).toBe("a &lt; b &amp;&amp; c");
     expect(treeToDoc(codec, tree).child(0).textContent).toBe("a < b && c");
+  });
+});
+
+describe("Markdown 源码", () => {
+  it("源码、实体、标签与空白在保存和重开之间保持原样，空源码遵循缺省值", () => {
+    const source = "\n# 标题\n\n&amp; <tag> **粗体**\n  缩进\t\n\n";
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [{ id: "md", type: "core/markdown", attrs: { source } }],
+    };
+    const doc = treeToDoc(codec, tree);
+    expect(doc.firstChild!.textContent).toBe(source);
+    expect(doc.firstChild!.type.spec).toMatchObject({ content: "text*", marks: "", code: true });
+    expect(doc.firstChild!.type.allowsMarkType(schema.marks.strong!)).toBe(false);
+    expect(doc.firstChild!.canReplaceWith(0, 0, schema.nodes.hard_break!)).toBe(false);
+    expect(docToTree(codec, doc)).toEqual(tree);
+    expect(docToTree(codec, treeToDoc(codec, docToTree(codec, doc)))).toEqual(tree);
+    const empty: BlockTree = { v: 1, blocks: [{ id: "empty", type: "core/markdown" }] };
+    expect(docToTree(codec, treeToDoc(codec, empty))).toEqual(empty);
+    const definition = CORE_BLOCKS.find((block) => block.name === "core/markdown")!;
+    expect(definition.attributes.source).toMatchObject({
+      type: "richtext",
+      plain: true,
+      default: "",
+    });
+    expect(CORE_BLOCKS[CORE_BLOCKS.indexOf(definition) - 1]!.name).toBe("core/code");
+  });
+
+  it("源码 pre 的 DOM 往返保留文本，普通 pre 仍属于代码区块", () => {
+    const source = "\n&amp; <tag>\n\n  text\t\n";
+    const doc = treeToDoc(codec, {
+      v: 1,
+      blocks: [{ id: "md", type: "core/markdown", attrs: { source } }],
+    });
+    const container = document.createElement("div");
+    container.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+    expect(container.querySelector("pre[data-np-markdown] > code")!.textContent).toBe(source);
+    const parsed = DOMParser.fromSchema(schema).parse(container);
+    expect(parsed.firstChild!.type.name).toBe("core_markdown");
+    expect(parsed.firstChild!.textContent).toBe(source);
+    container.innerHTML = "<pre><code>plain\n  code</code></pre>";
+    expect(DOMParser.fromSchema(schema).parse(container).firstChild!.type.name).toBe("core_code");
   });
 });

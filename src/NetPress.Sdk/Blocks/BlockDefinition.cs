@@ -248,7 +248,7 @@ public sealed record BlockAttributeDefinition
     /// <summary>引用的目标：<c>content:{类型}</c>、<c>term:{分类法}</c>、<c>user</c>。</summary>
     public string? To { get; init; }
 
-    /// <summary>纯文本的行内内容：类型是 <see cref="BlockAttributeType.RichText"/>（这样才能做内容属性）但保存时不按白名单清洗、输出时整段编码（代码区块的文字）。</summary>
+    /// <summary>纯文本的行内内容。类型为 <see cref="BlockAttributeType.RichText"/>，保留作者源码；渲染器负责安全转换或编码后输出。</summary>
     public bool Plain { get; init; }
 
     /// <summary>编辑器是否提供此属性的动态绑定入口；不影响已有绑定的服务端渲染。</summary>
@@ -286,7 +286,7 @@ public sealed record BlockAttributeDefinition
     public static BlockAttributeDefinition RichText(string name, string? title = null) =>
         new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json("") };
 
-    /// <summary>纯文本的行内内容（代码）：按 richtext 做内容属性，但不清洗、输出时编码。</summary>
+    /// <summary>声明一个原样保存的纯文本内容属性，用于代码和 Markdown 等源码区块。</summary>
     public static BlockAttributeDefinition PlainText(string name, string? title = null) =>
         new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json(""), Plain = true };
 

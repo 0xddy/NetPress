@@ -136,6 +136,11 @@ function blockToNode(codec: Codec, block: Block): Node | null {
 
   switch (content.kind) {
     case "inline": {
+      // Markdown 源码直接作为文本，避免 HTML 实体、标签和空行在重开时被改写。
+      if (definition.name === "core/markdown") {
+        const source = textOf(block, textAttribute!);
+        return type.create(attrs, source === "" ? undefined : codec.schema.text(source));
+      }
       const shell = type.create(attrs);
       return type.create(attrs, parseInline(codec.schema, textOf(block, textAttribute!), shell));
     }
@@ -219,9 +224,11 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     }
     if (name === textAttribute) {
       const html =
-        content.kind === "inline"
-          ? serializeInline(codec.schema, node.content)
-          : serializeInline(codec.schema, firstParagraph(node));
+        definition.name === "core/markdown"
+          ? node.textContent
+          : content.kind === "inline"
+            ? serializeInline(codec.schema, node.content)
+            : serializeInline(codec.schema, firstParagraph(node));
       if (html !== "" || schema.default !== "") attrs[name] = html;
       continue;
     }

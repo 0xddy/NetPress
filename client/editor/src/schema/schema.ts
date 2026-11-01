@@ -118,6 +118,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return () => ["blockquote", 0];
     case "core/code":
       return (node) => ["pre", { "data-language": node.attrs.language || null }, ["code", 0]];
+    case "core/markdown":
+      return () => ["pre", { "data-np-markdown": "" }, ["code", 0]];
     case "core/image":
       return (node) => {
         const src = text(node.attrs.src);
@@ -239,7 +241,9 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
     case "core/quote":
       return [{ tag: "blockquote" }];
     case "core/code":
-      return [{ tag: "pre", preserveWhitespace: "full" }];
+      return [{ tag: "pre:not([data-np-markdown])", preserveWhitespace: "full" }];
+    case "core/markdown":
+      return [{ tag: "pre[data-np-markdown]", preserveWhitespace: "full" }];
     case "core/separator":
       return [{ tag: "hr" }];
     case "core/image":
@@ -292,6 +296,7 @@ function contentExpression(
   definition: BlockDefinition,
   definitions: readonly BlockDefinition[],
 ): string | undefined {
+  if (definition.name === "core/markdown") return "text*";
   const model = canvasModel(definition);
   if (model.kind === "caption") return "inline*";
   if (model.kind === "table") return `${TABLE_ROW}+`;
@@ -410,7 +415,7 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     }
     if (definition.content.kind === "inline") {
       if (!SPACING_TYPES.has(definition.name)) spec.defining = true;
-      if (definition.name === "core/code") {
+      if (definition.name === "core/code" || definition.name === "core/markdown") {
         spec.code = true;
         spec.marks = "";
       }
