@@ -107,18 +107,18 @@
 <h2>安全</h2>
 <div class="tbl-wrap"><table>
   <tr><th>威胁</th><th>措施</th></tr>
-  <tr><td>XSS</td><td>Liquid 默认编码；字段类型清洗；富文本按能力白名单清洗（HtmlSanitizer）；CSP 头 + 随机数</td></tr>
+  <tr><td>XSS</td><td>Liquid 默认编码，字段和富文本经过清洗。主题和后台生成随机数；配置 Themes:ContentSecurityPolicy 或 Admin:ContentSecurityPolicy 后相应页面才发送 CSP 头。</td></tr>
   <tr><td>CSRF</td><td>ASP.NET Core 防伪令牌；API 的 cookie 认证必须带防伪头（已做：<code>X-CSRF-Token</code> 头 + <code>np_csrf</code> cookie，令牌登录与匿名请求不查；模板 <code>{{ csrf_field }}</code>）</td></tr>
   <tr><td>注入</td><td>EF 参数化；分析器禁止字符串拼接的原生 SQL；插件改查询只能改表达式</td></tr>
-  <tr><td>暴力破解</td><td>Identity 锁定 + 登录速率限制 + 两步验证 / 通行密钥</td></tr>
-  <tr><td>SSRF</td><td>出站 HTTP 统一走 <code>IHttpClientFactory</code>，默认禁止访问内网地址段（oEmbed、远程图片抓取都受约束）</td></tr>
+  <tr><td>暴力破解</td><td>Identity 默认连续输错 10 次后锁定 15 分钟。两步验证和通行密钥的完整登录流程尚待验收。</td></tr>
+  <tr><td>SSRF</td><td>包下载对每次实际连接使用经过校验的 IP。WXR 附件默认直连，重定向后的新连接也核对实际 IP；解析中包含私有地址时拒绝。内网迁移须显式开启 Transfer:AllowPrivateAddresses。Webhook 只使用部署方固定的接收地址，并禁止重定向。</td></tr>
   <tr><td>上传</td><td>魔数校验、禁止执行、SVG 清洗、可选独立域名</td></tr>
   <tr><td>后台代码执行</td><td>不提供编辑程序代码的功能；在线编辑的只有沙箱化的 Liquid 模板</td></tr>
-  <tr><td>密钥</td><td>Data Protection 密钥多实例时存数据库并加密；连接串走环境变量或密钥服务</td></tr>
-  <tr><td>插件</td><td>见 <a href="15-plugins.html">15</a>：签名、权限声明、依赖审计、不可变部署模式</td></tr>
+  <tr><td>密钥</td><td>配置 KeysDirectory 时 Data Protection 使用文件目录，否则使用临时密钥。内置注册未提供数据库密钥存储或跨机器解密；部署方负责持久密钥目录的访问控制与备份。</td></tr>
+  <tr><td>插件</td><td>程序集在宿主进程内运行。包签名、受信发布者、依赖审计和不可变部署约束安装入口；权限声明不隔离已加载代码。见 <a href="15-plugins.html">15</a>。</td></tr>
   <tr><td>依赖漏洞</td><td>NuGet 审计 + 前端依赖审计进 CI</td></tr>
 </table></div>
-<p>安全响应头（HSTS、<code>X-Content-Type-Options</code>、<code>Referrer-Policy</code>、<code>Permissions-Policy</code>）默认开启。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器。评论者 IP 照 WordPress 存原文（<code>comments.author_ip</code>，后台评论列表显示、可按 IP 搜索），另存一份加站点盐的哈希；用户 2026-10-25 定，原先的「只存哈希」作废，擦除器要连 IP 一起清。</p>
+<p>媒体服务发送 <code>X-Content-Type-Options: nosniff</code>，OAuth 授权端点设置 <code>Referrer-Policy: no-referrer</code>。全站 HSTS 和 Permissions-Policy 仍须核对部署配置与真实响应。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器。评论者 IP 照 WordPress 存原文（<code>comments.author_ip</code>，后台评论列表显示、可按 IP 搜索），另存一份加站点盐的哈希；用户 2026-10-25 定，原先的「只存哈希」作废，擦除器要连 IP 一起清。</p>
 
 <h2>可观测性</h2>
 <ul>
@@ -142,6 +142,7 @@
   <li><strong>反向代理</strong>：NetPress 不直接对外，前置 nginx / Caddy 等；主机名与协议从转发头取，本机回环代理零配置，容器里设 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>（评论的作者 IP、按 IP 搜评论、注册 / 找回密码的限流、审计日志都读 <code>RemoteIpAddress</code>，不设的话在代理后面全是代理的地址；IPv4 映射的 IPv6 地址统一转回 IPv4）。不做“受信代理”配置项，域名限制交给反向代理（打开 <code>NetPress:Site:UrlFromRequest</code> 时这一点必须做到，否则伪造的 Host 头会进到页面链接里）。</li>
   <li><strong>站点搬迁。</strong><code>netpress export</code> 生成 WXR，NetPress 区块树随内容保留。整站恢复还需要数据库、上传文件、安装的插件与主题，以及持久化密钥。</li>
   <li><strong>SQLite 停机备份。</strong>先停止所有写入该站点的宿主、CLI 和任务工作进程，再复制整个数据目录及配置到其他路径的持久文件。保留可能存在的 WAL 和 SHM 文件。将备份放在独立目录，记录相对路径、大小和 SHA256。将快照恢复到另一个空目录，启动前验证清单，使用独立连接串与文件路径启动恢复站。</li>
+  <li><strong>PostgreSQL 停机恢复。</strong>停止应用写入，使用 <code>pg_dump -Fc</code> 导出源库，并在同一停写窗口复制上传、密钥和其他持久目录。用 <code>pg_restore</code> 恢复到空数据库，明确指向恢复库和恢复文件目录后再启动宿主。在独立源库写入快照后的记录，以验证两站数据隔离。</li>
   <li><strong>恢复验收。</strong>验证一篇备份前发布的页面可访问、备份后发布的页面返回 404，核对上传原件和媒体记录、插件启用状态与站点设置。验证管理员能重新登录，并在相同密钥保护环境下检查已有登录 cookie。本机演练范围与结果见 <a href="../plan/32-progress.html">实施日志</a>。</li>
 </ul>
 
