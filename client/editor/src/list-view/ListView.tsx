@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
-import { WpIcon } from "@netpress/editor-sdk";
+import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockSpan,
   duplicateBlocks,
@@ -169,11 +169,13 @@ export function ListView(props: ListViewProps) {
         view.dispatch(
           view.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),
         );
-        props.announce?.(`已选中 ${Math.abs(row.childIndex - anchor.childIndex) + 1} 个区块`);
+        props.announce?.(
+          sprintf(__("已选中 {0} 个区块"), Math.abs(row.childIndex - anchor.childIndex) + 1),
+        );
         return;
       }
     }
-    if (run(selectBlockAt(row.pos))) props.announce?.(`已选中 ${row.title}`);
+    if (run(selectBlockAt(row.pos))) props.announce?.(sprintf(__("已选中 {0}"), row.title));
   };
 
   const setOpen = (row: TreeRow, open: boolean): void => {
@@ -193,7 +195,7 @@ export function ListView(props: ListViewProps) {
     const row = rows[cursor];
     if (!row) return;
     run(selectBlockAt(row.pos));
-    if (run(moveBlocks(dir))) props.announce?.(dir < 0 ? "已上移" : "已下移");
+    if (run(moveBlocks(dir))) props.announce?.(dir < 0 ? __("已上移") : __("已下移"));
   };
 
   const grab = (): void => {
@@ -201,12 +203,12 @@ export function ListView(props: ListViewProps) {
     if (!row) return;
     if (grabbed) {
       setGrabbed(false);
-      props.announce?.("已放下");
+      props.announce?.(__("已放下"));
       return;
     }
     run(selectBlockAt(row.pos));
     setGrabbed(true);
-    props.announce?.(`拿起 ${row.title}`);
+    props.announce?.(sprintf(__("拿起 {0}"), row.title));
   };
 
   const go = (index: number): void => setCursor(Math.max(0, Math.min(index, rows.length - 1)));
@@ -241,7 +243,7 @@ export function ListView(props: ListViewProps) {
       case "Enter":
         if (grabbed) {
           setGrabbed(false);
-          props.announce?.("已放下");
+          props.announce?.(__("已放下"));
         } else if (row) {
           run(selectBlockAt(row.pos));
           view.focus();
@@ -266,7 +268,7 @@ export function ListView(props: ListViewProps) {
       items: [
         {
           id: "copy",
-          label: "复制",
+          label: __("复制"),
           onSelect: () => {
             run(selectBlockAt(row.pos));
             const span = blockSpan(view.state);
@@ -275,8 +277,8 @@ export function ListView(props: ListViewProps) {
         },
         {
           id: "duplicate",
-          label: "创建副本",
-          onSelect: () => act(row, duplicateBlocks, "已重复一份"),
+          label: __("创建副本"),
+          onSelect: () => act(row, duplicateBlocks, __("已重复一份")),
         },
       ],
     },
@@ -284,27 +286,27 @@ export function ListView(props: ListViewProps) {
       items: [
         {
           id: "before",
-          label: "在之前添加",
+          label: __("在之前添加"),
           disabled: !can(row, insertParagraph("before")),
-          onSelect: () => act(row, insertParagraph("before"), "已插入段落", true),
+          onSelect: () => act(row, insertParagraph("before"), __("已插入段落"), true),
         },
         {
           id: "after",
-          label: "在之后添加",
+          label: __("在之后添加"),
           disabled: !can(row, insertParagraph("after")),
-          onSelect: () => act(row, insertParagraph("after"), "已插入段落", true),
+          onSelect: () => act(row, insertParagraph("after"), __("已插入段落"), true),
         },
         {
           id: "up",
-          label: "上移",
+          label: __("上移"),
           disabled: !can(row, moveBlocks(-1)),
-          onSelect: () => act(row, moveBlocks(-1), "已上移"),
+          onSelect: () => act(row, moveBlocks(-1), __("已上移")),
         },
         {
           id: "down",
-          label: "下移",
+          label: __("下移"),
           disabled: !can(row, moveBlocks(1)),
-          onSelect: () => act(row, moveBlocks(1), "已下移"),
+          onSelect: () => act(row, moveBlocks(1), __("已下移")),
         },
       ],
     },
@@ -314,7 +316,7 @@ export function ListView(props: ListViewProps) {
             items: [
               {
                 id: "create-pattern",
-                label: "创建新样板",
+                label: __("创建新样板"),
                 onSelect: () => {
                   run(selectBlockAt(row.pos));
                   const span = blockSpan(view.state);
@@ -329,9 +331,9 @@ export function ListView(props: ListViewProps) {
       items: [
         {
           id: "remove",
-          label: "删除",
+          label: __("删除"),
           destructive: true,
-          onSelect: () => act(row, removeBlocks, `已删除${row.title}`, true),
+          onSelect: () => act(row, removeBlocks, sprintf(__("已删除{0}"), row.title), true),
         },
       ],
     },
@@ -378,7 +380,7 @@ export function ListView(props: ListViewProps) {
     const tr = moveTransaction(view.state, source, drop);
     if (tr) {
       view.dispatch(tr);
-      props.announce?.(`已移动 ${rows[source.first]?.title ?? "区块"}`);
+      props.announce?.(sprintf(__("已移动 {0}"), rows[source.first]?.title ?? __("区块")));
     }
     dragEnd();
   };
@@ -422,7 +424,7 @@ export function ListView(props: ListViewProps) {
         <table
           class={`npe-lv__tree ${source ? "is-dragging" : ""}`}
           role="treegrid"
-          aria-label="区块导航结构"
+          aria-label={__("区块导航结构")}
           onKeyDown={onKeyDown}
         >
           <tbody>
@@ -472,7 +474,7 @@ export function ListView(props: ListViewProps) {
               ref={appender}
               type="button"
               class="npe-lv__append"
-              aria-label="添加区块"
+              aria-label={__("添加区块")}
               aria-haspopup="dialog"
               aria-expanded={quickOpen}
               onMouseDown={(event) => event.preventDefault()}
@@ -515,7 +517,7 @@ export function ListView(props: ListViewProps) {
           {rows[source.first]?.label ?? ""}
         </div>
       )}
-      {rows.length === 0 && <p class="npe-lv__empty">还没有区块</p>}
+      {rows.length === 0 && <p class="npe-lv__empty">{__("还没有区块")}</p>}
     </div>
   );
 }

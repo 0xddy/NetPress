@@ -4,6 +4,7 @@
  * 选中区块时切到「区块」，点标题 / 画布空白处切回「文章」（同 WP 的 useAutoSwitchEditorSidebars）。
  * 「发布前检查」「发布之后」不在这里：它们是外壳级的覆盖层（App.tsx 的 .npe-app__actions），盖在侧栏与顶栏右侧之上。
  */
+import { __, _x } from "@netpress/editor-sdk";
 import { useEffect } from "preact/hooks";
 import { blockTarget } from "../../canvas/blocks";
 import { Button } from "../components/Button";
@@ -15,11 +16,6 @@ import { BlockTab } from "./BlockTab";
 import { PostTab } from "./PostTab";
 import "../../tokens/wp-sidebar.css";
 import "./sidebar.css";
-
-const TABS: readonly { readonly id: SidebarTab; readonly label: string }[] = [
-  { id: "post", label: "文章" },
-  { id: "block", label: "区块" },
-];
 
 /** 设置栏。 */
 export function Sidebar() {
@@ -42,14 +38,15 @@ export function Sidebar() {
   );
 
   if (!mounted) return null;
-  const tabs = TABS.map((tab) =>
-    tab.id === "post" ? { ...tab, label: app.data.type.label } : tab,
-  );
+  const tabs: readonly { readonly id: SidebarTab; readonly label: string }[] = [
+    { id: "post", label: app.data.type.label },
+    { id: "block", label: _x("单个区块", "区块") },
+  ];
   return (
     <div
       class={`npe-app__sidebar ${stage === "open" ? "is-open" : ""}`}
       role="region"
-      aria-label="编辑器设置"
+      aria-label={__("编辑器设置")}
       tabIndex={-1}
     >
       <div class="npe-app__sidebar-inner">
@@ -58,13 +55,13 @@ export function Sidebar() {
             tabs={tabs}
             selected={ui.sidebarTab}
             onSelect={(id) => app.ui.set({ sidebarTab: id as SidebarTab })}
-            label="设置"
+            label={__("设置")}
             idPrefix="npe-sidebar"
           />
           <Button
             size="compact"
             icon="close-small"
-            label="关闭设置"
+            label={__("关闭设置")}
             onClick={() => app.ui.set({ sidebarOpen: false })}
           />
         </div>

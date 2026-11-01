@@ -6,9 +6,8 @@
  */
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TextSelection, type Command } from "prosemirror-state";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { isEmptyParagraph, selectBlockAt } from "../canvas/blocks";
-import { PLACEHOLDER } from "../canvas/decorations";
 import { QuickInserter } from "../inserter/QuickInserter";
 import { nodeName } from "../schema/schema";
 import { px, relativeRect } from "../ui/position";
@@ -141,7 +140,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
         ref={button}
         type="button"
         class={`npe-appender__btn ${open ? "is-pressed" : ""}`}
-        aria-label="添加区块"
+        aria-label={__("添加区块")}
         aria-haspopup="dialog"
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
@@ -193,7 +192,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
           view.focus();
         }}
       >
-        {PLACEHOLDER}
+        {__("输入 / 来选择一个区块")}
       </button>
       {toggle}
     </div>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using NetPress.Localization;
 
 namespace NetPress.Blocks;
 
@@ -65,10 +66,12 @@ public static partial class BlockSchema
     /// <summary>按定义校验属性：类型、枚举取值、上下限、最大长度、正则、必填；数组按元素类型逐个校验。</summary>
     /// <param name="definition">区块定义。</param>
     /// <param name="attrs">属性（非对象视为「什么都没给」）。</param>
+    /// <param name="translator">翻译器；不给时出源语言的原文。</param>
     /// <returns>错误列表；没有错误时为空。</returns>
-    public static IReadOnlyList<BlockAttributeError> Validate(BlockDefinition definition, JsonElement attrs)
+    public static IReadOnlyList<BlockAttributeError> Validate(BlockDefinition definition, JsonElement attrs, ITranslator? translator = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
+        translator ??= I18n.Source;
         var errors = new List<BlockAttributeError>();
         var given = attrs.ValueKind == JsonValueKind.Object ? attrs : (JsonElement?)null;
         foreach (var attribute in definition.Attributes)
@@ -80,13 +83,13 @@ public static partial class BlockSchema
             {
                 if (attribute.Required)
                 {
-                    errors.Add(new BlockAttributeError(attribute.Name, $"{Label(attribute)}不能为空"));
+                    errors.Add(new BlockAttributeError(attribute.Name, translator["{0}不能为空", Label(attribute)]));
                 }
 
                 continue;
             }
 
-            Check(errors, attribute, attribute.Name, attribute.Type, actual);
+            Check(errors, attribute, attribute.Name, attribute.Type, actual, translator);
         }
 
         return errors;
@@ -132,53 +135,53 @@ public static partial class BlockSchema
         };
     }
 
-    private static void Check(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, BlockAttributeType type, JsonElement value)
+    private static void Check(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, BlockAttributeType type, JsonElement value, ITranslator translator)
     {
         switch (type)
         {
             case BlockAttributeType.Text:
             case BlockAttributeType.RichText:
-                if (!Expect(errors, path, value, JsonValueKind.String, $"{Label(attribute)}要是文字"))
+                if (!Expect(errors, path, value, JsonValueKind.String, translator["{0}要是文字", Label(attribute)]))
                 {
                     return;
                 }
 
-                CheckString(errors, attribute, path, value.GetString()!);
+                CheckString(errors, attribute, path, value.GetString()!, translator);
                 return;
             case BlockAttributeType.WholeNumber:
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var whole))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是整数"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是整数", Label(attribute)]));
                     return;
                 }
 
-                CheckRange(errors, attribute, path, whole);
+                CheckRange(errors, attribute, path, whole, translator);
                 return;
             case BlockAttributeType.Number:
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是数值"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是数值", Label(attribute)]));
                     return;
                 }
 
-                CheckRange(errors, attribute, path, number);
+                CheckRange(errors, attribute, path, number, translator);
                 return;
             case BlockAttributeType.Boolean:
                 if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是「是」或「否」"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是「是」或「否」", Label(attribute)]));
                 }
 
                 return;
             case BlockAttributeType.Enum:
                 if (value.ValueKind != JsonValueKind.String || !attribute.Values.Contains(value.GetString()!, StringComparer.Ordinal))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}只能是 {string.Join(" / ", attribute.Values)}"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}只能是 {1}", Label(attribute), string.Join(" / ", attribute.Values)]));
                 }
 
                 return;
             case BlockAttributeType.List:
-                if (!Expect(errors, path, value, JsonValueKind.Array, $"{Label(attribute)}要是一组值"))
+                if (!Expect(errors, path, value, JsonValueKind.Array, translator["{0}要是一组值", Label(attribute)]))
                 {
                     return;
                 }
@@ -190,7 +193,7 @@ public static partial class BlockSchema
                     {
                         if (item.ValueKind != JsonValueKind.Null)
                         {
-                            Check(errors, attribute, $"{path}[{index}]", items, item);
+                            Check(errors, attribute, $"{path}[{index}]", items, item, translator);
                         }
 
                         index++;
@@ -199,39 +202,39 @@ public static partial class BlockSchema
 
                 return;
             case BlockAttributeType.Record:
-                Expect(errors, path, value, JsonValueKind.Object, $"{Label(attribute)}要是一个对象");
+                Expect(errors, path, value, JsonValueKind.Object, translator["{0}要是一个对象", Label(attribute)]);
                 return;
             case BlockAttributeType.Media:
                 if (!IsPositiveId(value))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是媒体 ID"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是媒体 ID", Label(attribute)]));
                 }
 
                 return;
             case BlockAttributeType.Ref:
                 if (!IsPositiveId(value))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是内容 ID"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是内容 ID", Label(attribute)]));
                 }
 
                 return;
             case BlockAttributeType.Color:
                 if (value.ValueKind != JsonValueKind.String || !ColorPattern().IsMatch(value.GetString()!))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是调色板里的颜色名"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是调色板里的颜色名", Label(attribute)]));
                 }
 
                 return;
             case BlockAttributeType.Url:
                 if (value.ValueKind != JsonValueKind.String)
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是地址"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是地址", Label(attribute)]));
                     return;
                 }
 
                 if (!IsAllowedUrl(value.GetString()!))
                 {
-                    errors.Add(new BlockAttributeError(path, $"{Label(attribute)}要是 http(s) 地址，或以 / 开头的站内地址"));
+                    errors.Add(new BlockAttributeError(path, translator["{0}要是 http(s) 地址，或以 / 开头的站内地址", Label(attribute)]));
                 }
 
                 return;
@@ -240,20 +243,20 @@ public static partial class BlockSchema
         }
     }
 
-    private static void CheckString(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, string text)
+    private static void CheckString(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, string text, ITranslator translator)
     {
         if (attribute.MaxLength is { } maxLength && text.Length > maxLength)
         {
-            errors.Add(new BlockAttributeError(path, $"{Label(attribute)}最多 {maxLength.ToString(CultureInfo.InvariantCulture)} 个字"));
+            errors.Add(new BlockAttributeError(path, translator["{0}最多 {1} 个字", Label(attribute), maxLength.ToString(CultureInfo.InvariantCulture)]));
         }
 
         if (attribute.Pattern is { Length: > 0 } pattern && !Regex.IsMatch(text, pattern, RegexOptions.None, PatternTimeout))
         {
-            errors.Add(new BlockAttributeError(path, $"{Label(attribute)}的格式不对"));
+            errors.Add(new BlockAttributeError(path, translator["{0}的格式不对", Label(attribute)]));
         }
     }
 
-    private static void CheckRange(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, double value)
+    private static void CheckRange(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, double value, ITranslator translator)
     {
         var tooSmall = attribute.Min is { } min && value < min;
         var tooLarge = attribute.Max is { } max && value > max;
@@ -264,10 +267,10 @@ public static partial class BlockSchema
 
         var message = (attribute.Min, attribute.Max) switch
         {
-            ({ } low, { } high) => $"{Label(attribute)}要在 {Number(low)} 到 {Number(high)} 之间",
-            ({ } low, null) => $"{Label(attribute)}不能小于 {Number(low)}",
-            (null, { } high) => $"{Label(attribute)}不能大于 {Number(high)}",
-            _ => $"{Label(attribute)}超出范围",
+            ({ } low, { } high) => translator["{0}要在 {1} 到 {2} 之间", Label(attribute), Number(low), Number(high)],
+            ({ } low, null) => translator["{0}不能小于 {1}", Label(attribute), Number(low)],
+            (null, { } high) => translator["{0}不能大于 {1}", Label(attribute), Number(high)],
+            _ => translator["{0}超出范围", Label(attribute)],
         };
         errors.Add(new BlockAttributeError(path, message));
     }

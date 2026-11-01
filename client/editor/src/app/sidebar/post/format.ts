@@ -4,16 +4,34 @@
  * 「上次编辑 4 分钟 前。」的相对时间（同 WP 的 humanTimeDiff）、别名的清理（同 WP 的 cleanForSlug）。
  */
 
-/** 状态（REST 的值）→ 名字、图标、说明（同 WP 的 STATUS_OPTIONS）。 */
+import { __, _n, currentLocale, sprintf } from "@netpress/editor-sdk";
+
+/** 状态（REST 的值）→ 名字、图标、说明（同 WP 的 STATUS_OPTIONS），读取时才翻译。 */
 export const STATUS_INFO: Readonly<
   Record<string, { readonly label: string; readonly icon: string; readonly description: string }>
 > = {
-  draft: { label: "草稿", icon: "drafts", description: "尚未准备好发布。" },
-  pending: { label: "待审", icon: "pending", description: "发布前正在等待审阅。" },
-  private: { label: "私密", icon: "not-allowed", description: "只有站点管理员和编辑可见。" },
-  scheduled: { label: "已计划", icon: "scheduled", description: "在选定日期自动发布。" },
-  published: { label: "已发布", icon: "published", description: "所有人可见。" },
-  trashed: { label: "回收站", icon: "trash", description: "已移至回收站。" },
+  get draft() {
+    return { label: __("草稿"), icon: "drafts", description: __("尚未准备好发布。") };
+  },
+  get pending() {
+    return { label: __("待审"), icon: "pending", description: __("发布前正在等待审阅。") };
+  },
+  get private() {
+    return {
+      label: __("私密"),
+      icon: "not-allowed",
+      description: __("只有站点管理员和编辑可见。"),
+    };
+  },
+  get scheduled() {
+    return { label: __("已计划"), icon: "scheduled", description: __("在选定日期自动发布。") };
+  },
+  get published() {
+    return { label: __("已发布"), icon: "published", description: __("所有人可见。") };
+  },
+  get trashed() {
+    return { label: __("回收站"), icon: "trash", description: __("已移至回收站。") };
+  },
 };
 
 /** 状态弹出层里的单选顺序（同 WP）。 */
@@ -26,29 +44,33 @@ export function statusLabel(status: string): string {
 
 /** 可见性（同 WP 的 getPostVisibility：私密 / 密码保护 / 公开）。 */
 export function visibilityLabel(status: string, password: string | null): string {
-  if (status === "private") return "私密";
-  if (password) return "密码保护";
-  return "公开";
+  if (status === "private") return __("私密");
+  if (password) return __("密码保护");
+  return __("公开");
 }
 
 /** 日历头上的月份。 */
-export const MONTHS: readonly string[] = [
-  "1 月",
-  "2 月",
-  "3 月",
-  "4 月",
-  "5 月",
-  "6 月",
-  "7 月",
-  "8 月",
-  "9 月",
-  "10 月",
-  "11 月",
-  "12 月",
-];
+export function monthLabels(): readonly string[] {
+  return [
+    __("1 月"),
+    __("2 月"),
+    __("3 月"),
+    __("4 月"),
+    __("5 月"),
+    __("6 月"),
+    __("7 月"),
+    __("8 月"),
+    __("9 月"),
+    __("10 月"),
+    __("11 月"),
+    __("12 月"),
+  ];
+}
 
 /** 日历头上的星期（0 = 周日）。 */
-export const WEEKDAYS: readonly string[] = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+export function weekdayLabels(): readonly string[] {
+  return [__("周日"), __("周一"), __("周二"), __("周三"), __("周四"), __("周五"), __("周六")];
+}
 
 /** 一周里的七天，按站点的「一周从周几开始」排（给的不是 0–6 时按周日算）。 */
 export function weekOrder(weekStart: number): readonly number[] {
@@ -161,7 +183,13 @@ export function offsetLabel(minutes: number): string {
 
 /** 完整的日期时间（「2026 年 10 月 27 日 10:30」）。 */
 export function fullDateLabel(parts: ZonedParts): string {
-  return `${parts.year} 年 ${parts.month} 月 ${parts.day} 日 ${pad(parts.hours)}:${pad(parts.minutes)}`;
+  const time = new Intl.DateTimeFormat(currentLocale(), {
+    timeZone: "UTC",
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hours, parts.minutes)));
+  return sprintf(__("{0} 年 {1} 月 {2} 日 {3}"), parts.year, parts.month, parts.day, time);
 }
 
 /**
@@ -173,21 +201,27 @@ export function scheduleLabel(
   timeZone: string | undefined,
   now: Date = new Date(),
 ): string {
-  if (!publishedAt) return "立即";
+  if (!publishedAt) return __("立即");
   const date = new Date(publishedAt);
-  if (Number.isNaN(date.getTime())) return "立即";
+  if (Number.isNaN(date.getTime())) return __("立即");
   const parts = zonedParts(date, timeZone);
   const siteOffset = zoneOffset(now, timeZone);
   if (siteOffset !== -now.getTimezoneOffset())
     return `${fullDateLabel(parts)} ${offsetLabel(siteOffset)}`;
-  const time = `${pad(parts.hours)}:${pad(parts.minutes)}`;
+  const time = new Intl.DateTimeFormat(currentLocale(), {
+    timeZone,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
   const today = zonedParts(now, timeZone);
   const same = (a: ZonedParts, b: ZonedParts) =>
     a.year === b.year && a.month === b.month && a.day === b.day;
-  if (same(parts, today)) return `今天 ${time}`;
+  if (same(parts, today)) return sprintf(__("今天 {0}"), time);
   const tomorrow = zonedParts(new Date(now.getTime() + 86400000), timeZone);
-  if (same(parts, tomorrow)) return `明天 ${time}`;
-  if (parts.year === today.year) return `${parts.month} 月 ${parts.day} 日 ${time}`;
+  if (same(parts, tomorrow)) return sprintf(__("明天 {0}"), time);
+  if (parts.year === today.year)
+    return sprintf(__("{0} 月 {1} 日 {2}"), parts.month, parts.day, time);
   return fullDateLabel(parts);
 }
 
@@ -202,23 +236,25 @@ export function humanTimeDiff(from: number, to: number): string {
   const minutes = seconds / 60;
   const hours = minutes / 60;
   const days = hours / 24;
-  if (seconds < 45) return "一秒";
-  if (seconds < 90) return "1 分钟";
-  if (minutes < 45) return `${Math.round(minutes)} 分钟`;
-  if (minutes < 90) return "1 小时";
-  if (hours < 22) return `${Math.round(hours)} 小时`;
-  if (hours < 36) return "1 天";
-  if (days < 26) return `${Math.round(days)} 天`;
-  if (days < 45) return "1 个月";
-  if (days < 320) return `${Math.round(days / 30.4)} 个月`;
-  if (days < 548) return "1 年";
-  return `${Math.round(days / 365)} 年`;
+  if (seconds < 45) return __("一秒");
+  if (seconds < 90) return __("1 分钟");
+  if (minutes < 45)
+    return sprintf(_n("{0} 分钟", "{0} 分钟", Math.round(minutes)), Math.round(minutes));
+  if (minutes < 90) return __("1 小时");
+  if (hours < 22) return sprintf(_n("{0} 小时", "{0} 小时", Math.round(hours)), Math.round(hours));
+  if (hours < 36) return __("1 天");
+  if (days < 26) return sprintf(_n("{0} 天", "{0} 天", Math.round(days)), Math.round(days));
+  if (days < 45) return __("1 个月");
+  if (days < 320)
+    return sprintf(_n("{0} 个月", "{0} 个月", Math.round(days / 30.4)), Math.round(days / 30.4));
+  if (days < 548) return __("1 年");
+  return sprintf(_n("{0} 年", "{0} 年", Math.round(days / 365)), Math.round(days / 365));
 }
 
 /** 「上次编辑 4 分钟 前。」 */
 export function lastEditedLabel(updatedAt: string | number, now: number = Date.now()): string {
   const at = typeof updatedAt === "number" ? updatedAt : Date.parse(updatedAt);
-  return `上次编辑 ${humanTimeDiff(at, now)} 前。`;
+  return sprintf(__("上次编辑 {0} 前。"), humanTimeDiff(at, now));
 }
 
 /** 别名的清理（同 WP 的 cleanForSlug）：去掉重音、空白与点换成连字符、只留字母数字与连字符、小写、并掉重复连字符。 */
@@ -245,5 +281,5 @@ export function decodeSlug(slug: string): string {
 /** 「28 字，阅读时间 1 分钟。」；没字给 null。 */
 export function contentInfoLabel(words: number, minutes: number): string | null {
   if (words <= 0) return null;
-  return `${words} 字，阅读时间 ${Math.max(1, minutes)} 分钟。`;
+  return sprintf(__("{0} 字，阅读时间 {1} 分钟。"), words, Math.max(1, minutes));
 }

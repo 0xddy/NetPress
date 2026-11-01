@@ -20,6 +20,8 @@
 //    回复的是待审评论时它被一起批准：新行动画完后它也闪一下、换成已批准（「待审」视图里则 400ms 变色后淡出离开）。
 //    失败：回复行里出错误提示（role=alert）。另开一行、批量「应用」、双击正文（= 快速编辑）时，改过没提交的先 confirm。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import * as quicktags from "./quicktags";
 import { FAST, NORMAL, SWING, fadeIn, fadeOut, reducedMotion } from "./slide";
 import { toast } from "./toast";
@@ -108,7 +110,7 @@ export async function post(root: HTMLElement, fields: Record<string, string>): P
     const data = (await response.json()) as ActionResult;
     return response.ok ? data : { ...data, ok: false };
   } catch {
-    return { ok: false, error: "连接失败，请重试。" };
+    return { ok: false, error: __("连接失败，请重试。") };
   }
 }
 
@@ -199,7 +201,7 @@ function setPending(row: HTMLElement, pending: boolean): void {
   row.dataset["npStatus"] = pending ? "pending" : "approved";
   const label = editing?.row === row ? editing.replyRow.querySelector("[data-np-reply-label]") : null;
   if (label !== null && label !== undefined) {
-    label.textContent = pending ? "批准并回复" : "回复";
+    label.textContent = pending ? __("批准并回复") : __("回复");
   }
 }
 
@@ -221,12 +223,12 @@ export function applyCounts(root: HTMLElement, result: ActionResult): void {
       const count = link.querySelector(".np-views__count");
       const value = byKey[viewKey(link)];
       if (count !== null && value !== undefined) {
-        count.textContent = `（${value}）`;
+        count.textContent = sprintf(__("（{0}）"), value);
       }
     }
 
     for (const total of root.querySelectorAll(".np-pager__total")) {
-      total.textContent = `${counts.total} 项`;
+      total.textContent = sprintf(__("{0} 项"), counts.total);
     }
 
     updateMenuBubble(counts.pendingTotal);
@@ -237,9 +239,13 @@ export function applyCounts(root: HTMLElement, result: ActionResult): void {
   if (tally !== undefined) {
     for (const box of document.querySelectorAll<HTMLElement>(`[data-np-post-count="${tally.id}"]`)) {
       setText(box, "[data-np-count='approved']", String(tally.approved));
-      setText(box, "[data-np-count-sr='approved']", `${tally.approved} 条已批准的评论`);
+      setText(
+        box,
+        "[data-np-count-sr='approved']",
+        sprintf(__("{0} 条已批准的评论"), tally.approved),
+      );
       setText(box, "[data-np-count='pending']", String(tally.pending));
-      setText(box, "[data-np-count-sr='pending']", `${tally.pending} 条待审评论`);
+      setText(box, "[data-np-count-sr='pending']", sprintf(__("{0} 条待审评论"), tally.pending));
       const pending = box.querySelector<HTMLElement>(".np-comment-count__pending");
       if (pending !== null) {
         pending.hidden = tally.pending === 0;
@@ -285,7 +291,7 @@ function updateAdminBar(pending: number): void {
   }
 
   setText(link, ".np-ab__label", String(pending));
-  setText(link, ".np-sr", `${pending} 条评论待审`);
+  setText(link, ".np-sr", sprintf(__("{0} 条评论待审"), pending));
 }
 
 /** 整页都没有看得见的行了：补一行空态（WordPress 从备用列表里拿 no-items 行）。 */
@@ -301,7 +307,7 @@ function fillEmpty(root: HTMLElement): void {
   }
 
   const row = make("tr", "np-table__empty");
-  const cell = make("td", undefined, root.dataset["npCommentsEmpty"] ?? "无评论。");
+  const cell = make("td", undefined, root.dataset["npCommentsEmpty"] ?? __("无评论。"));
   cell.colSpan = 5;
   row.append(cell);
   body.append(row);
@@ -378,7 +384,7 @@ async function dim(root: HTMLElement, row: HTMLTableRowElement, button: HTMLButt
     await back;
     setPending(row, wasPending);
     paint(row, token("error"));
-    toast({ tone: "error", text: result.error ?? "没有做成。" });
+    toast({ tone: "error", text: result.error ?? __("没有做成。") });
     return;
   }
 
@@ -426,7 +432,7 @@ async function remove(root: HTMLElement, row: HTMLTableRowElement, button: HTMLB
     undoRow?.remove();
     paint(row, token("failed"));
     delete row.dataset["npBusy"];
-    toast({ tone: "error", text: result.error ?? "没有做成。" });
+    toast({ tone: "error", text: result.error ?? __("没有做成。") });
     return;
   }
 
@@ -457,8 +463,10 @@ function buildUndo(row: HTMLTableRowElement, id: string, from: string, kind: str
 
   const author = row.querySelector(".pg-comments__name")?.textContent?.trim() ?? "";
   inside.append(make("strong", undefined, author));
-  inside.append(kind === "trash" ? " 的评论已移动至回收站。 " : " 的评论已被标记为垃圾评论。 ");
-  const button = make("button", "pg-comments__undo", "撤销");
+  inside.append(
+    kind === "trash" ? __(" 的评论已移动至回收站。 ") : __(" 的评论已被标记为垃圾评论。 "),
+  );
+  const button = make("button", "pg-comments__undo", __("撤销"));
   button.type = "button";
   button.dataset["npCommentUndo"] = kind === "trash" ? "untrash" : "unspam";
   button.dataset["npCommentId"] = id;
@@ -486,7 +494,7 @@ async function undoRemove(root: HTMLElement, button: HTMLButtonElement): Promise
   const showing = fadeIn(row, REPLY_FADE);
   const result = await request;
   if (!result.ok) {
-    toast({ tone: "error", text: result.error ?? "没有撤销成。" });
+    toast({ tone: "error", text: result.error ?? __("没有撤销成。") });
   } else {
     applyCounts(root, result);
     // 回到哪个状态以服务端为准（from.{id} → 评论记着的原状态 → 待审）：行的待审底色跟着它
@@ -517,7 +525,7 @@ function discardChanges(): boolean {
     return true;
   }
 
-  return window.confirm("您确定要进行这项操作吗？\n您对评论做出的修改将会丢失。");
+  return window.confirm(__("您确定要进行这项操作吗？\n您对评论做出的修改将会丢失。"));
 }
 
 function open(trigger: HTMLElement, act: "replyto" | "edit"): void {
@@ -568,7 +576,7 @@ function open(trigger: HTMLElement, act: "replyto" | "edit"): void {
 
   const label = replyRow.querySelector("[data-np-reply-label]");
   if (label !== null) {
-    label.textContent = row.classList.contains("is-unapproved") ? "批准并回复" : "回复";
+    label.textContent = row.classList.contains("is-unapproved") ? __("批准并回复") : __("回复");
   }
 
   editing = { id: row.dataset["npComment"] ?? "", act, original: area?.value ?? "", row, replyRow, trigger };
@@ -707,7 +715,7 @@ async function send(root: HTMLElement): Promise<void> {
   if (!result.ok || result.row === undefined) {
     if (error !== null) {
       const text = error.querySelector(".np-banner__text") ?? error;
-      text.textContent = result.error ?? "没有保存。";
+      text.textContent = result.error ?? __("没有保存。");
       error.setAttribute("role", "alert");
       error.hidden = false;
     }
@@ -788,7 +796,7 @@ function onDblClick(event: MouseEvent): void {
     return;
   }
 
-  if (editing === null || window.confirm("您确定要编辑此评论？\n您做出的修改将会丢失。")) {
+  if (editing === null || window.confirm(__("您确定要编辑此评论？\n您做出的修改将会丢失。"))) {
     button.click();
   }
 }

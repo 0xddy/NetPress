@@ -15,8 +15,8 @@
 <h1>钩子参考</h1>
 <p class="lead">SDK 与内置模块声明的全部钩子：名字、种类、值 / 参数 / 结果类型、说明（来自 XML 注释）与 WordPress 的对应。由 <code>netpress docs reference</code> 从代码生成，诊断页「信息 → 钩子目录」与 <code>GET /api/v1/admin/diagnostics/hook-catalog</code> 读的是同一份目录（站点上还会多出已启用插件声明的钩子）。</p>
 
-<p>按名字的第一段分组，共 63 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
-<p><a href="#admin">admin</a>（2） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（4） · <a href="#query">query</a>（2） · <a href="#render">render</a>（5） · <a href="#request">request</a>（4） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#template">template</a>（2） · <a href="#term">term</a>（3） · <a href="#user">user</a>（6）</p>
+<p>按名字的第一段分组，共 64 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
+<p><a href="#admin">admin</a>（2） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（4） · <a href="#query">query</a>（2） · <a href="#render">render</a>（5） · <a href="#request">request</a>（4） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#template">template</a>（2） · <a href="#term">term</a>（3） · <a href="#user">user</a>（6）</p>
 
 <h2 id="admin">admin</h2>
 <div class="tbl-wrap"><table>
@@ -79,6 +79,12 @@
   <tr id="content.saving"><td><code>content.saving</code><br><code>ContentHooks.Saving</code><br>带键</td><td>事件<br>参数 <code>ContentSaving</code></td><td>保存前，可否决。</td><td></td></tr>
   <tr id="content.status-changed"><td><code>content.status-changed</code><br><code>ContentHooks.StatusChanged</code><br>带键</td><td>事件<br>参数 <code>ContentStatusChanged</code></td><td>状态迁移（任意两个状态之间，含新建）。相当于 WordPress 的 <code>transition_post_status</code>。</td><td><code>transition_post_status</code></td></tr>
   <tr id="content.title"><td><code>content.title</code><br><code>ContentHooks.Title</code><br>带键</td><td>过滤<br>值 <code>string</code><br>参数 <code>ContentRef</code></td><td>输出标题前。参数：所属内容的引用。相当于 WordPress 的 <code>the_title</code>。</td><td><code>the_title</code></td></tr>
+</table></div>
+
+<h2 id="localization">localization</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="localization.locale"><td><code>localization.locale</code><br><code>LocalizationHooks.Locale</code></td><td>过滤<br>值 <code>string</code><br>参数 <code>LocaleResolving</code></td><td>决定本次请求的界面语言：值是语言代码（缺省站点语言），参数带站点语言、当前用户与请求路径；按用户或路径换语言的插件改它。相当于 WordPress 的 <code>determine_locale</code>。</td><td><code>determine_locale</code></td></tr>
 </table></div>
 
 <h2 id="mail">mail</h2>

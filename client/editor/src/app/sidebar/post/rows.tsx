@@ -5,7 +5,7 @@
  */
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { Popover } from "../../components/Popover";
 import { useApp, usePost, type AppServices } from "../../services";
@@ -150,16 +150,16 @@ export function StatusRow() {
   };
   return (
     <PostRow
-      label="状态"
+      label={__("状态")}
       value={statusLabel(post.status)}
-      accessibleLabel={`更改状态：${statusLabel(post.status)}`}
+      accessibleLabel={sprintf(__("更改状态：{0}"), statusLabel(post.status))}
       icon={info?.icon ?? "drafts"}
-      title="状态与可见性"
+      title={__("状态与可见性")}
     >
       {() => (
         <>
           <RadioControl
-            label="状态"
+            label={__("状态")}
             options={options}
             selected={post.status}
             onChange={pick}
@@ -168,8 +168,8 @@ export function StatusRow() {
           {canPublish && (
             <div class="npe-post-status__section">
               <CheckboxControl
-                label="密码保护"
-                help="仅对知道密码的人可见。"
+                label={__("密码保护")}
+                help={__("仅对知道密码的人可见。")}
                 checked={post.password !== null}
                 onChange={(checked) =>
                   app.post.edit(
@@ -185,9 +185,9 @@ export function StatusRow() {
               {post.password !== null && (
                 <TextControl
                   class="npe-post-status__password"
-                  label="密码"
+                  label={__("密码")}
                   value={post.password}
-                  placeholder="请使用安全的密码"
+                  placeholder={__("请使用安全的密码")}
                   onChange={(password) => app.post.edit({ password })}
                 />
               )}
@@ -196,8 +196,8 @@ export function StatusRow() {
           {sticky && (
             <div class="npe-post-status__section">
               <CheckboxControl
-                label="置顶"
-                help="将此文章在博客中置顶。"
+                label={__("置顶")}
+                help={__("将此文章在博客中置顶。")}
                 checked={post.sticky}
                 onChange={(checked) => app.post.edit({ sticky: checked })}
               />
@@ -218,10 +218,10 @@ export function ScheduleRow() {
   const parts = zonedParts(post.publishedAt ? new Date(post.publishedAt) : new Date(), zone);
   return (
     <PostRow
-      label="发布"
+      label={__("发布")}
       value={scheduleLabel(post.publishedAt, zone)}
-      accessibleLabel={`更改日期：${scheduleLabel(post.publishedAt, zone)}`}
-      title="发布"
+      accessibleLabel={sprintf(__("更改日期：{0}"), scheduleLabel(post.publishedAt, zone))}
+      title={__("发布")}
       actions={() => (
         <Button
           variant="tertiary"
@@ -229,7 +229,7 @@ export function ScheduleRow() {
           disabled={post.publishedAt === null}
           onClick={() => app.post.edit({ publishedAt: null })}
         >
-          现在
+          {__("现在")}
         </Button>
       )}
     >
@@ -284,17 +284,25 @@ export function SlugRow() {
     };
   }, [app, explicitSlug, sampleUrl, title]);
   const slug =
-    explicitSlug || (sample?.title === title && sample.slug) || cleanForSlug(title) || UNTITLED_SLUG;
+    explicitSlug ||
+    (sample?.title === title && sample.slug) ||
+    cleanForSlug(title) ||
+    UNTITLED_SLUG;
   const link = permalinkPreview(app.data.permalink, slug);
   return (
-    <PostRow label="别名" value={slug} accessibleLabel={`更改链接：${slug}`} title="别名">
+    <PostRow
+      label={__("别名")}
+      value={slug}
+      accessibleLabel={sprintf(__("更改链接：{0}"), slug)}
+      title={__("别名")}
+    >
       {() => (
         <>
-          <p class="npe-sb-help npe-post-slug__help">自定义固定链接的最后部分。</p>
+          <p class="npe-sb-help npe-post-slug__help">{__("自定义固定链接的最后部分。")}</p>
           <SlugInput slug={slug} />
           {link && (
             <p class="npe-post-slug__link">
-              固定链接：
+              {__("固定链接：")}
               <br />
               <a href={link} target="_blank" rel="noopener">
                 {link}
@@ -313,7 +321,7 @@ function SlugInput({ slug }: { readonly slug: string }) {
   const [input, setInput] = useState<string | null>(null);
   return (
     <TextControl
-      label="别名"
+      label={__("别名")}
       hideLabel
       value={input ?? slug}
       onChange={(value) => {
@@ -335,25 +343,25 @@ export function AuthorRow() {
   const post = app.post.current();
   const authors = app.data.authors;
   const current = authors.find((author) => author.id === post.authorId);
-  const name = current?.name ?? "（未指定）";
+  const name = current?.name ?? __("（未指定）");
   if (!app.data.can.editOthers || authors.length === 0) {
     return (
       <div class="npe-post-row">
-        <span class="npe-post-row__label">作者</span>
+        <span class="npe-post-row__label">{__("作者")}</span>
         <span class="npe-post-row__control">{name}</span>
       </div>
     );
   }
   return (
     <PostRow
-      label="作者"
+      label={__("作者")}
       value={name}
-      accessibleLabel={`更改作者：${name}`}
-      title="作者"
+      accessibleLabel={sprintf(__("更改作者：{0}"), name)}
+      title={__("作者")}
     >
       {() => (
         <SelectControl
-          label="作者"
+          label={__("作者")}
           hideLabel
           value={post.authorId === null ? "" : String(post.authorId)}
           options={authors.map((author) => ({ value: String(author.id), label: author.name }))}
@@ -374,14 +382,14 @@ export function TemplateRow() {
   const current = templates.find((template) => template.value === value);
   return (
     <PostRow
-      label="模板"
+      label={__("模板")}
       value={current?.label ?? value}
-      accessibleLabel={`模板选项：${current?.label ?? value}`}
-      title="模板"
+      accessibleLabel={sprintf(__("模板选项：{0}"), current?.label ?? value)}
+      title={__("模板")}
     >
       {() => (
         <SelectControl
-          label="模板"
+          label={__("模板")}
           hideLabel
           value={value}
           options={templates.map((template) => ({
@@ -402,20 +410,23 @@ export function DiscussionRow() {
   const post = app.post.current();
   return (
     <PostRow
-      label="讨论"
-      value={post.commentsOpen ? "开放" : "已关闭"}
-      accessibleLabel={`更改讨论选项：${post.commentsOpen ? "开放" : "已关闭"}`}
-      title="讨论"
+      label={__("讨论")}
+      value={post.commentsOpen ? __("开放") : __("已关闭")}
+      accessibleLabel={sprintf(
+        __("更改讨论选项：{0}"),
+        post.commentsOpen ? __("开放") : __("已关闭"),
+      )}
+      title={__("讨论")}
     >
       {() => (
         <ToggleGroupControl
-          label="评论"
+          label={__("评论")}
           hideLabel={false}
           isBlock
           value={post.commentsOpen ? "open" : "closed"}
           options={[
-            { value: "open", label: "开放" },
-            { value: "closed", label: "已关闭" },
+            { value: "open", label: __("开放") },
+            { value: "closed", label: __("已关闭") },
           ]}
           onChange={(value) => app.post.edit({ commentsOpen: value === "open" })}
         />
@@ -432,14 +443,14 @@ export function ParentRow() {
   const parents = app.data.parents ?? [];
   const current = parents.find((parent) => parent.id === post.parentId);
   return (
-    <PostRow label="父级" value={current?.title ?? "（无父级）"} title="父级">
+    <PostRow label={__("父级")} value={current?.title ?? __("（无父级）")} title={__("父级")}>
       {() => (
         <SelectControl
-          label="父级"
+          label={__("父级")}
           hideLabel
           value={post.parentId === null ? "" : String(post.parentId)}
           options={[
-            { value: "", label: "（无父级）" },
+            { value: "", label: __("（无父级）") },
             ...parents.map((parent) => ({
               value: String(parent.id),
               label: `${" ".repeat(parent.depth * 3)}${parent.title}`,
@@ -458,15 +469,15 @@ export function OrderRow() {
   usePost(app.post);
   const post = app.post.current();
   return (
-    <PostRow label="排序" value={String(post.sortOrder)} title="排序" width={248}>
+    <PostRow label={__("排序")} value={String(post.sortOrder)} title={__("排序")} width={248}>
       {() => (
         <TextControl
-          label="排序"
+          label={__("排序")}
           hideLabel
           type="number"
           value={String(post.sortOrder)}
           onChange={(value) => app.post.edit({ sortOrder: Number(value) || 0 })}
-          help="数字小的排在前面。"
+          help={__("数字小的排在前面。")}
         />
       )}
     </PostRow>
@@ -520,11 +531,11 @@ export function VisibilityControl() {
   return (
     <>
       <RadioControl
-        label="可见性"
+        label={__("可见性")}
         options={[
-          { value: "public", label: "公开", description: "所有人可见。" },
-          { value: "private", label: "私密", description: "只有站点管理员和编辑可见。" },
-          { value: "password", label: "密码保护", description: "仅对知道密码的人可见。" },
+          { value: "public", label: __("公开"), description: __("所有人可见。") },
+          { value: "private", label: __("私密"), description: __("只有站点管理员和编辑可见。") },
+          { value: "password", label: __("密码保护"), description: __("仅对知道密码的人可见。") },
         ]}
         selected={value}
         onChange={pick}
@@ -532,9 +543,9 @@ export function VisibilityControl() {
       {value === "password" && (
         <TextControl
           class="npe-post-status__password"
-          label="密码"
+          label={__("密码")}
           value={post.password ?? ""}
-          placeholder="请使用安全的密码"
+          placeholder={__("请使用安全的密码")}
           onChange={(password) => app.post.edit({ password })}
         />
       )}

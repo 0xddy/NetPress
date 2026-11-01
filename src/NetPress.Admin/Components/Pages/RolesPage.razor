@@ -10,10 +10,10 @@
 @inherits AdminPage
 @inject RoleListService Lists
 @inject NavigationManager Navigation
-<PageTitle>角色 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["角色"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="角色" />
+  <NpPageHeader Title="@T["角色"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -28,20 +28,21 @@
 @if (m.Deleting is { } target)
 {
   @* 删除确认页：一句话、被删的角色、用户转到哪里、「确认删除」 *@
-  <NpPageHeader Title="删除角色" />
+  <NpPageHeader Title="@T["删除角色"]" />
   <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath" class="pg-users-delete">
     <AntiforgeryToken />
     <input type="hidden" name="action" value="delete" />
     <input type="hidden" name="role" value="@target.Name" />
     <input type="hidden" name="confirm" value="1" />
     <input type="hidden" name="returnUrl" value="@ListQuery.Parse(returnUrl).With("role", null)" />
-    <p>您已指定删除此角色：</p>
-    <p><strong>@target.Label</strong> (@target.Name)：@(m.DeletingUserCount == 0 ? "没有用户在这个角色里。" : m.DeletingUserCount + " 位用户在这个角色里。")</p>
+    <p>@T["您已指定删除此角色："]</p>
+    @* 整句交给翻译器，<strong> 包着的角色名当参数传进去（同 WordPress 的 printf） *@
+    <p>@((MarkupString)T["{0} ({1})：{2}", "<strong>" + WebUtility.HtmlEncode(target.Label) + "</strong>", WebUtility.HtmlEncode(target.Name), WebUtility.HtmlEncode(m.DeletingUserCount == 0 ? T["没有用户在这个角色里。"] : T["{0} 位用户在这个角色里。", m.DeletingUserCount])])</p>
     @if (m.DeletingUserCount > 0)
     {
       <fieldset class="pg-users-delete__reassign">
-        <legend>这些用户要转到哪个角色？</legend>
-        <label for="np-role-reassign">转到：</label>
+        <legend>@T["这些用户要转到哪个角色？"]</legend>
+        <label for="np-role-reassign">@T["转到："]</label>
         <select class="np-select" id="np-role-reassign" name="reassignTo" required>
           @foreach (var option in m.DeleteTargets)
           {
@@ -51,7 +52,7 @@
       </fieldset>
     }
     <p class="pg-users-delete__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary">确认删除</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary">@T["确认删除"]</NpButton>
     </p>
   </form>
   return;
@@ -59,43 +60,43 @@
 @if (m.Query.Text("role") is not null)
 {
   @* 编辑态（照 term.php）：整页 form-table，每节能力一行 *@
-  <NpPageHeader Title="@("编辑角色 " + m.Selected.Label)" />
+  <NpPageHeader Title="@(T["编辑角色 {0}", m.Selected.Label])" />
   <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath" class="pg-roles-edit" data-np-confirm-leave>
     <AntiforgeryToken />
     <input type="hidden" name="action" value="save" />
     <input type="hidden" name="role" value="@m.Selected.Name" />
     <input type="hidden" name="returnUrl" value="@returnUrl" />
     <NpSettings>
-      <NpSettingsRow Label="标识">
+      <NpSettingsRow Label="@T["标识"]">
         <code>@m.Selected.Name</code>
       </NpSettingsRow>
-      <NpSettingsRow Label="用户">
+      <NpSettingsRow Label="@T["用户"]">
         @if (m.SelectedUserCount == 0)
         {
-          <span>没有用户在这个角色里。</span>
+          <span>@T["没有用户在这个角色里。"]</span>
         }
         else
         {
-          <a href="@("/admin/users?role=" + m.Selected.Name)">@m.SelectedUserCount 位用户</a>
+          <a href="@("/admin/users?role=" + m.Selected.Name)">@T["{0} 位用户", m.SelectedUserCount]</a>
         }
       </NpSettingsRow>
       @foreach (var group in m.Groups)
       {
         <div class="@GroupClass(group)">
           <div class="np-settings__label">
-            <span class="pg-roles__group-title">@group.Label</span>
+            <span class="pg-roles__group-title">@T[group.Label]</span>
             @if (group.Prefix is { } prefix)
             {
               <span class="pg-roles__group-code">@prefix</span>
             }
             @if (group.Source is { } source)
             {
-              <span class="pg-roles__group-code">插件 · @source</span>
+              <span class="pg-roles__group-code">@T["插件 · {0}", source]</span>
             }
           </div>
           <div class="np-settings__control">
             <fieldset class="pg-roles__caps" disabled="@group.Stale">
-              <legend class="np-sr">@group.Label</legend>
+              <legend class="np-sr">@T[group.Label]</legend>
               @foreach (var item in group.Items)
               {
                 <NpCheckbox Id="@CheckId(item.Name)" Name="capabilities" SubmitValue="@item.Name" Value="item.Granted"
@@ -109,68 +110,68 @@
             </fieldset>
             @if (group.Stale)
             {
-              <span class="np-help">来源已停用：插件停用后这些能力不生效，也不会被改。</span>
+              <span class="np-help">@T["来源已停用：插件停用后这些能力不生效，也不会被改。"]</span>
             }
           </div>
         </div>
       }
     </NpSettings>
     <div class="pg-term-edit__actions">
-      <NpButton Type="submit" Variant="NpVariant.Primary">更新角色</NpButton>
-      <a class="np-btn np-btn--link" href="@(AdminPaths.Roles + "?copy=" + Uri.EscapeDataString(m.Selected.Name))">复制为新角色</a>
+      <NpButton Type="submit" Variant="NpVariant.Primary">@T["更新角色"]</NpButton>
+      <a class="np-btn np-btn--link" href="@(AdminPaths.Roles + "?copy=" + Uri.EscapeDataString(m.Selected.Name))">@T["复制为新角色"]</a>
       @if (!m.Selected.IsCore)
       {
-        <a class="np-btn np-btn--link np-btn--link-danger" href="@(AdminPaths.Roles + "?delete=" + Uri.EscapeDataString(m.Selected.Name))">删除</a>
+        <a class="np-btn np-btn--link np-btn--link-danger" href="@(AdminPaths.Roles + "?delete=" + Uri.EscapeDataString(m.Selected.Name))">@T["删除"]</a>
       }
     </div>
   </form>
   return;
 }
 
-<NpPageHeader Title="角色" />
+<NpPageHeader Title="@T["角色"]" />
 
 <div class="np-md pg-terms">
   <div class="pg-terms__left">
     @if (m.Copying is { } copied)
     {
-      <h2 class="pg-terms__title">复制角色「@copied.Label」</h2>
+      <h2 class="pg-terms__title">@T["复制角色「{0}」", copied.Label]</h2>
       <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath" class="pg-terms__form">
         <AntiforgeryToken />
         <input type="hidden" name="action" value="copy" />
         <input type="hidden" name="copyFrom" value="@copied.Name" />
         <input type="hidden" name="returnUrl" value="@returnUrl" />
-        <NpInput Id="np-role-copy-label" Name="label" Label="名称" aria-required="true" AutoFocus MaxLength="100" Help="@("新角色的能力与「" + copied.Label + "」相同。")" />
-        <NpInput Id="np-role-copy-name" Name="name" Label="标识" aria-required="true" MaxLength="50" Help="小写字母、数字、连字符；创建后不能改。" />
+        <NpInput Id="np-role-copy-label" Name="label" Label="@T["名称"]" aria-required="true" AutoFocus MaxLength="100" Help="@(T["新角色的能力与「{0}」相同。", copied.Label])" />
+        <NpInput Id="np-role-copy-name" Name="name" Label="@T["标识"]" aria-required="true" MaxLength="50" Help="@T["小写字母、数字、连字符；创建后不能改。"]" />
         <p class="pg-terms__submit pg-roles__submit">
-          <NpButton Type="submit" Variant="NpVariant.Primary">复制角色</NpButton>
-          <a class="np-btn np-btn--link" href="@returnUrl">取消</a>
+          <NpButton Type="submit" Variant="NpVariant.Primary">@T["复制角色"]</NpButton>
+          <a class="np-btn np-btn--link" href="@returnUrl">@T["取消"]</a>
         </p>
       </form>
     }
     else
     {
-      <h2 class="pg-terms__title">添加角色</h2>
+      <h2 class="pg-terms__title">@T["添加角色"]</h2>
       <form method="post" action="@Endpoints.RoleActionEndpoints.RolesPath" class="pg-terms__form">
         <AntiforgeryToken />
         <input type="hidden" name="action" value="create" />
         <input type="hidden" name="returnUrl" value="@returnUrl" />
-        <NpInput Id="np-role-new-label" Name="label" Label="名称" aria-required="true" AutoFocus="@m.Creating" MaxLength="100" Help="角色在后台显示的名字。" />
-        <NpInput Id="np-role-new-name" Name="name" Label="标识" aria-required="true" MaxLength="50" Help="小写字母、数字、连字符；创建后不能改。" />
+        <NpInput Id="np-role-new-label" Name="label" Label="@T["名称"]" aria-required="true" AutoFocus="@m.Creating" MaxLength="100" Help="@T["角色在后台显示的名字。"]" />
+        <NpInput Id="np-role-new-name" Name="name" Label="@T["标识"]" aria-required="true" MaxLength="50" Help="@T["小写字母、数字、连字符；创建后不能改。"]" />
         <p class="pg-terms__submit">
-          <NpButton Type="submit" Variant="NpVariant.Primary">添加角色</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">@T["添加角色"]</NpButton>
         </p>
       </form>
     }
   </div>
 
   <div class="pg-terms__right">
-    <section class="np-dataview" aria-label="角色列表" data-np-roles="@Endpoints.RoleActionEndpoints.RolesPath">
+    <section class="np-dataview" aria-label="@T["角色列表"]" data-np-roles="@Endpoints.RoleActionEndpoints.RolesPath">
       <NpToolbar>
         <End>
           <NpPagination Id="np-pager-top" Page="1" PageCount="1" Total="@m.Rows.Count" PageSize="@Math.Max(1, m.Rows.Count)" />
         </End>
       </NpToolbar>
-      <NpTable Caption="角色列表" class="np-table--fixed pg-roles__table">
+      <NpTable Caption="@T["角色列表"]" class="np-table--fixed pg-roles__table">
         <Header>@HeaderRow</Header>
         <ChildContent>
           @foreach (var row in m.Rows)
@@ -178,13 +179,13 @@
             var role = row.Role;
             <tr>
               <td>
-                <strong><a class="np-cell-title" href="@row.Url">@role.Label</a></strong>
+                <strong><a class="np-cell-title" href="@row.Url">@CoreRoleLabels.Translate(T, role.Label)</a></strong>
                 <div class="np-row-actions">
-                  <span><a href="@row.Url">编辑</a></span>
-                  <span><a href="@m.Query.With("copy", role.Name)">复制</a></span>
+                  <span><a href="@row.Url">@T["编辑"]</a></span>
+                  <span><a href="@m.Query.With("copy", role.Name)">@T["复制"]</a></span>
                   @if (!role.IsCore)
                   {
-                    <span><a class="is-danger" href="@m.Query.With("delete", role.Name)" data-np-role-delete="@(row.UserCount == 0 ? role.Name : null)">删除</a></span>
+                    <span><a class="is-danger" href="@m.Query.With("delete", role.Name)" data-np-role-delete="@(row.UserCount == 0 ? role.Name : null)">@T["删除"]</a></span>
                   }
                 </div>
               </td>
@@ -212,7 +213,7 @@
       </NpToolbar>
     </section>
     <div class="pg-roles__notes">
-      <p>预置角色不能删。删除自定义角色时，在这个角色里的用户要转到别的角色。</p>
+      <p>@T["预置角色不能删。删除自定义角色时，在这个角色里的用户要转到别的角色。"]</p>
     </div>
   </div>
 </div>
@@ -232,13 +233,13 @@
     }
 
     /// <summary>表头一行（thead 与 tfoot 各一份）。</summary>
-    private static RenderFragment HeaderRow => __builder =>
+    private RenderFragment HeaderRow => __builder =>
     {
         <tr>
-          <th scope="col">名称</th>
-          <th scope="col" class="pg-roles__col-name">标识</th>
-          <th scope="col" class="np-col-num pg-roles__col-count">用户</th>
-          <th scope="col" class="np-col-num pg-roles__col-count">能力</th>
+          <th scope="col">@T["名称"]</th>
+          <th scope="col" class="pg-roles__col-name">@T["标识"]</th>
+          <th scope="col" class="np-col-num pg-roles__col-count">@T["用户"]</th>
+          <th scope="col" class="np-col-num pg-roles__col-count">@T["能力"]</th>
         </tr>
     };
 

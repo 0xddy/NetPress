@@ -3,6 +3,7 @@
  * 另一组是界面临时标上去的：高亮某个区块（悬停父级选择器 / 列表视图的一行，同 WP 的 is-highlighted）、正在拖动的区块。
  * 都是装饰（Decoration），不进文档、不进存储。
  */
+import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
@@ -11,21 +12,27 @@ import { canvasKind, nodeName } from "../schema/schema";
 import { blockRange, blockTarget, isEmptyParagraph, isFreeContainer } from "./blocks";
 
 /** 段落的占位文案（同 WordPress 的「Type / to choose a block」）。 */
-export const PLACEHOLDER = "输入 / 来选择一个区块";
+export const PLACEHOLDER = "输入 / 来选择一个区块"; // i18n: ignore — 源文案供既有调用方引用，显示时翻译。
 
 /**
  * 其他空文本块的占位（光标在里面时才显示；第 7 周补的设计，按区块说它是什么）。
  * 键是节点名；说明（figcaption）的占位来自 E3「写一句说明…」。
  */
 export const PLACEHOLDERS: Readonly<Record<string, string>> = {
-  [nodeName("core/heading")]: "标题",
-  [nodeName("core/code")]: "代码",
-  [nodeName("core/button")]: "按钮文字",
+  get [nodeName("core/heading")]() {
+    return __("标题");
+  },
+  get [nodeName("core/code")]() {
+    return __("代码");
+  },
+  get [nodeName("core/button")]() {
+    return __("按钮文字");
+  },
   [TABLE_CELL]: "",
 };
 
 /** 带说明的媒体（图片 / 图集）：说明为空时的占位。 */
-export const CAPTION_PLACEHOLDER = "写一句说明…";
+export const CAPTION_PLACEHOLDER = "写一句说明…"; // i18n: ignore — 源文案供既有调用方引用，显示时翻译。
 
 export const decorationsKey = new PluginKey<DecorationSet>("npe-decorations");
 
@@ -38,9 +45,9 @@ function nodeDecoration(pos: number, node: Node, classes: string[], placeholder:
 /** 光标所在的空文本块该显示的占位；不该显示给 null。 */
 function placeholderFor(node: Node, isTarget: boolean): string | null {
   if (node.childCount !== 0 || !node.isTextblock) return null;
-  if (isEmptyParagraph(node)) return PLACEHOLDER;
+  if (isEmptyParagraph(node)) return __("输入 / 来选择一个区块");
   if (!isTarget) return null;
-  if (canvasKind(node.type) === "caption") return CAPTION_PLACEHOLDER;
+  if (canvasKind(node.type) === "caption") return __("写一句说明…");
   const text = PLACEHOLDERS[node.type.name];
   return text !== undefined && text !== "" ? text : null;
 }
@@ -92,7 +99,7 @@ function build(state: EditorState): DecorationSet {
     const placeholder = placeholderFor($from.parent, true);
     if (placeholder !== null) mark(pos, $from.parent, null, placeholder);
   }
-  emptyParagraphs(doc, (node, pos) => mark(pos, node, null, PLACEHOLDER));
+  emptyParagraphs(doc, (node, pos) => mark(pos, node, null, __("输入 / 来选择一个区块")));
 
   const decorations: Decoration[] = [];
   for (const [pos, entry] of marks)

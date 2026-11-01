@@ -8,11 +8,11 @@
 // WordPress「特色图片」那种写法：[data-np-media-when="empty" | "set"] 按有没有值显隐；选择按钮带 data-np-media-keep-label 时不改它的字；
 // 缩略框带 data-np-media-no-placeholder 时清空后不放占位图标；外层的 data-np-media-title / data-np-media-button 给选择器窗口的标题与主按钮。
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom } from "./util";
 import { pickMedia } from "./media-picker";
 
-const PICK = "选择";
-const REPLACE = "更换";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** 没选时缩略里的占位图标（与 NpIconPaths.g.cs 的 media 同源）。 */
@@ -109,7 +109,7 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
   }
 
   if (pick !== null && !pick.hasAttribute("data-np-media-keep-label")) {
-    pick.textContent = value === null ? PICK : REPLACE;
+    pick.textContent = value === null ? __("选择") : __("更换");
   }
 
   if (clear !== null) {

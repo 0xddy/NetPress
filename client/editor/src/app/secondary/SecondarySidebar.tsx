@@ -3,6 +3,7 @@
  * 二选一。开合时外层宽度 0 ↔ 350、里层从 -100% 滑到 0（.25s cubic-bezier(.6,0,.4,1)）；收起过渡完才卸载，
  * 收起过程中仍画收起前的那个面板。Esc 关掉并把焦点还给画布。
  */
+import { __ } from "@netpress/editor-sdk";
 import { useRef } from "preact/hooks";
 import { usePresence } from "../components/presence";
 import { useApp } from "../services";
@@ -28,7 +29,7 @@ export function SecondarySidebar() {
     <div
       class={`npe-app__secondary ${stage === "open" ? "is-open" : ""}`}
       role="region"
-      aria-label={panel === "inserter" ? "区块库" : "文档概览"}
+      aria-label={panel === "inserter" ? __("区块库") : __("文档概览")}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;

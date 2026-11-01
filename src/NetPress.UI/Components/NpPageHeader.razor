@@ -8,7 +8,7 @@
   }
   @if (Crumbs is not null)
   {
-    <nav class="np-crumbs" aria-label="位置">@Crumbs</nav>
+    <nav class="np-crumbs" aria-label="@Text["crumbs"]">@Crumbs</nav>
   }
   else if (BackUrl is not null)
   {
@@ -48,4 +48,7 @@
     /// <summary>透传到根元素。</summary>
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Inject]
+    private NpText Text { get; set; } = NpText.Default;
 }

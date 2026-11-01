@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Api.Models;
 using NetPress.Audit;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Sites;
 using NetPress.Transfer;
 using NetPress.Users;
@@ -26,29 +27,29 @@ public static class TransferEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         api.MapGet("/admin/export", ExportAsync)
-            .WithTags("管理 · 导入导出")
+            .WithTags("管理 · 导入导出")  // i18n: ignore
             .WithName("ExportWxr")
-            .WithSummary("导出 WXR（WordPress eXtended RSS 1.2）文件：content=all|post|page|media|{类型}；按类型导时 {content}_author、{content}_start_date / {content}_end_date（yyyy-MM）、{content}_status，文章另有 cat（分类目录 slug）；媒体用 attachment_* 字段")
+            .WithSummary("导出 WXR（WordPress eXtended RSS 1.2）文件：content=all|post|page|media|{类型}；按类型导时 {content}_author、{content}_start_date / {content}_end_date（yyyy-MM）、{content}_status，文章另有 cat（分类目录 slug）；媒体用 attachment_* 字段")  // i18n: ignore
             .RequireCapability(Capabilities.SiteExport);
 
-        var import = api.MapGroup("/admin/import").WithTags("管理 · 导入导出").RequireCapability(Capabilities.SiteImport);
+        var import = api.MapGroup("/admin/import").WithTags("管理 · 导入导出").RequireCapability(Capabilities.SiteImport);  // i18n: ignore
         import.MapPost("/wxr/inspect", InspectAsync)
             .WithName("InspectWxr")
-            .WithSummary("只读不写：WXR 文件里的作者与各类条数（multipart/form-data：file）；不是 WXR 时 422")
+            .WithSummary("只读不写：WXR 文件里的作者与各类条数（multipart/form-data：file）；不是 WXR 时 422")  // i18n: ignore
             .DisableAntiforgery()
             .WithPackageUploadLimit();
         import.MapPost("/wxr", ImportAsync)
             .WithName("ImportWxr")
-            .WithSummary("导入 WXR（multipart/form-data：file、fetchAttachments、authors 为 JSON {登录名: {existingUserId | createUserName}}）：作者对不上的归给当前用户；回各类条数与问题清单；不是 WXR 时 422")
+            .WithSummary("导入 WXR（multipart/form-data：file、fetchAttachments、authors 为 JSON {登录名: {existingUserId | createUserName}}）：作者对不上的归给当前用户；回各类条数与问题清单；不是 WXR 时 422")  // i18n: ignore
             .DisableAntiforgery()
             .WithPackageUploadLimit();
     }
 
-    private static async Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, ISiteInfo site, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, ISiteInfo site, TimeProvider time, ITranslator translator, CancellationToken cancellationToken)
     {
         if (exporter is null)
         {
-            return NotInstalled();
+            return NotInstalled(translator);
         }
 
         var query = http.Request.Query;
@@ -71,7 +72,7 @@ public static class TransferEndpoints
         };
         if (options.Status is { } status && !ContentStatus.All.Contains(status, StringComparer.Ordinal))
         {
-            return Problems.BadRequest($"状态「{status}」未知");
+            return Problems.BadRequest(translator, translator["状态「{0}」未知", status]);
         }
 
         // 先导进内存再发：导出中途出错（类型未注册）要能回 4xx，而不是半截 XML
@@ -84,7 +85,7 @@ public static class TransferEndpoints
         catch (ContentException ex)
         {
             await buffer.DisposeAsync();
-            return Problems.BadRequest(ex.Message);
+            return Problems.BadRequest(translator, ex.Message);
         }
 
         buffer.Position = 0;
@@ -93,7 +94,7 @@ public static class TransferEndpoints
             Action = AuditActions.Export,
             ObjectType = AuditObjectTypes.Site,
             ObjectTitle = site.Current.Name,
-            Summary = $"导出 WXR：{count} 条内容（范围 {content}）",
+            Summary = translator["导出 WXR：{0} 条内容（范围 {1}）", count, content],
             Details = PackageAudit.Details(("content", content), ("count", count.ToString(CultureInfo.InvariantCulture))),
         });
 
@@ -103,12 +104,12 @@ public static class TransferEndpoints
         return Results.File(buffer, "application/xml; charset=utf-8", fileName);
     }
 
-    private static async Task<IResult> InspectAsync(IFormFile file, [FromServices] IWxrImporter? importer, CancellationToken cancellationToken)
+    private static async Task<IResult> InspectAsync(IFormFile file, [FromServices] IWxrImporter? importer, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
         {
-            return NotInstalled();
+            return NotInstalled(translator);
         }
 
         try
@@ -119,16 +120,16 @@ public static class TransferEndpoints
         }
         catch (WxrFormatException ex)
         {
-            return Problems.Rejected([ex.Message]);
+            return Problems.Rejected(translator, [ex.Message]);
         }
     }
 
-    private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, CancellationToken cancellationToken)
+    private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
         {
-            return NotInstalled();
+            return NotInstalled(translator);
         }
 
         var assignments = new Dictionary<string, WxrAuthorAssignment>(StringComparer.Ordinal);
@@ -141,7 +142,7 @@ public static class TransferEndpoints
             }
             catch (JsonException ex)
             {
-                return Problems.BadRequest("authors 不是合法的 JSON：" + ex.Message);
+                return Problems.BadRequest(translator, translator["authors 不是合法的 JSON：{0}", ex.Message]);
             }
 
             foreach (var (login, assignment) in parsed ?? [])
@@ -158,7 +159,7 @@ public static class TransferEndpoints
         }
         catch (WxrFormatException ex)
         {
-            return Problems.Rejected([ex.Message]);
+            return Problems.Rejected(translator, [ex.Message]);
         }
 
         await PackageAudit.WriteAsync(http, new AuditEntryDraft
@@ -166,14 +167,14 @@ public static class TransferEndpoints
             Action = AuditActions.Import,
             ObjectType = AuditObjectTypes.Site,
             ObjectTitle = site.Current.Name,
-            Summary = $"导入 WXR：内容 {report.Contents}、媒体 {report.Media}、评论 {report.Comments}、术语 {report.Terms}、用户 {report.Users}，跳过 {report.Skipped}，问题 {report.Problems.Count} 条",
+            Summary = translator["导入 WXR：内容 {0}、媒体 {1}、评论 {2}、术语 {3}、用户 {4}，跳过 {5}，问题 {6} 条", report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped, report.Problems.Count],
             Details = PackageAudit.Details(("file", file.FileName), ("fetchAttachments", fetchAttachments == true ? "true" : null)),
         });
         return Results.Ok(new WxrImportResponse(report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped, report.Problems));
     }
 
     /// <summary>宿主没接导入导出子系统（<c>AddNetPressTransfer</c>）时的回应。</summary>
-    private static IResult NotInstalled() => Problems.NotFound("站点没有装导入导出子系统");
+    private static IResult NotInstalled(ITranslator translator) => Problems.NotFound(translator, translator["站点没有装导入导出子系统"]);
 
     /// <summary>概览 → 响应。</summary>
     /// <param name="inspection">概览。</param>

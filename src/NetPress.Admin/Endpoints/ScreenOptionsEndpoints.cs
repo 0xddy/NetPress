@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
+using NetPress.Localization;
 
 namespace NetPress.Admin.Endpoints;
 
@@ -25,7 +26,7 @@ public static class ScreenOptionsEndpoints
         endpoints.MapPost(Path, SaveAsync).DisableAntiforgery().ExcludeFromDescription();
     }
 
-    private static async Task SaveAsync(HttpContext http, IAntiforgery antiforgery, CancellationToken cancellationToken)
+    private static async Task SaveAsync(HttpContext http, IAntiforgery antiforgery, ITranslator translator, CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
         {
@@ -41,7 +42,7 @@ public static class ScreenOptionsEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, "表单已过期，请重试。");
+            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
             http.Response.Redirect(returnUrl);
             return;
         }

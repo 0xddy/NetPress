@@ -4,7 +4,7 @@
  * 图标用 @wordpress/icons 的名字（WpIcon 画）；区块定义里的图标名是 NetPress 规范图标，这里换成 WP 的同类图标。
  */
 import type { Node } from "prosemirror-model";
-import { hasWpIcon } from "@netpress/editor-sdk";
+import { __, hasWpIcon } from "@netpress/editor-sdk";
 import { definitionOf } from "../canvas/blocks";
 import { UNKNOWN } from "../schema/schema";
 import type { Codec } from "../serialize/json";
@@ -101,7 +101,7 @@ export function rowLabel(codec: Codec, node: Node): RowLabel {
   if (node.type.name === UNKNOWN) {
     const type = attrString(node, "type");
     const last = type.split("/").pop() ?? "";
-    const title = last === "" ? "未知区块" : last;
+    const title = last === "" ? __("未知区块") : last;
     return { label: title, title, icon: FALLBACK_ICON };
   }
   const definition = definitionOf(codec, node.type);

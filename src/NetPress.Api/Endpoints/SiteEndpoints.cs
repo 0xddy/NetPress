@@ -9,6 +9,7 @@ using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Localization;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Themes;
@@ -27,51 +28,51 @@ public static class SiteEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var settings = api.MapGroup("/settings").WithTags("设置");
+        var settings = api.MapGroup("/settings").WithTags("设置");  // i18n: ignore
         settings.MapGet("/site", GetSite).WithName("GetSiteSettings");
         settings.MapPut("/site", UpdateSiteAsync).WithName("UpdateSiteSettings").RequireCapability(Capabilities.SiteSettings);
         settings.MapGet("/general", GetGeneralAsync).WithName("GetGeneralSettings")
-            .WithSummary("常规设置：管理员邮箱、注册开关、新用户默认角色、日期与时间格式、一周开始于（要 settings:site）")
+            .WithSummary("常规设置：管理员邮箱、注册开关、新用户默认角色、日期与时间格式、一周开始于（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapPut("/general", UpdateGeneralAsync).WithName("UpdateGeneralSettings")
-            .WithSummary("改常规设置：只改给了的字段；角色要存在，日期 / 时间格式要能用，weekStart 是 0–6（要 settings:site）")
+            .WithSummary("改常规设置：只改给了的字段；角色要存在，日期 / 时间格式要能用，weekStart 是 0–6（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapGet("/reading", GetReadingAsync).WithName("GetReadingSettings")
-            .WithSummary("阅读设置：主页显示什么、文章页、每页篇数、对搜索引擎的可见性（要 settings:site）")
+            .WithSummary("阅读设置：主页显示什么、文章页、每页篇数、对搜索引擎的可见性（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapPut("/reading", UpdateReadingAsync).WithName("UpdateReadingSettings")
-            .WithSummary("改阅读设置：只改给了的字段；静态主页要选一个已发布页面，主页与文章页不能同一个（要 settings:site）")
+            .WithSummary("改阅读设置：只改给了的字段；静态主页要选一个已发布页面，主页与文章页不能同一个（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapGet("/discussion", GetDiscussionAsync).WithName("GetDiscussionSettings")
-            .WithSummary("讨论设置：评论的开关、嵌套与分页、审核与禁用关键词、通知、头像（要 settings:site）")
+            .WithSummary("讨论设置：评论的开关、嵌套与分页、审核与禁用关键词、通知、头像（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapPut("/discussion", UpdateDiscussionAsync).WithName("UpdateDiscussionSettings")
-            .WithSummary("改讨论设置：只改给了的字段；嵌套 1–10 层、每页 1–500 条、天数与链接数不能是负的（要 settings:site）")
+            .WithSummary("改讨论设置：只改给了的字段；嵌套 1–10 层、每页 1–500 条、天数与链接数不能是负的（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapGet("/media", GetMediaAsync).WithName("GetMediaSettings")
-            .WithSummary("媒体设置：三档派生尺寸与上传目录的组织方式（要 settings:site）")
+            .WithSummary("媒体设置：三档派生尺寸与上传目录的组织方式（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapPut("/media", UpdateMediaAsync).WithName("UpdateMediaSettings")
-            .WithSummary("改媒体设置：只改给了的字段；尺寸是 0–10000（要 settings:site）")
+            .WithSummary("改媒体设置：只改给了的字段；尺寸是 0–10000（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapGet("/privacy", GetPrivacyAsync).WithName("GetPrivacySettings")
-            .WithSummary("隐私设置：隐私政策页面（要 settings:site）")
+            .WithSummary("隐私设置：隐私政策页面（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         settings.MapPut("/privacy", UpdatePrivacyAsync).WithName("UpdatePrivacySettings")
-            .WithSummary("改隐私设置：policyPageId 要是一个存在的页面，0 表示不设（要 settings:site）")
+            .WithSummary("改隐私设置：policyPageId 要是一个存在的页面，0 表示不设（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
         SettingsPageEndpoints.Map(settings);
 
-        var blocks = api.MapGroup("/blocks").WithTags("区块");
-        blocks.MapGet("/", Definitions).WithName("ListBlockDefinitions").WithSummary("全部区块定义：编辑器按它生成 schema 与控件");
-        blocks.MapGet("/palette", Palette).WithName("GetBlockPalette").WithSummary("当前主题的颜色、字号、间距预设：编辑器的对应控件按它出选项（要登录）");
-        blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：整棵树（tree）或单个区块（block + context），清洗后渲染成 HTML 与缓存标签（要登录）");
+        var blocks = api.MapGroup("/blocks").WithTags("区块");  // i18n: ignore
+        blocks.MapGet("/", Definitions).WithName("ListBlockDefinitions").WithSummary("全部区块定义：编辑器按它生成 schema 与控件");  // i18n: ignore
+        blocks.MapGet("/palette", Palette).WithName("GetBlockPalette").WithSummary("当前主题的颜色、字号、间距预设：编辑器的对应控件按它出选项（要登录）");  // i18n: ignore
+        blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：整棵树（tree）或单个区块（block + context），清洗后渲染成 HTML 与缓存标签（要登录）");  // i18n: ignore
 
-        api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")
-            .WithSummary("把地址解析成嵌入：只认白名单里的提供者，不认识的 422（要 media:upload）")
+        api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")  // i18n: ignore
+            .WithSummary("把地址解析成嵌入：只认白名单里的提供者，不认识的 422（要 media:upload）")  // i18n: ignore
             .RequireCapability(Capabilities.MediaUpload);
 
-        api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize");
+        api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize");  // i18n: ignore
     }
 
     private static IResult GetSite(SiteSnapshotProvider site)
@@ -80,19 +81,19 @@ public static class SiteEndpoints
         return Results.Ok(new SiteSettingsResponse(current.Name, current.Description, current.PrimaryUrl, current.Locale, current.TimeZone, current.IsInstalled));
     }
 
-    private static async Task<IResult> UpdateSiteAsync(SiteSettingsRequest body, SiteStore store, SiteSnapshotProvider site, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateSiteAsync(SiteSettingsRequest body, SiteStore store, SiteSnapshotProvider site, ITranslator translator, CancellationToken cancellationToken)
     {
         var current = site.Current;
         var url = body.Url ?? current.PrimaryUrl;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || parsed.Scheme is not ("http" or "https"))
         {
-            return Problems.BadRequest("站点地址必须是 http(s) 绝对地址", ["url"]);
+            return Problems.BadRequest(translator, translator["站点地址必须是 http(s) 绝对地址"], ["url"]);
         }
 
         var timeZone = body.TimeZone ?? current.TimeZone;
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _))
         {
-            return Problems.BadRequest($"时区 {timeZone} 不存在", ["timeZone"]);
+            return Problems.BadRequest(translator, translator["时区 {0} 不存在", timeZone], ["timeZone"]);
         }
 
         var saved = await store.SaveAsync(body.Name ?? current.Name, url, body.Locale ?? current.Locale, timeZone, body.Description ?? current.Description, cancellationToken);
@@ -107,38 +108,38 @@ public static class SiteEndpoints
     /// 改常规设置：只改给了的字段，校验与后台常规选项页一致——角色要存在、日期与时间格式要能用来写时间、<c>weekStart</c> 是 0–6；
     /// 管理员邮箱给空串表示不单独指定（通知发给第一个管理员）。
     /// </summary>
-    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         var current = await general.GetAsync(cancellationToken);
         var adminEmail = body.AdminEmail is null ? current.AdminEmail : body.AdminEmail.Trim() is { Length: > 0 } given ? given : null;
         if (adminEmail is { Length: > 0 } && (!MailAddress.TryCreate(adminEmail, out var address) || address.Address != adminEmail))
         {
-            return Problems.BadRequest("邮箱不合法", ["adminEmail"]);
+            return Problems.BadRequest(translator, translator["邮箱不合法"], ["adminEmail"]);
         }
 
         var defaultRole = body.DefaultRole?.Trim() is { Length: > 0 } role ? role : current.DefaultRole;
         if (await roles.FindAsync(defaultRole, cancellationToken) is null)
         {
-            return Problems.BadRequest($"角色 {defaultRole} 不存在", ["defaultRole"]);
+            return Problems.BadRequest(translator, translator["角色 {0} 不存在", defaultRole], ["defaultRole"]);
         }
 
         var dateFormat = body.DateFormat ?? current.DateFormat;
         if (!IsValidFormat(dateFormat))
         {
-            return Problems.BadRequest("日期格式不对", ["dateFormat"]);
+            return Problems.BadRequest(translator, translator["日期格式不对"], ["dateFormat"]);
         }
 
         var timeFormat = body.TimeFormat ?? current.TimeFormat;
         if (!IsValidFormat(timeFormat))
         {
-            return Problems.BadRequest("时间格式不对", ["timeFormat"]);
+            return Problems.BadRequest(translator, translator["时间格式不对"], ["timeFormat"]);
         }
 
         var weekStart = body.WeekStart ?? (int)current.WeekStart;
         if (weekStart is < 0 or > 6)
         {
-            return Problems.BadRequest("一周开始于要是 0–6", ["weekStart"]);
+            return Problems.BadRequest(translator, translator["一周开始于要是 0–6"], ["weekStart"]);
         }
 
         var saved = current with
@@ -158,7 +159,7 @@ public static class SiteEndpoints
         Results.Ok(Mapped(await options.ReadingAsync(cancellationToken)));
 
     /// <summary>改「阅读」：静态主页要选一个已发布页面，文章页也要是已发布页面且不能和主页同一个，每页篇数 1–200。</summary>
-    private static async Task<IResult> UpdateReadingAsync(ReadingSettingsRequest body, ISiteOptions options, IContentStore contents, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateReadingAsync(ReadingSettingsRequest body, ISiteOptions options, IContentStore contents, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         var current = await options.ReadingAsync(cancellationToken);
@@ -175,7 +176,7 @@ public static class SiteEndpoints
             }
             else
             {
-                return Problems.BadRequest("frontPage 只能是 posts 或 page", ["frontPage"]);
+                return Problems.BadRequest(translator, translator["frontPage 只能是 posts 或 page"], ["frontPage"]);
             }
         }
 
@@ -184,30 +185,30 @@ public static class SiteEndpoints
         var postsPerPage = body.PostsPerPage ?? current.PostsPerPage;
         if (mode == FrontPageMode.Page && frontPageId is null)
         {
-            return Problems.BadRequest("要给 frontPageId", ["frontPageId"]);
+            return Problems.BadRequest(translator, translator["要给 frontPageId"], ["frontPageId"]);
         }
 
         if (mode == FrontPageMode.Page && !await IsPublishedPageAsync(contents, frontPageId!.Value, cancellationToken))
         {
-            return Problems.BadRequest("frontPageId 不是一个已发布的页面", ["frontPageId"]);
+            return Problems.BadRequest(translator, translator["frontPageId 不是一个已发布的页面"], ["frontPageId"]);
         }
 
         if (postsPageId is { } postsPage)
         {
             if (!await IsPublishedPageAsync(contents, postsPage, cancellationToken))
             {
-                return Problems.BadRequest("postsPageId 不是一个已发布的页面", ["postsPageId"]);
+                return Problems.BadRequest(translator, translator["postsPageId 不是一个已发布的页面"], ["postsPageId"]);
             }
 
             if (postsPage == frontPageId)
             {
-                return Problems.BadRequest("主页和文章页不能是同一个页面", ["postsPageId"]);
+                return Problems.BadRequest(translator, translator["主页和文章页不能是同一个页面"], ["postsPageId"]);
             }
         }
 
         if (postsPerPage is < 1 or > 200)
         {
-            return Problems.BadRequest("postsPerPage 要在 1 到 200 之间", ["postsPerPage"]);
+            return Problems.BadRequest(translator, translator["postsPerPage 要在 1 到 200 之间"], ["postsPerPage"]);
         }
 
         var saved = current with
@@ -226,7 +227,7 @@ public static class SiteEndpoints
         Results.Ok(Mapped(await options.DiscussionAsync(cancellationToken)));
 
     /// <summary>改「讨论」：嵌套 1–10 层、每页 1–500 条、天数与链接数不能是负的；两个关键词列表整列替换（按行去空白、去空、去重）。</summary>
-    private static async Task<IResult> UpdateDiscussionAsync(DiscussionSettingsRequest body, ISiteOptions options, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateDiscussionAsync(DiscussionSettingsRequest body, ISiteOptions options, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         var current = await options.DiscussionAsync(cancellationToken);
@@ -251,22 +252,22 @@ public static class SiteEndpoints
         };
         if (saved.AutoCloseDays < 0)
         {
-            return Problems.BadRequest("autoCloseDays 不能是负数", ["autoCloseDays"]);
+            return Problems.BadRequest(translator, translator["autoCloseDays 不能是负数"], ["autoCloseDays"]);
         }
 
         if (saved.ThreadDepth is < 1 or > 10)
         {
-            return Problems.BadRequest("threadDepth 要在 1 到 10 之间", ["threadDepth"]);
+            return Problems.BadRequest(translator, translator["threadDepth 要在 1 到 10 之间"], ["threadDepth"]);
         }
 
         if (saved.CommentsPerPage is < 1 or > 500)
         {
-            return Problems.BadRequest("commentsPerPage 要在 1 到 500 之间", ["commentsPerPage"]);
+            return Problems.BadRequest(translator, translator["commentsPerPage 要在 1 到 500 之间"], ["commentsPerPage"]);
         }
 
         if (saved.MaxLinks < 0)
         {
-            return Problems.BadRequest("maxLinks 不能是负数", ["maxLinks"]);
+            return Problems.BadRequest(translator, translator["maxLinks 不能是负数"], ["maxLinks"]);
         }
 
         await options.SaveDiscussionAsync(saved, cancellationToken);
@@ -277,7 +278,7 @@ public static class SiteEndpoints
         Results.Ok(Mapped(await options.MediaAsync(cancellationToken)));
 
     /// <summary>改「媒体」：六个尺寸都要在 0 到 10000 之间。</summary>
-    private static async Task<IResult> UpdateMediaAsync(MediaSettingsRequest body, ISiteOptions options, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateMediaAsync(MediaSettingsRequest body, ISiteOptions options, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         var current = await options.MediaAsync(cancellationToken);
@@ -307,23 +308,23 @@ public static class SiteEndpoints
         {
             if (value is < 0 or > MaxImageSize)
             {
-                return Problems.BadRequest($"{field} 要在 0 到 {MaxImageSize.ToString(CultureInfo.InvariantCulture)} 之间", [field]);
+                return Problems.BadRequest(translator, translator["{0} 要在 0 到 {1} 之间", field, MaxImageSize.ToString(CultureInfo.InvariantCulture)], [field]);
             }
         }
 
         if (!MediaSettings.ImageAligns.Contains(saved.ImageDefaultAlign, StringComparer.Ordinal))
         {
-            return Problems.BadRequest("imageDefaultAlign 只能是 none、left、center 或 right", ["imageDefaultAlign"]);
+            return Problems.BadRequest(translator, translator["imageDefaultAlign 只能是 none、left、center 或 right"], ["imageDefaultAlign"]);
         }
 
         if (!MediaSettings.ImageLinks.Contains(saved.ImageDefaultLink, StringComparer.Ordinal))
         {
-            return Problems.BadRequest("imageDefaultLink 只能是 none、file 或 custom", ["imageDefaultLink"]);
+            return Problems.BadRequest(translator, translator["imageDefaultLink 只能是 none、file 或 custom"], ["imageDefaultLink"]);
         }
 
         if (saved.ImageDefaultSize.Length is 0 or > 50)
         {
-            return Problems.BadRequest("imageDefaultSize 是尺寸名或 full", ["imageDefaultSize"]);
+            return Problems.BadRequest(translator, translator["imageDefaultSize 是尺寸名或 full"], ["imageDefaultSize"]);
         }
 
         await options.SaveMediaAsync(saved, cancellationToken);
@@ -334,14 +335,14 @@ public static class SiteEndpoints
         Results.Ok(new PrivacySettingsResponse((await options.PrivacyAsync(cancellationToken)).PolicyPageId));
 
     /// <summary>改「隐私」：<c>policyPageId</c> 要是一个存在的页面（草稿也行，同 WordPress），0 表示不设。</summary>
-    private static async Task<IResult> UpdatePrivacyAsync(PrivacySettingsRequest body, ISiteOptions options, IContentStore contents, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdatePrivacyAsync(PrivacySettingsRequest body, ISiteOptions options, IContentStore contents, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         var current = await options.PrivacyAsync(cancellationToken);
         var pageId = body.PolicyPageId is { } given ? (given > 0 ? given : null) : current.PolicyPageId;
         if (pageId is { } id && await contents.GetAsync(id, cancellationToken) is not { Type: PageType })
         {
-            return Problems.BadRequest("policyPageId 不是一个页面", ["policyPageId"]);
+            return Problems.BadRequest(translator, translator["policyPageId 不是一个页面"], ["policyPageId"]);
         }
 
         var saved = current with { PolicyPageId = pageId };
@@ -397,14 +398,14 @@ public static class SiteEndpoints
     /// 全部区块定义（要登录）。响应带内容哈希的强 ETag：注册表随 Shell 冻结，所以同一个 Shell 下这份 JSON 不会变，
     /// 编辑器带 <c>If-None-Match</c> 回来就是 304。重建 Shell（装插件、换主题）后哈希自然变，所以不让中间层缓存。
     /// </summary>
-    private static IResult Definitions(HttpContext http, IBlockRegistry blocks, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins)
+    private static IResult Definitions(HttpContext http, IBlockRegistry blocks, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins, ITranslator translator)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        var payload = new BlockDefinitionsResponse { Items = [.. blocks.All.Select(d => BlockMappers.ToResponse(d, styles, plugins))] };
+        var payload = new BlockDefinitionsResponse { Items = [.. blocks.All.Select(d => BlockMappers.ToResponse(d, styles, plugins, translator))] };
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockDefinitionsResponse);
         var etag = Etags.OfContent(json);
         http.Response.Headers.CacheControl = "private, no-cache";
@@ -487,28 +488,28 @@ public static class SiteEndpoints
     }
 
     /// <summary>把一个地址解析成嵌入：白名单之外的地址 422。结果由编辑器写进 <c>core/embed</c> 的属性，前台渲染时再按同样规则重新生成。</summary>
-    private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, IEmbedResolver resolver, CancellationToken cancellationToken)
+    private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, IEmbedResolver resolver, ITranslator translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (string.IsNullOrWhiteSpace(body.Url))
         {
-            return Problems.BadRequest("要给地址 url", ["url"]);
+            return Problems.BadRequest(translator, translator["要给地址 url"], ["url"]);
         }
 
         if (await resolver.ResolveAsync(body.Url, cancellationToken) is not { } embed)
         {
-            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "不支持这个地址", detail: "不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址");
+            return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["不支持这个地址"], detail: translator["不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址"]);
         }
 
         return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url));
     }
 
-    private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, CancellationToken cancellationToken)
+    private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, ITranslator translator, CancellationToken cancellationToken)
     {
         var q = ContentEndpoints.Value(http.Request.Query["q"]) ?? ContentEndpoints.Value(http.Request.Query["search"]);
         if (string.IsNullOrWhiteSpace(q))
         {
-            return Problems.BadRequest("要给搜索词 q");
+            return Problems.BadRequest(translator, translator["要给搜索词 q"]);
         }
 
         var (page, size) = Paging.Read(http, ContentQuery.DefaultPageSize, options.MaxPageSize);

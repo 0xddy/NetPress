@@ -3,7 +3,7 @@
  * 都从媒体库查（GET {apiBase}/media，按 MIME 前缀、搜索词、上传至筛）。媒体服务（media/service.ts）只有按 ID 查，
  * 列表在这里直接调接口。分类只列有东西的（同 WP：先各查一条看总数），附加的图片在内容已经存过（有 ID）时才列。
  */
-import { apiFetch } from "@netpress/editor-sdk";
+import { __, apiFetch } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { imageAttrsFrom, type MediaInfo, type MediaVariant } from "../media/service";
 
@@ -26,15 +26,49 @@ export interface MediaCategory {
 export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
   {
     key: "attached",
-    label: "附加的图片",
-    searchLabel: "搜索附件",
+    get label() {
+      return __("附加的图片");
+    },
+    get searchLabel() {
+      return __("搜索附件");
+    },
     mime: "image/",
     block: "core/image",
     attached: true,
   },
-  { key: "image", label: "图片", searchLabel: "搜索图片", mime: "image/", block: "core/image" },
-  { key: "video", label: "视频", searchLabel: "搜索视频", mime: "video/", block: "core/video" },
-  { key: "audio", label: "音频", searchLabel: "搜索音频", mime: "audio/", block: "core/audio" },
+  {
+    key: "image",
+    get label() {
+      return __("图片");
+    },
+    get searchLabel() {
+      return __("搜索图片");
+    },
+    mime: "image/",
+    block: "core/image",
+  },
+  {
+    key: "video",
+    get label() {
+      return __("视频");
+    },
+    get searchLabel() {
+      return __("搜索视频");
+    },
+    mime: "video/",
+    block: "core/video",
+  },
+  {
+    key: "audio",
+    get label() {
+      return __("音频");
+    },
+    get searchLabel() {
+      return __("搜索音频");
+    },
+    mime: "audio/",
+    block: "core/audio",
+  },
 ];
 
 /** 查询。 */

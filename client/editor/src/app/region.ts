@@ -3,7 +3,7 @@
  * 外面看起来是一条「已发布」的内容（顶栏右上是「保存」、没有「保存草稿」与发布面板），所以实现成与 PostStore 一样的接口。
  * 没在后台存过的区域打开时是主题的缺省内容。
  */
-import { ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
+import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import type { RegionInfo } from "./data";
 import {
@@ -104,7 +104,7 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
       });
       return { ok: true, status: "published" };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "保存失败";
+      const message = error instanceof Error ? error.message : __("保存失败");
       set({ saving: null, error: message });
       return { ok: false, message };
     }
@@ -121,7 +121,7 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     },
     isDirty: () => state.bodyDirty,
     save: () => save(),
-    trash: () => Promise.resolve({ ok: false, message: "区域不能移到回收站" }),
+    trash: () => Promise.resolve({ ok: false, message: __("区域不能移到回收站") }),
     setFieldsProvider(provider: (() => Promise<FieldsResult>) | null) {
       void provider;
     },

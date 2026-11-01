@@ -7,6 +7,8 @@
 // 提交的仍是这个输入框本身：服务端 yyyy-MM-ddTHH:mm 与 yyyy-MM-dd HH:mm 都认。
 // 站点时区的偏移从 <meta name="np-utc-offset">（分钟）读，读不到用浏览器的。
 
+import { __, sprintf, currentLocale } from "@netpress/i18n";
+
 import { closestFrom, icon, make } from "./util";
 
 type Kind = "date" | "datetime";
@@ -38,8 +40,6 @@ interface State {
 }
 
 const KINDS: Record<string, Kind> = { date: "date", "datetime-local": "datetime" };
-const DOW = ["一", "二", "三", "四", "五", "六", "日"];
-const WEEKDAY = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const GAP = 4;
 const EDGE = 8;
 
@@ -90,7 +90,7 @@ function enhance(input: HTMLInputElement): void {
   input.setAttribute("aria-haspopup", "dialog");
   input.setAttribute("aria-expanded", "false");
   if (input.placeholder.length === 0) {
-    input.placeholder = kind === "date" ? "年-月-日" : "年-月-日 时:分";
+    input.placeholder = kind === "date" ? __("年-月-日") : __("年-月-日 时:分");
   }
 
   // 工具条里的日期范围（np-range）自己有图标与外框，只换输入框
@@ -108,7 +108,10 @@ function wrap(input: HTMLInputElement): void {
   const clear = make("button", "np-icon-btn np-icon-btn--xs");
   clear.type = "button";
   clear.dataset["npDateClear"] = "";
-  clear.setAttribute("aria-label", input.dataset["npDate"] === "date" ? "清除日期" : "清除时间");
+  clear.setAttribute(
+    "aria-label",
+    input.dataset["npDate"] === "date" ? __("清除日期") : __("清除时间"),
+  );
   clear.append(icon("close", 14));
   end.append(clear);
   box.append(lead, input, end);
@@ -242,7 +245,7 @@ function show(input: HTMLInputElement, focusGrid: boolean): void {
   const panel = make("div", "np-scope np-picker np-picker--float");
   panel.id = `np-date-panel-${String(++serial)}`;
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", kind === "date" ? "选择日期" : "选择日期和时间");
+  panel.setAttribute("aria-label", kind === "date" ? __("选择日期") : __("选择日期和时间"));
   open = {
     input,
     kind,
@@ -343,30 +346,40 @@ function render(): void {
   }
 }
 
+/** 中文保留原有日期写法，其他语言按当前区域排列；UTC 只承载日历字段。 */
+function calendarDate(date: Date, options: Intl.DateTimeFormatOptions, source: string): string {
+  return currentLocale() === "zh-CN"
+    ? source
+    : new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: "UTC" }).format(date);
+}
+
 function calendar(state: State): HTMLElement {
   const { y, m } = state.view;
+  const month = calendarDate(
+    new Date(Date.UTC(y, m - 1, 1)),
+    { year: "numeric", month: "long" },
+    sprintf(__("{0} 年 {1} 月"), y, m),
+  );
   const cal = make("div", "np-calendar");
   const head = make("div", "np-calendar__head");
   const title = make("div", "np-calendar__title");
-  const titleButton = button(
-    "np-btn np-btn--ghost np-btn--sm",
-    "title",
-    `${String(y)} 年 ${String(m)} 月`,
-  );
-  titleButton.setAttribute("aria-label", `${String(y)} 年 ${String(m)} 月，切换到月份选择`);
+  const titleButton = button("np-btn np-btn--ghost np-btn--sm", "title", month);
+  titleButton.setAttribute("aria-label", sprintf(__("{0}，切换到月份选择"), month));
   title.append(titleButton);
   head.append(
-    nav("prev-year", "上一年", "chevron-left", true),
-    nav("prev-month", "上个月", "chevron-left", false),
+    nav("prev-year", __("上一年"), "chevron-left", true),
+    nav("prev-month", __("上个月"), "chevron-left", false),
     title,
-    nav("next-month", "下个月", "chevron-right", false),
-    nav("next-year", "下一年", "chevron-right", true),
+    nav("next-month", __("下个月"), "chevron-right", false),
+    nav("next-year", __("下一年"), "chevron-right", true),
   );
 
   const grid = make("div", "np-calendar__grid");
   grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", `${String(y)} 年 ${String(m)} 月`);
-  for (const dow of DOW) {
+  grid.setAttribute("aria-label", month);
+  const weekday = new Intl.DateTimeFormat(currentLocale(), { weekday: "narrow", timeZone: "UTC" });
+  for (let i = 0; i < 7; i++) {
+    const dow = weekday.format(new Date(Date.UTC(2026, 0, 5 + i)));
     const cell = make("span", "np-calendar__dow", dow);
     cell.setAttribute("aria-hidden", "true");
     grid.append(cell);
@@ -387,7 +400,19 @@ function calendar(state: State): HTMLElement {
     );
     cell.setAttribute(
       "aria-label",
-      `${String(day.y)} 年 ${String(day.m)} 月 ${String(day.d)} 日 ${WEEKDAY[date.getUTCDay()] ?? ""}`,
+      calendarDate(
+        date,
+        { year: "numeric", month: "long", day: "numeric", weekday: "long" },
+        sprintf(
+          __("{0} 年 {1} 月 {2} 日 {3}"),
+          day.y,
+          day.m,
+          day.d,
+          new Intl.DateTimeFormat(currentLocale(), { weekday: "long", timeZone: "UTC" }).format(
+            date,
+          ),
+        ),
+      ),
     );
     cell.setAttribute(
       "aria-pressed",
@@ -411,24 +436,33 @@ function calendar(state: State): HTMLElement {
 
 function months(state: State): HTMLElement {
   const { y } = state.view;
+  const year = calendarDate(
+    new Date(Date.UTC(y, 0, 1)),
+    { year: "numeric" },
+    sprintf(__("{0} 年"), y),
+  );
   const cal = make("div", "np-calendar");
   const head = make("div", "np-calendar__head");
   const title = make("div", "np-calendar__title");
-  const titleButton = button("np-btn np-btn--ghost np-btn--sm", "title", `${String(y)} 年`);
-  titleButton.setAttribute("aria-label", `${String(y)} 年，回到日期`);
+  const titleButton = button("np-btn np-btn--ghost np-btn--sm", "title", year);
+  titleButton.setAttribute("aria-label", sprintf(__("{0}，回到日期"), year));
   title.append(titleButton);
   head.append(
-    nav("prev-year", "上一年", "chevron-left", false),
+    nav("prev-year", __("上一年"), "chevron-left", false),
     title,
-    nav("next-year", "下一年", "chevron-right", false),
+    nav("next-year", __("下一年"), "chevron-right", false),
   );
 
   const grid = make("div", "np-calendar__months");
   grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", `${String(y)} 年的月份`);
+  grid.setAttribute("aria-label", sprintf(__("{0}的月份"), year));
   const now = siteNow();
   for (let m = 1; m <= 12; m++) {
-    const cell = button("np-day", `mo:${String(m)}`, `${String(m)} 月`);
+    const cell = button(
+      "np-day",
+      `mo:${String(m)}`,
+      calendarDate(new Date(Date.UTC(y, m - 1, 1)), { month: "short" }, sprintf(__("{0} 月"), m)),
+    );
     cell.setAttribute("aria-pressed", m === state.view.m ? "true" : "false");
     if (y === now.y && m === now.m) {
       cell.setAttribute("aria-current", "date");
@@ -452,8 +486,8 @@ function times(state: State): HTMLElement {
   }
 
   columns.append(
-    column("时", "h", hours, state.sel?.h ?? null),
-    column("分", "m", minutes, state.sel?.min ?? null),
+    column(__("时"), "h", hours, state.sel?.h ?? null),
+    column(__("分"), "m", minutes, state.sel?.min ?? null),
   );
   return columns;
 }
@@ -486,13 +520,13 @@ function foot(state: State): HTMLElement {
   const bar = make("div", "np-picker__foot");
   const end = make("span", "np-picker__foot-end");
   if (state.kind === "date") {
-    bar.append(button("np-btn np-btn--link np-btn--sm", "today", "今天"));
-    end.append(button("np-btn np-btn--ghost np-btn--sm", "clear", "清除"));
+    bar.append(button("np-btn np-btn--link np-btn--sm", "today", __("今天")));
+    end.append(button("np-btn np-btn--ghost np-btn--sm", "clear", __("清除")));
   } else {
     bar.append(make("span", undefined, zoneLabel()));
-    const ok = button("np-btn np-btn--primary np-btn--sm", "ok", "确定");
+    const ok = button("np-btn np-btn--primary np-btn--sm", "ok", __("确定"));
     ok.disabled = state.sel === null;
-    end.append(button("np-btn np-btn--sm", "now", "现在"), ok);
+    end.append(button("np-btn np-btn--sm", "now", __("现在")), ok);
   }
 
   bar.append(end);

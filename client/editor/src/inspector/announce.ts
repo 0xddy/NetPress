@@ -3,17 +3,28 @@
  * 只播画布上看不出变化的那几类——对齐、样式变体、间距、开关、枚举；
  * 文字、数字、颜色、媒体、锚点这些眼睛看得见，不播（不然每敲一个字都吵）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import type { ThemePalette } from "./controls/types";
 import { enumLabel } from "./labels";
 
 /** supports 那几组的属性：定义的 attributes 里没有它们，名字是固定的。 */
 const SUPPORTS_TITLES: Readonly<Record<string, string>> = {
-  align: "对齐",
-  style: "样式",
-  padding: "内边距",
-  marginTop: "上外边距",
-  marginBottom: "下外边距",
+  get align() {
+    return __("对齐");
+  },
+  get style() {
+    return __("样式");
+  },
+  get padding() {
+    return __("内边距");
+  },
+  get marginTop() {
+    return __("上外边距");
+  },
+  get marginBottom() {
+    return __("下外边距");
+  },
 };
 
 const SPACING = ["padding", "marginTop", "marginBottom"];
@@ -41,12 +52,17 @@ export function attributeSaid(
   const title = SUPPORTS_TITLES[name] ?? schema?.title;
   if (title === undefined) return null;
   if (name === "style")
-    return `样式：${definition.styles?.find((style) => style.name === value)?.label ?? "缺省"}`;
+    return sprintf(
+      __("样式：{0}"),
+      definition.styles?.find((style) => style.name === value)?.label ?? __("缺省"),
+    );
   if (SPACING.includes(name))
-    return `${title}：${value ? spacingLabel(palette, String(value)) : "无"}`;
-  if (name === "align") return `对齐：${enumLabel("align", String(value ?? "none"))}`;
+    return sprintf(__("{0}：{1}"), title, value ? spacingLabel(palette, String(value)) : __("无"));
+  if (name === "align")
+    return sprintf(__("对齐：{0}"), enumLabel("align", String(value ?? "none")));
   if (typeof value === "boolean" || schema?.type === "boolean")
-    return `${title}：${value === true ? "开" : "关"}`;
-  if (schema?.type === "enum") return `${title}：${enumLabel(name, String(value ?? ""))}`;
+    return sprintf(__("{0}：{1}"), title, value === true ? __("开") : __("关"));
+  if (schema?.type === "enum")
+    return sprintf(__("{0}：{1}"), title, enumLabel(name, String(value ?? "")));
   return null;
 }

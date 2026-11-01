@@ -15,10 +15,10 @@ export async function loadDefinitions(
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = (await response.json()) as { items?: BlockDefinition[] };
-    if (!body.items || body.items.length === 0) throw new Error("定义列表是空的");
+    if (!body.items || body.items.length === 0) throw new Error("定义列表是空的"); // i18n: ignore — 仅记录到控制台的开发诊断。
     return body.items;
   } catch (error) {
-    console.warn("[editor] 取不到区块定义，先用内置的核心区块", error);
+    console.warn("[editor] 取不到区块定义，先用内置的核心区块", error); // i18n: ignore — 开发诊断。
     return CORE_BLOCKS;
   }
 }

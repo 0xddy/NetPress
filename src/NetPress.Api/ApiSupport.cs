@@ -6,8 +6,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api;
@@ -50,17 +52,19 @@ public static class LocalUrls
 public static class Problems
 {
     /// <summary>400：请求不合法，<paramref name="errors"/> 按字段列原因。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="detail">说明。</param>
     /// <param name="errors">各项原因。</param>
     /// <returns>结果。</returns>
-    public static IResult BadRequest(string detail, IReadOnlyList<string>? errors = null) =>
-        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "请求不合法", detail: detail, extensions: errors is { Count: > 0 } ? new Dictionary<string, object?> { ["errors"] = errors } : null);
+    public static IResult BadRequest(ITranslator translator, string detail, IReadOnlyList<string>? errors = null) =>
+        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: translator["请求不合法"], detail: detail, extensions: errors is { Count: > 0 } ? new Dictionary<string, object?> { ["errors"] = errors } : null);
 
     /// <summary>400：从地址安装时包的地址不合法（<c>code</c> 为 <c>url</c>，同安装器的发现代码）。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="detail">说明。</param>
     /// <returns>结果。</returns>
-    public static IResult InvalidPackageUrl(string detail) =>
-        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "请求不合法", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "url" });
+    public static IResult InvalidPackageUrl(ITranslator translator, string detail) =>
+        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: translator["请求不合法"], detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "url" });
 
     /// <summary>从地址安装的请求体里的地址：http / https 的完整地址才算数。</summary>
     /// <param name="text">地址。</param>
@@ -79,24 +83,31 @@ public static class Problems
     }
 
     /// <summary>422：校验没通过或被钩子否决。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="messages">原因。</param>
     /// <returns>结果。</returns>
-    public static IResult Rejected(IReadOnlyList<string> messages) =>
-        Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "保存被拒绝", detail: string.Join("；", messages), extensions: new Dictionary<string, object?> { ["errors"] = messages });
+    public static IResult Rejected(ITranslator translator, IReadOnlyList<string> messages) =>
+        Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["保存被拒绝"], detail: JoinReasons(messages), extensions: new Dictionary<string, object?> { ["errors"] = messages });
+
+    /// <summary>把几条原因连成一句（分号是分隔符，不是文案）。</summary>
+    private static string JoinReasons(IReadOnlyList<string> messages) => string.Join("；", messages);  // i18n: ignore
 
     /// <summary>404。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="what">没找到的东西。</param>
     /// <returns>结果。</returns>
-    public static IResult NotFound(string what) => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "不存在", detail: what);
+    public static IResult NotFound(ITranslator translator, string what) => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: translator["不存在"], detail: what);
 
     /// <summary>409：版本冲突。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="detail">说明。</param>
     /// <returns>结果。</returns>
-    public static IResult Conflict(string detail) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "冲突", detail: detail);
+    public static IResult Conflict(ITranslator translator, string detail) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: translator["冲突"], detail: detail);
 
     /// <summary>412：条件请求没满足。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <returns>结果。</returns>
-    public static IResult PreconditionFailed() => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: "版本已变化", detail: "If-Match 指定的版本不是当前版本，请重新读取后再改");
+    public static IResult PreconditionFailed(ITranslator translator) => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: translator["版本已变化"], detail: translator["If-Match 指定的版本不是当前版本，请重新读取后再改"]);
 }
 
 /// <summary>分页：<c>page / pageSize</c> 参数，响应带 <c>X-Total-Count</c>、<c>X-Total-Pages</c> 与 <c>Link</c> 头。</summary>
@@ -386,37 +397,38 @@ public sealed class DomainExceptionFilter : IEndpointFilter
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
+        var translator = context.HttpContext.RequestServices.GetRequiredService<ITranslator>();
         try
         {
             return await next(context);
         }
         catch (ContentNotFoundException ex)
         {
-            return Problems.NotFound(ex.Message);
+            return Problems.NotFound(translator, ex.Message);
         }
         catch (UserNotFoundException ex)
         {
-            return Problems.NotFound(ex.Message);
+            return Problems.NotFound(translator, ex.Message);
         }
         catch (ContentConflictException ex)
         {
-            return Problems.Conflict(ex.Message);
+            return Problems.Conflict(translator, ex.Message);
         }
         catch (ContentException ex)
         {
-            return Problems.BadRequest(ex.Message);
+            return Problems.BadRequest(translator, ex.Message);
         }
         catch (UserException ex)
         {
-            return Problems.BadRequest(ex.Message);
+            return Problems.BadRequest(translator, ex.Message);
         }
         catch (ArgumentException ex)
         {
-            return Problems.BadRequest(ex.Message);
+            return Problems.BadRequest(translator, ex.Message);
         }
         catch (JsonException ex)
         {
-            return Problems.BadRequest("请求体不是合法的 JSON：" + ex.Message);
+            return Problems.BadRequest(translator, translator["请求体不是合法的 JSON：{0}", ex.Message]);
         }
     }
 }

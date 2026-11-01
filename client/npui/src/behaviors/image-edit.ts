@@ -13,6 +13,8 @@
 // 撤销 / 重做是 history 数组 + 已撤销步数（同 image-edit.js 的 undone：新步骤加入前先丢掉被撤销的）。
 // 没有脚本时整条工具条与 canvas 都不出现（np-hide-if-no-js），只剩大图与「还原图片」表单。
 
+import { __ } from "@netpress/i18n";
+
 import { ApiError, apiJson } from "../api";
 import { toast } from "./toast";
 
@@ -514,7 +516,6 @@ function startDrag(c: Controller, event: PointerEvent): void {
       return;
     }
 
-
     setSelection(c, toCrop(box, c.sizer, c.geo.width, c.geo.height), true);
   };
   const up = (): void => {
@@ -665,9 +666,12 @@ async function save(c: Controller, steps: readonly ImageStep[]): Promise<void> {
       body: saveBody(steps),
     });
     settle(c, saved);
-    toast({ tone: "success", text: "图片已保存" });
+    toast({ tone: "success", text: __("图片已保存") });
   } catch (error) {
-    toast({ tone: "error", text: error instanceof ApiError ? error.message : "保存失败，稍后再试" });
+    toast({
+      tone: "error",
+      text: error instanceof ApiError ? error.message : __("保存失败，稍后再试"),
+    });
   } finally {
     c.busy = false;
     sync(c);
@@ -695,9 +699,12 @@ async function restore(c: Controller): Promise<void> {
   try {
     const restored = await apiJson<MediaResponse>(`/api/v1/media/${c.id}/restore`, { method: "POST" });
     settle(c, restored);
-    toast({ tone: "success", text: "图片还原成功。" });
+    toast({ tone: "success", text: __("图片还原成功。") });
   } catch (error) {
-    toast({ tone: "error", text: error instanceof ApiError ? error.message : "还原失败，稍后再试" });
+    toast({
+      tone: "error",
+      text: error instanceof ApiError ? error.message : __("还原失败，稍后再试"),
+    });
   } finally {
     c.busy = false;
     sync(c);

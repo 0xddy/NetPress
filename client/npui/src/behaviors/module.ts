@@ -6,6 +6,8 @@
 // <head> 里脚本加的样式表也会被拿掉。所以：挂上时给挂载点打 data-np-mounted，同步后这个属性没了就先卸旧的再重挂；
 // 样式表每次挂载都看一眼还在不在，不在就补上。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { make } from "./util";
 
 /** 挂载点上传给模块的 ctx（与后台的 AdminModuleContext 对齐）。 */
@@ -86,13 +88,13 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
   el.setAttribute(STAMP, "");
   const url = el.dataset["npModule"] ?? "";
   if (url.length === 0) {
-    fail(el, "挂载点没有模块地址");
+    fail(el, __("挂载点没有模块地址"));
     return;
   }
 
   const ctx = read(el);
   if (ctx === null) {
-    fail(el, "挂载点的 ctx 不是合法 JSON");
+    fail(el, __("挂载点的 ctx 不是合法 JSON"));
     return;
   }
 
@@ -100,7 +102,7 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
   try {
     const module = await load(url);
     if (typeof module.default !== "function") {
-      fail(el, `模块 ${url} 没有默认导出的 mount(el, ctx)`);
+      fail(el, sprintf(__("模块 {0} 没有默认导出的 mount(el, ctx)"), url));
       return;
     }
 
@@ -145,8 +147,8 @@ function style(url: string | undefined): void {
 
 /** 加载或挂载失败：控制台记原因，页面上只留一句话。 */
 function fail(el: HTMLElement, reason: unknown): void {
-  console.error("JS 应用页没挂上", reason);
-  const alert = make("div", "np-inline-alert np-inline-alert--danger", "页面脚本没有加载");
+  console.error("JS 应用页没挂上", reason); // i18n: ignore 开发诊断日志
+  const alert = make("div", "np-inline-alert np-inline-alert--danger", __("页面脚本没有加载"));
   alert.setAttribute("role", "alert");
   el.replaceChildren(alert);
 }
@@ -178,9 +180,11 @@ function run(unmount: Unmount | null): void {
   try {
     const result = unmount();
     if (result instanceof Promise) {
-      result.catch((error: unknown) => console.error("JS 应用页卸载失败", error));
+      result.catch((error: unknown) => {
+        console.error("JS 应用页卸载失败", error); // i18n: ignore 开发诊断日志
+      });
     }
   } catch (error) {
-    console.error("JS 应用页卸载失败", error);
+    console.error("JS 应用页卸载失败", error); // i18n: ignore 开发诊断日志
   }
 }

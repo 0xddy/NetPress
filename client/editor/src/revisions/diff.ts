@@ -4,6 +4,7 @@
  *
  * 【契约】下面的类型与签名是界面（RevisionsApp.tsx）依赖的；实现与测试见任务卡（叶子任务）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import { contentAttribute } from "../schema/definitions";
@@ -75,15 +76,33 @@ const SAME_RATIO = 0.3;
 
 /** supports 的隐含属性没有 schema，显示名在这里（定义里有 title 的优先用 title）。 */
 const SUPPORT_LABELS: Readonly<Record<string, string>> = {
-  align: "对齐",
-  backgroundColor: "背景色",
-  textColor: "文字色",
-  padding: "内边距",
-  marginTop: "上外边距",
-  marginBottom: "下外边距",
-  anchor: "锚点",
-  className: "自定义类",
-  style: "样式",
+  get align() {
+    return __("对齐");
+  },
+  get backgroundColor() {
+    return __("背景色");
+  },
+  get textColor() {
+    return __("文字色");
+  },
+  get padding() {
+    return __("内边距");
+  },
+  get marginTop() {
+    return __("上外边距");
+  },
+  get marginBottom() {
+    return __("下外边距");
+  },
+  get anchor() {
+    return __("锚点");
+  },
+  get className() {
+    return __("自定义类");
+  },
+  get style() {
+    return __("样式");
+  },
 };
 
 /**
@@ -586,7 +605,7 @@ function keyAttr(type: string, attrs: Attrs): string {
     const rows: readonly unknown[] = Array.isArray(attrs.rows) ? attrs.rows : [];
     if (rows.length > 0) {
       const columns = rows.reduce<number>((most, row) => Math.max(most, cellCount(row)), 0);
-      return `${rows.length} 行 × ${columns} 列`;
+      return sprintf(__("{0} 行 × {1} 列"), rows.length, columns);
     }
   }
   const alt = oneLine(str(attrs.alt));
@@ -598,7 +617,7 @@ function keyAttr(type: string, attrs: Attrs): string {
   const src = oneLine(str(attrs.src));
   if (src !== "") return clamp(fileName(src));
   const items: readonly unknown[] = Array.isArray(attrs.items) ? attrs.items : [];
-  return items.length > 0 ? `${items.length} 张` : "";
+  return items.length > 0 ? sprintf(__("{0} 张"), items.length) : "";
 }
 
 /** 区块的文字摘要（给界面与测试用；实现同 BlockRow.summary 的规则）。 */

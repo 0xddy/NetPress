@@ -3,6 +3,7 @@
  * 上传完换成媒体库里的地址与 ID；失败就把那块恢复成空态并播报原因。
  * 拖到一个空的图片 / 视频区块上，就填进那块；否则在落点所在区块后面插一块。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { NodeSelection, Plugin, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
@@ -91,7 +92,7 @@ function runUpload(
       view.dispatch(
         view.state.tr.setNodeMarkup(found.pos, undefined, uploadedAttrs(found.node, info)),
       );
-      options.announce?.(`已上传 ${info.fileName || file.name}`);
+      options.announce?.(sprintf(__("已上传 {0}"), info.fileName || file.name));
     })
     .catch((error: unknown) => {
       const found = findById(view.state.doc, id);
@@ -103,7 +104,7 @@ function runUpload(
             media: null,
           }),
         );
-      options.announce?.(error instanceof Error ? error.message : "上传失败");
+      options.announce?.(error instanceof Error ? error.message : __("上传失败"));
     })
     .finally(() => revoke(preview));
 }
@@ -119,7 +120,7 @@ export function uploadInto(
   const kind = fileKind(file);
   if (!node || !kind || node.type.name !== NODE_OF[kind]) return false;
   if (!options.media.canUpload) {
-    options.announce?.("你没有上传媒体的权限");
+    options.announce?.(__("你没有上传媒体的权限"));
     return false;
   }
   const id = typeof node.attrs.id === "string" && node.attrs.id ? node.attrs.id : newId();
@@ -141,7 +142,7 @@ export function insertUploads(
   const accepted = files.filter((file) => fileKind(file) !== null);
   if (accepted.length === 0) return false;
   if (!options.media.canUpload) {
-    options.announce?.("你没有上传媒体的权限");
+    options.announce?.(__("你没有上传媒体的权限"));
     return true;
   }
   const { state } = view;
@@ -168,7 +169,9 @@ export function insertUploads(
     tr.setSelection(NodeSelection.create(tr.doc, last));
   view.dispatch(tr.scrollIntoView());
   for (const upload of uploads) runUpload(view, upload.id, upload.file, upload.preview, options);
-  options.announce?.(uploads.length === 1 ? "正在上传…" : `正在上传 ${uploads.length} 个文件…`);
+  options.announce?.(
+    uploads.length === 1 ? __("正在上传…") : sprintf(__("正在上传 {0} 个文件…"), uploads.length),
+  );
   return true;
 }
 

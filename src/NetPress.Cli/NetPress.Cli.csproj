@@ -25,6 +25,7 @@
     <ProjectReference Include="../NetPress.Media/NetPress.Media.csproj" />
     <ProjectReference Include="../NetPress.Jobs/NetPress.Jobs.csproj" />
     <ProjectReference Include="../NetPress.Transfer/NetPress.Transfer.csproj" />
+    <ProjectReference Include="../NetPress.Localization/NetPress.Localization.csproj" />
     <ProjectReference Include="../NetPress.Api/NetPress.Api.csproj" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>

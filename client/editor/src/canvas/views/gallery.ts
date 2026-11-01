@@ -6,6 +6,7 @@
  *   最后一格是虚线的「添加」。
  * 唯一的本地状态是「正在上传的那几个格子」——文件还没传完，没有媒体 ID 可以写进文档。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import type { MediaInfo } from "../../media/service";
@@ -119,10 +120,11 @@ export class GalleryView implements NodeView {
     const { media } = this.context;
     const actions = [];
     if (media.canPick)
-      actions.push({ label: "选择图片", primary: true, onClick: () => void this.pick() });
-    if (media.canUpload) actions.push({ label: "上传", onClick: () => this.input.click() });
-    const hint = actions.length === 0 ? "在右侧检查器里加图片。" : "也可以把几张图一起拖进来。";
-    return placeholderBox({ icon: "gallery", title: "图库", hint, actions });
+      actions.push({ label: __("选择图片"), primary: true, onClick: () => void this.pick() });
+    if (media.canUpload) actions.push({ label: __("上传"), onClick: () => this.input.click() });
+    const hint =
+      actions.length === 0 ? __("在右侧检查器里加图片。") : __("也可以把几张图一起拖进来。");
+    return placeholderBox({ icon: "gallery", title: __("图库"), hint, actions });
   }
 
   /** 一个媒体的格子。 */
@@ -137,7 +139,7 @@ export class GalleryView implements NodeView {
       cell.dataset.state = "missing";
       const miss = el("span", "npe-gallery__miss");
       miss.appendChild(iconSvg("warning", 16));
-      miss.appendChild(el("span", "npe-gallery__miss-text", "找不到"));
+      miss.appendChild(el("span", "npe-gallery__miss-text", __("找不到")));
       cell.appendChild(miss);
     } else {
       const img = el("img");
@@ -147,13 +149,13 @@ export class GalleryView implements NodeView {
       cell.appendChild(img);
     }
     const actions = el("span", "npe-gallery__acts");
-    const left = iconButton("左移", "chevron-left", () => this.move(index, -1));
+    const left = iconButton(__("左移"), "chevron-left", () => this.move(index, -1));
     left.disabled = index === 0;
-    const right = iconButton("右移", "chevron-right", () => this.move(index, 1));
+    const right = iconButton(__("右移"), "chevron-right", () => this.move(index, 1));
     right.disabled = index === count - 1;
     actions.appendChild(left);
     actions.appendChild(right);
-    actions.appendChild(iconButton("移除", "close", () => this.remove(index)));
+    actions.appendChild(iconButton(__("移除"), "close", () => this.remove(index)));
     cell.appendChild(actions);
     return cell;
   }
@@ -174,9 +176,11 @@ export class GalleryView implements NodeView {
     if (!media.canPick && !media.canUpload) return null;
     const cell = el("div", "npe-gallery__add");
     if (media.canPick)
-      cell.appendChild(button({ label: "添加", icon: "plus", onClick: () => void this.pick() }));
+      cell.appendChild(
+        button({ label: __("添加"), icon: "plus", onClick: () => void this.pick() }),
+      );
     if (media.canUpload)
-      cell.appendChild(button({ label: "上传", onClick: () => this.input.click() }));
+      cell.appendChild(button({ label: __("上传"), onClick: () => this.input.click() }));
     return cell;
   }
 
@@ -203,14 +207,14 @@ export class GalleryView implements NodeView {
     next[index] = swap;
     next[to] = from;
     this.setAttrs({ items: next });
-    this.context.announce(dir < 0 ? "已左移" : "已右移");
+    this.context.announce(dir < 0 ? __("已左移") : __("已右移"));
   }
 
   private remove(index: number): void {
     const items = this.items();
     if (items[index] === undefined) return;
     this.setAttrs({ items: items.filter((_, i) => i !== index) });
-    this.context.announce("已移除");
+    this.context.announce(__("已移除"));
   }
 
   private async pick(): Promise<void> {
@@ -218,13 +222,15 @@ export class GalleryView implements NodeView {
     if (!chosen || chosen.length === 0 || this.destroyed) return;
     for (const info of chosen) this.found.set(info.id, info);
     this.setAttrs({ items: [...this.items(), ...chosen.map((info) => info.id)] });
-    this.context.announce(chosen.length === 1 ? "已加 1 张" : `已加 ${chosen.length} 张`);
+    this.context.announce(
+      chosen.length === 1 ? __("已加 1 张") : sprintf(__("已加 {0} 张"), chosen.length),
+    );
   }
 
   /** 多文件上传：每个文件先占一个「上传中」格子，拿到媒体 ID 再追加进 items。 */
   private upload(files: readonly File[]): void {
     if (!this.context.media.canUpload) {
-      this.context.announce("你没有上传媒体的权限");
+      this.context.announce(__("你没有上传媒体的权限"));
       return;
     }
     for (const file of files) this.uploadOne(file);
@@ -242,13 +248,13 @@ export class GalleryView implements NodeView {
         this.found.set(info.id, info);
         this.setAttrs({ items: [...this.items(), info.id] });
         this.render();
-        this.context.announce(`已上传 ${info.fileName || file.name}`);
+        this.context.announce(sprintf(__("已上传 {0}"), info.fileName || file.name));
       })
       .catch((error: unknown) => {
         this.pending = this.pending.filter((item) => item !== entry);
         if (this.destroyed) return;
         this.render();
-        this.context.announce(error instanceof Error ? error.message : "上传失败");
+        this.context.announce(error instanceof Error ? error.message : __("上传失败"));
       });
   }
 

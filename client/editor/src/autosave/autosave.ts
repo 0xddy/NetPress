@@ -7,6 +7,7 @@
  * - 正文模式切到「纯文本」时停下（纯文本框的内容由表单提交，编辑器的树不是最新的）；表单正式提交时取消排着的那次。
  * 新建（还没有 id）的内容没有自动保存，与之前的行为一致。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 
@@ -128,12 +129,12 @@ export function createAutosave(options: AutosaveOptions): Autosave {
         );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         lastSaved = key;
-        say(`已自动保存 ${hhmm(now())}`);
+        say(sprintf(__("已自动保存 {0}"), hhmm(now())));
         options.onState?.(false, true);
         return true;
       } catch (error) {
-        console.warn("[editor] 自动保存失败", error);
-        say("自动保存失败，稍后再试");
+        console.warn("[editor] 自动保存失败", error); // i18n: ignore — 开发者诊断。
+        say(__("自动保存失败，稍后再试"));
         dirty = true;
         options.onState?.(false, false);
         return false;

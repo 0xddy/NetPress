@@ -3,6 +3,7 @@
  * 文档栏（「标题 · 文章」，点开命令面板）| 保存状态、预览、设置、主按钮、⋮。
  * 插入器开关开着时图标转 45° 变 ×（200ms cubic-bezier(.165,.84,.44,1)）。按钮 mousedown 不抢画布焦点。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import { redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { useEditorState } from "../../ui/store";
 import { Button } from "../components/Button";
@@ -30,7 +31,7 @@ function DocumentTools() {
       <div
         class="npe-header__tools"
         role="toolbar"
-        aria-label="文档工具"
+        aria-label={__("文档工具")}
         aria-orientation="horizontal"
       >
         <Button
@@ -38,7 +39,7 @@ function DocumentTools() {
           variant={ui.secondary === "inserter" ? undefined : "primary"}
           size="compact"
           icon="plus"
-          label="区块插入器"
+          label={__("区块插入器")}
           showTooltip
           pressed={ui.secondary === "inserter"}
           aria-expanded={ui.secondary === "inserter"}
@@ -48,28 +49,28 @@ function DocumentTools() {
         <Button
           size="compact"
           icon="undo"
-          label="撤销"
+          label={__("撤销")}
           shortcut="Ctrl+Z"
           disabled={undoDepth(state) === 0}
           accessibleWhenDisabled
           onMouseDown={keep}
-          onClick={() => run(undo, "已撤销")}
+          onClick={() => run(undo, __("已撤销"))}
         />
         <Button
           size="compact"
           icon="redo"
-          label="重做"
+          label={__("重做")}
           shortcut="Ctrl+Shift+Z"
           disabled={redoDepth(state) === 0}
           accessibleWhenDisabled
           onMouseDown={keep}
-          onClick={() => run(redo, "已重做")}
+          onClick={() => run(redo, __("已重做"))}
         />
         <Button
           class="npe-header__overview-toggle"
           size="compact"
           icon="list-view"
-          label="文档概览"
+          label={__("文档概览")}
           shortcut="Shift+Alt+O"
           pressed={ui.secondary === "listView"}
           aria-expanded={ui.secondary === "listView"}
@@ -93,10 +94,14 @@ function DocumentBar() {
           class="npe-document-bar__command"
           size="compact"
           onClick={() => app.ui.set({ modal: "commands" })}
-          aria-label={`${title || "无标题"} · ${app.data.type.label}。打开命令面板（Ctrl+K）`}
+          aria-label={sprintf(
+            __("{0} · {1}。打开命令面板（Ctrl+K）"),
+            title || __("无标题"),
+            app.data.type.label,
+          )}
         >
           <span class="npe-document-bar__title">
-            <span class="npe-document-bar__post-title">{title || "无标题"}</span>
+            <span class="npe-document-bar__post-title">{title || __("无标题")}</span>
             <span class="npe-document-bar__type">· {app.data.type.label}</span>
           </span>
         </Button>
@@ -110,12 +115,12 @@ export function Header() {
   const app = useApp();
   const ui = useUi(app.ui);
   return (
-    <div class="npe-app__header" role="region" aria-label="编辑顶栏" tabIndex={-1}>
+    <div class="npe-app__header" role="region" aria-label={__("编辑顶栏")} tabIndex={-1}>
       <div class="npe-header__back">
         <Button
           size="compact"
           icon="chevron-left"
-          label={`查看${app.data.type.label}`}
+          label={sprintf(__("查看{0}"), app.data.type.label)}
           href={app.data.urls.list}
           showTooltip
         />
@@ -133,7 +138,7 @@ export function Header() {
           class="npe-header__sidebar-toggle"
           size="compact"
           icon="drawer-right"
-          label="设置"
+          label={__("设置")}
           shortcut="Ctrl+Shift+,"
           pressed={ui.sidebarOpen}
           aria-expanded={ui.sidebarOpen}

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.UI;
 
@@ -48,7 +49,8 @@ public sealed record SiteOptionsOutcome(IReadOnlyDictionary<string, string> Fiel
 /// <param name="options">四组设置的读写。</param>
 /// <param name="settings">设置存储（Feeds 模块的 <c>netpress.feeds</c>）。</param>
 /// <param name="contents">内容（页面下拉、校验选的页面、建隐私政策页）。</param>
-public sealed class SiteOptionsService(ISiteOptions options, ISettingStore settings, IContentStore contents)
+/// <param name="translator">翻译器。</param>
+public sealed class SiteOptionsService(ISiteOptions options, ISettingStore settings, IContentStore contents, ITranslator translator)
 {
     /// <summary>页面的内容类型名。</summary>
     public const string PageType = "page";
@@ -133,34 +135,34 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
         {
             if (input.FrontPageId is null)
             {
-                errors["frontPageId"] = "要选一个页面做主页。";
+                errors["frontPageId"] = translator["要选一个页面做主页。"];
             }
             else if (!await IsPageAsync(input.FrontPageId.Value, draftsToo: false, cancellationToken))
             {
-                errors["frontPageId"] = "选的页面不在了或还没发布。";
+                errors["frontPageId"] = translator["选的页面不在了或还没发布。"];
             }
 
             if (input.PostsPageId is { } postsPage)
             {
                 if (!await IsPageAsync(postsPage, draftsToo: false, cancellationToken))
                 {
-                    errors["postsPageId"] = "选的页面不在了或还没发布。";
+                    errors["postsPageId"] = translator["选的页面不在了或还没发布。"];
                 }
                 else if (postsPage == input.FrontPageId)
                 {
-                    errors["postsPageId"] = "主页和文章页不能是同一个页面。";
+                    errors["postsPageId"] = translator["主页和文章页不能是同一个页面。"];
                 }
             }
         }
 
         if (input.PostsPerPage is < 1 or > 200)
         {
-            errors["postsPerPage"] = "每页篇数要在 1 到 200 之间。";
+            errors["postsPerPage"] = translator["每页篇数要在 1 到 200 之间。"];
         }
 
         if (input.FeedItems is < MinFeedItems or > MaxFeedItems)
         {
-            errors["feedItems"] = $"Feed 条数要在 {MinFeedItems} 到 {MaxFeedItems} 之间。";
+            errors["feedItems"] = translator["Feed 条数要在 {0} 到 {1} 之间。", MinFeedItems, MaxFeedItems];
         }
 
         return errors;
@@ -206,7 +208,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     /// <returns>结果。</returns>
     public async Task<SiteOptionsOutcome> SaveDiscussionAsync(DiscussionSettings input, CancellationToken cancellationToken = default)
     {
-        var errors = ValidateDiscussion(input);
+        var errors = ValidateDiscussion(input, translator);
         if (errors.Count > 0)
         {
             return new SiteOptionsOutcome(errors);
@@ -218,29 +220,30 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
 
     /// <summary>「讨论」的校验：天数与链接数不能是负的，嵌套 1–10 层，每页 1–500 条。</summary>
     /// <param name="input">值。</param>
+    /// <param name="translator">翻译器。</param>
     /// <returns>按字段名的错误。</returns>
-    public static Dictionary<string, string> ValidateDiscussion(DiscussionSettings input)
+    public static Dictionary<string, string> ValidateDiscussion(DiscussionSettings input, ITranslator translator)
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (input.AutoCloseDays < 0)
         {
-            errors["autoCloseDays"] = "天数不能是负数。";
+            errors["autoCloseDays"] = translator["天数不能是负数。"];
         }
 
         if (input.ThreadDepth is < 1 or > 10)
         {
-            errors["threadDepth"] = "嵌套层数要在 1 到 10 之间。";
+            errors["threadDepth"] = translator["嵌套层数要在 1 到 10 之间。"];
         }
 
         if (input.CommentsPerPage is < 1 or > 500)
         {
-            errors["commentsPerPage"] = "每页条数要在 1 到 500 之间。";
+            errors["commentsPerPage"] = translator["每页条数要在 1 到 500 之间。"];
         }
 
         if (input.MaxLinks < 0)
         {
-            errors["maxLinks"] = "链接数不能是负数。";
+            errors["maxLinks"] = translator["链接数不能是负数。"];
         }
 
         return errors;
@@ -278,7 +281,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     /// <returns>结果。</returns>
     public async Task<SiteOptionsOutcome> SaveMediaAsync(MediaSettings input, CancellationToken cancellationToken = default)
     {
-        var errors = ValidateMedia(input);
+        var errors = ValidateMedia(input, translator);
         if (errors.Count > 0)
         {
             return new SiteOptionsOutcome(errors);
@@ -290,8 +293,9 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
 
     /// <summary>「媒体」的校验：七个尺寸都在 0 到 <see cref="MaxSize"/> 之间。</summary>
     /// <param name="input">值。</param>
+    /// <param name="translator">翻译器。</param>
     /// <returns>按字段名的错误。</returns>
-    public static Dictionary<string, string> ValidateMedia(MediaSettings input)
+    public static Dictionary<string, string> ValidateMedia(MediaSettings input, ITranslator translator)
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -303,11 +307,11 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
         Check(errors, "largeHeight", input.LargeHeight);
         return errors;
 
-        static void Check(Dictionary<string, string> into, string field, int value)
+        void Check(Dictionary<string, string> into, string field, int value)
         {
             if (value is < 0 or > MaxSize)
             {
-                into[field] = $"尺寸要在 0 到 {MaxSize.ToString(CultureInfo.InvariantCulture)} 之间。";
+                into[field] = translator["尺寸要在 0 到 {0} 之间。", MaxSize];
             }
         }
     }
@@ -325,7 +329,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     {
         if (pageId is { } id && !await IsPageAsync(id, draftsToo: true, cancellationToken))
         {
-            return new SiteOptionsOutcome(new Dictionary<string, string>(StringComparer.Ordinal) { ["policyPageId"] = "选的页面不在了。" });
+            return new SiteOptionsOutcome(new Dictionary<string, string>(StringComparer.Ordinal) { ["policyPageId"] = translator["选的页面不在了。"] });
         }
 
         var current = await options.PrivacyAsync(cancellationToken);
@@ -343,9 +347,9 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     {
         var draft = new ContentDraft(PageType)
         {
-            Title = "隐私政策",
+            Title = translator["隐私政策"],
             Status = ContentStatus.Draft,
-            Body = BlockTree.FromText(PolicyTemplate),
+            Body = BlockTree.FromText(PolicyTemplate(translator)),
         };
         ContentSaveResult result;
         try
@@ -383,10 +387,10 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
                 Order = ContentOrder.TitleAscending,
             },
             cancellationToken);
-        var items = new List<NpOption>(page.Items.Count + 1) { new(NoPage, "— 选择 —") };
-        items.AddRange(page.Items.Select(static content => new NpOption(
+        var items = new List<NpOption>(page.Items.Count + 1) { new(NoPage, translator["— 选择 —"]) };
+        items.AddRange(page.Items.Select(content => new NpOption(
             content.Id.ToString(CultureInfo.InvariantCulture),
-            content.Status == ContentStatus.Published ? Title(content) : Title(content) + "（草稿）")));
+            content.Status == ContentStatus.Published ? Title(content, translator) : translator["{0}（草稿）", Title(content, translator)])));
         return items;
     }
 
@@ -460,7 +464,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     /// <summary>Feeds 模块的设置键（模块在 <c>FeedSettings.Key</c> 里定义，后台不引用模块，所以这里写一份）。</summary>
     private const string FeedKey = "netpress.feeds";
 
-    private static string Title(Content content) => content.Title is { Length: > 0 } title ? title : "（无标题）";
+    private static string Title(Content content, ITranslator translator) => content.Title is { Length: > 0 } title ? title : translator["（无标题）"];
 
     private static string Text(IFormCollection form, string name) => form[name].ToString().Trim();
 
@@ -470,23 +474,18 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     private static int Number(IFormCollection form, string name, int fallback) =>
         int.TryParse(Text(form, name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : fallback;
 
-    /// <summary>隐私政策页的初稿（WordPress 那份模板的中文大意，短一些；作者自己按站点情况改）。</summary>
-    private const string PolicyTemplate = """
-        这是隐私政策的初稿。请按本站点的实际情况修改后再发布。
-
-        我们收集什么
-        访客留下的评论会保存姓名、电子邮件、网址与评论内容。上传图片时请避免包含位置信息。
-
-        为什么收集
-        为了显示评论、防止垃圾评论，以及在你同意时与你联系。
-
-        保存多久
-        评论及其元数据一直保留，以便识别并自动通过后续评论。注册用户的个人资料保存到账户删除为止。
-
-        你的权利
-        你可以要求我们导出或删除我们保存的你的个人数据，账户与评论都包括在内。
-
-        数据发往哪里
-        访客的评论可能会交给自动垃圾评论检测服务。
-        """;
+    /// <summary>隐私政策页的初稿（WordPress 那份模板的中文大意，短一些；作者自己按站点情况改）：按建站时的语言翻好再存。</summary>
+    private static string PolicyTemplate(ITranslator translator)
+    {
+        string[] paragraphs =
+        [
+            translator["这是隐私政策的初稿。请按本站点的实际情况修改后再发布。"],
+            translator["我们收集什么"] + "\n" + translator["访客留下的评论会保存姓名、电子邮件、网址与评论内容。上传图片时请避免包含位置信息。"],
+            translator["为什么收集"] + "\n" + translator["为了显示评论、防止垃圾评论，以及在你同意时与你联系。"],
+            translator["保存多久"] + "\n" + translator["评论及其元数据一直保留，以便识别并自动通过后续评论。注册用户的个人资料保存到账户删除为止。"],
+            translator["你的权利"] + "\n" + translator["你可以要求我们导出或删除我们保存的你的个人数据，账户与评论都包括在内。"],
+            translator["数据发往哪里"] + "\n" + translator["访客的评论可能会交给自动垃圾评论检测服务。"],
+        ];
+        return string.Join("\n\n", paragraphs);
+    }
 }

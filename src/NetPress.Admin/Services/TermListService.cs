@@ -1,6 +1,7 @@
 using System.Globalization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.Routing;
 using NetPress.UI;
 
@@ -75,7 +76,7 @@ public sealed record TermListModel
 /// 组装术语页（照 WordPress edit-tags.php）：排序（名称 / 描述 / 别名 / 总数，正倒序）、缺省排序时分层缩进、数量列的筛选地址、默认术语，
 /// 以及左栏表单的父术语候选。请求作用域。
 /// </summary>
-public sealed class TermListService(ITermStore terms, IContentTypeRegistry types, IPermalinkRouter permalinks)
+public sealed class TermListService(ITermStore terms, IContentTypeRegistry types, IPermalinkRouter permalinks, ITranslator translator)
 {
     /// <summary>可排序的列：查询串 <c>order</c> 的值（倒序前面加 <c>-</c>）。</summary>
     private static readonly string[] SortKeys = ["name", "description", "slug", "count"];
@@ -155,9 +156,9 @@ public sealed class TermListService(ITermStore terms, IContentTypeRegistry types
             NameSorted = Sorted("name", sortKey ?? "name", descending),
             Columns =
             [
-                new TermListColumn("description", "描述", SortUrl(query, "description", sortKey, descending), Sorted("description", sortKey, descending)),
-                new TermListColumn("slug", "别名", SortUrl(query, "slug", sortKey, descending), Sorted("slug", sortKey, descending)),
-                new TermListColumn("posts", "总数", SortUrl(query, "count", sortKey, descending), Sorted("count", sortKey, descending)),
+                new TermListColumn("description", translator["描述"], SortUrl(query, "description", sortKey, descending), Sorted("description", sortKey, descending)),
+                new TermListColumn("slug", translator["别名"], SortUrl(query, "slug", sortKey, descending), Sorted("slug", sortKey, descending)),
+                new TermListColumn("posts", translator["总数"], SortUrl(query, "count", sortKey, descending), Sorted("count", sortKey, descending)),
             ],
             Default = fallback,
             CountType = countType,
@@ -293,7 +294,7 @@ public sealed class TermListService(ITermStore terms, IContentTypeRegistry types
         }
 
         // 同 WordPress 的父级下拉：「无」+ 按层级、每深一层三个不换行空格
-        var options = new List<NpOption> { new("", "无") };
+        var options = new List<NpOption> { new("", translator["无"]) };
         foreach (var (value, label, _) in DropdownOptions(all.Items))
         {
             if (!excluded.Contains(long.Parse(value, CultureInfo.InvariantCulture)))

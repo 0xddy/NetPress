@@ -5,6 +5,8 @@
 //   回车选中时如果框在「标签」框里（[data-np-tags] 的 [data-np-tags-input]），顺手点「添加」；Tab 选中时播报「已选取标签项目。」并留在框里。
 // - Esc 收起列表；失焦收起；重新聚焦时最后一段不空就再问一次。
 
+import { __, _x, sprintf } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { make } from "./util";
 
@@ -47,15 +49,17 @@ function fieldOf(target: EventTarget | null): Field | null {
 
 /** 按 , ， 、 分开的最后一段。 */
 export function lastPiece(value: string): string {
-  const parts = value.split(/[,，、]/);
+  const parts = value.split(/[,，、]/); // i18n: ignore 兼容中英文标签分隔符的解析规则
   return (parts[parts.length - 1] ?? "").trim();
 }
 
-/** 把最后一段换成选中的名字，后面补「、 」。 */
+/** 把最后一段换成选中的名字，后面补当前语言的标签分隔符与空格。 */
 export function replaceLast(value: string, name: string): string {
-  const match = /^(.*[,，、])?\s*[^,，、]*$/s.exec(value);
+  const match = /^(.*[,，、])?\s*[^,，、]*$/s.exec(value); // i18n: ignore 兼容中英文标签分隔符的解析规则
   const head = match?.[1] ?? "";
-  return `${head}${head.length > 0 ? " " : ""}${name}、 `;
+  // translators: 标签补全后追加的分隔符，英文使用半角逗号。
+  const separator = _x("标签分隔符", "、");
+  return `${head}${head.length > 0 ? " " : ""}${name}${separator} `;
 }
 
 function stateOf(field: Field): State {
@@ -164,7 +168,7 @@ function show(field: Field, names: string[]): void {
   state.active = -1;
   if (names.length === 0) {
     close(field);
-    speak("未找到结果。");
+    speak(__("未找到结果。"));
     return;
   }
 
@@ -184,7 +188,7 @@ function show(field: Field, names: string[]): void {
   state.menu.style.minWidth = `${Math.round(rect.width)}px`;
   state.menu.hidden = false;
   field.setAttribute("aria-expanded", "true");
-  speak(`找到 ${names.length} 结果。使用上下箭头键导航。`);
+  speak(sprintf(__("找到 {0} 结果。使用上下箭头键导航。"), names.length));
 }
 
 function close(field: Field): void {
@@ -229,7 +233,7 @@ function choose(field: Field, index: number, how: "enter" | "tab" | "click"): vo
   field.dispatchEvent(new Event("input", { bubbles: true }));
   window.clearTimeout(state.timer);
   if (how === "tab") {
-    speak("已选取标签项目。", "assertive");
+    speak(__("已选取标签项目。"), "assertive");
   }
 
   if (how === "enter" && field.hasAttribute("data-np-tags-input")) {

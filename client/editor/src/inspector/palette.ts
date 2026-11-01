@@ -33,7 +33,7 @@ export async function loadPalette(
       spacing: presets(body.spacing),
     };
   } catch (error) {
-    console.warn("[editor] 取不到主题预设", error);
+    console.warn("[editor] 取不到主题预设", error); // i18n: ignore — 开发诊断。
     return EMPTY_PALETTE;
   }
 }

@@ -16,10 +16,10 @@
 {
   return;
 }
-<PageTitle>@_definition.Label · @Admin.Site.Name</PageTitle>
+<PageTitle>@TypeLabel · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@_definition.Label" />
+  <NpPageHeader Title="@TypeLabel" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -27,11 +27,11 @@
 {
   return;
 }
-<NpPageHeader Title="@_definition.Label">
+<NpPageHeader Title="@TypeLabel">
   <Actions>
     @if (_model.CanCreate)
     {
-      <NpButton Href="@AdminPaths.ContentNew(_definition.Name)" Size="NpSize.Sm">@(_definition.NewLabel ?? "新建" + _definition.Label)</NpButton>
+      <NpButton Href="@AdminPaths.ContentNew(_definition.Name)" Size="NpSize.Sm">@NewLabel</NpButton>
     }
   </Actions>
 </NpPageHeader>
@@ -43,7 +43,7 @@
     @notice.Text
     @if (notice.Undo.Count > 0)
     {
-      <text> </text><button type="submit" form="np-undo" class="np-btn np-btn--link pg-list__undo">撤销</button>
+      <text> </text><button type="submit" form="np-undo" class="np-btn np-btn--link pg-list__undo">@T["撤销"]</button>
     }
   </NpBanner>
   @if (notice.Undo.Count > 0)
@@ -83,7 +83,7 @@
 }
 
 <form method="get" action="@_model.Query.Path" id="np-filters" class="pg-list">
-  <section class="np-dataview" aria-label="@(_definition.Label + "列表")">
+  <section class="np-dataview" aria-label="@ListLabel">
     @foreach (var hidden in _model.Query.Hidden())
     {
       if (hidden.Key is not "author" && !hidden.Key.StartsWith("term.", StringComparison.Ordinal) && hidden.Key is not "filter")
@@ -92,32 +92,32 @@
       }
     }
     <div class="np-list-head">
-      <NpViews Label="按状态筛选" Items="@Views" />
-      <NpSearchBox Button="@("搜索" + _definition.Label)" Value="@_model.Query.Search" />
+      <NpViews Label="@T["按状态筛选"]" Items="@Views" />
+      <NpSearchBox Button="@T["搜索{0}", TypeLabel]" Value="@_model.Query.Search" />
     </div>
 
     <NpToolbar>
       <Bulk>
         @if (_model.Rows.Count > 0 && _model.BulkActions.Count > 0)
         {
-          <label class="np-sr" for="np-bulk-action">选择批量操作</label>
+          <label class="np-sr" for="np-bulk-action">@T["选择批量操作"]</label>
           <select class="np-select" id="np-bulk-action" name="action" form="np-actions">
-            <option value="">批量操作</option>
+            <option value="">@T["批量操作"]</option>
             @foreach (var (id, label, danger) in _model.BulkActions)
             {
-              <option value="@id" data-np-danger="@(danger ? "不能恢复。" : null)">@label</option>
+              <option value="@id" data-np-danger="@(danger ? T["不能恢复。"] : null)">@label</option>
             }
           </select>
-          <button type="submit" class="np-btn" form="np-actions" id="np-bulk-apply" data-np-bulk-apply>应用</button>
+          <button type="submit" class="np-btn" form="np-actions" id="np-bulk-apply" data-np-bulk-apply>@T["应用"]</button>
         }
       </Bulk>
       <ChildContent>
         @foreach (var taxonomy in _model.Taxonomies)
         {
           var name = "term." + taxonomy.Taxonomy.Name;
-          <label class="np-sr" for="@("np-filter-" + taxonomy.Taxonomy.Name)">按@(TaxonomyLabel(taxonomy))筛选</label>
+          <label class="np-sr" for="@("np-filter-" + taxonomy.Taxonomy.Name)">@T["按{0}筛选", TaxonomyLabel(taxonomy)]</label>
           <select class="np-select" id="@("np-filter-" + taxonomy.Taxonomy.Name)" name="@name">
-            <option value="">@("所有" + TaxonomyLabel(taxonomy))</option>
+            <option value="">@T["所有{0}", TaxonomyLabel(taxonomy)]</option>
             @foreach (var (slug, label) in taxonomy.Terms)
             {
               <option value="@slug" selected="@(slug == taxonomy.Selected)">@label</option>
@@ -126,9 +126,9 @@
         }
         @if (_model.Authors.Count > 0)
         {
-          <label class="np-sr" for="np-filter-author">按作者筛选</label>
+          <label class="np-sr" for="np-filter-author">@T["按作者筛选"]</label>
           <select class="np-select" id="np-filter-author" name="author">
-            <option value="">所有作者</option>
+            <option value="">@T["所有作者"]</option>
             @foreach (var author in _model.Authors)
             {
               <option value="@author.Id" selected="@(author.Id == _model.Query.Author)">@author.DisplayName</option>
@@ -137,9 +137,9 @@
         }
         @if (_model.Filters.Count > 0)
         {
-          <label class="np-sr" for="np-filter-extra">更多筛选</label>
+          <label class="np-sr" for="np-filter-extra">@T["更多筛选"]</label>
           <select class="np-select" id="np-filter-extra" name="filter">
-            <option value="">更多筛选</option>
+            <option value="">@T["更多筛选"]</option>
             @foreach (var filter in _model.Filters)
             {
               <option value="@filter.Id" selected="@(_model.Query.Filters.Contains(filter.Id))">@filter.Label</option>
@@ -148,12 +148,12 @@
         }
         @if (_model.Taxonomies.Count > 0 || _model.Authors.Count > 0 || _model.Filters.Count > 0)
         {
-          <button type="submit" class="np-btn">筛选</button>
+          <button type="submit" class="np-btn">@T["筛选"]</button>
         }
         @if (_model.CanEmptyTrash)
         {
           @* 照 WordPress 回收站里的「清空回收站」（#delete_all）：不再确认，直接永久删除本类型回收站里能删的全部 *@
-          <button type="submit" class="np-btn" form="np-actions" name="action" value="@ContentListService.Actions.EmptyTrash">清空回收站</button>
+          <button type="submit" class="np-btn" form="np-actions" name="action" value="@ContentListService.Actions.EmptyTrash">@T["清空回收站"]</button>
         }
       </ChildContent>
       <End>
@@ -164,21 +164,21 @@
     @if (_model.Chips.Count > 0)
     {
       <div class="np-filterbar">
-        <span>筛选：</span>
+        <span>@T["筛选："]</span>
         @foreach (var chip in _model.Chips)
         {
           <NpChip Key="@chip.Key" RemoveHref="@chip.RemoveUrl">@chip.Value</NpChip>
         }
-        <a class="np-btn np-btn--link" href="@_model.ClearUrl">清除筛选</a>
+        <a class="np-btn np-btn--link" href="@_model.ClearUrl">@T["清除筛选"]</a>
       </div>
     }
 
-    <NpTable Caption="@(_definition.Label + "列表")" class="np-table--fixed pg-list__table" data-np-list-table>
+    <NpTable Caption="@ListLabel" class="np-table--fixed pg-list__table" data-np-list-table>
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
         {
-          <NpTableEmpty Columns="@(VisibleColumns + 2)" Title="@(_model.InTrash ? "回收站中未找到" + _definition.Label + "。" : "未找到" + _definition.Label + "。")" />
+          <NpTableEmpty Columns="@(VisibleColumns + 2)" Title="@EmptyTitle" />
         }
         @foreach (var row in _model.Rows)
         {
@@ -192,21 +192,21 @@
       <Bulk>
         @if (_model.Rows.Count > 0 && _model.BulkActions.Count > 0)
         {
-          <label class="np-sr" for="np-bulk-action-bottom">选择批量操作</label>
+          <label class="np-sr" for="np-bulk-action-bottom">@T["选择批量操作"]</label>
           <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
-            <option value="">批量操作</option>
+            <option value="">@T["批量操作"]</option>
             @foreach (var (id, label, _) in _model.BulkActions)
             {
               <option value="@id">@label</option>
             }
           </select>
-          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>应用</button>
+          <button type="submit" class="np-btn" form="np-actions" data-np-bulk-apply>@T["应用"]</button>
         }
       </Bulk>
       <ChildContent>
         @if (_model.CanEmptyTrash)
         {
-          <button type="submit" class="np-btn" form="np-actions" name="action" value="@ContentListService.Actions.EmptyTrash">清空回收站</button>
+          <button type="submit" class="np-btn" form="np-actions" name="action" value="@ContentListService.Actions.EmptyTrash">@T["清空回收站"]</button>
         }
       </ChildContent>
       <End>
@@ -255,10 +255,22 @@
         }
     }
 
+    /// <summary>内容类型名（显示时才翻译，登记处用 I18n.Mark 标出）。</summary>
+    private string TypeLabel => T[_definition!.Label];
+
+    /// <summary>「新建…」按钮的文字：类型自己给了就用它的。</summary>
+    private string NewLabel => _definition!.NewLabel is { Length: > 0 } label ? T[label] : T["新建{0}", TypeLabel];
+
+    /// <summary>表格与区域的名字：「文章列表」。</summary>
+    private string ListLabel => T["{0}列表", TypeLabel];
+
+    /// <summary>一条都没有时表格里那句话（回收站里换一句）。</summary>
+    private string EmptyTitle => _model!.InTrash ? T["回收站中未找到{0}。", TypeLabel] : T["未找到{0}。", TypeLabel];
+
     /// <summary>结果参数 → 提示（照 WordPress edit.php 的 $bulk_messages；页面用「个页面」，别的类型用「个 + 类型名」）。</summary>
-    private static ListNotice? Notice(ListQuery query, ContentTypeDefinition type)
+    private ListNotice? Notice(ListQuery query, ContentTypeDefinition type)
     {
-        string Noun(int n) => type.Name switch { "post" => n + " 篇文章", "page" => n + " 个页面", _ => n + " 个" + type.Label };
+        string Noun(int n) => type.Name switch { "post" => T["{0} 篇文章", n], "page" => T["{0} 个页面", n], _ => T["{0} 个{1}", n, T[type.Label]] };
         var ids = (query.Text("ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
             .Where(static id => id > 0)
@@ -268,23 +280,23 @@
         var undo = new List<long>();
         if (query.Number("updated") is > 0 and var updated)
         {
-            parts.Add(Noun(updated) + "已更新。");
+            parts.Add(T["{0}已更新。", Noun(updated)]);
         }
 
         if (query.Number("deleted") is > 0 and var deleted)
         {
-            parts.Add("已永久删除 " + Noun(deleted) + "。");
+            parts.Add(T["已永久删除 {0}。", Noun(deleted)]);
         }
 
         if (query.Number("trashed") is > 0 and var trashed)
         {
-            parts.Add("已移动 " + Noun(trashed) + "到回收站。");
+            parts.Add(T["已移动 {0}到回收站。", Noun(trashed)]);
             undo.AddRange(ids);
         }
 
         if (query.Number("untrashed") is > 0 and var untrashed)
         {
-            parts.Add(Noun(untrashed) + "已从回收站中恢复。");
+            parts.Add(T["{0}已从回收站中恢复。", Noun(untrashed)]);
         }
 
         return parts.Count == 0 ? null : new ListNotice(string.Join(" ", parts), undo);
@@ -305,8 +317,8 @@
     private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
-          <td class="np-col-check"><label class="np-sr" for="@checkId">全选</label><input type="checkbox" id="@checkId" data-np-check-all="np-actions" /></td>
-          <NpSortHeader Label="标题" Url="@_titleSort.Url" Sorted="@_titleSort.Sorted" class="pg-list__col-title" />
+          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-actions" /></td>
+          <NpSortHeader Label="@T["标题"]" Url="@_titleSort.Url" Sorted="@_titleSort.Sorted" class="pg-list__col-title" />
           @foreach (var column in _model!.Columns)
           {
             var hidden = _screen.Hidden.Contains(column.Id);
@@ -326,9 +338,9 @@
         </tr>
     };
 
-    private static string TaxonomyLabel(ContentTaxonomyFilter filter) => TermListService.Item(filter.Taxonomy);
+    private string TaxonomyLabel(ContentTaxonomyFilter filter) => T[TermListService.Item(filter.Taxonomy)];
 
-    private static string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : taxonomy.Label;
+    private string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : T[taxonomy.Label];
 
     /// <summary>
     /// 快速编辑的一行（照 WordPress 7.1 inline_edit() 的 #inline-edit）：左栏标题 / 别名 / 日期 / 作者（能编辑别人的内容才有，显示名（登录名））/ 密码 –或– 私密，
@@ -343,33 +355,33 @@
             <td colspan="@(VisibleColumns + 2)" data-np-colspan>
               <div class="pg-inline__wrap" role="region" aria-labelledby="np-quick-edit-legend">
                 <fieldset class="pg-inline__col pg-inline__col--left">
-                  <legend class="pg-inline__legend" id="np-quick-edit-legend">快速编辑</legend>
+                  <legend class="pg-inline__legend" id="np-quick-edit-legend">@T["快速编辑"]</legend>
                   <div class="pg-inline__inner">
                     @if (quick.HasTitle)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">标题</span><span class="pg-inline__input"><input type="text" class="np-input" name="title" form="np-inline-form" data-np-inline-field="title" /></span></label>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["标题"]</span><span class="pg-inline__input"><input type="text" class="np-input" name="title" form="np-inline-form" data-np-inline-field="title" /></span></label>
                     }
                     @if (quick.HasSlug)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">别名</span><span class="pg-inline__input"><input type="text" class="np-input" name="slug" form="np-inline-form" autocomplete="off" spellcheck="false" data-np-inline-field="slug" /></span></label>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["别名"]</span><span class="pg-inline__input"><input type="text" class="np-input" name="slug" form="np-inline-form" autocomplete="off" spellcheck="false" data-np-inline-field="slug" /></span></label>
                     }
                     <fieldset class="pg-inline__date">
-                      <legend><span class="pg-inline__title">日期</span></legend>
+                      <legend><span class="pg-inline__title">@T["日期"]</span></legend>
                       @* 同 WordPress touch_time()：每个框包在 label 里（读屏名在里面），中文的顺序是「年 月 日 时:分」；框的宽度由 size 决定（4 / 2 格），不另给 *@
                       <div class="pg-inline__stamp">
-                        <label><span class="np-sr">年</span><input class="np-input pg-inline__aa" name="aa" form="np-inline-form" size="4" maxlength="4" inputmode="numeric" autocomplete="off" data-np-inline-field="aa" /></label> 年 <label><span class="np-sr">月</span><select class="np-select pg-inline__mm" name="mm" form="np-inline-form" data-np-inline-field="mm">
+                        <label><span class="np-sr">@T["年"]</span><input class="np-input pg-inline__aa" name="aa" form="np-inline-form" size="4" maxlength="4" inputmode="numeric" autocomplete="off" data-np-inline-field="aa" /></label> @T["年"] <label><span class="np-sr">@T["月"]</span><select class="np-select pg-inline__mm" name="mm" form="np-inline-form" data-np-inline-field="mm">
                           @for (var month = 1; month <= 12; month++)
                           {
-                            <option value="@month.ToString("00", CultureInfo.InvariantCulture)">@(month + " 月")</option>
+                            <option value="@month.ToString("00", CultureInfo.InvariantCulture)">@T["{0} 月", month]</option>
                           }
-                        </select></label> <label><span class="np-sr">日</span><input class="np-input pg-inline__jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" /></label> 日 <label><span class="np-sr">时</span><input class="np-input pg-inline__hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" /></label>:<label><span class="np-sr">分</span><input class="np-input pg-inline__mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" /></label>
+                        </select></label> <label><span class="np-sr">@T["日"]</span><input class="np-input pg-inline__jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" /></label> @T["日"] <label><span class="np-sr">@T["时"]</span><input class="np-input pg-inline__hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" /></label>:<label><span class="np-sr">@T["分"]</span><input class="np-input pg-inline__mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" /></label>
                       </div>
                       <input type="hidden" name="origDate" form="np-inline-form" data-np-inline-orig-date />
                     </fieldset>
                     <br class="pg-inline__clear" />
                     @if (quick.HasAuthor)
                     {
-                      <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">作者</span>
+                      <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">@T["作者"]</span>
                         <select class="np-select" name="authorId" form="np-inline-form" data-np-inline-field="author">
                           @foreach (var author in quick.Authors)
                           {
@@ -384,15 +396,15 @@
                       <div class="pg-inline__group">
                         @if (quick.HasPassword)
                         {
-                          <label class="pg-inline__field pg-inline__password"><span class="pg-inline__title">密码</span><span class="pg-inline__input"><input type="text" class="np-input" name="password" form="np-inline-form" maxlength="@ContentPassword.MaxLength" autocomplete="off" spellcheck="false" data-np-inline-field="password" /></span></label>
+                          <label class="pg-inline__field pg-inline__password"><span class="pg-inline__title">@T["密码"]</span><span class="pg-inline__input"><input type="text" class="np-input" name="password" form="np-inline-form" maxlength="@ContentPassword.MaxLength" autocomplete="off" spellcheck="false" data-np-inline-field="password" /></span></label>
                         }
                         @if (quick.HasPassword && quick.CanPublish)
                         {
-                          <em class="pg-inline__or">–或–</em>
+                          <em class="pg-inline__or">@T["–或–"]</em>
                         }
                         @if (quick.CanPublish)
                         {
-                          <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /> <span class="pg-inline__check-title">私密</span></label>
+                          <label class="np-check pg-inline__private"><input type="checkbox" name="keepPrivate" value="private" form="np-inline-form" data-np-inline-private /> <span class="pg-inline__check-title">@T["私密"]</span></label>
                         }
                       </div>
                     }
@@ -421,9 +433,9 @@
                   <div class="pg-inline__inner">
                     @if (quick.HasParent)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">父级</span>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["父级"]</span>
                         <select class="np-select" name="parentId" form="np-inline-form" data-np-inline-field="parent" data-np-inline-parents>
-                          <option value="">主页面（无父级）</option>
+                          <option value="">@T["主页面（无父级）"]</option>
                           @foreach (var (value, label, level) in quick.Parents)
                           {
                             <option value="@value" data-level="@level">@(new string(' ', level * 3))@label</option>
@@ -433,14 +445,14 @@
                     }
                     @if (quick.HasOrder)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">排序</span><span class="pg-inline__input"><input type="text" class="np-input pg-inline__order" name="sortOrder" form="np-inline-form" inputmode="numeric" data-np-inline-field="order" /></span></label>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["排序"]</span><span class="pg-inline__input"><input type="text" class="np-input pg-inline__order" name="sortOrder" form="np-inline-form" inputmode="numeric" data-np-inline-field="order" /></span></label>
                     }
                     @if (quick.HasTemplate)
                     {
                       @* 照 WordPress inline_edit()：模板是个下拉，第一项「默认模板」（值 default） *@
-                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["模板"]</span>
                         <select class="np-select" name="template" form="np-inline-form" data-np-inline-field="template">
-                          <option value="@ContentEditService.DefaultTemplate">默认模板</option>
+                          <option value="@ContentEditService.DefaultTemplate">@T["默认模板"]</option>
                           @foreach (var option in quick.Templates)
                           {
                             <option value="@option.Value">@option.Label</option>
@@ -455,7 +467,7 @@
                         <label class="pg-inline__field pg-inline__tags-label"><span class="pg-inline__title">@TaxonomyLabel(panel.Taxonomy)</span>
                           <textarea class="np-textarea" name="@("terms." + key + ".names")" form="np-inline-form" rows="1" cols="22" data-np-inline-tags="@key" data-np-tag-suggest="@key" aria-describedby="@("np-inline-" + key + "-desc")"></textarea>
                         </label>
-                        <p class="np-help pg-inline__howto" id="@("np-inline-" + key + "-desc")">多个@(TaxonomyLabel(panel.Taxonomy))请用英文逗号（,）分开</p>
+                        <p class="np-help pg-inline__howto" id="@("np-inline-" + key + "-desc")">@T["多个{0}请用英文逗号（,）分开", TaxonomyLabel(panel.Taxonomy)]</p>
                       </div>
                     }
                     @if (quick.HasComments)
@@ -463,33 +475,33 @@
                       @* 照 WordPress：「允许评论」（comment_status）在右栏、标签之后、状态之前；没勾时浏览器不提交，另带 commentsPresent。没有「允许引用通告」（NetPress 没有 pingback） *@
                       <div class="pg-inline__group">
                         <input type="hidden" name="commentsPresent" value="1" form="np-inline-form" />
-                        <label class="np-check pg-inline__comments"><input type="checkbox" name="commentsOpen" value="open" form="np-inline-form" data-np-inline-comments /> <span class="pg-inline__check-title">允许评论</span></label>
+                        <label class="np-check pg-inline__comments"><input type="checkbox" name="commentsOpen" value="open" form="np-inline-form" data-np-inline-comments /> <span class="pg-inline__check-title">@T["允许评论"]</span></label>
                       </div>
                     }
                     <div class="pg-inline__group">
-                      <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">状态</span>
+                      <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">@T["状态"]</span>
                         <select class="np-select" name="status" form="np-inline-form" data-np-inline-status>
                           @if (quick.CanPublish)
                           {
-                            <option value="publish">已发布</option>
-                            <option value="future">已计划</option>
+                            <option value="publish">@T["已发布"]</option>
+                            <option value="future">@T["已计划"]</option>
                           }
-                          <option value="pending">等待复审</option>
-                          <option value="draft">草稿</option>
+                          <option value="pending">@T["等待复审"]</option>
+                          <option value="draft">@T["草稿"]</option>
                         </select>
                       </label>
                       @if (quick.HasSticky)
                       {
                         @* 照 WordPress：置顶的复选框和状态下拉在同一组里（文章才有）；没勾时浏览器不提交，另带一个 stickyPresent 说明这组控件在 *@
                         <input type="hidden" name="stickyPresent" value="1" form="np-inline-form" />
-                        <label class="np-check pg-inline__sticky"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky /> <span class="pg-inline__check-title">@("置顶这篇" + _definition!.Label)</span></label>
+                        <label class="np-check pg-inline__sticky"><input type="checkbox" name="sticky" value="sticky" form="np-inline-form" data-np-inline-sticky /> <span class="pg-inline__check-title">@T["置顶这篇{0}", TypeLabel]</span></label>
                       }
                     </div>
                   </div>
                 </fieldset>
                 <div class="pg-inline__save">
-                  <button type="button" class="np-btn np-btn--primary" data-np-inline-save>更新</button>
-                  <button type="button" class="np-btn" data-np-inline-cancel>取消</button>
+                  <button type="button" class="np-btn np-btn--primary" data-np-inline-save>@T["更新"]</button>
+                  <button type="button" class="np-btn" data-np-inline-cancel>@T["取消"]</button>
                   <span class="np-spinner np-spinner--sm" hidden data-np-inline-spinner></span>
                   <div class="np-banner np-banner--danger np-banner--compact pg-inline__error" role="alert" hidden data-np-inline-error><span class="np-banner__text" data-np-inline-error-text></span></div>
                 </div>
@@ -513,7 +525,7 @@
             <td colspan="@(VisibleColumns + 2)" data-np-colspan>
               <div class="pg-inline__wrap" role="region" aria-labelledby="np-bulk-edit-legend" data-np-bulk-wrap>
                 <fieldset class="pg-inline__col pg-inline__col--left">
-                  <legend class="pg-inline__legend" id="np-bulk-edit-legend">批量编辑</legend>
+                  <legend class="pg-inline__legend" id="np-bulk-edit-legend">@T["批量编辑"]</legend>
                   <div class="pg-inline__inner">
                     <div class="pg-inline__titles"><div data-np-bulk-titles></div></div>
                   </div>
@@ -546,14 +558,14 @@
                         <label class="pg-inline__field pg-inline__tags-label"><span class="pg-inline__title">@TaxonomyLabel(panel.Taxonomy)</span>
                           <textarea class="np-textarea" name="@("terms." + key + ".names")" form="np-actions" rows="1" cols="22" data-np-tag-suggest="@key" aria-describedby="@("np-bulk-" + key + "-desc")"></textarea>
                         </label>
-                        <p class="np-help pg-inline__howto" id="@("np-bulk-" + key + "-desc")">多个@(TaxonomyLabel(panel.Taxonomy))请用英文逗号（,）分开</p>
+                        <p class="np-help pg-inline__howto" id="@("np-bulk-" + key + "-desc")">@T["多个{0}请用英文逗号（,）分开", TaxonomyLabel(panel.Taxonomy)]</p>
                       </div>
                     }
                     @if (quick.HasAuthor)
                     {
-                      <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">作者</span>
+                      <label class="pg-inline__field pg-inline__author"><span class="pg-inline__title">@T["作者"]</span>
                         <select class="np-select" name="authorId" form="np-actions">
-                          <option value="">— 无更改 —</option>
+                          <option value="">@T["— 无更改 —"]</option>
                           @foreach (var author in quick.Authors)
                           {
                             <option value="@author.Value">@author.Label</option>
@@ -563,10 +575,10 @@
                     }
                     @if (quick.HasParent)
                     {
-                      <label class="pg-inline__field"><span class="pg-inline__title">父级</span>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["父级"]</span>
                         <select class="np-select" name="parentId" form="np-actions">
-                          <option value="-1">— 无更改 —</option>
-                          <option value="0">主页面（无父级）</option>
+                          <option value="-1">@T["— 无更改 —"]</option>
+                          <option value="0">@T["主页面（无父级）"]</option>
                           @foreach (var (value, label, level) in quick.Parents)
                           {
                             <option value="@value">@(new string(' ', level * 3))@label</option>
@@ -577,10 +589,10 @@
                     @if (quick.HasTemplate)
                     {
                       @* 照 WordPress 批量编辑：同一个模板下拉，最前面多一项「— 无更改 —」（NetPress 用空串，和其他字段一致） *@
-                      <label class="pg-inline__field"><span class="pg-inline__title">模板</span>
+                      <label class="pg-inline__field"><span class="pg-inline__title">@T["模板"]</span>
                         <select class="np-select" name="template" form="np-actions">
-                          <option value="">— 无更改 —</option>
-                          <option value="@ContentEditService.DefaultTemplate">默认模板</option>
+                          <option value="">@T["— 无更改 —"]</option>
+                          <option value="@ContentEditService.DefaultTemplate">@T["默认模板"]</option>
                           @foreach (var option in quick.Templates)
                           {
                             <option value="@option.Value">@option.Label</option>
@@ -592,36 +604,36 @@
                     {
                       @* 照 WordPress 批量编辑：评论是个下拉（允许 / 不允许），在状态那一组之前 *@
                       <div class="pg-inline__group">
-                        <label class="pg-inline__field"><span class="pg-inline__title">评论</span>
+                        <label class="pg-inline__field"><span class="pg-inline__title">@T["评论"]</span>
                           <select class="np-select" name="commentsOpen" form="np-actions">
-                            <option value="">— 无更改 —</option>
-                            <option value="open">允许</option>
-                            <option value="closed">不允许</option>
+                            <option value="">@T["— 无更改 —"]</option>
+                            <option value="open">@T["允许"]</option>
+                            <option value="closed">@T["不允许"]</option>
                           </select>
                         </label>
                       </div>
                     }
                     <div class="pg-inline__group">
-                      <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">状态</span>
+                      <label class="pg-inline__field pg-inline__status"><span class="pg-inline__title">@T["状态"]</span>
                         <select class="np-select" name="status" form="np-actions">
-                          <option value="">— 无更改 —</option>
+                          <option value="">@T["— 无更改 —"]</option>
                           @if (quick.CanPublish)
                           {
-                            <option value="publish">已发布</option>
-                            <option value="private">私密</option>
+                            <option value="publish">@T["已发布"]</option>
+                            <option value="private">@T["私密"]</option>
                           }
-                          <option value="pending">等待复审</option>
-                          <option value="draft">草稿</option>
+                          <option value="pending">@T["等待复审"]</option>
+                          <option value="draft">@T["草稿"]</option>
                         </select>
                       </label>
                       @if (quick.HasSticky)
                       {
                         @* 照 WordPress 批量编辑的 .inline-edit-sticky：置顶是个下拉（文章才有） *@
-                        <label class="pg-inline__field pg-inline__sticky"><span class="pg-inline__title">置顶</span>
+                        <label class="pg-inline__field pg-inline__sticky"><span class="pg-inline__title">@T["置顶"]</span>
                           <select class="np-select" name="sticky" form="np-actions">
-                            <option value="">— 无更改 —</option>
-                            <option value="sticky">置顶</option>
-                            <option value="unsticky">不置顶</option>
+                            <option value="">@T["— 无更改 —"]</option>
+                            <option value="sticky">@T["置顶"]</option>
+                            <option value="unsticky">@T["不置顶"]</option>
                           </select>
                         </label>
                       }
@@ -629,8 +641,8 @@
                   </div>
                 </fieldset>
                 <div class="pg-inline__save">
-                  <button type="submit" class="np-btn np-btn--primary" form="np-actions" data-np-bulk-save>更新</button>
-                  <button type="button" class="np-btn" data-np-inline-cancel>取消</button>
+                  <button type="submit" class="np-btn np-btn--primary" form="np-actions" data-np-bulk-save>@T["更新"]</button>
+                  <button type="button" class="np-btn" data-np-inline-cancel>@T["取消"]</button>
                 </div>
               </div>
             </td>

@@ -54,17 +54,17 @@ public sealed partial class BlockStyleRegistry : IBlockStyleRegistry, IFreezable
         EnsureWritable();
         if (!BlockPattern().IsMatch(block))
         {
-            throw new ArgumentException($"区块名「{block}」不合法：命名空间/名字，小写字母开头，只能含小写字母、数字、连字符", nameof(block));
+            throw new ArgumentException($"区块名「{block}」不合法：命名空间/名字，小写字母开头，只能含小写字母、数字、连字符", nameof(block));  // i18n: ignore
         }
 
         if (!NamePattern().IsMatch(name))
         {
-            throw new ArgumentException($"样式名「{name}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(name));
+            throw new ArgumentException($"样式名「{name}」不合法：小写字母开头，只能含小写字母、数字、连字符", nameof(name));  // i18n: ignore
         }
 
         if (_styles.Find(s => s.Block == block && s.Name == name) is { } existing)
         {
-            throw new InvalidOperationException($"区块 {block} 的样式 {name} 已由 {existing.PluginId} 登记");
+            throw new InvalidOperationException($"区块 {block} 的样式 {name} 已由 {existing.PluginId} 登记");  // i18n: ignore
         }
 
         _styles.Add(new BlockStyleDefinition(block, name, label, pluginId));
@@ -74,7 +74,7 @@ public sealed partial class BlockStyleRegistry : IBlockStyleRegistry, IFreezable
     {
         if (IsFrozen)
         {
-            throw new InvalidOperationException("区块样式注册表已冻结，只能在 Shell 构建期（Plugin.Configure / Theme.Configure）改动");
+            throw new InvalidOperationException("区块样式注册表已冻结，只能在 Shell 构建期（Plugin.Configure / Theme.Configure）改动");  // i18n: ignore
         }
     }
 

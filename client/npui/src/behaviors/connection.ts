@@ -5,6 +5,8 @@
 // 页面上没有交互式组件时 Blazor 根本不建连接，这些都不会触发。
 // 另外监听窗口的 offline / online：离线时状态条换成离线文案（加 np-conn--offline）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { closestFrom } from "./util";
 
 /** 重连最多试几次，超了就刷新。 */
@@ -12,8 +14,6 @@ const MAX_ATTEMPTS = 8;
 
 /** 断开后多久还没回来就刷新（毫秒）。 */
 const GIVE_UP_AFTER = 30_000;
-
-const OFFLINE_TEXT = "网络已断开。改动保留在本页，恢复后再保存。";
 
 interface ReconnectionHandler {
   onConnectionDown: (options?: unknown, error?: unknown) => void;
@@ -116,7 +116,7 @@ function hide(): void {
 
 function onDown(): void {
   attempts += 1;
-  showText(`连接已断开，正在重连…（第 ${String(attempts)} 次）`, false);
+  showText(sprintf(__("连接已断开，正在重连…（第 {0} 次）"), String(attempts)), false);
   if (attempts > MAX_ATTEMPTS) {
     location.reload();
     return;
@@ -137,13 +137,13 @@ function onUp(): void {
 }
 
 function showOffline(): void {
-  showText(OFFLINE_TEXT, true);
+  showText(__("网络已断开。改动保留在本页，恢复后再保存。"), true);
 }
 
 function onOnline(): void {
   if (attempts > 0) {
     // 网回来了但电路还没接上：继续显示重连
-    showText(`连接已断开，正在重连…（第 ${String(attempts)} 次）`, false);
+    showText(sprintf(__("连接已断开，正在重连…（第 {0} 次）"), String(attempts)), false);
     return;
   }
 

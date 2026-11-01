@@ -2,6 +2,7 @@
  * 版本冲突（别人在你打开后改过这条内容，保存时 REST 回 409 / 412）：对话框说清楚，给「重新加载」（丢掉这次改动）
  * 与「覆盖」（取服务端现在的版本号再存一次，用你的版本盖掉对方的）。你这版先自动保存一份，可以去修订页对比。
  */
+import { __ } from "@netpress/editor-sdk";
 import { loadPost } from "../post";
 import { isPublished, saveDraft, update } from "../actions";
 import { Button } from "../components/Button";
@@ -27,32 +28,36 @@ export function ConflictDialog() {
   };
   return (
     <Modal
-      title="这条内容在你打开后被改过"
+      title={__("这条内容在你打开后被改过")}
       onClose={() => app.post.clearConflict()}
       size="medium"
       class="npe-conflict"
     >
       <p>
-        重新加载会丢掉你这次的改动；覆盖会用你的版本盖掉对方的。
-        {compare && (
-          <>
-            你的这版已自动保存，可以先
-            <a href={compare} target="_blank" rel="noopener">
-              对比两个版本
-            </a>
-            再决定。
-          </>
-        )}
+        {__("重新加载会丢掉你这次的改动；覆盖会用你的版本盖掉对方的。")}
+        {compare &&
+          // translators: {0} 是「对比两个版本」的链接。
+          __("你的这版已自动保存，可以先{0}再决定。")
+            .split(/(\{0\})/)
+            .map((part, index) =>
+              part === "{0}" ? (
+                <a key={index} href={compare} target="_blank" rel="noopener">
+                  {__("对比两个版本")}
+                </a>
+              ) : (
+                part
+              ),
+            )}
       </p>
       <div class="npe-conflict__actions">
         <Button variant="tertiary" onClick={() => app.post.clearConflict()}>
-          取消
+          {__("取消")}
         </Button>
         <Button variant="secondary" onClick={() => window.location.reload()}>
-          重新加载
+          {__("重新加载")}
         </Button>
         <Button variant="primary" destructive onClick={() => void overwrite()}>
-          覆盖
+          {__("覆盖")}
         </Button>
       </div>
     </Modal>

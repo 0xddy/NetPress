@@ -30,7 +30,7 @@ public sealed class BlockManifestException : Exception
     /// <param name="path">清单路径（有就带上，日志与后台诊断按它定位）。</param>
     /// <param name="innerException">内层异常。</param>
     public BlockManifestException(string message, string? path, Exception? innerException = null)
-        : base(path is { Length: > 0 } ? $"{path}：{message}" : message, innerException)
+        : base(path is { Length: > 0 } ? $"{path}：{message}" : message, innerException)  // i18n: ignore
     {
         Path = path;
     }
@@ -84,11 +84,11 @@ public static class BlockManifestReader
         }
         catch (IOException ex)
         {
-            throw new BlockManifestException("读不到文件", path, ex);
+            throw new BlockManifestException("读不到文件", path, ex);  // i18n: ignore
         }
         catch (UnauthorizedAccessException ex)
         {
-            throw new BlockManifestException("读不到文件", path, ex);
+            throw new BlockManifestException("读不到文件", path, ex);  // i18n: ignore
         }
 
         return Read(json, System.IO.Path.GetDirectoryName(path), path);
@@ -111,27 +111,27 @@ public static class BlockManifestReader
         }
         catch (JsonException ex)
         {
-            throw new BlockManifestException($"不是合法的 JSON：{ex.Message}", path, ex);
+            throw new BlockManifestException($"不是合法的 JSON：{ex.Message}", path, ex);  // i18n: ignore
         }
 
         if (manifest is null)
         {
-            throw new BlockManifestException("清单是空的", path);
+            throw new BlockManifestException("清单是空的", path);  // i18n: ignore
         }
 
         if (manifest.Name is not { Length: > 0 } name || !BlockRegistry.IsValidName(name))
         {
-            throw new BlockManifestException($"区块名「{manifest.Name}」不合法：要写成「命名空间/名字」，小写字母开头，只能含小写字母、数字、连字符", path);
+            throw new BlockManifestException($"区块名「{manifest.Name}」不合法：要写成「命名空间/名字」，小写字母开头，只能含小写字母、数字、连字符", path);  // i18n: ignore
         }
 
         if (manifest.Title is not { Length: > 0 } title)
         {
-            throw new BlockManifestException($"区块「{name}」的清单没有 title", path);
+            throw new BlockManifestException($"区块「{name}」的清单没有 title", path);  // i18n: ignore
         }
 
         if (manifest.Version is { } version && version < 1)
         {
-            throw new BlockManifestException($"区块「{name}」的 version 要 ≥ 1", path);
+            throw new BlockManifestException($"区块「{name}」的 version 要 ≥ 1", path);  // i18n: ignore
         }
 
         var builder = new BlockDefinitionBuilder(name).Title(title).Description(manifest.Description);
@@ -186,12 +186,12 @@ public static class BlockManifestReader
             {
                 if (!BlockRegistry.IsValidName(anchor))
                 {
-                    throw new BlockManifestException($"区块「{name}」的 blockHooks 里的锚点「{anchor}」不是合法的区块名", path);
+                    throw new BlockManifestException($"区块「{name}」的 blockHooks 里的锚点「{anchor}」不是合法的区块名", path); // i18n: ignore — 开发者诊断。
                 }
 
                 if (anchor == name)
                 {
-                    throw new BlockManifestException($"区块「{name}」不能钩在自己上", path);
+                    throw new BlockManifestException($"区块「{name}」不能钩在自己上", path); // i18n: ignore — 开发者诊断。
                 }
 
                 builder.Hook(anchor, position switch
@@ -200,7 +200,7 @@ public static class BlockManifestReader
                     "after" => BlockHookPosition.After,
                     "firstChild" or "first_child" => BlockHookPosition.FirstChild,
                     "lastChild" or "last_child" => BlockHookPosition.LastChild,
-                    _ => throw new BlockManifestException($"区块「{name}」钩在「{anchor}」上的位置「{position}」不认识：只能是 before / after / firstChild / lastChild", path),
+                    _ => throw new BlockManifestException($"区块「{name}」钩在「{anchor}」上的位置「{position}」不认识：只能是 before / after / firstChild / lastChild", path), // i18n: ignore — 开发者诊断。
                 });
             }
         }
@@ -237,7 +237,7 @@ public static class BlockManifestReader
             {
                 if (variation.Name is not { Length: > 0 } variationName || variation.Title is not { Length: > 0 } variationTitle)
                 {
-                    throw new BlockManifestException($"区块「{name}」的变体缺少 name 或 title", path);
+                    throw new BlockManifestException($"区块「{name}」的变体缺少 name 或 title", path);  // i18n: ignore
                 }
 
                 parsed.Add(new BlockVariation(variationName, variationTitle, variation.Attributes ?? EmptyAttributes, variation.Icon, variation.Description));
@@ -254,7 +254,7 @@ public static class BlockManifestReader
         ArgumentNullException.ThrowIfNull(schema);
         if (!BlockRegistry.IsValidAttributeName(name))
         {
-            throw new BlockManifestException($"区块「{block}」的属性名「{name}」不合法：小写字母开头，只能含字母、数字、下划线", path);
+            throw new BlockManifestException($"区块「{block}」的属性名「{name}」不合法：小写字母开头，只能含字母、数字、下划线", path);  // i18n: ignore
         }
 
         var type = ReadType(block, name, schema.Type, path);
@@ -266,7 +266,7 @@ public static class BlockManifestReader
 
         if (type == BlockAttributeType.Enum && schema.Values is not { Count: > 0 })
         {
-            throw new BlockManifestException($"区块「{block}」的枚举属性「{name}」没有 values", path);
+            throw new BlockManifestException($"区块「{block}」的枚举属性「{name}」没有 values", path);  // i18n: ignore
         }
 
         return new BlockAttributeDefinition
@@ -293,7 +293,7 @@ public static class BlockManifestReader
             return parsed;
         }
 
-        throw new BlockManifestException($"区块「{block}」的属性「{name}」的类型「{type}」不认识：只能是 {string.Join(" / ", Types.Keys)}", path);
+        throw new BlockManifestException($"区块「{block}」的属性「{name}」的类型「{type}」不认识：只能是 {string.Join(" / ", Types.Keys)}", path);  // i18n: ignore
     }
 
     private static BlockContent ReadContent(string block, BlockManifestContent? content, string? path)
@@ -310,7 +310,7 @@ public static class BlockManifestReader
             case "textblocks":
                 if (content.Attribute is not { Length: > 0 } attribute)
                 {
-                    throw new BlockManifestException($"区块「{block}」的 content.kind 是 {kind}，要同时给 content.attribute", path);
+                    throw new BlockManifestException($"区块「{block}」的 content.kind 是 {kind}，要同时给 content.attribute", path);  // i18n: ignore
                 }
 
                 return string.Equals(kind, "inline", StringComparison.Ordinal)
@@ -319,7 +319,7 @@ public static class BlockManifestReader
             case "blocks":
                 return BlockContent.Blocks(allowed);
             default:
-                throw new BlockManifestException($"区块「{block}」的 content.kind「{kind}」不认识：只能是 none / inline / textblocks / blocks", path);
+                throw new BlockManifestException($"区块「{block}」的 content.kind「{kind}」不认识：只能是 none / inline / textblocks / blocks", path);  // i18n: ignore
         }
     }
 

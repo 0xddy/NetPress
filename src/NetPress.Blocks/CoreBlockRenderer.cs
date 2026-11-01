@@ -61,11 +61,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             // 同步完成但失败：把真正的异常抛出去，别伪装成「需要异步」
             var task = pending.AsTask();
-            Exception failure = (Exception?)task.Exception?.InnerException ?? (Exception?)task.Exception ?? new InvalidOperationException("区块渲染失败");
+            Exception failure = (Exception?)task.Exception?.InnerException ?? (Exception?)task.Exception ?? new InvalidOperationException("区块渲染失败");  // i18n: ignore
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
         }
 
-        throw new NotSupportedException("这棵区块树里有异步的区块渲染器或模板，同步的 Render 不支持；请改用 RenderAsync");
+        throw new NotSupportedException("这棵区块树里有异步的区块渲染器或模板，同步的 Render 不支持；请改用 RenderAsync");  // i18n: ignore
     }
 
     /// <inheritdoc />

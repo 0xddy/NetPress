@@ -5,7 +5,7 @@
  * 查询直接打媒体库接口（GET {apiBase}/media，见 media.ts）；没有宿主（验证页、vitest）时分类列表是空的。
  */
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../app/components/Button";
 import type { MountContext } from "../context";
 import type { MediaInfo } from "../media/service";
@@ -40,7 +40,7 @@ interface MediaState {
 const EMPTY: MediaState = { items: [], loading: true, error: null };
 
 function errorText(error: unknown): string {
-  return error instanceof Error && error.message !== "" ? error.message : "请求失败";
+  return error instanceof Error && error.message !== "" ? error.message : __("请求失败");
 }
 
 /** 查这个分类的媒体（搜索词变了重查；取消掉过期的回应）。 */
@@ -113,19 +113,19 @@ export function MediaCategoryPanel({
       </div>
       {state.error !== null ? (
         <div class="npe-ins-empty" role="alert">
-          <p class="npe-ins-empty__title">取不到媒体</p>
+          <p class="npe-ins-empty__title">{__("取不到媒体")}</p>
           <p>{state.error}</p>
         </div>
       ) : state.loading ? (
         <div class="npe-ins-empty" role="status">
-          <p>正在取媒体…</p>
+          <p>{__("正在取媒体…")}</p>
         </div>
       ) : state.items.length === 0 ? (
         <div class="npe-ins-empty">
           <p>
             {query === ""
-              ? `还没有${category.label}。`
-              : `没有匹配「${query}」的${category.label}。`}
+              ? sprintf(__("还没有{0}。"), category.label)
+              : sprintf(__("没有匹配「{0}」的{1}。"), query, category.label)}
           </p>
         </div>
       ) : (
@@ -161,7 +161,7 @@ export function MediaCategoryPanel({
       {onLibrary && (
         <div class="npe-ins-panel__foot">
           <Button variant="secondary" onClick={onLibrary}>
-            打开媒体库
+            {__("打开媒体库")}
           </Button>
         </div>
       )}

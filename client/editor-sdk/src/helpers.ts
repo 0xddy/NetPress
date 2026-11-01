@@ -3,6 +3,7 @@
  * 都是从示例插件写下来时重复出现的代码里抽的（Events 的「近期活动」）。
  */
 import type { BlockDefinitionInfo, BlockEditContext, BlockEditProps } from "./editor";
+import { __, sprintf } from "./i18n";
 
 /** 控件的表单元素 id：与编辑器自动生成的那组同一套规则（`npe-{区块 id}-{属性名}`），不会撞。 */
 export function controlId(props: Pick<BlockEditProps, "id">, name: string): string {
@@ -62,7 +63,7 @@ export async function apiFetch<T = unknown>(
     ...(init.signal ? { signal: init.signal } : {}),
   });
   if (!response.ok) {
-    let message = `请求失败（HTTP ${response.status}）`;
+    let message = sprintf(__("请求失败（HTTP {0}）"), response.status);
     try {
       const problem = (await response.json()) as { detail?: string; title?: string };
       message = problem.detail ?? problem.title ?? message;

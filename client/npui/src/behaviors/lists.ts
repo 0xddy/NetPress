@@ -8,6 +8,8 @@
 // - [data-np-bulk-mirror="<上面那个批量下拉的 id>"]：表格底下的批量下拉没有 name，改了就同步到上面那个（真正提交的）。
 // - [data-np-page-template]：分页里的当前页框，回车跳到那一页（模板里的占位页码换成输入值，超出范围就夹到首 / 尾页）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { scrollToTop } from "./slide";
 import { addNotice } from "./notice";
 import { closestFrom } from "./util";
@@ -195,19 +197,24 @@ function onClick(event: MouseEvent): void {
     if (select !== null && select.value.length === 0) {
       event.preventDefault();
       event.stopPropagation();
-      bulkNotice("np-no-bulk-action-selected", "请选择要执行的批量操作。");
+      bulkNotice("np-no-bulk-action-selected", __("请选择要执行的批量操作。"));
       return;
     }
 
     if (checked === 0) {
       event.preventDefault();
       event.stopPropagation();
-      bulkNotice("np-no-items-selected", "请为此操作选择至少一个项目。");
+      bulkNotice("np-no-items-selected", __("请为此操作选择至少一个项目。"));
       return;
     }
 
     const danger = select?.selectedOptions[0]?.dataset["npDanger"];
-    if (danger !== undefined && !window.confirm(`${select?.selectedOptions[0]?.textContent?.trim() ?? ""}：${danger}`)) {
+    if (
+      danger !== undefined &&
+      !window.confirm(
+        sprintf(__("{0}：{1}"), select?.selectedOptions[0]?.textContent?.trim() ?? "", danger),
+      )
+    ) {
       event.preventDefault();
       event.stopPropagation();
     }

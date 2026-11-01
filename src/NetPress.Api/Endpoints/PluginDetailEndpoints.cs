@@ -5,6 +5,7 @@ using NetPress.Api.Models;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Plugins;
 using NetPress.Shells;
 
@@ -22,7 +23,7 @@ public static class PluginDetailEndpoints
     public static void Map(RouteGroupBuilder plugins)
     {
         ArgumentNullException.ThrowIfNull(plugins);
-        plugins.MapGet("/{id}", GetAsync).WithName("GetPluginDetail").WithSummary("插件详情：清单全文、依赖是否满足、已安装版本、可用更新、观察期与熔断信息；不存在 404");
+        plugins.MapGet("/{id}", GetAsync).WithName("GetPluginDetail").WithSummary("插件详情：清单全文、依赖是否满足、已安装版本、可用更新、观察期与熔断信息；不存在 404");  // i18n: ignore
     }
 
     private static async Task<IResult> GetAsync(
@@ -32,13 +33,13 @@ public static class PluginDetailEndpoints
         IPluginUpdater updater,
         IPluginInstaller installer,
         ShellBuildContext context,
-        CancellationToken cancellationToken)
+        ITranslator translator, CancellationToken cancellationToken)
     {
         await catalog.RefreshAsync(cancellationToken);
         var candidates = catalog.Find(id);
         if (candidates.Count == 0)
         {
-            return Problems.NotFound($"插件 {id} 不存在");
+            return Problems.NotFound(translator, translator["插件 {0} 不存在", id]);
         }
 
         var descriptor = context.Descriptor;

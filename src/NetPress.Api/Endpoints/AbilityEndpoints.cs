@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Abilities;
 using NetPress.Api.Models;
+using NetPress.Localization;
 
 namespace NetPress.Api.Endpoints;
 
@@ -19,10 +21,10 @@ public static class AbilityEndpoints
         var group = api.MapGroup("/abilities")
             .RequireAuthorization()
             .AddEndpointFilter(HandleAbilityExceptionAsync)
-            .WithTags("操作");
-        group.MapGet("/", ListAsync).WithName("ListAbilities").WithSummary("列出当前身份可调用的操作");
-        group.MapGet("/{name}", GetAsync).WithName("GetAbility").WithSummary("读取当前身份可见的操作定义");
-        group.MapPost("/{name}/run", RunAsync).WithName("RunAbility").WithSummary("执行操作并返回输出对象");
+            .WithTags(I18n.Mark("操作"));
+        group.MapGet("/", ListAsync).WithName("ListAbilities").WithSummary(I18n.Mark("列出当前身份可调用的操作"));
+        group.MapGet("/{name}", GetAsync).WithName("GetAbility").WithSummary(I18n.Mark("读取当前身份可见的操作定义"));
+        group.MapPost("/{name}/run", RunAsync).WithName("RunAbility").WithSummary(I18n.Mark("执行操作并返回输出对象"));
     }
 
     private static async Task<IResult> ListAsync(IAbilityService abilities, CancellationToken cancellationToken)
@@ -32,12 +34,12 @@ public static class AbilityEndpoints
         return Results.Json(response, AbilityJsonContext.Default.AbilitiesResponse);
     }
 
-    private static async Task<IResult> GetAsync(string name, IAbilityService abilities, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(string name, IAbilityService abilities, ITranslator translator, CancellationToken cancellationToken)
     {
         var definitions = await abilities.ListAsync(cancellationToken);
         var definition = definitions.FirstOrDefault(ability => ability.Name == name);
         return definition is null
-            ? Problem("not_found", "操作不存在")
+            ? Problem(translator, "not_found", translator["操作不存在"])
             : Results.Json(AbilityResponse.From(definition), AbilityJsonContext.Default.AbilityResponse);
     }
 
@@ -55,21 +57,21 @@ public static class AbilityEndpoints
         }
         catch (AbilityException ex)
         {
-            return Problem(ex.Code, ex.Message);
+            return Problem(context.HttpContext.RequestServices.GetRequiredService<ITranslator>(), ex.Code, ex.Message);
         }
     }
 
-    private static IResult Problem(string code, string detail)
+    private static IResult Problem(ITranslator translator, string code, string detail)
     {
         var (status, title) = code switch
         {
-            "unauthenticated" => (StatusCodes.Status401Unauthorized, "请先登录"),
-            "forbidden" => (StatusCodes.Status403Forbidden, "没有权限"),
-            "not_found" => (StatusCodes.Status404NotFound, "操作不存在"),
-            "invalid_input" => (StatusCodes.Status400BadRequest, "输入不合法"),
-            "rejected" => (StatusCodes.Status422UnprocessableEntity, "操作被拒绝"),
-            "invalid_output" => (StatusCodes.Status500InternalServerError, "输出不合法"),
-            _ => (StatusCodes.Status500InternalServerError, "操作失败"),
+            "unauthenticated" => (StatusCodes.Status401Unauthorized, translator["请先登录"]),
+            "forbidden" => (StatusCodes.Status403Forbidden, translator["没有权限"]),
+            "not_found" => (StatusCodes.Status404NotFound, translator["操作不存在"]),
+            "invalid_input" => (StatusCodes.Status400BadRequest, translator["输入不合法"]),
+            "rejected" => (StatusCodes.Status422UnprocessableEntity, translator["操作被拒绝"]),
+            "invalid_output" => (StatusCodes.Status500InternalServerError, translator["输出不合法"]),
+            _ => (StatusCodes.Status500InternalServerError, translator["操作失败"]),
         };
         var problem = new ProblemDetails
         {

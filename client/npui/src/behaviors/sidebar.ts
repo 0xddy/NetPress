@@ -12,6 +12,8 @@
 //    一级项的过渡名在 NpSidebar 上（shell.css），子菜单的展开 / 合上就是两页同一项之间的变形。
 //    不支持视图过渡、减少动态效果、有未保存改动（让 leave.ts 去问）、带修饰键、新窗口、下载、data-enhance-nav="false" 时都照常导航。
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom } from "./util";
 
 const KEY = "np.sidebar";
@@ -90,7 +92,7 @@ function syncToggle(app: HTMLElement): void {
     button.setAttribute("aria-expanded", folded ? "false" : "true");
     // 展开时名字就是看得见的「收起菜单」（axe：可见文字要在名字里）；收起后文字藏起来，名字换成「展开菜单」
     if (folded) {
-      button.setAttribute("aria-label", "展开菜单");
+      button.setAttribute("aria-label", __("展开菜单"));
     } else {
       button.removeAttribute("aria-label");
     }

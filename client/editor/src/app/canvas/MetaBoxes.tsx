@@ -5,7 +5,7 @@
  * 保存时把表单交给后台解析成字段 JSON（同经典编辑页的校验），一起随 REST 存。
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useApp } from "../services";
 import type { FieldsResult } from "../post";
 
@@ -41,7 +41,7 @@ export async function parseMetaBoxes(form: HTMLFormElement, url: string): Promis
     credentials: "same-origin",
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`字段解析失败（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(sprintf(__("字段解析失败（HTTP {0}）"), response.status));
   return (await response.json()) as FieldsResult;
 }
 
@@ -170,7 +170,7 @@ export function MetaBoxes() {
             type="button"
             class="npe-meta-boxes__separator"
             role="separator"
-            aria-label="拖动以调整大小"
+            aria-label={__("拖动以调整大小")}
             aria-valuenow={prefs.height}
             aria-valuemin={MIN}
             aria-orientation="horizontal"

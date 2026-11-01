@@ -6,6 +6,7 @@
  * 外层 `.npe-plugin[data-block][data-state]`，左上角一个「名字 · 插件」的小标（核心区块没有）。
  * 同步样板的引用块（core/pattern-ref）也用这个视图：小标换成「同步样板 · 名字」（见 pattern.ts）。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { BlockEditorDefinition } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import type { Node } from "prosemirror-model";
@@ -131,7 +132,9 @@ export class PluginBlockView implements NodeView {
   }
 
   private tagText(): string {
-    return this.options.tag ? this.options.tag(this.node) : `${this.definition.title} · 插件`;
+    return this.options.tag
+      ? this.options.tag(this.node)
+      : sprintf(__("{0} · 插件"), this.definition.title);
   }
 
   private renderTag(): void {
@@ -172,7 +175,7 @@ export class PluginBlockView implements NodeView {
         h(
           "div",
           { class: "npe-preview npe-preview--loading", role: "status" },
-          "正在加载编辑模块…",
+          __("正在加载编辑模块…"),
         ),
         this.body,
       );

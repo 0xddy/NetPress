@@ -1,6 +1,7 @@
 /**
  * 「变换为 / 包进」菜单项：区块工具栏的类型按钮与检查器头部的「变换」共用。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Command } from "prosemirror-state";
 import {
   transformBlock,
@@ -23,14 +24,15 @@ export function typeMenuItems(
   const items: MenuItem[] = [];
   const transforms = definition ? transformOptions(codec, target) : [];
   if (transforms.length > 0) {
-    items.push(menuLabel("变换为"));
+    items.push(menuLabel(__("变换为")));
     for (const option of transforms)
       items.push({
         id: option.name,
         label: option.title,
         icon: option.icon,
         checked: option.name === definition?.name,
-        onSelect: () => run(transformBlock(codec, option.name), `已变成${option.title}`),
+        onSelect: () =>
+          run(transformBlock(codec, option.name), sprintf(__("已变成{0}"), option.title)),
       });
   }
   const wraps: MenuItem[] = [];
@@ -41,12 +43,12 @@ export function typeMenuItems(
       id: `wrap:${name}`,
       label: wrapper.title,
       icon: wrapper.icon,
-      onSelect: () => run(wrapBlocks(codec, name), `已包进${wrapper.title}`),
+      onSelect: () => run(wrapBlocks(codec, name), sprintf(__("已包进{0}"), wrapper.title)),
     });
   }
   if (wraps.length > 0) {
     if (items.length > 0) items.push(SEPARATOR);
-    items.push(menuLabel("包进"), ...wraps);
+    items.push(menuLabel(__("包进")), ...wraps);
   }
   return items;
 }

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>NetPress.Localization</RootNamespace>
+    <Description>NetPress 翻译子系统：PO 翻译表的读写、按请求解析界面语言的翻译器、给客户端的翻译 JSON、netpress i18n extract 用的源码提取器。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
+    <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 核心翻译表随程序集附带：Languages/netpress.pot（提取出的原文清单）与 netpress-{语言}.po（译文） -->
+    <EmbeddedResource Include="Languages/*.po;Languages/*.pot" LogicalName="languages/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Kernel.Tests" />
+    <InternalsVisibleTo Include="NetPress.Architecture.Tests" />
+    <InternalsVisibleTo Include="NetPress.Cli.Tests" />
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+  </ItemGroup>
+
+</Project>

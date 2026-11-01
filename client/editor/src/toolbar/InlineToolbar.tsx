@@ -3,6 +3,7 @@
  * 只放最常用的六个，别的收进「更多」；链接按钮与 Ctrl K（props.linkRequest 加一）都开链接浮层。
  * 定位相对画布容器（容器 position: relative），量不出坐标时退到左上角，照样能用。
  */
+import { __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
@@ -99,18 +100,18 @@ export function InlineToolbar(props: InlineToolbarProps) {
   );
 
   const more: MenuItem[] = [
-    { label: "高亮", checked: active("mark"), onSelect: () => toggle("mark") },
-    { label: "上标", checked: active("sup"), onSelect: () => toggle("sup") },
-    { label: "下标", checked: active("sub"), onSelect: () => toggle("sub") },
+    { label: __("高亮"), checked: active("mark"), onSelect: () => toggle("mark") },
+    { label: __("上标"), checked: active("sup"), onSelect: () => toggle("sup") },
+    { label: __("下标"), checked: active("sub"), onSelect: () => toggle("sub") },
     SEPARATOR,
     {
-      label: "清除格式",
+      label: __("清除格式"),
       icon: "close",
       kbd: "Ctrl \\",
       onSelect: () => {
         clearFormats(view.state, view.dispatch);
         view.focus();
-        props.announce?.("已清除格式");
+        props.announce?.(__("已清除格式"));
       },
     },
   ];
@@ -120,19 +121,19 @@ export function InlineToolbar(props: InlineToolbarProps) {
       <div
         class="npe-it"
         role="toolbar"
-        aria-label="格式"
+        aria-label={__("格式")}
         style={{ top: `${top}px`, left: `${left}px` }}
       >
-        {button("strong", "粗体", <Icon name="bold" />)}
-        {button("em", "斜体", <Icon name="italic" />)}
-        {button("underline", "下划线", <span class="npe-it__glyph npe-it__glyph--u">U</span>)}
-        {button("strike", "删除线", <span class="npe-it__glyph npe-it__glyph--s">S</span>)}
+        {button("strong", __("粗体"), <Icon name="bold" />)}
+        {button("em", __("斜体"), <Icon name="italic" />)}
+        {button("underline", __("下划线"), <span class="npe-it__glyph npe-it__glyph--u">U</span>)}
+        {button("strike", __("删除线"), <span class="npe-it__glyph npe-it__glyph--s">S</span>)}
         <span class="npe-it__sep"></span>
         <button
           type="button"
           class="np-icon-btn np-icon-btn--sm"
-          aria-label="链接"
-          title="链接"
+          aria-label={__("链接")}
+          title={__("链接")}
           aria-pressed={hasLink}
           aria-haspopup="dialog"
           aria-expanded={showLink}
@@ -141,10 +142,10 @@ export function InlineToolbar(props: InlineToolbarProps) {
         >
           <Icon name="link" />
         </button>
-        {button("code", "行内代码", <Icon name="code" />)}
+        {button("code", __("行内代码"), <Icon name="code" />)}
         <span class="npe-it__sep"></span>
         <DropMenu
-          label="更多格式"
+          label={__("更多格式")}
           icon="more-v"
           align="end"
           items={more}

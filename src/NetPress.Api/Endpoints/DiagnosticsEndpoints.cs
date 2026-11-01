@@ -22,14 +22,14 @@ public static class DiagnosticsEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var diagnostics = api.MapGroup("/admin/diagnostics").WithTags("管理 · 诊断").RequireCapability(Capabilities.SiteDiagnostics);
-        diagnostics.MapGet("/", GetAllAsync).WithName("GetDiagnostics").WithSummary("整页诊断：Shell 构建、钩子表、注册表、加载器、插件健康与运行选项");
-        diagnostics.MapGet("/shell", GetShell).WithName("GetShellDiagnostics").WithSummary("当前 Shell：描述版本、构建时间、安全模式、各步耗时、插件顺序、服务替换、告警、迁移、未回收的旧 Shell 数");
-        diagnostics.MapGet("/hook-catalog", GetHookCatalog).WithName("GetHookCatalog").WithSummary("钩子目录：SDK 与已启用插件声明的全部钩子（不管有没有人订阅）——名字、种类、带键与否、值 / 参数 / 结果类型、声明位置、说明、WordPress 对应与订阅数");
-        diagnostics.MapGet("/hooks", GetHooks).WithName("GetHookDiagnostics").WithSummary("钩子表：每个处理器的钩子、插件、优先级、约束、是否被移除，以及调用次数 / 错误数 / 耗时");
-        diagnostics.MapGet("/registries", GetRegistries).WithName("GetRegistryDiagnostics").WithSummary("本 Shell 的注册表：声明类型、实例类型、开放它的插件");
-        diagnostics.MapGet("/loader", GetLoader).WithName("GetLoaderDiagnostics").WithSummary("插件加载器：已加载的上下文、已卸载的上下文及是否存活、疑似泄漏数");
-        diagnostics.MapGet("/plugins", GetPluginsAsync).WithName("GetPluginDiagnostics").WithSummary("插件健康：故障中的、被熔断暂停的、熔断次数、可用更新、观察期、已安装的包、发现问题");
+        var diagnostics = api.MapGroup("/admin/diagnostics").WithTags("管理 · 诊断").RequireCapability(Capabilities.SiteDiagnostics);  // i18n: ignore
+        diagnostics.MapGet("/", GetAllAsync).WithName("GetDiagnostics").WithSummary("整页诊断：Shell 构建、钩子表、注册表、加载器、插件健康与运行选项");  // i18n: ignore
+        diagnostics.MapGet("/shell", GetShell).WithName("GetShellDiagnostics").WithSummary("当前 Shell：描述版本、构建时间、安全模式、各步耗时、插件顺序、服务替换、告警、迁移、未回收的旧 Shell 数");  // i18n: ignore
+        diagnostics.MapGet("/hook-catalog", GetHookCatalog).WithName("GetHookCatalog").WithSummary("钩子目录：SDK 与已启用插件声明的全部钩子（不管有没有人订阅）——名字、种类、带键与否、值 / 参数 / 结果类型、声明位置、说明、WordPress 对应与订阅数");  // i18n: ignore
+        diagnostics.MapGet("/hooks", GetHooks).WithName("GetHookDiagnostics").WithSummary("钩子表：每个处理器的钩子、插件、优先级、约束、是否被移除，以及调用次数 / 错误数 / 耗时");  // i18n: ignore
+        diagnostics.MapGet("/registries", GetRegistries).WithName("GetRegistryDiagnostics").WithSummary("本 Shell 的注册表：声明类型、实例类型、开放它的插件");  // i18n: ignore
+        diagnostics.MapGet("/loader", GetLoader).WithName("GetLoaderDiagnostics").WithSummary("插件加载器：已加载的上下文、已卸载的上下文及是否存活、疑似泄漏数");  // i18n: ignore
+        diagnostics.MapGet("/plugins", GetPluginsAsync).WithName("GetPluginDiagnostics").WithSummary("插件健康：故障中的、被熔断暂停的、熔断次数、可用更新、观察期、已安装的包、发现问题");  // i18n: ignore
     }
 
     private static async Task<IResult> GetAllAsync(

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Admin.Services;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -59,6 +60,7 @@ public static class ContentEditEndpoints
         IContentStore contents,
         ContentEditService edit,
         AdminClock clock,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -74,7 +76,7 @@ public static class ContentEditEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, new AutosaveResponse(null, null, "表单已过期，请刷新页面。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, new AutosaveResponse(null, null, translator["表单已过期，请刷新页面。"]), cancellationToken);
             return;
         }
 
@@ -83,7 +85,7 @@ public static class ContentEditEndpoints
             || await contents.GetAsync(id, cancellationToken) is not { } existing
             || existing.Type != type.Name)
         {
-            await WriteAsync(http, StatusCodes.Status404NotFound, new AutosaveResponse(null, null, "内容不存在。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status404NotFound, new AutosaveResponse(null, null, translator["内容不存在。"]), cancellationToken);
             return;
         }
 
@@ -91,12 +93,12 @@ public static class ContentEditEndpoints
         var revision = await edit.AutosaveAsync(type, existing, input, http.User, cancellationToken);
         if (revision is null)
         {
-            await WriteAsync(http, StatusCodes.Status403Forbidden, new AutosaveResponse(null, null, "没有权限编辑这条内容。"), cancellationToken);
+            await WriteAsync(http, StatusCodes.Status403Forbidden, new AutosaveResponse(null, null, translator["没有权限编辑这条内容。"]), cancellationToken);
             return;
         }
 
         var local = clock.Local(revision.CreatedAt);
-        await WriteAsync(http, StatusCodes.Status200OK, new AutosaveResponse(local.ToString("HH:mm", CultureInfo.InvariantCulture), revision.Id, null, "草稿保存于 " + DraftSavedTime(local) + "。"), cancellationToken);
+        await WriteAsync(http, StatusCodes.Status200OK, new AutosaveResponse(local.ToString("HH:mm", CultureInfo.InvariantCulture), revision.Id, null, translator["草稿保存于 {0}。", DraftSavedTime(local, translator)]), cancellationToken);
     }
 
     private static async Task FieldsAsync(
@@ -171,11 +173,13 @@ public static class ContentEditEndpoints
 
     /// <summary>WordPress 简体中文的「ag:i:s」：上午 / 下午 + 12 小时制的时（不补零）:分:秒。</summary>
     /// <param name="local">站点时区的时刻。</param>
+    /// <param name="translator">翻译器。</param>
     /// <returns>如「下午5:30:12」。</returns>
-    internal static string DraftSavedTime(DateTimeOffset local)
+    internal static string DraftSavedTime(DateTimeOffset local, ITranslator translator)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         var hour = local.Hour % 12 == 0 ? 12 : local.Hour % 12;
-        return (local.Hour < 12 ? "上午" : "下午") + hour.ToString(CultureInfo.InvariantCulture) + local.ToString(":mm:ss", CultureInfo.InvariantCulture);
+        return (local.Hour < 12 ? translator["上午"] : translator["下午"]) + hour.ToString(CultureInfo.InvariantCulture) + local.ToString(":mm:ss", CultureInfo.InvariantCulture);
     }
 
     private static Task WriteAsync(HttpContext http, int status, AutosaveResponse body, CancellationToken cancellationToken)

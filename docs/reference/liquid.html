@@ -41,7 +41,7 @@
 <h2 id="filters">过滤器</h2>
 <div class="tbl-wrap"><table>
   <tr><th>名字</th><th>写法</th><th>说明</th><th>WordPress</th></tr>
-  <tr id="filters-t"><td><code>t</code></td><td><code>{{ &#39;还没有评论。&#39; | t }}</code></td><td>按站点语言查主题的翻译表（<code>locales/{语言}.json</code>），找不到原样输出。</td><td><code>__()</code></td></tr>
+  <tr id="filters-t"><td><code>t</code></td><td><code>{{ &#39;还没有评论。&#39; | t }}</code></td><td>按本次请求的语言查主题的翻译表（<code>locales/{语言}.json</code>），主题没有的查核心翻译表（后台与核心模板共用的 PO），再没有原样输出。</td><td><code>__()</code></td></tr>
   <tr id="filters-permalink"><td><code>permalink</code></td><td><code>{{ item | permalink }}</code></td><td>内容的固定链接（同 <code>item.url</code>）。</td><td><code>get_permalink()</code></td></tr>
   <tr id="filters-excerpt"><td><code>excerpt</code></td><td><code>{{ text | excerpt: 120 }}</code></td><td>去掉标签后按字符截断（缺省 120 个字），超出加省略号。</td><td><code>wp_trim_words()</code></td></tr>
   <tr id="filters-word_count"><td><code>word_count</code></td><td><code>{{ content.body | word_count }}</code></td><td>字数：中日韩每个字算一个，其余按空白分词；HTML 先去标签。</td><td></td></tr>

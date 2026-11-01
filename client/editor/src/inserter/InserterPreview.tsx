@@ -6,7 +6,7 @@
  */
 import { createPortal } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { sprintf, __, currentLocale, WpIcon } from "@netpress/editor-sdk";
 import type { PatternService } from "../patterns/service";
 import type { Codec } from "../serialize/json";
 import { blockIcon, type CatalogItem } from "./catalog";
@@ -35,9 +35,10 @@ export interface InserterPreviewProps {
 
 /** 样例的 HTML：服务端渲染优先，退回本地序列化；没有样例给 null。 */
 function useExampleHtml(item: CatalogItem, codec: Codec, service: PatternService): string | null {
+  const locale = currentLocale();
   const tree = useMemo(
     () => blockExample(item.definition, item.variation),
-    [item.definition, item.variation],
+    [item.definition, item.variation, locale],
   );
   const local = useMemo(() => (tree ? localHtml(codec, tree) : null), [codec, tree]);
   const [remote, setRemote] = useState<{ tree: unknown; html: string } | null>(null);
@@ -68,7 +69,7 @@ export function InserterPreview({ item, codec, service, top, left }: InserterPre
       class="npe-ins-preview"
       style={{ top: `${top}px`, left: `${left}px` }}
       role="tooltip"
-      aria-label={`${item.title}的预览`}
+      aria-label={sprintf(__("{0}的预览"), item.title)}
     >
       <div class="npe-ins-preview__content">
         <div class="npe-ins-preview__area">
@@ -82,7 +83,7 @@ export function InserterPreview({ item, codec, service, top, left }: InserterPre
               class="npe-ins-preview__frame"
             />
           ) : (
-            <div class="npe-ins-preview__missing">无可用预览。</div>
+            <div class="npe-ins-preview__missing">{__("无可用预览。")}</div>
           )}
         </div>
         <div class="npe-ins-card">
@@ -91,7 +92,7 @@ export function InserterPreview({ item, codec, service, top, left }: InserterPre
               <WpIcon name={blockIcon(item.icon)} />
             </span>
             <h2 class="npe-ins-card__title">{item.title}</h2>
-            {item.plugin && <span class="npe-ins-card__badge">插件</span>}
+            {item.plugin && <span class="npe-ins-card__badge">{__("插件")}</span>}
           </div>
           {item.description && <span class="npe-ins-card__description">{item.description}</span>}
         </div>

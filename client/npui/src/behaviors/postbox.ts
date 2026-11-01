@@ -9,6 +9,8 @@
 // 编辑页「显示选项」里的 [data-np-screen-box="框 id"] 勾选框：当场显隐那个框；[data-np-screen-columns] 单选切 1 / 2 栏（[data-np-post-body] 的 is-columns-1）；
 // 两样都 POST 到外层 [data-np-screen-boxes="键"] 的 data-np-screen-save（ajax=1，带页面上表单里的防伪令牌），成功后播报「屏幕选项已更新。」。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { closestFrom } from "./util";
 
@@ -133,7 +135,7 @@ function onClick(event: MouseEvent): void {
       save(holder);
     }
 
-    speak("屏幕选项已更新。");
+    speak(__("屏幕选项已更新。"));
     return;
   }
 
@@ -143,7 +145,7 @@ function onClick(event: MouseEvent): void {
 
   const up = button.hasAttribute("data-np-postbox-up");
   if (button.getAttribute("aria-disabled") === "true") {
-    speak(up ? "模块已位于顶端位置" : "模块已位于尾端位置");
+    speak(up ? __("模块已位于顶端位置") : __("模块已位于尾端位置"));
     return;
   }
 
@@ -169,7 +171,7 @@ function onClick(event: MouseEvent): void {
     save(each);
   }
 
-  speak("模块顺序已保存。");
+  speak(__("模块顺序已保存。"));
 }
 
 function key(holder: HTMLElement): string {
@@ -269,7 +271,7 @@ function saveScreen(): void {
   void fetch(url, { method: "POST", body: data, credentials: "same-origin", keepalive: true })
     .then((response) => {
       if (response.ok) {
-        speak("屏幕选项已更新。");
+        speak(__("屏幕选项已更新。"));
       }
     })
     .catch(() => {
@@ -448,5 +450,5 @@ function onPointerUp(event: PointerEvent): void {
     save(holder);
   }
 
-  speak("模块顺序已保存。");
+  speak(__("模块顺序已保存。"));
 }

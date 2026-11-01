@@ -8,7 +8,7 @@
  * 点一下（或回车）插到插入点，怎么插由插入器定（同步样板插引用块，别的插副本）。
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import { Button } from "../app/components/Button";
 import type {
@@ -43,9 +43,9 @@ export function patternCategories(list: PatternList): PatternCategory[] {
 
 /** 分类列表：全部、我的样板（有用户样板时）、再是各分类。 */
 export function patternTabs(list: PatternList): CategoryTab[] {
-  const tabs: CategoryTab[] = [{ key: ALL_PATTERNS, label: "全部" }];
+  const tabs: CategoryTab[] = [{ key: ALL_PATTERNS, label: __("全部") }];
   if (list.items.some((item) => item.source === "user"))
-    tabs.push({ key: MY_PATTERNS, label: "我的样板" });
+    tabs.push({ key: MY_PATTERNS, label: __("我的样板") });
   for (const category of patternCategories(list))
     tabs.push({ key: category.name, label: category.label });
   return tabs;
@@ -100,13 +100,15 @@ export function filterPatterns(
 /** 预览取不到时的说明：顶层区块的名字。 */
 export function outline(codec: Codec, pattern: PatternInfo): string {
   const blocks = pattern.content.blocks;
-  if (blocks.length === 0) return pattern.synced ? "同步样板" : "空样板";
+  if (blocks.length === 0) return pattern.synced ? __("同步样板") : __("空样板");
   const names = blocks.slice(0, 4).map((b) => codec.definitions.get(b.type)?.title ?? b.type);
-  return blocks.length > 4 ? `${names.join(" · ")} 等 ${blocks.length} 个区块` : names.join(" · ");
+  return blocks.length > 4
+    ? sprintf(__("{0} 等 {1} 个区块"), names.join(" · "), blocks.length)
+    : names.join(" · ");
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error && error.message !== "" ? error.message : "请求失败";
+  return error instanceof Error && error.message !== "" ? error.message : __("请求失败");
 }
 
 /** 样板列表的状态。 */
@@ -153,31 +155,31 @@ export function PatternListStatus({
   if (!service.available)
     return (
       <div class="npe-ins-empty">
-        <p class="npe-ins-empty__title">还没有样板</p>
-        <p>连上站点之后，主题、插件和你自己创建的样板会列在这里。</p>
+        <p class="npe-ins-empty__title">{__("还没有样板")}</p>
+        <p>{__("连上站点之后，主题、插件和你自己创建的样板会列在这里。")}</p>
       </div>
     );
   if (state.error !== null)
     return (
       <div class="npe-ins-empty" role="alert">
-        <p class="npe-ins-empty__title">取不到样板</p>
+        <p class="npe-ins-empty__title">{__("取不到样板")}</p>
         <p>{state.error}</p>
         <Button variant="secondary" size="compact" onClick={state.retry}>
-          重试
+          {__("重试")}
         </Button>
       </div>
     );
   if (!state.list)
     return (
       <div class="npe-ins-empty" role="status">
-        <p>正在取样板…</p>
+        <p>{__("正在取样板…")}</p>
       </div>
     );
   if (state.list.items.length === 0)
     return (
       <div class="npe-ins-empty">
-        <p class="npe-ins-empty__title">还没有样板</p>
-        <p>选中区块，在工具栏的「选项」里点「创建新样板」。</p>
+        <p class="npe-ins-empty__title">{__("还没有样板")}</p>
+        <p>{__("选中区块，在工具栏的「选项」里点「创建新样板」。")}</p>
       </div>
     );
   return null;
@@ -344,14 +346,14 @@ export function PatternCategoryPanel({
     ? filterPatterns(searchPatterns(list.items, "", category.key), filter)
     : ([] as PatternInfo[]);
   const sources: { readonly id: PatternFilter["source"]; readonly label: string }[] = [
-    { id: "all", label: "全部" },
-    { id: "theme", label: "主题与插件" },
-    { id: "user", label: "用户" },
+    { id: "all", label: __("全部") },
+    { id: "theme", label: __("主题与插件") },
+    { id: "user", label: __("用户") },
   ];
   const syncs: { readonly id: PatternFilter["sync"]; readonly label: string }[] = [
-    { id: "all", label: "全部" },
-    { id: "synced", label: "已同步" },
-    { id: "unsynced", label: "未同步" },
+    { id: "all", label: __("全部") },
+    { id: "synced", label: __("已同步") },
+    { id: "unsynced", label: __("未同步") },
   ];
   return (
     <div class="npe-ins-panel__inner">
@@ -359,12 +361,12 @@ export function PatternCategoryPanel({
         <h2 class="npe-ins-panel__title">{category.label}</h2>
         <DropdownMenu
           icon="funnel"
-          label="筛选区块样板"
+          label={__("筛选区块样板")}
           placement="bottom-start"
           toggleProps={{ pressed: filter.source !== "all" || filter.sync !== "all" }}
           groups={[
             {
-              label: "源",
+              label: __("源"),
               items: sources.map((s) => ({
                 id: `source-${s.id}`,
                 label: s.label,
@@ -374,7 +376,7 @@ export function PatternCategoryPanel({
               })),
             },
             {
-              label: "类型",
+              label: __("类型"),
               items: syncs.map((s) => ({
                 id: `sync-${s.id}`,
                 label: s.label,
@@ -386,11 +388,11 @@ export function PatternCategoryPanel({
           ]}
         />
       </div>
-      <p class="npe-ins-panel__help">点一下区块样板，插入到画布中。</p>
+      <p class="npe-ins-panel__help">{__("点一下区块样板，插入到画布中。")}</p>
       {list ? (
         shown.length === 0 ? (
           <div class="npe-ins-empty">
-            <p>这个分类里没有符合筛选的样板。</p>
+            <p>{__("这个分类里没有符合筛选的样板。")}</p>
           </div>
         ) : (
           <>
@@ -402,7 +404,7 @@ export function PatternCategoryPanel({
               label={category.label}
               columns={1}
             />
-            <div class="npe-ins-panel__count">{shown.length} 项</div>
+            <div class="npe-ins-panel__count">{sprintf(__("{0} 项"), shown.length)}</div>
           </>
         )
       ) : (

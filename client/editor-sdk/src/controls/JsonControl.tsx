@@ -3,6 +3,7 @@
  * 解析不了只显示错误，不提交（区块里留着上一个能解析的值）。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
+import { __ } from "../i18n";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import type { JsonControlProps } from "./types";
 
@@ -53,7 +54,7 @@ export function JsonControl(props: JsonControlProps) {
     }
   };
 
-  const error = bad ? "不是有效的 JSON" : null;
+  const error = bad ? __("不是有效的 JSON") : null;
 
   return (
     <FieldFrame id={props.id} label={props.label} help={props.help} error={error}>

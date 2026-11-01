@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using NetPress.Admin.Services;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 
@@ -66,7 +67,7 @@ public sealed class AdminClockTests
     }
 
     private static AdminClock Clock(GeneralSettings settings, AdminFormats? formats = null, string zone = "Asia/Shanghai", string locale = "zh-CN") =>
-        new(new FakeTimeProvider(Noon), new FixedSite(new SiteInfo("站", null, "https://example.com", locale, zone)), formats ?? new AdminFormats(), new FixedGeneral(settings));
+        new(new FakeTimeProvider(Noon), new FixedSite(new SiteInfo("站", null, "https://example.com", locale, zone)), formats ?? new AdminFormats(), new FixedGeneral(settings), I18n.Source);
 
     private sealed class FixedSite(SiteInfo info) : ISiteInfo
     {

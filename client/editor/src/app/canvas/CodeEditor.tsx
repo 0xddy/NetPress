@@ -2,6 +2,7 @@
  * 代码编辑器（照 WordPress 的 TextEditor）：顶上一条「正在编辑代码」+「退出代码编辑器」，下面标题文本框与正文文本框（等宽字）。
  * NetPress 的正文是区块树 JSON（WP 是带注释的 HTML），这里直接编辑这份 JSON；失焦时解析，对了就换进画布，错了提示不动画布。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { BlockTree } from "@netpress/editor-sdk";
 import { useState } from "preact/hooks";
 import { Button } from "../components/Button";
@@ -20,9 +21,11 @@ export function CodeEditor() {
     let tree: BlockTree;
     try {
       tree = JSON.parse(text) as BlockTree;
-      if (!tree || !Array.isArray(tree.blocks)) throw new Error("缺少 blocks 数组");
+      if (!tree || !Array.isArray(tree.blocks)) throw new Error(__("缺少 blocks 数组"));
     } catch (e) {
-      setError(`区块树不是合法的 JSON：${e instanceof Error ? e.message : String(e)}`);
+      setError(
+        sprintf(__("区块树不是合法的 JSON：{0}"), e instanceof Error ? e.message : String(e)),
+      );
       return;
     }
     setError(null);
@@ -35,7 +38,7 @@ export function CodeEditor() {
   return (
     <div class="npe-code-editor">
       <div class="npe-code-editor__toolbar">
-        <h2>正在编辑代码</h2>
+        <h2>{__("正在编辑代码")}</h2>
         <Button
           variant="tertiary"
           onClick={() => {
@@ -43,15 +46,15 @@ export function CodeEditor() {
             app.ui.set({ mode: "visual" });
           }}
         >
-          退出代码编辑器
+          {__("退出代码编辑器")}
         </Button>
       </div>
       {hasTitle && (
         <textarea
           class="npe-code-editor__title"
           rows={1}
-          placeholder="添加标题"
-          aria-label="添加标题"
+          placeholder={__("添加标题")}
+          aria-label={__("添加标题")}
           value={app.post.current().title}
           onInput={(event) =>
             app.post.edit({
@@ -61,7 +64,7 @@ export function CodeEditor() {
         />
       )}
       <label class="npe-sr" for="npe-code-editor-body">
-        输入文本
+        {__("输入文本")}
       </label>
       <textarea
         id="npe-code-editor-body"

@@ -6,7 +6,7 @@
  * 用在行内链接（link 标记）与属性链接（图片的链接、按钮的地址）两处：给了 onApply 就只把值交出去。
  */
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { linkAt, normalizeHref, removeLink, setLink } from "../canvas/marks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
@@ -14,7 +14,14 @@ import type { EditorStore } from "../ui/store";
 import { useContentSearch } from "../content-search";
 import "./link-search.css";
 
-const CONTENT_TYPES: Readonly<Record<string, string>> = { post: "文章", page: "页面" };
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  get post() {
+    return __("文章");
+  },
+  get page() {
+    return __("页面");
+  },
+};
 
 export interface WpLinkPopoverProps {
   readonly store: EditorStore;
@@ -74,14 +81,14 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     }
     if (props.onApply) props.onApply(value, newTab);
     else setLink(value, newTab)(view.state, view.dispatch);
-    props.announce?.("已加链接");
+    props.announce?.(__("已加链接"));
     close();
   };
 
   const drop = () => {
     if (props.onRemove) props.onRemove();
     else removeLink(view.state, view.dispatch);
-    props.announce?.("已取消链接");
+    props.announce?.(__("已取消链接"));
     close();
   };
 
@@ -90,7 +97,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       anchor={props.anchor}
       placement="bottom-start"
       onClose={close}
-      label={props.label ?? "链接"}
+      label={props.label ?? __("链接")}
       role="dialog"
       class="npe-wlink npe-wlink-search"
       focusOnMount={false}
@@ -103,8 +110,8 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 ref={input}
                 class="npe-wlink__input"
                 type="text"
-                placeholder="搜索或输入网址"
-                aria-label="网址"
+                placeholder={__("搜索或输入网址")}
+                aria-label={__("网址")}
                 aria-invalid={bad ? "true" : undefined}
                 role="combobox"
                 aria-autocomplete="list"
@@ -135,7 +142,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               <Button
                 class="npe-wlink__submit"
                 icon="keyboard-return"
-                label="应用"
+                label={__("应用")}
                 size="compact"
                 disabled={href.trim() === ""}
                 onClick={() => apply()}
@@ -143,7 +150,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
             </div>
             {bad && (
               <p class="npe-wlink__error" role="alert">
-                这不是一个能用的网址
+                {__("这不是一个能用的网址")}
               </p>
             )}
             {hits.length > 0 && (
@@ -152,7 +159,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 id={listId}
                 class="npe-wlink-search__list"
                 role="listbox"
-                aria-label="站内内容"
+                aria-label={__("站内内容")}
               >
                 {hits.map((hit, index) => (
                   <button
@@ -187,7 +194,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 onChange={(event) => setNewTab(event.currentTarget.checked)}
               />
               <span class="npe-wlink__track" aria-hidden="true"></span>
-              <span class="npe-wlink__toggle-text">在新标签页中打开</span>
+              <span class="npe-wlink__toggle-text">{__("在新标签页中打开")}</span>
             </label>
           </>
         ) : (
@@ -204,8 +211,13 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
             >
               {current}
             </a>
-            <Button icon="pencil" label="编辑" size="compact" onClick={() => setEditing(true)} />
-            <Button icon="link-off" label="取消链接" size="compact" onClick={drop} />
+            <Button
+              icon="pencil"
+              label={__("编辑")}
+              size="compact"
+              onClick={() => setEditing(true)}
+            />
+            <Button icon="link-off" label={__("取消链接")} size="compact" onClick={drop} />
           </div>
         )}
       </div>

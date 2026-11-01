@@ -4,6 +4,8 @@
 // 就地显示它 3 秒（再点一次重新计时，别处先显示着的先藏起来），并念 data-np-copy-speak（有的话）；
 // 也可以用 data-np-copy-success="<元素 id>" 直接指定那个「已复制！」（站点健康「复制站点信息到剪贴板」）；都没有就弹一条「已复制」。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { toast } from "./toast";
 import { closestFrom } from "./util";
@@ -92,10 +94,10 @@ function onClick(event: MouseEvent): void {
         return;
       }
 
-      toast({ tone: "success", text: "已复制" });
+      toast({ tone: "success", text: __("已复制") });
     },
     () => {
-      toast({ tone: "error", text: "没有复制成功，请手动选中复制。" });
+      toast({ tone: "error", text: __("没有复制成功，请手动选中复制。") });
     },
   );
 }

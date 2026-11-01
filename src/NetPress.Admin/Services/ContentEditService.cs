@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -274,7 +275,8 @@ public sealed class ContentEditService(
     ISlugGenerator slugs,
     ISiteInfo site,
     AdminClock clock,
-    IServiceProvider services)
+    IServiceProvider services,
+    ITranslator translator)
 {
     /// <summary>正文的编辑方式（表单字段 <c>mode</c>，地址参数 <c>editor</c> 用 classic / block 切换）。</summary>
     public static class Modes
@@ -486,23 +488,23 @@ public sealed class ContentEditService(
         };
         if (action == Actions.Trash && existing is null)
         {
-            errors.Add("还没保存，没有可以移到回收站的内容。");
+            errors.Add(translator["还没保存，没有可以移到回收站的内容。"]);
         }
 
         if (!statuses.All.Any(s => s.Name == status))
         {
-            errors.Add("状态不对。");
+            errors.Add(translator["状态不对。"]);
             status = ContentStatus.Draft;
         }
 
         if (NeedsPublish(status) && !canPublish)
         {
-            errors.Add("你没有发布的权限，只能保存草稿或提交审核。");
+            errors.Add(translator["你没有发布的权限，只能保存草稿或提交审核。"]);
         }
 
         if (input.Password is { } typed && typed.Trim().Length > ContentPassword.MaxLength)
         {
-            errors.Add($"密码最多 {ContentPassword.MaxLength.ToString(CultureInfo.InvariantCulture)} 个字符。");
+            errors.Add(translator["密码最多 {0} 个字符。", ContentPassword.MaxLength]);
         }
 
         // 2. 发布时间：定时 = 将来的时间，状态变成 scheduled
@@ -519,7 +521,7 @@ public sealed class ContentEditService(
             }
             else
             {
-                errors.Add("定时发布要填发布时间。");
+                errors.Add(translator["定时发布要填发布时间。"]);
             }
         }
 
@@ -531,7 +533,7 @@ public sealed class ContentEditService(
         }
 
         // 4. 正文、术语、字段（快速编辑 / 批量编辑不带正文：原样保留）
-        var body = input.KeepBody && existing is not null ? existing.Body : ParseBody(input, existing, errors);
+        var body = input.KeepBody && existing is not null ? existing.Body : ParseBody(input, existing, errors, translator);
         var termsResult = await ResolveTermsAsync(type, existing, input, user, errors, cancellationToken);
         var template = await ResolveTemplateAsync(type, existing, input, errors, cancellationToken);
         var allFieldErrors = new Dictionary<string, string>(fieldErrors, StringComparer.Ordinal);
@@ -571,16 +573,16 @@ public sealed class ContentEditService(
             var result = await contents.SaveAsync(draft, cancellationToken);
             if (result.Vetoed || result.Content is null)
             {
-                return new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : ["没有保存。"], allFieldErrors);
+                return new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有保存。"]], allFieldErrors);
             }
 
-            return new ContentEditOutcome.Saved(result.Content, Message(action, result.Content, existing));
+            return new ContentEditOutcome.Saved(result.Content, Message(action, result.Content, existing, translator));
         }
         catch (ContentConflictException)
         {
             var current = existing is null ? null : await contents.GetAsync(existing.Id, cancellationToken);
             var who = current?.AuthorId is { } authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null;
-            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? "别人", current?.UpdatedAt ?? clock.Now, current?.Version ?? input.Version));
+            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? translator["别人"], current?.UpdatedAt ?? clock.Now, current?.Version ?? input.Version));
         }
         catch (ContentException exception)
         {
@@ -606,7 +608,7 @@ public sealed class ContentEditService(
         }
 
         var errors = new List<string>();
-        var body = ParseBody(input, existing, errors);
+        var body = ParseBody(input, existing, errors, translator);
         var draft = existing.ToDraft() with
         {
             Title = input.Title,
@@ -638,13 +640,13 @@ public sealed class ContentEditService(
         {
             var result = await contents.RestoreAsync(existing.Id, revisionId, version, cancellationToken);
             return result.Vetoed || result.Content is null
-                ? new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : ["没有恢复。"], new Dictionary<string, string>(StringComparer.Ordinal))
-                : new ContentEditOutcome.Saved(result.Content, "已恢复到那个版本。");
+                ? new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有恢复。"]], new Dictionary<string, string>(StringComparer.Ordinal))
+                : new ContentEditOutcome.Saved(result.Content, translator["已恢复到那个版本。"]);
         }
         catch (ContentConflictException)
         {
             var who = existing.AuthorId is { } authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null;
-            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? "别人", existing.UpdatedAt, existing.Version));
+            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? translator["别人"], existing.UpdatedAt, existing.Version));
         }
         catch (ContentException exception)
         {
@@ -863,7 +865,7 @@ public sealed class ContentEditService(
                 else if (!taxonomy.Hierarchical && Text(form, "terms." + taxonomy.Name + ".names") is { } added)
                 {
                     var before = termNames.TryGetValue(taxonomy.Name, out var names) ? names : "";
-                    termNames[taxonomy.Name] = string.Join("，", SplitNames(before).Concat(SplitNames(added)).Distinct(StringComparer.Ordinal));
+                    termNames[taxonomy.Name] = string.Join(translator.TranslateContext("标签分隔符", "，"), SplitNames(before).Concat(SplitNames(added)).Distinct(StringComparer.Ordinal));
                 }
             }
 
@@ -925,7 +927,7 @@ public sealed class ContentEditService(
 
     /// <summary>术语名列表：英文逗号、中文逗号、顿号（WordPress 中文的标签分隔符）、换行都算分隔。</summary>
     private static IEnumerable<string> SplitNames(string names) =>
-        names.Split([',', '，', '、', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal);
+        names.Split([',', '，', '、', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal); // i18n: ignore（读表单时认的分隔符，不是界面文案）
 
     private static List<long> Ids(Microsoft.Extensions.Primitives.StringValues values) =>
         [.. values.Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(static id => id > 0).Distinct()];
@@ -959,7 +961,7 @@ public sealed class ContentEditService(
 
         if (!(await TemplatesAsync(type, cancellationToken)).Any(t => string.Equals(t.Name, wanted, StringComparison.Ordinal)))
         {
-            errors.Add("无效的页面模板。");
+            errors.Add(translator["无效的页面模板。"]);
         }
 
         return wanted;
@@ -996,18 +998,18 @@ public sealed class ContentEditService(
 
     private static long? Long(IFormCollection form, string key) => long.TryParse(Text(form, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
 
-    private static string Message(string action, Content saved, Content? before) => action switch
+    private static string Message(string action, Content saved, Content? before, ITranslator translator) => action switch
     {
-        Actions.Trash => "已移到回收站。",
-        Actions.Publish when saved.Status == ContentStatus.Scheduled => "已定时发布。",
-        Actions.Publish when saved.Status == ContentStatus.Published => before?.Status == ContentStatus.Published ? "已更新。" : "已发布。",
-        Actions.Publish when saved.Status == ContentStatus.Private => before?.Status == ContentStatus.Private ? "已更新。" : "已私密发布。",
-        Actions.Publish when saved.Status is ContentStatus.Draft or ContentStatus.Pending && before?.Status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private => "已更新。",
-        Actions.Publish or Actions.Submit => "已提交审核。",
-        _ => before is null ? "已保存。" : "已保存。",
+        Actions.Trash => translator["已移到回收站。"],
+        Actions.Publish when saved.Status == ContentStatus.Scheduled => translator["已定时发布。"],
+        Actions.Publish when saved.Status == ContentStatus.Published => before?.Status == ContentStatus.Published ? translator["已更新。"] : translator["已发布。"],
+        Actions.Publish when saved.Status == ContentStatus.Private => before?.Status == ContentStatus.Private ? translator["已更新。"] : translator["已私密发布。"],
+        Actions.Publish when saved.Status is ContentStatus.Draft or ContentStatus.Pending && before?.Status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private => translator["已更新。"],
+        Actions.Publish or Actions.Submit => translator["已提交审核。"],
+        _ => translator["已保存。"],
     };
 
-    private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors)
+    private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors, ITranslator translator)
     {
         if (input.Mode == Modes.Classic)
         {
@@ -1030,7 +1032,7 @@ public sealed class ContentEditService(
         }
         catch (JsonException)
         {
-            errors.Add("正文的区块数据不对，没有保存。");
+            errors.Add(translator["正文的区块数据不对，没有保存。"]);
             return existing?.Body ?? BlockTree.Empty;
         }
     }
@@ -1112,7 +1114,7 @@ public sealed class ContentEditService(
             }
             else
             {
-                termNames[taxonomyName] = string.Join("，", list.Select(static t => t.Name));
+                termNames[taxonomyName] = string.Join(translator.TranslateContext("标签分隔符", "，"), list.Select(static t => t.Name));
             }
         }
 
@@ -1218,14 +1220,14 @@ public sealed class ContentEditService(
                 {
                     if (!canManage)
                     {
-                        errors.Add($"没有「{name}」这个{TermListService.Item(taxonomy)}，你没有权限新建。");
+                        errors.Add(translator["没有「{0}」这个{1}，你没有权限新建。", name, translator[TermListService.Item(taxonomy)]]);
                         continue;
                     }
 
                     var created = await terms.SaveAsync(new TermDraft(taxonomy.Name) { Name = name }, cancellationToken);
                     if (created.Vetoed || created.Term is null)
                     {
-                        errors.Add(created.Messages.Count > 0 ? created.Messages[0] : $"没有建成「{name}」。");
+                        errors.Add(created.Messages.Count > 0 ? created.Messages[0] : translator["没有建成「{0}」。", name]);
                         continue;
                     }
 
@@ -1269,7 +1271,7 @@ public sealed class ContentEditService(
                 continue;
             }
 
-            statusOptions.Add(new NpOption(name, statuses.Find(name)?.Label ?? name));
+            statusOptions.Add(new NpOption(name, statuses.Find(name)?.Label is { } statusLabel ? translator[statusLabel] : name));
         }
 
         var authors = new List<NpOption>();
@@ -1283,7 +1285,7 @@ public sealed class ContentEditService(
         if (type.Supports.HasFlag(ContentFeature.Hierarchy))
         {
             // 照 WordPress 页面属性框的 wp_dropdown_pages：按树排、每层缩进三个空格；自己和自己的子孙不能当父级（exclude_tree）
-            parents.Add(new NpOption("", "（无父级）"));
+            parents.Add(new NpOption("", translator["（无父级）"]));
             var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [.. ContentStatus.All.Where(static s => s != ContentStatus.Trashed)], PageSize = 200, Order = ContentOrder.TitleAscending }, cancellationToken);
             var byParent = page.Items.GroupBy(static c => c.ParentId ?? 0).ToDictionary(static g => g.Key, static g => g.ToList());
             var seen = new HashSet<long>();
@@ -1301,7 +1303,7 @@ public sealed class ContentEditService(
                         continue;
                     }
 
-                    parents.Add(new NpOption(child.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + (string.IsNullOrEmpty(child.Title) ? "（无标题）" : child.Title)));
+                    parents.Add(new NpOption(child.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + (string.IsNullOrEmpty(child.Title) ? translator["（无标题）"] : child.Title)));
                     Walk(child.Id, depth + 1);
                 }
             }
@@ -1330,7 +1332,7 @@ public sealed class ContentEditService(
                 Mark(existing.Id);
             }
 
-            parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(static c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? "（无标题）" : c.Title)));
+            parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? translator["（无标题）"] : c.Title)));
         }
 
         // 模板（照 WordPress 的 page_template_meta_box）：「默认模板」打头，再是主题给这个类型声明的；一个都没有就不出这一项。
@@ -1340,13 +1342,13 @@ public sealed class ContentEditService(
         var currentTemplate = type.IsPublic && input.Template is { Length: > 0 } named && named != DefaultTemplate ? named : null;
         if (templates.Count > 0 || currentTemplate is not null)
         {
-            templateOptions.Add(new NpOption(DefaultTemplate, "默认模板"));
+            templateOptions.Add(new NpOption(DefaultTemplate, translator["默认模板"]));
             if (currentTemplate is not null && !templates.Any(t => string.Equals(t.Name, currentTemplate, StringComparison.Ordinal)))
             {
                 templateOptions.Add(new NpOption(currentTemplate, currentTemplate));
             }
 
-            templateOptions.AddRange(templates.Select(static t => new NpOption(t.Name, t.Title)));
+            templateOptions.AddRange(templates.Select(t => new NpOption(t.Name, translator[t.Title])));
         }
 
         var taxonomyPanels = new List<ContentEditTaxonomy>();
@@ -1413,7 +1415,7 @@ public sealed class ContentEditService(
                     }
                 }
 
-                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => "自动保存", RevisionKind.Publish => "发布", _ => "修订" }, revisionAuthor!));
+                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => translator["自动保存"], RevisionKind.Publish => translator["发布"], _ => translator["修订"] }, revisionAuthor!));
             }
         }
 
@@ -1454,7 +1456,7 @@ public sealed class ContentEditService(
             AuthorName = authorName,
             Locale = string.IsNullOrEmpty(existing?.Locale) ? site.Current.Locale : existing!.Locale,
             SavedAt = existing?.UpdatedAt,
-            StatusBadge = existing is null ? null : ContentListService.DescribeStatus(existing.Status) is { } described ? (described.Label, described.Tone) : (statuses.Find(existing.Status)?.Label ?? existing.Status, NpTone.Success),
+            StatusBadge = existing is null ? null : ContentListService.DescribeStatus(existing.Status, translator) is { } described ? (described.Label, described.Tone) : (statuses.Find(existing.Status)?.Label is { } badgeLabel ? translator[badgeLabel] : existing.Status, NpTone.Success),
             InTrash = existing?.Status == ContentStatus.Trashed,
             Denied = denied,
         };

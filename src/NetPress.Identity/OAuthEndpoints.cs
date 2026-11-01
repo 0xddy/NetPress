@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Routing;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Rendering;
 using NetPress.Sites;
 using NetPress.Users;
@@ -49,19 +50,20 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         ISiteInfo site,
         IPageRenderer renderer,
         IAntiforgery antiforgery,
+        ITranslator translator,
         CancellationToken cancellationToken)
     {
-        var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("缺少 OAuth 请求");
+        var request = http.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("缺少 OAuth 请求"); // i18n: ignore — 服务状态诊断。
         if (request.MaxAge is not null || request.GetPromptValues().Any(prompt => prompt is not (PromptValues.Consent or PromptValues.None)))
         {
-            return Error(Errors.InvalidRequest, "此端点支持 consent 和 none 提示方式");
+            return Error(Errors.InvalidRequest, translator["此端点支持 consent 和 none 提示方式"]);
         }
 
         var login = await http.AuthenticateAsync(NetPressAuthentication.CookieScheme);
         if (!login.Succeeded)
         {
             return request.HasPromptValue(PromptValues.None)
-                ? Error(Errors.LoginRequired, "请先登录")
+                ? Error(Errors.LoginRequired, translator["请先登录"])
                 : Results.Challenge(new AuthenticationProperties { RedirectUri = http.Request.PathBase + http.Request.Path + http.Request.QueryString },
                     [NetPressAuthentication.CookieScheme]);
         }
@@ -69,16 +71,16 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         var scopes = request.GetScopes();
         if (!await checker.HasAllAsync(login.Principal!, scopes, cancellationToken))
         {
-            return Error(Errors.AccessDenied, "没有授予所请求能力的权限");
+            return Error(Errors.AccessDenied, translator["没有授予所请求能力的权限"]);
         }
 
         if (request.HasPromptValue(PromptValues.None))
         {
-            return Error(Errors.ConsentRequired, "需要用户同意应用访问");
+            return Error(Errors.ConsentRequired, translator["需要用户同意应用访问"]);
         }
 
         var application = await applications.FindByClientIdAsync(request.ClientId!, cancellationToken)
-            ?? throw new InvalidOperationException("已验证的 OAuth 应用不存在");
+            ?? throw new InvalidOperationException("已验证的 OAuth 应用不存在"); // i18n: ignore — 服务状态诊断。
         if (HttpMethods.IsGet(http.Request.Method))
         {
             http.Response.Headers.CacheControl = "no-store";
@@ -93,7 +95,7 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
                     ["name"] = parameter.Key,
                     ["value"] = parameter.Value.ToString(),
                 }).ToArray(),
-                ["scopes"] = scopes.Select(scope => capabilities.Find(scope)?.Description ?? scope).ToArray(),
+                ["scopes"] = scopes.Select(scope => capabilities.GetDescription(scope, translator)).ToArray(),
             }, StatusCodes.Status200OK, cancellationToken);
             return Results.Empty;
         }
@@ -104,16 +106,16 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         }
         catch (AntiforgeryValidationException)
         {
-            return Results.BadRequest("表单已过期，请重试");
+            return Results.BadRequest(translator["表单已过期，请重试"]);
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
         if (form["decision"] != "allow")
         {
-            return Error(Errors.AccessDenied, "用户拒绝了授权");
+            return Error(Errors.AccessDenied, translator["用户拒绝了授权"]);
         }
 
-        var account = await users.GetUserAsync(login.Principal!) ?? throw new InvalidOperationException("登录账户不存在");
+        var account = await users.GetUserAsync(login.Principal!) ?? throw new InvalidOperationException("登录账户不存在"); // i18n: ignore — 服务状态诊断。
         var subject = account.Id.ToString(CultureInfo.InvariantCulture);
         var identity = new ClaimsIdentity("OAuth", NetPressClaims.UserName, ClaimTypes.Role);
         identity.SetClaim(Claims.Subject, subject);
@@ -131,12 +133,12 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: ServerScheme);
     }
 
-    private static async Task<IResult> ExchangeAsync(HttpContext http, NetPressDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<IResult> ExchangeAsync(HttpContext http, NetPressDbContext db, TimeProvider time, ITranslator translator, CancellationToken cancellationToken)
     {
         var result = await http.AuthenticateAsync(ServerScheme);
         if (result.Principal is null || await OAuthIdentity.LoadAsync(result.Principal, db, time, cancellationToken) is null)
         {
-            return Error(Errors.InvalidGrant, "账户状态已变化，请重新授权");
+            return Error(Errors.InvalidGrant, translator["账户状态已变化，请重新授权"]);
         }
 
         return Results.SignIn(result.Principal, authenticationScheme: ServerScheme);

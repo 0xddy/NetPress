@@ -5,6 +5,8 @@
 // 过滤：去首尾空白、不分大小写，label 或 keywords 命中即算；空串时先「最近使用」（localStorage np.cmdk.recent，5 条）再全部命令。
 // 输入 ≥ 2 字且停顿 300ms 后查 /api/v1/search，命中作「内容」分组追加在命令之后；请求失败静默。
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom, make, readList, writeList } from "./util";
 
 const RECENT_KEY = "np.cmdk.recent";
@@ -114,7 +116,7 @@ function loadCommands(): void {
       id,
       label,
       url,
-      group: typeof record["group"] === "string" ? record["group"] : "命令",
+      group: typeof record["group"] === "string" ? record["group"] : __("命令"),
       keywords: Array.isArray(rawKeywords)
         ? rawKeywords.filter((value): value is string => typeof value === "string")
         : [],
@@ -189,7 +191,7 @@ function render(rawQuery: string): void {
       .map((id) => commands.find((command) => command.id === id))
       .filter((command): command is Command => command !== undefined)
       .slice(0, RECENT_MAX);
-    addGroup(container, "最近使用", recent);
+    addGroup(container, __("最近使用"), recent);
   }
 
   const found = commands.filter((command) => matches(command, query));
@@ -209,14 +211,14 @@ function render(rawQuery: string): void {
   }
 
   if (hits.length > 0 && hitsQuery === query) {
-    container.append(groupTitle("内容"));
+    container.append(groupTitle(__("内容")));
     for (const hit of hits) {
       container.append(item(hit.url, hit.title, hit.type, null));
     }
   }
 
   if (items.length === 0) {
-    container.append(make("div", "np-cmdk__empty", "没有匹配的命令"));
+    container.append(make("div", "np-cmdk__empty", __("没有匹配的命令")));
     field.removeAttribute("aria-activedescendant");
     return;
   }

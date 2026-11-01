@@ -2,6 +2,7 @@ using System.Globalization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Themes;
+using NetPress.Localization;
 using NetPress.Menus;
 using NetPress.Themes;
 using NetPress.UI;
@@ -216,7 +217,8 @@ public sealed class MenuEditorService(
     IContentTypeRegistry types,
     ITaxonomyRegistry taxonomies,
     IThemeCatalog themes,
-    AdminContext admin)
+    AdminContext admin,
+    ITranslator translator)
 {
     /// <summary>WordPress 的 <c>globalMaxDepth</c>：最深 11 层。</summary>
     public const int MaxDepth = 11;
@@ -363,17 +365,19 @@ public sealed class MenuEditorService(
     }
 
     /// <summary>挪一项（照 WordPress nav-menu.js 的 <c>moveMenuItem</c>，连同子项一起挪）。</summary>
+    /// <param name="translator">翻译器（挪不动的原因按语言出）。</param>
     /// <param name="flat">扁平表（会被改动）。</param>
     /// <param name="key">要挪的项。</param>
     /// <param name="move">挪法。</param>
     /// <returns>挪不动的原因；挪好了为 <see langword="null"/>。</returns>
-    public static string? Move(List<MenuFlatItem> flat, string key, MenuItemMove move)
+    public static string? Move(ITranslator translator, List<MenuFlatItem> flat, string key, MenuItemMove move)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(flat);
         var index = flat.FindIndex(i => i.Key == key);
         if (index < 0)
         {
-            return "这一项已经不在了。";
+            return translator["这一项已经不在了。"];
         }
 
         var depth = flat[index].Depth;
@@ -383,7 +387,7 @@ public sealed class MenuEditorService(
             case MenuItemMove.Up:
                 if (index == 0)
                 {
-                    return "已经在最上面了。";
+                    return translator["已经在最上面了。"];
                 }
 
                 var prevDepth = flat[index - 1].Depth;
@@ -402,7 +406,7 @@ public sealed class MenuEditorService(
                 var after = index + count;
                 if (after >= flat.Count)
                 {
-                    return "已经在最下面了。";
+                    return translator["已经在最下面了。"];
                 }
 
                 var next = flat[after];
@@ -418,7 +422,7 @@ public sealed class MenuEditorService(
             case MenuItemMove.Top:
                 if (index == 0)
                 {
-                    return "已经在最上面了。";
+                    return translator["已经在最上面了。"];
                 }
 
                 Relocate(flat, index, count, 0);
@@ -426,7 +430,7 @@ public sealed class MenuEditorService(
             case MenuItemMove.Left:
                 if (depth == 0)
                 {
-                    return "已经是顶层了。";
+                    return translator["已经是顶层了。"];
                 }
 
                 Shift(flat, index, count, -1);
@@ -434,12 +438,12 @@ public sealed class MenuEditorService(
             default:
                 if (index == 0 || ParentIndex(flat, index) == index - 1 || flat[index - 1].Depth < depth)
                 {
-                    return "上面没有可以放进去的项。";
+                    return translator["上面没有可以放进去的项。"];
                 }
 
                 if (depth + 1 > MaxDepth)
                 {
-                    return "菜单最深 11 层。";
+                    return translator["菜单最深 11 层。"];
                 }
 
                 Shift(flat, index, count, 1);
@@ -565,16 +569,18 @@ public sealed class MenuEditorService(
     }
 
     /// <summary>往顶层末尾追加菜单项（没有脚本时「添加至菜单」直接存）。</summary>
+    /// <param name="translator">翻译器。</param>
     /// <param name="menu">菜单。</param>
     /// <param name="added">要加的项。</param>
     /// <returns>改好的树。</returns>
-    public static MenuTreeEdit Append(Menu menu, IReadOnlyList<MenuItemDraft> added)
+    public static MenuTreeEdit Append(ITranslator translator, Menu menu, IReadOnlyList<MenuItemDraft> added)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(menu);
         ArgumentNullException.ThrowIfNull(added);
         if (added.Count == 0)
         {
-            return new MenuTreeEdit(null, "没有选中任何项。");
+            return new MenuTreeEdit(null, translator["没有选中任何项。"]);
         }
 
         var items = menu.ToDraft().Items.ToList();
@@ -635,8 +641,8 @@ public sealed class MenuEditorService(
         }
 
         var declared = DeclaredLocations();
-        var names = menu.Locations.Select(l => declared.TryGetValue(l, out var label) && !string.IsNullOrWhiteSpace(label) ? label : l);
-        return menu.Name + "（当前设置为：" + string.Join("、", names) + "）";
+        var names = menu.Locations.Select(l => declared.TryGetValue(l, out var label) && !string.IsNullOrWhiteSpace(label) ? translator[label] : l);
+        return translator["{0}（当前设置为：{1}）", menu.Name, string.Join(translator.TranslateContext("列表分隔符", "、"), names)];
     }
 
     private List<MenuLocationRow> Locations(IReadOnlyList<Menu> all, Menu current)
@@ -654,7 +660,7 @@ public sealed class MenuEditorService(
         var rows = new List<MenuLocationRow>();
         foreach (var (key, label) in declared)
         {
-            rows.Add(Row(key, string.IsNullOrWhiteSpace(label) ? key : label, declared: true));
+            rows.Add(Row(key, string.IsNullOrWhiteSpace(label) ? key : translator[label], declared: true));
         }
 
         // 换了主题后仍被占着的旧位置也要列出来，否则一保存就悄悄丢了
@@ -684,10 +690,10 @@ public sealed class MenuEditorService(
                 NoCache = true,
             },
             cancellationToken);
-        return [.. page.Items.Select(static c => new MenuCandidate(
+        return [.. page.Items.Select(c => new MenuCandidate(
             c.Id,
-            c.Title.Length > 0 ? c.Title : "（无标题）",
-            ContentListService.DescribeStatus(c.Status)?.Label))];
+            c.Title.Length > 0 ? c.Title : translator["（无标题）"],
+            ContentListService.DescribeStatus(c.Status, translator)?.Label))];
     }
 
     private async Task<List<MenuCandidate>> TermsAsync(string taxonomy, string? search, CancellationToken cancellationToken)
@@ -742,11 +748,11 @@ public sealed class MenuEditorService(
             byTerm = found.Items.ToDictionary(static t => t.Id);
         }
 
-        return new Resolver(byContent, byTerm, types, taxonomies);
+        return new Resolver(byContent, byTerm, types, taxonomies, translator);
     }
 
     /// <summary>把菜单项解析成行：标签、目标、种类徽标。</summary>
-    private sealed class Resolver(Dictionary<long, Content> byContent, Dictionary<long, Term> byTerm, IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
+    private sealed class Resolver(Dictionary<long, Content> byContent, Dictionary<long, Term> byTerm, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ITranslator translator)
     {
         public MenuItemRow Row(MenuItem item, string key, int depth, bool open, string toggleUrl, MenuItemMoves moves, bool pending) => new()
         {
@@ -773,11 +779,11 @@ public sealed class MenuEditorService(
             Moves = moves,
         };
 
-        public string Label(MenuItem item) => item.Label.Length > 0 ? item.Label : Original(item) ?? "（无标签）";
+        public string Label(MenuItem item) => item.Label.Length > 0 ? item.Label : Original(item) ?? translator["（无标签）"];
 
         private string? Original(MenuItem item) => item.Kind switch
         {
-            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) => content.Title.Length > 0 ? content.Title : "（无标题）",
+            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) => content.Title.Length > 0 ? content.Title : translator["（无标题）"],
             MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) => term.Name,
             _ => null,
         };
@@ -791,19 +797,19 @@ public sealed class MenuEditorService(
 
         private string Target(MenuItem item) => item.Kind switch
         {
-            MenuItemKinds.Content or MenuItemKinds.Term => Original(item) ?? "目标已经不在了",
+            MenuItemKinds.Content or MenuItemKinds.Term => Original(item) ?? translator["目标已经不在了"],
             MenuItemKinds.Url => item.Url ?? "",
-            _ => "不链接",
+            _ => translator["不链接"],
         };
 
         private string Kind(MenuItem item) => item.Kind switch
         {
-            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) && types.Find(content.Type) is { } definition => definition.Label,
-            MenuItemKinds.Content => "内容",
-            MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) && taxonomies.Find(term.Taxonomy) is { Label.Length: > 0 } definition => definition.Label,
-            MenuItemKinds.Term => "术语",
-            MenuItemKinds.Url => "自定义链接",
-            _ => "分组标题",
+            MenuItemKinds.Content when item.TargetId is { } id && byContent.TryGetValue(id, out var content) && types.Find(content.Type) is { } definition => translator[definition.Label],
+            MenuItemKinds.Content => translator["内容"],
+            MenuItemKinds.Term when item.TargetId is { } id && byTerm.TryGetValue(id, out var term) && taxonomies.Find(term.Taxonomy) is { Label.Length: > 0 } definition => translator[definition.Label],
+            MenuItemKinds.Term => translator["术语"],
+            MenuItemKinds.Url => translator["自定义链接"],
+            _ => translator["分组标题"],
         };
     }
 }

@@ -8,6 +8,8 @@
 // - 批量操作选「更新」「删除」：勾选的逐个排进队列（一次只跑一个，同 wp.updates.queue），更新做完在标题下出汇总提示（失败的可展开详情）。
 // 队列里还有活时离开页面，浏览器会先问一句（beforeunload）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { fadeOut, scrollToTop } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
@@ -25,9 +27,6 @@ export interface PluginResponse {
   autoUpdate?: boolean;
   canForce?: boolean;
 }
-
-/** 请求没回 JSON（掉线、登录过期被重定向）时的说法。 */
-export const REQUEST_FAILED = "该请求无法完成。";
 
 const FORM_ID = "np-plugin-actions";
 const DELETED_COLOR = "--npa-row-deleted";
@@ -68,7 +67,7 @@ export function enqueue<T>(job: () => Promise<T>): Promise<T> {
 export async function post(fields: Record<string, string>, formId = FORM_ID): Promise<PluginResponse> {
   const form = document.getElementById(formId);
   if (!(form instanceof HTMLFormElement)) {
-    return { success: false, error: REQUEST_FAILED };
+    return { success: false, error: __("该请求无法完成。") };
   }
 
   const data = new FormData();
@@ -87,13 +86,15 @@ export async function post(fields: Record<string, string>, formId = FORM_ID): Pr
     const response = await fetch(url, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
     const type = response.headers.get("content-type") ?? "";
     if (!type.includes("json")) {
-      return { success: false, error: REQUEST_FAILED };
+      return { success: false, error: __("该请求无法完成。") };
     }
 
     const body = (await response.json()) as PluginResponse;
-    return body.success ? body : { ...body, success: false, error: body.error ?? REQUEST_FAILED };
+    return body.success
+      ? body
+      : { ...body, success: false, error: body.error ?? __("该请求无法完成。") };
   } catch {
-    return { success: false, error: REQUEST_FAILED };
+    return { success: false, error: __("该请求无法完成。") };
   }
 }
 
@@ -199,7 +200,7 @@ function decrementUpdates(): void {
       label.textContent = String(next);
       const sr = bar.querySelector(".np-sr");
       if (sr !== null) {
-        sr.textContent = `${next} 个插件更新`;
+        sr.textContent = sprintf(__("{0} 个插件更新"), next);
       }
     }
   }
@@ -224,7 +225,7 @@ export function changeViewCount(key: string, delta: number): void {
     if (next === 0 && key.length > 0) {
       link.closest("li")?.remove();
     } else {
-      count.textContent = `（${next}）`;
+      count.textContent = sprintf(__("（{0}）"), next);
     }
   }
 }
@@ -256,8 +257,14 @@ async function updatePlugin(id: string, footer: HTMLElement | null = null, queue
   const name = nameOf(id);
   const start = (): void => {
     notice.classList.remove("is-enqueued");
-    setFooterButton(footer, "is-updating", "正在更新…");
-    setNotice(notice, "warning", "is-updating", "正在更新…", `正在更新「${name}」…`);
+    setFooterButton(footer, "is-updating", __("正在更新…"));
+    setNotice(
+      notice,
+      "warning",
+      "is-updating",
+      __("正在更新…"),
+      sprintf(__("正在更新「{0}」…"), name),
+    );
     adminBarUpdates()?.classList.add("is-spinning");
   };
 
@@ -280,8 +287,14 @@ async function updatePlugin(id: string, footer: HTMLElement | null = null, queue
   }
 
   if (body.success) {
-    setNotice(notice, "success", "is-updated", "已更新！", `「${body.pluginName ?? name}」更新完成！`);
-    setFooterButton(footer, "is-updated", "已更新！");
+    setNotice(
+      notice,
+      "success",
+      "is-updated",
+      __("已更新！"),
+      sprintf(__("「{0}」更新完成！"), body.pluginName ?? name),
+    );
+    setFooterButton(footer, "is-updated", __("已更新！"));
     const version = mainRow(id)?.querySelector("[data-np-plugin-version]");
     if (version !== null && version !== undefined && body.newVersion !== undefined) {
       version.textContent = body.newVersion;
@@ -291,13 +304,19 @@ async function updatePlugin(id: string, footer: HTMLElement | null = null, queue
       observationRow(id, body.observationUntil);
     }
 
-    speak("更新成功完成。");
+    speak(__("更新成功完成。"));
     decrementUpdates();
     document.dispatchEvent(new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }));
   } else {
-    const message = `更新失败：${body.error ?? REQUEST_FAILED}`;
-    setNotice(notice, "error", null, message, `「${body.pluginName ?? name}」更新失败。`);
-    setFooterButton(footer, "is-failed", "更新失败。");
+    const message = sprintf(__("更新失败：{0}"), body.error ?? __("该请求无法完成。"));
+    setNotice(
+      notice,
+      "error",
+      null,
+      message,
+      sprintf(__("「{0}」更新失败。"), body.pluginName ?? name),
+    );
+    setFooterButton(footer, "is-failed", __("更新失败。"));
     speak(message, "assertive");
     document.dispatchEvent(new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }));
   }
@@ -311,7 +330,12 @@ function observationRow(id: string, until: string): void {
     return;
   }
 
-  const row = noticeRow(id, "observation", "info", `刚更新，观察到 ${until}；期间出错会自动回滚到上一版本。`);
+  const row = noticeRow(
+    id,
+    "observation",
+    "info",
+    sprintf(__("刚更新，观察到 {0}；期间出错会自动回滚到上一版本。"), until),
+  );
   row.className = last.className.includes("is-active") ? "pg-plugins__update is-active" : "pg-plugins__update";
   last.after(row);
   mainRow(id)?.classList.add("has-notice");
@@ -342,7 +366,13 @@ function deletePlugin(link: HTMLElement): void {
 
   const name = link.dataset["name"] ?? nameOf(id);
   const withData = link.dataset["npDeleteData"] === "1";
-  if (!window.confirm(withData ? `您确定要删除 ${name} 及其数据吗？` : `您确定要删除 ${name} 吗？`)) {
+  if (
+    !window.confirm(
+      withData
+        ? sprintf(__("您确定要删除 {0} 及其数据吗？"), name)
+        : sprintf(__("您确定要删除 {0} 吗？"), name),
+    )
+  ) {
     return;
   }
 
@@ -350,10 +380,10 @@ function deletePlugin(link: HTMLElement): void {
 }
 
 async function runDelete(link: HTMLElement, id: string, name: string): Promise<boolean> {
-  const original = link.textContent ?? "删除";
+  const original = link.textContent ?? __("删除");
   link.dataset["npDeleting"] = "1";
-  link.textContent = "删除中…";
-  speak("删除中…");
+  link.textContent = __("删除中…");
+  speak(__("删除中…"));
   const version = link.dataset["npVersion"];
   const body = await enqueue(() => post({
     action: `uninstall:${id}`,
@@ -364,7 +394,7 @@ async function runDelete(link: HTMLElement, id: string, name: string): Promise<b
   delete link.dataset["npDeleting"];
   if (!body.success) {
     link.textContent = original;
-    deleteError(link, id, body.error ?? REQUEST_FAILED);
+    deleteError(link, id, body.error ?? __("该请求无法完成。"));
     return false;
   }
 
@@ -374,7 +404,7 @@ async function runDelete(link: HTMLElement, id: string, name: string): Promise<b
     ? [own]
     : [...document.querySelectorAll<HTMLTableRowElement>(`tr[data-plugin="${CSS.escape(id)}"]`)];
   void removeRows(rows, body.pluginName ?? name);
-  speak("已删除！");
+  speak(__("已删除！"));
 
   document.dispatchEvent(new CustomEvent("np:plugin-delete", { detail: { ...body, plugin: id } }));
   return true;
@@ -415,7 +445,7 @@ function deletedRow(name: string): HTMLTableRowElement {
   const cell = make("td");
   cell.colSpan = columnCount();
   const strong = make("strong", undefined, name);
-  cell.append(strong, " 被成功删除。");
+  cell.append(strong, __(" 被成功删除。"));
   row.append(cell);
   return row;
 }
@@ -424,7 +454,7 @@ function deletedRow(name: string): HTMLTableRowElement {
 function countItems(delta: number): void {
   for (const label of document.querySelectorAll<HTMLElement>(".pg-plugins .np-pager__total")) {
     const n = Math.max(0, (Number(label.textContent?.replace(/\D+/g, "")) || 0) + delta);
-    label.textContent = `${n} 项`;
+    label.textContent = sprintf(__("{0} 项"), n);
   }
 }
 
@@ -464,7 +494,7 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
     error.hidden = true;
   }
 
-  label.textContent = enable ? "正在启用…" : "正在禁用…";
+  label.textContent = enable ? __("正在启用…") : __("正在禁用…");
   if (spin !== null) {
     spin.hidden = false;
   }
@@ -476,9 +506,9 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
   }
 
   const now = body.success ? enable : !enable;
-  label.textContent = now ? "禁用自动更新" : "启用自动更新";
+  label.textContent = now ? __("禁用自动更新") : __("启用自动更新");
   if (!body.success) {
-    const message = body.error ?? REQUEST_FAILED;
+    const message = body.error ?? __("该请求无法完成。");
     if (error !== null) {
       error.hidden = false;
       const p = error.querySelector("p") ?? error;
@@ -491,7 +521,10 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
 
   toggle.dataset["npAutoEnabled"] = now ? "1" : "0";
   const name = toggle.dataset["name"] ?? nameOf(id);
-  toggle.setAttribute("aria-label", `${now ? "禁用" : "启用"}「${name}」的自动更新`);
+  toggle.setAttribute(
+    "aria-label",
+    sprintf(now ? __("禁用「{0}」的自动更新") : __("启用「{0}」的自动更新"), name),
+  );
   // 没有脚本时提交的那张小表单也跟着翻过来
   const formId = toggle.getAttribute("form");
   const enabledInput = formId === null ? null : document.querySelector<HTMLInputElement>(`#${CSS.escape(formId)} input[name='enabled']`);
@@ -499,7 +532,7 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
     enabledInput.value = now ? "0" : "1";
   }
 
-  speak(now ? "自动更新已启用" : "自动更新已禁用");
+  speak(now ? __("自动更新已启用") : __("自动更新已禁用"));
 }
 
 /** 批量更新 / 删除：排队逐个做（WordPress bulkActionForm 的 [type=submit] 处理）。其余批量操作照常提交。 */
@@ -516,7 +549,7 @@ function bulk(event: MouseEvent, apply: HTMLButtonElement): void {
     return;
   }
 
-  if (action === "bulk-delete" && !window.confirm("您确定要删除选中的插件及其数据吗？")) {
+  if (action === "bulk-delete" && !window.confirm(__("您确定要删除选中的插件及其数据吗？"))) {
     event.preventDefault();
     event.stopPropagation();
     return;
@@ -578,7 +611,13 @@ function bulkUpdate(boxes: HTMLInputElement[]): void {
       success++;
     } else {
       failed++;
-      errors.push(`${detail.pluginName ?? nameOf(detail.plugin)}：${detail.error ?? REQUEST_FAILED}`);
+      errors.push(
+        sprintf(
+          __("{0}：{1}"),
+          detail.pluginName ?? nameOf(detail.plugin),
+          detail.error ?? __("该请求无法完成。"),
+        ),
+      );
     }
 
     bulkNotice(success, failed, errors);
@@ -606,14 +645,18 @@ function bulkNotice(success: number, failed: number, errors: readonly string[]):
   const body = make("div", "np-banner__body");
   const p = make("p", "np-banner__text");
   if (success > 0) {
-    p.append(`${success} 个插件成功更新。`);
+    p.append(sprintf(__("{0} 个插件成功更新。"), success));
   }
 
   if (failed > 0) {
     const toggle = make("button", "np-btn np-btn--link pg-plugins__errors-toggle");
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-    toggle.append(`${failed} 个更新失败。`, make("span", "np-sr", "显示详情"), make("span", "pg-plugins__toggle-indicator"));
+    toggle.append(
+      sprintf(__("{0} 个更新失败。"), failed),
+      make("span", "np-sr", __("显示详情")),
+      make("span", "pg-plugins__toggle-indicator"),
+    );
     p.append(success > 0 ? " " : "", toggle);
   }
 

@@ -5,7 +5,7 @@
  */
 import type { Ref } from "preact";
 import { useId } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../app/components/Button";
 
 export interface SearchControlProps {
@@ -69,7 +69,7 @@ export function SearchControl({
             <Button
               size="small"
               icon="close-small"
-              label="重置搜索"
+              label={__("重置搜索")}
               showTooltip={false}
               class="npe-ins-search__reset"
               onClick={clear}

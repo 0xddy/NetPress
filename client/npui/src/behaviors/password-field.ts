@@ -15,6 +15,8 @@
 // - 大写锁定：在密码框里打字时大写锁定开着就出「大写锁定已打开。」（读屏播报），离开密码框收起；macOS 的 Safari / Firefox 自己有提示，不出。
 //   （WordPress 7 新加的。）
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom, make } from "./util";
 
 const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()";
@@ -22,7 +24,21 @@ const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#
 /** 强度档：同 WordPress #pass-strength-result 的类名。 */
 export type Strength = "empty" | "short" | "bad" | "good" | "strong";
 
-const LABELS: Record<Strength, string> = { empty: "", short: "非常弱", bad: "弱", good: "中等", strong: "强" };
+const LABELS: Record<Strength, string> = {
+  empty: "",
+  get short() {
+    return __("非常弱");
+  },
+  get bad() {
+    return __("弱");
+  },
+  get good() {
+    return __("中等");
+  },
+  get strong() {
+    return __("强");
+  },
+};
 
 const COMMON = [
   "password", "passw0rd", "admin", "administrator", "qwerty", "qwertyuiop", "asdfgh", "zxcvbn", "letmein", "welcome", "iloveyou", "monkey",
@@ -223,10 +239,10 @@ function setVisible(box: HTMLElement, field: HTMLInputElement, visible: boolean)
     return;
   }
 
-  toggle.setAttribute("aria-label", visible ? "隐藏密码" : "显示密码");
+  toggle.setAttribute("aria-label", visible ? __("隐藏密码") : __("显示密码"));
   const text = toggle.querySelector("[data-np-pw-toggle-text]");
   if (text !== null) {
-    text.textContent = visible ? "隐藏" : "显示";
+    text.textContent = visible ? __("隐藏") : __("显示");
   }
 
   for (const icon of toggle.querySelectorAll<HTMLElement>("[data-np-pw-icon]")) {
@@ -410,7 +426,10 @@ function capsWarning(field: HTMLInputElement): HTMLElement {
     warning = make("div", "np-pw__caps");
     warning.hidden = true;
     warning.setAttribute("role", "status");
-    warning.append(make("span", "np-pw__caps-icon", "⇪"), make("span", "np-pw__caps-text", "大写锁定已打开。"));
+    warning.append(
+      make("span", "np-pw__caps-icon", "⇪"),
+      make("span", "np-pw__caps-text", __("大写锁定已打开。")),
+    );
     warning.firstElementChild?.setAttribute("aria-hidden", "true");
     holder.append(warning);
   }
@@ -436,7 +455,7 @@ function onKeyDown(event: KeyboardEvent): void {
     const text = warning.querySelector(".np-pw__caps-text");
     if (text !== null) {
       text.textContent = "";
-      text.textContent = "大写锁定已打开。";
+      text.textContent = __("大写锁定已打开。");
     }
   } else if (!on) {
     warning.hidden = true;

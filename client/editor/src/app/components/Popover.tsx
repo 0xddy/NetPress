@@ -4,6 +4,7 @@
  * （WP 的 DROPDOWN_MOTION）。点外面、按 Esc 关，焦点回锚点。可带标题行（标题 + ×，侧栏「状态」「发布」那种）。
  * 渲染到外壳的 .npe-app__popovers（没有就 body），position: fixed。
  */
+import { __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -194,7 +195,7 @@ export function Popover(props: PopoverProps) {
               class="npe-c-popover__close"
               icon="close-small"
               size="small"
-              label="关闭"
+              label={__("关闭")}
               onClick={onClose}
             />
           </div>

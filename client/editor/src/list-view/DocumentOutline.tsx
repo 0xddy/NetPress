@@ -3,6 +3,7 @@
  * 上面是字符数 / 字数 / 阅读时间，下面是标题大纲——每项前面按级别画破折号，
  * 级别用灰底小标签（有问题的黄底），空标题与级别跳跃像 WP 那样在后面补一行说明；点一项选中画布里的标题。
  */
+import { currentLocale, __ } from "@netpress/editor-sdk";
 import { Fragment } from "preact";
 import { selectBlockAt } from "../canvas/blocks";
 import { useEditorState, type EditorStore } from "../ui/store";
@@ -15,26 +16,26 @@ export function DocumentOutline({ store }: { readonly store: EditorStore }) {
   const view = store.canvas.view;
   const stats = outlineStats(state.doc);
   const entries = outlineEntries(state.doc);
-  const number = (value: number): string => value.toLocaleString("zh-CN");
+  const number = (value: number): string => value.toLocaleString(currentLocale());
   return (
     <div class="npe-lvo">
       <div class="npe-lvo__stats">
         <div class="npe-lvo__stat">
-          <span>字符数：</span>
+          <span>{__("字符数：")}</span>
           <span>{number(stats.characters)}</span>
         </div>
         <div class="npe-lvo__stat">
-          <span>字数：</span>
+          <span>{__("字数：")}</span>
           <span>{number(stats.words)}</span>
         </div>
         <div class="npe-lvo__stat">
-          <span>阅读时间：</span>
+          <span>{__("阅读时间：")}</span>
           <span>{readingTimeText(stats.minutes)}</span>
         </div>
       </div>
       {entries.length === 0 ? (
         <p class="npe-lvo__none">
-          这里会列出文档的标题结构，也会指出空标题、错误的标题级别这类问题。
+          {__("这里会列出文档的标题结构，也会指出空标题、错误的标题级别这类问题。")}
         </p>
       ) : (
         <ul class="npe-lvo__list">
@@ -55,17 +56,17 @@ export function DocumentOutline({ store }: { readonly store: EditorStore }) {
                 <span class="npe-lvo__dash" aria-hidden="true" />
                 <strong class="npe-lvo__level">{`H${entry.level}`}</strong>
                 <span class={`npe-lvo__text ${entry.empty ? "is-empty" : ""}`}>
-                  {entry.empty ? <em>（空标题）</em> : entry.text}
+                  {entry.empty ? <em>{__("（空标题）")}</em> : entry.text}
                   {entry.incorrectLevel && (
                     <Fragment>
                       <br />
-                      <em>（错误的标题级别）</em>
+                      <em>{__("（错误的标题级别）")}</em>
                     </Fragment>
                   )}
                   {entry.multipleH1 && (
                     <Fragment>
                       <br />
-                      <em>（不建议用多个 H1 标题）</em>
+                      <em>{__("（不建议用多个 H1 标题）")}</em>
                     </Fragment>
                   )}
                 </span>

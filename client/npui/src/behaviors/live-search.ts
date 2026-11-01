@@ -6,6 +6,8 @@
 //   data-np-live-found="找到 %d 个" / data-np-live-none="没找到"：播报；数字取新页面里 [data-np-live-count] 的值
 // 地址用 history.replaceState 跟上（刷新、收藏都对）；Esc 清空；表单提交（回车）也走这里，不整页刷新。没有脚本时就是普通 GET 表单。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { closestFrom } from "./util";
 
@@ -49,7 +51,7 @@ function describe(input: HTMLInputElement): void {
     const desc = document.createElement("span");
     desc.id = DESC_ID;
     desc.className = "np-sr";
-    desc.textContent = "搜索结果会随着您的输入而不断更新。";
+    desc.textContent = __("搜索结果会随着您的输入而不断更新。");
     document.body.append(desc);
   }
 

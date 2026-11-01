@@ -22,7 +22,7 @@
 }
 @if (_module is null)
 {
-  <NpAlert Tone="NpTone.Danger" Alert>页面脚本没有加载</NpAlert>
+  <NpAlert Tone="NpTone.Danger" Alert>@T["页面脚本没有加载"]</NpAlert>
   return;
 }
 <div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">

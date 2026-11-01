@@ -6,6 +6,7 @@
  * - 正常：图 + 说明（figcaption 就地编辑，是节点内容）；有链接时右上角一个链接角标。
  * 其他节点视图（图集 / 视频 / 嵌入）按这个文件的结构写：dom / chrome / contentDOM 三段，stopEvent 与 ignoreMutation 一样。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
@@ -115,10 +116,10 @@ export class ImageView implements NodeView {
         this.chrome.appendChild(
           notice({
             tone: "warning",
-            text: "图片找不到了，媒体库里已经删除。",
+            text: __("图片找不到了，媒体库里已经删除。"),
             actions: [
-              { label: "更换", onClick: () => void this.pick() },
-              { label: "删除区块", onClick: () => this.remove() },
+              { label: __("更换"), onClick: () => void this.pick() },
+              { label: __("删除区块"), onClick: () => this.remove() },
             ],
           }),
         );
@@ -157,12 +158,12 @@ export class ImageView implements NodeView {
     const { media } = this.context;
     const actions = [];
     if (media.canPick)
-      actions.push({ label: "选择图片", primary: true, onClick: () => void this.pick() });
-    if (media.canUpload) actions.push({ label: "上传", onClick: () => this.input.click() });
-    let hint = "也可以把图片拖进来，或直接粘贴。";
-    if (actions.length === 0) hint = "在右侧检查器里填图片地址。";
-    else if (!media.canUpload) hint = "从媒体库里选一张。";
-    return placeholderBox({ icon: "media", title: "图片", hint, actions });
+      actions.push({ label: __("选择图片"), primary: true, onClick: () => void this.pick() });
+    if (media.canUpload) actions.push({ label: __("上传"), onClick: () => this.input.click() });
+    let hint = __("也可以把图片拖进来，或直接粘贴。");
+    if (actions.length === 0) hint = __("在右侧检查器里填图片地址。");
+    else if (!media.canUpload) hint = __("从媒体库里选一张。");
+    return placeholderBox({ icon: "media", title: __("图片"), hint, actions });
   }
 
   /** 有媒体 ID 的图：查一次媒体库，查不到就进「找不到」态；地址为空的顺手补上。 */
@@ -189,7 +190,7 @@ export class ImageView implements NodeView {
     this.checked = { id: info.id, found: true };
     // 媒体窗口「附件显示设置」选的尺寸 / 对齐 / 链接到一起写进属性
     this.setAttrs({ ...imageAttrsFrom(info), alt: this.node.attrs.alt || info.alt });
-    this.context.announce(`已选择 ${info.title || info.fileName}`);
+    this.context.announce(sprintf(__("已选择 {0}"), info.title || info.fileName));
   }
 
   private setAttrs(patch: Record<string, unknown>): void {
@@ -208,7 +209,7 @@ export class ImageView implements NodeView {
     const node = this.view.state.doc.nodeAt(pos);
     if (!node) return;
     this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
-    this.context.announce("已删除图片");
+    this.context.announce(__("已删除图片"));
     this.view.focus();
   }
 }

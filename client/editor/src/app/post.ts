@@ -4,7 +4,7 @@
  * 「保存草稿 / 发布 / 保存」都是一次 REST 请求（带版本号做并发检查），不刷新页面。
  * 正文（区块树）由画布持有，保存时现取；元框（插件字段，Blazor 渲染）由 fieldsProvider 解析成字段 JSON 一起存。
  */
-import { ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
+import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { editUrl, type EditorPageData } from "./data";
 
@@ -231,7 +231,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (fieldsProvider && kind !== "trash") {
         const parsed = await fieldsProvider();
         if (parsed.errors && Object.keys(parsed.errors).length > 0) {
-          const message = Object.values(parsed.errors)[0] ?? "字段有误";
+          const message = Object.values(parsed.errors)[0] ?? __("字段有误");
           set({ saving: null, error: message });
           return { ok: false, message };
         }
@@ -288,7 +288,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       return { ok: true, status: record.status };
     } catch (error) {
       const conflict = error instanceof ApiError && (error.status === 409 || error.status === 412);
-      const message = error instanceof Error ? error.message : "保存失败";
+      const message = error instanceof Error ? error.message : __("保存失败");
       set({ saving: null, error: message, conflict });
       return { ok: false, message };
     }

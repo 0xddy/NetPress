@@ -10,7 +10,7 @@ internal static class SiteLanguages
     public static IReadOnlyList<(string Code, string Name)> Installed { get; } =
     [
         ("en-US", "English (United States)"),
-        ("zh-CN", "简体中文"),
+        ("zh-CN", "简体中文"), // i18n: ignore（语言的本地名是数据，不随界面语言变）
     ];
 
     /// <summary>其余可选的语言（WordPress 的「可用」）：选了站点按这个区域性排日期与数字，没有译文的文字照原文。</summary>
@@ -80,7 +80,7 @@ internal static class SiteLanguages
         ("id-ID", "Bahasa Indonesia"),
         ("is-IS", "Íslenska"),
         ("it-IT", "Italiano"),
-        ("ja", "日本語"),
+        ("ja", "日本語"), // i18n: ignore（语言的本地名是数据，不随界面语言变）
         ("jv-ID", "Basa Jawa"),
         ("ka-GE", "ქართული"),
         ("kab", "Taqbaylit"),
@@ -136,7 +136,7 @@ internal static class SiteLanguages
         ("uz-UZ", "O‘zbekcha"),
         ("vi", "Tiếng Việt"),
         ("yo", "Yorùbá"),
-        ("zh-TW", "繁體中文"),
-        ("zh-HK", "香港中文"),
+        ("zh-TW", "繁體中文"), // i18n: ignore（语言的本地名是数据，不随界面语言变）
+        ("zh-HK", "香港中文"), // i18n: ignore（语言的本地名是数据，不随界面语言变）
     ];
 }

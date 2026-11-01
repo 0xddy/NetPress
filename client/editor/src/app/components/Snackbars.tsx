@@ -3,6 +3,7 @@
  * （「查看预览 ↗」）。出现：高度 0→实际高 300ms、透明度 0→1 250ms（延迟 50ms），cubic-bezier(0,0,.2,1)；
  * 消失淡出 100ms。点一下关掉；10 秒后自己走。最多同时三条。
  */
+import { __ } from "@netpress/editor-sdk";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 export interface SnackbarNotice {
@@ -80,7 +81,7 @@ function Snackbar({
         class="npe-c-snackbar"
         tabIndex={0}
         role="button"
-        aria-label="忽略此通知"
+        aria-label={__("忽略此通知")}
         onClick={onDismiss}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") onDismiss();
@@ -97,7 +98,7 @@ function Snackbar({
               onClick={(event) => event.stopPropagation()}
             >
               {notice.action.label}
-              {notice.action.external && <span aria-label="（在新窗口中打开）"> ↗</span>}
+              {notice.action.external && <span aria-label={__("（在新窗口中打开）")}> ↗</span>}
             </a>
           )}
         </div>

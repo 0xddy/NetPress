@@ -22,9 +22,10 @@ public sealed class PatternRefBlock : BlockRenderer<PatternRefAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PatternRefAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var translator = PostData.Translator(context.Services);
         if (context.TypedAttrs?.Ref is not { } id || id <= 0)
         {
-            return Placeholder(context, "没有选样板");
+            return Placeholder(context, translator["没有选样板"]);
         }
 
         context.Inner.AddCacheTag("content:" + id.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -32,14 +33,14 @@ public sealed class PatternRefBlock : BlockRenderer<PatternRefAttrs>
         if (chain.Contains(id))
         {
             BlocksLog.PatternRecursion(context.Services.GetService<ILoggerFactory>()?.CreateLogger<PatternRefBlock>(), id);
-            return Placeholder(context, "样板引用了自己");
+            return Placeholder(context, translator["样板引用了自己"]);
         }
 
         if (context.Services.GetService<IContentStore>() is not { } store
             || context.Services.GetService<IBlockRenderer>() is not { } renderer
             || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Type: PatternContent.Type, Status: ContentStatus.Published, Password: null or "" } pattern)
         {
-            return Placeholder(context, "样板已删除或未发布");
+            return Placeholder(context, translator["样板已删除或未发布"]);
         }
 
         var nested = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal) { [ChainKey] = (long[])[.. chain, id] };

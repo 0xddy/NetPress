@@ -6,6 +6,8 @@
 //   改过没存时离开页面要确认（leave.ts 的 data-np-confirm-leave）。保存后用新页面换掉标题行、文件树与「上次保存」那几块。
 // - 行号：[data-np-gutter] 跟着内容的行数重画，代码框滚动时一起滚。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { swap } from "./live-search";
 import { slideDown, slideUp } from "./slide";
 import { speak } from "./speak";
@@ -159,8 +161,18 @@ function addNotice(container: HTMLElement, code: string, tone: "success" | "dang
     for (const issue of issues) {
       const item = make("li", "pg-templates__issue");
       item.append(
-        make("span", `pg-templates__level ${tone === "danger" ? "is-error" : "is-warning"}`, tone === "danger" ? "错误" : "警告"),
-        make("span", "pg-templates__line", issue.line === null || issue.line === undefined ? "—" : `第 ${issue.line} 行`),
+        make(
+          "span",
+          `pg-templates__level ${tone === "danger" ? "is-error" : "is-warning"}`,
+          tone === "danger" ? __("错误") : __("警告"),
+        ),
+        make(
+          "span",
+          "pg-templates__line",
+          issue.line === null || issue.line === undefined
+            ? "—"
+            : sprintf(__("第 {0} 行"), issue.line),
+        ),
         make("span", undefined, issue.message),
       );
       list.append(item);
@@ -171,7 +183,7 @@ function addNotice(container: HTMLElement, code: string, tone: "success" | "dang
 
   const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
   close.type = "button";
-  close.setAttribute("aria-label", "忽略此通知。");
+  close.setAttribute("aria-label", __("忽略此通知。"));
   close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
   close.addEventListener("click", () => removeNotice(container, code));
   notice.append(body, close);
@@ -282,9 +294,15 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
   const errors = body.errors ?? [];
   if (body.success) {
     lastCode = "file_saved";
-    addNotice(container, "file_saved", "success", body.message ?? "文件修改成功。");
+    addNotice(container, "file_saved", "success", body.message ?? __("文件修改成功。"));
     if ((body.warnings ?? []).length > 0) {
-      addNotice(container, "warnings", "warning", `有 ${body.warnings!.length} 条警告。`, body.warnings);
+      addNotice(
+        container,
+        "warnings",
+        "warning",
+        sprintf(__("有 {0} 条警告。"), body.warnings!.length),
+        body.warnings,
+      );
     } else {
       removeNotice(container, "warnings");
     }
@@ -298,7 +316,13 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
   form.setAttribute("data-np-dirty", "");
   if (errors.length > 0) {
     lastCode = "lint_errors";
-    addNotice(container, "lint_errors", "danger", `在您更新此文件前必须修正 ${errors.length} 个错误。`, errors);
+    addNotice(
+      container,
+      "lint_errors",
+      "danger",
+      sprintf(__("在您更新此文件前必须修正 {0} 个错误。"), errors.length),
+      errors,
+    );
     const first = errors.find((e) => typeof e.line === "number");
     if (first !== undefined && typeof first.line === "number") {
       moveToLine(area, first.line);
@@ -308,7 +332,7 @@ async function save(form: HTMLFormElement, url: string): Promise<void> {
   }
 
   lastCode = "save_error";
-  addNotice(container, "save_error", "danger", body.error ?? "保存更改时发生错误。请重试。");
+  addNotice(container, "save_error", "danger", body.error ?? __("保存更改时发生错误。请重试。"));
 }
 
 /** 把光标放到某一行开头（WordPress 有校验错误时 setCursor 到第一处）。 */

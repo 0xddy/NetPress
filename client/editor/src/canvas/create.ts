@@ -2,6 +2,7 @@
  * 画布：在一个元素里起 ProseMirror 视图。第 1 周只有内核——schema、序列化、历史、键盘、输入规则、拖放、块级抓手；
  * 插入器 / 列表视图 / 工具栏 / 检查器第 5、6 周加。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { BlockTree } from "@netpress/editor-sdk";
 import {
   baseKeymap,
@@ -142,7 +143,7 @@ function announcePlugin(announce: (text: string) => void): Plugin {
   return new Plugin({
     props: {
       handleDrop(_view, _event, _slice, moved) {
-        announce(moved ? "已移动" : "已放下");
+        announce(moved ? __("已移动") : __("已放下"));
         return false;
       },
     },
@@ -153,7 +154,7 @@ function announcePlugin(announce: (text: string) => void): Plugin {
           const next = blockRange(view.state)?.count ?? 0;
           if (next === count) return;
           count = next;
-          if (next > 1) announce(`已选 ${next} 个区块`);
+          if (next > 1) announce(sprintf(__("已选 {0} 个区块"), next));
         },
       };
     },
@@ -166,19 +167,19 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
   const listItem = schema.nodes[nodeName("core/list-item")];
   // 命令成了就说一句（键盘走的这条路上没有按钮可看）
   const said =
-    (command: Command, text: string): Command =>
+    (command: Command, text: () => string): Command =>
     (state, dispatch, view) => {
       if (!command(state, dispatch, view)) return false;
-      if (dispatch) announce(text);
+      if (dispatch) announce(text());
       return true;
     };
   const bindings: Record<
     string,
     (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView) => boolean
   > = {
-    "Mod-z": said(undo, "已撤销"),
-    "Shift-Mod-z": said(redo, "已重做"),
-    "Mod-y": said(redo, "已重做"),
+    "Mod-z": said(undo, () => __("已撤销")),
+    "Shift-Mod-z": said(redo, () => __("已重做")),
+    "Mod-y": said(redo, () => __("已重做")),
     "Mod-b": toggleMark(schema.marks.strong!),
     "Mod-i": toggleMark(schema.marks.em!),
     "Mod-u": toggleMark(schema.marks.underline!),
@@ -204,14 +205,14 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
   bindings.ArrowRight = selectFirstChildBlock;
   bindings.Delete = removeSelectedBlock;
   // 区块级（同 WP 的「区块快捷键」一节）：移动、副本、前后插入、删除、整块多选
-  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocksAnimated(-1), "已上移");
-  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocksAnimated(1), "已下移");
-  bindings["Shift-Ctrl-Alt-t"] = said(moveBlocksAnimated(-1), "已上移");
-  bindings["Shift-Ctrl-Alt-y"] = said(moveBlocksAnimated(1), "已下移");
-  bindings["Shift-Mod-d"] = said(duplicateBlocks, "已创建副本");
-  bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), "已插入段落");
-  bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), "已插入段落");
-  bindings["Shift-Alt-z"] = said(removeBlocks, "已删除区块");
+  bindings["Ctrl-Alt-ArrowUp"] = said(moveBlocksAnimated(-1), () => __("已上移"));
+  bindings["Ctrl-Alt-ArrowDown"] = said(moveBlocksAnimated(1), () => __("已下移"));
+  bindings["Shift-Ctrl-Alt-t"] = said(moveBlocksAnimated(-1), () => __("已上移"));
+  bindings["Shift-Ctrl-Alt-y"] = said(moveBlocksAnimated(1), () => __("已下移"));
+  bindings["Shift-Mod-d"] = said(duplicateBlocks, () => __("已创建副本"));
+  bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), () => __("已插入段落"));
+  bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), () => __("已插入段落"));
+  bindings["Shift-Alt-z"] = said(removeBlocks, () => __("已删除区块"));
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);
   // 文字格式（同 WP）：删除线、去掉链接
@@ -338,7 +339,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       class: "npe-doc",
       role: "textbox",
       "aria-multiline": "true",
-      "aria-label": "正文",
+      "aria-label": __("正文"),
     },
     dispatchTransaction(transaction) {
       const next = view.state.apply(transaction);

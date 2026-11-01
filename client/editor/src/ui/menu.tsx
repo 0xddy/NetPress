@@ -3,6 +3,7 @@
  * 鼠标：点按钮开合，点外面关；键盘：↑↓ 走、Home / End、回车 / 空格选、Esc 关并回到按钮。
  * 按钮 mousedown 不抢画布焦点；菜单打开后焦点进第一项，选完或关掉后交回画布（onClose 里 view.focus()）。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icon";
@@ -37,7 +38,7 @@ export function menuLabel(label: string): MenuItem {
  * 否则读屏念的名字和屏幕上的字对不上（axe 的 label-content-name-mismatch）。
  */
 export function valueLabel(name: string, value: string | null | undefined): string {
-  return value && value !== name ? `${name}：${value}` : name;
+  return value && value !== name ? sprintf(__("{0}：{1}"), name, value) : name;
 }
 
 export interface DropMenuProps {

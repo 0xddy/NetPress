@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Users;
 using OpenIddict.Server;
 using OpenIddict.Validation;
@@ -53,6 +55,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IDataProtectionProvider>());
             shell.AddSingleton(host.GetRequiredService<IHttpContextAccessor>());
             shell.AddSingleton(settings);
+            shell.TryAddSingleton(I18n.Source);
             OAuthServices.Add(shell, settings);
 
             shell.AddIdentityCore<UserRecord>(identity =>

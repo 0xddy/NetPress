@@ -3,7 +3,7 @@
  * 「28 字，阅读时间 1 分钟。」「上次编辑 4 分钟 前。」，再是状态 / 发布 / 别名…… 那几行与「移至回收站」。
  */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { trash } from "../../actions";
 import { Button } from "../../components/Button";
 import { DropdownMenu, type MenuGroup } from "../../components/DropdownMenu";
@@ -47,7 +47,7 @@ function PostCard() {
           ? [
               {
                 id: "view",
-                label: `查看${label}`,
+                label: sprintf(__("查看{0}"), label),
                 href: post.url,
                 target: "_blank",
                 icon: "external",
@@ -58,7 +58,7 @@ function PostCard() {
           ? [
               {
                 id: "revisions",
-                label: "修订",
+                label: __("修订"),
                 href: app.data.urls.revisions.replace("{id}", String(post.id)),
               },
             ]
@@ -70,7 +70,7 @@ function PostCard() {
         ? [
             {
               id: "trash",
-              label: "移至回收站",
+              label: __("移至回收站"),
               destructive: true,
               onSelect: () => void trash(app),
             },
@@ -84,8 +84,8 @@ function PostCard() {
       <span class="npe-post-card__icon" aria-hidden="true">
         <WpIcon name={typeIcon(app.data.type.icon)} />
       </span>
-      <h2 class="npe-post-card__title">{post.title.trim() || "无标题"}</h2>
-      {hasMenu && <DropdownMenu icon="more-vertical" label="操作" groups={groups} />}
+      <h2 class="npe-post-card__title">{post.title.trim() || __("无标题")}</h2>
+      {hasMenu && <DropdownMenu icon="more-vertical" label={__("操作")} groups={groups} />}
     </div>
   );
 }
@@ -119,8 +119,8 @@ function FeaturedImage() {
     void app.store.media
       .pick({
         mime: "image/",
-        title: "特色图片",
-        button: "设为特色图片",
+        title: __("特色图片"),
+        button: __("设为特色图片"),
         ...(app.post.current().id !== null ? { attachedTo: app.post.current().id! } : {}),
       })
       .then((chosen) => {
@@ -133,7 +133,7 @@ function FeaturedImage() {
     return (
       <div class="npe-post-featured">
         <Button variant="secondary" class="npe-post-featured__toggle" onClick={pick}>
-          设置特色图片
+          {__("设置特色图片")}
         </Button>
       </div>
     );
@@ -144,14 +144,14 @@ function FeaturedImage() {
         {url && <img class="npe-post-featured__image" src={url} alt={alt} />}
         <div class="npe-post-featured__actions">
           <Button size="compact" class="npe-post-featured__action" onClick={pick}>
-            替换
+            {__("替换")}
           </Button>
           <Button
             size="compact"
             class="npe-post-featured__action"
             onClick={() => app.post.edit({ featuredMediaId: null })}
           >
-            移除
+            {__("移除")}
           </Button>
         </div>
       </div>
@@ -169,7 +169,7 @@ function Excerpt() {
   return (
     <div class="npe-post-excerpt" ref={host}>
       <Button variant="link" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {excerpt.trim() || "添加摘要…"}
+        {excerpt.trim() || __("添加摘要…")}
       </Button>
       {open && (
         <Popover
@@ -178,13 +178,13 @@ function Excerpt() {
           offset={36}
           width={320}
           role="dialog"
-          label="摘要"
+          label={__("摘要")}
           onClose={() => setOpen(false)}
         >
           <div class="npe-sb-popover-body">
-            <PopoverHeader title="摘要" onClose={() => setOpen(false)} />
+            <PopoverHeader title={__("摘要")} onClose={() => setOpen(false)} />
             <TextControl
-              label="摘要"
+              label={__("摘要")}
               hideLabel
               multiline
               value={excerpt}
@@ -234,7 +234,7 @@ export function PostSummary() {
           class="npe-post-trash"
           onClick={() => void trash(app)}
         >
-          移至回收站
+          {__("移至回收站")}
         </Button>
       )}
     </div>

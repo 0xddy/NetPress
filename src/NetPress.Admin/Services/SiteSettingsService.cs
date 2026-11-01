@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.UI;
@@ -61,6 +62,7 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 /// <param name="clock">后台时钟（格式预览按站点时区与语言算）。</param>
 /// <param name="db">核心库：只用来读站点行的更新时间（保存条的「上次保存」）。</param>
 /// <param name="time">时间源（时区预览）。</param>
+/// <param name="translator">翻译器。</param>
 public sealed class SiteSettingsService(
     SiteStore store,
     SiteSnapshotProvider snapshots,
@@ -70,7 +72,8 @@ public sealed class SiteSettingsService(
     IUserDirectory users,
     AdminClock clock,
     NetPressDbContext db,
-    TimeProvider time)
+    TimeProvider time,
+    ITranslator translator)
 {
     /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
     public const string Custom = "custom";
@@ -100,7 +103,7 @@ public sealed class SiteSettingsService(
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>选项。</returns>
     public async Task<IReadOnlyList<NpOption>> Roles(CancellationToken cancellationToken = default) =>
-        [.. (await roles.AllAsync(cancellationToken)).Select(static role => new NpOption(role.Name, role.Label))];
+        [.. (await roles.AllAsync(cancellationToken)).Select(role => new NpOption(role.Name, CoreRoleLabels.Translate(translator, role.Label)))];
 
     /// <summary>一周开始于的下拉选项（按站点语言写星期名，值是 <see cref="DayOfWeek"/> 的数字）。</summary>
     /// <returns>选项。</returns>
@@ -184,48 +187,48 @@ public sealed class SiteSettingsService(
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(input.Name))
         {
-            errors["name"] = "要填站点名。";
+            errors["name"] = translator["要填站点名。"];
         }
 
         if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var parsed) || parsed.Scheme is not ("http" or "https"))
         {
-            errors["url"] = "站点地址必须是 http(s) 绝对地址。";
+            errors["url"] = translator["站点地址必须是 http(s) 绝对地址。"];
         }
 
         // 留空就是不单独指定，通知发给第一个管理员
         if (input.AdminEmail.Length > 0 && (!System.Net.Mail.MailAddress.TryCreate(input.AdminEmail, out var address) || address.Address != input.AdminEmail))
         {
-            errors["adminEmail"] = "邮箱不合法。";
+            errors["adminEmail"] = translator["邮箱不合法。"];
         }
 
         if (await roles.FindAsync(input.DefaultRole, cancellationToken) is null)
         {
-            errors["defaultRole"] = $"角色 {input.DefaultRole} 不存在。";
+            errors["defaultRole"] = translator["角色 {0} 不存在。", input.DefaultRole];
         }
 
         if (!AdminClock.IsValidFormat(input.DateFormat))
         {
-            errors["dateFormat"] = "日期格式不对。";
+            errors["dateFormat"] = translator["日期格式不对。"];
         }
 
         if (!AdminClock.IsValidFormat(input.TimeFormat))
         {
-            errors["timeFormat"] = "时间格式不对。";
+            errors["timeFormat"] = translator["时间格式不对。"];
         }
 
         if (input.WeekStart is < DayOfWeek.Sunday or > DayOfWeek.Saturday)
         {
-            errors["weekStart"] = "一周开始于不对。";
+            errors["weekStart"] = translator["一周开始于不对。"];
         }
 
         if (string.IsNullOrWhiteSpace(input.Locale) || Culture(input.Locale) is null)
         {
-            errors["locale"] = $"语言 {input.Locale} 不存在。";
+            errors["locale"] = translator["语言 {0} 不存在。", input.Locale];
         }
 
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZone, out _))
         {
-            errors["timeZone"] = $"时区 {input.TimeZone} 不存在。";
+            errors["timeZone"] = translator["时区 {0} 不存在。", input.TimeZone];
         }
 
         return new SiteSettingsOutcome(errors);
@@ -244,10 +247,12 @@ public sealed class SiteSettingsService(
     /// 语言下拉的选项（照 WordPress 的 <c>WPLANG</c>）：「已安装」「可用」两组，文字是各自的本地名（<see cref="SiteLanguages"/>）；
     /// <paramref name="current"/> 不在列表里（从 REST 存进来的其他区域性）时排在最前面。
     /// </summary>
+    /// <param name="translator">翻译器（分组名）。</param>
     /// <param name="current">当前值。</param>
     /// <returns>选项。</returns>
-    public static IReadOnlyList<NpOption> Locales(string current)
+    public static IReadOnlyList<NpOption> Locales(ITranslator translator, string current)
     {
+        ArgumentNullException.ThrowIfNull(translator);
         var options = new List<NpOption>();
         if (!string.IsNullOrEmpty(current)
             && !SiteLanguages.Installed.Concat(SiteLanguages.Available).Any(language => string.Equals(language.Code, current, StringComparison.OrdinalIgnoreCase)))
@@ -255,8 +260,8 @@ public sealed class SiteSettingsService(
             options.Add(new NpOption(current, Culture(current)?.NativeName ?? current) { Lang = current });
         }
 
-        options.AddRange(SiteLanguages.Installed.Select(static language => new NpOption(language.Code, language.Name, Group: "已安装") { Lang = language.Code }));
-        options.AddRange(SiteLanguages.Available.Select(static language => new NpOption(language.Code, language.Name, Group: "可用") { Lang = language.Code }));
+        options.AddRange(SiteLanguages.Installed.Select(language => new NpOption(language.Code, language.Name, Group: translator["已安装"]) { Lang = language.Code }));
+        options.AddRange(SiteLanguages.Available.Select(language => new NpOption(language.Code, language.Name, Group: translator["可用"]) { Lang = language.Code }));
         return options;
     }
 
@@ -287,7 +292,7 @@ public sealed class SiteSettingsService(
 
         foreach (var (id, offset) in zones)
         {
-            options.Add(new NpOption(id, $"{id}（UTC{Offset(offset)}，现在 {(now + offset).ToString("HH:mm", CultureInfo.InvariantCulture)}）"));
+            options.Add(new NpOption(id, translator["{0}（UTC{1}，现在 {2}）", id, Offset(offset), (now + offset).ToString("HH:mm", CultureInfo.InvariantCulture)]));
         }
 
         return options;

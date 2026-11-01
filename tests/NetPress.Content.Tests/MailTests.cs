@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Hooks;
 using NetPress.Jobs;
+using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Modules.Posts;
 using NetPress.Sites;
@@ -114,15 +115,15 @@ public sealed class MailTests
         // —— 步骤：账户邮件模板带站点名、用户名与链接 ——
         var site = new SiteInfo("我的站", null, "https://example.com", "zh-CN", "Asia/Shanghai");
         var user = new User { Id = 7, UserName = "zhou", DisplayName = "周以宁", Email = "zhou@example.com", Slug = "zhou", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch, Version = 1 };
-        var reset = AccountMail.PasswordReset(site, user, "https://example.com/account/reset-password?uid=7&token=t");
+        var reset = AccountMail.PasswordReset(I18n.Source, site, user, "https://example.com/account/reset-password?uid=7&token=t");
         Assert.Equal("[我的站] 密码重置", reset.Subject);
         Assert.Equal("password-reset", reset.Kind);
         Assert.Equal("zhou@example.com", Assert.Single(reset.To).Address);
         Assert.Contains("用户名：zhou", reset.TextBody, StringComparison.Ordinal);
         Assert.Contains("token=t", reset.TextBody, StringComparison.Ordinal);
-        Assert.Equal("new-user", AccountMail.NewUser(site, user, "https://example.com/x").Kind);
-        Assert.Contains("https://example.com/admin/login", AccountMail.NewUser(site, user, "https://example.com/x").TextBody, StringComparison.Ordinal);
-        Assert.Equal("password-changed", AccountMail.PasswordChanged(site, user).Kind);
+        Assert.Equal("new-user", AccountMail.NewUser(I18n.Source, site, user, "https://example.com/x").Kind);
+        Assert.Contains("https://example.com/admin/login", AccountMail.NewUser(I18n.Source, site, user, "https://example.com/x").TextBody, StringComparison.Ordinal);
+        Assert.Equal("password-changed", AccountMail.PasswordChanged(I18n.Source, site, user).Kind);
 
         // —— 步骤：投递失败报钩子并抛出让队列重试 ——
         var hooks = new RecordingHooks();

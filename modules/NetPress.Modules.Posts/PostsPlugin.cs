@@ -1,8 +1,10 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
+using NetPress.Localization;
 
 namespace NetPress.Modules.Posts;
 
@@ -31,11 +33,11 @@ public sealed class PostsPlugin : Plugin
     /// <summary>默认分类在各站点语言里的名字（WordPress 各语言包里的译法）；没列出的语言用中文「未分类」。</summary>
     private static readonly Dictionary<string, string> UncategorizedNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["zh-TW"] = "未分類",
-        ["zh-HK"] = "未分類",
+        ["zh-TW"] = "未分類",  // i18n: ignore
+        ["zh-HK"] = "未分類",  // i18n: ignore
         ["en"] = "Uncategorized",
         ["en-GB"] = "Uncategorised",
-        ["ja"] = "未分類",
+        ["ja"] = "未分類",  // i18n: ignore
         ["ko"] = "미분류",
         ["de"] = "Allgemein",
         ["fr"] = "Non classé",
@@ -49,14 +51,14 @@ public sealed class PostsPlugin : Plugin
 
         // 文章：固定链接 /{slug}，出现在首页列表；没有单独的归档页（首页就是）
         shell.ContentTypes.Add(PostType, t => t
-            .Label("文章")
+            .Label(I18n.Mark("文章"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky)
-            .Admin(icon: "posts", order: 10, newLabel: "写文章")
+            .Admin(icon: "posts", order: 10, newLabel: I18n.Mark("写文章"))
             .Public("/{slug}", showOnFrontPage: true));
 
         // 页面：同样 /{slug}，分层、可排序，不进首页列表；只有管理员与编辑能写（作者、投稿者默认没有页面的能力）
         shell.ContentTypes.Add(PageType, t => t
-            .Label("页面")
+            .Label(I18n.Mark("页面"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
             .Capabilities(authors: [], contributors: [])
             .Admin(icon: "pages", order: 20)
@@ -66,47 +68,51 @@ public sealed class PostsPlugin : Plugin
         // 名字照 WordPress 中文版：分类法叫「分类目录」，短语里说「分类」（添加分类、所有分类）；总有一个默认分类「未分类」（slug uncategorized），
         // 文章没选分类就进它，它不能删（设置 → 撰写里可以换成别的分类）
         shell.Taxonomies.Add(CategoryTaxonomy, t => t
-            .Label("分类目录")
-            .ItemLabel("分类")
+            .Label(I18n.Mark("分类目录"))
+            .ItemLabel(I18n.Mark("分类"))
             .Hierarchical()
             .Public("category")
             .For(PostType)
-            .DefaultTerm(UncategorizedSlug, "未分类", UncategorizedNames));
-        shell.Taxonomies.Add(TagTaxonomy, t => t.Label("标签").Public("tag").For(PostType));
+            .DefaultTerm(UncategorizedSlug, "未分类", UncategorizedNames));  // i18n: ignore
+        shell.Taxonomies.Add(TagTaxonomy, t => t.Label(I18n.Mark("标签")).Public("tag").For(PostType));
 
         // 样板：正文就是区块树，只用区块编辑器；不上前台。同步状态照 WordPress 的 wp_pattern_sync_status，缺省同步；
         // 投稿者不能建（同步样板一改处处变），作者能建自己的
         shell.ContentTypes.Add(PatternContent.Type, t => t
-            .Label("样板")
+            .Label(I18n.Mark("样板"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions | ContentFeature.Author)
             .Internal()
             .Fields(f => f.Add(new FieldDefinition
             {
                 Name = PatternContent.SyncStatusField,
-                Label = "同步",
+                Label = I18n.Mark("同步"),
                 Type = FieldTypes.Select,
                 Required = true,
                 Indexed = true,
-                Description = "同步样板改一处，所有用到它的地方一起变；不同步的样板插进去是一份副本。",
+                Description = I18n.Mark("同步样板改一处，所有用到它的地方一起变；不同步的样板插进去是一份副本。"),
                 Settings = JsonSerializer.SerializeToElement(
                     new SelectSettings
                     {
                         Options = [PatternContent.Synced, PatternContent.Unsynced],
-                        Labels = new Dictionary<string, string>(StringComparer.Ordinal) { [PatternContent.Synced] = "同步", [PatternContent.Unsynced] = "不同步" },
+                        Labels = new Dictionary<string, string>(StringComparer.Ordinal) { [PatternContent.Synced] = I18n.Mark("同步"), [PatternContent.Unsynced] = I18n.Mark("不同步") },
                     },
                     FieldJsonContext.Default.SelectSettings),
                 Default = JsonSerializer.SerializeToElement(PatternContent.Synced, FieldJsonContext.Default.String),
             }))
             .Capabilities(contributors: [])
-            .Admin(icon: "layout", order: 30, newLabel: "新建样板")
+            .Admin(icon: "layout", order: 30, newLabel: I18n.Mark("新建样板"))
             .AdminParent(AdminMenuIds.Appearance)
             .BlockEditorOnly());
-        shell.Taxonomies.Add(PatternContent.CategoryTaxonomy, t => t.Label("样板分类").ItemLabel("分类").Internal().For(PatternContent.Type));
+        shell.Taxonomies.Add(PatternContent.CategoryTaxonomy, t => t.Label(I18n.Mark("样板分类")).ItemLabel(I18n.Mark("分类")).Internal().For(PatternContent.Type));
 
         // 列表照 WordPress 的样板页：多一列同步状态，可按同步 / 不同步筛
         shell.Admin.Lists.For(PatternContent.Type, list => list
-            .Computed(PatternContent.SyncStatusField, "同步状态", static cell => ValueTask.FromResult<string?>(PatternContent.IsSynced(cell.Content) ? "同步" : "不同步"), order: 10)
-            .Filter(PatternContent.Synced, "同步", static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Synced))
-            .Filter(PatternContent.Unsynced, "不同步", static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Unsynced)));
+            .Computed(PatternContent.SyncStatusField, I18n.Mark("同步状态"), static cell =>
+            {
+                var translator = cell.Services.GetRequiredService<ITranslator>();
+                return ValueTask.FromResult<string?>(PatternContent.IsSynced(cell.Content) ? translator["同步"] : translator["不同步"]);
+            }, order: 10)
+            .Filter(PatternContent.Synced, I18n.Mark("同步"), static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Synced))
+            .Filter(PatternContent.Unsynced, I18n.Mark("不同步"), static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Unsynced)));
     }
 }

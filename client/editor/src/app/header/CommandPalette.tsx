@@ -1,6 +1,6 @@
 /** 编辑器命令面板，复用后台的导航命令与内容搜索。 */
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { useContentSearch } from "../../content-search";
 import { Modal } from "../components/Modal";
 import { useApp } from "../services";
@@ -36,68 +36,68 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
   const commands: Command[] = [
     {
       id: "fixed-toolbar",
-      label: "顶部工具栏",
-      category: "命令",
+      label: __("顶部工具栏"),
+      category: __("命令"),
       run: () => app.ui.set({ fixedToolbar: !ui.fixedToolbar }),
     },
     {
       id: "distraction",
-      label: "专注模式",
-      category: "命令",
+      label: __("专注模式"),
+      category: __("命令"),
       run: () => app.ui.set({ distractionFree: !ui.distractionFree }),
     },
     {
       id: "spotlight",
-      label: "焦点模式",
-      category: "命令",
+      label: __("焦点模式"),
+      category: __("命令"),
       run: () => app.ui.set({ spotlight: !ui.spotlight }),
     },
     {
       id: "fullscreen",
-      label: "全屏模式",
-      category: "命令",
+      label: __("全屏模式"),
+      category: __("命令"),
       run: () => app.ui.set({ fullscreen: !ui.fullscreen }),
     },
     {
       id: "list",
-      label: "列表视图",
-      category: "命令",
+      label: __("列表视图"),
+      category: __("命令"),
       run: () => app.ui.toggleSecondary("listView"),
     },
     {
       id: "inserter",
-      label: "区块插入器",
-      category: "命令",
+      label: __("区块插入器"),
+      category: __("命令"),
       run: () => app.ui.toggleSecondary("inserter"),
     },
     {
       id: "settings",
-      label: "设置",
-      category: "命令",
+      label: __("设置"),
+      category: __("命令"),
       run: () => app.ui.set({ sidebarOpen: !ui.sidebarOpen }),
     },
     {
       id: "visual",
-      label: "可视化编辑器",
-      category: "命令",
+      label: __("可视化编辑器"),
+      category: __("命令"),
       run: () => app.ui.set({ mode: "visual" }),
     },
     {
       id: "code",
-      label: "代码编辑器",
-      category: "命令",
+      label: __("代码编辑器"),
+      category: __("命令"),
       run: () => app.ui.set({ mode: "code", secondary: null }),
     },
     {
       id: "shortcuts",
-      label: "键盘快捷键",
-      category: "命令",
+      label: __("键盘快捷键"),
+      category: __("命令"),
       run: () => app.ui.set({ modal: "keyboard-shortcuts" }),
     },
     ...navigation.map((command) => ({
       id: `navigation:${command.id}`,
       label: command.label,
-      category: "导航",
+      category: __("导航"),
       run: () => window.location.assign(command.url),
     })),
   ];
@@ -110,7 +110,7 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
         ...hits.map((hit) => ({
           id: `content:${hit.url}`,
           label: hit.title,
-          category: "内容",
+          category: __("内容"),
           run: () => window.location.assign(hit.url),
         })),
       ]
@@ -125,14 +125,14 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
   }, [id, selected, normalized]);
 
   return (
-    <Modal title="搜索命令和设置" onClose={onClose} showHeader={false} class="npe-commands">
+    <Modal title={__("搜索命令和设置")} onClose={onClose} showHeader={false} class="npe-commands">
       <div class="npe-commands__search">
         <WpIcon name="search" />
         <input
           ref={input}
           role="combobox"
-          aria-label="搜索命令和设置"
-          placeholder="搜索命令和设置"
+          aria-label={__("搜索命令和设置")}
+          placeholder={__("搜索命令和设置")}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls={`${id}-list`}
@@ -158,9 +158,9 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
           }}
         />
       </div>
-      <div class="npe-commands__list" id={`${id}-list`} role="listbox" aria-label="命令建议">
+      <div class="npe-commands__list" id={`${id}-list`} role="listbox" aria-label={__("命令建议")}>
         <div class="npe-commands__heading" role="presentation">
-          {normalized ? "结果" : "建议"}
+          {normalized ? __("结果") : __("建议")}
         </div>
         {items.map((command, index) => (
           <button
@@ -179,7 +179,7 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
             <span class="npe-commands__category">{command.category}</span>
           </button>
         ))}
-        {items.length === 0 && <p class="npe-commands__empty">未找到结果。</p>}
+        {items.length === 0 && <p class="npe-commands__empty">{__("未找到结果。")}</p>}
       </div>
     </Modal>
   );

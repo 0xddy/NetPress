@@ -10,10 +10,10 @@
 @using System.Globalization
 @inject CommentEditService Edit
 @inject NavigationManager Navigation
-<PageTitle>审核评论 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["审核评论"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="审核评论" />
+  <NpPageHeader Title="@T["审核评论"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -27,47 +27,44 @@
 }
 @if (m.Blocked is { } blocked)
 {
-  <h1 class="np-sr">审核评论</h1>
+  <h1 class="np-sr">@T["审核评论"]</h1>
   <p class="pg-cedit__die">@blocked</p>
   return;
 }
-<NpPageHeader Title="审核评论" />
+<NpPageHeader Title="@T["审核评论"]" />
 <div class="pg-cmod">
   @if (m.Current is { } current)
   {
     <NpBanner Tone="NpTone.Info">@current</NpBanner>
   }
-  <NpBanner Tone="NpTone.Warning"><strong>注意：</strong> @m.Caution</NpBanner>
+  <NpBanner Tone="NpTone.Warning"><strong>@T["注意："]</strong> @m.Caution</NpBanner>
 
   <NpSettings class="pg-cmod__table">
-    <NpSettingsRow Label="作者"><span>@m.AuthorName</span></NpSettingsRow>
+    <NpSettingsRow Label="@T["作者"]"><span>@m.AuthorName</span></NpSettingsRow>
     @if (m.AuthorEmail is { } email)
     {
-      <NpSettingsRow Label="邮箱"><span>@email</span></NpSettingsRow>
+      <NpSettingsRow Label="@T["邮箱"]"><span>@email</span></NpSettingsRow>
     }
     @if (m.AuthorUrl is { } url)
     {
-      <NpSettingsRow Label="网址"><span><a href="@url" rel="noopener noreferrer">@url</a></span></NpSettingsRow>
+      <NpSettingsRow Label="@T["网址"]"><span><a href="@url" rel="noopener noreferrer">@url</a></span></NpSettingsRow>
     }
-    <NpSettingsRow Label="回复至">
+    <NpSettingsRow Label="@T["回复至"]">
       <span>@if (m.ContentEditUrl is { } contentEdit)
         {<a href="@contentEdit">@m.ContentTitle</a>}
         else
-        {@m.ContentTitle}@if (m.ParentName is { } parentName)
-        {<text> | 回复给 </text>@if (m.ParentUrl is { } parentUrl)
-          {<a href="@parentUrl" data-enhance-nav="false">@parentName</a>}
-          else
-          {@parentName}<text>。</text>}</span>
+        {@m.ContentTitle}@if (ReplyToMarkup(m) is { } replyTo)
+        {<text> | </text>@((MarkupString)T["回复给 {0}。", replyTo])}</span>
     </NpSettingsRow>
-    <NpSettingsRow Label="提交在">
+    <NpSettingsRow Label="@T["提交在"]">
       <span>@if (m.Permalink is { } permalink)
         {<a href="@permalink" data-enhance-nav="false">@m.Submitted</a>}
         else
         {@m.Submitted}</span>
     </NpSettingsRow>
-    <NpSettingsRow Label="评论" class="pg-cmod__content">
+    <NpSettingsRow Label="@T["评论"]" class="pg-cmod__content">
       <div class="pg-cmod__text">@((MarkupString)CommentRow.Paragraphs(m.Comment.Body))</div>
-      <p class="pg-cmod__edit"><a href="@AdminPaths.CommentEdit(m.Comment.Id)">编辑</a></p>
+      <p class="pg-cmod__edit"><a href="@AdminPaths.CommentEdit(m.Comment.Id)">@T["编辑"]</a></p>
     </NpSettingsRow>
   </NpSettings>
 
@@ -76,7 +73,7 @@
     <input type="hidden" name="returnUrl" value="@m.ReturnUrl" />
     <p>
       <button type="submit" class="np-btn np-btn--primary" name="action" value="@(m.Action + ":" + id)">@m.Button</button>
-      <a class="np-btn np-btn--link" href="/admin/comments">取消</a>
+      <a class="np-btn np-btn--link" href="/admin/comments">@T["取消"]</a>
     </p>
   </form>
 </div>
@@ -87,6 +84,13 @@
     /// <summary>评论 ID（WordPress 的 <c>c</c>）。</summary>
     [Parameter]
     public long Id { get; set; }
+
+    /// <summary>「回复至」里上级评论那一段：能点时是链接，否则只有名字；没有上级为 <see langword="null"/>。</summary>
+    private static string? ReplyToMarkup(CommentModerateModel m) => m.ParentName is not { } parentName
+        ? null
+        : m.ParentUrl is { } parentUrl
+            ? "<a href=\"" + WebUtility.HtmlEncode(parentUrl) + "\" data-enhance-nav=\"false\">" + WebUtility.HtmlEncode(parentName) + "</a>"
+            : WebUtility.HtmlEncode(parentName);
 
     /// <summary>要做的：approve / trash / spam / delete（WordPress 的 <c>action</c>）。</summary>
     [SupplyParameterFromQuery(Name = "action")]

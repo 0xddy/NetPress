@@ -13,6 +13,8 @@
 //   「取消」或 Esc 还原。新建时行先藏着（data-np-slug-pending），标题框失焦 200ms 后按标题问一次再露出来。
 // - [data-np-dialog-close]：关掉最近的 <dialog>（服务端渲染的冲突对话框「取消」）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { toText } from "../editor/model";
 import { fadeTo, resetFade, slideDown, slideUp } from "./slide";
 import { speak } from "./speak";
@@ -121,12 +123,12 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
   const status = form.querySelector<HTMLElement>("[data-np-autosave-status]");
   const run = async (): Promise<void> => {
     if (status !== null) {
-      status.textContent = "草稿保存中…";
+      status.textContent = __("草稿保存中…");
       status.hidden = false;
     }
 
     setButtonsDisabled(form, true);
-    let message = "保存时发生错误。";
+    let message = __("保存时发生错误。");
     try {
       const response = await fetch(url, {
         method: "POST",
@@ -137,12 +139,14 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
       const result = (await response.json()) as { savedAt?: string; message?: string; error?: string };
       if (response.ok) {
         lastCompare = compare;
-        message = result.message ?? (result.savedAt !== undefined ? `已自动保存 ${result.savedAt}` : message);
+        message =
+          result.message ??
+          (result.savedAt !== undefined ? sprintf(__("已自动保存 {0}"), result.savedAt) : message);
       } else if (typeof result.error === "string") {
         message = result.error;
       }
     } catch (error) {
-      console.warn("自动保存失败", error);
+      console.warn("自动保存失败", error); // i18n: ignore 开发诊断日志
     }
 
     if (status !== null) {
@@ -535,7 +539,7 @@ async function confirmSlug(from: Element): Promise<void> {
   const title = (closestFrom(parts.row, FORM) as HTMLFormElement | null)?.querySelector<HTMLInputElement>("[name='title']")?.value ?? "";
   const clean = await sample(parts.row, typed, title);
   closeSlug(from, clean ?? typed);
-  speak("固定链接已保存");
+  speak(__("固定链接已保存"));
 }
 
 /** 收起编辑态：value 为 null 时还原成打开前的别名，否则写回这个值。 */

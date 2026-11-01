@@ -36,12 +36,12 @@ public sealed partial class ApiRegistry : IApiRegistry, IFreezableRegistry, IPlu
         ArgumentNullException.ThrowIfNull(configure);
         if (IsFrozen)
         {
-            throw new InvalidOperationException("API 注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记");
+            throw new InvalidOperationException("API 注册表已冻结，只能在 Shell 构建期（Plugin.Configure）登记");  // i18n: ignore
         }
 
         if (string.IsNullOrWhiteSpace(version) || !VersionPattern().IsMatch(version))
         {
-            throw new ArgumentException($"版本段「{version}」不合法：小写字母或数字开头，只能含小写字母、数字、点、连字符", nameof(version));
+            throw new ArgumentException($"版本段「{version}」不合法：小写字母或数字开头，只能含小写字母、数字、点、连字符", nameof(version));  // i18n: ignore
         }
 
         _mappings.Add(new ApiMapping(pluginId, version, configure));

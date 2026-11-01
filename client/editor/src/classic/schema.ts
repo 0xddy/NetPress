@@ -3,6 +3,7 @@
 // 认不出的块级元素（表格、div、iframe…）整段收进 raw 节点，原样保留、不可编辑，保证切到可视化再切回来不丢东西。
 // <!--more--> 是一个 more 节点。
 
+import { __ } from "@netpress/editor-sdk";
 import { Schema, type DOMOutputSpec, type Node as PmNode, type Mark } from "prosemirror-model";
 
 type Align = "left" | "center" | "right" | null;
@@ -130,7 +131,7 @@ export const schema = new Schema({
       toDOM: (): DOMOutputSpec => [
         "div",
         { class: "npc-more", "data-np-more": "", contenteditable: "false" },
-        ["span", "更多"],
+        ["span", __("更多")],
       ],
     },
     raw: {

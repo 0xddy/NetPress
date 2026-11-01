@@ -1394,9 +1394,9 @@ static readonly NetPress.Mail.MailHooks.Sending -> NetPress.Hooks.FilterHook<Net
 static readonly NetPress.Mail.MailHooks.Sent -> NetPress.Hooks.ActionHook<NetPress.Mail.MailSent!>!
 static readonly NetPress.Users.UserHooks.PasswordChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserPasswordChanged!>!
 NetPress.Mail.AccountMail
-static NetPress.Mail.AccountMail.NewUser(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
-static NetPress.Mail.AccountMail.PasswordChanged(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
-static NetPress.Mail.AccountMail.PasswordReset(NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.NewUser(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordChanged(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordReset(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
 
 NetPress.Contents.Content.IsProtected.get -> bool
 NetPress.Contents.Content.Password.get -> string?
@@ -2358,3 +2358,41 @@ static NetPress.Users.OAuthApplicationDraft.operator !=(NetPress.Users.OAuthAppl
 static NetPress.Users.OAuthApplicationDraft.operator ==(NetPress.Users.OAuthApplicationDraft? left, NetPress.Users.OAuthApplicationDraft? right) -> bool
 static NetPress.Users.OAuthGrant.operator !=(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
 static NetPress.Users.OAuthGrant.operator ==(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
+NetPress.Localization.I18n
+NetPress.Localization.ITranslator
+NetPress.Localization.ITranslator.Domain.get -> string!
+NetPress.Localization.ITranslator.ForDomain(string! domain) -> NetPress.Localization.ITranslator!
+NetPress.Localization.ITranslator.Locale.get -> string!
+NetPress.Localization.ITranslator.Translate(string! text) -> string!
+NetPress.Localization.ITranslator.TranslateContext(string! context, string! text) -> string!
+NetPress.Localization.ITranslator.TranslatePlural(string! singular, string! plural, long count) -> string!
+NetPress.Localization.ITranslator.TranslatePluralContext(string! context, string! singular, string! plural, long count) -> string!
+NetPress.Localization.ITranslator.this[string! text, params object?[]! args].get -> string!
+NetPress.Localization.ITranslator.this[string! text].get -> string!
+NetPress.Localization.LocaleResolving
+NetPress.Localization.LocaleResolving.<Clone>$() -> NetPress.Localization.LocaleResolving!
+NetPress.Localization.LocaleResolving.Deconstruct(out string! SiteLocale, out System.Security.Claims.ClaimsPrincipal? User, out string? Path) -> void
+NetPress.Localization.LocaleResolving.Equals(NetPress.Localization.LocaleResolving? other) -> bool
+NetPress.Localization.LocaleResolving.LocaleResolving(string! SiteLocale, System.Security.Claims.ClaimsPrincipal? User, string? Path) -> void
+NetPress.Localization.LocaleResolving.Path.get -> string?
+NetPress.Localization.LocaleResolving.Path.init -> void
+NetPress.Localization.LocaleResolving.SiteLocale.get -> string!
+NetPress.Localization.LocaleResolving.SiteLocale.init -> void
+NetPress.Localization.LocaleResolving.User.get -> System.Security.Claims.ClaimsPrincipal?
+NetPress.Localization.LocaleResolving.User.init -> void
+NetPress.Localization.LocalizationHooks
+NetPress.Localization.TextDomains
+const NetPress.Localization.TextDomains.Core = "netpress" -> string!
+override NetPress.Localization.LocaleResolving.Equals(object? obj) -> bool
+override NetPress.Localization.LocaleResolving.GetHashCode() -> int
+override NetPress.Localization.LocaleResolving.ToString() -> string!
+static NetPress.Localization.I18n.Mark(string! text) -> string!
+static NetPress.Localization.LocaleResolving.operator !=(NetPress.Localization.LocaleResolving? left, NetPress.Localization.LocaleResolving? right) -> bool
+static NetPress.Localization.LocaleResolving.operator ==(NetPress.Localization.LocaleResolving? left, NetPress.Localization.LocaleResolving? right) -> bool
+static readonly NetPress.Localization.LocalizationHooks.Locale -> NetPress.Hooks.FilterHook<string!, NetPress.Localization.LocaleResolving!>!
+
+NetPress.Localization.IClientTranslations
+NetPress.Localization.IClientTranslations.ToJson() -> string!
+
+static NetPress.Localization.I18n.Source.get -> NetPress.Localization.ITranslator!
+NetPress.Users.ICapabilityRegistry.GetDescription(string! name, NetPress.Localization.ITranslator! translator) -> string!

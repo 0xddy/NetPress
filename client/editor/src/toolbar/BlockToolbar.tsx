@@ -3,6 +3,7 @@
  * 多选时换成多选条（E1）：数量、上移下移、组合、创建新样板、删除。
  * 「选项」与多选条里的「创建新样板」打开 CreatePatternDialog（有宿主才有）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Command } from "prosemirror-state";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import {
@@ -32,16 +33,30 @@ import { hasTransforms, typeMenuItems } from "./typeMenu";
 import "./block-toolbar.css";
 
 const ALIGN_LABELS: Readonly<Record<string, string>> = {
-  none: "不对齐",
-  left: "居左",
-  center: "居中",
-  right: "居右",
+  get none() {
+    return __("不对齐");
+  },
+  get left() {
+    return __("居左");
+  },
+  get center() {
+    return __("居中");
+  },
+  get right() {
+    return __("居右");
+  },
 };
 
 const WIDTH_LABELS: Readonly<Record<string, string>> = {
-  none: "正文宽",
-  wide: "宽",
-  full: "通栏",
+  get none() {
+    return __("正文宽");
+  },
+  get wide() {
+    return __("宽");
+  },
+  get full() {
+    return __("通栏");
+  },
 };
 
 export interface BlockToolbarProps {
@@ -138,18 +153,18 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
   const copy = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocks(view, span)) ? "已复制" : "复制不了，请用 Ctrl C");
+    announce((await copyBlocks(view, span)) ? __("已复制") : __("复制不了，请用 Ctrl C"));
     view.focus();
   };
   const copyHtml = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocksHtml(store, span)) ? "已复制 HTML" : "复制不了");
+    announce((await copyBlocksHtml(store, span)) ? __("已复制 HTML") : __("复制不了"));
     view.focus();
   };
 
   if (range) {
-    const label = `已选 ${range.count} 个区块`;
+    const label = sprintf(__("已选 {0} 个区块"), range.count);
     return (
       <>
         <div
@@ -158,33 +173,38 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
           aria-label={label}
           style={{ top: px(placement.top), right: px(placement.right) }}
         >
-          <span class="npe-bt__count">{range.count} 个区块</span>
+          <span class="npe-bt__count">{sprintf(__("{0} 个区块"), range.count)}</span>
           <Sep />
           <IconButton
-            label="上移"
+            label={__("上移")}
             icon="chevron-up"
             disabled={!can(moveBlocks(-1))}
-            onClick={() => run(moveBlocks(-1), "已上移")}
+            onClick={() => run(moveBlocks(-1), __("已上移"))}
           />
           <IconButton
-            label="下移"
+            label={__("下移")}
             icon="chevron-down"
             disabled={!can(moveBlocks(1))}
-            onClick={() => run(moveBlocks(1), "已下移")}
+            onClick={() => run(moveBlocks(1), __("已下移"))}
           />
           <IconButton
-            label="组合"
+            label={__("组合")}
             icon="package"
             disabled={!can(wrapBlocks(codec, "core/group"))}
-            onClick={() => run(wrapBlocks(codec, "core/group"), "已包进分组")}
+            onClick={() => run(wrapBlocks(codec, "core/group"), __("已包进分组"))}
           />
           {openCreate && (
-            <IconButton label="创建新样板" icon="layout" haspopup="dialog" onClick={openCreate} />
+            <IconButton
+              label={__("创建新样板")}
+              icon="layout"
+              haspopup="dialog"
+              onClick={openCreate}
+            />
           )}
           <IconButton
-            label="删除"
+            label={__("删除")}
             icon="trash"
-            onClick={() => run(removeBlocks, `已删除 ${range.count} 个区块`)}
+            onClick={() => run(removeBlocks, sprintf(__("已删除 {0} 个区块"), range.count))}
           />
         </div>
         {dialog}
@@ -236,7 +256,7 @@ function SingleToolbar({
 }: SingleProps) {
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
-  const title = definition?.title ?? String(target.node.attrs.type ?? "区块");
+  const title = definition?.title ?? String(target.node.attrs.type ?? __("区块"));
   const icon = definition?.icon ?? "code";
   const focus = () => view.focus();
 
@@ -259,7 +279,7 @@ function SingleToolbar({
       id: `align:${value}`,
       label: ALIGN_LABELS[value]!,
       checked: current === value,
-      onSelect: () => run(setBlockAttr("align", value), `已${ALIGN_LABELS[value]}`),
+      onSelect: () => run(setBlockAttr("align", value), sprintf(__("已{0}"), ALIGN_LABELS[value])),
     }));
   const hasWidth = alignValues.includes("wide") || alignValues.includes("full");
   const widthItems: MenuItem[] = hasWidth
@@ -269,14 +289,15 @@ function SingleToolbar({
           id: `width:${value}`,
           label: WIDTH_LABELS[value]!,
           checked: current === value,
-          onSelect: () => run(setBlockAttr("align", value), `宽度：${WIDTH_LABELS[value]}`),
+          onSelect: () =>
+            run(setBlockAttr("align", value), sprintf(__("宽度：{0}"), WIDTH_LABELS[value])),
         }))
     : [];
 
   const moreItems: MenuItem[] = [
     {
       id: "before",
-      label: "在之前添加",
+      label: __("在之前添加"),
       icon: "chevron-up",
       kbd: "Ctrl Alt T",
       disabled: !can(insertParagraph("before")),
@@ -284,38 +305,38 @@ function SingleToolbar({
     },
     {
       id: "after",
-      label: "在之后添加",
+      label: __("在之后添加"),
       icon: "chevron-down",
       kbd: "Ctrl Alt Y",
       disabled: !can(insertParagraph("after")),
       onSelect: () => run(insertParagraph("after")),
     },
     SEPARATOR,
-    { id: "copy", label: "复制", icon: "copy", kbd: "Ctrl C", onSelect: copy },
+    { id: "copy", label: __("复制"), icon: "copy", kbd: "Ctrl C", onSelect: copy },
     {
       id: "duplicate",
-      label: "创建副本",
+      label: __("创建副本"),
       icon: "plus",
       kbd: "Ctrl Shift D",
-      onSelect: () => run(duplicateBlocks, "已重复一份"),
+      onSelect: () => run(duplicateBlocks, __("已重复一份")),
     },
   ];
   if (store.context)
-    moreItems.push({ id: "html", label: "复制 HTML", icon: "code", onSelect: copyHtml });
+    moreItems.push({ id: "html", label: __("复制 HTML"), icon: "code", onSelect: copyHtml });
   if (createPattern)
     moreItems.push(SEPARATOR, {
       id: "pattern",
-      label: "创建新样板",
+      label: __("创建新样板"),
       icon: "layout",
       onSelect: createPattern,
     });
   moreItems.push(SEPARATOR, {
     id: "remove",
-    label: "删除",
+    label: __("删除"),
     icon: "trash",
     kbd: "Del",
     danger: true,
-    onSelect: () => run(removeBlocks, `已删除${title}`),
+    onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
   });
 
   return (
@@ -327,7 +348,7 @@ function SingleToolbar({
     >
       {typeItems.length > 0 ? (
         <DropMenu
-          label={`${title}，${transformable ? "变换为" : "包进"}`}
+          label={sprintf(__("{0}，{1}"), title, transformable ? __("变换为") : __("包进"))}
           items={typeItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm npe-bt__type"
           onClose={focus}
@@ -342,29 +363,29 @@ function SingleToolbar({
       )}
       <Sep />
       <IconButton
-        label="上移"
+        label={__("上移")}
         icon="chevron-up"
         disabled={!can(moveBlocks(-1))}
-        onClick={() => run(moveBlocks(-1), "已上移")}
+        onClick={() => run(moveBlocks(-1), __("已上移"))}
       />
       <IconButton
-        label="下移"
+        label={__("下移")}
         icon="chevron-down"
         disabled={!can(moveBlocks(1))}
-        onClick={() => run(moveBlocks(1), "已下移")}
+        onClick={() => run(moveBlocks(1), __("已下移"))}
       />
       {(alignItems.length > 0 || widthItems.length > 0) && <Sep />}
       {alignItems.length > 0 && (
-        <DropMenu label="对齐" icon="layout" items={alignItems} onClose={focus} />
+        <DropMenu label={__("对齐")} icon="layout" items={alignItems} onClose={focus} />
       )}
       {widthItems.length > 0 && (
         <DropMenu
-          label={valueLabel("宽度", WIDTH_LABELS[current])}
+          label={valueLabel(__("宽度"), WIDTH_LABELS[current])}
           items={widthItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm"
           onClose={focus}
         >
-          {WIDTH_LABELS[current] ?? "宽度"}
+          {WIDTH_LABELS[current] ?? __("宽度")}
           <Icon name="chevron-down" size={14} />
         </DropMenu>
       )}
@@ -379,7 +400,7 @@ function SingleToolbar({
           openLink={setLinkEdit}
         />
       )}
-      <DropMenu label="选项" icon="more-v" items={moreItems} align="end" onClose={focus} />
+      <DropMenu label={__("选项")} icon="more-v" items={moreItems} align="end" onClose={focus} />
       {linkEdit && (
         <LinkPopover
           store={store}

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
@@ -80,7 +81,7 @@ public sealed class PluginInstallOutcome
 /// 整理成页面要展示的东西；勾了「装完启用」就接着调 <see cref="ShellChanges.EnablePluginAsync"/> 重建站点运行时。
 /// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c>、<c>install-from-url</c> 一致。装上了写一条审计（<see cref="AdminAuditTrail"/>，审计模块没启用就跳过）。
 /// </summary>
-public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit)
+public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit, ITranslator translator)
 {
     /// <summary>审计里能被「强制」越过的发现代码；签名、哈希与包结构类不在其中。</summary>
     private static readonly HashSet<string> Forceable = new(StringComparer.Ordinal)
@@ -100,7 +101,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
     /// <summary>源下拉的选项：「全部源」加每个源。</summary>
     /// <returns>选项。</returns>
     public IReadOnlyList<NpOption> Sources() =>
-        [new NpOption("", "全部源"), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
+        [new NpOption("", translator["全部源"]), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
 
     /// <summary>在插件源里搜索；给了源名只留这个源的结果。</summary>
     /// <param name="query">关键词。</param>
@@ -164,7 +165,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         if (input.Id.Length == 0)
         {
-            return new PluginInstallOutcome { Input = input, Error = "要给包 ID。" };
+            return new PluginInstallOutcome { Input = input, Error = translator["要给包 ID。"] };
         }
 
         var result = await installer.InstallAsync(input.Id, Trimmed(input.Version), Options(input), cancellationToken);
@@ -185,12 +186,12 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         if (input.Url.Length == 0)
         {
-            return new PluginInstallOutcome { Input = input, Error = "要填 .nupkg 插件包的地址。" };
+            return new PluginInstallOutcome { Input = input, Error = translator["要填 .nupkg 插件包的地址。"] };
         }
 
         if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var url))
         {
-            return new PluginInstallOutcome { Input = input, Error = "地址不合法：只支持 http:// 或 https:// 开头的完整地址。" };
+            return new PluginInstallOutcome { Input = input, Error = translator["地址不合法：只支持 http:// 或 https:// 开头的完整地址。"] };
         }
 
         var result = await installer.InstallFromUrlAsync(url, Options(input), cancellationToken);
@@ -212,7 +213,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         if (package is null || package.Length == 0)
         {
-            return new PluginInstallOutcome { Input = input, Error = "要选一个 .nupkg 文件。" };
+            return new PluginInstallOutcome { Input = input, Error = translator["要选一个 .nupkg 文件。"] };
         }
 
         await using var stream = package.OpenReadStream();
@@ -228,9 +229,9 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         ArgumentNullException.ThrowIfNull(finding);
         return finding.Severity switch
         {
-            PluginAuditSeverity.Error => "错误",
-            PluginAuditSeverity.Warning => "警告",
-            _ => "提示",
+            PluginAuditSeverity.Error => I18n.Mark("错误"),
+            PluginAuditSeverity.Warning => I18n.Mark("警告"),
+            _ => I18n.Mark("提示"),
         };
     }
 
@@ -256,10 +257,10 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         ArgumentNullException.ThrowIfNull(finding);
         if (finding.Severity != PluginAuditSeverity.Error)
         {
-            return "不拦安装";
+            return I18n.Mark("不拦安装");
         }
 
-        return Forceable.Contains(finding.Code) ? "可强制" : "不能越过";
+        return Forceable.Contains(finding.Code) ? I18n.Mark("可强制") : I18n.Mark("不能越过");
     }
 
     private static PluginInstallOptions Options(PluginInstallInput input) => new()
@@ -290,7 +291,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
                 Sha256 = result.Sha256,
                 Signature = result.Signature,
                 Findings = plain is null ? result.Findings : [],
-                Error = plain?.Message is { } message ? message + "。" : null,
+                Error = plain?.Message is { } message ? translator["{0}。", message] : null,
                 CanForce = !input.Force && errors.Count > 0 && errors.TrueForAll(static f => Forceable.Contains(f.Code)),
             };
         }

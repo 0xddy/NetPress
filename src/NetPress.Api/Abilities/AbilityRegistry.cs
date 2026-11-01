@@ -69,7 +69,7 @@ public sealed partial class AbilityRegistry : IAbilityRegistry, IFreezableRegist
         ArgumentException.ThrowIfNullOrWhiteSpace(definition.Name);
         if (!AbilityName().IsMatch(definition.Name))
         {
-            throw new ArgumentException("操作名须以小写字母开头，长度不超过 128，只含小写字母、数字、点、下划线和连字符", nameof(definition));
+            throw new ArgumentException("操作名须以小写字母开头，长度不超过 128，只含小写字母、数字、点、下划线和连字符", nameof(definition)); // i18n: ignore — Shell 构建期开发者诊断。
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(definition.Title);
@@ -83,7 +83,7 @@ public sealed partial class AbilityRegistry : IAbilityRegistry, IFreezableRegist
 
         if (Find(definition.Name) is { } existing)
         {
-            throw new InvalidOperationException($"操作 {definition.Name} 已由 {existing.PluginId} 登记");
+            throw new InvalidOperationException($"操作 {definition.Name} 已由 {existing.PluginId} 登记"); // i18n: ignore — Shell 构建期开发者诊断。
         }
 
         var snapshot = definition with
@@ -105,7 +105,7 @@ public sealed partial class AbilityRegistry : IAbilityRegistry, IFreezableRegist
             || type.ValueKind != JsonValueKind.String
             || type.GetString() != "object")
         {
-            throw new ArgumentException("操作的输入和输出 schema 必须声明根类型为 object", nameof(schema));
+            throw new ArgumentException("操作的输入和输出 schema 必须声明根类型为 object", nameof(schema)); // i18n: ignore — Shell 构建期开发者诊断。
         }
 
         // 每份 schema 使用独立注册表，引用只解析已提供的定义，不下载外部文档。
@@ -114,7 +114,7 @@ public sealed partial class AbilityRegistry : IAbilityRegistry, IFreezableRegist
             Dialect = Dialect.Draft202012,
             SchemaRegistry = new SchemaRegistry
             {
-                Fetch = static (_, _) => throw new InvalidOperationException("操作 schema 不支持外部引用，请使用本地 $defs"),
+                Fetch = static (_, _) => throw new InvalidOperationException("操作 schema 不支持外部引用，请使用本地 $defs"), // i18n: ignore — Shell 构建期开发者诊断。
             },
         });
     }
@@ -123,7 +123,7 @@ public sealed partial class AbilityRegistry : IAbilityRegistry, IFreezableRegist
     {
         if (IsFrozen)
         {
-            throw new InvalidOperationException("操作注册表已冻结，只能在 Shell 构建期登记或移除");
+            throw new InvalidOperationException("操作注册表已冻结，只能在 Shell 构建期登记或移除"); // i18n: ignore — Shell 构建期开发者诊断。
         }
     }
 

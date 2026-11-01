@@ -6,14 +6,14 @@
 @page "/admin"
 @inherits AdminPage
 @inject DashboardService Data
-<PageTitle>仪表盘 · @Admin.Site.Name</PageTitle>
-<NpPageHeader Title="仪表盘" />
+<PageTitle>@T["仪表盘"] · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@T["仪表盘"]" />
 
 <SectionContent SectionName="@AdminSections.ScreenMeta">
   <NpScreenMeta>
     <fieldset class="np-fieldset" data-np-screen-boxes="@DashboardLayout.ScreenKey" data-np-screen-save="@Endpoints.ScreenOptionsEndpoints.Path">
-      <legend class="np-screen-meta__legend">界面元素</legend>
-      <p class="pg-dash__prefs-help">通过使用复选框，可以显示或隐藏某些界面元素。通过单击标题展开或折叠元素，并通过拖动标题或单击向上和向下箭头来排列它们。</p>
+      <legend class="np-screen-meta__legend">@T["界面元素"]</legend>
+      <p class="pg-dash__prefs-help">@T["通过使用复选框，可以显示或隐藏某些界面元素。通过单击标题展开或折叠元素，并通过拖动标题或单击向上和向下箭头来排列它们。"]</p>
       <div class="np-screen-meta__row">
         @foreach (var (key, title) in _widgets)
         {
@@ -30,8 +30,8 @@
     <AntiforgeryToken />
     <input type="hidden" name="returnUrl" value="@AdminPaths.Root" />
   </form>
-  <template id="np-dash-undo-trash"><strong></strong> 的评论已移动至回收站。</template>
-  <template id="np-dash-undo-spam"><strong></strong> 的评论已被标记为垃圾评论。</template>
+  <template id="np-dash-undo-trash">@((MarkupString)T["{0} 的评论已移动至回收站。", "<strong></strong>"])</template>
+  <template id="np-dash-undo-spam">@((MarkupString)T["{0} 的评论已被标记为垃圾评论。", "<strong></strong>"])</template>
 }
 
 <div class="pg-dash" id="np-dashboard-widgets" data-np-dashboard="@Endpoints.DashboardEndpoints.LayoutPath" data-np-dashboard-comment="@Endpoints.DashboardEndpoints.CommentPath">
@@ -40,7 +40,7 @@
     var column = _layout.Columns[i].Where(_widgetTitles.ContainsKey).ToList();
     var visible = column.Count(key => !_hidden.Contains(key));
     <div class="@("pg-dash__col pg-dash__col--" + (i + 1))">
-      <div class="@NpClasses.Join("pg-dash__sortables", visible == 0 && _visibleTotal != 1 ? "is-empty" : null)" id="@("np-dash-sortables-" + (i + 1))" data-np-dash-sortables="@(i + 1)" data-empty="@(_visibleTotal == 0 ? EmptyAll : EmptySome)">
+      <div class="@NpClasses.Join("pg-dash__sortables", visible == 0 && _visibleTotal != 1 ? "is-empty" : null)" id="@("np-dash-sortables-" + (i + 1))" data-np-dash-sortables="@(i + 1)" data-empty="@EmptyHint">
         @foreach (var key in column)
         {
           @Widget(key)
@@ -51,8 +51,8 @@
 </div>
 
 @code {
-    private const string EmptySome = "拖动模块至此";
-    private const string EmptyAll = "自显示选项菜单中新增模块";
+    /// <summary>空列里那句话：一个模块都看不见时劝人去「显示选项」，否则是拖放提示。</summary>
+    private string EmptyHint => _visibleTotal == 0 ? T["自显示选项菜单中新增模块"] : T["拖动模块至此"];
 
     private DashboardModel _model = DashboardModel.Empty;
     private DashboardLayout _layout = DashboardLayout.Default;
@@ -75,14 +75,14 @@
             .ToHashSet(StringComparer.Ordinal);
         if (_model.Health is not null)
         {
-            _widgets.Add(("health", "站点健康状态"));
+            _widgets.Add(("health", T["站点健康状态"]));
         }
 
-        _widgets.Add(("glance", "概览"));
-        _widgets.Add(("activity", "动态"));
+        _widgets.Add(("glance", T["概览"]));
+        _widgets.Add(("activity", T["动态"]));
         if (_model.DraftType is not null)
         {
-            _widgets.Add(("quick-draft", "快速草稿"));
+            _widgets.Add(("quick-draft", T["快速草稿"]));
         }
 
         _widgetTitles = _widgets.ToDictionary(static w => w.Key, static w => w.Title, StringComparer.Ordinal);
@@ -132,9 +132,9 @@
           <div class="np-postbox__head">
             <h2 class="np-postbox__title pg-dash__handle" id="@(id + "-title")">@title</h2>
             <div class="np-postbox__actions np-hide-if-no-js">
-              <button type="button" class="np-postbox__btn" data-np-dash-up data-np-hint="上移" aria-label="上移" aria-describedby="@(id + "-title")" aria-disabled="@(upDisabled ? "true" : "false")"><NpIcon Name="arrow-up-alt2" Size="20" Filled /></button>
-              <button type="button" class="np-postbox__btn" data-np-dash-down data-np-hint="下移" aria-label="下移" aria-describedby="@(id + "-title")" aria-disabled="@(downDisabled ? "true" : "false")"><NpIcon Name="arrow-down-alt2" Size="20" Filled /></button>
-              <button type="button" class="np-postbox__btn np-postbox__toggle" data-np-dash-toggle data-np-hint="显示或隐藏面板" aria-label="显示或隐藏面板" aria-describedby="@(id + "-title")" aria-controls="@(id + "-inside")" aria-expanded="@(closed ? "false" : "true")"><NpIcon Name="caret-up" Size="20" Filled /></button>
+              <button type="button" class="np-postbox__btn" data-np-dash-up data-np-hint="@T["上移"]" aria-label="@T["上移"]" aria-describedby="@(id + "-title")" aria-disabled="@(upDisabled ? "true" : "false")"><NpIcon Name="arrow-up-alt2" Size="20" Filled /></button>
+              <button type="button" class="np-postbox__btn" data-np-dash-down data-np-hint="@T["下移"]" aria-label="@T["下移"]" aria-describedby="@(id + "-title")" aria-disabled="@(downDisabled ? "true" : "false")"><NpIcon Name="arrow-down-alt2" Size="20" Filled /></button>
+              <button type="button" class="np-postbox__btn np-postbox__toggle" data-np-dash-toggle data-np-hint="@T["显示或隐藏面板"]" aria-label="@T["显示或隐藏面板"]" aria-describedby="@(id + "-title")" aria-controls="@(id + "-inside")" aria-expanded="@(closed ? "false" : "true")"><NpIcon Name="caret-up" Size="20" Filled /></button>
             </div>
           </div>
           <div class="@NpClasses.Join("np-postbox__inside pg-dash__inside", insideClass)" id="@(id + "-inside")">@body</div>
@@ -142,30 +142,31 @@
     };
 
     /// <summary>站点健康状态（WordPress 的 #dashboard_site_health）：左边圆环 + 总评，右边一句话与诊断页链接。</summary>
-    private static RenderFragment HealthBody(SiteHealthReport health) => __builder =>
+    private RenderFragment HealthBody(SiteHealthReport health) => __builder =>
     {
+        var healthLink = "<a href=\"" + AdminPaths.Diagnostics + "\">" + T["站点健康界面"] + "</a>";
         <div class="pg-dash__health">
-          @Progress(health, "pg-dash__health-title")
+          @Progress(health, "pg-dash__health-title", T)
           <div class="pg-dash__health-details">
             @if (health.Overall == SiteHealthSeverity.Critical)
             {
-              <p>您的站点有应当立即处理的关键问题，这些问题影响站点的性能与安全性。</p>
+              <p>@T["您的站点有应当立即处理的关键问题，这些问题影响站点的性能与安全性。"]</p>
             }
             else if (health.Overall == SiteHealthSeverity.Recommended)
             {
-              <p>您的站点健康状况看起来不错，但仍有一些方法可以提高其性能和安全性。</p>
+              <p>@T["您的站点健康状况看起来不错，但仍有一些方法可以提高其性能和安全性。"]</p>
             }
             else
             {
-              <p>太好了！您的站点目前通过了所有站点健康检查。</p>
+              <p>@T["太好了！您的站点目前通过了所有站点健康检查。"]</p>
             }
             @if (health.IssueCount > 0)
             {
-              <p>看看<a href="@AdminPaths.Diagnostics">站点健康界面</a>上的<strong>@N(health.IssueCount) 个项目</strong>。</p>
+              <p>@((MarkupString)T["看看{0}上的{1}。", healthLink, "<strong>" + T["{0} 个项目", N(health.IssueCount)] + "</strong>"])</p>
             }
             else
             {
-              <p>看看<a href="@AdminPaths.Diagnostics">站点健康界面</a>了解详情。</p>
+              <p>@((MarkupString)T["看看{0}了解详情。", healthLink])</p>
             }
           </div>
         </div>
@@ -176,19 +177,19 @@
     /// npui 的 health.ts 随即换成总评与色调、圆环 1 秒线性退到实际分数（site-health.js 的 recalculateProgression）。
     /// 同 WordPress，没有脚本时整块不出现（hide-if-no-js）。<paramref name="speak"/> 给了就在算完后播报（只在站点健康页）。
     /// </summary>
-    internal static RenderFragment Progress(SiteHealthReport health, string cssClass, bool speak = false) => __builder =>
+    internal static RenderFragment Progress(SiteHealthReport health, string cssClass, ITranslator translator, bool speak = false) => __builder =>
     {
         var good = health.Score >= 80 && health.Critical.Count == 0;
         var offset = Math.Round((100 - health.Score) / 100.0 * 565.48, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        <div class="@(cssClass + " pg-health-progress is-loading np-hide-if-no-js")" data-np-health="@(good ? "is-green" : "is-orange")" data-np-health-label="@(good ? "良好" : "有待改进")" data-np-health-offset="@offset"
-             data-np-health-speak="@(speak ? good ? "所有站点健康测试均已完成。您的站点运行良好。" : "所有站点健康测试均已完成。有些项目需要处理。" : null)">
+        <div class="@(cssClass + " pg-health-progress is-loading np-hide-if-no-js")" data-np-health="@(good ? "is-green" : "is-orange")" data-np-health-label="@(good ? translator["良好"] : translator["有待改进"])" data-np-health-offset="@offset"
+             data-np-health-speak="@(speak ? good ? translator["所有站点健康测试均已完成。您的站点运行良好。"] : translator["所有站点健康测试均已完成。有些项目需要处理。"] : null)">
           <div class="pg-health-ring">
             <svg width="100%" height="100%" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
               <circle r="90" cx="100" cy="100" fill="transparent" stroke-dasharray="565.48" stroke-dashoffset="0"></circle>
               <circle class="pg-health-ring__bar" r="90" cx="100" cy="100" fill="transparent" stroke-dasharray="565.48" stroke-dashoffset="0"></circle>
             </svg>
           </div>
-          <div class="pg-health-label">结果载入中…</div>
+          <div class="pg-health-label">@translator["结果载入中…"]</div>
         </div>
     };
 
@@ -202,22 +203,22 @@
           }
           @if (_model.ApprovedComments is { } approved)
           {
-            <li><a href="/admin/comments"><NpIcon Name="comments" Size="20" Filled /><span data-np-dash-count="approved">@N(approved)</span> 条评论</a></li>
-            <li hidden="@(_model.PendingComments == 0)" data-np-dash-pending-row><a href="/admin/comments?status=pending"><NpIcon Name="comments" Size="20" Filled /><span data-np-dash-count="pending">@N(_model.PendingComments)</span> 条评论待审</a></li>
+            <li><a href="/admin/comments"><NpIcon Name="comments" Size="20" Filled />@((MarkupString)T["{0} 条评论", "<span data-np-dash-count=\"approved\">" + N(approved) + "</span>"])</a></li>
+            <li hidden="@(_model.PendingComments == 0)" data-np-dash-pending-row><a href="/admin/comments?status=pending"><NpIcon Name="comments" Size="20" Filled />@((MarkupString)T["{0} 条评论待审", "<span data-np-dash-count=\"pending\">" + N(_model.PendingComments) + "</span>"])</a></li>
           }
         </ul>
         <p class="pg-dash__version">
-          @("NetPress " + NetPress.Kernel.NetPressVersion.Release.ToNormalizedString() + (_model.ThemeName is null ? "。" : "，使用 "))@if (_model.ThemeName is { } themeName)
+          @{ var release = NetPress.Kernel.NetPressVersion.Release.ToNormalizedString(); }
+          @if (_model.ThemeName is { } themeName)
           {
-            if (_model.CanManageThemes)
-            {
-              <a href="@AdminPaths.Themes">@themeName</a>
-            }
-            else
-            {
-              @themeName
-            }
-            @(" 主题。")
+            var theme = _model.CanManageThemes
+              ? "<a href=\"" + AdminPaths.Themes + "\">" + WebUtility.HtmlEncode(themeName) + "</a>"
+              : WebUtility.HtmlEncode(themeName);
+            @((MarkupString)T["NetPress {0}，使用 {1} 主题。", release, theme])
+          }
+          else
+          {
+            @T["NetPress {0}。", release]
           }
         </p>
     };
@@ -227,65 +228,62 @@
     {
         @if (!_model.HasActivity)
         {
-          <div class="pg-dash__no-activity"><p>还没有任何动态！</p></div>
+          <div class="pg-dash__no-activity"><p>@T["还没有任何动态！"]</p></div>
           return;
         }
 
         @if (_model.Scheduled.Count > 0)
         {
           <div class="pg-dash__block" id="np-dash-future">
-            <h3>即将发布</h3>
+            <h3>@T["即将发布"]</h3>
             @Posts(_model.Scheduled)
           </div>
         }
         @if (_model.Published.Count > 0)
         {
           <div class="pg-dash__block" id="np-dash-published">
-            <h3>最近发布</h3>
+            <h3>@T["最近发布"]</h3>
             @Posts(_model.Published)
           </div>
         }
         @if (_model.Comments.Count > 0)
         {
           <div class="pg-dash__block" id="np-dash-comments">
-            <h3>近期评论</h3>
+            <h3>@T["近期评论"]</h3>
             <ul class="pg-dash__comments" id="np-dash-comment-list">
               @foreach (var item in _model.Comments)
               {
                 var comment = item.Comment;
                 var pending = comment.Status == global::NetPress.Comments.CommentStatus.Pending;
                 var id = N(comment.Id);
+                var author = "<cite class=\"pg-dash__comment-author\">" + WebUtility.HtmlEncode(comment.AuthorName) + "</cite>";
+                var on = item.ContentUrl is { } contentUrl
+                  ? "<a href=\"" + WebUtility.HtmlEncode(contentUrl) + "\">" + WebUtility.HtmlEncode(item.ContentTitle) + "</a>"
+                  : WebUtility.HtmlEncode(item.ContentTitle);
                 <li class="@NpClasses.Join("pg-dash__comment", pending ? "is-pending" : "is-approved")" id="@("np-dash-comment-" + id)" data-np-dash-comment="@id">
                   <NpAvatar Name="@comment.AuthorName" Size="NpSize.Lg" class="np-avatar--square pg-dash__avatar" />
                   <div class="pg-dash__comment-wrap">
                     <p class="pg-dash__comment-meta">
-                      由 <cite class="pg-dash__comment-author">@comment.AuthorName</cite> 发表在《@if (item.ContentUrl is not null)
-                      {
-                        <a href="@item.ContentUrl">@item.ContentTitle</a>
-                      }
-                      else
-                      {
-                        @item.ContentTitle
-                      }》<span class="pg-dash__pending"><svg aria-hidden="true" focusable="false" viewBox="0 0 20 20"><path fill="currentColor" d="M3 3h2v14H3zm3 1c4-2 7 2 11 0v8c-4 2-7-2-11 0z" /></svg>[待审]</span>
+                      @((MarkupString)T["由 {0} 发表在《{1}》", author, on])<span class="pg-dash__pending"><svg aria-hidden="true" focusable="false" viewBox="0 0 20 20"><path fill="currentColor" d="M3 3h2v14H3zm3 1c4-2 7 2 11 0v8c-4 2-7-2-11 0z" /></svg>@T["[待审]"]</span>
                     </p>
                     <blockquote><p>@item.Excerpt</p></blockquote>
                     <p class="np-row-actions">
-                      <span class="pg-dash__act-approve"><button type="submit" form="np-dash-comment-actions" name="action" value="@("approve:" + id)" class="is-success" data-np-dash-act="approve" aria-label="批准此评论">批准</button></span>
-                      <span class="pg-dash__act-unapprove"><button type="submit" form="np-dash-comment-actions" name="action" value="@("pending:" + id)" class="is-warning" data-np-dash-act="pending" aria-label="驳回此评论">驳回</button></span>
-                      <span><a href="@($"/admin/comments?content={N(comment.ContentId)}&reply={id}#np-reply-{id}")" aria-label="回复此评论">回复</a></span>
-                      <span><a href="@AdminPaths.CommentEdit(comment.Id)" aria-label="编辑此评论">编辑</a></span>
-                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("spam:" + id)" class="is-danger" data-np-dash-act="spam" aria-label="将此评论标记为垃圾">标记为垃圾</button></span>
-                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("trash:" + id)" class="is-danger" data-np-dash-act="trash" aria-label="将此评论移至回收站">移至回收站</button></span>
+                      <span class="pg-dash__act-approve"><button type="submit" form="np-dash-comment-actions" name="action" value="@("approve:" + id)" class="is-success" data-np-dash-act="approve" aria-label="@T["批准此评论"]">@T["批准"]</button></span>
+                      <span class="pg-dash__act-unapprove"><button type="submit" form="np-dash-comment-actions" name="action" value="@("pending:" + id)" class="is-warning" data-np-dash-act="pending" aria-label="@T["驳回此评论"]">@T["驳回"]</button></span>
+                      <span><a href="@($"/admin/comments?content={N(comment.ContentId)}&reply={id}#np-reply-{id}")" aria-label="@T["回复此评论"]">@T["回复"]</a></span>
+                      <span><a href="@AdminPaths.CommentEdit(comment.Id)" aria-label="@T["编辑此评论"]">@T["编辑"]</a></span>
+                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("spam:" + id)" class="is-danger" data-np-dash-act="spam" aria-label="@T["将此评论标记为垃圾"]">@T["标记为垃圾"]</button></span>
+                      <span><button type="submit" form="np-dash-comment-actions" name="action" value="@("trash:" + id)" class="is-danger" data-np-dash-act="trash" aria-label="@T["将此评论移至回收站"]">@T["移至回收站"]</button></span>
                     </p>
                   </div>
                 </li>
               }
             </ul>
-            <h3 class="np-sr">查看更多评论</h3>
+            <h3 class="np-sr">@T["查看更多评论"]</h3>
             <ul class="np-views pg-dash__views">
               @foreach (var view in _model.CommentViews)
               {
-                <li><a href="@view.Url">@view.Label<span class="pg-dash__count">（<span data-np-dash-count="@ViewKey(view.Url)">@N(view.Count)</span>）</span></a></li>
+                <li><a href="@view.Url">@view.Label<span class="pg-dash__count">@((MarkupString)T["（{0}）", "<span data-np-dash-count=\"" + ViewKey(view.Url) + "\">" + N(view.Count) + "</span>"])</span></a></li>
               }
             </ul>
           </div>
@@ -299,7 +297,7 @@
         return status.Length == 0 ? "all" : status;
     }
 
-    private static RenderFragment Posts(IReadOnlyList<DashboardActivityItem> items) => __builder =>
+    private RenderFragment Posts(IReadOnlyList<DashboardActivityItem> items) => __builder =>
     {
         <ul class="pg-dash__posts">
           @foreach (var item in items)
@@ -308,7 +306,7 @@
               <span><time datetime="@item.At.ToString("O")">@item.When</time></span>
               @if (item.EditUrl is not null)
               {
-                <a href="@item.EditUrl" aria-label="@("编辑「" + item.Title + "」")">@item.Title</a>
+                <a href="@item.EditUrl" aria-label="@T["编辑「{0}」", item.Title]">@item.Title</a>
               }
               else
               {
@@ -326,22 +324,22 @@
           <AntiforgeryToken />
           <input type="hidden" name="type" value="@type.Name" />
           <div class="pg-dash__field">
-            <label for="np-quick-title">标题</label>
+            <label for="np-quick-title">@T["标题"]</label>
             <input class="np-input" type="text" id="np-quick-title" name="title" autocomplete="off" />
           </div>
           <div class="pg-dash__field">
-            <label for="np-quick-content">内容</label>
-            <textarea class="np-textarea" id="np-quick-content" name="content" placeholder="在想些什么？" rows="3" autocomplete="off"></textarea>
+            <label for="np-quick-content">@T["内容"]</label>
+            <textarea class="np-textarea" id="np-quick-content" name="content" placeholder="@T["在想些什么？"]" rows="3" autocomplete="off"></textarea>
           </div>
-          <p class="pg-dash__submit"><button type="submit" class="np-btn np-btn--primary">保存草稿</button></p>
+          <p class="pg-dash__submit"><button type="submit" class="np-btn np-btn--primary">@T["保存草稿"]</button></p>
         </form>
         <div class="pg-dash__drafts" id="np-quick-drafts" hidden="@(_model.Drafts.Count == 0)">
-          <h3>您最近的草稿</h3>
+          <h3>@T["您最近的草稿"]</h3>
           <ul>
             @foreach (var draft in _model.Drafts)
             {
               <li>
-                <div class="pg-dash__draft-title"><a href="@draft.EditUrl" aria-label="@("编辑「" + draft.Title + "」")">@draft.Title</a><time datetime="@draft.At.ToString("O")">@draft.Date</time></div>
+                <div class="pg-dash__draft-title"><a href="@draft.EditUrl" aria-label="@T["编辑「{0}」", draft.Title]">@draft.Title</a><time datetime="@draft.At.ToString("O")">@draft.Date</time></div>
                 @if (draft.Excerpt is not null)
                 {
                   <p class="pg-dash__draft-content">@draft.Excerpt</p>

@@ -3,6 +3,7 @@
  * 正在保存 / 自动保存时「正在保存…」（灰字，一闪一闪），刚存完且没再改「✓ 已保存」（灰字，不能点）；
  * 待审的叫「另存为待审」。已发布 / 计划 / 私密的内容不显示（主按钮那里叫「保存」）。
  */
+import { __ } from "@netpress/editor-sdk";
 import { isPublished, saveDraft } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, useAutosave, usePost } from "../services";
@@ -24,7 +25,7 @@ export function SavedState() {
         accessibleWhenDisabled
         aria-live="polite"
       >
-        正在保存…
+        {__("正在保存…")}
       </Button>
     );
   }
@@ -37,7 +38,7 @@ export function SavedState() {
         disabled
         accessibleWhenDisabled
       >
-        已保存
+        {__("已保存")}
       </Button>
     );
   }
@@ -50,7 +51,7 @@ export function SavedState() {
       shortcut="Ctrl+S"
       onClick={() => void saveDraft(app)}
     >
-      {status === "pending" ? "另存为待审" : "保存草稿"}
+      {status === "pending" ? __("另存为待审") : __("保存草稿")}
     </Button>
   );
 }

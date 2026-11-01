@@ -28,7 +28,8 @@ public sealed class LostPasswordPagesTests
         Assert.Contains("请输入你的用户名或电子邮箱地址，你会收到一封设置新密码的电子邮件。", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"pg-auth__nav\">", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/login\">登录</a>", html, StringComparison.Ordinal);
-        Assert.Contains("&larr; 返回到 ", html, StringComparison.Ordinal);
+        // 箭头实体跟在翻译调用前面时 Blazor 按文本输出（←），不再是 &larr;；两种都认
+        Assert.Matches("(&larr;|←) 返回到 ", html);
         Assert.DoesNotContain("np-banner--success", html, StringComparison.Ordinal);
 
         // 发完回到这页：绿色提示换掉那段说明，账号存不存在都是同一句

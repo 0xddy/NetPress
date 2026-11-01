@@ -4,6 +4,7 @@
  * 打开左侧的完整插入器（插入点不变）。三段各自带 1px #ccc 的线，整体圆角 4、四层很淡的投影。
  * 搜索框里 ↓ 进网格，网格里方向键走格子，回车插入；Esc 由弹出层关掉并把焦点还给「+」。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
@@ -68,11 +69,11 @@ export function QuickInserter({
         at,
       )(view.state, view.dispatch)
     ) {
-      announce(`这里放不下${item.title}`);
+      announce(sprintf(__("这里放不下{0}"), item.title));
       return;
     }
     pushRecent(item.key);
-    announce(`已插入${item.title}`);
+    announce(sprintf(__("已插入{0}"), item.title));
     onClose();
     view.focus();
   };
@@ -90,7 +91,7 @@ export function QuickInserter({
       anchor={anchor}
       placement="bottom"
       onClose={onClose}
-      label="快速插入区块"
+      label={__("快速插入区块")}
       class="npe-quick"
     >
       <div
@@ -98,15 +99,15 @@ export function QuickInserter({
         onKeyDown={(event) => gridKeyDown(event, results.current, search.current)}
       >
         <div class="npe-quick__search">
-          <SearchControl value={query} onChange={setQuery} label="搜索" inputRef={search} />
+          <SearchControl value={query} onChange={setQuery} label={__("搜索")} inputRef={search} />
         </div>
         <div class="npe-quick__results" ref={results}>
           {items.length === 0 ? (
-            <p class="npe-quick__none">没有叫「{trimmed}」的区块</p>
+            <p class="npe-quick__none">{sprintf(__("没有叫「{0}」的区块"), trimmed)}</p>
           ) : (
             <BlockTypesList
               items={items}
-              label="区块"
+              label={__("区块")}
               onSelect={insert}
               onDragStart={startDrag}
               onDragEnd={() => {
@@ -116,7 +117,7 @@ export function QuickInserter({
           )}
         </div>
         <Button class="npe-quick__browse" onClick={onBrowseAll}>
-          浏览全部
+          {__("浏览全部")}
         </Button>
       </div>
     </Popover>

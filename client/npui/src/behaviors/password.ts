@@ -8,11 +8,29 @@
 // - form[data-np-shake]：WordPress 登录失败时整张表单左右抖 3 下（CSS 动画，这里不用管）；[data-np-focus-delay]：200ms 后聚焦并全选（wp_attempt_focus）。
 // 显示 / 隐藏按钮在 reveal.ts。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
 
-const CAPS_TEXT = "大写锁定已打开。";
-const LABELS: Record<Strength, string> = { short: "非常弱", bad: "弱", good: "中等", strong: "强", mismatch: "不匹配", empty: "" };
+const LABELS: Record<Strength, string> = {
+  get short() {
+    return __("非常弱");
+  },
+  get bad() {
+    return __("弱");
+  },
+  get good() {
+    return __("中等");
+  },
+  get strong() {
+    return __("强");
+  },
+  get mismatch() {
+    return __("不匹配");
+  },
+  empty: "",
+};
 const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()";
 
 /** 强度档（WordPress #pass-strength-result 的类名；不匹配也用 short 的颜色）。 */
@@ -209,10 +227,10 @@ function syncRevealLabel(field: HTMLInputElement): void {
   }
 
   const shown = field.type === "text";
-  button.setAttribute("aria-label", shown ? "隐藏密码" : "显示密码");
+  button.setAttribute("aria-label", shown ? __("隐藏密码") : __("显示密码"));
   const text = button.querySelector("[data-np-reveal-text]");
   if (text !== null) {
-    text.textContent = shown ? "隐藏" : "显示";
+    text.textContent = shown ? __("隐藏") : __("显示");
   }
 }
 
@@ -231,7 +249,7 @@ function warning(field: HTMLInputElement): HTMLElement {
   const icon = make("span", "np-caps-warning__icon");
   icon.setAttribute("aria-hidden", "true");
   icon.innerHTML = '<svg viewBox="0 0 24 26" width="20" height="20" focusable="false"><path d="M12 5L19 15H16V19H8V15H5L12 5Z"></path><rect x="8" y="21" width="8" height="1.5" rx="0.75"></rect></svg>';
-  element.append(icon, make("span", "np-caps-warning__text", CAPS_TEXT));
+  element.append(icon, make("span", "np-caps-warning__text", __("大写锁定已打开。")));
   const wrap = field.closest("[data-np-caps-host]") ?? field.parentElement;
   wrap?.append(element);
   return element;
@@ -256,7 +274,7 @@ function onKeyDown(event: KeyboardEvent): void {
   capsState.set(field, on);
   warning(field).hidden = !on;
   if (on) {
-    speak(CAPS_TEXT, "assertive");
+    speak(__("大写锁定已打开。"), "assertive");
   }
 }
 

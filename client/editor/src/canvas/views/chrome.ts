@@ -3,6 +3,7 @@
  * 都是 contenteditable=false 的普通 DOM（ProseMirror 管不到的地方），样式在 editor.css 的 .npe-ph / .npe-notice 一节。
  * 文案按规范（_src/COPY.md）：短句、说用户此刻要做的事。
  */
+import { __ } from "@netpress/editor-sdk";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
@@ -138,7 +139,7 @@ export function uploadingOverlay(): HTMLElement {
   overlay.setAttribute("contenteditable", "false");
   overlay.setAttribute("role", "status");
   overlay.appendChild(el("span", "npe-uploading__bar"));
-  overlay.appendChild(el("span", "npe-uploading__text", "上传中…"));
+  overlay.appendChild(el("span", "npe-uploading__text", __("上传中…")));
   return overlay;
 }
 

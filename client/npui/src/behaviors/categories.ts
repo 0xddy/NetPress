@@ -8,6 +8,8 @@
 //    父级下拉换成新的并回到「— 父级分类 —」；名称框清空、焦点留在那里。没建成的原因写在按钮下面。
 // 没有脚本时「最多使用」与快速添加都不出，「+ 添加分类」是去分类目录页的链接（服务端渲染的 np-hide-if-js）。
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom, readString, writeString } from "./util";
 
 /** 快速添加的端点（TermActionEndpoints.QuickAddPath）。 */
@@ -258,7 +260,7 @@ async function add(box: HTMLElement): Promise<void> {
     apply(box, result);
   } catch {
     if (response !== null) {
-      response.textContent = "没有添加成功，请重试。";
+      response.textContent = __("没有添加成功，请重试。");
     }
   } finally {
     button.disabled = false;

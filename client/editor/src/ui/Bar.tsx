@@ -2,6 +2,7 @@
  * 编辑器工具条（E1 顶部那一行）：插入、撤销 / 重做、列表视图、字数与块数、检查器开关。
  * 检查器的开关第 6 周加。按钮 mousedown 不抢画布焦点。
  */
+import { sprintf, currentLocale, __ } from "@netpress/editor-sdk";
 import { redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { useRef } from "preact/hooks";
 import { Icon } from "./icon";
@@ -33,7 +34,7 @@ export function Bar(props: BarProps) {
     props.announce?.(said);
   };
   return (
-    <div class="npe-bar" role="toolbar" aria-label="编辑器">
+    <div class="npe-bar" role="toolbar" aria-label={__("编辑器")}>
       <button
         ref={insertButton}
         type="button"
@@ -44,28 +45,28 @@ export function Bar(props: BarProps) {
         onClick={() => insertButton.current && props.onInsert(insertButton.current)}
       >
         <Icon name="plus" />
-        插入
+        {__("插入")}
       </button>
       <span class="npe-bar__sep" />
       <button
         type="button"
         class="np-icon-btn"
-        aria-label="撤销"
-        title="撤销"
+        aria-label={__("撤销")}
+        title={__("撤销")}
         disabled={undoDepth(state) === 0}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => run(undo, "已撤销")}
+        onClick={() => run(undo, __("已撤销"))}
       >
         <Icon name="undo" size={18} />
       </button>
       <button
         type="button"
         class="np-icon-btn"
-        aria-label="重做"
-        title="重做"
+        aria-label={__("重做")}
+        title={__("重做")}
         disabled={redoDepth(state) === 0}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => run(redo, "已重做")}
+        onClick={() => run(redo, __("已重做"))}
       >
         <Icon name="redo" size={18} />
       </button>
@@ -73,8 +74,8 @@ export function Bar(props: BarProps) {
       <button
         type="button"
         class="np-icon-btn"
-        aria-label="列表视图"
-        title="列表视图"
+        aria-label={__("列表视图")}
+        title={__("列表视图")}
         aria-pressed={props.listViewOpen}
         onMouseDown={(event) => event.preventDefault()}
         onClick={props.onToggleListView}
@@ -82,15 +83,19 @@ export function Bar(props: BarProps) {
         <Icon name="list" size={18} />
       </button>
       <span class="npe-bar__stats np-text-sm np-muted">
-        {words.toLocaleString("zh-CN")} 字 · {state.doc.childCount} 个区块
+        {sprintf(
+          __("{0} 字 · {1} 个区块"),
+          words.toLocaleString(currentLocale()),
+          state.doc.childCount,
+        )}
       </span>
       {props.onToggleInspector && <span class="npe-bar__sep" />}
       {props.onToggleInspector && (
         <button
           type="button"
           class="np-icon-btn"
-          aria-label="检查器"
-          title="检查器"
+          aria-label={__("检查器")}
+          title={__("检查器")}
           aria-pressed={props.inspectorOpen === true}
           onMouseDown={(event) => event.preventDefault()}
           onClick={props.onToggleInspector}

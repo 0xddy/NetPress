@@ -4,6 +4,7 @@
  * - 只有 text/plain，而且整段就是一个视频地址：插一个嵌入区块（节点视图随后解析、把来源写回）；
  * - 其余纯文本：像 Markdown 就按 Markdown 转成区块，多段纯文本按段落切开，单行文字走默认行为。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { Block } from "@netpress/editor-sdk";
 import { Slice } from "prosemirror-model";
 import { NodeSelection, Plugin } from "prosemirror-state";
@@ -34,7 +35,7 @@ export function createPastePlugin(
       // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的，数一下几块
       transformPasted(slice) {
         if (slice.openStart === 0 && slice.openEnd === 0 && slice.content.childCount > 0)
-          announce(`已粘贴 ${slice.content.childCount} 个区块`);
+          announce(sprintf(__("已粘贴 {0} 个区块"), slice.content.childCount));
         return slice;
       },
       handlePaste(view, event) {
@@ -46,13 +47,13 @@ export function createPastePlugin(
         if (text.trim() === "") return false;
         // 整段就是一个视频地址：变成嵌入区块
         if (insertEmbed(view, text)) {
-          announce("已插入嵌入");
+          announce(__("已插入嵌入"));
           return true;
         }
         const blocks = looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text);
         if (blocks.length === 0) return false;
         insert(view, codec, blocks);
-        announce(`已粘贴 ${blocks.length} 个区块`);
+        announce(sprintf(__("已粘贴 {0} 个区块"), blocks.length));
         return true;
       },
     },

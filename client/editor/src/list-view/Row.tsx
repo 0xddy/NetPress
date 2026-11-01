@@ -3,7 +3,7 @@
  * 内容格里是「展开箭头（按层缩进）+ 区块图标 + 名字 + 锚点 / 缩略图」，右边 28 宽的菜单格放 ⋮ 选项。
  * 行本身可拖动；选中、分支选中、拖动中、要放进去（is-nesting）各有样式。
  */
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { DropdownMenu, type MenuGroup } from "../app/components/DropdownMenu";
 import { isPatternRef } from "../patterns/commands";
 import { INDENT, ROW_HEIGHT } from "./drag";
@@ -137,7 +137,7 @@ export function Row({ row, index, flags, actions }: RowProps) {
       <td class="npe-lv__menu-cell" role="gridcell">
         <DropdownMenu
           icon="more-vertical"
-          label="选项"
+          label={__("选项")}
           groups={() => actions.menu(row)}
           placement="bottom-end"
           toggleProps={{ size: "small", tabIndex: -1, onMouseDown: keepFocus }}

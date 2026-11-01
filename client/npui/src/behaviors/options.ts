@@ -4,6 +4,8 @@
 // - [data-np-canonical="<地址>"]：页面载入后用 history.replaceState 把地址栏换成它（wp_admin_canonical_url：去掉 settings-updated 这类只用一次的参数，
 //   刷新时不再出「设置已保存。」），保留 # 后面的部分。
 
+import { __ } from "@netpress/i18n";
+
 let installed = false;
 const previewRequests = new WeakMap<HTMLFieldSetElement, AbortController>();
 
@@ -123,13 +125,13 @@ async function previewCustom(group: HTMLFieldSetElement, format: string): Promis
   previewRequests.set(group, request);
   const url = new URL(endpoint, location.href);
   url.searchParams.set("format", format);
-  let preview = "暂时无法预览。";
+  let preview = __("暂时无法预览。");
   try {
     const response = await fetch(url, { signal: request.signal, headers: { Accept: "text/plain" } });
     if (response.ok) {
       preview = await response.text();
     } else if (response.status === 400) {
-      preview = "格式无效。";
+      preview = __("格式无效。");
     }
   } catch {
     // 网络错误沿用上面的提示；被后续操作取消的请求无需更新界面。

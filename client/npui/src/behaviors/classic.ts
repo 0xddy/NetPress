@@ -11,6 +11,8 @@
 //    [data-np-tag-cloud]「从常用标签中选择」：第一次点时 GET 它的 data-np-tag-cloud-url 取用得最多的标签，按次数排成 8–22pt 的标签云
 //    （wp_generate_tag_cloud），点一个就加进去；之后再点只是开合（aria-expanded）。
 
+import { __, sprintf, currentLocale } from "@netpress/i18n";
+
 import { closeDetails } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, icon, make } from "./util";
@@ -112,7 +114,7 @@ function onClick(event: MouseEvent): void {
     const name = remove.dataset["npTagRemove"] ?? "";
     if (box !== null) {
       setTags(box, tags(box).filter((t) => t !== name));
-      speak("已移除标签项目。", "assertive");
+      speak(__("已移除标签项目。"), "assertive");
       box.querySelector<HTMLInputElement>("[data-np-tags-input]")?.focus();
     }
 
@@ -136,7 +138,7 @@ function onClick(event: MouseEvent): void {
         setTags(box, [...tags(box), name]);
       }
 
-      speak("已新增标签项目。", "assertive");
+      speak(__("已新增标签项目。"), "assertive");
     }
   }
 }
@@ -208,7 +210,7 @@ async function toggleCloud(link: HTMLButtonElement): Promise<void> {
         a.setAttribute("role", "button");
         a.dataset["npCloudTag"] = "";
         a.style.fontSize = `${Math.round(cloudSize(item.count, min, max) * 1000) / 1000}pt`;
-        a.setAttribute("aria-label", `${item.name} (${item.count} 项)`);
+        a.setAttribute("aria-label", sprintf(__("{0} ({1} 项)"), item.name, item.count));
         li.append(a);
         list.append(li);
       }
@@ -307,7 +309,9 @@ function apply(details: HTMLDetailsElement): boolean {
     const label = details.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
     if (label !== null) {
       const sticky = details.querySelector<HTMLInputElement>("[data-np-sticky]")?.checked === true;
-      label.textContent = { private: "私密", password: "密码保护" }[visibility(details)] ?? (sticky ? "公开，置顶" : "公开");
+      label.textContent =
+        { private: __("私密"), password: __("密码保护") }[visibility(details)] ??
+        (sticky ? __("公开，置顶") : __("公开"));
     }
   }
 
@@ -326,8 +330,25 @@ function localDate(value: string | undefined): Date | null {
 
 /** WordPress 简体中文「发布」框的日期写法（%3$s 年 %1$s %2$s 日 %4$s:%5$s，月份取「10 月」）。 */
 function stampDate(at: Date): string {
+  if (currentLocale() !== "zh-CN") {
+    return at.toLocaleString(currentLocale(), {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
   const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${at.getFullYear()} 年 ${at.getMonth() + 1} 月 ${at.getDate()} 日 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  return sprintf(
+    __("{0} 年 {1} 月 {2} 日 {3}:{4}"),
+    at.getFullYear(),
+    at.getMonth() + 1,
+    at.getDate(),
+    pad(at.getHours()),
+    pad(at.getMinutes()),
+  );
 }
 
 /** 照 WordPress post.js 的 updateText 重算「发布」框；年月日不合法返回 false。 */
@@ -356,13 +377,13 @@ function updatePublish(box: HTMLElement): boolean {
     }
 
     const now = localDate(box.dataset["npPublishNow"]) ?? new Date();
-    let publishOn = "发布于：";
-    let action = "发布";
+    let publishOn = __("发布于：");
+    let action = __("发布");
     if (attempted > now) {
-      publishOn = "预定发布于：";
-      action = "定时发布";
+      publishOn = __("预定发布于：");
+      action = __("定时发布");
     } else if (original === "published") {
-      action = "更新";
+      action = __("更新");
     }
 
     if (primary !== null) {
@@ -395,16 +416,16 @@ function updatePublish(box: HTMLElement): boolean {
     const statusEdit = box.querySelector<HTMLElement>("details[data-np-misc-status]");
     if (isPrivate) {
       if (primary !== null) {
-        primary.textContent = "更新";
+        primary.textContent = __("更新");
       }
 
       if (publish === null) {
-        publish = new Option("已私密发布", "published");
+        publish = new Option(__("已私密发布"), "published");
         publish.dataset["npAdded"] = "";
         status.prepend(publish);
       } else {
         publish.dataset["npText"] ??= publish.textContent ?? "";
-        publish.textContent = "已私密发布";
+        publish.textContent = __("已私密发布");
       }
 
       publish.selected = true;
@@ -414,7 +435,10 @@ function updatePublish(box: HTMLElement): boolean {
         publish.remove();
         status.value = status.dataset["npOriginal"] ?? "draft";
       } else if (publish !== null) {
-        publish.textContent = original === "private" ? "已发布" : (publish.dataset["npText"] ?? publish.textContent);
+        publish.textContent =
+          original === "private"
+            ? __("已发布")
+            : (publish.dataset["npText"] ?? publish.textContent);
         if (original === "private" && status.value === "published") {
           publish.selected = true;
         }
@@ -432,7 +456,7 @@ function updatePublish(box: HTMLElement): boolean {
     const save = box.querySelector<HTMLButtonElement>("[data-np-publish-save]");
     if (save !== null) {
       save.hidden = status.value === "published" || status.value === "private";
-      save.textContent = status.value === "pending" ? "保存为待审" : "保存草稿";
+      save.textContent = status.value === "pending" ? __("保存为待审") : __("保存草稿");
     }
   }
 
@@ -461,7 +485,7 @@ function upgradeTags(box: HTMLElement): void {
 
 function split(value: string): string[] {
   return value
-    .split(/[,，、\n]/)
+    .split(/[,，、\n]/) // i18n: ignore 兼容中英文标签分隔符与换行的解析规则
     .map((t) => t.trim())
     .filter((t) => t.length > 0);
 }
@@ -492,7 +516,7 @@ function addTyped(box: HTMLElement): void {
 
   input.value = "";
   setTags(box, next);
-  speak("已新增标签项目。", "assertive");
+  speak(__("已新增标签项目。"), "assertive");
   input.focus();
 }
 
@@ -511,7 +535,7 @@ function setTags(box: HTMLElement, list: string[], notify = true): void {
       remove.type = "button";
       remove.className = "pg-tags__remove";
       remove.dataset["npTagRemove"] = name;
-      remove.setAttribute("aria-label", `移除标签项目： ${name}`);
+      remove.setAttribute("aria-label", sprintf(__("移除标签项目： {0}"), name));
       remove.append(icon("close", 20));
       li.append(remove, document.createTextNode(" " + name));
       return li;

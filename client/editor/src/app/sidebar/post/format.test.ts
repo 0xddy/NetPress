@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setTranslations } from "@netpress/editor-sdk";
 import {
   cleanForSlug,
   contentInfoLabel,
@@ -20,6 +21,7 @@ import {
 } from "./format";
 
 describe("「文章」标签的文案与换算", () => {
+  afterEach(() => setTranslations(undefined));
   it("状态、可见性、字数与上次编辑都照 WordPress 的说法", () => {
     expect(statusLabel("scheduled")).toBe("已计划");
     expect(statusLabel("什么")).toBe("什么");
@@ -32,6 +34,23 @@ describe("「文章」标签的文案与换算", () => {
     expect(humanTimeDiff(0, 3 * 86400000)).toBe("3 天");
     const now = Date.parse("2026-10-27T10:00:00Z");
     expect(lastEditedLabel("2026-10-27T09:56:00Z", now)).toBe("上次编辑 4 分钟 前。");
+
+    setTranslations({
+      locale: "en-US",
+      messages: { "上次编辑 {0} 前。": "Last edited {0} ago." },
+      plurals: {
+        "{0} 分钟": { forms: ["{0} minute", "{0} minutes"], rule: "n != 1" },
+        "{0} 小时": { forms: ["{0} hour", "{0} hours"], rule: "n != 1" },
+        "{0} 天": { forms: ["{0} day", "{0} days"], rule: "n != 1" },
+        "{0} 个月": { forms: ["{0} month", "{0} months"], rule: "n != 1" },
+        "{0} 年": { forms: ["{0} year", "{0} years"], rule: "n != 1" },
+      },
+    });
+    expect(lastEditedLabel("2026-10-27T09:56:00Z", now)).toBe("Last edited 4 minutes ago.");
+    expect(humanTimeDiff(0, 2 * 3600000)).toBe("2 hours");
+    expect(humanTimeDiff(0, 3 * 86400000)).toBe("3 days");
+    expect(humanTimeDiff(0, 60 * 86400000)).toBe("2 months");
+    expect(humanTimeDiff(0, 730 * 86400000)).toBe("2 years");
   });
 
   it("站点时区里的年月日时分能来回换算，日历格子按一周起始排", () => {

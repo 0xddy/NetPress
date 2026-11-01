@@ -4,6 +4,7 @@
  * 「发布前检查」「发布之后」是盖在右边、从顶到底的覆盖层（同 WP 的 interface-interface-skeleton__actions）；
  * 弹出层落在最外层的 .npe-app__popovers。外壳级的快捷键、离开页面前的提醒、冲突时先自动保存也在这里。
  */
+import { __ } from "@netpress/editor-sdk";
 import { useEffect } from "preact/hooks";
 import { isPublished, saveDraft, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
@@ -144,18 +145,18 @@ export function App({ services, canvasHost }: AppProps) {
         <Header />
         <div class="npe-app__body">
           <SecondarySidebar />
-          <div class="npe-app__content" role="region" aria-label="编辑器内容" tabIndex={-1}>
+          <div class="npe-app__content" role="region" aria-label={__("编辑器内容")} tabIndex={-1}>
             <Canvas canvasHost={canvasHost} />
             <MetaBoxes />
             <Snackbars notices={services.notices} />
           </div>
           <Sidebar />
         </div>
-        <div class="npe-app__footer" role="region" aria-label="编辑器页脚" tabIndex={-1}>
+        <div class="npe-app__footer" role="region" aria-label={__("编辑器页脚")} tabIndex={-1}>
           <Breadcrumb />
         </div>
         {ui.publishPanel !== null && (
-          <div class="npe-app__actions" role="region" aria-label="发布" tabIndex={-1}>
+          <div class="npe-app__actions" role="region" aria-label={__("发布")} tabIndex={-1}>
             <PublishPanel />
           </div>
         )}

@@ -64,7 +64,7 @@ export const AppContext = createContext<AppServices | null>(null);
 /** 取外壳服务（只在外壳里用）。 */
 export function useApp(): AppServices {
   const app = useContext(AppContext);
-  if (!app) throw new Error("useApp 只能在区块编辑器外壳里用");
+  if (!app) throw new Error("useApp 只能在区块编辑器外壳里用"); // i18n: ignore — 开发者诊断。
   return app;
 }
 

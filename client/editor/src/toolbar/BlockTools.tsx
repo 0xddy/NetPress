@@ -9,7 +9,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import {
   blockRange,
   blockSpan,
@@ -44,12 +44,42 @@ const BAR_GAP = 8;
 
 /** 对齐 / 宽度的名字与图标（同 WP 的「更改对齐方式」菜单）。 */
 const ALIGNS: Readonly<Record<string, { readonly label: string; readonly icon: string }>> = {
-  none: { label: "不对齐", icon: "align-none" },
-  left: { label: "左对齐", icon: "position-left" },
-  center: { label: "居中对齐", icon: "position-center" },
-  right: { label: "右对齐", icon: "position-right" },
-  wide: { label: "宽幅", icon: "stretch-wide" },
-  full: { label: "全宽", icon: "stretch-full-width" },
+  none: {
+    get label() {
+      return __("不对齐");
+    },
+    icon: "align-none",
+  },
+  left: {
+    get label() {
+      return __("左对齐");
+    },
+    icon: "position-left",
+  },
+  center: {
+    get label() {
+      return __("居中对齐");
+    },
+    icon: "position-center",
+  },
+  right: {
+    get label() {
+      return __("右对齐");
+    },
+    icon: "position-right",
+  },
+  wide: {
+    get label() {
+      return __("宽幅");
+    },
+    icon: "stretch-wide",
+  },
+  full: {
+    get label() {
+      return __("全宽");
+    },
+    icon: "stretch-full-width",
+  },
 };
 
 const PLACEMENTS: readonly string[] = ["none", "left", "center", "right"];
@@ -57,9 +87,24 @@ const WIDTHS: readonly string[] = ["wide", "full"];
 
 /** 段落与标题的 align 是文本对齐，独立于其他区块的版式宽度。 */
 const TEXT_ALIGNS: typeof ALIGNS = {
-  left: { label: "文本左对齐", icon: "align-left" },
-  center: { label: "文本居中对齐", icon: "align-center" },
-  right: { label: "文本右对齐", icon: "align-right" },
+  left: {
+    get label() {
+      return __("文本左对齐");
+    },
+    icon: "align-left",
+  },
+  center: {
+    get label() {
+      return __("文本居中对齐");
+    },
+    icon: "align-center",
+  },
+  right: {
+    get label() {
+      return __("文本右对齐");
+    },
+    icon: "align-right",
+  },
 };
 
 export interface BlockToolsProps {
@@ -175,22 +220,22 @@ export function BlockTools(props: BlockToolsProps) {
   const copy = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocks(view, span)) ? "已复制" : "复制不了，请用 Ctrl C");
+    announce((await copyBlocks(view, span)) ? __("已复制") : __("复制不了，请用 Ctrl C"));
     view.focus();
   };
   const cut = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
     if (!(await copyBlocks(view, span))) {
-      announce("复制不了，请用 Ctrl X");
+      announce(__("复制不了，请用 Ctrl X"));
       return;
     }
-    run(removeBlocks, "已剪切");
+    run(removeBlocks, __("已剪切"));
   };
   const copyHtml = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocksHtml(store, span)) ? "已复制 HTML" : "复制不了");
+    announce((await copyBlocksHtml(store, span)) ? __("已复制 HTML") : __("复制不了"));
     view.focus();
   };
 
@@ -198,28 +243,28 @@ export function BlockTools(props: BlockToolsProps) {
   const optionGroups = (title: string): readonly MenuGroup[] => [
     {
       items: [
-        { id: "copy", label: "复制", shortcut: "Ctrl+C", onSelect: () => void copy() },
-        { id: "cut", label: "剪切", shortcut: "Ctrl+X", onSelect: () => void cut() },
+        { id: "copy", label: __("复制"), shortcut: "Ctrl+C", onSelect: () => void copy() },
+        { id: "cut", label: __("剪切"), shortcut: "Ctrl+X", onSelect: () => void cut() },
         {
           id: "duplicate",
-          label: "创建副本",
+          label: __("创建副本"),
           shortcut: "Ctrl+Shift+D",
           disabled: !can(duplicateBlocks),
-          onSelect: () => run(duplicateBlocks, "已创建副本"),
+          onSelect: () => run(duplicateBlocks, __("已创建副本")),
         },
         {
           id: "before",
-          label: "在之前添加",
+          label: __("在之前添加"),
           shortcut: "Ctrl+Alt+T",
           disabled: !can(insertParagraph("before")),
-          onSelect: () => run(insertParagraph("before"), "已在前面插入段落"),
+          onSelect: () => run(insertParagraph("before"), __("已在前面插入段落")),
         },
         {
           id: "after",
-          label: "在之后添加",
+          label: __("在之后添加"),
           shortcut: "Ctrl+Alt+Y",
           disabled: !can(insertParagraph("after")),
-          onSelect: () => run(insertParagraph("after"), "已在后面插入段落"),
+          onSelect: () => run(insertParagraph("after"), __("已在后面插入段落")),
         },
       ],
     },
@@ -229,14 +274,14 @@ export function BlockTools(props: BlockToolsProps) {
           ? [
               {
                 id: "group",
-                label: "组合",
-                onSelect: () => run(wrapBlocks(codec, "core/group"), "已组合"),
+                label: __("组合"),
+                onSelect: () => run(wrapBlocks(codec, "core/group"), __("已组合")),
               },
             ]
           : []),
-        ...(openCreate ? [{ id: "pattern", label: "创建新样板", onSelect: openCreate }] : []),
+        ...(openCreate ? [{ id: "pattern", label: __("创建新样板"), onSelect: openCreate }] : []),
         ...(store.context
-          ? [{ id: "html", label: "复制 HTML", onSelect: () => void copyHtml() }]
+          ? [{ id: "html", label: __("复制 HTML"), onSelect: () => void copyHtml() }]
           : []),
       ],
     },
@@ -244,10 +289,10 @@ export function BlockTools(props: BlockToolsProps) {
       items: [
         {
           id: "remove",
-          label: "删除",
+          label: __("删除"),
           shortcut: "Shift+Alt+Z",
           destructive: true,
-          onSelect: () => run(removeBlocks, `已删除${title}`),
+          onSelect: () => run(removeBlocks, sprintf(__("已删除{0}"), title)),
         },
       ],
     },
@@ -258,20 +303,20 @@ export function BlockTools(props: BlockToolsProps) {
       <DragHandle store={store} announce={announce} />
       <div class="npe-wbt__mover">
         <ToolbarButton
-          label="上移"
+          label={__("上移")}
           icon="chevron-up"
           class="npe-wbt__mover-btn"
           disabled={!can(moveBlocksAnimated(-1))}
           accessibleWhenDisabled
-          onClick={() => run(moveBlocksAnimated(-1), "已上移")}
+          onClick={() => run(moveBlocksAnimated(-1), __("已上移"))}
         />
         <ToolbarButton
-          label="下移"
+          label={__("下移")}
           icon="chevron-down"
           class="npe-wbt__mover-btn"
           disabled={!can(moveBlocksAnimated(1))}
           accessibleWhenDisabled
-          onClick={() => run(moveBlocksAnimated(1), "已下移")}
+          onClick={() => run(moveBlocksAnimated(1), __("已下移"))}
         />
       </div>
     </div>
@@ -279,7 +324,7 @@ export function BlockTools(props: BlockToolsProps) {
 
   // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
   const parent = !fixed && target && target.depth > 1 ? parentOf(store, target) : null;
-  const label = range ? `已选 ${range.count} 个区块` : "区块工具";
+  const label = range ? sprintf(__("已选 {0} 个区块"), range.count) : __("区块工具");
 
   return (
     <div
@@ -289,9 +334,9 @@ export function BlockTools(props: BlockToolsProps) {
       {parent && (
         <div class="npe-wbt__parent">
           <ToolbarButton
-            label={`选择${parent.title}`}
+            label={sprintf(__("选择{0}"), parent.title)}
             icon={parent.icon}
-            onClick={() => run(selectBlockAt(parent.pos), `已选中${parent.title}`)}
+            onClick={() => run(selectBlockAt(parent.pos), sprintf(__("已选中{0}"), parent.title))}
           />
         </div>
       )}
@@ -307,23 +352,23 @@ export function BlockTools(props: BlockToolsProps) {
           {range ? (
             <>
               <ToolbarGroup class="npe-wbt__group--block">
-                <span class="npe-wbt__count">{range.count} 个区块</span>
+                <span class="npe-wbt__count">{sprintf(__("{0} 个区块"), range.count)}</span>
                 {movers}
               </ToolbarGroup>
               <ToolbarGroup>
                 <ToolbarButton
-                  label="组合"
+                  label={__("组合")}
                   icon="group"
                   disabled={!can(wrapBlocks(codec, "core/group"))}
-                  onClick={() => run(wrapBlocks(codec, "core/group"), "已组合")}
+                  onClick={() => run(wrapBlocks(codec, "core/group"), __("已组合"))}
                 />
               </ToolbarGroup>
               <ToolbarGroup>
                 <ToolbarMenu
-                  label="选项"
+                  label={__("选项")}
                   icon="more-vertical"
                   placement="bottom-end"
-                  groups={() => optionGroups(`${range.count} 个区块`)}
+                  groups={() => optionGroups(sprintf(__("{0} 个区块"), range.count))}
                   onClose={focus}
                 />
               </ToolbarGroup>
@@ -362,7 +407,11 @@ function parentOf(
   const node = view.state.doc.nodeAt(pos);
   if (!node) return null;
   const definition = definitionOf(codec, node.type);
-  return { pos, title: definition?.title ?? "父区块", icon: definition?.icon ?? "block-default" };
+  return {
+    pos,
+    title: definition?.title ?? __("父区块"),
+    icon: definition?.icon ?? "block-default",
+  };
 }
 
 interface SingleProps {
@@ -383,7 +432,7 @@ function SingleBlockTools(props: SingleProps) {
   const { store, target, run, can, announce } = props;
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
-  const title = definition?.title ?? String(target.node.attrs.type ?? "区块");
+  const title = definition?.title ?? String(target.node.attrs.type ?? __("区块"));
   const icon = definition?.icon ?? "block-default";
   const focus = () => view.focus();
 
@@ -400,7 +449,7 @@ function SingleBlockTools(props: SingleProps) {
     .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
   const switcherGroups: readonly MenuGroup[] = [
     {
-      label: transforms.length > 0 ? "变换为" : undefined,
+      label: transforms.length > 0 ? __("变换为") : undefined,
       items: transforms.map((option) => ({
         id: option.name,
         label: option.title,
@@ -408,15 +457,17 @@ function SingleBlockTools(props: SingleProps) {
         iconPosition: "leading" as const,
         radio: true,
         checked: option.name === definition?.name,
-        onSelect: () => run(transformBlock(codec, option.name), `已变成${option.title}`),
+        onSelect: () =>
+          run(transformBlock(codec, option.name), sprintf(__("已变成{0}"), option.title)),
       })),
     },
     {
-      label: wraps.length > 0 ? "包进" : undefined,
+      label: wraps.length > 0 ? __("包进") : undefined,
       items: wraps.map((item) => ({
         id: `wrap:${item.name}`,
         label: item.wrapper!.title,
-        onSelect: () => run(wrapBlocks(codec, item.name), `已包进${item.wrapper!.title}`),
+        onSelect: () =>
+          run(wrapBlocks(codec, item.name), sprintf(__("已包进{0}"), item.wrapper!.title)),
       })),
     },
   ];
@@ -449,7 +500,7 @@ function SingleBlockTools(props: SingleProps) {
       <ToolbarGroup class="npe-wbt__group--block">
         {switchable ? (
           <ToolbarMenu
-            label={`${title}：更改区块类型或样式`}
+            label={sprintf(__("{0}：更改区块类型或样式"), title)}
             icon={icon}
             class="npe-wbt__switcher"
             groups={switcherGroups}
@@ -469,7 +520,7 @@ function SingleBlockTools(props: SingleProps) {
       <ToolbarGroup class="npe-wbt__group--controls">
         {hasAlign && (
           <ToolbarMenu
-            label={textAlign ? "对齐文本" : "更改对齐方式"}
+            label={textAlign ? __("对齐文本") : __("更改对齐方式")}
             icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
             groups={alignGroups}
             onClose={focus}
@@ -513,7 +564,7 @@ function SingleBlockTools(props: SingleProps) {
       )}
       <ToolbarGroup>
         <ToolbarMenu
-          label="选项"
+          label={__("选项")}
           icon="more-vertical"
           placement="bottom-end"
           groups={() => props.optionGroups(title)}
@@ -549,8 +600,8 @@ function DragHandle({
     <button
       type="button"
       class="npe-wbt__btn npe-wbt__drag"
-      aria-label="拖动"
-      title="拖动"
+      aria-label={__("拖动")}
+      title={__("拖动")}
       draggable
       tabIndex={-1}
       data-npe-tb-item="1"
@@ -566,12 +617,12 @@ function DragHandle({
         // 跟着光标的小卡片（同 WP 的 draggable chip）
         const node = document.createElement("div");
         node.className = "npe-wbt__chip";
-        node.textContent = span.count > 1 ? `${span.count} 个区块` : "区块";
+        node.textContent = span.count > 1 ? sprintf(__("{0} 个区块"), span.count) : __("区块");
         document.body.appendChild(node);
         chip.current = node;
         event.dataTransfer.setDragImage(node, 0, 0);
         markDragging(view, { from: span.from, to: span.to });
-        announce("开始拖动");
+        announce(__("开始拖动"));
       }}
       onDragEnd={clear}
     >

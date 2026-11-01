@@ -13,8 +13,10 @@
 // - 安装页覆盖确认的 [data-np-upload-expires="毫秒"]：到时藏起「使用上传的版本替换已安装版本」，亮出「原上传文件已过期。请返回并重新上传该文件。」并播报（common.js）。
 // 没有脚本时卡片与箭头是 ?theme= 的链接、搜索是 GET 表单，删除与更新是普通表单提交，服务端渲染同样的浮层。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { addNotice } from "./notice";
-import { enqueue, post, REQUEST_FAILED, type PluginResponse } from "./plugins";
+import { enqueue, post, type PluginResponse } from "./plugins";
 import { fadeOut } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
@@ -27,7 +29,7 @@ export interface ThemeResponse extends PluginResponse {
 }
 
 const ACTIONS_FORM = "np-theme-actions";
-const CONFIRM_DELETE = "您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。";
+
 const DELETED_COLOR = "--npa-row-deleted";
 
 let installed = false;
@@ -157,7 +159,7 @@ function step(direction: "prev" | "next", from: HTMLElement | null): void {
   history.pushState({ npTheme: id }, "", detailUrl(id));
   window.clearTimeout(announceTimer);
   const name = target.dataset["name"] ?? id;
-  announceTimer = window.setTimeout(() => speak(`主题详情：${name}`), 500);
+  announceTimer = window.setTimeout(() => speak(sprintf(__("主题详情：{0}"), name)), 500);
 }
 
 /** 关闭：淡出 130ms 再藏起（WordPress collapse），地址回到列表，焦点回到卡片的「主题详情」。 */
@@ -372,7 +374,7 @@ export function search(value: string): void {
   const counter = document.querySelector("[data-np-theme-count]");
   if (counter !== null) {
     counter.textContent = String(count);
-    counter.setAttribute("aria-label", `共 ${count} 个主题`);
+    counter.setAttribute("aria-label", sprintf(__("共 {0} 个主题"), count));
   }
 
   const none = document.querySelector<HTMLElement>("[data-np-theme-none]");
@@ -380,7 +382,7 @@ export function search(value: string): void {
     none.hidden = count > 0;
   }
 
-  speak(count === 0 ? "未找到主题，请重新搜索。" : `找到的主题数：${count}`);
+  speak(count === 0 ? __("未找到主题，请重新搜索。") : sprintf(__("找到的主题数：{0}"), count));
   const url = new URL(location.href);
   if (term.trim().length > 0) {
     url.searchParams.set("q", term);
@@ -402,7 +404,7 @@ function recount(): void {
   const counter = document.querySelector("[data-np-theme-count]");
   if (counter !== null) {
     counter.textContent = String(count);
-    counter.setAttribute("aria-label", `共 ${count} 个主题`);
+    counter.setAttribute("aria-label", sprintf(__("共 {0} 个主题"), count));
   }
 
   const none = document.querySelector<HTMLElement>("[data-np-theme-none]");
@@ -457,7 +459,12 @@ function deleteTheme(button: HTMLElement): void {
     return;
   }
 
-  if (!window.confirm(button.dataset["npThemeConfirm"] ?? CONFIRM_DELETE)) {
+  if (
+    !window.confirm(
+      button.dataset["npThemeConfirm"] ??
+        __("您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。"),
+    )
+  ) {
     return;
   }
 
@@ -465,10 +472,10 @@ function deleteTheme(button: HTMLElement): void {
 }
 
 async function runDelete(button: HTMLElement, id: string): Promise<void> {
-  const original = button.textContent ?? "删除";
+  const original = button.textContent ?? __("删除");
   button.dataset["npDeleting"] = "1";
-  button.textContent = "删除中…";
-  speak("删除中…");
+  button.textContent = __("删除中…");
+  speak(__("删除中…"));
   const overlay = button.closest<HTMLElement>("[data-np-theme-overlay]");
   // 先清掉上一次的错误提示（updates.js 的 $( '.theme-info .update-message' ).remove()）
   for (const old of overlay?.querySelectorAll("[data-np-theme-error]") ?? []) {
@@ -479,7 +486,7 @@ async function runDelete(button: HTMLElement, id: string): Promise<void> {
   delete button.dataset["npDeleting"];
   if (!body.success) {
     button.textContent = original;
-    const message = `删除失败：${body.error ?? REQUEST_FAILED}`;
+    const message = sprintf(__("删除失败：{0}"), body.error ?? __("该请求无法完成。"));
     errorNotice(overlay, message);
     speak(message, "assertive");
     return;
@@ -500,8 +507,8 @@ async function runDelete(button: HTMLElement, id: string): Promise<void> {
     decrementThemeUpdates();
   }
 
-  addNotice({ id: "np-flash", tone: "success", text: body.message ?? "主题已删除。" });
-  speak("已删除！");
+  addNotice({ id: "np-flash", tone: "success", text: body.message ?? __("主题已删除。") });
+  speak(__("已删除！"));
   document.dispatchEvent(new CustomEvent("np:theme-delete", { detail: { ...body, theme: id } }));
 }
 
@@ -547,19 +554,19 @@ async function updateTheme(id: string): Promise<void> {
   for (const notice of notices) {
     // 浮层里的大提示去掉标题、变成普通提示（removeClass( 'notice-large' ) + find( 'h3' ).remove()）
     notice.classList.add("is-compact");
-    setNotice(notice, "warning", "is-updating", "正在更新…");
+    setNotice(notice, "warning", "is-updating", __("正在更新…"));
   }
 
-  speak("更新中…请稍等。");
+  speak(__("更新中…请稍等。"));
   const body = (await enqueue(() => post({ action: `update:${id}` }, ACTIONS_FORM))) as ThemeResponse;
   if (body.success) {
     for (const notice of notices) {
-      setNotice(notice, "success", "is-updated", "已更新！");
+      setNotice(notice, "success", "is-updated", __("已更新！"));
     }
 
     const version = document.querySelector(`[data-np-theme-overlay="${CSS.escape(id)}"] [data-np-theme-version]`);
     if (version !== null && body.newVersion !== undefined) {
-      version.textContent = `版本：${body.newVersion}`;
+      version.textContent = sprintf(__("版本：{0}"), body.newVersion);
     }
 
     const card = cardOf(id);
@@ -567,10 +574,10 @@ async function updateTheme(id: string): Promise<void> {
       delete card.dataset["npThemeHasUpdate"];
     }
 
-    speak("更新成功完成。");
+    speak(__("更新成功完成。"));
     decrementThemeUpdates();
   } else {
-    const message = `更新失败：${body.error ?? REQUEST_FAILED}`;
+    const message = sprintf(__("更新失败：{0}"), body.error ?? __("该请求无法完成。"));
     for (const notice of notices) {
       setNotice(notice, "error", null, message);
     }

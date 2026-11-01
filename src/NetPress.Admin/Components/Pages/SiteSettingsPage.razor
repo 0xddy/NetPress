@@ -11,10 +11,10 @@
 @inherits AdminPage
 @inject SiteSettingsService Settings
 @inject NavigationManager Navigation
-<PageTitle>常规选项 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["常规选项"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="常规选项" />
+  <NpPageHeader Title="@T["常规选项"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -25,55 +25,56 @@
 @{
   var input = _input;
 }
-<NpPageHeader Title="常规选项" />
+<NpPageHeader Title="@T["常规选项"]" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" class="pg-site__updated" data-np-canonical="@AdminPaths.Settings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" class="pg-site__updated" data-np-canonical="@AdminPaths.Settings" />
 }
 
 <form method="post" @formname="site" @onsubmit="SubmitAsync" class="pg-site">
   <AntiforgeryToken />
   @* 回车提交时浏览器用表单里的第一个提交按钮：放一个看不见的「保存更改」在最前面，免得回车走「预览」 *@
-  <button type="submit" name="action" value="@Save" class="np-sr" tabindex="-1" aria-hidden="true">保存更改</button>
+  <button type="submit" name="action" value="@Save" class="np-sr" tabindex="-1" aria-hidden="true">@T["保存更改"]</button>
   @if (_errors.Count > 0)
   {
     <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@([.. _errors.Keys.Select(FieldId)])" />
   }
 
   <NpSettings>
-    <NpSettingsRow For="np-site-name" Label="站点标题">
+    <NpSettingsRow For="np-site-name" Label="@T["站点标题"]">
       <NpInput Id="np-site-name" Name="name" Value="@input.Name" Error="@Error("name")" MaxLength="200" Required data-np-site-title="@input.Url" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-description" Label="副标题">
-      <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" Help="用几句话解释一下这个站点的内容。" />
+    <NpSettingsRow For="np-site-description" Label="@T["副标题"]">
+      <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" Help="@T["用几句话解释一下这个站点的内容。"]" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-url" Label="站点地址（URL）">
-      <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="所有链接都指向它；随请求域名的开关在部署配置里。" MaxLength="300" Required Mono />
+    <NpSettingsRow For="np-site-url" Label="@T["站点地址（URL）"]">
+      <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="@T["所有链接都指向它；随请求域名的开关在部署配置里。"]" MaxLength="300" Required Mono />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-admin-email" Label="管理员电子邮箱">
-      <NpInput Id="np-site-admin-email" Name="adminEmail" Type="email" Value="@input.AdminEmail" Error="@Error("adminEmail")" Help="用于管理事项，例如评论审核通知。" MaxLength="200" />
+    <NpSettingsRow For="np-site-admin-email" Label="@T["管理员电子邮箱"]">
+      <NpInput Id="np-site-admin-email" Name="adminEmail" Type="email" Value="@input.AdminEmail" Error="@Error("adminEmail")" Help="@T["用于管理事项，例如评论审核通知。"]" MaxLength="200" />
     </NpSettingsRow>
-    <NpSettingsRow Label="成员资格">
-      <NpCheckbox Name="membership" Value="@input.Membership" Text="任何人都可以注册" />
+    <NpSettingsRow Label="@T["成员资格"]">
+      <NpCheckbox Name="membership" Value="@input.Membership" Text="@T["任何人都可以注册"]" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-default-role" Label="新用户默认角色">
+    <NpSettingsRow For="np-site-default-role" Label="@T["新用户默认角色"]">
       <NpSelect Id="np-site-default-role" Name="defaultRole" Value="@input.DefaultRole" Options="@_roles" Error="@Error("defaultRole")" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-locale" Label="站点语言" Icon="translation">
-      <NpSelect Id="np-site-locale" Name="locale" Value="@input.Locale" Options="@SiteSettingsService.Locales(input.Locale)" Error="@Error("locale")" />
+    <NpSettingsRow For="np-site-locale" Label="@T["站点语言"]" Icon="translation">
+      <NpSelect Id="np-site-locale" Name="locale" Value="@input.Locale" Options="@SiteSettingsService.Locales(T, input.Locale)" Error="@Error("locale")" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-timezone" Label="时区">
-      <NpSelect Id="np-site-timezone" Name="timeZone" Value="@input.TimeZone" Options="@Settings.TimeZones(input.TimeZone)" Error="@Error("timeZone")" Help="选择与您在同一时区的城市或一个 UTC（协调世界时）时区偏移。" />
-      <p class="pg-site__time">当地时间为 <code class="pg-site__now">@Settings.Now(input.TimeZone)</code>。</p>
+    <NpSettingsRow For="np-site-timezone" Label="@T["时区"]">
+      <NpSelect Id="np-site-timezone" Name="timeZone" Value="@input.TimeZone" Options="@Settings.TimeZones(input.TimeZone)" Error="@Error("timeZone")" Help="@T["选择与您在同一时区的城市或一个 UTC（协调世界时）时区偏移。"]" />
+      @* 句子整条交给翻译器，<code> 当参数传进去（同 WordPress 的 printf('… %s …', '<code>…</code>')） *@
+      <p class="pg-site__time">@((MarkupString)T["当地时间为 {0}。", "<code class=\"pg-site__now\">" + WebUtility.HtmlEncode(Settings.Now(input.TimeZone)) + "</code>"])</p>
     </NpSettingsRow>
-    @FormatRow("日期格式", "dateFormat", "np-site-date", Settings.DateFormats(), input.DateFormat)
-    @FormatRow("时间格式", "timeFormat", "np-site-time", Settings.TimeFormats(), input.TimeFormat)
-    <NpSettingsRow For="np-site-week-start" Label="一周开始于">
+    @FormatRow(T["日期格式"], "dateFormat", "np-site-date", Settings.DateFormats(), input.DateFormat)
+    @FormatRow(T["时间格式"], "timeFormat", "np-site-time", Settings.TimeFormats(), input.TimeFormat)
+    <NpSettingsRow For="np-site-week-start" Label="@T["一周开始于"]">
       <NpSelect Id="np-site-week-start" Name="weekStart" Value="@Day(input.WeekStart)" Options="@Settings.WeekDays()" Error="@Error("weekStart")" />
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="保存更改" />
+  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
 </form>
 
 @code {
@@ -147,17 +148,17 @@
             <div class="pg-site__custom">
               <label class="np-check pg-site__choice">
                 <input type="radio" name="@name" value="@SiteSettingsService.Custom" checked="@custom" />
-                <span class="np-check__text">自定义：</span>
+                <span class="np-check__text">@T["自定义："]</span>
               </label>
-              <NpInput Id="@id" Name="@(name + "Custom")" Value="@current" Error="@Error(name)" MaxLength="100" Size="NpSize.Sm" data-np-custom-format="" aria-label="@(label + "（自定义）")" />
+              <NpInput Id="@id" Name="@(name + "Custom")" Value="@current" Error="@Error(name)" MaxLength="100" Size="NpSize.Sm" data-np-custom-format="" aria-label="@T["{0}（自定义）", label]" />
             </div>
-            <p class="pg-site__preview"><strong>预览：</strong> <span data-np-format-output aria-live="polite">@Settings.Preview(current)</span></p>
+            <p class="pg-site__preview"><strong>@T["预览："]</strong> <span data-np-format-output aria-live="polite">@Settings.Preview(current)</span></p>
             <noscript>
-              <NpButton Type="submit" name="action" value="@Preview" Size="NpSize.Sm">预览</NpButton>
+              <NpButton Type="submit" name="action" value="@Preview" Size="NpSize.Sm">@T["预览"]</NpButton>
             </noscript>
             @if (name == "timeFormat")
             {
-              <p class="pg-site__format-help"><a href="https://learn.microsoft.com/zh-cn/dotnet/standard/base-types/custom-date-and-time-format-strings">关于日期和时间格式的文档</a>。</p>
+              <p class="pg-site__format-help">@((MarkupString)T["<a href=\"{0}\">关于日期和时间格式的文档</a>。", "https://learn.microsoft.com/zh-cn/dotnet/standard/base-types/custom-date-and-time-format-strings"])</p>
             }
           </fieldset>
         </NpSettingsRow>

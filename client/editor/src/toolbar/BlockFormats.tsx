@@ -3,6 +3,7 @@
  * 加粗、斜体、链接，再一个「更多」⌄ 收起下划线、行内代码、删除线、高亮、上标、下标、清除格式。
  * 链接按钮与 Ctrl K 都开链接浮层，快捷键请求由外壳保留到关闭。
  */
+import { __ } from "@netpress/editor-sdk";
 import { useEffect, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
 import type { EditorState } from "prosemirror-state";
@@ -26,12 +27,45 @@ const MORE_FORMATS: readonly {
   readonly label: string;
   readonly key?: string;
 }[] = [
-  { mark: "underline", label: "下划线", key: "Ctrl+U" },
-  { mark: "code", label: "行内代码", key: "Shift+Alt+X" },
-  { mark: "strike", label: "删除线", key: "Shift+Alt+D" },
-  { mark: "mark", label: "高亮" },
-  { mark: "sup", label: "上标" },
-  { mark: "sub", label: "下标" },
+  {
+    mark: "underline",
+    get label() {
+      return __("下划线");
+    },
+    key: "Ctrl+U",
+  },
+  {
+    mark: "code",
+    get label() {
+      return __("行内代码");
+    },
+    key: "Shift+Alt+X",
+  },
+  {
+    mark: "strike",
+    get label() {
+      return __("删除线");
+    },
+    key: "Shift+Alt+D",
+  },
+  {
+    mark: "mark",
+    get label() {
+      return __("高亮");
+    },
+  },
+  {
+    mark: "sup",
+    get label() {
+      return __("上标");
+    },
+  },
+  {
+    mark: "sub",
+    get label() {
+      return __("下标");
+    },
+  },
 ];
 
 /** 文字格式组；这个区块不是富文本就不画。 */
@@ -92,13 +126,13 @@ export function BlockFormats({
       items: [
         {
           id: "clear",
-          label: "清除格式",
+          label: __("清除格式"),
           shortcut: "Ctrl+\\",
           disabled: !formattable,
           onSelect: () => {
             clearFormats(view.state, view.dispatch);
             view.focus();
-            announce("已清除格式");
+            announce(__("已清除格式"));
           },
         },
       ],
@@ -108,7 +142,7 @@ export function BlockFormats({
   return (
     <ToolbarGroup class="npe-wbt__group--formats">
       <ToolbarButton
-        label="粗体"
+        label={__("粗体")}
         shortcut="Ctrl+B"
         icon="format-bold"
         pressed={active("strong")}
@@ -117,7 +151,7 @@ export function BlockFormats({
         onClick={() => toggle("strong")}
       />
       <ToolbarButton
-        label="斜体"
+        label={__("斜体")}
         shortcut="Ctrl+I"
         icon="format-italic"
         pressed={active("em")}
@@ -127,7 +161,7 @@ export function BlockFormats({
       />
       <div class="npe-wbt__menu" ref={setLinkButton}>
         <ToolbarButton
-          label="链接"
+          label={__("链接")}
           shortcut="Ctrl+K"
           icon="link"
           pressed={hasLink}
@@ -148,7 +182,7 @@ export function BlockFormats({
         )}
       </div>
       <ToolbarMenu
-        label="更多"
+        label={__("更多")}
         icon="chevron-down"
         placement="bottom-end"
         groups={moreGroups}

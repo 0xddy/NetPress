@@ -3,6 +3,7 @@
  * 顶栏、发布面板、快捷键（Ctrl S）都走这里。成功后底部出提示条（「草稿已保存。查看预览 ↗」「文章已发布。查看文章」），
  * 失败也是提示条（WP 是错误通知；这里同样放在底部）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { AppServices } from "./services";
 
 /** 内容的状态。 */
@@ -33,7 +34,7 @@ export function previewUrl(id: number): string {
 }
 
 function failed(app: AppServices, message: string | undefined) {
-  app.notices.notify(message ? `保存失败：${message}` : "保存失败。");
+  app.notices.notify(message ? sprintf(__("保存失败：{0}"), message) : __("保存失败。"));
 }
 
 /** 保存草稿（未发布的内容；待审的保持待审）。 */
@@ -45,10 +46,10 @@ export async function saveDraft(app: AppServices): Promise<boolean> {
   }
   const id = app.post.get().record.id;
   app.notices.notify(
-    "草稿已保存。",
-    id === null ? undefined : { label: "查看预览", href: previewUrl(id), external: true },
+    __("草稿已保存。"),
+    id === null ? undefined : { label: __("查看预览"), href: previewUrl(id), external: true },
   );
-  app.announce("草稿已保存");
+  app.announce(__("草稿已保存"));
   return true;
 }
 
@@ -62,10 +63,10 @@ export async function update(app: AppServices): Promise<boolean> {
   const record = app.post.get().record;
   const label = app.data.type.label;
   app.notices.notify(
-    `${label}已更新。`,
-    record.url ? { label: `查看${label}`, href: record.url } : undefined,
+    sprintf(__("{0}已更新。"), label),
+    record.url ? { label: sprintf(__("查看{0}"), label), href: record.url } : undefined,
   );
-  app.announce(`${label}已更新`);
+  app.announce(sprintf(__("{0}已更新"), label));
   return true;
 }
 
@@ -88,16 +89,16 @@ export async function publish(app: AppServices): Promise<boolean> {
   const label = app.data.type.label;
   const text =
     record.status === STATUS.pending
-      ? `${label}已提交审核。`
+      ? sprintf(__("{0}已提交审核。"), label)
       : record.status === STATUS.scheduled
-        ? `${label}已计划。`
+        ? sprintf(__("{0}已计划。"), label)
         : record.status === STATUS.private
-          ? `${label}已私密发布。`
-          : `${label}已发布。`;
+          ? sprintf(__("{0}已私密发布。"), label)
+          : sprintf(__("{0}已发布。"), label);
   app.notices.notify(
     text,
     record.url && record.status !== STATUS.pending
-      ? { label: `查看${label}`, href: record.url }
+      ? { label: sprintf(__("查看{0}"), label), href: record.url }
       : undefined,
   );
   app.announce(text);
@@ -112,7 +113,7 @@ export async function revertToDraft(app: AppServices): Promise<boolean> {
     if (outcome.message) failed(app, outcome.message);
     return false;
   }
-  app.notices.notify(`${app.data.type.label}已转为草稿。`);
+  app.notices.notify(sprintf(__("{0}已转为草稿。"), app.data.type.label));
   return true;
 }
 

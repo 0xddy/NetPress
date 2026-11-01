@@ -3,6 +3,7 @@
  * 往下是当前区块的各层祖先（只算区块，不算列表项这类内部节点）；点一层选中那一层（根：取消选中、回到「文章」标签）。
  * 最后一层是当前区块，不能点（aria-current）。
  */
+import { __ } from "@netpress/editor-sdk";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { blockTarget, definitionOf, selectBlockAt } from "../../canvas/blocks";
 import { useEditorState } from "../../ui/store";
@@ -37,7 +38,7 @@ export function Breadcrumb() {
     app.ui.set({ sidebarTab: "post" });
   };
   return (
-    <ul class="npe-breadcrumb" role="list" aria-label="区块导航">
+    <ul class="npe-breadcrumb" role="list" aria-label={__("区块导航")}>
       <li class="npe-breadcrumb__item" aria-current={crumbs.length === 0 ? "true" : undefined}>
         {crumbs.length === 0 ? (
           <span class="npe-breadcrumb__current">{app.data.type.label}</span>

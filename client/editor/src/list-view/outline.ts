@@ -3,6 +3,7 @@
  * 字符数 / 字数 / 阅读时间，与带提示的标题大纲——级别比上一个标题跳了不止一级算「错误的标题级别」，
  * 有两个以上 H1 时每个 H1 都提示；空标题显示「（空标题）」。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { buildOutline, type OutlineItem } from "../inspector/document/outline";
 import { countWords } from "../ui/words";
@@ -33,7 +34,7 @@ export function outlineStats(doc: Node): OutlineStats {
 
 /** 阅读时间的文字：「< 1 分钟」「3 分钟」。 */
 export function readingTimeText(minutes: number): string {
-  return minutes < 1 ? "< 1 分钟" : `${minutes} 分钟`;
+  return minutes < 1 ? __("< 1 分钟") : sprintf(__("{0} 分钟"), minutes);
 }
 
 /** 大纲里的一项。 */

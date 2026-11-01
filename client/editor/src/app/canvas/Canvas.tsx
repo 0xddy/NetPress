@@ -4,6 +4,7 @@
  * 缺省追加器、斜杠菜单、创建样板对话框）定位在 .npe-body 里，随画布一起滚。正在打字时给 .npe-body 挂 is-typing。
  * 代码编辑器模式下画布藏起来（不卸载，撤销历史还在），换成代码编辑器。
  */
+import { __ } from "@netpress/editor-sdk";
 import { createPortal } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { GapInserter } from "../../inserter/GapInserter";
@@ -131,7 +132,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
     />
   );
   return (
-    <div class={`npe-app__canvas is-device-${ui.device}`} role="region" aria-label="编辑器画布">
+    <div
+      class={`npe-app__canvas is-device-${ui.device}`}
+      role="region"
+      aria-label={__("编辑器画布")}
+    >
       {ui.mode === "code" && <CodeEditor />}
       <div
         class={`npe-app__frame npe-body ${typing ? "is-typing" : ""}`}

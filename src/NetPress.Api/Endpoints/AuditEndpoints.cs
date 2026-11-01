@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Primitives;
 using NetPress.Api.Models;
 using NetPress.Audit;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -24,11 +25,11 @@ public static class AuditEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var audit = api.MapGroup("/admin/audit").WithTags("管理 · 审计").RequireCapability(Capabilities.SiteDiagnostics);
-        audit.MapGet("/", ListAsync).WithName("ListAuditLog").WithSummary("审计日志：from、to、user（0 = 系统）、objectType（写前缀含子类型）、action、q、page、pageSize");
+        var audit = api.MapGroup("/admin/audit").WithTags("管理 · 审计").RequireCapability(Capabilities.SiteDiagnostics);  // i18n: ignore
+        audit.MapGet("/", ListAsync).WithName("ListAuditLog").WithSummary("审计日志：from、to、user（0 = 系统）、objectType（写前缀含子类型）、action、q、page、pageSize");  // i18n: ignore
 
-        var export = api.MapGroup("/admin/audit.csv").WithTags("管理 · 审计").RequireCapability(Capabilities.SiteDiagnostics);
-        export.MapGet("/", ExportAsync).WithName("ExportAuditLog").WithSummary($"同样的筛选，导出 CSV（UTF-8 带 BOM，最多 {AuditQuery.ExportLimit} 行）");
+        var export = api.MapGroup("/admin/audit.csv").WithTags("管理 · 审计").RequireCapability(Capabilities.SiteDiagnostics);  // i18n: ignore
+        export.MapGet("/", ExportAsync).WithName("ExportAuditLog").WithSummary($"同样的筛选，导出 CSV（UTF-8 带 BOM，最多 {AuditQuery.ExportLimit} 行）");  // i18n: ignore
     }
 
     /// <summary>从查询串读筛选条件（不含分页）。</summary>
@@ -51,12 +52,13 @@ public static class AuditEndpoints
 
     /// <summary>把一页记录写成 CSV（UTF-8 带 BOM，表头中文）。</summary>
     /// <param name="entries">记录。</param>
+    /// <param name="translator">翻译器。</param>
     /// <returns>文件内容。</returns>
-    public static byte[] ToCsv(IReadOnlyList<AuditEntry> entries)
+    public static byte[] ToCsv(IReadOnlyList<AuditEntry> entries, ITranslator translator)
     {
         ArgumentNullException.ThrowIfNull(entries);
         var text = new StringBuilder();
-        text.Append("时间,用户 ID,用户,动作,对象类型,对象 ID,对象标题,摘要,IP,详情\n");
+        text.Append(translator["时间,用户 ID,用户,动作,对象类型,对象 ID,对象标题,摘要,IP,详情\n"]);
         foreach (var entry in entries)
         {
             Cell(text, entry.At.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(',');
@@ -83,10 +85,10 @@ public static class AuditEndpoints
         return Results.Ok(new PageResponse<AuditEntryResponse>([.. result.Items.Select(ToResponse)], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> ExportAsync(HttpContext http, IAuditLog audit, CancellationToken cancellationToken)
+    private static async Task<IResult> ExportAsync(HttpContext http, IAuditLog audit, ITranslator translator, CancellationToken cancellationToken)
     {
         var result = await audit.QueryAsync(ReadFilters(http) with { Page = 1, PageSize = AuditQuery.ExportLimit }, cancellationToken);
-        return Results.File(ToCsv(result.Items), "text/csv; charset=utf-8", ExportFileName);
+        return Results.File(ToCsv(result.Items, translator), "text/csv; charset=utf-8", ExportFileName);
     }
 
     private static AuditEntryResponse ToResponse(AuditEntry entry) =>

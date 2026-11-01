@@ -4,6 +4,7 @@
  */
 
 /** 属性类型：JSON Schema 子集 + CMS 专用类型。 */
+import { __ } from "@netpress/editor-sdk";
 export type AttributeType =
   | "string"
   | "integer"
@@ -123,107 +124,237 @@ export interface BlockDefinition {
   readonly blockHooks?: Readonly<Record<string, "before" | "after" | "firstChild" | "lastChild">>;
 }
 
-const richtext = (title: string): AttributeSchema => ({ type: "richtext", title, default: "" });
+const richtext = (title: () => string): AttributeSchema => ({
+  type: "richtext",
+  get title() {
+    return title();
+  },
+  default: "",
+});
 
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
 export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/paragraph",
-    title: "段落",
-    description: "这是文字内容的基本要素，请以此为基础开始撰写。",
+    get title() {
+      return __("段落");
+    },
+    get description() {
+      return __("这是文字内容的基本要素，请以此为基础开始撰写。");
+    },
     category: "text",
     icon: "paragraph",
     attributes: {
-      text: richtext("文字"),
-      align: { type: "enum", title: "对齐", values: ["left", "center", "right"], default: "left" },
+      text: richtext(() => __("文字")),
+      align: {
+        type: "enum",
+        get title() {
+          return __("对齐");
+        },
+        values: ["left", "center", "right"],
+        default: "left",
+      },
     },
     content: { kind: "inline", attribute: "text" },
   },
   {
     name: "core/heading",
-    title: "标题",
-    description: "介绍新章节并组织内容，以帮助访问者和搜索引擎了解您的内容结构。",
+    get title() {
+      return __("标题");
+    },
+    get description() {
+      return __("介绍新章节并组织内容，以帮助访问者和搜索引擎了解您的内容结构。");
+    },
     category: "text",
     icon: "heading",
     attributes: {
-      text: richtext("文字"),
-      level: { type: "integer", title: "级别", default: 2, min: 1, max: 6 },
-      align: { type: "enum", title: "对齐", values: ["left", "center", "right"], default: "left" },
+      text: richtext(() => __("文字")),
+      level: {
+        type: "integer",
+        get title() {
+          return __("级别");
+        },
+        default: 2,
+        min: 1,
+        max: 6,
+      },
+      align: {
+        type: "enum",
+        get title() {
+          return __("对齐");
+        },
+        values: ["left", "center", "right"],
+        default: "left",
+      },
     },
     content: { kind: "inline", attribute: "text" },
     supports: { anchor: true },
   },
   {
     name: "core/list",
-    title: "列表",
-    description: "以特定顺序显示的有组织项目集合。",
+    get title() {
+      return __("列表");
+    },
+    get description() {
+      return __("以特定顺序显示的有组织项目集合。");
+    },
     category: "text",
     icon: "list",
     attributes: {
-      ordered: { type: "boolean", title: "有序", default: false },
-      start: { type: "integer", title: "起始", default: 1, min: 0 },
+      ordered: {
+        type: "boolean",
+        get title() {
+          return __("有序");
+        },
+        default: false,
+      },
+      start: {
+        type: "integer",
+        get title() {
+          return __("起始");
+        },
+        default: 1,
+        min: 0,
+      },
     },
     content: { kind: "blocks", allowed: ["core/list-item"] },
   },
   {
     name: "core/list-item",
-    title: "列表项",
-    description: "列表中的单个项目。",
+    get title() {
+      return __("列表项");
+    },
+    get description() {
+      return __("列表中的单个项目。");
+    },
     category: "text",
     icon: "list",
-    attributes: { text: richtext("文字") },
+    attributes: { text: richtext(() => __("文字")) },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/list"] },
     parent: ["core/list"],
   },
   {
     name: "core/quote",
-    title: "引用",
-    description: "给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔",
+    get title() {
+      return __("引用");
+    },
+    get description() {
+      return __("给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔");
+    },
     category: "text",
     icon: "quote",
     attributes: {
-      text: richtext("文字"),
-      citation: { type: "richtext", title: "出处", default: "" },
+      text: richtext(() => __("文字")),
+      citation: {
+        type: "richtext",
+        get title() {
+          return __("出处");
+        },
+        default: "",
+      },
     },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/paragraph", "core/list"] },
     supports: { align: ["left", "center", "right", "wide", "full"] },
   },
   {
     name: "core/code",
-    title: "代码",
-    description: "显示符合间距和制表符的代码片段。",
+    get title() {
+      return __("代码");
+    },
+    get description() {
+      return __("显示符合间距和制表符的代码片段。");
+    },
     category: "text",
     icon: "code",
     attributes: {
-      text: { type: "string", title: "代码", default: "" },
-      language: { type: "string", title: "语言", default: "" },
+      text: {
+        type: "string",
+        get title() {
+          return __("代码");
+        },
+        default: "",
+      },
+      language: {
+        type: "string",
+        get title() {
+          return __("语言");
+        },
+        default: "",
+      },
     },
     content: { kind: "inline", attribute: "text" },
   },
   {
     name: "core/image",
-    title: "图片",
-    description: "插入图片用于视觉说明。",
+    get title() {
+      return __("图片");
+    },
+    get description() {
+      return __("插入图片用于视觉说明。");
+    },
     category: "media",
     icon: "media",
     attributes: {
-      media: { type: "media", title: "媒体" },
-      src: { type: "url", title: "地址", default: "" },
-      alt: { type: "string", title: "替代文本", default: "" },
-      caption: { type: "richtext", title: "说明", default: "" },
-      width: { type: "integer", title: "宽" },
-      height: { type: "integer", title: "高" },
+      media: {
+        type: "media",
+        get title() {
+          return __("媒体");
+        },
+      },
+      src: {
+        type: "url",
+        get title() {
+          return __("地址");
+        },
+        default: "",
+      },
+      alt: {
+        type: "string",
+        get title() {
+          return __("替代文本");
+        },
+        default: "",
+      },
+      caption: {
+        type: "richtext",
+        get title() {
+          return __("说明");
+        },
+        default: "",
+      },
+      width: {
+        type: "integer",
+        get title() {
+          return __("宽");
+        },
+      },
+      height: {
+        type: "integer",
+        get title() {
+          return __("高");
+        },
+      },
       align: {
         type: "enum",
-        title: "对齐",
+        get title() {
+          return __("对齐");
+        },
         values: ["none", "left", "center", "right", "wide", "full"],
         default: "none",
       },
-      link: { type: "url", title: "链接", default: "" },
+      link: {
+        type: "url",
+        get title() {
+          return __("链接");
+        },
+        default: "",
+      },
       // 「附件显示设置」的「尺寸」：没给 src、按 media 取地址时服务端照它选派生档（ImageBlock 的 Size）
       size: {
         type: "enum",
-        title: "尺寸",
+        get title() {
+          return __("尺寸");
+        },
         values: ["thumbnail", "medium", "large", "full"],
         default: "full",
       },
@@ -233,50 +364,134 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/gallery",
-    title: "图库",
-    description: "在相册中展示多张图片。",
+    get title() {
+      return __("图库");
+    },
+    get description() {
+      return __("在相册中展示多张图片。");
+    },
     category: "media",
     icon: "gallery",
     attributes: {
-      items: { type: "array", title: "媒体", items: "media", default: [] },
-      columns: { type: "integer", title: "列数", default: 3, min: 1, max: 8 },
-      caption: richtext("说明"),
+      items: {
+        type: "array",
+        get title() {
+          return __("媒体");
+        },
+        items: "media",
+        default: [],
+      },
+      columns: {
+        type: "integer",
+        get title() {
+          return __("列数");
+        },
+        default: 3,
+        min: 1,
+        max: 8,
+      },
+      caption: richtext(() => __("说明")),
     },
     content: { kind: "none" },
   },
   {
     name: "core/video",
-    title: "视频",
-    description: "嵌入您媒体库中的视频或上传新的视频。",
+    get title() {
+      return __("视频");
+    },
+    get description() {
+      return __("嵌入您媒体库中的视频或上传新的视频。");
+    },
     category: "media",
     icon: "video",
     attributes: {
-      media: { type: "media", title: "媒体" },
-      src: { type: "url", title: "地址", default: "" },
-      poster: { type: "url", title: "封面", default: "" },
-      autoplay: { type: "boolean", title: "自动播放", default: false },
-      loop: { type: "boolean", title: "循环", default: false },
-      muted: { type: "boolean", title: "静音", default: false },
-      controls: { type: "boolean", title: "显示控件", default: true },
+      media: {
+        type: "media",
+        get title() {
+          return __("媒体");
+        },
+      },
+      src: {
+        type: "url",
+        get title() {
+          return __("地址");
+        },
+        default: "",
+      },
+      poster: {
+        type: "url",
+        get title() {
+          return __("封面");
+        },
+        default: "",
+      },
+      autoplay: {
+        type: "boolean",
+        get title() {
+          return __("自动播放");
+        },
+        default: false,
+      },
+      loop: {
+        type: "boolean",
+        get title() {
+          return __("循环");
+        },
+        default: false,
+      },
+      muted: {
+        type: "boolean",
+        get title() {
+          return __("静音");
+        },
+        default: false,
+      },
+      controls: {
+        type: "boolean",
+        get title() {
+          return __("显示控件");
+        },
+        default: true,
+      },
     },
     content: { kind: "none" },
   },
   {
     name: "core/embed",
-    title: "嵌入",
-    description: "添加可显示 Twitter 、 YouTube 等站点嵌入内容的区块。",
+    get title() {
+      return __("嵌入");
+    },
+    get description() {
+      return __("添加可显示 Twitter 、 YouTube 等站点嵌入内容的区块。");
+    },
     category: "embed",
     icon: "embed",
     attributes: {
-      url: { type: "url", title: "地址", default: "" },
-      provider: { type: "string", title: "来源", default: "" },
+      url: {
+        type: "url",
+        get title() {
+          return __("地址");
+        },
+        default: "",
+      },
+      provider: {
+        type: "string",
+        get title() {
+          return __("来源");
+        },
+        default: "",
+      },
     },
     content: { kind: "none" },
   },
   {
     name: "core/separator",
-    title: "分隔符",
-    description: "用水平分隔符在点子或章节之间创造分隔符。",
+    get title() {
+      return __("分隔符");
+    },
+    get description() {
+      return __("用水平分隔符在点子或章节之间创造分隔符。");
+    },
     category: "design",
     icon: "divider",
     attributes: {},
@@ -284,8 +499,12 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/html",
-    title: "自定义 HTML",
-    description: "添加自定义 HTML 代码并在编辑时进行预览。",
+    get title() {
+      return __("自定义 HTML");
+    },
+    get description() {
+      return __("添加自定义 HTML 代码并在编辑时进行预览。");
+    },
     category: "text",
     icon: "code",
     attributes: { html: { type: "string", title: "HTML", default: "" } },
@@ -293,14 +512,20 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/columns",
-    title: "栏目",
-    description: "在多列中显示内容，并在每列中添加区块。",
+    get title() {
+      return __("栏目");
+    },
+    get description() {
+      return __("在多列中显示内容，并在每列中添加区块。");
+    },
     category: "design",
     icon: "columns",
     attributes: {
       verticalAlign: {
         type: "enum",
-        title: "垂直对齐",
+        get title() {
+          return __("垂直对齐");
+        },
         values: ["top", "center", "bottom"],
         default: "top",
       },
@@ -310,18 +535,34 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/column",
-    title: "栏目",
-    description: "多栏区块中的一栏。",
+    get title() {
+      return __("栏目");
+    },
+    get description() {
+      return __("多栏区块中的一栏。");
+    },
     category: "design",
     icon: "columns",
-    attributes: { width: { type: "string", title: "宽度", default: "" } },
+    attributes: {
+      width: {
+        type: "string",
+        get title() {
+          return __("宽度");
+        },
+        default: "",
+      },
+    },
     content: { kind: "blocks" },
     parent: ["core/columns"],
   },
   {
     name: "core/buttons",
-    title: "多个按钮",
-    description: "使用一组按钮式的链接来提示访客进行操作。",
+    get title() {
+      return __("多个按钮");
+    },
+    get description() {
+      return __("使用一组按钮式的链接来提示访客进行操作。");
+    },
     category: "design",
     icon: "button",
     attributes: {},
@@ -329,42 +570,88 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
   },
   {
     name: "core/button",
-    title: "按钮",
-    description: "通过按钮式的链接来提示访客进行操作。",
+    get title() {
+      return __("按钮");
+    },
+    get description() {
+      return __("通过按钮式的链接来提示访客进行操作。");
+    },
     category: "design",
     icon: "button",
     attributes: {
-      text: richtext("文字"),
-      url: { type: "url", title: "地址", default: "" },
-      target: { type: "enum", title: "打开方式", values: ["_self", "_blank"], default: "_self" },
-      style: { type: "string", title: "样式", default: "" },
+      text: richtext(() => __("文字")),
+      url: {
+        type: "url",
+        get title() {
+          return __("地址");
+        },
+        default: "",
+      },
+      target: {
+        type: "enum",
+        get title() {
+          return __("打开方式");
+        },
+        values: ["_self", "_blank"],
+        default: "_self",
+      },
+      style: {
+        type: "string",
+        get title() {
+          return __("样式");
+        },
+        default: "",
+      },
     },
     content: { kind: "inline", attribute: "text" },
     parent: ["core/buttons"],
   },
   {
     name: "core/table",
-    title: "表格",
-    description: "在行和列中创建结构化内容以显示信息。",
+    get title() {
+      return __("表格");
+    },
+    get description() {
+      return __("在行和列中创建结构化内容以显示信息。");
+    },
     category: "text",
     icon: "table",
     attributes: {
-      rows: { type: "array", title: "行", items: "object", default: [] },
-      hasHeader: { type: "boolean", title: "有表头", default: false },
-      caption: richtext("说明"),
+      rows: {
+        type: "array",
+        get title() {
+          return __("行");
+        },
+        items: "object",
+        default: [],
+      },
+      hasHeader: {
+        type: "boolean",
+        get title() {
+          return __("有表头");
+        },
+        default: false,
+      },
+      caption: richtext(() => __("说明")),
     },
     content: { kind: "none" },
   },
   {
     name: "core/group",
-    title: "组",
-    description: "在布局容器里收集区块。",
+    get title() {
+      return __("组");
+    },
+    get description() {
+      return __("在布局容器里收集区块。");
+    },
     category: "design",
     icon: "package",
     attributes: {
       tagName: {
         type: "enum",
-        title: "标签",
+        get title() {
+          return __("标签");
+        },
         values: ["div", "section", "aside", "header", "footer"],
         default: "div",
       },

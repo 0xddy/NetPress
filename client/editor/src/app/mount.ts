@@ -3,6 +3,7 @@
  * 取区块定义与文章（REST），起画布、各状态源、自动保存，再把外壳渲染进挂载点。
  * 文章新建时是一条空记录，第一次保存后才有 id：那时改地址栏、开自动保存。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
@@ -162,11 +163,14 @@ export function mountApp(
       app = startApp(element, context, data, definitions, record);
     } catch (error) {
       if (disposed) return;
-      console.error("[editor] 打开编辑器失败", error);
+      console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
       const note = document.createElement("p");
       note.className = "np-banner np-banner--danger npe-app-error";
       note.setAttribute("role", "alert");
-      note.textContent = `编辑器没能打开：${error instanceof Error ? error.message : String(error)}`;
+      note.textContent = sprintf(
+        __("编辑器没能打开：{0}"),
+        error instanceof Error ? error.message : String(error),
+      );
       element.replaceChildren(note);
     }
   })();

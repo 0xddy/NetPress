@@ -3,7 +3,7 @@
  * 当前行下面一个最小 200 宽的小浮层，内边距 8；每项 36 高、图标 + 名称，当前项主题色底白字、圆角 2。
  * 状态与按键（↑↓ 选、回车插入、Esc 关掉）在 slash.ts 的插件里。
  */
-import { WpIcon } from "@netpress/editor-sdk";
+import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import { clampLeft, px, rangeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { blockIcon } from "./catalog";
@@ -35,7 +35,7 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
   const pick = (index: number) => {
     const item = items[index];
     if (item && insertFromSlash(view, options, item)) {
-      announce(`已插入${item.title}`);
+      announce(sprintf(__("已插入{0}"), item.title));
       view.focus();
     }
   };
@@ -43,11 +43,11 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
     <div
       class="npe-slash"
       role="listbox"
-      aria-label="插入区块"
+      aria-label={__("插入区块")}
       style={{ top: px(top), left: px(left) }}
     >
       {items.length === 0 ? (
-        <div class="npe-slash__none">没有叫「{slash.query}」的区块</div>
+        <div class="npe-slash__none">{sprintf(__("没有叫「{0}」的区块"), slash.query)}</div>
       ) : (
         items.map((item, index) => (
           <div

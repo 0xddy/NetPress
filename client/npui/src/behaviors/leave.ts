@@ -2,13 +2,14 @@
 // 别的行为改了页面却没有 input 事件（如菜单项拖动）时，直接给表单加 data-np-dirty。
 // 表单里任一控件有 input 事件就把表单标脏（data-np-dirty，样式可以认它显示「有未保存的改动」）；提交时清掉。
 // 脏的时候：关标签 / 刷新由 beforeunload 拦（浏览器自带文案）；点站内链接（增强导航不触发 beforeunload）由 confirm 拦。
-// confirm 的话缺省是 MESSAGE；表单上给了 data-np-leave-message 就用它（模板编辑器、主题设置用 WordPress 的原话）。
+// confirm 使用当前语言的缺省提示；表单上给了 data-np-leave-message 就用它（模板编辑器、主题设置用 WordPress 的原话）。
+
+import { __ } from "@netpress/i18n";
 
 import { closestFrom } from "./util";
 
 const FORM = "form[data-np-confirm-leave]";
 const DIRTY = "data-np-dirty";
-const MESSAGE = "有未保存的改动，确定离开？";
 
 let installed = false;
 
@@ -37,7 +38,7 @@ function dirtyForm(): HTMLElement | null {
 function message(): string {
   const form = dirtyForm();
   const text = form?.dataset["npLeaveMessage"] ?? form?.getAttribute("data-np-confirm-leave") ?? "";
-  return text.length > 0 ? text : MESSAGE;
+  return text.length > 0 ? text : __("有未保存的改动，确定离开？");
 }
 
 function onInput(event: Event): void {

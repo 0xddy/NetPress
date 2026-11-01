@@ -5,7 +5,9 @@
 //   「正在安装…」（转圈）→「已安装！」（对勾，灰掉）→ 1 秒后换成主按钮「启用」（卡片里预先放好的 [data-np-plugin-activate] 提交按钮，长操作）；
 //   失败时按钮写「安装失败」并灰掉，卡片底部出一条可关闭的错误提示（审计能强制越过的，提示里给「安装选项」链接去带选项的对话框）。读屏逐步播报。
 
-import { enqueue, post, REQUEST_FAILED } from "./plugins";
+import { __, sprintf } from "@netpress/i18n";
+
+import { enqueue, post } from "./plugins";
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
 
@@ -95,8 +97,8 @@ async function install(button: HTMLElement): Promise<void> {
   const card = button.closest<HTMLElement>("[data-np-card]");
   card?.querySelector("[data-np-card-error]")?.remove();
   card?.classList.remove("is-failed");
-  setButton(button, "installing", "正在安装…", `正在安装「${name}」…`);
-  speak("正在安装…请稍等。");
+  setButton(button, "installing", __("正在安装…"), sprintf(__("正在安装「{0}」…"), name));
+  speak(__("正在安装…请稍等。"));
   const body = await enqueue(() => post({
     action: `install:${id}`,
     source: button.dataset["npSource"] ?? "",
@@ -104,16 +106,21 @@ async function install(button: HTMLElement): Promise<void> {
     audit: "1",
   }, button.dataset["npForm"] ?? "np-plugin-actions"));
   if (!body.success) {
-    const message = `安装失败：${body.error ?? REQUEST_FAILED}`;
-    setButton(button, "failed", "安装失败", `「${name}」安装失败`);
+    const message = sprintf(__("安装失败：{0}"), body.error ?? __("该请求无法完成。"));
+    setButton(button, "failed", __("安装失败"), sprintf(__("「{0}」安装失败"), name));
     card?.classList.add("is-failed");
     card?.append(errorNotice(message, body.canForce === true ? button.getAttribute("href") : null));
     speak(message, "assertive");
     return;
   }
 
-  setButton(button, "installed", "已安装！", `「${body.pluginName ?? name}」安装完成！`);
-  speak("安装成功完成。");
+  setButton(
+    button,
+    "installed",
+    __("已安装！"),
+    sprintf(__("「{0}」安装完成！"), body.pluginName ?? name),
+  );
+  speak(__("安装成功完成。"));
   // WordPress 装完 1 秒后查依赖、把按钮换成「启用」；NetPress 启用时自己检查依赖，这里直接换
   window.setTimeout(() => {
     const activate = card?.querySelector<HTMLElement>("[data-np-plugin-activate]");
@@ -143,7 +150,7 @@ function errorNotice(message: string, optionsUrl: string | null): HTMLElement {
   const body = make("div", "np-banner__body");
   const text = make("p", "np-banner__text", message);
   if (optionsUrl !== null) {
-    const link = make("a", undefined, "安装选项");
+    const link = make("a", undefined, __("安装选项"));
     link.href = optionsUrl;
     text.append(" ", link);
   }
@@ -152,7 +159,7 @@ function errorNotice(message: string, optionsUrl: string | null): HTMLElement {
   const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
   close.type = "button";
   close.setAttribute("data-np-dismiss-button", "");
-  close.setAttribute("aria-label", "忽略此通知。");
+  close.setAttribute("aria-label", __("忽略此通知。"));
   close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
   notice.append(body, close);
   return notice;

@@ -2,6 +2,7 @@
  * 多列的布局预设（第 7 周）：两栏 / 三栏 / 四栏几种常见分法，换预设时增减栏、多出来的栏的内容并进最后一栏。
  * 栏宽是百分比字符串（与 core/column 的 width 属性一致，前台渲染成 flex-basis）。
  */
+import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { nodeName } from "../schema/schema";
@@ -16,12 +17,48 @@ export interface ColumnsPreset {
 
 /** 预设表（E2 的「多列」没画预设，这里按 Gutenberg 的常见分法）。 */
 export const COLUMNS_PRESETS: readonly ColumnsPreset[] = [
-  { id: "50-50", label: "两栏均分", widths: ["50%", "50%"] },
-  { id: "33-67", label: "两栏 33 / 67", widths: ["33.33%", "66.67%"] },
-  { id: "67-33", label: "两栏 67 / 33", widths: ["66.67%", "33.33%"] },
-  { id: "33-33-33", label: "三栏均分", widths: ["33.33%", "33.33%", "33.33%"] },
-  { id: "25-50-25", label: "三栏 25 / 50 / 25", widths: ["25%", "50%", "25%"] },
-  { id: "25-25-25-25", label: "四栏均分", widths: ["25%", "25%", "25%", "25%"] },
+  {
+    id: "50-50",
+    get label() {
+      return __("两栏均分");
+    },
+    widths: ["50%", "50%"],
+  },
+  {
+    id: "33-67",
+    get label() {
+      return __("两栏 33 / 67");
+    },
+    widths: ["33.33%", "66.67%"],
+  },
+  {
+    id: "67-33",
+    get label() {
+      return __("两栏 67 / 33");
+    },
+    widths: ["66.67%", "33.33%"],
+  },
+  {
+    id: "33-33-33",
+    get label() {
+      return __("三栏均分");
+    },
+    widths: ["33.33%", "33.33%", "33.33%"],
+  },
+  {
+    id: "25-50-25",
+    get label() {
+      return __("三栏 25 / 50 / 25");
+    },
+    widths: ["25%", "50%", "25%"],
+  },
+  {
+    id: "25-25-25-25",
+    get label() {
+      return __("四栏均分");
+    },
+    widths: ["25%", "25%", "25%", "25%"],
+  },
 ];
 
 /** 当前多列节点匹配哪个预设（按栏数与宽度；宽度都没填时按栏数算均分）。 */

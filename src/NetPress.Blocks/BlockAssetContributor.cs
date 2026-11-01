@@ -117,7 +117,7 @@ internal sealed class BlockAssetContributor : IShellThemeContributor
         }
         else
         {
-            BlocksLog.AssetSkipped(log, definition.Name, path, "相对插件 wwwroot 的路径只有插件登记的区块能用，核心区块请写站内路径");
+            BlocksLog.AssetSkipped(log, definition.Name, path, "相对插件 wwwroot 的路径只有插件登记的区块能用，核心区块请写站内路径");  // i18n: ignore
             return null;
         }
 

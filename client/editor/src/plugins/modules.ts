@@ -62,7 +62,7 @@ export function createModuleRegistry(importer: ModuleImporter = defaultImporter)
           const candidate = (mod as { default?: unknown } | null)?.default ?? mod;
           if (!isBlockEditor(candidate)) {
             console.warn(
-              `[editor] 区块 ${name} 的编辑模块 ${url} 没有导出 defineBlockEditor 的结果，改用服务端预览`,
+              `[editor] 区块 ${name} 的编辑模块 ${url} 没有导出 defineBlockEditor 的结果，改用服务端预览`, // i18n: ignore — 开发诊断。
             );
             return null;
           }
@@ -70,7 +70,7 @@ export function createModuleRegistry(importer: ModuleImporter = defaultImporter)
           return candidate;
         })
         .catch((error: unknown) => {
-          console.warn(`[editor] 区块 ${name} 的编辑模块 ${url} 取不到，改用服务端预览`, error);
+          console.warn(`[editor] 区块 ${name} 的编辑模块 ${url} 取不到，改用服务端预览`, error); // i18n: ignore — 开发诊断。
           return null;
         })
         .then((result) => {

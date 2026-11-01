@@ -97,6 +97,14 @@ dotnet run --project src/NetPress.Cli -- export --output ./site.xml
 dotnet run --project src/NetPress.Cli -- docs reference
 ```
 
+界面文案的源语言是简体中文（代码里的原文），译文是 PO 文件。改了后台、核心模板或内置模块的文案之后重新提取原文清单，并给 `src/NetPress.Localization/Languages/netpress-en-US.po` 补上英文（测试会查漏）：
+
+```bash
+dotnet run --project src/NetPress.Cli -- i18n extract --output src/NetPress.Localization/Languages/netpress.pot
+```
+
+插件的翻译表放插件目录的 `languages/{插件 ID}-{语言}.po`，站点自己的放数据目录的 `languages/`（盖过自带的）。
+
 REST API 在 `/api/v1`（文档 <http://localhost:5080/api/docs>，OpenAPI 文档 `/api/openapi/v1.json`）。脚本与 CI 用个人访问令牌：
 
 ```bash

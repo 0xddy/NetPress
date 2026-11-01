@@ -3,6 +3,7 @@
  * 空着时显示「添加标题」。只收纯文本：粘贴去格式、换行压成空格；回车跳到正文第一个区块（不是空段落就在最前面插一个）。
  * 聚焦时设置栏切回「文章」标签。
  */
+import { __ } from "@netpress/editor-sdk";
 import { TextSelection } from "prosemirror-state";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { isEmptyParagraph } from "../../canvas/blocks";
@@ -68,9 +69,9 @@ export function PostTitle() {
         class={`wp-block-post-title npe-post-title ${title.length === 0 ? "is-empty" : ""}`}
         contentEditable
         {...({ role: "textbox" } as object)}
-        aria-label="添加标题"
+        aria-label={__("添加标题")}
         aria-multiline="false"
-        data-placeholder="添加标题"
+        data-placeholder={__("添加标题")}
         spellcheck
         onInput={onInput}
         onKeyDown={onKeyDown}

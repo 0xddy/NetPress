@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using NetPress.Localization;
 using NetPress.Users;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -12,7 +13,8 @@ internal sealed class OAuthApplicationService(
     IOpenIddictAuthorizationManager authorizations,
     ICurrentUser user,
     ICapabilityChecker checker,
-    ICapabilityRegistry capabilities) : IOAuthApplicationService
+    ICapabilityRegistry capabilities,
+    ITranslator translator) : IOAuthApplicationService
 {
     public async Task<IReadOnlyList<OAuthApplication>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -32,12 +34,12 @@ internal sealed class OAuthApplicationService(
         await RequireAdminAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(draft.Name) || draft.Name.Trim().Length > 200)
         {
-            throw new UserException("请输入不超过 200 个字符的应用名称");
+            throw new UserException(translator["请输入不超过 200 个字符的应用名称"]);
         }
 
         if (draft.RedirectUris is null || draft.RedirectUris.Count == 0)
         {
-            throw new UserException("请输入回调地址");
+            throw new UserException(translator["请输入回调地址"]);
         }
 
         var descriptor = new OpenIddictApplicationDescriptor
@@ -53,7 +55,7 @@ internal sealed class OAuthApplicationService(
                 || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
                 || uri.Fragment.Length != 0 || uri.UserInfo.Length != 0)
             {
-                throw new UserException("回调地址须使用 HTTPS，环回地址可使用 HTTP，且不能包含片段或用户信息");
+                throw new UserException(translator["回调地址须使用 HTTPS，环回地址可使用 HTTP，且不能包含片段或用户信息"]);
             }
 
             descriptor.RedirectUris.Add(uri);
@@ -63,7 +65,7 @@ internal sealed class OAuthApplicationService(
         {
             if (!capabilities.Contains(scope))
             {
-                throw new UserException($"能力 {scope} 不存在");
+                throw new UserException(translator["能力 {0} 不存在", scope]);
             }
 
             descriptor.Permissions.Add(Permissions.Prefixes.Scope + scope);
@@ -138,21 +140,21 @@ internal sealed class OAuthApplicationService(
         RequireDirectIdentity();
         if (!await checker.HasAsync(user.Principal, Users.Capabilities.SiteSettings, cancellationToken))
         {
-            throw new UnauthorizedAccessException("没有管理应用的权限");
+            throw new UnauthorizedAccessException(translator["没有管理应用的权限"]);
         }
     }
 
     private string RequireUser()
     {
         RequireDirectIdentity();
-        return user.Id?.ToString(CultureInfo.InvariantCulture) ?? throw new UnauthorizedAccessException("请先登录");
+        return user.Id?.ToString(CultureInfo.InvariantCulture) ?? throw new UnauthorizedAccessException(translator["请先登录"]);
     }
 
     private void RequireDirectIdentity()
     {
         if (!user.IsAuthenticated || user.Principal.HasClaim(static claim => claim.Type is NetPressClaims.TokenId or NetPressClaims.OAuthClientId))
         {
-            throw new UnauthorizedAccessException("请使用登录会话管理应用授权");
+            throw new UnauthorizedAccessException(translator["请使用登录会话管理应用授权"]);
         }
     }
 

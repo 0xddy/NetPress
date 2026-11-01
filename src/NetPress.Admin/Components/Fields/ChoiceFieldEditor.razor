@@ -1,10 +1,10 @@
 @* 选项字段的编辑器：单选是下拉（不必填时多一项「无」），多选是一组同名复选框；设置里有 labels 的按显示名出。 *@
 @using NetPress.Contents.Fields
-<FieldRow For="@(_settings?.Multiple == true ? null : Field.Id)" Label="@Field.Field.Label" Required="@Field.Field.Required" Context="stacked">
+<FieldRow For="@(_settings?.Multiple == true ? null : Field.Id)" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
 @if (_settings?.Multiple == true)
 {
-  <NpField Label="@(stacked ? Field.Field.Label : null)" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required">
-    <div class="np-choice-list" role="group" aria-label="@Field.Field.Label">
+  <NpField Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required">
+    <div class="np-choice-list" role="group" aria-label="@T[Field.Field.Label]">
       @foreach (var option in _settings.Options)
       {
         <NpCheckbox Name="@Field.Name" Text="@Label(option)" SubmitValue="@option" Value="@Field.Texts.Contains(option, StringComparer.Ordinal)" Disabled="@Field.Disabled" />
@@ -14,7 +14,7 @@
 }
 else
 {
-  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Field.Field.Label : null)" Help="@Field.Field.Description" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
+  <NpSelect Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Options="_options" />
 }
 </FieldRow>
 
@@ -32,7 +32,7 @@ else
         var options = new List<NpOption>();
         if (!Field.Field.Required)
         {
-            options.Add(new NpOption("", "无"));
+            options.Add(new NpOption("", T["无"]));
         }
 
         foreach (var option in _settings?.Options ?? [])

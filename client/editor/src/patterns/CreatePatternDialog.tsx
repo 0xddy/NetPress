@@ -2,6 +2,7 @@
  * 「添加样板」对话框：显示名称、分类标记与同步开关沿用 WordPress 的顺序和文案。
  * 同步样板保存后仅在文档未变时替换所选区块，失败保留输入供重试。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Modal } from "../app/components/Modal";
@@ -24,7 +25,7 @@ export interface CreatePatternDialogProps {
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error && error.message !== "" ? error.message : "创建失败，稍后再试";
+  return error instanceof Error && error.message !== "" ? error.message : __("创建失败，稍后再试");
 }
 
 /** 「添加样板」对话框。 */
@@ -77,7 +78,7 @@ export function CreatePatternDialog({
 
   const categoryValues = (value: string) =>
     value
-      .split(/[,，]/)
+      .split(/[,，]/) // i18n: ignore — 分类输入兼容半角与全角逗号，属于解析规则。
       .map((part) => part.trim())
       .filter(Boolean)
       .map((part) => {
@@ -97,8 +98,11 @@ export function CreatePatternDialog({
 
   const changeQuery = (value: string) => {
     setActive(-1);
-    if (!composing.current && /[,，]/.test(value)) {
-      const parts = value.split(/[,，]/);
+    if (
+      !composing.current &&
+      /[,，]/.test(value) // i18n: ignore — 检测分类分隔符，属于输入解析。
+    ) {
+      const parts = value.split(/[,，]/); // i18n: ignore — 按半角与全角逗号拆分分类输入。
       const pending = parts.pop()!;
       addCategories(parts.join(","));
       setQuery(pending);
@@ -126,13 +130,13 @@ export function CreatePatternDialog({
         blocks: spanBlocks(codec, opened.current, from, to),
         categories: [...new Set([...selected, ...categoryValues(query)])],
       });
-      if (!synced || created.id === null) announce(`已创建样板「${title}」`);
+      if (!synced || created.id === null) announce(sprintf(__("已创建样板「{0}」"), title));
       else if (
         view.state.doc.eq(opened.current) &&
         replaceWithPatternRef(codec, from, to, created.id)(view.state, view.dispatch)
       )
-        announce(`已创建同步样板「${title}」`);
-      else announce(`已创建同步样板「${title}」，原来的区块没有换掉`);
+        announce(sprintf(__("已创建同步样板「{0}」"), title));
+      else announce(sprintf(__("已创建同步样板「{0}」，原来的区块没有换掉"), title));
       close();
     } catch (failure) {
       setSaving(false);
@@ -141,7 +145,7 @@ export function CreatePatternDialog({
   };
 
   return (
-    <Modal title="添加样板" size="small" class="npe-pdlg" onClose={close}>
+    <Modal title={__("添加样板")} size="small" class="npe-pdlg" onClose={close}>
       <form
         ref={form}
         class="npe-pdlg__form"
@@ -151,15 +155,15 @@ export function CreatePatternDialog({
         }}
       >
         <TextControl
-          label="显示名称"
-          placeholder="我的样板"
+          label={__("显示名称")}
+          placeholder={__("我的样板")}
           value={name}
           onChange={setName}
           readOnly={saving}
         />
         <div class="npe-pdlg__categories">
           <label class="npe-sb-label" for={`${id}-category`}>
-            分类
+            {__("分类")}
           </label>
           <div class="npe-pdlg__tokens" onClick={() => categoryInput.current?.focus()}>
             {selected.map((value) => {
@@ -172,7 +176,7 @@ export function CreatePatternDialog({
                     size="small"
                     icon="close-small"
                     iconSize={20}
-                    label={`移除 ${label}`}
+                    label={sprintf(__("移除 {0}"), label)}
                     showTooltip={false}
                     disabled={saving}
                     onClick={() => setSelected(selected.filter((item) => item !== value))}
@@ -211,7 +215,11 @@ export function CreatePatternDialog({
                       ? Math.min(active + 1, suggestions.length - 1)
                       : Math.max(active - 1, -1),
                   );
-                } else if (event.key === "Enter" || event.key === "," || event.key === "，") {
+                } else if (
+                  event.key === "Enter" ||
+                  event.key === "," ||
+                  event.key === "，" // i18n: ignore — 键盘分隔符匹配，属于输入解析。
+                ) {
                   event.preventDefault();
                   addCategories(suggestions[active]?.name ?? query);
                 } else if (event.key === "Backspace" && query === "") {
@@ -225,7 +233,7 @@ export function CreatePatternDialog({
               class="npe-pdlg__suggestions"
               id={`${id}-suggestions`}
               role="listbox"
-              aria-label="分类"
+              aria-label={__("分类")}
             >
               {suggestions.map((category, index) => (
                 <li key={category.name} role="presentation">
@@ -247,24 +255,24 @@ export function CreatePatternDialog({
             </ul>
           )}
           <p class="npe-sb-help" id={`${id}-category-help`}>
-            用逗号或回车分隔。
+            {__("用逗号或回车分隔。")}
           </p>
         </div>
         <ToggleControl
-          label="已同步"
-          help="在多个位置同步此图案。"
+          label={__("已同步")}
+          help={__("在多个位置同步此图案。")}
           checked={synced}
           onChange={setSynced}
           disabled={saving}
         />
         {error !== null && (
           <p class="npe-pdlg__error" role="alert">
-            创建失败：{error}
+            {sprintf(__("创建失败：{0}"), error)}
           </p>
         )}
         <div class="npe-pdlg__actions">
           <Button variant="tertiary" onClick={close}>
-            取消
+            {__("取消")}
           </Button>
           <Button
             variant="primary"
@@ -272,7 +280,7 @@ export function CreatePatternDialog({
             disabled={saving || name.trim() === ""}
             busy={saving}
           >
-            添加
+            {__("添加")}
           </Button>
         </div>
       </form>

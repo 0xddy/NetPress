@@ -6,6 +6,7 @@ using Microsoft.Extensions.Primitives;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -18,24 +19,24 @@ public static class ContentEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        var group = api.MapGroup("/content/{type}").WithTags("内容");
-        group.MapGet("/", ListAsync).WithName("ListContent").WithSummary("列出某类型的内容：status、search、slug、author、parent、term.{分类法}、field.{字段}=op:value、order、orderBy、include、page、pageSize");
-        group.MapGet("/counts", CountsAsync).WithName("CountContentByStatus").WithSummary("按状态计数：与列表同样的筛选参数（search、author、parent、term.{分类法}、field.{字段}），忽略 status 与分页");
-        group.MapPost("/", CreateAsync).WithName("CreateContent").WithSummary("创建内容（要 content:{type}:create；发布要 publish）");
-        group.MapGet("/{id:long}", GetAsync).WithName("GetContent").WithSummary("读一条内容（带 ETag）");
-        group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateContent").WithSummary("修改内容（If-Match 或 version 做并发检查）");
-        group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteContent").WithSummary("删除内容");
-        group.MapPost("/{id:long}/autosave", AutosaveAsync).WithName("AutosaveContent").WithSummary("自动保存（只取 title、excerpt、body / text、fields；每人每篇一条，不改内容本身也不动版本号）");
-        group.MapGet("/{id:long}/revisions", RevisionsAsync).WithName("ListRevisions").WithSummary("修订列表（能编辑这条才能看）");
-        group.MapGet("/{id:long}/revisions/{revisionId:long}", RevisionAsync).WithName("GetRevision").WithSummary("读一条修订：带正文与字段，给对比视图用");
-        group.MapPost("/{id:long}/revisions/{revisionId:long}/restore", RestoreAsync).WithName("RestoreRevision").WithSummary("恢复到某个修订");
+        var group = api.MapGroup("/content/{type}").WithTags("内容");  // i18n: ignore
+        group.MapGet("/", ListAsync).WithName("ListContent").WithSummary("列出某类型的内容：status、search、slug、author、parent、term.{分类法}、field.{字段}=op:value、order、orderBy、include、page、pageSize");  // i18n: ignore
+        group.MapGet("/counts", CountsAsync).WithName("CountContentByStatus").WithSummary("按状态计数：与列表同样的筛选参数（search、author、parent、term.{分类法}、field.{字段}），忽略 status 与分页");  // i18n: ignore
+        group.MapPost("/", CreateAsync).WithName("CreateContent").WithSummary("创建内容（要 content:{type}:create；发布要 publish）");  // i18n: ignore
+        group.MapGet("/{id:long}", GetAsync).WithName("GetContent").WithSummary("读一条内容（带 ETag）");  // i18n: ignore
+        group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateContent").WithSummary("修改内容（If-Match 或 version 做并发检查）");  // i18n: ignore
+        group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteContent").WithSummary("删除内容");  // i18n: ignore
+        group.MapPost("/{id:long}/autosave", AutosaveAsync).WithName("AutosaveContent").WithSummary("自动保存（只取 title、excerpt、body / text、fields；每人每篇一条，不改内容本身也不动版本号）");  // i18n: ignore
+        group.MapGet("/{id:long}/revisions", RevisionsAsync).WithName("ListRevisions").WithSummary("修订列表（能编辑这条才能看）");  // i18n: ignore
+        group.MapGet("/{id:long}/revisions/{revisionId:long}", RevisionAsync).WithName("GetRevision").WithSummary("读一条修订：带正文与字段，给对比视图用");  // i18n: ignore
+        group.MapPost("/{id:long}/revisions/{revisionId:long}/restore", RestoreAsync).WithName("RestoreRevision").WithSummary("恢复到某个修订");  // i18n: ignore
     }
 
-    private static async Task<IResult> ListAsync(HttpContext http, string type, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, ICapabilityChecker checker, ContentJson writer, ApiOptions options, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(HttpContext http, string type, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, ICapabilityChecker checker, ContentJson writer, ApiOptions options, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var q = http.Request.Query;
@@ -67,11 +68,11 @@ public static class ContentEndpoints
         return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> CountsAsync(HttpContext http, string type, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, ICapabilityChecker checker, CancellationToken cancellationToken)
+    private static async Task<IResult> CountsAsync(HttpContext http, string type, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         // 计数一定含非公开状态，所以状态给空（不限）：要求登录且能编辑，只能编辑自己的就只数自己的
@@ -159,22 +160,22 @@ public static class ContentEndpoints
         return (query, null);
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var content = await contents.GetAsync(id, cancellationToken);
         if (content is null || content.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         if (!await authorizer.CanAsync(http.User, ContentOperation.Read, content, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Read, content);
+            return Denied(http, authorizer, ContentOperation.Read, content, translator);
         }
 
         if (Etags.NotModified(http, content.Version))
@@ -186,11 +187,11 @@ public static class ContentEndpoints
         return Results.Ok(await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken));
     }
 
-    private static async Task<IResult> CreateAsync(HttpContext http, string type, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(HttpContext http, string type, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var user = http.User;
@@ -228,7 +229,7 @@ public static class ContentEndpoints
         var result = await contents.SaveAsync(draft, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(result.Messages);
+            return Problems.Rejected(translator, result.Messages);
         }
 
         var content = result.Content!;
@@ -236,34 +237,34 @@ public static class ContentEndpoints
         return Results.Created($"/api/v1/content/{content.Type}/{content.Id.ToString(CultureInfo.InvariantCulture)}", await writer.WriteAsync(content, IncludeSet.None, http, cancellationToken));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var existing = await contents.GetAsync(id, cancellationToken);
         if (existing is null || existing.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         var user = http.User;
         if (!await authorizer.CanAsync(user, ContentOperation.Edit, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Edit, existing);
+            return Denied(http, authorizer, ContentOperation.Edit, existing, translator);
         }
 
         if (Etags.PreconditionFails(http, existing.Version))
         {
-            return Problems.PreconditionFailed();
+            return Problems.PreconditionFailed(translator);
         }
 
         var draft = Apply(existing.ToDraft(), body);
         if (draft.Status != existing.Status && NeedsPublish(draft.Status) && !await authorizer.CanAsync(user, ContentOperation.Publish, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Publish, existing);
+            return Denied(http, authorizer, ContentOperation.Publish, existing, translator);
         }
 
         if (draft.AuthorId != existing.AuthorId && !user.IsSystem())
@@ -279,51 +280,51 @@ public static class ContentEndpoints
         var result = await contents.SaveAsync(draft, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(result.Messages);
+            return Problems.Rejected(translator, result.Messages);
         }
 
         Etags.Write(http, result.Content!.Version);
         return Results.Ok(await writer.WriteAsync(result.Content!, IncludeSet.None, http, cancellationToken));
     }
 
-    private static async Task<IResult> DeleteAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var existing = await contents.GetAsync(id, cancellationToken);
         if (existing is null || existing.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         if (!await authorizer.CanAsync(http.User, ContentOperation.Delete, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Delete, existing);
+            return Denied(http, authorizer, ContentOperation.Delete, existing, translator);
         }
 
         await contents.DeleteAsync(id, cancellationToken);
         return Results.NoContent();
     }
 
-    private static async Task<IResult> RevisionsAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> RevisionsAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var existing = await contents.GetAsync(id, cancellationToken);
         if (existing is null || existing.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Edit, existing);
+            return Denied(http, authorizer, ContentOperation.Edit, existing, translator);
         }
 
         var includeAutosaves = string.Equals(Value(http.Request.Query["autosaves"]), "true", StringComparison.OrdinalIgnoreCase);
@@ -331,22 +332,22 @@ public static class ContentEndpoints
         return Results.Ok(new PageResponse<RevisionResponse>([.. revisions.Select(Mappers.ToResponse)], 1, Math.Max(revisions.Count, 1), revisions.Count));
     }
 
-    private static async Task<IResult> AutosaveAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> AutosaveAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var existing = await contents.GetAsync(id, cancellationToken);
         if (existing is null || existing.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Edit, existing);
+            return Denied(http, authorizer, ContentOperation.Edit, existing, translator);
         }
 
         // 自动保存只覆盖编辑器里正在改的几项，其余沿用当前内容；不走保存路径，所以内容本身与版本号都不变
@@ -354,60 +355,60 @@ public static class ContentEndpoints
         return Results.Ok(Mappers.ToResponse(await contents.AutosaveAsync(draft, cancellationToken)));
     }
 
-    private static async Task<IResult> RevisionAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    private static async Task<IResult> RevisionAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var existing = await contents.GetAsync(id, cancellationToken);
         if (existing is null || existing.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Edit, existing);
+            return Denied(http, authorizer, ContentOperation.Edit, existing, translator);
         }
 
         var revision = await contents.GetRevisionAsync(revisionId, cancellationToken);
         if (revision is null || revision.ContentId != id)
         {
-            return Problems.NotFound($"内容 {id} 没有编号 {revisionId} 的修订");
+            return Problems.NotFound(translator, translator["内容 {0} 没有编号 {1} 的修订", id, revisionId]);
         }
 
         return Results.Ok(Mappers.ToResponse(revision));
     }
 
-    private static async Task<IResult> RestoreAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, CancellationToken cancellationToken)
+    private static async Task<IResult> RestoreAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, ITranslator translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
-            return Problems.NotFound($"内容类型 {type} 没有注册");
+            return Problems.NotFound(translator, translator["内容类型 {0} 没有注册", type]);
         }
 
         var existing = await contents.GetAsync(id, cancellationToken);
         if (existing is null || existing.Type != definition.Name)
         {
-            return Problems.NotFound($"内容 {id} 不存在");
+            return Problems.NotFound(translator, translator["内容 {0} 不存在", id]);
         }
 
         if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, existing, cancellationToken))
         {
-            return Denied(http, authorizer, ContentOperation.Edit, existing);
+            return Denied(http, authorizer, ContentOperation.Edit, existing, translator);
         }
 
         if (Etags.PreconditionFails(http, existing.Version))
         {
-            return Problems.PreconditionFailed();
+            return Problems.PreconditionFailed(translator);
         }
 
         var result = await contents.RestoreAsync(id, revisionId, existing.Version, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(result.Messages);
+            return Problems.Rejected(translator, result.Messages);
         }
 
         Etags.Write(http, result.Content!.Version);
@@ -452,7 +453,7 @@ public static class ContentEndpoints
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
 
-    private static IResult Denied(HttpContext http, IContentAuthorizer authorizer, ContentOperation operation, Content content) =>
+    private static IResult Denied(HttpContext http, IContentAuthorizer authorizer, ContentOperation operation, Content content, ITranslator translator) =>
         RequestIdentity.IsAuthenticated(http.User)
             ? CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, operation, content.Type, content))
             : CapabilityEndpointExtensions.Unauthenticated();

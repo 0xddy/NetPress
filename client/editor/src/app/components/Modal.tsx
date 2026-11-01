@@ -3,6 +3,7 @@
  * 200ms cubic-bezier(.25,0,0,1)；关闭时反过来播完再卸掉。头部 padding 24、标题 20px 600、右上 ×。
  * Esc 与点遮罩关；焦点关在框里（Tab 循环），关掉后回到打开前的元素。
  */
+import { __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -93,7 +94,7 @@ export function Modal({
         {showHeader && (
           <div class="npe-c-modal__header">
             <h1 class="npe-c-modal__title">{title}</h1>
-            <Button icon="close" label="关闭" onClick={close} />
+            <Button icon="close" label={__("关闭")} onClick={close} />
           </div>
         )}
         <div class="npe-c-modal__content">{children}</div>

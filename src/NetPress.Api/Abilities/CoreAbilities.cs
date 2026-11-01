@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Abilities;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Sites;
 using NetPress.Users;
 
@@ -25,8 +26,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.site.get",
-            Title = "获取站点信息",
-            Description = "读取站点名称、描述、地址、语言和时区。",
+            Title = I18n.Mark("获取站点信息"),
+            Description = I18n.Mark("读取站点名称、描述、地址、语言和时区。"),
             ReadOnly = true,
             Idempotent = true,
             InputSchema = Schema("""{"type":"object","additionalProperties":false}"""),
@@ -42,8 +43,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.post.create-draft",
-            Title = "创建文章草稿",
-            Description = "用标题、纯文本正文和可选摘要创建文章草稿，作者为当前用户。",
+            Title = I18n.Mark("创建文章草稿"),
+            Description = I18n.Mark("用标题、纯文本正文和可选摘要创建文章草稿，作者为当前用户。"),
             RequiredCapabilities = [Capabilities.Content("post", Capabilities.Create)],
             InputSchema = Schema("""
                 {"type":"object","properties":{
@@ -56,8 +57,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.post.get",
-            Title = "读取文章",
-            Description = "读取有编辑权限的文章，返回正文、作者和当前版本号。",
+            Title = I18n.Mark("读取文章"),
+            Description = I18n.Mark("读取有编辑权限的文章，返回正文、作者和当前版本号。"),
             RequiredCapabilities = [Capabilities.Content("post", Capabilities.Edit)],
             ReadOnly = true,
             Idempotent = true,
@@ -71,8 +72,8 @@ internal static class CoreAbilities
         registry.Add(new AbilityDefinition
         {
             Name = "core.post.update-draft",
-            Title = "修改文章草稿",
-            Description = "凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。",
+            Title = I18n.Mark("修改文章草稿"),
+            Description = I18n.Mark("凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。"),
             RequiredCapabilities = [Capabilities.Content("post", Capabilities.Edit)],
             InputSchema = Schema("""
                 {"type":"object","properties":{
@@ -88,10 +89,11 @@ internal static class CoreAbilities
 
     private static async ValueTask<JsonElement> CreateDraftAsync(AbilityExecutionContext context)
     {
+        var translator = context.Services.GetRequiredService<ITranslator>();
         var authorizer = context.Services.GetRequiredService<IContentAuthorizer>();
         if (!await authorizer.CanCreateAsync(context.User, "post", context.CancellationToken))
         {
-            throw new AbilityException("forbidden", "没有创建文章的权限");
+            throw new AbilityException("forbidden", translator["没有创建文章的权限"]);
         }
 
         var draft = new ContentDraft("post")
@@ -106,10 +108,11 @@ internal static class CoreAbilities
 
     private static async ValueTask<JsonElement> UpdateDraftAsync(AbilityExecutionContext context)
     {
+        var translator = context.Services.GetRequiredService<ITranslator>();
         var content = await ReadEditableAsync(context);
         if (content.Status != ContentStatus.Draft)
         {
-            throw new AbilityException("invalid_input", "此操作只修改草稿");
+            throw new AbilityException("invalid_input", translator["此操作只修改草稿"]);
         }
 
         var draft = content.ToDraft() with
@@ -124,17 +127,18 @@ internal static class CoreAbilities
 
     private static async ValueTask<Content> ReadEditableAsync(AbilityExecutionContext context)
     {
+        var translator = context.Services.GetRequiredService<ITranslator>();
         // JSON Schema 的 integer 也接受 1.0、1e0 这类整数表示。
         var id = decimal.ToInt64(context.Input.GetProperty("id").GetDecimal());
         var content = await context.Services.GetRequiredService<IContentStore>().GetAsync(id, context.CancellationToken);
         if (content is null || content.Type != "post")
         {
-            throw new AbilityException("not_found", "文章不存在");
+            throw new AbilityException("not_found", translator["文章不存在"]);
         }
 
         if (!await context.Services.GetRequiredService<IContentAuthorizer>().CanAsync(context.User, ContentOperation.Edit, content, context.CancellationToken))
         {
-            throw new AbilityException("forbidden", "没有编辑这篇文章的权限");
+            throw new AbilityException("forbidden", translator["没有编辑这篇文章的权限"]);
         }
 
         return content;
@@ -145,7 +149,7 @@ internal static class CoreAbilities
         var result = await context.Services.GetRequiredService<IContentStore>().SaveAsync(draft, context.CancellationToken);
         if (result.Vetoed)
         {
-            throw new AbilityException("rejected", string.Join("；", result.Messages));
+            throw new AbilityException("rejected", string.Join("; ", result.Messages));
         }
 
         return Write(result.Content!);

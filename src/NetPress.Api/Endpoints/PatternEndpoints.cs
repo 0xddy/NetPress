@@ -20,9 +20,9 @@ public static class PatternEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         api.MapGet("/patterns", ListAsync)
-            .WithTags("区块")
+            .WithTags("区块")  // i18n: ignore
             .WithName("ListPatterns")
-            .WithSummary("插入器的样板：插件、主题、已发布的用户样板（type 只要能在这类内容里用的），加分类（用户样板分类法里有同名术语的带 termId）；要登录");
+            .WithSummary("插入器的样板：插件、主题、已发布的用户样板（type 只要能在这类内容里用的），加分类（用户样板分类法里有同名术语的带 termId）；要登录");  // i18n: ignore
     }
 
     private static async Task<IResult> ListAsync(HttpContext http, string? type, CancellationToken cancellationToken)

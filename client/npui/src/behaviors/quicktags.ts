@@ -4,6 +4,8 @@
 // 行为同 quicktags：有选区就把选区包起来；没有选区时第一次点插开始标签、按钮文字前面加「/」，再点插结束标签；「关闭标签」倒着把开着的都关上。
 // 「link」照 quicktags 没有 wpLink 时的退路：prompt 要地址（WordPress 的回复框用的是 wpLink 对话框）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { make } from "./util";
 
 interface Tag {
@@ -16,12 +18,72 @@ interface Tag {
 }
 
 const TAGS: Record<string, Tag> = {
-  strong: { display: "b", start: "<strong>", end: "</strong>", label: "粗体", closeLabel: "关闭粗体标签" },
-  em: { display: "i", start: "<em>", end: "</em>", label: "斜体", closeLabel: "关闭斜体标签" },
-  link: { display: "link", start: "", end: "</a>", label: "插入链接", closeLabel: "关闭链接标签" },
-  del: { display: "del", start: "<del>", end: "</del>", label: "删除的文字（删除线）", closeLabel: "关闭删除线标签" },
-  ins: { display: "ins", start: "<ins>", end: "</ins>", label: "插入的文字", closeLabel: "关闭插入的文字标签" },
-  code: { display: "code", start: "<code>", end: "</code>", label: "代码", closeLabel: "关闭代码标签" },
+  strong: {
+    display: "b",
+    start: "<strong>",
+    end: "</strong>",
+    get label() {
+      return __("粗体");
+    },
+    get closeLabel() {
+      return __("关闭粗体标签");
+    },
+  },
+  em: {
+    display: "i",
+    start: "<em>",
+    end: "</em>",
+    get label() {
+      return __("斜体");
+    },
+    get closeLabel() {
+      return __("关闭斜体标签");
+    },
+  },
+  link: {
+    display: "link",
+    start: "",
+    end: "</a>",
+    get label() {
+      return __("插入链接");
+    },
+    get closeLabel() {
+      return __("关闭链接标签");
+    },
+  },
+  del: {
+    display: "del",
+    start: "<del>",
+    end: "</del>",
+    get label() {
+      return __("删除的文字（删除线）");
+    },
+    get closeLabel() {
+      return __("关闭删除线标签");
+    },
+  },
+  ins: {
+    display: "ins",
+    start: "<ins>",
+    end: "</ins>",
+    get label() {
+      return __("插入的文字");
+    },
+    get closeLabel() {
+      return __("关闭插入的文字标签");
+    },
+  },
+  code: {
+    display: "code",
+    start: "<code>",
+    end: "</code>",
+    get label() {
+      return __("代码");
+    },
+    get closeLabel() {
+      return __("关闭代码标签");
+    },
+  },
 };
 
 /** 每个文本框开着的标签（按打开顺序）。 */
@@ -50,9 +112,9 @@ export function ensure(container: HTMLElement): void {
     container.append(button);
   }
 
-  const close = make("button", "np-qt__button", "关闭标签");
+  const close = make("button", "np-qt__button", __("关闭标签"));
   close.type = "button";
-  close.setAttribute("aria-label", name("关闭标签", "关闭所有打开的标签"));
+  close.setAttribute("aria-label", name(__("关闭标签"), __("关闭所有打开的标签")));
   close.addEventListener("click", () => {
     closeAll(area, container);
   });
@@ -75,7 +137,7 @@ export function closeAll(area: HTMLTextAreaElement, container: HTMLElement): voi
 
 /** 读屏名：按钮上看得见的字 + WordPress 的说明（看得见的字要在读屏名里，axe label-content-name-mismatch）。 */
 function name(text: string, label: string): string {
-  return text === label ? text : `${text}（${label}）`;
+  return text === label ? text : sprintf(__("{0}（{1}）"), text, label);
 }
 
 function press(area: HTMLTextAreaElement, button: HTMLButtonElement, id: string): void {
@@ -88,7 +150,7 @@ function press(area: HTMLTextAreaElement, button: HTMLButtonElement, id: string)
   open.set(area, stack);
   const isOpen = stack.includes(id);
   if (id === "link" && !isOpen) {
-    const url = window.prompt("输入目标 URL", "http://");
+    const url = window.prompt(__("输入目标 URL"), "http://");
     if (url === null || url.length === 0) {
       return;
     }

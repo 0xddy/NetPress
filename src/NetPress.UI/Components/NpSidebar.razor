@@ -2,7 +2,7 @@
    其余有子项的一级项悬停 / 聚焦时在右侧弹出子菜单（纯 CSS，npui.js 只补键盘与「收起菜单」）。
    收起后只剩 36 宽的图标栏，子菜单都改成弹出，弹出面板顶上一行是父级名字。< 960 自动收起、< 782 由管理栏的菜单按钮打开。
    每个一级项带一个过渡名（--np-vt），换页时 npui.js 用视图过渡让新旧两页的同一项变形过去（子菜单展开 / 合上）。渲染方式：增强。 *@
-<nav class="np-menu" id="np-menu" aria-label="@Label" data-np-sidebar>
+<nav class="np-menu" id="np-menu" aria-label="@LabelText" data-np-sidebar>
   <ul class="np-menu__list">
     @for (var s = 0; s < Sections.Count; s++)
     {
@@ -49,12 +49,14 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<NpMenuSection> Sections { get; set; } = [];
 
-    /// <summary>导航的无障碍名字。</summary>
+    /// <summary>导航的无障碍名字；留空取组件库自带的文案。</summary>
     [Parameter]
-    public string Label { get; set; } = "主菜单";
+    public string Label { get; set; } = "";
 
     [Inject]
     private NpText Text { get; set; } = NpText.Default;
+
+    private string LabelText => string.IsNullOrEmpty(Label) ? Text["mainMenu"] : Label;
 
     /// <summary>一级项的视图过渡名：菜单项 id 里 CSS 标识符不认的字符换成 <c>_十六进制_</c>（不同 id 不会撞成同一个名字）。</summary>
     private static string TransitionName(string id)

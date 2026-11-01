@@ -11,10 +11,10 @@
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>讨论设置 · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["讨论设置"] · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="讨论设置" />
+  <NpPageHeader Title="@T["讨论设置"]" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -25,10 +25,10 @@
 @{
   var d = _input;
 }
-<NpPageHeader Title="讨论设置" />
+<NpPageHeader Title="@T["讨论设置"]" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="设置已保存。" data-np-canonical="@AdminPaths.DiscussionSettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.DiscussionSettings" />
 }
 
 <form method="post" @formname="discussion" @onsubmit="SubmitAsync" class="pg-options">
@@ -39,80 +39,80 @@
   }
 
   <NpSettings>
-    <NpSettingsRow Label="默认文章设置">
-      <NpCheckbox Name="allowComments" Value="@d.AllowComments" Text="允许他人在新文章上发表评论" />
+    <NpSettingsRow Label="@T["默认文章设置"]">
+      <NpCheckbox Name="allowComments" Value="@d.AllowComments" Text="@T["允许他人在新文章上发表评论"]" />
     </NpSettingsRow>
-    <NpSettingsRow Label="其他评论设置">
-      <NpCheckbox Name="requireNameEmail" Value="@d.RequireNameEmail" Text="评论者必须填入姓名和电子邮件" />
-      <NpCheckbox Name="requireLogin" Value="@d.RequireLogin" Text="用户必须注册并登录才可以发表评论" />
+    <NpSettingsRow Label="@T["其他评论设置"]">
+      <NpCheckbox Name="requireNameEmail" Value="@d.RequireNameEmail" Text="@T["评论者必须填入姓名和电子邮件"]" />
+      <NpCheckbox Name="requireLogin" Value="@d.RequireLogin" Text="@T["用户必须注册并登录才可以发表评论"]" />
       <label class="np-check">
         <input type="checkbox" name="autoClose" checked="@(d.AutoCloseDays > 0)" />
         <span class="np-check__text">
-          自动关闭发布
-          <input class="np-input np-input--sm pg-options__num" type="number" name="autoCloseDays" value="@SiteOptionsService.Str(d.AutoCloseDays > 0 ? d.AutoCloseDays : 14)" min="0" max="3650" step="1" aria-label="天数" />
-          天后的文章上的评论
+          @T["自动关闭发布"]
+          <input class="np-input np-input--sm pg-options__num" type="number" name="autoCloseDays" value="@SiteOptionsService.Str(d.AutoCloseDays > 0 ? d.AutoCloseDays : 14)" min="0" max="3650" step="1" aria-label="@T["天数"]" />
+          @T["天后的文章上的评论"]
         </span>
       </label>
       @Issue("autoCloseDays")
       <label class="np-check">
         <input type="checkbox" name="threaded" checked="@(d.ThreadDepth > 1)" />
         <span class="np-check__text">
-          启用
-          <input class="np-input np-input--sm pg-options__num" type="number" name="threadDepth" value="@SiteOptionsService.Str(d.ThreadDepth > 1 ? d.ThreadDepth : 5)" min="1" max="10" step="1" aria-label="嵌套层数" />
-          层嵌套评论
+          @T["启用"]
+          <input class="np-input np-input--sm pg-options__num" type="number" name="threadDepth" value="@SiteOptionsService.Str(d.ThreadDepth > 1 ? d.ThreadDepth : 5)" min="1" max="10" step="1" aria-label="@T["嵌套层数"]" />
+          @T["层嵌套评论"]
         </span>
       </label>
       @Issue("threadDepth")
       <label class="np-check">
         <input type="checkbox" name="paginate" checked="@d.Paginate" />
         <span class="np-check__text">
-          分页显示评论，每页
-          <input class="np-input np-input--sm pg-options__num" type="number" name="commentsPerPage" value="@SiteOptionsService.Str(d.CommentsPerPage)" min="1" max="500" step="1" aria-label="每页条数" />
-          条顶级评论
+          @T["分页显示评论，每页"]
+          <input class="np-input np-input--sm pg-options__num" type="number" name="commentsPerPage" value="@SiteOptionsService.Str(d.CommentsPerPage)" min="1" max="500" step="1" aria-label="@T["每页条数"]" />
+          @T["条顶级评论"]
         </span>
       </label>
       @Issue("commentsPerPage")
       <p class="pg-options__line">
-        <label for="np-comment-order">在每个页面顶部显示</label>
+        <label for="np-comment-order">@T["在每个页面顶部显示"]</label>
         <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" />
-        <span>的评论</span>
+        <span>@T["的评论"]</span>
       </p>
     </NpSettingsRow>
-    <NpSettingsRow Label="发送电子邮件通知我">
-      <NpCheckbox Name="notifyAuthor" Value="@d.NotifyAuthor" Text="有人发表评论" />
-      <NpCheckbox Name="notifyModeration" Value="@d.NotifyModeration" Text="有评论等待审核" />
+    <NpSettingsRow Label="@T["发送电子邮件通知我"]">
+      <NpCheckbox Name="notifyAuthor" Value="@d.NotifyAuthor" Text="@T["有人发表评论"]" />
+      <NpCheckbox Name="notifyModeration" Value="@d.NotifyModeration" Text="@T["有评论等待审核"]" />
     </NpSettingsRow>
-    <NpSettingsRow Label="在评论显示之前">
-      <NpCheckbox Name="moderateAll" Value="@d.ModerateAll" Text="评论必须经人工批准" />
-      <NpCheckbox Name="approveKnown" Value="@d.ApproveKnown" Text="评论者先前须有评论通过" />
+    <NpSettingsRow Label="@T["在评论显示之前"]">
+      <NpCheckbox Name="moderateAll" Value="@d.ModerateAll" Text="@T["评论必须经人工批准"]" />
+      <NpCheckbox Name="approveKnown" Value="@d.ApproveKnown" Text="@T["评论者先前须有评论通过"]" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-max-links" Label="评论审核">
+    <NpSettingsRow For="np-max-links" Label="@T["评论审核"]">
       <p class="pg-options__line">
-        <span>当一条评论包含</span>
-        <input class="np-input np-input--sm pg-options__num" type="number" id="np-max-links" name="maxLinks" value="@SiteOptionsService.Str(d.MaxLinks)" min="0" max="100" step="1" aria-label="链接数" />
-        <span>个或更多链接时，它将被放入审核队列。</span>
+        <span>@T["当一条评论包含"]</span>
+        <input class="np-input np-input--sm pg-options__num" type="number" id="np-max-links" name="maxLinks" value="@SiteOptionsService.Str(d.MaxLinks)" min="0" max="100" step="1" aria-label="@T["链接数"]" />
+        <span>@T["个或更多链接时，它将被放入审核队列。"]</span>
       </p>
       @Issue("maxLinks")
       @* 两段说明是 WordPress 简体中文的原话（「待审」在 WordPress 里链到待审列表；原译文把产品名错拼成 WordPrss，这里写成 NetPress） *@
       <NpTextarea Id="np-moderation-keys" Name="moderationKeys" Value="@SiteOptionsService.Text(d.ModerationKeys)" Rows="6" Mono
-                  Help="当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。" aria-label="审核关键词" />
+                  Help="@T["当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。"]" aria-label="@T["审核关键词"]" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-blocklist" Label="禁止使用的评论关键字">
+    <NpSettingsRow For="np-blocklist" Label="@T["禁止使用的评论关键字"]">
       <NpTextarea Id="np-blocklist" Name="blocklist" Value="@SiteOptionsService.Text(d.Blocklist)" Rows="6" Mono
-                  Help="当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。" />
+                  Help="@T["当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。"]" />
     </NpSettingsRow>
-    <NpSettingsRow Label="头像">
-      <NpCheckbox Name="showAvatars" Value="@d.ShowAvatars" Text="显示头像" />
+    <NpSettingsRow Label="@T["头像"]">
+      <NpCheckbox Name="showAvatars" Value="@d.ShowAvatars" Text="@T["显示头像"]" />
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="保存更改" />
+  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
 </form>
 
 @code {
     private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
 
-    private static readonly IReadOnlyList<NpOption> Orders = [new("newest", "较新"), new("oldest", "较旧")];
+    private IReadOnlyList<NpOption> Orders => [new("newest", T["较新"]), new("oldest", T["较旧"])];
 
     private DiscussionSettings? _input;
     private IReadOnlyDictionary<string, string> _errors = NoErrors;

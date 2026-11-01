@@ -11,7 +11,7 @@
       var editor = Editors.Find(field.Type);
       if (editor is null)
       {
-        <NpAlert Tone="NpTone.Warning">@($"字段「{field.Label}」的类型 {field.Type} 没有编辑器，保存时保留原值。")</NpAlert>
+        <NpAlert Tone="NpTone.Warning">@T["字段「{0}」的类型 {1} 没有编辑器，保存时保留原值。", field.Label, field.Type]</NpAlert>
         continue;
       }
 

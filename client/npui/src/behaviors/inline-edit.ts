@@ -9,6 +9,8 @@
 //   （另带一个 terms.{分类法}.indeterminate 隐藏字段，用户点过就去掉），焦点给整块并 200ms 滚回顶部；「更新」照常提交 np-actions。
 // [data-np-clean-url]：动作结果提示（trashed=…&ids=…）出现后，把地址栏换成去掉这些参数的地址（WordPress 的 wp_removable_query_args）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { fadeIn, FAST, scrollToTop } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, icon, make } from "./util";
@@ -380,12 +382,15 @@ async function save(): Promise<void> {
       const button = fresh.querySelector<HTMLElement>("[data-np-quick-edit]");
       button?.setAttribute("aria-expanded", "false");
       button?.focus();
-      speak("更改已保存。");
+      speak(__("更改已保存。"));
       return;
     }
   }
 
-  const message = typeof result.error === "string" && result.error.length > 0 ? result.error : "保存更改时发生错误。";
+  const message =
+    typeof result.error === "string" && result.error.length > 0
+      ? result.error
+      : __("保存更改时发生错误。");
   if (error !== null) {
     const text = error.querySelector<HTMLElement>("[data-np-inline-error-text]") ?? error;
     text.textContent = message;
@@ -454,13 +459,17 @@ function setBulk(): void {
       datas.push(data);
     }
 
-    const title = data?.title !== undefined && data.title.length > 0 ? data.title : "（无标题）";
+    const title =
+      data?.title !== undefined && data.title.length > 0 ? data.title : __("（无标题）");
     const item = make("li", "pg-inline__ntdel-item");
     const remove = make("button", "pg-inline__ntdel");
     remove.type = "button";
     remove.id = `_${box.value}`;
     remove.dataset["npBulkRemove"] = box.value;
-    remove.append(icon("close", 16), make("span", "np-sr", `从批量编辑中移除「${title}」`));
+    remove.append(
+      icon("close", 16),
+      make("span", "np-sr", sprintf(__("从批量编辑中移除「{0}」"), title)),
+    );
     const label = make("span", "pg-inline__ntdel-title", title);
     label.setAttribute("aria-hidden", "true");
     item.append(remove, label);
@@ -487,7 +496,10 @@ function setBulk(): void {
       } else if (count > 0) {
         box.indeterminate = true;
         box.dataset["npIndeterminate"] = "";
-        box.setAttribute("aria-label", `${box.parentElement?.textContent?.trim() ?? ""}: 某些选定的文章有此分类`);
+        box.setAttribute(
+          "aria-label",
+          sprintf(__("{0}: 某些选定的文章有此分类"), box.parentElement?.textContent?.trim() ?? ""),
+        );
         const keep = document.createElement("input");
         keep.type = "hidden";
         keep.name = `terms.${taxonomy}.indeterminate`;
@@ -526,13 +538,13 @@ function removeFromBulk(button: HTMLElement): void {
   }
 
   item?.remove();
-  speak("项目已移除。", "assertive");
+  speak(__("项目已移除。"), "assertive");
   if (next !== null) {
     next.focus();
   } else if (prev !== null) {
     prev.focus();
   } else {
     revert();
-    speak("所有选定的项目均已移除。 请选择新项目以使用批量操作。");
+    speak(__("所有选定的项目均已移除。 请选择新项目以使用批量操作。"));
   }
 }

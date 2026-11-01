@@ -4,7 +4,7 @@
  * 选中的术语记在 `post.terms[分类法]`，改了就 `app.post.edit({ terms })`。
  */
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { PanelBody } from "../../components/PanelBody";
 import { useApp, usePost } from "../../services";
@@ -108,12 +108,14 @@ export function HierarchicalTerms({ taxonomy }: { readonly taxonomy: TaxonomyInf
             [taxonomy.name]: [...selectedOf(app.post.current().terms, taxonomy.name), created.id],
           },
         });
-        app.announce(`已添加${taxonomy.itemLabel}${created.name}`);
+        app.announce(sprintf(__("已添加{0}{1}"), taxonomy.itemLabel, created.name));
         setName("");
         setParent("");
         setAdding(false);
       })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "添加失败"))
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : __("添加失败")),
+      )
       .finally(() => setBusy(false));
   };
 
@@ -122,15 +124,17 @@ export function HierarchicalTerms({ taxonomy }: { readonly taxonomy: TaxonomyInf
       {rows.length > 8 && (
         <TextControl
           class="npe-terms__search"
-          label={`搜索${taxonomy.label}`}
+          label={sprintf(__("搜索{0}"), taxonomy.label)}
           hideLabel
-          placeholder={`搜索${taxonomy.label}`}
+          placeholder={sprintf(__("搜索{0}"), taxonomy.label)}
           value={filter}
           onChange={setFilter}
         />
       )}
       <div class="npe-terms__list" role="group" aria-label={taxonomy.label}>
-        {shown.length === 0 && <p class="npe-sb-help">还没有{taxonomy.itemLabel}。</p>}
+        {shown.length === 0 && (
+          <p class="npe-sb-help">{sprintf(__("还没有{0}。"), taxonomy.itemLabel)}</p>
+        )}
         {shown.map((row) => (
           <div
             class="npe-terms__item"
@@ -153,21 +157,21 @@ export function HierarchicalTerms({ taxonomy }: { readonly taxonomy: TaxonomyInf
             aria-expanded={adding}
             onClick={() => setAdding((open) => !open)}
           >
-            添加{taxonomy.itemLabel}
+            {sprintf(__("添加{0}"), taxonomy.itemLabel)}
           </Button>
           {adding && (
             <form class="npe-terms__form" onSubmit={submit}>
               <TextControl
-                label={`新建${taxonomy.itemLabel}名称`}
+                label={sprintf(__("新建{0}名称"), taxonomy.itemLabel)}
                 value={name}
                 onChange={setName}
               />
               {terms.length > 0 && (
                 <SelectControl
-                  label={`父级${taxonomy.itemLabel}`}
+                  label={sprintf(__("父级{0}"), taxonomy.itemLabel)}
                   value={parent}
                   options={[
-                    { value: "", label: `——父级${taxonomy.itemLabel}——` },
+                    { value: "", label: sprintf(__("——父级{0}——"), taxonomy.itemLabel) },
                     ...rows.map((row) => ({
                       value: String(row.term.id),
                       label: `${" ".repeat(row.depth * 3)}${row.term.name}`,
@@ -178,7 +182,7 @@ export function HierarchicalTerms({ taxonomy }: { readonly taxonomy: TaxonomyInf
               )}
               {error && <p class="npe-terms__error">{error}</p>}
               <Button variant="secondary" type="submit" disabled={busy}>
-                添加{taxonomy.itemLabel}
+                {sprintf(__("添加{0}"), taxonomy.itemLabel)}
               </Button>
             </form>
           )}
@@ -259,7 +263,7 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
 
   const remove = (id: number) => {
     setIds(current.filter((value) => value !== id));
-    app.announce(`已移除${taxonomy.itemLabel}`);
+    app.announce(sprintf(__("已移除{0}"), taxonomy.itemLabel));
   };
 
   /** 回车 / 逗号：先看候选里有没有同名的，没有就新建。 */
@@ -295,7 +299,7 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
   return (
     <div class="npe-tokens">
       <label class="npe-sb-label" for={inputId}>
-        添加{taxonomy.itemLabel}
+        {sprintf(__("添加{0}"), taxonomy.itemLabel)}
       </label>
       <div class="npe-tokens__box" onClick={() => input.current?.focus()}>
         {current.map((id) => (
@@ -304,7 +308,7 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
             <button
               type="button"
               class="npe-tokens__remove"
-              aria-label={`移除 ${names.get(id) ?? id}`}
+              aria-label={sprintf(__("移除 {0}"), names.get(id) ?? id)}
               onClick={() => remove(id)}
             >
               <WpIcon name="close-small" size={20} />
@@ -341,10 +345,10 @@ export function FlatTerms({ taxonomy }: { readonly taxonomy: TaxonomyInfo }) {
           ))}
         </ul>
       )}
-      <p class="npe-sb-help">用逗号或回车分隔。</p>
+      <p class="npe-sb-help">{__("用逗号或回车分隔。")}</p>
       {mostUsed.length > 0 && (
         <div class="npe-tokens__most-used">
-          <h3 class="npe-tokens__most-used-title">最常用的{taxonomy.label}</h3>
+          <h3 class="npe-tokens__most-used-title">{sprintf(__("最常用的{0}"), taxonomy.label)}</h3>
           <div class="npe-tokens__most-used-list">
             {mostUsed.map((term) => (
               <Button

@@ -3,7 +3,7 @@
  * 内外边距（取主题间距预设）、锚点、自定义类。只画定义声明了的。
  */
 import type { Node } from "prosemirror-model";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import { isAnchor, supportsClassName } from "../schema/supports";
 import { Icon } from "../ui/icon";
@@ -58,8 +58,11 @@ export function alignOptions(definition: BlockDefinition): SelectOption[] | null
 
 function spacingOptions(palette: ThemePalette): SelectOption[] {
   return [
-    { value: "", label: "无" },
-    ...palette.spacing.map((p) => ({ value: p.slug, label: `${p.name}（${p.value}）` })),
+    { value: "", label: __("无") },
+    ...palette.spacing.map((p) => ({
+      value: p.slug,
+      label: sprintf(__("{0}（{1}）"), p.name, p.value),
+    })),
   ];
 }
 
@@ -72,10 +75,10 @@ export function StylePicker(props: {
 }) {
   const styles = props.definition.styles ?? [];
   if (styles.length === 0) return null;
-  const options = [{ name: "", label: "缺省" }, ...styles];
+  const options = [{ name: "", label: __("缺省") }, ...styles];
   const group = `${props.prefix}-style`;
   return (
-    <div class="npe-styles" role="radiogroup" aria-label="样式">
+    <div class="npe-styles" role="radiogroup" aria-label={__("样式")}>
       {options.map((style) => (
         <label
           class={`npe-style ${props.value === style.name ? "is-current" : ""}`}
@@ -118,7 +121,7 @@ export function SupportsPanels({
   return (
     <>
       {(hasStyles || aligns) && (
-        <Box title="样式" sidebar={sidebar}>
+        <Box title={__("样式")} sidebar={sidebar}>
           {hasStyles && (
             <StylePicker
               definition={definition}
@@ -130,7 +133,7 @@ export function SupportsPanels({
           {aligns && (
             <SelectControl
               id={`${prefix}-align`}
-              label="对齐"
+              label={__("对齐")}
               value={currentAlign}
               options={aligns}
               segmented={aligns.length <= 6}
@@ -140,11 +143,11 @@ export function SupportsPanels({
         </Box>
       )}
       {hasColor && (
-        <Box title="颜色" sidebar={sidebar}>
+        <Box title={__("颜色")} sidebar={sidebar}>
           {supports?.backgroundColor && (
             <ColorControl
               id={`${prefix}-bg`}
-              label="背景"
+              label={__("背景")}
               value={text(node, "backgroundColor") || null}
               palette={palette.colors}
               onChange={(value) => onChange("backgroundColor", value)}
@@ -153,7 +156,7 @@ export function SupportsPanels({
           {supports?.textColor && (
             <ColorControl
               id={`${prefix}-color`}
-              label="文字"
+              label={__("文字")}
               value={text(node, "textColor") || null}
               palette={palette.colors}
               onChange={(value) => onChange("textColor", value)}
@@ -162,11 +165,11 @@ export function SupportsPanels({
         </Box>
       )}
       {hasSpacing && (
-        <Box title="间距" sidebar={sidebar}>
+        <Box title={__("间距")} sidebar={sidebar}>
           {supports?.padding && (
             <SelectControl
               id={`${prefix}-padding`}
-              label="内边距"
+              label={__("内边距")}
               value={text(node, "padding")}
               options={spacingOptions(palette)}
               segmented={false}
@@ -176,7 +179,7 @@ export function SupportsPanels({
           {marginTop && (
             <SelectControl
               id={`${prefix}-margin-top`}
-              label="上外边距"
+              label={__("上外边距")}
               value={text(node, "marginTop")}
               options={spacingOptions(palette)}
               segmented={false}
@@ -186,7 +189,7 @@ export function SupportsPanels({
           {marginBottom && (
             <SelectControl
               id={`${prefix}-margin-bottom`}
-              label="下外边距"
+              label={__("下外边距")}
               value={text(node, "marginBottom")}
               options={spacingOptions(palette)}
               segmented={false}
@@ -196,14 +199,16 @@ export function SupportsPanels({
         </Box>
       )}
       {hasAdvanced && (
-        <Box title="高级" open={false} sidebar={sidebar}>
+        <Box title={__("高级")} open={false} sidebar={sidebar}>
           {supports?.anchor && (
             <TextControl
               id={`${prefix}-anchor`}
-              label="HTML 锚点"
+              label={__("HTML 锚点")}
               value={text(node, "anchor")}
               pattern="^[A-Za-z][A-Za-z0-9_-]*$"
-              help="输入一两个词（无需空格）即可为此区块创建一个唯一网址，称为「锚点」。之后，您就可以直接链接至页面的此部分。"
+              help={__(
+                "输入一两个词（无需空格）即可为此区块创建一个唯一网址，称为「锚点」。之后，您就可以直接链接至页面的此部分。",
+              )}
               onChange={(value) =>
                 onChange("anchor", value === "" || isAnchor(value) ? value || null : null)
               }
@@ -212,8 +217,8 @@ export function SupportsPanels({
           {supportsClassName(definition) && (
             <TextControl
               id={`${prefix}-class`}
-              label="额外的 CSS 类"
-              help="多个类请用空格分开"
+              label={__("额外的 CSS 类")}
+              help={__("多个类请用空格分开")}
               value={text(node, "className")}
               onChange={(value) => onChange("className", value || null)}
             />

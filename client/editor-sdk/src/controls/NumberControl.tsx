@@ -2,6 +2,7 @@
  * 数字控件：integer / number 属性。清空给 null；越界或不是数字只显示错误，不提交。
  */
 import { useEffect, useState } from "preact/hooks";
+import { __, sprintf } from "../i18n";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import type { NumberControlProps } from "./types";
 
@@ -24,15 +25,15 @@ export function NumberControl(props: NumberControlProps) {
     }
     const value = Number(next);
     if (!Number.isFinite(value)) {
-      setError("要填数字");
+      setError(__("要填数字"));
       return;
     }
     if (props.min !== undefined && value < props.min) {
-      setError(`不能小于 ${props.min}`);
+      setError(sprintf(__("不能小于 {0}"), props.min));
       return;
     }
     if (props.max !== undefined && value > props.max) {
-      setError(`不能大于 ${props.max}`);
+      setError(sprintf(__("不能大于 {0}"), props.max));
       return;
     }
     setError(null);

@@ -12,16 +12,11 @@
 //   垃圾 / 回收站先红底淡出（350），前面插一行「某某的评论已移动至回收站。撤销」淡入（300）；撤销绿底淡出、原评论淡入。
 //   请求回来按 JSON 更新各处计数；失败时恢复原样。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { FAST, NORMAL, SWING, fadeIn, fadeOut, reducedMotion } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, isShown, make } from "./util";
-
-const SAVED_ORDER = "模块顺序已保存。";
-const SAVED_SCREEN = "屏幕选项已更新。";
-const FIRST = "模块已位于顶端位置";
-const LAST = "模块已位于尾端位置";
-const EMPTY_SOME = "拖动模块至此";
-const EMPTY_ALL = "自显示选项菜单中新增模块";
 
 /** 拖动开始前要移动的距离（jQuery UI sortable 的 distance: 2）。 */
 const DISTANCE = 2;
@@ -94,7 +89,7 @@ export function markAreas(root: HTMLElement): void {
   }
 
   for (const area of areas(root)) {
-    area.dataset["empty"] = allEmpty ? EMPTY_ALL : EMPTY_SOME;
+    area.dataset["empty"] = allEmpty ? __("自显示选项菜单中新增模块") : __("拖动模块至此");
   }
 }
 
@@ -150,13 +145,13 @@ function onClick(event: MouseEvent): void {
     }
 
     setClosed(box, !box.classList.contains("is-closed"));
-    save(root, SAVED_SCREEN);
+    save(root, __("屏幕选项已更新。"));
     return;
   }
 
   const up = target.hasAttribute("data-np-dash-up");
   if (target.getAttribute("aria-disabled") === "true") {
-    speak(up ? FIRST : LAST);
+    speak(up ? __("模块已位于顶端位置") : __("模块已位于尾端位置"));
     return;
   }
 
@@ -164,7 +159,7 @@ function onClick(event: MouseEvent): void {
   target.focus();
   updateOrderButtons(root);
   markAreas(root);
-  save(root, SAVED_ORDER);
+  save(root, __("模块顺序已保存。"));
 }
 
 /** 上移 / 下移（postboxes.handleOrder）：同一列里越过前 / 后一个可见框；到了列边就挪进相邻的可见列。 */
@@ -217,7 +212,7 @@ function onScreenChange(event: Event): void {
   box.hidden = !input.checked;
   markAreas(root);
   updateOrderButtons(root);
-  speak(SAVED_SCREEN);
+  speak(__("屏幕选项已更新。"));
 }
 
 /** 存排布：各列的键与收起的框。 */
@@ -410,7 +405,7 @@ function onPointerUp(event: PointerEvent): void {
   document.documentElement.classList.remove("np-is-dragging-boxes");
   markAreas(root);
   updateOrderButtons(root);
-  save(root, SAVED_ORDER);
+  save(root, __("模块顺序已保存。"));
 }
 
 // ───────────── 快速草稿 ─────────────
@@ -450,7 +445,7 @@ function onSubmit(event: SubmitEvent): void {
         showQuickDraft(form, result);
       },
       () => {
-        showQuickDraft(form, { ok: false, message: "无法提交此表单，请刷新并重试。" });
+        showQuickDraft(form, { ok: false, message: __("无法提交此表单，请刷新并重试。") });
       },
     )
     .finally(() => {
@@ -499,7 +494,7 @@ function renderDrafts(drafts: QuickDraftItem[]): void {
       const title = make("div", "pg-dash__draft-title");
       const link = make("a", undefined, draft.title);
       link.href = draft.editUrl;
-      link.setAttribute("aria-label", `编辑「${draft.title}」`);
+      link.setAttribute("aria-label", sprintf(__("编辑「{0}」"), draft.title));
       const time = make("time", undefined, draft.date);
       time.dateTime = draft.at;
       title.append(link, time);
@@ -675,7 +670,7 @@ function undoRow(item: HTMLElement, id: string, kind: "spam" | "trash", was: str
   }
 
   const link = make("span", "pg-dash__undo-link");
-  const button = make("button", "np-btn np-btn--link", "撤销");
+  const button = make("button", "np-btn np-btn--link", __("撤销"));
   button.type = "button";
   button.dataset["npDashUndo"] = id;
   button.dataset["npDashWas"] = was;
@@ -730,6 +725,6 @@ function updateCounts(response: CommentResponse): void {
   }
 
   if (sr !== null && sr !== undefined) {
-    sr.textContent = `${String(counts.pending)} 条评论待审`;
+    sr.textContent = sprintf(__("{0} 条评论待审"), String(counts.pending));
   }
 }

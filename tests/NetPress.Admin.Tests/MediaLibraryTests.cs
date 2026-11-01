@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Endpoints;
 using NetPress.Admin.Services;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
@@ -432,7 +433,7 @@ public sealed partial class MediaLibraryTests
             Assert.Contains("id=\"np-filter-date\" name=\"m\"", page.Body, StringComparison.Ordinal);
             Assert.Contains(">按日期筛选</label>", page.Body, StringComparison.Ordinal);
             Assert.Contains("<option value=\"0\" selected>全部日期</option>", page.Body, StringComparison.Ordinal);
-            Assert.Contains($"<option value=\"{key}\">{MediaListService.MonthLabel(month.Year, month.Month)}</option>", page.Body, StringComparison.Ordinal);
+            Assert.Contains($"<option value=\"{key}\">{MediaListService.MonthLabel(I18n.Source, month.Year, month.Month)}</option>", page.Body, StringComparison.Ordinal);
         }
 
         // 选中的月份留在下拉里；别的月份一项都筛不出来

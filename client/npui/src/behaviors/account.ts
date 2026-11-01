@@ -9,6 +9,8 @@
 //   · 「复制」：写进剪贴板，旁边「已复制！」3 秒后消失（WordPress clipboard.js 的成功反馈）。
 //   提示都可关闭（dismiss.ts：淡出 100 再收起 100）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { closestFrom, make } from "./util";
 
 /** 回给脚本的 JSON（AccountActionResponse）。 */
@@ -54,7 +56,7 @@ async function post(fields: Record<string, string>, extra?: FormData): Promise<R
     });
     return (await response.json()) as Result;
   } catch {
-    return { ok: false, error: "连接失败，请重试。" };
+    return { ok: false, error: __("连接失败，请重试。") };
   }
 }
 
@@ -78,7 +80,7 @@ function dismissButton(): HTMLButtonElement {
   const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
   close.type = "button";
   close.setAttribute("data-np-dismiss-button", "");
-  close.setAttribute("aria-label", "忽略此通知。");
+  close.setAttribute("aria-label", __("忽略此通知。"));
   close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
   return close;
 }
@@ -128,7 +130,7 @@ function syncEmpty(section: HTMLElement): void {
   const empty = body.querySelector("tr.np-table__empty");
   if (rows === 0 && empty === null) {
     const row = make("tr", "np-table__empty");
-    const cell = make("td", undefined, "还没有令牌。");
+    const cell = make("td", undefined, __("还没有令牌。"));
     cell.colSpan = 7;
     row.append(cell);
     body.append(row);
@@ -175,7 +177,7 @@ async function create(section: HTMLElement, form: HTMLFormElement): Promise<void
   }
 
   if (!result.ok || result.secret === undefined) {
-    form.after(notice("danger", result.error ?? "没有建成。", true));
+    form.after(notice("danger", result.error ?? __("没有建成。"), true));
     return;
   }
 
@@ -206,20 +208,29 @@ function secretNotice(name: string, secret: string): HTMLElement {
   const line = make("p", "pg-account__display");
   const label = make("label");
   label.htmlFor = "np-new-token-value";
-  label.append("您的新令牌", make("strong", undefined, `「${name}」`), "为：");
+  // 占位符保留名称的强调节点，译文可调整语序；名称和译文都按文本写入。
+  const nameMarker = "\u0000";
+  // translators: {0} 是带引号、以粗体显示的令牌名称，可按语序移动。
+  const [beforeName, ...afterNames] = sprintf(__("您的新令牌{0}为："), nameMarker).split(
+    nameMarker,
+  );
+  label.append(beforeName ?? "");
+  for (const afterName of afterNames) {
+    label.append(make("strong", undefined, sprintf(__("「{0}」"), name)), afterName);
+  }
   const value = make("input", "np-input np-input--mono pg-account__secret");
   value.id = "np-new-token-value";
   value.type = "text";
   value.readOnly = true;
   value.value = secret;
-  const copy = make("button", "np-btn", "复制");
+  const copy = make("button", "np-btn", __("复制"));
   copy.type = "button";
   copy.setAttribute("data-np-token-copy", "");
-  const done = make("span", "pg-account__copied", "已复制！");
+  const done = make("span", "pg-account__copied", __("已复制！"));
   done.hidden = true;
   done.setAttribute("aria-hidden", "true");
   line.append(label, " ", value, " ", copy, " ", done);
-  body.append(line, make("p", undefined, "请务必将其保存在安全的位置，您将无法再次获取它。"));
+  body.append(line, make("p", undefined, __("请务必将其保存在安全的位置，您将无法再次获取它。")));
   banner.append(body, dismissButton());
   return banner;
 }
@@ -232,13 +243,13 @@ async function revoke(section: HTMLElement, button: HTMLButtonElement): Promise<
   button.disabled = false;
   const form = section.querySelector("[data-np-token-form]");
   if (!result.ok) {
-    form?.after(notice("danger", result.error ?? "没有吊销成。", true));
+    form?.after(notice("danger", result.error ?? __("没有吊销成。"), true));
     return;
   }
 
   row?.remove();
   syncEmpty(section);
-  const done = notice("success", result.message ?? "已吊销令牌。", true);
+  const done = notice("success", result.message ?? __("已吊销令牌。"), true);
   form?.after(done);
   done.focus();
 }
@@ -250,7 +261,7 @@ async function revokeAll(section: HTMLElement, button: HTMLButtonElement): Promi
   button.disabled = false;
   const form = section.querySelector("[data-np-token-form]");
   if (!result.ok) {
-    form?.after(notice("danger", result.error ?? "没有吊销成。", true));
+    form?.after(notice("danger", result.error ?? __("没有吊销成。"), true));
     return;
   }
 
@@ -259,7 +270,7 @@ async function revokeAll(section: HTMLElement, button: HTMLButtonElement): Promi
   }
 
   syncEmpty(section);
-  const done = notice("success", result.message ?? "已吊销全部令牌。", true);
+  const done = notice("success", result.message ?? __("已吊销全部令牌。"), true);
   form?.after(done);
   done.focus();
 }
@@ -284,7 +295,7 @@ async function copySecret(button: HTMLElement): Promise<void> {
     }, 3000);
   }
 
-  const live = make("span", "np-sr", "令牌已复制到剪贴板。");
+  const live = make("span", "np-sr", __("令牌已复制到剪贴板。"));
   live.setAttribute("role", "status");
   banner?.append(live);
   window.setTimeout(() => live.remove(), 3000);

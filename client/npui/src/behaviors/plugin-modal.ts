@@ -6,6 +6,8 @@
 // 详情页本身的标签（[data-np-tabs] 里的 a[data-np-tab]）在窗里和独立页上都就地切换，不重新载入（WordPress 的 #plugin-information-tabs）。
 // 没有脚本、或按住 Ctrl / 中键时就是普通链接，去独立的详情页。
 
+import { __ } from "@netpress/i18n";
+
 import { fadeOut } from "./slide";
 import { closestFrom, icon, make } from "./util";
 
@@ -100,10 +102,10 @@ function open(link: HTMLElement, url: URL): void {
   const win = make("div", "np-scope pg-tb is-loading");
   win.id = WINDOW_ID;
   win.setAttribute("role", "dialog");
-  win.setAttribute("aria-label", "插件详情");
+  win.setAttribute("aria-label", __("插件详情"));
   const close = make("button", "pg-tb__close");
   close.type = "button";
-  close.append(make("span", "np-sr", "关闭对话框"), icon("close", 32));
+  close.append(make("span", "np-sr", __("关闭对话框")), icon("close", 32));
   const spinner = make("span", "np-spinner np-spinner--lg pg-tb__spinner");
   spinner.setAttribute("aria-hidden", "true");
   const content = make("div", "pg-tb__content");
@@ -136,7 +138,7 @@ async function load(url: URL): Promise<void> {
 
     content.replaceChildren();
     if (part === null) {
-      content.append(make("p", "pg-tb__error", "该请求无法完成。"));
+      content.append(make("p", "pg-tb__error", __("该请求无法完成。")));
     } else {
       const node = document.importNode(part, true) as HTMLElement;
       adopt(node);

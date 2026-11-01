@@ -3,6 +3,7 @@
  * 边打边提交；有 pattern 且不匹配时只显示错误，不提交（上一个合法值留在区块里）。
  */
 import { useEffect, useState } from "preact/hooks";
+import { __ } from "../i18n";
 import { describedBy, FieldFrame } from "./FieldFrame";
 import type { TextControlProps } from "./types";
 
@@ -17,7 +18,7 @@ export function TextControl(props: TextControlProps) {
     setBad(false);
   }, [props.value]);
 
-  const error = bad ? "格式不对" : null;
+  const error = bad ? __("格式不对") : null;
   const described = describedBy(props.id, props.help, error);
 
   const edit = (text: string) => {

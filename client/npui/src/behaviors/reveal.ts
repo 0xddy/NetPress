@@ -3,6 +3,8 @@
 // 按钮里有 [data-np-reveal-text] 时把文字换成「显示 / 隐藏」（WordPress 安装页的 wp-hide-pw）。图标随 aria-pressed 由 CSS 换（visibility ↔ hidden）。
 // 表单提交前把明文的密码框改回 password（WordPress user-profile.js 的 bindToggleButton），免得浏览器把明文记进表单历史。
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom } from "./util";
 
 let installed = false;
@@ -21,10 +23,10 @@ export function init(): void {
 function set(button: HTMLElement, field: HTMLInputElement, shown: boolean): void {
   field.type = shown ? "text" : "password";
   button.setAttribute("aria-pressed", shown ? "true" : "false");
-  button.setAttribute("aria-label", shown ? "隐藏密码" : "显示密码");
+  button.setAttribute("aria-label", shown ? __("隐藏密码") : __("显示密码"));
   const text = button.querySelector("[data-np-reveal-text]");
   if (text !== null) {
-    text.textContent = shown ? "隐藏" : "显示";
+    text.textContent = shown ? __("隐藏") : __("显示");
   }
 }
 

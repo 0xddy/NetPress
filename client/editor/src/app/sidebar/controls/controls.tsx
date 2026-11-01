@@ -6,7 +6,7 @@
  */
 import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import "./controls.css";
 
@@ -47,7 +47,7 @@ export function PopoverHeader({
         class="npe-sb-popover-header__close"
         size="small"
         icon="close-small"
-        label="关闭"
+        label={__("关闭")}
         onClick={onClose}
       />
     </div>

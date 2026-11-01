@@ -9,6 +9,7 @@
  * 点一项插到插入点（`at`，没有就按当前区块算）；插完不关面板（同 WP，可以接着插）。
  * Esc：分类面板开着先收面板，否则交给次栏关掉插入器并把焦点还给画布。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Tabs } from "../app/components/Tabs";
@@ -65,9 +66,24 @@ export const INSERTER_WIDTH = 350;
 const PREVIEW_GAP = 16;
 
 const TABS: readonly { readonly id: InserterTab; readonly label: string }[] = [
-  { id: "blocks", label: "区块" },
-  { id: "patterns", label: "区块样板" },
-  { id: "media", label: "媒体" },
+  {
+    id: "blocks",
+    get label() {
+      return __("区块");
+    },
+  },
+  {
+    id: "patterns",
+    get label() {
+      return __("区块样板");
+    },
+  },
+  {
+    id: "media",
+    get label() {
+      return __("媒体");
+    },
+  },
 ];
 
 export interface InserterLibraryProps {
@@ -166,12 +182,12 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const insert = (item: CatalogItem) => {
     const attrs = item.variation?.attributes;
     if (!insertBlockWith(codec, item.definition, attrs, at)(view.state, view.dispatch)) {
-      announce(`这里放不下${item.title}`);
+      announce(sprintf(__("这里放不下{0}"), item.title));
       return;
     }
     pushRecent(item.key);
     setHovered(null);
-    announce(`已插入${item.title}`);
+    announce(sprintf(__("已插入{0}"), item.title));
     onInserted?.();
   };
 
@@ -186,15 +202,17 @@ export function InserterLibrary(props: InserterLibraryProps) {
 
   const insertFromPatterns = (pattern: PatternInfo) => {
     if (!pattern.synced && pattern.content.blocks.length === 0) {
-      announce(`样板「${pattern.title}」是空的`);
+      announce(sprintf(__("样板「{0}」是空的"), pattern.title));
       return;
     }
     if (!insertPattern(codec, pattern, at)(view.state, view.dispatch)) {
-      announce(`这里放不下样板「${pattern.title}」`);
+      announce(sprintf(__("这里放不下样板「{0}」"), pattern.title));
       return;
     }
     announce(
-      pattern.synced ? `已插入同步样板「${pattern.title}」` : `已插入样板「${pattern.title}」`,
+      pattern.synced
+        ? sprintf(__("已插入同步样板「{0}」"), pattern.title)
+        : sprintf(__("已插入样板「{0}」"), pattern.title),
     );
     onInserted?.();
   };
@@ -202,15 +220,15 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const insertMedia = (mediaCategory: MediaCategory, media: MediaInfo) => {
     const definition = codec.definitions.get(mediaCategory.block);
     if (!definition) {
-      announce(`这个站点没有${mediaCategory.label}区块`);
+      announce(sprintf(__("这个站点没有{0}区块"), mediaCategory.label));
       return;
     }
     const attrs = mediaAttrs(mediaCategory.block, media);
     if (!insertBlockWith(codec, definition, attrs, at)(view.state, view.dispatch)) {
-      announce(`这里放不下${definition.title}`);
+      announce(sprintf(__("这里放不下{0}"), definition.title));
       return;
     }
-    announce(`已插入${definition.title}`);
+    announce(sprintf(__("已插入{0}"), definition.title));
     onInserted?.();
   };
 
@@ -221,7 +239,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
       if (!media) return;
       const target = categoryForMime(media.mimeType);
       if (target) insertMedia(target, media);
-      else announce("这个文件没有对应的区块");
+      else announce(__("这个文件没有对应的区块"));
     });
   };
 
@@ -248,17 +266,21 @@ export function InserterLibrary(props: InserterLibraryProps) {
     groups = [
       {
         key: "allowed",
-        label: `在${parentDefinition.title}里`,
+        label: sprintf(__("在{0}里"), parentDefinition.title),
         items: [...searchCatalog(allowedItems, trimmed), ...searchCatalog(rest, trimmed)],
       },
     ];
-    help = `${parentDefinition.title}里只能放${allowedDefinitions.map((d) => d.title).join("、")}。`;
+    help = sprintf(
+      __("{0}里只能放{1}。"),
+      parentDefinition.title,
+      allowedDefinitions.map((d) => d.title).join(__("、")),
+    );
   } else if (trimmed !== "") {
-    groups = [{ key: "results", label: "搜索结果", items: searchCatalog(catalog, trimmed) }];
+    groups = [{ key: "results", label: __("搜索结果"), items: searchCatalog(catalog, trimmed) }];
   } else {
     const recents = recentItems(catalog, loadRecent());
     groups = [
-      ...(recents.length > 0 ? [{ key: "recent", label: "最近使用", items: recents }] : []),
+      ...(recents.length > 0 ? [{ key: "recent", label: __("最近使用"), items: recents }] : []),
       ...groupCatalog(catalog),
     ];
   }
@@ -283,7 +305,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
       ref={root}
       class={`npe-ins ${panelOn ? "has-panel" : ""}`}
       role="region"
-      aria-label="区块插入器"
+      aria-label={__("区块插入器")}
       onKeyDown={onKeyDown}
     >
       <div class="npe-ins__head">
@@ -291,10 +313,10 @@ export function InserterLibrary(props: InserterLibraryProps) {
           tabs={TABS}
           selected={tab}
           onSelect={(id) => onTab(id as InserterTab)}
-          label="插入什么"
+          label={__("插入什么")}
           idPrefix={`${uid}-tab`}
         />
-        <Button size="compact" icon="close-small" label="关闭区块插入器" onClick={onClose} />
+        <Button size="compact" icon="close-small" label={__("关闭区块插入器")} onClick={onClose} />
       </div>
       <div class="npe-ins__main">
         <div
@@ -308,7 +330,12 @@ export function InserterLibrary(props: InserterLibraryProps) {
         >
           {tab !== "media" && (
             <div class="npe-ins__search">
-              <SearchControl value={query} onChange={setQuery} label="搜索" inputRef={search} />
+              <SearchControl
+                value={query}
+                onChange={setQuery}
+                label={__("搜索")}
+                inputRef={search}
+              />
             </div>
           )}
           {tab === "blocks" && help !== null && (
@@ -319,7 +346,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
           {tab === "blocks" &&
             (noBlocks ? (
               <div class="npe-ins-empty is-search">
-                <p>未找到结果。</p>
+                <p>{__("未找到结果。")}</p>
               </div>
             ) : (
               groups.map((group) =>
@@ -351,7 +378,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
             ) : trimmed !== "" ? (
               patternHits.length === 0 ? (
                 <div class="npe-ins-empty">
-                  <p>没有叫「{trimmed}」的样板</p>
+                  <p>{sprintf(__("没有叫「{0}」的样板"), trimmed)}</p>
                 </div>
               ) : (
                 <PatternGrid
@@ -359,7 +386,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
                   service={patterns}
                   codec={codec}
                   onInsert={insertFromPatterns}
-                  label="搜到的区块样板"
+                  label={__("搜到的区块样板")}
                   columns={2}
                 />
               )
@@ -370,21 +397,21 @@ export function InserterLibrary(props: InserterLibraryProps) {
                 categories={patternCats}
                 selected={category}
                 onSelect={setCategory}
-                label="区块样板分类"
+                label={__("区块样板分类")}
                 idPrefix={`${uid}-pat`}
               />
             ))}
           {tab === "media" &&
             (mediaCats.length === 0 ? (
               <div class="npe-ins-empty">
-                <p>这里连不上媒体库。</p>
+                <p>{__("这里连不上媒体库。")}</p>
               </div>
             ) : (
               <CategoryTabs
                 categories={mediaCats}
                 selected={category}
                 onSelect={setCategory}
-                label="媒体分类"
+                label={__("媒体分类")}
                 idPrefix={`${uid}-media`}
               />
             ))}
@@ -392,7 +419,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
         {tab === "media" && store.media.canPick && (
           <div class="npe-ins__foot">
             <Button variant="secondary" onClick={openLibrary}>
-              打开媒体库
+              {__("打开媒体库")}
             </Button>
           </div>
         )}

@@ -9,6 +9,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NetPress.Abilities;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Modules.Mcp;
@@ -66,7 +67,8 @@ public sealed class McpPlugin : Plugin
 
     private static async ValueTask<CallToolResult> CallToolAsync(RequestContext<CallToolRequestParams> context, CancellationToken cancellationToken)
     {
-        var request = context.Params ?? throw new McpProtocolException("缺少工具调用参数", McpErrorCode.InvalidParams);
+        var translator = context.Services!.GetRequiredService<ITranslator>();
+        var request = context.Params ?? throw new McpProtocolException(translator["缺少工具调用参数"], McpErrorCode.InvalidParams);
         var abilities = context.Services!.GetRequiredService<IAbilityService>();
         try
         {
@@ -84,8 +86,8 @@ public sealed class McpPlugin : Plugin
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            context.Services!.GetRequiredService<ILogger<McpPlugin>>().LogError(exception, "MCP 工具 {ToolName} 执行失败", request.Name);
-            return Error("操作执行失败");
+            context.Services!.GetRequiredService<ILogger<McpPlugin>>().LogError(exception, "MCP 工具 {ToolName} 执行失败", request.Name); // i18n: ignore — 开发者诊断。
+            return Error(translator["操作执行失败"]);
         }
     }
 

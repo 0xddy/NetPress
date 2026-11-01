@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 
@@ -71,10 +72,12 @@ public static class BlockEditorPage
 
     /// <summary>写页面数据（JSON，已按嵌进 script 的要求转义 &lt; &gt; &amp;）。</summary>
     /// <param name="input">输入。</param>
+    /// <param name="translator">当前请求的翻译器。</param>
     /// <returns>JSON 文本。</returns>
-    public static string Write(Input input)
+    public static string Write(Input input, ITranslator translator)
     {
         ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(translator);
         var m = input.Model;
         var type = m.Type;
         var id = m.Existing?.Id;
@@ -84,8 +87,8 @@ public static class BlockEditorPage
             var taxonomy = new JsonObject
             {
                 ["name"] = panel.Taxonomy.Name,
-                ["label"] = TermListService.Label(panel.Taxonomy),
-                ["itemLabel"] = TermListService.Item(panel.Taxonomy),
+                ["label"] = translator[TermListService.Label(panel.Taxonomy)],
+                ["itemLabel"] = translator[TermListService.Item(panel.Taxonomy)],
                 ["hierarchical"] = panel.Taxonomy.Hierarchical,
                 ["canCreate"] = panel.CanManage,
             };
@@ -138,7 +141,14 @@ public static class BlockEditorPage
             ["type"] = new JsonObject
             {
                 ["name"] = type.Name,
-                ["label"] = type.Label,
+                ["label"] = type.Name switch
+                {
+                    "post" => translator.TranslateContext("内容单项", "文章"),
+                    "page" => translator.TranslateContext("内容单项", "页面"),
+                    PatternContent.Type => translator.TranslateContext("内容单项", "样板"),
+                    "region" => translator.TranslateContext("内容单项", "区域"),
+                    _ => translator[type.Label],
+                },
                 ["icon"] = type.Icon,
                 ["supports"] = supports,
             },
@@ -186,7 +196,7 @@ public static class BlockEditorPage
             ["metaBoxes"] = type.Fields.Count > 0
                 ? new JsonObject
                 {
-                    ["title"] = "字段",
+                    ["title"] = translator["字段"],
                     ["selector"] = "#" + MetaBoxesId,
                     ["parseUrl"] = Endpoints.ContentEditEndpoints.FieldsPath,
                 }
@@ -201,16 +211,18 @@ public static class BlockEditorPage
     /// <param name="formats">常规设置。</param>
     /// <param name="timeZone">站点时区。</param>
     /// <param name="canUnfilteredHtml">能写不过滤的 HTML。</param>
+    /// <param name="translator">当前请求的翻译器。</param>
     /// <returns>JSON 文本。</returns>
-    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml)
+    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, ITranslator translator)
     {
         ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(formats);
         var list = AdminPaths.Regions(model.ThemeId);
         var data = new JsonObject
         {
-            ["type"] = new JsonObject { ["name"] = "region", ["label"] = "区域", ["icon"] = "layout", ["supports"] = new JsonArray() },
+            ["type"] = new JsonObject { ["name"] = "region", ["label"] = translator.TranslateContext("内容单项", "区域"), ["icon"] = "layout", ["supports"] = new JsonArray() },
             ["contentId"] = null,
             ["can"] = new JsonObject { ["publish"] = true, ["delete"] = false, ["editOthers"] = false, ["unfilteredHtml"] = canUnfilteredHtml },
             ["taxonomies"] = new JsonArray(),
@@ -241,7 +253,7 @@ public static class BlockEditorPage
                 ["theme"] = model.ThemeId,
                 ["themeName"] = model.ThemeName,
                 ["name"] = model.Region,
-                ["label"] = model.Label,
+                ["label"] = translator[model.Label],
                 ["apiPath"] = $"/admin/themes/{Uri.EscapeDataString(model.ThemeId)}/regions/{Uri.EscapeDataString(model.Region)}",
                 ["saved"] = model.Saved is not null,
                 ["defaultBody"] = model.Saved is null && model.Default is { } fallback ? JsonNode.Parse(fallback.ToJson()) : null,

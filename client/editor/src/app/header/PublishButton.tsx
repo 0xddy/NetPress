@@ -6,6 +6,7 @@
  * - 不能发布：「提交审核」，同样先开面板。
  * 正在发 / 存的时候按钮带条纹（is-busy）、文字换成「正在发布…」「正在保存…」。
  */
+import { __ } from "@netpress/editor-sdk";
 import { isFuture, isPublished, update } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
@@ -33,20 +34,20 @@ export function PublishButton() {
         shortcut="Ctrl+S"
         onClick={() => void update(app)}
       >
-        {busy ? "正在保存…" : "保存"}
+        {busy ? __("正在保存…") : __("保存")}
       </Button>
     );
   }
   const busy = post.saving === "publish";
   const label = busy
     ? app.data.can.publish
-      ? "正在发布…"
-      : "正在提交…"
+      ? __("正在发布…")
+      : __("正在提交…")
     : !app.data.can.publish
-      ? "提交审核"
+      ? __("提交审核")
       : isFuture(current.publishedAt)
-        ? "计划…"
-        : "发布";
+        ? __("计划…")
+        : __("发布");
   return (
     <Button
       class="npe-header__publish"

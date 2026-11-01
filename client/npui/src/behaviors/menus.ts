@@ -16,6 +16,8 @@
 // - 「管理位置」页签（form[data-np-menu-locations]）：下拉选回原来的菜单（option[data-np-orig]）时才显示「编辑」链接（initManageLocations）。
 // 没有脚本时这些控件照常提交表单（服务端按同样的规则做），见 MenuEditor.razor。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { apiFetch } from "../api";
 import { SWING, fadeIn, reducedMotion } from "./slide";
 import { speak } from "./speak";
@@ -45,11 +47,21 @@ const URL_PATTERN = /^((\w+:)?\/\/\w.*|\w+:(?!\/\/$)|\/|\?|#)/;
 
 /** 挪动后的播报（nav-menus.php 的 menus.moved*）。 */
 const MOVED: Record<Direction, string> = {
-  up: "菜单项已上移",
-  down: "菜单项已下移",
-  top: "菜单项已移至顶部",
-  left: "菜单项已移动至子菜单外",
-  right: "菜单项已是子项目",
+  get up() {
+    return __("菜单项已上移");
+  },
+  get down() {
+    return __("菜单项已下移");
+  },
+  get top() {
+    return __("菜单项已移至顶部");
+  },
+  get left() {
+    return __("菜单项已移动至子菜单外");
+  },
+  get right() {
+    return __("菜单项已是子项目");
+  },
 };
 
 /** 挪法。 */
@@ -322,8 +334,22 @@ export function refresh(): void {
       setMove(moves, "up", index !== 0);
       setMove(moves, "down", (index + 1 !== total && index !== 0) || (index === 0 && sameDepthAfter));
       setMove(moves, "top", index !== 0 && depth === 0);
-      setMove(moves, "left", outFrom !== null, outFrom === null ? undefined : [`${outFrom} 之外`, `从 ${outFrom} 移出`]);
-      setMove(moves, "right", under !== null, under === null ? undefined : [`${under} 下`, `移至 ${under} 下`]);
+      setMove(
+        moves,
+        "left",
+        outFrom !== null,
+        outFrom === null
+          ? undefined
+          : [sprintf(__("{0} 之外"), outFrom), sprintf(__("从 {0} 移出"), outFrom)],
+      );
+      setMove(
+        moves,
+        "right",
+        under !== null,
+        under === null
+          ? undefined
+          : [sprintf(__("{0} 下"), under), sprintf(__("移至 {0} 下"), under)],
+      );
     }
 
     // 编辑箭头的说明：「编辑 名字（类型，n 个中的第 m 个）」
@@ -361,13 +387,28 @@ function focusLabel(item: HTMLLIElement, all: HTMLLIElement[], primary: HTMLLIEl
   const name = titleOf(item);
   const type = typeOf(item);
   if (depth === 0 || parent === null) {
-    return `编辑 ${name}（${type}，${String(primary.length)} 个中的第 ${String(primary.indexOf(item) + 1)} 个）`;
+    return sprintf(
+      __("编辑 {0}（{1}，{2} 个中的第 {3} 个）"),
+      name,
+      type,
+      String(primary.length),
+      String(primary.indexOf(item) + 1),
+    );
   }
 
   const siblings = all.filter((other) => depthOf(other) === depth && parentOf(other, all) === parent);
   const position = String(siblings.indexOf(item) + 1);
-  const base = `编辑 ${name}（${type}，${titleOf(parent)} 下 ${String(siblings.length)} 个子项目中的第 ${position} 个`;
-  return depth < 2 ? `${base}）` : `${base}，等级 ${String(depth)}）`;
+  return sprintf(
+    depth < 2
+      ? __("编辑 {0}（{1}，{2} 下 {3} 个子项目中的第 {4} 个）")
+      : __("编辑 {0}（{1}，{2} 下 {3} 个子项目中的第 {4} 个，等级 {5}）"),
+    name,
+    type,
+    titleOf(parent),
+    String(siblings.length),
+    position,
+    String(depth),
+  );
 }
 
 /** 「菜单父级」与「菜单排序」两个下拉（updateParentDropdown / updateOrderDropdown）。 */
@@ -379,7 +420,7 @@ function refreshCombos(all: HTMLLIElement[]): void {
     const parent = parentOf(item, all);
     if (parentSelect !== null) {
       const excluded = new Set<HTMLLIElement>([item, ...childrenOf(item, all)]);
-      const options = [new Option("无父级", "", false, parent === null)];
+      const options = [new Option(__("无父级"), "", false, parent === null)];
       for (const other of all) {
         if (!excluded.has(other)) {
           options.push(new Option(titleOf(other), keyOf(other), false, other === parent));
@@ -393,7 +434,15 @@ function refreshCombos(all: HTMLLIElement[]): void {
       const siblings = parent === null ? primary : all.filter((other) => depthOf(other) === depthOf(item) && parentOf(other, all) === parent);
       const position = siblings.indexOf(item) + 1;
       orderSelect.replaceChildren(
-        ...siblings.map((_, i) => new Option(`第 ${String(i + 1)} 个，共 ${String(siblings.length)} 个`, String(i + 1), false, i + 1 === position)),
+        ...siblings.map(
+          (_, i) =>
+            new Option(
+              sprintf(__("第 {0} 个，共 {1} 个"), String(i + 1), String(siblings.length)),
+              String(i + 1),
+              false,
+              i + 1 === position,
+            ),
+        ),
       );
     }
   }
@@ -427,7 +476,7 @@ function changeParent(select: HTMLSelectElement): void {
   changed();
   refresh();
   item.querySelector<HTMLSelectElement>("[data-np-menu-parent]")?.focus();
-  speak("菜单父级已更新");
+  speak(__("菜单父级已更新"));
 }
 
 /** 改「菜单排序」（changeMenuOrder）：在同级里挪到第几个。 */
@@ -455,7 +504,7 @@ function changeOrder(select: HTMLSelectElement): void {
   changed();
   refresh();
   item.querySelector<HTMLSelectElement>("[data-np-menu-order]")?.focus();
-  speak("菜单排序已更新");
+  speak(__("菜单排序已更新"));
 }
 
 // ───────── 标脏、标题、取消 ─────────
@@ -479,7 +528,7 @@ function syncTitle(input: HTMLInputElement): void {
   }
 
   const value = input.value;
-  title.textContent = value.length > 0 ? value : "（无标签）";
+  title.textContent = value.length > 0 ? value : __("（无标签）");
   title.classList.toggle("is-empty", value.length === 0);
 }
 
@@ -518,7 +567,7 @@ export async function remove(item: HTMLLIElement): Promise<void> {
   shift(children, -1);
   changed();
   refresh();
-  speak("菜单项已移除");
+  speak(__("菜单项已移除"));
 }
 
 // ───────── 批量选择 ─────────
@@ -601,13 +650,13 @@ function removeSelected(): void {
     return;
   }
 
-  const names = checked.map((item) => `项目 ${titleOf(item)}`).join(", ");
+  const names = checked.map((item) => sprintf(__("项目 {0}"), titleOf(item))).join(", ");
   for (const item of checked) {
     void remove(item);
   }
 
   setBulk(false);
-  speak(`已删除菜单项：${names}。`);
+  speak(sprintf(__("已删除菜单项：{0}。"), names));
 }
 
 // ───────── 添加至菜单（addItemToMenu） ─────────
@@ -649,7 +698,7 @@ async function add(form: HTMLFormElement): Promise<void> {
     const response = await apiFetch(endpoint, { method: "POST", body: data, headers: { Accept: "text/html" } });
     const text = await response.text();
     if (!response.ok) {
-      throw new Error(text.length > 0 && text.length < 200 ? text : "没能添加，稍后再试。");
+      throw new Error(text.length > 0 && text.length < 200 ? text : __("没能添加，稍后再试。"));
     }
 
     const template = document.createElement("template");
@@ -694,9 +743,12 @@ async function add(form: HTMLFormElement): Promise<void> {
 
     changed();
     refresh();
-    speak("菜单项已添加");
+    speak(__("菜单项已添加"));
   } catch (error) {
-    toast({ tone: "error", text: error instanceof Error ? error.message : "没能添加，稍后再试。" });
+    toast({
+      tone: "error",
+      text: error instanceof Error ? error.message : __("没能添加，稍后再试。"),
+    });
   } finally {
     if (spinner !== null) {
       spinner.hidden = true;
@@ -731,7 +783,7 @@ function validUrl(input: HTMLInputElement, custom: HTMLElement | null): boolean 
     input.removeAttribute("aria-invalid");
   } else {
     input.setAttribute("aria-invalid", "true");
-    speak(error?.textContent ?? "请提供有效链接。", "assertive");
+    speak(error?.textContent ?? __("请提供有效链接。"), "assertive");
   }
 
   return ok;
@@ -777,7 +829,10 @@ async function search(form: HTMLFormElement, announce: boolean, text?: string): 
 
     if (announce) {
       const count = host.querySelectorAll("input[type=checkbox]").length;
-      speak(count === 0 ? "未找到结果。" : `找到 ${String(count)} 搜索结果`, "assertive");
+      speak(
+        count === 0 ? __("未找到结果。") : sprintf(__("找到 {0} 搜索结果"), String(count)),
+        "assertive",
+      );
     }
   } catch {
     // 网络不通：留着原来的结果
@@ -805,7 +860,7 @@ function queueSearch(input: HTMLInputElement): void {
     if (value.length <= 1) {
       // 1 个字以下：还原成不带搜索的列表
       void search(form, false, "").then(() => {
-        speak("搜索结果已清除");
+        speak(__("搜索结果已清除"));
       });
       return;
     }
@@ -858,7 +913,7 @@ function saveColumns(group: HTMLElement | null): void {
   void fetch(url, { method: "POST", body: data, credentials: "same-origin", keepalive: true })
     .then((response) => {
       if (response.ok) {
-        speak("屏幕选项已更新。");
+        speak(__("屏幕选项已更新。"));
       }
     })
     .catch(() => {

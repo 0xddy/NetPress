@@ -16,6 +16,8 @@
 //   记下要附加哪几项（[data-np-media-affected]，同 WordPress 的 #affected），候选从 /admin/_actions/media/find-posts 取；
 //   点整行就选中那一行的 radio，没选就不许提交「选择」；Esc、×、点遮罩关掉，Tab 关在浮层里。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { ApiError, apiFetch, apiJson, problemText } from "../api";
 import {
   SAVED_MS,
@@ -251,11 +253,11 @@ function announce(): void {
 
   const count = tilesOf()?.querySelectorAll("li").length ?? 0;
   if (count === 0) {
-    speak("未找到媒体项目，请重新搜索。");
+    speak(__("未找到媒体项目，请重新搜索。"));
   } else if (grid.page < grid.pages) {
-    speak(`显示的媒体数量：${String(count)}。向下滚动页面来获取更多结果。`);
+    speak(sprintf(__("显示的媒体数量：{0}。向下滚动页面来获取更多结果。"), String(count)));
   } else {
-    speak(`找到的媒体项目数量：${String(count)}`);
+    speak(sprintf(__("找到的媒体项目数量：{0}"), String(count)));
   }
 }
 
@@ -344,7 +346,7 @@ function setSelecting(on: boolean): void {
   browser.classList.toggle("is-selecting", on);
   remove.hidden = !on;
   remove.disabled = true;
-  bulk.textContent = on ? "取消" : "批量选择";
+  bulk.textContent = on ? __("取消") : __("批量选择");
   bulk.setAttribute("aria-pressed", on ? "true" : "false");
   if (on) {
     markSelectable();
@@ -406,7 +408,7 @@ async function deleteSelected(): Promise<void> {
   }
 
   if (results.some((result) => !result.ok)) {
-    window.alert("删除附件时发生错误。");
+    window.alert(__("删除附件时发生错误。"));
   }
 
   setSelecting(false);
@@ -514,7 +516,7 @@ function syncNav(modal: HTMLElement): void {
     }
 
     const target = neighborOf(id, direction);
-    const label = direction === "prev" ? "编辑上一媒体项目" : "编辑下一媒体项目";
+    const label = direction === "prev" ? __("编辑上一媒体项目") : __("编辑下一媒体项目");
     const svg = current.querySelector("svg")?.cloneNode(true) ?? icon("close", 24);
     let replacement: HTMLElement;
     if (target === null) {
@@ -548,7 +550,10 @@ async function step(direction: "prev" | "next"): Promise<void> {
   (same ?? other ?? modal?.querySelector<HTMLElement>(".pg-media__frame"))?.focus();
   window.clearTimeout(announceTimer);
   const title = target?.getAttribute("aria-label") ?? nextId;
-  announceTimer = window.setTimeout(() => speak(`正在查看媒体项目：${title}`), ANNOUNCE_DELAY);
+  announceTimer = window.setTimeout(
+    () => speak(sprintf(__("正在查看媒体项目：{0}"), title)),
+    ANNOUNCE_DELAY,
+  );
 }
 
 function closeDetail(): void {
@@ -653,7 +658,7 @@ async function deleteCurrent(): Promise<void> {
   }
 
   if (!(await destroy(id))) {
-    window.alert("删除附件时发生错误。");
+    window.alert(__("删除附件时发生错误。"));
     return;
   }
 
@@ -770,9 +775,9 @@ function foundTable(rows: readonly Found[]): HTMLElement {
   const headRow = make("tr");
   const radioHead = make("th", "pg-media__found-radio");
   radioHead.setAttribute("scope", "col");
-  radioHead.append(make("span", "np-sr", "选择"));
+  radioHead.append(make("span", "np-sr", __("选择")));
   headRow.append(radioHead);
-  for (const label of ["标题", "类型", "日期", "状态"]) {
+  for (const label of [__("标题"), __("类型"), __("日期"), __("状态")]) {
     const cell = make("th", undefined, label);
     cell.setAttribute("scope", "col");
     headRow.append(cell);
@@ -783,7 +788,7 @@ function foundTable(rows: readonly Found[]): HTMLElement {
   const body = make("tbody");
   if (rows.length === 0) {
     const empty = make("tr");
-    const cell = make("td", undefined, "找不到条目。");
+    const cell = make("td", undefined, __("找不到条目。"));
     cell.setAttribute("colspan", "5");
     empty.append(cell);
     body.append(empty);
@@ -923,11 +928,11 @@ function uploadError(name: string, text: string): void {
     box = make("div", "np-banner np-banner--danger pg-media__errors");
     box.dataset["npMediaErrors"] = "";
     const list = make("ul", "pg-media__error-list");
-    const dismiss = make("button", "np-btn np-btn--sm", "忽略错误");
+    const dismiss = make("button", "np-btn np-btn--sm", __("忽略错误"));
     dismiss.setAttribute("type", "button");
     dismiss.addEventListener("click", () => {
       box?.remove();
-      speak("错误驳回。");
+      speak(__("错误驳回。"));
     });
     box.append(list, dismiss);
     browserOf()?.before(box);
@@ -963,7 +968,7 @@ async function uploadToPage(form: HTMLFormElement, files: readonly File[]): Prom
         file,
         (ratio) => setProgress(row.bar, row.fill, row.percent, ratio),
         () => {
-          row.percent.textContent = "处理中…";
+          row.percent.textContent = __("处理中…");
         },
       );
       pageDone(row.element, item);
@@ -982,7 +987,7 @@ function pageRow(list: HTMLElement, file: File): { element: HTMLElement; bar: HT
   bar.setAttribute("aria-valuemin", "0");
   bar.setAttribute("aria-valuemax", "100");
   bar.setAttribute("aria-valuenow", "0");
-  bar.setAttribute("aria-label", `${file.name} 的上传进度`);
+  bar.setAttribute("aria-label", sprintf(__("{0} 的上传进度"), file.name));
   const percent = make("span", "np-upload-item__percent", "0%");
   const fill = make("span", "np-upload-item__bar");
   fill.style.setProperty("width", "0%");
@@ -1005,14 +1010,14 @@ function pageDone(row: HTMLElement, item: Item): void {
   }
 
   const main = make("span", "np-upload-item__main");
-  const edit = make("a", "np-upload-item__edit", "编辑");
+  const edit = make("a", "np-upload-item__edit", __("编辑"));
   edit.href = `/admin/media?media=${String(item.id)}`;
   const copy = make("span", "np-copy np-upload-item__copy");
-  const button = make("button", "np-btn np-btn--xs", "复制网址至剪贴板");
+  const button = make("button", "np-btn np-btn--xs", __("复制网址至剪贴板"));
   button.setAttribute("type", "button");
   button.dataset["npCopy"] = item.url;
-  button.dataset["npCopySpeak"] = "文件 URL 已复制至剪贴板";
-  const success = make("span", "np-copy__success", "已复制！");
+  button.dataset["npCopySpeak"] = __("文件 URL 已复制至剪贴板");
+  const success = make("span", "np-copy__success", __("已复制！"));
   success.hidden = true;
   success.setAttribute("aria-hidden", "true");
   copy.append(button, success);
@@ -1024,11 +1029,16 @@ function pageDone(row: HTMLElement, item: Item): void {
 
 function pageFailed(row: HTMLElement, name: string, text: string): void {
   row.dataset["state"] = "failed";
-  const dismiss = make("button", "np-upload-item__dismiss", "不再显示");
+  const dismiss = make("button", "np-upload-item__dismiss", __("不再显示"));
   dismiss.setAttribute("type", "button");
   dismiss.dataset["npUploadDismiss"] = "";
   const box = make("div", "np-upload-item__error");
-  box.append(dismiss, make("strong", undefined, `“${name}”上传失败。`), make("br"), text);
+  box.append(
+    dismiss,
+    make("strong", undefined, sprintf(__("“{0}”上传失败。"), name)),
+    make("br"),
+    text,
+  );
   row.replaceChildren(box);
 }
 

@@ -10,8 +10,8 @@
   </Topbar>
   <ConnectionBar>
     <div class="np-conn" role="status" hidden data-np-conn>
-      <span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span data-np-conn-text>连接已断开，正在重连…</span>
-      <button type="button" class="np-btn np-btn--link" data-np-conn-retry>立即重试</button>
+      <span class="np-spinner np-spinner--sm" aria-hidden="true"></span><span data-np-conn-text>@T["连接已断开，正在重连…"]</span>
+      <button type="button" class="np-btn np-btn--link" data-np-conn-retry>@T["立即重试"]</button>
     </div>
   </ConnectionBar>
   <Sidebar>
@@ -27,7 +27,7 @@
   </ChildContent>
   <Footer>
     <footer class="np-footer">
-      <span class="np-footer__thanks">感谢使用 NetPress 进行创作。</span>
+      <span class="np-footer__thanks">@T["感谢使用 NetPress 进行创作。"]</span>
       <span>@Version</span>
     </footer>
   </Footer>
@@ -41,7 +41,9 @@
     private IReadOnlyList<AdminNotice> _notices = [];
     private int _pendingComments;
 
-    private static string Version => NetPress.Kernel.NetPressVersion.Release.ToNormalizedString() + (NetPress.Kernel.NetPressVersion.Current.IsPrerelease ? " 预览版" : "") + " 版本";
+    private string Version => NetPress.Kernel.NetPressVersion.Current.IsPrerelease
+        ? T["{0} 预览版 版本", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()]
+        : T["{0} 版本", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()];
 
     protected override async Task OnInitializedAsync()
     {
@@ -57,7 +59,7 @@
     }
 
     /// <summary>把组装好的菜单换成侧栏组件的数据，并按当前地址标出当前项：所有叶子里匹配最长的那个是当前页，它的父级一起点亮。</summary>
-    private static IReadOnlyList<NpMenuSection> Project(IReadOnlyList<AdminMenuSection> sections, string current)
+    private IReadOnlyList<NpMenuSection> Project(IReadOnlyList<AdminMenuSection> sections, string current)
     {
         var best = BestMatch(sections, current);
         var result = new List<NpMenuSection>(sections.Count);
@@ -79,7 +81,7 @@
             }
             else
             {
-                result.Add(new NpMenuSection(section.Group?.Label, items));
+                result.Add(new NpMenuSection(section.Group?.Label is { } groupLabel ? T[groupLabel] : null, items));
             }
 
             previousGroup = section.Group?.Id;
@@ -88,8 +90,8 @@
         return result;
     }
 
-    private static NpMenuItem ToItem(AdminMenuEntry entry, bool isCurrent, IReadOnlyList<NpMenuItem>? children = null) =>
-        new(entry.Id, entry.Label, entry.Url ?? "#", entry.Icon, entry.Badge, entry.BadgeTone == AdminBadgeTone.Alert, children is { Count: > 0 } ? children : null, isCurrent);
+    private NpMenuItem ToItem(AdminMenuEntry entry, bool isCurrent, IReadOnlyList<NpMenuItem>? children = null) =>
+        new(entry.Id, T[entry.Label], entry.Url ?? "#", entry.Icon, entry.Badge, entry.BadgeTone == AdminBadgeTone.Alert, children is { Count: > 0 } ? children : null, isCurrent);
 
     private static AdminMenuEntry? BestMatch(IReadOnlyList<AdminMenuSection> sections, string current)
     {

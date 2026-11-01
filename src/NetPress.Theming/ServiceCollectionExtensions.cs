@@ -117,7 +117,7 @@ public static class ServiceCollectionExtensions
         }
 
         var pluginTemplates = context.Plugins.Select(static p => Path.Combine(p.Directory, "templates")).ToArray();
-        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), shell.GetService<IThemeExtensions>()?.PatternDirectories);
+        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), shell.GetService<IThemeExtensions>()?.PatternDirectories, shell.GetService<NetPress.Localization.ITranslator>());
         TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
         ThemeSettingsStore.LoadIntoRuntime(shell, runtime);
         ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.AssetVersion}")), runtime.Files.LayerCount);

@@ -1,6 +1,8 @@
 // 标题下的提示条（WordPress 的 addAdminNotice）：插在页头后面，同 id 的先替换掉；可关闭的带「忽略此通知。」按钮（关的动效在 dismiss.ts）。
 // 没有要挂的属性；别的行为 import { addNotice } 来用。
 
+import { __ } from "@netpress/i18n";
+
 import { make } from "./util";
 
 /** 色调。 */
@@ -41,7 +43,7 @@ export function addNotice(options: NoticeOptions): HTMLElement {
     const close = make("button", "np-icon-btn np-icon-btn--sm np-banner__close");
     close.type = "button";
     close.setAttribute("data-np-dismiss-button", "");
-    close.setAttribute("aria-label", "忽略此通知。");
+    close.setAttribute("aria-label", __("忽略此通知。"));
     close.innerHTML = '<svg data-icon="close" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
     banner.append(close);
   }

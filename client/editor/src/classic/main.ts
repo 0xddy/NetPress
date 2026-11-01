@@ -11,7 +11,7 @@ import type { Node as PmNode } from "prosemirror-model";
 import { EditorState, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { splitListItem } from "prosemirror-schema-list";
-import { mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
+import { __, mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
 import { DASHICON_PATHS, FILLED_ICON_PATHS } from "../../../editor-sdk/src/ui/icons.g";
 import {
   clearFormatting,
@@ -178,7 +178,7 @@ class ClassicEditor {
         class: "npc-content",
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "正文",
+        "aria-label": __("正文"),
       },
       transformPastedHTML: (html) => (this.pastePlain ? escapeText(stripTags(html)) : html),
       dispatchTransaction: (tr) => {
@@ -227,11 +227,11 @@ class ClassicEditor {
   private buildToolbar(): HTMLElement {
     const bar = el("div", "npc-toolbar");
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "格式");
+    bar.setAttribute("aria-label", __("格式"));
     const row1 = el("div", "npc-toolbar__row");
     const select = document.createElement("select");
     select.className = "npc-format";
-    select.setAttribute("aria-label", "段落格式");
+    select.setAttribute("aria-label", __("段落格式"));
     for (const format of FORMATS) {
       select.append(new Option(format.label, format.value));
     }
@@ -241,30 +241,30 @@ class ClassicEditor {
     });
     row1.append(
       wrapIn("npc-listbox", select),
-      button("bold", "粗体（Ctrl+B）", icon("editor-bold")),
-      button("italic", "斜体（Ctrl+I）", icon("editor-italic")),
-      button("ul", "项目符号列表", icon("editor-ul")),
-      button("ol", "编号列表", icon("editor-ol")),
-      button("quote", "块引用", icon("editor-quote")),
-      button("alignleft", "左对齐", icon("editor-alignleft")),
-      button("aligncenter", "居中", icon("editor-aligncenter")),
-      button("alignright", "右对齐", icon("editor-alignright")),
-      button("link", "插入 / 编辑链接", icon("editor-link")),
-      button("more", "插入「阅读更多」标签", icon("editor-more")),
-      button("sink", "工具栏开关", icon("editor-kitchensink")),
-      button("dfw", "无干扰写作模式", icon("editor-expand"), "npc-btn--dfw"),
+      button("bold", __("粗体（Ctrl+B）"), icon("editor-bold")),
+      button("italic", __("斜体（Ctrl+I）"), icon("editor-italic")),
+      button("ul", __("项目符号列表"), icon("editor-ul")),
+      button("ol", __("编号列表"), icon("editor-ol")),
+      button("quote", __("块引用"), icon("editor-quote")),
+      button("alignleft", __("左对齐"), icon("editor-alignleft")),
+      button("aligncenter", __("居中"), icon("editor-aligncenter")),
+      button("alignright", __("右对齐"), icon("editor-alignright")),
+      button("link", __("插入 / 编辑链接"), icon("editor-link")),
+      button("more", __("插入「阅读更多」标签"), icon("editor-more")),
+      button("sink", __("工具栏开关"), icon("editor-kitchensink")),
+      button("dfw", __("无干扰写作模式"), icon("editor-expand"), "npc-btn--dfw"),
     );
     const row2 = el("div", "npc-toolbar__row npc-toolbar__row--2");
     row2.hidden = true;
     row2.append(
-      button("strike", "删除线", icon("editor-strikethrough")),
-      button("hr", "水平线", icon("editor-hr")),
-      button("pastetext", "粘贴为文本", icon("editor-paste-text")),
-      button("clear", "清除格式", icon("editor-removeformatting")),
-      button("outdent", "减少缩进", icon("editor-outdent")),
-      button("indent", "增加缩进", icon("editor-indent")),
-      button("undo", "撤销（Ctrl+Z）", icon("editor-undo")),
-      button("redo", "重做（Ctrl+Y）", icon("editor-redo")),
+      button("strike", __("删除线"), icon("editor-strikethrough")),
+      button("hr", __("水平线"), icon("editor-hr")),
+      button("pastetext", __("粘贴为文本"), icon("editor-paste-text")),
+      button("clear", __("清除格式"), icon("editor-removeformatting")),
+      button("outdent", __("减少缩进"), icon("editor-outdent")),
+      button("indent", __("增加缩进"), icon("editor-indent")),
+      button("undo", __("撤销（Ctrl+Z）"), icon("editor-undo")),
+      button("redo", __("重做（Ctrl+Y）"), icon("editor-redo")),
     );
     bar.append(row1, row2);
     return bar;
@@ -391,21 +391,21 @@ class ClassicEditor {
     this.wrap.querySelector(".npc-linkbox")?.remove();
     const box = el("div", "npc-linkbox");
     box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "插入 / 编辑链接");
+    box.setAttribute("aria-label", __("插入 / 编辑链接"));
     const input = document.createElement("input");
     input.type = "url";
     input.className = "npc-linkbox__url";
-    input.placeholder = "粘贴网址或输入以搜索";
+    input.placeholder = __("粘贴网址或输入以搜索");
     input.value = currentLink(view.state) ?? "";
     const apply = el("button", "npc-linkbox__apply");
     (apply as HTMLButtonElement).type = "button";
     apply.innerHTML = svg("editor-link");
-    apply.setAttribute("aria-label", "应用");
+    apply.setAttribute("aria-label", __("应用"));
     const newTab = document.createElement("label");
     newTab.className = "npc-linkbox__tab";
     const check = document.createElement("input");
     check.type = "checkbox";
-    newTab.append(check, document.createTextNode("在新标签页中打开链接"));
+    newTab.append(check, document.createTextNode(__("在新标签页中打开链接")));
     const row = el("div", "npc-linkbox__row");
     row.append(input, apply);
     box.append(row, newTab);
@@ -443,20 +443,20 @@ class ClassicEditor {
   private buildQuicktags(): HTMLElement {
     const bar = el("div", "npc-quicktags");
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "快捷标签");
+    bar.setAttribute("aria-label", __("快捷标签"));
     const tags: Array<[string, string, string, string]> = [
-      ["b", "<strong>", "</strong>", "粗体"],
-      ["i", "<em>", "</em>", "斜体"],
-      ["link", "", "</a>", "插入链接"],
-      ["b-quote", "\n\n<blockquote>", "</blockquote>\n\n", "块引用"],
-      ["del", "<del>", "</del>", "删除的文本（删除线）"],
-      ["ins", "<ins>", "</ins>", "插入的文本"],
-      ["img", "", "", "插入图片"],
-      ["ul", "<ul>\n", "</ul>\n\n", "项目符号列表"],
-      ["ol", "<ol>\n", "</ol>\n\n", "编号列表"],
-      ["li", "\t<li>", "</li>\n", "列表项"],
-      ["code", "<code>", "</code>", "代码"],
-      ["more", "<!--more-->", "", "插入「阅读更多」标签"],
+      ["b", "<strong>", "</strong>", __("粗体")],
+      ["i", "<em>", "</em>", __("斜体")],
+      ["link", "", "</a>", __("插入链接")],
+      ["b-quote", "\n\n<blockquote>", "</blockquote>\n\n", __("块引用")],
+      ["del", "<del>", "</del>", __("删除的文本（删除线）")],
+      ["ins", "<ins>", "</ins>", __("插入的文本")],
+      ["img", "", "", __("插入图片")],
+      ["ul", "<ul>\n", "</ul>\n\n", __("项目符号列表")],
+      ["ol", "<ol>\n", "</ol>\n\n", __("编号列表")],
+      ["li", "\t<li>", "</li>\n", __("列表项")],
+      ["code", "<code>", "</code>", __("代码")],
+      ["more", "<!--more-->", "", __("插入「阅读更多」标签")],
     ];
     for (const [label, open, close, title] of tags) {
       const b = document.createElement("input");
@@ -472,14 +472,14 @@ class ClassicEditor {
     const closeAll = document.createElement("input");
     closeAll.type = "button";
     closeAll.className = "npc-qt";
-    closeAll.value = "关闭标签";
-    closeAll.title = "关闭所有打开的标签";
+    closeAll.value = __("关闭标签");
+    closeAll.title = __("关闭所有打开的标签");
     closeAll.dataset["qtCloseAll"] = "";
     bar.append(closeAll);
     const dfw = el("button", "npc-qt-dfw");
     (dfw as HTMLButtonElement).type = "button";
     dfw.dataset["cmd"] = "dfw";
-    dfw.title = "无干扰写作模式";
+    dfw.title = __("无干扰写作模式");
     dfw.innerHTML = svg("editor-expand");
     bar.append(dfw);
     this.on(bar, "click", (event) => this.onQuicktag(event as MouseEvent));
@@ -517,7 +517,7 @@ class ClassicEditor {
     const close = b.dataset["qtClose"] ?? "";
     if (b.value === "link" || b.value === "/link") {
       if (b.value === "link") {
-        const href = window.prompt("输入目标网址", "https://");
+        const href = window.prompt(__("输入目标网址"), "https://");
         if (href === null) {
           return;
         }
@@ -525,12 +525,12 @@ class ClassicEditor {
         open = `<a href="${href.replace(/"/g, "&quot;")}">`;
       }
     } else if (b.value === "img") {
-      const src = window.prompt("输入图片的网址", "https://");
+      const src = window.prompt(__("输入图片的网址"), "https://");
       if (src === null) {
         return;
       }
 
-      const alt = window.prompt("输入图片的描述", "") ?? "";
+      const alt = window.prompt(__("输入图片的描述"), "") ?? "";
       const tag = `<img src="${src.replace(/"/g, "&quot;")}" alt="${alt.replace(/"/g, "&quot;")}" />`;
       this.insertText(tag, tag.length);
       return;
@@ -597,8 +597,8 @@ class ClassicEditor {
     const parent = Number(this.wrap.dataset["npContentId"] ?? "");
     const chosen = await pick({
       multiple: true,
-      title: "添加媒体",
-      button: "插入至文章",
+      title: __("添加媒体"),
+      button: __("插入至文章"),
       ...(Number.isFinite(parent) && parent > 0 ? { attachedTo: parent } : {}),
     });
     if (chosen === null || chosen.length === 0) {

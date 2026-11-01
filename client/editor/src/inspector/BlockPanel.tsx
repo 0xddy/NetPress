@@ -6,7 +6,7 @@
  */
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
-import { WpIcon } from "@netpress/editor-sdk";
+import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockRange,
   blockTarget,
@@ -82,10 +82,11 @@ function BlockCard(props: {
 export function describeTarget(store: EditorStore, target: BlockTarget): string {
   const { codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
-  if (definition && isPluginBlock(definition)) return `来自插件 ${definition.pluginId}`;
-  if (target.depth === 1) return `第 ${target.index + 1} 个区块`;
+  if (definition && isPluginBlock(definition))
+    return sprintf(__("来自插件 {0}"), definition.pluginId);
+  if (target.depth === 1) return sprintf(__("第 {0} 个区块"), target.index + 1);
   const parent = definitionOf(codec, target.parent.type);
-  return parent ? `在${parent.title}里` : "";
+  return parent ? sprintf(__("在{0}里"), parent.title) : "";
 }
 
 /** 区块标签。 */
@@ -96,24 +97,32 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const range = blockRange(state);
   if (range)
     return (
-      <Empty title={`已选 ${range.count} 个区块`} text="一次改一个区块的设置。" variant={variant} />
+      <Empty
+        title={sprintf(__("已选 {0} 个区块"), range.count)}
+        text={__("一次改一个区块的设置。")}
+        variant={variant}
+      />
     );
   const target = blockTarget(state);
   if (!target)
     return (
-      <Empty title="没有选中的区块" text="点画布里的区块，这里显示它的设置。" variant={variant} />
+      <Empty
+        title={__("没有选中的区块")}
+        text={__("点画布里的区块，这里显示它的设置。")}
+        variant={variant}
+      />
     );
 
   const node: Node = target.node;
   if (node.type.name === UNKNOWN) {
     const type = String(node.attrs.type ?? "");
-    const name = type.slice(type.indexOf("/") + 1) || "未知区块";
+    const name = type.slice(type.indexOf("/") + 1) || __("未知区块");
     if (sidebar) {
       return (
         <BlockCard
           icon="code"
           title={name}
-          description="该插件没有启用，这里不能编辑，保存时原样保留。"
+          description={__("该插件没有启用，这里不能编辑，保存时原样保留。")}
         />
       );
     }
@@ -124,16 +133,16 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
             <Icon name="code" size={18} />
           </span>
           <div class="npe-insp__title">
-            <strong>{type.slice(type.indexOf("/") + 1) || "未知区块"}</strong>
+            <strong>{type.slice(type.indexOf("/") + 1) || __("未知区块")}</strong>
             <span>{type}</span>
           </div>
         </div>
-        <p class="np-help npe-insp__note">该插件没有启用，这里不能编辑，保存时原样保留。</p>
+        <p class="np-help npe-insp__note">{__("该插件没有启用，这里不能编辑，保存时原样保留。")}</p>
       </div>
     );
   }
   const definition = definitionOf(codec, node.type);
-  if (!definition) return <Empty title="没有选中的区块" variant={variant} />;
+  if (!definition) return <Empty title={__("没有选中的区块")} variant={variant} />;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const plugins = store.canvas.plugins;
@@ -184,13 +193,13 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           <span class="np-spacer" />
           {menu.length > 0 && (
             <DropMenu
-              label={hasTransforms(codec, target) ? "变换" : "包进"}
+              label={hasTransforms(codec, target) ? __("变换") : __("包进")}
               items={menu}
               buttonClass="np-btn np-btn--ghost np-btn--sm"
               align="end"
               onClose={() => view.focus()}
             >
-              {hasTransforms(codec, target) ? "变换" : "包进"}
+              {hasTransforms(codec, target) ? __("变换") : __("包进")}
               <Icon name="chevron-down" size={14} />
             </DropMenu>
           )}
@@ -198,7 +207,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       )}
       {autoInspector && attributes.length > 0 && (
         <Box
-          title={sidebar && definition.name === "core/paragraph" ? "排版" : definition.title}
+          title={sidebar && definition.name === "core/paragraph" ? __("排版") : definition.title}
           sidebar={sidebar}
         >
           <AttributeControls

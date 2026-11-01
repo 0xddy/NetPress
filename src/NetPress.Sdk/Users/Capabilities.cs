@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NetPress.Localization;
 
 namespace NetPress.Users;
 
@@ -31,6 +32,12 @@ public interface ICapabilityRegistry : IRegistry
     /// <param name="name">能力名。</param>
     /// <returns>定义；没有为 <see langword="null"/>。</returns>
     CapabilityDefinition? Find(string name);
+
+    /// <summary>按当前语言显示能力说明；自动生成的内容与分类法能力同时翻译类型标签。</summary>
+    /// <param name="name">能力名；未登记时原样返回。</param>
+    /// <param name="translator">当前请求的翻译器。</param>
+    /// <returns>本地化后的说明。</returns>
+    string GetDescription(string name, ITranslator translator);
 
     /// <summary>是否已登记。</summary>
     /// <param name="name">能力名。</param>

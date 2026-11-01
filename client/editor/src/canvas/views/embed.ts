@@ -7,6 +7,7 @@
  *   iframe 不接鼠标（点一下选中这一块）。地址后来不支持了就换成提示条 + 「更换地址」。
  * 解析走 media.resolveEmbed（服务端 /embeds 才是最终裁判），结果缓存在视图里，属性只存 url 与 provider。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import type { EmbedInfo } from "../../media/service";
@@ -15,7 +16,9 @@ import { EMBED_EDIT_EVENT, type ViewContext } from "./types";
 
 /** 来源的中文名（服务端白名单之外的原样显示）。 */
 const PROVIDERS: Readonly<Record<string, string>> = {
-  bilibili: "哔哩哔哩",
+  get bilibili() {
+    return __("哔哩哔哩");
+  },
   youtube: "YouTube",
   vimeo: "Vimeo",
 };
@@ -138,8 +141,8 @@ export class EmbedView implements NodeView {
       this.chrome.appendChild(
         notice({
           tone: "warning",
-          text: resolved.failed ? "预览加载不出来，稍后再试。" : "这个地址现在不支持了。",
-          actions: [{ label: "更换地址", onClick: () => this.edit() }],
+          text: resolved.failed ? __("预览加载不出来，稍后再试。") : __("这个地址现在不支持了。"),
+          actions: [{ label: __("更换地址"), onClick: () => this.edit() }],
         }),
       );
       return;
@@ -156,8 +159,8 @@ export class EmbedView implements NodeView {
     const input = el("input", "np-input np-input--sm");
     input.type = "url";
     input.value = this.draft;
-    input.placeholder = "粘贴视频地址…";
-    input.setAttribute("aria-label", "嵌入地址");
+    input.placeholder = __("粘贴视频地址…");
+    input.setAttribute("aria-label", __("嵌入地址"));
     input.setAttribute("aria-describedby", this.helpId);
     input.addEventListener("input", () => {
       this.draft = input.value;
@@ -172,10 +175,12 @@ export class EmbedView implements NodeView {
       }
     });
     row.appendChild(input);
-    row.appendChild(button({ label: "嵌入", primary: true, onClick: () => void this.submit() }));
-    if (this.editing) row.appendChild(button({ label: "取消", onClick: () => this.cancel() }));
+    row.appendChild(
+      button({ label: __("嵌入"), primary: true, onClick: () => void this.submit() }),
+    );
+    if (this.editing) row.appendChild(button({ label: __("取消"), onClick: () => this.cancel() }));
     field.appendChild(row);
-    const help = el("p", "np-help", "支持哔哩哔哩、YouTube、Vimeo。");
+    const help = el("p", "np-help", __("支持哔哩哔哩、YouTube、Vimeo。"));
     help.id = this.helpId;
     field.appendChild(help);
     this.field = field;
@@ -198,7 +203,7 @@ export class EmbedView implements NodeView {
   private frame(info: EmbedInfo | null): HTMLElement {
     const frame = el("div", "npe-embed__frame");
     if (!info) {
-      frame.appendChild(el("p", "npe-embed__loading", "正在加载预览…"));
+      frame.appendChild(el("p", "npe-embed__loading", __("正在加载预览…")));
       frame.setAttribute("role", "status");
       return frame;
     }
@@ -251,7 +256,7 @@ export class EmbedView implements NodeView {
     if (this.submitting) return;
     const url = this.draft.trim();
     if (!url) {
-      this.setError("先填一个地址");
+      this.setError(__("先填一个地址"));
       return;
     }
     this.submitting = true;
@@ -260,7 +265,7 @@ export class EmbedView implements NodeView {
       const info = await this.context.media.resolveEmbed(url);
       if (this.destroyed) return;
       if (!info) {
-        this.setError("不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址");
+        this.setError(__("不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址"));
         return;
       }
       this.resolved = { url: info.url, info, failed: false };
@@ -269,10 +274,10 @@ export class EmbedView implements NodeView {
       this.draft = "";
       this.setAttrs({ url: info.url, provider: info.provider });
       this.render();
-      this.context.announce(`已嵌入 ${providerLabel(info.provider)}`);
+      this.context.announce(sprintf(__("已嵌入 {0}"), providerLabel(info.provider)));
     } catch {
       if (this.destroyed) return;
-      this.setError("解析不了，稍后再试");
+      this.setError(__("解析不了，稍后再试"));
     } finally {
       this.submitting = false;
     }
@@ -323,7 +328,7 @@ function providerOf(node: Node): string {
 
 /** 来源标签。 */
 export function providerLabel(provider: string): string {
-  return PROVIDERS[provider] ?? (provider || "嵌入");
+  return PROVIDERS[provider] ?? (provider || __("嵌入"));
 }
 
 function sameAttrs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {

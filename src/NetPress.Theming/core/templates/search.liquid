@@ -1,5 +1,5 @@
 {% layout 'base' %}
-<h1>{{ '搜索' | t }}：{{ request.search }}</h1>
+<h1>{{ '搜索：{0}' | t | replace: '{0}', request.search }}</h1>
 {% for item in contents %}
   <article class="entry-summary">
     <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>

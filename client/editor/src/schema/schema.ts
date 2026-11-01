@@ -3,6 +3,7 @@
  * 每种区块是一种节点，属性是节点属性，子区块是子节点；编辑器不认识的类型是一个原子节点 `np_unknown`，原样保留 JSON。
  * 画布侧另有两处「展开」（见 ./canvas.ts）：图片 / 图集的说明是节点内容（figcaption 就地编辑），表格的 rows 是行 / 格节点。
  */
+import { __ } from "@netpress/editor-sdk";
 import {
   Schema,
   type DOMOutputSpec,
@@ -134,7 +135,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           : [
               "figure",
               { class: "npe-video np-video npe-atom", "data-block": definition.name },
-              "视频",
+              __("视频"),
             ];
       };
     case "core/embed":
@@ -145,7 +146,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           "data-provider": text(node.attrs.provider) || null,
           "data-url": text(node.attrs.url) || null,
         },
-        text(node.attrs.url) || "嵌入",
+        text(node.attrs.url) || __("嵌入"),
       ];
     case "core/table":
       return (node) => [

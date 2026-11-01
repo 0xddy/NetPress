@@ -1,6 +1,7 @@
 /**
  * 插入器的目录：哪些区块（与变体）能插、怎么分组、怎么搜、最近用过哪些。纯函数，界面在 Inserter.tsx / SlashMenu.tsx。
  */
+import { currentLocale, __ } from "@netpress/editor-sdk";
 import type { BlockDefinition, BlockVariationModel } from "../schema/definitions";
 
 /** 核心插件 ID（服务端 RegistrySet.CorePluginId）；本地镜像没有 pluginId，也算核心。 */
@@ -58,12 +59,24 @@ export function catalogItems(definition: BlockDefinition): CatalogItem[] {
 
 /** 分类的显示名（同 WordPress 中文版的区块分类名）；没列的分类按原名显示。 */
 export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
-  text: "文字",
-  media: "媒体",
-  design: "设计",
-  widgets: "小工具",
-  theme: "主题",
-  embed: "嵌入",
+  get text() {
+    return __("文字");
+  },
+  get media() {
+    return __("媒体");
+  },
+  get design() {
+    return __("设计");
+  },
+  get widgets() {
+    return __("小工具");
+  },
+  get theme() {
+    return __("主题");
+  },
+  get embed() {
+    return __("嵌入");
+  },
 };
 
 /** 核心分类的顺序（同 WP 插入器：文字、媒体、设计、小工具、主题、嵌入）。 */
@@ -144,7 +157,7 @@ export function groupCatalog(items: readonly CatalogItem[]): CatalogGroup[] {
     const ia = CATEGORY_ORDER.indexOf(a);
     const ib = CATEGORY_ORDER.indexOf(b);
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    return categoryLabel(a).localeCompare(categoryLabel(b), "zh-CN");
+    return categoryLabel(a).localeCompare(categoryLabel(b), currentLocale());
   });
   return keys.map((key) => ({ key, label: categoryLabel(key), items: groups.get(key)! }));
 }

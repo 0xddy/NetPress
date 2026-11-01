@@ -1,11 +1,13 @@
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setTranslations } from "@netpress/editor-sdk";
 import { createCanvas } from "../../canvas/create";
 import type { MountContext } from "../../context";
 import { CORE_BLOCKS } from "../../schema/definitions";
 import { createStore } from "../../ui/store";
 import { createNotices } from "../components/Snackbars";
 import type { EditorPageData } from "../data";
+import { Header } from "../header/Header";
 import { createPostStore, emptyPost, type PostRecord } from "../post";
 import { AppContext, createAutosaveHub, useApp, type AppServices } from "../services";
 import { createUiStore, useUi } from "../ui";
@@ -23,6 +25,8 @@ afterEach(() => {
   }
   mounts = [];
   window.localStorage.clear();
+  document.getElementById("np-i18n")?.remove();
+  setTranslations(undefined);
   vi.unstubAllGlobals();
 });
 
@@ -123,6 +127,7 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
   };
   render(
     <AppContext.Provider value={app}>
+      <Header />
       <Sidebar />
       <Actions />
     </AppContext.Provider>,
@@ -137,6 +142,86 @@ const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
 describe("设置栏的「文章」标签", () => {
+  it("页面语言表切换后，顶栏、发布按钮、状态与日历使用英文并恢复中文", async () => {
+    // 组件已导入后才提供页面译文，覆盖模块级标签过早求值的回归。
+    const catalog = document.createElement("script");
+    catalog.id = "np-i18n";
+    catalog.type = "application/json";
+    catalog.textContent = JSON.stringify({
+      locale: "en-US",
+      messages: {
+        保存草稿: "Save draft",
+        发布: "Publish",
+        取消: "Cancel",
+        关闭设置: "Close settings",
+        "单个区块\u0004区块": "Block",
+        草稿: "Draft",
+        待审: "Pending review",
+        私密: "Private",
+        已计划: "Scheduled",
+        已发布: "Published",
+        "更改状态：{0}": "Change status: {0}",
+        "更改日期：{0}": "Change date: {0}",
+        "尚未准备好发布。": "Not ready to publish.",
+        "10 月": "October",
+        周一: "Mon",
+        "您准备好发布了吗？": "Ready to publish?",
+        "{0} 年 {1} 月 {2} 日 {3}": "{0}/{1}/{2} {3}",
+        "{0} 月 {1} 日 {2}": "{0}/{1} {2}",
+      },
+    });
+    document.head.append(catalog);
+    setTranslations(undefined);
+    const { app, ui } = await setup({ publishedAt: "2026-10-27T09:56:00Z" });
+    expect(ui.querySelector(".npe-header__save-draft")?.textContent).toBe("Save draft");
+    expect(ui.querySelector(".npe-header__publish")?.textContent).toBe("Publish");
+    expect(ui.querySelector('[aria-label="Close settings"]')).not.toBeNull();
+    expect(texts(ui, '[role="tab"]')).toContain("Block");
+
+    ui.querySelector<HTMLButtonElement>('[aria-label="Change status: Draft"]')!.click();
+    await flush();
+    const status = document.querySelector<HTMLElement>(".npe-c-popover")!;
+    expect(texts(status, ".npe-sb-radio__label")).toEqual([
+      "Draft",
+      "Pending review",
+      "Private",
+      "Scheduled",
+      "Published",
+    ]);
+    expect(status.textContent).toContain("Not ready to publish.");
+    status.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+
+    ui.querySelector<HTMLButtonElement>('[aria-label^="Change date:"]')!.click();
+    await flush();
+    const calendar = document.querySelector<HTMLElement>(".npe-c-popover")!;
+    expect(calendar.querySelector(".npe-sb-calendar__month")?.textContent).toBe("October 2026");
+    expect(texts(calendar, '[role="columnheader"]')[0]).toBe("Mon");
+    calendar.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+
+    ui.querySelector<HTMLButtonElement>(".npe-header__publish")!.click();
+    await flush();
+    expect(texts(ui, ".npe-publish-panel__header button")).toEqual(["Cancel", "Publish"]);
+    expect(ui.querySelector(".npe-publish-panel__prepublish strong")?.textContent).toBe(
+      "Ready to publish?",
+    );
+
+    // 增强导航替换页面表，下一次正常重绘恢复中文，无须重新导入组件。
+    catalog.textContent = JSON.stringify({ locale: "zh-CN", messages: {} });
+    app.ui.set({ publishPanel: null });
+    await flush();
+    expect(ui.querySelector(".npe-header__save-draft")?.textContent).toBe("保存草稿");
+    expect(ui.querySelector(".npe-header__publish")?.textContent).toBe("发布");
+    expect(ui.querySelector('[aria-label="关闭设置"]')).not.toBeNull();
+    expect(texts(ui, '[role="tab"]')).toContain("区块");
+    expect(ui.querySelector('[aria-label="更改状态：草稿"]')).not.toBeNull();
+    ui.querySelector<HTMLButtonElement>('[aria-label^="更改日期："]')!.click();
+    await flush();
+    expect(document.querySelector(".npe-sb-calendar__month")?.textContent).toBe("10 月 2026");
+    expect(document.querySelector('[role="columnheader"]')?.textContent).toBe("周一");
+  });
+
   it("新文章默认署名登录用户，手动换作者后保存、重开仍保留署名", async () => {
     const { app, ui } = await setup({ id: null }, { ...data, contentId: null });
     const author = ui.querySelector<HTMLButtonElement>('[aria-label="更改作者：阿草"]')!;

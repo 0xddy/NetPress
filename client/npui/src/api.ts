@@ -3,6 +3,8 @@
 // 令牌从页面的 <meta name="np-csrf" content="…"> 读；meta 不在时写请求直接失败，不去碰服务器。
 // 不挂任何 data-np-*；只被 behaviors/ 里的模块引用。
 
+import { __, sprintf } from "@netpress/i18n";
+
 /** 防伪头的名字（和 ApiOptions.CsrfHeaderName 对齐）。 */
 export const CSRF_HEADER = "X-CSRF-Token";
 
@@ -40,7 +42,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   if (!SAFE_METHODS.has(method)) {
     const token = csrfToken();
     if (token === null) {
-      throw new ApiError(0, "页面缺少防伪令牌，刷新后再试");
+      throw new ApiError(0, __("页面缺少防伪令牌，刷新后再试"));
     }
 
     headers.set(CSRF_HEADER, token);
@@ -50,7 +52,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     return await fetch(path, { ...init, method, headers, credentials: "same-origin" });
   } catch {
     // 离线或请求被掐断
-    throw new ApiError(0, "网络不通，稍后再试");
+    throw new ApiError(0, __("网络不通，稍后再试"));
   }
 }
 
@@ -95,14 +97,14 @@ export function problemText(payload: unknown, status: number): string {
   }
 
   if (status === 401 || status === 403) {
-    return "没有权限，或者登录已过期";
+    return __("没有权限，或者登录已过期");
   }
 
   if (status === 413) {
-    return "文件超过大小上限";
+    return __("文件超过大小上限");
   }
 
-  return `请求失败（${String(status)}）`;
+  return sprintf(__("请求失败（{0}）"), String(status));
 }
 
 function header(response: Response, name: string): number {

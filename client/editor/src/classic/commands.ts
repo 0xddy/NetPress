@@ -1,5 +1,6 @@
 // 经典编辑器工具条的命令（照 WordPress TinyMCE 的那一套）：段落格式、粗斜删、列表、引用、对齐、链接、更多、水平线、缩进、清除格式。
 
+import { __ } from "@netpress/editor-sdk";
 import { lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import type { MarkType, NodeType } from "prosemirror-model";
 import { liftListItem, sinkListItem, wrapInList } from "prosemirror-schema-list";
@@ -11,14 +12,54 @@ const marks = schema.marks as Record<string, MarkType>;
 
 /** 段落格式下拉的选项（WordPress：段落、标题 1–6、预格式化）。 */
 export const FORMATS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "p", label: "段落" },
-  { value: "h1", label: "标题 1" },
-  { value: "h2", label: "标题 2" },
-  { value: "h3", label: "标题 3" },
-  { value: "h4", label: "标题 4" },
-  { value: "h5", label: "标题 5" },
-  { value: "h6", label: "标题 6" },
-  { value: "pre", label: "预格式化" },
+  {
+    value: "p",
+    get label() {
+      return __("段落");
+    },
+  },
+  {
+    value: "h1",
+    get label() {
+      return __("标题 1");
+    },
+  },
+  {
+    value: "h2",
+    get label() {
+      return __("标题 2");
+    },
+  },
+  {
+    value: "h3",
+    get label() {
+      return __("标题 3");
+    },
+  },
+  {
+    value: "h4",
+    get label() {
+      return __("标题 4");
+    },
+  },
+  {
+    value: "h5",
+    get label() {
+      return __("标题 5");
+    },
+  },
+  {
+    value: "h6",
+    get label() {
+      return __("标题 6");
+    },
+  },
+  {
+    value: "pre",
+    get label() {
+      return __("预格式化");
+    },
+  },
 ];
 
 /** 选区所在文本块的格式值。 */

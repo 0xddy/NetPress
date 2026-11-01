@@ -67,7 +67,7 @@ public static class LiquidReference
     /// <summary>核心过滤器（主题与插件都能用；插件自己的经 <c>shell.Liquid.Filter</c> 登记，不在这里）。</summary>
     public static IReadOnlyList<LiquidEntry> Filters { get; } =
     [
-        new("t", LiquidEntryKind.Filter, "{{ '还没有评论。' | t }}", "按站点语言查主题的翻译表（`locales/{语言}.json`），找不到原样输出。", "__()"),
+        new("t", LiquidEntryKind.Filter, "{{ '还没有评论。' | t }}", "按本次请求的语言查主题的翻译表（`locales/{语言}.json`），主题没有的查核心翻译表（后台与核心模板共用的 PO），再没有原样输出。", "__()"),
         new("permalink", LiquidEntryKind.Filter, "{{ item | permalink }}", "内容的固定链接（同 `item.url`）。", "get_permalink()"),
         new("excerpt", LiquidEntryKind.Filter, "{{ text | excerpt: 120 }}", "去掉标签后按字符截断（缺省 120 个字），超出加省略号。", "wp_trim_words()"),
         new("word_count", LiquidEntryKind.Filter, "{{ content.body | word_count }}", "字数：中日韩每个字算一个，其余按空白分词；HTML 先去标签。"),

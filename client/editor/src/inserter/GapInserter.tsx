@@ -5,7 +5,7 @@
  * 旧外壳（验证页）仍走 onOpen：直接开左侧插入器。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { WpIcon } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { px } from "../ui/position";
 import type { EditorStore } from "../ui/store";
 import { QuickInserter } from "./QuickInserter";
@@ -105,7 +105,7 @@ export function GapInserter({ store, container, onOpen, onBrowseAll, announce }:
         ref={button}
         type="button"
         class={`npe-gap__btn ${open ? "is-pressed" : ""}`}
-        aria-label="在区块之间添加区块"
+        aria-label={__("在区块之间添加区块")}
         aria-haspopup="dialog"
         aria-expanded={open !== null}
         onMouseDown={(event) => event.preventDefault()}

@@ -32,7 +32,7 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
         document.Info ??= new OpenApiInfo();
         document.Info.Title = "NetPress API";
         document.Info.Version = "v1";
-        document.Info.Description = "核心资源的 REST 接口：内容（类型注册即出现）、术语、媒体、用户、评论、菜单、设置、区块、搜索、管理。错误用 RFC 9457 Problem Details；列表带 X-Total-Count / X-Total-Pages / Link 头；单条资源带 ETag，修改用 If-Match；cookie 登录的写请求要带防伪头，脚本用个人访问令牌（Authorization: Bearer np_…）。";
+        document.Info.Description = "核心资源的 REST 接口：内容（类型注册即出现）、术语、媒体、用户、评论、菜单、设置、区块、搜索、管理。错误用 RFC 9457 Problem Details；列表带 X-Total-Count / X-Total-Pages / Link 头；单条资源带 ETag，修改用 If-Match；cookie 登录的写请求要带防伪头，脚本用个人访问令牌（Authorization: Bearer np_…）。";  // i18n: ignore
         document.Components ??= new OpenApiComponents();
         document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal);
 
@@ -54,7 +54,7 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
         var schema = new OpenApiSchema
         {
             Type = JsonSchemaType.Object,
-            Description = $"{type.Label}（内容类型 {type.Name}，由 {type.PluginId} 注册）",
+            Description = $"{type.Label}（内容类型 {type.Name}，由 {type.PluginId} 注册）",  // i18n: ignore
             Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
             {
                 ["id"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", ReadOnly = true },
@@ -64,7 +64,7 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
                 ["slug"] = new OpenApiSchema { Type = JsonSchemaType.String },
                 ["title"] = new OpenApiSchema { Type = JsonSchemaType.String },
                 ["excerpt"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["body"] = new OpenApiSchema { Type = JsonSchemaType.Object, Description = "区块树（v、blocks）" },
+                ["body"] = new OpenApiSchema { Type = JsonSchemaType.Object, Description = "区块树（v、blocks）" },  // i18n: ignore
                 ["fields"] = FieldsSchema(type.Fields),
                 ["terms"] = TermsSchema(type),
                 ["featuredMediaId"] = new OpenApiSchema { Type = JsonSchemaType.Integer | JsonSchemaType.Null, Format = "int64" },
@@ -87,7 +87,7 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
     private static OpenApiSchema TermSchema(TaxonomyDefinition taxonomy) => new()
     {
         Type = JsonSchemaType.Object,
-        Description = $"{taxonomy.Label}（分类法 {taxonomy.Name}{(taxonomy.Hierarchical ? "，分层" : "")}）",
+        Description = $"{taxonomy.Label}（分类法 {taxonomy.Name}{(taxonomy.Hierarchical ? "，分层" : "")}）",  // i18n: ignore
         Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
         {
             ["id"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", ReadOnly = true },
@@ -107,10 +107,10 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
         var properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal);
         foreach (var taxonomy in _taxonomies.All.Where(t => t.ContentTypes.Contains(type.Name, StringComparer.Ordinal) || type.Taxonomies.Contains(t.Name, StringComparer.Ordinal)))
         {
-            properties[taxonomy.Name] = new OpenApiSchema { Type = JsonSchemaType.Array, Items = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" }, Description = $"{taxonomy.Label}的术语 ID" };
+            properties[taxonomy.Name] = new OpenApiSchema { Type = JsonSchemaType.Array, Items = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" }, Description = $"{taxonomy.Label}的术语 ID" };  // i18n: ignore
         }
 
-        return new OpenApiSchema { Type = JsonSchemaType.Object, Properties = properties, Description = "分类法 → 术语 ID 数组" };
+        return new OpenApiSchema { Type = JsonSchemaType.Object, Properties = properties, Description = "分类法 → 术语 ID 数组" };  // i18n: ignore
     }
 
     private static OpenApiSchema FieldsSchema(IReadOnlyList<FieldDefinition> fields)
@@ -120,7 +120,7 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
         foreach (var field in fields)
         {
             var schema = FieldSchema(field);
-            schema.Description = string.IsNullOrEmpty(field.Description) ? field.Label : $"{field.Label}：{field.Description}";
+            schema.Description = string.IsNullOrEmpty(field.Description) ? field.Label : $"{field.Label}：{field.Description}";  // i18n: ignore
             properties[field.Name] = schema;
             if (field.Required)
             {
@@ -128,7 +128,7 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
             }
         }
 
-        return new OpenApiSchema { Type = JsonSchemaType.Object, Properties = properties, Required = required, Description = "字段值（按内容类型的字段定义）" };
+        return new OpenApiSchema { Type = JsonSchemaType.Object, Properties = properties, Required = required, Description = "字段值（按内容类型的字段定义）" };  // i18n: ignore
     }
 
     private static OpenApiSchema FieldSchema(FieldDefinition field)
