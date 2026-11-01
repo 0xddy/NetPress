@@ -12,6 +12,8 @@ const group: BlockDefinition = {
     textColor: true,
     padding: true,
     margin: ["top", "bottom"],
+    minHeight: true,
+    minWidth: true,
     anchor: true,
     className: true,
   },
@@ -40,6 +42,8 @@ describe("supports 的隐含属性", () => {
       "customMarginTop",
       "marginBottom",
       "customMarginBottom",
+      "minHeight",
+      "minWidth",
       "anchor",
       "className",
       "style",
@@ -89,6 +93,29 @@ describe("supports 的隐含属性", () => {
       supports: { align: ["wide"] },
     };
     expect(supportAttributes(image)).not.toContain("align");
+    // 最小尺寸默认关闭，核心组显式开启；只声明一边时不会隐含另一边。
+    const coreGroup = CORE_BLOCKS.find((d) => d.name === "core/group")!;
+    expect(coreGroup.supports).toMatchObject({ minHeight: true, minWidth: true });
+    for (const definition of CORE_BLOCKS.filter((d) => d.name !== "core/group")) {
+      expect(definition.supports?.minHeight ?? false, definition.name).toBe(false);
+      expect(definition.supports?.minWidth ?? false, definition.name).toBe(false);
+      expect(supportAttributes(definition)).not.toContain("minHeight");
+      expect(supportAttributes(definition)).not.toContain("minWidth");
+    }
+    const withoutSupports = { ...group };
+    delete withoutSupports.supports;
+    expect(supportAttributes(withoutSupports)).not.toContain("minHeight");
+    expect(supportAttributes(withoutSupports)).not.toContain("minWidth");
+    expect(supportAttributes({ ...group, supports: { minHeight: true, minWidth: false } })).toEqual(
+      ["minHeight", "className", "style", "lock", "templateLock"],
+    );
+    const schema = buildSchema(CORE_BLOCKS);
+    expect(schema.nodes[nodeName("core/group")]!.spec.attrs).toMatchObject({
+      minHeight: { default: null },
+      minWidth: { default: null },
+    });
+    expect(schema.nodes[nodeName("core/paragraph")]!.spec.attrs).not.toHaveProperty("minHeight");
+    expect(schema.nodes[nodeName("core/paragraph")]!.spec.attrs).not.toHaveProperty("minWidth");
   });
 
   it("画布包装类与前台一致，不合法的值不出类", () => {

@@ -949,6 +949,10 @@ NetPress.Blocks.BlockSupports.ClassName.init -> void
 NetPress.Blocks.BlockSupports.Equals(NetPress.Blocks.BlockSupports? other) -> bool
 NetPress.Blocks.BlockSupports.Margin.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockSupports.Margin.init -> void
+NetPress.Blocks.BlockSupports.MinHeight.get -> bool
+NetPress.Blocks.BlockSupports.MinHeight.init -> void
+NetPress.Blocks.BlockSupports.MinWidth.get -> bool
+NetPress.Blocks.BlockSupports.MinWidth.init -> void
 NetPress.Blocks.BlockSupports.Padding.get -> bool
 NetPress.Blocks.BlockSupports.Padding.init -> void
 NetPress.Blocks.BlockSupports.TextColor.get -> bool

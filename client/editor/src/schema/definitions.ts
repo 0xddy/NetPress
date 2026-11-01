@@ -86,6 +86,8 @@ export interface BlockSupportsModel {
   readonly padding?: boolean;
   /** 允许的外边距方向：top / bottom / left / right。 */
   readonly margin?: readonly string[];
+  readonly minHeight?: boolean;
+  readonly minWidth?: boolean;
   readonly anchor?: boolean;
   readonly className?: boolean;
   /** false：不进插入器与斜杠菜单（同步样板的 core/pattern-ref 由「样板」页签插）；没有表示 true。 */
@@ -713,6 +715,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       textColor: true,
       padding: true,
       margin: ["top", "bottom"],
+      minHeight: true,
+      minWidth: true,
       anchor: true,
       templateLock: true,
     },

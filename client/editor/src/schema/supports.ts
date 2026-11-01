@@ -6,6 +6,7 @@
 import type { BlockDefinition } from "./definitions";
 import { colorAttrs } from "./colors";
 import { spacingAttributes, spacingAttrs } from "./spacing";
+import { dimensionAttributes, dimensionStyle } from "./dimensions";
 import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -43,6 +44,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   if (supports?.textColor) names.push("textColor", "customTextColor");
   names.push(...typographyAttributes(definition));
   names.push(...spacingAttributes(definition));
+  names.push(...dimensionAttributes(definition));
   if (supports?.anchor) names.push("anchor");
   if (supportsClassName(definition)) names.push("className");
   names.push("style", "lock", "templateLock");
@@ -81,7 +83,13 @@ export function wrapperAttrs(
     class: classes.length > 0 ? classes.join(" ") : null,
     id,
     style:
-      [typographyStyle(definition, attrs), colors.style, spacing.style].filter(Boolean).join(";") ||
-      null,
+      [
+        typographyStyle(definition, attrs),
+        colors.style,
+        spacing.style,
+        dimensionStyle(definition, attrs),
+      ]
+        .filter(Boolean)
+        .join(";") || null,
   };
 }

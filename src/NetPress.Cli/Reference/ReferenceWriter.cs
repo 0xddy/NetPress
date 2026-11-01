@@ -370,6 +370,16 @@ internal static partial class ReferenceWriter
             parts.Add("外边距: " + string.Join(" ", supports.Margin));
         }
 
+        if (supports.MinHeight)
+        {
+            parts.Add("最小高度");
+        }
+
+        if (supports.MinWidth)
+        {
+            parts.Add("最小宽度");
+        }
+
         if (supports.Anchor)
         {
             parts.Add("锚点");

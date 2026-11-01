@@ -107,6 +107,8 @@
   <tr><td><code>TextDecoration</code> / <code>TextTransform</code></td><td><code>textDecoration</code> / <code>textTransform</code></td><td>下划线、删除线与字母大小写</td></tr>
   <tr><td><code>Padding = true</code></td><td>旧整体 <code>padding</code>；四边 <code>paddingTop</code> / <code>customPaddingTop</code> 等</td><td>预设为 <code>has-padding-{槽名}</code> 或 <code>has-padding-top-{槽名}</code> 等；自定义为行内 <code>padding-top</code> 等</td></tr>
   <tr><td><code>Margin = ["top", "bottom", "left", "right"]</code></td><td><code>marginTop</code> / <code>customMarginTop</code> 等四边字段</td><td>预设为 <code>has-margin-top-{槽名}</code> 等；自定义为对应方向的行内 <code>margin</code></td></tr>
+  <tr><td><code>MinHeight = true</code></td><td><code>minHeight</code></td><td>行内 <code>min-height</code></td></tr>
+  <tr><td><code>MinWidth = true</code></td><td><code>minWidth</code></td><td>行内 <code>min-width</code></td></tr>
   <tr><td><code>Anchor = true</code></td><td><code>anchor</code></td><td><code>id="…"</code></td></tr>
   <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
   <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
@@ -118,7 +120,10 @@
 
 <p>排版能力缺省关闭；清单使用 <code>supports.typography</code> 对象中的同名驼峰布尔字段，例如 <code>{"fontSize":true,"lineHeight":true}</code>。排版属性均为字符串，清空用 null；编辑器切换字号预设与自定义值时原子清除另一项。字号支持 px、em、rem、vw、vh；字间距另外接受百分比和负值。未知属性仍可原样保存，未声明的排版能力不输出对应 CSS。主题字体列表经 <code>IThemePalette.FontFamilies</code> 与 <code>GET /api/v1/blocks/palette</code> 提供。</p>
 
+<p>最小高度与最小宽度分别由 <code>supports.dimensions.minHeight</code> / <code>minWidth</code> 声明，缺省关闭；核心组同时支持两项。属性为非负数字加 px、%、em、rem、vw、vh 单位的字符串，亦接受 <code>"0"</code>，清空为 null。数值不受编辑器滑块上限限制；不支持或无效的值不输出 CSS，但正文仍保留。两项遵守绑定约束，样式复制只处理双方支持的尺寸，不改变正文和其他元数据。</p>
+
 <h3>缓存</h3>
+
 <p><code>Cache(new BlockCache { Vary = […], Tags = […] })</code>，不声明就不缓存。</p>
 <ul>
   <li><strong>Vary</strong>：<code>attrs</code>（缺省）、<code>context:{键}</code>（父区块下传的上下文，如查询循环里的 <code>contentId</code>）、<code>user</code>。缓存键 = 区块名 + 定义版本 + 属性 + 子树 + 这几项。</li>

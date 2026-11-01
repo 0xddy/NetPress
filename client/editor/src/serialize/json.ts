@@ -25,6 +25,7 @@ import {
   nodeName,
 } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
+import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { isId, newId } from "./ids";
 import { parseInline, serializeInline } from "./inline";
 
@@ -221,10 +222,16 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     attrs[name] = value;
   }
-  // 隐含属性：有值才存（空串也算没有）
+  // 隐含属性：有值才存；最小尺寸保留导入的空字符串。
   for (const name of supportAttributes(definition)) {
     const value = node.attrs[name];
-    if (value === undefined || value === null || value === "") continue;
+    // 最小尺寸用 null 表示清空；导入的空字符串仍是原始数据，不因一次保存被迁移。
+    if (
+      value === undefined ||
+      value === null ||
+      (value === "" && !MINIMUM_DIMENSIONS.some((field) => field === name))
+    )
+      continue;
     attrs[name] = value;
   }
   const known = new Set([...Object.keys(definition.attributes), ...supportAttributes(definition)]);

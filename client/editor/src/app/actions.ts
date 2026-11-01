@@ -34,7 +34,11 @@ export function previewUrl(id: number): string {
 }
 
 function failed(app: AppServices, message: string | undefined) {
-  app.notices.notify(message ? sprintf(__("保存失败：{0}"), message) : __("保存失败。"));
+  app.notices.notify(
+    message ? sprintf(__("保存失败：{0}"), message) : __("保存失败。"),
+    undefined,
+    "editor-save",
+  );
 }
 
 /** 保存草稿（未发布的内容；待审的保持待审）。 */
@@ -48,6 +52,7 @@ export async function saveDraft(app: AppServices): Promise<boolean> {
   app.notices.notify(
     __("草稿已保存。"),
     id === null ? undefined : { label: __("查看预览"), href: previewUrl(id), external: true },
+    "editor-save",
   );
   app.announce(__("草稿已保存"));
   return true;
@@ -65,6 +70,7 @@ export async function update(app: AppServices): Promise<boolean> {
   app.notices.notify(
     sprintf(__("{0}已更新。"), label),
     record.url ? { label: sprintf(__("查看{0}"), label), href: record.url } : undefined,
+    "editor-save",
   );
   app.announce(sprintf(__("{0}已更新"), label));
   return true;
@@ -100,6 +106,7 @@ export async function publish(app: AppServices): Promise<boolean> {
     record.url && record.status !== STATUS.pending
       ? { label: sprintf(__("查看{0}"), label), href: record.url }
       : undefined,
+    "editor-save",
   );
   app.announce(text);
   app.ui.set({ publishPanel: record.status === STATUS.pending ? null : "post" });
@@ -113,7 +120,7 @@ export async function revertToDraft(app: AppServices): Promise<boolean> {
     if (outcome.message) failed(app, outcome.message);
     return false;
   }
-  app.notices.notify(sprintf(__("{0}已转为草稿。"), app.data.type.label));
+  app.notices.notify(sprintf(__("{0}已转为草稿。"), app.data.type.label), undefined, "editor-save");
   return true;
 }
 

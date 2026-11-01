@@ -149,6 +149,9 @@ public sealed class BlockManifestSupports
     /// <summary>间距。</summary>
     public BlockManifestSpacingSupport? Spacing { get; set; }
 
+    /// <summary>尺寸。</summary>
+    public BlockManifestDimensionsSupport? Dimensions { get; set; }
+
     /// <summary>锚点。</summary>
     public bool? Anchor { get; set; }
 
@@ -214,6 +217,16 @@ public sealed class BlockManifestSpacingSupport
 
     /// <summary>外边距的方向（<c>top</c> / <c>bottom</c> / <c>left</c> / <c>right</c>）。</summary>
     public List<string>? Margin { get; set; }
+}
+
+/// <summary><c>supports.dimensions</c>。</summary>
+public sealed class BlockManifestDimensionsSupport
+{
+    /// <summary>最小高度。</summary>
+    public bool? MinHeight { get; set; }
+
+    /// <summary>最小宽度。</summary>
+    public bool? MinWidth { get; set; }
 }
 
 /// <summary><c>block.json</c> 里的缓存声明。</summary>

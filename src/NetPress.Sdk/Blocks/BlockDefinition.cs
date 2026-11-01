@@ -399,6 +399,12 @@ public sealed record BlockSupports
     /// <summary>允许设置预设或自定义外边距的方向（<c>top</c> / <c>bottom</c> / <c>left</c> / <c>right</c>；空表示不支持）。</summary>
     public IReadOnlyList<string> Margin { get; init; } = [];
 
+    /// <summary>自定义最小高度。</summary>
+    public bool MinHeight { get; init; }
+
+    /// <summary>自定义最小宽度。</summary>
+    public bool MinWidth { get; init; }
+
     /// <summary>锚点（<c>id</c>）。</summary>
     public bool Anchor { get; init; }
 

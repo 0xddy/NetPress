@@ -128,6 +128,7 @@ export function SupportsPanels({
   const marginBottom = supports?.margin?.includes("bottom") === true;
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
+  const hasDimensions = supports?.minHeight === true || supports?.minWidth === true;
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
@@ -189,7 +190,7 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {hasSpacing && sidebar && (
+      {(hasSpacing || hasDimensions) && sidebar && (
         <DimensionsPanel
           announce={announce}
           definition={definition}

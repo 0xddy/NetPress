@@ -8,6 +8,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { COLOR_ATTRIBUTES, colorCounterpart } from "../schema/colors";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
+import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
 import { blockRange, blockTarget, definitionOf } from "./blocks";
@@ -22,6 +23,7 @@ const STYLE_ATTRIBUTES = new Set([
   ...TYPOGRAPHY_ATTRIBUTES,
   ...COLOR_ATTRIBUTES,
   ...SPACING_ATTRIBUTES,
+  ...MINIMUM_DIMENSIONS,
   "align",
   "className",
   "style",

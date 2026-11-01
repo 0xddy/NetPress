@@ -227,6 +227,8 @@ internal static class CoreBlocks
                 TextColor = true,
                 Padding = true,
                 Margin = ["top", "bottom"],
+                MinHeight = true,
+                MinWidth = true,
                 Anchor = true,
                 TemplateLock = true,
             })

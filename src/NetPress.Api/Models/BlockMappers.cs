@@ -54,6 +54,8 @@ internal static class BlockMappers
                 TextTransform = definition.Supports.TextTransform,
                 Padding = definition.Supports.Padding,
                 Margin = definition.Supports.Margin,
+                MinHeight = definition.Supports.MinHeight,
+                MinWidth = definition.Supports.MinWidth,
                 Anchor = definition.Supports.Anchor,
                 ClassName = definition.Supports.ClassName,
                 Inserter = definition.Supports.Inserter,

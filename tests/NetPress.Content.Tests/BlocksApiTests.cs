@@ -132,6 +132,8 @@ public sealed class BlocksApiTests
                 "textTransform": false,
                 "padding": false,
                 "margin": [],
+                "minHeight": false,
+                "minWidth": false,
                 "anchor": true,
                 "className": true,
                 "inserter": true,

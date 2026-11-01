@@ -292,3 +292,16 @@
 .npe-spacing-row__range:has(input:focus-visible) .npe-spacing-row__tooltip {
   display: block;
 }
+
+/* 最小尺寸标签复用行控件，仅覆盖 WordPress 的独立标签尺寸。 */
+.npe-minimum-control legend {
+  height: auto;
+  margin-bottom: var(--npa-wp-spacing-minimum-label-gap);
+  font-size: var(--npa-wp-spacing-minimum-label-size);
+  line-height: var(--npa-wp-spacing-minimum-label-height);
+}
+
+.npe-minimum-control .npe-spacing-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

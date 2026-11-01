@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 export interface SnackbarNotice {
   readonly id: number;
+  readonly key?: string | undefined;
   readonly text: string;
   readonly action?:
     { readonly label: string; readonly href: string; readonly external?: boolean } | undefined;
@@ -15,7 +16,7 @@ export interface SnackbarNotice {
 
 /** 提示条的发出端。 */
 export interface Notices {
-  notify(text: string, action?: SnackbarNotice["action"]): void;
+  notify(text: string, action?: SnackbarNotice["action"], key?: string): void;
   subscribe(listener: (list: readonly SnackbarNotice[]) => void): () => void;
   dismiss(id: number): void;
 }
@@ -32,9 +33,10 @@ export function createNotices(): Notices {
     for (const listener of listeners) listener(list);
   };
   const notices: Notices = {
-    notify(text, action) {
-      const notice = { id: ++seq, text, action };
-      list = [...list, notice].slice(-MAX);
+    notify(text, action, key) {
+      const notice = { id: ++seq, text, action, key };
+      // 同类状态替换旧通知；新实例保留完整寿命，不被旧计时器提前关闭。
+      list = [...list.filter((item) => key === undefined || item.key !== key), notice].slice(-MAX);
       emit();
       window.setTimeout(() => notices.dismiss(notice.id), LIFETIME);
     },

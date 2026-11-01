@@ -6,6 +6,9 @@
   --npa-wp-spacing-panel-padding: 16px;
   --npa-wp-spacing-panel-offset: -1px;
   --npa-wp-spacing-gap: 16px;
+  --npa-wp-spacing-minimum-label-size: 11px;
+  --npa-wp-spacing-minimum-label-height: 15.4px;
+  --npa-wp-spacing-minimum-label-gap: 8px;
   --npa-wp-spacing-header-height: 16px;
   --npa-wp-spacing-header-gap: 12px;
   --npa-wp-spacing-row-height: 40px;

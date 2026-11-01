@@ -993,6 +993,12 @@ public sealed class BlockSupportsResponse
     /// <summary>外边距；空表示不支持。</summary>
     public IReadOnlyList<string> Margin { get; set; } = [];
 
+    /// <summary>最小高度。</summary>
+    public bool MinHeight { get; set; }
+
+    /// <summary>最小宽度。</summary>
+    public bool MinWidth { get; set; }
+
     /// <summary>锚点。</summary>
     public bool Anchor { get; set; }
 

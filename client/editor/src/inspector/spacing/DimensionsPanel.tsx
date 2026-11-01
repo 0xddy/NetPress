@@ -16,6 +16,7 @@ import {
   type SpacingSide,
   type SpacingValue,
 } from "../../schema/spacing";
+import { dimensionAttributes, type MinimumDimension } from "../../schema/dimensions";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
 import { SpacingIcon } from "./SpacingIcon";
@@ -35,6 +36,9 @@ function sideLabel(side: RowSide) {
     horizontal: __("水平"),
   }[side];
 }
+type DimensionKind = SpacingKind | MinimumDimension;
+const minimumLabel = (kind: MinimumDimension) =>
+  kind === "minHeight" ? __("最小高度") : __("最小宽度");
 const KINDS = ["padding", "margin"] as const;
 const kindLabel = (kind: SpacingKind) => (kind === "padding" ? __("内边距") : __("外边距"));
 
@@ -46,13 +50,15 @@ function SpacingRow({
   disabled,
   onChange,
 }: {
-  readonly side: RowSide;
-  readonly kind: SpacingKind;
+  readonly side?: RowSide;
+  readonly kind: DimensionKind;
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
   readonly onChange: (value: SpacingValue) => void;
 }) {
+  const minimum = kind === "minHeight" || kind === "minWidth";
+  const nonnegative = kind !== "margin";
   const [customMode, setCustomMode] = useState<boolean | null>(null);
   const [emptyUnit, setEmptyUnit] = useState("px");
   const drag = useRef<{ id: number; y: number; value: number; active: boolean } | null>(null);
@@ -64,8 +70,17 @@ function SpacingRow({
   const quantity = parsed?.[1] ?? raw;
   const unit = parsed?.[2] ?? emptyUnit;
   const step = unit === "em" || unit === "rem" ? 0.01 : 1;
-  const maximum = unit === "px" ? 300 : unit === "em" || unit === "rem" ? 10 : 100;
-  const label = `${sideLabel(side)} ${kindLabel(kind)}`;
+  const maximum =
+    unit === "px"
+      ? minimum
+        ? 1000
+        : 300
+      : unit === "em" || unit === "rem"
+        ? minimum
+          ? 50
+          : 10
+        : 100;
+  const label = minimum ? minimumLabel(kind) : `${sideLabel(side!)} ${kindLabel(kind)}`;
   const rangeValue = custom
     ? parsed
       ? Math.max(0, Math.min(maximum, Number(quantity)))
@@ -91,7 +106,7 @@ function SpacingRow({
   };
   const increment = (number: number) => {
     const next = Math.round(number * 100) / 100;
-    commit(`${kind === "padding" ? Math.max(0, next) : next}${unit}`);
+    commit(`${nonnegative ? Math.max(0, next) : next}${unit}`);
   };
   const choosePreset = (next: number) => {
     if (!disabled) {
@@ -111,9 +126,11 @@ function SpacingRow({
   };
   return (
     <div class="npe-spacing-row">
-      <span class="npe-spacing-row__icon">
-        <SpacingIcon name={side} />
-      </span>
+      {!minimum && side && (
+        <span class="npe-spacing-row__icon">
+          <SpacingIcon name={side} />
+        </span>
+      )}
       {custom && (
         <div class="npe-spacing-row__unit-input">
           {raw !== "" && !parsed ? (
@@ -129,7 +146,7 @@ function SpacingRow({
               type="number"
               aria-label={label}
               value={quantity}
-              min={kind === "padding" ? 0 : undefined}
+              min={nonnegative ? 0 : undefined}
               step={step}
               disabled={disabled}
               onInput={(event) => {
@@ -179,7 +196,7 @@ function SpacingRow({
                   Math.sign(distance) *
                   step *
                   (event.shiftKey ? 10 : 1);
-                if (kind === "padding") start.value = Math.max(0, start.value);
+                if (nonnegative) start.value = Math.max(0, start.value);
                 increment(start.value);
               }}
               onPointerUp={finish}
@@ -243,7 +260,7 @@ function SpacingRow({
             max={rangeMax}
             step={custom ? step : 1}
             value={rangeValue}
-            aria-valuetext={valueLabel}
+            aria-valuetext={custom ? undefined : valueLabel}
             disabled={disabled}
             onPointerUp={(event) => {
               if (
@@ -286,9 +303,9 @@ function SpacingRow({
               ))}
             </span>
           )}
-          {(value.preset !== null || value.custom !== null) && (
+          {(minimum || value.preset !== null || value.custom !== null) && (
             <span class="npe-spacing-row__tooltip" aria-hidden="true">
-              {valueLabel}
+              {custom ? rangeValue : valueLabel}
             </span>
           )}
         </div>
@@ -391,17 +408,28 @@ function DimensionsSession({
   onChange,
   announce,
 }: DimensionsPanelProps) {
-  const supported = spacingAttributes(definition);
+  const minimums = dimensionAttributes(definition);
+  const supported = [...spacingAttributes(definition), ...minimums];
   const bindings = bindingsOf(node);
   const defaultsVisible = definition.name === "core/group";
-  const [visibility, setVisibility] = useState<Partial<Record<SpacingKind, boolean>>>({});
-  const groups = KINDS.map((kind) => ({
+  const [visibility, setVisibility] = useState<Partial<Record<DimensionKind, boolean>>>({});
+  const spacingGroups = KINDS.map((kind) => ({
     kind,
     label: kindLabel(kind),
     sides: SPACING_SIDES.filter((side) => supported.includes(spacingNames(kind, side)[0])),
   })).filter((group) => group.sides.length);
-  const visible = (kind: SpacingKind) =>
-    defaultsVisible ||
+  const groups = [
+    ...spacingGroups,
+    ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
+  ];
+  const defaultVisible = (kind: DimensionKind) =>
+    defaultsVisible && (kind === "padding" || kind === "margin");
+  const blocked = (name: string) =>
+    minimums.some((kind) => kind === name)
+      ? Object.hasOwn(bindings, name)
+      : spacingBindingBlocked(name, bindings);
+  const visible = (kind: DimensionKind) =>
+    defaultVisible(kind) ||
     (visibility[kind] ??
       supported.some(
         (name) =>
@@ -410,7 +438,7 @@ function DimensionsSession({
             name.startsWith(`custom${kind[0]!.toUpperCase()}${kind.slice(1)}`)) &&
           node.attrs[name] != null,
       ));
-  const namesFor = (kind: SpacingKind) =>
+  const namesFor = (kind: DimensionKind) =>
     supported.filter(
       (name) =>
         name === kind ||
@@ -418,9 +446,7 @@ function DimensionsSession({
         name.startsWith(`custom${kind[0]!.toUpperCase()}${kind.slice(1)}`),
     );
   const reset = (names: readonly string[]) => {
-    const entries = names
-      .filter((name) => !spacingBindingBlocked(name, bindings))
-      .map((name) => [name, null]);
+    const entries = names.filter((name) => !blocked(name)).map((name) => [name, null]);
     if (entries.length) onChange(Object.fromEntries(entries), true);
   };
   if (!groups.length) return null;
@@ -443,26 +469,24 @@ function DimensionsSession({
                 id: kind,
                 label,
                 checked:
-                  defaultsVisible && namesFor(kind).some((name) => node.attrs[name] != null)
+                  defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
                     ? undefined
                     : visible(kind),
                 disabled:
-                  defaultsVisible &&
-                  !namesFor(kind).some(
-                    (name) => node.attrs[name] != null && !spacingBindingBlocked(name, bindings),
-                  ),
+                  defaultVisible(kind) &&
+                  !namesFor(kind).some((name) => node.attrs[name] != null && !blocked(name)),
                 shortcut:
-                  defaultsVisible && namesFor(kind).some((name) => node.attrs[name] != null)
+                  defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
                     ? __("重置")
                     : undefined,
                 closeOnSelect: false,
-                ariaLabel: defaultsVisible
+                ariaLabel: defaultVisible(kind)
                   ? namesFor(kind).some((name) => node.attrs[name] != null)
                     ? sprintf(__("重置 {0}"), label)
                     : label
                   : sprintf(visible(kind) ? __("隐藏并重置 {0}") : __("显示 {0}"), label),
                 onSelect: () => {
-                  if (defaultsVisible) {
+                  if (defaultVisible(kind)) {
                     reset(namesFor(kind));
                     return;
                   }
@@ -480,13 +504,16 @@ function DimensionsSession({
                   label: __("重置全部"),
                   closeOnSelect: false,
                   disabled:
-                    (defaultsVisible || !groups.some(({ kind }) => visible(kind))) &&
-                    !supported.some(
-                      (name) => node.attrs[name] != null && !spacingBindingBlocked(name, bindings),
-                    ),
+                    !groups.some(({ kind }) => !defaultVisible(kind) && visible(kind)) &&
+                    !supported.some((name) => node.attrs[name] != null && !blocked(name)),
                   onSelect: () => {
                     reset(supported);
-                    setVisibility({ padding: false, margin: false });
+                    setVisibility({
+                      padding: false,
+                      margin: false,
+                      minHeight: false,
+                      minWidth: false,
+                    });
                     announce(__("全部选项已重置"));
                   },
                 },
@@ -502,16 +529,40 @@ function DimensionsSession({
       )}
       {groups
         .filter(({ kind }) => visible(kind))
-        .map(({ kind, sides }) => (
-          <SpacingControl
-            key={kind}
-            kind={kind}
-            sides={sides}
-            node={node}
-            palette={palette}
-            onChange={onChange}
-          />
-        ))}
+        .map(({ kind, sides }) =>
+          kind === "minHeight" || kind === "minWidth" ? (
+            <fieldset
+              key={kind}
+              class="npe-spacing-control npe-minimum-control"
+              aria-label={minimumLabel(kind)}
+            >
+              <legend>{minimumLabel(kind)}</legend>
+              <div class="npe-spacing-control__rows">
+                <SpacingRow
+                  kind={kind}
+                  value={{
+                    preset: null,
+                    custom: typeof node.attrs[kind] === "string" ? node.attrs[kind] : null,
+                  }}
+                  presets={[]}
+                  disabled={blocked(kind)}
+                  onChange={(value) => {
+                    if (!blocked(kind)) onChange({ [kind]: value.custom });
+                  }}
+                />
+              </div>
+            </fieldset>
+          ) : (
+            <SpacingControl
+              key={kind}
+              kind={kind}
+              sides={sides}
+              node={node}
+              palette={palette}
+              onChange={onChange}
+            />
+          ),
+        )}
     </section>
   );
 }

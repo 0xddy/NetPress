@@ -339,6 +339,8 @@ public static class BlockManifestReader
         TextTransform = supports.Typography?.TextTransform ?? false,
         Padding = supports.Spacing?.Padding ?? false,
         Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
+        MinHeight = supports.Dimensions?.MinHeight ?? false,
+        MinWidth = supports.Dimensions?.MinWidth ?? false,
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
         Lock = supports.Lock ?? true,
