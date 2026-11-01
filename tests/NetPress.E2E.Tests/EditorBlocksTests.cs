@@ -215,6 +215,90 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("grid", await main.Locator("figure.np-gallery").EvaluateAsync<string>("el => getComputedStyle(el).display"));
     }
 
+    [Fact]
+    public async Task 表格矩形选区可合并跨行列_保存重载后拆分且文字保留()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = await OpenEditorAsync(session);
+        await FillTitleAsync(page, "E2E 表格合并 " + Guid.NewGuid().ToString("N")[..6]);
+        await InsertAsync(page, "表格");
+        var table = page.Locator("table.npe-table");
+        foreach (var text in new[] { "左上", "右上", "左下" })
+        {
+            await page.Keyboard.TypeAsync(text);
+            await page.Keyboard.PressAsync("Tab");
+        }
+
+        await page.Keyboard.TypeAsync("右下");
+        var tableMenu = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "表格", Exact = true });
+        var merge = page.GetByRole(AriaRole.Menuitem, new() { Name = "合并单元格", Exact = true });
+        var split = page.GetByRole(AriaRole.Menuitem, new() { Name = "拆分单元格", Exact = true });
+        await table.HoverAsync();
+        await tableMenu.ClickAsync();
+        await Assertions.Expect(merge).ToBeDisabledAsync();
+        await Assertions.Expect(split).ToBeDisabledAsync();
+        await page.Keyboard.PressAsync("Escape");
+
+        // 鼠标 Shift 点另一格建立矩形选区；工具栏保持可用。
+        await table.Locator("td").First.ClickAsync();
+        await table.Locator("td").Last.ClickAsync(new LocatorClickOptions { Modifiers = [KeyboardModifier.Shift] });
+        await tableMenu.ClickAsync();
+        await Assertions.Expect(merge).ToBeEnabledAsync();
+        await page.Keyboard.PressAsync("Escape");
+
+        // 从文字末尾用 Shift + 方向键扩展到右下格，覆盖两行两列。
+        await table.Locator("td").First.ClickAsync();
+        await page.Keyboard.PressAsync("End");
+        await page.Keyboard.PressAsync("Shift+ArrowRight");
+        await page.Keyboard.PressAsync("Shift+ArrowDown");
+        await tableMenu.ClickAsync();
+        await Assertions.Expect(merge).ToBeEnabledAsync();
+        await merge.ClickAsync();
+        var merged = table.Locator("td[colspan='2'][rowspan='2']");
+        await Assertions.Expect(merged).ToHaveCountAsync(1);
+        foreach (var text in new[] { "左上", "右上", "左下", "右下" })
+        {
+            await Assertions.Expect(merged).ToContainTextAsync(text);
+        }
+
+        await SaveDraftAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(merged).ToHaveCountAsync(1);
+        var preview = await page.Context.NewPageAsync();
+        await preview.GotoAsync($"/_np/preview/{ContentIdOf(page.Url)}");
+        var frontMerged = preview.Locator("table.np-table td[colspan='2'][rowspan='2']");
+        await Assertions.Expect(frontMerged).ToHaveCountAsync(1);
+        foreach (var text in new[] { "左上", "右上", "左下", "右下" })
+        {
+            await Assertions.Expect(frontMerged).ToContainTextAsync(text);
+        }
+
+        await preview.CloseAsync();
+        foreach (var text in new[] { "左上", "右上", "左下", "右下" })
+        {
+            await Assertions.Expect(merged).ToContainTextAsync(text);
+        }
+
+        await merged.ClickAsync();
+        await tableMenu.ClickAsync();
+        await Assertions.Expect(merge).ToBeDisabledAsync();
+        await Assertions.Expect(split).ToBeEnabledAsync();
+        await split.ClickAsync();
+        await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(2);
+        await Assertions.Expect(table.Locator("td")).ToHaveCountAsync(4);
+        await Assertions.Expect(merged).ToHaveCountAsync(0);
+        foreach (var text in new[] { "左上", "右上", "左下", "右下" })
+        {
+            await Assertions.Expect(table).ToContainTextAsync(text);
+        }
+
+        await SaveDraftAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(table.Locator("td")).ToHaveCountAsync(4);
+        await Assertions.Expect(merged).ToHaveCountAsync(0);
+    }
+
     private static IEnumerable<JsonElement> Descendants(JsonElement blocks)
     {
         foreach (var block in blocks.EnumerateArray())

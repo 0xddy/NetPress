@@ -31,6 +31,7 @@
 </table></div>
 
 <h2>存储格式：JSON 区块树</h2>
+<p>表格的每行存 <code>cells</code> 富文本数组。<code>alignments</code> 和 <code>spans</code> 均可省略，按实际单元格下标对应。例如 <code>{"cells":["合并格"],"spans":[{"colspan":2,"rowspan":2}]}</code> 表示左上格占两行两列，下一行若完全被覆盖则存 <code>{"cells":[]}</code>。表头和正文之间不跨行合并。拆分时保留左上格内容。</p>
 <pre data-title="contents.body"><code class="json">{
   "v": 1,
   "blocks": [

@@ -17083,6 +17083,14 @@ msgstr "{0} columns"
 msgid "Table.ColumnsAnnouncement"
 msgstr "Columns: {0}"
 
+#: client/editor/src/toolbar/segments.tsx:340
+msgid "Table.MergeCells"
+msgstr "Merge cells"
+
+#: client/editor/src/toolbar/segments.tsx:346
+msgid "Table.SplitCell"
+msgstr "Split cell"
+
 #. 、
 #: client/npui/src/behaviors/tag-suggest.ts:64
 msgctxt "标签分隔符"

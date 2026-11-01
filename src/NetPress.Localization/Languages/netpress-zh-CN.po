@@ -17083,6 +17083,14 @@ msgstr "{0} 列"
 msgid "Table.ColumnsAnnouncement"
 msgstr "列数：{0} 列"
 
+#: client/editor/src/toolbar/segments.tsx:340
+msgid "Table.MergeCells"
+msgstr "合并单元格"
+
+#: client/editor/src/toolbar/segments.tsx:346
+msgid "Table.SplitCell"
+msgstr "拆分单元格"
+
 #. 、
 #: client/npui/src/behaviors/tag-suggest.ts:64
 msgctxt "标签分隔符"

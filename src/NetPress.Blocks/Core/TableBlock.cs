@@ -9,6 +9,9 @@ public sealed record TableRow(IReadOnlyList<string>? Cells)
 {
     /// <summary>按格顺序存储的可选对齐，null 表示继承。读取历史或扩展数据时只采用支持的方向。</summary>
     public JsonElement? Alignments { get; set; }
+
+    /// <summary>与实际单元格一一对应的可选跨度对象，使用 HTML 的 colspan、rowspan 名称。</summary>
+    public JsonElement? Spans { get; set; }
 }
 
 /// <summary>表格的属性。</summary>
@@ -23,7 +26,8 @@ public sealed record TableAttrs(IReadOnlyList<TableRow>? Rows, bool? HasHeader, 
 /// </summary>
 /// <remarks>
 /// <c>rows</c> 在定义里是「<see cref="BlockAttributeType.Record"/> 元素的数组」，每个元素的形状固定为
-/// <c>{ "cells": [richtext, …] }</c>。这样 <see cref="BlockSanitizer"/> 能只凭定义（数组 + 对象元素）就认出表格型属性，
+/// <c>{ "cells": [richtext, …] }</c>；可选的 alignments、spans 与实际存在的格按下标对应，完全被上方格覆盖的行保留空 cells。
+/// 这样 <see cref="BlockSanitizer"/> 能只凭定义（数组 + 对象元素）就认出表格型属性，
 /// 把每个 <c>cells</c> 里的字符串按行内白名单清洗——属性类型系统的 <c>items</c> 只能写一层，表达不了「数组的数组」，
 /// 所以用这个约定代替嵌套类型。一行没有 <c>cells</c> 就当空行。
 /// </remarks>
@@ -50,25 +54,27 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
         if (hasHeader)
         {
             html.Append("<thead>\n");
-            AppendRow(html, rows[0], "th");
+            AppendRow(html, rows[0], "th", 1);
             html.Append("</thead>\n");
         }
 
         html.Append("<tbody>\n");
         for (var i = hasHeader ? 1 : 0; i < rows.Count; i++)
         {
-            AppendRow(html, rows[i], "td");
+            AppendRow(html, rows[i], "td", rows.Count - i);
         }
 
         html.Append("</tbody>\n</table>\n");
         return ValueTask.FromResult(new Html(html.ToString()));
     }
 
-    private static void AppendRow(StringBuilder html, TableRow row, string cell)
+    private static void AppendRow(StringBuilder html, TableRow row, string cell, int remainingRows)
     {
         html.Append("<tr>");
         var alignments = row?.Alignments;
         var directions = alignments is { ValueKind: JsonValueKind.Array } values ? values.EnumerateArray() : default;
+        var spans = row?.Spans;
+        var sizes = spans is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray() : default;
         foreach (var value in row?.Cells ?? [])
         {
             html.Append('<').Append(cell);
@@ -78,9 +84,23 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
                 html.Append(" class=\"has-text-align-").Append(direction).Append('"');
             }
 
+            if (spans?.ValueKind == JsonValueKind.Array && sizes.MoveNext() && sizes.Current.ValueKind == JsonValueKind.Object)
+            {
+                AppendSpan(html, sizes.Current, "colspan", 1000);
+                AppendSpan(html, sizes.Current, "rowspan", Math.Min(remainingRows, 65534));
+            }
+
             html.Append('>').Append(value).Append("</").Append(cell).Append('>');
         }
 
         html.Append("</tr>\n");
+    }
+
+    private static void AppendSpan(StringBuilder html, JsonElement span, string name, int maximum)
+    {
+        if (maximum > 1 && span.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count > 1)
+        {
+            html.Append(' ').Append(name).Append("=\"").Append(Math.Min(count, maximum).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('"');
+        }
     }
 }

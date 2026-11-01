@@ -2935,6 +2935,8 @@ internal static class SourceMessages
         ["Table.ChangeColumnAlignment"] = ["\u66F4\u6539\u5217\u5BF9\u9F50\u65B9\u5F0F"],
         ["Table.ColumnCount"] = ["{0} \u5217"],
         ["Table.ColumnsAnnouncement"] = ["\u5217\u6570\uFF1A{0} \u5217"],
+        ["Table.MergeCells"] = ["\u5408\u5E76\u5355\u5143\u683C"],
+        ["Table.SplitCell"] = ["\u62C6\u5206\u5355\u5143\u683C"],
         ["Tagsuggest.ResultsFoundUseTheUpAndDownArrowKeysTo"] = ["\u627E\u5230 {0} \u7ED3\u679C\u3002\u4F7F\u7528\u4E0A\u4E0B\u7BAD\u5934\u952E\u5BFC\u822A\u3002"],
         ["Tagsuggest.TagSelected"] = ["\u5DF2\u9009\u53D6\u6807\u7B7E\u9879\u76EE\u3002"],
         ["Taxonomies.Add"] = ["\u6DFB\u52A0{0}"],

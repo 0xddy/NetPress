@@ -107,6 +107,15 @@ public sealed class CoreBlockRendererHtmlTests
             (await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [ { "cells": ["甲"] } ] } }""")).Html.Value);
         Assert.True((await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [] } }""")).Html.IsEmpty);
 
+        var merged = (await RenderAsync("""
+            {"type":"core/table","attrs":{"hasHeader":true,"rows":[
+              {"cells":["标题"],"spans":[{"colspan":2,"rowspan":2}]},
+              {"cells":["<strong>合并</strong>"],"alignments":["center"],"spans":[{"colspan":2,"rowspan":999}]},
+              {"cells":[]}]}}
+            """)).Html.Value;
+        Assert.Contains("<th colspan=\"2\">标题</th>", merged, StringComparison.Ordinal);
+        Assert.Contains("<td class=\"has-text-align-center\" colspan=\"2\" rowspan=\"2\"><strong>合并</strong></td></tr>\n<tr></tr>", merged, StringComparison.Ordinal);
+
         // —— 步骤：按钮组与按钮 ——
         Assert.Equal(
             "<div class=\"np-buttons\">\n"

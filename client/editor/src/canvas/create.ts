@@ -16,7 +16,7 @@ import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { history, redo, undo } from "prosemirror-history";
 import { type InputRule, inputRules } from "prosemirror-inputrules";
-import { keymap } from "prosemirror-keymap";
+import { keydownHandler, keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import {
@@ -27,6 +27,7 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
+import { CellSelection, cellAround, nextCell, tableEditing } from "prosemirror-tables";
 import { nullMediaService, type MediaService } from "../media/service";
 import { nullPatternService, type PatternService } from "../patterns/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
@@ -296,6 +297,62 @@ function buildInputRules(schema: Schema): Plugin {
   return inputRules({ rules });
 }
 
+/** 文字格直接包含 inline 内容：补上表格库仅识别「格内段落」的键盘起选边界。 */
+function tableSelectionPlugin(): Plugin {
+  const extend =
+    (axis: "horiz" | "vert", dir: -1 | 1): Command =>
+    (state, dispatch, view) => {
+      const selection = state.selection;
+      if (
+        !(selection instanceof TextSelection) ||
+        !selection.empty ||
+        selection.$head.parent.type.spec.tableRole !== "cell" ||
+        !view
+      )
+        return false;
+      const direction = axis === "horiz" ? (dir < 0 ? "left" : "right") : dir < 0 ? "up" : "down";
+      if (!view.endOfTextblock(direction)) return false;
+      const anchor = cellAround(selection.$head);
+      const head = anchor && nextCell(anchor, axis, dir);
+      if (!anchor || !head) return false;
+      dispatch?.(state.tr.setSelection(new CellSelection(anchor, head)).scrollIntoView());
+      return true;
+    };
+  return new Plugin({
+    props: {
+      handleKeyDown: keydownHandler({
+        "Shift-ArrowLeft": extend("horiz", -1),
+        "Shift-ArrowRight": extend("horiz", 1),
+        "Shift-ArrowUp": extend("vert", -1),
+        "Shift-ArrowDown": extend("vert", 1),
+      }),
+      handleDOMEvents: {
+        mousedown(view, event) {
+          if (
+            !(view.state.selection instanceof CellSelection) ||
+            event.button !== 0 ||
+            event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey
+          )
+            return false;
+          const cell = event.target instanceof Element ? event.target.closest("td") : null;
+          if (!cell || !view.dom.contains(cell)) return false;
+          const start = view.posAtDOM(cell, 0);
+          const $start = view.state.doc.resolve(start);
+          if ($start.parent.type.spec.tableRole !== "cell") return false;
+          const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const pos = Math.max(start, Math.min(hit?.pos ?? start, $start.end()));
+          // 从格选区立即落下光标；不拦截原生点击或库的拖选，双击也无需等待 selectionchange。
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+          return false;
+        },
+      },
+    },
+  });
+}
+
 /** 在元素里起画布。 */
 export function createCanvas(element: HTMLElement, options: CanvasOptions): Canvas {
   const schema = buildSchema(options.definitions);
@@ -318,6 +375,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     buildInputRules(schema),
     // 表格里的 Tab / Enter 先于通用键位
     tableKeymap(),
+    tableSelectionPlugin(),
     buildKeymap(schema, announce),
     keymap(baseKeymap),
     history({ newGroupDelay: 500 }),
@@ -335,6 +393,10 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     filesPlugin({ media, announce }),
     createPastePlugin(codec, announce),
     announcePlugin(announce),
+    // 表格的鼠标矩形选区与 Shift + 方向键放在末尾，让现有区块操作优先处理。
+    ...(Object.values(schema.nodes).some((type) => type.spec.tableRole === "table")
+      ? [tableEditing({ allowTableNodeSelection: true })]
+      : []),
   ];
   const state = identifyInitialState(
     EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() }),

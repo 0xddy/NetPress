@@ -42,6 +42,53 @@ export function consumedAttribute(definition: BlockDefinition): string | null {
 export interface TableRowData {
   readonly cells: readonly string[];
   readonly alignments?: readonly TableCellAlignment[];
+  readonly spans?: readonly (TableCellSpan | null)[];
+}
+
+/** 合并只记录起始格的跨度；被覆盖的位置不额外存一个格。 */
+export interface TableCellSpan {
+  readonly colspan?: number;
+  readonly rowspan?: number;
+}
+
+function boundedSpan(value: unknown, maximum: number): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 1
+    ? Math.min(value, maximum)
+    : 1;
+}
+
+export function cellSpan(value: unknown, remainingRows: number): TableCellSpan | null {
+  if (!value || typeof value !== "object") return null;
+  const colspan = boundedSpan("colspan" in value ? value.colspan : undefined, 1000);
+  const rowspan = boundedSpan(
+    "rowspan" in value ? value.rowspan : undefined,
+    Math.min(remainingRows, 65534),
+  );
+  return colspan > 1 || rowspan > 1
+    ? { ...(colspan > 1 ? { colspan } : {}), ...(rowspan > 1 ? { rowspan } : {}) }
+    : null;
+}
+
+export function cellSpanFromDOM(element: HTMLElement): TableCellSpan | null {
+  const row = element.closest("tr");
+  const section = row?.parentElement;
+  const rows = section
+    ? Array.from(section.children).filter((child) => child.tagName === "TR")
+    : [];
+  const firstRow = element.closest("table")?.rows[0];
+  // 编辑器只有一行表头，跨度不能跨入下方的正文组。
+  const header =
+    row === firstRow && Array.from(row?.cells ?? []).some((cell) => cell.tagName === "TH");
+  const remaining = row && !header ? Math.max(1, rows.length - rows.indexOf(row)) : 1;
+  const rowspan = element.getAttribute("rowspan")?.trim();
+  const colspan = element.getAttribute("colspan")?.trim();
+  return cellSpan(
+    {
+      colspan: colspan && /^\d+$/.test(colspan) ? Number(colspan) : 1,
+      rowspan: rowspan && /^\d+$/.test(rowspan) ? Number(rowspan) || remaining : 1,
+    },
+    remaining,
+  );
 }
 
 /** 单元格只接受明确的文字方向。 */
@@ -61,13 +108,35 @@ export function tableCellAlignmentFromDOM(element: HTMLElement): TableCellAlignm
 }
 
 /** 在旧 rows 的补齐规则上读取与格数一致的方向数组。 */
-export function readTableRowData(value: unknown): TableRowData[] {
-  return readTableRows(value).map((cells, index) => {
-    const raw = Array.isArray(value) ? value[index]?.alignments : undefined;
+export function readTableRowData(value: unknown, hasHeader = false): TableRowData[] {
+  const source = Array.isArray(value) ? value : [];
+  const spans: (TableCellSpan | null)[][] = source.map((row, index) =>
+    Array.isArray(row?.cells) && Array.isArray(row.spans)
+      ? row.cells.map((_: unknown, col: number) =>
+          cellSpan(row.spans[col], hasHeader && index === 0 ? 1 : source.length - index),
+        )
+      : [],
+  );
+  // 带跨度时每行存的是实际的格。短行甚至空行可以被前面的格覆盖，不能按最大物理宽度补空格。
+  const merged = spans.some((items) => items.some(Boolean));
+  const rows: string[][] = merged
+    ? source.map((row) =>
+        Array.isArray(row?.cells)
+          ? row.cells.map((cell: unknown) => (typeof cell === "string" ? cell : ""))
+          : [],
+      )
+    : readTableRows(value);
+  return rows.map((cells, index) => {
+    const raw = source[index]?.alignments;
     const alignments = cells.map((_, col) =>
       tableCellAlignment(Array.isArray(raw) ? raw[col] : null),
     );
-    return alignments.some(Boolean) ? { cells, alignments } : { cells };
+    const sizes = spans[index];
+    return {
+      cells,
+      ...(alignments.some(Boolean) ? { alignments } : {}),
+      ...(sizes?.some(Boolean) ? { spans: sizes } : {}),
+    };
   });
 }
 

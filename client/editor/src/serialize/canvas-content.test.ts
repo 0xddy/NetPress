@@ -21,6 +21,27 @@ function html(json: string): string {
 }
 
 describe("画布侧展开的内容往返", () => {
+  it("跨行跨列的表格保留实际格和被覆盖的空行，粘贴再保存不补出额外单元格", () => {
+    const container = document.createElement("div");
+    container.innerHTML = cleanPastedHtml(
+      '<table><thead><tr><th colspan="2" rowspan="9">表头</th></tr></thead><tbody><tr><td rowspan="0" colspan="2" class="has-text-align-right"><b>正文</b></td></tr><tr></tr></tbody></table>',
+    );
+    const tree = docToTree(codec, DOMParser.fromSchema(schema).parse(container));
+    expect(tree.blocks[0]?.attrs?.rows).toEqual([
+      { cells: ["表头"], spans: [{ colspan: 2 }] },
+      {
+        cells: ["<strong>正文</strong>"],
+        alignments: ["right"],
+        spans: [{ colspan: 2, rowspan: 2 }],
+      },
+      { cells: [] },
+    ]);
+    const stored = JSON.stringify(tree);
+    expect(roundTrip(stored)).toBe(stored);
+    expect(html(stored)).toContain(
+      '<td class="has-text-align-right" colspan="2" rowspan="2"><strong>正文</strong></td>',
+    );
+  });
   it("图片的说明是节点内容，往返字节相同，空说明不输出", () => {
     const json =
       '{"v":1,"blocks":[{"id":"a","type":"core/image","attrs":{"src":"/a.png","alt":"图","caption":"秦岭 <strong>秋</strong>"}}]}';

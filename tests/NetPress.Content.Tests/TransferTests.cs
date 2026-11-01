@@ -267,6 +267,21 @@ public sealed class TransferTests
         Assert.Equal("<strong>中</strong>", rows[1].GetProperty("cells")[1].GetString());
         Assert.Equal("right", rows[1].GetProperty("alignments")[2].GetString());
         Assert.False(rows[2].TryGetProperty("alignments", out _));
+
+        // rowspan=0 延伸到当前 tbody 的末尾，必须保留被完全覆盖的空行；表头不能跨入 tbody。
+        var merged = new HtmlBlockConverter().Convert("""
+            <table><thead><tr><th colspan="2" rowspan="9">表头</th></tr></thead>
+            <tbody><tr><td rowspan="0" colspan="2"><b>正文</b></td></tr><tr></tr></tbody>
+            <tbody><tr><td>左</td><td>右</td></tr></tbody></table>
+            """).Blocks.Single().Attrs!.Value.GetProperty("rows");
+        Assert.Equal(4, merged.GetArrayLength());
+        Assert.Equal(2, merged[0].GetProperty("spans")[0].GetProperty("colspan").GetInt32());
+        Assert.False(merged[0].GetProperty("spans")[0].TryGetProperty("rowspan", out _));
+        var span = merged[1].GetProperty("spans")[0];
+        Assert.Equal(2, span.GetProperty("rowspan").GetInt32());
+        Assert.Equal(2, span.GetProperty("colspan").GetInt32());
+        Assert.Empty(merged[2].GetProperty("cells").EnumerateArray());
+        Assert.False(merged[3].TryGetProperty("spans", out _));
     }
 
     private static int CountOf(string text, string needle)

@@ -333,10 +333,22 @@
 }
 
 .npe-table td {
+  position: relative;
   min-width: 3em;
   padding: var(--npa-sp-1) var(--npa-sp-2);
   border: 1px solid var(--npa-border);
   vertical-align: top;
+}
+
+/* 单元格选区沿用表格库的标记；半透明覆盖保留文字、光标和既有表头底色。 */
+.npe-doc .npe-table td.selectedCell::after {
+  position: absolute;
+  z-index: var(--npa-z-raise);
+  inset: 0;
+  border: 1px solid var(--npa-accent);
+  background: color-mix(in srgb, var(--npa-accent) 18%, transparent);
+  content: "";
+  pointer-events: none;
 }
 
 .npe-doc .npe-table[data-header] tr:first-of-type td {

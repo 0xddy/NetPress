@@ -18,9 +18,11 @@ import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists
 import {
   addColumn,
   addRow,
+  mergeTableCells,
   removeColumn,
   removeRow,
   setColumnAlignment,
+  splitTableCell,
   tableAt,
   toggleHeader,
 } from "../canvas/table";
@@ -328,6 +330,22 @@ function TableSegment(props: SegmentProps) {
           label: __("Segments.DeleteColumn"),
           disabled: !inCell || !can(removeColumn),
           onSelect: () => run(removeColumn, __("Segments.ColumnDeleted")),
+        },
+      ],
+    },
+    {
+      items: [
+        {
+          id: "merge-cells",
+          label: __("Table.MergeCells"),
+          disabled: !can(mergeTableCells),
+          onSelect: () => run(mergeTableCells),
+        },
+        {
+          id: "split-cell",
+          label: __("Table.SplitCell"),
+          disabled: !can(splitTableCell),
+          onSelect: () => run(splitTableCell),
         },
       ],
     },

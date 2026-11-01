@@ -15,6 +15,7 @@ import {
 import {
   TABLE_CELL,
   TABLE_ROW,
+  cellSpanFromDOM,
   canvasModel,
   consumedAttribute,
   tableCellAlignment,
@@ -398,7 +399,10 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
       spec.isolating = true;
       spec.defining = true;
       spec.draggable = true;
-      if (model.kind === "table") hasTable = true;
+      if (model.kind === "table") {
+        hasTable = true;
+        spec.tableRole = "table";
+      }
     } else if (definition.content.kind === "none") {
       spec.atom = true;
       spec.draggable = true;
@@ -416,21 +420,39 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
   }
   if (hasTable) {
     nodes[TABLE_ROW] = {
-      content: `${TABLE_CELL}+`,
+      tableRole: "row",
+      content: `${TABLE_CELL}*`,
       parseDOM: [{ tag: "tr" }],
       toDOM: () => ["tr", 0],
     };
     nodes[TABLE_CELL] = {
+      tableRole: "cell",
       content: "inline*",
       isolating: true,
-      attrs: { align: { default: null } },
+      attrs: {
+        align: { default: null },
+        colspan: { default: 1 },
+        rowspan: { default: 1 },
+        colwidth: { default: null },
+      },
       parseDOM: ["td", "th"].map((tag) => ({
         tag,
-        getAttrs: (element: HTMLElement) => ({ align: tableCellAlignmentFromDOM(element) }),
+        getAttrs: (element: HTMLElement) => ({
+          align: tableCellAlignmentFromDOM(element),
+          ...cellSpanFromDOM(element),
+        }),
       })),
       toDOM: (node) => {
         const align = tableCellAlignment(node.attrs.align);
-        return ["td", { class: align ? `has-text-align-${align}` : null }, 0];
+        return [
+          "td",
+          {
+            class: align ? `has-text-align-${align}` : null,
+            colspan: node.attrs.colspan > 1 ? node.attrs.colspan : null,
+            rowspan: node.attrs.rowspan > 1 ? node.attrs.rowspan : null,
+          },
+          0,
+        ];
       },
     };
   }

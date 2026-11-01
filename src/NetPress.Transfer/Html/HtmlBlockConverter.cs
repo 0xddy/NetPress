@@ -753,38 +753,73 @@ public sealed partial class HtmlBlockConverter
     {
         var rows = new JsonArray();
         var hasHeader = false;
-        var first = true;
-        foreach (var tr in table.QuerySelectorAll("tr"))
+        foreach (var section in table.QuerySelectorAll("tr").Where(tr => tr.Closest("table") == table).GroupBy(static tr => tr.ParentElement))
         {
-            var cells = new JsonArray();
-            var alignments = new JsonArray();
-            foreach (var cell in tr.Children.Where(static c => c.LocalName is "td" or "th"))
+            var sectionRows = section.ToArray();
+            var coveredThrough = -1;
+            for (var index = 0; index < sectionRows.Length; index++)
             {
-                cells.Add(cell.InnerHtml.Trim());
-                alignments.Add(TextAlign(null, cell, tableCell: true));
-            }
+                var tr = sectionRows[index];
+                var elements = tr.Children.Where(static c => c.LocalName is "td" or "th").ToArray();
+                if (elements.Length == 0 && index > coveredThrough)
+                {
+                    continue;
+                }
 
-            if (cells.Count == 0)
-            {
-                continue;
-            }
+                if (rows.Count == 0)
+                {
+                    hasHeader = section.Key?.LocalName == "thead" || elements.All(static cell => cell.LocalName == "th");
+                }
 
-            if (first)
-            {
-                hasHeader = tr.ParentElement?.LocalName == "thead" || tr.Children.All(static c => c.LocalName == "th");
-                first = false;
-            }
+                var cells = new JsonArray();
+                var alignments = new JsonArray();
+                var spans = new JsonArray();
+                foreach (var cell in elements)
+                {
+                    cells.Add(cell.InnerHtml.Trim());
+                    alignments.Add(TextAlign(null, cell, tableCell: true));
+                    var span = new JsonObject();
+                    var width = ReadSpan(cell, "colspan", 1000);
+                    var height = ReadSpan(cell, "rowspan", rows.Count == 0 && hasHeader ? 1 : Math.Min(65534, sectionRows.Length - index));
+                    if (width > 1)
+                    {
+                        span["colspan"] = width;
+                    }
+                    if (height > 1)
+                    {
+                        span["rowspan"] = height;
+                        coveredThrough = Math.Max(coveredThrough, index + height - 1);
+                    }
 
-            var row = new JsonObject { ["cells"] = cells };
-            if (alignments.Any(static item => item is not null))
-            {
-                row["alignments"] = alignments;
-            }
+                    spans.Add(span.Count == 0 ? null : span);
+                }
 
-            rows.Add(row);
+                var row = new JsonObject { ["cells"] = cells };
+                if (alignments.Any(static item => item is not null))
+                {
+                    row["alignments"] = alignments;
+                }
+
+                if (spans.Any(static item => item is not null))
+                {
+                    row["spans"] = spans;
+                }
+
+                rows.Add(row);
+            }
         }
 
         return Make("core/table", Attrs(("rows", rows), ("hasHeader", hasHeader ? true : null), ("caption", string.IsNullOrWhiteSpace(caption) ? null : caption)));
+    }
+
+    private static int ReadSpan(IElement cell, string attribute, int maximum)
+    {
+        if (!int.TryParse(cell.GetAttribute(attribute)?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var size))
+        {
+            return 1;
+        }
+
+        return size == 0 && attribute == "rowspan" ? maximum : Math.Clamp(size, 1, maximum);
     }
 
     // ---------- 小工具 ----------

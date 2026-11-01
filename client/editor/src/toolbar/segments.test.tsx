@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { afterEach, describe, expect, it } from "vitest";
+import { CellSelection } from "prosemirror-tables";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
@@ -205,7 +206,7 @@ describe.each([
     ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
     await flush();
     const menu = document.body.querySelector(".npe-c-menu")!;
-    expect(menu.querySelectorAll(".npe-c-menu__group")).toHaveLength(3);
+    expect(menu.querySelectorAll(".npe-c-menu__group")).toHaveLength(4);
     expect(menu.querySelector('[role="menuitemcheckbox"]')!.getAttribute("aria-checked")).toBe(
       "false",
     );
@@ -245,6 +246,72 @@ describe.each([
     clickText(document.body.querySelector('[role="menu"]')!, "列右对齐");
     await flush();
     expect(canvas.view.state.doc.child(6).child(0).child(0).attrs.align).toBeNull();
+  });
+
+  it("表格矩形选区：菜单合并后保留文字，只能拆分合并格且不修改另一张表", async () => {
+    const { ui, canvas, store, select } = await setup();
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "t",
+          type: "core/table",
+          attrs: { rows: [{ cells: ["甲", "乙"] }, { cells: ["丙", "丁"] }] },
+        },
+        { id: "other", type: "core/table", attrs: { rows: [{ cells: ["旁表"] }] } },
+      ],
+    });
+    store.notify();
+    await select("t");
+    const openMenu = async () => {
+      ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
+      await flush();
+      return document.body.querySelector('[role="menu"]')!;
+    };
+    const action = (menu: Element, name: string) =>
+      [...menu.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent?.trim() === name,
+      )!;
+    let menu = await openMenu();
+    expect(action(menu, "合并单元格").disabled).toBe(true);
+    expect(action(menu, "拆分单元格").disabled).toBe(true);
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+    const cells: number[] = [];
+    canvas.view.state.doc.child(0).descendants((node, pos) => {
+      if (node.type.spec.tableRole === "cell") cells.push(pos + 1);
+    });
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, cells[0]! + 2)),
+    );
+    const boundary = vi.spyOn(canvas.view, "endOfTextblock").mockReturnValue(true);
+    canvas.view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }),
+    );
+    canvas.view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }),
+    );
+    boundary.mockRestore();
+    expect(canvas.view.state.selection).toBeInstanceOf(CellSelection);
+    await flush();
+    expect(canvas.view.dom.querySelectorAll("td.selectedCell")).toHaveLength(4);
+    menu = await openMenu();
+    expect(action(menu, "合并单元格").disabled).toBe(false);
+    action(menu, "合并单元格").click();
+    await flush();
+    const merged = canvas.view.state.doc.child(0).child(0).child(0);
+    expect(merged.attrs.colspan).toBe(2);
+    expect(merged.attrs.rowspan).toBe(2);
+    for (const text of ["甲", "乙", "丙", "丁"]) expect(merged.textContent).toContain(text);
+    menu = await openMenu();
+    expect(action(menu, "合并单元格").disabled).toBe(true);
+    expect(action(menu, "拆分单元格").disabled).toBe(false);
+    action(menu, "拆分单元格").click();
+    await flush();
+    expect(canvas.view.state.doc.child(0).child(0).childCount).toBe(2);
+    expect(canvas.view.state.doc.child(0).child(1).childCount).toBe(2);
+    expect(canvas.view.state.doc.child(1).textContent).toBe("旁表");
+    expect(canvas.view.state.doc.child(1).child(0).childCount).toBe(1);
   });
 
   it("图片的版式宽度沿用 align，专属按钮使用统一零件", async () => {
