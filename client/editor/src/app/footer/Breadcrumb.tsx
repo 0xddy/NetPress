@@ -4,8 +4,10 @@
  * 最后一层是当前区块，不能点（aria-current）。
  */
 import { __ } from "@netpress/editor-sdk";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { blockTarget, definitionOf, selectBlockAt } from "../../canvas/blocks";
+import { blockName } from "../../canvas/names";
 import { useEditorState } from "../../ui/store";
 import { Button } from "../components/Button";
 import { useApp } from "../services";
@@ -20,19 +22,36 @@ export function Breadcrumb() {
   const app = useApp();
   const state = useEditorState(app.store);
   const { codec, view } = app.store.canvas;
+  const [blockActive, setBlockActive] = useState(() => view.hasFocus());
+  useLayoutEffect(() => {
+    const focus = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (view.dom.contains(target)) setBlockActive(true);
+      else if (target.closest(".npe-post-title")) setBlockActive(false);
+    };
+    document.addEventListener("focusin", focus);
+    return () => document.removeEventListener("focusin", focus);
+  }, [view]);
   const target =
-    view.hasFocus() || state.selection instanceof NodeSelection ? blockTarget(state) : null;
+    blockActive || state.selection instanceof NodeSelection ? blockTarget(state) : null;
   const crumbs: Crumb[] = [];
   if (target) {
     const $pos = state.doc.resolve(target.pos);
     for (let depth = 1; depth <= $pos.depth; depth++) {
-      const definition = definitionOf(codec, $pos.node(depth).type);
-      if (definition) crumbs.push({ label: definition.title, pos: $pos.before(depth) });
+      const node = $pos.node(depth);
+      const definition = definitionOf(codec, node.type);
+      if (definition)
+        crumbs.push({ label: blockName(node) || definition.title, pos: $pos.before(depth) });
     }
     const own = definitionOf(codec, target.node.type);
-    crumbs.push({ label: own?.title ?? target.node.type.name, pos: target.pos });
+    crumbs.push({
+      label: blockName(target.node) || own?.title || target.node.type.name,
+      pos: target.pos,
+    });
   }
   const root = () => {
+    setBlockActive(false);
     const tr = state.tr.setSelection(TextSelection.create(state.doc, 0));
     view.dispatch(tr);
     app.ui.set({ sidebarTab: "post" });

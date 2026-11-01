@@ -61,6 +61,8 @@ export function Canvas({ canvasHost }: CanvasProps) {
     if (!body) return;
     const update = () => {
       const focused = document.activeElement;
+      // 模态框暂时接管焦点，保留其来源工具栏，关闭后可回到原菜单项。
+      if (focused?.closest(".npe-c-modal")) return;
       if (focused === null || titleHost.contains(focused)) {
         setActive(false);
         return;
@@ -128,6 +130,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       fixed={ui.fixedToolbar}
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
+      onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
       linkRequested={linkRequested}
       onLinkClose={() => setLinkRequested(false)}
     />

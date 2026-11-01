@@ -13,7 +13,14 @@ import {
 } from "prosemirror-state";
 import { canvasModel } from "../schema/canvas";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
-import { BINDINGS_ATTR, EXTRA_ATTRS, UNKNOWN, canvasKind, nodeName } from "../schema/schema";
+import {
+  BINDINGS_ATTR,
+  EXTRA_ATTRS,
+  NAME_ATTR,
+  UNKNOWN,
+  canvasKind,
+  nodeName,
+} from "../schema/schema";
 import { tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
@@ -383,6 +390,7 @@ export function transformBlock(
     const id = target.node.attrs.id as string | null;
     const lock = target.node.attrs.lock;
     const retained = {
+      [NAME_ATTR]: target.node.attrs[NAME_ATTR],
       [BINDINGS_ATTR]: target.node.attrs[BINDINGS_ATTR],
       [EXTRA_ATTRS]: target.node.attrs[EXTRA_ATTRS],
     };

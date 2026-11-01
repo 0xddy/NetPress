@@ -15,6 +15,8 @@ export interface BlockBinding {
 export interface Block<TAttrs extends BlockAttributes = BlockAttributes> {
   readonly id: string;
   readonly type: string;
+  /** 编辑器显示名称；不改变区块类型与正文。 */
+  readonly name?: string;
   /** 属性结构的版本；没有表示 1。 */
   readonly v?: number;
   readonly attrs?: TAttrs;

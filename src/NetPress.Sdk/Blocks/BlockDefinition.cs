@@ -387,6 +387,9 @@ public sealed record BlockSupports
     /// <summary>是否允许编辑器显示锁定与解锁控件；锁定是编辑提示，不是服务端权限。</summary>
     public bool Lock { get; init; } = true;
 
+    /// <summary>是否允许编辑器重命名区块；关闭控件仍保留已有名称。</summary>
+    public bool Renaming { get; init; } = true;
+
     /// <summary>容器是否支持「应用于所有内部区块」，通过 templateLock 限制内部结构的编辑。</summary>
     public bool TemplateLock { get; init; }
 

@@ -155,6 +155,9 @@ public sealed class BlockManifestSupports
     /// <summary>是否提供锁定与解锁控件。</summary>
     public bool? Lock { get; set; }
 
+    /// <summary>是否提供区块重命名控件；缺省为 true。</summary>
+    public bool? Renaming { get; set; }
+
     /// <summary>是否提供内部区块的模板锁定。</summary>
     public bool? TemplateLock { get; set; }
 }

@@ -22,12 +22,39 @@
 }
 
 .npe-block-card__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
   margin: 0;
-  padding: 3px 0;
   color: var(--npa-wp-text);
   font-size: var(--npa-wp-fs-md);
   font-weight: 600;
   line-height: 1.4;
+}
+
+.npe-block-card__name {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.npe-block-card__badge {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface-subtle);
+  color: var(--npa-wp-text-soft);
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+
+.npe-block-card__badge-text {
+  display: block;
+  font-size: var(--npa-wp-fs-sm);
+  font-weight: 400;
+  line-height: 20px;
 }
 
 .npe-block-card__description {

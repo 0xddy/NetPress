@@ -220,7 +220,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 attrs = JsonSerializer.SerializeToElement(filtered, BlockRenderer.JsonOptions);
             }
 
-            var ready = new Block { Id = migrated.Id, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
+            var ready = new Block { Id = migrated.Id, Name = migrated.Name, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
             args = new BlockHookArgs(ready, definition, context, Options);
 
             // 3. 上下文：按 providesContext 把属性下传给子区块
@@ -476,6 +476,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             var material = new StringBuilder();
             material.Append(ready.Attrs?.GetRawText() ?? "{}");
+            material.Append("|name=").Append(ready.Name?.Length ?? -1).Append(':').Append(ready.Name);
             if (ready.Children.Count > 0)
             {
                 material.Append('|').Append(new BlockTree { Blocks = ready.Children }.ToJson());

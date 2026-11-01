@@ -6,6 +6,7 @@
 import type { Node } from "prosemirror-model";
 import { __, hasWpIcon } from "@netpress/editor-sdk";
 import { definitionOf } from "../canvas/blocks";
+import { blockName } from "../canvas/names";
 import { UNKNOWN } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 
@@ -103,14 +104,16 @@ export interface RowLabel {
 
 /** 行上的名字、类型名与图标。 */
 export function rowLabel(codec: Codec, node: Node): RowLabel {
+  const customName = blockName(node);
   if (node.type.name === UNKNOWN) {
     const type = attrString(node, "type");
     const last = type.split("/").pop() ?? "";
     const title = last === "" ? __("未知区块") : last;
-    return { label: title, title, icon: FALLBACK_ICON };
+    return { label: customName || title, title, icon: FALLBACK_ICON };
   }
   const definition = definitionOf(codec, node.type);
-  if (!definition) return { label: node.type.name, title: node.type.name, icon: FALLBACK_ICON };
+  if (!definition)
+    return { label: customName || node.type.name, title: node.type.name, icon: FALLBACK_ICON };
   const name = definition.name;
   let icon = BLOCK_ICONS[name];
   let title = definition.title;
@@ -128,7 +131,7 @@ export function rowLabel(codec: Codec, node: Node): RowLabel {
     source === undefined
       ? ""
       : (source === "text" ? ownText(node) : attrString(node, source)).replace(/\s+/g, " ").trim();
-  return { label: text === "" ? title : text, title: definition.title, icon };
+  return { label: customName || (text === "" ? title : text), title: definition.title, icon };
 }
 
 /** 图片区块的缩略图地址（收起的行右边那一小块）；没有给空串。 */

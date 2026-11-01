@@ -77,25 +77,22 @@ function Snackbar({
   }, []);
   return (
     <div class="npe-c-snackbar-list__notice" ref={wrap}>
-      <div
-        class="npe-c-snackbar"
-        tabIndex={0}
-        role="button"
-        aria-label={__("忽略此通知")}
-        onClick={onDismiss}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") onDismiss();
-        }}
-      >
+      <div class="npe-c-snackbar">
         <div class="npe-c-snackbar__content">
-          {notice.text}
+          <button
+            type="button"
+            class="npe-c-snackbar__dismiss"
+            aria-label={`${notice.text} ${__("忽略此通知")}`}
+            onClick={onDismiss}
+          >
+            {notice.text}
+          </button>
           {notice.action && (
             <a
               class="npe-c-snackbar__action"
               href={notice.action.href}
               target={notice.action.external ? "_blank" : undefined}
               rel={notice.action.external ? "noopener" : undefined}
-              onClick={(event) => event.stopPropagation()}
             >
               {notice.action.label}
               {notice.action.external && <span aria-label={__("（在新窗口中打开）")}> ↗</span>}

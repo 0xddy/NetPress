@@ -84,6 +84,8 @@ export interface BlockSupportsModel {
   readonly inserter?: boolean;
   /** 是否提供锁定与解锁控件，默认 true。 */
   readonly lock?: boolean;
+  /** 是否允许重命名；未声明时允许。 */
+  readonly renaming?: boolean;
   /** 容器可通过 templateLock 锁定内部结构。 */
   readonly templateLock?: boolean;
 }

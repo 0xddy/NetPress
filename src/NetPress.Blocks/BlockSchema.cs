@@ -126,6 +126,7 @@ public static partial class BlockSchema
         return new Block
         {
             Id = block.Id,
+            Name = block.Name,
             Type = block.Type,
             Attrs = attrs,
             Version = definition.Version,

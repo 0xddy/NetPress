@@ -10,6 +10,10 @@ public sealed class Block
     /// <summary>稳定 ID，用于修订对比、协作、锚点；可为空。</summary>
     public string? Id { get; set; }
 
+    /// <summary>编辑器中的自定义显示名称；不改变区块类型与正文，相当于 WordPress 的 <c>metadata.name</c>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; set; }
+
     /// <summary>区块类型，如 <c>core/paragraph</c>。</summary>
     [JsonRequired]
     public string Type { get; set; } = "";

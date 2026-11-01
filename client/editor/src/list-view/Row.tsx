@@ -160,7 +160,14 @@ export function Row({ row, index, flags, actions }: RowProps) {
           label={__("选项")}
           groups={() => actions.menu(row)}
           placement="bottom-end"
-          toggleProps={{ size: "small", tabIndex: -1, onMouseDown: keepFocus }}
+          toggleProps={{
+            size: "small",
+            tabIndex: -1,
+            onMouseDown: (event) => {
+              keepFocus(event);
+              if (!flags.selected) actions.select(index, event);
+            },
+          }}
         />
       </td>
     </tr>

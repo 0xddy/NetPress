@@ -18,6 +18,7 @@ import {
   selectBlockAt,
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
+import { canRenameBlock } from "../canvas/names";
 import {
   canChangeBlocks,
   canInsertChildren,
@@ -63,6 +64,7 @@ export interface ListViewProps {
   readonly onBrowseAll?: ((at: number) => void) | undefined;
   /** 锁定与解锁设置交给外壳，按稳定 ID 打开。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
+  readonly onRenameBlock?: ((id: string) => void) | undefined;
 }
 
 /** 透明的拖动影子：行自己画小片，不要浏览器那张截图。 */
@@ -236,6 +238,25 @@ export function ListView(props: ListViewProps) {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const row = rows[cursor];
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.altKey &&
+      !event.shiftKey &&
+      event.code === "KeyR"
+    ) {
+      if (
+        !row?.id ||
+        !props.onRenameBlock ||
+        !canRenameBlock(store.canvas.codec, row.node) ||
+        (selection?.rows.length ?? 0) > 1
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      run(selectBlockAt(row.pos));
+      props.onRenameBlock(row.id);
+      return;
+    }
     switch (event.key) {
       case "ArrowDown":
         if (grabbed) nudge(1);
@@ -354,6 +375,20 @@ export function ListView(props: ListViewProps) {
                   label: lock.move || lock.remove ? __("解锁") : __("锁定"),
                   icon: lock.move || lock.remove ? "unlock" : "lock-outline",
                   onSelect: () => props.onLockBlock?.(row.id!),
+                },
+              ]
+            : []),
+          ...(props.onRenameBlock &&
+          row.id &&
+          canRenameBlock(store.canvas.codec, row.node) &&
+          (selection?.rows.length ?? 0) <= 1
+            ? [
+                {
+                  id: "rename",
+                  label: __("重命名"),
+                  shortcut: "Ctrl+Alt+R",
+                  closeOnSelect: false,
+                  onSelect: () => props.onRenameBlock?.(row.id!),
                 },
               ]
             : []),

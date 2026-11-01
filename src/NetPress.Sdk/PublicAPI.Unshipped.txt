@@ -2451,3 +2451,7 @@ static NetPress.Blocks.BlockBindingField.operator !=(NetPress.Blocks.BlockBindin
 static NetPress.Blocks.BlockBindingField.operator ==(NetPress.Blocks.BlockBindingField? left, NetPress.Blocks.BlockBindingField? right) -> bool
 static NetPress.Blocks.BlockBindingFieldsContext.operator !=(NetPress.Blocks.BlockBindingFieldsContext? left, NetPress.Blocks.BlockBindingFieldsContext? right) -> bool
 static NetPress.Blocks.BlockBindingFieldsContext.operator ==(NetPress.Blocks.BlockBindingFieldsContext? left, NetPress.Blocks.BlockBindingFieldsContext? right) -> bool
+NetPress.Blocks.Block.Name.get -> string?
+NetPress.Blocks.Block.Name.set -> void
+NetPress.Blocks.BlockSupports.Renaming.get -> bool
+NetPress.Blocks.BlockSupports.Renaming.init -> void

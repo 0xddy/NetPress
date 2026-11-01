@@ -19,6 +19,7 @@ import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
   IGNORED_HOOKS_ATTR,
+  NAME_ATTR,
   UNKNOWN,
   nodeName,
 } from "../schema/schema";
@@ -78,6 +79,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     return codec.schema.nodes[UNKNOWN]!.create({
       id: isId(block.id) ? block.id : null,
       type: block.type,
+      [NAME_ATTR]: block.name ?? null,
       json: JSON.stringify(block),
       lock: block.attrs?.lock ?? null,
       templateLock: block.attrs?.templateLock ?? null,
@@ -88,6 +90,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   const attrs: Record<string, unknown> = {
     id: isId(block.id) ? block.id : null,
     v: typeof block.v === "number" ? block.v : null,
+    [NAME_ATTR]: block.name ?? null,
     [BINDINGS_ATTR]: block.bindings && typeof block.bindings === "object" ? block.bindings : null,
     [IGNORED_HOOKS_ATTR]: stringList(block.ignoredHookedBlocks),
   };
@@ -229,6 +232,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   const block: {
     id: string;
     type: string;
+    name?: string;
     v?: number;
     attrs?: Record<string, unknown>;
     children?: Block[];
@@ -239,6 +243,8 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     type: definition.name,
   };
   if (typeof node.attrs.v === "number") block.v = node.attrs.v;
+  if (typeof node.attrs[NAME_ATTR] === "string" && node.attrs[NAME_ATTR] !== "")
+    block.name = node.attrs[NAME_ATTR];
   if (Object.keys(attrs).length > 0) block.attrs = attrs;
   if (content.kind === "blocks" || content.kind === "textblocks") {
     const children: Block[] = [];

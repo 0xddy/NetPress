@@ -16,6 +16,7 @@ import {
   type BlockTarget,
 } from "../canvas/blocks";
 import { isPluginBlock } from "../inserter/catalog";
+import { blockName } from "../canvas/names";
 import { UNKNOWN } from "../schema/schema";
 import { hasTransforms, typeMenuItems } from "../toolbar/typeMenu";
 import { Icon } from "../ui/icon";
@@ -67,6 +68,7 @@ function Empty(props: {
 function BlockCard(props: {
   readonly icon: string;
   readonly title: string;
+  readonly name: string;
   readonly description?: string | null | undefined;
 }) {
   return (
@@ -75,7 +77,14 @@ function BlockCard(props: {
         <WpIcon name={props.icon} />
       </span>
       <div class="npe-block-card__content">
-        <h2 class="npe-block-card__title">{props.title}</h2>
+        <h2 class="npe-block-card__title">
+          <span class="npe-block-card__name">{props.name || props.title}</span>
+          {props.name && (
+            <span class="npe-block-card__badge">
+              <span class="npe-block-card__badge-text">{props.title}</span>
+            </span>
+          )}
+        </h2>
         {props.description && <p class="npe-block-card__description">{props.description}</p>}
       </div>
     </div>
@@ -126,6 +135,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         <BlockCard
           icon="code"
           title={name}
+          name={blockName(node)}
           description={__("该插件没有启用，这里不能编辑，保存时原样保留。")}
         />
       );
@@ -137,7 +147,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
             <Icon name="code" size={18} />
           </span>
           <div class="npe-insp__title">
-            <strong>{type.slice(type.indexOf("/") + 1) || __("未知区块")}</strong>
+            <strong>{blockName(node) || name}</strong>
             <span>{type}</span>
           </div>
         </div>
@@ -199,6 +209,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         <BlockCard
           icon={definition.icon}
           title={definition.title}
+          name={blockName(node)}
           description={definition.description}
         />
       ) : (
@@ -207,7 +218,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
             <Icon name={definition.icon} size={18} />
           </span>
           <div class="npe-insp__title">
-            <strong>{definition.title}</strong>
+            <strong>{blockName(node) || definition.title}</strong>
             <span>{describeTarget(store, target)}</span>
           </div>
           <span class="np-spacer" />

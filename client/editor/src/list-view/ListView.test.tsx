@@ -128,6 +128,37 @@ function press(element: Element, key: string): void {
   element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
 }
 
+it("重命名快捷键使用列表光标所在行，行菜单选择另一行时同步画布选区", () => {
+  const h = mount();
+  const requested: string[] = [];
+  render(<ListView store={h.store} onRenameBlock={(id) => requested.push(id)} />, h.panel);
+  click(button(rows(h)[0]!));
+  press(tree(h), "ArrowDown");
+  expect(selectedText(h)).toBe("题目");
+  tree(h).dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "r",
+      code: "KeyR",
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+    }),
+  );
+  expect(requested).toEqual(["bbbbbbbbbbbbbbbbbbbbbb"]);
+  expect(selectedText(h)).toBe("第一段");
+
+  const otherMenu = rows(h)[2]!.querySelector<HTMLElement>('[aria-label="选项"]')!;
+  otherMenu.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  click(otherMenu);
+  expect(selectedText(h)).toBe("第二段");
+  const rename = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+    (item) => item.textContent?.startsWith("重命名"),
+  )!;
+  click(rename);
+  expect(requested.at(-1)).toBe("cccccccccccccccccccccc");
+  expect(document.body.contains(rename)).toBe(true);
+});
+
 function button(row: HTMLElement): HTMLElement {
   return row.querySelector<HTMLElement>(".npe-lv__button")!;
 }

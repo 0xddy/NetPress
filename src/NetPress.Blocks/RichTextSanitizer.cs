@@ -180,6 +180,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
         return new Block
         {
             Id = block.Id,
+            Name = block.Name,
             Type = block.Type,
             Attrs = attrsChanged ? ToElement(attrs!) : block.Attrs,
             Version = block.Version,

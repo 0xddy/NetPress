@@ -27,6 +27,7 @@ import {
 } from "../canvas/blocks";
 import { markDragging } from "../canvas/decorations";
 import { canChangeBlocks, canRemoveBlock, lockAt } from "../canvas/locks";
+import { canRenameBlock } from "../canvas/names";
 import { moveBlocksAnimated } from "../canvas/move";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
@@ -121,6 +122,7 @@ export interface BlockToolsProps {
     ((span: { readonly from: number; readonly to: number }) => void) | undefined;
   /** 按稳定 ID 交给外壳打开锁定弹窗。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
+  readonly onRenameBlock?: ((id: string) => void) | undefined;
   /** 外壳保留 Ctrl K 的打开请求，直到链接浮层关闭。 */
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
@@ -221,6 +223,13 @@ export function BlockTools(props: BlockToolsProps) {
   const definition = target ? definitionOf(codec, target.node.type) : undefined;
   const lock = target ? lockAt(state.doc, target.pos) : null;
   const blockId = target?.node.attrs.id;
+  const openRename =
+    target &&
+    canRenameBlock(codec, target.node) &&
+    typeof blockId === "string" &&
+    props.onRenameBlock
+      ? () => props.onRenameBlock?.(blockId)
+      : undefined;
   const openLock =
     definition &&
     definition.supports?.lock !== false &&
@@ -314,6 +323,17 @@ export function BlockTools(props: BlockToolsProps) {
                 label: lock?.move || lock?.remove ? __("解锁") : __("锁定"),
                 icon: lock?.move || lock?.remove ? "unlock" : "lock-outline",
                 onSelect: openLock,
+              },
+            ]
+          : []),
+        ...(openRename
+          ? [
+              {
+                id: "rename",
+                label: __("重命名"),
+                shortcut: "Ctrl+Alt+R",
+                closeOnSelect: false,
+                onSelect: openRename,
               },
             ]
           : []),

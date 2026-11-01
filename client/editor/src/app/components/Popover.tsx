@@ -157,6 +157,8 @@ export function Popover(props: PopoverProps) {
     const down = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (!target || box.current?.contains(target) || anchor?.contains(target)) return;
+      // 菜单打开的模态框接管交互；关闭后返回原菜单项。
+      if (target instanceof Element && target.closest(".npe-c-modal")) return;
       onClose();
     };
     const key = (event: KeyboardEvent) => {

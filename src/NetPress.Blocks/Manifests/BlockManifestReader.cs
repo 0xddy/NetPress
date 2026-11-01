@@ -334,6 +334,7 @@ public static class BlockManifestReader
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
         Lock = supports.Lock ?? true,
+        Renaming = supports.Renaming ?? true,
         TemplateLock = supports.TemplateLock ?? false,
     };
 }

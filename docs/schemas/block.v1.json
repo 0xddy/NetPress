@@ -238,7 +238,10 @@
           "additionalProperties": false
         },
         "anchor": { "type": "boolean", "description": "锚点（id）。" },
-        "className": { "type": "boolean", "description": "自定义 class；缺省支持。", "default": true }
+        "className": { "type": "boolean", "description": "自定义 class；缺省支持。", "default": true },
+        "lock": { "type": "boolean", "description": "是否提供锁定与解锁控件。", "default": true },
+        "templateLock": { "type": "boolean", "description": "是否提供内部区块的模板锁定。", "default": false },
+        "renaming": { "type": "boolean", "description": "是否提供区块重命名控件；关闭控件仍保留已有名称。", "default": true }
       },
       "additionalProperties": false
     },
