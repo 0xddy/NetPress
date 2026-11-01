@@ -70,6 +70,11 @@ MAP = {
     "editor-removeformatting": "editor-removeformatting",
     "editor-outdent": "editor-outdent",
     "editor-indent": "editor-indent",
+    "editor-customchar": "editor-customchar",
+    "editor-textcolor": "editor-textcolor",
+    "editor-break": "editor-break",
+    "editor-unlink": "editor-unlink",
+    "edit": "edit",
     "editor-undo": "undo",
     "editor-redo": "redo",
     # 登录与安装：显示 / 隐藏密码按钮、「记住我」旁的帮助气泡与它的关闭

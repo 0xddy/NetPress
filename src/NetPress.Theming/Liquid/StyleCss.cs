@@ -188,6 +188,11 @@ public static class StyleCss
         css.Append(".has-text-align-left{text-align:left}\n");
         css.Append(".has-text-align-center{text-align:center}\n");
         css.Append(".has-text-align-right{text-align:right}\n");
+        // 经典编辑器的段落缩进通过类名保存，步长与 WordPress 经典编辑器一致。
+        for (var level = 1; level <= 8; level++)
+        {
+            css.Append(".has-classic-indent-").Append(level).Append("{margin-inline-start:").Append(level * 40).Append("px}\n");
+        }
         return css.Length == 0 ? null : css.ToString();
     }
 

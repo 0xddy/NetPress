@@ -19,8 +19,22 @@ function alignOf(dom: HTMLElement): Align {
   return null;
 }
 
-function alignClass(align: unknown): Record<string, string> {
-  return align === "center" || align === "right" ? { class: `has-text-align-${align}` } : {};
+/** 经典缩进每级 40px，前台 StyleCss.Presets 对同一组类提供样式。 */
+export const classicIndentMax = 8;
+
+function blockAttrs(dom: HTMLElement) {
+  const saved = [...dom.classList].find((name) => /^has-classic-indent-[1-8]$/.test(name));
+  const legacy = /^(\d+)px$/.exec(dom.style.paddingInlineStart || dom.style.paddingLeft);
+  const indent = saved ? Number(saved.slice(-1)) : Math.round(Number(legacy?.[1] ?? 0) / 40);
+  return { align: alignOf(dom), indent: Math.min(indent, classicIndentMax) };
+}
+
+function blockClasses(node: PmNode): Record<string, string> {
+  const classes = [];
+  const align = node.attrs["align"];
+  if (align === "center" || align === "right") classes.push(`has-text-align-${align}`);
+  if (node.attrs["indent"]) classes.push(`has-classic-indent-${node.attrs["indent"]}`);
+  return classes.length ? { class: classes.join(" ") } : {};
 }
 
 /** 收进 raw 节点的块级元素（除了 schema 自己认识的那些）。 */
@@ -51,22 +65,22 @@ export const schema = new Schema({
     paragraph: {
       group: "block",
       content: "inline*",
-      attrs: { align: { default: null } },
-      parseDOM: [{ tag: "p", getAttrs: (dom) => ({ align: alignOf(dom as HTMLElement) }) }],
-      toDOM: (node): DOMOutputSpec => ["p", alignClass(node.attrs["align"]), 0],
+      attrs: { align: { default: null }, indent: { default: 0 } },
+      parseDOM: [{ tag: "p", getAttrs: blockAttrs }],
+      toDOM: (node): DOMOutputSpec => ["p", blockClasses(node), 0],
     },
     heading: {
       group: "block",
       content: "inline*",
       defining: true,
-      attrs: { level: { default: 2 }, align: { default: null } },
+      attrs: { level: { default: 2 }, align: { default: null }, indent: { default: 0 } },
       parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
         tag: `h${level}`,
-        getAttrs: (dom: HTMLElement) => ({ level, align: alignOf(dom) }),
+        getAttrs: (dom: HTMLElement) => ({ level, ...blockAttrs(dom) }),
       })),
       toDOM: (node): DOMOutputSpec => [
         `h${node.attrs["level"]}`,
-        alignClass(node.attrs["align"]),
+        blockClasses(node),
         0,
       ],
     },
@@ -209,6 +223,28 @@ export const schema = new Schema({
     },
   },
   marks: {
+    textColor: {
+      attrs: { color: {}, attributes: { default: null } },
+      parseDOM: [{
+        tag: "span",
+        getAttrs: (span) => {
+          // text 也可以是主题的槽名。旧的双类写法优先取更具体的颜色。
+          const classes = [...span.classList].filter((name) =>
+            /^has-[a-z0-9-]+-color$/.test(name) && !(span.classList.contains("has-background") && name.endsWith("-background-color")));
+          const name = classes.find((item) => item !== "has-text-color") ?? classes[0];
+          // 颜色与同一 span 上的说明分别记录，清除颜色后仍保留后者。
+          const attributes: Record<string, string> = {};
+          for (const key of ["class", "lang", "dir", "title"]) {
+            const value = span.getAttribute(key);
+            if (value !== null) attributes[key] = value;
+          }
+          return Object.keys(attributes).length ? { color: name?.slice(4, -6) ?? null, attributes } : false;
+        },
+      }],
+      toDOM: (mark): DOMOutputSpec => [
+        "span", mark.attrs["attributes"] ?? { class: `has-${mark.attrs["color"]}-color` }, 0,
+      ],
+    },
     link: {
       attrs: { href: {}, target: { default: null }, title: { default: null } },
       inclusive: false,

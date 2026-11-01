@@ -1,0 +1,51 @@
+/* 经典工具条的拆分颜色按钮：26px 主按钮、19px 下拉，两侧由外框提供边线。 */
+.npc-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 26px;
+  margin: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--npa-r-sm);
+}
+.npc-color:is(:hover, :focus-within) { border-color: var(--npa-border-light); }
+.npc-color > .npc-btn { height: 24px; margin: 0; border: 0; }
+.npc-color > .npc-color-apply { position: relative; width: 26px; }
+.npc-color-apply::after {
+  position: absolute;
+  inset-block-end: 1px;
+  width: 20px;
+  height: 3px;
+  background-color: var(--npc-text-color, currentColor);
+  content: "";
+}
+.npc-color > .npc-color-toggle { width: 19px; }
+.npc-color-toggle::after {
+  border-inline: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  content: "";
+}
+.npc-color-menu {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: var(--npa-z-popover);
+  width: max-content;
+  max-width: min(180px, 90vw);
+  padding: 4px;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-menu);
+}
+.npc-color-menu:not([hidden]) { display: flex; flex-wrap: wrap; gap: 3px; }
+.npc-color-option {
+  min-width: 24px;
+  height: 24px;
+  padding: 2px;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+  color: var(--npa-text-body);
+  cursor: pointer;
+}
+.npc-color-option:is(:focus, :hover, [aria-checked="true"]) { outline: 2px solid var(--npa-text-2); }

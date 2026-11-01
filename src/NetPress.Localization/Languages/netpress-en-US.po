@@ -1587,7 +1587,7 @@ msgstr "a second"
 msgid "一级标题"
 msgstr "Heading 1"
 
-#: client/editor/src/classic/tools-dialog.ts:74
+#: client/editor/src/classic/tools-dialog.ts:213
 msgid "一级至六级标题"
 msgstr "Headings 1–6"
 
@@ -2547,7 +2547,7 @@ msgid "从："
 msgstr "From:"
 
 #: client/editor/src/canvas/decorations.ts:26
-#: client/editor/src/classic/main.ts:427
+#: client/editor/src/classic/main.ts:429
 #: client/editor/src/schema/definitions.ts:273
 #: client/editor/src/schema/definitions.ts:284
 #: client/npui/src/behaviors/quicktags.ts:81
@@ -3248,6 +3248,8 @@ msgstr "Critical issues are items that may have a high impact on your site's per
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
 #: client/editor/src/classic/link-options.ts:71
 #: client/editor/src/classic/tools-dialog.ts:20
+#: client/editor/src/classic/tools-dialog.ts:21
+#: client/editor/src/classic/tools-dialog.ts:30
 #: client/npui/src/behaviors/toast.ts:158
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:365
@@ -3289,7 +3291,7 @@ msgstr "Close the media attachment panel"
 msgid "关闭对话框"
 msgstr "Close dialog"
 
-#: client/editor/src/classic/main.ts:445
+#: client/editor/src/classic/main.ts:447
 #: client/npui/src/behaviors/quicktags.ts:117
 msgid "关闭所有打开的标签"
 msgstr "Close all open tags"
@@ -3302,7 +3304,7 @@ msgstr "Close inserted text tag"
 msgid "关闭斜体标签"
 msgstr "Close italic tag"
 
-#: client/editor/src/classic/main.ts:444
+#: client/editor/src/classic/main.ts:446
 #: client/npui/src/behaviors/quicktags.ts:115
 #: client/npui/src/behaviors/quicktags.ts:117
 msgid "关闭标签"
@@ -3497,11 +3499,11 @@ msgstr "Write with calmness"
 msgid "减 {0}"
 msgstr "Decrease {0}"
 
-#: client/editor/src/classic/tools-dialog.ts:73
+#: client/editor/src/classic/tools-dialog.ts:212
 msgid "减少列表缩进"
 msgstr "Decrease list indent"
 
-#: client/editor/src/classic/main.ts:279
+#: client/editor/src/classic/main.ts:281
 #: client/editor/src/toolbar/segments.tsx:372
 msgid "减少缩进"
 msgstr "Decrease indent"
@@ -3717,7 +3719,7 @@ msgstr "List View"
 msgid "列表视图"
 msgstr "List view"
 
-#: client/editor/src/classic/main.ts:426
+#: client/editor/src/classic/main.ts:428
 #: client/editor/src/schema/definitions.ts:236
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:183
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:84
@@ -3922,11 +3924,11 @@ msgstr "Delete Users"
 msgid "删除的文字（删除线）"
 msgstr "Deleted text (strikethrough)"
 
-#: client/editor/src/classic/main.ts:421
+#: client/editor/src/classic/main.ts:423
 msgid "删除的文本（删除线）"
 msgstr "Deleted text (strikethrough)"
 
-#: client/editor/src/classic/main.ts:273
+#: client/editor/src/classic/main.ts:275
 #: client/editor/src/toolbar/BlockFormats.tsx:47
 #: client/editor/src/toolbar/InlineToolbar.tsx:130
 msgid "删除线"
@@ -4520,7 +4522,7 @@ msgstr "Optional dependencies"
 msgid "右"
 msgstr "Right"
 
-#: client/editor/src/classic/main.ts:264
+#: client/editor/src/classic/main.ts:266
 #: client/editor/src/toolbar/BlockTools.tsx:71
 msgid "右对齐"
 msgstr "Align right"
@@ -5175,8 +5177,8 @@ msgstr "The URL is not valid: only full URLs starting with http:// or https:// a
 msgid "地址不对"
 msgstr "Invalid URL"
 
-#: client/editor/src/classic/main.ts:261
-#: client/editor/src/classic/main.ts:420
+#: client/editor/src/classic/main.ts:263
+#: client/editor/src/classic/main.ts:422
 msgid "块引用"
 msgstr "Blockquote"
 
@@ -5237,11 +5239,11 @@ msgstr "Enter an expiry date."
 msgid "填邮箱。"
 msgstr "Enter an email address."
 
-#: client/editor/src/classic/tools-dialog.ts:72
+#: client/editor/src/classic/tools-dialog.ts:211
 msgid "增加列表缩进"
 msgstr "Increase list indent"
 
-#: client/editor/src/classic/main.ts:280
+#: client/editor/src/classic/main.ts:282
 msgid "增加缩进"
 msgstr "Increase indent"
 
@@ -5585,10 +5587,6 @@ msgstr "Invalid field"
 #, csharp-format
 msgid "字段解析失败（HTTP {0}）"
 msgstr "Could not parse fields (HTTP {0})"
-
-#: client/editor/src/classic/tools-dialog.ts:44
-msgid "字母"
-msgstr "Letters"
 
 #: client/editor/src/inspector/document/DocumentPanel.tsx:64
 msgid "字符数"
@@ -6111,7 +6109,7 @@ msgstr "Last page"
 msgid "层嵌套评论"
 msgstr "levels deep"
 
-#: client/editor/src/classic/main.ts:263
+#: client/editor/src/classic/main.ts:265
 #: client/editor/src/toolbar/BlockToolbar.tsx:45
 msgid "居中"
 msgstr "Align center"
@@ -6186,7 +6184,7 @@ msgstr "Tools"
 msgid "工具栏"
 msgstr "Toolbar"
 
-#: client/editor/src/classic/main.ts:267
+#: client/editor/src/classic/main.ts:269
 msgid "工具栏开关"
 msgstr "Toolbar Toggle"
 
@@ -6195,7 +6193,7 @@ msgstr "Toolbar Toggle"
 msgid "左"
 msgstr "Left"
 
-#: client/editor/src/classic/main.ts:262
+#: client/editor/src/classic/main.ts:264
 #: client/editor/src/toolbar/BlockTools.tsx:59
 msgid "左对齐"
 msgstr "Align left"
@@ -7569,7 +7567,7 @@ msgstr "You must be logged in to post a comment."
 msgid "忘记密码？"
 msgstr "Lost your password?"
 
-#: client/editor/src/classic/main.ts:415
+#: client/editor/src/classic/main.ts:417
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:89
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:193
 msgid "快捷标签"
@@ -8374,7 +8372,7 @@ msgstr "By error count"
 msgid "损坏的主题"
 msgstr "Broken themes"
 
-#: client/editor/src/classic/tools-dialog.ts:71
+#: client/editor/src/classic/tools-dialog.ts:210
 msgid "换行"
 msgstr "Insert a line break"
 
@@ -8666,12 +8664,13 @@ msgid "插入"
 msgstr "Insert"
 
 #: client/editor/src/classic/link-toolbar.ts:25
-#: client/editor/src/classic/main.ts:265
+#: client/editor/src/classic/main.ts:267
+#: client/editor/src/classic/tools-dialog.ts:207
 msgid "插入 / 编辑链接"
 msgstr "Insert / edit link"
 
-#: client/editor/src/classic/main.ts:266
-#: client/editor/src/classic/main.ts:428
+#: client/editor/src/classic/main.ts:268
+#: client/editor/src/classic/main.ts:430
 msgid "插入「阅读更多」标签"
 msgstr "Insert Read More tag"
 
@@ -8683,7 +8682,7 @@ msgstr "What to insert"
 msgid "插入区块"
 msgstr "Insert block"
 
-#: client/editor/src/classic/main.ts:423
+#: client/editor/src/classic/main.ts:425
 msgid "插入图片"
 msgstr "Insert image"
 
@@ -8700,15 +8699,15 @@ msgstr "Insert/edit link"
 msgid "插入的文字"
 msgstr "Inserted text"
 
-#: client/editor/src/classic/main.ts:422
+#: client/editor/src/classic/main.ts:424
 msgid "插入的文本"
 msgstr "Inserted text"
 
-#: client/editor/src/classic/main.ts:570
+#: client/editor/src/classic/main.ts:572
 msgid "插入至文章"
 msgstr "Insert into post"
 
-#: client/editor/src/classic/main.ts:419
+#: client/editor/src/classic/main.ts:421
 #: client/npui/src/behaviors/quicktags.ts:48
 msgid "插入链接"
 msgstr "Insert link"
@@ -8880,7 +8879,7 @@ msgid "摘要是可选的手工撰写的内容概要，留空时取正文开头�
 msgstr "The excerpt is an optional hand-crafted summary of your content; when it is empty, the beginning of the content is used."
 
 #: client/editor/src/app/header/Header.tsx:52
-#: client/editor/src/classic/tools-dialog.ts:69
+#: client/editor/src/classic/tools-dialog.ts:208
 #: client/editor/src/ui/Bar.tsx:54
 #: client/editor/src/ui/Bar.tsx:55
 #: client/npui/src/behaviors/comments.ts:469
@@ -8900,7 +8899,7 @@ msgstr "Revoke an OAuth grant for the current user"
 msgid "撤销您的上一个更改。"
 msgstr "Undo your last changes."
 
-#: client/editor/src/classic/main.ts:281
+#: client/editor/src/classic/main.ts:283
 msgid "撤销（Ctrl+Z）"
 msgstr "Undo (Ctrl+Z)"
 
@@ -9012,10 +9011,6 @@ msgstr "Number"
 #: client/editor/src/app/sidebar/post/rows.tsx:480
 msgid "数字小的排在前面。"
 msgstr "Lower numbers appear first."
-
-#: client/editor/src/classic/tools-dialog.ts:43
-msgid "数学和箭头"
-msgstr "Math symbols and arrows"
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:487
 msgid "数据发往哪里"
@@ -9145,6 +9140,7 @@ msgid "文档概览"
 msgstr "Document overview"
 
 #: client/editor/src/classic/link-options.ts:132
+#: client/editor/src/classic/link-toolbar.ts:150
 #: client/editor/src/inspector/query/QueryPanel.tsx:207
 #: client/editor/src/toolbar/WpLinkPopover.tsx:19
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:54
@@ -9215,15 +9211,15 @@ msgstr "Posts page:"
 msgid "文章：《{0}》"
 msgstr "Post: “{0}”"
 
-#: client/editor/src/classic/main.ts:418
-#: client/editor/src/classic/tools-dialog.ts:68
+#: client/editor/src/classic/main.ts:420
+#: client/editor/src/classic/tools-dialog.ts:206
 #: client/editor/src/toolbar/BlockFormats.tsx:154
 #: client/editor/src/toolbar/InlineToolbar.tsx:128
 #: client/npui/src/behaviors/quicktags.ts:37
 msgid "斜体"
 msgstr "Italic"
 
-#: client/editor/src/classic/main.ts:258
+#: client/editor/src/classic/main.ts:260
 msgid "斜体（Ctrl+I）"
 msgstr "Italic (Ctrl+I)"
 
@@ -9343,8 +9339,8 @@ msgstr "No sources available"
 msgid "无可用预览。"
 msgstr "No preview available."
 
-#: client/editor/src/classic/main.ts:268
-#: client/editor/src/classic/main.ts:451
+#: client/editor/src/classic/main.ts:270
+#: client/editor/src/classic/main.ts:453
 msgid "无干扰写作模式"
 msgstr "Distraction-free writing mode"
 
@@ -9783,7 +9779,7 @@ msgstr "Paused at"
 msgid "暂时无法预览。"
 msgstr "Preview is currently unavailable."
 
-#: client/editor/src/classic/schema.ts:134
+#: client/editor/src/classic/schema.ts:148
 #: client/editor/src/toolbar/BlockFormats.tsx:185
 #: src/NetPress.UI/NpText.cs:52
 msgid "更多"
@@ -10488,10 +10484,6 @@ msgstr "Query Loop"
 msgid "查询类型"
 msgstr "Query type"
 
-#: client/editor/src/classic/tools-dialog.ts:41
-msgid "标点和符号"
-msgstr "Punctuation and symbols"
-
 #: client/editor/src/inspector/query/QueryPanel.tsx:563
 #: client/editor/src/schema/definitions.ts:670
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:77
@@ -10648,7 +10640,7 @@ msgstr "Display a list of posts or custom post types based on the current templa
 msgid "根据特定标准显示文章或自定义文章类型的列表。"
 msgstr "Display a list of posts or custom post types based on specific criteria."
 
-#: client/editor/src/classic/main.ts:253
+#: client/editor/src/classic/main.ts:255
 #: client/editor/src/toolbar/InlineToolbar.tsx:124
 msgid "格式"
 msgstr "Format"
@@ -10978,7 +10970,7 @@ msgid "正常"
 msgstr "Normal"
 
 #: client/editor/src/canvas/create.ts:353
-#: client/editor/src/classic/main.ts:194
+#: client/editor/src/classic/main.ts:196
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:334
 #: src/NetPress.Admin/Services/AuditListService.cs:360
@@ -11076,7 +11068,7 @@ msgid "死信"
 msgstr "Dead letters"
 
 #: client/editor/src/classic/commands.ts:19
-#: client/editor/src/classic/tools-dialog.ts:75
+#: client/editor/src/classic/tools-dialog.ts:214
 #: client/editor/src/schema/definitions.ts:151
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:179
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:57
@@ -11131,7 +11123,7 @@ msgstr "Compare Revisions of “{0}”"
 msgid "比较任意两个版本"
 msgstr "Compare any two revisions"
 
-#: client/editor/src/classic/main.ts:274
+#: client/editor/src/classic/main.ts:276
 msgid "水平线"
 msgstr "Horizontal line"
 
@@ -11772,7 +11764,7 @@ msgstr "Add a block that displays content embedded from sites like Twitter and Y
 msgid "添加失败"
 msgstr "Could not add"
 
-#: client/editor/src/classic/main.ts:569
+#: client/editor/src/classic/main.ts:571
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:326
 msgid "添加媒体"
 msgstr "Add Media"
@@ -11889,7 +11881,7 @@ msgstr "Clear date"
 msgid "清除时间"
 msgstr "Clear time"
 
-#: client/editor/src/classic/main.ts:277
+#: client/editor/src/classic/main.ts:279
 #: client/editor/src/toolbar/BlockFormats.tsx:129
 #: client/editor/src/toolbar/InlineToolbar.tsx:108
 msgid "清除格式"
@@ -12023,8 +12015,8 @@ msgstr "Version: {0}"
 msgid "特性："
 msgstr "Features:"
 
-#: client/editor/src/classic/main.ts:278
-#: client/editor/src/classic/tools-dialog.ts:60
+#: client/editor/src/classic/main.ts:280
+#: client/editor/src/classic/tools-dialog.ts:198
 msgid "特殊字符"
 msgstr "Special character"
 
@@ -12909,15 +12901,15 @@ msgstr "Type:ID"
 msgid "类型选「其它…」时，在这里填任务类型名。"
 msgstr "When Type is set to “Other…”, enter the job type name here."
 
-#: client/editor/src/classic/main.ts:417
-#: client/editor/src/classic/tools-dialog.ts:67
+#: client/editor/src/classic/main.ts:419
+#: client/editor/src/classic/tools-dialog.ts:205
 #: client/editor/src/toolbar/BlockFormats.tsx:145
 #: client/editor/src/toolbar/InlineToolbar.tsx:127
 #: client/npui/src/behaviors/quicktags.ts:26
 msgid "粗体"
 msgstr "Bold"
 
-#: client/editor/src/classic/main.ts:257
+#: client/editor/src/classic/main.ts:259
 msgid "粗体（Ctrl+B）"
 msgstr "Bold (Ctrl+B)"
 
@@ -12925,7 +12917,7 @@ msgstr "Bold (Ctrl+B)"
 msgid "粘贴 URL 或键入来搜索"
 msgstr "Paste URL or type to search"
 
-#: client/editor/src/classic/main.ts:276
+#: client/editor/src/classic/main.ts:278
 msgid "粘贴为文本"
 msgstr "Paste as text"
 
@@ -13041,8 +13033,8 @@ msgstr "Statistics accumulate from the moment the runtime was rebuilt and are re
 msgid "统计已关闭（Shell:Hooks:CollectStatistics），调用次数与耗时都是零。"
 msgstr "Statistics are turned off (Shell:Hooks:CollectStatistics), so call counts and durations are zero."
 
-#: client/editor/src/classic/main.ts:260
-#: client/editor/src/classic/main.ts:425
+#: client/editor/src/classic/main.ts:262
+#: client/editor/src/classic/main.ts:427
 msgid "编号列表"
 msgstr "Numbered list"
 
@@ -14506,10 +14498,6 @@ msgstr "The account status has changed. Please authorize again"
 msgid "账户管理"
 msgstr "Account Management"
 
-#: client/editor/src/classic/tools-dialog.ts:42
-msgid "货币"
-msgstr "Currency"
-
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:73
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:312
 msgid "资料图片"
@@ -14602,11 +14590,11 @@ msgstr "Invalid input"
 msgid "输入不符合操作的 schema"
 msgstr "The input does not match the operation’s schema"
 
-#: client/editor/src/classic/main.ts:502
+#: client/editor/src/classic/main.ts:504
 msgid "输入图片的描述"
 msgstr "Enter a description of the image"
 
-#: client/editor/src/classic/main.ts:497
+#: client/editor/src/classic/main.ts:499
 msgid "输入图片的网址"
 msgstr "Enter the image URL"
 
@@ -14619,7 +14607,7 @@ msgstr "Type text"
 msgid "输入目标 URL"
 msgstr "Enter the destination URL"
 
-#: client/editor/src/classic/main.ts:489
+#: client/editor/src/classic/main.ts:491
 msgid "输入目标网址"
 msgstr "Enter the destination URL"
 
@@ -15412,7 +15400,7 @@ msgid "配置 Mail:Host 或 Mail:PickupDirectory 之后才能发信。现在找�
 msgstr "Email can only be sent after Mail:Host or Mail:PickupDirectory is configured. Right now password resets and notifications cannot be delivered."
 
 #: client/editor/src/app/header/Header.tsx:62
-#: client/editor/src/classic/tools-dialog.ts:70
+#: client/editor/src/classic/tools-dialog.ts:209
 #: client/editor/src/ui/Bar.tsx:65
 #: client/editor/src/ui/Bar.tsx:66
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:57
@@ -15423,7 +15411,7 @@ msgstr "Redo"
 msgid "重做您撤销的操作。"
 msgstr "Redo your last undo."
 
-#: client/editor/src/classic/main.ts:282
+#: client/editor/src/classic/main.ts:284
 msgid "重做（Ctrl+Y）"
 msgstr "Redo (Ctrl+Y)"
 
@@ -15645,8 +15633,8 @@ msgstr "Anchor"
 #: client/editor/src/app/header/CommandPalette.tsx:93
 #: client/editor/src/app/header/KeyboardShortcuts.tsx:98
 #: client/editor/src/app/header/MoreMenu.tsx:93
-#: client/editor/src/classic/main.ts:283
-#: client/editor/src/classic/tools-dialog.ts:88
+#: client/editor/src/classic/main.ts:285
+#: client/editor/src/classic/tools-dialog.ts:227
 msgid "键盘快捷键"
 msgstr "Keyboard shortcuts"
 
@@ -15815,6 +15803,7 @@ msgid "页脚"
 msgstr "Footer"
 
 #: client/editor/src/classic/link-options.ts:132
+#: client/editor/src/classic/link-toolbar.ts:150
 #: client/editor/src/inspector/query/QueryPanel.tsx:208
 #: client/editor/src/toolbar/WpLinkPopover.tsx:22
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:61
@@ -15872,8 +15861,8 @@ msgstr "Item {0}"
 msgid "项目已移除。"
 msgstr "Item removed."
 
-#: client/editor/src/classic/main.ts:259
-#: client/editor/src/classic/main.ts:424
+#: client/editor/src/classic/main.ts:261
+#: client/editor/src/classic/main.ts:426
 msgid "项目符号列表"
 msgstr "Bulleted list"
 

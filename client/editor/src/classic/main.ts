@@ -5,7 +5,7 @@
 // 表单级的自动保存与离开确认照常工作。
 
 import { baseKeymap } from "prosemirror-commands";
-import { history, redo, undo } from "prosemirror-history";
+import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PmNode } from "prosemirror-model";
 import { EditorState, type Command } from "prosemirror-state";
@@ -19,21 +19,26 @@ import {
   currentFormat,
   currentLink,
   indent,
+  indentList,
   inQuote,
   insertBlock,
   listType,
   mark,
   markActive,
   outdent,
+  outdentList,
   setAlign,
   setFormat,
-  setLink,
+  setTextColor,
   toggleList,
   toggleQuote,
 } from "./commands";
 import { countWords, parseHtml, serializeHtml } from "./html";
 import { schema } from "./schema";
 import { FormatMenu, formatShortcutModifiers } from "./format-menu";
+import { ClassicLinkToolbar } from "./link-toolbar";
+import { ColorControl } from "./color-control";
+import { showCharacterDialog, showShortcutsDialog } from "./tools-dialog";
 import "./classic.css";
 
 /** 挂载点 ctx（服务端写在 script[data-np-ctx] 里）。 */
@@ -66,9 +71,11 @@ class ClassicEditor {
   private readonly textarea: HTMLTextAreaElement;
   private readonly toolbar: HTMLElement;
   private readonly formatMenu = new FormatMenu((value) => this.run(setFormat(value)));
+  private readonly colorControl = new ColorControl((color) => this.run(setTextColor(color)));
   private readonly quicktags: HTMLElement;
   private readonly surface: HTMLElement;
   private readonly counter: HTMLElement | null;
+  private linkToolbar: ClassicLinkToolbar | null = null;
   private view: EditorView | null = null;
   private mode: Mode = "html";
   private pastePlain = false;
@@ -105,9 +112,11 @@ class ClassicEditor {
       this.sync();
     }
 
+    this.linkToolbar?.destroy();
     this.view?.destroy();
     this.view = null;
     this.formatMenu.destroy();
+    this.colorControl.destroy();
     for (const undo of this.cleanup) {
       undo();
     }
@@ -128,9 +137,12 @@ class ClassicEditor {
 
     if (mode === "tmce") {
       this.view = this.createView(parseHtml(this.textarea.value));
+      this.linkToolbar = new ClassicLinkToolbar(this.view, this.container, this.toolbar.querySelector<HTMLButtonElement>('[data-cmd=link]')!);
       this.textarea.hidden = true;
     } else {
       this.sync();
+      this.linkToolbar?.destroy();
+      this.linkToolbar = null;
       this.view?.destroy();
       this.view = null;
       this.textarea.hidden = false;
@@ -159,11 +171,12 @@ class ClassicEditor {
           "Mod-z": undo,
           "Mod-y": redo,
           "Shift-Mod-z": redo,
+          "Mod-k": () => { this.linkToolbar?.edit(); return true; },
           "Mod-b": mark("strong"),
           "Mod-i": mark("em"),
           Enter: splitListItem(listItem),
-          Tab: indent,
-          "Shift-Tab": outdent,
+          Tab: indentList,
+          "Shift-Tab": outdentList,
           "Shift-Enter": (state, dispatch) => {
             dispatch?.(
               state.tr.replaceSelectionWith(schema.nodes["hard_break"]!.create()).scrollIntoView(),
@@ -205,6 +218,7 @@ class ClassicEditor {
         }
 
         this.updateToolbar();
+        if (tr.selectionSet || tr.docChanged) this.linkToolbar?.selectionChanged();
       },
     });
   }
@@ -260,12 +274,15 @@ class ClassicEditor {
     row2.append(
       button("strike", __("删除线"), icon("editor-strikethrough")),
       button("hr", __("水平线"), icon("editor-hr")),
+      this.colorControl.element,
       button("pastetext", __("粘贴为文本"), icon("editor-paste-text")),
       button("clear", __("清除格式"), icon("editor-removeformatting")),
+      button("charmap", __("特殊字符"), icon("editor-customchar")),
       button("outdent", __("减少缩进"), icon("editor-outdent")),
       button("indent", __("增加缩进"), icon("editor-indent")),
       button("undo", __("撤销（Ctrl+Z）"), icon("editor-undo")),
       button("redo", __("重做（Ctrl+Y）"), icon("editor-redo")),
+      button("shortcuts", __("键盘快捷键"), icon("editor-help")),
     );
     bar.append(row1, row2);
     return bar;
@@ -299,6 +316,9 @@ class ClassicEditor {
     };
     for (const btn of this.toolbar.querySelectorAll<HTMLButtonElement>("[data-cmd]")) {
       const key = btn.dataset["cmd"] ?? "";
+      if (key === "undo" || key === "redo") {
+        btn.disabled = (key === "undo" ? undoDepth(state) : redoDepth(state)) === 0;
+      }
       if (key in pressed) {
         btn.setAttribute("aria-pressed", pressed[key] ? "true" : "false");
       }
@@ -315,7 +335,7 @@ class ClassicEditor {
     view.focus();
   }
 
-  private onCommand(name: string): void {
+  private onCommand(name: string, trigger: HTMLElement): void {
     switch (name) {
       case "bold":
         return this.run(mark("strong"));
@@ -339,6 +359,16 @@ class ClassicEditor {
         return this.run(insertBlock("more"));
       case "hr":
         return this.run(insertBlock("horizontal_rule"));
+      case "charmap":
+        return showCharacterDialog(trigger, (character) => {
+          const view = this.view;
+          if (view) {
+            view.dispatch(view.state.tr.insertText(character).scrollIntoView());
+            view.focus();
+          }
+        });
+      case "shortcuts":
+        return showShortcutsDialog(trigger);
       case "clear":
         return this.run(clearFormatting);
       case "outdent":
@@ -350,7 +380,7 @@ class ClassicEditor {
       case "redo":
         return this.run(redo);
       case "link":
-        return this.editLink();
+        return this.linkToolbar?.edit();
       case "pastetext":
         this.pastePlain = !this.pastePlain;
         return this.updateToolbar();
@@ -377,63 +407,6 @@ class ClassicEditor {
 
     writeSetting(SINK_KEY, open ? "1" : "0");
     this.updateToolbar();
-  }
-
-  /** 插入 / 编辑链接：工具条下方弹一个小框（地址 + 在新标签页打开），回车应用、Esc 取消、清空地址等于去掉链接。 */
-  private editLink(): void {
-    const view = this.view;
-    if (view === null) {
-      return;
-    }
-
-    this.wrap.querySelector(".npc-linkbox")?.remove();
-    const box = el("div", "npc-linkbox");
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", __("插入 / 编辑链接"));
-    const input = document.createElement("input");
-    input.type = "url";
-    input.className = "npc-linkbox__url";
-    input.placeholder = __("粘贴网址或输入以搜索");
-    input.value = currentLink(view.state) ?? "";
-    const apply = el("button", "npc-linkbox__apply");
-    (apply as HTMLButtonElement).type = "button";
-    apply.innerHTML = svg("editor-link");
-    apply.setAttribute("aria-label", __("应用"));
-    const newTab = document.createElement("label");
-    newTab.className = "npc-linkbox__tab";
-    const check = document.createElement("input");
-    check.type = "checkbox";
-    newTab.append(check, document.createTextNode(__("在新标签页中打开链接")));
-    const row = el("div", "npc-linkbox__row");
-    row.append(input, apply);
-    box.append(row, newTab);
-    const coords = view.coordsAtPos(view.state.selection.from);
-    const host = this.container.getBoundingClientRect();
-    box.style.left = `${Math.max(0, coords.left - host.left)}px`;
-    box.style.top = `${coords.bottom - host.top + 6}px`;
-    this.container.append(box);
-    input.focus();
-    input.select();
-
-    const done = (commit: boolean): void => {
-      if (commit) {
-        this.run(setLink(input.value, check.checked));
-      } else {
-        view.focus();
-      }
-
-      box.remove();
-    };
-    apply.addEventListener("click", () => done(true));
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        done(true);
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        done(false);
-      }
-    });
   }
 
   // ───────── 代码视图的快捷标签（WordPress quicktags） ─────────
@@ -582,7 +555,7 @@ class ClassicEditor {
     const cmd = target.closest<HTMLElement>("[data-cmd]");
     if (cmd !== null && this.wrap.contains(cmd)) {
       event.preventDefault();
-      this.onCommand(cmd.dataset["cmd"] ?? "");
+      this.onCommand(cmd.dataset["cmd"] ?? "", cmd);
     }
   }
 
