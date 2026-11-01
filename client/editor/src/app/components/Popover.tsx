@@ -7,7 +7,7 @@
 import { __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "./Button";
 
 export type Placement =
@@ -153,7 +153,7 @@ export function Popover(props: PopoverProps) {
     (first ?? box.current)?.focus();
   }, [focusOnMount]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const down = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (!target || box.current?.contains(target) || anchor?.contains(target)) return;

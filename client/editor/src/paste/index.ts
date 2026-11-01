@@ -1,5 +1,6 @@
 /**
- * 粘贴转换插件。三条路：
+ * 粘贴转换插件：
+ * - 自己的 JSON 区块树优先，深复制后重新分配区块 ID；
  * - 剪贴板里有 text/html：清洗后交给 ProseMirror 自己解析（`transformPastedHTML`）；
  * - 只有 text/plain，而且整段就是一个视频地址：插一个嵌入区块（节点视图随后解析、把来源写回）；
  * - 其余纯文本：像 Markdown 就按 Markdown 转成区块，多段纯文本按段落切开，单行文字走默认行为。
@@ -10,7 +11,9 @@ import { Slice } from "prosemirror-model";
 import { NodeSelection, Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { canInsert, insertionPoint } from "../canvas/blocks";
+import { copyBlocks } from "../patterns/commands";
 import { nodeName } from "../schema/schema";
+import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { treeToDoc, type Codec } from "../serialize/json";
 import { embedUrlOf } from "./embed";
 import { cleanPastedHtml } from "./html";
@@ -29,8 +32,27 @@ export function createPastePlugin(
   codec: Codec,
   announce: (text: string) => void = () => {},
 ): Plugin {
+  const pasteBlocks = (view: EditorView, text: string): boolean => {
+    const tree = parseBlockClipboard(text);
+    if (!tree) return false;
+    // 空树也由本插件消费，避免默认粘贴生成占位或插入 JSON 文字。
+    if (tree.blocks.length > 0) {
+      insert(view, codec, copyBlocks(tree.blocks));
+      announce(sprintf(__("已粘贴 {0} 个区块"), tree.blocks.length));
+    }
+    return true;
+  };
   return new Plugin({
     props: {
+      clipboardTextSerializer: (slice) => blockClipboardText(codec, slice),
+      handleDOMEvents: {
+        paste(view, event) {
+          // 原生解析先于 handlePaste；提前消费自己的树，避免 HTML 切片误播报。
+          if (!pasteBlocks(view, event.clipboardData?.getData("text/plain") ?? "")) return false;
+          event.preventDefault();
+          return true;
+        },
+      },
       transformPastedHTML: (html: string) => cleanPastedHtml(html),
       // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的，数一下几块
       transformPasted(slice) {
@@ -41,9 +63,10 @@ export function createPastePlugin(
       handlePaste(view, event) {
         const data = event.clipboardData;
         if (!data) return false;
+        const text = data.getData("text/plain");
+        if (pasteBlocks(view, text)) return true;
         // 有 HTML 就用清洗过的 HTML（ProseMirror 的解析器认 schema 里的 parseDOM 规则）
         if (data.getData("text/html").trim() !== "") return false;
-        const text = data.getData("text/plain");
         if (text.trim() === "") return false;
         // 整段就是一个视频地址：变成嵌入区块
         if (insertEmbed(view, text)) {

@@ -467,9 +467,9 @@ msgid "{0} 个关键问题"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:196
-#: client/editor/src/toolbar/BlockTools.tsx:451
-#: client/editor/src/toolbar/BlockTools.tsx:480
-#: client/editor/src/toolbar/BlockTools.tsx:767
+#: client/editor/src/toolbar/BlockTools.tsx:460
+#: client/editor/src/toolbar/BlockTools.tsx:489
+#: client/editor/src/toolbar/BlockTools.tsx:776
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:158
 #, csharp-format
 msgid "{0} 个区块"
@@ -1324,7 +1324,7 @@ msgstr ""
 msgid "{0}：文件是空的"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:623
+#: client/editor/src/toolbar/BlockTools.tsx:632
 #, csharp-format
 msgid "{0}：更改区块类型或样式"
 msgstr ""
@@ -1792,10 +1792,10 @@ msgstr ""
 msgid "上次编辑 {0} 前。"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:374
+#: client/editor/src/list-view/ListView.tsx:403
 #: client/editor/src/toolbar/BlockToolbar.tsx:201
 #: client/editor/src/toolbar/BlockToolbar.tsx:417
-#: client/editor/src/toolbar/BlockTools.tsx:400
+#: client/editor/src/toolbar/BlockTools.tsx:409
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:135
 msgid "上移"
 msgstr ""
@@ -1886,10 +1886,10 @@ msgstr ""
 msgid "下标"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:380
+#: client/editor/src/list-view/ListView.tsx:409
 #: client/editor/src/toolbar/BlockToolbar.tsx:207
 #: client/editor/src/toolbar/BlockToolbar.tsx:423
-#: client/editor/src/toolbar/BlockTools.tsx:408
+#: client/editor/src/toolbar/BlockTools.tsx:417
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:136
 msgid "下移"
 msgstr ""
@@ -1975,7 +1975,7 @@ msgid "不存在"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:39
-#: client/editor/src/toolbar/BlockTools.tsx:53
+#: client/editor/src/toolbar/BlockTools.tsx:56
 msgid "不对齐"
 msgstr ""
 
@@ -2174,7 +2174,7 @@ msgstr ""
 msgid "为什么收集"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:83
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:84
 msgid "为所选文本添加删除线。"
 msgstr ""
 
@@ -3056,7 +3056,7 @@ msgstr ""
 msgid "入队并处理任务队列里的任务。"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:83
+#: client/editor/src/toolbar/BlockTools.tsx:86
 msgid "全宽"
 msgstr ""
 
@@ -3750,9 +3750,9 @@ msgstr ""
 msgid "创建令牌"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:350
+#: client/editor/src/list-view/ListView.tsx:379
 #: client/editor/src/toolbar/BlockToolbar.tsx:353
-#: client/editor/src/toolbar/BlockTools.tsx:297
+#: client/editor/src/toolbar/BlockTools.tsx:305
 msgid "创建副本"
 msgstr ""
 
@@ -3773,10 +3773,10 @@ msgstr ""
 msgid "创建文章草稿"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:438
+#: client/editor/src/list-view/ListView.tsx:468
 #: client/editor/src/toolbar/BlockToolbar.tsx:224
 #: client/editor/src/toolbar/BlockToolbar.tsx:365
-#: client/editor/src/toolbar/BlockTools.tsx:361
+#: client/editor/src/toolbar/BlockTools.tsx:370
 msgid "创建新样板"
 msgstr ""
 
@@ -3800,10 +3800,10 @@ msgstr ""
 msgid "创建菜单"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:455
+#: client/editor/src/list-view/ListView.tsx:485
 #: client/editor/src/toolbar/BlockToolbar.tsx:232
 #: client/editor/src/toolbar/BlockToolbar.tsx:379
-#: client/editor/src/toolbar/BlockTools.tsx:372
+#: client/editor/src/toolbar/BlockTools.tsx:381
 #: client/npui/src/behaviors/plugins.ts:383
 #: client/npui/src/behaviors/themes.ts:475
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:61
@@ -3904,7 +3904,7 @@ msgstr ""
 msgid "删除失败：{0}"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:67
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:68
 msgid "删除所选。"
 msgstr ""
 
@@ -4001,7 +4001,7 @@ msgstr ""
 msgid "前缀"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:293
+#: client/editor/src/toolbar/BlockTools.tsx:301
 msgid "剪切"
 msgstr ""
 
@@ -4083,7 +4083,7 @@ msgstr ""
 #: client/editor/src/inspector/BlockPanel.tsx:247
 #: client/editor/src/inspector/BlockPanel.tsx:253
 #: client/editor/src/toolbar/BlockToolbar.tsx:396
-#: client/editor/src/toolbar/BlockTools.tsx:584
+#: client/editor/src/toolbar/BlockTools.tsx:593
 #: client/editor/src/toolbar/typeMenu.ts:53
 msgid "包进"
 msgstr ""
@@ -4091,10 +4091,11 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:72
 #: client/editor/src/inserter/QuickInserter.tsx:110
 #: client/editor/src/inspector/Inspector.tsx:36
-#: client/editor/src/list-view/ListView.tsx:511
+#: client/editor/src/list-view/ListView.tsx:541
 #: client/editor/src/toolbar/BlockToolbar.tsx:291
-#: client/editor/src/toolbar/BlockTools.tsx:548
-#: client/editor/src/toolbar/BlockTools.tsx:767
+#: client/editor/src/toolbar/BlockTools.tsx:557
+#: client/editor/src/toolbar/BlockTools.tsx:776
+#: client/editor/src/toolbar/styles.ts:67
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
 msgid "区块"
 msgstr ""
@@ -4130,7 +4131,7 @@ msgstr ""
 msgid "区块导航"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:555
+#: client/editor/src/list-view/ListView.tsx:585
 msgid "区块导航结构"
 msgstr ""
 
@@ -4142,7 +4143,7 @@ msgstr ""
 msgid "区块将根据所选视口隐藏。它将<strong>包含在前端发布的标记中</strong>。您可以通过列表视图（Shift+Alt+O）重新配置。"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:423
+#: client/editor/src/toolbar/BlockTools.tsx:432
 msgid "区块工具"
 msgstr ""
 
@@ -4289,7 +4290,7 @@ msgstr ""
 msgid "去重键"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:194
+#: client/editor/src/app/App.tsx:208
 #: client/editor/src/app/header/PublishButton.tsx:50
 #: client/editor/src/app/sidebar/PublishPanel.tsx:140
 #: client/editor/src/app/sidebar/post/rows.tsx:221
@@ -4427,7 +4428,7 @@ msgid "变换"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:396
-#: client/editor/src/toolbar/BlockTools.tsx:571
+#: client/editor/src/toolbar/BlockTools.tsx:580
 #: client/editor/src/toolbar/typeMenu.ts:29
 msgid "变换为"
 msgstr ""
@@ -4530,7 +4531,7 @@ msgid "右"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:266
-#: client/editor/src/toolbar/BlockTools.tsx:71
+#: client/editor/src/toolbar/BlockTools.tsx:74
 msgid "右对齐"
 msgstr ""
 
@@ -4626,11 +4627,11 @@ msgstr ""
 msgid "名称是它在您网站上的显示方式。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:68
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:69
 msgid "向上移动所选区块。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:69
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:70
 msgid "向下移动所选区块。"
 msgstr ""
 
@@ -5029,15 +5030,15 @@ msgstr ""
 msgid "在下面编辑您的菜单，或<a href=\"{0}\">创建一个新菜单</a>。不要忘记保存您的更改！"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:360
+#: client/editor/src/list-view/ListView.tsx:389
 #: client/editor/src/toolbar/BlockToolbar.tsx:335
-#: client/editor/src/toolbar/BlockTools.tsx:304
+#: client/editor/src/toolbar/BlockTools.tsx:312
 msgid "在之前添加"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:366
+#: client/editor/src/list-view/ListView.tsx:395
 #: client/editor/src/toolbar/BlockToolbar.tsx:343
-#: client/editor/src/toolbar/BlockTools.tsx:311
+#: client/editor/src/toolbar/BlockTools.tsx:319
 msgid "在之后添加"
 msgstr ""
 
@@ -5104,7 +5105,7 @@ msgstr ""
 msgid "在打字时全选文字，再按一次来选择所有的区块。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:72
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:73
 msgid "在新增段落后修改区块类型。"
 msgstr ""
 
@@ -5151,11 +5152,11 @@ msgstr ""
 msgid "在这里写下第一段文字。段落是文章最基本的组成部分：一个想法、一段叙述，或者一句简短的问候，都从这里开始。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:65
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:66
 msgid "在选中的区块前插入一个新区块。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:66
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:67
 msgid "在选中的区块后插入一个新区块。"
 msgstr ""
 
@@ -5276,9 +5277,9 @@ msgid "处理过的文章标题（别名）。"
 msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:109
-#: client/editor/src/list-view/ListView.tsx:341
+#: client/editor/src/list-view/ListView.tsx:370
 #: client/editor/src/toolbar/BlockToolbar.tsx:350
-#: client/editor/src/toolbar/BlockTools.tsx:291
+#: client/editor/src/toolbar/BlockTools.tsx:299
 #: client/npui/src/behaviors/account.ts:226
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:183
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:185
@@ -5287,7 +5288,7 @@ msgid "复制"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:361
-#: client/editor/src/toolbar/BlockTools.tsx:363
+#: client/editor/src/toolbar/BlockTools.tsx:372
 msgid "复制 HTML"
 msgstr ""
 
@@ -5296,16 +5297,16 @@ msgid "复制 URL"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:180
-#: client/editor/src/toolbar/BlockTools.tsx:283
+#: client/editor/src/toolbar/BlockTools.tsx:291
 msgid "复制不了"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:174
-#: client/editor/src/toolbar/BlockTools.tsx:260
+#: client/editor/src/toolbar/BlockTools.tsx:268
 msgid "复制不了，请用 Ctrl C"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:273
+#: client/editor/src/toolbar/BlockTools.tsx:281
 msgid "复制不了，请用 Ctrl X"
 msgstr ""
 
@@ -5319,6 +5320,10 @@ msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:111
 msgid "复制失败，请按 Ctrl+A 再按 Ctrl+C。"
+msgstr ""
+
+#: client/editor/src/toolbar/styles.ts:87
+msgid "复制样式"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:92
@@ -5340,7 +5345,7 @@ msgstr ""
 msgid "复制角色「{0}」"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:63
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:64
 msgid "复制选中的区块。"
 msgstr ""
 
@@ -5805,7 +5810,7 @@ msgstr ""
 msgid "宽"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:77
+#: client/editor/src/toolbar/BlockTools.tsx:80
 msgid "宽幅"
 msgstr ""
 
@@ -5906,7 +5911,7 @@ msgstr ""
 msgid "对齐"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:657
+#: client/editor/src/toolbar/BlockTools.tsx:666
 msgid "对齐文本"
 msgstr ""
 
@@ -6002,11 +6007,15 @@ msgstr ""
 msgid "将各个项目拖到您喜欢的顺序。点击项目右边的箭头可显示其他配置选项。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:86
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:63
+msgid "将复制的样式粘贴到选定的区块。"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:87
 msgid "将当前标题转换为段落。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:91
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:92
 msgid "将当前段落或标题转换为 1 至 6 级标题。"
 msgstr ""
 
@@ -6038,19 +6047,19 @@ msgstr ""
 msgid "将角色变更为…"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:78
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:79
 msgid "将选中的文字加粗。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:79
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:80
 msgid "将选中的文字设为斜体。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:80
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:81
 msgid "将选中的文字转换为链接。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:84
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:85
 msgid "将选定的文本设为内联代码。"
 msgstr ""
 
@@ -6121,7 +6130,7 @@ msgstr ""
 msgid "居中"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:65
+#: client/editor/src/toolbar/BlockTools.tsx:68
 msgid "居中对齐"
 msgstr ""
 
@@ -6201,7 +6210,7 @@ msgid "左"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:264
-#: client/editor/src/toolbar/BlockTools.tsx:59
+#: client/editor/src/toolbar/BlockTools.tsx:62
 msgid "左对齐"
 msgstr ""
 
@@ -6251,21 +6260,21 @@ msgstr ""
 
 #: client/editor/src/canvas/create.ts:215
 #: client/editor/src/canvas/create.ts:217
-#: client/editor/src/list-view/ListView.tsx:222
-#: client/editor/src/list-view/ListView.tsx:376
+#: client/editor/src/list-view/ListView.tsx:230
+#: client/editor/src/list-view/ListView.tsx:405
 #: client/editor/src/toolbar/BlockToolbar.tsx:204
 #: client/editor/src/toolbar/BlockToolbar.tsx:420
-#: client/editor/src/toolbar/BlockTools.tsx:405
+#: client/editor/src/toolbar/BlockTools.tsx:414
 msgid "已上移"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:216
 #: client/editor/src/canvas/create.ts:218
-#: client/editor/src/list-view/ListView.tsx:222
-#: client/editor/src/list-view/ListView.tsx:382
+#: client/editor/src/list-view/ListView.tsx:230
+#: client/editor/src/list-view/ListView.tsx:411
 #: client/editor/src/toolbar/BlockToolbar.tsx:210
 #: client/editor/src/toolbar/BlockToolbar.tsx:426
-#: client/editor/src/toolbar/BlockTools.tsx:413
+#: client/editor/src/toolbar/BlockTools.tsx:422
 msgid "已下移"
 msgstr ""
 
@@ -6372,7 +6381,7 @@ msgid "已切换到「{0}」，{1}"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:219
-#: client/editor/src/toolbar/BlockTools.tsx:300
+#: client/editor/src/toolbar/BlockTools.tsx:308
 msgid "已创建副本"
 msgstr ""
 
@@ -6425,9 +6434,9 @@ msgstr ""
 msgid "已删除 {0} 个用户。"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:457
+#: client/editor/src/list-view/ListView.tsx:487
 #: client/editor/src/toolbar/BlockToolbar.tsx:384
-#: client/editor/src/toolbar/BlockTools.tsx:375
+#: client/editor/src/toolbar/BlockTools.tsx:384
 #, csharp-format
 msgid "已删除{0}"
 msgstr ""
@@ -6480,7 +6489,7 @@ msgstr ""
 msgid "已删除：#{0}。"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:278
+#: client/editor/src/toolbar/BlockTools.tsx:286
 msgid "已剪切"
 msgstr ""
 
@@ -6521,7 +6530,7 @@ msgstr ""
 msgid "已加链接"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:589
+#: client/editor/src/toolbar/BlockTools.tsx:598
 #: client/editor/src/toolbar/typeMenu.ts:48
 #, csharp-format
 msgid "已包进{0}"
@@ -6577,7 +6586,7 @@ msgstr ""
 msgid "已取消链接"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:580
+#: client/editor/src/toolbar/BlockTools.tsx:589
 #: client/editor/src/toolbar/typeMenu.ts:37
 #, csharp-format
 msgid "已变成{0}"
@@ -6643,11 +6652,11 @@ msgstr ""
 msgid "已回滚到 {0}。"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:307
+#: client/editor/src/toolbar/BlockTools.tsx:315
 msgid "已在前面插入段落"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:314
+#: client/editor/src/toolbar/BlockTools.tsx:322
 msgid "已在后面插入段落"
 msgstr ""
 
@@ -6656,14 +6665,14 @@ msgid "已填入区域。"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:174
-#: client/editor/src/toolbar/BlockTools.tsx:260
+#: client/editor/src/toolbar/BlockTools.tsx:268
 #: client/npui/src/behaviors/copy.ts:97
 #: src/NetPress.UI/NpText.cs:47
 msgid "已复制"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:180
-#: client/editor/src/toolbar/BlockTools.tsx:283
+#: client/editor/src/toolbar/BlockTools.tsx:291
 msgid "已复制 HTML"
 msgstr ""
 
@@ -6827,7 +6836,7 @@ msgstr ""
 msgid "已插入同步样板「{0}」"
 msgstr ""
 
-#: client/editor/src/paste/index.ts:50
+#: client/editor/src/paste/index.ts:73
 msgid "已插入嵌入"
 msgstr ""
 
@@ -6838,8 +6847,8 @@ msgstr ""
 
 #: client/editor/src/canvas/create.ts:220
 #: client/editor/src/canvas/create.ts:221
-#: client/editor/src/list-view/ListView.tsx:362
-#: client/editor/src/list-view/ListView.tsx:368
+#: client/editor/src/list-view/ListView.tsx:391
+#: client/editor/src/list-view/ListView.tsx:397
 msgid "已插入段落"
 msgstr ""
 
@@ -6855,8 +6864,8 @@ msgid "已改密码。"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:153
-#: client/editor/src/list-view/ListView.tsx:230
-#: client/editor/src/list-view/ListView.tsx:311
+#: client/editor/src/list-view/ListView.tsx:238
+#: client/editor/src/list-view/ListView.tsx:331
 msgid "已放下"
 msgstr ""
 
@@ -6990,7 +6999,7 @@ msgstr ""
 msgid "已移动"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:511
+#: client/editor/src/list-view/ListView.tsx:541
 #, csharp-format
 msgid "已移动 {0}"
 msgstr ""
@@ -7023,14 +7032,15 @@ msgstr ""
 msgid "已移除标签项目。"
 msgstr ""
 
-#: client/editor/src/paste/index.ts:38
-#: client/editor/src/paste/index.ts:56
+#: client/editor/src/paste/index.ts:41
+#: client/editor/src/paste/index.ts:60
+#: client/editor/src/paste/index.ts:79
 #, csharp-format
 msgid "已粘贴 {0} 个区块"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:325
-#: client/editor/src/toolbar/BlockTools.tsx:471
+#: client/editor/src/toolbar/BlockTools.tsx:334
+#: client/editor/src/toolbar/BlockTools.tsx:480
 msgid "已组合"
 msgstr ""
 
@@ -7124,7 +7134,7 @@ msgstr ""
 #: client/editor/src/canvas/create.ts:164
 #: client/editor/src/inspector/BlockPanel.tsx:115
 #: client/editor/src/toolbar/BlockToolbar.tsx:185
-#: client/editor/src/toolbar/BlockTools.tsx:423
+#: client/editor/src/toolbar/BlockTools.tsx:432
 #, csharp-format
 msgid "已选 {0} 个区块"
 msgstr ""
@@ -7139,17 +7149,17 @@ msgstr ""
 msgid "已选{0} 个"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:192
+#: client/editor/src/list-view/ListView.tsx:200
 #, csharp-format
 msgid "已选中 {0}"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:187
+#: client/editor/src/list-view/ListView.tsx:195
 #, csharp-format
 msgid "已选中 {0} 个区块"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:435
+#: client/editor/src/toolbar/BlockTools.tsx:444
 #, csharp-format
 msgid "已选中{0}"
 msgstr ""
@@ -7171,7 +7181,7 @@ msgstr ""
 msgid "已重做"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:352
+#: client/editor/src/list-view/ListView.tsx:381
 #: client/editor/src/toolbar/BlockToolbar.tsx:357
 msgid "已重复一份"
 msgstr ""
@@ -7373,7 +7383,7 @@ msgstr ""
 msgid "开启"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:772
+#: client/editor/src/toolbar/BlockTools.tsx:781
 msgid "开始拖动"
 msgstr ""
 
@@ -8230,8 +8240,8 @@ msgstr ""
 msgid "拉伸图片"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:746
-#: client/editor/src/toolbar/BlockTools.tsx:747
+#: client/editor/src/toolbar/BlockTools.tsx:755
+#: client/editor/src/toolbar/BlockTools.tsx:756
 msgid "拖动"
 msgstr ""
 
@@ -8252,7 +8262,7 @@ msgstr ""
 msgid "拖文件至此可上传"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:236
+#: client/editor/src/list-view/ListView.tsx:244
 #, csharp-format
 msgid "拿起 {0}"
 msgstr ""
@@ -9096,7 +9106,7 @@ msgstr ""
 msgid "文字"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:76
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:77
 msgid "文字内容格式化"
 msgstr ""
 
@@ -9109,7 +9119,7 @@ msgstr ""
 msgid "文本"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:108
+#: client/editor/src/toolbar/BlockTools.tsx:111
 msgid "文本右对齐"
 msgstr ""
 
@@ -9117,11 +9127,11 @@ msgstr ""
 msgid "文本域："
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:102
+#: client/editor/src/toolbar/BlockTools.tsx:105
 msgid "文本居中对齐"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:96
+#: client/editor/src/toolbar/BlockTools.tsx:99
 msgid "文本左对齐"
 msgstr ""
 
@@ -9461,6 +9471,18 @@ msgstr ""
 msgid "无法熔断"
 msgstr ""
 
+#: client/editor/src/toolbar/styles.ts:48
+msgid "无法粘贴样式。在复制的内容中找不到区块样式。"
+msgstr ""
+
+#: client/editor/src/toolbar/styles.ts:36
+msgid "无法粘贴样式。此功能仅在支持 HTTPS 的站点上可用。"
+msgstr ""
+
+#: client/editor/src/toolbar/styles.ts:43
+msgid "无法粘贴样式。请先允许浏览器剪贴板权限，然后再继续。"
+msgstr ""
+
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:479
 msgid "无法预览"
 msgstr ""
@@ -9623,8 +9645,8 @@ msgstr ""
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:339
 #: client/editor/src/inspector/query/QueryPanel.tsx:508
-#: client/editor/src/list-view/ListView.tsx:425
-#: client/editor/src/toolbar/BlockTools.tsx:354
+#: client/editor/src/list-view/ListView.tsx:455
+#: client/editor/src/toolbar/BlockTools.tsx:363
 #: client/npui/src/behaviors/password-field.ts:245
 #: client/npui/src/behaviors/password.ts:233
 #: client/npui/src/behaviors/reveal.ts:29
@@ -9708,7 +9730,7 @@ msgstr ""
 msgid "显示或隐藏列表视图。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:71
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:72
 msgid "显示或隐藏所选区块。"
 msgstr ""
 
@@ -9831,7 +9853,7 @@ msgstr ""
 msgid "更改作者：{0}"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:657
+#: client/editor/src/toolbar/BlockTools.tsx:666
 msgid "更改对齐方式"
 msgstr ""
 
@@ -10594,6 +10616,10 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:618
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:176
 msgid "样式"
+msgstr ""
+
+#: client/editor/src/toolbar/styles.ts:22
+msgid "样式已复制到剪贴板。"
 msgstr ""
 
 #: client/editor/src/inspector/announce.ts:56
@@ -11757,7 +11783,7 @@ msgstr ""
 msgid "添加{0}"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:609
+#: client/editor/src/list-view/ListView.tsx:639
 #: client/editor/src/toolbar/DefaultAppender.tsx:145
 msgid "添加区块"
 msgstr ""
@@ -11947,7 +11973,7 @@ msgstr ""
 msgid "父主题链成环：{0} → {1}。"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:523
+#: client/editor/src/toolbar/BlockTools.tsx:532
 msgid "父区块"
 msgstr ""
 
@@ -12536,7 +12562,7 @@ msgstr ""
 msgid "移除特色图片"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:64
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:65
 msgid "移除选中的区块。"
 msgstr ""
 
@@ -12544,7 +12570,7 @@ msgstr ""
 msgid "移除链接"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:81
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:82
 msgid "移除链接。"
 msgstr ""
 
@@ -12928,6 +12954,20 @@ msgstr ""
 msgid "粘贴为文本"
 msgstr ""
 
+#: client/editor/src/toolbar/styles.ts:93
+msgid "粘贴样式"
+msgstr ""
+
+#: client/editor/src/toolbar/styles.ts:69
+#, csharp-format
+msgid "粘贴样式到 {0} 区块。"
+msgstr ""
+
+#: client/editor/src/toolbar/styles.ts:66
+#, csharp-format
+msgid "粘贴样式到 {0}。"
+msgstr ""
+
 #: client/editor/src/canvas/views/embed.ts:162
 msgid "粘贴视频地址…"
 msgstr ""
@@ -12970,8 +13010,8 @@ msgid "组"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:216
-#: client/editor/src/toolbar/BlockTools.tsx:324
-#: client/editor/src/toolbar/BlockTools.tsx:469
+#: client/editor/src/toolbar/BlockTools.tsx:333
+#: client/editor/src/toolbar/BlockTools.tsx:478
 msgid "组合"
 msgstr ""
 
@@ -13024,7 +13064,7 @@ msgstr ""
 msgid "给菜单命名，然后点击「创建菜单」。"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:82
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:83
 msgid "给选中的文字加下划线。"
 msgstr ""
 
@@ -13137,7 +13177,7 @@ msgstr ""
 msgid "编辑器"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:183
+#: client/editor/src/app/App.tsx:197
 msgid "编辑器内容"
 msgstr ""
 
@@ -13154,7 +13194,7 @@ msgstr ""
 msgid "编辑器设置"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:190
+#: client/editor/src/app/App.tsx:204
 msgid "编辑器页脚"
 msgstr ""
 
@@ -13967,11 +14007,11 @@ msgstr ""
 msgid "解析不了，稍后再试"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:398
+#: client/editor/src/list-view/ListView.tsx:428
 #: client/editor/src/toolbar/BlockToolbar.tsx:372
 #: client/editor/src/toolbar/BlockToolbar.tsx:412
-#: client/editor/src/toolbar/BlockTools.tsx:333
-#: client/editor/src/toolbar/BlockTools.tsx:386
+#: client/editor/src/toolbar/BlockTools.tsx:342
+#: client/editor/src/toolbar/BlockTools.tsx:395
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:164
 msgid "解锁"
 msgstr ""
@@ -14777,7 +14817,7 @@ msgstr ""
 msgid "还没有内容。"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:652
+#: client/editor/src/list-view/ListView.tsx:682
 msgid "还没有区块"
 msgstr ""
 
@@ -15163,7 +15203,7 @@ msgstr ""
 msgid "选择"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:433
+#: client/editor/src/toolbar/BlockTools.tsx:442
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:213
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:113
 #: src/NetPress.Admin/Components/Pages/Terms.razor:180
@@ -15319,8 +15359,8 @@ msgstr ""
 #: client/editor/src/app/header/MoreMenu.tsx:123
 #: client/editor/src/list-view/Row.tsx:167
 #: client/editor/src/toolbar/BlockToolbar.tsx:456
-#: client/editor/src/toolbar/BlockTools.tsx:477
-#: client/editor/src/toolbar/BlockTools.tsx:703
+#: client/editor/src/toolbar/BlockTools.tsx:486
+#: client/editor/src/toolbar/BlockTools.tsx:712
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:52
 msgid "选项"
 msgstr ""
@@ -15422,13 +15462,13 @@ msgstr ""
 msgid "重做（Ctrl+Y）"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:411
+#: client/editor/src/list-view/ListView.tsx:441
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:80
-#: client/editor/src/toolbar/BlockTools.tsx:343
+#: client/editor/src/toolbar/BlockTools.tsx:352
 msgid "重命名"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:70
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:71
 msgid "重命名所选区块。"
 msgstr ""
 
@@ -15594,9 +15634,9 @@ msgstr ""
 msgid "链接（已设置）"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:398
+#: client/editor/src/list-view/ListView.tsx:428
 #: client/editor/src/toolbar/BlockToolbar.tsx:372
-#: client/editor/src/toolbar/BlockTools.tsx:333
+#: client/editor/src/toolbar/BlockTools.tsx:342
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:567
 #: src/NetPress.Admin/Services/AuditListService.cs:375
 msgid "锁定"
@@ -15638,7 +15678,7 @@ msgid "锚点"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:93
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:98
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:99
 #: client/editor/src/app/header/MoreMenu.tsx:93
 #: client/editor/src/classic/main.ts:285
 #: client/editor/src/classic/tools-dialog.ts:227
@@ -15729,10 +15769,10 @@ msgstr ""
 msgid "隐私设置"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:426
-#: client/editor/src/toolbar/BlockTools.tsx:354
-#: client/editor/src/toolbar/BlockTools.tsx:454
-#: client/editor/src/toolbar/BlockTools.tsx:640
+#: client/editor/src/list-view/ListView.tsx:456
+#: client/editor/src/toolbar/BlockTools.tsx:363
+#: client/editor/src/toolbar/BlockTools.tsx:463
+#: client/editor/src/toolbar/BlockTools.tsx:649
 #: client/npui/src/behaviors/password-field.ts:245
 #: client/npui/src/behaviors/password.ts:233
 #: client/npui/src/behaviors/reveal.ts:29

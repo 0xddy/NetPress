@@ -9,13 +9,16 @@ import { insertionPoint } from "../canvas/blocks";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { nodeName } from "../schema/schema";
 import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
+import { newId } from "../serialize/ids";
 import { PATTERN_REF, type PatternInfo } from "./service";
 
-/** 区块的深拷贝，去掉 id（补 id 插件重发；同一个样板插两次也不撞）。 */
+/** 区块的深拷贝，为每层分配新 ID；未知区块的原始子树也有独立身份。 */
 export function copyBlocks(blocks: readonly Block[]): Block[] {
   const strip = (block: Block): Block => {
     const { children, ...rest } = block;
-    return children ? { ...rest, id: "", children: children.map(strip) } : { ...rest, id: "" };
+    return children
+      ? { ...rest, id: newId(), children: children.map(strip) }
+      : { ...rest, id: newId() };
   };
   return (JSON.parse(JSON.stringify(blocks)) as Block[]).map(strip);
 }

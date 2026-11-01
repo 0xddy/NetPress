@@ -7,7 +7,7 @@
  * 键盘：Alt F10 把焦点放进工具栏，← → 在按钮之间走。
  */
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import {
@@ -29,6 +29,9 @@ import { markDragging } from "../canvas/decorations";
 import { canChangeBlocks, canRemoveBlock, lockAt } from "../canvas/locks";
 import { canRenameBlock } from "../canvas/names";
 import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/visibility";
+import { styleTargets } from "../canvas/styles";
+import { AppContext } from "../app/services";
+import { styleMenu } from "./styles";
 import { moveBlocksAnimated } from "../canvas/move";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
@@ -140,6 +143,11 @@ interface Placement {
 /** 区块工具栏。 */
 export function BlockTools(props: BlockToolsProps) {
   const { store, container, announce, fixed = false } = props;
+  const app = useContext(AppContext);
+  const notifyStyle = (text: string) => {
+    app?.notices.notify(text);
+    announce(text);
+  };
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const range = blockRange(state);
@@ -315,6 +323,7 @@ export function BlockTools(props: BlockToolsProps) {
         },
       ],
     },
+    styleMenu(store, styleTargets(view.state), notifyStyle),
     {
       items: [
         ...(can(wrapBlocks(codec, "core/group"))

@@ -11,7 +11,9 @@ import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
 import { blockRange, blockTarget } from "../canvas/blocks";
 import { canRenameBlock } from "../canvas/names";
 import { visibilityTargets } from "../canvas/visibility";
-import { useEffect } from "preact/hooks";
+import { styleTargets } from "../canvas/styles";
+import { pasteStyles } from "../toolbar/styles";
+import { useEffect, useLayoutEffect } from "preact/hooks";
 import { isPublished, saveDraft, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
@@ -38,14 +40,15 @@ export interface AppProps {
 
 /** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
 function useShortcuts(app: AppServices) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
       const rename = mod && event.altKey && !event.shiftKey && event.code === "KeyR";
       const visibility = mod && !event.altKey && event.shiftKey && event.code === "KeyH";
-      if (rename || visibility) {
+      const styles = mod && event.altKey && !event.shiftKey && event.code === "KeyV";
+      if (rename || visibility || styles) {
         if (
           ui.modal ||
           ui.lockBlockId ||
@@ -60,6 +63,17 @@ function useShortcuts(app: AppServices) {
         if (!element?.closest('.npe-doc, .npe-wbt, .npe-lv, .npe-breadcrumb, [role="menu"]'))
           return;
         const { view, codec } = app.store.canvas;
+        if (styles) {
+          const selected = styleTargets(view.state);
+          if (!selected.length) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          void pasteStyles(app.store, selected, (text) => {
+            app.notices.notify(text);
+            app.announce(text);
+          });
+          return;
+        }
         const target = blockRange(view.state) ? null : blockTarget(view.state);
         const targets = visibilityTargets(codec, view.state);
         if (rename ? !target || !canRenameBlock(codec, target.node) : targets.length === 0) return;

@@ -4,7 +4,7 @@
  * 键盘 ↑↓ 走、Home / End 到头尾、←→ 收起展开 / 进出容器、回车把焦点交给画布、空格拿起放下、Esc 关。
  * 画布里换了选区，这边自动展开祖先、滚到那一行；容器缺省收起。很长的文档只渲染看得见的那些行。
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
@@ -19,6 +19,9 @@ import {
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
 import { canRenameBlock } from "../canvas/names";
+import { AppContext } from "../app/services";
+import type { StyleTarget } from "../canvas/styles";
+import { pasteStyles, styleMenu } from "../toolbar/styles";
 import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
 import {
   canChangeBlocks,
@@ -83,6 +86,11 @@ function dragGhost(): HTMLImageElement {
 /** 列表视图。 */
 export function ListView(props: ListViewProps) {
   const { store } = props;
+  const app = useContext(AppContext);
+  const notifyStyle = (text: string) => {
+    app?.notices.notify(text);
+    props.announce?.(text);
+  };
   const view = store.canvas.view;
   const state = useEditorState(store);
   const scroller = useRef<HTMLDivElement>(null);
@@ -248,6 +256,18 @@ export function ListView(props: ListViewProps) {
     const row = rows[cursor];
     if (
       (event.ctrlKey || event.metaKey) &&
+      event.altKey &&
+      !event.shiftKey &&
+      event.code === "KeyV"
+    ) {
+      if (!row) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void pasteStyles(store, styleRows(row), notifyStyle);
+      return;
+    }
+    if (
+      (event.ctrlKey || event.metaKey) &&
       !event.altKey &&
       event.shiftKey &&
       event.code === "KeyH"
@@ -328,6 +348,15 @@ export function ListView(props: ListViewProps) {
   };
 
   /** 行菜单（照 WP 的区块选项，只留我们支持的那些）。 */
+  const styleRows = (row: TreeRow): StyleTarget[] => {
+    const selected = selection?.rows.some((index) => rows[index]?.key === row.key)
+      ? selection.rows.map((index) => rows[index]!)
+      : [row];
+    return selected
+      .filter((item) => !!item.id)
+      .map((item) => ({ node: item.node, pos: item.pos, id: item.id! }));
+  };
+
   const menu = (row: TreeRow): readonly MenuGroup[] => {
     const doc = view.state.doc;
     const lock = lockAt(doc, row.pos);
@@ -385,6 +414,7 @@ export function ListView(props: ListViewProps) {
             : []),
         ],
       },
+      styleMenu(store, styleRows(row), notifyStyle),
       {
         items: [
           ...(props.onLockBlock &&

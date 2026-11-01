@@ -1,0 +1,137 @@
+/** 按双方区块能力复制样式；不改变正文、身份、锁定或动态绑定。 */
+import type { Block } from "@netpress/editor-sdk";
+import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
+import type { Command, EditorState } from "prosemirror-state";
+import { bindingsOf } from "../bindings/service";
+import type { BlockDefinition } from "../schema/definitions";
+import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
+import type { Codec } from "../serialize/json";
+import { blockRange, blockTarget, definitionOf } from "./blocks";
+
+export interface StyleTarget {
+  readonly node: Node;
+  readonly pos: number;
+  readonly id: string;
+}
+
+const STYLE_ATTRIBUTES = new Set([
+  "align",
+  "backgroundColor",
+  "textColor",
+  "padding",
+  "marginTop",
+  "marginBottom",
+  "className",
+  "style",
+]);
+
+function textAlign(definition: BlockDefinition): boolean {
+  return definition.name === "core/paragraph" || definition.name === "core/heading";
+}
+
+/** NetPress 已实现的样式能力；锚点、结构锁和内容属性不参与复制。 */
+function styleAttributes(definition: BlockDefinition): string[] {
+  const names = supportAttributes(definition).filter(
+    (name) =>
+      STYLE_ATTRIBUTES.has(name) &&
+      (name !== "style" || supportsClassName(definition) || !!definition.styles?.length),
+  );
+  if ((textAlign(definition) || definition.supports?.align?.length) && !names.includes("align"))
+    names.push("align");
+  return names;
+}
+
+export function canCopyBlockStyles(codec: Codec, nodes: readonly Node[]): boolean {
+  return (
+    nodes.length > 0 &&
+    nodes.every((node) => {
+      const definition = definitionOf(codec, node.type);
+      return !!definition && styleAttributes(definition).length > 0;
+    })
+  );
+}
+
+/** 取完整的选中根区块；子树由粘贴时按层级配对。 */
+export function styleTargets(state: EditorState): StyleTarget[] {
+  const range = blockRange(state);
+  const target = range ? null : blockTarget(state);
+  const targets: StyleTarget[] = [];
+  const add = (node: Node, pos: number) => {
+    if (typeof node.attrs.id === "string") targets.push({ node, pos, id: node.attrs.id });
+  };
+  if (range)
+    state.doc.nodesBetween(range.from, range.to, (node, pos) => {
+      add(node, pos);
+      return false;
+    });
+  else if (target) add(target.node, target.pos);
+  return targets;
+}
+
+function children(codec: Codec, target: StyleTarget): StyleTarget[] {
+  const kind = definitionOf(codec, target.node.type)?.content.kind;
+  if (kind !== "blocks" && kind !== "textblocks") return [];
+  const result: StyleTarget[] = [];
+  target.node.forEach((node, offset, index) => {
+    if (kind === "textblocks" && index === 0) return;
+    result.push({ node, pos: target.pos + 1 + offset, id: node.attrs.id });
+  });
+  return result;
+}
+
+/** 单来源广播到选中根；多来源及子区块按位置配对，整次粘贴只占一步撤销。 */
+export function pasteBlockStyles(
+  codec: Codec,
+  ids: readonly string[],
+  sources: readonly Block[],
+): Command {
+  return (state, dispatch) => {
+    const wanted = new Set(ids);
+    const found = new Map<string, StyleTarget>();
+    state.doc.descendants((node, pos) => {
+      if (!wanted.has(node.attrs.id)) return true;
+      found.set(node.attrs.id, { node, pos, id: node.attrs.id });
+      return false;
+    });
+    const targets = ids.map((id) => found.get(id));
+    if (!found.size || !sources.length) return false;
+    const tr = closeHistory(state.tr);
+    const apply = (source: Block, target: StyleTarget) => {
+      const from = codec.definitions.get(source.type);
+      const to = definitionOf(codec, target.node.type);
+      if (from && to) {
+        const accepted = new Set(styleAttributes(to));
+        const bindings = bindingsOf(target.node);
+        for (const name of styleAttributes(from)) {
+          if (!accepted.has(name) || !(name in target.node.attrs) || bindings[name]) continue;
+          if (name === "align" && textAlign(from) !== textAlign(to)) continue;
+          let value = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (value !== null && typeof value !== "string") continue;
+          if (name === "className" && typeof value === "string" && !isClassName(value)) continue;
+          if (name === "style" && value && !to.styles?.some((style) => style.name === value))
+            continue;
+          if (
+            name === "align" &&
+            value &&
+            !(to.attributes.align?.values ?? to.supports?.align ?? []).includes(value)
+          )
+            continue;
+          value ??= target.node.type.spec.attrs?.[name]?.default ?? null;
+          if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
+            tr.setNodeAttribute(target.pos, name, value);
+        }
+      }
+      const targetChildren = children(codec, target);
+      source.children
+        ?.slice(0, targetChildren.length)
+        .forEach((child, index) => apply(child, targetChildren[index]!));
+    };
+    targets.forEach((target, index) => {
+      const source = sources.length === 1 ? sources[0] : sources[index];
+      if (source && target) apply(source, target);
+    });
+    if (tr.docChanged) dispatch?.(tr);
+    return true;
+  };
+}

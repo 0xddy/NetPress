@@ -60,6 +60,7 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
         { description: __("复制选定的区块。"), keys: ["Ctrl", "C"] },
         { description: __("剪切选定的区块。"), keys: ["Ctrl", "X"] },
         { description: __("粘贴选定的区块。"), keys: ["Ctrl", "V"] },
+        { description: __("将复制的样式粘贴到选定的区块。"), keys: ["Ctrl", "Alt", "V"] },
         { description: __("复制选中的区块。"), keys: ["Ctrl", "Shift", "D"] },
         { description: __("移除选中的区块。"), keys: ["Shift", "Alt", "Z"] },
         { description: __("在选中的区块前插入一个新区块。"), keys: ["Ctrl", "Alt", "T"] },

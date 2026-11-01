@@ -134,7 +134,15 @@ describe("新外壳区块工具栏的锁定入口", () => {
       await click(unlock);
       expect(onLockBlock).toHaveBeenLastCalledWith("b");
       await click(button(ui, "选项"));
-      expect(menuLabels()).toEqual(["复制", "创建副本", "在之前添加", "在之后添加", "解锁"]);
+      expect(menuLabels()).toEqual([
+        "复制",
+        "创建副本",
+        "在之前添加",
+        "在之后添加",
+        "复制样式",
+        "粘贴样式",
+        "解锁",
+      ]);
       expect(menuItem("复制").disabled).toBe(false);
       expect(menuItem("创建副本").disabled).toBe(false);
       expect(menuItem("在之前添加").disabled).toBe(false);
@@ -162,6 +170,8 @@ describe("新外壳区块工具栏的锁定入口", () => {
       "创建副本",
       "在之前添加",
       "在之后添加",
+      "复制样式",
+      "粘贴样式",
       "组合",
       "解锁",
       "删除",
@@ -242,7 +252,15 @@ describe("新外壳区块工具栏的锁定入口", () => {
     await click(button(ui, "解锁"));
     expect(onLockBlock).toHaveBeenCalledWith("b");
     await click(button(ui, "选项"));
-    expect(menuLabels()).toEqual(["复制", "创建副本", "在之前添加", "在之后添加", "解锁"]);
+    expect(menuLabels()).toEqual([
+      "复制",
+      "创建副本",
+      "在之前添加",
+      "在之后添加",
+      "复制样式",
+      "粘贴样式",
+      "解锁",
+    ]);
     for (const label of ["创建副本", "在之前添加", "在之后添加"])
       expect(menuItem(label).disabled).toBe(true);
     await click(menuItem("复制"));
@@ -273,7 +291,14 @@ describe("新外壳区块工具栏的锁定入口", () => {
     expect(button(ui, "拖动")).not.toBeNull();
     expect(button(ui, "组合")).toBeNull();
     await click(button(ui, "选项"));
-    expect(menuLabels()).toEqual(["复制", "创建副本", "在之前添加", "在之后添加"]);
+    expect(menuLabels()).toEqual([
+      "复制",
+      "创建副本",
+      "在之前添加",
+      "在之后添加",
+      "复制样式",
+      "粘贴样式",
+    ]);
     await click(button(ui, "选项"));
     await act(() => {
       setBlockLock("b", { move: true, remove: false })(canvas.view.state, canvas.view.dispatch);
