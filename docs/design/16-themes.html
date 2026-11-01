@@ -45,7 +45,7 @@
   <li><strong>更新</strong>：只查从源装的（<code>install.json</code> 里有包 ID 与来源；上传的与从地址装的没有源，更新时报 <code>no-source</code>）；检查与插件同一个定时任务（<code>Plugins:UpdateCheckInterval</code>），后台与 REST 也能手动查；没有自动更新。</li>
   <li><strong>删除</strong>：只能删安装根里的；当前主题与它的父主题、随部署的不能删。可选连同它的设置、模板覆盖与区域一起删（<code>IThemeDataEraser</code>）。</li>
   <li><strong>损坏的主题</strong>：<code>ThemeDirectory.Problems()</code> 列出读不出或不合法的 <code>theme.json</code>、ID 与目录不一致、指针指向的目录不在、父主题缺失或成环，后台照 WordPress 列在「损坏的主题」表里。</li>
-  <li><strong>多节点</strong>：包同时存进共享包存储；其他节点启动与描述轮询时同步（<code>IPackageSynchronizer</code>），只删本地那些带 <code>.stored</code> 记号（进过共享存储）却已不在存储里的主题，手放进安装根的不动。</li>
+  <li><strong>多节点</strong>：包同时存进共享包存储；其他节点启动与描述轮询时同步（<code>IPackageSynchronizer</code>），共享库为每次安装分配唯一标识，升级沿用，整包卸载和该次安装的删除记录在同一事务提交。节点仅在本地 <code>.stored</code> 的安装标识与 SHA-256 匹配、共享库确认该代已卸载、当前无同名包且主题不在使用链上时移除副本。旧格式记号等到共享库仍有同一份包时升级。缺少卸载证据的库或不提供历史记录的自定义存储会保留本地副本。</li>
 </ul>
 
 <h2>theme.json</h2>

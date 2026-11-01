@@ -1465,6 +1465,33 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("terms", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.ThemePackageGenerationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Removed")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("removed");
+
+                    b.Property<string>("ThemeId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("theme_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_theme_package_generations");
+
+                    b.HasIndex("ThemeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_theme_package_generations_theme_id")
+                        .HasFilter("removed = FALSE");
+
+                    b.ToTable("theme_package_generations", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.ThemeRegionRecord", b =>
                 {
                     b.Property<long>("Id")

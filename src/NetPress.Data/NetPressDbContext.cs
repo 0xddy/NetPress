@@ -77,6 +77,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>共享存储里的插件包。</summary>
     public DbSet<PluginPackageRecord> PluginPackages => Set<PluginPackageRecord>();
 
+    /// <summary>多节点主题同步所需的共享安装记录。</summary>
+    public DbSet<ThemePackageGenerationRecord> ThemePackageGenerations => Set<ThemePackageGenerationRecord>();
+
     /// <summary>审计日志。</summary>
     public DbSet<AuditRecord> AuditLog => Set<AuditRecord>();
 
@@ -153,6 +156,15 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             package.Property(static p => p.Signer).HasMaxLength(500);
             package.Property(static p => p.Fingerprint).HasMaxLength(128);
             package.HasIndex(static p => new { p.PluginId, p.Version }).IsUnique();
+        });
+
+        builder.Entity<ThemePackageGenerationRecord>(generation =>
+        {
+            generation.ToTable("theme_package_generations");
+            generation.HasKey(static g => g.Id);
+            generation.Property(static g => g.Id).ValueGeneratedNever();
+            generation.Property(static g => g.ThemeId).HasMaxLength(100).IsRequired();
+            generation.HasIndex(static g => g.ThemeId).IsUnique().HasFilter("removed = FALSE");
         });
 
         builder.Entity<DocumentRecord>(document =>

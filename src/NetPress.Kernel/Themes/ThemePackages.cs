@@ -15,6 +15,16 @@ public interface IBundledThemeDiagnostics
     IEnumerable<BundledThemeProblem> InvalidBundledManifests();
 }
 
+/// <summary>共享包存储记录每次安装的唯一标识。同一代可以升级，显式卸载后重装会产生新的标识。</summary>
+public interface IThemePackageSyncHistory
+{
+    /// <summary>确认指定内容仍在共享库，返回该次安装的标识；找不到这份包时返回空。</summary>
+    Task<Guid?> ObserveAsync(string themeId, string sha256, CancellationToken cancellationToken);
+
+    /// <summary>仅当这次安装已被明确卸载且当前无同 ID 包时返回真。</summary>
+    Task<bool> WasRemovedAsync(string themeId, Guid generation, CancellationToken cancellationToken);
+}
+
 /// <summary>主题从哪来。</summary>
 public enum ThemeOrigin
 {

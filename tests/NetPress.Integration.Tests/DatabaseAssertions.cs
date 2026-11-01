@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,7 +9,9 @@ using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Identity;
 using NetPress.Jobs;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Posts;
@@ -64,6 +67,20 @@ internal static class DatabaseAssertions
         Assert.Contains("<p>正文 &lt;b&gt;</p>", response.Body, StringComparison.Ordinal);
         Assert.Equal(404, (await site.SendAsync("/" + slug + "-missing", cancellationToken)).StatusCode);
         Assert.NotNull(site.Shell.Services.GetRequiredService<IPermalinkRouter>().PermalinkFor("post", slug));
+
+        // 两种数据库都实际执行主题安装记录与明确卸载回执的查询。
+        var packages = site.HostServices.GetRequiredService<IPluginPackageStore>();
+        var history = Assert.IsAssignableFrom<IThemePackageSyncHistory>(packages);
+        var theme = $"shared-{Guid.NewGuid():N}";
+        byte[] bytes = [1, 2, 3];
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        using var stream = new MemoryStream(bytes);
+        await packages.SaveAsync(new StoredPackageInfo(theme, "1.0.0", hash, "test", null, null, fixture.Clock.GetUtcNow(), bytes.LongLength), stream, cancellationToken);
+        var generation = await history.ObserveAsync(theme, hash, cancellationToken);
+        Assert.NotNull(generation);
+        Assert.False(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
+        Assert.True(await packages.RemoveAsync(theme, cancellationToken: cancellationToken));
+        Assert.True(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
     }
 
     public static async Task 插件自建表的迁移与读写(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
@@ -149,7 +166,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                Assert.Equal(["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_packages", "plugin_states", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
+                Assert.Equal(["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_packages", "plugin_states", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_package_generations", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
 
                 var site = new SiteRecord

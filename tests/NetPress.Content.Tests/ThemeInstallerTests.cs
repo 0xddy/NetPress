@@ -414,6 +414,7 @@ public sealed class ThemeInstallerTests
         var installerA = Installer(a);
         var installerB = Installer(b);
         Assert.NotEqual(installerA.InstallRoot, installerB.InstallRoot);
+        static string Marker(IThemeInstaller installer, string id) => Path.Combine(installer.InstallRoot!, id, NetPress.Theming.Packages.ThemeInstaller.StoredMarkerFileName);
 
         // —— 步骤：A 装上、B 同步；A 升级、B 跟上；A 删掉、B 同步时也删掉 ——
         var v1 = Theme("shared");
@@ -424,6 +425,8 @@ public sealed class ThemeInstallerTests
         Assert.Equal(Sha256(v1), synced.Sha256);
         Assert.Equal(installerA.Installed().Single().InstalledAt, synced.InstalledAt);
         Assert.Empty(await installerB.SyncAsync(Ct));   // 哈希相同：不动
+        var firstGeneration = Assert.IsType<Guid>(await store.ObserveAsync("shared", Sha256(v1), Ct));
+        Assert.Null(await store.ObserveAsync("shared", new string('0', 64), Ct));
 
         // A 升级：存储里只剩新版本；B 跟上
         var v2 = Theme("shared", "1.1.0");
@@ -431,34 +434,94 @@ public sealed class ThemeInstallerTests
         Assert.Equal(["1.1.0"], (await store.ListAsync(Ct)).Select(static p => p.Version));
         Assert.Equal(["shared@1.1.0"], await installerB.SyncAsync(Ct));
         Assert.Equal("1.1.0", Themes(b).Find("shared")!.Manifest.Version);
+        Assert.Equal(firstGeneration, await store.ObserveAsync("shared", Sha256(v2), Ct));
+        Assert.False(await store.WasRemovedAsync("shared", firstGeneration, Ct));
 
-        // A 删掉：存储里没了；B 同步时也删掉（不在 B 的当前主题链上）
+        // B 换到另一库：没有包行，甚至同 ID 的其他安装已卸载，都不能删除原库的本地副本或改标记。
+        var markerB = await File.ReadAllTextAsync(Marker(installerB, "shared"), Ct);
+        var otherStore = new MemoryPackageStore();
+        using (var switched = ActivatorUtilities.CreateInstance<NetPress.Theming.Packages.ThemeInstaller>(b.HostServices, otherStore))
+        {
+            Assert.Empty(await switched.SyncAsync(Ct));
+            Assert.NotNull(Themes(b).Find("shared"));
+            Assert.Equal(markerB, await File.ReadAllTextAsync(Marker(installerB, "shared"), Ct));
+            await otherStore.SaveAsync(Assert.Single(await store.ListAsync(Ct)), new MemoryStream(v2), Ct);
+            var otherGeneration = Assert.IsType<Guid>(await otherStore.ObserveAsync("shared", Sha256(v2), Ct));
+            Assert.NotEqual(firstGeneration, otherGeneration);
+            Assert.True(await otherStore.RemoveAsync("shared", cancellationToken: Ct));
+            Assert.True(await otherStore.WasRemovedAsync("shared", otherGeneration, Ct));
+            Assert.Empty(await switched.SyncAsync(Ct));
+            Assert.NotNull(Themes(b).Find("shared"));
+            Assert.Equal(markerB, await File.ReadAllTextAsync(Marker(installerB, "shared"), Ct));
+        }
+
+        // 旧格式标记不能证明卸载：即使原库明确删过，B 仍保留本地包与旧标记。
         Assert.True((await installerA.DeleteAsync("shared", cancellationToken: Ct)).Succeeded);
         Assert.Empty(await store.ListAsync(Ct));
+        Assert.True(await store.WasRemovedAsync("shared", firstGeneration, Ct));
+        var legacyMarker = "1.1.0_" + Sha256(v2)[..8];
+        await File.WriteAllTextAsync(Marker(installerB, "shared"), legacyMarker, Ct);
+        Assert.Empty(await installerB.SyncAsync(Ct));
+        Assert.NotNull(Themes(b).Find("shared"));
+        Assert.Equal(legacyMarker, await File.ReadAllTextAsync(Marker(installerB, "shared"), Ct));
+
+        // 同 ID、同内容重装是新一代；正向同步升级旧标记，旧卸载记录不得传播到新一代。
+        Assert.True((await installerA.InstallAsync(new MemoryStream(v2), cancellationToken: Ct)).Succeeded);
+        var reinstalledGeneration = Assert.IsType<Guid>(await store.ObserveAsync("shared", Sha256(v2), Ct));
+        Assert.NotEqual(firstGeneration, reinstalledGeneration);
+        Assert.False(await store.WasRemovedAsync("shared", firstGeneration, Ct));
+        Assert.Empty(await installerB.SyncAsync(Ct));
+        Assert.Equal($"{reinstalledGeneration:N} {Sha256(v2)}", await File.ReadAllTextAsync(Marker(installerB, "shared"), Ct));
+        Assert.NotNull(Themes(b).Find("shared"));
+
+        // 只有新一代也明确卸载时，B 才移除不在当前主题链上的本地副本。
+        Assert.True((await installerA.DeleteAsync("shared", cancellationToken: Ct)).Succeeded);
         Assert.Empty(await installerB.SyncAsync(Ct));
         Assert.Null(Themes(b).Find("shared"));
         Assert.Empty(installerB.Installed());
 
         // —— 步骤：同步只删进过共享存储的主题 ——
-        string Marker(string id) => Path.Combine(installerA.InstallRoot!, id, NetPress.Theming.Packages.ThemeInstaller.StoredMarkerFileName);
-
         // 存包失败时装上的：存储里本来就没有它，同步不能当成「别的节点删了」
         store.FailSaves = true;
         Assert.True((await installerA.InstallAsync(new MemoryStream(Theme("unsaved")), cancellationToken: Ct)).Succeeded);
         store.FailSaves = false;
         Assert.Empty(await store.ListAsync(Ct));
-        Assert.False(File.Exists(Marker("unsaved")));
+        Assert.False(File.Exists(Marker(installerA, "unsaved")));
         await installerA.SyncAsync(Ct);
         Assert.NotNull(Themes(a).Find("unsaved"));
 
-        // 存进去了的有标记：存储里的行还在就留着，行没了（别处删的）才删
-        Assert.True((await installerA.InstallAsync(new MemoryStream(Theme("saved")), cancellationToken: Ct)).Succeeded);
-        Assert.True(File.Exists(Marker("saved")));
+        // 恢复到安装前的快照没有任何卸载证据：两站点均保留原有包和标记。
+        var saved = Theme("saved");
+        Assert.True((await installerA.InstallAsync(new MemoryStream(saved), cancellationToken: Ct)).Succeeded);
+        Assert.Equal(["saved@1.0.0"], await installerB.SyncAsync(Ct));
+        var savedMarkerA = await File.ReadAllTextAsync(Marker(installerA, "saved"), Ct);
+        var savedMarkerB = await File.ReadAllTextAsync(Marker(installerB, "saved"), Ct);
+        var savedGeneration = Assert.IsType<Guid>(await store.ObserveAsync("saved", Sha256(saved), Ct));
+        store.RestoreEmptySnapshot();
+        Assert.Empty(await store.ListAsync(Ct));
+        Assert.Null(await store.ObserveAsync("saved", Sha256(saved), Ct));
+        Assert.False(await store.WasRemovedAsync("saved", savedGeneration, Ct));
+        Assert.False(await store.RemoveAsync("saved", cancellationToken: Ct));
+        Assert.False(await store.WasRemovedAsync("saved", savedGeneration, Ct));
+        Assert.Empty(await installerA.SyncAsync(Ct));
+        Assert.Empty(await installerB.SyncAsync(Ct));
+        Assert.NotNull(Themes(a).Find("saved"));
+        Assert.NotNull(Themes(b).Find("saved"));
+        Assert.Equal(savedMarkerA, await File.ReadAllTextAsync(Marker(installerA, "saved"), Ct));
+        Assert.Equal(savedMarkerB, await File.ReadAllTextAsync(Marker(installerB, "saved"), Ct));
+
+        // 重新存包、观察到新一代后，该代的明确卸载才继续传播。
+        Assert.True((await installerA.InstallAsync(new MemoryStream(saved), new ThemeInstallOptions { Replace = true }, Ct)).Succeeded);
         await installerA.SyncAsync(Ct);
+        await installerB.SyncAsync(Ct);
+        var restoredGeneration = Assert.IsType<Guid>(await store.ObserveAsync("saved", Sha256(saved), Ct));
+        Assert.NotEqual(savedGeneration, restoredGeneration);
         Assert.NotNull(Themes(a).Find("saved"));
         Assert.True(await store.RemoveAsync("saved", cancellationToken: Ct));
         await installerA.SyncAsync(Ct);
+        await installerB.SyncAsync(Ct);
         Assert.Null(Themes(a).Find("saved"));
+        Assert.Null(Themes(b).Find("saved"));
         Assert.NotNull(Themes(a).Find("unsaved"));
     }
 

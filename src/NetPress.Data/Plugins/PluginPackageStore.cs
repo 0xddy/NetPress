@@ -1,12 +1,15 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Themes;
+using NetPress.Themes;
 
 namespace NetPress.Data.Plugins;
 
 /// <summary><see cref="IPluginPackageStore"/> 的 EF 实现：包内容存 <c>plugin_packages</c> 表（多实例共享一份）。宿主级，自己开作用域。</summary>
-public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPackageStore
+public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPackageStore, IThemePackageSyncHistory
 {
     /// <summary><c>plugin_packages.source</c> 的长度上限（同 <see cref="NetPressDbContext"/> 里的配置）。</summary>
     private const int SourceMaxLength = 100;
@@ -77,7 +80,63 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
             rows = rows.Where(p => p.Version == version);
         }
 
-        return await rows.ExecuteDeleteAsync(cancellationToken) > 0;
+        if (version is not null || !ThemeManifest.IsValidId(pluginId))
+        {
+            return await rows.ExecuteDeleteAsync(cancellationToken) > 0;
+        }
+
+        // 删除某个旧版本是升级清理；仅明确卸载整个主题时，在同一事务中记录卸载。
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var removed = await rows.ExecuteDeleteAsync(cancellationToken) > 0;
+        if (removed)
+        {
+            await db.ThemePackageGenerations.Where(g => g.ThemeId == pluginId && !g.Removed)
+                .ExecuteUpdateAsync(s => s.SetProperty(g => g.Removed, true), cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return removed;
+    }
+
+    /// <inheritdoc />
+    public async Task<Guid?> ObserveAsync(string themeId, string sha256, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        // 正常同步只读。只有旧包第一次被确认时才新建安装记录。
+        var known = await db.ThemePackageGenerations.AsNoTracking()
+            .Where(g => g.ThemeId == themeId && !g.Removed && db.PluginPackages.Any(p => p.PluginId == themeId && p.Sha256 == sha256))
+            .Select(g => (Guid?)g.Id).SingleOrDefaultAsync(cancellationToken);
+        if (known is not null)
+        {
+            return known;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        if (!await db.PluginPackages.AnyAsync(p => p.PluginId == themeId && p.Sha256 == sha256, cancellationToken))
+        {
+            return null;
+        }
+
+        var generation = await db.ThemePackageGenerations.SingleOrDefaultAsync(g => g.ThemeId == themeId && !g.Removed, cancellationToken);
+        if (generation is null)
+        {
+            generation = new ThemePackageGenerationRecord { Id = Guid.NewGuid(), ThemeId = themeId };
+            db.ThemePackageGenerations.Add(generation);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return generation.Id;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> WasRemovedAsync(string themeId, Guid generation, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        return await db.ThemePackageGenerations.AnyAsync(g => g.Id == generation && g.ThemeId == themeId && g.Removed
+            && !db.PluginPackages.Any(p => p.PluginId == themeId), cancellationToken);
     }
 
     /// <summary>来源列放不下的截短：从地址装的包来源是整个地址，只作记录（同步按 ID 与版本取包，不看来源）。</summary>
