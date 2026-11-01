@@ -37,7 +37,7 @@
   <li><strong>主题诊断与升级：</strong><code>ThemeListService</code> 已列出父主题问题、损坏的安装包清单及随部署主题清单错误。随部署目录的问题仅显示诊断；<code>ThemeActionEndpoints</code> 有单主题 update，没有批量升级页。</li>
   <li><strong>主题安全模式已验收。</strong>启动回退在构建前隔离安装目录；默认主题及父链使用随部署的程序集、模板和资源，期间暂停主题预览。</li>
   <li><strong>共享主题同步已验收。</strong>每次共享安装有唯一标识。SQLite 和 PostgreSQL 在整包卸载时记录该代的卸载证据，节点同步仅对匹配的本地副本执行移除。换库、还原旧快照和旧格式本地标记均有保留副本的回归场景。</li>
-  <li><strong>后台的下一项。</strong>评论确认页会把正常评论移入回收站，但 <code>CommentActionEndpoints</code> 的直接 delete 仍会调用 DeleteAsync。需统一单条、批量和 AJAX 的判定，验证回收站与永久删除的提示、计数和撤销。</li>
+  <li><strong>评论删除已验收。</strong>表单、批量和 AJAX 调用统一的审核删除入口。正常评论先入回收站，垃圾和回收站评论才永久删除。重复 ID、混合批量计数、撤销及并发恢复已回归。</li>
   <li><strong>尚无完成证据：</strong>手机物理设备及系统软键盘尚未验收；Liquid 区块 raw 过滤器专项验收、逐项动画录屏对照也未找到关闭记录，保留验收项，不宣称完全未实现。</li>
 </ul>
 

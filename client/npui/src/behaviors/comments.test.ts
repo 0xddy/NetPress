@@ -117,8 +117,12 @@ describe("行操作", () => {
   });
 
   it("撤销后按服务端给的状态换行的待审底色", async () => {
+    // 列表绘制时允许永久删除，发请求时评论已恢复正常：按实际结果显示撤销。
+    const stale = document.querySelector<HTMLButtonElement>("[data-np-undo='trash']")!;
+    delete stale.dataset["npUndo"];
+    stale.value = "delete:7";
     respond({ ok: true, status: "trashed", counts, post: { id: 3, approved: 1, pending: 1 } });
-    click(document.querySelector("[data-np-undo='trash']")!);
+    click(stale);
     await flush();
     await flush();
 
@@ -131,6 +135,7 @@ describe("行操作", () => {
     expect(row.hidden).toBe(false);
     expect(row.classList.contains("is-unapproved")).toBe(false);
     expect(row.dataset["npStatus"]).toBe("approved");
+    expect(sent.at(-1)).toMatchObject({ action: "untrash:7", "from.7": "" });
   });
 
   it("没做成：行回来、出错误提示", async () => {

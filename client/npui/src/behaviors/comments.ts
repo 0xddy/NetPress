@@ -448,7 +448,6 @@ async function remove(
   row.dataset["npBusy"] = "1";
   const id = row.dataset["npComment"] ?? "";
   const from = row.dataset["npStatus"] ?? "";
-  const kind = button.dataset["npUndo"];
   const box = row.querySelector<HTMLInputElement>("input[name='ids']");
   if (box !== null) {
     box.checked = false;
@@ -456,11 +455,6 @@ async function remove(
 
   if (editing?.row === row) {
     close(false);
-  }
-
-  const undoRow = kind === "trash" || kind === "spam" ? buildUndo(row, id, from, kind) : null;
-  if (undoRow !== null) {
-    row.before(undoRow);
   }
 
   const request = post(root, { action: button.value });
@@ -475,7 +469,6 @@ async function remove(
 
     await fading;
     row.hidden = false;
-    undoRow?.remove();
     paint(row, token("failed"));
     delete row.dataset["npBusy"];
     toast({ tone: "error", text: result.error ?? __("Comments.ThatDidNotWork") });
@@ -484,7 +477,14 @@ async function remove(
 
   applyCounts(root, result);
   await fading;
-  if (undoRow !== null) {
+  // 旧页面上的“永久删除”也可能实际移入回收站。撤销应使用服务端记录的前态。
+  const deleteAction = button.value.startsWith("delete:");
+  const kind = deleteAction
+    ? result.status === "trashed" ? "trash" : null
+    : button.dataset["npUndo"];
+  if (kind === "trash" || kind === "spam") {
+    const undoRow = buildUndo(row, id, deleteAction ? "" : from, kind);
+    row.before(undoRow);
     // wpListDelEnd：行淡出完，撤销行淡入
     await fadeIn(undoRow, REPLY_FADE);
   } else {

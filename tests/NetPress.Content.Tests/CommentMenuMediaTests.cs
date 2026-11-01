@@ -144,7 +144,18 @@ public sealed class CommentStoreTests
             Assert.Equal(1, edited.Version);
             await Assert.ThrowsAsync<ContentConflictException>(() => comments.SaveAsync(approved.ToDraft() with { Body = "过时" }, Ct));
 
-            // 删除父评论：回复一并删除
+            // 后台删除正常评论只移入回收站。另一位作者恢复后，旧作用域不能按过时的回收站状态硬删。
+            Assert.Equal(CommentStatus.Approved, (await comments.TrashOrDeleteAsync(approved.Id, Ct))!.Status);
+            Assert.Equal(CommentStatus.Trashed, (await comments.GetAsync(approved.Id, Ct))!.Status);
+            await using (var moderatorScope = site.CreateScope())
+            {
+                await moderatorScope.ServiceProvider.GetRequiredService<ICommentStore>().SetStatusAsync(approved.Id, CommentStatus.Approved, Ct);
+            }
+            await Assert.ThrowsAsync<ContentConflictException>(() => comments.TrashOrDeleteAsync(approved.Id, Ct));
+            Assert.Equal(CommentStatus.Approved, (await comments.GetAsync(approved.Id, Ct))!.Status);
+            Assert.NotNull(await comments.GetAsync(reply.Id, Ct));
+
+            // 显式永久删除父评论：回复一并删除
             factory.Recorder.Clear();
             Assert.True(await comments.DeleteAsync(approved.Id, Ct));
             Assert.False(await comments.DeleteAsync(approved.Id, Ct));

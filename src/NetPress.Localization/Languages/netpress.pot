@@ -180,8 +180,8 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/AccountActionEndpoints.cs:88
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:133
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:117
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:121
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:123
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:127
 #: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:211
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:120
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:239
@@ -230,8 +230,8 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/AccountActionEndpoints.cs:113
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:318
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:387
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:184
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:275
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:190
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:295
 #: src/NetPress.Admin/Endpoints/DashboardEndpoints.cs:92
 #: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:110
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:149
@@ -2725,56 +2725,59 @@ msgstr ""
 msgid "Comment.StatusDoesNotExistAvailable"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:159
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:165
 msgid "CommentAction.CommentUpdated"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:232
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:237
 msgid "CommentAction.CommentsNoLongerExist"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:226
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:231
 msgid "CommentAction.NoneOfTheCommentsExistAnyMore"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:163
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:391
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:403
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:169
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:417
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:429
 #: src/NetPress.Admin/Services/CommentEditService.cs:461
 msgid "CommentAction.NothingWasUpdated"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:312
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:366
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:338
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:392
 #: src/NetPress.Admin/Services/CommentEditService.cs:417
 msgid "CommentAction.PleaseEnterYourCommentText"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:146
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:152
 msgid "CommentAction.ReplyPosted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:150
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:348
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:356
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:156
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:374
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:382
 msgid "CommentAction.TheReplyWasNotPosted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:226
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:281
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:300
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:318
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:372
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:231
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:307
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:326
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:344
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:398
 #: src/NetPress.Admin/Endpoints/DashboardEndpoints.cs:103
 #: src/NetPress.Admin/Services/CommentEditService.cs:472
 msgid "CommentAction.ThisCommentNoLongerExists"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:399
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:230
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:240
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:322
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:425
 msgid "CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:323
+#: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:349
 msgid "CommentAction.YouCannotReplyToACommentOnADraftPost"
 msgstr ""
 
@@ -3275,7 +3278,7 @@ msgid "Comments.SCommentHasBeenMovedToTheTrash"
 msgstr ""
 
 #: client/npui/src/behaviors/comments.ts:429
-#: client/npui/src/behaviors/comments.ts:481
+#: client/npui/src/behaviors/comments.ts:474
 #: src/NetPress.Admin/Endpoints/AccountActionEndpoints.cs:175
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:234
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:341

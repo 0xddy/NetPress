@@ -209,18 +209,39 @@ public sealed partial class CommentsTests
         Assert.Equal(StatusCodes.Status302Found, pending.StatusCode);
         Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Approved)).Status);
 
-        // —— 步骤：回收站页彻底删除 ——
-        var delete = await PostAsync(site, site.Editor, cookie, [("action", $"delete:{ids.Trashed}"), ("returnUrl", "/admin/comments?status=trashed"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
-        Assert.Contains("deleted=1", delete.Headers.Location.ToString(), StringComparison.Ordinal);
+        // —— 步骤：混合批量去重，正常评论移回收站，垃圾与回收站永久删除；撤销仅恢复软删项 ——
+        var mixed = await PostAsync(site, site.Editor, cookie,
+            [("action", "delete"), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)),
+             ("ids", ids.Spam.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Spam.ToString(CultureInfo.InvariantCulture)),
+             ("ids", ids.Trashed.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Trashed.ToString(CultureInfo.InvariantCulture)),
+             ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, mixed.StatusCode);
+        var mixedQuery = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("http://localhost" + mixed.Headers.Location).Query);
+        Assert.Equal("1", mixedQuery["trashed"].ToString());
+        Assert.Equal("2", mixedQuery["deleted"].ToString());
+        Assert.Equal($"{ids.Approved}:pending", mixedQuery["ids"].ToString());
+        Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Approved)).Status);
+        Assert.Null(await FindAsync(site, ids.Spam));
         Assert.Null(await FindAsync(site, ids.Trashed));
-        Assert.DoesNotContain("这条已经删掉了", (await site.GetAsync("/admin/comments?status=trashed", site.Editor, Ct)).Body, StringComparison.Ordinal);
+        var mixedNotice = (await site.GetAsync(mixed.Headers.Location.ToString(), site.Editor, Ct)).Body;
+        Assert.Contains("已移动 1 条评论到回收站。", mixedNotice, StringComparison.Ordinal);
+        Assert.Contains("已永久删除 2 条评论。", mixedNotice, StringComparison.Ordinal);
+        Assert.Contains($"name=\"from.{ids.Approved}\" value=\"pending\"", mixedNotice, StringComparison.Ordinal);
+        Assert.DoesNotContain($"name=\"from.{ids.Spam}\"", mixedNotice, StringComparison.Ordinal);
+        Assert.DoesNotContain($"name=\"from.{ids.Trashed}\"", mixedNotice, StringComparison.Ordinal);
+        var mixedUndo = await PostAsync(site, site.Editor, cookie,
+            [("action", "untrash"), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)),
+             ($"from.{ids.Approved}", "pending"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Contains("untrashed=1", mixedUndo.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Approved)).Status);
+        Assert.Null(await FindAsync(site, ids.Spam));
+        Assert.Null(await FindAsync(site, ids.Trashed));
 
         // —— 步骤：没有防伪令牌回列表带错误，匿名 401 ——
-        var expired = await PostAsync(site, site.Editor, null, [("action", $"trash:{ids.Spam}"), ("returnUrl", "/admin/comments")]);
+        var expired = await PostAsync(site, site.Editor, null, [("action", $"trash:{ids.Pending}"), ("returnUrl", "/admin/comments")]);
         Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
         Assert.Contains("error", Flash(expired), StringComparison.Ordinal);
-        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Spam)).Status);
+        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Pending)).Status);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await PostAsync(site, null, null, [("action", "trash:1")])).StatusCode);
     }
 
@@ -253,8 +274,16 @@ public sealed partial class CommentsTests
             Assert.Equal(2, root.GetProperty("post").GetProperty("approved").GetInt32());
         }
 
-        // —— 步骤：移到回收站，再撤销回到原来的状态（from.{id}） ——
-        Assert.Contains("\"status\":\"trashed\"", (await Ajax(("action", $"trash:{ids.Pending2}"))).Body, StringComparison.Ordinal);
+        // —— 步骤：待审评论直接 delete 也移到回收站，反馈真实状态与计数，再撤销 ——
+        var pendingDelete = await Ajax(("action", $"delete:{ids.Pending2}"));
+        using (var json = System.Text.Json.JsonDocument.Parse(pendingDelete.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("trashed", root.GetProperty("status").GetString());
+            Assert.Equal(0, root.GetProperty("counts").GetProperty("pending").GetInt32());
+            Assert.Equal(2, root.GetProperty("counts").GetProperty("trashed").GetInt32());
+        }
         Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Pending2)).Status);
         var restored = await Ajax(("action", $"untrash:{ids.Pending2}"), ($"from.{ids.Pending2}", "pending"));
         Assert.Contains("\"status\":\"pending\"", restored.Body, StringComparison.Ordinal);
@@ -290,8 +319,28 @@ public sealed partial class CommentsTests
         Assert.Equal("王磊磊", after.AuthorName);
         Assert.Equal("http://wanglei.example", after.AuthorUrl);
 
-        // —— 步骤：永久删除 ——
-        Assert.Contains("\"ok\":true", (await Ajax(("action", $"delete:{ids.Trashed}"))).Body, StringComparison.Ordinal);
+        // —— 步骤：已批准评论直接 delete 也只移回收站，回收站评论才永久删除 ——
+        var approvedDelete = await Ajax(("action", $"delete:{ids.Pending2}"));
+        using (var json = System.Text.Json.JsonDocument.Parse(approvedDelete.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("trashed", root.GetProperty("status").GetString());
+            Assert.Equal(4, root.GetProperty("counts").GetProperty("approved").GetInt32());
+            Assert.Equal(2, root.GetProperty("counts").GetProperty("trashed").GetInt32());
+        }
+
+        Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Pending2)).Status);
+        var trashedDelete = await Ajax(("action", $"delete:{ids.Trashed}"));
+        using (var json = System.Text.Json.JsonDocument.Parse(trashedDelete.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.True(!root.TryGetProperty("status", out var status) || status.ValueKind == System.Text.Json.JsonValueKind.Null);
+            Assert.Equal(4, root.GetProperty("counts").GetProperty("all").GetInt32());
+            Assert.Equal(1, root.GetProperty("counts").GetProperty("trashed").GetInt32());
+        }
+
         Assert.Null(await FindAsync(site, ids.Trashed));
     }
 

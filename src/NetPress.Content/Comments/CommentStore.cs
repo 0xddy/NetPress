@@ -445,6 +445,11 @@ public sealed class CommentStore : ICommentStore
         }
 
         var row = await _db.Comments.SingleOrDefaultAsync(c => c.Id == id, cancellationToken) ?? throw new ContentNotFoundException($"评论 {id} 不存在");
+        return await SetStatusAsync(row, status, cancellationToken);
+    }
+
+    private async Task<Comment> SetStatusAsync(CommentRecord row, string status, CancellationToken cancellationToken)
+    {
         var before = Map(row);
         if (before.Status == status)
         {
@@ -453,7 +458,7 @@ public sealed class CommentStore : ICommentStore
 
         row.StatusBefore = StatusBeforeFor(before, status);
         row.Status = status;
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveModerationAsync(row, cancellationToken);
         var comment = Map(row);
         var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
         await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status), cancellationToken);
@@ -469,11 +474,58 @@ public sealed class CommentStore : ICommentStore
             return false;
         }
 
-        var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
-        _db.Comments.Remove(row);
-        await _db.SaveChangesAsync(cancellationToken);
-        await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
+        await DeleteRowAsync(row, cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<Comment?> TrashOrDeleteAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var row = await _db.Comments.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var before = Map(row);
+        if (CommentStatus.CanPermanentlyDelete(before.Status))
+        {
+            await DeleteRowAsync(row, cancellationToken);
+        }
+        else
+        {
+            await SetStatusAsync(row, CommentStatus.Trashed, cancellationToken);
+        }
+
+        return before;
+    }
+
+    private async Task DeleteRowAsync(CommentRecord row, CancellationToken cancellationToken)
+    {
+        var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
+        // 数据库执行级联。条件不匹配时父评论与所有回复都保留，本作用域也没有待删除的回复。
+        var deleted = await _db.Comments.Where(c => c.Id == row.Id && c.Version == row.Version && c.Status == row.Status)
+            .ExecuteDeleteAsync(cancellationToken);
+        _db.Entry(row).State = EntityState.Detached;
+        if (deleted == 0)
+        {
+            throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作");
+        }
+
+        await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
+    }
+
+    private async Task SaveModerationAsync(CommentRecord row, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作", ex);
+        }
     }
 
     private static Comment Map(CommentRecord row) => new()

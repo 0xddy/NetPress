@@ -110,6 +110,12 @@ public static class CommentActionEndpoints
             }
         }
 
+        if (action == CommentListService.Actions.Delete)
+        {
+            // 同一请求只执行一次删除，避免重复 ID 将刚移入回收站的评论永久删除。
+            ids = ids.Distinct().ToList();
+        }
+
         if (ids.Count == 0)
         {
             if (ajax)
@@ -187,33 +193,30 @@ public static class CommentActionEndpoints
 
         var done = new List<(long Id, string From)>();
         var failed = 0;
+        var conflicted = false;
         foreach (var id in ids)
         {
             try
             {
-                var before = await comments.GetAsync(id, cancellationToken);
+                var before = target is null
+                    ? await comments.TrashOrDeleteAsync(id, cancellationToken)
+                    : await comments.GetAsync(id, cancellationToken);
                 if (before is null)
                 {
                     failed++;
                     continue;
                 }
 
-                if (target is null)
+                if (target is not null)
                 {
-                    if (await comments.DeleteAsync(id, cancellationToken))
-                    {
-                        done.Add((id, before.Status));
-                    }
-                    else
-                    {
-                        failed++;
-                    }
-
-                    continue;
+                    await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken);
                 }
 
-                await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken);
                 done.Add((id, before.Status));
+            }
+            catch (ContentConflictException) when (action == CommentListService.Actions.Delete)
+            {
+                conflicted = true;
             }
             catch (ContentException)
             {
@@ -223,13 +226,21 @@ public static class CommentActionEndpoints
 
         if (done.Count == 0)
         {
-            AdminFlash.Error(http.Response, failed == 1 ? translator["CommentAction.ThisCommentNoLongerExists"].Value : translator["CommentAction.NoneOfTheCommentsExistAnyMore", failed].Value);
+            AdminFlash.Error(http.Response, conflicted
+                ? translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value
+                : failed == 1 ? translator["CommentAction.ThisCommentNoLongerExists"].Value : translator["CommentAction.NoneOfTheCommentsExistAnyMore", failed].Value);
             return returnUrl;
         }
 
-        if (failed > 0)
+        if (failed > 0 || conflicted)
         {
-            AdminFlash.Set(http.Response, "warning", translator["CommentAction.CommentsNoLongerExist", failed].Value);
+            var warning = failed > 0 ? translator["CommentAction.CommentsNoLongerExist", failed].Value : "";
+            if (conflicted)
+            {
+                warning = (warning + " " + translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value).Trim();
+            }
+
+            AdminFlash.Set(http.Response, "warning", warning);
         }
 
         // 照 WordPress：approved=1、unapproved=…、spammed=2&ids=…（「撤销」要知道每条原来是什么状态：id:状态）
@@ -237,6 +248,15 @@ public static class CommentActionEndpoints
         foreach (var key in CommentListService.NoticeKeys)
         {
             query = ListQuery.Parse(query.With(key, null, resetPage: false));
+        }
+
+        if (action == CommentListService.Actions.Delete)
+        {
+            var trashed = done.Where(static d => !CommentStatus.CanPermanentlyDelete(d.From)).ToList();
+            var deleted = done.Count - trashed.Count;
+            var result = query.With("trashed", trashed.Count.ToString(CultureInfo.InvariantCulture), resetPage: false);
+            result = ListQuery.Parse(result).With("deleted", deleted.ToString(CultureInfo.InvariantCulture), resetPage: false);
+            return trashed.Count == 0 ? result : ListQuery.Parse(result).With("ids", string.Join(',', trashed.Select(static d => d.Id.ToString(CultureInfo.InvariantCulture) + ":" + d.From)), resetPage: false);
         }
 
         var param = action switch
@@ -275,25 +295,31 @@ public static class CommentActionEndpoints
             return Fail(translator["AccountAction.UnrecognizedAction"].Value);
         }
 
-        var before = await comments.GetAsync(id, cancellationToken);
-        if (before is null)
-        {
-            return Fail(translator["CommentAction.ThisCommentNoLongerExists"].Value);
-        }
-
+        Comment? before;
         string? status;
         try
         {
+            before = target is null
+                ? await comments.TrashOrDeleteAsync(id, cancellationToken)
+                : await comments.GetAsync(id, cancellationToken);
+            if (before is null)
+            {
+                return Fail(translator["CommentAction.ThisCommentNoLongerExists"].Value);
+            }
+
             if (target is null)
             {
-                await comments.DeleteAsync(id, cancellationToken);
-                status = null;
+                status = CommentStatus.CanPermanentlyDelete(before.Status) ? null : CommentStatus.Trashed;
             }
             else
             {
                 // 「恢复」「不是垃圾评论」与撤销：回到原来的状态（撤销时脚本把原状态放在 from.{id} 里，否则用评论记着的）；别的动作不看 from
                 status = (await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken)).Status;
             }
+        }
+        catch (ContentConflictException) when (action == CommentListService.Actions.Delete)
+        {
+            return Fail(translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value);
         }
         catch (ContentException)
         {

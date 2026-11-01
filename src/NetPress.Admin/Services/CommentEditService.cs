@@ -292,7 +292,7 @@ public sealed partial class CommentEditService(
         var key = comment.Id.ToString(CultureInfo.InvariantCulture);
         // 同 deletecomment 调的 wp_delete_comment()（不带 $force_delete）：不在回收站、也不是垃圾的评论只移到回收站，
         // 页面照旧是「您将删除以下评论：」与「永久删除评论」，主按钮提交的是 trash
-        var submit = action == CommentListService.Actions.Delete && comment.Status is not (CommentStatus.Trashed or CommentStatus.Spam)
+        var submit = action == CommentListService.Actions.Delete && !CommentStatus.CanPermanentlyDelete(comment.Status)
             ? CommentListService.Actions.Trash
             : action!;
         return new CommentModerateModel
