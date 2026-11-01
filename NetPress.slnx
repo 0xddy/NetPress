@@ -62,6 +62,7 @@
     <Project Path="samples/Events/NetPress.Samples.Events.csproj" />
     <Project Path="samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
     <Project Path="samples/Forms/NetPress.Samples.Forms.csproj" />
+    <Project Path="samples/Membership/NetPress.Samples.Membership.csproj" />
     <Project Path="samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">

@@ -83,8 +83,8 @@ public sealed class CommentStoreTests
             Assert.Equal(CommentStatus.Pending, guest.Status);
             Assert.Equal("甲", guest.AuthorName);
             Assert.Equal("好文<b>赞</b>", guest.Body);
-            Assert.Equal(64, guest.IpHash!.Length);
-            Assert.DoesNotContain("203", guest.IpHash, StringComparison.Ordinal);
+            // 十六进制摘要可能随机包含 IP 的数字片段，只校验完整摘要格式。
+            Assert.Matches("^[0-9a-f]{64}$", guest.IpHash!);
             // 同 WordPress 的 comment_author_IP：原文也存下（后台列表显示、按 IP 搜）
             Assert.Equal("203.0.113.9", guest.AuthorIp);
             Assert.Equal(guest.Id, Assert.Single((await comments.QueryAsync(new CommentQuery { Search = "203.0.113.9" }, Ct)).Items).Id);

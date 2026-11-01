@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.samples.membership",
+  "name": "Membership 会员示例",
+  "version": "0.0.0",
+  "description": "使用 SDK 注册只读会员角色并提供受限内容阅读入口。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Samples.Membership.dll",
+  "category": "sample"
+}
