@@ -978,24 +978,24 @@ msgstr ""
 msgid "AdminFieldForm.TypeID"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:45
+#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:54
 msgid "AdminLayout.PrereleaseVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:14
+#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:19
 msgid "AdminLayout.RetryNow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:30
+#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:35
 msgid "AdminLayout.ThankYouForCreatingWithNetPress"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:13
+#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:18
 #: src/NetPress.UI/NpText.cs:57
 msgid "AdminLayout.TheConnectionWasLostReconnecting"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:46
+#: src/NetPress.Admin/Components/Layout/AdminLayout.razor:55
 msgid "AdminLayout.Version"
 msgstr ""
 
@@ -5860,7 +5860,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:349
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:108
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:395
-#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:26
+#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:25
 #: src/NetPress.Admin/Services/AuditListService.cs:132
 msgid "DiscussionSettingsPage.Activate"
 msgstr ""
@@ -8050,7 +8050,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:349
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:108
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:394
-#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:26
+#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:25
 msgid "Long.RebuildingTheSiteRuntime"
 msgstr ""
 
@@ -15009,11 +15009,11 @@ msgstr ""
 msgid "ThemePackage.UpgradedTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:23
+#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:22
 msgid "ThemePreviewBar.OpenTheFrontEndInANewTab"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:21
+#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:20
 msgid "ThemePreviewBar.YouArePreviewingTheThemeStrongStrongOnlyYouCan"
 msgstr ""
 
@@ -15269,7 +15269,7 @@ msgstr ""
 msgid "Themes.PreviewNamed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:17
+#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:16
 msgid "Themes.PreviewWithExpiry"
 msgstr ""
 
@@ -15347,7 +15347,7 @@ msgid "ThemesPage.Delete"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:425
-#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:27
+#: src/NetPress.Admin/Components/Shell/ThemePreviewBar.razor:26
 msgid "ThemesPage.EndPreview"
 msgstr ""
 

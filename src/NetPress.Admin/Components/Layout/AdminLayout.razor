@@ -4,6 +4,11 @@
 @inject AdminMenuService Menu
 @inject AdminNoticeService NoticeService
 @inject NavigationManager Navigation
+@inject NetPress.Themes.IThemePreview Preview
+@if (!_ready)
+{
+    return;
+}
 <NpShell>
   <Topbar>
     <AdminTopbar PendingComments="@_pendingComments" />
@@ -21,7 +26,7 @@
     <SectionOutlet SectionName="@AdminSections.ScreenMeta" />
   </Header>
   <ChildContent>
-    <ThemePreviewBar />
+    <ThemePreviewBar ThemeId="@_previewThemeId" />
     <AdminNotices Items="_notices" />
     <CascadingValue Name="RefreshAdminMenu" Value="@((Func<Task>)RefreshMenuAsync)" IsFixed="true">@Body</CascadingValue>
   </ChildContent>
@@ -40,6 +45,10 @@
     private IReadOnlyList<NpMenuSection> _sections = [];
     private IReadOnlyList<AdminNotice> _notices = [];
     private int _pendingComments;
+    private string? _previewThemeId;
+    private bool _ready;
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
 
     private string Version => NetPress.Kernel.NetPressVersion.Current.IsPrerelease
         ? T["AdminLayout.PrereleaseVersion", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()].Value
@@ -47,13 +56,19 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Admin.IsAuthenticated)
+        // 静态 SSR 可在父组件第一次 await 时渲染子组件。先串行读取共享的请求作用域数据。
+        if (Admin.IsAuthenticated)
         {
-            return;
+            await LoadMenuAsync();
+            _notices = await NoticeService.GetAsync();
+            await Admin.GetUserAsync();
+            if (HttpContext is not null)
+            {
+                _previewThemeId = await Preview.ResolveAsync(HttpContext, HttpContext.RequestAborted);
+            }
         }
 
-        await LoadMenuAsync();
-        _notices = await NoticeService.GetAsync();
+        _ready = true;
     }
 
     private async Task RefreshMenuAsync()

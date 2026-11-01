@@ -2,10 +2,9 @@
    判定：IThemePreview.ResolveAsync(HttpContext) 看签名 cookie（只对本人生效，过期或失效就不显示）；「剩余 n 分钟」读 ThemeActionEndpoints
    另外写的明文提示 cookie（签名 cookie 本身不带到期时间，只给主题 ID），没有这个提示 cookie 时就不显示倒计时，不影响浮条本身的显示判定。 *@
 @using NetPress.Themes
-@inject IThemePreview Preview
 @inject IThemeCatalog Themes
 @inject TimeProvider Clock
-@if (_themeId is not null)
+@if (ThemeId is not null)
 {
   @* 照 WordPress 的提示条（.notice.notice-info）：左边主题色线、白底，一行写清在预览什么，后面跟操作 *@
   <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" class="pg-previewbar" role="status">
@@ -23,7 +22,7 @@
       <a href="/" target="_blank" rel="noopener">@T["ThemePreviewBar.OpenTheFrontEndInANewTab"].Value</a>
     </p>
     <span class="pg-previewbar__actions">
-      <button type="submit" name="action" value="@("activate:" + _themeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiscussionSettingsPage.Activate"].Value</button>
+      <button type="submit" name="action" value="@("activate:" + ThemeId)" class="np-btn np-btn--sm np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiscussionSettingsPage.Activate"].Value</button>
       <button type="submit" name="action" value="stop-preview" class="np-btn np-btn--sm">@T["ThemesPage.EndPreview"].Value</button>
     </span>
   </form>
@@ -33,25 +32,19 @@
     [CascadingParameter]
     public HttpContext? HttpContext { get; set; }
 
-    private string? _themeId;
+    [Parameter] public string? ThemeId { get; set; }
     private string _themeName = "";
     private int? _minutesLeft;
     private string _returnUrl = "/admin";
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnParametersSet()
     {
-        if (HttpContext is null)
+        if (HttpContext is null || ThemeId is null)
         {
             return;
         }
 
-        _themeId = await Preview.ResolveAsync(HttpContext, HttpContext.RequestAborted);
-        if (_themeId is null)
-        {
-            return;
-        }
-
-        _themeName = Themes.Find(_themeId)?.Name ?? _themeId;
+        _themeName = Themes.Find(ThemeId)?.Name ?? ThemeId;
         _returnUrl = "/" + HttpContext.Request.Path.Value?.TrimStart('/') + HttpContext.Request.QueryString;
         if (HttpContext.Request.Cookies.TryGetValue(Endpoints.ThemeActionEndpoints.PreviewHintCookie, out var raw)
             && long.TryParse(raw, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var unix))
