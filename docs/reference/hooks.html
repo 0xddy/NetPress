@@ -15,8 +15,8 @@
 <h1>钩子参考</h1>
 <p class="lead">SDK 与内置模块声明的全部钩子：名字、种类、值 / 参数 / 结果类型、说明（来自 XML 注释）与 WordPress 的对应。由 <code>netpress docs reference</code> 从代码生成，诊断页「信息 → 钩子目录」与 <code>GET /api/v1/admin/diagnostics/hook-catalog</code> 读的是同一份目录（站点上还会多出已启用插件声明的钩子）。</p>
 
-<p>按名字的第一段分组，共 64 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
-<p><a href="#admin">admin</a>（2） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（4） · <a href="#query">query</a>（2） · <a href="#render">render</a>（5） · <a href="#request">request</a>（4） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#template">template</a>（2） · <a href="#term">term</a>（3） · <a href="#user">user</a>（6）</p>
+<p>按名字的第一段分组，共 65 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
+<p><a href="#admin">admin</a>（2） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（4） · <a href="#query">query</a>（2） · <a href="#render">render</a>（5） · <a href="#request">request</a>（4） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#sitemap">sitemap</a>（1） · <a href="#template">template</a>（2） · <a href="#term">term</a>（3） · <a href="#user">user</a>（6）</p>
 
 <h2 id="admin">admin</h2>
 <div class="tbl-wrap"><table>
@@ -144,6 +144,12 @@
   <tr id="shell.ready"><td><code>shell.ready</code><br><code>ShellHooks.Ready</code></td><td>事件<br>参数 <code>ShellLifecycleArgs</code></td><td>注册表冻结、派生结构生成之后；插件在这里做自己的预热。近似 <code>wp_loaded</code>。</td><td><code>wp_loaded</code></td></tr>
   <tr id="shell.retiring"><td><code>shell.retiring</code><br><code>ShellHooks.Retiring</code></td><td>事件<br>参数 <code>ShellLifecycleArgs</code></td><td>被新 Shell 替换，即将下线；进行中的请求排空后释放。</td><td></td></tr>
   <tr id="shell.theme-configured"><td><code>shell.theme-configured</code><br><code>ShellHooks.ThemeConfigured</code></td><td>事件<br>参数 <code>ShellLifecycleArgs</code></td><td>主题配置完毕。近似 <code>after_setup_theme</code>。</td><td><code>after_setup_theme</code></td></tr>
+</table></div>
+
+<h2 id="sitemap">sitemap</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="sitemap.include-taxonomies"><td><code>sitemap.include-taxonomies</code><br><code>SitemapHooks.IncludeTaxonomies</code></td><td>异步过滤<br>值 <code>bool</code><br>参数 <code>SiteInfo</code></td><td>是否生成分类法站点地图，默认开启。索引和子地图在站点允许搜索引擎访问时共用此判定。</td><td></td></tr>
 </table></div>
 
 <h2 id="template">template</h2>

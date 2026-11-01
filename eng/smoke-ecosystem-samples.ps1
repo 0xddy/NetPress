@@ -1,0 +1,231 @@
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+  从回环 HTTP 包地址安装三个生态示例，再用真实宿主验证公开端点。
+.DESCRIPTION
+  依赖 PowerShell 7、Python 3、dotnet，以及已构建的 Release CLI/Host、三个 nupkg。
+  不执行构建或打包。每次运行创建独立目录，保留全部日志和响应证据。
+.EXAMPLE
+  pwsh -File eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$PackagesDirectory,
+    [string]$OutputDirectory = '',
+    [string]$PythonExecutable = 'python',
+    [ValidateRange(10, 600)][int]$TimeoutSeconds = 90
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$repo = Split-Path -Parent $PSScriptRoot
+$packagesPath = (Resolve-Path -LiteralPath $PackagesDirectory).Path
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repo 'artifacts/ecosystem-samples' }
+$outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
+$runPath = Join-Path $outputRoot ('smoke-' + [Guid]::NewGuid().ToString('N'))
+$sitePath = Join-Path $runPath 'site'
+$httpPath = Join-Path $runPath 'http'
+$cli = Join-Path $repo 'artifacts/bin/NetPress.Cli/release/netpress.dll'
+$hostDll = Join-Path $repo 'artifacts/bin/NetPress.Host/release/NetPress.Host.dll'
+foreach ($file in @($cli, $hostDll)) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "缺少 Release 二进制：$file" }
+}
+$dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$python = (Get-Command $PythonExecutable -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$ids = @('netpress.samples.forms', 'netpress.samples.membership', 'netpress.samples.seoenhancements')
+$packages = @{}
+
+# 每类只选一个包，包身份和完整性由实际安装管线检查。
+foreach ($id in $ids) {
+    $pattern = '^' + [regex]::Escape($id) + '\.[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?\.nupkg$'
+    $candidates = @(Get-ChildItem -LiteralPath $packagesPath -File -Filter '*.nupkg' |
+        Where-Object { $_.Name -cmatch $pattern })
+    if ($candidates.Count -ne 1) { throw "$id 需要恰好一个精确命名的 nupkg，找到 $($candidates.Count) 个。" }
+    $packages[$id] = $candidates[0]
+}
+[void][IO.Directory]::CreateDirectory($sitePath)
+[void][IO.Directory]::CreateDirectory($httpPath)
+Write-Host "验收证据目录：$runPath"
+
+# 使用子进程专属环境，既不改变用户配置，也不放开其他进程的包下载策略。
+$childEnvironment = @{
+    ASPNETCORE_ENVIRONMENT = 'Development'
+    DOTNET_ENVIRONMENT = 'Development'
+    Database__Provider = 'sqlite'
+    ConnectionStrings__netpress = "Data Source=$([IO.Path]::Combine($sitePath, 'netpress.db'))"
+    Plugins__AllowPrivatePackageUrls = 'true'
+    Plugins__AuditVulnerabilities = 'false'
+    Plugins__WatchDevPaths = 'false'
+    Plugins__InstallDirectory = (Join-Path $sitePath 'plugins')
+    Plugins__ShadowCopyDirectory = (Join-Path $sitePath 'shadow')
+    Identity__AllowInsecureOAuth = 'true'
+    Identity__KeysDirectory = (Join-Path $sitePath 'keys')
+}
+$ownedProcesses = [Collections.Generic.List[object]]::new()
+$script:cliStep = 0
+
+function Start-OwnedProcess([string]$Executable, [string[]]$Arguments, [string]$LogName) {
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $Executable
+    $info.WorkingDirectory = $repo
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
+    # 排除继承的源、开发插件、连接串配置，避免装入工作区插件或访问远端数据库/包源。
+    foreach ($key in @($info.Environment.Keys)) {
+        if ($key -match '^(Plugins__|ConnectionStrings__|Database__|DataDirectory$|Theming__|Media__|Localization__)') {
+            [void]$info.Environment.Remove($key)
+        }
+    }
+    foreach ($key in $childEnvironment.Keys) { $info.Environment[$key] = $childEnvironment[$key] }
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $info
+    $outStream = [IO.File]::Create((Join-Path $runPath "$LogName.stdout.log"))
+    $errStream = [IO.File]::Create((Join-Path $runPath "$LogName.stderr.log"))
+    try {
+        if (-not $process.Start()) { throw "无法启动 $LogName" }
+        $entry = [pscustomobject]@{
+            Process = $process; OutStream = $outStream; ErrStream = $errStream
+            OutTask = $process.StandardOutput.BaseStream.CopyToAsync($outStream)
+            ErrTask = $process.StandardError.BaseStream.CopyToAsync($errStream)
+            Closed = $false
+        }
+        $ownedProcesses.Add($entry)
+        return $entry
+    } catch {
+        $outStream.Dispose(); $errStream.Dispose(); $process.Dispose()
+        throw
+    }
+}
+
+function Close-OwnedProcess($Entry) {
+    if ($Entry.Closed) { return }
+    # 只操作本次 Start() 得到的进程对象，不按名称查找或停止进程。
+    if (-not $Entry.Process.HasExited) {
+        $Entry.Process.Kill()
+        $Entry.Process.WaitForExit()
+    }
+    try {
+        [void]$Entry.OutTask.GetAwaiter().GetResult()
+        [void]$Entry.ErrTask.GetAwaiter().GetResult()
+    } finally {
+        $Entry.OutStream.Dispose(); $Entry.ErrStream.Dispose()
+        $Entry.Process.Dispose(); $Entry.Closed = $true
+    }
+}
+
+function Invoke-Cli([string[]]$Arguments) {
+    $script:cliStep++
+    $name = 'cli-{0:D2}' -f $script:cliStep
+    ($Arguments -join ' ') | Set-Content -LiteralPath (Join-Path $runPath "$name.command.log") -Encoding utf8
+    $entry = Start-OwnedProcess $dotnet (@($cli, '--data-directory', $sitePath) + $Arguments) $name
+    try {
+        if (-not $entry.Process.WaitForExit($TimeoutSeconds * 1000)) { throw "$name 超时；见 $runPath 下的日志。" }
+        if ($entry.Process.ExitCode -ne 0) { throw "$name 失败（退出码 $($entry.Process.ExitCode)）；见 $runPath 下的日志。" }
+    } finally { Close-OwnedProcess $entry }
+}
+
+function Get-LocalResponse([string]$Path, [string]$EvidenceName) {
+    # 禁用系统代理和重定向，只允许发到本次宿主地址。
+    $response = Invoke-WebRequest -Uri ($script:baseUrl + $Path) -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 10
+    [IO.File]::WriteAllText((Join-Path $runPath "$EvidenceName.body"), [string]$response.Content)
+    "GET $Path`nStatus: $($response.StatusCode)`nContent-Type: $($response.Headers['Content-Type'])" |
+        Set-Content -LiteralPath (Join-Path $runPath "$EvidenceName.response.log") -Encoding utf8
+    return $response
+}
+
+try {
+    foreach ($id in $ids) { Copy-Item -LiteralPath $packages[$id].FullName -Destination $httpPath }
+    $serverScript = Join-Path $runPath 'package-server.py'
+    $portFile = Join-Path $runPath 'package-server.port'
+    # Python 自己绑定端口 0 后公布真实端口，不先探测再占用包服务器端口。
+    @'
+import functools
+import http.server
+import pathlib
+import sys
+
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    pathlib.Path(sys.argv[2]).write_text(str(server.server_address[1]), encoding="ascii")
+    server.serve_forever()
+'@ | Set-Content -LiteralPath $serverScript -Encoding utf8
+    $server = Start-OwnedProcess $python @('-u', $serverScript, $httpPath, $portFile) 'package-server'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (-not (Test-Path -LiteralPath $portFile -PathType Leaf)) {
+        if ($server.Process.HasExited) { throw '包服务器提前退出，请检查 package-server 日志。' }
+        if ($timer.Elapsed.TotalSeconds -ge $TimeoutSeconds) { throw '等待包服务器超时。' }
+        Start-Sleep -Milliseconds 100
+    }
+    $packagePort = [int]([IO.File]::ReadAllText($portFile))
+    if ($packagePort -lt 1 -or $packagePort -gt 65535) { throw '包服务器端口无效。' }
+    $packageBase = "http://127.0.0.1:$packagePort"
+
+    # 站点需要在安装前确定地址；只短暂保留系统分配的回环端口。
+    $reservation = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    try { $reservation.Start(); $hostPort = $reservation.LocalEndpoint.Port } finally { $reservation.Stop() }
+    $script:baseUrl = "http://127.0.0.1:$hostPort"
+    Invoke-Cli @('install', '--name', 'Ecosystem sample smoke', '--url', $baseUrl)
+    foreach ($id in $ids) {
+        $url = $packageBase + '/' + [Uri]::EscapeDataString($packages[$id].Name)
+        $sha = (Get-FileHash -LiteralPath $packages[$id].FullName -Algorithm SHA256).Hash
+        Invoke-Cli @('plugin', 'install', $url, '--sha256', $sha, '--no-audit', '--enable')
+    }
+    Invoke-Cli @('plugin', 'installed')
+    Invoke-Cli @('content', 'create', '--type', 'page', '--title', 'Ecosystem smoke page', '--slug', 'ecosystem-smoke', '--status', 'published', '--body', 'ECOSYSTEM-SMOKE-PUBLIC')
+    Invoke-Cli @('content', 'create', '--type', 'member-article', '--title', 'Ecosystem member page', '--slug', 'member-smoke', '--status', 'private', '--body', 'ECOSYSTEM-SMOKE-PRIVATE')
+
+    $hostProcess = Start-OwnedProcess $dotnet @($hostDll, '--urls', $baseUrl, '--environment', 'Development', '--contentRoot', (Join-Path $repo 'src/NetPress.Host'), '--DataDirectory', $sitePath) 'host'
+    $ready = $false
+    $timer.Restart()
+    while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+        if ($hostProcess.Process.HasExited) { throw '宿主提前退出，请检查 host 日志。' }
+        try {
+            $health = Invoke-WebRequest ($baseUrl + '/health') -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 2
+            if ($health.StatusCode -eq 200) { $ready = $true; break }
+        } catch { }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $ready) { throw '宿主未能就绪。' }
+
+    $forms = Get-LocalResponse '/api/netpress.samples.forms/v1/contact' 'forms'
+    if ($forms.StatusCode -ne 200 -or $forms.Content -notmatch '<form\b' -or $forms.Content -notmatch '__RequestVerificationToken') {
+        throw 'Forms GET 未返回含防伪字段的表单。'
+    }
+    $member = Get-LocalResponse '/api/netpress.samples.membership/v1/articles/member-smoke' 'membership-anonymous'
+    if ($member.StatusCode -ne 401 -or $member.Content -match 'ECOSYSTEM-SMOKE-PRIVATE') { throw 'Membership 匿名请求应为 401。' }
+    $page = Get-LocalResponse '/ecosystem-smoke' 'page'
+    if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'ECOSYSTEM-SMOKE-PUBLIC') { throw '公开页面未正常渲染。' }
+    $hasBreadcrumb = $false
+    foreach ($match in [regex]::Matches($page.Content, '(?is)<script\b[^>]*type\s*=\s*["'']application/ld\+json["''][^>]*>(.*?)</script>')) {
+        $json = $match.Groups[1].Value | ConvertFrom-Json -Depth 100
+        if ($json.'@type' -eq 'BreadcrumbList' -and $json.itemListElement.Count -eq 2 -and
+            $json.itemListElement[1].item -eq ($baseUrl + '/ecosystem-smoke')) { $hasBreadcrumb = $true }
+    }
+    if (-not $hasBreadcrumb) { throw '公开页面缺少有效的 BreadcrumbList JSON-LD。' }
+    $index = Get-LocalResponse '/sitemap.xml' 'sitemap-index'
+    [xml]$indexXml = $index.Content
+    if ($index.StatusCode -ne 200 -or $indexXml.DocumentElement.LocalName -ne 'sitemapindex' -or
+        $indexXml.DocumentElement.NamespaceURI -ne 'http://www.sitemaps.org/schemas/sitemap/0.9') { throw '站点地图索引无效。' }
+    $map = Get-LocalResponse '/sitemap-page.xml' 'sitemap-page'
+    [xml]$mapXml = $map.Content
+    $locations = @($mapXml.SelectNodes('//*[local-name()="url"]/*[local-name()="loc"]') | ForEach-Object { $_.InnerText })
+    if ($map.StatusCode -ne 200 -or $mapXml.DocumentElement.LocalName -ne 'urlset' -or
+        $locations -notcontains ($baseUrl + '/ecosystem-smoke') -or $map.Content -match 'member-smoke|ECOSYSTEM-SMOKE-PRIVATE') { throw '公开页面站点地图无效或泄露会员内容。' }
+    $summary = "PASS：三个包通过回环 HTTP URL 安装并启用；Forms GET 200；Membership 匿名 401；公开页面 BreadcrumbList 与 sitemap XML 通过。`nSite: $baseUrl`nPackages: $packageBase`nEvidence: $runPath"
+    $summary | Set-Content -LiteralPath (Join-Path $runPath 'result.log') -Encoding utf8
+    Write-Host $summary
+} catch {
+    "FAIL：$($_.Exception.Message)" | Set-Content -LiteralPath (Join-Path $runPath 'result.log') -Encoding utf8
+    throw
+} finally {
+    # 单个清理异常不阻止其余已创建进程退出；所有工作目录与日志均保留。
+    $cleanupErrors = [Collections.Generic.List[string]]::new()
+    foreach ($entry in $ownedProcesses) {
+        try { Close-OwnedProcess $entry } catch { $cleanupErrors.Add($_.Exception.Message) }
+    }
+    if ($cleanupErrors.Count -gt 0) { throw ('子进程清理失败：' + ($cleanupErrors -join '；')) }
+}

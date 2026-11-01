@@ -35,6 +35,7 @@
     <ProjectReference Include="../../samples/Forms/NetPress.Samples.Forms.csproj" />
     <ProjectReference Include="../../samples/Membership/NetPress.Samples.Membership.csproj" />
     <ProjectReference Include="../../samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
+    <ProjectReference Include="../../samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </ItemGroup>
 
 </Project>

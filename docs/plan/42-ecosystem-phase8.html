@@ -21,14 +21,14 @@
   <tr><td>第 1–4 周</td><td>已完成</td><td>HookCatalog、docs/reference、PackagePipeline.DownloadAsync、BlockPattern、QueryBlocks、Bindings、HookedBlocks 与区域编辑均已实现；32 有对应验收。查询分类包含/排除、分页、无结果内容和可视化绑定也已补齐，不再列为缺口。</td></tr>
   <tr><td>第 5 周 OAuth / MCP</td><td>已完成</td><td>OAuth 应用登记、PKCE、同意与撤销、能力注册表和 MCP 模块已接入；32 记录真实 MCP 客户端授权后保存草稿及 CLI 管理验收。</td></tr>
   <tr><td>第 6 周 i18n</td><td>已完成</td><td>当前使用 IStringLocalizer、稳定语义键、中英文 PO 与生成回退表；i18n extract / compile、语言切换 E2E 已有验证。38cd6b3 完成接口统一，9278005 修正插件缺译回退；旧“代码里的中文原文作键”描述已过期。</td></tr>
-  <tr><td>第 7 周示例</td><td>部分完成</td><td>Aurora 示例子主题已交付（samples/AuroraChild）；Forms 联系表单示例已实现匿名防伪、字段校验、文档持久化和管理员邮件通知（samples/Forms），已有整站 HTTP 与本地投递测试。Membership 会员示例已实现只读角色、独立私有内容和受限阅读入口（samples/Membership），已验证 API 权限、撤权、密码保护与停用重启后的公开隔离。SEO 增强示例及整组包地址安装验收仍待完成，下一项为 SEO 增强示例。</td></tr>
+  <tr><td>第 7 周示例</td><td>已完成</td><td>AuroraChild 已验证页脚覆写和父主题回退。Forms、Membership、SeoEnhancements 均已实现并打包。新建站点通过三个真实 HTTP 包地址安装并启用插件，启动宿主后验证了表单、会员访问限制、面包屑 JSON-LD 和页面站点地图。可用 eng/smoke-ecosystem-samples.ps1 复验。</td></tr>
   <tr><td>粘贴 Word / Google 文档</td><td>基础能力已完成</td><td>client/editor/src/paste/html.ts 的 cleanPastedHtml 已处理私有标记、样式语义与 Word 列表，html.test.ts 与 index.test.ts 有专项场景。保真度后续按缺陷补齐，不再列为从零实现。</td></tr>
   <tr><td>编辑器缓冲与 SDK</td><td>部分完成</td><td>NumberControl 清空 null 已实现；Markdown 粘贴转换已有，但独立 Markdown 区块未实现。表格合并/单元格对齐、手机布局完整验收、按属性控制 autoInspector、插件模块静态检查与 SDK 发布仍需收尾。BlockSchema.Validate 目前只有测试调用，保存链路接入仍是核心待办。</td></tr>
   <tr><td>WordPress 对齐</td><td>主体已完成，保留细项</td><td>锁定、重命名、可见性、样式复制、颜色、排版、四边间距、最小尺寸与容器布局已有代码和验收（43 §十三至二十二）。剩余跳选、编辑为 HTML、拖放动画、搜索联动与逐控件对照见 43 §五 3。</td></tr>
   <tr><td>第 8 周整体收尾</td><td>未完成</td><td>关闭经过复核的主题/后台遗留项，补编辑器缓冲项，完成阶段演示与设计文档状态同步；不能以常规测试全绿代替这些功能验收。</td></tr>
   <tr><td>阶段 9 生产化</td><td>基础设施已有，阶段未完成</td><td>.github/workflows/ci.yml 有构建、测试、前端检查与容器冒烟；现有基准和多实例测试不等于每晚基准、长期压测、外部渗透、备份恢复演练及公测交付。</td></tr>
 </table></div>
-<p>实施顺序：继续第 7 周示例生态；保存校验等核心遗留单独定契约并闭环，随第 8 周收尾；之后进入阶段 9。插件市场仍暂缓，内容多语言、站点编辑器、实时协作和进程外插件仍按 §五延后。</p>
+<p>实施顺序进入第 8 周。优先处理保存校验和编辑器缓冲项，再复核主题与后台遗留项，完成阶段演示后进入阶段 9。插件市场仍暂缓，内容多语言、站点编辑器、实时协作和进程外插件仍按 §五延后。</p>
 <h3>旧尾项的代码依据</h3>
 <ul>
   <li><strong>已完成：</strong>修订恢复后的提示由 <code>client/editor/src/revisions/RevisionsApp.tsx</code> 写入 <code>np_flash</code> 再跳转；审计 IP 归一与主题包默认禁程序集已在第 1 周完成。NumberControl 的 null 和 Word 清洗同上，不再留在待办。</li>

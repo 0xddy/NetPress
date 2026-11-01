@@ -64,6 +64,7 @@
     <Project Path="samples/Forms/NetPress.Samples.Forms.csproj" />
     <Project Path="samples/Membership/NetPress.Samples.Membership.csproj" />
     <Project Path="samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
+    <Project Path="samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/NetPress.Benchmarks/NetPress.Benchmarks.csproj" />

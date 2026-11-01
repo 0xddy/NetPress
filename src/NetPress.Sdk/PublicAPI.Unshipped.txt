@@ -2501,3 +2501,5 @@ static NetPress.Localization.PluralTranslation.operator ==(NetPress.Localization
 static NetPress.Localization.I18n.SourceFactory.get -> Microsoft.Extensions.Localization.IStringLocalizerFactory!
 NetPress.Blocks.BlockPatternCategory.PluginId.get -> string!
 NetPress.Blocks.BlockPatternCategory.PluginId.init -> void
+NetPress.Sites.SitemapHooks
+static readonly NetPress.Sites.SitemapHooks.IncludeTaxonomies -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Sites.SiteInfo!>!

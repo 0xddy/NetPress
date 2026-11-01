@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.samples.seoenhancements",
+  "name": "SEO 增强示例",
+  "version": "0.0.0",
+  "description": "通过 SDK 钩子控制分类法站点地图并追加面包屑 JSON-LD。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Samples.SeoEnhancements.dll",
+  "category": "sample"
+}

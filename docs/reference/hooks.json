@@ -762,6 +762,19 @@
       ]
     },
     {
+      "name": "sitemap.include-taxonomies",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "bool",
+      "args": "SiteInfo",
+      "owner": "SitemapHooks",
+      "namespace": "NetPress.Sites",
+      "field": "IncludeTaxonomies",
+      "assembly": "NetPress.Sdk",
+      "summary": "是否生成分类法站点地图，默认开启。索引和子地图在站点允许搜索引擎访问时共用此判定。",
+      "wordPress": []
+    },
+    {
       "name": "template.candidates",
       "kind": "filter",
       "keyed": false,

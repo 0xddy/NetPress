@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.SeoEnhancements</RootNamespace>
+    <Description>NetPress SEO 增强示例：分类法站点地图开关与面包屑结构化数据。</Description>
+  </PropertyGroup>
+</Project>
