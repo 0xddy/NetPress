@@ -33,6 +33,14 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const { view } = store.canvas;
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
+  const phoneQuery = useMemo(() => window.matchMedia?.("(max-width: 599px)"), []);
+  const [phone, setPhone] = useState(phoneQuery?.matches ?? false);
+  useLayoutEffect(() => {
+    if (!phoneQuery) return;
+    const changed = () => setPhone(phoneQuery.matches);
+    phoneQuery.addEventListener("change", changed);
+    return () => phoneQuery.removeEventListener("change", changed);
+  }, [phoneQuery]);
   const [typing, setTyping] = useState(false);
   const [linkRequested, setLinkRequested] = useState(false);
   const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
@@ -72,7 +80,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
       }
       // 工具栏自己开的菜单与浮层画在外壳最外层的 .npe-app__popovers 里：焦点进去了也还算在画布上
       const inPopover = focused.closest(".npe-app__popovers") !== null;
-      setActive(body.contains(focused) || inPopover || focused.closest(".npe-lv") !== null);
+      setActive(
+        body.contains(focused) ||
+          inPopover ||
+          focused.closest(".npe-lv, .npe-phone-tools") !== null,
+      );
     };
     const onFocusOut = () => queueMicrotask(update);
     body.addEventListener("focusin", update);
@@ -130,7 +142,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       store={store}
       container={body}
       announce={announce}
-      fixed={ui.fixedToolbar}
+      fixed={ui.fixedToolbar || phone}
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
@@ -139,7 +151,8 @@ export function Canvas({ canvasHost }: CanvasProps) {
       onLinkClose={() => setLinkRequested(false)}
     />
   );
-  return (
+  const showTools = linkRequested || (active && !typing && !ui.distractionFree);
+  const canvas = (
     <div
       class={`npe-app__canvas is-device-${ui.device}`}
       role="region"
@@ -152,9 +165,9 @@ export function Canvas({ canvasHost }: CanvasProps) {
         hidden={ui.mode === "code"}
       >
         {hasTitle && createPortal(<PostTitle />, titleHost)}
-        {ui.fixedToolbar && toolbarDock
+        {!phone && ui.fixedToolbar && toolbarDock
           ? createPortal(tools, toolbarDock)
-          : linkRequested || (active && !typing && !ui.distractionFree)
+          : !phone && showTools
             ? tools
             : null}
         {creating && (
@@ -186,5 +199,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
         />
       </div>
     </div>
+  );
+  return (
+    <>
+      {canvas}
+      {phone && ui.mode === "visual" && showTools && <div class="npe-phone-tools">{tools}</div>}
+    </>
   );
 }

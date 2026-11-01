@@ -80,6 +80,11 @@ function writePrefs(prefs: Prefs): void {
   }
 }
 
+/** 紧凑视口的侧栏覆盖画布，进入编辑器时先让出写作空间。 */
+function compactViewport(): boolean {
+  return window.matchMedia?.("(max-width: 782px)").matches ?? false;
+}
+
 /** 建界面状态源；sidebar、fullscreen 从偏好里读（缺省都开）。 */
 export function createUiStore(initial: Partial<UiState> = {}): UiStore {
   const prefs = readPrefs();
@@ -87,7 +92,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     secondary: null,
     insertAt: null,
     inserterTab: "blocks",
-    sidebarOpen: prefs.sidebarOpen ?? true,
+    sidebarOpen: !compactViewport() && (prefs.sidebarOpen ?? true),
     sidebarTab: "post",
     publishPanel: null,
     fullscreen: prefs.fullscreen ?? true,
@@ -107,6 +112,12 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     get: () => state,
     set(patch) {
       const next = { ...state, ...patch };
+      const compact = compactViewport();
+      if (compact && patch.secondary) next.sidebarOpen = false;
+      if (compact && patch.sidebarOpen) {
+        next.secondary = null;
+        next.insertAt = null;
+      }
       if (
         patch.sidebarOpen !== undefined ||
         patch.fullscreen !== undefined ||
@@ -115,7 +126,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
         patch.spotlight !== undefined
       )
         writePrefs({
-          sidebarOpen: next.sidebarOpen,
+          sidebarOpen: compact ? (readPrefs().sidebarOpen ?? true) : next.sidebarOpen,
           fullscreen: next.fullscreen,
           fixedToolbar: next.fixedToolbar,
           distractionFree: next.distractionFree,

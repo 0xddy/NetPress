@@ -361,6 +361,75 @@ html:has(.npe-app) {
   overflow: auto;
 }
 
+/* 窄屏的面板覆盖正文，收起后画布恢复整宽。分类面板在手机上覆盖插入器本体。 */
+@media (max-width: 782px) {
+  .npe-app__secondary,
+  .npe-app__sidebar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    max-width: 100%;
+  }
+
+  .npe-app__secondary {
+    left: 0;
+  }
+
+  .npe-app__sidebar {
+    right: 0;
+  }
+
+  .npe-app__secondary-inner,
+  .npe-app__sidebar-inner {
+    max-width: 100vw;
+  }
+}
+
+@media (max-width: 599px) {
+  .npe-app__header,
+  .has-fixed-toolbar .npe-app__header {
+    grid-template: 44px 44px / auto auto minmax(0, 1fr);
+    gap: 0 8px;
+    height: auto;
+  }
+
+  .npe-header__settings {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .npe-app__secondary.is-open,
+  .npe-app__secondary.is-open:has(.npe-ins.has-panel),
+  .npe-app__secondary-inner,
+  .npe-app__secondary:has(.npe-ins.has-panel) .npe-app__secondary-inner,
+  .npe-app__secondary .npe-ins,
+  .npe-app__secondary .npe-ins__main {
+    width: 100vw;
+  }
+
+  .npe-app__secondary .npe-ins-panel {
+    left: 0;
+    width: 100%;
+  }
+
+  .npe-phone-tools {
+    flex-shrink: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    background: var(--npa-wp-surface);
+  }
+
+  .npe-phone-tools:not(:empty) {
+    border-top: 1px solid var(--npa-wp-border);
+  }
+
+  .npe-phone-tools .npe-wbt__drag {
+    display: none;
+  }
+}
+
 /* 设置栏顶上的「文章 / 区块」+ × */
 .npe-sidebar__tabs {
   position: sticky;

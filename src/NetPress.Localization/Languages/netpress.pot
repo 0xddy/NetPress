@@ -2236,7 +2236,7 @@ msgstr ""
 msgid "Breadcrumb.BlockNavigation"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:146
+#: client/editor/src/app/canvas/Canvas.tsx:159
 msgid "Canvas.EditorCanvas"
 msgstr ""
 

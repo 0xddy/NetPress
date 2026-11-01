@@ -27,10 +27,11 @@ public abstract partial class E2EFlow(HostFixture host)
     }
 
     /// <summary>开一个新上下文并登录后台。</summary>
+    /// <param name="options">可选设备配置；省略时保持桌面上下文。</param>
     /// <returns>会话（用完 <c>await using</c> 关掉）。</returns>
-    protected async Task<AdminSession> SignInAsync()
+    protected async Task<AdminSession> SignInAsync(BrowserNewContextOptions? options = null)
     {
-        var context = await Host.NewContextAsync();
+        var context = await Host.NewContextAsync(options);
         var page = await context.NewPageAsync();
         await page.GotoAsync("/admin/login");
         await page.FillAsync("#login-user", HostFixture.AdminUser);

@@ -1,0 +1,183 @@
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>Chromium 手机触屏视口中的连续写作验收；模拟设备，不代表真机或系统输入法验收。</summary>
+public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
+{
+    /// <summary>在同一页面触摸写中文、换行、选择区块和开关面板，再通过可点击按钮保存并重开。</summary>
+    [Fact]
+    public async Task 手机触屏写作_中文换行与区块面板_保存重开保留正文()
+    {
+        Ready();
+        await using var session = await SignInAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = 390, Height = 844 },
+            IsMobile = true,
+            HasTouch = true,
+            DeviceScaleFactor = 1,
+        });
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        var stage = "打开编辑器";
+        try
+        {
+            await OpenBlockEditorAsync(page);
+            Assert.True(await page.EvaluateAsync<bool>("matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0"));
+            Assert.Equal(390, await page.EvaluateAsync<int>("innerWidth"));
+
+            stage = "关闭初始检查器，恢复写作画布";
+            var settings = page.Locator(".npe-header__sidebar-toggle");
+            if (await settings.GetAttributeAsync("aria-expanded") == "true")
+            {
+                await TapAsync(settings);
+            }
+
+            await Assertions.Expect(settings).ToHaveAttributeAsync("aria-expanded", "false");
+            await Assertions.Expect(page.Locator(".npe-app__sidebar")).ToHaveCountAsync(0);
+            await AssertCanvasWidthAsync(page);
+
+            stage = "触摸标题并输入中文正文和换行";
+            var title = "手机写作 " + Guid.NewGuid().ToString("N")[..6];
+            await TapAsync(page.Locator(".npe-post-title"));
+            await page.Keyboard.InsertTextAsync(title);
+            await page.Keyboard.PressAsync("Enter");
+            const string first = "触屏写作第一段，中文可以完整保存。";
+            const string second = "换行后的第二段，继续记录旅途见闻。";
+            await page.Keyboard.InsertTextAsync(first);
+            await page.Keyboard.PressAsync("Enter");
+            await page.Keyboard.InsertTextAsync(second);
+            await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveCountAsync(2);
+            await Assertions.Expect(page.Locator(".npe-doc > p").Nth(0)).ToHaveTextAsync(first);
+            await Assertions.Expect(page.Locator(".npe-doc > p").Nth(1)).ToHaveTextAsync(second);
+            await ScreenshotAsync(page, "writing");
+
+            stage = "触摸文档概览并选中正文区块";
+            var overview = page.Locator(".npe-header__overview-toggle");
+            await TapAsync(overview);
+            await Assertions.Expect(overview).ToHaveAttributeAsync("aria-expanded", "true");
+            var tree = page.Locator(".npe-app__secondary .npe-lv__button");
+            await Assertions.Expect(tree).ToHaveCountAsync(2);
+            await TapAsync(tree.First);
+            await Assertions.Expect(page.Locator(".npe-lv tr[role=row]").First).ToHaveAttributeAsync("aria-selected", "true");
+            await ScreenshotAsync(page, "overview");
+            await TapAsync(overview);
+            await Assertions.Expect(page.Locator(".npe-app__secondary")).ToHaveCountAsync(0);
+
+            stage = "触摸打开和关闭区块检查器";
+            await TapAsync(settings);
+            await Assertions.Expect(settings).ToHaveAttributeAsync("aria-expanded", "true");
+            await ExpectVisibleAsync(page.Locator(".npe-app__sidebar.is-open"));
+            await ScreenshotAsync(page, "inspector");
+            await TapAsync(settings);
+            await Assertions.Expect(page.Locator(".npe-app__sidebar")).ToHaveCountAsync(0);
+            await AssertCanvasWidthAsync(page);
+
+            stage = "触摸滚动手机底部工具栏并打开区块选项";
+            var tools = page.Locator(".npe-phone-tools");
+            await ExpectVisibleAsync(tools);
+            if (await tools.EvaluateAsync<bool>("element => element.scrollWidth > element.clientWidth"))
+            {
+                var bounds = await tools.BoundingBoxAsync();
+                Assert.NotNull(bounds);
+                var cdp = await session.Context.NewCDPSessionAsync(page);
+                try
+                {
+                    // Chromium 的原生触摸手势，避免改 scrollLeft 或以鼠标滚轮代替手指滑动。
+                    await cdp.SendAsync("Input.synthesizeScrollGesture", new Dictionary<string, object>
+                    {
+                        ["x"] = bounds.X + bounds.Width * 0.8f,
+                        ["y"] = bounds.Y + bounds.Height / 2,
+                        ["xDistance"] = -bounds.Width * 0.7f,
+                        ["yDistance"] = 0,
+                        ["gestureSourceType"] = "touch",
+                        ["speed"] = 600,
+                    });
+                }
+                finally
+                {
+                    await cdp.DetachAsync();
+                }
+
+                await page.WaitForFunctionAsync("() => document.querySelector('.npe-phone-tools').scrollLeft > 0", null,
+                    new PageWaitForFunctionOptions { Timeout = Timeout });
+            }
+
+            var blockOptions = tools.Locator("button[aria-label='选项']");
+            await TapAsync(blockOptions);
+            await ExpectVisibleAsync(page.GetByRole(AriaRole.Menu));
+            await ScreenshotAsync(page, "toolbar-menu");
+            await TapAsync(blockOptions);
+            await Assertions.Expect(page.GetByRole(AriaRole.Menu)).ToHaveCountAsync(0);
+            await AssertCanvasWidthAsync(page);
+
+            stage = "触摸保存草稿按钮";
+            // 选中区块不产生文档改动；追加文字使按钮即使在自动保存后也可点击。
+            await TapAsync(page.Locator(".npe-doc > p").Nth(1));
+            await page.Keyboard.PressAsync("Control+End");
+            await page.Keyboard.InsertTextAsync("已核对。");
+            await TapAsync(page.Locator(".npe-header__save-draft"));
+            await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
+            await ExpectSnackbarAsync(page, "草稿已保存");
+            await Assertions.Expect(page).ToHaveURLAsync(EditUrl());
+            var editUrl = page.Url;
+
+            stage = "离开后在同一页面重开并核对正文";
+            await page.GotoAsync("/admin/content/post");
+            await page.GotoAsync(editUrl);
+            await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+            await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync(title);
+            await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveCountAsync(2);
+            await Assertions.Expect(page.Locator(".npe-doc > p").Nth(0)).ToHaveTextAsync(first);
+            await Assertions.Expect(page.Locator(".npe-doc > p").Nth(1)).ToHaveTextAsync(second + "已核对。");
+            await AssertCanvasWidthAsync(page);
+            await ScreenshotAsync(page, "reopened");
+        }
+        catch (Exception exception)
+        {
+            var directory = Path.Combine(RepoPaths.Artifacts, "mobile-editor");
+            Directory.CreateDirectory(directory);
+            await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(directory, "failure.png"), FullPage = true });
+            await File.WriteAllTextAsync(Path.Combine(directory, "failure.html"), await page.ContentAsync(), TestContext.Current.CancellationToken);
+            var controls = await page.EvaluateAsync<string>(
+                """
+                () => JSON.stringify([...document.querySelectorAll('.npe-app__header button, .npe-app__canvas, .npe-wbt')].map(element => {
+                  const rect = element.getBoundingClientRect();
+                  return { label: element.getAttribute('aria-label') ?? element.textContent,
+                    className: element.className, x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+                    scrollWidth: element.scrollWidth, clientWidth: element.clientWidth };
+                }), null, 2)
+                """);
+            await File.WriteAllTextAsync(Path.Combine(directory, "failure.log"), $"步骤：{stage}\n{exception}\n控件位置：{controls}\n{Host.HostLog}", TestContext.Current.CancellationToken);
+            throw;
+        }
+    }
+
+    /// <summary>要求整个控件在视口内，并用真实触摸命中检查祖先裁剪与覆盖，不强制点击。</summary>
+    private static async Task TapAsync(ILocator target)
+    {
+        await Assertions.Expect(target).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Ratio = 1 });
+        await target.TapAsync();
+    }
+
+    /// <summary>保留修复后关键写作步骤的手机视口截图，与首次失败证据分开。</summary>
+    private static async Task ScreenshotAsync(IPage page, string name)
+    {
+        var directory = Path.Combine(RepoPaths.Artifacts, "mobile-editor");
+        Directory.CreateDirectory(directory);
+        await page.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Path = Path.Combine(directory, $"current-{name}.png"),
+            Animations = ScreenshotAnimations.Disabled,
+        });
+    }
+
+    /// <summary>面板关闭后画布应占满手机宽度，正文不能靠横向滚动才能读写。</summary>
+    private static async Task AssertCanvasWidthAsync(IPage page)
+    {
+        var canvas = await page.Locator(".npe-app__canvas").BoundingBoxAsync();
+        Assert.NotNull(canvas);
+        Assert.InRange(canvas.Width, 389, 390);
+        Assert.True(await page.Locator(".npe-app__canvas").EvaluateAsync<bool>("element => element.scrollWidth <= element.clientWidth + 1"), "手机画布存在横向溢出。");
+    }
+}

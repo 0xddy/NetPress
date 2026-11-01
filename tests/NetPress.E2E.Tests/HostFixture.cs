@@ -86,9 +86,16 @@ public sealed class HostFixture : IAsyncLifetime
     }
 
     /// <summary>新开一个干净的浏览器上下文（独立 cookie；前台访客用它）。</summary>
+    /// <param name="options">可选设备配置；未指定的站点地址、视口与语言沿用默认值。</param>
     /// <returns>上下文。</returns>
-    public Task<IBrowserContext> NewContextAsync() =>
-        Browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl, ViewportSize = new ViewportSize { Width = 1440, Height = 900 }, Locale = "zh-CN" });
+    public Task<IBrowserContext> NewContextAsync(BrowserNewContextOptions? options = null)
+    {
+        options ??= new BrowserNewContextOptions();
+        options.BaseURL ??= BaseUrl;
+        options.ViewportSize ??= new ViewportSize { Width = 1440, Height = 900 };
+        options.Locale ??= "zh-CN";
+        return Browser.NewContextAsync(options);
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
