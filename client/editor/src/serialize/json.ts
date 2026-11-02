@@ -11,6 +11,7 @@ import {
   TABLE_ROW,
   canvasModel,
   consumedAttribute,
+  hasPlainInlineContent,
   readTableRowData,
   cellSpan,
   tableCellAlignment,
@@ -136,8 +137,8 @@ function blockToNode(codec: Codec, block: Block): Node | null {
 
   switch (content.kind) {
     case "inline": {
-      // Markdown 源码直接作为文本，避免 HTML 实体、标签和空行在重开时被改写。
-      if (definition.name === "core/markdown") {
+      // 纯文本属性保留实体、标签、缩进和空行。
+      if (hasPlainInlineContent(definition)) {
         const source = textOf(block, textAttribute!);
         return type.create(attrs, source === "" ? undefined : codec.schema.text(source));
       }
@@ -223,12 +224,11 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     }
     if (name === textAttribute) {
-      const html =
-        definition.name === "core/markdown"
-          ? node.textContent
-          : content.kind === "inline"
-            ? serializeInline(codec.schema, node.content)
-            : serializeInline(codec.schema, firstParagraph(node));
+      const html = hasPlainInlineContent(definition)
+        ? node.textContent
+        : content.kind === "inline"
+          ? serializeInline(codec.schema, node.content)
+          : serializeInline(codec.schema, firstParagraph(node));
       if (html !== "" || schema.default !== "") attrs[name] = html;
       continue;
     }

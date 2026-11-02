@@ -109,7 +109,7 @@ describe("Markdown → 区块", () => {
       { type: "core/quote", attrs: { text: "引用第一行 引用第二行" } },
       {
         type: "core/code",
-        attrs: { text: "const x = 1 &lt; 2 &amp;&amp; 3;\n", language: "ts" },
+        attrs: { text: "const x = 1 < 2 && 3;\n", language: "ts" },
       },
       { type: "core/separator" },
       { type: "core/image", attrs: { src: "/u/a.png", alt: "图" } },

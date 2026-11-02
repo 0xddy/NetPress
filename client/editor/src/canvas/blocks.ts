@@ -11,7 +11,7 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { canvasModel } from "../schema/canvas";
+import { canvasModel, hasPlainInlineContent } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
 import { spacingBindingBlocked } from "../schema/spacing";
 import { layoutBindingBlocked } from "../schema/layout";
@@ -342,6 +342,14 @@ export function inlineContents(codec: Codec, node: Node): Fragment[] {
   if (!definition) return [];
   switch (definition.content.kind) {
     case "inline":
+      if (hasPlainInlineContent(definition)) {
+        const inline: Node[] = [];
+        node.textContent.split("\n").forEach((line, index) => {
+          if (index) inline.push(codec.schema.nodes.hard_break!.create());
+          if (line) inline.push(codec.schema.text(line));
+        });
+        return [Fragment.from(inline)];
+      }
       return [node.content];
     case "none":
       return [];
@@ -351,12 +359,6 @@ export function inlineContents(codec: Codec, node: Node): Fragment[] {
       return out;
     }
   }
-}
-
-function stripMarks(fragment: Fragment): Fragment {
-  const nodes: Node[] = [];
-  fragment.forEach((node) => nodes.push(node.mark([])));
-  return Fragment.from(nodes);
 }
 
 /** 能互相变换的文本区块（定义里有的才列）。 */
@@ -421,8 +423,13 @@ export function transformBlock(
     if (contents.length === 0) return false;
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
     if (!paragraph) return false;
-    const prepare = (fragment: Fragment) =>
-      toType.spec.marks === "" ? stripMarks(fragment) : fragment;
+    const prepare = (fragment: Fragment) => {
+      if (!hasPlainInlineContent(toDefinition)) return fragment;
+      const text = fragment.textBetween(0, fragment.size, "", (node) =>
+        node.type.name === "hard_break" ? "\n" : "",
+      );
+      return text ? Fragment.from(codec.schema.text(text)) : Fragment.empty;
+    };
     const id = target.node.attrs.id as string | null;
     const lock = target.node.attrs.lock;
     const retained = {

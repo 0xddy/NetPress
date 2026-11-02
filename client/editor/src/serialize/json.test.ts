@@ -259,15 +259,19 @@ describe("区块树 ↔ 文档", () => {
   });
 });
 
-describe("Markdown 源码", () => {
+describe("纯文本区块源码", () => {
   it("源码、实体、标签与空白在保存和重开之间保持原样，空源码遵循缺省值", () => {
     const source = "\n# 标题\n\n&amp; <tag> **粗体**\n  缩进\t\n\n";
     const tree: BlockTree = {
       v: 1,
-      blocks: [{ id: "md", type: "core/markdown", attrs: { source } }],
+      blocks: [
+        { id: "md", type: "core/markdown", attrs: { source } },
+        { id: "code", type: "core/code", attrs: { text: source, language: "html" } },
+      ],
     };
     const doc = treeToDoc(codec, tree);
     expect(doc.firstChild!.textContent).toBe(source);
+    expect(doc.child(1).textContent).toBe(source);
     expect(doc.firstChild!.type.spec).toMatchObject({ content: "text*", marks: "", code: true });
     expect(doc.firstChild!.type.allowsMarkType(schema.marks.strong!)).toBe(false);
     expect(doc.firstChild!.canReplaceWith(0, 0, schema.nodes.hard_break!)).toBe(false);

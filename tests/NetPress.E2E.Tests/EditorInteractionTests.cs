@@ -12,7 +12,7 @@ namespace NetPress.E2E.Tests;
 public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 {
     [Fact]
-    public async Task 单块HTML编辑拒绝脚本_段落标题富文本保存重开保留身份与邻块()
+    public async Task 单块HTML编辑拒绝非法标记_段落标题与代码保存重开保留身份与邻块()
     {
         Ready();
         await using var session = await SignInAsync();
@@ -27,11 +27,19 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.TypeAsync("## 原标题");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("后邻块");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("/代码");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.InsertTextAsync("初始代码");
+        await OpenBlockPanelsAsync(page);
+        await page.GetByRole(AriaRole.Textbox, new() { Name = "语言", Exact = true }).FillAsync("html");
+        await Assertions.Expect(page.Locator(".npe-doc > pre")).ToHaveAttributeAsync("data-language", "html");
         await SaveDraftAsync(page);
         var id = ContentIdOf(page.Url);
         var baseline = JsonNode.Parse(await FetchBodyAsync(page, id))!;
         var expected = baseline.DeepClone();
-        await OpenBlockPanelsAsync(page);
+        Assert.Equal("core/code", baseline["blocks"]![4]!["type"]!.GetValue<string>());
+        Assert.Equal("html", BlockAttrs(baseline, 4)["language"]!.GetValue<string>());
 
         // 经真实单选菜单打开源码，危险输入只留在对话框里，画布及已存草稿均不得变化。
         await TopLevelBlockRow(page, 1).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
@@ -44,7 +52,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
         await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
         await Assertions.Expect(source).ToHaveValueAsync(invalid);
-        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveTextAsync(["前邻块", "原段落", "原标题", "后邻块"]);
+        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveTextAsync(["前邻块", "原段落", "原标题", "后邻块", "初始代码"]);
         Assert.True(JsonNode.DeepEquals(baseline, JsonNode.Parse(await FetchBodyAsync(page, id))));
         Assert.False(await page.EvaluateAsync<bool>("() => window.blockHtmlScriptExecuted === true"));
         await CaptureEditorAsync(page, "block-html", "invalid-script");
@@ -74,12 +82,33 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         BlockAttrs(expected, 1)["text"] = paragraph;
         BlockAttrs(expected, 2)["text"] = "修改<em>标题</em>";
         BlockAttrs(expected, 2)["level"] = 3;
+
+        // 代码只允许转义后的字面文本；拒绝嵌套标记后仍可修正同一份草稿。
+        await TopLevelBlockRow(page, 4).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await Assertions.Expect(source).ToHaveValueAsync("<pre><code>初始代码</code></pre>");
+        const string invalidCode = "<pre><code><strong>不允许的嵌套标记</strong></code></pre>";
+        await source.FillAsync(invalidCode);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
+        await Assertions.Expect(source).ToHaveValueAsync(invalidCode);
+        Assert.Equal("初始代码", await page.Locator(".npe-doc > pre > code").TextContentAsync());
+        await CaptureEditorAsync(page, "block-html", "invalid-code-markup");
+        const string codeText = "\n  <strong>字面量</strong> &amp; &#65; & < >\n\n\tconsole.log(\"中文\");\n  ";
+        const string codeSource = "<pre><code>\n  &lt;strong&gt;字面量&lt;/strong&gt; &amp;amp; &amp;#65; &amp; &lt; &gt;\n\n\tconsole.log(\"中文\");\n  </code></pre>";
+        await source.FillAsync(codeSource);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        Assert.Equal(codeText, await page.Locator(".npe-doc > pre > code").TextContentAsync());
+        await Assertions.Expect(page.Locator(".npe-doc > pre > code > *")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-doc > pre")).ToHaveAttributeAsync("data-language", "html");
+        BlockAttrs(expected, 4)["text"] = codeText;
         await SaveDraftAsync(page);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
 
         // 全树比较同时检查原 ID、顺序及邻块；重开后仍由视觉画布呈现富文本。
         await page.ReloadAsync();
-        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveCountAsync(4);
+        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveCountAsync(5);
         await Assertions.Expect(page.Locator(".npe-doc > p").First).ToHaveTextAsync("前邻块");
         await Assertions.Expect(page.Locator(".npe-doc > p").Last).ToHaveTextAsync("后邻块");
         await Assertions.Expect(page.Locator(".npe-doc > p strong")).ToHaveTextAsync("粗体");
@@ -88,8 +117,26 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > p br")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-doc > p code")).ToHaveTextAsync("代码");
         await Assertions.Expect(page.Locator(".npe-doc > h3 em")).ToHaveTextAsync("标题");
+        Assert.Equal(codeText, await page.Locator(".npe-doc > pre > code").TextContentAsync());
+        await Assertions.Expect(page.Locator(".npe-doc > pre")).ToHaveAttributeAsync("data-language", "html");
+        await Assertions.Expect(page.Locator(".npe-doc > pre > code > *")).ToHaveCountAsync(0);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
         await CaptureEditorAsync(page, "block-html", "saved-reopened");
+
+        // 再开单块源码确认只转义一层，前台预览仍显示原始空行、缩进和实体字面值。
+        await OpenBlockPanelsAsync(page);
+        await TopLevelBlockRow(page, 4).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await Assertions.Expect(source).ToHaveValueAsync(codeSource);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        var preview = await session.Context.NewPageAsync();
+        await preview.GotoAsync($"/_np/preview/{id}");
+        await ExpectVisibleAsync(preview.Locator("pre > code"));
+        await Assertions.Expect(preview.Locator("pre > code")).ToHaveAttributeAsync("class", "language-html");
+        Assert.Equal(codeText, await preview.Locator("pre > code").TextContentAsync());
+        await Assertions.Expect(preview.Locator("pre > code > *")).ToHaveCountAsync(0);
+        await CaptureEditorAsync(preview, "block-html", "code-preview");
+        await preview.CloseAsync();
     }
 
     private static async Task<IPage> OpenEditorAsync(AdminSession session)

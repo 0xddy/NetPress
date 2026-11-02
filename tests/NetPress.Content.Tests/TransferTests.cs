@@ -382,14 +382,21 @@ public sealed class TransferTests
     [InlineData("<figure class=\"wp-block-table\"><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></figure>", "core/table")]
     [InlineData("[caption id=\"attachment_7\" align=\"alignleft\" width=\"300\"]<img class=\"wp-image-7\" src=\"http://a/x.jpg\" alt=\"x\" /> 说明文字[/caption]", "core/image")]
     [InlineData("https://www.youtube.com/watch?v=abc", "core/embed")]
-    [InlineData("<pre><code class=\"language-csharp\">var x = 1;</code></pre><blockquote><p>话</p><cite>人</cite></blockquote>", "core/code,core/quote")]
+    [InlineData("<pre><code class=\"language-csharp\">\n  &lt;tag&gt; &amp;amp;\n\n</code></pre><blockquote><p>话</p><cite>人</cite></blockquote>", "core/code,core/quote", "\n  <tag> &amp;\n\n")]
+    [InlineData("<!-- wp:code --><pre><code class=\"language-csharp\">\n  &lt;tag&gt; &amp;amp;\n\n</code></pre><!-- /wp:code -->", "core/code", "\n  <tag> &amp;\n\n")]
     [InlineData("<!-- wp:acme/thing {\"a\":1} --><div>x</div><!-- /wp:acme/thing --><!-- wp:separator /-->", "core/html,core/separator")]
     [InlineData("<!-- wp:quote --><blockquote class=\"wp-block-quote\"><!-- wp:paragraph --><p>甲</p><!-- /wp:paragraph --><!-- wp:paragraph --><p>乙</p><!-- /wp:paragraph --><cite>人</cite></blockquote><!-- /wp:quote -->", "core/quote,core/paragraph")]
     [InlineData("<!-- wp:columns --><div class=\"wp-block-columns\"><!-- wp:column --><div class=\"wp-block-column\"><!-- wp:paragraph --><p>栏</p><!-- /wp:paragraph --></div><!-- /wp:column --></div><!-- /wp:columns -->", "core/columns,core/column,core/paragraph")]
-    public void 经典HTML与注释块转成区块树(string html, string expected)
+    public void 经典HTML与注释块转成区块树(string html, string expected, string? expectedCode = null)
     {
         var tree = new HtmlBlockConverter().Convert(html);
         Assert.Equal(expected, string.Join(',', tree.Flatten().Select(static b => b.Type)));
+        if (expectedCode is not null)
+        {
+            var code = Assert.Single(tree.Flatten(), static block => block.Type == "core/code");
+            Assert.Equal(expectedCode, code.GetString("text"));
+            Assert.Equal("csharp", code.GetString("language"));
+        }
     }
 
     [Fact]

@@ -239,7 +239,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var code = body.QuerySelector("code") ?? body.QuerySelector("pre") ?? body;
                 var language = code.ClassList.FirstOrDefault(static c => c.StartsWith("language-", StringComparison.Ordinal))?["language-".Length..];
-                return [Make("core/code", Attrs(("text", code.TextContent.Trim('\n')), ("language", language)))];
+                return [Make("core/code", Attrs(("text", code.TextContent), ("language", language)))];
             }
 
             case "core/image":
@@ -558,7 +558,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var code = element.QuerySelector("code") ?? element;
                 var language = code.ClassList.FirstOrDefault(static c => c.StartsWith("language-", StringComparison.Ordinal))?["language-".Length..];
-                return [Make("core/code", Attrs(("text", code.TextContent.Trim('\n')), ("language", language)))];
+                return [Make("core/code", Attrs(("text", code.TextContent), ("language", language)))];
             }
 
             case "hr":

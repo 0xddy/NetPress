@@ -19424,11 +19424,11 @@ msgstr "编辑为 HTML"
 
 #: client/editor/src/toolbar/BlockHtmlDialog.tsx:55
 msgid "BlockHtml.Description"
-msgstr "编辑这个段落或标题的正文标记。区块的样式、锁定和其他设置会保留。"
+msgstr "编辑段落、标题或代码区块的正文标记。区块的样式、锁定和其他设置会保留。"
 
 #: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
 msgid "BlockHtml.Invalid"
-msgstr "请输入一个段落或标题，并使用支持的行内格式。请移除脚本、额外属性或不安全的链接后再应用。"
+msgstr "请保留当前区块的标签。段落和标题仅支持安全的行内格式。代码须放在 <pre><code> 中，字面尖括号请写为 &lt; 和 &gt;。"
 
 #: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
 msgid "BlockHtml.Conflict"

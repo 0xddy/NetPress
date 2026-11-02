@@ -155,7 +155,11 @@ public sealed class CodeBlock : BlockRenderer<CodeAttrs>
     public override ValueTask<Html> RenderAsync(BlockRenderContext<CodeAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code>{Html.Escape(context.TypedAttrs?.Text ?? "")}</code></pre>\n"));
+        var language = context.TypedAttrs?.Language?.Trim();
+        var classAttr = !string.IsNullOrEmpty(language) && language.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '+' or '#' or '.')
+            ? $" class=\"language-{language}\""
+            : "";
+        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code{classAttr}>{Html.Escape(context.TypedAttrs?.Text ?? "")}</code></pre>\n"));
     }
 }
 

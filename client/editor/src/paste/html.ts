@@ -224,6 +224,13 @@ function stripAttributes(root: Element): void {
     const isCell = ["td", "th"].includes(element.tagName.toLowerCase());
     const align = isCell ? tableCellAlignmentFromDOM(element as HTMLElement) : null;
     const span = isCell ? cellSpanFromDOM(element as HTMLElement) : null;
+    const language =
+      element.localName === "pre"
+        ? (element.getAttribute("data-language") ??
+          Array.from(element.querySelector("code")?.classList ?? [])
+            .find((name) => name.startsWith("language-"))
+            ?.slice(9))
+        : null;
     const keep = KEEP_ATTRIBUTES[element.tagName.toLowerCase()] ?? [];
     for (const attribute of [...element.attributes]) {
       const name = attribute.name.toLowerCase();
@@ -231,6 +238,8 @@ function stripAttributes(root: Element): void {
       else if ((name === "href" || name === "src") && !safeUrl(attribute.value))
         element.removeAttribute(attribute.name);
     }
+    if (language && /^[A-Za-z0-9_+#.-]+$/.test(language))
+      element.setAttribute("data-language", language);
     if (align) element.setAttribute("class", `has-text-align-${align}`);
     if (span?.colspan) element.setAttribute("colspan", String(span.colspan));
     if (span?.rowspan) element.setAttribute("rowspan", String(span.rowspan));

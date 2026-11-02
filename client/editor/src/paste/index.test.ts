@@ -83,11 +83,12 @@ describe("粘贴插件", () => {
     view.pasteHTML(
       `<div class="post"><p class=MsoNormal style='x'><b>粗</b>字</p>` +
         `<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span>·<span>&nbsp;&nbsp;</span></span>一项</p>` +
-        `</div>`,
+        `<pre><code class="language-html">\n  &lt;tag&gt; &amp;amp;\n\n</code></pre></div>`,
       event,
     );
     const blocks = docToTree(codec, view.state.doc).blocks;
-    expect(blocks.map((block) => block.type)).toEqual(["core/paragraph", "core/list"]);
+    expect(blocks.map((block) => block.type)).toEqual(["core/paragraph", "core/list", "core/code"]);
+    expect(blocks[2]!.attrs).toEqual({ text: "\n  <tag> &amp;\n\n", language: "html" });
     expect(blocks[0]!.attrs!.text).toBe("<strong>粗</strong>字");
     expect(blocks[1]!.children![0]!.attrs!.text).toBe("一项");
   });
@@ -133,11 +134,14 @@ describe("粘贴插件", () => {
   });
 });
 
-it("Markdown 源码连续粘贴文本、富文本、JSON 和 URL，保持单块和字面内容", () => {
+it.each([
+  ["core/markdown", "source"],
+  ["core/code", "text"],
+])("%s 连续粘贴文本、富文本、JSON 和 URL，保持单块和字面内容", (type, attribute) => {
   const said: string[] = [];
   const view = open((text) => said.push(text), {
     v: 1,
-    blocks: [{ id: "md", type: "core/markdown" }],
+    blocks: [{ id: "source", type }],
   });
   const texts = [
     "# 标题\n\n- 一项\n  ",
@@ -153,7 +157,7 @@ it("Markdown 源码连续粘贴文本、富文本、JSON 和 URL，保持单块�
   }
   expect(view.state.doc.childCount).toBe(1);
   expect(view.state.doc.firstChild!.textContent).toBe(texts.join(""));
-  expect(docToTree(codec, view.state.doc).blocks[0]!.attrs!.source).toBe(texts.join(""));
+  expect(docToTree(codec, view.state.doc).blocks[0]!.attrs![attribute]).toBe(texts.join(""));
   expect(said).toEqual([]);
   // 原生事件入口应在 HTML 解析与 JSON 区块识别之前消费源码。
   const event = new Event("paste", { bubbles: true, cancelable: true });

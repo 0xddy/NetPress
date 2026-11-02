@@ -1,4 +1,4 @@
-import type { Node as PmNode } from "prosemirror-model";
+import { Fragment, type Node as PmNode } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import type { EditorView } from "prosemirror-view";
 import { hasBindings } from "../bindings/service";
@@ -11,6 +11,7 @@ import { definitionOf } from "./blocks";
 export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
   if (!node.attrs.id || hasBindings(node)) return null;
   const name = definitionOf(codec, node.type)?.name;
+  if (name === "core/code") return "pre";
   if (name === "core/paragraph") return "p";
   if (name === "core/heading") {
     const level = node.attrs.level ?? 2;
@@ -24,7 +25,8 @@ export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
 export function blockHtmlSource(codec: Codec, node: PmNode): string | null {
   const tag = editableHtmlTag(codec, node);
   if (!tag) return null;
-  return `<${tag}>${serializeInline(codec.schema, node.content)}</${tag}>`;
+  const body = serializeInline(codec.schema, node.content);
+  return tag === "pre" ? `<pre><code>${body}</code></pre>` : `<${tag}>${body}</${tag}>`;
 }
 
 function supportedInline(node: Node): boolean {
@@ -72,16 +74,26 @@ export function applyBlockHtml(
   const template = document.createElement("template");
   template.innerHTML = source.trim();
   const root = template.content.firstElementChild;
-  if (
-    template.content.childNodes.length !== 1 ||
-    !root ||
-    root.attributes.length ||
-    !Array.from(root.childNodes).every(supportedInline)
-  )
-    return "invalid";
-  const heading = definitionOf(codec, target.node.type)?.name === "core/heading";
-  if (heading ? !/^h[1-6]$/.test(root.localName) : root.localName !== "p") return "invalid";
-  const content = parseInline(codec.schema, root.innerHTML, target.node, true);
+  if (template.content.childNodes.length !== 1 || !root || root.attributes.length) return "invalid";
+  const tag = editableHtmlTag(codec, target.node);
+  const heading = tag !== null && /^h[1-6]$/.test(tag);
+  if (heading ? !/^h[1-6]$/.test(root.localName) : root.localName !== tag) return "invalid";
+  let content: Fragment;
+  if (tag === "pre") {
+    const code = root.firstElementChild;
+    if (
+      root.childNodes.length !== 1 ||
+      code?.localName !== "code" ||
+      code.attributes.length ||
+      !Array.from(code.childNodes).every((child) => child.nodeType === Node.TEXT_NODE)
+    )
+      return "invalid";
+    const text = code.textContent ?? "";
+    content = text ? Fragment.from(codec.schema.text(text)) : Fragment.empty;
+  } else {
+    if (!Array.from(root.childNodes).every(supportedInline)) return "invalid";
+    content = parseInline(codec.schema, root.innerHTML, target.node, true);
+  }
   const tr = closeHistory(state.tr);
   if (heading && Number(root.localName[1]) !== target.node.attrs.level) {
     tr.setNodeMarkup(target.pos, undefined, {

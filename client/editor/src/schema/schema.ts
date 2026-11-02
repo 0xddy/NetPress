@@ -18,6 +18,7 @@ import {
   cellSpanFromDOM,
   canvasModel,
   consumedAttribute,
+  hasPlainInlineContent,
   tableCellAlignment,
   tableCellAlignmentFromDOM,
 } from "./canvas";
@@ -241,7 +242,13 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
     case "core/quote":
       return [{ tag: "blockquote" }];
     case "core/code":
-      return [{ tag: "pre:not([data-np-markdown])", preserveWhitespace: "full" }];
+      return [
+        {
+          tag: "pre:not([data-np-markdown])",
+          preserveWhitespace: "full",
+          getAttrs: (element) => ({ language: element.getAttribute("data-language") ?? "" }),
+        },
+      ];
     case "core/markdown":
       return [{ tag: "pre[data-np-markdown]", preserveWhitespace: "full" }];
     case "core/separator":
@@ -296,7 +303,7 @@ function contentExpression(
   definition: BlockDefinition,
   definitions: readonly BlockDefinition[],
 ): string | undefined {
-  if (definition.name === "core/markdown") return "text*";
+  if (hasPlainInlineContent(definition)) return "text*";
   const model = canvasModel(definition);
   if (model.kind === "caption") return "inline*";
   if (model.kind === "table") return `${TABLE_ROW}+`;
@@ -415,7 +422,7 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     }
     if (definition.content.kind === "inline") {
       if (!SPACING_TYPES.has(definition.name)) spec.defining = true;
-      if (definition.name === "core/code" || definition.name === "core/markdown") {
+      if (hasPlainInlineContent(definition)) {
         spec.code = true;
         spec.marks = "";
       }

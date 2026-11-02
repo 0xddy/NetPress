@@ -113,7 +113,7 @@ function readCode(
     body.push(lines[index]!);
     index++;
   }
-  const attrs: Record<string, unknown> = { text: escapeHtml(body.join("\n")) };
+  const attrs: Record<string, unknown> = { text: body.join("\n") };
   if (language !== "") attrs.language = language.toLowerCase();
   blocks.push({ id: newId(), type: "core/code", attrs });
   return index < lines.length ? index + 1 : index;

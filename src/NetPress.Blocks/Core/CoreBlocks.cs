@@ -117,8 +117,7 @@ internal static class CoreBlocks
             .Supports(new BlockSupports { Align = AllAligns })
             .RenderWith<QuoteBlock>());
 
-        // 代码的 text 在编辑器镜像里是 string；服务端声明成 richtext 才满足「内容属性必须是 richtext」这条注册表规则，
-        // 但它既不清洗也不原样输出——用 PlainText 声明（Plain = true），保存时不按白名单清洗、渲染时整段 HTML 编码（见 CodeBlock）。
+        // 代码正文按纯文本保存，编辑器保留字面标签与实体，CodeBlock 渲染时统一进行 HTML 编码。
         registry.Add("core/code", b => b
             .Title(I18n.Mark("Decorations.Code")).Category(BlockCategories.Text).Icon("code")
             .Description(I18n.Mark("Common.DisplayCodeSnippetsThatRespectYourSpacingAndTabs"))

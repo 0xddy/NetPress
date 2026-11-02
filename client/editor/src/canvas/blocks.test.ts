@@ -102,6 +102,15 @@ describe("区块 HTML 编辑", () => {
                   type: "core/heading",
                   attrs: { text: "原标题", level: 2, lock: { remove: true } },
                 },
+                {
+                  id: "code",
+                  type: "core/code",
+                  attrs: {
+                    text: "<b>字面量</b>\n  &amp;\n\n",
+                    lock: { remove: true },
+                    future: { language: "html" },
+                  },
+                },
               ],
             },
             {
@@ -126,6 +135,9 @@ describe("区块 HTML 编辑", () => {
       const initial = docToTree(codec, view.state.doc);
       expect(source("paragraph")).toBe("<p>原文</p>");
       expect(source("heading")).toBe("<h2>原标题</h2>");
+      expect(source("code")).toBe(
+        "<pre><code>&lt;b&gt;字面量&lt;/b&gt;\n  &amp;amp;\n\n</code></pre>",
+      );
       for (const id of ["group", "bound", "unknown"]) expect(source(id)).toBeNull();
 
       const opened = source("paragraph")!;
@@ -149,7 +161,7 @@ describe("区块 HTML 编辑", () => {
       expect(target("paragraph").node.attrs).toEqual({ ...originalAttrs, align: "center" });
       expect(
         docToTree(codec, view.state.doc).blocks[0]!.children!.map((block) => block.id),
-      ).toEqual(["heading", "paragraph"]);
+      ).toEqual(["heading", "paragraph", "code"]);
       const afterHtml = view.state.doc;
       expect(undo(view.state, view.dispatch)).toBe(true);
       expect(view.state.doc.eq(beforeHtml)).toBe(true);
@@ -197,6 +209,35 @@ describe("区块 HTML 编辑", () => {
       expect(applyBlockHtml(view, codec, "missing", opened, edited)).toBe("conflict");
       expect(applyBlockHtml(view, codec, "bound", "<p>动态标题</p>", edited)).toBe("conflict");
 
+      // 代码源码只接收转义后的字面文本，缩进、实体和末尾空行都保存为原文。
+      const codeOpened = source("code")!;
+      const codeAttrs = target("code").node.attrs;
+      const codeEdited =
+        "<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;\n  &amp;entity;\n\n</code></pre>";
+      expect(applyBlockHtml(view, codec, "code", codeOpened, codeEdited)).toBe("ok");
+      expect(source("code")).toBe(codeEdited);
+      expect(target("code").node.textContent).toBe("<script>alert(1)</script>\n  &entity;\n\n");
+      expect(target("code").node.attrs).toEqual(codeAttrs);
+      expect(target("code").node.firstChild!.marks).toEqual([]);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(source("code")).toBe(codeOpened);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(source("code")).toBe(codeEdited);
+      for (const invalid of [
+        "<pre><code>甲</code></pre><pre><code>乙</code></pre>",
+        "<pre><code>甲</code><code>乙</code></pre>",
+        "<pre><code><script>alert(1)</script></code></pre>",
+        "<pre><code><strong>富文本</strong></code></pre>",
+        "<pre><code>甲<br>乙</code></pre>",
+        '<pre><code class="html">额外属性</code></pre>',
+        "<pre>缺少代码包装</pre>",
+        "<p>跨类型</p>",
+      ]) {
+        const beforeInvalid = view.state.doc;
+        expect(applyBlockHtml(view, codec, "code", codeEdited, invalid), invalid).toBe("invalid");
+        expect(view.state.doc).toBe(beforeInvalid);
+      }
+
       const saved = docToTree(codec, view.state.doc);
       expect(saved.blocks.slice(1)).toEqual(initial.blocks.slice(1));
       expect(saved.blocks[0]!.attrs).toEqual(initial.blocks[0]!.attrs);
@@ -214,6 +255,7 @@ describe("区块 HTML 编辑", () => {
       expect(docToTree(codec, view.state.doc)).toEqual(saved);
       expect(source("paragraph")).toBe(edited);
       expect(source("heading")).toBe("<h3><strong>新标题</strong></h3>");
+      expect(source("code")).toBe(codeEdited);
     } finally {
       view.destroy();
     }
@@ -466,16 +508,35 @@ describe("变换", () => {
     expect(texts(back)).toEqual(["一", "二", "三"]);
   });
 
-  it("变成代码去掉标记；同类型只改属性", () => {
+  it("富文本与代码互转保留换行、字面量和 ID，去掉标记；同类型只改属性", () => {
     const bold = stateOf(
-      `{"v":1,"blocks":[{"id":"p","type":"core/paragraph","attrs":{"text":"<strong>粗</strong>体"}}]}`,
+      `{"v":1,"blocks":[{"id":"p","type":"core/paragraph","attrs":{"text":"<strong>粗</strong><br><em>斜</em><br><br>&lt;b&gt;字面量&lt;/b&gt;<br>"}}]}`,
       (doc) => TextSelection.create(doc, 1),
     );
     const code = run(transformBlock(codec, "core/code"), bold)!;
     expect(docToTree(codec, code.doc).blocks[0]).toMatchObject({
+      id: "p",
       type: "core/code",
-      attrs: { text: "粗体" },
+      attrs: { text: "粗\n斜\n\n<b>字面量</b>\n" },
     });
+    expect(code.doc.firstChild!.childCount).toBe(1);
+    expect(code.doc.firstChild!.firstChild!.marks).toEqual([]);
+    expect(code.doc.firstChild!.type.validContent(code.doc.firstChild!.content)).toBe(true);
+    const paragraph = run(transformBlock(codec, "core/paragraph"), code)!;
+    expect(docToTree(codec, paragraph.doc).blocks[0]).toMatchObject({
+      id: "p",
+      type: "core/paragraph",
+      attrs: { text: "粗<br>斜<br><br>&lt;b&gt;字面量&lt;/b&gt;<br>" },
+    });
+    const breaks: Node[] = [];
+    paragraph.doc.firstChild!.forEach((node) => {
+      expect(node.marks).toEqual([]);
+      if (node.type.name === "hard_break") breaks.push(node);
+    });
+    expect(breaks).toHaveLength(4);
+    expect(run(transformBlock(codec, "core/code"), paragraph)!.doc.eq(code.doc)).toBe(true);
+    const reopened = treeToDoc(codec, docToTree(codec, code.doc));
+    expect(reopened.eq(code.doc)).toBe(true);
     const ordered = run(
       transformBlock(codec, "core/list", { ordered: true }),
       run(transformBlock(codec, "core/list"), stateOf(THREE, inHeading))!,

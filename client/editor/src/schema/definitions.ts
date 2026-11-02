@@ -316,7 +316,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "code",
     attributes: {
       text: {
-        type: "string",
+        type: "richtext",
+        plain: true,
         get title() {
           return __("Decorations.Code");
         },

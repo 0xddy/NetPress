@@ -32,6 +32,17 @@ export function canvasModel(definition: BlockDefinition): CanvasModel {
   return DEFAULT;
 }
 
+/** 纯文本属性直接存字面值。旧版内置定义未携带 plain 标记。 */
+export function hasPlainInlineContent(definition: BlockDefinition): boolean {
+  const { kind, attribute } = definition.content;
+  return (
+    kind === "inline" &&
+    !!attribute &&
+    (definition.attributes[attribute]?.plain ??
+      ["core/code", "core/markdown"].includes(definition.name))
+  );
+}
+
 /** 被展开成节点内容的那个属性（不进节点属性、检查器里不出控件）；没有为 null。 */
 export function consumedAttribute(definition: BlockDefinition): string | null {
   const model = canvasModel(definition);

@@ -19424,11 +19424,11 @@ msgstr "Edit as HTML"
 
 #: client/editor/src/toolbar/BlockHtmlDialog.tsx:55
 msgid "BlockHtml.Description"
-msgstr "Edit the markup for this paragraph or heading. Its styles, locks and other settings are preserved."
+msgstr "Edit the markup for this paragraph, heading or code block. Its styles, locks and other settings are preserved."
 
 #: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
 msgid "BlockHtml.Invalid"
-msgstr "Enter a single paragraph or heading using supported inline formatting. Remove scripts, unsupported attributes or unsafe links before applying."
+msgstr "Keep the block’s outer tag. Paragraphs and headings accept safe inline formatting. Wrap code in <pre><code> and write literal angle brackets as &lt; and &gt;."
 
 #: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
 msgid "BlockHtml.Conflict"

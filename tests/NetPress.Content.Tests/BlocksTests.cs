@@ -98,7 +98,7 @@ public sealed class CoreBlockDefinitionTests
         ("core/quote", "text", "richtext", "\"\""),
         ("core/quote", "citation", "richtext", "\"\""),
 
-        // 代码的 text 在镜像里是 string，服务端声明成 richtext 才满足注册表的内容模型规则；渲染时整段编码、保存时不清洗
+        // 代码正文是标记为纯文本的 richtext，渲染时整段编码。
         ("core/code", "text", "richtext", "\"\""),
         ("core/code", "language", "string", "\"\""),
         ("core/markdown", "source", "richtext", "\"\""),

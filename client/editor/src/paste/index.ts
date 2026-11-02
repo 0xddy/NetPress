@@ -45,8 +45,7 @@ export function createPastePlugin(
   // 在原生解析前消费源码粘贴：包括 JSON、URL 和富文本的 text/plain 表示。
   const pasteSource = (view: EditorView, event: ClipboardEvent): boolean => {
     const { $from, $to } = view.state.selection;
-    if ($from.parent.type.name !== nodeName("core/markdown") || !$from.sameParent($to))
-      return false;
+    if (!$from.parent.type.spec.code || !$from.sameParent($to)) return false;
     if (!event.clipboardData) return false;
     const text = event.clipboardData.getData("text/plain");
     if (text !== "") view.dispatch(view.state.tr.insertText(text).scrollIntoView());
