@@ -12,6 +12,7 @@ import { ColorControl, SelectControl, TextControl } from "./controls";
 import type { SelectOption, ThemePalette } from "./controls/types";
 import { enumOptions } from "./labels";
 import { TypographyPanel } from "./typography/TypographyPanel";
+import { BorderPanel } from "./BorderPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { DropdownMenu } from "../app/components/DropdownMenu";
@@ -271,6 +272,16 @@ export function SupportsPanels({
       {(hasSpacing || hasDimensions) && sidebar && (
         <DimensionsPanel
           announce={announce}
+          definition={definition}
+          node={node}
+          palette={palette}
+          prefix={prefix}
+          onChange={onChangeMany}
+        />
+      )}
+      {sidebar && (
+        <BorderPanel
+          key={`${prefix}-${definition.name}-${node.attrs.id}`}
           definition={definition}
           node={node}
           palette={palette}

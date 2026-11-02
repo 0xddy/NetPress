@@ -20,10 +20,10 @@ function popoverOffset(anchor: HTMLElement | null, token: string): number {
 
 /** 侧栏颜色行及两级弹层；只有主动选色或清除才提交互斥属性。 */
 export function ColorRow(props: ColorRowProps) {
-  const { id, preset, custom, palette, disabled, onChange } = props;
+  const { id, preset, custom, palette, disabled, onChange, inline, hideClear } = props;
   const anchor = useRef<HTMLButtonElement>(null);
   const customAnchor = useRef<HTMLButtonElement>(null);
-  const [panel, setPanel] = useState<"palette" | "picker" | null>(null);
+  const [panel, setPanel] = useState<"palette" | "picker" | null>(inline ? "palette" : null);
   const [focused, setFocused] = useState<number | null>(null);
   const slug = isColorSlug(preset) ? preset : undefined;
   const selectedPreset = palette.find((color) => color.slug === slug);
@@ -97,6 +97,115 @@ export function ColorRow(props: ColorRowProps) {
     options[next]?.focus();
   };
 
+  const paletteContent = (
+    <>
+      <div class="npe-color-palette__custom">
+        <button
+          ref={customAnchor}
+          type="button"
+          class="npe-color-palette__preview"
+          style={{ background: value }}
+          aria-label={customLabel}
+          aria-expanded={panel === "picker"}
+          aria-haspopup="true"
+          onClick={() => setPanel(panel === "picker" ? "palette" : "picker")}
+        />
+        <div class="npe-color-palette__description">
+          <span class="npe-color-palette__name">
+            {value ? name : __("ColorRow.NoColorSelected")}
+          </span>
+          <span class={`npe-color-palette__value${value?.startsWith("#") ? " is-hex" : ""}`}>
+            {displayValue}
+          </span>
+        </div>
+      </div>
+      {(palette.length > 0 || hasLocalValue) && (
+        <div class="npe-color-palette__presets">
+          {palette.length > 0 && (
+            <>
+              <h3 id={`${id}-theme`} class="npe-color-palette__heading">
+                {__("Catalog.Themes")}
+              </h3>
+              <div
+                role="listbox"
+                aria-label={__("ColorRow.CustomColorPicker")}
+                onKeyDown={moveFocus}
+              >
+                <div
+                  class="npe-color-palette__swatches"
+                  role="group"
+                  aria-labelledby={`${id}-theme`}
+                >
+                  {palette.map((color, index) => {
+                    const selected = slug ? color.slug === slug : color.value === value;
+                    const label = color.name || sprintf(__("ColorRow.ColorCode"), color.value);
+                    const parsed = colord(color.value);
+                    const lightCheck = parsed.contrast() > parsed.contrast("black");
+                    return (
+                      <div class="npe-color-palette__option-wrapper" key={color.slug}>
+                        <button
+                          type="button"
+                          class="npe-color-palette__option"
+                          role="option"
+                          aria-label={label}
+                          aria-selected={selected}
+                          title={label}
+                          tabIndex={active === index ? 0 : -1}
+                          style={{ backgroundColor: color.value, color: color.value }}
+                          onFocus={() => setFocused(index)}
+                          onClick={() => {
+                            if (selected) onChange(null, null);
+                            else if (isColorSlug(color.slug)) onChange(color.slug, null);
+                            else changeCustom(color.value);
+                          }}
+                        />
+                        {selected && (
+                          <span class={`npe-color-palette__check${lightCheck ? " is-light" : ""}`}>
+                            <WpIcon name="check" />
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+          {hasLocalValue && !hideClear && (
+            <div class="npe-color-palette__actions">
+              <Button
+                class="npe-color-palette__clear"
+                variant="tertiary"
+                onClick={() => {
+                  onChange(null, null);
+                  customAnchor.current?.focus();
+                }}
+              >
+                {__("RefControl.Clear")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {panel === "picker" && (
+        <Popover
+          anchor={customAnchor.current}
+          placement="left-start"
+          offset={popoverOffset(customAnchor.current, "--npa-wp-color-row-picker-offset")}
+          class="npe-color-palette__picker"
+          role="dialog"
+          label={__("ColorRow.CustomColorPicker")}
+          trapFocus
+          onClose={() => setPanel("palette")}
+        >
+          <ColorPicker value={value} onChange={changeCustom} />
+        </Popover>
+      )}
+    </>
+  );
+  if (inline)
+    return <div class="npe-color-palette npe-color-palette--inline">{paletteContent}</div>;
+
   return (
     <div class="npe-color-row">
       <button
@@ -140,110 +249,7 @@ export function ColorRow(props: ColorRowProps) {
           trapFocus
           onClose={close}
         >
-          <div class="npe-color-palette__custom">
-            <button
-              ref={customAnchor}
-              type="button"
-              class="npe-color-palette__preview"
-              style={{ background: value }}
-              aria-label={customLabel}
-              aria-expanded={panel === "picker"}
-              aria-haspopup="true"
-              onClick={() => setPanel(panel === "picker" ? "palette" : "picker")}
-            />
-            <div class="npe-color-palette__description">
-              <span class="npe-color-palette__name">
-                {value ? name : __("ColorRow.NoColorSelected")}
-              </span>
-              <span class={`npe-color-palette__value${value?.startsWith("#") ? " is-hex" : ""}`}>
-                {displayValue}
-              </span>
-            </div>
-          </div>
-          {(palette.length > 0 || hasLocalValue) && (
-            <div class="npe-color-palette__presets">
-              {palette.length > 0 && (
-                <>
-                  <h3 id={`${id}-theme`} class="npe-color-palette__heading">
-                    {__("Catalog.Themes")}
-                  </h3>
-                  <div
-                    role="listbox"
-                    aria-label={__("ColorRow.CustomColorPicker")}
-                    onKeyDown={moveFocus}
-                  >
-                    <div
-                      class="npe-color-palette__swatches"
-                      role="group"
-                      aria-labelledby={`${id}-theme`}
-                    >
-                      {palette.map((color, index) => {
-                        const selected = slug ? color.slug === slug : color.value === value;
-                        const label = color.name || sprintf(__("ColorRow.ColorCode"), color.value);
-                        const parsed = colord(color.value);
-                        const lightCheck = parsed.contrast() > parsed.contrast("black");
-                        return (
-                          <div class="npe-color-palette__option-wrapper" key={color.slug}>
-                            <button
-                              type="button"
-                              class="npe-color-palette__option"
-                              role="option"
-                              aria-label={label}
-                              aria-selected={selected}
-                              title={label}
-                              tabIndex={active === index ? 0 : -1}
-                              style={{ backgroundColor: color.value, color: color.value }}
-                              onFocus={() => setFocused(index)}
-                              onClick={() => {
-                                if (selected) onChange(null, null);
-                                else if (isColorSlug(color.slug)) onChange(color.slug, null);
-                                else changeCustom(color.value);
-                              }}
-                            />
-                            {selected && (
-                              <span
-                                class={`npe-color-palette__check${lightCheck ? " is-light" : ""}`}
-                              >
-                                <WpIcon name="check" />
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              )}
-              {hasLocalValue && (
-                <div class="npe-color-palette__actions">
-                  <Button
-                    class="npe-color-palette__clear"
-                    variant="tertiary"
-                    onClick={() => {
-                      onChange(null, null);
-                      customAnchor.current?.focus();
-                    }}
-                  >
-                    {__("RefControl.Clear")}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-          {panel === "picker" && (
-            <Popover
-              anchor={customAnchor.current}
-              placement="left-start"
-              offset={popoverOffset(customAnchor.current, "--npa-wp-color-row-picker-offset")}
-              class="npe-color-palette__picker"
-              role="dialog"
-              label={__("ColorRow.CustomColorPicker")}
-              trapFocus
-              onClose={() => setPanel("palette")}
-            >
-              <ColorPicker value={value} onChange={changeCustom} />
-            </Popover>
-          )}
+          {paletteContent}
         </Popover>
       )}
     </div>

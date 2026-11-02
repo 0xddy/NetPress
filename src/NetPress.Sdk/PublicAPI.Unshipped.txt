@@ -2555,3 +2555,8 @@ NetPress.Themes.BlockGlobalStyleState.Version.get -> int
 NetPress.Themes.BlockGlobalStyleState.Version.set -> void
 NetPress.Themes.IBlockStyleScopes
 NetPress.Themes.IBlockStyleScopes.Classes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Blocks.BlockBorder
+static NetPress.Blocks.BlockBorder.Color(string? value) -> string?
+static NetPress.Blocks.BlockBorder.Declarations(System.Text.Json.JsonElement attrs) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static NetPress.Blocks.BlockBorder.IsLength(string? value) -> bool
+static NetPress.Blocks.BlockBorder.IsLineStyle(string? value) -> bool

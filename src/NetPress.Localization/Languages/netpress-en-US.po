@@ -20007,3 +20007,87 @@ msgstr "Text Align"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.TextDecoration"
 msgstr "Text decoration"
+
+#: client/editor/src/inspector/BorderPanel.tsx client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.Title"
+msgstr "Border"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Options"
+msgstr "Border options"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Width"
+msgstr "Border width"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Corners"
+msgstr "Radius"
+
+#: client/editor/src/inspector/BorderPanel.tsx client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.Radius"
+msgstr "Border radius"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.ColorStyle"
+msgstr "Border color and style"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.ColorStylePicker"
+msgstr "Border color and style picker. The currently selected color is {0}. The currently selected style is {1}."
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Style"
+msgstr "Style"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.solid"
+msgstr "Solid"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.dashed"
+msgstr "Dashed"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.dotted"
+msgstr "Dotted"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.TopLeft"
+msgstr "Top left"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.TopRight"
+msgstr "Top right"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.BottomLeft"
+msgstr "Bottom left"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.BottomRight"
+msgstr "Bottom right"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.UnifiedCorners"
+msgstr "Uniform radius"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.IndividualCorners"
+msgstr "Individual radii"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.TopBorder"
+msgstr "Top border"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.RightBorder"
+msgstr "Right border"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.BottomBorder"
+msgstr "Bottom border"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.LeftBorder"
+msgstr "Left border"

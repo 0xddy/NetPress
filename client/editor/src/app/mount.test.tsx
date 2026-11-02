@@ -430,6 +430,50 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
   });
 });
 
+it("只提升所选单边框，保护绑定、扩展记录和局部圆角", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const attrs = {
+    text: "单边框",
+    borderTop: { color: "#778899", width: "1px" },
+    borderRight: { width: "3px" },
+    borderBottom: { width: "4px", pluginHint: true },
+    borderRadius: { topLeft: "1px", topRight: "2px", bottomLeft: "3px", bottomRight: "4px" },
+  };
+  await act(async () => {
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "edge",
+          type: "core/paragraph",
+          attrs,
+          bindings: { borderRight: { source: "test" } },
+        },
+      ],
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ theme: "test", version: 1, values: {} })),
+    );
+    const rows = await globals.review(store.state.doc.child(0));
+    expect(rows.map((row) => [row.id, row.next])).toEqual([
+      ["borderTop", "1px solid #778899"],
+      ["borderRadius", "1px 2px 4px 3px"],
+    ]);
+    expect(
+      globals.apply(
+        "edge",
+        rows.filter((row) => row.id === "borderTop"),
+      ),
+    ).toBe(true);
+    expect(store.state.doc.child(0).attrs.borderTop).toBeNull();
+    expect(store.state.doc.child(0).attrs.borderBottom).toEqual(attrs.borderBottom);
+    expect(store.state.doc.child(0).attrs.borderRadius).toEqual(attrs.borderRadius);
+    expect(globals.undo()).toBe(true);
+    expect(store.state.doc.child(0).attrs.borderTop).toEqual(attrs.borderTop);
+  });
+});
+
 it("十三行文字样式按预设和四边解析，绑定整组保护，撤销及混合保存保留未选行", async () => {
   const { store } = mounted.services;
   const globals = blockGlobals(store);

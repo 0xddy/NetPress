@@ -161,6 +161,12 @@ export function BlockStyleReview({
   const separator = node.type.name === "core_separator";
   const name = definitionOf(store.canvas.codec, node.type)?.title ?? "";
   const labels = {
+    border: __("Border.Title"),
+    borderTop: __("Border.TopBorder"),
+    borderRight: __("Border.RightBorder"),
+    borderBottom: __("Border.BottomBorder"),
+    borderLeft: __("Border.LeftBorder"),
+    borderRadius: __("Border.Radius"),
     background: __("Separator.BackgroundColor"),
     gradient: __("Separator.Gradient"),
     color: __("TextGlobal.TextColor"),

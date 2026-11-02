@@ -152,6 +152,14 @@ public static class StyleCss
                             declarations.Add(property + ":" + raw.GetString());
                     }
                 }
+                if (block.Name is "core/paragraph" or "core/heading")
+                {
+                    foreach (var (key, property) in BlockGlobalStyles.BorderCss)
+                    {
+                        if (!Properties.ContainsKey(key) && block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
+                            declarations.Add(property + ":" + raw.GetString());
+                    }
+                }
                 AppendRule(css, selector, declarations);
             }
         }

@@ -195,12 +195,15 @@ const SPACING_UNITS = ["px", "%", "em", "rem", "vw", "vh"];
 const QUANTITY = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 /** 单位切换保留数值；空值只记录单位，不生成 CSS 属性。 */
-function LengthControl({
+export function LengthControl({
   id,
   label,
   value,
   disabled,
   spacing = false,
+  allowedUnits,
+  rangeDefault,
+  pixelRangeMaximum,
   onChange,
 }: {
   readonly id: string;
@@ -208,15 +211,18 @@ function LengthControl({
   readonly value: string;
   readonly disabled: boolean;
   readonly spacing?: boolean;
+  readonly allowedUnits?: readonly string[];
+  readonly rangeDefault?: number;
+  readonly pixelRangeMaximum?: number;
   readonly onChange: (value: string | null) => void;
 }) {
   const [emptyUnit, setEmptyUnit] = useState("px");
   const parsed = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|%|em|rem|vw|vh)?$/.exec(value);
   const quantity = parsed?.[1] ?? "";
   const unit = parsed?.[2] ?? emptyUnit;
-  const units = spacing ? SPACING_UNITS : SIZE_UNITS;
+  const units = allowedUnits ?? (spacing ? SPACING_UNITS : SIZE_UNITS);
   const step = unit === "px" ? 1 : ["em", "rem"].includes(unit) ? 0.01 : 0.1;
-  const maximum = unit === "px" ? 100 : 10;
+  const maximum = unit === "px" ? (pixelRangeMaximum ?? 100) : 10;
   return (
     <div class={`npe-typography__length ${spacing ? "" : "has-slider"}`}>
       <div class="npe-typography__unit-input">
@@ -261,7 +267,7 @@ function LengthControl({
           min={0}
           max={maximum}
           step={unit === "px" ? 1 : 0.1}
-          value={quantity === "" ? maximum / 2 : Number(quantity)}
+          value={quantity === "" ? (rangeDefault ?? maximum / 2) : Number(quantity)}
           disabled={disabled}
           onInput={(event) => onChange(`${event.currentTarget.value}${unit}`)}
         />

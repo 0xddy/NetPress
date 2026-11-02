@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { loadPalette } from "../inspector/palette";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { parseGradient } from "../schema/gradient";
+import { borderDeclarations } from "../schema/border";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -627,4 +628,105 @@ it("文字渐变按 CSS 补齐隐式色标，画布保持预设组合、安全�
     host.remove();
     fetcher.mockRestore();
   }
+});
+
+it("文字边框按 SDK 安全投影，复制完整记录但保护绑定并保留身份与扩展元数据", () => {
+  const attrs = {
+    text: "参考文字",
+    border: { color: "var:preset|color|accent-1", style: "dashed", width: "2px", future: "source" },
+    borderRadius: {
+      all: "4px",
+      topLeft: "5px",
+      topRight: "7px",
+      bottomLeft: "0",
+      bottomRight: "3px",
+    },
+    borderTop: { color: "#778899", style: "solid", width: "1px" },
+    borderLeft: { color: "var:preset|color|accent-1" },
+  };
+  expect(borderDeclarations(attrs)).toEqual({
+    "border-color": "var(--np-color-accent-1)",
+    "border-style": "dashed",
+    "border-width": "2px",
+    "border-radius": "4px",
+    "border-top-left-radius": "5px",
+    "border-top-right-radius": "7px",
+    "border-bottom-left-radius": "0",
+    "border-bottom-right-radius": "3px",
+    "border-top-color": "#778899",
+    "border-top-style": "solid",
+    "border-top-width": "1px",
+    "border-left-color": "var(--np-color-accent-1)",
+  });
+  const source = { id: "p", type: "core/paragraph", attrs };
+  const heading = {
+    id: "h",
+    type: "core/heading",
+    name: "保留名称",
+    visibility: { viewport: { mobile: false } },
+    attrs: {
+      text: "保留正文",
+      level: 3,
+      anchor: "chapter",
+      pluginData: { keep: true },
+      border: { width: "9px" },
+    },
+  };
+  const tree: BlockTree = {
+    v: 1,
+    blocks: [
+      source,
+      heading,
+      { ...heading, id: "bound", bindings: { borderTop: { source: "test" } } },
+      {
+        id: "unsafe",
+        type: "core/paragraph",
+        attrs: {
+          text: "不安全",
+          border: { width: "-1px", color: "url(https://example.test/image)", style: "double" },
+          borderTop: [{ width: "2px" }],
+          borderRadius: { all: "1px; color:red", topLeft: "calc(1px + 1rem)" },
+        },
+      },
+    ],
+  };
+  const host = document.createElement("div");
+  document.body.append(host);
+  canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree });
+  const dom = (index: number) => {
+    let pos = 0;
+    for (let i = 0; i < index; i++) pos += canvas.view.state.doc.child(i).nodeSize;
+    return canvas.view.nodeDOM(pos) as HTMLElement;
+  };
+  expect(dom(0).classList.contains("has-border-color")).toBe(true);
+  expect(dom(0).classList.contains("has-accent-1-border-color")).toBe(true);
+  expect(dom(0).style.borderTopWidth).toBe("1px");
+  expect(dom(0).style.borderBottomRightRadius).toBe("3px");
+  expect(dom(3).style.cssText).toBe("");
+  expect(dom(3).classList.contains("has-border-color")).toBe(false);
+  expect(
+    pasteBlockStyles(
+      canvas.codec,
+      ["h", "bound"],
+      [source],
+    )(canvas.view.state, canvas.view.dispatch),
+  ).toBe(true);
+  const copied = canvas.getTree().blocks[1]!;
+  expect(copied).toMatchObject({
+    ...heading,
+    attrs: {
+      ...heading.attrs,
+      border: { color: "var:preset|color|accent-1", style: "dashed", width: "2px" },
+      borderTop: attrs.borderTop,
+      borderRadius: attrs.borderRadius,
+    },
+  });
+  expect(copied.attrs!.border).not.toHaveProperty("future");
+  expect(canvas.getTree().blocks[2]!.attrs!.border).toEqual({ width: "9px" });
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(tree);
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  const saved = canvas.getTree();
+  canvas.setTree(saved);
+  expect(canvas.getTree()).toEqual(saved);
 });

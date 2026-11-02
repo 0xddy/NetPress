@@ -7,6 +7,7 @@ import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { COLOR_ATTRIBUTES, colorCounterpart, supportsGradient } from "../schema/colors";
+import { borderAttributes, borderBindingBlocked, safeBorderRecord } from "../schema/border";
 import { blockCssDeclarations } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
@@ -47,6 +48,7 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
     names.push("align");
   if (definition.attributes.blockWidth) names.push("blockWidth");
   if (supportsGradient(definition)) names.push("gradient", "customGradient");
+  names.push(...borderAttributes(definition));
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
 }
@@ -109,14 +111,22 @@ export function pasteBlockStyles(
       if (from && to) {
         const accepted = new Set(styleAttributes(to, canEditCSS));
         const bindings = bindingsOf(target.node);
+        const borderNames = new Set<string>(borderAttributes(to));
         for (const name of styleAttributes(from, canEditCSS)) {
           if (!accepted.has(name) || !(name in target.node.attrs) || bindings[name]) continue;
           const counterpart = colorCounterpart(name);
           if (counterpart && bindings[counterpart]) continue;
           if (spacingBindingBlocked(name, bindings)) continue;
           if (layoutBindingBlocked(name, bindings)) continue;
+          if (borderNames.has(name) && borderBindingBlocked(name, bindings)) continue;
           if (name === "align" && textAlign(from) !== textAlign(to)) continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (borderNames.has(name)) {
+            value = safeBorderRecord(name, value);
+            if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
+              tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
           if (name === "layout") {
             value = copiedLayout(target.node.attrs.layout, value);
             if (JSON.stringify(target.node.attrs.layout) !== JSON.stringify(value))

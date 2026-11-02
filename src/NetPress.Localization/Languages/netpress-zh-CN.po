@@ -20007,3 +20007,87 @@ msgstr "Text Align"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.TextDecoration"
 msgstr "文本装饰"
+
+#: client/editor/src/inspector/BorderPanel.tsx client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.Title"
+msgstr "边框"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Options"
+msgstr "边框 选项"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Width"
+msgstr "边框宽度"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Corners"
+msgstr "圆角"
+
+#: client/editor/src/inspector/BorderPanel.tsx client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.Radius"
+msgstr "边框半径"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.ColorStyle"
+msgstr "边框颜色和样式"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.ColorStylePicker"
+msgstr "边框颜色和样式选择器。当前选择的颜色值为「{0}」。当前选择的样式为「{1}」。"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.Style"
+msgstr "样式"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.solid"
+msgstr "纯色"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.dashed"
+msgstr "虚线"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.dotted"
+msgstr "点线"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.TopLeft"
+msgstr "左上方"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.TopRight"
+msgstr "右上方"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.BottomLeft"
+msgstr "左下方"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.BottomRight"
+msgstr "右下方"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.UnifiedCorners"
+msgstr "统一圆角"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Border.IndividualCorners"
+msgstr "单个圆角"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.TopBorder"
+msgstr "上边框"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.RightBorder"
+msgstr "右边框"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.BottomBorder"
+msgstr "下边框"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Border.LeftBorder"
+msgstr "左边框"

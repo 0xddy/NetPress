@@ -76,6 +76,256 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("文字边框站点往返 WP 预设、分边及圆角，局部编辑保留其他字段并拒绝危险和冲突输入", () => {
+    const samples = [
+      {
+        attrs: {
+          border: {
+            color: "var:preset|color|accent-1",
+            style: "dashed",
+            width: "2px",
+            future: { keep: true },
+          },
+          borderRadius: { all: "4px", extension: true },
+        },
+        marker: "has-border-color has-accent-1-border-color ",
+        css: "border-style:dashed;border-width:2px;border-radius:4px",
+      },
+      {
+        attrs: {
+          border: { color: "#778899", style: "dotted", width: "2px" },
+          borderRadius: {
+            topLeft: "5px",
+            topRight: "7px",
+            bottomLeft: "0",
+            bottomRight: "3px",
+            extension: true,
+          },
+        },
+        marker: "has-border-color ",
+        css: "border-color:#778899;border-style:dotted;border-width:2px;border-top-left-radius:5px;border-top-right-radius:7px;border-bottom-left-radius:0;border-bottom-right-radius:3px",
+      },
+      {
+        attrs: {
+          border: { width: "2px", style: "historic-style", unknown: 9 },
+          borderBottom: { width: "historic-width", future: true },
+        },
+        marker: "",
+        css: "border-width:2px",
+      },
+      {
+        attrs: {
+          borderTop: {
+            color: "var:preset|color|accent-1",
+            style: "dashed",
+            width: "1px",
+            future: true,
+          },
+          borderRight: { width: "3px", extension: "keep" },
+          borderRadius: { topLeft: "4px", bottomRight: "8px", extension: true },
+        },
+        marker: "",
+        css: "border-top-left-radius:4px;border-bottom-right-radius:8px;border-top-color:var(--wp--preset--color--accent-1);border-top-style:dashed;border-top-width:1px;border-right-width:3px",
+      },
+    ];
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: ["core/paragraph", "core/heading"].flatMap((type, kind) =>
+            samples.map((sample, index) => ({
+              id: `border-${kind}-${index}`,
+              type,
+              attrs: {
+                text: "参考文字",
+                ...sample.attrs,
+                className: "plugin",
+                customCss: "opacity:.7;",
+                anchor: "chapter",
+                future: { keep: true },
+              },
+            })),
+          ),
+        }),
+        plugins: [idsPlugin(), history()],
+      }),
+    });
+    try {
+      for (const kind of [0, 1])
+        for (const [index, sample] of samples.entries()) {
+          const id = `border-${kind}-${index}`;
+          const target = () => findById(view.state.doc, id)!;
+          const source = () => blockHtmlSource(codec, target().node)!;
+          const tag = kind ? "h2" : "p";
+          const classes = `${kind ? "wp-block-heading " : ""}plugin ${sample.marker}has-custom-css`;
+          expect(source()).toBe(
+            `<${tag}${kind ? ' id="chapter"' : ""} class="${classes}"${kind ? "" : ' id="chapter"'} style="${sample.css}">参考文字</${tag}>`,
+          );
+          const originalAttrs = target().node.attrs;
+          expect(
+            applyBlockHtml(view, codec, id, source(), source().replace("参考文字", "边框正文")),
+          ).toBe("ok");
+          expect(target().node.attrs).toEqual(originalAttrs);
+          const template = document.createElement("template");
+          template.innerHTML = source();
+          const root = template.content.firstElementChild!;
+          const entries = (root.getAttribute("style") ?? "")
+            .split(";")
+            .filter(
+              (entry) =>
+                !entry.startsWith("border-right-width:") &&
+                !entry.startsWith("border-top-right-radius:") &&
+                !entry.startsWith("border-radius:"),
+            );
+          if (index === 0)
+            entries.push(
+              "border-top-left-radius:4px",
+              "border-bottom-left-radius:4px",
+              "border-bottom-right-radius:4px",
+            );
+          entries.push("border-right-width:9px", "border-top-right-radius:11px");
+          root.setAttribute("style", entries.join(";"));
+          const before = view.state.doc;
+          expect(applyBlockHtml(view, codec, id, source(), root.outerHTML)).toBe("ok");
+          expect(target().node.attrs.border).toEqual(originalAttrs.border);
+          expect(target().node.attrs.borderTop).toEqual(originalAttrs.borderTop);
+          expect(target().node.attrs.borderBottom).toEqual(originalAttrs.borderBottom);
+          expect(target().node.attrs.borderRight).toEqual({
+            ...(originalAttrs.borderRight ?? {}),
+            width: "9px",
+          });
+          const previousRadius = originalAttrs.borderRadius ?? {};
+          const otherCorners: Record<string, unknown> = { ...previousRadius };
+          delete otherCorners.all;
+          expect(target().node.attrs.borderRadius).toEqual({
+            ...otherCorners,
+            ...(index === 0 ? { topLeft: "4px", bottomLeft: "4px", bottomRight: "4px" } : {}),
+            topRight: "11px",
+          });
+          const after = view.state.doc;
+          expect(undo(view.state, view.dispatch)).toBe(true);
+          expect(view.state.doc.eq(before)).toBe(true);
+          expect(redo(view.state, view.dispatch)).toBe(true);
+          expect(view.state.doc.eq(after)).toBe(true);
+          for (const invalid of [
+            source().replace("border-right-width:9px", "border-right-width:-1px"),
+            source().replace("border-right-width:9px", "border-right-width:calc(1px)"),
+            source().replace(
+              "border-right-width:9px",
+              "border-right-width:9px;border-right-width:1px",
+            ),
+            source().replace("border-right-width:9px", "border-right-style:double"),
+            source().replace(
+              "border-right-width:9px",
+              "border-right-color:url(https://example.com/border)",
+            ),
+            source().replace("border-right-width:9px", "border-radius:2px"),
+            source().replace("plugin", "plugin has-border-color"),
+            source().replace(
+              "plugin",
+              "plugin has-border-color has-forged-border-color has-other-border-color",
+            ),
+          ]) {
+            const current = view.state.doc;
+            expect(applyBlockHtml(view, codec, id, source(), invalid), invalid).toBe("invalid");
+            expect(view.state.doc).toBe(current);
+          }
+          expect(
+            applyBlockHtml(
+              view,
+              codec,
+              id,
+              source(),
+              source().replace("border-top-right-radius:11px", "border-top-right-radius:0"),
+            ),
+          ).toBe("ok");
+          expect(target().node.attrs.borderRadius.topRight).toBe("0");
+          // 只移除一边已表现的字段，不会清掉同一记录中的扩展数据。
+          expect(
+            applyBlockHtml(
+              view,
+              codec,
+              id,
+              source(),
+              source().replace(/;?border-right-width:9px/, ""),
+            ),
+          ).toBe("ok");
+          expect(target().node.attrs.borderRight).toEqual(
+            index === 3 ? { extension: "keep" } : null,
+          );
+          if (index === 0) {
+            expect(
+              applyBlockHtml(
+                view,
+                codec,
+                id,
+                source(),
+                source().replace("has-accent-1-border-color", "has-base-border-color"),
+              ),
+            ).toBe("ok");
+            expect(target().node.attrs.border).toEqual({
+              ...originalAttrs.border,
+              color: "var:preset|color|base",
+            });
+            view.dispatch(
+              view.state.tr.setNodeMarkup(target().pos, undefined, {
+                ...target().node.attrs,
+                className: "plugin has-border-color has-accent-1-border-color",
+              }),
+            );
+            expect(source()).not.toContain("has-accent-1-border-color");
+            expect(
+              applyBlockHtml(
+                view,
+                codec,
+                id,
+                source(),
+                source().replace(" has-border-color has-base-border-color", ""),
+              ),
+            ).toBe("ok");
+            const borderWithoutColor: Record<string, unknown> = { ...originalAttrs.border };
+            delete borderWithoutColor.color;
+            expect(target().node.attrs.border).toEqual(borderWithoutColor);
+            expect(target().node.attrs.className).toBe("plugin");
+          }
+          view.dispatch(
+            view.state.tr.setNodeMarkup(target().pos, undefined, {
+              ...target().node.attrs,
+              customTextColor: "#234567",
+              customFontSize: "21px",
+              customGradient: "linear-gradient(120deg,#778899,#ffffff)",
+              customMarginTop: "12px",
+              customPaddingLeft: "5px",
+              blockWidth: "full",
+              align: "right",
+            }),
+          );
+          expect(source()).toMatch(/style="border-/);
+          const combinedAttrs = target().node.attrs;
+          expect(
+            applyBlockHtml(view, codec, id, source(), source().replace("边框正文", "组合正文")),
+          ).toBe("ok");
+          expect(target().node.attrs).toEqual(combinedAttrs);
+        }
+      const saved = docToTree(codec, view.state.doc);
+      expect(docToTree(codec, treeToDoc(codec, saved))).toEqual(saved);
+      const first = saved.blocks[0]!;
+      const opened = blockHtmlSource(codec, view.state.doc.firstChild!)!;
+      const bindings = { borderTop: { source: "future/border", args: {} } };
+      const bound = { ...saved, blocks: [{ ...first, bindings }, ...saved.blocks.slice(1)] };
+      view.updateState(
+        EditorState.create({ doc: treeToDoc(codec, bound), plugins: [idsPlugin(), history()] }),
+      );
+      expect(blockHtmlSource(codec, view.state.doc.firstChild!)).toBeNull();
+      expect(
+        applyBlockHtml(view, codec, first.id, opened, opened.replace("组合正文", "绑定草稿")),
+      ).toBe("conflict");
+      expect(docToTree(codec, view.state.doc)).toEqual(bound);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("文本渐变站点按 WP 四种组合往返源码，替换与移除保留底色、宽度及绑定", () => {
     const linear = "linear-gradient(120deg,#778899,#ffffff)";
     const radial = "radial-gradient(#778899,#ffffff)";

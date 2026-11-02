@@ -640,6 +640,189 @@ describe("检查器 · 区块标签", () => {
     },
   );
 
+  it.each(["core/paragraph", "core/heading"])(
+    "%s 边框与圆角真实控件保留模式、单位、颜色、绑定及独立撤销",
+    async (type) => {
+      const initial = {
+        text: "边框正文",
+        border: { width: "2px", style: "solid", color: "#778899" },
+        borderRadius: { all: "5px" },
+        future: { keep: true },
+      };
+      const { ui, canvas, store } = setup(
+        { v: 1, blocks: [{ id: "border", type, attrs: initial }] },
+        (c) =>
+          c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      );
+      render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+      const section = () => ui.querySelector<HTMLElement>(".npe-border")!;
+      const input = (id: string) =>
+        section().querySelector<HTMLInputElement>(`input[id$="${id}"]`)!;
+      const click = async (element: HTMLElement) => {
+        element.click();
+        await flush();
+      };
+      const change = async (element: HTMLInputElement, value: string) => {
+        element.value = value;
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+        await flush();
+      };
+      const node = () => canvas.view.state.doc.firstChild!;
+      expect(
+        section().querySelector<HTMLInputElement>(".npe-border__edges input[type=range]")!.max,
+      ).toBe("100");
+      expect(
+        section().querySelector<HTMLInputElement>(".npe-border__radius input[type=range]")!.max,
+      ).toBe("300");
+      expect(input("-border").min).toBe("0");
+      expect(input("-border").max).toBe("");
+      expect(input("-border").step).toBe("1");
+
+      await click(
+        section().querySelector<HTMLButtonElement>(".npe-border__edges .npe-border__label button")!,
+      );
+      await click(
+        section().querySelector<HTMLButtonElement>(
+          ".npe-border__radius .npe-border__label button",
+        )!,
+      );
+      expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.attrs).toEqual(initial);
+      await change(input("-borderTop"), "3");
+      expect(node().attrs.borderTop).toMatchObject({
+        width: "3px",
+        style: "solid",
+        color: "#778899",
+      });
+      expect(node().attrs.border).toBeNull();
+      expect(node().attrs.borderRight).toEqual({ width: "2px", style: "solid", color: "#778899" });
+      const unit = input("-borderTop").parentElement!.querySelector<HTMLSelectElement>("select")!;
+      unit.value = "em";
+      unit.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+      expect(node().attrs.borderTop.width).toBe("3em");
+      await change(
+        section().querySelector<HTMLInputElement>(".npe-border__edge input[type=range]")!,
+        "4",
+      );
+      expect(node().attrs.borderTop.width).toBe("4em");
+      await click(section().querySelector<HTMLButtonElement>(".npe-border__color")!);
+      await click(document.querySelectorAll<HTMLButtonElement>(".npe-border__styles button")[1]!);
+      expect(node().attrs.borderTop.style).toBe("dashed");
+      await click(document.querySelector<HTMLButtonElement>(".npe-color-palette__option")!);
+      expect(node().attrs.borderTop.color).toBe("var:preset|color|primary");
+      // 按层关闭嵌套弹层，焦点仍留在当前边框控件。
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await flush();
+      await change(input("-radius-topLeft"), "8");
+      expect(node().attrs.borderRadius).toEqual({
+        topLeft: "8px",
+        topRight: "5px",
+        bottomLeft: "5px",
+        bottomRight: "5px",
+      });
+      const bind = (active: boolean) => {
+        const tr = canvas.view.state.tr.setNodeAttribute(
+          0,
+          BINDINGS_ATTR,
+          active ? { borderTop: { source: "test" }, borderRadius: { source: "test" } } : {},
+        );
+        canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
+      };
+      await change(input("-borderRight"), "1");
+      bind(true);
+      await flush();
+      expect(input("-borderTop").disabled).toBe(true);
+      expect(input("-borderRight").disabled).toBe(false);
+      expect(input("-radius-topLeft").disabled).toBe(true);
+      const reset = async () => {
+        await click(section().querySelector<HTMLButtonElement>(".npe-typography__heading button")!);
+        const options = [
+          ...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu [role="menuitem"]'),
+        ];
+        await click(options.at(-1)!);
+      };
+      await reset();
+      expect(node().attrs.borderTop.width).toBe("4em");
+      expect(node().attrs.borderRadius.topLeft).toBe("8px");
+      bind(false);
+      await flush();
+      await reset();
+      expect(node().attrs.borderTop).toBeNull();
+      expect(node().attrs.border).toBeNull();
+      expect(node().attrs.borderRadius).toBeNull();
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      await flush();
+      expect(node().attrs.borderRadius.topLeft).toBe("8px");
+      expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.attrs).toMatchObject({
+        text: "边框正文",
+        future: { keep: true },
+      });
+      const beforeModes = canvas.getTree();
+      await click(
+        section().querySelector<HTMLButtonElement>(".npe-border__edges .npe-border__label button")!,
+      );
+      await click(
+        section().querySelector<HTMLButtonElement>(
+          ".npe-border__radius .npe-border__label button",
+        )!,
+      );
+      expect(canvas.getTree()).toEqual(beforeModes);
+      await change(input("-border"), "6");
+      expect(node().attrs.border).toMatchObject({
+        width: "6em",
+        style: "dashed",
+        color: "var:preset|color|primary",
+      });
+      expect(node().attrs.borderTop).toBeNull();
+      await change(input("-radius-all"), "9");
+      expect(node().attrs.borderRadius).toEqual({ all: "9px" });
+      await click(section().querySelector<HTMLButtonElement>(".npe-border__color")!);
+      // 一级色板直接可用，仅自定义颜色打开第二级取色器。
+      expect(
+        document.querySelectorAll(".npe-border__popover .npe-color-palette__option").length,
+      ).toBeGreaterThan(0);
+      await click(
+        document.querySelector<HTMLButtonElement>(
+          ".npe-border__popover .npe-color-palette__preview",
+        )!,
+      );
+      expect(document.querySelector(".npe-color-palette__picker")).not.toBeNull();
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await flush();
+      expect(document.activeElement).toBe(
+        document.querySelector(".npe-border__popover .npe-color-palette__preview"),
+      );
+      await click(
+        document.querySelector<HTMLButtonElement>(
+          ".npe-border__popover > .npe-c-popover__content > button",
+        )!,
+      );
+      expect(node().attrs.border).toEqual({ width: "6em" });
+      expect(node().attrs.borderRadius).toEqual({ all: "9px" });
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await flush();
+      expect(document.activeElement).toBe(section().querySelector(".npe-border__color"));
+      await click(section().querySelector<HTMLButtonElement>(".npe-typography__heading button")!);
+      const toggle = (index: number) =>
+        document.querySelectorAll<HTMLButtonElement>(".npe-c-menu__item")[index]!;
+      await click(toggle(0));
+      await click(toggle(1));
+      expect(section().querySelectorAll("input")).toHaveLength(0);
+      const hidden = canvas.getTree();
+      await click(toggle(0));
+      await click(toggle(1));
+      expect(section().querySelectorAll("input[type=number]")).toHaveLength(2);
+      expect(canvas.getTree()).toEqual(hidden);
+      canvas.view.destroy();
+    },
+  );
+
   it("头部跟着当前区块，属性一组按 schema 出控件，改了就进文档", async () => {
     const { ui, canvas } = setup(THREE, (c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),

@@ -675,6 +675,53 @@ public sealed class TransferTests
         }
         imported = new BlockTree { Blocks = [.. imported.Blocks, .. gradientBlocks, .. legacyGradients.Blocks] };
 
+        // 边框复用同一站点，覆盖统一／分边、预设、独立圆角及与渐变排版共存。
+        var borderStart = imported.Blocks.Count;
+        var borderBlocks = new List<Block>();
+        var borderHtml = new List<string>();
+        var borderCombinations = new[]
+        {
+            (Attributes: """{"borderColor":"accent-1","style":{"border":{"width":"2px","style":"dashed","radius":"4px"}}}""", Marker: "has-border-color has-accent-1-border-color ", Css: "border-style:dashed;border-width:2px;border-radius:4px"),
+            (Attributes: """{"style":{"border":{"color":"#778899","width":"2px","style":"dotted","radius":{"topLeft":"5px","topRight":"7px","bottomRight":"3px","bottomLeft":"0"}}}}""", Marker: "has-border-color ", Css: "border-color:#778899;border-style:dotted;border-width:2px;border-top-left-radius:5px;border-top-right-radius:7px;border-bottom-left-radius:0;border-bottom-right-radius:3px"),
+            (Attributes: """{"style":{"border":{"width":"2px"}}}""", Marker: "", Css: "border-width:2px"),
+            (Attributes: """{"style":{"border":{"top":{"width":"1px","style":"solid","color":"#778899"},"left":{"color":"var:preset|color|accent-1"}}}}""", Marker: "", Css: "border-top-color:#778899;border-top-style:solid;border-top-width:1px;border-left-color:var(--wp--preset--color--accent-1)"),
+            (Attributes: """{"style":{"border":{"top":{"color":"var:preset|color|accent-1","style":"dashed","width":"1px"},"right":{"width":"3px"},"radius":{"topLeft":"4px","bottomRight":"8px"}}}}""", Marker: "", Css: "border-top-left-radius:4px;border-bottom-right-radius:8px;border-top-color:var(--wp--preset--color--accent-1);border-top-style:dashed;border-top-width:1px;border-right-width:3px"),
+        };
+        foreach (var heading in new[] { false, true })
+        {
+            foreach (var combination in borderCombinations)
+            {
+                var attrs = JsonNode.Parse(combination.Attributes)!.AsObject();
+                attrs["className"] = "plugin";
+                attrs["anchor"] = "border-chapter";
+                attrs["style"]!["css"] = "opacity:.7;";
+                var tag = heading ? "h2" : "p";
+                var name = heading ? "heading" : "paragraph";
+                var element = "<" + tag + (heading ? " id=\"border-chapter\"" : "") + " class=\"" + (heading ? "wp-block-heading " : "") + "plugin " + combination.Marker + "has-custom-css\"" + (!heading ? " id=\"border-chapter\"" : "") + " style=\"" + combination.Css + "\">边框文字</" + tag + ">";
+                var block = Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " -->" + element + "<!-- /wp:" + name + " -->").Blocks);
+                Assert.Null(block.GetString("textColor"));
+                borderBlocks.Add(block);
+                borderHtml.Add(element);
+            }
+        }
+        var legacyBorders = converter.Convert("""
+            <p class="np-block-paragraph has-border-color has-accent-1-border-color" style="border-style:dashed;border-width:2px;border-radius:4px">经典预设边框</p>
+            <h3 class="np-block-heading has-border-color" style="border-color:#abc;border-width:1px;border-top-left-radius:2px;border-bottom-right-radius:3px;border-right-color:var(--wp--preset--color--accent-2);border-left-color:var(--np-color-accent-3)">经典独立边框</h3>
+            <!-- wp:paragraph {"border":{"width":"1px","style":"solid","color":"#778899"},"borderTop":{"width":"2px","color":"var:preset|color|accent-1"},"borderRadius":{"topLeft":"5px","topRight":"7px","bottomLeft":"5px","bottomRight":"5px"},"customCss":"opacity:.7;","customGradient":"linear-gradient(120deg,#778899,#ffffff)","customBackgroundColor":"#ffcc00","customTextColor":"#234567","customFontSize":"21px","lineHeight":"1.6"} --><p>组合边框</p><!-- /wp:paragraph -->
+            <!-- wp:heading {"borderWidth":"2px","borderStyle":"dotted","borderColor":"accent-2","borderRadius":"6%","borderLeftColor":"#1234"} --><h2>旧扁平边框</h2><!-- /wp:heading -->
+            <!-- wp:paragraph {"border":{"width":"-1px","style":"double","color":"url(javascript:x)"},"borderTop":{"width":"expression(x)","color":"var:preset|color|bad;css"},"borderBottom":{"color":"red"},"borderRadius":{"all":"1px;position:fixed","topLeft":"-2px"},"style":{"border":{"radius":{"topRight":"url(x)"}}}} --><p>非法记录</p><!-- /wp:paragraph -->
+            <h2 style="border-color:url(javascript:x);border-width:-2px;border-style:expression(x);border-radius:1px evil;border-left-color:var(--wp--preset--color--bad;css)">非法样式</h2>
+            """);
+        Assert.Equal("var:preset|color|accent-1", JsonNode.Parse(legacyBorders.Blocks[0].Attrs!.Value.GetRawText())!["border"]!["color"]!.GetValue<string>());
+        Assert.Equal("var:preset|color|accent-2", JsonNode.Parse(legacyBorders.Blocks[1].Attrs!.Value.GetRawText())!["borderRight"]!["color"]!.GetValue<string>());
+        Assert.Equal("6%", JsonNode.Parse(legacyBorders.Blocks[3].Attrs!.Value.GetRawText())!["borderRadius"]!["all"]!.GetValue<string>());
+        foreach (var invalid in legacyBorders.Blocks.Skip(4))
+        {
+            foreach (var key in new[] { "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius" })
+                Assert.False(invalid.Attrs!.Value.TryGetProperty(key, out _));
+        }
+        imported = new BlockTree { Blocks = [.. imported.Blocks, .. borderBlocks, .. legacyBorders.Blocks] };
+
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
@@ -698,6 +745,9 @@ public sealed class TransferTests
         Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
         foreach (var expected in gradientHtml)
             Assert.Contains(expected, html, StringComparison.Ordinal);
+        foreach (var expected in borderHtml)
+            Assert.Contains(expected, html, StringComparison.Ordinal);
+        Assert.Contains("has-border-color has-custom-css has-text-color has-background\" style=\"border-color:#778899;border-style:solid;border-width:1px;border-top-left-radius:5px;border-top-right-radius:7px;border-bottom-left-radius:5px;border-bottom-right-radius:5px;border-top-color:var(--wp--preset--color--accent-1);border-top-width:2px;color:#234567;background:linear-gradient(120deg,#778899,#ffffff);background-color:#ffcc00;font-size:21px;line-height:1.6", html, StringComparison.Ordinal);
         Assert.Contains("class=\"legacy-priority has-sunset-gradient-background has-base-background-color has-background\">预设优先", html, StringComparison.Ordinal);
         Assert.DoesNotContain("background:linear-gradient(0deg,#123,#fed)", html, StringComparison.Ordinal);
         Assert.DoesNotContain("position:fixed", html, StringComparison.Ordinal);
@@ -707,6 +757,12 @@ public sealed class TransferTests
             foreach (var key in new[] { "text", "style", "anchor", "className", "align", "customCss", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "fontSize", "customFontSize", "lineHeight", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft", "fontFamily", "fontWeight", "fontStyle", "letterSpacing", "textDecoration", "textTransform", "paddingTop", "paddingBottom", "customPaddingLeft" })
                 Assert.Equal(imported.Blocks[index].GetString(key), again.Blocks[index].GetString(key));
             Assert.Equal(imported.Blocks[index].GetBoolean("dropCap"), again.Blocks[index].GetBoolean("dropCap"));
+            foreach (var key in new[] { "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius" })
+            {
+                var expected = JsonNode.Parse(imported.Blocks[index].Attrs!.Value.GetRawText())?[key];
+                var actual = JsonNode.Parse(again.Blocks[index].Attrs!.Value.GetRawText())?[key];
+                Assert.True(JsonNode.DeepEquals(expected, actual), key);
+            }
         }
         // 移除私有元数据后走 WordPress 导入，授权 CSS 与 HTML 清洗分别生效。
         item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
@@ -729,6 +785,15 @@ public sealed class TransferTests
                 foreach (var key in new[] { "gradient", "customGradient", "backgroundColor", "customBackgroundColor" })
                     Assert.Equal(imported.Blocks[index].GetString(key), restored.Body.Blocks[index].GetString(key));
                 Assert.Equal(allowCss ? imported.Blocks[index].GetString("customCss") : null, restored.Body.Blocks[index].GetString("customCss"));
+            }
+            for (var index = borderStart; index < imported.Blocks.Count; index++)
+            {
+                foreach (var key in new[] { "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius" })
+                {
+                    var expected = JsonNode.Parse(imported.Blocks[index].Attrs!.Value.GetRawText())?[key];
+                    var actual = JsonNode.Parse(restored.Body.Blocks[index].Attrs!.Value.GetRawText())?[key];
+                    Assert.True(JsonNode.DeepEquals(expected, actual), key);
+                }
             }
             Assert.DoesNotContain("onclick", restored.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
         }

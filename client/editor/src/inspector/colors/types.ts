@@ -2,6 +2,9 @@ import type { ThemePreset } from "../controls/types";
 
 /** 颜色面板一次提交互斥的预设与自定义值；清除时均为 null。 */
 export interface ColorRowProps {
+  /** 嵌入边框弹层的调色板内核，不再生成一级颜色弹层。 */
+  readonly inline?: boolean;
+  readonly hideClear?: boolean;
   readonly id: string;
   readonly preset: string | null;
   readonly custom: string | null;

@@ -190,7 +190,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                   {type:'core/html',attrs:{html:'<p id="raw-p">原生段落</p>'}},
                   {type:'core/paragraph',attrs:{text:'排版示例',anchor:'type-p',...local,fontFamily:'body',fontWeight:'700',
                     fontStyle:'italic',textTransform:'uppercase',textDecoration:'underline',letterSpacing:'1.2px',align:'right',
-                    padding:'20',customPaddingLeft:'5px',customGradient:'linear-gradient(120deg,#778899,#ffffff)'}}]}})});
+                    padding:'20',customPaddingLeft:'5px',customGradient:'linear-gradient(120deg,#778899,#ffffff)',
+                    border:{color:'#778899',width:'2px',style:'dashed'},borderRadius:{all:'4px'}}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -305,6 +306,27 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await gradientEditor.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("渐变控制点.*0%") }).First.PressAsync("ArrowRight");
                 await Assertions.Expect(gradientEditor.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("渐变控制点.*10%") }).First).ToBeFocusedAsync();
                 await page.Keyboard.PressAsync("Escape");
+                var borders = page.Locator(".npe-border");
+                await borders.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("边框颜色和样式选择器") }).ClickAsync();
+                var borderPicker = page.GetByRole(AriaRole.Dialog, new() { Name = "边框颜色和样式" });
+                await CaptureEditorAsync(page, "text-border", "palette");
+                await borderPicker.GetByRole(AriaRole.Button, new() { Name = "重置", Exact = true }).ClickAsync();
+                await Assertions.Expect(borders.GetByRole(AriaRole.Spinbutton, new() { Name = "边框宽度", Exact = true })).ToHaveValueAsync("2");
+                await borderPicker.GetByRole(AriaRole.Option).First.ClickAsync();
+                await borderPicker.GetByRole(AriaRole.Button, new() { Name = "点线", Exact = true }).ClickAsync();
+                await page.Keyboard.PressAsync("Escape");
+                await borders.GetByRole(AriaRole.Button, new() { Name = "各边分别调整", Exact = true }).ClickAsync();
+                var splitWidths = borders.Locator(".npe-border__edges").GetByRole(AriaRole.Spinbutton);
+                await Assertions.Expect(splitWidths).ToHaveCountAsync(4);
+                await splitWidths.First.FillAsync("7");
+                await Assertions.Expect(page.Locator("#type-p")).ToHaveCSSAsync("border-top-width", "7px");
+                await Assertions.Expect(page.Locator("#type-p")).ToHaveCSSAsync("border-right-width", "2px");
+                await CaptureEditorAsync(page, "text-border", "separate-edges");
+                await borders.GetByRole(AriaRole.Button, new() { Name = "各边统一调整", Exact = true }).ClickAsync();
+                await borders.GetByRole(AriaRole.Spinbutton, new() { Name = "边框宽度", Exact = true }).FillAsync("2");
+                await borders.GetByRole(AriaRole.Button, new() { Name = "单个圆角" }).ClickAsync();
+                await borders.GetByRole(AriaRole.Spinbutton, new() { Name = "右上方", Exact = true }).FillAsync("7");
+                await Assertions.Expect(page.Locator("#type-p")).ToHaveCSSAsync("border-top-right-radius", "7px");
                 var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
                 if (await advanced.GetAttributeAsync("open") is null)
                     await advanced.Locator("summary").ClickAsync();
@@ -312,9 +334,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 段落 样式" });
                 await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync([
                     "梯度", "背景颜色", "文字颜色", "字体", "字号", "字体样式", "字体粗细", "行高",
-                    "外边距", "内边距", "Text Align", "文本装饰", "字母实例", "字间距",
+                    "外边距", "内边距", "Text Align", "文本装饰", "字母实例", "字间距", "边框", "边框半径",
                 ]);
-                await CaptureEditorAsync(page, "text-global", "gradient-typography-review");
+                await CaptureEditorAsync(page, "text-global", "border-typography-review");
+                await review.GetByRole(AriaRole.Checkbox, new() { Name = "边框半径", Exact = true }).UncheckAsync();
                 await review.GetByRole(AriaRole.Checkbox, new() { Name = "字母实例", Exact = true }).UncheckAsync();
                 await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
                 await Assertions.Expect(page.Locator("#plain-p")).ToHaveCSSAsync("font-style", "italic");
@@ -329,6 +352,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 Assert.Contains("linear-gradient(120deg", publishedGradient, StringComparison.Ordinal);
                 Assert.Contains("10%", publishedGradient, StringComparison.Ordinal);
                 await Assertions.Expect(front.Locator("#raw-p")).ToHaveCSSAsync("background-image", "none");
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("border-top-style", "dotted");
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("border-top-width", "2px");
+                await Assertions.Expect(front.Locator("#type-p")).ToHaveCSSAsync("border-top-right-radius", "7px");
+                await Assertions.Expect(front.Locator("#plain-p")).Not.ToHaveCSSAsync("border-top-right-radius", "7px");
                 await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("text-align", "right");
                 await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("font-weight", "700");
                 await Assertions.Expect(front.Locator("#type-p")).ToHaveCSSAsync("text-transform", "uppercase");

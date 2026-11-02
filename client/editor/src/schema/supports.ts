@@ -6,6 +6,7 @@
 import type { BlockDefinition } from "./definitions";
 import { blockCssDeclarations } from "./block-css";
 import { colorAttrs } from "./colors";
+import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
 import { layoutAttributes, layoutStyle } from "./layout";
@@ -91,6 +92,13 @@ export function wrapperAttrs(
         CLASS_TOKEN.test(token)
       )
         classes.push(token);
+  const border = definition.attributes.border ? borderDeclarations(attrs) : {};
+  const borderColor = border["border-color"];
+  if (borderColor) {
+    classes.push("has-border-color");
+    const preset = /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/.exec(borderColor);
+    if (preset) classes.push(`has-${preset[1]}-border-color`);
+  }
   const css = definition.attributes.customCss ? blockCssDeclarations(attrs.customCss) : null;
   if (css && !classes.includes("has-custom-css")) classes.push("has-custom-css");
   const anchor = text(attrs, "anchor");
@@ -104,6 +112,9 @@ export function wrapperAttrs(
         colors.style,
         spacing.style,
         dimensionStyle(definition, attrs),
+        Object.entries(border)
+          .map(([property, value]) => `${property}:${value}`)
+          .join(";"),
         css,
       ]
         .filter(Boolean)

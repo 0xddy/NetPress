@@ -86,7 +86,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await OpenPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 0);
         var panel = Typography(page);
-        await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景"]);
+        await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景", "边框"]);
         await Assertions.Expect(page.Locator(".npe-typography details, .npe-typography summary")).ToHaveCountAsync(0);
         await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToHaveCountAsync(1);
         await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(0);

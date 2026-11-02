@@ -80,6 +80,21 @@ public static partial class BlockWrapper
             inlineStyle = inlineStyle is null ? dimensions : inlineStyle + ";" + dimensions;
         }
 
+        if (definition.Attribute("border") is not null)
+        {
+            var border = BlockBorder.Declarations(attrs);
+            if (border.TryGetValue("border-color", out var color))
+            {
+                classes.Add("has-border-color");
+                if (color.StartsWith("var(--np-color-", StringComparison.Ordinal))
+                    classes.Add("has-" + color[15..^1] + "-border-color");
+            }
+            if (border.Count > 0)
+            {
+                var declarations = string.Join(';', border.Select(static entry => entry.Key + ":" + entry.Value));
+                inlineStyle = inlineStyle is null ? declarations : inlineStyle + ";" + declarations;
+            }
+        }
         if (supportsCss && BlockCss.Declarations(Text(attrs, "customCss")) is { } css)
         {
             if (!classes.Contains("has-custom-css"))

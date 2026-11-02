@@ -207,7 +207,17 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       ? ["tagName", "opacity", "gradient", "customGradient", "customCss"]
       : []),
     ...(["core/paragraph", "core/heading"].includes(definition.name)
-      ? ["gradient", "customGradient", "customCss"]
+      ? [
+          "gradient",
+          "customGradient",
+          "customCss",
+          "border",
+          "borderTop",
+          "borderRight",
+          "borderBottom",
+          "borderLeft",
+          "borderRadius",
+        ]
       : []),
     ...(definition.name === "core/freeform" ? ["html"] : []),
     ...(definition.name === "core/button" ? ["textAlign"] : []),

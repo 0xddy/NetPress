@@ -47,7 +47,7 @@ internal static partial class TextBlockTransfer
         })
         {
             var preset = Text(attrs, key) ?? tokens.FirstOrDefault(token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith(suffix, StringComparison.Ordinal) && token.Length > 4 + suffix.Length &&
-                token is not ("has-text-color" or "has-background-color") && (key != "textColor" || !token.EndsWith("-background-color", StringComparison.Ordinal)))?[4..^suffix.Length];
+                token is not ("has-text-color" or "has-background-color" or "has-border-color") && (key != "textColor" || !token.EndsWith("-background-color", StringComparison.Ordinal) && !token.EndsWith("-border-color", StringComparison.Ordinal)))?[4..^suffix.Length];
             var value = Text(attrs, key == "textColor" ? "customTextColor" : "customBackgroundColor") ?? Text(style?["color"] as JsonObject, wp) ?? Css(element, property);
             preset ??= Preset(value, "color");
             Put(key, preset, Slug());
@@ -84,6 +84,7 @@ internal static partial class TextBlockTransfer
                 Put(customKey, margin, kind == "margin" ? SignedLength() : Length());
             }
         }
+        ImportBorders(result, attrs, style?["border"] as JsonObject, element, tokens);
         return result;
 
         void Put(string key, string? value, Regex pattern)
@@ -133,6 +134,9 @@ internal static partial class TextBlockTransfer
             wp["className"] = custom;
             classes.Add(custom);
         }
+        var border = ExportBorders(normalized, wp, classes, declarations);
+        if (border.Count > 0)
+            style["border"] = border;
         // WordPress 将自定义 CSS 标记放在颜色能力生成的类之前，声明仅写在注释的 style.css。
         if (Text(normalized, "customCss") is { } css)
         {
@@ -265,6 +269,103 @@ internal static partial class TextBlockTransfer
     }
 
     private static string? Text(JsonObject? attrs, string name) => attrs?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>将 WordPress、旧属性及保存 HTML 的边框收敛到 SDK 的安全记录。</summary>
+    private static void ImportBorders(JsonObject result, JsonObject? attrs, JsonObject? wp, IElement? element, string[] tokens)
+    {
+        foreach (var side in new[] { "", "top", "right", "bottom", "left" })
+        {
+            var key = "border" + (side.Length == 0 ? "" : char.ToUpperInvariant(side[0]) + side[1..]);
+            var property = "border" + (side.Length == 0 ? "" : "-" + side);
+            var source = attrs?[key] as JsonObject;
+            var saved = side.Length == 0 ? wp : wp?[side] as JsonObject;
+            var record = new JsonObject();
+            var width = Text(source, "width") ?? Text(attrs, key + "Width") ?? Text(saved, "width") ?? Css(element, property + "-width");
+            var line = Text(source, "style") ?? Text(attrs, key + "Style") ?? Text(saved, "style") ?? Css(element, property + "-style");
+            var named = Text(attrs, key + "Color");
+            if (side.Length == 0)
+            {
+                named ??= tokens.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-border-color", StringComparison.Ordinal) && token.Length > 17)?[4..^13];
+                if (named is not null && Slug().IsMatch(named))
+                    named = "var:preset|color|" + named;
+            }
+            var color = Text(source, "color") ?? Text(attrs, "custom" + char.ToUpperInvariant(key[0]) + key[1..] + "Color") ?? named ?? Text(saved, "color") ?? Css(element, property + "-color");
+            if (Preset(color, "color") is { } preset && Slug().IsMatch(preset))
+                color = "var:preset|color|" + preset;
+            if (BlockBorder.IsLength(width))
+                record["width"] = width;
+            if (BlockBorder.IsLineStyle(line))
+                record["style"] = line;
+            if (BlockBorder.Color(color) is not null)
+                record["color"] = color;
+            if (record.Count > 0)
+                result[key] = record;
+        }
+        var radius = new JsonObject();
+        foreach (var (key, property) in BorderCorners)
+        {
+            var value = Text(attrs?["borderRadius"] as JsonObject, key) ??
+                (key == "all" ? Text(attrs, "borderRadius") ?? Text(wp, "radius") : Text(attrs, "border" + char.ToUpperInvariant(key[0]) + key[1..] + "Radius")) ??
+                Text(wp?["radius"] as JsonObject, key) ?? Css(element, property);
+            if (BlockBorder.IsLength(value))
+                radius[key] = value;
+        }
+        if (radius.Count > 0)
+            result["borderRadius"] = radius;
+    }
+
+    /// <summary>复用 SDK 的声明白名单和顺序，再改写 WordPress 的预设引用。</summary>
+    private static JsonObject ExportBorders(JsonObject normalized, JsonObject wp, List<string> classes, List<string> declarations)
+    {
+        using var json = JsonDocument.Parse(normalized.ToJsonString());
+        var css = BlockBorder.Declarations(json.RootElement);
+        var preset = Preset(Text(normalized["border"] as JsonObject, "color"), "color");
+        if (css.ContainsKey("border-color"))
+        {
+            classes.Add("has-border-color");
+            if (preset is not null)
+            {
+                wp["borderColor"] = preset;
+                classes.Add("has-" + preset + "-border-color");
+            }
+        }
+        foreach (var (property, value) in css)
+        {
+            if (property == "border-color" && preset is not null)
+                continue;
+            var colorPreset = Preset(value, "color");
+            declarations.Add(property + ":" + (colorPreset is null ? value : "var(--wp--preset--color--" + colorPreset + ")"));
+        }
+        var result = new JsonObject();
+        foreach (var side in new[] { "", "top", "right", "bottom", "left" })
+        {
+            var key = "border" + (side.Length == 0 ? "" : char.ToUpperInvariant(side[0]) + side[1..]);
+            if (normalized[key] is not JsonObject edge)
+                continue;
+            var record = edge.DeepClone().AsObject();
+            if (side.Length == 0)
+            {
+                foreach (var pair in record)
+                {
+                    if (!(pair.Key == "color" && preset is not null))
+                        result[pair.Key] = pair.Value?.DeepClone();
+                }
+            }
+            else
+            {
+                result[side] = record;
+            }
+        }
+        if (normalized["borderRadius"] is JsonObject radius)
+            result["radius"] = Text(radius, "all") is { } all && radius.Count == 1 ? JsonValue.Create(all) : radius.DeepClone();
+        return result;
+    }
+
+    private static readonly (string Key, string Property)[] BorderCorners =
+    [
+        ("all", "border-radius"), ("topLeft", "border-top-left-radius"), ("topRight", "border-top-right-radius"),
+        ("bottomLeft", "border-bottom-left-radius"), ("bottomRight", "border-bottom-right-radius"),
+    ];
 
     private static string? Css(IElement? element, string property) => element?.GetAttribute("style")?.Split(';').Select(static declaration => declaration.Split(':', 2)).Where(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
 

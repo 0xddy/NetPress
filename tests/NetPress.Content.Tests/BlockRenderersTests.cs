@@ -192,6 +192,10 @@ public sealed class CoreBlockRendererHtmlTests
             Assert.DoesNotContain("has-base-background-color", customGradient, StringComparison.Ordinal);
             var rejected = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","customGradient":"linear-gradient(0deg,#abc,url(https://example.com/i))"}}""")).Html.Value;
             Assert.DoesNotContain("background-image", rejected, StringComparison.Ordinal);
+            var border = (await RenderAsync($$$$"""{"type":"{{{{type}}}}","attrs":{"text":"甲","border":{"color":"var:preset|color|primary","style":"dashed","width":"2px"},"borderRight":{"color":"url(/x)","width":"3px"},"borderRadius":{"topRight":"7px"}}}""")).Html.Value;
+            Assert.Contains("has-border-color has-primary-border-color", border, StringComparison.Ordinal);
+            Assert.Contains("border-color:var(--np-color-primary);border-style:dashed;border-width:2px;border-top-right-radius:7px;border-right-width:3px", border, StringComparison.Ordinal);
+            Assert.DoesNotContain("url(", border, StringComparison.Ordinal);
         }
 
         // —— 步骤：老渲染器的根元素都带上 supports 包装 ——

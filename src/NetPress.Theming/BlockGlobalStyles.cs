@@ -17,10 +17,12 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
 {
     private const string Separator = "core/separator";
     private static readonly string[] SeparatorKeys = ["backgroundColor", "gradient", "marginTop", "marginBottom"];
+    private static readonly string[] BorderGroups = ["border", "borderTop", "borderRight", "borderBottom", "borderLeft"];
+    internal static IReadOnlyDictionary<string, string> BorderCss { get; } = BorderProperties();
     private static readonly string[] TextKeys = [
         "gradient", "backgroundColor", "color", "fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight",
         "marginTop", "marginRight", "marginBottom", "marginLeft", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
-        "textAlign", "textDecoration", "textTransform", "letterSpacing",
+        "textAlign", "textDecoration", "textTransform", "letterSpacing", .. BorderCss.Keys,
     ];
     private static readonly string[] Sides = ["Top", "Right", "Bottom", "Left"];
     private static readonly Dictionary<string, string[]> Supported = new(StringComparer.Ordinal)
@@ -41,7 +43,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     {
         if (changes.Count == 0 || changes.Any(block =>
             !Supported.TryGetValue(block.Key, out var keys) || block.Value is not { Count: > 0 } ||
-            block.Value.Any(pair => !keys.Contains(pair.Key, StringComparer.Ordinal) || !IsSpacingReset(pair.Key, pair.Value) && !Accepts(pair.Key, pair.Value))))
+            block.Value.Any(pair => !keys.Contains(pair.Key, StringComparer.Ordinal) || !IsReset(pair.Key, pair.Value) && !Accepts(pair.Key, pair.Value))))
         {
             throw new ArgumentException("无效的区块样式。", nameof(changes));
         }
@@ -69,7 +71,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
                 block.Remove(group);
             foreach (var (name, value) in entry.Value)
             {
-                if (IsSpacingReset(name, value))
+                if (IsReset(name, value))
                     block.Remove(name);
                 else
                     block[name] = value;
@@ -138,6 +140,8 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             var values = result[type] = new(StringComparer.Ordinal);
             if (StyleMerge.Get(merged, "blocks." + type) is not { ValueKind: JsonValueKind.Object } block)
                 continue;
+            if (type != Separator)
+                ReadBorderShorthands(block, values);
             ReadShorthand(block, "margin", keys, values);
             ReadShorthand(block, "padding", keys, values);
             foreach (var key in keys)
@@ -147,6 +151,56 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             }
         }
         return result;
+    }
+
+    private static Dictionary<string, string> BorderProperties()
+    {
+        var keys = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var group in BorderGroups)
+        {
+            var prefix = group == "border" ? group : "border-" + group[6..].ToLowerInvariant();
+            keys[group + "Width"] = prefix + "-width";
+            keys[group + "Style"] = prefix + "-style";
+            keys[group + "Color"] = prefix + "-color";
+        }
+        keys["borderRadius"] = "border-radius";
+        keys["borderTopLeftRadius"] = "border-top-left-radius";
+        keys["borderTopRightRadius"] = "border-top-right-radius";
+        keys["borderBottomLeftRadius"] = "border-bottom-left-radius";
+        keys["borderBottomRightRadius"] = "border-bottom-right-radius";
+        return keys;
+    }
+
+    private static void ReadBorderShorthands(JsonElement block, Dictionary<string, string> values)
+    {
+        if (block.TryGetProperty("borderRadius", out var radius) && radius.ValueKind == JsonValueKind.String)
+        {
+            var parts = radius.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length is >= 2 and <= 4 && parts.All(BlockBorder.IsLength))
+            {
+                values["borderTopLeftRadius"] = parts[0];
+                values["borderTopRightRadius"] = parts[1];
+                values["borderBottomRightRadius"] = parts.ElementAtOrDefault(2) ?? parts[0];
+                values["borderBottomLeftRadius"] = parts.ElementAtOrDefault(3) ?? parts[1];
+            }
+        }
+        foreach (var group in BorderGroups)
+        {
+            if (!block.TryGetProperty(group, out var raw) || raw.ValueKind != JsonValueKind.String)
+                continue;
+            var color = new List<string>();
+            foreach (var part in raw.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (BlockBorder.IsLength(part))
+                    values[group + "Width"] = part;
+                else if (BlockBorder.IsLineStyle(part))
+                    values[group + "Style"] = part;
+                else
+                    color.Add(part);
+            }
+            if (color.Count > 0)
+                values[group + "Color"] = string.Join(' ', color);
+        }
     }
 
     private static void ReadShorthand(JsonElement block, string group, string[] keys, Dictionary<string, string> values)
@@ -171,7 +225,13 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     // 分隔符只编辑上下两边，必须保留已有简写中的左右值。
     private static IEnumerable<string> ReplacedShorthands(string type, Dictionary<string, string> changes)
     {
-        if (type == Separator) yield break;
+        if (type == Separator)
+            yield break;
+        foreach (var group in BorderGroups)
+        {
+            if (changes.ContainsKey(group + "Width") && changes.ContainsKey(group + "Style") && changes.ContainsKey(group + "Color"))
+                yield return group;
+        }
         foreach (var group in new[] { "margin", "padding" })
         {
             if (Sides.All(side => changes.ContainsKey(group + side)))
@@ -182,11 +242,11 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     private static bool Matches(string type, JsonElement? block, Dictionary<string, string> changes) =>
         block is { ValueKind: JsonValueKind.Object } styles &&
         !ReplacedShorthands(type, changes).Any(group => styles.TryGetProperty(group, out _)) &&
-        changes.All(pair => IsSpacingReset(pair.Key, pair.Value) ? !styles.TryGetProperty(pair.Key, out _) :
+        changes.All(pair => IsReset(pair.Key, pair.Value) ? !styles.TryGetProperty(pair.Key, out _) :
             styles.TryGetProperty(pair.Key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == pair.Value);
 
-    private static bool IsSpacingReset(string name, string? value) =>
-        value == "" && (name is "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+    private static bool IsReset(string name, string? value) =>
+        value == "" && (BorderCss.ContainsKey(name) || name is "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -216,6 +276,9 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
         "lineHeight" => LineHeight().IsMatch(value),
         "marginTop" or "marginRight" or "marginBottom" or "marginLeft" => Length().IsMatch(value) || SpacingPreset().IsMatch(value),
+        _ when BorderCss.ContainsKey(name) => name.EndsWith("Color", StringComparison.Ordinal)
+            ? BlockBorder.Color(value) == value
+            : name.EndsWith("Style", StringComparison.Ordinal) ? BlockBorder.IsLineStyle(value) : BlockBorder.IsLength(value),
         _ => false,
     };
 

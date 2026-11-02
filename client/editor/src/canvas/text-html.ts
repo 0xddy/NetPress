@@ -1,6 +1,7 @@
 import type { Node as PmNode } from "prosemirror-model";
 import { hasBindings } from "../bindings/service";
 import { blockCssDeclarations } from "../schema/block-css";
+import { borderDeclarations } from "../schema/border";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import type { BlockDefinition } from "../schema/definitions";
 import { parseGradient } from "../schema/gradient";
@@ -33,6 +34,32 @@ const pairs = [
   ),
 ] as const;
 type Projection = Record<string, string | boolean | null>;
+const borderFields = [
+  ...["color", "style", "width"].map((field) => ["border", field, `border-${field}`] as const),
+  ...["all", "topLeft", "topRight", "bottomLeft", "bottomRight"].map(
+    (field) =>
+      [
+        "borderRadius",
+        field,
+        field === "all"
+          ? "border-radius"
+          : `border-${field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}-radius`,
+      ] as const,
+  ),
+  ...["Top", "Right", "Bottom", "Left"].flatMap((side) =>
+    ["color", "style", "width"].map(
+      (field) => [`border${side}`, field, `border-${side.toLowerCase()}-${field}`] as const,
+    ),
+  ),
+];
+const borderKey = (record: string, field: string) => `${record}.${field}`;
+const recordValue = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+const wpBorderValue = (value: string) =>
+  value.replace(/^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/, "var(--wp--preset--color--$1)");
+const borderPreset = (value: string) => /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/.exec(value)?.[1];
 
 /** 源码使用 WP 的外观语法；额外 CSS 只显示标记，声明仍由原节点持有。 */
 export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefinition): string {
@@ -45,6 +72,9 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   if (definition.name === "core/paragraph" && a.dropCap) classes.push("has-drop-cap");
   const gradient = isColorSlug(a.gradient) ? a.gradient : null;
   const customGradient = !gradient && parseGradient(a.customGradient) ? a.customGradient : null;
+  const border = borderDeclarations(a);
+  const borderColor = border["border-color"];
+  const borderColorPreset = borderColor ? borderPreset(borderColor) : null;
   const extraClasses = tokens(a.className);
   const isWidth = (name: string) => name === "alignwide" || name === "alignfull";
   // 新字段优先；旧文档只在自定义类记录宽度时，也将它放在 WP 的独立宽度位置。
@@ -56,14 +86,22 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
         (name) =>
           name !== "has-custom-css" &&
           !isWidth(name) &&
+          !(borderColor && (name === "has-border-color" || /^has-.+-border-color$/.test(name))) &&
           !((gradient || customGradient) && /^has-.+-gradient-background$/.test(name)) &&
           !(customGradient && /^has-.+-background-color$/.test(name)),
       ),
     );
   if (isColorSlug(a.style) && definition.styles?.some((style) => style.name === a.style))
     classes.push(`is-style-${a.style}`);
+  if (borderColor) classes.push("has-border-color");
+  if (borderColorPreset) classes.push(`has-${borderColorPreset}-border-color`);
   if (blockCssDeclarations(a.customCss)) classes.push("has-custom-css");
-  const css: string[] = [];
+  const css: string[] = borderFields.flatMap(([, , property]) => {
+    const value = border[property];
+    return value && !(property === "border-color" && borderColorPreset)
+      ? [`${property}:${wpBorderValue(value)}`]
+      : [];
+  });
   const colorMarkers: string[] = [];
   if (gradient) classes.push(`has-${gradient}-gradient-background`);
   for (const [preset, custom, marker, property, suffix] of [
@@ -161,6 +199,44 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     declarations.delete(name);
     return value;
   };
+  const borderClasses = [...remaining].filter((name) => /^has-.+-border-color$/.test(name));
+  if (borderClasses.length > 1) return null;
+  const presetBorder = borderClasses[0]?.slice(4, -13) ?? null;
+  if (presetBorder && !isColorSlug(presetBorder)) return null;
+  if (borderClasses[0]) take(borderClasses[0]);
+  const hasBorderColor = take("has-border-color");
+  for (const [record, field, property] of borderFields) {
+    const raw = consume(property);
+    if (property === "border-color" && presetBorder && raw) return null;
+    const value =
+      property === "border-color" && presetBorder
+        ? `var:preset|color|${presetBorder}`
+        : (raw?.replace(
+            /^var\(--wp--preset--color--([a-z0-9][a-z0-9-]*)\)$/,
+            "var:preset|color|$1",
+          ) ?? null);
+    if (value) {
+      const canonical = borderDeclarations({ [record]: { [field]: value } })[property];
+      if (!canonical || (raw && wpBorderValue(canonical) !== raw)) return null;
+    }
+    next[borderKey(record, field)] = value;
+  }
+  if (hasBorderColor !== !!next["border.color"]) return null;
+  const hasCorners = borderFields.some(
+    ([record, field]) =>
+      record === "borderRadius" && field !== "all" && next[borderKey(record, field)],
+  );
+  if (next["borderRadius.all"] && hasCorners) {
+    const existing = borderDeclarations(node.attrs);
+    if (
+      !existing["border-radius"] ||
+      !borderFields.some(
+        ([record, field, property]) =>
+          record === "borderRadius" && field !== "all" && existing[property],
+      )
+    )
+      return null;
+  }
   const gradients = [...remaining].filter((name) => /^has-.+-gradient-background$/.test(name));
   if (gradients.length > 1) return null;
   const gradient = gradients[0]?.slice(4, -20) ?? null;
@@ -288,11 +364,21 @@ export function parseTextHtml(
     )
       next.backgroundColor = previous.backgroundColor;
     for (const name of Object.keys(next)) {
+      if (name.includes(".")) continue;
       const same =
         name === "className"
           ? tokens(next[name]).sort().join(" ") === tokens(previous[name]).sort().join(" ")
           : next[name] === previous[name];
       if (!same) attrs[name] = next[name];
+    }
+    // 边框和圆角按实际变化的字段合并，保留同一记录中的未知键及未投影的旧值。
+    for (const [record, field] of borderFields) {
+      const key = borderKey(record, field);
+      if (next[key] === previous[key]) continue;
+      const value = { ...recordValue(attrs[record]) };
+      if (next[key] === null) delete value[field];
+      else value[field] = next[key];
+      attrs[record] = Object.keys(value).length ? value : null;
     }
     for (const [preset, custom] of pairs) {
       if (next[preset] !== previous[preset] || next[custom] !== previous[custom]) {
@@ -302,6 +388,11 @@ export function parseTextHtml(
     }
     // 历史自定义类也可能承担已识别的外观；修改对应投影后清掉旧类，防止下一次生成时复活。
     const obsolete = new Set<string>();
+    if (next["border.color"] !== previous["border.color"]) {
+      obsolete.add("has-border-color");
+      for (const name of tokens(attrs.className))
+        if (/^has-.+-border-color$/.test(name)) obsolete.add(name);
+    }
     if (next.blockWidth !== previous.blockWidth) {
       obsolete.add("alignwide");
       obsolete.add("alignfull");

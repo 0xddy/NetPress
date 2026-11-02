@@ -1,0 +1,150 @@
+/* 与参考站一致：统一边框的色标、数值、滑杆及模式开关占同一行。 */
+.npe-border__edges.is-unified {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  gap: 12px;
+  align-items: center;
+}
+.npe-border__edges.is-unified > .npe-border__label {
+  display: contents;
+}
+.npe-border__edges.is-unified > .npe-border__label > button {
+  grid-column: 2;
+  grid-row: 1;
+}
+.npe-border__edges.is-unified > .npe-border__edge {
+  grid-column: 1;
+  grid-row: 1;
+}
+.npe-border__label,
+.npe-border__width {
+  display: flex;
+  align-items: center;
+}
+.npe-border__label {
+  justify-content: space-between;
+  margin-block: 12px 8px;
+}
+.npe-border__radius > .npe-border__label {
+  margin-top: 24px;
+}
+.npe-border__edge > label,
+.npe-border__radius label {
+  display: block;
+  font-size: var(--npa-wp-fs-xs);
+  margin-bottom: 8px;
+}
+.npe-border__edge + .npe-border__edge {
+  margin-top: 12px;
+}
+.npe-border__width > .npe-typography__length {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.npe-border .npe-typography__length.has-slider > .npe-typography__unit-input {
+  width: 100%;
+}
+.npe-border__width .npe-typography__unit-input {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.npe-border .npe-typography__range {
+  margin: 0;
+  accent-color: var(--npa-wp-accent);
+}
+.npe-border .npe-typography__range::-webkit-slider-thumb {
+  background: var(--npa-wp-accent);
+}
+.npe-border .npe-typography__range::-moz-range-thumb {
+  background: var(--npa-wp-accent);
+}
+.npe-border__radius .npe-typography__length {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.npe-border__color {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 8px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs) 0 0 var(--npa-wp-r-xs);
+  background: transparent;
+}
+.npe-border__color:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: -2px;
+}
+.npe-border__color > span {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--npa-wp-surface);
+  border-radius: var(--npa-wp-r-full);
+  outline: 1px solid var(--npa-wp-border-input);
+}
+.npe-border__popover > .npe-c-popover__content {
+  box-sizing: border-box;
+  padding: 16px;
+  width: 260px;
+}
+.npe-border__style-label {
+  margin: 24px 0 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  line-height: 24px;
+}
+.npe-border__styles {
+  display: flex;
+  gap: 0;
+  margin-bottom: 16px;
+}
+.npe-border__styles button {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0;
+  border-radius: var(--npa-wp-r-xs);
+}
+.npe-border__styles button[aria-pressed="true"] {
+  border-color: var(--npa-wp-border-input);
+}
+.npe-border__styles button:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+}
+.npe-border__styles span {
+  display: block;
+  border-top: 2px solid currentColor;
+  width: 14px;
+}
+.npe-border__reset {
+  display: flex;
+  margin-left: auto;
+}
+.npe-border__radius > div + div {
+  margin-top: 8px;
+}
+.npe-border__popover .npe-color-palette--inline {
+  position: static;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  width: auto;
+}

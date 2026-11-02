@@ -361,7 +361,7 @@ public sealed class ThemeStyleTests
             styles = new
             {
                 settings = new { color = new { palette = new[] { new { slug = "primary", value = "#abcdef" } } } },
-                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456","padding":"8px 13px"},"core/separator":{"marginBottom":"8px"}}}"""),
+                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456","padding":"8px 13px","border":"1px solid #123456","borderLeft":"3px dotted #456789","borderRadius":"1px"},"core/separator":{"marginBottom":"8px"}}}"""),
             },
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, seeded.StatusCode);
@@ -432,11 +432,28 @@ public sealed class ThemeStyleTests
         {
             ["core/paragraph"] = new()
             {
-                ["color"] = "#234567", ["backgroundColor"] = "#ffcc00", ["marginTop"] = "12px", ["marginLeft"] = "",
-                ["fontSize"] = "21px", ["lineHeight"] = "1.6", ["fontFamily"] = "var(--np-font-family-body)",
-                ["fontStyle"] = "italic", ["fontWeight"] = "700", ["textAlign"] = "right", ["letterSpacing"] = "1.2px",
-                ["textTransform"] = "uppercase", ["textDecoration"] = "underline",
-                ["paddingTop"] = "", ["paddingRight"] = "", ["paddingBottom"] = "", ["paddingLeft"] = "6px",
+                ["color"] = "#234567",
+                ["backgroundColor"] = "#ffcc00",
+                ["marginTop"] = "12px",
+                ["marginLeft"] = "",
+                ["fontSize"] = "21px",
+                ["lineHeight"] = "1.6",
+                ["fontFamily"] = "var(--np-font-family-body)",
+                ["fontStyle"] = "italic",
+                ["fontWeight"] = "700",
+                ["textAlign"] = "right",
+                ["letterSpacing"] = "1.2px",
+                ["borderWidth"] = "2px",
+                ["borderStyle"] = "dashed",
+                ["borderColor"] = "var(--np-color-primary)",
+                ["borderRadius"] = "",
+                ["borderTopLeftRadius"] = "5px",
+                ["textTransform"] = "uppercase",
+                ["textDecoration"] = "underline",
+                ["paddingTop"] = "",
+                ["paddingRight"] = "",
+                ["paddingBottom"] = "",
+                ["paddingLeft"] = "6px",
             },
             ["core/heading"] = new() { ["fontSize"] = "var(--np-font-size-md)", ["color"] = "url(/unexpected)" },
         };
@@ -448,6 +465,9 @@ public sealed class ThemeStyleTests
         Assert.Equal("#123456", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("color").GetString());
         Assert.Equal("13px", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("paddingRight").GetString());
         Assert.Equal("8px", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("paddingBottom").GetString());
+        var beforeBorder = unmodified.GetProperty("values").GetProperty("core/paragraph");
+        Assert.Equal("1px", beforeBorder.GetProperty("borderWidth").GetString());
+        Assert.Equal("3px", beforeBorder.GetProperty("borderLeftWidth").GetString());
         changesByType["core/heading"]["color"] = "#663399";
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
@@ -459,6 +479,10 @@ public sealed class ThemeStyleTests
         Assert.Equal("6px", para.GetProperty("paddingLeft").GetString());
         Assert.False(para.TryGetProperty("paddingRight", out _));
         Assert.Equal("italic", para.GetProperty("fontStyle").GetString());
+        Assert.Equal("2px", para.GetProperty("borderWidth").GetString());
+        Assert.Equal("dotted", para.GetProperty("borderLeftStyle").GetString());
+        Assert.Equal("5px", para.GetProperty("borderTopLeftRadius").GetString());
+        Assert.False(para.TryGetProperty("borderRadius", out _));
         Assert.Equal(replaced.GetProperty("values").GetRawText(), textState.GetProperty("values").GetProperty("core/separator").GetRawText());
         var rendered = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
         {

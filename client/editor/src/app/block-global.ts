@@ -6,7 +6,19 @@ import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
 import type { EditorStore } from "../ui/store";
 
+import {
+  borderCss,
+  borderFields,
+  borderReviewValues,
+  borderRows,
+  describeBorder,
+  isBorderRow,
+  type BorderKey,
+  type BorderRow,
+} from "./border-review";
+
 type RowId =
+  | BorderRow
   | "background"
   | "gradient"
   | "color"
@@ -24,6 +36,7 @@ type RowId =
 type BlockType = "core/paragraph" | "core/heading" | "core/separator";
 type Values = Partial<
   Record<
+    | BorderKey
     | "backgroundColor"
     | "gradient"
     | "color"
@@ -61,6 +74,7 @@ export interface GlobalStyleReviewRow {
 }
 
 const fields = {
+  ...borderFields,
   background: ["backgroundColor", "customBackgroundColor"],
   gradient: ["gradient", "customGradient"],
   color: ["textColor", "customTextColor"],
@@ -98,6 +112,7 @@ const fields = {
 const sides = ["Top", "Right", "Bottom", "Left"] as const;
 const length = /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
 const cssKeys = {
+  ...borderCss,
   backgroundColor: "background-color",
   gradient: "background-image",
   color: "color",
@@ -137,6 +152,7 @@ function rowIds(node: Node): RowId[] {
         "textDecoration",
         "textTransform",
         "letterSpacing",
+        ...borderRows,
       ];
 }
 function blockType(node: Node): BlockType {
@@ -153,6 +169,7 @@ function rowValues(node: Node, id: RowId): Values | null {
   const attrs = node.attrs,
     bindings = bindingsOf(node);
   if (rowFields(node, id).some((key) => bindings[key])) return null;
+  if (isBorderRow(id)) return borderReviewValues(attrs, id);
   if (id === "background") {
     if (isColorSlug(attrs.backgroundColor))
       return { backgroundColor: `var(--np-color-${attrs.backgroundColor})` };
@@ -284,6 +301,7 @@ class BlockGlobals {
 
   private display(id: RowId, values: Values): string {
     const palette = this.store.palette;
+    if (isBorderRow(id)) return describeBorder(id, values, palette);
     const display = (value: string | undefined) => {
       if (!value) return "—";
       const preset =
@@ -447,7 +465,7 @@ class BlockGlobals {
         `[class*="has-padding-${side}-"]`,
         ...[...legacyPadding].filter(isColorSlug).map((slug) => `[class~="has-padding-${slug}"]`),
       ].join(",");
-    const except: Record<keyof Values, string> = {
+    const except: Partial<Record<keyof Values, string>> = {
       backgroundColor: '[class*="-background-color"]',
       gradient: '[class*="-gradient-background"]',
       color: '[class~="has-text-color"]',
@@ -477,7 +495,15 @@ class BlockGlobals {
         return Object.entries(changes).map(([key, value]) => {
           const name = key as keyof Values;
           if (!value && baseline?.[name] === inherited?.[name]) return "";
-          const next = value || inherited?.[name] || "revert";
+          let next = value || inherited?.[name] || "revert";
+          if (!value && next !== "revert") {
+            const preset = name.endsWith("Color")
+              ? this.store.palette.colors.find((item) => item.slug === next)
+              : undefined;
+            if (preset) next = `var(--np-color-${preset.slug})`;
+            // 继承值来自主题，按主题样式表同样的声明边界写入临时预览。
+            if (/[{};<>\\]|\/\*|url\s*\(/i.test(next)) next = "revert";
+          }
           return `${scope}${except[name] ? `:not(${except[name]})` : ""}{${cssKeys[name]}:${next}}`;
         });
       })
