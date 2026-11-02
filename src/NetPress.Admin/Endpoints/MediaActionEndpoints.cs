@@ -404,6 +404,13 @@ public static class MediaActionEndpoints
             return;
         }
 
+        if (target is { } targetId && await contents.GetAsync(targetId, cancellationToken) is { } parent
+            && !await authorizer.CanAsync(http.User, ContentOperation.Edit, parent, cancellationToken))
+        {
+            AdminFlash.Error(http.Response, translator["MediaAction.YouDoNotHavePermissionToAttachTheseFiles"].Value);
+            return;
+        }
+
         var done = 0;
         var skipped = 0;
         string? problem = null;
@@ -419,6 +426,14 @@ public static class MediaActionEndpoints
 
             try
             {
+                if (target is null && (await media.GetAsync(id, cancellationToken))?.AttachedTo is { } currentId
+                    && await contents.GetAsync(currentId, cancellationToken) is { } current
+                    && !await authorizer.CanAsync(http.User, ContentOperation.Edit, current, cancellationToken))
+                {
+                    skipped++;
+                    continue;
+                }
+
                 await media.AttachAsync(id, target, cancellationToken);
                 done++;
             }

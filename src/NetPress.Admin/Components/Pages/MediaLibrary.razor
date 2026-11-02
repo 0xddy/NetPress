@@ -268,7 +268,7 @@
                     <strong>@parent.Title</strong>
                   }
 
-                  if (row.CanEdit)
+                  if (row.CanEdit && parent.EditUrl is not null)
                   {
                     <br />
                     <button type="submit" class="pg-media__detach" form="np-media-bulk" name="action" value="@("detach:" + id)" aria-label="@T["MediaLibrary.DetachFrom", parent.Title].Value">@T["MediaLibrary.Detach"].Value</button>

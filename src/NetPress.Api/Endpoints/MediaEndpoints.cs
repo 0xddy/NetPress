@@ -101,9 +101,17 @@ public static class MediaEndpoints
         return Results.Ok(months.Select(static m => new MediaMonthResponse(m.Year, m.Month, m.Count)).ToArray());
     }
 
-    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] string? description, [FromForm] long? attachedTo, IMediaLibrary media, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] string? description, [FromForm] long? attachedTo, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
+        if (attachedTo is > 0)
+        {
+            var parent = await contents.GetAsync(attachedTo.Value, cancellationToken);
+            if (parent is null)
+                return Problems.Rejected("Media.TheUploadedToContentDoesNotExist", attachedTo.Value);
+            if (await AuthorizeContentAsync(http, ContentOperation.Edit, parent, authorizer, cancellationToken) is { } denied)
+                return denied;
+        }
         await using var stream = file.OpenReadStream();
         var result = await media.UploadAsync(new MediaUpload
         {

@@ -22,9 +22,12 @@ public sealed class MediaApiTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         long postId;
+        long privatePostId;
         await using (var scope = site.CreateScope())
         {
-            postId = (await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post") { Title = "游记", Slug = "trip", Status = ContentStatus.Published }, Ct)).Content!.Id;
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            postId = (await contents.SaveAsync(new ContentDraft("post") { Title = "游记", Slug = "trip", Status = ContentStatus.Published, AuthorId = users.Author.GetUserId() }, Ct)).Content!.Id;
+            privatePostId = (await contents.SaveAsync(new ContentDraft("post") { Title = "其他作者的草稿", AuthorId = users.Editor.GetUserId() }, Ct)).Content!.Id;
         }
 
         // —— 步骤：上传至、按月与显示设置缺省 ——
@@ -39,6 +42,9 @@ public sealed class MediaApiTests
         Assert.True(uploaded.GetProperty("variants").ValueKind == JsonValueKind.Object);
         var (badBody, badType) = ApiClient.Multipart("file", "b.png", Png(40, 30), "image/png", ("attachedTo", "999999"));
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = badBody, ContentType = badType, User = users.Author }, Ct)).StatusCode);
+        var (forbiddenBody, forbiddenType) = ApiClient.Multipart("file", "denied.png", Png(40, 30), "image/png", ("attachedTo", privatePostId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = forbiddenBody, ContentType = forbiddenType, User = users.Author }, Ct)).StatusCode);
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media?attachedTo={privatePostId}", cancellationToken: Ct)).GetProperty("total").GetInt32());
 
         // 列表筛选：未附加的没有它；挂在那篇下的有它；按月（时钟在 2026-01）
         Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?unattached=1", cancellationToken: Ct)).GetProperty("total").GetInt32());

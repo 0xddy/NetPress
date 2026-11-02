@@ -9026,13 +9026,13 @@ msgstr ""
 msgid "Media.Audio"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:221
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:229
 msgid "Media.FlipMustBeHorizontalOrVertical"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:66
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:133
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:276
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:141
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:284
 msgid "Media.MediaDoesNotExist"
 msgstr ""
 
@@ -9052,11 +9052,12 @@ msgstr ""
 msgid "Media.SearchVideos"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:206
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:214
 msgid "Media.TargetMustBeAllThumbnailOrAllButThumbnail"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:178
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:111
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:186
 msgid "Media.TheUploadedToContentDoesNotExist"
 msgstr ""
 
@@ -9064,11 +9065,11 @@ msgstr ""
 msgid "Media.UploadedToLabel"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:440
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:455
 msgid "MediaAction.AttachedMediaFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:453
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:468
 msgid "MediaAction.AttachedMediaFilesCouldNotBeProcessed"
 msgstr ""
 
@@ -9076,11 +9077,11 @@ msgstr ""
 msgid "MediaAction.ChooseTheFileToUploadFirst"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:440
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:455
 msgid "MediaAction.DetachedMediaFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:454
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:469
 msgid "MediaAction.DetachedMediaFilesCouldNotBeProcessed"
 msgstr ""
 
@@ -9098,11 +9099,11 @@ msgstr ""
 msgid "MediaAction.Label"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:439
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:454
 msgid "MediaAction.MediaFileAttached"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:439
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:454
 msgid "MediaAction.MediaFileDetached"
 msgstr ""
 
@@ -9131,7 +9132,7 @@ msgid "MediaAction.TheTitleCannotBeEmpty"
 msgstr ""
 
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:324
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:505
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:520
 msgid "MediaAction.ThisFileNoLongerExists"
 msgstr ""
 
@@ -9143,19 +9144,20 @@ msgstr ""
 msgid "MediaAction.UploadedFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:446
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:410
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:461
 msgid "MediaAction.YouDoNotHavePermissionToAttachTheseFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:511
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:526
 msgid "MediaAction.YouDoNotHavePermissionToDeleteThisFile"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:446
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:461
 msgid "MediaAction.YouDoNotHavePermissionToDetachTheseFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:511
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:526
 msgid "MediaAction.YouDoNotHavePermissionToModifyThisFile"
 msgstr ""
 

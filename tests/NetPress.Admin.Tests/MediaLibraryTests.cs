@@ -466,8 +466,17 @@ public sealed partial class MediaLibraryTests
         var author = await site.GetAsync("/admin/media?mode=list", site.Author, Ct);
         Assert.Contains("<strong>秋日登山装备清单</strong>", author.Body, StringComparison.Ordinal);
         Assert.DoesNotContain($"/admin/content/post/{Str(post)}", author.Body, StringComparison.Ordinal);
-        // 自己上传的那一条还是能分离
-        Assert.Contains($"value=\"detach:{Str(seeded.Image)}\"", author.Body, StringComparison.Ordinal);
+        // 作者不能编辑父文章，列表不提供分离操作，直接提交单项或批量动作也不改变关联。
+        Assert.DoesNotContain($"value=\"detach:{Str(seeded.Image)}\"", author.Body, StringComparison.Ordinal);
+        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
+        foreach (var action in new[] { "detach", "attach" })
+        {
+            var denied = await site.FormAsync(MediaActionEndpoints.MediaPath,
+                Fields(("action", action), ("ids", Str(seeded.Image)), ("found_post_id", Str(post)),
+                    ("__RequestVerificationToken", authorToken)), site.Author, Cookie(authorCookie), Ct);
+            Assert.Equal("error", Flash(denied).Tone);
+            Assert.Equal(post, (await GetMediaAsync(site, seeded.Image))!.AttachedTo);
+        }
 
         // 详情里「上传至：」（uploaded-to）：没挂的那条不出这一行，详情里也没有附加按钮
         var detail = await site.GetAsync($"/admin/media?media={Str(seeded.Image)}", site.Admin, Ct);
@@ -613,7 +622,6 @@ public sealed partial class MediaLibraryTests
         Assert.Null((await GetMediaAsync(site, seeded.Doc))!.AttachedTo);
 
         // 作者附加别人上传的：拦住
-        var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
         var forbidden = await site.FormAsync(
             MediaActionEndpoints.MediaPath,
             Fields(("action", "attach"), ("ids", Str(seeded.Doc)), ("found_post_id", Str(post)), ("returnUrl", returnUrl), ("__RequestVerificationToken", authorToken)),
