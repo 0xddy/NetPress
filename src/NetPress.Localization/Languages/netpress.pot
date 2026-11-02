@@ -3425,7 +3425,7 @@ msgstr ""
 msgid "Common.Citation"
 msgstr ""
 
-#: client/editor/src/app/components/Modal.tsx:102
+#: client/editor/src/app/components/Modal.tsx:103
 #: client/editor/src/app/components/Popover.tsx:252
 #: client/editor/src/app/secondary/ListViewPanel.tsx:33
 #: client/editor/src/app/sidebar/controls/controls.tsx:50

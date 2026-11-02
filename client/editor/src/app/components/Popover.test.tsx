@@ -2,12 +2,14 @@ import { render } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
+import { Modal } from "./Modal";
 import { Popover } from "./Popover";
 
 it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移除监听", () => {
   const host = document.createElement("div");
   const anchor = document.createElement("button");
-  document.body.append(host, anchor);
+  const modalHost = document.createElement("div");
+  document.body.append(host, anchor, modalHost);
   const firstClose = vi.fn();
   const nextClose = vi.fn();
   const show = (onClose: () => void) =>
@@ -32,6 +34,24 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
     expect(document.activeElement).toBe(anchor);
 
     show(nextClose);
+    const trigger = document.querySelector<HTMLButtonElement>(
+      ".npe-c-popover button:not(:disabled)",
+    )!;
+    trigger.focus();
+    const closeDialog = vi.fn();
+    render(
+      <Modal title="编辑" onClose={closeDialog} dismissOnEscape={false}>
+        正文
+      </Modal>,
+      modalHost,
+    );
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    expect(closeDialog).not.toHaveBeenCalled();
+    expect(nextClose).not.toHaveBeenCalled();
+    render(null, modalHost);
+    expect(document.activeElement).toBe(trigger);
     escape();
     expect(firstClose).toHaveBeenCalledTimes(1);
     expect(nextClose).toHaveBeenCalledTimes(1);
@@ -42,6 +62,8 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
     document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     expect(nextClose).toHaveBeenCalledTimes(2);
   } finally {
+    render(null, modalHost);
+    modalHost.remove();
     render(null, host);
     host.remove();
     anchor.remove();

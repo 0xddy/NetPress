@@ -6,7 +6,7 @@
 import { __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "./Button";
 
 export interface ModalProps {
@@ -54,7 +54,8 @@ export function Modal({
     setLeaving(true);
     window.setTimeout(onClose, OUT_MS);
   };
-  useEffect(() => {
+  // 焦点交还菜单时同步撤掉捕获监听，否则紧接着的 Escape 可能被已关闭的对话框吞掉。
+  useLayoutEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
