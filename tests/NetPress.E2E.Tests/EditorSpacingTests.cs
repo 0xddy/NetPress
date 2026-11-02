@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -135,7 +136,10 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
         await SelectTopLevelBlockAsync(page, 3);
         await Assertions.Expect(Panel(page)).ToBeVisibleAsync();
         await SelectTopLevelBlockAsync(page, 4);
-        await Assertions.Expect(Panel(page)).ToHaveCountAsync(0);
+        await Panel(page).GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Menuitemcheckbox, new() { NameRegex = new Regex("内边距$") })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Menuitemcheckbox, new() { NameRegex = new Regex("外边距$") })).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
         await SaveBodyAndAssertAsync(page, id, expected);
 
         // 隐藏并重置与重置全部分别清理对应字段，撤销回到原值。

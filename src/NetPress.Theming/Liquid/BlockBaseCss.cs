@@ -71,6 +71,11 @@ public static class BlockBaseCss
         .np-table caption{caption-side:bottom;margin-top:.5em;font-size:.875em;opacity:.8}
         .np-embed{margin:0}
         .np-embed iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
+        .np-separator{border:0;border-bottom:1px solid currentColor;height:0}
+        :is(hr,.np-separator).is-style-wide{width:100%}
+        :is(hr,.np-separator).is-style-dots{width:auto;border:0;background:none!important;height:auto;text-align:center}
+        :is(hr,.np-separator).is-style-dots::before{content:"···";font:1.5em/1 serif;letter-spacing:1em;padding-left:1em}
+        :is(hr,.np-separator).has-css-opacity{opacity:.4}
         .np-video{margin:0}
         .np-video video{display:block;width:100%;height:auto}
         .np-image{margin:0 0 1.5em}

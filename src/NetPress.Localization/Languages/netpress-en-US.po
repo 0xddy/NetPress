@@ -19610,7 +19610,7 @@ msgstr "Captions"
 msgid "VideoTracks.Chapters"
 msgstr "Chapters"
 
-#: client/editor/src/inspector/BlockPanel.tsx:314
+#: client/editor/src/inspector/BlockPanel.tsx:316
 msgid "VideoSettings.Source"
 msgstr "Media source"
 
@@ -19676,3 +19676,63 @@ msgstr "Align bottom"
 #: client/editor/src/toolbar/BlockTools.tsx:714
 msgid "ButtonAlign.Right"
 msgstr "Align text right"
+
+#: client/editor/src/inspector/supports.tsx:292
+msgid "Separator.ElementHelp"
+msgstr "Choose <hr> only if the separator conveys important information and should be announced by screen readers."
+
+#: client/editor/src/inspector/supports.tsx:291
+#: client/editor/src/schema/definitions.ts:627
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:194
+msgid "Separator.Element"
+msgstr "HTML element"
+
+#: client/editor/src/schema/definitions.ts:613
+#: src/NetPress.Blocks/BlockStyleRegistry.cs:122
+msgid "Separator.Wide"
+msgstr "Wide Line"
+
+#: client/editor/src/schema/definitions.ts:649
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:279
+msgid "ClassicBlock.Description"
+msgstr "Use the classic WordPress editor."
+
+#: client/editor/src/inspector/supports.tsx:296
+msgid "Separator.DefaultHR"
+msgstr "Default (<hr>)"
+
+#: client/editor/src/toolbar/segments.tsx:94
+msgid "ClassicBlock.Convert"
+msgstr "Convert to blocks"
+
+#: client/editor/src/schema/definitions.ts:619
+#: src/NetPress.Blocks/BlockStyleRegistry.cs:123
+msgid "Separator.Dots"
+msgstr "Dots"
+
+#: client/editor/src/schema/definitions.ts:635
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:195
+msgid "Separator.Opacity"
+msgstr "Opacity"
+
+#: client/editor/src/canvas/views/classic-block.tsx:148
+#: client/editor/src/canvas/views/classic-block.tsx:155
+msgid "Classic.Editor"
+msgstr "Classic Editor"
+
+#: client/editor/src/canvas/views/classic-block.tsx:158
+msgid "Classic.ExitFullscreen"
+msgstr "Exit fullscreen"
+
+#: client/editor/src/canvas/views/classic-block.tsx:158
+msgid "Classic.EnterFullscreen"
+msgstr "Enter fullscreen"
+
+#: client/editor/src/canvas/views/classic-block.tsx:66
+#: client/editor/src/canvas/views/classic-block.tsx:177
+msgid "Classic.ContentChanged"
+msgstr "This classic block changed or was removed. Your draft has not been saved. Copy any edits you want to keep, then cancel and reopen the editor."
+
+#: client/editor/src/canvas/views/classic-block.tsx:173
+msgid "Classic.Html"
+msgstr "Classic HTML"

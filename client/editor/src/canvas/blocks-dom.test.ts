@@ -150,6 +150,7 @@ const SAMPLES: Record<string, object> = {
       caption: "表",
     },
   },
+  "core/freeform": { id: "f", type: "core/freeform", attrs: { html: "<p>经典</p>" } },
   "core/html": { id: "a", type: "core/html", attrs: { html: "<b>raw</b>" } },
 };
 

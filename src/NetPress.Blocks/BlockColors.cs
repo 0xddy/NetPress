@@ -6,7 +6,7 @@ namespace NetPress.Blocks;
 /// <summary>主题预设与自定义纯色共用的包装属性；预设优先，自定义颜色支持透明度。</summary>
 internal static partial class BlockColors
 {
-    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes)
+    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes, bool separator = false)
     {
         var declarations = new List<string>();
         Add(supports.BackgroundColor, "backgroundColor", "customBackgroundColor", "has-background", "background-color");
@@ -24,11 +24,21 @@ internal static partial class BlockColors
             {
                 classes.Add(marker);
                 classes.Add($"has-{preset}-{property}");
+                if (separator && property == "background-color")
+                {
+                    classes.Add("has-text-color");
+                    classes.Add($"has-{preset}-color");
+                }
             }
             else if (Text(attrs, customName) is { } custom && Hex().IsMatch(custom))
             {
                 classes.Add(marker);
                 declarations.Add(property + ":" + custom);
+                if (separator && property == "background-color")
+                {
+                    classes.Add("has-text-color");
+                    declarations.Add("color:" + custom);
+                }
             }
         }
     }

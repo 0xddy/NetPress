@@ -10,6 +10,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Sites;
+using NetPress.Transfer.Html;
 using NetPress.Users;
 
 namespace NetPress.Transfer.Wxr;
@@ -426,13 +427,15 @@ public sealed class WxrExporter : IWxrExporter
                 continue;
             }
 
-            var rendered = (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
+            // 分隔符须输出 WordPress 的 save 结构，不能直接复用本站包装类与样式。
+            var separator = block.Type == "core/separator" ? SeparatorTransfer.Export(block) : ((string? Attributes, string Html)?)null;
+            var rendered = separator?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
             if (rendered.Length == 0)
             {
                 continue;
             }
 
-            var delimiter = BlockDelimiters.For(block);
+            var delimiter = separator is { } line ? (Name: "separator", Attributes: line.Attributes) : BlockDelimiters.For(block);
             if (delimiter is null)
             {
                 html.Append(rendered).Append("\n\n");
@@ -588,8 +591,6 @@ internal static class BlockDelimiters
                 return ("video", Attrs(("id", block.GetInt32("media") is var media && media > 0 ? media : null)));
             case "core/embed":
                 return ("embed", Attrs(("url", block.GetString("url")), ("providerNameSlug", block.GetString("provider"))));
-            case "core/separator":
-                return ("separator", null);
             case "core/table":
                 return ("table", null);
             case "core/html":

@@ -163,6 +163,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         await CheckFiguresAsync(session);
         await CheckButtonVideoEmbedAsync(session);
+        await CheckSeparatorClassicAsync(session);
     }
 
     private static async Task CheckFiguresAsync(AdminSession session)
@@ -480,6 +481,87 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("nosniff", file.Headers["x-content-type-options"]);
         Assert.Contains("中文字幕", await file.TextAsync(), StringComparison.Ordinal);
         await Assertions.Expect(page.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.vimeo\\.com"));
+    }
+
+    private static async Task CheckSeparatorClassicAsync(AdminSession session)
+    {
+        var page = await OpenEditorAsync(session);
+        var uploaded = await UploadEditorImageAsync(page, "classic-dialog-image", alt: "经典附件");
+        var imageId = uploaded.GetProperty("id").GetInt64();
+        await FillTitleAsync(page, "分隔符与经典区块");
+        await page.Keyboard.PressAsync("Enter");
+        await InsertHtmlBlockAsync(page, "分隔符");
+        await OpenBlockPanelsAsync(page);
+        await OpenRowHtmlAsync(page, 0);
+        var source = page.Locator("textarea.npe-block-html__source");
+        await Assertions.Expect(source).ToHaveValueAsync("""<hr class="wp-block-separator has-alpha-channel-opacity"/>""");
+        const string decorative = """<div class="wp-block-separator has-alpha-channel-opacity is-style-dots" id="chapter"></div>""";
+        await ApplyHtmlAsync(page, decorative.Replace("id=", "onclick=\"bad()\" id=", StringComparison.Ordinal));
+        await Assertions.Expect(page.Locator(".npe-block-html__feedback [role=alert]")).ToBeVisibleAsync();
+        await ApplyHtmlAsync(page, decorative);
+        await Assertions.Expect(page.Locator(".npe-doc > div#chapter.is-style-dots")).ToBeVisibleAsync();
+        await InsertHtmlBlockAsync(page, "经典");
+        await OpenBlockPanelsAsync(page);
+        await OpenRowHtmlAsync(page, 1);
+        const string classic = "<p>第一段</p><h2>原标题</h2><table><tbody><tr><td>表格</td></tr></tbody></table><custom-tag>未知内容</custom-tag>";
+        await ApplyHtmlAsync(page, classic);
+        var toolbar = page.Locator(".npe-wbt");
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "经典编辑器", Exact = true });
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true }).ClickAsync();
+        var rich = dialog.Locator(".npc-content[contenteditable=true]");
+        await rich.Locator("p").First.ClickAsync();
+        await page.Keyboard.PressAsync("End");
+        await page.Keyboard.TypeAsync("丢弃");
+        var mediaButton = dialog.Locator("button[data-cmd=media]");
+        await mediaButton.ClickAsync();
+        var picker = page.Locator("dialog.np-picker[open]");
+        await Assertions.Expect(picker).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(picker).ToHaveCountAsync(0);
+        await Assertions.Expect(rich).ToContainTextAsync("丢弃");
+        await mediaButton.ClickAsync();
+        var imageChoice = picker.Locator($"button[data-np-picker-id='{imageId}']");
+        await imageChoice.ClickAsync();
+        await picker.GetByRole(AriaRole.Button, new() { Name = "插入至文章", Exact = true }).ClickAsync();
+        await Assertions.Expect(rich.Locator("img[alt=经典附件]")).ToHaveAttributeAsync("src", new Regex("/media/"));
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true }).ClickAsync();
+        await Assertions.Expect(rich.Locator("p").First).ToHaveTextAsync("第一段");
+        await rich.Locator("p").First.ClickAsync();
+        await page.Keyboard.PressAsync("End");
+        await page.Keyboard.TypeAsync("已编辑");
+        await CaptureEditorAsync(page, "separator-classic", "classic-dialog");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+        await SaveDraftAsync(page);
+        var id = ContentIdOf(page.Url);
+        var before = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        var original = before["blocks"]![1]!;
+        Assert.Equal("core/freeform", original["type"]!.GetValue<string>());
+        Assert.Contains("<custom-tag>未知内容</custom-tag>", original["attrs"]!["html"]!.GetValue<string>(), StringComparison.Ordinal);
+        await OpenRowHtmlAsync(page, 1);
+        await Assertions.Expect(source).ToHaveValueAsync(new Regex("第一段已编辑"));
+        await ReturnVisualAsync(page);
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "转换为区块", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("原标题");
+        await UndoEditorAsync(page);
+        await Assertions.Expect(page.Locator(".npe-doc > .npe-classic")).ToHaveCountAsync(1);
+        await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "重做", Exact = true }).ClickAsync();
+        await SaveDraftAsync(page);
+        var after = JsonNode.Parse(await FetchBodyAsync(page, id))!["blocks"]!.AsArray();
+        Assert.Equal(new[] { "core/separator", "core/paragraph", "core/heading", "core/table", "core/html" },
+            after.Select(block => block!["type"]!.GetValue<string>()).ToArray());
+        Assert.True(JsonNode.DeepEquals(before["blocks"]![0], after[0]));
+        Assert.True(JsonNode.DeepEquals(original["id"], after[1]!["id"]));
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("原标题");
+        await PublishAsync(page);
+        var front = await session.Context.NewPageAsync();
+        await front.GotoAsync(await PermalinkAsync(page, id));
+        await Assertions.Expect(front.Locator("div#chapter.is-style-dots")).ToHaveCountAsync(1);
+        await Assertions.Expect(front.GetByText("第一段已编辑", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(front.Locator("table td").Filter(new() { HasText = "表格" })).ToHaveCountAsync(1);
+        await CaptureEditorAsync(front, "separator-classic", "published");
+        await front.CloseAsync();
     }
 
     private static async Task InsertHtmlBlockAsync(IPage page, string name)

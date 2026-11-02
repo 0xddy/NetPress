@@ -43,6 +43,7 @@ it("样式剪贴板按能力与稳定身份配对，批量和嵌套粘贴保留�
     if (definition.name === "core/separator")
       return {
         ...definition,
+        styles: [],
         supports: {
           align: [],
           backgroundColor: false,

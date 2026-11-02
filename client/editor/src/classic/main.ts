@@ -15,6 +15,7 @@ import { __, mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
 import { DASHICON_PATHS, FILLED_ICON_PATHS } from "../../../editor-sdk/src/ui/icons.g";
 import {
   clearFormatting,
+  applyClassicLink,
   currentAlign,
   currentFormat,
   currentLink,
@@ -33,7 +34,8 @@ import {
   toggleList,
   toggleQuote,
 } from "./commands";
-import { countWords, parseHtml, serializeHtml } from "./html";
+import { countWords, parseHtml, parsePreservedHtml, serializeHtml } from "./html";
+import { classicPreview } from "./preview";
 import { schema } from "./schema";
 import { FormatMenu, formatShortcutModifiers } from "./format-menu";
 import { ClassicLinkToolbar } from "./link-toolbar";
@@ -65,7 +67,7 @@ export default function mount(_el: HTMLElement, ctx: ClassicContext): () => void
   return () => editor.destroy();
 }
 
-class ClassicEditor {
+export class ClassicEditor {
   private readonly wrap: HTMLElement;
   private readonly container: HTMLElement;
   private readonly textarea: HTMLTextAreaElement;
@@ -81,7 +83,16 @@ class ClassicEditor {
   private pastePlain = false;
   private readonly cleanup: Array<() => void> = [];
 
-  constructor(wrap: HTMLElement, container: HTMLElement, textarea: HTMLTextAreaElement) {
+  private initialDoc: PmNode | null = null;
+  private readonly initialHtml: string;
+
+  constructor(
+    wrap: HTMLElement,
+    container: HTMLElement,
+    textarea: HTMLTextAreaElement,
+    private readonly preserve = false,
+  ) {
+    this.initialHtml = textarea.value;
     this.wrap = wrap;
     this.container = container;
     this.textarea = textarea;
@@ -101,7 +112,7 @@ class ClassicEditor {
       this.on(form, "formdata", () => this.sync(), true);
     }
 
-    this.switchTo(readSetting(MODE_KEY) === "html" ? "html" : "tmce");
+    this.switchTo(!preserve && readSetting(MODE_KEY) === "html" ? "html" : "tmce");
     this.setKitchenSink(readSetting(SINK_KEY) === "1");
     this.updateCount();
   }
@@ -136,7 +147,11 @@ class ClassicEditor {
     }
 
     if (mode === "tmce") {
-      this.view = this.createView(parseHtml(this.textarea.value));
+      const doc = this.preserve
+        ? parsePreservedHtml(this.textarea.value)
+        : parseHtml(this.textarea.value);
+      this.initialDoc ??= doc;
+      this.view = this.createView(doc);
       this.linkToolbar = new ClassicLinkToolbar(
         this.view,
         this.container,
@@ -196,13 +211,35 @@ class ClassicEditor {
     });
     return new EditorView(this.surface, {
       state,
+      ...(this.preserve
+        ? {
+            nodeViews: {
+              raw: (node: PmNode) => ({ dom: classicPreview(String(node.attrs["html"])) }),
+              image: (node: PmNode) => {
+                const image = document.createElement("img");
+                const src = String(node.attrs["src"] ?? "");
+                if (/^(https?:\/\/|\/|\.\.?\/)/i.test(src)) image.src = src;
+                image.alt = String(node.attrs["alt"] ?? "");
+                return { dom: image };
+              },
+            },
+            handleDOMEvents: {
+              click: (_view: EditorView, event: Event) => {
+                if (event.target instanceof Element && event.target.closest("a"))
+                  event.preventDefault();
+                return false;
+              },
+            },
+          }
+        : {}),
       attributes: {
         class: "npc-content",
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": __("Create.Content"),
       },
-      transformPastedHTML: (html) => (this.pastePlain ? escapeText(stripTags(html)) : html),
+      transformPastedHTML: (html) =>
+        this.pastePlain || this.preserve ? escapeText(stripTags(html)) : html,
       handleKeyDown: (view, event) => {
         // 使用物理数字键，兼容 Shift+数字在不同键盘布局上产生的符号。
         const digit = /^Digit([1-7])$/.exec(event.code)?.[1];
@@ -240,10 +277,19 @@ class ClassicEditor {
   /** 可视化里的内容写回 textarea。 */
   private sync(): void {
     if (this.view !== null) {
-      this.textarea.value = serializeHtml(this.view.state.doc);
+      this.textarea.value =
+        this.preserve && this.initialDoc?.eq(this.view.state.doc)
+          ? this.initialHtml
+          : serializeHtml(this.view.state.doc, this.preserve);
     }
 
     this.scheduleCount();
+  }
+
+  /** 同步当前草稿；模态保存前读取，不写宿主文档。 */
+  getHtml(): string {
+    this.sync();
+    return this.textarea.value;
   }
 
   private countTimer: number | undefined;
@@ -279,7 +325,13 @@ class ClassicEditor {
       button("aligncenter", __("Main.AlignCenter"), icon("editor-aligncenter")),
       button("alignright", __("Main.AlignRight"), icon("editor-alignright")),
       button("link", __("Linktoolbar.InsertEditLink"), icon("editor-link")),
+      ...(this.preserve
+        ? [button("unlink", __("Linktoolbar.RemoveLink"), icon("editor-unlink"))]
+        : []),
       button("more", __("Main.InsertReadMoreTag"), icon("editor-more")),
+      ...(this.preserve && mediaPicker()
+        ? [button("media", __("Main.AddMedia"), icon("media"))]
+        : []),
       button("sink", __("Main.ToolbarToggle"), icon("editor-kitchensink")),
       button("dfw", __("Main.DistractionFreeWritingMode"), icon("editor-expand"), "npc-btn--dfw"),
     );
@@ -333,6 +385,7 @@ class ClassicEditor {
       if (key === "undo" || key === "redo") {
         btn.disabled = (key === "undo" ? undoDepth(state) : redoDepth(state)) === 0;
       }
+      if (key === "unlink") btn.disabled = currentLink(state) === null;
       if (key in pressed) {
         btn.setAttribute("aria-pressed", pressed[key] ? "true" : "false");
       }
@@ -395,6 +448,11 @@ class ClassicEditor {
         return this.run(redo);
       case "link":
         return this.linkToolbar?.edit();
+      case "unlink":
+        return this.run(applyClassicLink("", false));
+      case "media":
+        void this.addMedia();
+        return;
       case "pastetext":
         this.pastePlain = !this.pastePlain;
         return this.updateToolbar();
@@ -600,7 +658,7 @@ class ClassicEditor {
     }
 
     const view = this.view;
-    const doc = parseHtml(html);
+    const doc = this.preserve ? parsePreservedHtml(html) : parseHtml(html);
     const tr = view.state.tr.replaceSelection(doc.slice(0, doc.content.size));
     view.dispatch(tr.scrollIntoView());
     view.focus();
@@ -716,8 +774,9 @@ function escapeText(value: string): string {
 }
 
 function stripTags(html: string): string {
-  const doc = new window.DOMParser().parseFromString(html, "text/html");
-  return (doc.body.textContent ?? "").split(String.fromCharCode(160)).join(" ");
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return (template.content.textContent ?? "").split(String.fromCharCode(160)).join(" ");
 }
 
 function readSetting(key: string): string | null {

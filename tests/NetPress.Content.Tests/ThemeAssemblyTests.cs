@@ -48,6 +48,7 @@ public sealed class ParentTheme : Theme
         theme.Liquid.Filter("shout", static (input, _, _) => ValueTask.FromResult<object?>((input as string ?? "").ToUpperInvariant() + "!"));
         theme.Liquid.Tag("greeting", static (arguments, _) =>
             ValueTask.FromResult("<b>hello " + (arguments[0] as string ?? "") + " / " + (arguments.Text("name") ?? "") + "</b>"));
+        theme.Blocks.AddStyle("core/separator", "wide", "主题宽线");
         theme.Blocks.AddStyle("core/button", "outline", "描边");
         theme.Blocks.AddStyle("core/button", "fill", "实心");
         theme.Patterns.AddDirectory("extra");
@@ -329,6 +330,9 @@ public sealed class ThemeAssemblyTests
             // 子主题摘掉了父主题的 render.body_class 处理器
             Assert.DoesNotContain("season-autumn", html, StringComparison.Ordinal);
 
+            var separators = site.Shell.Services.GetRequiredService<IBlockStyleRegistry>().For("core/separator");
+            Assert.Equal("主题宽线", Assert.Single(separators, static style => style.Name == "wide").Label);
+            Assert.Contains(separators, static style => style.Name == "dots");
             var styles = site.Shell.Services.GetRequiredService<IBlockStyleRegistry>().For("core/button");
             Assert.Equal(["fill"], styles.Select(static s => s.Name));
             Assert.Equal("p", styles[0].PluginId);

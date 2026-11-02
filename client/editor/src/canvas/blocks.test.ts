@@ -13,9 +13,11 @@ import { EditorView } from "prosemirror-view";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { convertClassic } from "./classic-convert";
 import { findById } from "../serialize/ids";
 import { idsPlugin } from "./create";
 import { applyBlockHtml, blockHtmlSource } from "./block-html";
+import { parseSeparatorHtml, separatorHtmlSource } from "./separator-html";
 import { blockLocksPlugin } from "./locks";
 import { SiblingSelection } from "./block-selection";
 import {
@@ -74,6 +76,172 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("经典转换保留同级顺序、嵌套列表、备注、旧属性与撤销，对受保护区块不执行", () => {
+    const source = {
+      id: "classic",
+      type: "core/freeform",
+      attrs: {
+        html: "<p>甲</p><ol start='3'><li>一<ul><li>二</li></ul></li></ol><!--note--><custom-tag>值</custom-tag>",
+        pluginField: "保留",
+      },
+    };
+    const state = stateOf(JSON.stringify({ v: 1, blocks: [source] }));
+    const converted = run(convertClassic(codec, "classic"), state)!;
+    const blocks = docToTree(codec, converted.doc).blocks;
+    expect(blocks.map((block) => block.type)).toEqual([
+      "core/paragraph",
+      "core/list",
+      "core/html",
+      "core/html",
+    ]);
+    expect(blocks[0]).toMatchObject({ id: "classic", attrs: { pluginField: "保留" } });
+    expect(blocks[1]).toMatchObject({
+      attrs: { start: 3, ordered: true },
+      children: [{ children: [{ type: "core/list" }] }],
+    });
+    expect(blocks[2]?.attrs?.html).toBe("<!--note-->");
+    expect(blocks[3]?.attrs?.html).toBe("<custom-tag>值</custom-tag>");
+    const locked = stateOf(
+      JSON.stringify({
+        v: 1,
+        blocks: [{ ...source, attrs: { ...source.attrs, lock: { remove: true } } }],
+      }),
+    );
+    expect(convertClassic(codec, "classic")(locked)).toBe(false);
+  });
+
+  it("分隔符站点按 WP 源码切换元素、套色和间距，保留扩展与历史数据并拒绝不可表达输入", () => {
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: [
+            {
+              id: "separator",
+              type: "core/separator",
+              name: "章节线",
+              attrs: {
+                align: "none",
+                style: "plugin-style",
+                className: "extension is-style-plugin",
+                anchor: "chapter",
+                backgroundColor: "base",
+                customBackgroundColor: "#abc",
+                marginTop: "50",
+                customMarginTop: "9px",
+                customMarginBottom: "-2px",
+                pluginHint: { keep: true },
+                lock: { move: true },
+              },
+            },
+          ],
+        }),
+        plugins: [history()],
+      }),
+    });
+    const currentNode = () => view.state.doc.firstChild!;
+    const source = () => blockHtmlSource(codec, currentNode())!;
+    const parse = (html: string) => {
+      const template = document.createElement("template");
+      template.innerHTML = html;
+      return parseSeparatorHtml(currentNode(), template.content.firstElementChild!);
+    };
+    try {
+      expect(
+        separatorHtmlSource(
+          treeToDoc(codec, {
+            v: 1,
+            blocks: [{ id: "plain", type: "core/separator" }],
+          }).firstChild!,
+        ),
+      ).toBe('<hr class="wp-block-separator has-alpha-channel-opacity"/>');
+      const initialTree = docToTree(codec, view.state.doc);
+      const initial = source();
+      expect(initial).toBe(
+        '<hr class="wp-block-separator has-text-color has-base-color has-alpha-channel-opacity has-base-background-color has-background extension is-style-plugin" id="chapter" style="margin-top:var(--wp--preset--spacing--50);margin-bottom:-2px"/>',
+      );
+      expect(parse(initial)!.eq(currentNode())).toBe(true);
+      expect(applyBlockHtml(view, codec, "separator", initial, initial)).toBe("ok");
+      const switched = initial.replace(/^<hr/, "<div").replace(/\/>$/, "></div>");
+      expect(applyBlockHtml(view, codec, "separator", initial, switched)).toBe("ok");
+      expect(docToTree(codec, view.state.doc).blocks[0]!.attrs).toMatchObject({
+        tagName: "div",
+        align: "none",
+        style: "plugin-style",
+        customBackgroundColor: "#abc",
+        customMarginTop: "9px",
+        pluginHint: { keep: true },
+      });
+      expect(source()).toBe(switched);
+      const custom =
+        '<hr class="wp-block-separator alignfull has-text-color has-css-opacity has-background is-style-dots extension is-style-plugin" id="next" style="background-color:#123456;color:#123456;margin-top:12px;margin-bottom:var(--wp--preset--spacing--60)"/>';
+      expect(applyBlockHtml(view, codec, "separator", source(), custom)).toBe("ok");
+      const customTree = docToTree(codec, view.state.doc);
+      expect(customTree.blocks[0]).toMatchObject({
+        id: "separator",
+        name: "章节线",
+        attrs: {
+          opacity: "css",
+          align: "full",
+          anchor: "next",
+          style: "dots",
+          className: "extension is-style-plugin",
+          customBackgroundColor: "#123456",
+          customMarginTop: "12px",
+          marginBottom: "60",
+          pluginHint: { keep: true },
+          lock: { move: true },
+        },
+      });
+      expect(customTree.blocks[0]!.attrs).not.toHaveProperty("backgroundColor");
+      expect(customTree.blocks[0]!.attrs).not.toHaveProperty("marginTop");
+      expect(source()).toBe(custom);
+      expect(separatorHtmlSource(treeToDoc(codec, customTree).firstChild!)).toBe(custom);
+      for (const invalid of [
+        custom.replace(' id="next"', ' onclick="alert(1)"'),
+        custom.replace('id="next"', 'id="bad anchor"'),
+        custom.replace("/>", ">正文</hr>"),
+        custom.replace("<hr", "<div").replace("/>", "><!-- 注释 --></div>"),
+        custom.replace("margin-top:12px", "margin-left:12px"),
+        custom.replace("margin-top:12px", "margin-top:calc(1px + 2px)"),
+        custom.replace("margin-top:12px", "margin-top:12px;unknown:1"),
+        custom.replace("margin-top:12px", "margin-top:12px;margin-top:13px"),
+        custom.replace("margin-top:12px", "margin-top:12px!important"),
+        custom.replace("color:#123456;", "color:red;"),
+        custom.replace("background-color:#123456", "background:linear-gradient(red,blue)"),
+        custom.replace("has-background", "has-background has-sunset-gradient-background"),
+        custom.replace("has-background", "has-background has-red-color"),
+        custom.replace("is-style-dots", "is-style-unknown"),
+        custom.replace("has-css-opacity", "has-css-opacity has-alpha-channel-opacity"),
+        custom.replace("alignfull", "alignfull alignwide"),
+      ]) {
+        expect(applyBlockHtml(view, codec, "separator", source(), invalid), invalid).toBe(
+          "invalid",
+        );
+        expect(docToTree(codec, view.state.doc)).toEqual(customTree);
+      }
+      const cleared = '<div class="wp-block-separator has-alpha-channel-opacity extension"></div>';
+      expect(applyBlockHtml(view, codec, "separator", source(), cleared)).toBe("ok");
+      expect(source()).toBe(cleared);
+      expect(docToTree(codec, view.state.doc).blocks[0]!.attrs).toEqual({
+        tagName: "div",
+        className: "extension",
+        lock: { move: true },
+        pluginHint: { keep: true },
+      });
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(docToTree(codec, view.state.doc)).toEqual(customTree);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(source()).toBe(switched);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(docToTree(codec, view.state.doc)).toEqual(initialTree);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(source()).toBe(switched);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("视频旧默认、内联播放与显式预加载经源码和保存重开保持，非法策略不进入正文", () => {
     const view = new EditorView(document.createElement("div"), {
       state: EditorState.create({

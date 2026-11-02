@@ -5,6 +5,7 @@
 
 import { __ } from "@netpress/editor-sdk";
 import { Schema, type DOMOutputSpec, type Node as PmNode, type Mark } from "prosemirror-model";
+import { classicPreview } from "./preview";
 
 type Align = "left" | "center" | "right" | null;
 
@@ -163,15 +164,11 @@ export const schema = new Schema({
         },
       ],
       toDOM: (node): DOMOutputSpec => {
-        const box = document.createElement("div");
-        box.className = "npc-raw";
+        const box = classicPreview(String(node.attrs["html"]));
+        box.classList.add("npc-raw");
         box.contentEditable = "false";
         box.dataset["npRaw"] = "";
-        // 只为预览：去掉脚本，别的照原样显示
-        const template = document.createElement("template");
-        template.innerHTML = String(node.attrs["html"]);
-        template.content.querySelectorAll("script").forEach((s) => s.remove());
-        box.append(template.content);
+        // 只展示白名单重建的被动 DOM，序列化仍从 html 属性读取原文。
         return box;
       },
     },

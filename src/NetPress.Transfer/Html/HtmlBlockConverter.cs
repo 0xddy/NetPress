@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -302,7 +303,7 @@ public sealed partial class HtmlBlockConverter
             }
 
             case "core/separator":
-                return [Make("core/separator", null)];
+                return [Make("core/separator", SeparatorTransfer.Import(attrs, body.QuerySelector("hr,div.wp-block-separator,div.np-separator")))];
 
             case "core/spacer":
             case "core/more":
@@ -564,7 +565,7 @@ public sealed partial class HtmlBlockConverter
             }
 
             case "hr":
-                return [Make("core/separator", null)];
+                return [Make("core/separator", SeparatorTransfer.Import(null, element))];
 
             case "img":
                 return [Image(element, null, null, AlignFromClasses(element), null, null, options)];
@@ -613,6 +614,11 @@ public sealed partial class HtmlBlockConverter
 
             case "div" or "section" or "article" or "aside" or "main" or "header" or "footer" or "nav" or "center":
             {
+                if (element.LocalName == "div" && (element.ClassList.Contains("wp-block-separator") || element.ClassList.Contains("np-separator")) && element.Children.Length == 0 && string.IsNullOrWhiteSpace(element.TextContent))
+                {
+                    return [Make("core/separator", SeparatorTransfer.Import(null, element))];
+                }
+
                 if (element.ClassList.Contains("wp-caption") && element.QuerySelector("img") is { } captioned)
                 {
                     var text = element.QuerySelector(".wp-caption-text")?.InnerHtml.Trim();
@@ -1051,4 +1057,161 @@ public sealed partial class HtmlBlockConverter
 
     [GeneratedRegex(@"(?<attr>\b(?:src|href))=""(?<url>[^""]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UrlAttributePattern();
+}
+
+/// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名和纯色。</summary>
+internal static partial class SeparatorTransfer
+{
+    internal static JsonObject Import(JsonObject? attrs, IElement? element)
+    {
+        var result = new JsonObject();
+        var tag = Text(attrs, "tagName");
+        result["tagName"] = tag is "hr" or "div" ? tag : element?.LocalName == "div" ? "div" : "hr";
+        var opacity = Text(attrs, "opacity");
+        result["opacity"] = opacity is "css" or "alpha-channel" ? opacity : element?.ClassList.Contains("has-css-opacity") == true ? "css" : "alpha-channel";
+        var tokens = (Text(attrs, "className") ?? element?.ClassName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var variant = Text(attrs, "style");
+        variant = variant is "wide" or "dots" ? variant : tokens.Contains("is-style-dots", StringComparer.Ordinal) ? "dots" : tokens.Contains("is-style-wide", StringComparer.Ordinal) ? "wide" : null;
+        if (variant is not null)
+            result["style"] = variant;
+        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && !IsGeneratedClass(token) && !token.StartsWith("is-style-", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        if (custom.Length > 0)
+            result["className"] = string.Join(' ', custom);
+        var anchor = Text(attrs, "anchor") ?? element?.Id;
+        if (anchor is not null && Anchor().IsMatch(anchor))
+            result["anchor"] = anchor;
+        var align = Text(attrs, "align") ?? element?.ClassList.FirstOrDefault(static token => token is "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull")?[5..];
+        if (align is "left" or "center" or "right" or "wide" or "full")
+            result["align"] = align;
+        var preset = Text(attrs, "backgroundColor") ?? element?.ClassList.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-background-color", StringComparison.Ordinal))?[4..^17];
+        if (preset is not null && Slug().IsMatch(preset))
+            result["backgroundColor"] = preset;
+        var color = Text(attrs, "customBackgroundColor");
+        if (color is null && attrs?["style"] is JsonObject style && style["color"] is JsonObject colors)
+            color = Text(colors, "background");
+        color ??= CssValue(element, "background-color");
+        if (color is not null && Hex().IsMatch(color))
+            result["customBackgroundColor"] = color;
+        foreach (var side in new[] { "top", "bottom" })
+        {
+            var suffix = side == "top" ? "Top" : "Bottom";
+            var marginPreset = Text(attrs, "margin" + suffix);
+            var margin = Text(attrs, "customMargin" + suffix);
+            if (attrs?["style"] is JsonObject wpStyle && wpStyle["spacing"] is JsonObject spacing && spacing["margin"] is JsonObject margins)
+                margin ??= Text(margins, side);
+            margin ??= CssValue(element, "margin-" + side);
+            if (margin?.StartsWith("var:preset|spacing|", StringComparison.Ordinal) == true)
+                marginPreset ??= margin[19..];
+            if (margin?.StartsWith("var(--wp--preset--spacing--", StringComparison.Ordinal) == true && margin.EndsWith(')'))
+                marginPreset ??= margin[27..^1];
+            marginPreset ??= element?.ClassList.FirstOrDefault(token => token.StartsWith("has-margin-" + side + "-", StringComparison.Ordinal))?[(12 + side.Length)..];
+            if (marginPreset is not null && Slug().IsMatch(marginPreset))
+                result["margin" + suffix] = marginPreset;
+            if (margin is not null && SignedLength().IsMatch(margin))
+                result["customMargin" + suffix] = margin;
+        }
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block)
+    {
+        var source = block.Attrs is { ValueKind: JsonValueKind.Object } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
+        var normalized = Import(source, null);
+        var wp = new JsonObject();
+        var tag = Text(normalized, "tagName")!;
+        var opacity = Text(normalized, "opacity")!;
+        if (opacity != "alpha-channel")
+            wp["opacity"] = opacity;
+        if (tag != "hr")
+            wp["tagName"] = tag;
+        var align = Text(normalized, "align");
+        if (align is not null)
+            wp["align"] = align;
+        var preset = Text(normalized, "backgroundColor");
+        var color = Text(normalized, "customBackgroundColor");
+        if (preset is not null)
+            wp["backgroundColor"] = preset;
+        var styles = new JsonObject();
+        var declarations = new List<string>();
+        if (color is not null)
+            styles["color"] = new JsonObject { ["background"] = color };
+        var margins = new JsonObject();
+        foreach (var side in new[] { "top", "bottom" })
+        {
+            var suffix = side == "top" ? "Top" : "Bottom";
+            if (Text(normalized, "margin" + suffix) is { } marginPreset)
+            {
+                margins[side] = "var:preset|spacing|" + marginPreset;
+                declarations.Add("margin-" + side + ":var(--wp--preset--spacing--" + marginPreset + ")");
+            }
+            else if (Text(normalized, "customMargin" + suffix) is { } margin)
+            {
+                margins[side] = margin;
+                declarations.Add("margin-" + side + ":" + margin);
+            }
+        }
+        if (margins.Count > 0)
+            styles["spacing"] = new JsonObject { ["margin"] = margins };
+        if (styles.Count > 0)
+            wp["style"] = styles;
+        var custom = Text(normalized, "className");
+        if (Text(normalized, "style") is { } variant)
+            custom = custom is null ? "is-style-" + variant : custom + " is-style-" + variant;
+        if (custom is not null)
+            wp["className"] = custom;
+        var anchor = Text(normalized, "anchor");
+        if (anchor is not null)
+            wp["anchor"] = anchor;
+        var classes = new List<string> { "wp-block-separator" };
+        if (align is not null)
+            classes.Add("align" + align);
+        if (preset is not null || color is not null)
+        {
+            classes.Add("has-text-color");
+            if (preset is not null)
+                classes.Add("has-" + preset + "-color");
+        }
+        classes.Add("has-" + opacity + "-opacity");
+        if (preset is not null)
+            classes.Add("has-" + preset + "-background-color");
+        if (preset is not null || color is not null)
+            classes.Add("has-background");
+        if (custom is not null)
+            classes.Add(custom);
+        var html = "<" + tag + " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\"";
+        if (anchor is not null)
+            html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
+        if (color is not null)
+        {
+            declarations.Insert(0, "background-color:" + color);
+            if (preset is null)
+                declarations.Add("color:" + color);
+        }
+        if (declarations.Count > 0)
+            html += " style=\"" + string.Join(';', declarations) + "\"";
+        html += tag == "hr" ? "/>" : "></div>";
+        return (wp.Count == 0 ? null : wp.ToJsonString(), html);
+    }
+
+    private static string? Text(JsonObject? attrs, string name) => attrs?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>只提取白名单属性的独立声明；调用方还须校验值，不执行其余 CSS。</summary>
+    private static string? CssValue(IElement? element, string property) => element?.GetAttribute("style")?.Split(';').Select(static declaration => declaration.Split(':', 2)).Where(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
+
+    private static bool IsGeneratedClass(string token) => token is "wp-block-separator" or "np-separator" or "has-alpha-channel-opacity" or "has-css-opacity" or "has-background" or "has-text-color" or "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull" || token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-color", StringComparison.Ordinal) || token.StartsWith("has-margin-top-", StringComparison.Ordinal) || token.StartsWith("has-margin-bottom-", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
+    private static partial Regex ClassToken();
+
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex Anchor();
+
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
+    private static partial Regex Slug();
+
+    [GeneratedRegex(@"\A#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\z")]
+    private static partial Regex Hex();
+
+    [GeneratedRegex(@"\A(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex SignedLength();
 }

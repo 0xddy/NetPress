@@ -13,6 +13,8 @@ import { closeHistory } from "prosemirror-history";
 import { useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
+import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
+import { convertClassic } from "../canvas/classic-convert";
 import { addButton } from "../canvas/buttons";
 import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
@@ -82,6 +84,29 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/freeform": {
+      const id = props.target.node.attrs.id;
+      if (typeof id !== "string") return null;
+      const convert = convertClassic(props.store.canvas.codec, id);
+      return (
+        <>
+          <TextButton
+            label={__("ClassicBlock.Convert")}
+            disabled={!props.can(convert)}
+            onClick={() => props.run(convert)}
+          />
+          <TextButton
+            label={__("Common.Edit")}
+            disabled={!!bindingsOf(props.target.node).html}
+            onClick={() =>
+              props.store.canvas.events.dispatchEvent(
+                new CustomEvent(CLASSIC_EDIT_EVENT, { detail: { id } }),
+              )
+            }
+          />
+        </>
+      );
+    }
     case "core/image":
       return <ImageSegment {...props} />;
     case "core/gallery":

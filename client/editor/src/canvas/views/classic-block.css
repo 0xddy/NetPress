@@ -1,0 +1,178 @@
+.npe-classic {
+  min-height: 48px;
+}
+.npe-classic__preview {
+  min-height: 24px;
+}
+.npc-safe-preview {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.npc-safe-preview pre {
+  white-space: pre-wrap;
+}
+.npc-safe-preview img,
+.npc-safe-preview table {
+  max-width: 100%;
+}
+.npc-safe-preview a {
+  color: var(--npa-wp-accent);
+  text-decoration: underline;
+}
+.npc-safe-preview table {
+  border-collapse: collapse;
+}
+.npc-safe-preview td,
+.npc-safe-preview th {
+  border: 1px solid var(--npa-wp-separator);
+  padding: 2px;
+}
+.npe-c-modal__frame.npe-classic-dialog.has-size-large {
+  width: 784px;
+  max-width: calc(100vw - 48px);
+  height: min(70vh, 760px);
+}
+.npe-c-modal__frame.npe-classic-dialog {
+  --npa-surface: var(--npa-wp-surface);
+  --npa-surface-subtle: var(--npa-wp-surface-subtle);
+  --npa-surface-muted: var(--npa-wp-surface-subtle);
+  --npa-text-2: var(--npa-wp-text-muted);
+  --npa-text-heading: var(--npa-wp-text);
+  --npa-text-body: var(--npa-wp-text);
+  --npa-border-light: var(--npa-wp-border);
+  --npa-fs-content: 16px;
+  --npa-fs-md: 13px;
+  --npa-r-sm: 2px;
+  --npa-focus-shadow: 0 0 0 1px var(--npa-wp-accent);
+}
+.npe-classic-dialog .npe-c-modal__content {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.npe-classic-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.npe-classic-dialog__header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--npa-wp-fs-lg);
+  font-weight: 600;
+}
+.npe-classic-dialog__header button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: calc(var(--npa-wp-fs-lg) * 1.2);
+  cursor: pointer;
+}
+.npe-classic-dialog__editor {
+  border: 1px solid var(--npa-wp-border);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.npe-classic-dialog .npc-container {
+  position: relative;
+}
+.npe-classic-dialog .npc-content {
+  min-height: max(120px, calc(min(70vh, 760px) - 212px));
+  font-family: Georgia, "Times New Roman", sans-serif;
+}
+.npe-classic-dialog .npc-content h1,
+.npe-classic-dialog .npc-content h2,
+.npe-classic-dialog .npc-content h3,
+.npe-classic-dialog .npc-content h4,
+.npe-classic-dialog .npc-content h5,
+.npe-classic-dialog .npc-content h6 {
+  font-weight: 400;
+  line-height: 1.4;
+  margin: 1em 0;
+}
+.npe-classic-dialog .npc-content h1 {
+  font-size: calc(var(--npa-wp-fs-lg) * 2);
+}
+.npe-classic-dialog .npc-content h2 {
+  font-size: var(--npa-fs-4xl);
+}
+.npe-classic-dialog .npc-content h3 {
+  font-size: calc(var(--npa-wp-fs-lg) * 1.4);
+}
+.npe-classic-dialog .npc-content h4 {
+  font-size: calc(var(--npa-wp-fs-lg) * 1.2);
+}
+.npe-classic-dialog .npc-btn--dfw {
+  display: none;
+}
+.npe-classic-dialog .npc-quicktags {
+  display: none;
+}
+.npe-classic-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.npe-classic-dialog__footer button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-accent);
+  cursor: pointer;
+  font-size: var(--npa-wp-fs-md);
+}
+.npe-classic-dialog__footer .is-primary {
+  color: var(--npa-wp-surface);
+  background: var(--npa-wp-accent);
+}
+.npe-classic-dialog button:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+.npe-c-modal__frame.npe-classic-dialog.is-fullscreen {
+  width: calc(100vw - 80px);
+  max-width: none;
+  height: calc(100dvh - 80px);
+  max-height: none;
+}
+.npe-classic-dialog.is-fullscreen .npe-c-modal__content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.npe-classic-dialog.is-fullscreen .npe-classic-dialog__editor {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.npe-classic-dialog.is-fullscreen .npc-content {
+  min-height: calc(100vh - 245px);
+  max-height: none;
+}
+
+@media (max-width: 599px) {
+  .npe-c-modal__frame.npe-classic-dialog.has-size-large,
+  .npe-c-modal__frame.npe-classic-dialog.is-fullscreen {
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    margin: auto 0 0;
+    border-radius: 0;
+  }
+
+  .npe-c-modal__frame.npe-classic-dialog.has-size-large {
+    height: min(100dvh, calc(50dvh + 256px));
+  }
+
+  .npe-c-modal__frame.npe-classic-dialog.is-fullscreen {
+    height: 100dvh;
+  }
+}

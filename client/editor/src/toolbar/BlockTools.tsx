@@ -701,7 +701,7 @@ function SingleBlockTools(props: SingleProps) {
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文本对齐与版式宽度共用既有 align 属性，按区块定义区分语义。
-  const media = definition?.name === "core/video" || definition?.name === "core/embed";
+  const media = ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
   const textAlign =

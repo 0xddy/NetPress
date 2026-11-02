@@ -141,8 +141,8 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await page.Mouse.UpAsync();
         await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCountAsync(1);
         await page.Locator(".npe-doc > hr").HoverAsync();
-        await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCSSAsync("border-top-width", "2px");
-        Assert.NotEqual("rgba(0, 0, 0, 0)", await page.Locator(".npe-doc > hr").EvaluateAsync<string>("el => getComputedStyle(el).borderTopColor"));
+        await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCSSAsync("border-bottom-width", "1px");
+        Assert.NotEqual("rgba(0, 0, 0, 0)", await page.Locator(".npe-doc > hr").EvaluateAsync<string>("el => getComputedStyle(el).borderBottomColor"));
         await Assertions.Expect(page.Locator(".npe-doc")).ToContainTextAsync("第一段文字");
         await Assertions.Expect(page.Locator(".npe-doc")).ToContainTextAsync("第二段文字");
 

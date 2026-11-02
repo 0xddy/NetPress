@@ -55,10 +55,17 @@ export function colorAttrs(
     if (!supported) return;
     const preset = attrs[presetName],
       custom = attrs[customName];
-    if (isColorSlug(preset)) classes.push(marker, `has-${preset}-${property}`);
-    else if (isCustomColor(custom)) {
+    const separatorColor = definition.name === "core/separator" && property === "background-color";
+    if (isColorSlug(preset)) {
+      classes.push(marker, `has-${preset}-${property}`);
+      if (separatorColor) classes.push("has-text-color", `has-${preset}-color`);
+    } else if (isCustomColor(custom)) {
       classes.push(marker);
       declarations.push(`${property}:${custom}`);
+      if (separatorColor) {
+        classes.push("has-text-color");
+        declarations.push(`color:${custom}`);
+      }
     }
   };
   add(

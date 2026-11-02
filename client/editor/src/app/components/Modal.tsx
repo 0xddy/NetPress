@@ -57,6 +57,8 @@ export function Modal({
   // 焦点交还菜单时同步撤掉捕获监听，否则紧接着的 Escape 可能被已关闭的对话框吞掉。
   useLayoutEffect(() => {
     const key = (event: KeyboardEvent) => {
+      // 原生媒体窗口位于顶层；关闭它只返回当前编辑草稿。
+      if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
       if (event.key === "Escape") {
         event.stopPropagation();
         if (dismissOnEscape) close();

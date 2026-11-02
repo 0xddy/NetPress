@@ -19610,7 +19610,7 @@ msgstr "说明文字"
 msgid "VideoTracks.Chapters"
 msgstr "章节"
 
-#: client/editor/src/inspector/BlockPanel.tsx:314
+#: client/editor/src/inspector/BlockPanel.tsx:316
 msgid "VideoSettings.Source"
 msgstr "媒体来源"
 
@@ -19676,3 +19676,63 @@ msgstr "底部对齐"
 #: client/editor/src/toolbar/BlockTools.tsx:714
 msgid "ButtonAlign.Right"
 msgstr "右对齐文字"
+
+#: client/editor/src/inspector/supports.tsx:292
+msgid "Separator.ElementHelp"
+msgstr "仅当分隔符传达重要信息且应由屏幕阅读器朗读时，才选择 <hr>。"
+
+#: client/editor/src/inspector/supports.tsx:291
+#: client/editor/src/schema/definitions.ts:627
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:194
+msgid "Separator.Element"
+msgstr "HTML 元素"
+
+#: client/editor/src/schema/definitions.ts:613
+#: src/NetPress.Blocks/BlockStyleRegistry.cs:122
+msgid "Separator.Wide"
+msgstr "宽线"
+
+#: client/editor/src/schema/definitions.ts:649
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:279
+msgid "ClassicBlock.Description"
+msgstr "使用经典 WordPress 编辑器。"
+
+#: client/editor/src/inspector/supports.tsx:296
+msgid "Separator.DefaultHR"
+msgstr "默认 (<hr>)"
+
+#: client/editor/src/toolbar/segments.tsx:94
+msgid "ClassicBlock.Convert"
+msgstr "转换为区块"
+
+#: client/editor/src/schema/definitions.ts:619
+#: src/NetPress.Blocks/BlockStyleRegistry.cs:123
+msgid "Separator.Dots"
+msgstr "点线"
+
+#: client/editor/src/schema/definitions.ts:635
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:195
+msgid "Separator.Opacity"
+msgstr "不透明度"
+
+#: client/editor/src/canvas/views/classic-block.tsx:148
+#: client/editor/src/canvas/views/classic-block.tsx:155
+msgid "Classic.Editor"
+msgstr "经典编辑器"
+
+#: client/editor/src/canvas/views/classic-block.tsx:158
+msgid "Classic.ExitFullscreen"
+msgstr "退出全屏"
+
+#: client/editor/src/canvas/views/classic-block.tsx:158
+msgid "Classic.EnterFullscreen"
+msgstr "进入全屏"
+
+#: client/editor/src/canvas/views/classic-block.tsx:66
+#: client/editor/src/canvas/views/classic-block.tsx:177
+msgid "Classic.ContentChanged"
+msgstr "此经典区块已更改或被删除。草稿尚未保存，请复制需要保留的内容后取消并重新打开。"
+
+#: client/editor/src/canvas/views/classic-block.tsx:173
+msgid "Classic.Html"
+msgstr "经典 HTML"

@@ -202,6 +202,8 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/separator" ? ["tagName", "opacity"] : []),
+    ...(definition.name === "core/freeform" ? ["html"] : []),
     ...(definition.name === "core/button" ? ["textAlign"] : []),
     ...(definition.name === "core/buttons" ? ["layout"] : []),
     ...(definition.name === "core/video"

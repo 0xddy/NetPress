@@ -101,7 +101,11 @@ export function parseHtml(html: string): PmNode {
   const markers: Node[] = [];
   while (comments.nextNode()) {
     const node = comments.currentNode;
-    if (/^\s*more\s*$/i.test(node.nodeValue ?? "") && !node.parentElement?.closest(RAW_TAGS.join(","))) markers.push(node);
+    if (
+      /^\s*more\s*$/i.test(node.nodeValue ?? "") &&
+      !node.parentElement?.closest(RAW_TAGS.join(","))
+    )
+      markers.push(node);
   }
   for (const marker of markers) {
     const span = dom.createElement("span");
@@ -111,8 +115,82 @@ export function parseHtml(html: string): PmNode {
   return PmDOMParser.fromSchema(schema).parse(dom.body);
 }
 
+/** 区块模态使用保守解析：模型不能往返的整段作为原始节点保留。 */
+export function parsePreservedHtml(html: string): PmNode {
+  const dom = document.createElement("template");
+  dom.innerHTML = autop(html);
+  const allowed: Record<string, readonly string[]> = {
+    P: ["class"],
+    H1: ["class"],
+    H2: ["class"],
+    H3: ["class"],
+    H4: ["class"],
+    H5: ["class"],
+    H6: ["class"],
+    BLOCKQUOTE: [],
+    PRE: [],
+    UL: [],
+    OL: ["start"],
+    LI: [],
+    HR: [],
+    BR: [],
+    STRONG: [],
+    EM: [],
+    DEL: [],
+    INS: [],
+    U: [],
+    CODE: [],
+    SUB: [],
+    SUP: [],
+    A: ["href", "target", "title"],
+    IMG: ["src", "alt", "title", "width", "height", "class"],
+    SPAN: ["class", "lang", "dir", "title"],
+  };
+  const supported = (node: globalThis.Node): boolean => {
+    if (node.nodeType === Node.TEXT_NODE) return true;
+    if (!(node instanceof HTMLElement)) return false;
+    const attrs = allowed[node.tagName];
+    if (!attrs || [...node.attributes].some((attr) => !attrs.includes(attr.name))) return false;
+    if (
+      node.hasAttribute("class") &&
+      node.tagName !== "IMG" &&
+      ![...node.classList].every((name) =>
+        (node.tagName === "SPAN"
+          ? /^has-[a-z0-9-]+-color$/
+          : /^has-text-align-(left|center|right)$|^has-classic-indent-[1-8]$/
+        ).test(name),
+      )
+    )
+      return false;
+    if (node.tagName === "SPAN" && node.attributes.length === 0) return false;
+    for (const key of ["href", "src"]) {
+      const value = node.getAttribute(key);
+      if (value !== null && !/^(https?:\/\/|mailto:|tel:|\/|#|\.\.?\/)/i.test(value)) return false;
+    }
+    return [...node.childNodes].every(supported);
+  };
+  const blocks: PmNode[] = [];
+  for (const node of [...dom.content.childNodes]) {
+    if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) continue;
+    if (!supported(node)) {
+      const raw = node instanceof Element ? node.outerHTML : `<!--${node.nodeValue ?? ""}-->`;
+      blocks.push(schema.nodes["raw"]!.create({ html: raw }));
+    } else {
+      const holder = document.createElement("div");
+      holder.append(node.cloneNode(true));
+      PmDOMParser.fromSchema(schema)
+        .parse(holder)
+        .forEach((block) => blocks.push(block));
+    }
+  }
+  return schema.nodes["doc"]!.create(
+    null,
+    blocks.length ? blocks : schema.nodes["paragraph"]!.create(),
+  );
+}
+
 /** 可视化文档 → 经典 HTML（removep 形态）。 */
-export function serializeHtml(doc: PmNode): string {
+export function serializeHtml(doc: PmNode, preserveParagraphs = false): string {
   const raws: string[] = [];
   const base = DOMSerializer.fromSchema(schema);
   const serializer = new DOMSerializer(
@@ -142,7 +220,7 @@ export function serializeHtml(doc: PmNode): string {
       continue;
     }
 
-    if (child.tagName === "P" && child.attributes.length === 0) {
+    if (!preserveParagraphs && child.tagName === "P" && child.attributes.length === 0) {
       const inner = child.innerHTML.replace(/<br\s*\/?>/gi, "\n");
       if (inner.trim().length > 0) {
         parts.push(inner);
@@ -155,7 +233,7 @@ export function serializeHtml(doc: PmNode): string {
   }
 
   return parts
-    .join("\n\n")
+    .join(preserveParagraphs ? "\n" : "\n\n")
     .replace(/<np-more><\/np-more>/g, "<!--more-->")
     .replace(/<np-raw data-i="(\d+)"><\/np-raw>/g, (_, i: string) => raws[Number(i)] ?? "");
 }

@@ -599,8 +599,58 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       return __("Common.CreateABreakBetweenIdeasOrSectionsWithAHorizontal");
     },
     category: "design",
-    icon: "divider",
-    attributes: {},
+    icon: "separator",
+    supports: {
+      align: ["none", "left", "center", "right", "wide", "full"],
+      backgroundColor: true,
+      anchor: true,
+      margin: ["top", "bottom"],
+    },
+    styles: [
+      {
+        name: "wide",
+        get label() {
+          return __("Separator.Wide");
+        },
+      },
+      {
+        name: "dots",
+        get label() {
+          return __("Separator.Dots");
+        },
+      },
+    ],
+    attributes: {
+      tagName: {
+        type: "enum",
+        get title() {
+          return __("Separator.Element");
+        },
+        values: ["hr", "div"],
+        default: "hr",
+      },
+      opacity: {
+        type: "enum",
+        get title() {
+          return __("Separator.Opacity");
+        },
+        values: ["alpha-channel", "css"],
+        default: "alpha-channel",
+      },
+    },
+    content: { kind: "none" },
+  },
+  {
+    name: "core/freeform",
+    get title() {
+      return __("CoreBlocks.Classic");
+    },
+    get description() {
+      return __("ClassicBlock.Description");
+    },
+    category: "text",
+    icon: "classic",
+    attributes: { html: { type: "string", title: "HTML", default: "" } },
     content: { kind: "none" },
   },
   {

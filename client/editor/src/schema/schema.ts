@@ -250,7 +250,18 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         ["tbody", 0],
       ];
     case "core/separator":
-      return () => ["hr"];
+      return (node) => {
+        const decorative = node.attrs.tagName === "div";
+        const classes = [
+          decorative ? "np-separator" : "",
+          node.attrs.opacity === "css" ? "has-css-opacity" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return [decorative ? "div" : "hr", { class: classes || null }];
+      };
+    case "core/freeform":
+      return (node) => ["div", { class: "npe-classic" }, text(node.attrs.html)];
     case "core/html":
       return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
     case "core/buttons":
@@ -327,7 +338,7 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
     case "core/markdown":
       return [{ tag: "pre[data-np-markdown]", preserveWhitespace: "full" }];
     case "core/separator":
-      return [{ tag: "hr" }];
+      return [{ tag: "hr" }, { tag: "div.np-separator", getAttrs: () => ({ tagName: "div" }) }];
     case "core/image":
       return [
         {

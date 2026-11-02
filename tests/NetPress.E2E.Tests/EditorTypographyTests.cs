@@ -318,7 +318,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await AssertTypographyCssAsync(page, page.Locator(".npe-doc > h3"), family, foreground, background);
         await AssertTypographyCssAsync(page, page.Locator(".npe-doc > ol"), family, foreground, background);
         await SelectTopLevelBlockAsync(page, 3);
-        await Assertions.Expect(page.Locator(".npe-typography")).ToHaveCountAsync(0);
+        await Assertions.Expect(Typography(page)).ToHaveCountAsync(0);
         await ScreenshotAsync(page, "06-unsupported-block");
 
         await page.ReloadAsync();

@@ -9,6 +9,7 @@ import { buttonHtmlSource, parseButtonHtml } from "./button-html";
 import { videoHtmlSource, parseVideoHtml, embedHtmlSource, parseEmbedHtml } from "./media-html";
 import { imageHtmlSource, parseImageHtml } from "./image-html";
 import { MAX_TABLE_HTML_LENGTH, parseTableHtml, tableHtmlSource } from "./table-html";
+import { parseSeparatorHtml, separatorHtmlSource } from "./separator-html";
 import { supportedInline } from "./figure-html";
 import { definitionOf } from "./blocks";
 
@@ -16,6 +17,8 @@ import { definitionOf } from "./blocks";
 export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
   if (!node.attrs.id || hasBindings(node)) return null;
   const name = definitionOf(codec, node.type)?.name;
+  if (name === "core/freeform") return "#fragment";
+  if (name === "core/separator") return node.attrs.tagName === "div" ? "div" : "hr";
   if (name === "core/button") return "div";
   if (
     name === "core/image" ||
@@ -39,6 +42,10 @@ export function blockHtmlSource(codec: Codec, node: PmNode): string | null {
   const tag = editableHtmlTag(codec, node);
   if (!tag) return null;
   switch (definitionOf(codec, node.type)?.name) {
+    case "core/freeform":
+      return typeof node.attrs.html === "string" ? node.attrs.html : "";
+    case "core/separator":
+      return separatorHtmlSource(node);
     case "core/button":
       return buttonHtmlSource(codec, node);
     case "core/image":
@@ -67,46 +74,14 @@ export function applyBlockHtml(
   if (!target || blockHtmlSource(codec, target.node) !== original) return "conflict";
   if (original === source) return "ok";
   const type = definitionOf(codec, target.node.type)?.name;
-  if (type === "core/table" && source.length > MAX_TABLE_HTML_LENGTH) return "invalid";
-  const template = document.createElement("template");
-  template.innerHTML = source.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
-  const root = template.content.firstElementChild;
-  if (template.content.childNodes.length !== 1 || !root) return "invalid";
-  const tag = editableHtmlTag(codec, target.node);
-  const heading = tag !== null && /^h[1-6]$/.test(tag);
-  if (heading ? !/^h[1-6]$/.test(root.localName) : root.localName !== tag) return "invalid";
-  let next: PmNode | null;
-  if (type === "core/button") next = parseButtonHtml(codec, target.node, root);
-  else if (type === "core/video") next = parseVideoHtml(codec, target.node, root);
-  else if (type === "core/embed") next = parseEmbedHtml(codec, target.node, root);
-  else if (root.attributes.length) return "invalid";
-  else if (tag === "figure")
-    next =
-      type === "core/image"
-        ? parseImageHtml(codec, target.node, root)
-        : parseTableHtml(codec, target.node, root);
-  else if (tag === "pre") {
-    const code = root.firstElementChild;
-    if (
-      root.childNodes.length !== 1 ||
-      code?.localName !== "code" ||
-      code.attributes.length ||
-      !Array.from(code.childNodes).every((child) => child.nodeType === Node.TEXT_NODE)
-    )
-      return "invalid";
-    const text = code.textContent ?? "";
-    next = target.node.copy(text ? Fragment.from(codec.schema.text(text)) : Fragment.empty);
-  } else {
-    if (!Array.from(root.childNodes).every(supportedInline)) return "invalid";
-    const attrs = heading
-      ? { ...target.node.attrs, level: Number(root.localName[1]) }
-      : target.node.attrs;
-    next = target.node.type.createChecked(
-      attrs,
-      parseInline(codec.schema, root.innerHTML, target.node, true),
-      target.node.marks,
-    );
-  }
+  const next =
+    type === "core/freeform"
+      ? target.node.type.createChecked(
+          { ...target.node.attrs, html: source },
+          target.node.content,
+          target.node.marks,
+        )
+      : parseStaticHtml(codec, target.node, type, source);
   if (!next) return "invalid";
   const tr = closeHistory(state.tr);
   if (!target.node.sameMarkup(next))
@@ -118,4 +93,50 @@ export function applyBlockHtml(
     view.dispatch(closeHistory(view.state.tr));
   }
   return "ok";
+}
+
+export function parseStaticHtml(
+  codec: Codec,
+  node: PmNode,
+  type: string | undefined,
+  source: string,
+): PmNode | null {
+  if (type === "core/table" && source.length > MAX_TABLE_HTML_LENGTH) return null;
+  const template = document.createElement("template");
+  template.innerHTML = source.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
+  const root = template.content.firstElementChild;
+  if (template.content.childNodes.length !== 1 || !root) return null;
+  const tag = editableHtmlTag(codec, node);
+  if (type === "core/separator") return parseSeparatorHtml(node, root);
+  const heading = tag !== null && /^h[1-6]$/.test(tag);
+  if (heading ? !/^h[1-6]$/.test(root.localName) : root.localName !== tag) return null;
+  let next: PmNode | null;
+  if (type === "core/button") next = parseButtonHtml(codec, node, root);
+  else if (type === "core/video") next = parseVideoHtml(codec, node, root);
+  else if (type === "core/embed") next = parseEmbedHtml(codec, node, root);
+  else if (root.attributes.length) return null;
+  else if (tag === "figure")
+    next =
+      type === "core/image" ? parseImageHtml(codec, node, root) : parseTableHtml(codec, node, root);
+  else if (tag === "pre") {
+    const code = root.firstElementChild;
+    if (
+      root.childNodes.length !== 1 ||
+      code?.localName !== "code" ||
+      code.attributes.length ||
+      !Array.from(code.childNodes).every((child) => child.nodeType === Node.TEXT_NODE)
+    )
+      return null;
+    const text = code.textContent ?? "";
+    next = node.copy(text ? Fragment.from(codec.schema.text(text)) : Fragment.empty);
+  } else {
+    if (!Array.from(root.childNodes).every(supportedInline)) return null;
+    const attrs = heading ? { ...node.attrs, level: Number(root.localName[1]) } : node.attrs;
+    next = node.type.createChecked(
+      attrs,
+      parseInline(codec.schema, root.innerHTML, node, true),
+      node.marks,
+    );
+  }
+  return next;
 }

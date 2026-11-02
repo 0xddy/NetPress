@@ -192,7 +192,8 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(Palette(page).Locator("[aria-selected=true]")).ToHaveCountAsync(0);
         await page.Keyboard.PressAsync("Escape");
         await SelectTopLevelBlockAsync(page, 3);
-        await Assertions.Expect(page.Locator(".npe-typography")).ToHaveCountAsync(0);
+        await Assertions.Expect(Region(page, "排版")).ToHaveCountAsync(0);
+        await Assertions.Expect(Region(page, "背景").GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToBeVisibleAsync();
         await SaveBodyAndAssertAsync(page, id, expected);
 
         // 复制样式携带两种自定义颜色，正文、名称和未知字段保持，整次粘贴一步撤销。

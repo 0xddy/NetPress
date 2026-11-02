@@ -447,6 +447,69 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task 分隔符经WXR保留语义装饰样式与颜色且经典块仍输出原文()
+    {
+        var converter = new HtmlBlockConverter();
+        var imported = converter.Convert("""
+            <hr>
+            <!-- wp:separator {"className":"custom is-style-dots","anchor":"part","align":"wide","style":{"color":{"background":"#12345678"},"spacing":{"margin":{"top":"var:preset|spacing|50","bottom":"-2px"}}}} -->
+            <hr class="wp-block-separator alignwide has-text-color has-alpha-channel-opacity has-background custom is-style-dots" id="part" style="background-color:#12345678;margin-top:var(--wp--preset--spacing--50);margin-bottom:-2px;color:#12345678"/>
+            <!-- /wp:separator -->
+            <!-- wp:separator {"tagName":"div","opacity":"css","align":"full","backgroundColor":"base"} -->
+            <div class="wp-block-separator alignfull has-text-color has-base-color has-css-opacity has-base-background-color has-background"></div>
+            <!-- /wp:separator -->
+            <div class="wp-block-separator has-css-opacity is-style-wide other" id="decoration" style="background-color:#abc;margin-top:4rem"></div>
+            <!-- wp:separator {"tagName":"script","opacity":"bad","className":"safe bad&lt; is-style-evil","anchor":"bad quote","align":"bad","backgroundColor":"url(x)","style":{"color":{"background":"url(javascript:x)"},"spacing":{"margin":{"top":"expression(x)"}}}} --><hr><!-- /wp:separator -->
+            """);
+        Assert.Equal(5, imported.Blocks.Count);
+        Assert.Equal("hr", imported.Blocks[0].GetString("tagName"));
+        Assert.Equal("dots", imported.Blocks[1].GetString("style"));
+        Assert.Equal("custom", imported.Blocks[1].GetString("className"));
+        Assert.Equal("#12345678", imported.Blocks[1].GetString("customBackgroundColor"));
+        Assert.Equal("50", imported.Blocks[1].GetString("marginTop"));
+        Assert.Equal("-2px", imported.Blocks[1].GetString("customMarginBottom"));
+        Assert.Equal("div", imported.Blocks[2].GetString("tagName"));
+        Assert.Equal("css", imported.Blocks[2].GetString("opacity"));
+        Assert.Equal("wide", imported.Blocks[3].GetString("style"));
+        Assert.Equal("4rem", imported.Blocks[3].GetString("customMarginTop"));
+        var rejected = imported.Blocks[4];
+        Assert.Equal("hr", rejected.GetString("tagName"));
+        Assert.Equal("alpha-channel", rejected.GetString("opacity"));
+        Assert.Equal("safe", rejected.GetString("className"));
+        Assert.Null(rejected.GetString("backgroundColor"));
+        Assert.Null(rejected.GetString("customBackgroundColor"));
+        Assert.Null(rejected.GetString("customMarginTop"));
+        var classic = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/freeform","attrs":{"html":"<p>经典 <strong>原文</strong></p>"}}]}""").Blocks.Single();
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "分隔符传输", Body = new BlockTree { Blocks = [.. imported.Blocks, classic] } }, Ct);
+        Assert.False(saved.Vetoed);
+        using var buffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var item = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray())).Descendants("item").Single();
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        var html = item.Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-separator alignfull has-text-color has-base-color has-css-opacity has-base-background-color has-background\"></div>", html, StringComparison.Ordinal);
+        Assert.Contains("background-color:#12345678;margin-top:var(--wp--preset--spacing--50);margin-bottom:-2px;color:#12345678", html, StringComparison.Ordinal);
+        Assert.EndsWith("<p>经典 <strong>原文</strong></p>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp:freeform", html, StringComparison.Ordinal);
+        var metadata = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Element(wpNamespace + "meta_value")!.Value;
+        Assert.Equal(saved.Content!.Body.ToJson(), metadata);
+        var again = converter.Convert(html);
+        for (var index = 0; index < imported.Blocks.Count; index++)
+        {
+            foreach (var name in new[] { "tagName", "opacity", "style", "className", "anchor", "align", "backgroundColor", "customBackgroundColor", "marginTop", "customMarginTop", "marginBottom", "customMarginBottom" })
+            {
+                Assert.Equal(imported.Blocks[index].GetString(name), again.Blocks[index].GetString(name));
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

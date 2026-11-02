@@ -191,6 +191,15 @@ public sealed class SeparatorBlock : BlockRenderer
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<hr{context.Wrapper()}>\n"));
+        var decorative = context.Block.GetString("tagName") == "div";
+        var cssOpacity = context.Block.GetString("opacity") == "css";
+        var classes = decorative ? "np-separator" : "";
+        if (cssOpacity)
+        {
+            classes = decorative ? "np-separator has-css-opacity" : "has-css-opacity";
+        }
+
+        var wrapper = context.Wrapper(classes);
+        return ValueTask.FromResult(new Html(decorative ? $"<div{wrapper}></div>\n" : $"<hr{wrapper}>\n"));
     }
 }

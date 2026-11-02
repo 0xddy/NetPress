@@ -188,8 +188,11 @@ internal static class CoreBlocks
             .RenderWith<EmbedBlock>());
 
         registry.Add("core/separator", b => b
-            .Title(I18n.Mark("Common.Separator")).Category(BlockCategories.Design).Icon("divider")
+            .Title(I18n.Mark("Common.Separator")).Category(BlockCategories.Design).Icon("separator")
             .Description(I18n.Mark("Common.CreateABreakBetweenIdeasOrSectionsWithAHorizontal"))
+            .Supports(new BlockSupports { Align = ImageAligns, Anchor = true, BackgroundColor = true, Margin = ["top", "bottom"] })
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["hr", "div"], I18n.Mark("Separator.Element"), "hr"))
+            .Attribute(BlockAttributeDefinition.Enum("opacity", ["alpha-channel", "css"], I18n.Mark("Separator.Opacity"), "alpha-channel"))
             .Content(BlockContent.None)
             .RenderWith<SeparatorBlock>());
 
@@ -272,7 +275,8 @@ internal static class CoreBlocks
 
         // 经典：经典编辑器（默认的编辑方式，照 WordPress）存下的整段 HTML；渲染时自动分段
         registry.Add("core/freeform", b => b
-            .Title(I18n.Mark("CoreBlocks.Classic")).Category(BlockCategories.Text).Icon("posts")
+            .Title(I18n.Mark("CoreBlocks.Classic")).Category(BlockCategories.Text).Icon("classic")
+            .Description(I18n.Mark("ClassicBlock.Description"))
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
             .Content(BlockContent.None)
             .RenderWith<FreeformBlock>());

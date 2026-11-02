@@ -845,3 +845,19 @@
 .npe-doc .npe-table td.has-text-align-right {
   text-align: right;
 }
+
+/* 区块主题的宽线越过普通正文宽度，但仍留在画布边距内。 */
+.npe-app .npe-doc > :is(hr, .np-separator).is-style-wide {
+  max-width: none;
+}
+
+.npe-app .npe-doc :is(hr, .np-separator):not(.is-style-dots) {
+  height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.npe-app .npe-doc :is(hr, .np-separator):not(.has-text-color) {
+  color: color-mix(in srgb, var(--npa-wp-canvas-text) 20%, transparent);
+}

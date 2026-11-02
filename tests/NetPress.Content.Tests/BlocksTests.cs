@@ -276,7 +276,10 @@ public sealed class BlockSchemaTests
         // 不用补时原样返回
         var complete = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "align": "center", "dropCap": true }"""));
         Assert.True(complete.GetProperty("dropCap").GetBoolean());
-        Assert.Empty(BlockSchema.ApplyDefaults(registry.Find("core/separator")!, null).EnumerateObject());
+        Assert.Empty(BlockSchema.ApplyDefaults(paragraph with { Attributes = [] }, null).EnumerateObject());
+        var separator = BlockSchema.ApplyDefaults(registry.Find("core/separator")!, null);
+        Assert.Equal("hr", separator.GetProperty("tagName").GetString());
+        Assert.Equal("alpha-channel", separator.GetProperty("opacity").GetString());
 
         // —— 步骤：迁移按版本调用迁移函数，没有函数就只盖版本号 ——
         var withMigrate = new BlockDefinition

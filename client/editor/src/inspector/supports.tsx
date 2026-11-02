@@ -62,7 +62,8 @@ export function alignOptions(definition: BlockDefinition): SelectOption[] | null
   if (own?.type === "enum" && own.values && own.values.length > 0)
     return enumOptions("align", own.values);
   const supported = definition.supports?.align;
-  if (supported && supported.length > 0) return enumOptions("align", ["none", ...supported]);
+  if (supported && supported.length > 0)
+    return enumOptions("align", [...new Set(["none", ...supported])]);
   return null;
 }
 
@@ -85,7 +86,7 @@ export function StylePicker(props: {
 }) {
   const styles = props.definition.styles ?? [];
   if (styles.length === 0) return null;
-  const options = [{ name: "", label: __("Announce.Default") }, ...styles];
+  const options = [{ name: "", label: __("Common.Default") }, ...styles];
   const group = `${props.prefix}-style`;
   return (
     <div class="npe-styles" role="radiogroup" aria-label={__("Announce.Style")}>
@@ -282,6 +283,20 @@ export function SupportsPanels({
               help={__("QueryPanel.SeparateMultipleClassesWithSpaces")}
               value={text(node, "className")}
               onChange={(value) => onChange("className", value || null)}
+            />
+          )}
+          {definition.name === "core/separator" && (
+            <SelectControl
+              id={`${prefix}-tag`}
+              label={__("Separator.Element")}
+              help={__("Separator.ElementHelp")}
+              segmented={false}
+              value={text(node, "tagName") || "hr"}
+              options={[
+                { value: "hr", label: __("Separator.DefaultHR") },
+                { value: "div", label: "<div>" },
+              ]}
+              onChange={(value) => onChange("tagName", value)}
             />
           )}
         </Box>

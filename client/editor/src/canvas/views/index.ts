@@ -6,6 +6,7 @@ import { PATTERN_REF } from "../../patterns/service";
 import type { BlockDefinition } from "../../schema/definitions";
 import { nodeName } from "../../schema/schema";
 import type { Codec } from "../../serialize/json";
+import { classicView } from "./classic-block";
 import { embedView } from "./embed";
 import { galleryView } from "./gallery";
 import { imageView } from "./image";
@@ -37,6 +38,7 @@ export function createNodeViews(
     [nodeName("core/embed")]: embedView(context),
   };
   if (!codec) return views;
+  views[nodeName("core/freeform")] = classicView(context);
   views[nodeName("core/query")] = (node, view, getPos) =>
     new QueryBlockView(node, view, getPos, context, codec);
   views[nodeName("core/post-template")] = (node, view, getPos) =>
