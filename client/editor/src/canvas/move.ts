@@ -13,7 +13,67 @@ interface Position {
   readonly y: number;
 }
 
-const running = new WeakMap<HTMLElement, Animation>();
+const running = new WeakMap<HTMLElement, { cancel(): void }>();
+
+/** 同参考站逐显示帧取整，避免 Web Animations 在两帧间插值出小数像素。 */
+export function animatePosition(element: HTMLElement, x: number, y: number): () => void {
+  running.get(element)?.cancel();
+  x = Math.round(x);
+  y = Math.round(y);
+  // 加法合成保留区块作者的 translate；暂停时间轴，由 rAF 更新整数位移。
+  const initial = { translate: `${x}px ${y}px` };
+  const animation = element.animate([initial, initial], {
+    duration: 1,
+    composite: "add",
+    fill: "both",
+  });
+  animation.pause();
+  animation.currentTime = 0;
+  const effect = animation.effect as KeyframeEffect;
+  const start = performance.now();
+  let frame = 0;
+  const controller = {
+    cancel() {
+      cancelAnimationFrame(frame);
+      animation.cancel();
+      if (running.get(element) === controller) running.delete(element);
+    },
+  };
+  const tick = (now: number) => {
+    const t = Math.max(0, now - start) / 1000;
+    // mass=5、tension=2000、friction=200 是临界阻尼，解析解无时间步长误差。
+    const factor = (1 + 20 * t) * Math.exp(-20 * t);
+    const dx = Math.round(x * factor);
+    const dy = Math.round(y * factor);
+    if (dx === 0 && dy === 0) {
+      controller.cancel();
+      return;
+    }
+    const value = { translate: `${dx}px ${dy}px` };
+    effect.setKeyframes([value, value]);
+    frame = requestAnimationFrame(tick);
+  };
+  running.set(element, controller);
+  tick(start);
+  return () => controller.cancel();
+}
+
+/** 画布与列表共用全篇区块数、打字和减少动态效果的限制。 */
+export function canAnimateMove(view: EditorView): boolean {
+  if (
+    typeof HTMLElement.prototype.animate !== "function" ||
+    view.composing ||
+    view.dom.closest(".is-typing") ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  )
+    return false;
+  let count = 0;
+  view.state.doc.descendants((node) => {
+    if (typeof node.attrs.id === "string") count++;
+    return count <= ANIMATION_THRESHOLD && !node.isTextblock;
+  });
+  return count <= ANIMATION_THRESHOLD;
+}
 
 /** 先统计区块，再读取布局；超出数量限制时跳过整篇文档的测量。 */
 function elements(view: EditorView): Map<string, HTMLElement> | null {
@@ -38,13 +98,7 @@ function position(element: HTMLElement, origin: DOMRect): Position {
 }
 
 export function captureMove(view: EditorView): Map<string, Position> | null {
-  if (
-    typeof HTMLElement.prototype.animate !== "function" ||
-    view.composing ||
-    view.dom.closest(".is-typing") ||
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  )
-    return null;
+  if (!canAnimateMove(view)) return null;
   const blocks = elements(view);
   if (!blocks) return null;
   const before = new Map<string, Position>();
@@ -75,13 +129,7 @@ export function animateMove(view: EditorView, before: Map<string, Position> | nu
     const x = delta.x - (inherited?.x ?? 0);
     const y = delta.y - (inherited?.y ?? 0);
     if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
-    const frames = Array.from({ length: 31 }, (_, i) => {
-      const t = i / 60;
-      const factor = i === 30 ? 0 : (1 + 20 * t) * Math.exp(-20 * t);
-      return { translate: `${x * factor}px ${y * factor}px` };
-    });
-    const animation = element.animate(frames, { duration: 500, composite: "add" });
-    running.set(element, animation);
+    animatePosition(element, x, y);
   }
 }
 

@@ -421,6 +421,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Home");
         for (var i = 0; i < "示例作者".Length; i++)
             await page.Keyboard.PressAsync("Shift+ArrowRight");
+        Assert.Equal("示例作者", await cite.EvaluateAsync<string>("el => el.ownerDocument.getSelection().toString()"));
         var formats = page.Locator(".npe-quote-format-toolbar");
         await formats.GetByRole(AriaRole.Button, new() { Name = "粗体", Exact = true }).ClickAsync();
         await Assertions.Expect(cite.Locator("strong")).ToHaveTextAsync("示例作者");

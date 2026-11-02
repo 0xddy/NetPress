@@ -409,7 +409,7 @@
   height: 4px;
   border-radius: var(--npa-wp-r-xs);
   background: var(--npa-wp-insertion-line);
-  transform: scaleX(0);
+  transform: scale(0);
   opacity: 0;
   animation: npe-gap-line var(--npa-wp-dur-tween) var(--npa-wp-ease-tween) var(--npa-wp-delay-line)
     forwards;
@@ -451,12 +451,12 @@
 
 @keyframes npe-gap-line {
   from {
-    transform: scaleX(0);
+    transform: scale(0);
     opacity: 0;
   }
 
   to {
-    transform: scaleX(1);
+    transform: scale(1);
     opacity: 1;
   }
 }
@@ -670,8 +670,9 @@
 
   .npe-gap__line,
   .npe-gap__btn {
-    animation-duration: 1ms;
-    animation-delay: 0ms;
+    animation: none;
+    transform: scale(1);
+    opacity: 1;
   }
 
   .npe-gap__btn svg,

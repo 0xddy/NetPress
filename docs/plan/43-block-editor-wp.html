@@ -187,7 +187,7 @@
 <h3>2. 验收对照（§四 4）</h3>
 <ul>
   <li>逐状态截图对照：四个执行者各自用临时的 Playwright 用例在 1440×900 下与参考站截图对照过自己那块（插入器三个页签与分类面板、列表视图与大纲、区块工具栏与菜单、侧栏两个标签与弹出层、发布前检查）；主管复核了空文档、工具栏、插入器、列表视图、发布前检查五个状态，修了正文居中与发布面板位置两处。量过的关键尺寸：工具栏 48 高、分组 109 / 49 / 157 / 48（WP 111 / 85 / 157 / 48，差的是段落的「文字对齐」）、列表视图行 32、树框左上 4,149、插入器条目 106×94。</li>
-  <li>动画：各块按 §二的时长与缓动实现（次栏 .25s、侧栏 .3s、弹出层 100ms + 200ms、插入线 .5s / .4s 延迟、工具栏按钮 100ms、列表行 80ms、移动弹簧），没有逐项录屏对照，留到打磨。</li>
+  <li>动画：各块按 §二的时长与缓动实现（次栏 .25s、侧栏 .3s、弹出层 100ms + 200ms、插入线 .5s / .4s 延迟、工具栏按钮 100ms、列表行 80ms、移动弹簧），当时未录屏，现已完成<a href="#motion-comparison">逐项动效对照</a>。</li>
   <li>保存草稿 / 发布 / 更新不刷新页面、版本冲突对话框、自动保存：E2E（EditorFlow / PublishFlow / EditorRevisions 改写到新外壳）。</li>
   <li>42 第 4 周两条：E2E <code>BlockHooksRegionFlowTests</code> 通过。</li>
 </ul>
@@ -525,6 +525,11 @@
 <p>「宽度」滑杆提供 25%、50%、75%、100% 以及主题设置的尺寸。切到自定义输入保留原预设，选定单位后可输入百分比或长度，清空和撤销均保留按钮链接与文字。文章保存宽度原值；WXR 在 <code>style.dimensions.width</code> 记录宽度，静态 HTML 不写运行时布局类。</p>
 <p>本地 WordPress 参考站的 645px 按钮组里，局部 25% 水平宽为 146.84px，纵向为 161.25px；局部 100% 的 flex-basis 为 100%。全局 25% 在纵向也扣除间距，全局 100% 的 flex-basis 仍是 auto。单块显式零在画布外层宽度为零，链接仍有可点击的内边距；访客页沿用主题宽度，未指定全局宽度时为自然宽度。NetPress 的筛选场景已用实际浏览器核对保存重开、两个方向、零和全局应用 180px，另一个按钮继承宽度，已有局部预设继续优先。</p>
 <p>WordPress 草稿预览见 <code>artifacts/admin-wp-remaining/button-width-preview.json</code>。全局例使用仅在单个 PHP 进程生效的主题过滤器，把 WordPress 渲染的 HTML 与样式交给 Chromium 测量；见 <code>button-global-geometry.json</code>。NetPress 完整宿主用例见 <code>artifacts/wp-block-controls/button-width-browser3.log</code>。</p>
+
+<h2 id="motion-comparison">五十一 · WordPress 与 NetPress 的编辑器动效对照</h2>
+<p>在 1440×900 的 Chromium 里逐帧记录插入器、设置侧栏、弹层、工具栏悬停、插入线、画布移动与列表拖放。参考站和 NetPress 的次栏关闭都约 250ms；设置栏开合约 300ms。悬停按钮底块 100ms，弹层在 100ms 内淡入并在约 200ms 内结束位移。插入线延迟 500ms，「+」延迟 400ms；横线展开与淡入采用实际测得的 300ms ease-out。</p>
+<p>画布和列表松手后的位移按临界阻尼弹簧逐帧取整，列表用稳定区块 ID 对应移动前后的行。已验证六种同级与嵌套拖放的保存顺序。设置减少动效或文档含 201 个区块时，画布和列表仍完成移动但不播放位移。减少动效时插入线与「+」立即可见。输入文字及浏览器合成事件期间不播放移动；结束后恢复。这次使用浏览器输入与模拟合成事件，真机系统输入法单独验收。</p>
+<p>两段实际正常操作录屏分别为 WordPress 18.44 秒、NetPress 18.48 秒。六个 WebM 均已完整解码；录屏、逐帧测量、六种拖放的保存结果、25 项动作断言及 50 项输入与减少动效断言见 <code>artifacts/wp-motion-compare/</code> 的 <code>video-manifest.json</code>、<code>summary.json</code>、<code>list-results.json</code> 和 <code>guards-summary.json</code>。</p>
 
 </article></main>
 </body>

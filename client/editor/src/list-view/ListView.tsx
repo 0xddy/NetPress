@@ -36,6 +36,7 @@ import {
 import { QuickInserter } from "../inserter/QuickInserter";
 import { copyBlocks } from "../toolbar/clipboard";
 import { scrollBehavior } from "../ui/motion";
+import { animatePosition, canAnimateMove } from "../canvas/move";
 import { findById } from "../serialize/ids";
 import { useEditorState, type EditorStore } from "../ui/store";
 import type { MenuGroup } from "../app/components/DropdownMenu";
@@ -123,6 +124,49 @@ export function ListView(props: ListViewProps) {
     [store.canvas.codec, state.doc, expanded, props.rootId],
   );
   const selection = selectedRows(rows, state, props.rootId);
+
+  // 文档事务渲染前仍能读到旧行位置；稳定 ID 不受换序、嵌套或虚拟化索引影响。
+  const previousPositions = useMemo(() => {
+    const host = scroller.current;
+    if (!host || !canAnimateMove(view)) return null;
+    const origin = host.getBoundingClientRect();
+    return new Map(
+      [...host.querySelectorAll<HTMLElement>(".npe-lv__leaf[data-block-id]")]
+        .filter((element) => !element.classList.contains("is-dragging"))
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          // 参考站提交排序时先清除拖动预览；归位弹簧以原来的行布局为起点。
+          const preview = element.classList.contains("is-displaced")
+            ? new DOMMatrixReadOnly(getComputedStyle(element).transform)
+            : null;
+          return [
+            element.dataset.blockId!,
+            {
+              x: rect.left - origin.left - (preview?.m41 ?? 0),
+              y: rect.top - origin.top - (preview?.m42 ?? 0),
+            },
+          ] as const;
+        }),
+    );
+  }, [state.doc, view]);
+
+  useLayoutEffect(() => {
+    const host = scroller.current;
+    if (!host || !previousPositions || !canAnimateMove(view)) return;
+    const origin = host.getBoundingClientRect();
+    // 先统一读布局，再播放；平铺的列表行没有画布那样的父子位移继承。
+    const changes = [...host.querySelectorAll<HTMLElement>(".npe-lv__leaf[data-block-id]")]
+      .flatMap((element) => {
+        const before = previousPositions.get(element.dataset.blockId!);
+        if (!before) return [];
+        const rect = element.getBoundingClientRect();
+        const x = before.x - (rect.left - origin.left);
+        const y = before.y - (rect.top - origin.top);
+        return Math.abs(x) < 1 && Math.abs(y) < 1 ? [] : [{ element, x, y }];
+      });
+    const cancel = changes.map(({ element, x, y }) => animatePosition(element, x, y));
+    return () => cancel.forEach((stop) => stop());
+  }, [previousPositions, view]);
 
   useEffect(
     () => () => {

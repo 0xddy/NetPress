@@ -83,6 +83,7 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
       class={classes}
       role="row"
       data-row={index}
+      data-block-id={row.id ?? undefined}
       aria-level={row.depth + 1}
       aria-posinset={row.posInSet}
       aria-setsize={row.setSize}

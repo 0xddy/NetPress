@@ -74,8 +74,8 @@
   --npa-wp-z-insertion: 30;
   --npa-wp-z-block-tools: 31;
 
-  /* 动画：插入线（framer 的 tween：300ms easeInOut）、「+」转 45°、按钮底块出现 */
-  --npa-wp-ease-tween: cubic-bezier(0.42, 0, 0.58, 1);
+  /* 动画：插入线与「+」的实测 tween 为 300ms ease-out。 */
+  --npa-wp-ease-tween: ease-out;
   --npa-wp-ease-rotate-45: cubic-bezier(0.165, 0.84, 0.44, 1);
   --npa-wp-dur-tween: 300ms;
   --npa-wp-dur-appear: 100ms;

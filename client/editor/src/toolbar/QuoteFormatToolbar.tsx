@@ -2,6 +2,7 @@
 import { __ } from "@netpress/editor-sdk";
 import { createPortal } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { TextSelection } from "prosemirror-state";
 import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-format";
 import type { EditorStore } from "../ui/store";
 import { BlockFormats } from "./BlockFormats";
@@ -89,6 +90,28 @@ export function QuoteFormatToolbar({
           : __("Common.Citation")
       }
       style={{ left: `${position.left}px`, top: `${position.top}px` }}
+      onMouseDownCapture={() => {
+        const view = target.view;
+        const selection = view.dom.ownerDocument.getSelection();
+        if (
+          view.composing ||
+          !view.hasFocus() ||
+          !(view.state.selection instanceof TextSelection) ||
+          !selection?.anchorNode ||
+          !selection.focusNode ||
+          selection.isCollapsed ||
+          !view.dom.contains(selection.anchorNode) ||
+          !view.dom.contains(selection.focusNode)
+        )
+          return;
+        // 浏览器可能还没向内层编辑器派发最后一次 selectionchange。
+        const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+        const head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+        if (anchor !== view.state.selection.anchor || head !== view.state.selection.head)
+          view.dispatch(
+            view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, head)),
+          );
+      }}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
           event.preventDefault();
