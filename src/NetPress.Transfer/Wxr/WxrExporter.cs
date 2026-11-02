@@ -296,7 +296,7 @@ public sealed class WxrExporter : IWxrExporter
         await writer.WriteStringAsync(site.Absolute(string.Create(CultureInfo.InvariantCulture, $"/?p={content.Id}")));
         await writer.WriteEndElementAsync();
         await writer.WriteElementStringAsync(null, "description", null, "");
-        await CData(writer, "content", "encoded", isMedia ? "" : await RenderAsync(content.Body, cancellationToken));
+        await CData(writer, "content", "encoded", isMedia ? media?.Description ?? "" : await RenderAsync(content.Body, cancellationToken));
         await CData(writer, "excerpt", "encoded", isMedia ? media?.Caption ?? "" : content.Excerpt ?? "");
         await Wp(writer, "post_id", content.Id.ToString(CultureInfo.InvariantCulture));
         await WpCData(writer, "post_date", Local(published, zone));

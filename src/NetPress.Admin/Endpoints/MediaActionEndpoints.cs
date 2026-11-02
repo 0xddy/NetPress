@@ -198,6 +198,7 @@ public static class MediaActionEndpoints
                     Title = saved == 0 && failures.Count == 0 ? title : null,
                     Alt = alt,
                     Caption = caption,
+                    Description = form["description"].ToString(),
                     AuthorId = authorId,
                 },
                 cancellationToken);
@@ -240,7 +241,8 @@ public static class MediaActionEndpoints
             return;
         }
 
-        if (!await AllowedAsync(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken))
+        var current = await contents.GetAsync(id, cancellationToken);
+        if (!await AllowedContentAsync(http, id, current, ContentOperation.Edit, authorizer, translator, cancellationToken))
         {
             return;
         }
@@ -254,8 +256,35 @@ public static class MediaActionEndpoints
 
         try
         {
-            // UpdateAsync 把 null 当「不改」，所以清空替代文本 / 说明要传空串
-            await media.UpdateAsync(id, title, Text(form["alt"].ToString()) ?? "", Text(form["caption"].ToString()) ?? "", cancellationToken);
+            // 新表单把标题和描述作为同一次内容更新；旧表单未提交描述时沿用原路径。
+            string? remainingTitle = title;
+            if (form.TryGetValue("description", out var description))
+            {
+                var original = current!.ToDraft();
+                // 浏览器以 CRLF 提交 textarea。只改标题时保留原描述的换行表示。
+                var previous = current.Fields.GetText(MediaContentType.DescriptionField) ?? "";
+                var submitted = description.ToString();
+                var draft = previous.ReplaceLineEndings("\n") == submitted.ReplaceLineEndings("\n")
+                    ? original : MediaContentType.WithDescription(original, submitted);
+                if (title != draft.Title)
+                {
+                    draft = draft with { Title = title };
+                }
+
+                if (!ReferenceEquals(original, draft))
+                {
+                    var saved = await contents.SaveAsync(draft, cancellationToken);
+                    if (saved.Vetoed)
+                    {
+                        AdminFlash.Error(http.Response, string.Join(Environment.NewLine, saved.Messages));
+                        return;
+                    }
+                }
+
+                remainingTitle = null;
+            }
+
+            await media.UpdateAsync(id, remainingTitle, Text(form["alt"].ToString()) ?? "", Text(form["caption"].ToString()) ?? "", cancellationToken);
             AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
         }
         catch (ContentException exception)
@@ -464,6 +493,13 @@ public static class MediaActionEndpoints
         CancellationToken cancellationToken)
     {
         var content = await contents.GetAsync(id, cancellationToken);
+        return await AllowedContentAsync(http, id, content, operation, authorizer, translator, cancellationToken);
+    }
+
+    private static async Task<bool> AllowedContentAsync(
+        HttpContext http, long id, Content? content, ContentOperation operation,
+        IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
         if (content is null || content.Type != MediaContentType.Name)
         {
             AdminFlash.Error(http.Response, translator["MediaAction.ThisFileNoLongerExists"].Value);

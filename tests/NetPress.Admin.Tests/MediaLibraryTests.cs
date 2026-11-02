@@ -171,6 +171,7 @@ public sealed partial class MediaLibraryTests
         Assert.Contains("name=\"title\"", modal, StringComparison.Ordinal);
         Assert.Contains("name=\"alt\"", modal, StringComparison.Ordinal);
         Assert.Contains("name=\"caption\"", modal, StringComparison.Ordinal);
+        Assert.Contains("name=\"description\"", modal, StringComparison.Ordinal);
         Assert.Contains("雨后的黄山", modal, StringComparison.Ordinal);
 
         // 只读信息与文件地址（带复制）
@@ -263,6 +264,7 @@ public sealed partial class MediaLibraryTests
                 ("title", "黄山雨后云海 01"),
                 ("alt", "云海漫过山谷"),
                 ("caption", "光明顶"),
+                ("description", "附件原文\n第二行 & <字面>"),
                 ("returnUrl", returnUrl),
                 ("__RequestVerificationToken", token)),
             site.Admin,
@@ -277,6 +279,7 @@ public sealed partial class MediaLibraryTests
         Assert.Equal("黄山雨后云海 01", item.Title);
         Assert.Equal("云海漫过山谷", item.Alt);
         Assert.Equal("光明顶", item.Caption);
+        Assert.Equal("附件原文\n第二行 & <字面>", item.Description);
 
         // 标题不能为空
         var empty = await site.FormAsync(

@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Modal } from "../app/components/Modal";
 import { applyBlockHtml, blockHtmlSource } from "../canvas/block-html";
+import { nodeName } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import "./block-html.css";
@@ -17,9 +18,12 @@ export interface BlockHtmlDialogProps {
 /** 打开时保存原文快照，移动或后台变更均由应用命令按稳定 ID 检查。 */
 export function BlockHtmlDialog({ store, blockId, onClose }: BlockHtmlDialogProps) {
   const { view, codec } = store.canvas;
-  const [original] = useState(() => {
+  const [{ original, type }] = useState(() => {
     const target = findById(view.state.doc, blockId);
-    return target ? blockHtmlSource(codec, target.node) : null;
+    return {
+      original: target ? blockHtmlSource(codec, target.node) : null,
+      type: target?.node.type.name,
+    };
   });
   const [source, setSource] = useState(original ?? "");
   const [error, setError] = useState<"invalid" | "conflict" | null>(
@@ -52,7 +56,11 @@ export function BlockHtmlDialog({ store, blockId, onClose }: BlockHtmlDialogProp
       onClose={onClose}
     >
       <p id={`${id}-description`} class="npe-block-html__description">
-        {__("BlockHtml.Description")}
+        {type === nodeName("core/image")
+          ? __("BlockHtml.ImageDescription")
+          : type === nodeName("core/table")
+            ? __("BlockHtml.TableDescription")
+            : __("BlockHtml.Description")}
       </p>
       <label for={id} class="npe-block-html__label">
         {__("BlockHtml.Edit")}
@@ -75,7 +83,13 @@ export function BlockHtmlDialog({ store, blockId, onClose }: BlockHtmlDialogProp
       />
       {error && (
         <p id={`${id}-error`} class="npe-block-html__error" role="alert">
-          {error === "invalid" ? __("BlockHtml.Invalid") : __("BlockHtml.Conflict")}
+          {error === "conflict"
+            ? __("BlockHtml.Conflict")
+            : type === nodeName("core/image")
+              ? __("BlockHtml.InvalidImage")
+              : type === nodeName("core/table")
+                ? __("BlockHtml.InvalidTable")
+                : __("BlockHtml.Invalid")}
         </p>
       )}
       <div class="npe-block-html__actions">

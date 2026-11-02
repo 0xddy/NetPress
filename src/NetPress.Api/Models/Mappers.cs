@@ -66,6 +66,7 @@ public static class Mappers
 
         return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants)
         {
+            Description = item.Description,
             Link = router is not null && item.Slug.Length > 0 ? router.PermalinkFor(MediaContentType.Name, item.Slug) : null,
         };
     }

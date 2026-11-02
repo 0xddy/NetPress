@@ -203,6 +203,9 @@ public sealed record CsrfResponse(string Token, string HeaderName);
 /// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）；<c>link</c> 是附件页（WordPress 的 <c>attachment_link</c>）。</summary>
 public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants)
 {
+    /// <summary>附件描述，独立于图片说明。</summary>
+    public string? Description { get; init; }
+
     /// <summary>附件页的站内地址（<c>/attachment/{slug}</c>）；没有路由器时为 <see langword="null"/>。</summary>
     public string? Link { get; init; }
 }
@@ -238,6 +241,13 @@ public sealed record MediaDefaultsResponse(string Align, string Link, string Siz
 
 /// <summary>一档可选尺寸：名字、显示名、最大宽高、是否裁剪。</summary>
 public sealed record MediaSizeResponse(string Name, string Label, int Width, int Height, bool Crop);
+
+/// <summary>设置附件描述，空字符串表示清除。</summary>
+public sealed class MediaDescriptionRequest
+{
+    /// <summary>描述正文。</summary>
+    public required string Description { get; set; }
+}
 
 /// <summary>改媒体元数据。</summary>
 public sealed class MediaUpdateRequest
@@ -2021,6 +2031,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(Dictionary<string, WxrAuthorAssignmentRequest>))]
 [JsonSerializable(typeof(PageResponse<MediaResponse>))]
 [JsonSerializable(typeof(MediaUpdateRequest))]
+[JsonSerializable(typeof(MediaDescriptionRequest))]
 [JsonSerializable(typeof(MediaMonthResponse[]))]
 [JsonSerializable(typeof(MediaEditRequest))]
 [JsonSerializable(typeof(MediaDefaultsResponse))]

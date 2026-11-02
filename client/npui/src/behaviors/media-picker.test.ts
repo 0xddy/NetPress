@@ -21,6 +21,7 @@ const IMAGE = {
   title: "云海",
   alt: "云海",
   caption: "山顶的云海",
+  description: "拍摄于山顶的附件描述",
   fileName: "cover.webp",
   mimeType: "image/webp",
   size: 40960,
@@ -49,8 +50,13 @@ function respond(body: unknown, headers: Record<string, string> = {}): Response 
 let listed: unknown[] = [IMAGE];
 
 function stubFetch(totalPages = 1): void {
-  globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
+  globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url === "/api/v1/media/7/description" && init?.method === "PUT") {
+      const body = JSON.parse(String(init.body)) as { description: string };
+      listed = listed.map((item) => ({ ...(item as typeof IMAGE), description: body.description }));
+      return Promise.resolve({ ...respond(null), status: 204 });
+    }
     if (url.startsWith("/api/v1/media/defaults")) {
       return Promise.resolve(respond(DEFAULTS));
     }
@@ -139,6 +145,13 @@ describe("媒体库日期筛选", () => {
       .map((url) => Object.fromEntries(new URL(url, window.location.href).searchParams));
     const first = pickMedia({ mime: "image/" });
     await settle();
+    const [uploadTab, libraryTab] = dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    libraryTab!.focus();
+    libraryTab!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(uploadTab);
+    expect(libraryTab!.getAttribute("aria-selected")).toBe("true");
+    uploadTab!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect(document.activeElement).toBe(libraryTab);
     expect(urls()).toContain("/api/v1/media/months");
     const month = select("np-mp-date");
     expect([...month.options].map((option) => option.value)).toEqual(["", "202610", "202603"]);
@@ -191,8 +204,48 @@ describe("附件显示设置", () => {
     // 链接到「无」：网址框藏着
     expect(urlRow().hidden).toBe(true);
 
+    const description = dialog().querySelector<HTMLTextAreaElement>("#np-picker-description")!;
+    const caption = dialog().querySelector<HTMLTextAreaElement>("#np-picker-cap")!;
+    expect(description.value).toBe(IMAGE.description);
+    expect(caption.value).toBe(IMAGE.caption);
+    const savedDescription = '<p>独立的附件描述 & "引号"</p>';
+    description.value = savedDescription;
+    description.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/v1/media/7/description",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ description: savedDescription }),
+      }),
+    );
+    expect(caption.value).toBe(IMAGE.caption);
+    // 切换选择保留本地模型，重新打开则从服务端准确回显。
+    dialog().querySelector<HTMLElement>(".np-media-tile")!.click();
+    dialog().querySelector<HTMLElement>(".np-media-tile")!.click();
+    expect(description.value).toBe(savedDescription);
     dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
     await expect(pending).resolves.toBeNull();
+
+    const { pending: reopened } = await open();
+    expect(description.value).toBe(savedDescription);
+    description.value = "";
+    description.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/v1/media/7/description",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ description: "" }),
+      }),
+    );
+    expect(caption.value).toBe(IMAGE.caption);
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await reopened;
+    const { pending: cleared } = await open();
+    expect(description.value).toBe("");
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await cleared;
   });
 
   it("只列这张图真有的派生档，最后是全尺寸", async () => {

@@ -12,7 +12,7 @@ namespace NetPress.E2E.Tests;
 public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 {
     [Fact]
-    public async Task 单块HTML编辑拒绝非法标记_段落标题与代码保存重开保留身份与邻块()
+    public async Task 单块HTML编辑拒绝非法标记_文字图片与表格保存重开保留身份与邻块()
     {
         Ready();
         await using var session = await SignInAsync();
@@ -42,14 +42,12 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("html", BlockAttrs(baseline, 4)["language"]!.GetValue<string>());
 
         // 经真实单选菜单打开源码，危险输入只留在对话框里，画布及已存草稿均不得变化。
-        await TopLevelBlockRow(page, 1).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await OpenRowHtmlAsync(page, 1);
         var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "编辑为 HTML", Exact = true });
         var source = dialog.Locator("textarea");
         await Assertions.Expect(source).ToHaveValueAsync("<p>原段落</p>");
         const string invalid = "<p>原段落<script>window.blockHtmlScriptExecuted = true</script></p>";
-        await source.FillAsync(invalid);
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ApplyHtmlAsync(dialog, invalid);
         await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
         await Assertions.Expect(source).ToHaveValueAsync(invalid);
         await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveTextAsync(["前邻块", "原段落", "原标题", "后邻块", "初始代码"]);
@@ -59,8 +57,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         // 修正同一份源码，行内富文本走普通草稿保存通道；标题还可调整级别。
         const string paragraph = "修改<strong>粗体</strong>与<em>强调</em><a href=\"https://example.com/html\">链接</a><br><code>代码</code>";
-        await source.FillAsync($"<p>{paragraph}</p>");
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ApplyHtmlAsync(dialog, $"<p>{paragraph}</p>");
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Menuitem)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc > p strong")).ToHaveTextAsync("粗体");
@@ -74,8 +71,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
         await Assertions.Expect(source).ToHaveValueAsync("<h2>原标题</h2>");
-        await source.FillAsync("<h3>修改<em>标题</em></h3>");
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ApplyHtmlAsync(dialog, "<h3>修改<em>标题</em></h3>");
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Menuitem)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".npe-doc > h3 em")).ToHaveTextAsync("标题");
@@ -84,20 +80,17 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         BlockAttrs(expected, 2)["level"] = 3;
 
         // 代码只允许转义后的字面文本；拒绝嵌套标记后仍可修正同一份草稿。
-        await TopLevelBlockRow(page, 4).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await OpenRowHtmlAsync(page, 4);
         await Assertions.Expect(source).ToHaveValueAsync("<pre><code>初始代码</code></pre>");
         const string invalidCode = "<pre><code><strong>不允许的嵌套标记</strong></code></pre>";
-        await source.FillAsync(invalidCode);
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ApplyHtmlAsync(dialog, invalidCode);
         await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
         await Assertions.Expect(source).ToHaveValueAsync(invalidCode);
         Assert.Equal("初始代码", await page.Locator(".npe-doc > pre > code").TextContentAsync());
         await CaptureEditorAsync(page, "block-html", "invalid-code-markup");
         const string codeText = "\n  <strong>字面量</strong> &amp; &#65; & < >\n\n\tconsole.log(\"中文\");\n  ";
         const string codeSource = "<pre><code>\n  &lt;strong&gt;字面量&lt;/strong&gt; &amp;amp; &amp;#65; &amp; &lt; &gt;\n\n\tconsole.log(\"中文\");\n  </code></pre>";
-        await source.FillAsync(codeSource);
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ApplyHtmlAsync(dialog, codeSource);
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
         Assert.Equal(codeText, await page.Locator(".npe-doc > pre > code").TextContentAsync());
         await Assertions.Expect(page.Locator(".npe-doc > pre > code > *")).ToHaveCountAsync(0);
@@ -125,8 +118,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         // 再开单块源码确认只转义一层，前台预览仍显示原始空行、缩进和实体字面值。
         await OpenBlockPanelsAsync(page);
-        await TopLevelBlockRow(page, 4).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await OpenRowHtmlAsync(page, 4);
         await Assertions.Expect(source).ToHaveValueAsync(codeSource);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
         var preview = await session.Context.NewPageAsync();
@@ -137,6 +129,137 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(preview.Locator("pre > code > *")).ToHaveCountAsync(0);
         await CaptureEditorAsync(preview, "block-html", "code-preview");
         await preview.CloseAsync();
+
+        await CheckFiguresAsync(session);
+    }
+
+    private static async Task CheckFiguresAsync(AdminSession session)
+    {
+        // 同站另建图表草稿：真实媒体与旧 url、未知属性仅用 REST 备料，修改仍走作者对话框。
+        var page = session.Page;
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "编辑为 HTML", Exact = true });
+        var source = dialog.Locator("textarea");
+        var uploaded = await UploadEditorImageAsync(page, "html-roundtrip");
+        var id = await page.EvaluateAsync<long>(
+            """
+            async (media) => {
+              const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const headers = { [ctx.csrf.header]: ctx.csrf.token };
+              const created = await fetch(ctx.apiBase + '/content/post', {
+                method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: '图片表格 HTML 往返', status: 'draft', body: { v: 1, blocks: [
+                  { id: 'html-image', type: 'core/image', name: '保留图片名称', attrs: {
+                    url: media.url, media: media.id, width: 64, height: 48, size: 'large',
+                    alt: '原替代文字', caption: '原图注', pluginHint: { keep: true }
+                  } },
+                  { id: 'html-table', type: 'core/table', name: '保留表格名称', attrs: {
+                    rows: [{ cells: ['名称', '值'] }, { cells: ['原甲', '原乙'] }],
+                    hasHeader: true, caption: '原表注', pluginHint: { keep: true }
+                  } }
+                ] } })
+              });
+              if (!created.ok) throw new Error('创建图表场景草稿失败 ' + await created.text());
+              return (await created.json()).id;
+            }
+            """, new { id = uploaded.GetProperty("id").GetInt64(), url = uploaded.GetProperty("url").GetString() });
+        await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        var baseline = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        var expected = baseline.DeepClone();
+        var imageUrl = BlockAttrs(baseline, 0)["url"]!.GetValue<string>();
+        await OpenBlockPanelsAsync(page);
+        await OpenRowHtmlAsync(page, 0);
+        await Assertions.Expect(source).ToHaveValueAsync(new Regex("^<figure><img "));
+        var imageSource = $"<figure><a href=\"https://example.com/image\"><img src=\"{imageUrl}\" alt=\"图 &amp; 文字\" width=\"96\" height=\"72\"></a><figcaption><em>图</em> &amp; 说明</figcaption></figure>";
+        var invalidImage = imageSource.Replace("https://example.com/image", "javascript:alert(1)", StringComparison.Ordinal);
+        await ApplyHtmlAsync(dialog, invalidImage);
+        await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
+        await Assertions.Expect(source).ToHaveValueAsync(invalidImage);
+        await Assertions.Expect(page.Locator(".npe-image figcaption")).ToHaveTextAsync("原图注");
+        Assert.True(JsonNode.DeepEquals(baseline, JsonNode.Parse(await FetchBodyAsync(page, id))));
+        await ApplyHtmlAsync(dialog, imageSource);
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        var imageAttrs = BlockAttrs(expected, 0);
+        imageAttrs["alt"] = "图 & 文字";
+        imageAttrs["width"] = 96;
+        imageAttrs["height"] = 72;
+        imageAttrs["link"] = "https://example.com/image";
+        imageAttrs["caption"] = "<em>图</em> &amp; 说明";
+
+        // 表格经画布工具栏打开；不规则网格不得应用，修正后保留表头、合并及逐格对齐。
+        await page.Locator("table.npe-table td").First.ClickAsync();
+        await page.Locator("table.npe-table").HoverAsync();
+        await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await Assertions.Expect(source).ToHaveValueAsync(new Regex("^<figure><table>"));
+        const string invalidTable = "<figure><table><tbody><tr><td>甲</td><td>乙</td></tr><tr><td>缺列</td></tr></tbody></table></figure>";
+        await ApplyHtmlAsync(dialog, invalidTable);
+        await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
+        await Assertions.Expect(source).ToHaveValueAsync(invalidTable);
+        await Assertions.Expect(page.Locator("table.npe-table tr")).ToHaveCountAsync(2);
+        Assert.True(JsonNode.DeepEquals(baseline, JsonNode.Parse(await FetchBodyAsync(page, id))));
+        const string tableSource = "<figure><table><thead><tr><th>名称</th><th class=\"has-text-align-right\" data-align=\"right\">值</th></tr></thead><tbody><tr><td colspan=\"2\">合并 &amp; 文字</td></tr><tr><td rowspan=\"2\">跨行</td><td data-align=\"right\">甲</td></tr><tr><td class=\"has-text-align-right\" data-align=\"right\">乙</td></tr></tbody></table><figcaption><strong>表</strong> &amp; 说明</figcaption></figure>";
+        await ApplyHtmlAsync(dialog, tableSource);
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        BlockAttrs(expected, 1)["rows"] = JsonNode.Parse("""
+            [{"cells":["名称","值"],"alignments":[null,"right"]},
+             {"cells":["合并 &amp; 文字"],"spans":[{"colspan":2}]},
+             {"cells":["跨行","甲"],"alignments":[null,"right"],"spans":[{"rowspan":2},null]},
+             {"cells":["乙"],"alignments":["right"]}]
+            """);
+        BlockAttrs(expected, 1)["caption"] = "<strong>表</strong> &amp; 说明";
+        await SaveBodyAndAssertAsync(page, id, expected);
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveCountAsync(2);
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
+        await OpenBlockPanelsAsync(page);
+        foreach (var index in new[] { 0, 1 })
+        {
+            await OpenRowHtmlAsync(page, index);
+            // 对属性按 DOM 语义核对，序列化顺序不影响验收。
+            Assert.True(await source.EvaluateAsync<bool>("""
+                (element, index) => {
+                  const figure = new DOMParser().parseFromString(element.value, 'text/html').body.firstElementChild;
+                  return figure.tagName === 'FIGURE' && !figure.attributes.length && (index === 0
+                    ? figure.querySelector('a').getAttribute('href') === 'https://example.com/image'
+                      && figure.querySelector('img').getAttribute('width') === '96'
+                      && figure.querySelector('img').getAttribute('alt') === '图 & 文字'
+                    : figure.querySelectorAll('thead th').length === 2
+                      && figure.querySelector('[colspan="2"]')?.textContent === '合并 & 文字'
+                      && figure.querySelector('[rowspan="2"]')?.textContent === '跨行');
+                }
+                """, index));
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        }
+        var preview = await session.Context.NewPageAsync();
+        await preview.GotoAsync($"/_np/preview/{id}");
+        var previewImage = preview.Locator("figure img[alt='图 & 文字']");
+        await ExpectVisibleAsync(previewImage);
+        await Assertions.Expect(previewImage).ToHaveAttributeAsync("src", imageUrl);
+        await Assertions.Expect(previewImage).ToHaveAttributeAsync("width", "96");
+        await Assertions.Expect(previewImage).ToHaveAttributeAsync("height", "72");
+        await Assertions.Expect(preview.Locator("figure a:has(img)")).ToHaveAttributeAsync("href", "https://example.com/image");
+        await preview.WaitForFunctionAsync("() => [...document.querySelectorAll('figure img')].some(img => img.alt === '图 & 文字' && img.complete && img.naturalWidth > 0)");
+        await Assertions.Expect(preview.Locator("table.np-table thead th")).ToHaveCountAsync(2);
+        await Assertions.Expect(preview.Locator("table.np-table [colspan='2']")).ToHaveTextAsync("合并 & 文字");
+        await Assertions.Expect(preview.Locator("table.np-table [rowspan='2']")).ToHaveTextAsync("跨行");
+        await Assertions.Expect(preview.Locator("table.np-table tr").Last.Locator("td")).ToHaveCSSAsync("text-align", "right");
+        await Assertions.Expect(preview.Locator("figure.np-image figcaption")).ToHaveTextAsync("图 & 说明");
+        await Assertions.Expect(preview.Locator("table.np-table caption")).ToHaveTextAsync("表 & 说明");
+        await CaptureEditorAsync(preview, "block-html", "figure-preview");
+        await preview.CloseAsync();
+    }
+
+    private static async Task OpenRowHtmlAsync(IPage page, int index)
+    {
+        await TopLevelBlockRow(page, index).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+    }
+
+    private static async Task ApplyHtmlAsync(ILocator dialog, string draft)
+    {
+        await dialog.Locator("textarea").FillAsync(draft);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
     }
 
     private static async Task<IPage> OpenEditorAsync(AdminSession session)

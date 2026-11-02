@@ -2508,3 +2508,9 @@ NetPress.Blocks.Block.NeedsReview.set -> void
 ~NetPress.Blocks.BlockTreeJsonContext.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
 NetPress.Comments.ICommentStore.TrashOrDeleteAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Comments.Comment?>!
 static NetPress.Comments.CommentStatus.CanPermanentlyDelete(string? status) -> bool
+NetPress.Media.MediaItem.Description.get -> string?
+NetPress.Media.MediaItem.Description.init -> void
+NetPress.Media.MediaUpload.Description.get -> string?
+NetPress.Media.MediaUpload.Description.init -> void
+const NetPress.Media.MediaContentType.DescriptionField = "media_description" -> string!
+static NetPress.Media.MediaContentType.WithDescription(NetPress.Contents.ContentDraft! draft, string? description) -> NetPress.Contents.ContentDraft!

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -15,6 +16,24 @@ public abstract partial class E2EFlow(HostFixture host)
 {
     /// <summary>断言的统一超时（毫秒）：宿主第一次编译 Razor、重建 Shell 会慢一点。</summary>
     protected const float Timeout = 30_000;
+
+    /// <summary>用当前作者会话上传真实 PNG，返回用于编辑和重开核对的媒体响应。</summary>
+    protected static Task<JsonElement> UploadEditorImageAsync(IPage page, string title, string? alt = null, string? caption = null, string? description = null) =>
+        page.EvaluateAsync<JsonElement>(
+            """
+            async ({ base64, fields }) => {
+              const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const form = new FormData();
+              form.append('file', new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: 'image/png' }), fields.title + '.png');
+              for (const [name, value] of Object.entries(fields)) if (value != null) form.append(name, value);
+              const response = await fetch(ctx.apiBase + '/media', {
+                method: 'POST', headers: { [ctx.csrf.header]: ctx.csrf.token }, body: form
+              });
+              if (response.status !== 201) throw new Error('上传媒体失败 ' + response.status + ' ' + await response.text());
+              return response.json();
+            }
+            """,
+            new { base64 = Convert.ToBase64String(TestImage.Png(64, 48, (40, 80, 120))), fields = new { title, alt, caption, description } });
 
     /// <summary>夹具：站点与浏览器。</summary>
     protected HostFixture Host { get; } = host;

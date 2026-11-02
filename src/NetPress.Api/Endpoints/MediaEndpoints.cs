@@ -26,7 +26,8 @@ public static class MediaEndpoints
         group.MapGet("/months", MonthsAsync).WithName("ListMediaMonths").WithSummary("有上传记录的月份（站点时区），最近的在前");  // i18n: ignore
         group.MapGet("/defaults", DefaultsAsync).WithName("GetMediaDefaults").WithSummary("「附件显示设置」的缺省（对齐 / 链接到 / 尺寸）与可选尺寸；要登录");  // i18n: ignore
         group.MapGet("/{id:long}", GetAsync).WithName("GetMedia");
-        group.MapPost("/", UploadAsync).WithName("UploadMedia").WithSummary("上传（multipart/form-data：file、title、alt、caption、attachedTo）").RequireCapability(Capabilities.MediaUpload).DisableAntiforgery();  // i18n: ignore
+        group.MapPost("/", UploadAsync).WithName("UploadMedia").WithSummary("上传（multipart/form-data：file、title、alt、caption、description、attachedTo）").RequireCapability(Capabilities.MediaUpload).DisableAntiforgery();  // i18n: ignore
+        group.MapPut("/{id:long}/description", UpdateDescriptionAsync).WithName("UpdateMediaDescription");
         group.MapPatch("/{id:long}", UpdateAsync).WithName("UpdateMedia").WithSummary("改标题 / 替代文本 / 说明 / 上传至（attachedTo，0 解开）");  // i18n: ignore
         group.MapPost("/{id:long}/edit", EditAsync).WithName("EditMediaImage").WithSummary("编辑图片：operations（每步 crop / rotate / flip / scale 之一）与 target（all / thumbnail / allButThumbnail）；原件另存，可还原");  // i18n: ignore
         group.MapPost("/{id:long}/restore", RestoreAsync).WithName("RestoreMediaImage").WithSummary("还原原始图片");  // i18n: ignore
@@ -88,7 +89,7 @@ public static class MediaEndpoints
         return Results.Ok(months.Select(static m => new MediaMonthResponse(m.Year, m.Month, m.Count)).ToArray());
     }
 
-    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] long? attachedTo, IMediaLibrary media, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] string? description, [FromForm] long? attachedTo, IMediaLibrary media, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         await using var stream = file.OpenReadStream();
@@ -100,6 +101,7 @@ public static class MediaEndpoints
             Title = title,
             Alt = alt,
             Caption = caption,
+            Description = description,
             AuthorId = http.User.GetUserId(),
             AttachedTo = attachedTo is > 0 ? attachedTo : null,
         }, cancellationToken);
@@ -109,6 +111,40 @@ public static class MediaEndpoints
         }
 
         return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item, media, router));
+    }
+
+    private static async Task<IResult> UpdateDescriptionAsync(HttpContext http, long id, MediaDescriptionRequest body, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        var current = await contents.GetAsync(id, cancellationToken);
+        if (current is null || current.Type != MediaContentType.Name)
+        {
+            return Problems.NotFound("Media.MediaDoesNotExist", id);
+        }
+
+        if (await AuthorizeContentAsync(http, ContentOperation.Edit, current, authorizer, cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (Etags.PreconditionFails(http, current.Version))
+        {
+            return Problems.PreconditionFailed();
+        }
+
+        if (body.Description is null)
+        {
+            return Results.BadRequest();
+        }
+
+        var original = current.ToDraft();
+        var draft = MediaContentType.WithDescription(original, body.Description);
+        if (ReferenceEquals(original, draft))
+        {
+            return Results.NoContent();
+        }
+
+        var saved = await contents.SaveAsync(draft, cancellationToken);
+        return saved.Vetoed ? Problems.Rejected(saved.Messages) : Results.NoContent();
     }
 
     private static async Task<IResult> UpdateAsync(HttpContext http, long id, MediaUpdateRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -228,6 +264,11 @@ public static class MediaEndpoints
             return Problems.NotFound("Media.MediaDoesNotExist", id);
         }
 
+        return await AuthorizeContentAsync(http, operation, content, authorizer, cancellationToken);
+    }
+
+    private static async Task<IResult?> AuthorizeContentAsync(HttpContext http, ContentOperation operation, Content content, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
             return CapabilityEndpointExtensions.Unauthenticated();

@@ -260,6 +260,120 @@ describe("区块 HTML 编辑", () => {
       view.destroy();
     }
   });
+
+  it("图片和表格源码往返，保留历史地址和元数据，非法草稿不改文档", () => {
+    const legacy = {
+      url: "/old.png",
+      media: 17,
+      size: "large",
+      width: 120,
+      alt: "旧图",
+      caption: "旧说明",
+      pluginKey: { v: 2 },
+      lock: { remove: true },
+    };
+    const tableAttrs = { rows: [{ cells: ["甲", "乙"] }], caption: "原说明", pluginKey: 9 };
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: [
+            { id: "image", type: "core/image", name: "图", attrs: legacy },
+            { id: "table", type: "core/table", attrs: tableAttrs },
+            {
+              id: "bound",
+              type: "core/image",
+              attrs: { src: "/safe.png" },
+              bindings: { src: { source: "core/content", args: { key: "title" } } },
+            },
+          ],
+        }),
+        plugins: [history(), blockLocksPlugin()],
+      }),
+    });
+    try {
+      const source = (id: string) => blockHtmlSource(codec, findById(view.state.doc, id)!.node);
+      const saved = () => docToTree(codec, view.state.doc);
+      expect(source("bound")).toBeNull();
+      const image = source("image")!;
+      expect(image).toContain("/old.png");
+      const captionOnly = image.replace("旧说明", "改<em>说明</em>");
+      expect(applyBlockHtml(view, codec, "image", image, captionOnly)).toBe("ok");
+      expect(saved().blocks[0]).toMatchObject({
+        id: "image",
+        name: "图",
+        attrs: { ...legacy, caption: "改<em>说明</em>" },
+      });
+      expect(saved().blocks[0]!.attrs).not.toHaveProperty("src");
+      const figure =
+        '<figure><a href="/detail?x=1&amp;y=2"><img src="/new.png" alt="新图" width="90" height="60"></a><figcaption>新<strong>说明</strong></figcaption></figure>';
+      expect(applyBlockHtml(view, codec, "image", image, figure)).toBe("conflict");
+      const imageNow = source("image")!;
+      for (const bad of [
+        figure.replace("/detail?x=1&amp;y=2", "javascript:alert(1)"),
+        figure.replace("/detail?x=1&amp;y=2", ""),
+        figure.replace('width="90"', 'width="-1"'),
+        figure.replace('width="90"', 'width="2147483648"'),
+        figure.replace("<img ", "<img onerror=x "),
+        figure.replace("</figure>", "<!--备注--></figure>"),
+      ]) {
+        const before = view.state.doc;
+        expect(applyBlockHtml(view, codec, "image", imageNow, bad)).toBe("invalid");
+        expect(view.state.doc).toBe(before);
+      }
+      expect(applyBlockHtml(view, codec, "image", imageNow, figure)).toBe("ok");
+      const changed = saved().blocks[0]!;
+      expect(changed.attrs).toMatchObject({
+        media: 17,
+        size: "large",
+        src: "/new.png",
+        width: 90,
+        height: 60,
+        alt: "新图",
+        link: "/detail?x=1&y=2",
+        pluginKey: { v: 2 },
+      });
+      expect(changed.attrs).not.toHaveProperty("url");
+      const originalTable = source("table")!;
+      const edited =
+        '<figure><table><thead><tr><th colspan="2">表头</th></tr></thead><tbody><tr><td rowspan="2" data-align="right" class="has-text-align-right">甲<strong>中</strong></td><td>乙</td></tr><tr><td>丙</td></tr></tbody></table><figcaption>新<em>说明</em></figcaption></figure>';
+      for (const bad of [
+        edited.replace('colspan="2"', 'colspan="3"'),
+        edited.replace('rowspan="2"', 'rowspan="5"'),
+        edited.replace('data-align="right"', 'data-align="left"'),
+        edited.replace("<td>乙</td>", "<td><script>1</script></td>"),
+      ]) {
+        const before = view.state.doc;
+        expect(applyBlockHtml(view, codec, "table", originalTable, bad)).toBe("invalid");
+        expect(view.state.doc).toBe(before);
+      }
+      const beforeTable = view.state.doc;
+      expect(applyBlockHtml(view, codec, "table", originalTable, edited)).toBe("ok");
+      expect(saved().blocks[1]!.attrs).toMatchObject({
+        hasHeader: true,
+        caption: "新<em>说明</em>",
+        pluginKey: 9,
+        rows: [
+          { cells: ["表头"], spans: [{ colspan: 2 }] },
+          {
+            cells: ["甲<strong>中</strong>", "乙"],
+            alignments: ["right", null],
+            spans: [{ rowspan: 2 }, null],
+          },
+          { cells: ["丙"] },
+        ],
+      });
+      const afterTable = view.state.doc;
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(view.state.doc.eq(beforeTable)).toBe(true);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(view.state.doc.eq(afterTable)).toBe(true);
+      const tree = saved();
+      expect(docToTree(codec, treeToDoc(codec, tree))).toEqual(tree);
+    } finally {
+      view.destroy();
+    }
+  });
 });
 
 describe("当前区块", () => {

@@ -150,6 +150,7 @@ export interface Item {
   title: string;
   alt: string;
   caption: string;
+  description: string;
   fileName: string;
   mimeType: string;
   size: number;
@@ -185,8 +186,8 @@ interface Parts {
   altRow: HTMLElement;
   alt: HTMLTextAreaElement;
   name: HTMLInputElement;
-  captionLabel: HTMLElement;
   caption: HTMLTextAreaElement;
+  description: HTMLTextAreaElement;
   url: HTMLInputElement;
   copy: HTMLButtonElement;
   copied: HTMLElement;
@@ -407,6 +408,27 @@ function build(): Parts {
     __("Mediapicker.MediaLibrary"),
   );
   router.append(tabUpload, tabLibrary);
+  // 对齐媒体窗口：方向键只移焦，Enter 与空格沿用按钮的原生激活。
+  router.addEventListener("keydown", (event) => {
+    if (event.target !== tabUpload && event.target !== tabLibrary) return;
+    let next: HTMLButtonElement;
+    switch (event.key) {
+      case "Home":
+        next = tabUpload;
+        break;
+      case "End":
+        next = tabLibrary;
+        break;
+      case "ArrowLeft":
+      case "ArrowRight":
+        next = event.target === tabUpload ? tabLibrary : tabUpload;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    next.focus();
+  });
 
   // 上传
   const panelUpload = make("div", "np-picker__panel np-picker__upload");
@@ -497,8 +519,10 @@ function build(): Parts {
   const caption = document.createElement("textarea");
   caption.className = "np-textarea";
   caption.id = "np-picker-cap";
-  const captionRow = setting(__("Common.Description"), caption);
-  const captionLabel = captionRow.querySelector("label") ?? make("label");
+  const captionRow = setting(__("Mediapicker.Caption"), caption);
+  const description = document.createElement("textarea");
+  description.className = "np-textarea";
+  description.id = "np-picker-description";
   const url = document.createElement("input");
   url.className = "np-input";
   url.id = "np-picker-url";
@@ -517,6 +541,7 @@ function build(): Parts {
     altRow,
     setting(__("Decorations.Title"), name),
     captionRow,
+    setting(__("Media.AttachmentDescription"), description),
     setting(__("Mediapicker.FileURL"), url),
     copyRow,
   );
@@ -612,8 +637,8 @@ function build(): Parts {
     altRow,
     alt,
     name,
-    captionLabel,
     caption,
+    description,
     url,
     copy,
     copied,
@@ -763,6 +788,10 @@ function wire(ui: Parts, close: HTMLButtonElement): void {
   ui.alt.addEventListener("change", () => void saveMeta("alt", ui.alt.value));
   ui.name.addEventListener("change", () => void saveMeta("title", ui.name.value));
   ui.caption.addEventListener("change", () => void saveMeta("caption", ui.caption.value));
+  ui.description.addEventListener(
+    "change",
+    () => void saveMeta("description", ui.description.value),
+  );
   ui.copy.addEventListener("click", () => void copyUrl(ui));
   ui.remove.addEventListener("click", () => void removeActive());
 
@@ -1349,8 +1378,8 @@ function renderSide(ui: Parts): void {
   ui.altRow.hidden = !image;
   ui.alt.value = item.alt;
   ui.name.value = item.title;
-  ui.captionLabel.textContent = image ? __("Mediapicker.Caption") : __("Common.Description");
   ui.caption.value = item.caption;
+  ui.description.value = item.description;
   ui.url.value = item.url;
   renderDisplay(ui);
 }
@@ -1535,7 +1564,10 @@ export function saveState(
   saved.hidden = state !== "complete";
 }
 
-async function saveMeta(field: "alt" | "title" | "caption", value: string): Promise<void> {
+async function saveMeta(
+  field: "alt" | "title" | "caption" | "description",
+  value: string,
+): Promise<void> {
   const item = active();
   const ui = parts;
   if (item === null || ui === null || item[field] === value) {
@@ -1545,11 +1577,14 @@ async function saveMeta(field: "alt" | "title" | "caption", value: string): Prom
   window.clearTimeout(savedTimer);
   saveState(ui.saving, ui.saved, "waiting");
   try {
-    await apiJson<unknown>(`/api/v1/media/${String(item.id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [field]: value }),
-    });
+    await apiJson<unknown>(
+      `/api/v1/media/${String(item.id)}${field === "description" ? "/description" : ""}`,
+      {
+        method: field === "description" ? "PUT" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [field]: value }),
+      },
+    );
   } catch (error) {
     saveState(ui.saving, ui.saved, "error");
     toast({ tone: "error", text: message(error) });
@@ -1877,6 +1912,7 @@ export function toItem(entry: unknown): Item | null {
     title: text(record["title"]),
     alt: text(record["alt"]),
     caption: text(record["caption"]),
+    description: text(record["description"]),
     fileName: text(record["fileName"]),
     mimeType: text(record["mimeType"]),
     size: typeof record["size"] === "number" ? record["size"] : 0,

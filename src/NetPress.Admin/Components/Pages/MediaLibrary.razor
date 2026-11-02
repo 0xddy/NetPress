@@ -500,8 +500,12 @@
                 <input class="np-input" id="np-media-title" name="title" value="@item.Title" required form="np-media-update" data-np-media-field="title" />
               </div>
               <div class="pg-media__setting">
-                <label class="pg-media__name" for="np-media-caption">@(image ? T["Mediapicker.Caption"].Value : T["Common.Description"].Value)</label>
+                <label class="pg-media__name" for="np-media-caption">@T["Mediapicker.Caption"].Value</label>
                 <textarea class="np-textarea" id="np-media-caption" name="caption" form="np-media-update" data-np-media-field="caption">@item.Caption</textarea>
+              </div>
+              <div class="pg-media__setting">
+                <label class="pg-media__name" for="np-media-description">@T["Media.AttachmentDescription"].Value</label>
+                <textarea class="np-textarea" id="np-media-description" name="description" form="np-media-update" data-np-media-field="description">@item.Description</textarea>
               </div>
             }
             else
@@ -510,6 +514,13 @@
                 <span class="pg-media__name">@T["Decorations.Title"].Value</span>
                 <span class="pg-media__value">@item.Title</span>
               </div>
+              @if (!string.IsNullOrEmpty(item.Description))
+              {
+                <div class="pg-media__setting">
+                  <span class="pg-media__name">@T["Media.AttachmentDescription"].Value</span>
+                  <span class="pg-media__value">@item.Description</span>
+                </div>
+              }
             }
             <div class="pg-media__setting">
               <label class="pg-media__name" for="np-media-url">@T["Mediapicker.FileURL"].Value</label>

@@ -19416,20 +19416,43 @@ msgid "Webhooks.Comment"
 msgstr "新增评论"
 
 #: client/editor/src/list-view/ListView.tsx:485
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:47
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:58
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:51
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:66
 #: client/editor/src/toolbar/BlockTools.tsx:394
 msgid "BlockHtml.Edit"
 msgstr "编辑为 HTML"
 
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:55
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:63
 msgid "BlockHtml.Description"
 msgstr "编辑段落、标题或代码区块的正文标记。区块的样式、锁定和其他设置会保留。"
 
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:92
 msgid "BlockHtml.Invalid"
 msgstr "请保留当前区块的标签。段落和标题仅支持安全的行内格式。代码须放在 <pre><code> 中，字面尖括号请写为 &lt; 和 &gt;。"
 
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:87
 msgid "BlockHtml.Conflict"
 msgstr "这个区块已更改或已移除。请取消并重新打开，以免覆盖其他编辑。"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:60
+msgid "BlockHtml.ImageDescription"
+msgstr "可编辑图片地址、替代文字、尺寸、链接和图注。媒体库关联、样式和锁定会保留。"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:62
+msgid "BlockHtml.TableDescription"
+msgstr "可编辑表头、单元格、对齐、跨度和表格说明。样式和锁定会保留。"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:89
+msgid "BlockHtml.InvalidImage"
+msgstr "请在 figure 中保留一张图片，可用安全链接包裹图片，并在图片后添加 figcaption 图注。宽和高须为正整数。"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:91
+msgid "BlockHtml.InvalidTable"
+msgstr "请在 figure 中保留一个矩形表格。表头只能有一行，各行须覆盖相同列数，合并单元格不能重叠或越界。"
+
+#: client/npui/src/behaviors/media-picker.ts:544
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:507
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:520
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:60
+msgid "Media.AttachmentDescription"
+msgstr "描述"

@@ -19416,20 +19416,43 @@ msgid "Webhooks.Comment"
 msgstr "New comment"
 
 #: client/editor/src/list-view/ListView.tsx:485
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:47
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:58
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:51
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:66
 #: client/editor/src/toolbar/BlockTools.tsx:394
 msgid "BlockHtml.Edit"
 msgstr "Edit as HTML"
 
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:55
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:63
 msgid "BlockHtml.Description"
 msgstr "Edit the markup for this paragraph, heading or code block. Its styles, locks and other settings are preserved."
 
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:92
 msgid "BlockHtml.Invalid"
 msgstr "Keep the block’s outer tag. Paragraphs and headings accept safe inline formatting. Wrap code in <pre><code> and write literal angle brackets as &lt; and &gt;."
 
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:87
 msgid "BlockHtml.Conflict"
 msgstr "This block has changed or was removed. Cancel and reopen the editor to avoid overwriting other edits."
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:60
+msgid "BlockHtml.ImageDescription"
+msgstr "Edit the image URL, alternative text, dimensions, link and caption. Its media attachment, styles and locks are preserved."
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:62
+msgid "BlockHtml.TableDescription"
+msgstr "Edit the header row, cells, alignment, spans and caption. Styles and locks are preserved."
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:89
+msgid "BlockHtml.InvalidImage"
+msgstr "Keep one image inside the figure. It can have a safe link and a following figcaption. Width and height must be positive integers."
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:91
+msgid "BlockHtml.InvalidTable"
+msgstr "Keep one rectangular table inside the figure. Use at most one header row. All rows must cover the same number of columns, with no overlapping or out-of-bounds spans."
+
+#: client/npui/src/behaviors/media-picker.ts:544
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:507
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:520
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:60
+msgid "Media.AttachmentDescription"
+msgstr "Description"

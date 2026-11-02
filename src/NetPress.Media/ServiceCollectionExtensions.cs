@@ -6,6 +6,7 @@ using Microsoft.Extensions.FileProviders;
 using NetPress.Contents;
 using NetPress.Jobs;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Media;
@@ -56,6 +57,7 @@ public static class ServiceCollectionExtensions
             registries.Get<IContentTypeRegistry>().Add(MediaContentType.Name, static t => t
                 .Label("媒体")
                 .Supports(ContentFeature.Title | ContentFeature.Author)
+                .Fields(static fields => fields.Textarea(MediaContentType.DescriptionField, I18n.Mark("Media.AttachmentDescription")))
                 .Capabilities(authors: [CoreRoles.Author], contributors: [])
                 // 后台有自己的媒体库页（/admin/media），不走通用的内容列表 / 编辑页
                 .Admin(icon: "media", show: false)

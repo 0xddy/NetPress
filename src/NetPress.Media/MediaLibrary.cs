@@ -145,12 +145,13 @@ public sealed class MediaLibrary : IMediaLibrary
         buffer.Position = 0;
         await _store.SaveAsync(path, buffer, cancellationToken);
 
-        var saved = await _contents.SaveAsync(new ContentDraft(MediaContentType.Name)
+        var attachment = new ContentDraft(MediaContentType.Name)
         {
             Title = string.IsNullOrWhiteSpace(upload.Title) ? Path.GetFileNameWithoutExtension(originalName) : upload.Title.Trim(),
             Status = ContentStatus.Published,
             AuthorId = upload.AuthorId,
-        }, cancellationToken);
+        };
+        var saved = await _contents.SaveAsync(MediaContentType.WithDescription(attachment, upload.Description), cancellationToken);
         if (saved.Vetoed)
         {
             await _store.DeleteAsync(path, cancellationToken);
@@ -405,6 +406,7 @@ public sealed class MediaLibrary : IMediaLibrary
         Slug = content.Slug,
         Alt = file.Alt,
         Caption = file.Caption,
+        Description = content.Fields.GetText(MediaContentType.DescriptionField),
         FileName = file.FileName,
         Storage = file.Storage,
         Path = file.Path,

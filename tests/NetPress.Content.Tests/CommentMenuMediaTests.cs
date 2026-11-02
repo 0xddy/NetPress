@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -541,6 +542,13 @@ public sealed class MediaLibraryTests
 
         await using var scope = site.CreateScope();
         var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+        var extension = JsonSerializer.SerializeToElement("插件数据");
+        var previous = new ContentDraft(MediaContentType.Name) { Version = 7, Fields = new Dictionary<string, JsonElement> { ["plugin_key"] = extension } };
+        var described = MediaContentType.WithDescription(previous, "描述");
+        var cleared = MediaContentType.WithDescription(described, "");
+        Assert.Equal(7, cleared.Version);
+        Assert.Equal("插件数据", Assert.Single(cleared.Fields).Value.GetString());
+        Assert.Same(described, MediaContentType.WithDescription(described, "描述"));
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var png = Convert.FromBase64String(MediaSnifferTests.OnePixelPng);
 

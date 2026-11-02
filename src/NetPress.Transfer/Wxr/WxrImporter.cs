@@ -402,6 +402,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Title = item.Title,
                 Alt = item.MetaValue(WxrNamespaces.AltMeta),
                 Caption = item.Excerpt,
+                Description = item.Content,
                 AuthorId = state.AuthorOf(item.Creator),
             };
             var result = await _media.UploadAsync(upload, cancellationToken);

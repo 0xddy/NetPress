@@ -1,3 +1,6 @@
+using System.Text.Json;
+using NetPress.Blocks;
+using NetPress.Contents;
 using NetPress.Hooks;
 
 namespace NetPress.Media;
@@ -7,6 +10,40 @@ public static class MediaContentType
 {
     /// <summary>类型名。</summary>
     public const string Name = "media";
+
+    /// <summary>附件描述的内容字段名，独立于图片说明。</summary>
+    public const string DescriptionField = "media_description";
+
+    /// <summary>只改媒体描述字段，保留其余字段和用于并发检查的内容版本。</summary>
+    /// <param name="draft">媒体草稿。</param>
+    /// <param name="description">描述原文，空或 null 时清除。</param>
+    /// <returns>描述有变动时的新草稿。</returns>
+    public static ContentDraft WithDescription(ContentDraft draft, string? description)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (draft.Type != Name)
+        {
+            throw new ArgumentException("只有媒体内容可以设置附件描述。", nameof(draft));
+        }
+
+        if (string.IsNullOrEmpty(description) ? !draft.Fields.ContainsKey(DescriptionField)
+            : string.Equals(draft.Fields.GetText(DescriptionField), description, StringComparison.Ordinal))
+        {
+            return draft;
+        }
+
+        var fields = draft.Fields.ToDictionary(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(description))
+        {
+            fields.Remove(DescriptionField);
+        }
+        else
+        {
+            fields[DescriptionField] = JsonSerializer.SerializeToElement(description, BlockTreeJsonContext.Default.String);
+        }
+
+        return draft with { Fields = fields };
+    }
 }
 
 /// <summary>一个派生尺寸的文件（随派生任务生成；没生成好之前回退到原图）。</summary>
@@ -36,6 +73,9 @@ public sealed record MediaItem
 
     /// <summary>说明。</summary>
     public string? Caption { get; init; }
+
+    /// <summary>附件的独立描述，按作者输入的文字保存。</summary>
+    public string? Description { get; init; }
 
     /// <summary>上传时的文件名（已清洗）。</summary>
     public required string FileName { get; init; }
@@ -93,7 +133,7 @@ public sealed record MediaItem
     /// <returns>相等时为 <see langword="true"/>。</returns>
     public bool Equals(MediaItem? other) =>
         other is not null
-        && Id == other.Id && Uid == other.Uid && Title == other.Title && Slug == other.Slug && Alt == other.Alt && Caption == other.Caption && FileName == other.FileName
+        && Id == other.Id && Uid == other.Uid && Title == other.Title && Slug == other.Slug && Alt == other.Alt && Caption == other.Caption && Description == other.Description && FileName == other.FileName
         && Storage == other.Storage && Path == other.Path && MimeType == other.MimeType && Size == other.Size && Width == other.Width && Height == other.Height
         && Sha256 == other.Sha256 && FocalPoint == other.FocalPoint && AuthorId == other.AuthorId && AttachedTo == other.AttachedTo && OriginalPath == other.OriginalPath
         && Url == other.Url && CreatedAt == other.CreatedAt
@@ -123,6 +163,9 @@ public sealed record MediaUpload
 
     /// <summary>说明。</summary>
     public string? Caption { get; init; }
+
+    /// <summary>附件的独立描述，按作者输入的文字保存。</summary>
+    public string? Description { get; init; }
 
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }

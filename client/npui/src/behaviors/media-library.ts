@@ -628,8 +628,8 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
   }
 
   try {
-    await apiJson<unknown>(`/api/v1/media/${id}`, {
-      method: "PATCH",
+    await apiJson<unknown>(`/api/v1/media/${id}${name === "description" ? "/description" : ""}`, {
+      method: name === "description" ? "PUT" : "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [name]: value }),
     });

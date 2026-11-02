@@ -400,6 +400,15 @@ public sealed class ResourceApiTests
         Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=image/", cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{mediaId}", new { alt = "偷改" }, users.Contributor, cancellationToken: Ct)).StatusCode);
         Assert.Equal("新说明", ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{mediaId}", new { caption = "新说明" }, users.Author, cancellationToken: Ct)).GetProperty("caption").GetString());
+        var descriptionPath = $"/api/v1/media/{mediaId}/description";
+        var description = new { description = "详细描述\n第二段 & <原文>" };
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "PUT", descriptionPath, description, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", descriptionPath, description, users.Contributor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "PUT", descriptionPath, description, users.Author, cancellationToken: Ct)).StatusCode);
+        var updatedMedia = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media/{mediaId}", users.Author, cancellationToken: Ct));
+        Assert.Equal(description.description, updatedMedia.GetProperty("description").GetString());
+        Assert.Equal("新说明", updatedMedia.GetProperty("caption").GetString());
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "PUT", descriptionPath, new { description = "" }, users.Author, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{mediaId}", null, users.Author, cancellationToken: Ct)).StatusCode);
 
         // —— 步骤：菜单 ——

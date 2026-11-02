@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -44,6 +45,7 @@ public sealed class TransferTests
         string body;
         string mediaUrl;
         long sourceCoverId;
+        const string description = "封面描述 &amp; & <strong>原样保留</strong>\n第二行 ]]> 结束";
         DateTimeOffset replyAt;
         await using (var scope = source.CreateScope())
         {
@@ -53,7 +55,7 @@ public sealed class TransferTests
             var news = (await terms.SaveAsync(new TermDraft("tag") { Name = "新闻", Slug = "news" }, Ct)).Term!;
 
             var media = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
-            var cover = (await media.UploadAsync(new MediaUpload { FileName = "cover.png", Content = new MemoryStream(ApiClient.Pixel), Title = "封面", Alt = "封面图", Caption = "一张封面", AuthorId = authorId }, Ct)).Item!;
+            var cover = (await media.UploadAsync(new MediaUpload { FileName = "cover.png", Content = new MemoryStream(ApiClient.Pixel), Title = "封面", Alt = "封面图", Caption = "一张封面", Description = description, AuthorId = authorId }, Ct)).Item!;
             mediaUrl = source.Shell.Services.GetRequiredService<ISiteInfo>().Current.Absolute(cover.Url);
             sourceCoverId = cover.Id;
 
@@ -116,6 +118,11 @@ public sealed class TransferTests
         Assert.Contains("<wp:is_sticky>1</wp:is_sticky>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:comment_author_IP><![CDATA[203.0.113.9]]></wp:comment_author_IP>", wxr, StringComparison.Ordinal);
         Assert.Equal(3, CountOf(wxr, "<wp:comment>"));
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace excerptNamespace = "http://wordpress.org/export/1.2/excerpt/";
+        var exportedCover = XDocument.Parse(wxr).Descendants("item").Single(static item => item.Element("title")?.Value == "封面");
+        Assert.Equal(description, exportedCover.Element(contentNamespace + "encoded")!.Value);
+        Assert.Equal("一张封面", exportedCover.Element(excerptNamespace + "encoded")!.Value);
 
         var download = await ApiClient.GetAsync(source, "/api/v1/admin/export?content=post&post_status=published&cat=dotnet", sourceUsers.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, download.StatusCode);
@@ -159,6 +166,8 @@ public sealed class TransferTests
             var cover = await media.GetAsync(post.FeaturedMediaId!.Value, Ct);
             Assert.NotNull(cover);
             Assert.Equal(("封面", "封面图", "一张封面", post.Id), (cover.Title, cover.Alt, cover.Caption, cover.AttachedTo));
+            Assert.Equal(description, cover.Description);
+            Assert.True((await contents.GetAsync(cover.Id, Ct))!.Body.IsEmpty);
             var newUrl = target.Shell.Services.GetRequiredService<ISiteInfo>().Current.Absolute(cover.Url);
             // 区块树一字不差，只有图片地址与媒体 ID 换成了本站的
             Assert.Equal(body.Replace(mediaUrl, newUrl, StringComparison.Ordinal).Replace($"\"media\":{sourceCoverId}", $"\"media\":{cover.Id}", StringComparison.Ordinal), post.Body.ToJson());
@@ -243,7 +252,46 @@ public sealed class TransferTests
         }
 
         // —— 步骤：WXR 中的附件地址不可信，真实 HTTP 重定向也不能绕过内网检查 ——
+        // 同一目标站再勾选下载附件，验证描述、独立图注和重复导入的边界。
+        await using (var scope = target.CreateScope())
+        {
+            await VerifyAttachmentDescriptionAsync(scope.ServiceProvider, fetcher, targetUsers.Admin.GetUserId());
+        }
+
         await 验证附件下载的连接边界与正文超时Async();
+    }
+
+    private static async Task VerifyAttachmentDescriptionAsync(IServiceProvider services, FakeFetcher fetcher, long? authorId)
+    {
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var options = new WxrImportOptions { FetchAttachments = true, FallbackAuthorId = authorId };
+        var report = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(WordPressSample)), options, Ct);
+        Assert.Equal(1, report.Media);
+
+        var contents = services.GetRequiredService<IContentStore>();
+        var media = services.GetRequiredService<IMediaLibrary>();
+        var content = await contents.FindAsync(MediaContentType.Name, "photo", Ct);
+        Assert.NotNull(content);
+        var photo = await media.GetAsync(content.Id, Ct);
+        Assert.NotNull(photo);
+        Assert.Equal(("照片替代文本", "附件图片说明", "<p>附件描述 &amp; 原文</p>\n第二行 ]]> 边界"), (photo.Alt, photo.Caption, photo.Description));
+        Assert.True(content.Body.IsEmpty);
+
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var attachment = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray())).Descendants("item").Single(static item => item.Element("title")?.Value == "photo");
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace excerptNamespace = "http://wordpress.org/export/1.2/excerpt/";
+        Assert.Equal(photo.Description, attachment.Element(contentNamespace + "encoded")!.Value);
+        Assert.Equal(photo.Caption, attachment.Element(excerptNamespace + "encoded")!.Value);
+
+        const string editedDescription = "用户改过的描述";
+        var draft = MediaContentType.WithDescription(content.ToDraft(), editedDescription);
+        Assert.False((await contents.SaveAsync(draft, Ct)).Vetoed);
+        var again = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(WordPressSample)), options, Ct);
+        Assert.Equal(0, again.Media);
+        Assert.Single(fetcher.Requested, static url => url.EndsWith("/photo.jpg", StringComparison.Ordinal));
+        Assert.Equal(editedDescription, (await media.GetAsync(photo.Id, Ct))!.Description);
     }
 
     private static async Task 验证附件下载的连接边界与正文超时Async()
@@ -531,12 +579,16 @@ public sealed class TransferTests
           <item>
             <title>photo</title>
             <dc:creator><![CDATA[wpadmin]]></dc:creator>
+            <content:encoded><![CDATA[<p>附件描述 &amp; 原文</p>
+        第二行 ]]]]><![CDATA[> 边界]]></content:encoded>
+            <excerpt:encoded><![CDATA[附件图片说明]]></excerpt:encoded>
             <wp:post_id>9</wp:post_id>
             <wp:post_name><![CDATA[photo]]></wp:post_name>
             <wp:status><![CDATA[inherit]]></wp:status>
             <wp:post_parent>10</wp:post_parent>
             <wp:post_type><![CDATA[attachment]]></wp:post_type>
             <wp:attachment_url><![CDATA[https://old.example.com/wp-content/uploads/2024/01/photo.jpg]]></wp:attachment_url>
+            <wp:postmeta><wp:meta_key><![CDATA[_wp_attachment_image_alt]]></wp:meta_key><wp:meta_value><![CDATA[照片替代文本]]></wp:meta_value></wp:postmeta>
           </item>
           <item>
             <title>联系卡片</title>
