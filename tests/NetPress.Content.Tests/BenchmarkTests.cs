@@ -31,8 +31,17 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
         var postgres = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_POSTGRES") == "1";
         var smoke = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_SMOKE") == "1";
         var concurrency = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_CONCURRENCY") == "1";
+        var saturationRequested = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_SATURATION") == "1";
+        var saturation = concurrency && saturationRequested;
         var rows = smoke ? 2000 : Rows;
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
+        var postgresBuilder = postgres ? new PostgreSqlBuilder("postgres:17-alpine") : null;
+        if (postgresBuilder is not null && saturation)
+        {
+            // 64 客户端的并行计划需要动态共享内存。Docker 默认 64 MiB 时会出现 SQLSTATE 53100。
+            postgresBuilder = postgresBuilder.WithCreateParameterModifier(static p => (p.HostConfig ??= new()).ShmSize = 512L * 1024 * 1024);
+            output.WriteLine("PostgreSQL 高并发测试的容器 /dev/shm 上限为 512 MiB。");
+        }
+        await using var container = postgresBuilder?.Build();
         if (container is not null)
             await container.StartAsync(Ct);
         IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
@@ -42,7 +51,9 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
             provider = new DiagnosticProvider(provider, diagnostics);
         await using var factory = new SiteFactory(provider, container?.GetConnectionString());
         var failures = new List<string>();
-        output.WriteLine($"数据库={databaseName}，数据={rows}，测量={(concurrency ? "并发读（每档96请求）" : "串行（20样本）")}，模式={(smoke ? "小样（不计正式性能门禁）" : "正式基准")}，EXPLAIN={diagnostics is not null}");
+        output.WriteLine($"数据库={databaseName}，数据={rows}，测量={(saturation ? "高并发读（每档768请求）" : concurrency ? "并发读（每档96请求）" : "串行（20样本）")}，模式={(smoke ? "小样（不计正式性能门禁）" : "正式基准")}，EXPLAIN={diagnostics is not null}");
+        if (saturationRequested && !concurrency)
+            output.WriteLine("NETPRESS_BENCHMARK_SATURATION=1 需与 NETPRESS_BENCHMARK_CONCURRENCY=1 合用；本次仍运行串行基准。");
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin)], cancellationToken: Ct);
         var clock = factory.Fixture.Clock;
         var eventType = site.Shell.Registries.Get<IContentTypeRegistry>().Find("event")!;
@@ -149,8 +160,8 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
 
         async Task MeasureConcurrencyAsync()
         {
-            const int warmupRequests = 24;
-            const int requests = 96;
+            var requests = saturation ? 768 : 96;
+            var clientCounts = saturation ? new[] { 8, 16, 32, 64 } : new[] { 1, 4, 8 };
             var queries = new (string Label, ContentQuery Query)[]
             {
                 ("capacity >= 500", published.WhereField("capacity", FieldOp.GreaterOrEqual, 500)),
@@ -168,9 +179,12 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
                 }
             }
 
-            output.WriteLine("并发读：1/4/8客户端；每档预热24次、测量96次（三类各32次）；NoCache，含钩子、count和hydrate；延迟统计含失败请求，不设100ms门禁。EXPLAIN不在并发段重放。");
-            foreach (var clients in new[] { 1, 4, 8 })
+            output.WriteLine(saturation
+                ? "高并发读（NETPRESS_BENCHMARK_SATURATION=1 与 CONCURRENCY=1）：8/16/32/64独立客户端；每档每客户端预热3次、测量768次（三类各256次）；NoCache，含钩子、count和hydrate；延迟统计含失败请求，不设100ms门禁。EXPLAIN不在并发段重放。"
+                : "并发读：1/4/8客户端；每档预热24次、测量96次（三类各32次）；NoCache，含钩子、count和hydrate；延迟统计含失败请求，不设100ms门禁。EXPLAIN不在并发段重放。");
+            foreach (var clients in clientCounts)
             {
+                var warmupRequests = saturation ? clients * queries.Length : 24;
                 var scopes = new List<AsyncServiceScope>(clients);
                 try
                 {
@@ -180,7 +194,7 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
                         var scope = site.CreateScope();
                         scopes.Add(scope);
                         stores[client] = scope.ServiceProvider.GetRequiredService<IContentStore>();
-                        // 每档预热总量和三类比例相同，每个客户端均预热自己的作用域与连接。
+                        // 默认各档预热总量相同；高并发模式随客户端数扩展，确保每客户端预热三类查询。
                         for (var request = client; request < warmupRequests; request += clients)
                         {
                             var kind = request % queries.Length;
@@ -200,7 +214,7 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
                         if (Interlocked.Increment(ref readyClients) == clients)
                             ready.SetResult();
                         await start.Task.WaitAsync(Ct);
-                        // 固定全局序列轮转分配，1/4/8档每客户端也都均匀混合三类请求。
+                        // 固定全局序列轮转分配，每档及每客户端都均匀混合三类请求。
                         for (var request = client; request < requests; request += clients)
                         {
                             Ct.ThrowIfCancellationRequested();
