@@ -185,6 +185,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
       customCss: { type: "string", maxLength: 8192 },
+      gradient: { type: "string" },
+      customGradient: { type: "string" },
       blockWidth: { type: "enum", values: ["wide", "full"] },
       dropCap: {
         type: "boolean",
@@ -217,6 +219,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
       customCss: { type: "string", maxLength: 8192 },
+      gradient: { type: "string" },
+      customGradient: { type: "string" },
       blockWidth: { type: "enum", values: ["wide", "full"] },
       level: {
         type: "integer",

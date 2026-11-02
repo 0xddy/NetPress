@@ -41,7 +41,7 @@ public static partial class BlockWrapper
         if (hasWidth)
             classes.Add("align" + width);
 
-        var colors = BlockColors.Build(supports, attrs, classes, definition.Name == "core/separator" && supports.BackgroundColor);
+        var colors = BlockColors.Build(definition, attrs, classes);
 
         var spacing = BlockSpacing.Build(supports, attrs, classes);
 

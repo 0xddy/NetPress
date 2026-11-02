@@ -359,7 +359,7 @@ describe("检查器 · 区块标签", () => {
   );
 
   it.each(["core/paragraph", "core/heading"])(
-    "%s 十三行审阅保持参考顺序，可取消并独立选择字体样式与粗细",
+    "%s 十四行审阅保持参考顺序，可取消并独立选择字体样式与粗细",
     async (type) => {
       const context: MountContext = {
         apiBase: "/api",
@@ -370,6 +370,7 @@ describe("检查器 · 区块标签", () => {
       };
       const attrs = {
         text: "完整文字",
+        customGradient: "linear-gradient(#000,#fff)",
         fontFamily: "body",
         fontStyle: "italic",
         fontWeight: "700",
@@ -385,6 +386,7 @@ describe("检查器 · 区块标签", () => {
         context,
       );
       const rows: readonly separatorGlobal.GlobalStyleReviewRow[] = [
+        { id: "gradient", current: "—", next: "linear-gradient(#000,#fff)" },
         { id: "background", current: "—", next: "#ffcc00" },
         { id: "color", current: "—", next: "#234567" },
         { id: "fontFamily", current: "—", next: "正文" },
@@ -410,6 +412,7 @@ describe("检查器 · 区块标签", () => {
           (cell) => cell.textContent,
         ),
       ).toEqual([
+        __("GradientRow.Gradient"),
         __("Separator.BackgroundColor"),
         __("TextGlobal.TextColor"),
         __("TypographyPanel.Font"),
@@ -424,7 +427,22 @@ describe("检查器 · 区块标签", () => {
         __("TypographyPanel.LetterCase"),
         __("TypographyPanel.LetterSpacing"),
       ]);
-      expect(document.querySelectorAll("tbody input:checked")).toHaveLength(13);
+      expect(document.querySelectorAll("tbody input:checked")).toHaveLength(14);
+      const firstRow = document.querySelector<HTMLTableRowElement>("tbody tr")!;
+      firstRow.focus();
+      const key = async (value: string) => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }),
+        );
+        await flush();
+      };
+      await key("ArrowDown");
+      await key("ArrowUp");
+      expect(document.activeElement).toBe(firstRow);
+      await key(" ");
+      expect(document.querySelector<HTMLInputElement>("thead input")!.indeterminate).toBe(true);
+      expect(firstRow.getAttribute("aria-selected")).toBe("false");
+      await key(" ");
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 220));
       expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -438,15 +456,15 @@ describe("检查器 · 区块标签", () => {
       const checkbox = document.querySelectorAll<HTMLInputElement>(
         ".npe-separator-review tbody input",
       );
-      checkbox[4]!.click();
+      checkbox[5]!.click();
+      await flush();
+      checkbox[6]!.click();
       await flush();
       checkbox[5]!.click();
       await flush();
-      checkbox[4]!.click();
-      await flush();
-      checkbox[8]!.click();
-      await flush();
       checkbox[9]!.click();
+      await flush();
+      checkbox[10]!.click();
       await flush();
       expect(
         Array.from(checkbox)
@@ -455,7 +473,7 @@ describe("检查器 · 区块标签", () => {
       ).toEqual([__("TextGlobal.FontWeight"), __("Announce.Padding"), __("TextGlobal.TextAlign")]);
       document.querySelector<HTMLButtonElement>(".npe-separator-review-footer button")!.click();
       await flush();
-      expect(apply).toHaveBeenCalledWith("thirteen", [rows[5], rows[8], rows[9]]);
+      expect(apply).toHaveBeenCalledWith("thirteen", [rows[6], rows[9], rows[10]]);
       expect(document.activeElement).toBe(opener);
       canvas.view.destroy();
     },
@@ -553,71 +571,74 @@ describe("检查器 · 区块标签", () => {
     expect(ui.querySelector<HTMLButtonElement>(".npe-video-settings button")!.disabled).toBe(true);
   });
 
-  it("分隔符梯度保留独立纯色，背景全部重置遵守梯度绑定", async () => {
-    const { ui, canvas, store } = setup(
-      {
-        v: 1,
-        blocks: [
-          {
-            id: "separator",
-            type: "core/separator",
-            attrs: {
-              customBackgroundColor: "#123456",
-              customGradient: "linear-gradient(135deg,#f00 0%,#00f 100%)",
+  it.each(["core/separator", "core/paragraph", "core/heading"])(
+    "%s 梯度保留独立纯色，背景全部重置遵守梯度绑定",
+    async (type) => {
+      const { ui, canvas, store } = setup(
+        {
+          v: 1,
+          blocks: [
+            {
+              id: "separator",
+              type,
+              attrs: {
+                customBackgroundColor: "#123456",
+                customGradient: "linear-gradient(#f00,#00f)",
+              },
             },
-          },
-        ],
-      },
-      (c) =>
-        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
-    );
-    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
-    const section = () =>
-      ui.querySelector<HTMLElement>('section[aria-labelledby$="-background-heading"]')!;
-    const gradient = () =>
-      section().querySelector<HTMLButtonElement>(".npe-gradient-row > button")!;
-    gradient().click();
-    await flush();
-    const angle = document.querySelector<HTMLInputElement>(".npe-gradient__angle input")!;
-    angle.value = "90";
-    angle.dispatchEvent(new Event("input", { bubbles: true }));
-    await flush();
-    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
-      customBackgroundColor: "#123456",
-      gradient: null,
-      customGradient: "linear-gradient(90deg,rgb(255,0,0) 0%,rgb(0,0,255) 100%)",
-    });
-    document
-      .querySelector(".npe-gradient__dial")!
-      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await flush();
-    const bind = (bound: boolean) => {
-      const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, {
-        ...canvas.view.state.doc.firstChild!.attrs,
-        [BINDINGS_ATTR]: bound ? { gradient: { source: "test" } } : {},
+          ],
+        },
+        (c) =>
+          c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      );
+      render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+      const section = () =>
+        ui.querySelector<HTMLElement>('section[aria-labelledby$="-background-heading"]')!;
+      const gradient = () =>
+        section().querySelector<HTMLButtonElement>(".npe-gradient-row > button")!;
+      gradient().click();
+      await flush();
+      const angle = document.querySelector<HTMLInputElement>(".npe-gradient__angle input")!;
+      angle.value = "90";
+      angle.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+        customBackgroundColor: "#123456",
+        gradient: null,
+        customGradient: "linear-gradient(90deg,rgb(255,0,0) 0%,rgb(0,0,255) 100%)",
       });
-      canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
-    };
-    const reset = async () => {
-      section().querySelector<HTMLButtonElement>(".npe-typography__heading button")!.click();
+      document
+        .querySelector(".npe-gradient__dial")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await flush();
-      document.querySelector<HTMLButtonElement>('.npe-c-menu [role="menuitem"]')!.click();
+      const bind = (bound: boolean) => {
+        const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, {
+          ...canvas.view.state.doc.firstChild!.attrs,
+          [BINDINGS_ATTR]: bound ? { customGradient: { source: "test" } } : {},
+        });
+        canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
+      };
+      const reset = async () => {
+        section().querySelector<HTMLButtonElement>(".npe-typography__heading button")!.click();
+        await flush();
+        document.querySelector<HTMLButtonElement>('.npe-c-menu [role="menuitem"]')!.click();
+        await flush();
+      };
+      bind(true);
       await flush();
-    };
-    bind(true);
-    await flush();
-    expect(gradient().disabled).toBe(true);
-    await reset();
-    expect(canvas.view.state.doc.firstChild!.attrs.customBackgroundColor).toBeNull();
-    expect(canvas.view.state.doc.firstChild!.attrs.customGradient).toBe(
-      "linear-gradient(90deg,rgb(255,0,0) 0%,rgb(0,0,255) 100%)",
-    );
-    bind(false);
-    await flush();
-    await reset();
-    expect(canvas.view.state.doc.firstChild!.attrs.customGradient).toBeNull();
-    canvas.view.destroy();
-  });
+      expect(gradient().disabled).toBe(true);
+      await reset();
+      expect(canvas.view.state.doc.firstChild!.attrs.customBackgroundColor).toBeNull();
+      expect(canvas.view.state.doc.firstChild!.attrs.customGradient).toBe(
+        "linear-gradient(90deg,rgb(255,0,0) 0%,rgb(0,0,255) 100%)",
+      );
+      bind(false);
+      await flush();
+      await reset();
+      expect(canvas.view.state.doc.firstChild!.attrs.customGradient).toBeNull();
+      canvas.view.destroy();
+    },
+  );
 
   it("头部跟着当前区块，属性一组按 schema 出控件，改了就进文档", async () => {
     const { ui, canvas } = setup(THREE, (c) =>

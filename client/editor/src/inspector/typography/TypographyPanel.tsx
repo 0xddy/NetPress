@@ -12,7 +12,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { typographyAttributes } from "../../schema/typography";
 import { GradientRow } from "../colors/GradientRow";
 import { ColorRow } from "../colors/ColorRow";
-import { colorCounterpart, supportsSeparatorGradient } from "../../schema/colors";
+import { colorCounterpart, supportsGradient } from "../../schema/colors";
 import type { ThemePalette } from "../controls/types";
 import "../../tokens/wp-typography.css";
 import "./typography.css";
@@ -421,7 +421,7 @@ function TypographySession({
   announce,
 }: TypographyPanelProps) {
   const supports = definition.supports;
-  const hasGradient = supportsSeparatorGradient(definition);
+  const hasGradient = supportsGradient(definition);
   const supported = typographyAttributes(definition);
   const dropCap =
     definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";

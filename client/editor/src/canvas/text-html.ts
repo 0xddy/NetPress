@@ -3,6 +3,7 @@ import { hasBindings } from "../bindings/service";
 import { blockCssDeclarations } from "../schema/block-css";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import type { BlockDefinition } from "../schema/definitions";
+import { parseGradient } from "../schema/gradient";
 import { SPACING_SIDES, spacingNames } from "../schema/spacing";
 import { isAnchor, isClassName } from "../schema/supports";
 import { typographyStyle } from "../schema/typography";
@@ -25,6 +26,7 @@ const typography = {
 const pairs = [
   ["textColor", "customTextColor"],
   ["backgroundColor", "customBackgroundColor"],
+  ["gradient", "customGradient"],
   ["fontSize", "customFontSize"],
   ...(["margin", "padding"] as const).flatMap((kind) =>
     SPACING_SIDES.map((side) => spacingNames(kind, side)),
@@ -41,18 +43,29 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   const classes: string[] = definition.name === "core/heading" ? ["wp-block-heading"] : [];
   if (["left", "center", "right"].includes(a.align)) classes.push(`has-text-align-${a.align}`);
   if (definition.name === "core/paragraph" && a.dropCap) classes.push("has-drop-cap");
+  const gradient = isColorSlug(a.gradient) ? a.gradient : null;
+  const customGradient = !gradient && parseGradient(a.customGradient) ? a.customGradient : null;
   const extraClasses = tokens(a.className);
   const isWidth = (name: string) => name === "alignwide" || name === "alignfull";
   // 新字段优先；旧文档只在自定义类记录宽度时，也将它放在 WP 的独立宽度位置。
   if (a.blockWidth === "wide" || a.blockWidth === "full") classes.push(`align${a.blockWidth}`);
   else classes.push(...extraClasses.filter(isWidth));
   if (isClassName(typeof a.className === "string" ? a.className : ""))
-    classes.push(...extraClasses.filter((name) => name !== "has-custom-css" && !isWidth(name)));
+    classes.push(
+      ...extraClasses.filter(
+        (name) =>
+          name !== "has-custom-css" &&
+          !isWidth(name) &&
+          !((gradient || customGradient) && /^has-.+-gradient-background$/.test(name)) &&
+          !(customGradient && /^has-.+-background-color$/.test(name)),
+      ),
+    );
   if (isColorSlug(a.style) && definition.styles?.some((style) => style.name === a.style))
     classes.push(`is-style-${a.style}`);
   if (blockCssDeclarations(a.customCss)) classes.push("has-custom-css");
   const css: string[] = [];
   const colorMarkers: string[] = [];
+  if (gradient) classes.push(`has-${gradient}-gradient-background`);
   for (const [preset, custom, marker, property, suffix] of [
     ["textColor", "customTextColor", "has-text-color", "color", "color"],
     [
@@ -63,14 +76,18 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
       "background-color",
     ],
   ] as const) {
+    if (property === "background-color" && customGradient) css.push(`background:${customGradient}`);
     if (isColorSlug(a[preset])) {
-      classes.push(`has-${a[preset]}-${suffix}`);
+      if (!(property === "background-color" && customGradient))
+        classes.push(`has-${a[preset]}-${suffix}`);
       colorMarkers.push(marker);
     } else if (isCustomColor(a[custom])) {
       colorMarkers.push(marker);
       css.push(`${property}:${a[custom]}`);
     }
   }
+  if ((gradient || customGradient) && !colorMarkers.includes("has-background"))
+    colorMarkers.push("has-background");
   classes.push(...colorMarkers);
   if (isColorSlug(a.padding)) classes.push(`has-padding-${a.padding}`);
   for (const kind of ["margin", "padding"] as const) {
@@ -144,6 +161,18 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     declarations.delete(name);
     return value;
   };
+  const gradients = [...remaining].filter((name) => /^has-.+-gradient-background$/.test(name));
+  if (gradients.length > 1) return null;
+  const gradient = gradients[0]?.slice(4, -20) ?? null;
+  const customGradient = consume("background");
+  if (
+    (gradient && (!isColorSlug(gradient) || customGradient)) ||
+    (customGradient && !parseGradient(customGradient))
+  )
+    return null;
+  if (gradients[0]) take(gradients[0]);
+  next.gradient = gradient;
+  next.customGradient = customGradient;
   for (const [preset, custom, marker, property, suffix] of [
     ["textColor", "customTextColor", "has-text-color", "color", "color"],
     [
@@ -165,7 +194,12 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     const slug = colorClasses[0]?.slice(4, -suffix.length - 1) ?? null;
     const value = consume(property);
     if ((slug && (!isColorSlug(slug) || value)) || (value && !isCustomColor(value))) return null;
-    if (take(marker) !== !!(slug || value)) return null;
+    if (property === "background-color" && customGradient && slug) return null;
+    if (
+      take(marker) !==
+      !!(slug || value || (property === "background-color" && (gradient || customGradient)))
+    )
+      return null;
     if (slug) take(`has-${slug}-${suffix}`);
     next[preset] = slug;
     next[custom] = value;
@@ -245,6 +279,14 @@ export function parseTextHtml(
     template.innerHTML = textHtmlSource(codec, node, definition);
     const previous = read(template.content.firstElementChild!, node, definition);
     if (!next || !previous) return null;
+    // 自定义渐变会隐藏底色预设类；缺失的纯色投影不等于用户删除底色。
+    if (
+      next.customGradient &&
+      !next.backgroundColor &&
+      !next.customBackgroundColor &&
+      previous.backgroundColor
+    )
+      next.backgroundColor = previous.backgroundColor;
     for (const name of Object.keys(next)) {
       const same =
         name === "className"
@@ -273,6 +315,8 @@ export function parseTextHtml(
       obsolete.add(`has-${previous.fontFamily}-font-family`);
     if (next.padding !== previous.padding && previous.padding)
       obsolete.add(`has-padding-${previous.padding}`);
+    if (next.gradient !== previous.gradient && previous.gradient)
+      obsolete.add(`has-${previous.gradient}-gradient-background`);
     for (const [name, marker, suffix] of [
       ["textColor", "has-text-color", "color"],
       ["backgroundColor", "has-background", "background-color"],

@@ -53,6 +53,12 @@ internal static partial class TextBlockTransfer
             Put(key, preset, Slug());
             Put(key == "textColor" ? "customTextColor" : "customBackgroundColor", value, Hex());
         }
+        var gradient = Text(attrs, "gradient") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-gradient-background", StringComparison.Ordinal) && token.Length > 24)?[4..^20];
+        var customGradient = Text(attrs, "customGradient") ?? Text(style?["color"] as JsonObject, "gradient") ?? Css(element, "background") ?? Css(element, "background-image");
+        gradient ??= Preset(customGradient, "gradient");
+        Put("gradient", gradient, Slug());
+        if (BlockGradient.IsValid(customGradient))
+            result["customGradient"] = customGradient;
         var size = Text(attrs, "customFontSize") ?? Text(style?["typography"] as JsonObject, "fontSize") ?? Css(element, "font-size");
         var sizePreset = Text(attrs, "fontSize") ?? Preset(size, "font-size") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-font-size", StringComparison.Ordinal) && token.Length > 14)?[4..^10];
         Put("fontSize", sizePreset, Slug());
@@ -135,6 +141,13 @@ internal static partial class TextBlockTransfer
         }
         var textPreset = Text(normalized, "textColor");
         var backgroundPreset = Text(normalized, "backgroundColor");
+        var gradient = Text(normalized, "gradient");
+        var customGradient = Text(normalized, "customGradient");
+        if (gradient is not null)
+        {
+            wp["gradient"] = gradient;
+            classes.Add("has-" + gradient + "-gradient-background");
+        }
         if (textPreset is not null)
         {
             wp["textColor"] = textPreset;
@@ -143,13 +156,21 @@ internal static partial class TextBlockTransfer
         if (backgroundPreset is not null)
         {
             wp["backgroundColor"] = backgroundPreset;
-            classes.Add("has-" + backgroundPreset + "-background-color");
+            // 自定义渐变覆盖预设纯色时，WordPress 只在注释中保留被遮住的纯色预设。
+            if (gradient is not null || customGradient is null)
+                classes.Add("has-" + backgroundPreset + "-background-color");
         }
         if (textPreset is not null || Text(normalized, "customTextColor") is not null)
             classes.Add("has-text-color");
-        if (backgroundPreset is not null || Text(normalized, "customBackgroundColor") is not null)
+        if (backgroundPreset is not null || Text(normalized, "customBackgroundColor") is not null || gradient is not null || customGradient is not null)
             classes.Add("has-background");
         AddColor("customTextColor", "text", "color");
+        if (customGradient is not null)
+        {
+            colors["gradient"] = customGradient;
+            if (gradient is null)
+                declarations.Add("background:" + customGradient);
+        }
         AddColor("customBackgroundColor", "background", "background-color");
         var spacing = new JsonObject();
         foreach (var kind in new[] { "margin", "padding" })
@@ -260,7 +281,7 @@ internal static partial class TextBlockTransfer
 
     private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
-        token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
+        token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 
     // 顺序同 WordPress 保存到 style 属性中的排版声明。
     private static readonly (string Key, string Property, Regex Pattern)[] TypographyRules =

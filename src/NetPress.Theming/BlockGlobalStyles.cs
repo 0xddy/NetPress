@@ -18,7 +18,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     private const string Separator = "core/separator";
     private static readonly string[] SeparatorKeys = ["backgroundColor", "gradient", "marginTop", "marginBottom"];
     private static readonly string[] TextKeys = [
-        "backgroundColor", "color", "fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight",
+        "gradient", "backgroundColor", "color", "fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight",
         "marginTop", "marginRight", "marginBottom", "marginLeft", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
         "textAlign", "textDecoration", "textTransform", "letterSpacing",
     ];

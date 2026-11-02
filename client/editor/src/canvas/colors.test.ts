@@ -4,6 +4,7 @@ import { NodeSelection, type Command } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPalette } from "../inspector/palette";
 import { CORE_BLOCKS } from "../schema/definitions";
+import { parseGradient } from "../schema/gradient";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -528,4 +529,102 @@ it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，�
   expect(run(redo)).toBe(true);
   expect(canvas.getTree()).toEqual(cleared);
   expect(onChange).toHaveBeenLastCalledWith(cleared);
+});
+
+it("文字渐变按 CSS 补齐隐式色标，画布保持预设组合、安全校验与成对绑定复制", () => {
+  const fetcher = vi.spyOn(globalThis, "fetch");
+  expect(parseGradient("linear-gradient(#123,#456,#789,#fff)")).toEqual({
+    type: "linear",
+    angle: 180,
+    stops: [
+      { color: "#123", position: 0 },
+      { color: "#456", position: 100 / 3 },
+      { color: "#789", position: 200 / 3 },
+      { color: "#fff", position: 100 },
+    ],
+  });
+  expect(
+    parseGradient("radial-gradient(#123 20%,#456,#789,#fff 80%)")?.stops.map((s) => s.position),
+  ).toEqual([20, 40, 60, 80]);
+  expect(parseGradient("radial-gradient(#123,#fff)")?.angle).toBe(135);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const value = "linear-gradient(#123,#fff)";
+  const source = {
+    id: "p",
+    type: "core/paragraph",
+    attrs: { text: "来源", customGradient: value, backgroundColor: "paper" },
+  };
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        source,
+        {
+          id: "h",
+          type: "core/heading",
+          attrs: {
+            text: "标题",
+            gradient: "sunset",
+            customGradient: value,
+            backgroundColor: "paper",
+          },
+        },
+        {
+          id: "custom",
+          type: "core/paragraph",
+          attrs: { text: "纯色", gradient: "sunset", customBackgroundColor: "#abcdef" },
+        },
+        ...["gradient", "customGradient"].map((field) => ({
+          id: field,
+          type: "core/heading",
+          attrs: { text: "绑定", gradient: "old" },
+          bindings: { [field]: { source: "test" } },
+        })),
+        ...[
+          "linear-gradient(url(https://example.test/a),#fff)",
+          "linear-gradient(#123 70%,#fff 20%)",
+          "linear-gradient(#000,#fff);background:url(x)",
+          "radial-gradient(#000,var(--evil))",
+        ].map((customGradient, i) => ({
+          id: `unsafe-${i}`,
+          type: "core/paragraph",
+          attrs: { text: "拒绝", customGradient },
+        })),
+      ],
+    },
+  });
+  try {
+    const dom = (id: string) => {
+      let found = 0;
+      canvas.view.state.doc.forEach((node, pos) => {
+        if (node.attrs.id === id) found = pos;
+      });
+      return canvas.view.nodeDOM(found) as HTMLElement;
+    };
+    expect(dom("p").style.backgroundImage).toBe(
+      "linear-gradient(rgb(17, 34, 51), rgb(255, 255, 255))",
+    );
+    expect(dom("p").classList.contains("has-paper-background-color")).toBe(false);
+    expect(dom("h").classList.contains("has-sunset-gradient-background")).toBe(true);
+    expect(dom("h").classList.contains("has-paper-background-color")).toBe(true);
+    expect(dom("h").style.backgroundImage).toBe("");
+    expect(dom("custom").style.backgroundColor).toBe("rgb(171, 205, 239)");
+    expect(dom("custom").classList.contains("has-sunset-gradient-background")).toBe(true);
+    for (let i = 0; i < 4; i++) expect(dom(`unsafe-${i}`).style.backgroundImage).toBe("");
+    const run = pasteBlockStyles(canvas.codec, ["h", "gradient", "customGradient"], [source]);
+    expect(run(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.view.state.doc.child(1).attrs.customGradient).toBe(value);
+    expect(canvas.view.state.doc.child(1).attrs.gradient).toBeNull();
+    expect(canvas.view.state.doc.child(3).attrs.gradient).toBe("old");
+    expect(canvas.view.state.doc.child(4).attrs.gradient).toBe("old");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.view.state.doc.child(1).attrs.gradient).toBe("sunset");
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    canvas.destroy();
+    host.remove();
+    fetcher.mockRestore();
+  }
 });

@@ -6,21 +6,24 @@ namespace NetPress.Blocks;
 /// <summary>主题预设与自定义纯色共用的包装属性；预设优先，自定义颜色支持透明度。</summary>
 internal static partial class BlockColors
 {
-    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes, bool separator = false)
+    internal static string? Build(BlockDefinition definition, JsonElement attrs, List<string> classes)
     {
+        var supports = definition.Supports;
+        var separator = definition.Name == "core/separator" && supports.BackgroundColor;
+        var supportsGradient = supports.BackgroundColor && definition.Attribute("customGradient") is not null;
+        var presetGradient = supportsGradient && Text(attrs, "gradient") is { } preset && Slug().IsMatch(preset) ? preset : null;
+        var rawGradient = supportsGradient && presetGradient is null && BlockGradient.IsValid(Text(attrs, "customGradient")) ? Text(attrs, "customGradient") : null;
         var declarations = new List<string>();
         Add(supports.BackgroundColor, "backgroundColor", "customBackgroundColor", "has-background", "background-color");
         Add(supports.TextColor, "textColor", "customTextColor", "has-text-color", "color");
-        if (separator && Text(attrs, "gradient") is { } gradient && Slug().IsMatch(gradient))
+        if (presetGradient is not null || rawGradient is not null)
         {
-            classes.Add($"has-{gradient}-gradient-background");
+            if (presetGradient is not null)
+                classes.Add($"has-{presetGradient}-gradient-background");
+            else if (!separator)
+                declarations.Add("background-image:" + rawGradient);
             if (!classes.Contains("has-background"))
                 classes.Add("has-background");
-        }
-        else if (separator && BlockGradient.IsValid(Text(attrs, "customGradient")) && !classes.Contains("has-background"))
-        {
-            // WordPress 的分隔符把自定义渐变保存在属性中，元素只输出背景标记。
-            classes.Add("has-background");
         }
         return declarations.Count == 0 ? null : string.Join(';', declarations);
 
@@ -34,8 +37,7 @@ internal static partial class BlockColors
             if (Text(attrs, presetName) is { } preset && Slug().IsMatch(preset))
             {
                 classes.Add(marker);
-                if (!separator || property != "background-color" ||
-                    !((Text(attrs, "gradient") is { } gradient && Slug().IsMatch(gradient)) || BlockGradient.IsValid(Text(attrs, "customGradient"))))
+                if (property != "background-color" || rawGradient is null && !(separator && presetGradient is not null))
                 {
                     classes.Add($"has-{preset}-{property}");
                 }

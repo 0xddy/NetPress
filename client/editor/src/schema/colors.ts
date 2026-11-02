@@ -21,12 +21,8 @@ export function isCustomColor(value: unknown): value is string {
   );
 }
 
-export function supportsSeparatorGradient(definition: BlockDefinition): boolean {
-  return (
-    definition.name === "core/separator" &&
-    definition.supports?.backgroundColor === true &&
-    !!definition.attributes.customGradient
-  );
+export function supportsGradient(definition: BlockDefinition): boolean {
+  return definition.supports?.backgroundColor === true && !!definition.attributes.customGradient;
 }
 
 /** 同一颜色的两个字段共同受动态绑定控制。 */
@@ -58,6 +54,12 @@ export function colorAttrs(
 } {
   const classes: string[] = [];
   const declarations: string[] = [];
+  const supported = supportsGradient(definition);
+  const presetGradient = supported && isColorSlug(attrs.gradient) ? attrs.gradient : null;
+  const customGradient =
+    supported && !presetGradient && parseGradient(attrs.customGradient)
+      ? attrs.customGradient
+      : null;
   const add = (
     supported: boolean | undefined,
     presetName: string,
@@ -71,7 +73,10 @@ export function colorAttrs(
     const separatorColor = definition.name === "core/separator" && property === "background-color";
     if (isColorSlug(preset)) {
       classes.push(marker);
-      if (!separatorColor || !(isColorSlug(attrs.gradient) || parseGradient(attrs.customGradient)))
+      if (
+        property !== "background-color" ||
+        (!customGradient && !(separatorColor && presetGradient))
+      )
         classes.push(`has-${preset}-${property}`);
       if (separatorColor) classes.push("has-text-color", `has-${preset}-color`);
     } else if (isCustomColor(custom)) {
@@ -91,10 +96,11 @@ export function colorAttrs(
     "background-color",
   );
   add(definition.supports?.textColor, "textColor", "customTextColor", "has-text-color", "color");
-  if (supportsSeparatorGradient(definition)) {
-    const preset = attrs.gradient;
-    if (isColorSlug(preset) || parseGradient(attrs.customGradient)) {
-      if (isColorSlug(preset)) classes.push(`has-${preset}-gradient-background`);
+  if (supported) {
+    if (presetGradient || customGradient) {
+      if (presetGradient) classes.push(`has-${presetGradient}-gradient-background`);
+      else if (definition.name !== "core/separator")
+        declarations.push(`background-image:${customGradient}`);
       if (!classes.includes("has-background")) classes.push("has-background");
     }
   }

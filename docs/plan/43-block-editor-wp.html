@@ -432,6 +432,11 @@
 <p>已验证一个段落同时采用整体内边距预设和单边自定义值。勾选内边距会把四边有效值应用到该类区块，并移除当前段落对应的本地值。未勾选的字母大小写只影响原段落。绑定复合属性时整行不参与迁移，文字对齐与区块宽度仍可独立保存。实测资料见 <code>wp-text-typography-rows.json</code> 和 <code>artifacts/text-global/typography-review.png</code>。</p>
 <p>参考站设置更多属性后显示十六行，其中梯度、边框与边框半径尚待接入文字区块。梯度与纯色的四种组合已在真实参考站核对，结果见 <code>wp-text-gradients.json</code>。代码区块的基础样例见 <code>wp-next-advanced.json</code>。</p>
 
+<h2 id="text-gradient">三十二、段落与标题的背景梯度</h2>
+<p>段落和标题可选主题渐变预设，也可在渐变编辑器中移动色标或更改颜色。参考站的四种组合决定了静态源码中类名和 CSS 的顺序。纯色与渐变都用预设时保留两个类；自定义渐变与纯色预设并用时，注释保存纯色预设，元素只显示渐变。作者清除渐变后，原来的纯色预设重新生效。</p>
+<p>合法线性或径向渐变可以省略色标百分比，首尾采用 0 和 100，两端已知的色标之间按距离均分。修改色标前，编辑器和 WXR 保留原文。文字区块的全局审阅有梯度时把它列在首行，仍可只选梯度或只选底色。真实宿主已验证侧栏键盘移动色标、全局保存和已发布页面上其他段落的渐变。可复核 <code>wp-text-gradients.json</code>、<code>wp-text-gradients-css.json</code> 与 <code>artifacts/text-global/gradient-typography-review.png</code>。</p>
+<p>尚待实施的两行是边框和边框半径。参考站提供颜色与线型弹层、宽度数值及滑杆，以及统一或四角半径。点“单个圆角”尚未改值时仍保留原有半径；修改一角才写入四角。实测记录见 <code>wp-text-border-subcontrols.json</code>、<code>wp-text-corner-states.json</code> 和 <code>wp-text-borders.json</code>。</p>
+
 </article></main>
 </body>
 </html>

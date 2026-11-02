@@ -6,9 +6,9 @@ export interface GradientValue {
 }
 
 const gradient =
-  /^(?:linear-gradient\((-?\d{1,3}(?:\.\d+)?)deg, *|radial-gradient\((?:circle, *)?)([^\r\n]+)\)$/;
+  /^(?:linear-gradient\((?:(-?\d{1,3}(?:\.\d+)?)deg, *)?|radial-gradient\((?:circle, *)?)([^\r\n]+)\)$/;
 const stop =
-  /^(#(?:[\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})|rgba?\( *\d{1,3} *, *\d{1,3} *, *\d{1,3}(?: *, *(?:0?\.\d+|[01](?:\.0+)?))? *\)) +(\d{1,3}(?:\.\d+)?)%$/;
+  /^(#(?:[\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})|rgba?\( *\d{1,3} *, *\d{1,3} *, *\d{1,3}(?: *, *(?:0?\.\d+|[01](?:\.0+)?))? *\))(?: +(\d{1,3}(?:\.\d+)?)%)?$/;
 
 export function parseGradient(value: unknown): GradientValue | null {
   if (typeof value !== "string" || value.length > 4096 || value !== value.trim()) return null;
@@ -21,14 +21,27 @@ export function parseGradient(value: unknown): GradientValue | null {
   for (const part of parts) {
     const parsed = stop.exec(part);
     if (!parsed) return null;
-    const position = Number(parsed[2]);
+    const position = parsed[2] === undefined ? NaN : Number(parsed[2]);
     if (position < previous || position > 100) return null;
     stops.push({ color: parsed[1]!, position });
-    previous = position;
+    if (!Number.isNaN(position)) previous = position;
   }
+  // CSS 首尾缺省为 0/100，中间连续省略色标在相邻显式色标间均分。
+  if (Number.isNaN(stops[0]!.position)) stops[0]!.position = 0;
+  if (Number.isNaN(stops.at(-1)!.position)) stops.at(-1)!.position = 100;
+  for (let start = 0; start < stops.length - 1;) {
+    let end = start + 1;
+    while (Number.isNaN(stops[end]!.position)) end++;
+    for (let index = start + 1; index < end; index++)
+      stops[index]!.position =
+        stops[start]!.position +
+        ((stops[end]!.position - stops[start]!.position) * (index - start)) / (end - start);
+    start = end;
+  }
+  const linear = value.startsWith("linear-gradient(");
   return {
-    type: match[1] === undefined ? "radial" : "linear",
-    angle: Number(match[1] ?? 135),
+    type: linear ? "linear" : "radial",
+    angle: Number(match[1] ?? (linear ? 180 : 135)),
     stops,
   };
 }

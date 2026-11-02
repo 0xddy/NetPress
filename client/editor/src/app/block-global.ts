@@ -123,6 +123,7 @@ function rowIds(node: Node): RowId[] {
   return node.type.name === "core_separator"
     ? ["gradient", "background", "margin"]
     : [
+        "gradient",
         "background",
         "color",
         "fontFamily",

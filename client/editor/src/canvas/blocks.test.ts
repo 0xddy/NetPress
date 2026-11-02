@@ -76,6 +76,198 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("文本渐变站点按 WP 四种组合往返源码，替换与移除保留底色、宽度及绑定", () => {
+    const linear = "linear-gradient(120deg,#778899,#ffffff)";
+    const radial = "radial-gradient(#778899,#ffffff)";
+    const cases = [
+      {
+        attrs: {
+          customTextColor: "#234567",
+          backgroundColor: "base",
+          gradient: "sunset",
+          customGradient: radial,
+        },
+        classes:
+          "has-sunset-gradient-background has-base-background-color has-text-color has-background",
+        style: "color:#234567",
+      },
+      {
+        attrs: { backgroundColor: "base", customGradient: linear },
+        classes: "has-background",
+        style: `background:${linear}`,
+      },
+      {
+        attrs: { customBackgroundColor: "#ffcc00", gradient: "sunset" },
+        classes: "has-sunset-gradient-background has-background",
+        style: "background-color:#ffcc00",
+      },
+      {
+        attrs: { customBackgroundColor: "#ffcc00", customGradient: radial },
+        classes: "has-background",
+        style: `background:${radial};background-color:#ffcc00`,
+      },
+    ];
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: ["core/paragraph", "core/heading"].flatMap((type, kind) =>
+            cases.flatMap((sample, index) =>
+              [false, true].map((extra) => ({
+                id: `gradient-${kind}-${index}-${extra}`,
+                type,
+                attrs: {
+                  text: "参考文字",
+                  ...sample.attrs,
+                  ...(extra
+                    ? { className: "plugin", customCss: "opacity:.7;", anchor: "chapter" }
+                    : {}),
+                  future: { keep: true },
+                },
+              })),
+            ),
+          ),
+        }),
+        plugins: [idsPlugin(), history()],
+      }),
+    });
+    try {
+      for (const kind of [0, 1]) {
+        for (const [index, sample] of cases.entries()) {
+          for (const extra of [false, true]) {
+            const id = `gradient-${kind}-${index}-${extra}`;
+            const target = () => findById(view.state.doc, id)!;
+            const source = () => blockHtmlSource(codec, target().node)!;
+            const tag = kind ? "h2" : "p";
+            const classes = `${kind ? "wp-block-heading " : ""}${extra ? "plugin has-custom-css " : ""}${sample.classes}`;
+            expect(source()).toBe(
+              `<${tag}${kind && extra ? ' id="chapter"' : ""} class="${classes}"${!kind && extra ? ' id="chapter"' : ""} style="${sample.style}">参考文字</${tag}>`,
+            );
+            const originalAttrs = target().node.attrs;
+            expect(
+              applyBlockHtml(view, codec, id, source(), source().replace("参考文字", "渐变正文")),
+            ).toBe("ok");
+            expect(target().node.attrs).toEqual(originalAttrs);
+            const before = view.state.doc;
+            const template = document.createElement("template");
+            template.innerHTML = source();
+            const root = template.content.firstElementChild!;
+            root.classList.remove("has-sunset-gradient-background", "has-base-background-color");
+            root.setAttribute(
+              "style",
+              `background:${radial}` +
+                (sample.style.includes("background-color:")
+                  ? ";background-color:#ffcc00"
+                  : sample.style.startsWith("color:")
+                    ? ";color:#234567"
+                    : ""),
+            );
+            expect(applyBlockHtml(view, codec, id, source(), root.outerHTML)).toBe("ok");
+            expect(target().node.attrs).toMatchObject({ gradient: null, customGradient: radial });
+            // 渐变隐藏的预设底色保留在原节点，不能当作用户删除。
+            if ("backgroundColor" in sample.attrs)
+              expect(target().node.attrs.backgroundColor).toBe("base");
+            const after = view.state.doc;
+            if (!after.eq(before)) {
+              expect(undo(view.state, view.dispatch)).toBe(true);
+              expect(view.state.doc.eq(before)).toBe(true);
+              expect(redo(view.state, view.dispatch)).toBe(true);
+              expect(view.state.doc.eq(after)).toBe(true);
+            }
+            for (const invalid of [
+              source().replace(radial, "url(https://example.com/background.png)"),
+              source().replace(radial, "linear-gradient(120deg,#fff,url(javascript:alert(1)))"),
+              source().replace("has-background", "has-background has-sunset-gradient-background"),
+              source().replace(radial, "radial-gradient(#fff 90%,#000 10%)"),
+            ]) {
+              const current = view.state.doc;
+              expect(applyBlockHtml(view, codec, id, source(), invalid), invalid).toBe("invalid");
+              expect(view.state.doc).toBe(current);
+            }
+            if ("customBackgroundColor" in sample.attrs) {
+              expect(
+                applyBlockHtml(
+                  view,
+                  codec,
+                  id,
+                  source(),
+                  source().replace(";background-color:#ffcc00", ""),
+                ),
+              ).toBe("ok");
+              expect(target().node.attrs).toMatchObject({
+                customGradient: radial,
+                customBackgroundColor: null,
+              });
+              expect(
+                applyBlockHtml(
+                  view,
+                  codec,
+                  id,
+                  source(),
+                  source().replace(
+                    `background:${radial}`,
+                    `background:${radial};background-color:#ffcc00`,
+                  ),
+                ),
+              ).toBe("ok");
+              expect(target().node.attrs.customBackgroundColor).toBe("#ffcc00");
+            }
+            template.innerHTML = source();
+            const without = template.content.firstElementChild!;
+            without.setAttribute(
+              "style",
+              sample.style.includes("background-color:")
+                ? "background-color:#ffcc00"
+                : sample.style.startsWith("color:")
+                  ? "color:#234567"
+                  : "",
+            );
+            if (!("customBackgroundColor" in sample.attrs))
+              without.classList.remove("has-background");
+            expect(applyBlockHtml(view, codec, id, source(), without.outerHTML)).toBe("ok");
+            expect(target().node.attrs).toMatchObject({ gradient: null, customGradient: null });
+            if ("backgroundColor" in sample.attrs)
+              expect(source()).toContain("has-base-background-color");
+            // 移除渐变后，再经源码选择预设，独立宽度不受影响。
+            view.dispatch(
+              view.state.tr.setNodeMarkup(target().pos, undefined, {
+                ...target().node.attrs,
+                blockWidth: "full",
+                align: "right",
+              }),
+            );
+            template.innerHTML = source();
+            const preset = template.content.firstElementChild!;
+            preset.classList.add("has-sunset-gradient-background", "has-background");
+            expect(applyBlockHtml(view, codec, id, source(), preset.outerHTML)).toBe("ok");
+            expect(target().node.attrs).toMatchObject({
+              gradient: "sunset",
+              customGradient: null,
+              blockWidth: "full",
+              align: "right",
+            });
+          }
+        }
+      }
+      const saved = docToTree(codec, view.state.doc);
+      expect(docToTree(codec, treeToDoc(codec, saved))).toEqual(saved);
+      const first = saved.blocks[0]!;
+      const opened = blockHtmlSource(codec, view.state.doc.firstChild!)!;
+      const bindings = { gradient: { source: "future/gradient", args: { key: "theme" } } };
+      const bound = { ...saved, blocks: [{ ...first, bindings }, ...saved.blocks.slice(1)] };
+      view.updateState(
+        EditorState.create({ doc: treeToDoc(codec, bound), plugins: [idsPlugin(), history()] }),
+      );
+      expect(blockHtmlSource(codec, view.state.doc.firstChild!)).toBeNull();
+      expect(applyBlockHtml(view, codec, first.id, opened, opened.replace("sunset", "ocean"))).toBe(
+        "conflict",
+      );
+      expect(docToTree(codec, view.state.doc)).toEqual(bound);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("文本宽度源码按 WP 顺序独立往返，撤销恢复旧宽度并保留文字方向及绑定", () => {
     const view = new EditorView(document.createElement("div"), {
       state: EditorState.create({
@@ -273,7 +465,10 @@ describe("区块 HTML 编辑", () => {
           source().replace("color:#123456", "color:red"),
           source().replace("color:#123456", "color:#123456;color:#ffffff"),
           source().replace("line-height:1.6", "position:fixed"),
-          source().replace("has-background", "has-background has-forged-gradient-background"),
+          source().replace(
+            "has-background",
+            "has-background has-sunset-gradient-background has-ocean-gradient-background",
+          ),
           source().replace("has-background", "has-background has-large-font-size"),
           source().replace("<strong>", '<strong onclick="alert(1)">'),
         ]) {

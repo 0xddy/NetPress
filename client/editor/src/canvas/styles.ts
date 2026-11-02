@@ -6,7 +6,7 @@ import type { Command, EditorState } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
-import { COLOR_ATTRIBUTES, colorCounterpart, supportsSeparatorGradient } from "../schema/colors";
+import { COLOR_ATTRIBUTES, colorCounterpart, supportsGradient } from "../schema/colors";
 import { blockCssDeclarations } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
@@ -46,7 +46,7 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   if ((textAlign(definition) || definition.supports?.align?.length) && !names.includes("align"))
     names.push("align");
   if (definition.attributes.blockWidth) names.push("blockWidth");
-  if (supportsSeparatorGradient(definition)) names.push("gradient", "customGradient");
+  if (supportsGradient(definition)) names.push("gradient", "customGradient");
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
 }

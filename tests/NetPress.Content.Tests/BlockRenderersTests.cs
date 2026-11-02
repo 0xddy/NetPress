@@ -181,6 +181,19 @@ public sealed class CoreBlockRendererHtmlTests
         // 自己的 class 与 supports 包装（标题支持锚点）合并
         Assert.Equal("<h2 class=\"has-text-align-center\" id=\"x\">甲</h2>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "align": "center", "anchor": "x" } }""")).Html.Value);
 
+        // 段落与标题使用同一渐变能力。预设渐变可叠加预设底色，自定义渐变则覆盖预设底色类。
+        foreach (var type in new[] { "core/paragraph", "core/heading" })
+        {
+            var presetGradient = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","backgroundColor":"base","gradient":"sunset"}}""")).Html.Value;
+            Assert.Contains("has-sunset-gradient-background", presetGradient, StringComparison.Ordinal);
+            Assert.Contains("has-base-background-color", presetGradient, StringComparison.Ordinal);
+            var customGradient = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","backgroundColor":"base","customGradient":"linear-gradient(#abc,#def,#fff)"}}""")).Html.Value;
+            Assert.Contains("background-image:linear-gradient(#abc,#def,#fff)", customGradient, StringComparison.Ordinal);
+            Assert.DoesNotContain("has-base-background-color", customGradient, StringComparison.Ordinal);
+            var rejected = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","customGradient":"linear-gradient(0deg,#abc,url(https://example.com/i))"}}""")).Html.Value;
+            Assert.DoesNotContain("background-image", rejected, StringComparison.Ordinal);
+        }
+
         // —— 步骤：老渲染器的根元素都带上 supports 包装 ——
         // 分组的 tagName 生效，宽屏对齐与背景色由管线算好
         Assert.Equal(

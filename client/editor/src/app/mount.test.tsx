@@ -250,6 +250,7 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
           type: "core/paragraph",
           attrs: {
             text: "段落",
+            customGradient: "linear-gradient(#123,#fff)",
             customBackgroundColor: "#ffcc00",
             customTextColor: "#234567",
             customFontSize: "21px",
@@ -266,6 +267,8 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
           type: "core/heading",
           attrs: {
             text: "标题",
+            gradient: "sunset",
+            customGradient: "linear-gradient(#000,#fff)",
             level: 3,
             textColor: "primary",
             fontSize: "large",
@@ -289,12 +292,14 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
     const p = store.state.doc.child(0);
     const rows = await globals.review(p);
     expect(rows.map((row) => row.id)).toEqual([
+      "gradient",
       "background",
       "color",
       "fontSize",
       "lineHeight",
       "margin",
     ]);
+    expect(rows[0]?.next).toBe("linear-gradient(#123,#fff)");
     expect(rows.find((row) => row.id === "color")?.current).toBe("#111111");
     expect(rows.at(-1)?.next).toBe("12px — — —");
     expect(
@@ -338,6 +343,7 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
     version: 2,
     changes: {
       "core/paragraph": {
+        gradient: "linear-gradient(#123,#fff)",
         backgroundColor: "#ffcc00",
         fontSize: "21px",
         marginTop: "12px",
@@ -346,6 +352,7 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
         marginLeft: "",
       },
       "core/heading": {
+        gradient: "var(--wp--preset--gradient--sunset)",
         color: "var(--np-color-primary)",
         fontSize: "var(--np-font-size-large)",
         lineHeight: "1.8",

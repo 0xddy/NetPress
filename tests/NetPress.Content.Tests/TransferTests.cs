@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -614,6 +615,66 @@ public sealed class TransferTests
         Assert.True(imported.Blocks[6].GetBoolean("dropCap"));
         Assert.Equal("5%", imported.Blocks[6].GetString("customMarginRight"));
 
+        // 真实 WordPress 的纯色／渐变四组合，分别覆盖带和不带自定义 CSS 的保存结构。
+        var gradientBlocks = new List<Block>();
+        var gradientHtml = new List<string>();
+        var combinations = new[]
+        {
+            (Attributes: """{"style":{"color":{"text":"#234567"}},"backgroundColor":"base","gradient":"sunset"}""", Classes: "has-sunset-gradient-background has-base-background-color has-text-color has-background", Style: "color:#234567"),
+            (Attributes: """{"style":{"color":{"gradient":"linear-gradient(120deg,#778899,#ffffff)"}},"backgroundColor":"base"}""", Classes: "has-background", Style: "background:linear-gradient(120deg,#778899,#ffffff)"),
+            (Attributes: """{"style":{"color":{"background":"#ffcc00"}},"gradient":"sunset"}""", Classes: "has-sunset-gradient-background has-background", Style: "background-color:#ffcc00"),
+            (Attributes: """{"style":{"color":{"background":"#ffcc00","gradient":"radial-gradient(#778899,#ffffff)"}}}""", Classes: "has-background", Style: "background:radial-gradient(#778899,#ffffff);background-color:#ffcc00"),
+        };
+        foreach (var heading in new[] { false, true })
+        {
+            foreach (var withCss in new[] { false, true })
+            {
+                foreach (var combination in combinations)
+                {
+                    var attrs = JsonNode.Parse(combination.Attributes)!.AsObject();
+                    var name = heading ? "heading" : "paragraph";
+                    var tag = heading ? "h2" : "p";
+                    var classes = (heading ? "wp-block-heading " : "") + (withCss ? "plugin has-custom-css " : "") + combination.Classes;
+                    if (withCss)
+                    {
+                        attrs["className"] = "plugin";
+                        attrs["anchor"] = "chapter";
+                        attrs["style"]!["css"] = "opacity:.7;";
+                    }
+                    var element = "<" + tag + (heading && withCss ? " id=\"chapter\"" : "") + " class=\"" + classes + "\"" + (!heading && withCss ? " id=\"chapter\"" : "") + " style=\"" + combination.Style + "\">参考文字</" + tag + ">";
+                    var block = Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " -->" + element + "<!-- /wp:" + name + " -->").Blocks);
+                    Assert.Equal(attrs["gradient"]?.GetValue<string>(), block.GetString("gradient"));
+                    Assert.Equal((attrs["style"]?["color"] as JsonObject)?["gradient"]?.GetValue<string>(), block.GetString("customGradient"));
+                    Assert.Equal(attrs["backgroundColor"]?.GetValue<string>(), block.GetString("backgroundColor"));
+                    gradientBlocks.Add(block);
+                    gradientHtml.Add(element);
+                }
+            }
+        }
+        var legacyGradients = converter.Convert("""
+            <p class="np-block-paragraph has-ocean-gradient-background has-background legacy-gradient">经典预设</p>
+            <h4 class="np-block-heading has-background" style="background-image:linear-gradient(90deg,rgb(1,2,3),rgba(4,5,6,.7))">经典自定义</h4>
+            <!-- wp:paragraph {"gradient":"sunset","customGradient":"linear-gradient(0deg,#123,#fed)","backgroundColor":"base","className":"legacy-priority"} --><p>预设优先</p><!-- /wp:paragraph -->
+            <!-- wp:heading {"customGradient":"radial-gradient(#123,#fed)","customBackgroundColor":"#abc"} --><h2>旧扁平渐变</h2><!-- /wp:heading -->
+            <p class="has-background" style="background:var(--np-gradient-ocean)">旧变量预设</p>
+            <!-- wp:heading {"gradient":"bad;css","customGradient":"linear-gradient(#123,#fed);position:fixed","style":{"color":{"gradient":"url(javascript:x)"}}} --><h2 class="has-gradient-background has-custom-css">无效渐变</h2><!-- /wp:heading -->
+            <p class="has-background" style="background-image:url(javascript:x)">无效背景</p>
+            """);
+        Assert.Equal("ocean", legacyGradients.Blocks[0].GetString("gradient"));
+        Assert.Equal("legacy-gradient", legacyGradients.Blocks[0].GetString("className"));
+        Assert.Equal("linear-gradient(90deg,rgb(1,2,3),rgba(4,5,6,.7))", legacyGradients.Blocks[1].GetString("customGradient"));
+        Assert.Equal("sunset", legacyGradients.Blocks[2].GetString("gradient"));
+        Assert.Equal("linear-gradient(0deg,#123,#fed)", legacyGradients.Blocks[2].GetString("customGradient"));
+        Assert.Equal("radial-gradient(#123,#fed)", legacyGradients.Blocks[3].GetString("customGradient"));
+        Assert.Equal("ocean", legacyGradients.Blocks[4].GetString("gradient"));
+        foreach (var invalid in legacyGradients.Blocks.Skip(5))
+        {
+            Assert.Null(invalid.GetString("gradient"));
+            Assert.Null(invalid.GetString("customGradient"));
+            Assert.Null(invalid.GetString("className"));
+        }
+        imported = new BlockTree { Blocks = [.. imported.Blocks, .. gradientBlocks, .. legacyGradients.Blocks] };
+
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
@@ -635,10 +696,15 @@ public sealed class TransferTests
         Assert.DoesNotContain("style=\"text-decoration", html, StringComparison.Ordinal);
         Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
         Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+        foreach (var expected in gradientHtml)
+            Assert.Contains(expected, html, StringComparison.Ordinal);
+        Assert.Contains("class=\"legacy-priority has-sunset-gradient-background has-base-background-color has-background\">预设优先", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("background:linear-gradient(0deg,#123,#fed)", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:fixed", html, StringComparison.Ordinal);
         var again = converter.Convert(html);
         for (var index = 0; index < imported.Blocks.Count; index++)
         {
-            foreach (var key in new[] { "text", "style", "anchor", "className", "align", "customCss", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor", "fontSize", "customFontSize", "lineHeight", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft", "fontFamily", "fontWeight", "fontStyle", "letterSpacing", "textDecoration", "textTransform", "paddingTop", "paddingBottom", "customPaddingLeft" })
+            foreach (var key in new[] { "text", "style", "anchor", "className", "align", "customCss", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "fontSize", "customFontSize", "lineHeight", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft", "fontFamily", "fontWeight", "fontStyle", "letterSpacing", "textDecoration", "textTransform", "paddingTop", "paddingBottom", "customPaddingLeft" })
                 Assert.Equal(imported.Blocks[index].GetString(key), again.Blocks[index].GetString(key));
             Assert.Equal(imported.Blocks[index].GetBoolean("dropCap"), again.Blocks[index].GetBoolean("dropCap"));
         }
@@ -658,6 +724,12 @@ public sealed class TransferTests
             Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[0].GetString("customCss"));
             Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[1].GetString("customCss"));
             Assert.Equal("heading-anchor", restored.Body.Blocks[1].GetString("anchor"));
+            for (var index = 7; index < imported.Blocks.Count; index++)
+            {
+                foreach (var key in new[] { "gradient", "customGradient", "backgroundColor", "customBackgroundColor" })
+                    Assert.Equal(imported.Blocks[index].GetString(key), restored.Body.Blocks[index].GetString(key));
+                Assert.Equal(allowCss ? imported.Blocks[index].GetString("customCss") : null, restored.Body.Blocks[index].GetString("customCss"));
+            }
             Assert.DoesNotContain("onclick", restored.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
         }
     }
