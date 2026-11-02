@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="aspire-smoke">2026-11-03 · Aspire 开发宿主</h2>
+<p>在本机 Docker 使用项目默认镜像 PostgreSQL 18.3、Redis 8.6 和 Mailpit，运行独立的 Release AppHost。真实宿主使用该次唯一的数据目录，安装页与健康检查均返回 200。PostgreSQL 中查到 22 条已应用的迁移，Redis 返回 PONG，Mailpit 收件箱 API 返回 200。Redis 与 Mailpit 的结果仅覆盖服务可用性，宿主的缓存消费和邮件投递另计。</p>
+<p>复验入口为 <code>eng/smoke-apphost.ps1</code>。每次使用独立编译目录、新卷及动态回环端口，结束时按资源标识回收临时容器、会话网络和卷。记录见 <code>artifacts/apphost/run-21a9820f48054624ab2a21fbac4bd790/result.json</code>。前述内容查询基准独立使用 PG 17.11。</p>
+
 <h2 id="openverse">2026-11-03 · 插入 Openverse 图片</h2>
 <p>已对照 WordPress 文章插入器，真实宿主通过图片入库、附加到当前文章、署名链接保存重开和外链确认。现场还修复了已上传图片首次插入时画布遗漏署名的问题。外部搜索服务的连通条件与验收记录见<a href="43-block-editor-wp.html#openverse">编辑器 §五十四</a>。</p>
 
@@ -2628,7 +2632,7 @@
   <tr><td>CI 全绿</td><td>待首次推送验证</td><td><code>.github/workflows/ci.yml</code>：.NET（格式、构建、测试、打包、模板验证）、前端（lint、类型检查、构建）、容器（构建并访问 Hello）三个作业。本地已逐项跑过</td></tr>
   <tr><td><code>docker run</code> 返回 Hello</td><td>通过</td><td>多阶段 Dockerfile，运行时为 chiseled 镜像、非 root；<code>/data</code> 数据卷。见下方「容器镜像」</td></tr>
   <tr><td><code>dotnet new netpress-plugin</code> 生成的空插件可编译</td><td>通过</td><td><code>eng/verify-template.ps1</code>：打包 SDK、插件 SDK、模板 → 安装模板 → 生成 <code>Acme.Events</code> → 用本地包源构建、打包 → 检查 <code>plugin.json</code> 已同步版本、包内无共享程序集；再生成一个主题</td></tr>
-  <tr><td>Aspire AppHost（PostgreSQL、Redis、Mailpit）</td><td>可编译，未实际拉起</td><td>Aspire 13，<code>AspireUseCliBundle=false</code>（DCP 与仪表盘走 NuGet 包，不依赖 Aspire CLI）。<code>dotnet run --project src/NetPress.AppHost</code> 需要 Docker</td></tr>
+  <tr><td>Aspire AppHost（PostgreSQL、Redis、Mailpit）</td><td><a href="#aspire-smoke">已实测</a>：安装页、健康检查、数据库迁移、Redis PING 和 Mailpit API</td><td>Aspire 13，<code>AspireUseCliBundle=false</code>（DCP 与仪表盘走 NuGet 包，不依赖 Aspire CLI）。<code>dotnet run --project src/NetPress.AppHost</code> 需要 Docker</td></tr>
   <tr><td>前端工作区（pnpm、Vite、TypeScript）</td><td>通过</td><td><code>client/</code>：editor（React 19，自定义元素 <code>&lt;np-block-editor&gt;</code> 占位）、editor-sdk（区块树类型）、admin-assets（设计令牌、Ctrl+K）。lint、typecheck、build、prettier 全过；产物输出到 <code>src/NetPress.Admin/wwwroot/</code>（不入库）</td></tr>
 </table></div>
 
