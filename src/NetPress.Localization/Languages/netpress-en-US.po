@@ -19736,3 +19736,101 @@ msgstr "This classic block changed or was removed. Your draft has not been saved
 #: client/editor/src/canvas/views/classic-block.tsx:173
 msgid "Classic.Html"
 msgstr "Classic HTML"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:180
+#: client/editor/src/inspector/colors/GradientRow.tsx:209
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:778
+msgid "GradientRow.Gradient"
+msgstr "Gradient"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:331
+#: client/editor/src/inspector/colors/GradientRow.tsx:351
+msgid "GradientRow.Angle"
+msgstr "Angle"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:318
+msgid "GradientRow.Type"
+msgstr "Type"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:325
+msgid "GradientRow.Linear"
+msgstr "Linear"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:326
+msgid "GradientRow.Radial"
+msgstr "Radial"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:471
+msgid "GradientRow.RemoveStop"
+msgstr "Remove control point"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:240
+msgid "GradientRow.AddStop"
+msgstr "Add control point"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:257
+#: client/editor/src/inspector/colors/GradientRow.tsx:258
+msgid "GradientRow.Stop"
+msgstr "Gradient control point at position {0}% with color code {1}."
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:215
+msgid "GradientRow.Instructions"
+msgstr "Use your left or right arrow keys or drag and drop with the mouse to change the gradient position. Press the button to change the color or remove the control point."
+
+#: client/editor/src/inspector/supports.tsx:161
+msgid "Separator.StyleOptions"
+msgstr "Styles options"
+
+#: client/editor/src/inspector/supports.tsx:169
+#: client/editor/src/inspector/supports.tsx:173
+#: client/editor/src/inspector/supports.tsx:174
+msgid "Separator.Variation"
+msgstr "Variations"
+
+#: src/NetPress.Theming/ThemePalette.cs:47
+msgid "GradientPreset.VividCyanBlueToVividPurple"
+msgstr "Vivid cyan blue to vivid purple"
+
+#: src/NetPress.Theming/ThemePalette.cs:48
+msgid "GradientPreset.LightGreenCyanToVividGreenCyan"
+msgstr "Light green cyan to vivid green cyan"
+
+#: src/NetPress.Theming/ThemePalette.cs:49
+msgid "GradientPreset.LuminousVividAmberToLuminousVividOrange"
+msgstr "Luminous vivid amber to luminous vivid orange"
+
+#: src/NetPress.Theming/ThemePalette.cs:50
+msgid "GradientPreset.LuminousVividOrangeToVividRed"
+msgstr "Luminous vivid orange to vivid red"
+
+#: src/NetPress.Theming/ThemePalette.cs:51
+msgid "GradientPreset.VeryLightGrayToCyanBluishGray"
+msgstr "Very light gray to cyan bluish gray"
+
+#: src/NetPress.Theming/ThemePalette.cs:52
+msgid "GradientPreset.CoolToWarmSpectrum"
+msgstr "Cool to warm spectrum"
+
+#: src/NetPress.Theming/ThemePalette.cs:53
+msgid "GradientPreset.BlushLightPurple"
+msgstr "Blush light purple"
+
+#: src/NetPress.Theming/ThemePalette.cs:54
+msgid "GradientPreset.BlushBordeaux"
+msgstr "Blush bordeaux"
+
+#: src/NetPress.Theming/ThemePalette.cs:55
+msgid "GradientPreset.LuminousDusk"
+msgstr "Luminous dusk"
+
+#: src/NetPress.Theming/ThemePalette.cs:56
+msgid "GradientPreset.PaleOcean"
+msgstr "Pale ocean"
+
+#: src/NetPress.Theming/ThemePalette.cs:57
+msgid "GradientPreset.ElectricGrass"
+msgstr "Electric grass"
+
+#: src/NetPress.Theming/ThemePalette.cs:58
+msgid "GradientPreset.Midnight"
+msgstr "Midnight"

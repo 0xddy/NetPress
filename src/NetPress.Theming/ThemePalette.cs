@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
 
@@ -36,6 +37,39 @@ public sealed class ThemePalette : IThemePalette
 
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Colors => Read(_runtime.Settings, ColorsPath, "color");
+
+    /// <inheritdoc />
+    public IReadOnlyList<ThemePreset> Gradients => ReadGradients(_runtime.Settings);
+
+    // WordPress 隐藏默认色板时仍输出这些 CSS 变量，已有文章中的预设类可以继续使用。
+    private static readonly ThemePreset[] DefaultGradients =
+    [
+        new("vivid-cyan-blue-to-vivid-purple", I18n.Mark("GradientPreset.VividCyanBlueToVividPurple"), "linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%)"),
+        new("light-green-cyan-to-vivid-green-cyan", I18n.Mark("GradientPreset.LightGreenCyanToVividGreenCyan"), "linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%)"),
+        new("luminous-vivid-amber-to-luminous-vivid-orange", I18n.Mark("GradientPreset.LuminousVividAmberToLuminousVividOrange"), "linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%)"),
+        new("luminous-vivid-orange-to-vivid-red", I18n.Mark("GradientPreset.LuminousVividOrangeToVividRed"), "linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%)"),
+        new("very-light-gray-to-cyan-bluish-gray", I18n.Mark("GradientPreset.VeryLightGrayToCyanBluishGray"), "linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%)"),
+        new("cool-to-warm-spectrum", I18n.Mark("GradientPreset.CoolToWarmSpectrum"), "linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%)"),
+        new("blush-light-purple", I18n.Mark("GradientPreset.BlushLightPurple"), "linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%)"),
+        new("blush-bordeaux", I18n.Mark("GradientPreset.BlushBordeaux"), "linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%)"),
+        new("luminous-dusk", I18n.Mark("GradientPreset.LuminousDusk"), "linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%)"),
+        new("pale-ocean", I18n.Mark("GradientPreset.PaleOcean"), "linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%)"),
+        new("electric-grass", I18n.Mark("GradientPreset.ElectricGrass"), "linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%)"),
+        new("midnight", I18n.Mark("GradientPreset.Midnight"), "linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%)"),
+    ];
+
+    internal static IReadOnlyList<ThemePreset> ReadGradients(JsonElement? settings, bool forStyles = false)
+    {
+        var declared = Read(settings, "color.gradients", "gradient").Where(static preset => NetPress.Blocks.BlockGradient.IsValid(preset.Value));
+        var defaults = StyleMerge.Get(settings, "color.defaultGradients");
+        if (defaults?.ValueKind != JsonValueKind.True && !(forStyles && defaults?.ValueKind == JsonValueKind.False))
+            return [.. declared];
+
+        var slots = DefaultGradients.ToDictionary(static item => item.Slug, StringComparer.Ordinal);
+        foreach (var item in declared)
+            slots[item.Slug] = item;
+        return [.. slots.Values];
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> FontSizes => Read(_runtime.Settings, FontSizesPath, "size");

@@ -461,8 +461,16 @@ public sealed class TransferTests
             <!-- /wp:separator -->
             <div class="wp-block-separator has-css-opacity is-style-wide other" id="decoration" style="background-color:#abc;margin-top:4rem"></div>
             <!-- wp:separator {"tagName":"script","opacity":"bad","className":"safe bad&lt; is-style-evil","anchor":"bad quote","align":"bad","backgroundColor":"url(x)","style":{"color":{"background":"url(javascript:x)"},"spacing":{"margin":{"top":"expression(x)"}}}} --><hr><!-- /wp:separator -->
+            <!-- wp:separator {"gradient":"sunset","style":{"color":{"background":"#abc","gradient":"linear-gradient(135deg,#0693e3 0%,#9b51e0 100%)"},"spacing":{"margin":{"top":"4px"}}}} --><hr class="wp-block-separator has-alpha-channel-opacity has-sunset-gradient-background has-background"/><!-- /wp:separator -->
+            <!-- wp:separator {"style":{"color":{"gradient":"radial-gradient(#123 0%,#fed 100%)"}}} --><hr class="wp-block-separator has-alpha-channel-opacity has-background"/><!-- /wp:separator -->
+            <hr class="wp-block-separator has-alpha-channel-opacity has-ocean-gradient-background has-background"/>
+            <!-- wp:separator {"gradient":"bad;css","customGradient":"linear-gradient(0deg,#fff 0%,#000 100%);position:fixed","style":{"color":{"gradient":"url(javascript:x)"}}} --><hr/><!-- /wp:separator -->
+            <hr class="wp-block-separator has-alpha-channel-opacity has-background" style="background:linear-gradient(0deg,#fff 0%,#000 100%)"/>
+            <hr class="wp-block-separator has-alpha-channel-opacity has-gradient-background has-background-color"/>
+            <hr class="wp-block-separator has-alpha-channel-opacity has-background" style="background-image:radial-gradient(#123 0%,#fed 100%)"/>
+            <hr class="wp-block-separator has-alpha-channel-opacity has-background" style="background-image:url(javascript:x)"/>
             """);
-        Assert.Equal(5, imported.Blocks.Count);
+        Assert.Equal(13, imported.Blocks.Count);
         Assert.Equal("hr", imported.Blocks[0].GetString("tagName"));
         Assert.Equal("dots", imported.Blocks[1].GetString("style"));
         Assert.Equal("custom", imported.Blocks[1].GetString("className"));
@@ -480,6 +488,20 @@ public sealed class TransferTests
         Assert.Null(rejected.GetString("backgroundColor"));
         Assert.Null(rejected.GetString("customBackgroundColor"));
         Assert.Null(rejected.GetString("customMarginTop"));
+        Assert.Equal("sunset", imported.Blocks[5].GetString("gradient"));
+        Assert.Equal("linear-gradient(135deg,#0693e3 0%,#9b51e0 100%)", imported.Blocks[5].GetString("customGradient"));
+        Assert.Equal("#abc", imported.Blocks[5].GetString("customBackgroundColor"));
+        Assert.Equal("4px", imported.Blocks[5].GetString("customMarginTop"));
+        Assert.Equal("radial-gradient(#123 0%,#fed 100%)", imported.Blocks[6].GetString("customGradient"));
+        Assert.Equal("ocean", imported.Blocks[7].GetString("gradient"));
+        Assert.Null(imported.Blocks[7].GetString("className"));
+        Assert.Null(imported.Blocks[8].GetString("gradient"));
+        Assert.Null(imported.Blocks[8].GetString("customGradient"));
+        Assert.Equal("linear-gradient(0deg,#fff 0%,#000 100%)", imported.Blocks[9].GetString("customGradient"));
+        Assert.Null(imported.Blocks[10].GetString("gradient"));
+        Assert.Null(imported.Blocks[10].GetString("backgroundColor"));
+        Assert.Equal("radial-gradient(#123 0%,#fed 100%)", imported.Blocks[11].GetString("customGradient"));
+        Assert.Null(imported.Blocks[12].GetString("customGradient"));
         var classic = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/freeform","attrs":{"html":"<p>经典 <strong>原文</strong></p>"}}]}""").Blocks.Single();
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -496,6 +518,10 @@ public sealed class TransferTests
         Assert.Contains("<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"wp-block-separator alignfull has-text-color has-base-color has-css-opacity has-base-background-color has-background\"></div>", html, StringComparison.Ordinal);
         Assert.Contains("background-color:#12345678;margin-top:var(--wp--preset--spacing--50);margin-bottom:-2px;color:#12345678", html, StringComparison.Ordinal);
+        Assert.Contains("has-sunset-gradient-background has-background", html, StringComparison.Ordinal);
+        Assert.Contains("<hr class=\"wp-block-separator has-alpha-channel-opacity has-background\"/>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("background:linear-gradient", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:fixed", html, StringComparison.Ordinal);
         Assert.EndsWith("<p>经典 <strong>原文</strong></p>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("wp:freeform", html, StringComparison.Ordinal);
         var metadata = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Element(wpNamespace + "meta_value")!.Value;
@@ -503,7 +529,7 @@ public sealed class TransferTests
         var again = converter.Convert(html);
         for (var index = 0; index < imported.Blocks.Count; index++)
         {
-            foreach (var name in new[] { "tagName", "opacity", "style", "className", "anchor", "align", "backgroundColor", "customBackgroundColor", "marginTop", "customMarginTop", "marginBottom", "customMarginBottom" })
+            foreach (var name in new[] { "tagName", "opacity", "style", "className", "anchor", "align", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "marginTop", "customMarginTop", "marginBottom", "customMarginBottom" })
             {
                 Assert.Equal(imported.Blocks[index].GetString(name), again.Blocks[index].GetString(name));
             }

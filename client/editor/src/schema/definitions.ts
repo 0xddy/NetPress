@@ -621,6 +621,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     ],
     attributes: {
+      gradient: { type: "string" },
+      customGradient: { type: "string" },
       tagName: {
         type: "enum",
         get title() {

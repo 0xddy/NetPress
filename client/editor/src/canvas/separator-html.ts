@@ -1,5 +1,6 @@
 import type { Node as PmNode } from "prosemirror-model";
 import { isColorSlug, isCustomColor } from "../schema/colors";
+import { parseGradient } from "../schema/gradient";
 import { isAnchor, isClassName } from "../schema/supports";
 import { onlyAttributes } from "./figure-html";
 
@@ -19,11 +20,15 @@ export function separatorHtmlSource(node: PmNode): string {
   const preset = isColorSlug(attrs.backgroundColor) ? attrs.backgroundColor : "";
   const custom =
     !preset && isCustomColor(attrs.customBackgroundColor) ? attrs.customBackgroundColor : "";
+  const gradient = isColorSlug(attrs.gradient) ? attrs.gradient : "";
+  const customGradient =
+    !gradient && parseGradient(attrs.customGradient) ? attrs.customGradient : "";
   if (preset || custom) classes.push("has-text-color");
   if (preset) classes.push(`has-${preset}-color`);
   classes.push(`has-${attrs.opacity === "css" ? "css" : "alpha-channel"}-opacity`);
   if (preset) classes.push(`has-${preset}-background-color`);
-  if (preset || custom) classes.push("has-background");
+  if (gradient) classes.push(`has-${gradient}-gradient-background`);
+  if (preset || custom || gradient || customGradient) classes.push("has-background");
   if (["wide", "dots"].includes(attrs.style)) classes.push(`is-style-${attrs.style}`);
   const extra = text(attrs.className);
   if (isClassName(extra)) classes.push(...tokens(extra));
@@ -53,6 +58,8 @@ interface Projection {
   className: string | null;
   backgroundColor: string | null;
   customBackgroundColor: string | null;
+  gradient: string | null;
+  customGradient: string | null;
   marginTop: string | null;
   customMarginTop: string | null;
   marginBottom: string | null;
@@ -60,7 +67,11 @@ interface Projection {
 }
 
 /** 先检查原始声明，避免浏览器丢弃非法 CSS 后把输入误判为合法。 */
-function read(root: Element, existingClasses: ReadonlySet<string>): Projection | null {
+function read(
+  root: Element,
+  existingClasses: ReadonlySet<string>,
+  existingGradient: unknown,
+): Projection | null {
   if (
     !["hr", "div"].includes(root.localName) ||
     !onlyAttributes(root, ["class", "id", "style"]) ||
@@ -82,9 +93,10 @@ function read(root: Element, existingClasses: ReadonlySet<string>): Projection |
   const declarations = new Map<string, string>();
   for (const entry of (root.getAttribute("style") ?? "").split(";")) {
     if (!entry.trim()) continue;
-    const match = /^\s*(background-color|color|margin-top|margin-bottom)\s*:\s*(.*?)\s*$/.exec(
-      entry,
-    );
+    const match =
+      /^\s*(background|background-color|color|margin-top|margin-bottom)\s*:\s*(.*?)\s*$/.exec(
+        entry,
+      );
     if (!match || !match[2] || declarations.has(match[1]!)) return null;
     declarations.set(match[1]!, match[2]!);
   }
@@ -92,6 +104,20 @@ function read(root: Element, existingClasses: ReadonlySet<string>): Projection |
   if (backgroundClasses.length > 1) return null;
   const preset = backgroundClasses[0]?.slice(4, -17) ?? null;
   const custom = declarations.get("background-color") ?? null;
+  const gradientClasses = [...remaining].filter((name) =>
+    /^has-.+-gradient-background$/.test(name),
+  );
+  if (gradientClasses.length > 1) return null;
+  const gradient = gradientClasses[0]?.slice(4, -20) ?? null;
+  const declaredGradient = declarations.get("background") ?? null;
+  if (gradient && (!isColorSlug(gradient) || declaredGradient)) return null;
+  if (declaredGradient && !parseGradient(declaredGradient)) return null;
+  // WordPress 的自定义渐变只写区块注释；源码保留已知值，不能凭一个空类创造渐变。
+  const customGradient =
+    declaredGradient ??
+    (!gradient && remaining.has("has-background") && parseGradient(existingGradient)
+      ? (existingGradient as string)
+      : null);
   if (preset && (!isColorSlug(preset) || custom)) return null;
   if (
     custom &&
@@ -99,9 +125,13 @@ function read(root: Element, existingClasses: ReadonlySet<string>): Projection |
   )
     return null;
   if (preset || custom) {
-    if (!take("has-background") || !take("has-text-color")) return null;
+    if (!take("has-text-color")) return null;
     if (preset && (!take(`has-${preset}-background-color`) || !take(`has-${preset}-color`)))
       return null;
+  }
+  if (gradient && !take(`has-${gradient}-gradient-background`)) return null;
+  if (preset || custom || gradient || customGradient) {
+    if (!take("has-background")) return null;
   }
   if (declarations.has("color") && !custom) return null;
   const extra = [...remaining];
@@ -124,6 +154,8 @@ function read(root: Element, existingClasses: ReadonlySet<string>): Projection |
     className: extra.join(" ") || null,
     backgroundColor: preset,
     customBackgroundColor: custom,
+    gradient,
+    customGradient,
     marginTop: null,
     customMarginTop: null,
     marginBottom: null,
@@ -143,11 +175,12 @@ function read(root: Element, existingClasses: ReadonlySet<string>): Projection |
 /** 只写入发生变化的投影，身份、绑定、扩展元数据及未修改的历史值继续由原节点持有。 */
 export function parseSeparatorHtml(node: PmNode, root: Element): PmNode | null {
   const existingClasses = new Set(tokens(text(node.attrs.className)));
-  const next = read(root, existingClasses);
+  const existingGradient = isColorSlug(node.attrs.gradient) ? null : node.attrs.customGradient;
+  const next = read(root, existingClasses, existingGradient);
   if (!next) return null;
   const template = document.createElement("template");
   template.innerHTML = separatorHtmlSource(node);
-  const previous = read(template.content.firstElementChild!, existingClasses);
+  const previous = read(template.content.firstElementChild!, existingClasses, existingGradient);
   if (!previous) return null;
   const attrs = { ...node.attrs };
   for (const name of Object.keys(next) as (keyof Projection)[]) {
@@ -165,6 +198,7 @@ export function parseSeparatorHtml(node: PmNode, root: Element): PmNode | null {
   // 成对字段同时清理，不能在移除预设后意外启用原先被遮蔽的历史自定义值。
   for (const [preset, custom] of [
     ["backgroundColor", "customBackgroundColor"],
+    ["gradient", "customGradient"],
     ["marginTop", "customMarginTop"],
     ["marginBottom", "customMarginBottom"],
   ] as const) {

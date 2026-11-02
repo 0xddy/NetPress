@@ -1059,7 +1059,7 @@ public sealed partial class HtmlBlockConverter
     private static partial Regex UrlAttributePattern();
 }
 
-/// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名和纯色。</summary>
+/// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名、纯色和渐变。</summary>
 internal static partial class SeparatorTransfer
 {
     internal static JsonObject Import(JsonObject? attrs, IElement? element)
@@ -1083,7 +1083,7 @@ internal static partial class SeparatorTransfer
         var align = Text(attrs, "align") ?? element?.ClassList.FirstOrDefault(static token => token is "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull")?[5..];
         if (align is "left" or "center" or "right" or "wide" or "full")
             result["align"] = align;
-        var preset = Text(attrs, "backgroundColor") ?? element?.ClassList.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-background-color", StringComparison.Ordinal))?[4..^17];
+        var preset = Text(attrs, "backgroundColor") ?? element?.ClassList.FirstOrDefault(static token => token.Length > 21 && token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-background-color", StringComparison.Ordinal))?[4..^17];
         if (preset is not null && Slug().IsMatch(preset))
             result["backgroundColor"] = preset;
         var color = Text(attrs, "customBackgroundColor");
@@ -1092,6 +1092,16 @@ internal static partial class SeparatorTransfer
         color ??= CssValue(element, "background-color");
         if (color is not null && Hex().IsMatch(color))
             result["customBackgroundColor"] = color;
+        var gradient = Text(attrs, "gradient") ?? element?.ClassList.FirstOrDefault(static token => token.Length > 24 && token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-gradient-background", StringComparison.Ordinal))?[4..^20];
+        if (gradient is not null && Slug().IsMatch(gradient))
+            result["gradient"] = gradient;
+        var customGradient = Text(attrs, "customGradient");
+        if (customGradient is null && attrs?["style"] is JsonObject gradientStyle && gradientStyle["color"] is JsonObject gradientColors)
+            customGradient = Text(gradientColors, "gradient");
+        customGradient ??= CssValue(element, "background");
+        customGradient ??= CssValue(element, "background-image");
+        if (BlockGradient.IsValid(customGradient))
+            result["customGradient"] = customGradient;
         foreach (var side in new[] { "top", "bottom" })
         {
             var suffix = side == "top" ? "Top" : "Bottom";
@@ -1129,12 +1139,22 @@ internal static partial class SeparatorTransfer
             wp["align"] = align;
         var preset = Text(normalized, "backgroundColor");
         var color = Text(normalized, "customBackgroundColor");
+        var gradient = Text(normalized, "gradient");
+        var customGradient = Text(normalized, "customGradient");
         if (preset is not null)
             wp["backgroundColor"] = preset;
+        if (gradient is not null)
+            wp["gradient"] = gradient;
         var styles = new JsonObject();
         var declarations = new List<string>();
         if (color is not null)
             styles["color"] = new JsonObject { ["background"] = color };
+        if (customGradient is not null)
+        {
+            if (styles["color"] is not JsonObject)
+                styles["color"] = new JsonObject();
+            styles["color"]!["gradient"] = customGradient;
+        }
         var margins = new JsonObject();
         foreach (var side in new[] { "top", "bottom" })
         {
@@ -1174,7 +1194,9 @@ internal static partial class SeparatorTransfer
         classes.Add("has-" + opacity + "-opacity");
         if (preset is not null)
             classes.Add("has-" + preset + "-background-color");
-        if (preset is not null || color is not null)
+        if (gradient is not null)
+            classes.Add("has-" + gradient + "-gradient-background");
+        if (preset is not null || color is not null || gradient is not null || customGradient is not null)
             classes.Add("has-background");
         if (custom is not null)
             classes.Add(custom);
@@ -1198,7 +1220,7 @@ internal static partial class SeparatorTransfer
     /// <summary>只提取白名单属性的独立声明；调用方还须校验值，不执行其余 CSS。</summary>
     private static string? CssValue(IElement? element, string property) => element?.GetAttribute("style")?.Split(';').Select(static declaration => declaration.Split(':', 2)).Where(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
 
-    private static bool IsGeneratedClass(string token) => token is "wp-block-separator" or "np-separator" or "has-alpha-channel-opacity" or "has-css-opacity" or "has-background" or "has-text-color" or "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull" || token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-color", StringComparison.Ordinal) || token.StartsWith("has-margin-top-", StringComparison.Ordinal) || token.StartsWith("has-margin-bottom-", StringComparison.Ordinal);
+    private static bool IsGeneratedClass(string token) => token is "wp-block-separator" or "np-separator" or "has-alpha-channel-opacity" or "has-css-opacity" or "has-background" or "has-text-color" or "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull" || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal)) || token.StartsWith("has-margin-top-", StringComparison.Ordinal) || token.StartsWith("has-margin-bottom-", StringComparison.Ordinal);
 
     [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
     private static partial Regex ClassToken();

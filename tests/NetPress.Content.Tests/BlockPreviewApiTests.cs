@@ -141,7 +141,7 @@ public sealed class BlockPreviewApiTests
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         Assert.Equal("private, no-cache", response.Headers.CacheControl.ToString());
         var palette = ApiClient.Json(response);
-        foreach (var name in new[] { "colors", "fontSizes", "spacing" })
+        foreach (var name in new[] { "colors", "fontSizes", "spacing", "gradients" })
         {
             Assert.Equal(JsonValueKind.Array, palette.GetProperty(name).ValueKind);
             Assert.All(palette.GetProperty(name).EnumerateArray(), static preset =>

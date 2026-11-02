@@ -282,6 +282,11 @@ public sealed class BlockThemingTests
 
         // —— 步骤：调色板读合并后的设置 ——
         var palette = site.Shell.Services.GetRequiredService<IThemePalette>();
+        Assert.Empty(palette.Gradients);
+        Assert.Contains("--wp--preset--gradient--pale-ocean:", canvas, StringComparison.Ordinal);
+        runtime.ApplySettings(new ThemeSettings { Styles = Json("""{"settings":{"color":{"defaultGradients":true,"gradients":[{"slug":"midnight","gradient":"radial-gradient(#123 0%,#fed 100%)"}]}}}""") });
+        Assert.Equal(12, palette.Gradients.Count);
+        Assert.Equal("radial-gradient(#123 0%,#fed 100%)", palette.Gradients.Single(static p => p.Slug == "midnight").Value);
 
         // Aurora 的三个槽在前（同 slug 覆盖核心默认），核心默认补的 muted / border 在后
         Assert.Equal(["primary", "surface", "text", "muted", "border"], palette.Colors.Select(static c => c.Slug));

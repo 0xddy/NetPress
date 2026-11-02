@@ -10,8 +10,9 @@ import { ToggleControl } from "../../app/sidebar/controls/controls";
 import { bindingsOf } from "../../bindings/service";
 import type { BlockDefinition } from "../../schema/definitions";
 import { typographyAttributes } from "../../schema/typography";
+import { GradientRow } from "../colors/GradientRow";
 import { ColorRow } from "../colors/ColorRow";
-import { colorCounterpart } from "../../schema/colors";
+import { colorCounterpart, supportsSeparatorGradient } from "../../schema/colors";
 import type { ThemePalette } from "../controls/types";
 import "../../tokens/wp-typography.css";
 import "./typography.css";
@@ -420,6 +421,7 @@ function TypographySession({
   announce,
 }: TypographyPanelProps) {
   const supports = definition.supports;
+  const hasGradient = supportsSeparatorGradient(definition);
   const supported = typographyAttributes(definition);
   const dropCap =
     definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
@@ -471,7 +473,7 @@ function TypographySession({
       disabled: true,
     });
   const hasTypography = fixed.length > 0 || optional.length > 0;
-  if (!hasTypography && !supports?.backgroundColor) return null;
+  if (!hasTypography && !supports?.backgroundColor && !hasGradient) return null;
 
   // 主题契约没有字体字面集合，按 WP 系统字体分支提供完整外观表。
   const weights = [
@@ -747,7 +749,7 @@ function TypographySession({
           </div>
         </section>
       )}
-      {supports?.backgroundColor && (
+      {(supports?.backgroundColor || hasGradient) && (
         <section class="npe-typography" aria-labelledby={`${prefix}-background-heading`}>
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-background-heading`}>{__("Supports.Background")}</h2>
@@ -759,12 +761,26 @@ function TypographySession({
                 {
                   label: __("Supports.Background"),
                   items: [
-                    {
-                      id: "backgroundColor",
-                      label: __("ColorRow.Color"),
-                      checked: true,
-                      disabled: true,
-                    },
+                    ...(supports?.backgroundColor
+                      ? [
+                          {
+                            id: "backgroundColor",
+                            label: __("ColorRow.Color"),
+                            checked: true,
+                            disabled: true,
+                          },
+                        ]
+                      : []),
+                    ...(hasGradient
+                      ? [
+                          {
+                            id: "gradient",
+                            label: __("GradientRow.Gradient"),
+                            checked: true,
+                            disabled: true,
+                          },
+                        ]
+                      : []),
                   ],
                 },
                 {
@@ -772,24 +788,49 @@ function TypographySession({
                     {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
-                      disabled: !node.attrs.backgroundColor && !node.attrs.customBackgroundColor,
-                      onSelect: () => reset(["backgroundColor", "customBackgroundColor"]),
+                      disabled: ![
+                        "backgroundColor",
+                        "customBackgroundColor",
+                        "gradient",
+                        "customGradient",
+                      ].some(
+                        (name) =>
+                          !!node.attrs[name] && !bound([name, colorCounterpart(name) ?? name]),
+                      ),
+                      onSelect: () =>
+                        reset([
+                          "backgroundColor",
+                          "customBackgroundColor",
+                          ...(hasGradient ? ["gradient", "customGradient"] : []),
+                        ]),
                     },
                   ],
                 },
               ]}
             />
           </div>
-          <ColorRow
-            id={`${prefix}-backgroundColor`}
-            preset={node.attrs.backgroundColor ?? null}
-            custom={node.attrs.customBackgroundColor ?? null}
-            palette={palette.colors}
-            disabled={bound(["backgroundColor", "customBackgroundColor"])}
-            onChange={(preset, custom) =>
-              onChange({ backgroundColor: preset, customBackgroundColor: custom })
-            }
-          />
+          {supports?.backgroundColor && (
+            <ColorRow
+              id={`${prefix}-backgroundColor`}
+              preset={node.attrs.backgroundColor ?? null}
+              custom={node.attrs.customBackgroundColor ?? null}
+              palette={palette.colors}
+              disabled={bound(["backgroundColor", "customBackgroundColor"])}
+              onChange={(preset, custom) =>
+                onChange({ backgroundColor: preset, customBackgroundColor: custom })
+              }
+            />
+          )}
+          {hasGradient && (
+            <GradientRow
+              id={`${prefix}-gradient`}
+              preset={node.attrs.gradient ?? null}
+              custom={node.attrs.customGradient ?? null}
+              palette={palette.gradients ?? []}
+              disabled={bound(["gradient", "customGradient"])}
+              onChange={(preset, custom) => onChange({ gradient: preset, customGradient: custom })}
+            />
+          )}
         </section>
       )}
     </div>

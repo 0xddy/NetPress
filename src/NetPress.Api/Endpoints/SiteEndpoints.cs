@@ -434,6 +434,7 @@ public static class SiteEndpoints
             Colors = Presets(palette?.Colors, translator),
             FontSizes = Presets(palette?.FontSizes, translator),
             FontFamilies = Presets(palette?.FontFamilies, translator),
+            Gradients = Presets(palette?.Gradients, translator),
             Spacing = Presets(palette?.Spacing, translator),
         };
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockPaletteResponse);

@@ -11,6 +11,17 @@ internal static partial class BlockColors
         var declarations = new List<string>();
         Add(supports.BackgroundColor, "backgroundColor", "customBackgroundColor", "has-background", "background-color");
         Add(supports.TextColor, "textColor", "customTextColor", "has-text-color", "color");
+        if (separator && Text(attrs, "gradient") is { } gradient && Slug().IsMatch(gradient))
+        {
+            classes.Add($"has-{gradient}-gradient-background");
+            if (!classes.Contains("has-background"))
+                classes.Add("has-background");
+        }
+        else if (separator && BlockGradient.IsValid(Text(attrs, "customGradient")) && !classes.Contains("has-background"))
+        {
+            // WordPress 的分隔符把自定义渐变保存在属性中，元素只输出背景标记。
+            classes.Add("has-background");
+        }
         return declarations.Count == 0 ? null : string.Join(';', declarations);
 
         void Add(bool supported, string presetName, string customName, string marker, string property)

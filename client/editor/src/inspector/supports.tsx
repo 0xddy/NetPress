@@ -14,6 +14,7 @@ import { enumOptions } from "./labels";
 import { TypographyPanel } from "./typography/TypographyPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { LayoutPanel } from "./layout/LayoutPanel";
+import { DropdownMenu } from "../app/components/DropdownMenu";
 
 export interface SupportsPanelsProps {
   readonly sidebar?: boolean | undefined;
@@ -137,9 +138,67 @@ export function SupportsPanels({
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
+  const separatorStyles = sidebar && hasStyles && definition.name === "core/separator";
+  const classNames = text(node, "className").split(/\s+/).filter(Boolean);
+  const registered = definition.styles ?? [];
+  const isStyleClass = (token: string) =>
+    registered.some((style) => token === `is-style-${style.name}`);
+  const selectedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
+  const setSeparatorStyle = (style: string) => {
+    const patch: Record<string, unknown> = { style: style || null };
+    if (classNames.some(isStyleClass))
+      patch.className = classNames.filter((name) => !isStyleClass(name)).join(" ") || null;
+    onChangeMany(patch, true);
+  };
   return (
     <>
-      {(hasStyles || aligns) && (
+      {separatorStyles && (
+        <section class="npe-typography" aria-label={__("Announce.Style")}>
+          <div class="npe-typography__heading">
+            <h2>{__("Announce.Style")}</h2>
+            <DropdownMenu
+              icon="more-vertical"
+              label={__("Separator.StyleOptions")}
+              toggleProps={{ size: "small" }}
+              groups={[
+                {
+                  label: __("Announce.Style"),
+                  items: [
+                    {
+                      id: "variation",
+                      label: __("Separator.Variation"),
+                      checked: selectedStyle ? undefined : true,
+                      disabled: !selectedStyle,
+                      ariaLabel: selectedStyle
+                        ? sprintf(__("DimensionsPanel.Reset"), __("Separator.Variation"))
+                        : __("Separator.Variation"),
+                      shortcut: selectedStyle ? __("ColorRow.Reset") : undefined,
+                      onSelect: () => setSeparatorStyle(""),
+                    },
+                  ],
+                },
+                {
+                  items: [
+                    {
+                      id: "reset",
+                      label: __("BindingsPanel.ResetAll"),
+                      disabled: !selectedStyle,
+                      onSelect: () => setSeparatorStyle(""),
+                    },
+                  ],
+                },
+              ]}
+            />
+          </div>
+          <StylePicker
+            definition={definition}
+            value={selectedStyle}
+            prefix={prefix}
+            onChange={setSeparatorStyle}
+          />
+        </section>
+      )}
+      {!separatorStyles && (hasStyles || aligns) && (
         <Box title={__("Announce.Style")} sidebar={sidebar}>
           {hasStyles && (
             <StylePicker

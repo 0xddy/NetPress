@@ -15,6 +15,9 @@ public interface IThemePalette
     /// <summary>调色板。</summary>
     IReadOnlyList<ThemePreset> Colors { get; }
 
+    /// <summary>主题声明的渐变，旧主题默认没有渐变预设。</summary>
+    IReadOnlyList<ThemePreset> Gradients => [];
+
     /// <summary>字号。</summary>
     IReadOnlyList<ThemePreset> FontSizes { get; }
 

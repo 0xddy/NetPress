@@ -73,7 +73,12 @@ public sealed class ThemeStyleTests
         Assert.Equal(
             ":root{--np-color-primary:#2f5fd0;--np-font-family-body:serif;--np-font-size-md:1rem;--np-layout-content:720px;--np-layout-wide:1200px;--np-spacing-1:4px;--np-spacing-2:8px;}",
             css);
+        Assert.Equal(":root{--wp--preset--gradient--sky:linear-gradient(90deg,rgba(6,147,227,0.5) 10%,rgb(155,81,224) 100%);}",
+            TokenCss.Compile(Element("""{"color":{"gradients":[{"slug":"sky","gradient":"linear-gradient(90deg,rgba(6,147,227,0.5) 10%,rgb(155,81,224) 100%)"},{"slug":"bad","gradient":"url(/bad)"}]}}""")));
         Assert.Null(TokenCss.Compile((JsonElement?)null));
+        var hiddenGradients = Element("""{"color":{"defaultGradients":false,"gradients":[{"slug":"midnight","gradient":"radial-gradient(#abc 0%,#fff 100%)"}]}}""");
+        Assert.Contains("--wp--preset--gradient--midnight:radial-gradient(#abc 0%,#fff 100%);", TokenCss.Compile(hiddenGradients), StringComparison.Ordinal);
+        Assert.Contains(".has-pale-ocean-gradient-background{", StyleCss.Presets(hiddenGradients), StringComparison.Ordinal);
 
         // 多层会先合并再编译
         Assert.Equal(

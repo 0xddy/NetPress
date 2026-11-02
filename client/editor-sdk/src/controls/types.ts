@@ -14,6 +14,7 @@ export interface ThemePreset {
 
 /** 当前主题的预设。 */
 export interface ThemePalette {
+  readonly gradients?: readonly ThemePreset[];
   readonly colors: readonly ThemePreset[];
   readonly fontSizes: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];

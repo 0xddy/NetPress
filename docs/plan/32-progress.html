@@ -14,6 +14,9 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2>2026-11-02 · 分隔符背景梯度</h2>
+<p>已对照 WordPress 实际操作，接入背景梯度选择器、色标子弹层、键盘和拖动编辑、按主题加载预设，以及源码和 WXR 往返。13 种导入样例共用同一站点验收流程。桌面参考站与 NetPress 的渐变弹层宽度均为 260 像素。390 × 844 视口通过弹层边界检查。真实 Chromium 53 项全部通过，最终的 RGB 序列化另经作者场景验收。Debug 和 Release 各通过 701 项，编辑器通过 646 项，NP/UI 通过 234 项。见 <a href="43-block-editor-wp.html#separator-gradient">编辑器计划 §二十七</a>。</p>
+
 <h2>2026-11-02 · 分隔符与经典区块</h2>
 <p>已在 WordPress 中文参考站核对分隔符的样式、HTML 元素和静态源码，以及经典编辑器的原始 HTML、保存、取消和“转换为区块”。NetPress 同一真实站点完成源码修改、经典对话框编辑、转换、撤销、重做、保存重开和发布；独立的 WXR 场景覆盖分隔符往返。见 <a href="43-block-editor-wp.html#separator-classic">编辑器计划 §二十六</a>。</p>
 <p>Debug、Release 均零警告，两种配置各通过 701 项仓库测试。编辑器 644 项、后台组件库 234 项测试通过；真实 Chromium 的 53 项宿主场景全部通过，无跳过。桌面与移动模态对照、媒体插入及发布截图见 <code>artifacts/wp-block-controls/</code> 和 <code>artifacts/separator-classic/</code>。</p>

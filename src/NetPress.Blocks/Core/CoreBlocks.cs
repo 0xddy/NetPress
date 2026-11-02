@@ -192,6 +192,8 @@ internal static class CoreBlocks
             .Description(I18n.Mark("Common.CreateABreakBetweenIdeasOrSectionsWithAHorizontal"))
             .Supports(new BlockSupports { Align = ImageAligns, Anchor = true, BackgroundColor = true, Margin = ["top", "bottom"] })
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["hr", "div"], I18n.Mark("Separator.Element"), "hr"))
+            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Enum("opacity", ["alpha-channel", "css"], I18n.Mark("Separator.Opacity"), "alpha-channel"))
             .Content(BlockContent.None)
             .RenderWith<SeparatorBlock>());

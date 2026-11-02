@@ -12,6 +12,7 @@ public static class CoreTheme
     public const string SettingsJson = """
         {
           "color": {
+            "defaultGradients": false,
             "palette": [
               { "slug": "primary", "name": "主色", "value": "#2f5fd0" },
               { "slug": "surface", "name": "底色", "value": "#ffffff" },

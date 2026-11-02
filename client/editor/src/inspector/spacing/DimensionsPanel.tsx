@@ -442,7 +442,8 @@ function DimensionsSession({
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
   ];
   const defaultVisible = (kind: DimensionKind) =>
-    defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap");
+    (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
+    (definition.name === "core/separator" && kind === "margin");
   const blocked = (name: string) =>
     name === "blockGap" || name === "customBlockGap"
       ? layoutBindingBlocked(name, bindings)

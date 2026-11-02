@@ -209,7 +209,10 @@ describe("区块 HTML 编辑", () => {
         custom.replace("margin-top:12px", "margin-top:12px!important"),
         custom.replace("color:#123456;", "color:red;"),
         custom.replace("background-color:#123456", "background:linear-gradient(red,blue)"),
-        custom.replace("has-background", "has-background has-sunset-gradient-background"),
+        custom.replace(
+          "has-background",
+          "has-background has-sunset-gradient-background has-other-gradient-background",
+        ),
         custom.replace("has-background", "has-background has-red-color"),
         custom.replace("is-style-dots", "is-style-unknown"),
         custom.replace("has-css-opacity", "has-css-opacity has-alpha-channel-opacity"),
@@ -220,6 +223,86 @@ describe("区块 HTML 编辑", () => {
         );
         expect(docToTree(codec, view.state.doc)).toEqual(customTree);
       }
+      const gradient = "linear-gradient(135deg,#0693e3 0%,#9b51e0 100%)";
+      const gradientNode = treeToDoc(codec, {
+        v: 1,
+        blocks: [
+          {
+            id: "g",
+            type: "core/separator",
+            attrs: {
+              customGradient: gradient,
+              customBackgroundColor: "#123456",
+              customMarginTop: "3px",
+              pluginHint: { keep: true },
+            },
+          },
+        ],
+      }).firstChild!;
+      const gradientSource = separatorHtmlSource(gradientNode);
+      expect(gradientSource).toBe(
+        '<hr class="wp-block-separator has-text-color has-alpha-channel-opacity has-background" style="background-color:#123456;color:#123456;margin-top:3px"/>',
+      );
+      const parseGradientSource = (html: string) => {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        return parseSeparatorHtml(gradientNode, template.content.firstElementChild!);
+      };
+      expect(parseGradientSource(gradientSource)!.eq(gradientNode)).toBe(true);
+      const presetGradient = parseGradientSource(
+        gradientSource.replace("has-background", "has-sunset-gradient-background has-background"),
+      )!;
+      expect(presetGradient.attrs.gradient).toBe("sunset");
+      expect(presetGradient.attrs.customGradient).toBeNull();
+      expect(presetGradient.attrs.customBackgroundColor).toBe("#123456");
+      const shadowed = gradientNode.type.createChecked({
+        ...gradientNode.attrs,
+        gradient: "sunset",
+      });
+      const shadowedTemplate = document.createElement("template");
+      shadowedTemplate.innerHTML = separatorHtmlSource(shadowed);
+      expect(
+        parseSeparatorHtml(shadowed, shadowedTemplate.content.firstElementChild!)!.eq(shadowed),
+      ).toBe(true);
+      shadowedTemplate.innerHTML = '<hr class="wp-block-separator has-alpha-channel-opacity"/>';
+      const removedPreset = parseSeparatorHtml(
+        shadowed,
+        shadowedTemplate.content.firstElementChild!,
+      )!;
+      expect(removedPreset.attrs.gradient).toBeNull();
+      expect(removedPreset.attrs.customGradient).toBeNull();
+      const handWritten = parseGradientSource(
+        gradientSource.replace("margin-top:3px", `background:${gradient};margin-top:3px`),
+      )!;
+      expect(handWritten.attrs.customGradient).toBe(gradient);
+      expect(handWritten.attrs).toMatchObject({ npExtraAttrs: { pluginHint: { keep: true } } });
+      for (const invalidGradient of [
+        "url(javascript:x)",
+        "linear-gradient(red,blue)",
+        "linear-gradient(0deg,#fff 90%,#000 20%)",
+        `${gradient};position:fixed`,
+      ]) {
+        expect(
+          parseGradientSource(
+            gradientSource.replace(
+              "margin-top:3px",
+              `background:${invalidGradient};margin-top:3px`,
+            ),
+          ),
+        ).toBeNull();
+      }
+      const clearedGradient = parseGradientSource(
+        '<hr class="wp-block-separator has-alpha-channel-opacity"/>',
+      )!;
+      expect(clearedGradient.attrs.customGradient).toBeNull();
+      const noGradient = treeToDoc(codec, {
+        v: 1,
+        blocks: [{ id: "plain-gradient", type: "core/separator" }],
+      }).firstChild!;
+      const unsupported = document.createElement("template");
+      unsupported.innerHTML =
+        '<hr class="wp-block-separator has-alpha-channel-opacity has-background"/>';
+      expect(parseSeparatorHtml(noGradient, unsupported.content.firstElementChild!)).toBeNull();
       const cleared = '<div class="wp-block-separator has-alpha-channel-opacity extension"></div>';
       expect(applyBlockHtml(view, codec, "separator", source(), cleared)).toBe("ok");
       expect(source()).toBe(cleared);

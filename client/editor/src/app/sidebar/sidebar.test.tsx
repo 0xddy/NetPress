@@ -1,4 +1,5 @@
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTranslations } from "@netpress/editor-sdk";
 import { createCanvas } from "../../canvas/create";
@@ -140,18 +141,18 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
     announce: () => {},
     autosave: createAutosaveHub(),
   };
-  render(
-    <AppContext.Provider value={app}>
-      <Header />
-      <ReviewNotice />
-      <CodeMode />
-      <Sidebar />
-      <Actions />
-    </AppContext.Provider>,
-    ui,
-  );
-  // 等 preact 把挂载时的 effect（各处的订阅）跑完
-  await flush();
+  await act(() => {
+    render(
+      <AppContext.Provider value={app}>
+        <Header />
+        <ReviewNotice />
+        <CodeMode />
+        <Sidebar />
+        <Actions />
+      </AppContext.Provider>,
+      ui,
+    );
+  });
   return { app, ui };
 }
 

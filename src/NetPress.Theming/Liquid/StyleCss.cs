@@ -169,6 +169,11 @@ public static class StyleCss
             css.Append(".has-").Append(preset.Slug).Append("-background-color{background-color:var(--np-color-").Append(preset.Slug).Append(")}\n");
         }
 
+        foreach (var preset in ThemePalette.ReadGradients(settings, forStyles: true))
+        {
+            css.Append(".has-").Append(preset.Slug).Append("-gradient-background{background-image:var(--wp--preset--gradient--").Append(preset.Slug).Append(")}\n");
+        }
+
         var spacingPresets = ThemePalette.Read(settings, ThemePalette.SpacingPath, "size");
         foreach (var preset in spacingPresets)
         {

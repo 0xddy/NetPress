@@ -2514,3 +2514,6 @@ NetPress.Media.MediaUpload.Description.get -> string?
 NetPress.Media.MediaUpload.Description.init -> void
 const NetPress.Media.MediaContentType.DescriptionField = "media_description" -> string!
 static NetPress.Media.MediaContentType.WithDescription(NetPress.Contents.ContentDraft! draft, string? description) -> NetPress.Contents.ContentDraft!
+NetPress.Blocks.BlockGradient
+static NetPress.Blocks.BlockGradient.IsValid(string? value) -> bool
+NetPress.Themes.IThemePalette.Gradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!

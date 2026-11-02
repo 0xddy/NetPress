@@ -1,5 +1,6 @@
 /** 颜色能力的预设与自定义属性；与服务端 BlockColors 使用相同优先级。 */
 import type { BlockDefinition } from "./definitions";
+import { parseGradient } from "./gradient";
 
 export const COLOR_ATTRIBUTES = [
   "backgroundColor",
@@ -20,9 +21,21 @@ export function isCustomColor(value: unknown): value is string {
   );
 }
 
+export function supportsSeparatorGradient(definition: BlockDefinition): boolean {
+  return (
+    definition.name === "core/separator" &&
+    definition.supports?.backgroundColor === true &&
+    !!definition.attributes.customGradient
+  );
+}
+
 /** 同一颜色的两个字段共同受动态绑定控制。 */
 export function colorCounterpart(name: string): string | undefined {
   switch (name) {
+    case "gradient":
+      return "customGradient";
+    case "customGradient":
+      return "gradient";
     case "textColor":
       return "customTextColor";
     case "customTextColor":
@@ -76,5 +89,12 @@ export function colorAttrs(
     "background-color",
   );
   add(definition.supports?.textColor, "textColor", "customTextColor", "has-text-color", "color");
+  if (supportsSeparatorGradient(definition)) {
+    const preset = attrs.gradient;
+    if (isColorSlug(preset) || parseGradient(attrs.customGradient)) {
+      if (isColorSlug(preset)) classes.push(`has-${preset}-gradient-background`);
+      if (!classes.includes("has-background")) classes.push("has-background");
+    }
+  }
   return { classes, style: declarations.length ? declarations.join(";") : null };
 }

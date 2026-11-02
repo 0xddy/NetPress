@@ -19736,3 +19736,101 @@ msgstr "此经典区块已更改或被删除。草稿尚未保存，请复制需
 #: client/editor/src/canvas/views/classic-block.tsx:173
 msgid "Classic.Html"
 msgstr "经典 HTML"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:180
+#: client/editor/src/inspector/colors/GradientRow.tsx:209
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:778
+msgid "GradientRow.Gradient"
+msgstr "梯度"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:331
+#: client/editor/src/inspector/colors/GradientRow.tsx:351
+msgid "GradientRow.Angle"
+msgstr "角度"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:318
+msgid "GradientRow.Type"
+msgstr "类型"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:325
+msgid "GradientRow.Linear"
+msgstr "线性"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:326
+msgid "GradientRow.Radial"
+msgstr "径向"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:471
+msgid "GradientRow.RemoveStop"
+msgstr "移除控制点"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:240
+msgid "GradientRow.AddStop"
+msgstr "添加控制点"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:257
+#: client/editor/src/inspector/colors/GradientRow.tsx:258
+msgid "GradientRow.Stop"
+msgstr "渐变控制点位于位置 {0}%，颜色代码为 {1}。"
+
+#: client/editor/src/inspector/colors/GradientRow.tsx:215
+msgid "GradientRow.Instructions"
+msgstr "使用您的左右方向键或使用鼠标拖拽来修改梯度位置。按下按钮来修改颜色或移除控制点。"
+
+#: client/editor/src/inspector/supports.tsx:161
+msgid "Separator.StyleOptions"
+msgstr "样式 选项"
+
+#: client/editor/src/inspector/supports.tsx:169
+#: client/editor/src/inspector/supports.tsx:173
+#: client/editor/src/inspector/supports.tsx:174
+msgid "Separator.Variation"
+msgstr "变体"
+
+#: src/NetPress.Theming/ThemePalette.cs:47
+msgid "GradientPreset.VividCyanBlueToVividPurple"
+msgstr "艳青蓝色到艳紫色"
+
+#: src/NetPress.Theming/ThemePalette.cs:48
+msgid "GradientPreset.LightGreenCyanToVividGreenCyan"
+msgstr "浅绿青色到鲜绿青色"
+
+#: src/NetPress.Theming/ThemePalette.cs:49
+msgid "GradientPreset.LuminousVividAmberToLuminousVividOrange"
+msgstr "荧光琥珀色到荧光橙色"
+
+#: src/NetPress.Theming/ThemePalette.cs:50
+msgid "GradientPreset.LuminousVividOrangeToVividRed"
+msgstr "亮鲜橙色到鲜红色"
+
+#: src/NetPress.Theming/ThemePalette.cs:51
+msgid "GradientPreset.VeryLightGrayToCyanBluishGray"
+msgstr "极浅灰色至青蓝灰色"
+
+#: src/NetPress.Theming/ThemePalette.cs:52
+msgid "GradientPreset.CoolToWarmSpectrum"
+msgstr "冷暖光谱"
+
+#: src/NetPress.Theming/ThemePalette.cs:53
+msgid "GradientPreset.BlushLightPurple"
+msgstr "淡紫色"
+
+#: src/NetPress.Theming/ThemePalette.cs:54
+msgid "GradientPreset.BlushBordeaux"
+msgstr "波尔多红"
+
+#: src/NetPress.Theming/ThemePalette.cs:55
+msgid "GradientPreset.LuminousDusk"
+msgstr "暮色黄"
+
+#: src/NetPress.Theming/ThemePalette.cs:56
+msgid "GradientPreset.PaleOcean"
+msgstr "海洋蓝色"
+
+#: src/NetPress.Theming/ThemePalette.cs:57
+msgid "GradientPreset.ElectricGrass"
+msgstr "电草"
+
+#: src/NetPress.Theming/ThemePalette.cs:58
+msgid "GradientPreset.Midnight"
+msgstr "午夜"

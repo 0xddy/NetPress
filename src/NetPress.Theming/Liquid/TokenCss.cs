@@ -81,7 +81,8 @@ public static class TokenCss
             AddSlugValues(tokens, "spacing", spacingSizes, "size");
         }
 
-        if (tokens.Count == 0)
+        var gradients = ThemePalette.ReadGradients(settings, forStyles: true);
+        if (tokens.Count == 0 && gradients.Count == 0)
         {
             return null;
         }
@@ -92,6 +93,10 @@ public static class TokenCss
             css.Append("--np-").Append(name).Append(':').Append(Sanitize(value)).Append(';');
         }
 
+        foreach (var preset in gradients)
+        {
+            css.Append("--wp--preset--gradient--").Append(preset.Slug).Append(':').Append(preset.Value).Append(';');
+        }
         return css.Append('}').ToString();
     }
 

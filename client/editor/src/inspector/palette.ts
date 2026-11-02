@@ -4,6 +4,7 @@
 import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/types";
 
 interface PaletteResponse {
+  readonly gradients?: readonly ThemePreset[];
   readonly colors?: readonly ThemePreset[];
   readonly fontSizes?: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];
@@ -30,6 +31,7 @@ export async function loadPalette(
     const body = (await response.json()) as PaletteResponse;
     return {
       colors: presets(body.colors),
+      ...(body.gradients ? { gradients: presets(body.gradients) } : {}),
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),

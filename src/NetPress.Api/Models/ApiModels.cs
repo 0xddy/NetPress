@@ -1176,6 +1176,9 @@ public sealed class BlockPaletteResponse
     /// <summary>字号。</summary>
     public IReadOnlyList<ThemePresetResponse> FontSizes { get; set; } = [];
 
+    /// <summary>渐变。</summary>
+    public IReadOnlyList<ThemePresetResponse> Gradients { get; set; } = [];
+
     /// <summary>字体。</summary>
     public IReadOnlyList<ThemePresetResponse> FontFamilies { get; set; } = [];
 
