@@ -1,6 +1,6 @@
 /** 引文保存在父引用属性中；空输入框的开合只属于本次编辑会话。 */
 import { __ } from "@netpress/editor-sdk";
-import { closeHistory, redo, undo } from "prosemirror-history";
+import { closeHistory } from "prosemirror-history";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import {
   NodeSelection,
@@ -19,17 +19,12 @@ import {
 import { bindingsOf } from "../bindings/service";
 import { nodeName, quoteCitationText } from "../schema/schema";
 import { findById } from "../serialize/ids";
+import { serializeInline } from "../serialize/inline";
+import { QuoteInlineEditor } from "./quote-inline";
 import "./quote-citation.css";
 
 const key = new PluginKey<ReadonlySet<string>>("quoteCitation");
 const citation = quoteCitationText;
-
-/** 新输入以文本节点编码，真实尖括号永远不会被当作 HTML 格式。 */
-function encodeCitation(value: string): string {
-  const template = document.createElement("template");
-  template.content.append(document.createTextNode(value));
-  return template.innerHTML;
-}
 
 /** 嵌套可编辑元素仅获得焦点时，浏览器可能仍把原生光标留在 PM 正文中。 */
 function ensureCitationCaret(cite: HTMLElement): void {
@@ -131,12 +126,12 @@ export function quoteCitationPlugin(): Plugin {
   });
 }
 
-/** 正文由 PM 管理；独立的纯文本引文保留自己的原生光标和输入法状态。 */
+/** 正文与引文各由自己的 PM 管理；父引用属性承载引文的保存与撤销。 */
 export class QuoteCitationView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private readonly cite = document.createElement("cite");
-  private composing = false;
+  private readonly inline: QuoteInlineEditor;
   private node: Node;
   private ownAttrs: Set<string>;
   private ownClasses: Set<string>;
@@ -163,75 +158,22 @@ export class QuoteCitationView implements NodeView {
     this.cite.tabIndex = 0;
     this.cite.setAttribute("data-placeholder", __("Quote.CitationPlaceholder"));
     this.cite.setAttribute("aria-label", __("Quote.CitationPlaceholder"));
-    this.cite.addEventListener("focus", () => {
-      const pos = this.getPos();
-      if (pos === undefined || bindingsOf(this.node).citation) return;
-      const tr = closeHistory(view.state.tr).setMeta("addToHistory", false);
-      tr.setSelection(NodeSelection.create(tr.doc, pos));
-      view.dispatch(tr);
-      queueMicrotask(() => ensureCitationCaret(this.cite));
-    });
-    this.cite.addEventListener("compositionstart", () => {
-      this.composing = true;
-    });
-    this.cite.addEventListener("compositionend", () => {
-      this.composing = false;
-      this.write();
-    });
-    this.cite.addEventListener("input", () => {
-      if (!this.composing) this.write();
-    });
-    this.cite.addEventListener("paste", (event) => {
-      event.preventDefault();
-      if (!bindingsOf(this.node).citation)
-        this.insert(event.clipboardData?.getData("text/plain") ?? "");
-    });
-    this.cite.addEventListener("drop", (event) => {
-      event.preventDefault();
-      if (!bindingsOf(this.node).citation)
-        this.insert(event.dataTransfer?.getData("text/plain") ?? "");
-    });
-    this.cite.addEventListener("beforeinput", (event) => {
-      if (event.inputType.startsWith("format")) event.preventDefault();
-      else if (
-        !this.composing &&
-        ["insertParagraph", "insertLineBreak"].includes(event.inputType)
-      ) {
-        event.preventDefault();
-        this.insert("\n");
-      }
-    });
-    this.cite.addEventListener("keydown", (event) => {
-      if (event.isComposing || this.composing) return;
-      if ((event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase())) {
-        event.preventDefault();
-        const command = event.shiftKey || event.key.toLowerCase() === "y" ? redo : undo;
-        command(view.state, view.dispatch, view);
-      } else if (["Enter", "Tab", "Escape"].includes(event.key)) {
-        event.preventDefault();
-        if (event.key === "Enter") this.insert("\n");
-        else view.focus();
-      } else if (
-        (event.ctrlKey || event.metaKey) &&
-        ["b", "i", "u"].includes(event.key.toLowerCase())
-      )
-        event.preventDefault();
-    });
+    this.inline = new QuoteInlineEditor(
+      this.cite,
+      view,
+      node,
+      () => {
+        const pos = this.getPos();
+        if (pos === undefined || bindingsOf(this.node).citation) return;
+        view.dispatch(
+          view.state.tr
+            .setSelection(NodeSelection.create(view.state.doc, pos))
+            .setMeta("addToHistory", false),
+        );
+      },
+      () => this.write(),
+    );
     this.paint();
-  }
-
-  private insert(text: string) {
-    const selection = this.dom.ownerDocument.getSelection();
-    if (!selection?.rangeCount || !this.cite.contains(selection.anchorNode)) return;
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    const node = document.createTextNode(text);
-    range.insertNode(node);
-    range.setStartAfter(node);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    this.write();
   }
 
   private write() {
@@ -241,11 +183,14 @@ export class QuoteCitationView implements NodeView {
       this.paint();
       return;
     }
-    const value = this.cite.textContent ?? "";
-    if (value === citation(this.node) && (value || !this.node.attrs.citationFormat)) return;
+    const value = serializeInline(
+      this.inline.view.state.schema,
+      this.inline.view.state.doc.content,
+    );
+    if (value === this.node.attrs.citation && this.node.attrs.citationFormat === "html") return;
     const tr = this.view.state.tr.setNodeMarkup(pos, undefined, {
       ...this.node.attrs,
-      citation: encodeCitation(value),
+      citation: value,
       citationFormat: value ? "html" : null,
     });
     if (this.dom.ownerDocument.activeElement === this.cite)
@@ -257,11 +202,8 @@ export class QuoteCitationView implements NodeView {
 
   private paint() {
     this.cite.hidden = !quoteCitationOpen(this.view.state, this.node);
-    this.cite.contentEditable = bindingsOf(this.node).citation ? "false" : "true";
-    this.cite.setAttribute("contenteditable", this.cite.contentEditable);
+    this.inline.update(this.node);
     this.cite.setAttribute("aria-readonly", String(!!bindingsOf(this.node).citation));
-    const value = citation(this.node);
-    if (!this.composing && this.cite.textContent !== value) this.cite.textContent = value;
   }
 
   update(node: Node): boolean {
@@ -282,6 +224,10 @@ export class QuoteCitationView implements NodeView {
     this.ownClasses = new Set(rendered.classList);
     this.paint();
     return true;
+  }
+
+  destroy(): void {
+    this.inline.destroy();
   }
 
   stopEvent(event: Event): boolean {

@@ -221,7 +221,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                   {type:'core/quote',attrs:{anchor:'sample-quote',text:'引用首段'},children:[
                     {type:'core/paragraph',attrs:{text:'引用第二段'}},
                     {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
-                  {type:'core/paragraph',attrs:{text:'引用外正文'}}]}})});
+                  {type:'core/paragraph',attrs:{text:'引用外正文'}},
+                  {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -257,6 +258,33 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("right", saved["textAlign"]!.GetValue<string>());
         await page.ReloadAsync();
         await Assertions.Expect(quote.Locator("cite")).ToHaveTextAsync(author);
+        // 引文工具栏操作原生引文选区，不能改变父引用或其子段落。
+        await cite.ClickAsync();
+        await page.Keyboard.PressAsync("Home");
+        for (var i = 0; i < "示例作者".Length; i++)
+            await page.Keyboard.PressAsync("Shift+ArrowRight");
+        var formats = page.Locator(".npe-quote-format-toolbar");
+        await formats.GetByRole(AriaRole.Button, new() { Name = "粗体", Exact = true }).ClickAsync();
+        await Assertions.Expect(cite.Locator("strong")).ToHaveTextAsync("示例作者");
+        await CaptureEditorAsync(page, "quote", "format-toolbar");
+        await page.Keyboard.PressAsync("Control+k");
+        var addressInput = page.Locator(".npe-wlink[role=dialog] .npe-wlink__input");
+        await addressInput.FillAsync("https://example.test/author");
+        var newTab = page.Locator(".npe-wlink[role=dialog] .npe-wlink__toggle");
+        await newTab.ClickAsync();
+        await Assertions.Expect(newTab.Locator("input")).ToBeCheckedAsync();
+        await addressInput.PressAsync("Enter");
+        await Assertions.Expect(cite.Locator("a")).ToHaveTextAsync("示例作者");
+        await Assertions.Expect(cite.Locator("a")).ToHaveAttributeAsync("target", "_blank");
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 2);
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "添加引文", Exact = true }).ClickAsync();
+        await formats.GetByRole(AriaRole.Button, new() { Name = "链接", Exact = true }).ClickAsync();
+        await addressInput.FillAsync("https://example.test/empty");
+        await addressInput.PressAsync("Enter");
+        await Assertions.Expect(page.Locator("#empty-quote cite a")).ToHaveTextAsync("https://example.test/empty");
+        await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+            r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
         var front = await session.Context.NewPageAsync();
         try
         {
@@ -264,6 +292,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             var published = front.Locator("blockquote#sample-quote.alignwide.has-text-align-right");
             await Assertions.Expect(published.Locator(":scope > *")).ToHaveTextAsync(["引用首段", "引用第二段", "引用子项", author]);
             await Assertions.Expect(published.Locator("cite:last-child")).ToHaveTextAsync(author);
+            await Assertions.Expect(published.Locator("cite a > strong")).ToHaveTextAsync("示例作者");
+            await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("target", "_blank");
+            await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("rel", new Regex(@"\bnoopener\b"));
+            await Assertions.Expect(front.Locator("#empty-quote cite a")).ToHaveAttributeAsync("href", "https://example.test/empty");
         }
         finally
         {

@@ -35,7 +35,15 @@ export function supportedInline(node: Node): boolean {
   if (element.localName === "a") {
     const href = element.getAttribute("href");
     if (!safeAddress(href, true)) return false;
-    if (!element.getAttributeNames().every((key) => key === "href" || key === "title"))
+    if (element.hasAttribute("target") && element.getAttribute("target") !== "_blank") return false;
+    if (
+      element.hasAttribute("rel") &&
+      !/^[a-z][a-z0-9-]*(?:\s+[a-z][a-z0-9-]*)*$/i.test(element.getAttribute("rel") ?? "")
+    )
+      return false;
+    if (
+      !element.getAttributeNames().every((key) => ["href", "title", "target", "rel"].includes(key))
+    )
       return false;
   } else if (
     !["strong", "b", "em", "i", "u", "s", "del", "code", "mark", "sub", "sup", "br"].includes(

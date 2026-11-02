@@ -12,6 +12,7 @@ import { GapInserter } from "../../inserter/GapInserter";
 import { SlashMenu } from "../../inserter/SlashMenu";
 import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
 import { BlockTools } from "../../toolbar/BlockTools";
+import { QuoteFormatToolbar } from "../../toolbar/QuoteFormatToolbar";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
@@ -130,6 +131,14 @@ export function Canvas({ canvasHost }: CanvasProps) {
         setLinkRequested(true);
     };
     const onKey = (event: KeyboardEvent) => {
+      // 引文内嵌视图自行处理链接与选区，不能转交给正文的快捷键。
+      if (event.target instanceof Element && event.target.closest('cite[contenteditable="true"]')) {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
       if (event.target instanceof Element && event.target.closest("input, textarea, select"))
         return;
       const mod = event.ctrlKey || event.metaKey;
@@ -231,6 +240,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
   return (
     <>
       {canvas}
+      <QuoteFormatToolbar
+        store={store}
+        enabled={ui.mode === "visual" && !ui.distractionFree}
+        announce={announce}
+      />
       {phone && ui.mode === "visual" && showTools && <div class="npe-phone-tools">{tools}</div>}
     </>
   );

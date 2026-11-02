@@ -68,7 +68,11 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
         {
             if (e.Node is IHtmlAnchorElement anchor && anchor.HasAttribute("target") && string.Equals(anchor.GetAttribute("target"), "_blank", StringComparison.OrdinalIgnoreCase))
             {
-                anchor.SetAttribute("rel", "noopener noreferrer");
+                var relations = (anchor.GetAttribute("rel") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(static token => token.ToLowerInvariant())
+                    .Where(static token => token != "opener" && token.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                    .Concat(["noopener", "noreferrer"]).Distinct(StringComparer.Ordinal);
+                anchor.SetAttribute("rel", string.Join(' ', relations));
             }
         };
         return sanitizer;

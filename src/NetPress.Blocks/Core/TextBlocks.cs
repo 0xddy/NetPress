@@ -192,8 +192,11 @@ internal static class CodeInlineHtml
             }
             foreach (var attribute in mark.Attributes.ToArray())
             {
-                if (mark.LocalName != "a" || attribute.Name is not ("href" or "title"))
+                if (mark.LocalName != "a" || attribute.Name is not ("href" or "title" or "target" or "rel") ||
+                    attribute.Name == "target" && attribute.Value != "_blank")
+                {
                     mark.RemoveAttribute(attribute.Name);
+                }
             }
         }
         return span.InnerHtml;

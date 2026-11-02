@@ -40,6 +40,7 @@ export function ToolbarButton(props: ToolbarButtonProps) {
 }
 
 export interface ToolbarMenuProps {
+  readonly popoverClass?: string | undefined;
   readonly label: string;
   readonly icon?: string | undefined;
   /** 按钮上的文字（「宽」「两栏均分」这种带当前值的）。 */
@@ -81,6 +82,7 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
       </ToolbarButton>
       {open && (
         <Popover
+          class={props.popoverClass}
           anchor={host.current?.querySelector("button") ?? null}
           placement={props.placement ?? "bottom-start"}
           onClose={close}

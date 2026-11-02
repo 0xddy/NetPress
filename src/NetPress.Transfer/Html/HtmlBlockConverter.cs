@@ -889,6 +889,18 @@ public sealed partial class HtmlBlockConverter
                     html.Append(" href=\"").Append(WebUtility.HtmlEncode(href)).Append('"');
                     if (element.GetAttribute("title") is { } title)
                         html.Append(" title=\"").Append(WebUtility.HtmlEncode(title)).Append('"');
+                    var newTab = element.GetAttribute("target") == "_blank";
+                    var relations = (element.GetAttribute("rel") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(static token => token.ToLowerInvariant())
+                        .Where(token => (!newTab || token != "opener") && token.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'));
+                    if (newTab)
+                    {
+                        html.Append(" target=\"_blank\"");
+                        relations = relations.Append("noopener");
+                    }
+                    var rel = string.Join(' ', relations.Distinct(StringComparer.Ordinal));
+                    if (rel.Length > 0)
+                        html.Append(" rel=\"").Append(WebUtility.HtmlEncode(rel)).Append('"');
                 }
                 html.Append('>');
                 if (!Append(element, html))

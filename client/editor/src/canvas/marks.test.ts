@@ -136,7 +136,12 @@ describe("setLink / removeLink", () => {
   it("空选区落在链接里时作用于整段链接", () => {
     const state = select(paragraph('前<a href="https://old.test">链接</a>'), 3);
     const next = run(setLink("https://new.test", true), state);
-    expect(html(next!)).toBe('前<a href="https://new.test">链接</a>');
+    expect(html(next!)).toBe(
+      '前<a href="https://new.test" target="_blank" rel="noopener">链接</a>',
+    );
+    expect(linkAt(next!)?.newTab).toBe(true);
+    const sameTab = run(setLink("https://new.test", false), next!);
+    expect(html(sameTab!)).toBe('前<a href="https://new.test">链接</a>');
   });
 
   it("空选区又不在链接里时不处理", () => {

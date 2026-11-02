@@ -13,6 +13,8 @@ import { Popover } from "../app/components/Popover";
 import type { EditorStore } from "../ui/store";
 import { useContentSearch } from "../content-search";
 import "./link-search.css";
+import type { EditorView } from "prosemirror-view";
+import type { EditorState } from "prosemirror-state";
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   get post() {
@@ -24,7 +26,11 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 };
 
 export interface WpLinkPopoverProps {
+  readonly class?: string | undefined;
   readonly store: EditorStore;
+  readonly view?: EditorView | undefined;
+  readonly state?: EditorState | undefined;
+  readonly insertAtCaret?: boolean | undefined;
   /** 浮层贴着的元素（工具栏上的「链接」按钮）。 */
   readonly anchor: HTMLElement | null;
   readonly onClose: () => void;
@@ -39,15 +45,15 @@ export interface WpLinkPopoverProps {
 
 /** 链接浮层。 */
 export function WpLinkPopover(props: WpLinkPopoverProps) {
-  const { view } = props.store.canvas;
+  const view = props.view ?? props.store.canvas.view;
   const attrMode = props.onApply !== undefined;
-  const link = attrMode ? null : linkAt(props.store.state);
+  const link = attrMode ? null : linkAt(props.state ?? view.state);
   const current = attrMode ? (props.value ?? "") : (link?.href ?? "");
   const hasLink = current !== "";
   const input = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(!hasLink);
   const [href, setHref] = useState(current);
-  const [newTab, setNewTab] = useState(props.newTab ?? false);
+  const [newTab, setNewTab] = useState(props.newTab ?? link?.newTab ?? false);
   const [bad, setBad] = useState(false);
   const hits = useContentSearch(props.store.context, editing ? href.trim() : "");
   const [active, setActive] = useState(-1);
@@ -80,7 +86,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       return;
     }
     if (props.onApply) props.onApply(value, newTab);
-    else setLink(value, newTab)(view.state, view.dispatch);
+    else setLink(value, newTab, props.insertAtCaret)(view.state, view.dispatch);
     props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
@@ -99,7 +105,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       onClose={close}
       label={props.label ?? __("Common.Link")}
       role="dialog"
-      class="npe-wlink npe-wlink-search"
+      class={`npe-wlink npe-wlink-search ${props.class ?? ""}`}
       focusOnMount={false}
     >
       <div class="npe-wlink__body">

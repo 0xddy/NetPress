@@ -7,6 +7,7 @@ import { __ } from "@netpress/editor-sdk";
 import { useEffect, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
 import type { EditorState } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
 import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
@@ -16,6 +17,10 @@ import { WpLinkPopover } from "./WpLinkPopover";
 export interface BlockFormatsProps {
   readonly store: EditorStore;
   readonly state: EditorState;
+  /** 独立引文视图；未提供时沿用主文档。 */
+  readonly view?: EditorView | undefined;
+  readonly allowCaret?: boolean | undefined;
+  readonly popoverClass?: string | undefined;
   readonly hideLink?: boolean;
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
@@ -77,12 +82,21 @@ export function BlockFormats({
   hideLink,
   onLinkClose,
   announce,
+  view: nestedView,
+  allowCaret = false,
+  popoverClass,
 }: BlockFormatsProps) {
-  const { view } = store.canvas;
+  const view = nestedView ?? store.canvas.view;
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkButton, setLinkButton] = useState<HTMLDivElement | null>(null);
 
-  const formattable = canFormat(state);
+  const formattable =
+    (!nestedView || nestedView.editable) &&
+    (canFormat(state) ||
+      (allowCaret &&
+        state.selection.empty &&
+        state.selection.$from.parent.inlineContent &&
+        state.selection.$from.parent.type.spec.marks !== ""));
   const link = linkAt(state);
   const hasLink = link !== null;
 
@@ -97,6 +111,7 @@ export function BlockFormats({
   const closeLink = () => {
     setLinkOpen(false);
     onLinkClose?.();
+    if (nestedView && !view.isDestroyed) view.focus();
   };
   const showLink = linkOpen || linkRequested;
 
@@ -178,6 +193,10 @@ export function BlockFormats({
             <WpLinkPopover
               key={link ? `${link.from}-${link.to}` : "new"}
               store={store}
+              view={view}
+              state={state}
+              insertAtCaret={allowCaret}
+              class={popoverClass}
               anchor={linkButton?.querySelector("button") ?? null}
               announce={announce}
               onClose={closeLink}
@@ -190,6 +209,7 @@ export function BlockFormats({
         icon="chevron-down"
         placement="bottom-end"
         groups={moreGroups}
+        popoverClass={popoverClass}
         onClose={() => view.focus()}
       />
     </ToolbarGroup>

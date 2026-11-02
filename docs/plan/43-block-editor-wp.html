@@ -450,7 +450,7 @@
 <h2 id="code-style">三十五、代码区块的宽度和高级样式</h2>
 <p>参考站的代码工具栏只有普通宽度和宽幅，尺寸面板提供上下外边距与四边内边距。区块可设置 HTML 锚点、额外 CSS、字体、颜色、梯度和边框。选择“全局应用”时，实测样例显示字号 21px、行高 1.6、上外边距 12px 和 2px 虚线边框四项。来源记录见 <code>artifacts/wp-block-controls/wp-code-literal.json</code>。</p>
 <p>代码使用 <code>pre.wp-block-code &gt; code</code> 保存。语言类保留在内部的 <code>code</code> 元素。空白、制表符和字面实体经过源码、画布、WXR 及访客页面后仍可区分。代码的站点样式只作用于区块生成的预格式化元素，手写的 <code>pre</code> 可以保留自己的排版。真实宿主的四项审阅截图见 <code>artifacts/code-style/global-review.png</code>。取消勾选行高后，原代码仍有 1.6，其他代码继承字号与边框。</p>
-<p>参考站实际点选“粗体”会在 <code>code</code> 内保留 <code>strong</code>，文字中的尖括号仍是字面值。“更多”还包含上标、下标、内联代码、删除线、键盘输入等操作。格式按钮、链接和其他行内类型仍需分别验证。已单独选中引用、列表、按钮和图片的父块进行后续界面对照。原始记录见 <code>wp-code-format.json</code>、<code>wp-code-more.json</code> 与 <code>wp-parent-advanced.json</code>。</p>
+<p>参考站实际点选“粗体”会在 <code>code</code> 内保留 <code>strong</code>，文字中的尖括号仍是字面值。“更多”还包含上标、下标、内联代码、删除线、键盘输入等操作。基础格式与链接见 §三十六，其他行内类型继续按功能核对。已单独选中引用、列表、按钮和图片的父块进行后续界面对照。原始记录见 <code>wp-code-format.json</code>、<code>wp-code-more.json</code> 与 <code>wp-parent-advanced.json</code>。</p>
 
 <h2 id="code-format">三十六、代码中的局部格式与字面源码</h2>
 <p>作者可以在代码内选中文字后加粗、设为斜体、添加链接，或使用现有的删除线、上标、下标与行内代码。只有选中的文字带格式。直接输入的尖括号、实体、空行和制表符按原值保存。撤销或清除最后一个格式后，代码恢复普通文本的保存形式。</p>
@@ -460,7 +460,12 @@
 <h2 id="quote-citation">三十七、引用的正文、引文与对齐</h2>
 <p>WordPress 的“添加引文”会打开并聚焦一个空引文框。仅打开时不写入文章，录入出处后才在子段落和列表之后保存 <code>cite</code>。按钮随之切换成“移除引文”。父引用的宽度、左右摆放和文字对齐分属两个菜单。实测的右对齐存为 <code>textAlign</code> 和 <code>has-text-align-right</code>。来源见 <code>artifacts/wp-block-controls/wp-parent-actions.json</code>、<code>wp-quote-controls.json</code> 与 <code>wp-quote-aligned.png</code>。</p>
 <p>访客页已修复引用缺少第二段和嵌套列表的问题，出处排在所有子块之后。WXR 传递嵌套段落和列表项的 WordPress 注释，恢复有序列表的起始编号，出处中的尖括号与实体保持字面值。旧文章的居中摆放仍能显示。已有引文仍沿用原来的清洗和字面输出；新编辑器以 <code>citationFormat=html</code> 标明规范化的行内 HTML。真实 Chromium 已验证首次键入、移除、撤销、保存和重开，以及访客页的四个直属元素依次为两段正文、嵌套列表和出处。本地截图见 <code>artifacts/quote/citation.png</code>。</p>
-<p><strong>接续核对</strong>　参考站在引文中按 Ctrl+B 会保存局部粗体，样例在 <code>wp-quote-format.json</code>。列表父块的列表视图、设置与样式是三个独立页签。已实测列表样式、起始值和反转顺序在切换有序／无序时保留，记录见 <code>wp-list-tabs.json</code>、<code>wp-list-values.json</code> 和 <code>wp-list-settings.png</code>。</p>
+<p>参考站在引文中按 Ctrl+B 会保存局部粗体，样例在 <code>wp-quote-format.json</code>。引文格式栏的验收见 §三十八。列表父块的列表视图、设置与样式是三个独立页签。已实测列表样式、起始值和反转顺序在切换有序／无序时保留，记录见 <code>wp-list-tabs.json</code>、<code>wp-list-values.json</code> 和 <code>wp-list-settings.png</code>。</p>
+
+<h2 id="quote-format">三十八、引文选区的独立格式栏</h2>
+<p>引文获得焦点时显示粗体、斜体、链接和更多四个控件。参考站的浮栏为 158×50，水平居中于引文字段，距其上边约 8px；空引文也能打开链接控件。选中实际文字后加链接，只修改选区；空光标处提交网址则用该网址作为可见文字。浏览器原始记录见 <code>wp-quote-format-toolbars.json</code>、<code>wp-quote-empty-buttons.json</code> 和 <code>wp-quote-empty-link.json</code>。</p>
+<p>真实宿主验证了在出处“示例作者 &lt;甲&gt; &amp; 乙”中仅选中作者名，加粗并通过 Ctrl+K 加链接，第二个空引文单独插入网址，保存后两处均在访客页面正确显示。“在新标签页打开”现在会保存 <code>target="_blank"</code> 和安全的链接关系，包含在源码、WXR 和重开后的控件状态中。出处与正文保持各自的选区，撤销仍进入同一篇文章的历史。真实界面见 <code>artifacts/quote/format-toolbar.png</code>。</p>
+<p><strong>接续核对</strong>　列表父块有列表视图、设置和样式三个页签。实测点行菜单可复制、创建副本、在前后添加或删除；点添加按钮会在列表末尾增加空项，保持父列表选中。列表样式、反转顺序、显式起始值 1、空值和负数各有不同保存结果。证据见 <code>wp-list-row-actions.json</code>、<code>wp-list-defaults.json</code>。</p>
 
 </article></main>
 </body>

@@ -1723,27 +1723,27 @@ msgctxt "内容单项"
 msgid "BlockEditorPage.Region"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockFormats.tsx:137
+#: client/editor/src/toolbar/BlockFormats.tsx:152
 #: client/editor/src/toolbar/InlineToolbar.tsx:122
 msgid "BlockFormats.FormattingCleared"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockFormats.tsx:55
+#: client/editor/src/toolbar/BlockFormats.tsx:60
 #: client/editor/src/toolbar/InlineToolbar.tsx:104
 msgid "BlockFormats.Highlight"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockFormats.tsx:41
+#: client/editor/src/toolbar/BlockFormats.tsx:46
 #: client/editor/src/toolbar/InlineToolbar.tsx:161
 msgid "BlockFormats.InlineCode"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockFormats.tsx:67
+#: client/editor/src/toolbar/BlockFormats.tsx:72
 #: client/editor/src/toolbar/InlineToolbar.tsx:113
 msgid "BlockFormats.Subscript"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockFormats.tsx:61
+#: client/editor/src/toolbar/BlockFormats.tsx:66
 #: client/editor/src/toolbar/InlineToolbar.tsx:109
 msgid "BlockFormats.Superscript"
 msgstr ""
@@ -2417,7 +2417,7 @@ msgstr ""
 msgid "ButtonGroupLayout.Top"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:187
+#: client/editor/src/app/canvas/Canvas.tsx:196
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
@@ -3623,6 +3623,7 @@ msgid "Common.Cancel"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:313
+#: client/editor/src/toolbar/QuoteFormatToolbar.tsx:86
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:131
 msgid "Common.Citation"
 msgstr ""
@@ -3753,7 +3754,7 @@ msgid "Common.DisplayMultipleImagesInARichGallery"
 msgstr ""
 
 #: client/editor/src/classic/link-toolbar.ts:89
-#: client/editor/src/toolbar/WpLinkPopover.tsx:216
+#: client/editor/src/toolbar/WpLinkPopover.tsx:222
 #: client/editor/src/toolbar/segments.tsx:100
 #: client/npui/src/behaviors/media-library.ts:1076
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
@@ -3839,11 +3840,11 @@ msgid "Common.Level"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:443
-#: client/editor/src/toolbar/BlockFormats.tsx:167
+#: client/editor/src/toolbar/BlockFormats.tsx:182
 #: client/editor/src/toolbar/InlineToolbar.tsx:151
 #: client/editor/src/toolbar/InlineToolbar.tsx:152
 #: client/editor/src/toolbar/LinkPopover.tsx:80
-#: client/editor/src/toolbar/WpLinkPopover.tsx:100
+#: client/editor/src/toolbar/WpLinkPopover.tsx:106
 #: client/editor/src/toolbar/segments.tsx:212
 #: client/editor/src/toolbar/segments.tsx:483
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:161
@@ -3871,7 +3872,7 @@ msgid "Common.Loop"
 msgstr ""
 
 #: client/editor/src/classic/schema.ts:150
-#: client/editor/src/toolbar/BlockFormats.tsx:189
+#: client/editor/src/toolbar/BlockFormats.tsx:208
 #: src/NetPress.UI/NpText.cs:52
 msgid "Common.More"
 msgstr ""
@@ -6370,7 +6371,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:458
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:587
-#: client/editor/src/schema/schema.ts:277
+#: client/editor/src/schema/schema.ts:278
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:203
 msgid "Embed.Embed"
 msgstr ""
@@ -8014,7 +8015,7 @@ msgid "LinkPopover.InvalidURL"
 msgstr ""
 
 #: client/editor/src/toolbar/LinkPopover.tsx:65
-#: client/editor/src/toolbar/WpLinkPopover.tsx:84
+#: client/editor/src/toolbar/WpLinkPopover.tsx:90
 msgid "LinkPopover.LinkAdded"
 msgstr ""
 
@@ -8087,7 +8088,7 @@ msgstr ""
 #: client/editor/src/classic/link-options.ts:155
 #: client/editor/src/classic/link-toolbar.ts:203
 #: client/editor/src/inspector/query/QueryPanel.tsx:216
-#: client/editor/src/toolbar/WpLinkPopover.tsx:22
+#: client/editor/src/toolbar/WpLinkPopover.tsx:24
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:62
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:53
 msgid "Linkoptions.Pages"
@@ -8096,7 +8097,7 @@ msgstr ""
 #: client/editor/src/classic/link-options.ts:153
 #: client/editor/src/classic/link-toolbar.ts:201
 #: client/editor/src/inspector/query/QueryPanel.tsx:215
-#: client/editor/src/toolbar/WpLinkPopover.tsx:19
+#: client/editor/src/toolbar/WpLinkPopover.tsx:21
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:55
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:33
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:163
@@ -8108,7 +8109,7 @@ msgid "Linkoptions.SearchOrUseTheUpAndDownArrowKeysTo"
 msgstr ""
 
 #: client/editor/src/classic/link-options.ts:93
-#: client/editor/src/toolbar/WpLinkPopover.tsx:114
+#: client/editor/src/toolbar/WpLinkPopover.tsx:120
 #: client/npui/src/behaviors/media-picker.ts:568
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:78
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:199
@@ -8139,7 +8140,7 @@ msgstr ""
 #: client/editor/src/toolbar/LinkPopover.tsx:146
 #: client/editor/src/toolbar/VideoControls.tsx:233
 #: client/editor/src/toolbar/VideoTracks.tsx:297
-#: client/editor/src/toolbar/WpLinkPopover.tsx:145
+#: client/editor/src/toolbar/WpLinkPopover.tsx:151
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:7
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:8
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:107
@@ -8471,7 +8472,7 @@ msgstr ""
 #: client/editor/src/classic/main.ts:491
 #: client/editor/src/classic/tools-dialog.ts:387
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:492
-#: client/editor/src/toolbar/BlockFormats.tsx:147
+#: client/editor/src/toolbar/BlockFormats.tsx:162
 #: client/editor/src/toolbar/InlineToolbar.tsx:135
 #: client/npui/src/behaviors/quicktags.ts:26
 msgid "Main.Bold"
@@ -8487,7 +8488,7 @@ msgid "Main.BulletedList"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:345
-#: client/editor/src/toolbar/BlockFormats.tsx:131
+#: client/editor/src/toolbar/BlockFormats.tsx:146
 #: client/editor/src/toolbar/InlineToolbar.tsx:116
 msgid "Main.ClearFormatting"
 msgstr ""
@@ -8567,7 +8568,7 @@ msgstr ""
 #: client/editor/src/classic/main.ts:492
 #: client/editor/src/classic/tools-dialog.ts:388
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:508
-#: client/editor/src/toolbar/BlockFormats.tsx:156
+#: client/editor/src/toolbar/BlockFormats.tsx:171
 #: client/editor/src/toolbar/InlineToolbar.tsx:136
 #: client/npui/src/behaviors/quicktags.ts:37
 msgid "Main.Italic"
@@ -8610,7 +8611,7 @@ msgstr ""
 
 #: client/editor/src/classic/main.ts:341
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:596
-#: client/editor/src/toolbar/BlockFormats.tsx:48
+#: client/editor/src/toolbar/BlockFormats.tsx:53
 #: client/editor/src/toolbar/InlineToolbar.tsx:144
 msgid "Main.Strikethrough"
 msgstr ""
@@ -12686,8 +12687,8 @@ msgstr ""
 msgid "Quote.AddCitation"
 msgstr ""
 
-#: client/editor/src/canvas/quote-citation.ts:164
-#: client/editor/src/canvas/quote-citation.ts:165
+#: client/editor/src/canvas/quote-citation.ts:159
+#: client/editor/src/canvas/quote-citation.ts:160
 msgid "Quote.CitationPlaceholder"
 msgstr ""
 
@@ -16254,7 +16255,7 @@ msgid "TypographyPanel.TypographyOptions"
 msgstr ""
 
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:591
-#: client/editor/src/toolbar/BlockFormats.tsx:34
+#: client/editor/src/toolbar/BlockFormats.tsx:39
 #: client/editor/src/toolbar/InlineToolbar.tsx:139
 msgid "TypographyPanel.Underline"
 msgstr ""
@@ -16837,27 +16838,27 @@ msgstr ""
 msgid "Webhooks.Title"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:91
+#: client/editor/src/toolbar/WpLinkPopover.tsx:97
 msgid "WpLinkPopover.LinkRemoved"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:197
+#: client/editor/src/toolbar/WpLinkPopover.tsx:203
 msgid "WpLinkPopover.OpenInNewTab"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:113
+#: client/editor/src/toolbar/WpLinkPopover.tsx:119
 msgid "WpLinkPopover.SearchOrTypeURL"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:162
+#: client/editor/src/toolbar/WpLinkPopover.tsx:168
 msgid "WpLinkPopover.SiteContent"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:153
+#: client/editor/src/toolbar/WpLinkPopover.tsx:159
 msgid "WpLinkPopover.ThisIsNotAValidURL"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:222
+#: client/editor/src/toolbar/WpLinkPopover.tsx:228
 msgid "WpLinkPopover.Unlink"
 msgstr ""
 

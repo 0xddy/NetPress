@@ -5,6 +5,8 @@
  */
 import type { Mark, MarkType, ResolvedPos } from "prosemirror-model";
 import type { Command, EditorState } from "prosemirror-state";
+import { linkRel } from "../schema/link-rel";
+import { safeAddress } from "./figure-html";
 
 /** 光标 / 选区上这个标记生效没有。 */
 export function markActive(state: EditorState, type: MarkType): boolean {
@@ -32,6 +34,8 @@ export const clearFormats: Command = (state, dispatch) => {
 export interface LinkInfo {
   readonly href: string;
   readonly title: string | null;
+  readonly newTab: boolean;
+  readonly rel: string | null;
   readonly from: number;
   readonly to: number;
 }
@@ -89,6 +93,8 @@ export function linkAt(state: EditorState): LinkInfo | null {
   return {
     href: typeof href === "string" ? href : "",
     title: typeof title === "string" ? title : null,
+    newTab: found.mark.attrs.target === "_blank",
+    rel: typeof found.mark.attrs.rel === "string" ? found.mark.attrs.rel : null,
     from: found.from,
     to: found.to,
   };
@@ -103,17 +109,47 @@ function linkTarget(state: EditorState): { from: number; to: number } | null {
 
 /**
  * 设链接：先去掉范围里的旧链接再加新的。
- * 第二个参数是「新窗口打开」：schema 的 link 标记还没有 target 属性，这一期不存，界面只管收集。
+ * 引文字段还允许在空光标处插入以地址本身为文字的链接。
  */
-export function setLink(href: string, _newTab: boolean): Command {
+export function setLink(href: string, newTab: boolean, insertAtCaret = false): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
     const target = type ? linkTarget(state) : null;
-    if (!type || !target || target.from === target.to) return false;
+    if (
+      !type ||
+      !safeAddress(href, true) ||
+      !state.selection.$from.parent.type.allowsMarkType(type)
+    )
+      return false;
+    if (
+      !target &&
+      !(insertAtCaret && state.selection.empty && state.selection.$from.parent.inlineContent)
+    )
+      return false;
     if (dispatch) {
-      const tr = state.tr
-        .removeMark(target.from, target.to, type)
-        .addMark(target.from, target.to, type.create({ href, title: null }));
+      const previous = linkAt(state);
+      const existing =
+        target && previous?.from === target.from && previous.to === target.to ? previous : null;
+      const rel = existing?.rel
+        ?.split(/\s+/)
+        .filter((token) => newTab || token !== "noopener")
+        .join(" ");
+      const mark = type.create({
+        href,
+        title: existing?.title ?? null,
+        target: newTab ? "_blank" : null,
+        rel: linkRel(rel, newTab),
+      });
+      const tr = state.tr;
+      if (target) tr.removeMark(target.from, target.to, type).addMark(target.from, target.to, mark);
+      else
+        tr.replaceSelectionWith(
+          state.schema.text(
+            href,
+            mark.addToSet(state.storedMarks ?? state.selection.$from.marks()),
+          ),
+          false,
+        );
       dispatch(tr.scrollIntoView());
     }
     return true;
@@ -144,7 +180,7 @@ const ALLOWED = new Set(["http", "https", "mailto", "tel"]);
 /** 整一下用户填的地址：去空格、没写协议的补 https://；只放过 http / https / mailto / tel 与站内路径。 */
 export function normalizeHref(input: string): string | null {
   const value = input.trim();
-  if (value === "" || /\s/.test(value)) return null;
+  if (value === "" || /[\s\\\p{Cc}]/u.test(value)) return null;
   if (value.startsWith("/") || value.startsWith("#") || value.startsWith(".")) return value;
   const scheme = SCHEME.exec(value);
   if (!scheme) return `https://${value}`;

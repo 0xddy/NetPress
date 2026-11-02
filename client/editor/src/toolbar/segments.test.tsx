@@ -12,9 +12,79 @@ import { BINDINGS_ATTR } from "../schema/schema";
 import { createStore } from "../ui/store";
 import { BlockToolbar } from "./BlockToolbar";
 import { BlockTools } from "./BlockTools";
+import { QuoteFormatToolbar } from "./QuoteFormatToolbar";
+import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-format";
+import type { EditorView } from "prosemirror-view";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
+
+it("引文浮栏只格式化内部选区，空光标链接可插入地址并保留新窗口设置", async () => {
+  const { canvas, store, select } = await setupToolbar(BlockTools, undefined, {
+    v: 1,
+    blocks: [{ id: "quote", type: "core/quote", attrs: { text: "保留正文" } }],
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  mounts.push(host);
+  render(<QuoteFormatToolbar store={store} enabled announce={() => {}} />, host);
+  await flush();
+  let inner: EditorView | undefined;
+  const capture = (event: Event) => {
+    inner = (event as CustomEvent<QuoteFormatDetail>).detail.view;
+  };
+  canvas.view.dom.addEventListener(QUOTE_FORMAT_EVENT, capture);
+  await select("quote");
+  await press(document.body, __("Quote.AddCitation"));
+  expect(inner).toBeDefined();
+  const bar = () => document.querySelector<HTMLElement>(".npe-quote-format")!;
+  expect(bar().querySelectorAll("button")).toHaveLength(4);
+  expect([...bar().querySelectorAll("button")].every((button) => !button.disabled)).toBe(true);
+  const cite = inner!.dom;
+  vi.spyOn(cite, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 200, 400, 20));
+  window.dispatchEvent(new Event("scroll"));
+  await flush();
+  expect(bar().style.left).toBe("221px");
+  expect(bar().style.top).toBe("142px");
+  await press(bar(), __("Main.Bold"));
+  await press(bar(), __("Main.Italic"));
+  expect(inner!.state.storedMarks?.map((mark) => mark.type.name)).toEqual(["strong", "em"]);
+  await press(bar(), __("Main.Bold"));
+  await press(bar(), __("Main.Italic"));
+  // 内部 Mod-K 事件不能打开正文链接或后台命令面板。
+  cite.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+  await flush();
+  const link = () => document.querySelector<HTMLElement>(".npe-wlink")!;
+  await fill(field(link()), "javascript:alert(1)");
+  link().querySelector<HTMLButtonElement>(".npe-wlink__submit")!.click();
+  await flush();
+  expect(link().querySelector('[role="alert"]')).not.toBeNull();
+  expect(inner!.state.doc.textContent).toBe("");
+  await fill(field(link()), "https://example.test/citation");
+  link().querySelector<HTMLInputElement>('[type="checkbox"]')!.click();
+  await flush();
+  link().querySelector<HTMLButtonElement>(".npe-wlink__submit")!.click();
+  await flush();
+  expect(document.activeElement).toBe(cite);
+  expect(inner!.state.doc.textContent).toBe("https://example.test/citation");
+  expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("保留正文");
+  expect(canvas.getTree().blocks[0]!.attrs!.citation).toContain('target="_blank"');
+  await press(bar(), __("Common.Link"));
+  await press(link(), __("Common.Edit"));
+  expect(link().querySelector<HTMLInputElement>('[type="checkbox"]')!.checked).toBe(true);
+  link().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await flush();
+  inner!.dispatch(inner!.state.tr.setSelection(TextSelection.create(inner!.state.doc, 0, 5)));
+  await flush();
+  await press(bar(), __("Main.Bold"));
+  expect(inner!.state.doc.rangeHasMark(0, 5, inner!.state.schema.marks.strong!)).toBe(true);
+  expect(inner!.state.doc.textContent).toBe("https://example.test/citation");
+  expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("保留正文");
+  render(null, host);
+  canvas.view.dom.removeEventListener(QUOTE_FORMAT_EVENT, capture);
+  expect(document.querySelector(".npe-quote-format")).toBeNull();
+  canvas.destroy();
+});
 
 it("代码选字可经正式工具栏加粗斜体链接及更多格式，保存重开仍为原始源码", async () => {
   const text = "  <tag>\n\n &\t文字";

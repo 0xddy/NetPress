@@ -1,16 +1,15 @@
-import { DOMParser, DOMSerializer, type Node } from "prosemirror-model";
+import { DOMSerializer, type Node } from "prosemirror-model";
 import { history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
   NodeSelection,
-  Plugin,
   TextSelection,
   type Command,
   type Selection,
   type Transaction,
 } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
-import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { EditorView } from "prosemirror-view";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
@@ -18,6 +17,7 @@ import { convertClassic } from "./classic-convert";
 import { findById } from "../serialize/ids";
 import { createCanvas, idsPlugin } from "./create";
 import { quoteCitationOpen, toggleQuoteCitation } from "./quote-citation";
+import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "./quote-format";
 import { applyBlockHtml, blockHtmlSource } from "./block-html";
 import { parseSeparatorHtml, separatorHtmlSource } from "./separator-html";
 import { blockLocksPlugin } from "./locks";
@@ -78,7 +78,7 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
-  it("引文临时开合、输入分组、组合输入与原生光标独立于引用正文，绑定只读", async () => {
+  it("引文独立 PM 只在真实编辑时迁移表示，字面文字、行内标记与父历史共同保存", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const canvas = createCanvas(host, {
@@ -89,166 +89,160 @@ describe("区块 HTML 编辑", () => {
           {
             id: "quote",
             type: "core/quote",
-            attrs: { text: "引用正文", anchor: "quote-anchor", textAlign: "right" },
+            attrs: { text: "正文", citation: " <b>旧</b> & " },
           },
         ],
       },
     });
     const { view } = canvas;
-    try {
-      const node = () => view.state.doc.firstChild!;
-      const cite = () => host.querySelector("cite")!;
-      const toggle = () => toggleQuoteCitation("quote")(view.state, view.dispatch, view);
-      const initial = canvas.getTree();
-      const originalChildren = node().content;
-      view.updateState(
-        view.state.reconfigure({
-          plugins: [
-            ...view.state.plugins,
-            new Plugin({
-              props: {
-                decorations(state) {
-                  return DecorationSet.create(state.doc, [
-                    Decoration.node(0, state.doc.firstChild!.nodeSize, {
-                      class: "test-quote-decoration",
-                      "data-np-test": "quote",
-                    }),
-                  ]);
-                },
-              },
-            }),
-          ],
+    let detail: QuoteFormatDetail | undefined;
+    view.dom.addEventListener(QUOTE_FORMAT_EVENT, (event) => {
+      detail = (event as CustomEvent<QuoteFormatDetail>).detail;
+    });
+    const citationNode = () => view.state.doc.firstChild!;
+    const cite = () => host.querySelector("cite")!;
+    const keyboard = (inner: EditorView, key: string, shiftKey = false) =>
+      inner.dom.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          ctrlKey: true,
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
         }),
       );
-      expect(cite().hidden).toBe(true);
-      expect(toggle()).toBe(true);
-      view.focus();
-      await Promise.resolve();
-      expect(document.activeElement).toBe(cite());
-      expect(cite().parentElement!.getAttribute("contenteditable")).toBe("false");
-      expect(cite().getAttribute("contenteditable")).toBe("true");
-      expect(cite().contains(document.getSelection()!.anchorNode)).toBe(true);
-      expect(cite().contains(document.getSelection()!.focusNode)).toBe(true);
-      expect(quoteCitationOpen(view.state, node())).toBe(true);
-      expect(canvas.getTree()).toEqual(initial);
-      expect(undo(view.state, view.dispatch)).toBe(false);
-      toggle();
-      expect(cite().hidden).toBe(true);
-      expect(canvas.getTree()).toEqual(initial);
-      toggle();
-      await Promise.resolve();
-      const element = cite();
-      const input = (text: string) => {
-        element.textContent = text;
-        element.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-      // jsdom 不提供真实键入；从实际原生 Range 插入，验证首次输入位置确在空 cite 内。
-      const firstRange = document.getSelection()!.getRangeAt(0);
-      firstRange.insertNode(document.createTextNode("<作者> & 字"));
-      element.dispatchEvent(new Event("input", { bubbles: true }));
-      expect(node().attrs.citation).toBe("&lt;作者&gt; &amp; 字");
-      input("<作者> & 字面");
-      expect(node().attrs).toMatchObject({
-        citation: "&lt;作者&gt; &amp; 字面",
+    try {
+      cite().focus();
+      const inner = detail!.view;
+      expect(inner.state.doc.textContent).toBe(" <b>旧</b> & ");
+      expect(inner.state.doc.firstChild!.marks).toEqual([]);
+      const before = canvas.getTree();
+      inner.dispatch(
+        inner.state.tr.setSelection(
+          TextSelection.create(inner.state.doc, inner.state.doc.content.size),
+        ),
+      );
+      keyboard(inner, "b");
+      expect(inner.state.storedMarks?.map((mark) => mark.type.name)).toEqual(["strong"]);
+      expect(canvas.getTree()).toEqual(before);
+      inner.dispatch(inner.state.tr.insertText("字"));
+      expect(citationNode().attrs).toMatchObject({
+        citation: " &lt;b&gt;旧&lt;/b&gt; &amp; <strong>字</strong>",
         citationFormat: "html",
       });
-      expect(view.state.selection).toBeInstanceOf(NodeSelection);
-      element.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }),
+      keyboard(inner, "z");
+      expect(canvas.getTree()).toEqual(before);
+      expect(inner.state.doc.textContent).toBe(" <b>旧</b> & ");
+      inner.dispatch(
+        inner.state.tr.setSelection(
+          TextSelection.create(inner.state.doc, 0, inner.state.doc.content.size),
+        ),
       );
-      expect(node().attrs.citation).toBe("");
-      expect(node().content.eq(originalChildren)).toBe(true);
-      element.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true }),
+      keyboard(inner, "b");
+      keyboard(inner, "i");
+      inner.dispatch(
+        inner.state.tr.addMark(
+          0,
+          inner.state.doc.content.size,
+          inner.state.schema.marks.link!.create({
+            href: "/author",
+            target: "_blank",
+            rel: "noreferrer",
+          }),
+        ),
       );
-      expect(node().attrs.citation).toBe("&lt;作者&gt; &amp; 字面");
-      expect(element.querySelector("作者")).toBeNull();
-      const range = document.createRange();
-      range.setStart(element.firstChild!, 2);
-      range.collapse(true);
-      document.getSelection()!.removeAllRanges();
-      document.getSelection()!.addRange(range);
-      const textNode = element.firstChild;
+      expect(citationNode().attrs.citation).toBe(
+        '<a href="/author" target="_blank" rel="noreferrer noopener"> <strong><em>&lt;b&gt;旧&lt;/b&gt; &amp;</em></strong> </a>',
+      );
+      const caret = inner.state.selection;
+      const same = inner.dom.firstChild;
       view.dispatch(
-        view.state.tr.setNodeMarkup(0, undefined, { ...node().attrs, anchor: "updated-quote" }),
+        view.state.tr.setNodeMarkup(0, undefined, { ...citationNode().attrs, textAlign: "center" }),
       );
-      expect(document.getSelection()!.anchorNode).toBe(textNode);
-      expect(document.getSelection()!.anchorOffset).toBe(2);
-      expect(host.querySelector("blockquote")!.classList.contains("test-quote-decoration")).toBe(
-        true,
-      );
-      expect(host.querySelector("blockquote")!.getAttribute("data-np-test")).toBe("quote");
-      // 父属性更新复用节点和原生光标；输入法期间不把旧属性覆盖进正在组合的文字。
-      element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-      element.firstChild!.textContent = "<作者> & 字面输入";
-      element.dispatchEvent(new Event("input", { bubbles: true }));
-      view.dispatch(
-        view.state.tr.setNodeMarkup(0, undefined, { ...node().attrs, textAlign: "center" }),
-      );
-      expect(cite()).toBe(element);
-      expect(document.activeElement).toBe(element);
-      expect(element.textContent).toBe("<作者> & 字面输入");
-      expect(node().attrs.citation).toBe("&lt;作者&gt; &amp; 字面");
-      element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
-      expect(node().attrs.citation).toBe("&lt;作者&gt; &amp; 字面输入");
-      const filled = canvas.getTree();
-      const staticHtml = document.createElement("div");
-      staticHtml.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.doc.content));
-      const pasted = DOMParser.fromSchema(schema).parse(staticHtml).firstChild!;
-      expect(pasted.attrs.citation).toBe("<作者> & 字面输入");
-      expect(pasted.textContent).toBe(node().textContent);
+      expect(inner.state.selection.eq(caret)).toBe(true);
+      expect(inner.dom.firstChild).toBe(same);
       canvas.setTree({
-        ...filled,
-        blocks: filled.blocks.map((block) => ({
+        v: 1,
+        blocks: [
+          {
+            id: "quote",
+            type: "core/quote",
+            attrs: {
+              text: "正文",
+              citation: " <b>新</b> ",
+              citationFormat: "html",
+            },
+          },
+        ],
+      });
+      cite().focus();
+      expect(detail!.view.state.doc.child(1).marks.map((mark) => mark.type.name)).toEqual([
+        "strong",
+      ]);
+      expect(citationNode().attrs.citation).toBe(" <b>新</b> ");
+      canvas.setTree({
+        v: 1,
+        blocks: [{ id: "quote", type: "core/quote", attrs: { text: "正文" } }],
+      });
+      const empty = canvas.getTree();
+      toggleQuoteCitation("quote")(view.state, view.dispatch, view);
+      view.focus();
+      await Promise.resolve();
+      const blank = detail!.view;
+      expect(document.activeElement).toBe(cite());
+      expect(cite().contains(document.getSelection()!.anchorNode)).toBe(true);
+      expect(cite().parentElement!.getAttribute("contenteditable")).toBe("false");
+      expect(quoteCitationOpen(view.state, citationNode())).toBe(true);
+      keyboard(blank, "b");
+      expect(canvas.getTree()).toEqual(empty);
+      let bubbled = false;
+      const globalKey = () => {
+        bubbled = true;
+      };
+      document.addEventListener("keydown", globalKey);
+      keyboard(blank, "k");
+      document.removeEventListener("keydown", globalKey);
+      expect(detail!.action).toBe("link");
+      expect(bubbled).toBe(false);
+      const popup = document.createElement("button");
+      popup.className = "npe-quote-format-toolbar";
+      document.body.append(popup);
+      popup.focus();
+      await Promise.resolve();
+      expect(detail!.action).toBe("link");
+      popup.className = "";
+      popup.blur();
+      popup.focus();
+      await Promise.resolve();
+      expect(detail!.action).toBe("close");
+      popup.remove();
+      blank.focus();
+      blank.dispatch(blank.state.tr.insertText(" <em>字面</em> & "));
+      expect(citationNode().attrs.citation).toBe(
+        "<strong> &lt;em&gt;字面&lt;/em&gt; &amp; </strong>",
+      );
+      keyboard(blank, "z");
+      expect(citationNode().attrs.citationFormat).toBeNull();
+      keyboard(blank, "z", true);
+      expect(blank.state.doc.textContent).toBe(" <em>字面</em> & ");
+      blank.dispatch(blank.state.tr.delete(0, blank.state.doc.content.size));
+      expect(citationNode().attrs).toMatchObject({ citation: "", citationFormat: null });
+      const bound = canvas.getTree();
+      canvas.setTree({
+        ...bound,
+        blocks: bound.blocks.map((block) => ({
           ...block,
+          attrs: { ...block.attrs, citation: "只读" },
           bindings: { citation: { source: "core/content", args: { key: "author" } } },
         })),
       });
-      expect(cite().contentEditable).toBe("false");
-      expect(toggle()).toBe(false);
-      cite().textContent = "非法改动";
-      cite().dispatchEvent(new Event("input", { bubbles: true }));
-      expect(node().attrs.citation).toBe("&lt;作者&gt; &amp; 字面输入");
-      // 未标记的历史 HTML 仍是字面字符串；新表示无实际文案修改时不丢失原格式。
-      for (const sample of [
-        { attrs: { citation: " <b>旧作者</b> & " }, visible: " <b>旧作者</b> & " },
-        {
-          attrs: { citation: " <strong>新作者</strong> &amp; ", citationFormat: "html" },
-          visible: " 新作者 & ",
-        },
-      ]) {
-        canvas.setTree({
-          v: 1,
-          blocks: [{ id: "quote", type: "core/quote", attrs: { text: "正文", ...sample.attrs } }],
-        });
-        expect(cite().textContent).toBe(sample.visible);
-        const unchanged = canvas.getTree();
-        cite().focus();
-        cite().dispatchEvent(new Event("input", { bubbles: true }));
-        expect(canvas.getTree()).toEqual(unchanged);
-      }
-      expect(toggle()).toBe(true);
-      expect(node().attrs).toMatchObject({ citation: "", citationFormat: null });
-      expect(undo(view.state, view.dispatch)).toBe(true);
-      expect(node().attrs).toMatchObject({
-        citation: " <strong>新作者</strong> &amp; ",
-        citationFormat: "html",
-      });
-      cite().textContent = " <b>输入</b> & ";
-      cite().dispatchEvent(new Event("input", { bubbles: true }));
-      expect(node().attrs).toMatchObject({
-        citation: " &lt;b&gt;输入&lt;/b&gt; &amp; ",
-        citationFormat: "html",
-      });
-      cite().textContent = "";
-      cite().dispatchEvent(new Event("input", { bubbles: true }));
-      expect(node().attrs).toMatchObject({ citation: "", citationFormat: null });
+      expect(cite().getAttribute("contenteditable")).toBe("false");
+      expect(toggleQuoteCitation("quote")(view.state, view.dispatch, view)).toBe(false);
     } finally {
       canvas.destroy();
       host.remove();
     }
   });
-
   it("代码源码显式添加安全行内格式，字面源码和空白逐字保存，危险草稿不改正文与历史", () => {
     const literal = "  <tag>\n\n &\t文字\n";
     const view = new EditorView(document.createElement("div"), {
@@ -1709,7 +1703,7 @@ describe("区块 HTML 编辑", () => {
         '<p><a href="javascript:alert(1)">脚本链接</a></p>',
         '<p><a href="data:text/html,script">数据链接</a></p>',
         '<p><a href="java&#10;script:alert(1)">隐藏换行</a></p>',
-        '<p><a href="/" target="_blank">额外属性</a></p>',
+        '<p><a href="/" target="_top">不支持的目标</a></p>',
         '<p><img src="/a.png"></p>',
         "<p>甲</p><p>乙</p>",
         "前缀<p>正文</p>",

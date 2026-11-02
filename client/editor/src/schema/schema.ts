@@ -25,6 +25,7 @@ import {
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 import { readVideoTrack } from "../canvas/video-tracks";
 import { supportAttributes, wrapperAttrs } from "./supports";
+import { linkRel } from "./link-rel";
 
 /** 未知区块的节点名。 */
 export const UNKNOWN = "np_unknown";
@@ -502,15 +503,34 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
 /** 行内标记：与服务端行内白名单一致；链接排最前，序列化时在最外层。 */
 const MARKS: Record<string, MarkSpec> = {
   link: {
-    attrs: { href: {}, title: { default: null } },
+    attrs: {
+      href: {},
+      title: { default: null },
+      target: { default: null },
+      rel: { default: null },
+    },
     inclusive: false,
     parseDOM: [
       {
         tag: "a[href]",
-        getAttrs: (dom) => ({ href: dom.getAttribute("href"), title: dom.getAttribute("title") }),
+        getAttrs: (dom) => ({
+          href: dom.getAttribute("href"),
+          title: dom.getAttribute("title"),
+          target: dom.getAttribute("target") === "_blank" ? "_blank" : null,
+          rel: linkRel(dom.getAttribute("rel"), dom.getAttribute("target") === "_blank"),
+        }),
       },
     ],
-    toDOM: (mark) => ["a", { href: mark.attrs.href, title: mark.attrs.title }, 0],
+    toDOM: (mark) => [
+      "a",
+      {
+        href: mark.attrs.href,
+        title: mark.attrs.title,
+        target: mark.attrs.target === "_blank" ? "_blank" : null,
+        rel: linkRel(mark.attrs.rel, mark.attrs.target === "_blank"),
+      },
+      0,
+    ],
   },
   strong: { parseDOM: [{ tag: "strong" }, { tag: "b" }], toDOM: () => ["strong", 0] },
   em: { parseDOM: [{ tag: "em" }, { tag: "i" }], toDOM: () => ["em", 0] },

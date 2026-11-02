@@ -592,7 +592,7 @@ public sealed class TransferTests
             <!-- wp:quote {"anchor":"bad quote","align":"bad","textAlign":"bad","className":"safe bad<"} --><blockquote><p>清理引用</p><cite>&lt;script&gt;bad()&lt;/script&gt;</cite></blockquote><!-- /wp:quote -->
             <!-- wp:quote --><blockquote class="wp-block-quote"><p>混排首段</p><!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>混排列表</li><!-- /wp:list-item --></ul><!-- /wp:list --><p>混排尾段</p><cite>混排出处</cite></blockquote><!-- /wp:quote -->
             <!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>示例正文</p><!-- /wp:paragraph --><cite><strong>示例作者</strong></cite></blockquote><!-- /wp:quote -->
-            <blockquote><p>经典格式引文</p><cite> <b>作者</b><i>斜体</i><a href="https://legacy.example/author?a=1&amp;b=2" title="作者 &quot;">链接</a>	结尾 </cite></blockquote>
+            <blockquote><p>经典格式引文</p><cite> <b>作者</b><i>斜体</i><a href="https://legacy.example/author?a=1&amp;b=2" title="作者 &quot;">链接</a><a href="https://legacy.example/extra?a=1&amp;b=2" target="_blank" rel="nofollow opener">新窗口</a>	结尾 </cite></blockquote>
             <blockquote><p>危险出处降级</p><cite><strong>名字</strong><script>alert(1)</script><a href="javascript:bad()">链接</a></cite></blockquote>
             """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
         Assert.Equal(9, imported.Blocks.Count);
@@ -626,7 +626,9 @@ public sealed class TransferTests
         Assert.Equal("core/list,core/paragraph", string.Join(',', imported.Blocks[5].Children.Select(static child => child.Type)));
         Assert.Equal("<strong>示例作者</strong>", imported.Blocks[6].GetString("citation"));
         Assert.Equal("html", imported.Blocks[6].GetString("citationFormat"));
-        Assert.Equal(" <strong>作者</strong><em>斜体</em><a href=\"https://new.example/author?a=1&amp;b=2\" title=\"作者 &quot;\">链接</a>\t结尾 ", imported.Blocks[7].GetString("citation"));
+        const string newWindowLink = "<a href=\"https://new.example/extra?a=1&amp;b=2\" target=\"_blank\" rel=\"nofollow noopener\">新窗口</a>";
+        const string savedNewWindowLink = "<a href=\"https://new.example/extra?a=1&amp;b=2\" target=\"_blank\" rel=\"nofollow noopener noreferrer\">新窗口</a>";
+        Assert.Equal(" <strong>作者</strong><em>斜体</em><a href=\"https://new.example/author?a=1&amp;b=2\" title=\"作者 &quot;\">链接</a>" + newWindowLink + "\t结尾 ", imported.Blocks[7].GetString("citation"));
         Assert.Equal("名字alert(1)链接", imported.Blocks[8].GetString("citation"));
         var old = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/quote","attrs":{"text":"保留未知属性","citation":"<strong onclick=\"bad()\">旧来源</strong> &amp;<script>bad()</script><a href=\"javascript:bad()\">旧链接</a>","align":"center","pluginData":{"keep":true}}}]}""").Blocks.Single();
         imported = new BlockTree { Blocks = [.. imported.Blocks, old] };
@@ -639,6 +641,7 @@ public sealed class TransferTests
         Assert.False(saved.Vetoed);
         Assert.Equal("<strong>旧作者</strong> &amp;", saved.Content!.Body.Blocks[2].GetString("citation"));
         Assert.Null(saved.Content.Body.Blocks[2].GetString("citationFormat"));
+        Assert.Contains(savedNewWindowLink, saved.Content.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
         Assert.Null(saved.Content.Body.Blocks[^1].GetString("citationFormat"));
         Assert.DoesNotContain("onclick", saved.Content.Body.Blocks[^1].GetString("citation")!, StringComparison.Ordinal);
         Assert.DoesNotContain("javascript", saved.Content.Body.Blocks[^1].GetString("citation")!, StringComparison.Ordinal);
@@ -657,6 +660,8 @@ public sealed class TransferTests
         Assert.Contains("<cite><strong>示例作者</strong></cite>", html, StringComparison.Ordinal);
         Assert.Contains("<cite>&lt;strong&gt;旧作者&lt;/strong&gt; &amp;amp;</cite>", html, StringComparison.Ordinal);
         Assert.Contains("<cite>名字alert(1)链接</cite>", html, StringComparison.Ordinal);
+        Assert.Contains(savedNewWindowLink, html, StringComparison.Ordinal);
+        Assert.DoesNotContain("rel=\"nofollow opener", html, StringComparison.Ordinal);
         Assert.DoesNotContain("citationFormat", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
         Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
@@ -676,6 +681,25 @@ public sealed class TransferTests
         var restored = await contents.FindAsync("post", "public-quotes", Ct);
         Assert.NotNull(restored);
         AssertPublicQuoteTree(saved.Content.Body, restored.Body);
+        Assert.Contains(savedNewWindowLink, restored.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
+
+        // 同一站点再次公开导出并移除私有元数据后导入，安全链接关系应保持稳定。
+        using var secondBuffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(secondBuffer, new WxrExportOptions(), Ct);
+        var secondExport = XDocument.Parse(Encoding.UTF8.GetString(secondBuffer.ToArray()));
+        var secondHtml = secondExport.Descendants("item").Single(entry => entry.Element(wpNamespace + "post_name")?.Value == "public-quotes").Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains(savedNewWindowLink, secondHtml, StringComparison.Ordinal);
+        AssertPublicQuoteTree(restored.Body, converter.Convert(secondHtml));
+        item.Element(contentNamespace + "encoded")!.Value = secondHtml;
+        item.Element("title")!.Value = "引用公开再次导入";
+        item.Element(wpNamespace + "post_name")!.Value = "public-quotes-again";
+        using var secondStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+        var secondReport = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(secondStream, new WxrImportOptions(), Ct);
+        Assert.Equal(1, secondReport.Contents);
+        var secondRestored = await contents.FindAsync("post", "public-quotes-again", Ct);
+        Assert.NotNull(secondRestored);
+        AssertPublicQuoteTree(restored.Body, secondRestored.Body);
+        Assert.Contains(savedNewWindowLink, secondRestored.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
 
         static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual)
         {
