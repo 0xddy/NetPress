@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Modules.Posts;
+using NetPress.Sites;
 using NetPress.Testing;
+using NetPress.Users;
 using SkiaSharp;
 
 namespace NetPress.Contents.Tests;
@@ -16,7 +19,7 @@ public sealed class MediaApiTests
     public async Task 上传至月份显示设置与编辑图片还原()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         long postId;
         await using (var scope = site.CreateScope())
@@ -91,6 +94,129 @@ public sealed class MediaApiTests
         Assert.False(restored.GetProperty("canRestore").GetBoolean());
         Assert.Equal(originalUrl, restored.GetProperty("url").GetString());
         Assert.Equal((400, 200), (restored.GetProperty("width").GetInt32(), restored.GetProperty("height").GetInt32()));
+
+        // —— 步骤：引用按附件编辑权限进入，再按内容编辑权限过滤，不把「上传至」当作实际引用 ——
+        var usagesUrl = $"/api/v1/media/{photoId}/usages";
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, usagesUrl, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, usagesUrl, users.Contributor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, usagesUrl, users.Subscriber, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/media/999999/usages", users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/media/{postId}/usages", users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Author, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        var derivativeUrl = restored.GetProperty("variants").GetProperty("thumbnail").GetProperty("url").GetString()!;
+        Content multiple;
+        Content ownDraft;
+        Content otherDraft;
+        Content fieldUsage;
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var absoluteMediaUrl = new Uri(new Uri(scope.ServiceProvider.GetRequiredService<ISiteInfo>().Current.Url), originalUrl);
+            var externalUrl = new Uri(new Uri("https://other.invalid"), absoluteMediaUrl.AbsolutePath).AbsoluteUri;
+            async Task<Content> Save(ContentDraft draft)
+            {
+                var result = await contents.SaveAsync(draft, Ct);
+                Assert.False(result.Vetoed, string.Join("；", result.Messages));
+                return result.Content!;
+            }
+            multiple = await Save(new ContentDraft("post")
+            {
+                Title = "特色图和嵌套图集",
+                AuthorId = users.Author.GetUserId(),
+                FeaturedMediaId = photoId,
+                Body = new BlockTree
+                {
+                    Blocks = [new Block { Type = "core/group", Children = [
+                    new Block { Type = "core/gallery", Attrs = JsonSerializer.SerializeToElement(new { items = new[] { photoId, photoId } }) },
+                    new Block { Type = "core/image", Attrs = JsonSerializer.SerializeToElement(new { media = photoId, src = originalUrl }) },
+                ] }]
+                },
+            });
+            ownDraft = await Save(new ContentDraft("post")
+            {
+                Title = "作者私稿经典派生图",
+                AuthorId = users.Author.GetUserId(),
+                Body = new BlockTree { Blocks = [new Block { Type = "core/freeform", Attrs = JsonSerializer.SerializeToElement(new { html = $"<p><img src=\"{derivativeUrl}\" srcset=\"{derivativeUrl} 150w, {originalUrl} 400w\"></p>" }) }] },
+            });
+            otherDraft = await Save(new ContentDraft("post")
+            {
+                Title = "他人私稿",
+                AuthorId = users.Contributor.GetUserId(),
+                Body = new BlockTree { Blocks = [new Block { Type = "core/html", Attrs = JsonSerializer.SerializeToElement(new { html = $"<img src=\"{originalUrl}\">" }) }] },
+            });
+            fieldUsage = await Save(new ContentDraft("event")
+            {
+                Title = "字段引用",
+                Fields = new Dictionary<string, JsonElement>
+                {
+                    ["starts_at"] = JsonSerializer.SerializeToElement("2026-01-10T00:00:00Z"),
+                    ["poster"] = JsonSerializer.SerializeToElement(photoId),
+                    ["site"] = JsonSerializer.SerializeToElement(absoluteMediaUrl.AbsoluteUri),
+                    ["notes"] = JsonSerializer.SerializeToElement($"<img src=\"{derivativeUrl}\">"),
+                },
+            });
+            await Save(new ContentDraft("event")
+            {
+                Title = "普通数字与外站同路径不算引用",
+                Fields = new Dictionary<string, JsonElement>
+                {
+                    ["starts_at"] = JsonSerializer.SerializeToElement("2026-01-10T00:00:00Z"),
+                    ["capacity"] = JsonSerializer.SerializeToElement(photoId),
+                    ["plain"] = JsonSerializer.SerializeToElement(originalUrl),
+                    ["site"] = JsonSerializer.SerializeToElement(externalUrl),
+                },
+                Body = new BlockTree
+                {
+                    Blocks = [
+                    new Block { Type = "core/paragraph", Attrs = JsonSerializer.SerializeToElement(new { text = photoId.ToString(System.Globalization.CultureInfo.InvariantCulture) }) },
+                    new Block { Type = "core/html", Attrs = JsonSerializer.SerializeToElement(new { html = $"<img src=\"{externalUrl}\">" }) },
+                ]
+                },
+            });
+        }
+        var adminUsages = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Admin, cancellationToken: Ct));
+        Assert.Equal(new[] { multiple.Id, ownDraft.Id, otherDraft.Id, fieldUsage.Id }, adminUsages.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("id").GetInt64()));
+        Assert.Equal(JsonValueKind.Null, adminUsages.GetProperty("nextAfter").ValueKind);
+        var combinedUsage = adminUsages.GetProperty("items")[0];
+        Assert.Equal("post", combinedUsage.GetProperty("type").GetString());
+        Assert.Equal("特色图和嵌套图集", combinedUsage.GetProperty("title").GetString());
+        Assert.True(combinedUsage.GetProperty("featured").GetBoolean());
+        Assert.Empty(combinedUsage.GetProperty("fields").EnumerateArray());
+        Assert.Equal(new[] { "1.1", "1.2" }, combinedUsage.GetProperty("blocks").EnumerateArray().Select(static value => value.GetString()));
+        Assert.Equal(new[] { "poster", "site", "notes" }, adminUsages.GetProperty("items")[3].GetProperty("fields").EnumerateArray().Select(static value => value.GetString()));
+        var authorUsages = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Author, cancellationToken: Ct));
+        Assert.Equal(new[] { multiple.Id, ownDraft.Id }, authorUsages.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("id").GetInt64()));
+
+        // 游标按内容 ID 排序，同篇多处引用不重复占页；不可见私稿也不能泄露为分页项目。
+        var firstPage = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + "?limit=2", users.Admin, cancellationToken: Ct));
+        Assert.Equal(2, firstPage.GetProperty("items").GetArrayLength());
+        Assert.Equal(ownDraft.Id, firstPage.GetProperty("nextAfter").GetInt64());
+        var secondPage = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + $"?limit=2&after={ownDraft.Id}", users.Admin, cancellationToken: Ct));
+        Assert.Equal(new[] { otherDraft.Id, fieldUsage.Id }, secondPage.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("id").GetInt64()));
+        Assert.Equal(JsonValueKind.Null, secondPage.GetProperty("nextAfter").ValueKind);
+        var authorFirst = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + "?limit=1", users.Author, cancellationToken: Ct));
+        Assert.Equal(multiple.Id, authorFirst.GetProperty("nextAfter").GetInt64());
+        var authorLast = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + $"?limit=1&after={multiple.Id}", users.Author, cancellationToken: Ct));
+        Assert.Equal(ownDraft.Id, Assert.Single(authorLast.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+        Assert.Equal(JsonValueKind.Null, authorLast.GetProperty("nextAfter").ValueKind);
+        var clampedPage = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + "?after=-1&limit=0", users.Admin, cancellationToken: Ct));
+        Assert.Equal(multiple.Id, Assert.Single(clampedPage.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+        var defaultPage = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + "?after=bad&limit=bad", users.Admin, cancellationToken: Ct));
+        Assert.Equal(4, defaultPage.GetProperty("items").GetArrayLength());
+        var emptyPage = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl + "?after=9223372036854775807", users.Admin, cancellationToken: Ct));
+        Assert.Empty(emptyPage.GetProperty("items").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, emptyPage.GetProperty("nextAfter").ValueKind);
+
+        // 只检查当前版本，正文移除、特色图取消或文章删除后不从修订恢复引用。
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            Assert.False((await contents.SaveAsync(multiple.ToDraft() with { FeaturedMediaId = null, Body = BlockTree.Empty }, Ct)).Vetoed);
+            Assert.True(await contents.DeleteAsync(ownDraft.Id, Ct));
+        }
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Author, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        var remaining = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Admin, cancellationToken: Ct));
+        Assert.Equal(new[] { otherDraft.Id, fieldUsage.Id }, remaining.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("id").GetInt64()));
     }
 
     private static byte[] Png(int width, int height)

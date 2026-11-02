@@ -1,10 +1,13 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Endpoints;
 using NetPress.Admin.Services;
+using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Localization;
 using NetPress.Media;
@@ -32,7 +35,7 @@ public sealed partial class MediaLibraryTests
     [Fact]
     public async Task 网格列表筛选详情能力与删改()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(MediaUsageProbePlugin)], Ct);
         var seeded = await SeedAsync(site);
         const string warnDelete = "您即将从您的站点永久删除这个项目。&#xA;可能有内容引用此文件。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。";
         const string warnBulkDelete = "您即将从您的站点永久删除这些项目。&#xA;可能有内容引用这些文件。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。";
@@ -199,6 +202,58 @@ public sealed partial class MediaLibraryTests
         // 关掉窗口是回到去掉 media 的地址；本页有相邻项时有「上一个 / 下一个」
         Assert.Contains("href=\"/admin/media\" data-np-media-close", modal, StringComparison.Ordinal);
         Assert.Contains("data-np-media-nav=", modal, StringComparison.Ordinal);
+
+        // 引用查询是详情里的从属 GET 链接，普通打开不显示结果；分页保留媒体与原筛选。
+        Assert.Contains("usage=1", modal, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"pg-media__usage\"", modal, StringComparison.Ordinal);
+        var usageIds = new List<long>();
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var media = (await scope.ServiceProvider.GetRequiredService<IMediaLibrary>().GetAsync(seeded.Image, Ct))!;
+            for (var index = 0; index < 21; index++)
+            {
+                var saved = await contents.SaveAsync(new ContentDraft("usage-entry")
+                {
+                    Title = "引用测试 " + index.ToString("D2", CultureInfo.InvariantCulture),
+                    AuthorId = site.Admin.GetUserId(),
+                    FeaturedMediaId = seeded.Image,
+                    Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["cover"] = JsonSerializer.SerializeToElement(seeded.Image) },
+                    Body = new BlockTree { Blocks = [BlockTree.Paragraph($"<a href=\"{media.Url}\">媒体</a>")] },
+                }, Ct);
+                Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+                usageIds.Add(saved.Content!.Id);
+            }
+        }
+
+        var usageUrl = $"/admin/media?mode=list&q=云海&page=2&media={seeded.Image}&usage=1";
+        var usages = await site.GetAsync(usageUrl, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, usages.StatusCode);
+        Assert.Contains("class=\"pg-media__usage\"", usages.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/content/usage-entry/{usageIds[0]}\"", usages.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"/admin/content/usage-entry/{usageIds[20]}\"", usages.Body, StringComparison.Ordinal);
+        Assert.Contains("字段：cover", usages.Body, StringComparison.Ordinal);
+        // 文案由词条提供；位置与特色图标记也必须有各自的显示行。
+        Assert.Contains("<div>特色图片</div>", usages.Body, StringComparison.Ordinal);
+        Assert.Contains("区块位置：1", usages.Body, StringComparison.Ordinal);
+        Assert.Contains($"data-np-confirm=\"{warnDelete}\" data-np-media-delete>永久删除</button>", usages.Body, StringComparison.Ordinal);
+        var nextUsage = UsageNextPattern().Match(usages.Body);
+        Assert.True(nextUsage.Success);
+        var nextUsageUrl = WebUtility.HtmlDecode(nextUsage.Groups[1].Value);
+        Assert.Contains("page=2", nextUsageUrl, StringComparison.Ordinal);
+        Assert.Contains("mode=list", nextUsageUrl, StringComparison.Ordinal);
+        Assert.Contains("q=", nextUsageUrl, StringComparison.Ordinal);
+        Assert.Contains($"media={seeded.Image}", nextUsageUrl, StringComparison.Ordinal);
+        var lastUsage = await site.GetAsync(nextUsageUrl, site.Admin, Ct);
+        Assert.Contains($"href=\"/admin/content/usage-entry/{usageIds[20]}\"", lastUsage.Body, StringComparison.Ordinal);
+        Assert.DoesNotMatch(UsageNextPattern(), lastUsage.Body);
+        var unused = await site.GetAsync($"/admin/media?media={seeded.Doc}&usage=1", site.Admin, Ct);
+        Assert.Contains("class=\"pg-media__usage\"", unused.Body, StringComparison.Ordinal);
+        Assert.Contains("未找到匹配的引用。", unused.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"/admin/content/usage-entry/{usageIds[0]}\"", unused.Body, StringComparison.Ordinal);
+        var forbiddenUsage = await site.GetAsync($"/admin/media?media={seeded.Doc}&usage=1", site.Author, Ct);
+        Assert.DoesNotContain("class=\"pg-media__usage\"", forbiddenUsage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("usage=1", forbiddenUsage.Body, StringComparison.Ordinal);
 
         // 不存在的 id 不开抽屉
         var missing = await site.GetAsync("/admin/media?media=99999", site.Admin, Ct);
@@ -671,4 +726,21 @@ public sealed partial class MediaLibraryTests
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("href=\"([^\"]*usageAfter=[^\"]*)\"")]
+    private static partial Regex UsageNextPattern();
+}
+
+/// <summary>媒体库既有场景中的真实引用类型，涵盖特色图片、媒体字段与区块正文。</summary>
+public sealed class MediaUsageProbePlugin : Plugin
+{
+    /// <inheritdoc />
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.ContentTypes.Add("usage-entry", type => type.Label("引用测试")
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Author)
+            .Admin(icon: "posts")
+            .Fields(fields => fields.Media("cover", "封面")));
+    }
 }

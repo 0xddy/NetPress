@@ -26,6 +26,10 @@
 <p>两种数据库均通过阶段 3 的 100ms 门禁。迁移前采用相同统计信息时，SQLite 的范围查询为 134.2ms、术语筛选为 112.1ms。新的数值字段索引和术语索引都包含内容 ID，执行计划可直接从索引取得匹配项。PostgreSQL 的字段排序仍接近门槛。每个测试容器在运行结束后释放。</p>
 <p>设置 <code>NETPRESS_BENCHMARK=1</code> 并运行 <code>NetPress.Content.Tests</code> 中的 <code>BenchmarkTests</code> 可复测 SQLite；另设 <code>NETPRESS_BENCHMARK_POSTGRES=1</code> 可复测本机 Docker PostgreSQL。<code>NETPRESS_BENCHMARK_EXPLAIN=1</code> 另行输出实际 SQL、参数和执行计划。正式输出见 <code>artifacts/wp-block-controls/query-100k-sqlite-final.log</code> 和 <code>artifacts/wp-block-controls/query-100k-postgres-final.log</code>。</p>
 
+<h2 id="media-usage">2026-11-03 · 附件具体用在哪些内容里</h2>
+<p>附件详情新增「查看引用位置」。只有点开后才检查已保存的内容，列出当前用户可编辑文章的标题、特色图片、字段名和区块位置。一次查询返回 20 篇，继续查询保留原来的媒体筛选。历史修订、主题和站外页面不属于这次查询。原有永久删除提醒继续显示。</p>
+<p>在 21 篇引用内容的测试中验证了翻页、同一篇多处使用、私稿权限和编辑后的结果。真实 Chromium 上传附件后，又在草稿里将它设为特色图片并插入组内，详情正确列出两处使用，文章链接、取消删除、Esc 返回网格和焦点恢复均已通过。截图见 <code>artifacts/media-usages/attachment.png</code>。</p>
+
 <h2>2026-11-03 · 引用内的链接与标题</h2>
 <p>已在 WordPress 和真实宿主核对链接的默认色、悬停色与标题渐变。只将默认链接色应用到全站，保存重开后，其他引用会继承它；当前引用保留自己的悬停色和 H2 底色，按钮和手写引用继续使用自身样式。全局审阅与 WXR 行为见 <a href="43-block-editor-wp.html#quote-elements">43 §四十四</a>。</p>
 

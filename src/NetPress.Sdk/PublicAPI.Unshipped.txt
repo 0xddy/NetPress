@@ -2575,3 +2575,42 @@ static NetPress.Blocks.BlockElements.Normalize(System.Text.Json.JsonElement elem
 static NetPress.Blocks.BlockElements.TextColor(System.Text.Json.JsonElement elements, string! target) -> string?
 static NetPress.Blocks.BlockElements.Scoped(System.Text.Json.JsonElement elements) -> (string! ClassName, string! Stylesheet)?
 static NetPress.Blocks.BlockElements.ThemeStyles(System.Text.Json.JsonElement elements) -> string!
+
+NetPress.Media.IMediaUsageQuery
+NetPress.Media.IMediaUsageQuery.FindAsync(long mediaId, System.Security.Claims.ClaimsPrincipal! user, long after = 0, int limit = 20, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaUsagePage!>!
+NetPress.Media.MediaContentUsage
+NetPress.Media.MediaContentUsage.<Clone>$() -> NetPress.Media.MediaContentUsage!
+NetPress.Media.MediaContentUsage.Blocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Media.MediaContentUsage.Blocks.init -> void
+NetPress.Media.MediaContentUsage.Deconstruct(out long Id, out string! Type, out string! Title, out bool Featured, out System.Collections.Generic.IReadOnlyList<string!>! Fields, out System.Collections.Generic.IReadOnlyList<string!>! Blocks) -> void
+NetPress.Media.MediaContentUsage.Equals(NetPress.Media.MediaContentUsage? other) -> bool
+NetPress.Media.MediaContentUsage.Featured.get -> bool
+NetPress.Media.MediaContentUsage.Featured.init -> void
+NetPress.Media.MediaContentUsage.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Media.MediaContentUsage.Fields.init -> void
+NetPress.Media.MediaContentUsage.Id.get -> long
+NetPress.Media.MediaContentUsage.Id.init -> void
+NetPress.Media.MediaContentUsage.MediaContentUsage(long Id, string! Type, string! Title, bool Featured, System.Collections.Generic.IReadOnlyList<string!>! Fields, System.Collections.Generic.IReadOnlyList<string!>! Blocks) -> void
+NetPress.Media.MediaContentUsage.Title.get -> string!
+NetPress.Media.MediaContentUsage.Title.init -> void
+NetPress.Media.MediaContentUsage.Type.get -> string!
+NetPress.Media.MediaContentUsage.Type.init -> void
+NetPress.Media.MediaUsagePage
+NetPress.Media.MediaUsagePage.<Clone>$() -> NetPress.Media.MediaUsagePage!
+NetPress.Media.MediaUsagePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaContentUsage!>! Items, out long? NextAfter) -> void
+NetPress.Media.MediaUsagePage.Equals(NetPress.Media.MediaUsagePage? other) -> bool
+NetPress.Media.MediaUsagePage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaContentUsage!>!
+NetPress.Media.MediaUsagePage.Items.init -> void
+NetPress.Media.MediaUsagePage.MediaUsagePage(System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaContentUsage!>! Items, long? NextAfter) -> void
+NetPress.Media.MediaUsagePage.NextAfter.get -> long?
+NetPress.Media.MediaUsagePage.NextAfter.init -> void
+override NetPress.Media.MediaContentUsage.Equals(object? obj) -> bool
+override NetPress.Media.MediaContentUsage.GetHashCode() -> int
+override NetPress.Media.MediaContentUsage.ToString() -> string!
+override NetPress.Media.MediaUsagePage.Equals(object? obj) -> bool
+override NetPress.Media.MediaUsagePage.GetHashCode() -> int
+override NetPress.Media.MediaUsagePage.ToString() -> string!
+static NetPress.Media.MediaContentUsage.operator !=(NetPress.Media.MediaContentUsage? left, NetPress.Media.MediaContentUsage? right) -> bool
+static NetPress.Media.MediaContentUsage.operator ==(NetPress.Media.MediaContentUsage? left, NetPress.Media.MediaContentUsage? right) -> bool
+static NetPress.Media.MediaUsagePage.operator !=(NetPress.Media.MediaUsagePage? left, NetPress.Media.MediaUsagePage? right) -> bool
+static NetPress.Media.MediaUsagePage.operator ==(NetPress.Media.MediaUsagePage? left, NetPress.Media.MediaUsagePage? right) -> bool

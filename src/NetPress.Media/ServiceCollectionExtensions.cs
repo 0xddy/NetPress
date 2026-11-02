@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
             // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
             shell.AddSingleton<IImageResizer, SkiaImageResizer>();
             shell.AddScoped<IMediaLibrary, MediaLibrary>();
+            shell.AddScoped<IMediaUsageQuery, MediaUsageQuery>();
         }));
         services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();
         return services;

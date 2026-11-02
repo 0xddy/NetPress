@@ -3416,7 +3416,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:237
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:320
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:356
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:693
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:734
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:441
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:266
 #: src/NetPress.Admin/Components/Pages/Terms.razor:324
@@ -3676,7 +3676,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:445
 #: client/npui/src/behaviors/media-picker.ts:512
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:495
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:536
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:177
 msgid "Common.AlternativeText"
 msgstr ""
@@ -4089,7 +4089,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:235
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:236
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:239
-#: src/NetPress.Admin/Services/MediaListService.cs:281
+#: src/NetPress.Admin/Services/MediaListService.cs:285
 #: src/NetPress.UI/NpText.cs:18
 msgid "Common.Search"
 msgstr ""
@@ -5399,10 +5399,10 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:180
 #: client/npui/src/behaviors/media-library.ts:826
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:369
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:665
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:697
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:706
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:738
 #: src/NetPress.Admin/Services/ContentListService.cs:673
-#: src/NetPress.Admin/Services/MediaListService.cs:300
+#: src/NetPress.Admin/Services/MediaListService.cs:304
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:162
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:433
 msgid "DateTimePicker.Date"
@@ -5485,7 +5485,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/datepicker.ts:365
 #: client/npui/src/behaviors/media-picker.ts:933
-#: src/NetPress.Admin/Services/MediaListService.cs:378
+#: src/NetPress.Admin/Services/MediaListService.cs:382
 msgid "Datepicker.Label"
 msgstr ""
 
@@ -5577,9 +5577,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:321
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:362
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:328
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:501
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:516
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:663
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:542
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:557
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:704
 #: src/NetPress.Admin/Services/AuditListService.cs:357
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:181
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:159
@@ -6339,7 +6339,7 @@ msgid "DiscussionSettingsPage.OtherCommentSettings"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:109
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:536
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:577
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:62
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:102
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:110
@@ -7302,7 +7302,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:419
 #: client/npui/src/behaviors/media-picker.ts:286
 #: client/npui/src/behaviors/media-picker.ts:1965
-#: src/NetPress.Admin/Services/MediaListService.cs:207
+#: src/NetPress.Admin/Services/MediaListService.cs:211
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:182
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:173
 msgid "Image.Image"
@@ -7396,7 +7396,7 @@ msgid "ImportWordPressPage.DownloadAndImportFileAttachments"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ImportWordPressPage.razor:54
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:694
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:735
 msgid "ImportWordPressPage.File"
 msgstr ""
 
@@ -7652,7 +7652,7 @@ msgstr ""
 #: client/editor/src/inspector/Inspector.tsx:37
 #: client/npui/src/behaviors/media-picker.ts:304
 #: client/npui/src/behaviors/media-picker.ts:1976
-#: src/NetPress.Admin/Services/MediaListService.cs:210
+#: src/NetPress.Admin/Services/MediaListService.cs:214
 msgid "Inspector.Documents"
 msgstr ""
 
@@ -8063,7 +8063,7 @@ msgid "Labels.FullWidth"
 msgstr ""
 
 #: client/editor/src/inspector/labels.ts:49
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:81
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:93
 msgid "Labels.Large"
 msgstr ""
 
@@ -8089,7 +8089,7 @@ msgid "Labels.Right"
 msgstr ""
 
 #: client/editor/src/inspector/labels.ts:43
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:79
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:91
 msgid "Labels.Thumbnail"
 msgstr ""
 
@@ -8905,26 +8905,26 @@ msgid "Media.AttachedImages"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:544
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:509
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:522
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:60
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:550
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:563
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:61
 msgid "Media.AttachmentDescription"
 msgstr ""
 
 #: client/editor/src/inserter/media.ts:64
 #: client/npui/src/behaviors/media-picker.ts:292
 #: client/npui/src/behaviors/media-picker.ts:1973
-#: src/NetPress.Admin/Services/MediaListService.cs:208
+#: src/NetPress.Admin/Services/MediaListService.cs:212
 msgid "Media.Audio"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:209
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:221
 msgid "Media.FlipMustBeHorizontalOrVertical"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:65
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:121
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:264
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:66
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:133
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:276
 msgid "Media.MediaDoesNotExist"
 msgstr ""
 
@@ -8944,11 +8944,11 @@ msgstr ""
 msgid "Media.SearchVideos"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:194
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:206
 msgid "Media.TargetMustBeAllThumbnailOrAllButThumbnail"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:166
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:178
 msgid "Media.TheUploadedToContentDoesNotExist"
 msgstr ""
 
@@ -9099,7 +9099,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-library.ts:821
 #: client/npui/src/behaviors/media-picker.ts:359
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:380
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:662
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:703
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:136
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:72
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:14
@@ -9154,7 +9154,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:15
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:18
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:35
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:544
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:585
 msgid "MediaImageEdit.EditImage"
 msgstr ""
 
@@ -9267,11 +9267,11 @@ msgstr ""
 msgid "MediaLibrary.CloseTheUploader"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:565
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:606
 msgid "MediaLibrary.ConfirmDeleteReferencedFile"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:568
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:609
 msgid "MediaLibrary.ConfirmDeleteReferencedFiles"
 msgstr ""
 
@@ -9288,7 +9288,7 @@ msgid "MediaLibrary.DetachFrom"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:237
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:549
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:590
 msgid "MediaLibrary.DownloadFile"
 msgstr ""
 
@@ -9313,16 +9313,16 @@ msgstr ""
 msgid "MediaLibrary.GridView"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:621
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:662
 msgid "MediaLibrary.HoursAgo"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:464
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:622
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:663
 msgid "MediaLibrary.MMMDYyyy"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:620
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:661
 msgid "MediaLibrary.MinsAgo"
 msgstr ""
 
@@ -9346,7 +9346,7 @@ msgstr ""
 msgid "MediaLibrary.Resolution"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:619
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:660
 msgid "MediaLibrary.SecondsAgo"
 msgstr ""
 
@@ -9364,11 +9364,11 @@ msgstr ""
 msgid "MediaLibrary.UploadedOn"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:696
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:737
 msgid "MediaLibrary.UploadedTo"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:547
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:588
 msgid "MediaLibrary.ViewMediaFile"
 msgstr ""
 
@@ -9376,15 +9376,15 @@ msgstr ""
 msgid "MediaLibrary.YouAreAboutToPermanentlyDeleteTheseItemsFromYour"
 msgstr ""
 
-#: src/NetPress.Admin/Services/MediaListService.cs:212
+#: src/NetPress.Admin/Services/MediaListService.cs:216
 msgid "MediaList.Mine"
 msgstr ""
 
-#: src/NetPress.Admin/Services/MediaListService.cs:211
+#: src/NetPress.Admin/Services/MediaListService.cs:215
 msgid "MediaList.Orphaned"
 msgstr ""
 
-#: src/NetPress.Admin/Services/MediaListService.cs:294
+#: src/NetPress.Admin/Services/MediaListService.cs:298
 msgid "MediaList.UploadedBy"
 msgstr ""
 
@@ -9454,6 +9454,34 @@ msgstr ""
 msgid "MediaSettingsPage.ThumbnailSize"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:516
+msgid "MediaUsage.Blocks"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:508
+msgid "MediaUsage.Featured"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:512
+msgid "MediaUsage.Fields"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:524
+msgid "MediaUsage.Next"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:497
+msgid "MediaUsage.None"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:494
+msgid "MediaUsage.Scope"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:490
+msgid "MediaUsage.View"
+msgstr ""
+
 #: client/npui/src/behaviors/media-library.ts:431
 #: client/npui/src/behaviors/media-library.ts:697
 #: client/npui/src/behaviors/media-picker.ts:1641
@@ -9468,7 +9496,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:1079
 #: client/npui/src/behaviors/media-picker.ts:533
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:532
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:573
 msgid "Medialibrary.CopyURLToClipboard"
 msgstr ""
 
@@ -9497,13 +9525,13 @@ msgstr ""
 #: client/npui/src/behaviors/media-library.ts:1082
 #: client/npui/src/behaviors/media-picker.ts:1621
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:236
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:532
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:573
 msgid "Medialibrary.FileURLCopiedToClipboard"
 msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:839
 #: client/npui/src/behaviors/media-picker.ts:1102
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:672
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:713
 msgid "Medialibrary.NoEntriesFound"
 msgstr ""
 
@@ -9549,7 +9577,7 @@ msgid "Mediapicker.AllDates"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:280
-#: src/NetPress.Admin/Services/MediaListService.cs:206
+#: src/NetPress.Admin/Services/MediaListService.cs:210
 msgid "Mediapicker.AllMediaItems"
 msgstr ""
 
@@ -9567,7 +9595,7 @@ msgid "Mediapicker.AttachmentPage"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:522
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:505
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:546
 msgid "Mediapicker.Caption"
 msgstr ""
 
@@ -9591,7 +9619,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:185
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:233
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:301
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:553
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:594
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:37
 #: src/NetPress.Admin/Services/CommentListService.cs:486
 #: src/NetPress.Admin/Services/CommentListService.cs:680
@@ -9600,7 +9628,7 @@ msgid "Mediapicker.DeletePermanently"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:513
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:498
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:539
 msgid "Mediapicker.DescribeThePurposeOfTheImageLeaveEmptyIfThe"
 msgstr ""
 
@@ -9621,7 +9649,7 @@ msgid "Mediapicker.FailedToUpload"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:545
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:528
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:569
 msgid "Mediapicker.FileURL"
 msgstr ""
 
@@ -10786,9 +10814,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:216
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:302
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:361
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:664
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:705
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:188
-#: src/NetPress.Admin/Services/MediaListService.cs:286
+#: src/NetPress.Admin/Services/MediaListService.cs:290
 msgid "PatternsPanel.Type"
 msgstr ""
 
@@ -12455,7 +12483,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-picker.ts:534
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:93
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:236
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:533
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:574
 msgid "PublishPanel.Copied"
 msgstr ""
 
@@ -12485,6 +12513,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:142
 #: client/npui/src/behaviors/inline-edit.ts:506
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:90
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:505
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:171
 #: src/NetPress.Admin/Services/ContentEditService.cs:1307
 #: src/NetPress.Admin/Services/ContentEditService.cs:1336
@@ -12493,7 +12522,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/DashboardService.cs:216
 #: src/NetPress.Admin/Services/DashboardService.cs:252
 #: src/NetPress.Admin/Services/DashboardService.cs:265
-#: src/NetPress.Admin/Services/MediaListService.cs:188
+#: src/NetPress.Admin/Services/MediaListService.cs:192
 #: src/NetPress.Admin/Services/MenuEditorService.cs:696
 #: src/NetPress.Admin/Services/MenuEditorService.cs:787
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:467
@@ -13531,7 +13560,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:762
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:384
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:566
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:695
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:736
 #: src/NetPress.Admin/Services/AuditListService.cs:364
 #: src/NetPress.Admin/Services/ContentListService.cs:370
 #: src/NetPress.Admin/Services/ContentListService.cs:645
@@ -13691,7 +13720,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:617
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:39
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:666
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:707
 #: src/NetPress.Admin/Services/AuditListService.cs:129
 #: src/NetPress.Admin/Services/AuditListService.cs:361
 msgid "Rows.Status"
@@ -14910,7 +14939,7 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:496
 #: client/npui/src/behaviors/password-field.ts:36
 #: client/npui/src/behaviors/password.ts:24
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:80
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:92
 msgid "Sizes.Medium"
 msgstr ""
 
@@ -16908,7 +16937,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:533
 #: client/npui/src/behaviors/media-picker.ts:298
 #: client/npui/src/behaviors/media-picker.ts:1969
-#: src/NetPress.Admin/Services/MediaListService.cs:209
+#: src/NetPress.Admin/Services/MediaListService.cs:213
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:198
 msgid "Video.Video"
 msgstr ""

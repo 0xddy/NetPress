@@ -96,6 +96,9 @@ public sealed record MediaDetail
 
     /// <summary>能否删除。</summary>
     public bool CanDelete { get; init; }
+
+    /// <summary>作者明确打开引用查询后的结果；普通详情与媒体列表不扫描引用。</summary>
+    public MediaUsagePage? Usage { get; init; }
 }
 
 /// <summary>媒体库页（35 P10）的数据。</summary>
@@ -170,6 +173,7 @@ public sealed record MediaListModel
 public sealed class MediaListService(
     AdminContext admin,
     IMediaLibrary media,
+    IMediaUsageQuery usage,
     IContentStore contents,
     IContentAuthorizer authorizer,
     IContentTypeRegistry types,
@@ -179,7 +183,7 @@ public sealed class MediaListService(
     IStringLocalizer translator)
 {
     /// <summary>附件详情、上传页、批量选择与查找浮层的开关：只在地址里，不跟着筛选、翻页与回跳走。</summary>
-    public static readonly string[] PanelKeys = ["media", "upload", "select", "attach", "ps"];
+    public static readonly string[] PanelKeys = ["media", "upload", "select", "attach", "ps", "usage", "usageAfter"];
 
     /// <summary>筛选参数（「清除全部」要去掉的）。</summary>
     private static readonly string[] FilterKeys = ["q", "mime", "author", "m"];
@@ -583,6 +587,11 @@ public sealed class MediaListService(
             Parent = item.AttachedTo is { } parentId ? await ParentAsync(parentId, await contents.GetAsync(parentId, cancellationToken), cancellationToken) : null,
             CanEdit = canEdit,
             CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
+            Usage = canEdit && query.Text("usage") == "1"
+                ? await usage.FindAsync(id, admin.Principal,
+                    long.TryParse(query.Text("usageAfter"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var after) ? Math.Max(0, after) : 0,
+                    cancellationToken: cancellationToken)
+                : null,
         };
     }
 }

@@ -26,6 +26,7 @@ public static class MediaEndpoints
         group.MapGet("/months", MonthsAsync).WithName("ListMediaMonths").WithSummary("有上传记录的月份（站点时区），最近的在前");  // i18n: ignore
         group.MapGet("/defaults", DefaultsAsync).WithName("GetMediaDefaults").WithSummary("「附件显示设置」的缺省（对齐 / 链接到 / 尺寸）与可选尺寸；要登录");  // i18n: ignore
         group.MapGet("/{id:long}", GetAsync).WithName("GetMedia");
+        group.MapGet("/{id:long}/usages", UsagesAsync).WithName("ListMediaUsages").WithSummary("列出当前用户可编辑的媒体引用：按内容 ID 升序，after 游标、limit（默认 20）");  // i18n: ignore
         group.MapPost("/", UploadAsync).WithName("UploadMedia").WithSummary("上传（multipart/form-data：file、title、alt、caption、description、attachedTo）").RequireCapability(Capabilities.MediaUpload).DisableAntiforgery();  // i18n: ignore
         group.MapPut("/{id:long}/description", UpdateDescriptionAsync).WithName("UpdateMediaDescription");
         group.MapPatch("/{id:long}", UpdateAsync).WithName("UpdateMedia").WithSummary("改标题 / 替代文本 / 说明 / 上传至（attachedTo，0 解开）");  // i18n: ignore
@@ -63,6 +64,17 @@ public static class MediaEndpoints
     {
         var item = await media.GetAsync(id, cancellationToken);
         return item is null ? Problems.NotFound("Media.MediaDoesNotExist", id) : Results.Ok(Mappers.ToResponse(item, media, router));
+    }
+
+    private static async Task<IResult> UsagesAsync(HttpContext http, long id, IMediaUsageQuery usages, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+            return CapabilityEndpointExtensions.Unauthenticated();
+        if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
+            return denied;
+        var after = ContentEndpoints.Long(http.Request.Query["after"]) ?? 0;
+        var limit = int.TryParse(http.Request.Query["limit"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var size) ? size : 20;
+        return Results.Ok(await usages.FindAsync(id, http.User, after, limit, cancellationToken));
     }
 
     private static async Task<IResult> DefaultsAsync(HttpContext http, ISiteOptions options, IStringLocalizer translator, CancellationToken cancellationToken)

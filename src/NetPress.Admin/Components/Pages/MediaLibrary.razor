@@ -485,6 +485,47 @@
             {
               <div><strong>@T["MediaLibrary.Resolution"].Value</strong>@T["Mediapicker.Pixels", Str(width), Str(height)].Value</div>
             }
+            @if (detail.CanEdit)
+            {
+              <div><a href="@ListQuery.Parse(selfUrl).With("usage", "1", resetPage: false)" data-enhance-nav="false">@T["MediaUsage.View"].Value</a></div>
+              @if (detail.Usage is { } usage)
+              {
+                <div class="pg-media__usage">
+                  <p class="pg-media__desc">@T["MediaUsage.Scope"].Value</p>
+                  @if (usage.Items.Count == 0)
+                  {
+                    <p>@T["MediaUsage.None"].Value</p>
+                  }
+                  else
+                  {
+                    <ul>
+                      @foreach (var match in usage.Items)
+                      {
+                        <li>
+                          <a href="@AdminPaths.ContentEdit(match.Type, match.Id)" data-enhance-nav="false">@(match.Title.Length > 0 ? match.Title : T["PublishPanel.NoTitle"].Value)</a>
+                          @if (match.Featured)
+                          {
+                            <div>@T["MediaUsage.Featured"].Value</div>
+                          }
+                          @if (match.Fields.Count > 0)
+                          {
+                            <div>@T["MediaUsage.Fields", string.Join(", ", match.Fields)].Value</div>
+                          }
+                          @if (match.Blocks.Count > 0)
+                          {
+                            <div>@T["MediaUsage.Blocks", string.Join(", ", match.Blocks)].Value</div>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (usage.NextAfter is { } after)
+                  {
+                    <a href="@ListQuery.Parse(ListQuery.Parse(selfUrl).With("usage", "1", resetPage: false)).With("usageAfter", Str(after), resetPage: false)" data-enhance-nav="false">@T["MediaUsage.Next"].Value</a>
+                  }
+                </div>
+              }
+            }
           </div>
           <div class="pg-media__settings">
             @if (detail.CanEdit)

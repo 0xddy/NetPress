@@ -61,6 +61,24 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(drawer.Locator(".pg-media__saved")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         // 网格里那一格的名字跟着变
         await Assertions.Expect(page.Locator("a.np-media-tile[aria-label='" + name + " 改']")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        var usageTitle = name + " 引用位置";
+        var postId = await page.EvaluateAsync<long>(
+            """
+            async ({title, mediaId}) => {
+              const csrf = document.querySelector('meta[name="np-csrf"]');
+              const result = await fetch('/api/v1/content/post', {method:'POST',
+                headers:{'Content-Type':'application/json',[csrf.dataset.header || 'X-CSRF-Token']:csrf.content},
+                body:JSON.stringify({title, status:'draft', featuredMediaId:mediaId, body:{v:1,blocks:[
+                  {type:'core/group',children:[{type:'core/image',attrs:{media:mediaId}}]}]}})});
+              if(!result.ok)throw Error(await result.text());return (await result.json()).id;
+            }
+            """, new { title = usageTitle, mediaId });
+        await drawer.GetByRole(AriaRole.Link, new() { Name = "查看引用位置" }).ClickAsync();
+        var usage = drawer.Locator("li").Filter(new() { HasText = usageTitle });
+        await Assertions.Expect(usage.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", $"/admin/content/post/{postId}");
+        await Assertions.Expect(usage).ToContainTextAsync("特色图片");
+        await Assertions.Expect(usage).ToContainTextAsync("区块位置：1.1");
+        await CaptureEditorAsync(page, "media-usages", "attachment");
 
         var warning = new TaskCompletionSource<IDialog>(TaskCreationOptions.RunContinuationsAsynchronously);
         void CaptureDialog(object? sender, IDialog dialog) => warning.TrySetResult(dialog);

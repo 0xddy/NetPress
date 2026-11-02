@@ -20373,3 +20373,26 @@ msgstr "该链接颜色与背景的对比度较差。考虑增加对比度。"
 #: client/editor/src/inspector/ElementsPanel.tsx:123
 msgid "Elements.TransparentTextWarning"
 msgstr "透明文字可能难以阅读。"
+
+msgid "MediaUsage.View"
+msgstr "查看引用位置"
+
+msgid "MediaUsage.Scope"
+msgstr "此处列出您可以编辑的已保存内容。查询范围包括特色图片、内容字段和正文区块。"
+
+msgid "MediaUsage.None"
+msgstr "未找到匹配的引用。"
+
+msgid "MediaUsage.Featured"
+msgstr "特色图片"
+
+#, csharp-format
+msgid "MediaUsage.Fields"
+msgstr "字段：{0}"
+
+#, csharp-format
+msgid "MediaUsage.Blocks"
+msgstr "区块位置：{0}"
+
+msgid "MediaUsage.Next"
+msgstr "继续查询"

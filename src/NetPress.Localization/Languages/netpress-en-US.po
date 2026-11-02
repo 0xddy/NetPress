@@ -20373,3 +20373,26 @@ msgstr "This link color has poor contrast against the background. Consider incre
 #: client/editor/src/inspector/ElementsPanel.tsx:123
 msgid "Elements.TransparentTextWarning"
 msgstr "Transparent text may be hard for people to read."
+
+msgid "MediaUsage.View"
+msgstr "View usage locations"
+
+msgid "MediaUsage.Scope"
+msgstr "Lists saved content you can edit. The search checks featured images, content fields and body blocks."
+
+msgid "MediaUsage.None"
+msgstr "No matching usages found."
+
+msgid "MediaUsage.Featured"
+msgstr "Featured image"
+
+#, csharp-format
+msgid "MediaUsage.Fields"
+msgstr "Fields: {0}"
+
+#, csharp-format
+msgid "MediaUsage.Blocks"
+msgstr "Block positions: {0}"
+
+msgid "MediaUsage.Next"
+msgstr "Continue search"
