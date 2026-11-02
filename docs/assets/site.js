@@ -45,6 +45,7 @@
       { href: "plan/41-core-gaps.html", num: "41", title: "核心功能补齐：盘点、排序与六周划分" },
       { href: "plan/42-ecosystem-phase8.html", num: "42", title: "阶段 8 生态与开放：盘点、排序与八周划分" },
       { href: "plan/43-block-editor-wp.html", num: "43", title: "照 WordPress 重做区块编辑器：研究与方案" },
+      { href: "plan/44-beta-operations.html", num: "44", title: "公测准备与运维操作" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },

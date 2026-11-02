@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阶段 9 公测准备与运维 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/44-beta-operations.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">三、实施 · 44</p>
+<h1>阶段 9：公测准备清单与运维操作指引</h1>
+<p class="lead">把 <a href="30-roadmap.html">总计划阶段 9</a> 的运维文档与公测计划落实为可填写、可复演的交付清单。本文提供操作模板，不表示公测已经开放或生产验收已经通过。部署原则和性能指标沿用 <a href="../design/20-crosscutting.html">20「部署与运维」「性能目标」</a>；实测状态以 <a href="32-progress.html">32 实施日志</a> 为准。</p>
+
+<h2 id="status">一、证据范围与尚待验收</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>已有证据</th><th>适用范围</th><th>公测前仍需补齐</th></tr>
+  <tr><td>SQLite 冷备、PostgreSQL 17 独立源库与恢复库；页面、媒体、登录、设置和插件恢复</td><td>本机、同一用户和密钥保护环境。带安装包恢复可用 <code>eng/smoke-ecosystem-samples.ps1 -VerifyRestore</code> 复演，见 <a href="32-progress.html#package-restore">包恢复记录</a></td><td>跨主机备份副本、密钥解密、实际存储、生产数据量下的恢复时长和允许丢失窗口</td></tr>
+  <tr><td>双节点读写、Shell 重建、两版逐节点换版</td><td>同机 PostgreSQL 与回环客户端；混合版本证据仅覆盖日志记载的一次迁移</td><td>真实负载均衡器、跨机故障、当前发布版本的迁移兼容矩阵与写入负载</td></tr>
+  <tr><td><a href="32-progress.html#phase9-local-soak">双实例连续读 61 分钟</a>，156,418 次实发请求全部成功；本机后台列表基准</td><td>Release 二进制、Development 配置、四个读客户端；不同于 20 所列各场景的完整基准</td><td>Production 配置、真实硬件与流量比例、持续读写和资源趋势；确定采样时长、容量与性能阈值</td></tr>
+  <tr><td>首轮威胁核对、出站请求与历史危险链接回归</td><td>仓库内检查和本地宿主验收</td><td>部署方威胁模型复核、独立外部安全测试、问题关闭或明确风险处置</td></tr>
+</table></div>
+<p><code>artifacts/</code> 中的历史脚本和证据属于本机产物，可能未随仓库分发；缺失时不能据此宣称验收通过。可移植复演入口优先使用 <code>eng/</code> 下的脚本。本文不新增定时任务，也不替代外部审计。</p>
+
+<h2 id="beta-gates">二、公开 beta 的进入、暂停与退出条件</h2>
+<p>每次候选版本建立一份验收记录，填入 Git 提交、二进制或镜像摘要、配置版本、数据库版本、证据目录、执行时间、结果和实际负责人。下面各责任角色由发布方填写，未指定人员或未完成项目不得标为通过；本文不预定发布日期。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>进入前清单</th><th>完成证据</th><th>责任角色</th></tr>
+  <tr><td>锁定范围、候选包和已知限制</td><td>安装要求、已验收功能、浏览器与设备范围、插件信任边界、已知问题、测试数据使用和清理规则；沿用 <a href="42-ecosystem-phase8.html#status-20261102">阶段状态</a>，真机输入等未验项单列</td><td>发布负责人</td></tr>
+  <tr><td>仓库门禁与完整用户流程</td><td>按 <a href="../../agent.md">agent.md</a> 跑 Release 零警告、Debug / Release 测试、格式检查、CLI 与宿主冒烟；按 <a href="../../README.md">README 测试说明</a> 显式开启 Chromium 流程。跳过项注明原因；覆盖安装、登录、写作发布、媒体、权限、导入导出及插件/主题</td><td>开发与验收负责人</td></tr>
+  <tr><td>目标环境就绪</td><td>HTTPS、域名限制、可信代理链、持久卷权限、邮件投递、容量告警、日志保留；核对站点 URL、真实客户端 IP、权限与防伪。不得把烟测的 Development 或放开内网下载配置直接用于公网</td><td>部署运维负责人</td></tr>
+  <tr><td>恢复和换版可执行</td><td>独立主机的备份副本与 SHA256 清单、恢复库/目录、密钥保护环境验证、恢复点与耗时、旧包和升级回滚演练；由负责人填写可接受 RPO / RTO 并实测</td><td>部署运维负责人</td></tr>
+  <tr><td>性能与安全外部验收</td><td>生产流量模型、持续写入与跨机故障报告，逐项对照 20；外部安全测试范围、授权、报告和整改复验。未解决的阻断缺陷不得放行</td><td>性能验收与安全负责人</td></tr>
+  <tr><td>反馈与值守路径可用</td><td>填写实际反馈入口、漏洞私密入口、受理与升级责任、测试者告知、暂停入口和通知方式；验证一次报告可被接收和跟踪</td><td>公测协调负责人</td></tr>
+</table></div>
+<p><strong>暂停条件：</strong>发现数据丢失、越权或密钥泄露、持续不可用、备份不可恢复或迁移不兼容时，停止扩大测试；运维摘流并阻断全部写入口，保存证据，由发布负责人决定修复、回退或恢复。安全问题进入事先填好的私密通道，不在公开反馈中附利用细节或数据。</p>
+<p><strong>退出条件：</strong>约定功能场景与目标环境全部有通过证据；数据与安全阻断问题关闭并复验；生产负载和跨机恢复达到已填写的阈值；已知非阻断问题有明确处理结论；发布、运维和安全责任角色在同一候选版本记录上确认。结果可以是继续 beta、结束 beta 或暂缓，不能凭本机演练直接宣布生产就绪。</p>
+
+<h2 id="startup">三、启动、迁移与健康检查</h2>
+<p>下面为仓库根目录下的 PowerShell 7 模板。先按 <a href="../../README.md">README</a> 安装 SDK 和前端依赖、构建前端，再运行 <code>dotnet build -c Release</code>。真实部署使用验证过的发布包，始终保留同版本 CLI、宿主和随部署的 <code>themes/</code>。不将示例密码、令牌或数据库凭证写进文档与日志。</p>
+<pre><code># 新开的专用终端；现有站点将路径替换为实际绝对路径。
+$ErrorActionPreference = 'Stop'
+$repoRoot = (Get-Location).Path
+$siteRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts/beta-operations/site'))
+$cliDll = Join-Path $repoRoot 'artifacts/bin/NetPress.Cli/release/netpress.dll'
+$hostDll = Join-Path $repoRoot 'artifacts/bin/NetPress.Host/release/NetPress.Host.dll'
+$env:DataDirectory = $siteRoot
+$env:Database__Provider = 'sqlite'
+$env:ConnectionStrings__netpress = "Data Source=$siteRoot/netpress.db"
+$env:ASPNETCORE_ENVIRONMENT = 'Production'
+$env:DOTNET_ENVIRONMENT = 'Production'
+
+# 先看帮助，使用同一组环境变量连接目标站点。
+dotnet $cliDll --help
+# 新站启动后通过 /setup 创建站点与管理员；不要对已有站重新安装。
+dotnet $cliDll migrate
+if ($LASTEXITCODE -ne 0) { throw '迁移失败，停止启动' }
+dotnet $hostDll --contentRoot (Join-Path $repoRoot 'src/NetPress.Host') --urls 'http://localhost:5080'</code></pre>
+<p>宿主以前台方式运行，可用 Ctrl+C 正常停止。首次安装访问 <code>/setup</code>；命令行安装及创建管理员的参数见 README。公网测试使用实际 HTTPS 域名和反向代理。Host 与 CLI 必须共用数据库连接、数据目录、主题和插件配置：不要让 CLI 意外写入默认 <code>./data</code>。自定义 <code>Plugins:InstallDirectory</code>、<code>Theming:InstallDirectory</code>、语言目录、邮件投递目录等均须记录并纳入备份；下文默认这些持久文件位于站点数据目录。</p>
+<p>PostgreSQL 需在这两个进程的环境中同时设置 <code>Database__Provider=postgresql</code> 与实际 <code>ConnectionStrings__netpress</code>；通过部署方的秘密管理提供连接串。宿主启动会迁移，CLI 的 <code>migrate</code> 可预执行核心迁移；插件迁移随 Shell 构建运行。重复运行应报告无待执行迁移或保持迁移历史不变；任何错误均保留输出并停止放行。</p>
+<pre><code># 另一终端：存活检查，加一条事先准备的业务页面检查。
+$baseUrl = 'http://localhost:5080'
+$probe = Invoke-WebRequest "$baseUrl/health" -NoProxy
+if ($probe.StatusCode -ne 200 -or $probe.Content.Trim() -ne 'Healthy') { throw '存活失败' }
+# 将此路径替换为已发布并有固定正文标记的探测页面。
+$page = Invoke-WebRequest "$baseUrl/beta-probe" -NoProxy
+if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'BETA-PROBE') { throw '业务检查失败' }</code></pre>
+<p><code>/health</code> 当前只注册宿主健康端点，没有数据库、存储或 Shell 专用检查，200 不能代替就绪验收。每个节点还要核对公开页面正文、媒体原件、管理员登录后 <code>/admin</code>、设置与插件状态；经负载均衡器再验证一遍。<code>/_np/hello</code> 含版本、数据库与目录信息，公网入口由代理限制暴露。真实代理的协议和地址转发设置见 20；容器代理场景按设计设置 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code> 并验证 Host 限制。</p>
+
+<h2 id="backup">四、停写备份与隔离恢复</h2>
+<p><strong>停写是部署方负责的前置动作。</strong>先摘除所有应用节点并停止宿主（包含宿主内的任务工作者），禁止安装、导入、迁移、自动更新等 CLI 操作，停止任何独立任务进程。确认全部写者已退出后才能复制 SQLite 文件或执行下列 PostgreSQL 快照；仅摘除 HTTP 流量不算停写。记录最后写入时间、进程/容器清单和备份开始结束时间。NetPress 没有通用停写 CLI；由现有服务管理器或容器编排停止已经核实身份的实例。</p>
+<p>先备份配置（秘密另行加密托管）、版本摘要和所有持久目录。下列脚本不删不覆盖已有目录；在 <a href="#startup">启动模板</a> 的终端内、停写后执行，备份路径必须在源目录之外。复制整个目录保留可能存在的 <code>netpress.db-wal</code> 与 <code>netpress.db-shm</code>，不只复制主库。</p>
+<pre><code>$snapshotRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot ('artifacts/beta-operations/backup-' + [Guid]::NewGuid().ToString('N'))))
+if ($snapshotRoot.StartsWith($siteRoot.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw '备份不能位于源站内' }
+if (Test-Path -LiteralPath $snapshotRoot) { throw '备份目标已存在' }
+[void][IO.Directory]::CreateDirectory($snapshotRoot)
+Copy-Item -LiteralPath $siteRoot -Destination (Join-Path $snapshotRoot 'data') -Recurse -Force
+$snapshotData = Join-Path $snapshotRoot 'data'
+$manifest = @(Get-ChildItem -LiteralPath $snapshotData -Recurse -File -Force | ForEach-Object {
+    [pscustomobject]@{
+        Path = [IO.Path]::GetRelativePath($snapshotData, $_.FullName)
+        Length = $_.Length
+        SHA256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+    }
+})
+$manifest | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $snapshotRoot 'manifest.json') -Encoding utf8
+
+# 恢复到新的空路径；绝不将快照覆盖到正在使用的源站。
+$restoreRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot ('artifacts/beta-operations/restored-' + [Guid]::NewGuid().ToString('N'))))
+if (Test-Path -LiteralPath $restoreRoot) { throw '恢复目标已存在' }
+Copy-Item -LiteralPath $snapshotData -Destination $restoreRoot -Recurse -Force
+$recorded = @(Get-Content -LiteralPath (Join-Path $snapshotRoot 'manifest.json') -Raw | ConvertFrom-Json)
+$restoredFiles = @(Get-ChildItem -LiteralPath $restoreRoot -Recurse -File -Force)
+if ($restoredFiles.Count -ne $recorded.Count) { throw '恢复文件数不符' }
+foreach ($item in $recorded) {
+    $file = Get-Item -LiteralPath (Join-Path $restoreRoot $item.Path) -Force
+    if ($file.Length -ne $item.Length -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $item.SHA256) { throw "恢复校验失败：$($item.Path)" }
+}
+# SQLite 恢复连接。另开隔离端口，启动前排除配置中仍指向源站的绝对路径。
+$env:DataDirectory = $restoreRoot
+$env:ConnectionStrings__netpress = "Data Source=$restoreRoot/netpress.db"
+# dotnet $hostDll --contentRoot (Join-Path $repoRoot 'src/NetPress.Host') --urls 'http://localhost:5081'</code></pre>
+<p>配置文件、随部署主题和发布包未必在数据目录内：按清单另行复制并记录哈希。冷备副本需复制到另一主机或独立备份存储，再从该副本恢复；本机 <code>artifacts/</code> 副本只用于演练。部署方负责备份访问权限、静态加密、保留周期和完整性校验；备份包括数据库、密钥、私人媒体和可能含密码重置链接的邮件，不能附到公开反馈。</p>
+<h3 id="postgresql">PostgreSQL 分支</h3>
+<p>安装与服务端兼容的 PostgreSQL 客户端，在同一个停写窗口先做库转储再复制配套文件。以下变量由运维提供非秘密的 libpq 服务名（本机 <code>pg_service.conf</code> 已配置源库和空恢复库），认证走受保护的密码文件或秘密注入；不要把 .NET 连接串传给 <code>pg_dump</code>。先执行转储，再运行上面的文件快照与清单步骤；转储文件位于快照根目录，另外记录其哈希。</p>
+<pre><code>$pgSourceService = 'netpress_source'
+$pgRestoreService = 'netpress_restore'
+# 预先准备独立证据目录；只允许新建路径。
+$pgEvidence = Join-Path $repoRoot ('artifacts/beta-operations/pg-' + [Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($pgEvidence)
+$dumpFile = Join-Path $pgEvidence 'database.dump'
+pg_dump --dbname "service=$pgSourceService" -Fc --file $dumpFile
+if ($LASTEXITCODE -ne 0) { throw '数据库备份失败' }
+Get-FileHash -LiteralPath $dumpFile -Algorithm SHA256
+# 同一停写窗口运行文件快照；将转储和文件清单作为一组备份转移。
+# 恢复库必须预先创建且为空，不使用 --clean 覆盖现有库。
+pg_restore --dbname "service=$pgRestoreService" --no-owner --no-privileges --exit-on-error $dumpFile
+if ($LASTEXITCODE -ne 0) { throw '数据库恢复失败' }</code></pre>
+<p>启动恢复站前设置 <code>Database__Provider=postgresql</code>，由秘密管理提供恢复库的 .NET 连接串，并设置 <code>DataDirectory</code> 为恢复目录。不得沿用 SQLite 示例连接串或源库连接；若使用 <code>--no-owner --no-privileges</code>，由部署方明确恢复账号、对象属主和运行账号授权。恢复站对邮件、Webhook 等出站目的地使用隔离配置，避免任务重放影响真实接收方。</p>
+<h3 id="restore-acceptance">恢复验收与密钥</h3>
+<ol>
+  <li>启动前比对文件数、相对路径、大小和 SHA256；记录备份版本、迁移历史、源/目标库及目录，确认目标独立。</li>
+  <li>在源站重新开放写入后创建一篇快照后的测试页面。恢复站应能读到快照前页面，快照后页面应返回 404；从两端各写一条测试记录验证隔离，禁止对真实用户数据进行破坏性探测。</li>
+  <li>逐项核对媒体记录及 HTTP 原件字节、安装包版本与启用状态、主题、站点设置；管理员重新登录后后台应可读。记录恢复开始至业务恢复的耗时与丢失窗口。</li>
+  <li>验证备份前 cookie 在符合原保护条件时仍可解密，并测试重新登录。Host 和 CLI 默认将 Data Protection 密钥持久化到 <code>data/keys</code>，要整组恢复；相同文件哈希不等于在另一台机器能解密。跨主机的账号、操作系统保护机制、应用标识、文件权限和可用保护材料由部署方核实，必须实测。不要通过公开密钥或改用临时密钥来“修复”恢复。</li>
+</ol>
+<p>可移植的已安装插件冷备复演：准备三个示例各一个 nupkg、Release CLI/Host、Python 3 与 PowerShell 7，再按 <a href="../../README.md">README 示例说明</a> 运行：</p>
+<pre><code>pwsh -File eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages -VerifyRestore</code></pre>
+<p>该脚本在独立目录内安装测试站，允许回环下载并关闭漏洞审计，只验收三个示例与包恢复；它不是完整生产备份或安全验收。证据保存在它输出的 <code>artifacts/ecosystem-samples/smoke-*/</code>。</p>
+
+<h2 id="upgrade">五、升级与回滚</h2>
+<ol>
+  <li>保存当前版本、配置、插件/主题版本清单和已验证备份；在隔离恢复站运行新版本迁移与完整业务检查。逐项确认新旧二进制对迁移后结构的兼容性，不能由历史一次滚动成功推导所有迁移都兼容。</li>
+  <li>停机方案：按上文停写，备份后用候选 CLI 执行 <code>migrate</code>，换候选宿主和配套静态资源、主题，保持数据库、持久目录与密钥；健康与业务验收通过后接流。</li>
+  <li>滚动方案仅在该候选版本已证明扩展式迁移兼容时采用。预迁移后逐节点摘流、排空请求、正常停止、替换版本、检查节点业务并接流，然后处理下一节点。真实负载均衡器的摘流和排空命令由部署方填入执行记录。迁移或业务检查失败时停止推进，保持健康节点接流。</li>
+  <li>核心迁移只进不退，没有数据库降级命令。结构仍兼容时可恢复已保留的旧宿主；不兼容则停写并恢复升级前数据库、文件、密钥与配置整组快照，再运行相配的旧包。恢复会丢失快照后的写入，由发布负责人确认处置与通知；不能只换旧二进制宣称回滚完成。</li>
+</ol>
+<p>插件回滚使用已有命令，要求上一版本包仍在。它切换版本并重建 Shell，不保证插件数据迁移可逆。先看诊断与依赖，必要时由负责人选择整站快照恢复；不可变部署 <code>Plugins:AllowRuntimeInstall=false</code> 不使用运行期安装/更新流程。</p>
+<pre><code># 在已明确连接目标站点的专用 CLI 终端执行。
+dotnet $cliDll plugin installed
+dotnet $cliDll diagnostics
+# 核实插件 ID 后手工执行；不对未知插件批量操作。
+# dotnet $cliDll plugin rollback 插件ID
+# dotnet $cliDll plugin disable 插件ID
+# dotnet $cliDll plugin resume 插件ID</code></pre>
+
+<h2 id="incidents">六、故障采集与反馈模板</h2>
+<p>先记录影响范围、首个异常时间和最近一次变更；采集现有宿主日志、反向代理状态、数据库错误、节点版本、请求状态/耗时与进程资源，不在采证前反复重装或迁移。可在同配置的 CLI 终端输出下面的诊断；CLI 建立的是自己的 Shell，不能代替故障宿主的内存状态。运行诊断也可能触发初始化，仅在已确认安全的阶段执行，备份停写窗口中禁止启动 CLI。</p>
+<pre><code>$incidentRoot = Join-Path $repoRoot ('artifacts/beta-operations/incident-' + [Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($incidentRoot)
+dotnet $cliDll diagnostics &gt; (Join-Path $incidentRoot 'cli-diagnostics.txt') 2&gt;&amp;1
+dotnet $cliDll plugin installed &gt; (Join-Path $incidentRoot 'plugins.txt') 2&gt;&amp;1
+dotnet $cliDll job list &gt; (Join-Path $incidentRoot 'jobs.txt') 2&gt;&amp;1</code></pre>
+<p>宿主侧可由已授权管理员在后台诊断页查看，或在现有授权会话读取 <code>GET /api/v1/admin/diagnostics</code>。健康端点失败先查进程与端口，健康成功但业务失败则核对 Shell、数据库、文件权限与插件故障；媒体异常核对记录与原件，登录异常核对 HTTPS、代理头、时钟与密钥。故障操作仍按上面的停写、恢复与回滚路径执行。分享前移除 Cookie、Authorization、CSRF、连接串、用户隐私及密钥内容；原始资料由负责人受限保存。</p>
+<pre><code>类型：功能缺陷 / 性能 / 运维恢复 / 安全（安全问题转私密入口）
+候选版本：Git 提交、包/镜像摘要；发现时间与时区：
+环境：系统、浏览器/设备、数据库版本、节点数、配置版本（脱敏）：
+复现步骤与最小测试数据：
+预期结果 / 实际结果：
+影响范围、出现频率、是否阻断测试：
+请求路径、状态、耗时、关联标识（不含凭证）：
+最近变更、已尝试操作与结果：
+证据：脱敏日志、截图、逐请求记录或报告路径：
+受理负责人 / 严重程度 / 后续状态 / 复验版本与结果：</code></pre>
+<p>提交位置使用公测进入清单中事先验证的实际反馈入口。一次报告追踪一个可复现问题，关联重复项并保留原始影响范围；关闭时记录复现失败的证据与修复版本。安全报告先限制访问，再由安全负责人决定修复复验和披露方式。</p>
+
+</article></main>
+</body>
+</html>
