@@ -4,6 +4,7 @@ import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { isAnchor, isClassName, supportAttributes, wrapperAttrs } from "./supports";
 import { normalizeBackgroundImage, backgroundSetting } from "./background";
+import { normalizeElements, scopedElements, elementTextColor, setElementColor } from "./elements";
 import {
   blockCssDeclarations,
   isBlockCssScopeClass,
@@ -29,6 +30,46 @@ const group: BlockDefinition = {
 const definitions = [...CORE_BLOCKS.filter((d) => d.name !== "core/group"), group];
 
 describe("supports 的隐含属性", () => {
+  it("元素只接受建模的颜色与状态，规范WP预设且默认link才标记has-link-color", () => {
+    const elements = {
+      link: {
+        color: { text: "var(--wp--preset--color--primary)", background: "#fff" },
+        ":hover": { color: { text: "#123456" } },
+      },
+      heading: {
+        color: { text: "#abc", background: "#fff", gradient: "var(--wp--preset--gradient--sky)" },
+      },
+      h2: { color: { background: "#eee" } },
+      script: { color: { text: "#fff" } },
+    };
+    expect(normalizeElements(elements)).toEqual({
+      link: {
+        color: { text: "var:preset|color|primary" },
+        ":hover": { color: { text: "#123456" } },
+      },
+      heading: { color: { text: "#abc", background: "#fff", gradient: "var:preset|gradient|sky" } },
+      h2: { color: { background: "#eee" } },
+    });
+    const scoped = scopedElements(elements)!;
+    expect(scoped.stylesheet).toContain(
+      `.${scoped.className} a:where(:not(.np-button,.wp-element-button)){color:var(--np-color-primary)}`,
+    );
+    expect(scoped.stylesheet).toContain("background-image:var(--np-gradient-sky)");
+    expect(scoped.stylesheet).not.toContain("script");
+    expect(scopedElements(elements, ".npe-canvas")!.className).toBe(scoped.className);
+    expect(scopedElements({ link: { color: { text: "rgb(1,2,3)" } } })).toBeNull();
+    const quote = CORE_BLOCKS.find((d) => d.name === "core/quote")!;
+    expect(wrapperAttrs(quote, { elements }).class).toContain("has-link-color");
+    expect(
+      wrapperAttrs(quote, {
+        elements: { link: { ":hover": { color: { text: "#fff" } } } },
+        className: "has-link-color",
+      }).class,
+    ).not.toContain("has-link-color");
+    const changed = setElementColor(elements, "h2", "background", "#000");
+    expect(elementTextColor(changed, "heading")).toBe("#abc");
+    expect(normalizeElements(changed)?.heading?.color?.gradient).toBe("var:preset|gradient|sky");
+  });
   it("背景图严格校验URL与尺寸，媒体元数据不进入CSS，图片覆盖渐变", () => {
     const image = { url: "/uploads/quote.png", id: 12, source: "core-media", title: "风景" };
     expect(

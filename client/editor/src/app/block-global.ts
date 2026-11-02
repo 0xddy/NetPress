@@ -5,6 +5,13 @@ import { bindingsOf } from "../bindings/service";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
 import {
+  elementColor,
+  elementTextColor,
+  elementSelectors,
+  setElementTextColor,
+} from "../schema/elements";
+import { borderRecord } from "../schema/border";
+import {
   backgroundSetting,
   backgroundCssValue,
   normalizeBackgroundImage,
@@ -26,6 +33,8 @@ type RowId =
   | BorderRow
   | "background"
   | "gradient"
+  | "linkColor"
+  | "headingColor"
   | "backgroundImage"
   | "backgroundSize"
   | "color"
@@ -56,6 +65,8 @@ type Values = Partial<
     | BorderKey
     | "backgroundColor"
     | "gradient"
+    | "linkColor"
+    | "headingColor"
     | "backgroundImage"
     | "backgroundSize"
     | "color"
@@ -98,6 +109,8 @@ const fields = {
   ...borderFields,
   background: ["backgroundColor", "customBackgroundColor"],
   gradient: ["gradient", "customGradient"],
+  linkColor: ["elements"],
+  headingColor: ["elements"],
   backgroundImage: ["backgroundImage"],
   backgroundSize: ["backgroundSize"],
   color: ["textColor", "customTextColor"],
@@ -140,6 +153,8 @@ const cssKeys = {
   ...borderCss,
   backgroundColor: "background-color",
   gradient: "background-image",
+  linkColor: "color",
+  headingColor: "color",
   backgroundImage: "background-image",
   backgroundSize: "background-size",
   color: "color",
@@ -168,6 +183,7 @@ function rowIds(node: Node): RowId[] {
     ? ["gradient", "background", "margin"]
     : [
         "gradient",
+        ...(node.type.name === "core_quote" ? (["linkColor", "headingColor"] as const) : []),
         ...(node.type.name === "core_quote"
           ? (["backgroundImage", "backgroundSize"] as const)
           : []),
@@ -206,6 +222,10 @@ function rowValues(node: Node, id: RowId): Values | null {
     bindings = bindingsOf(node);
   if (rowFields(node, id).some((key) => bindings[key])) return null;
   if (isBorderRow(id)) return borderReviewValues(attrs, id);
+  if (id === "linkColor" || id === "headingColor") {
+    const value = elementTextColor(attrs.elements, id === "linkColor" ? "link" : "heading");
+    return value ? { [id]: value } : null;
+  }
   if (id === "backgroundImage" || id === "backgroundSize") {
     const value = backgroundSetting(id, attrs[id]);
     return value === null ? null : { [id]: value };
@@ -317,6 +337,7 @@ interface Applied {
   type: BlockType;
   attrs: Record<string, unknown>;
   previous: BlockValues;
+  elements?: Partial<Record<"link" | "heading", unknown>>;
 }
 class BlockGlobals {
   private baseline: ThemeState | null = null;
@@ -372,7 +393,10 @@ class BlockGlobals {
               ? palette.fontSizes
               : id === "gradient"
                 ? palette.gradients
-                : id === "color" || id === "background"
+                : id === "color" ||
+                    id === "background" ||
+                    id === "linkColor" ||
+                    id === "headingColor"
                   ? palette.colors
                   : [];
       const item = entries?.find((entry) => entry.slug === (preset?.[2] ?? value));
@@ -509,18 +533,32 @@ class BlockGlobals {
       return false;
     const attrs: Record<string, unknown> = {},
       patch: Values = {};
+    const elements: Partial<Record<"link" | "heading", unknown>> = {};
     const tr = this.store.state.tr.setMeta("addToHistory", false);
     for (const row of rows) {
       const values = review.rows.get(row);
       if (!values || JSON.stringify(rowValues(target.node, row.id)) !== JSON.stringify(values))
         return false;
       Object.assign(patch, values);
+      if (row.id === "linkColor" || row.id === "headingColor") {
+        const name = row.id === "linkColor" ? "link" : "heading";
+        const current = tr.doc.nodeAt(target.pos)!.attrs.elements;
+        elements[name] = borderRecord(borderRecord(borderRecord(current)[name]).color).text;
+        tr.setNodeAttribute(target.pos, "elements", setElementTextColor(current, name, null));
+        continue;
+      }
       for (const key of rowFields(target.node, row.id)) {
         attrs[key] = target.node.attrs[key];
         if (attrs[key] != null) tr.setNodeAttribute(target.pos, key, null);
       }
     }
-    this.applied.push({ blockId, type: review.type, attrs, previous: { ...this.changes } });
+    this.applied.push({
+      blockId,
+      type: review.type,
+      attrs,
+      elements,
+      previous: { ...this.changes },
+    });
     this.changes = { ...this.changes, [review.type]: { ...this.changes[review.type], ...patch } };
     this.reviewState = null;
     this.store.canvas.view.dispatch(tr);
@@ -540,6 +578,7 @@ class BlockGlobals {
       const tr = this.store.state.tr.setMeta("addToHistory", false),
         bindings = bindingsOf(target.node);
       for (const id of rowIds(target.node)) {
+        if (id === "linkColor" || id === "headingColor") continue;
         if (
           rowFields(target.node, id).some(
             (name) => bindings[name] || target.node.attrs[name] != null,
@@ -549,6 +588,19 @@ class BlockGlobals {
         for (const name of rowFields(target.node, id))
           if (step.attrs[name] != null) tr.setNodeAttribute(target.pos, name, step.attrs[name]);
       }
+      if (!bindings.elements)
+        for (const name of ["link", "heading"] as const) {
+          const current = tr.doc.nodeAt(target.pos)!.attrs.elements;
+          if (
+            step.elements?.[name] != null &&
+            borderRecord(borderRecord(borderRecord(current)[name]).color).text == null
+          )
+            tr.setNodeAttribute(
+              target.pos,
+              "elements",
+              setElementTextColor(current, name, step.elements[name]),
+            );
+        }
       if (tr.docChanged) this.store.canvas.view.dispatch(tr);
     }
     this.preview();
@@ -612,6 +664,8 @@ class BlockGlobals {
             const name = key as keyof Values;
             if (!value && baseline?.[name] === inherited?.[name]) return "";
             let next = value || inherited?.[name] || "revert";
+            if (name === "linkColor" || name === "headingColor")
+              next = elementColor(next) ?? "revert";
             if (name === "backgroundImage" || name === "backgroundSize") {
               next = backgroundCssValue(name, next) ?? "revert";
             }
@@ -624,7 +678,11 @@ class BlockGlobals {
               if (name !== "backgroundImage" && /[{};<>\\]|\/\*|url\s*\(/i.test(next))
                 next = "revert";
             }
-            return `${scope}${except[name] ? `:not(${except[name]})` : ""}{${cssKeys[name]}:${next}}`;
+            const selector =
+              name === "linkColor" || name === "headingColor"
+                ? elementSelectors(scope, name === "linkColor" ? "link" : "heading")
+                : `${scope}${except[name] ? `:not(${except[name]})` : ""}`;
+            return `${selector}{${cssKeys[name]}:${next}}`;
           });
       })
       .join("\n");

@@ -32,7 +32,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/heading"] = TextKeys,
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
-        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize"],
+        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize", "linkColor", "headingColor"],
     };
 
     internal static IEnumerable<string> TextBlocks => Supported.Keys.Where(static type => type != Separator);
@@ -79,7 +79,9 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
                 block.Remove(group);
             foreach (var (name, value) in entry.Value)
             {
-                if (IsReset(name, value))
+                if (ElementTarget(name) is { } target)
+                    SetElementText(block, target, value);
+                else if (IsReset(name, value))
                     block.Remove(name);
                 else if (name == "backgroundImage")
                     block[name] = JsonNode.Parse(ImageValue(value)!);
@@ -156,6 +158,12 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             ReadShorthand(block, "padding", keys, values);
             foreach (var key in keys)
             {
+                if (ElementTarget(key) is { } target)
+                {
+                    if (ReadElementText(block, target) is { } text)
+                        values[key] = text;
+                    continue;
+                }
                 if (!block.TryGetProperty(key, out var value))
                     continue;
                 if (key is "backgroundImage" or "backgroundSize")
@@ -261,15 +269,44 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     private static bool Matches(string type, JsonElement? block, Dictionary<string, string> changes) =>
         block is { ValueKind: JsonValueKind.Object } styles &&
         !ReplacedShorthands(type, changes).Any(group => styles.TryGetProperty(group, out _)) &&
-        changes.All(pair => IsReset(pair.Key, pair.Value) ? !styles.TryGetProperty(pair.Key, out _) :
-            styles.TryGetProperty(pair.Key, out var value) && (pair.Key == "backgroundImage"
-                ? BlockBackground.Read(pair.Key, value) == ImageValue(pair.Value)
-                : value.ValueKind == JsonValueKind.String && value.GetString() == pair.Value));
+        changes.All(pair => MatchesValue(styles, pair.Key, pair.Value));
+
+    private static bool MatchesValue(JsonElement styles, string key, string expected)
+    {
+        if (ElementTarget(key) is { } target)
+            return ReadElementText(styles, target) == BlockBorder.Color(BlockElements.StoredColor(expected));
+        if (IsReset(key, expected))
+            return !styles.TryGetProperty(key, out _);
+        if (!styles.TryGetProperty(key, out var value))
+            return false;
+        return key == "backgroundImage" ? BlockBackground.Read(key, value) == ImageValue(expected)
+            : value.ValueKind == JsonValueKind.String && value.GetString() == expected;
+    }
+
+    private static string? ElementTarget(string key) => key switch { "linkColor" => "link", "headingColor" => "heading", _ => null };
+
+    private static string? ReadElementText(JsonElement block, string target) =>
+        block.TryGetProperty("elements", out var elements) ? BlockElements.TextColor(elements, target) : null;
+
+    private static void SetElementText(JsonObject block, string target, string value)
+    {
+        if (value.Length > 0)
+        {
+            Child(Child(Child(block, "elements"), target), "color")["text"] = BlockElements.StoredColor(value);
+            return;
+        }
+        if (block["elements"] is not JsonObject elements || elements[target] is not JsonObject entry || entry["color"] is not JsonObject colors)
+            return;
+        colors.Remove("text");
+        if (colors.Count == 0) entry.Remove("color");
+        if (entry.Count == 0) elements.Remove(target);
+        if (elements.Count == 0) block.Remove("elements");
+    }
 
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (BorderCss.ContainsKey(name) || name is "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || name is "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -287,6 +324,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     internal static bool Accepts(string name, string? value) => value is { Length: > 0 and <= 8192 } && name switch
     {
         "backgroundImage" => ImageValue(value) is not null,
+        "linkColor" or "headingColor" => BlockElements.StoredColor(value) is not null,
         "backgroundSize" => BlockBackground.Read(name, JsonSerializer.SerializeToElement(value)) is not null,
         "backgroundColor" or "color" => Hex().IsMatch(value) || ColorPreset().IsMatch(value),
         "gradient" => BlockGradient.IsValid(value) || GradientPreset().IsMatch(value),

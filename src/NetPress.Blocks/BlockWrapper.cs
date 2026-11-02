@@ -56,7 +56,8 @@ public static partial class BlockWrapper
             {
                 if (hasWidth && token is "alignwide" or "alignfull")
                     continue;
-                if (!(supportsCss && token == "has-custom-css") && !BlockCss.IsScopeClass(token) && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
+                if (!(supportsCss && token == "has-custom-css") && !(definition.Attribute("elements") is not null && token == "has-link-color") &&
+                    !BlockCss.IsScopeClass(token) && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
                 {
                     classes.Add(token);
                 }
@@ -102,6 +103,13 @@ public static partial class BlockWrapper
         }
         if (definition.Attribute("backgroundImage") is not null && BlockBackground.Declarations(attrs) is { } background)
             inlineStyle = inlineStyle is null ? background : inlineStyle + ";" + background;
+        if (definition.Attribute("elements") is not null && attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("elements", out var elements))
+        {
+            if (BlockElements.TextColor(elements, "link") is not null)
+                classes.Add("has-link-color");
+            if (BlockElements.Scoped(elements) is { } scopedElements)
+                classes.Add(scopedElements.ClassName);
+        }
         var rawCss = supportsCss ? Text(attrs, "customCss") : null;
         if (BlockCss.Declarations(rawCss) is { } css)
         {

@@ -742,6 +742,24 @@ public sealed class TransferTests
         var escapedUrl = Assert.Single(converter.Convert("""<blockquote style="background-image:url('/uploads/a\62.png')"><p>CSS转义不推测</p></blockquote>""").Blocks);
         Assert.False(escapedUrl.Attrs!.Value.TryGetProperty("backgroundImage", out _));
         imported = new BlockTree { Blocks = [.. imported.Blocks, .. backgrounds.Blocks] };
+        // 元素颜色从公开注释恢复；伪造标记类、未知元素/状态和危险颜色不扩大支持范围。
+        var elementQuotes = converter.Convert("""
+            <!-- wp:quote {"style":{"elements":{"link":{"color":{"text":"#33669940"},":hover":{"color":{"text":"#12345680"}}},"heading":{"color":{"text":"var:preset|color|accent-3","background":"#abc8","gradient":"linear-gradient(45deg,rgba(6,147,227,1) 0%,rgb(155,81,224) 100%)"}},"h2":{"color":{"text":"#aabbcc87","gradient":"var:preset|gradient|sunset"}}},"css":"opacity:.7; & strong { color:red; }","background":{"backgroundImage":{"url":"/uploads/elements.png","id":18,"source":"file"}}}} --><blockquote class="wp-block-quote has-link-color"><p>元素<strong>组合</strong><a href="https://example.com">链接</a></p><h2>子标题</h2><cite><strong>出处</strong></cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"style":{"elements":{"link":{":hover":{"color":{"text":"var:preset|color|accent-2"}}}}}} --><blockquote class="wp-block-quote has-link-color author-hover"><p>仅悬停</p></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"elements":{"heading":{"color":{"text":"var(--wp--preset--color--accent-3)"}},"h1":{"color":{"background":"var(--np-color-base)"}},"h2":{"color":{"gradient":"var(--wp--preset--gradient--sunset)"}},"h3":{"color":{"text":"#123"}},"h4":{"color":{"text":"#1234"}},"h5":{"color":{"text":"#123456"}},"h6":{"color":{"text":"#12345678"}}}} --><blockquote class="has-link-color"><p>仅标题元素</p></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"style":{"elements":{"link":{"color":{"text":"url(javascript:x)","background":"#fff"},":hover":{"color":{"text":"#12345680","background":"#fff"}},":active":{"color":{"text":"#fff"}}},"h2":{"color":{"text":"red;position:fixed","background":"url(https://evil.invalid/x)","gradient":"linear-gradient(#123,#fed);position:fixed"}},"body":{"color":{"text":"#fff"}},"h3":3}}} --><blockquote class="has-link-color"><p>危险元素过滤</p></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"style":{"elements":{"link":{},"h2":{"color":{}},"body":{"color":{"text":"#fff"}}}}} --><blockquote class="has-link-color"><p>移除元素</p></blockquote><!-- /wp:quote -->
+            """);
+        Assert.Equal(5, elementQuotes.Blocks.Count);
+        var mixedElements = elementQuotes.Blocks[0].Attrs!.Value.GetProperty("elements");
+        Assert.Equal("#33669940", mixedElements.GetProperty("link").GetProperty("color").GetProperty("text").GetString());
+        Assert.Equal("#12345680", mixedElements.GetProperty("link").GetProperty(":hover").GetProperty("color").GetProperty("text").GetString());
+        Assert.Equal("var:preset|gradient|sunset", mixedElements.GetProperty("h2").GetProperty("color").GetProperty("gradient").GetString());
+        Assert.Equal("author-hover", elementQuotes.Blocks[1].GetString("className"));
+        var filteredElements = elementQuotes.Blocks[3].Attrs!.Value.GetProperty("elements");
+        Assert.Equal("""{"link":{":hover":{"color":{"text":"#12345680"}}}}""", filteredElements.GetRawText());
+        Assert.False(elementQuotes.Blocks[4].Attrs!.Value.TryGetProperty("elements", out _));
+        imported = new BlockTree { Blocks = [.. imported.Blocks, .. elementQuotes.Blocks] };
         var first = imported.Blocks[0];
         Assert.Equal("right", first.GetString("textAlign"));
         Assert.Equal("wide", first.GetString("align"));
@@ -859,6 +877,12 @@ public sealed class TransferTests
         Assert.Contains("has-background", quoteRoots[14].ClassList);
         Assert.False(quoteRoots[15].ClassList.Contains("has-background"));
         Assert.Null(quoteRoots[15].GetAttribute("style"));
+        Assert.Contains("has-link-color", quoteRoots[19].ClassList);
+        Assert.All(quoteRoots.Skip(20).Take(4), static root => Assert.False(root.ClassList.Contains("has-link-color")));
+        Assert.Null(quoteRoots[19].GetAttribute("style"));
+        Assert.Contains("\"elements\":{\"link\":{\"color\":{\"text\":\"#33669940\"}", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"elements\":{}", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-custom-css-", html, StringComparison.Ordinal);
         Assert.DoesNotContain("is-style-plain-12345678", html, StringComparison.Ordinal);
         Assert.Contains("\"allowedBlocks\":[]", html, StringComparison.Ordinal);
         Assert.Contains("\"allowedBlocks\":[\"core/paragraph\",\"vendor/unknown-block\"]", html, StringComparison.Ordinal);
@@ -919,6 +943,7 @@ public sealed class TransferTests
         Assert.Equal("<strong>格式作者</strong>", withoutCss.Body.Blocks[9].GetString("citation"));
         Assert.Equal("180px", withoutCss.Body.Blocks[14].GetString("backgroundSize"));
         Assert.Equal("https://new.example/lake.png?a=1&b=2", withoutCss.Body.Blocks[14].Attrs!.Value.GetProperty("backgroundImage").GetProperty("url").GetString());
+        Assert.True(System.Text.Json.JsonElement.DeepEquals(saved.Content.Body.Blocks[19].Attrs!.Value.GetProperty("elements"), withoutCss.Body.Blocks[19].Attrs!.Value.GetProperty("elements")));
 
         static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual)
         {

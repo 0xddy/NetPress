@@ -4,6 +4,7 @@ import { AllSelection, NodeSelection, TextSelection, type Command } from "prosem
 import { afterEach, expect, it, vi } from "vitest";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { BINDINGS_ATTR } from "../schema/schema";
+import { normalizeElements } from "../schema/elements";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { moveBlocks, removeBlocks } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -74,6 +75,43 @@ it("背景样式复制保留媒体元数据，尊重独立绑定并安全往返�
     backgroundImage: null,
     backgroundSize: "contain",
   });
+});
+
+it("元素样式复制净化结构并保护绑定，往返与撤销不改正文", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{ id: "quote", type: "core/quote", attrs: { text: "正文" } }] },
+  });
+  const elements = {
+    link: {
+      color: { text: "var(--wp--preset--color--primary)" },
+      ":hover": { color: { text: "#123456" } },
+    },
+    h2: { color: { background: "#abcdef" } },
+    script: { color: { text: "#fff" } },
+  };
+  const paste = () =>
+    pasteBlockStyles(
+      canvas.codec,
+      ["quote"],
+      [{ id: "source", type: "core/quote", attrs: { elements } }],
+    )(canvas.view.state, canvas.view.dispatch);
+  expect(paste()).toBe(true);
+  expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+    text: "正文",
+    elements: normalizeElements(elements),
+  });
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.view.state.doc.firstChild!.attrs.elements).toBeNull();
+  canvas.view.dispatch(
+    canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+      elements: { source: "test/elements" },
+    }),
+  );
+  paste();
+  expect(canvas.view.state.doc.firstChild!.attrs.elements).toBeNull();
 });
 
 it("样式剪贴板按能力与稳定身份配对，批量和嵌套粘贴保留正文、绑定及元数据并支持历史与重开", async () => {

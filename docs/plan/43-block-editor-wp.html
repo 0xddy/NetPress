@@ -494,6 +494,12 @@
 <p>WordPress 中文站的全局审阅将这两个项目显示为 <code>Background Image</code> 和 <code>Background Size</code>。仅应用图片时，其他引用使用该图，块内指定的宽度、焦点、重复和固定设置仍保留。图片和渐变同时存在时，画布显示图片。WXR 保存图片注释并保留根节点的渐变样式。服务端只生成经过验证的图片 URL 和 CSS 值，更换主题图片时会一同替换旧附件的 ID 与标题。</p>
 <p>参考站操作与计算样式见 <code>wp-quote-background-investigation.json</code>、<code>artifacts/admin-wp-remaining/background-review.json</code> 及 <code>background-geometry.json</code>。真实宿主截图见 <code>artifacts/quote-background/</code>。元素面板的链接与标题仍单列跟踪。</p>
 
+<h2 id="quote-elements">四十四 · 引用内的链接与标题颜色</h2>
+<p>引用的「元素」菜单提供链接、通用标题和 H1 至 H6。链接分默认和光标悬停两页，标题分文本、背景和梯度三页。清除当前颜色会保留同一目标的其他设置，行内重置只移除该目标。设置 H2 底色后仍能看到通用标题渐变。引用内的按钮保留自己的颜色。</p>
+<p>全局审阅按照参考站依次显示「链接颜色」与「Text」。只提升默认链接色时，当前引用保留悬停色、标题文字和 H2 底色；其他引用的链接继承默认色。局部色保存在 WordPress 的 <code>style.elements</code> 内，只有默认链接色产生 <code>has-link-color</code> 标记。临时作用域类不会进入文章或 WXR。</p>
+<p>有默认链接色且对比度不足时，行内的「低对比度」按钮会打开同一个颜色弹层，提示原因；按 Esc 后焦点回到刚才的按钮。真实宿主核对了警告内容、48px 高的页签和实际点击，截图见 <code>artifacts/quote-elements/low-contrast.png</code>。</p>
+<p>参考站的序列化、标题渐变和选择器优先级分别记录在 <code>artifacts/wp-block-controls/wp-quote-elements-variants.json</code> 与 <code>artifacts/admin-wp-remaining/elements-priority.json</code>。真实宿主已通过清除默认色、输入自定义色、保存重开、局部与全局混用，以及访客页按钮和手写引用的对照，截图见 <code>artifacts/quote-elements/</code>。</p>
+
 </article></main>
 </body>
 </html>

@@ -1156,6 +1156,12 @@ internal static partial class QuoteTransfer
                 .Where(static name => name is not null && BlockName().IsMatch(name)).Distinct(StringComparer.Ordinal);
             result["allowedBlocks"] = new JsonArray(names.Select(static name => (JsonNode?)JsonValue.Create(name)).ToArray());
         }
+        // 仅从结构化属性恢复元素设置，不从外部样式表或标记类猜测内部链接、标题的颜色。
+        if ((attrs?["elements"] ?? (attrs?["style"] as JsonObject)?["elements"]) is { } elements &&
+            BlockElements.Normalize(JsonSerializer.SerializeToElement(elements)) is { } normalizedElements)
+        {
+            result["elements"] = normalizedElements;
+        }
         var background = (attrs?["style"] as JsonObject)?["background"] as JsonObject;
         foreach (var (key, property) in BackgroundFields)
         {

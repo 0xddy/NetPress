@@ -343,6 +343,36 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Null(BlockBackground.Read("backgroundSize", JsonSerializer.SerializeToElement("url(x)")));
     }
 
+    [Fact]
+    public async Task 引用元素样式仅作用于合法目标且悬停不产生默认链接标记()
+    {
+        using var source = JsonDocument.Parse("""
+            {"h2":{"color":{"background":"#f00","text":"#aabbcc87"}},"link":{"color":{"text":"var(--wp--preset--color--primary)"},
+            ":hover":{"color":{"text":"#12345680"}}},"heading":{"color":{"gradient":"linear-gradient(120deg,#123456,#abcdef)"}},
+            "h6":{"color":{"text":"url(/unexpected)"}},"body":{"color":{"text":"#000"}}}
+            """);
+        var elements = source.RootElement;
+        var clean = BlockElements.Normalize(elements)!;
+        Assert.Equal("var:preset|color|primary", clean["link"]!["color"]!["text"]!.GetValue<string>());
+        Assert.False(clean.ContainsKey("body"));
+        Assert.False(clean.ContainsKey("h6"));
+        var scoped = BlockElements.Scoped(elements)!.Value;
+        Assert.Equal(scoped, BlockElements.Scoped(JsonSerializer.SerializeToElement(clean)));
+        Assert.Contains("." + scoped.ClassName + " a:where(:not(.np-button,.wp-element-button)){color:var(--np-color-primary)}", scoped.Stylesheet, StringComparison.Ordinal);
+        Assert.Contains(":hover{color:#12345680}", scoped.Stylesheet, StringComparison.Ordinal);
+        Assert.Contains(" h6{background-image:linear-gradient(120deg,#123456,#abcdef)}." + scoped.ClassName + " h2{color:#aabbcc87;background-color:#f00}", scoped.Stylesheet, StringComparison.Ordinal);
+        var html = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/quote", attrs = new { elements } }))).Html.Value;
+        Assert.Contains("has-link-color", html, StringComparison.Ordinal);
+        Assert.Contains(scoped.ClassName, html, StringComparison.Ordinal);
+        var hoverOnly = await RenderAsync("""
+            {"type":"core/quote","attrs":{"className":"author has-link-color","elements":{"link":{":hover":{"color":{"text":"#abc"}}}}}}
+            """);
+        Assert.Contains("author", hoverOnly.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("np-custom-css-", hoverOnly.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("has-link-color", hoverOnly.Html.Value, StringComparison.Ordinal);
+        Assert.Null(BlockElements.Scoped(JsonSerializer.SerializeToElement(new { h1 = new { color = new { gradient = "url(/bad)" } } })));
+    }
+
     private static async Task<BlockRenderResult> RenderAsync(string blockJson)
     {
         var registry = new BlockRegistry();

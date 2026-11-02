@@ -9,6 +9,7 @@ import type { EditorPageData } from "./data";
 import { startApp, type MountedApp } from "./mount";
 import { emptyPost } from "./post";
 import { blockGlobals, hasGlobalStyleChanges } from "./block-global";
+import { setElementTextColor, elementTextColor } from "../schema/elements";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -427,6 +428,88 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
     expect(globals.undo()).toBe(true);
     expect(store.state.doc.firstChild!.attrs.customBackgroundColor).toBeNull();
     expect(globals.pending).toBe(false);
+  });
+});
+
+it("元素全局审阅只移除所选默认文字叶子，撤销保留pending期间的hover和单独标题修改", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const elements = {
+    link: { color: { text: "#123456" }, ":hover": { color: { text: "#654321" } } },
+    heading: { color: { text: "#abcdef", background: "#fff" } },
+    h2: { color: { text: "#112233" } },
+    future: { keep: true },
+  };
+  vi.mocked(fetch).mockImplementation(
+    async () =>
+      new Response(
+        JSON.stringify({
+          theme: "elements",
+          version: 1,
+          values: { "core/quote": { linkColor: "#000000", headingColor: "#333333" } },
+        }),
+      ),
+  );
+  await act(async () => {
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        { id: "elements", type: "core/quote", attrs: { text: '<a href="/a">链接</a>', elements } },
+      ],
+    });
+    const node = () => store.state.doc.firstChild!;
+    const rows = await globals.review(node());
+    expect(rows.map((row) => [row.id, row.current, row.next])).toEqual([
+      ["linkColor", "#000000", "#123456"],
+      ["headingColor", "#333333", "#abcdef"],
+    ]);
+    expect(globals.pending).toBe(false);
+    expect(
+      globals.apply(
+        "elements",
+        rows.filter((row) => row.id === "linkColor"),
+      ),
+    ).toBe(true);
+    expect(node().attrs.elements).toMatchObject({
+      link: { ":hover": elements.link[":hover"] },
+      heading: elements.heading,
+      h2: elements.h2,
+      future: elements.future,
+    });
+    expect(elementTextColor(node().attrs.elements, "link")).toBeNull();
+    const preview = [...document.head.querySelectorAll("style")]
+      .map((style) => style.textContent)
+      .join("\n");
+    expect(preview).toContain("a:where(:not(.np-button,.wp-element-button)){color:#123456}");
+    const updated = setElementTextColor(node().attrs.elements, "h2", "#eeeeee");
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(
+        0,
+        "elements",
+        setElementTextColor(updated, "link", "#999999", true),
+      ),
+    );
+    expect(globals.undo()).toBe(true);
+    expect(elementTextColor(node().attrs.elements, "link")).toBe("#123456");
+    expect(elementTextColor(node().attrs.elements, "h2")).toBe("#eeeeee");
+    expect(node().attrs.elements.link[":hover"].color.text).toBe("#999999");
+    const both = await globals.review(node());
+    expect(globals.apply("elements", both)).toBe(true);
+    expect(elementTextColor(node().attrs.elements, "heading")).toBeNull();
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(
+        0,
+        "elements",
+        setElementTextColor(node().attrs.elements, "link", "#777777"),
+      ),
+    );
+    expect(globals.undo()).toBe(true);
+    expect(elementTextColor(node().attrs.elements, "link")).toBe("#777777");
+    expect(elementTextColor(node().attrs.elements, "heading")).toBe("#abcdef");
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { elements: { source: "test/elements" } }),
+    );
+    expect(await globals.review(node())).toEqual([]);
   });
 });
 

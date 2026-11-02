@@ -91,6 +91,239 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("链接对比度读取实际画布与祖先背景，仅默认链接告警，透明与焦点沿用WP", async () => {
+    const { ui, canvas, store, said } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "contrast",
+            type: "core/quote",
+            attrs: {
+              text: '正文<a href="https://example.com">链接</a>',
+              elements: { link: { color: { text: "#eeeeee" } } },
+            },
+          },
+          {
+            id: "hover-only",
+            type: "core/quote",
+            attrs: {
+              text: '<a href="https://example.com">另一个链接</a>',
+              elements: { link: { ":hover": { color: { text: "#eeeeee" } } } },
+            },
+          },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    );
+    const root = canvas.view.nodeDOM(0) as HTMLElement;
+    expect(root.querySelector("a")!.textContent).toBe("链接");
+    let foreground = "rgb(238, 238, 238)",
+      background = "rgb(255, 255, 255)";
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = computed(element, pseudo);
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === "color" && element.matches("a") && root.contains(element)) return foreground;
+          if (key === "backgroundColor" && element === root) return "rgba(0, 0, 0, 0)";
+          if (key === "backgroundColor" && element === canvas.view.dom) return background;
+          const value = Reflect.get(target, key, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+    render(<BlockPanel variant="sidebar" store={store} announce={(text) => said.push(text)} />, ui);
+    const warning = () => ui.querySelector<HTMLButtonElement>(".npe-elements__warning-button");
+    await vi.waitFor(() => expect(warning()).not.toBeNull());
+    expect(said).toContain(__("Elements.LinkContrastWarning"));
+    warning()!.focus();
+    warning()!.click();
+    await flush();
+    expect(document.querySelector(".npe-elements__warning")!.textContent).toBe(
+      __("Elements.LinkContrastWarning"),
+    );
+    expect(
+      document.querySelector('.npe-elements__popover [role="tab"][aria-selected="true"]')!
+        .textContent,
+    ).toBe(__("Common.Default"));
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await flush();
+    expect(document.activeElement).toBe(warning());
+    let refresh = 0;
+    const update = async (text: string, bg = "rgb(255, 255, 255)") => {
+      foreground = text;
+      background = bg;
+      root.style.setProperty("--contrast-test", String(refresh++));
+      await flush();
+    };
+    await update("rgb(0, 0, 0)");
+    expect(warning()).toBeNull();
+    await update("rgba(238, 238, 238, 0.5)");
+    expect(warning()).toBeNull();
+    await update("rgba(0, 0, 0, 0.5)");
+    expect(warning()).not.toBeNull();
+    warning()!.click();
+    await flush();
+    expect(document.querySelector(".npe-elements__warning")!.textContent).toBe(
+      __("Elements.TransparentTextWarning"),
+    );
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await flush();
+    await update("rgb(238, 238, 238)", "rgba(255, 255, 255, 0.5)");
+    expect(warning()).toBeNull();
+    await update("rgb(238, 238, 238)");
+    expect(warning()).not.toBeNull();
+    const pos = canvas.view.state.doc.firstChild!.nodeSize;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, pos)),
+    );
+    await flush();
+    expect(warning()).toBeNull();
+    canvas.destroy();
+  });
+
+  it("引用元素显隐不写文档，链接状态与标题颜色互不混入，梯度互斥、清除与绑定可回归", async () => {
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          { id: "elements", type: "core/quote", attrs: { text: "保留正文", citation: "作者" } },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    );
+    store.setPalette({
+      ...store.palette,
+      gradients: [{ slug: "sunset", name: "日落", value: "linear-gradient(90deg, red, blue)" }],
+    });
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    const section = () => ui.querySelector<HTMLElement>(".npe-elements")!;
+    const pop = () => document.querySelector<HTMLElement>(".npe-elements__popover")!;
+    const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+    const click = async (element: HTMLElement) => {
+      element.click();
+      await flush();
+    };
+    const escape = async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await flush();
+    };
+    const option = async (label: string) => {
+      await click(section().querySelector<HTMLButtonElement>(".npe-typography__heading button")!);
+      await click(
+        [
+          ...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu [role="menuitemcheckbox"]'),
+        ].find((button) => button.textContent?.trim() === label)!,
+      );
+      await escape();
+    };
+    const target = (label: string) =>
+      [...section().querySelectorAll<HTMLButtonElement>(".npe-elements__button")].find(
+        (button) => button.textContent === label,
+      )!;
+    const tab = async (label: string) =>
+      click(
+        [...pop().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+          (button) => button.textContent === label,
+        )!,
+      );
+    const color = async (index: number) =>
+      click(pop().querySelectorAll<HTMLButtonElement>(".npe-color-palette__option")[index]!);
+    expect(section().querySelector(".npe-elements__empty")!.textContent).toBe(
+      __("QueryPanel.AllOptionsAreCurrentlyHidden"),
+    );
+    await option(__("Elements.Link"));
+    expect(attrs().elements).toBeNull();
+    await click(target(__("Elements.Link")));
+    await color(0);
+    await tab(__("Elements.Hover"));
+    await color(1);
+    await click(pop().querySelector<HTMLButtonElement>(".npe-color-palette__preview")!);
+    const hex = document.querySelector<HTMLInputElement>(
+      `input[aria-label="${__("ColorPicker.HexColor")}"]`,
+    )!;
+    hex.value = "12345680";
+    hex.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(attrs().elements.link).toEqual({
+      color: { text: "var:preset|color|primary" },
+      ":hover": { color: { text: "#12345680" } },
+    });
+    await escape();
+    await tab(__("Common.Default"));
+    await click(pop().querySelector<HTMLButtonElement>(".npe-color-palette__clear")!);
+    expect(attrs().elements.link.color).toBeUndefined();
+    expect(attrs().elements.link[":hover"].color.text).toBe("#12345680");
+    await color(0);
+    await escape();
+    expect(document.activeElement).toBe(target(__("Elements.Link")));
+    await option(__("Elements.Heading"));
+    await click(target(__("Elements.Heading")));
+    await color(0);
+    await tab(__("Supports.Background"));
+    await color(1);
+    await tab(__("GradientRow.Gradient"));
+    expect(pop().querySelector(".npe-gradient--inline")).not.toBeNull();
+    await click(pop().querySelector<HTMLButtonElement>(".npe-gradient__preset")!);
+    expect(attrs().elements.heading.color).toEqual({
+      text: "var:preset|color|primary",
+      gradient: "var:preset|gradient|sunset",
+    });
+    await tab(__("Supports.Background"));
+    await color(1);
+    expect(attrs().elements.heading.color).toEqual({
+      text: "var:preset|color|primary",
+      background: "var:preset|color|surface",
+    });
+    await click(pop().querySelector<HTMLButtonElement>(".npe-color-palette__clear")!);
+    expect(attrs().elements.heading.color).toEqual({ text: "var:preset|color|primary" });
+    await color(1);
+    await escape();
+    await option("H2");
+    await click(target("H2"));
+    await color(1);
+    await escape();
+    const before = attrs().elements;
+    await click(
+      target("H2").parentElement!.querySelector<HTMLButtonElement>(
+        'button[aria-label="' + __("ColorRow.Reset") + '"]',
+      )!,
+    );
+    expect(attrs().elements.h2).toBeUndefined();
+    expect(attrs().elements.link).toEqual(before.link);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(attrs().elements.h2).toEqual(before.h2);
+    for (const label of ["H1", "H3", "H4", "H5", "H6"]) {
+      await option(label);
+      await click(target(label));
+      expect(pop().querySelectorAll('[role="tab"]')).toHaveLength(3);
+      await escape();
+    }
+    expect(attrs().elements).toEqual(before);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { elements: { source: "test" } }),
+    );
+    await flush();
+    expect(
+      [...section().querySelectorAll<HTMLButtonElement>(".npe-elements__row button")].every(
+        (button) => button.disabled,
+      ),
+    ).toBe(true);
+    expect(attrs().elements).toEqual(before);
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({ text: "保留正文", citation: "作者" });
+    canvas.destroy();
+  });
+
   it("引用背景图经图片选择器替换、切换模式与焦点，绑定锁定且重置可独立撤销", async () => {
     const image: MediaInfo = {
       id: 15,

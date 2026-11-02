@@ -139,6 +139,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("citationFormat", ["html"]) with { Default = null })
             .Attribute(BlockAttributeDefinition.List("allowedBlocks", BlockAttributeType.Text) with { Default = null })
             .Attribute(BlockAttributeDefinition.Record("backgroundImage"))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
             .Attribute(BlockAttributeDefinition.Text("backgroundSize", defaultValue: null, maxLength: 64))
             .Attribute(BlockAttributeDefinition.Text("backgroundPosition", defaultValue: null, maxLength: 64))
             .Attribute(BlockAttributeDefinition.Enum("backgroundRepeat", ["repeat", "no-repeat"]) with { Default = null })

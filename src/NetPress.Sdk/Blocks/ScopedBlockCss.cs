@@ -11,13 +11,18 @@ public static partial class BlockCss
     {
         if (string.IsNullOrWhiteSpace(css) || css.Length > 8192 || !css.Contains('{', StringComparison.Ordinal))
             return null;
-        var hash = 14695981039346656037UL;
-        foreach (var character in css)
-            hash = unchecked((hash ^ character) * 1099511628211UL);
-        var className = "np-custom-css-" + hash.ToString("x16", CultureInfo.InvariantCulture);
+        var className = ScopeName(css);
         var reader = new ScopedReader(css);
         return reader.Read(["." + className], 0) && reader.HasDeclarations && reader.Output.Length <= 32768
             ? (className, reader.Output.ToString()) : null;
+    }
+
+    internal static string ScopeName(string source)
+    {
+        var hash = 14695981039346656037UL;
+        foreach (var character in source)
+            hash = unchecked((hash ^ character) * 1099511628211UL);
+        return "np-custom-css-" + hash.ToString("x16", CultureInfo.InvariantCulture);
     }
 
     /// <summary>文章源码和 WXR 接受纯声明与能安全编译的局部规则。</summary>

@@ -366,7 +366,7 @@ public sealed class ThemeStyleTests
             styles = new
             {
                 settings = new { color = new { palette = new[] { new { slug = "primary", value = "#abcdef" } } } },
-                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456","padding":"8px 13px","border":"1px solid #123456","borderLeft":"3px dotted #456789","borderRadius":"1px"},"core/separator":{"marginBottom":"8px"}}}"""),
+                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456","padding":"8px 13px","border":"1px solid #123456","borderLeft":"3px dotted #456789","borderRadius":"1px"},"core/separator":{"marginBottom":"8px"},"core/quote":{"elements":{"link":{":hover":{"color":{"text":"#aabbcc80"}}},"h2":{"color":{"background":"#f00"}}}}}}"""),
             },
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, seeded.StatusCode);
@@ -482,12 +482,18 @@ public sealed class ThemeStyleTests
         changesByType["core/quote"] = new() { ["backgroundImage"] = """{"url":"javascript:bad"}""", ["backgroundSize"] = "180px" };
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
         changesByType["core/quote"]["backgroundImage"] = image;
+        changesByType["core/quote"]["linkColor"] = "url(/unexpected)";
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
+        changesByType["core/quote"]["linkColor"] = "var(--wp--preset--color--primary)";
+        changesByType["core/quote"]["headingColor"] = "#33669940";
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
         var textState = ApiClient.Json(changed);
         var quote = textState.GetProperty("values").GetProperty("core/quote");
         Assert.Equal(image, quote.GetProperty("backgroundImage").GetString());
         Assert.Equal("180px", quote.GetProperty("backgroundSize").GetString());
+        Assert.Equal("var(--np-color-primary)", quote.GetProperty("linkColor").GetString());
+        Assert.Equal("#33669940", quote.GetProperty("headingColor").GetString());
         Assert.Equal(textState.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).GetRawText());
         Assert.Equal("1.6", textState.GetProperty("values").GetProperty("core/paragraph").GetProperty("lineHeight").GetString());
         Assert.Equal("#663399", textState.GetProperty("values").GetProperty("core/heading").GetProperty("color").GetString());
@@ -525,6 +531,18 @@ public sealed class ThemeStyleTests
         Assert.Contains("padding-left:6px", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("font-family:var(--np-font-family-body)", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("letter-spacing:1.2px", textCanvas.Body, StringComparison.Ordinal);
+        const string links = ".npe-canvas .np-block-quote a:where(:not(.np-button,.wp-element-button))";
+        Assert.Contains(links + "{color:var(--np-color-primary)}", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains(links + ":hover{color:#aabbcc80}", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-block-quote h6{color:#33669940}", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-block-quote h2{background-color:#f00}", textCanvas.Body, StringComparison.Ordinal);
+        var reset = new { theme = "aurora", version = textState.GetProperty("version").GetInt32(), changes = new Dictionary<string, object> { ["core/quote"] = new { linkColor = "" } } };
+        var resetState = ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", blocksPath, reset, users.Admin, cancellationToken: Ct));
+        Assert.Equal(resetState.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", blocksPath, reset, users.Admin, cancellationToken: Ct)).GetRawText());
+        Assert.False(resetState.GetProperty("values").GetProperty("core/quote").TryGetProperty("linkColor", out _));
+        var resetCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
+        Assert.Contains(links + ":hover{color:#aabbcc80}", resetCanvas.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(links + "{color:var(--np-color-primary)}", resetCanvas.Body, StringComparison.Ordinal);
     }
 
     private static JsonElement Element(string json)

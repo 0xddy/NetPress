@@ -2569,3 +2569,9 @@ NetPress.Blocks.BlockBackground
 static NetPress.Blocks.BlockBackground.Read(string! name, System.Text.Json.JsonElement value) -> string?
 static NetPress.Blocks.BlockBackground.CssValue(string! name, System.Text.Json.JsonElement value) -> string?
 static NetPress.Blocks.BlockBackground.Declarations(System.Text.Json.JsonElement attrs) -> string?
+NetPress.Blocks.BlockElements
+static NetPress.Blocks.BlockElements.StoredColor(string? value) -> string?
+static NetPress.Blocks.BlockElements.Normalize(System.Text.Json.JsonElement elements) -> System.Text.Json.Nodes.JsonObject?
+static NetPress.Blocks.BlockElements.TextColor(System.Text.Json.JsonElement elements, string! target) -> string?
+static NetPress.Blocks.BlockElements.Scoped(System.Text.Json.JsonElement elements) -> (string! ClassName, string! Stylesheet)?
+static NetPress.Blocks.BlockElements.ThemeStyles(System.Text.Json.JsonElement elements) -> string!

@@ -165,6 +165,11 @@ public static class StyleCss
                 if (block.Name == "core/quote" && BlockBackground.Declarations(block.Value) is { } background)
                     declarations.Add(background);
                 AppendRule(css, selector, declarations);
+                if (block.Name == "core/quote" && block.Value.TryGetProperty("elements", out var quoteElements) &&
+                    BlockElements.ThemeStyles(quoteElements) is { Length: > 0 } elementRules)
+                {
+                    css.Append(elementRules).Append('\n');
+                }
             }
         }
 

@@ -48,7 +48,8 @@ internal static partial class TextBlockTransfer
         })
         {
             var preset = Text(attrs, key) ?? tokens.FirstOrDefault(token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith(suffix, StringComparison.Ordinal) && token.Length > 4 + suffix.Length &&
-                token is not ("has-text-color" or "has-background-color" or "has-border-color") && (key != "textColor" || !token.EndsWith("-background-color", StringComparison.Ordinal) && !token.EndsWith("-border-color", StringComparison.Ordinal)))?[4..^suffix.Length];
+                token is not ("has-text-color" or "has-background-color" or "has-border-color") && (!quote || token != "has-link-color") &&
+                (key != "textColor" || !token.EndsWith("-background-color", StringComparison.Ordinal) && !token.EndsWith("-border-color", StringComparison.Ordinal)))?[4..^suffix.Length];
             var value = Text(attrs, key == "textColor" ? "customTextColor" : "customBackgroundColor") ?? Text(style?["color"] as JsonObject, wp) ?? Css(element, property);
             preset ??= Preset(value, "color");
             Put(key, preset, Slug());
@@ -174,6 +175,13 @@ internal static partial class TextBlockTransfer
         if (quote)
         {
             classes.Add("wp-block-quote");
+            if (normalized["elements"] is { } elements)
+            {
+                style["elements"] = elements.DeepClone();
+                // WordPress 仅为默认链接文字色生成标记，悬停色与标题元素不生成根节点颜色类。
+                if (BlockElements.TextColor(JsonSerializer.SerializeToElement(elements), "link") is not null)
+                    classes.Add("has-link-color");
+            }
             var background = new JsonObject();
             foreach (var (key, _) in QuoteTransfer.BackgroundFields)
             {

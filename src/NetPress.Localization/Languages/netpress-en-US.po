@@ -20328,3 +20328,48 @@ msgstr "Background Image"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Background.Size"
 msgstr "Background Size"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:101
+#: client/editor/src/inspector/ElementsPanel.tsx:108
+msgid "Elements.Title"
+msgstr "Elements"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:104
+msgid "Elements.Options"
+msgstr "Elements options"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:47
+msgid "Elements.Link"
+msgstr "Link"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:49
+msgid "Elements.Heading"
+msgstr "Heading"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:85
+msgid "Elements.Hover"
+msgstr "Hover"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:88
+msgid "Elements.Text"
+msgstr "Text"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:172
+msgid "ElementsGlobal.LinkColor"
+msgstr "Link Color"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:173
+msgid "ElementsGlobal.Text"
+msgstr "Text"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:301
+msgid "Elements.LowContrast"
+msgstr "Low contrast"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:124
+msgid "Elements.LinkContrastWarning"
+msgstr "This link color has poor contrast against the background. Consider increasing contrast."
+
+#: client/editor/src/inspector/ElementsPanel.tsx:123
+msgid "Elements.TransparentTextWarning"
+msgstr "Transparent text may be hard for people to read."

@@ -11,6 +11,7 @@ import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
 import { pasteBlockStyles } from "./styles";
 import { scopedBlockCss } from "../schema/block-css";
+import { scopedElements } from "../schema/elements";
 import * as blockCss from "../schema/block-css";
 import { findById } from "../serialize/ids";
 
@@ -19,6 +20,47 @@ afterEach(() => {
   canvas?.destroy();
   vi.restoreAllMocks();
   document.body.replaceChildren();
+});
+
+it("元素样式带宿主nonce并去重，编辑撤销删除均同步动态表与生成类", () => {
+  const elements = {
+    link: { color: { text: "#123456" }, ":hover": { color: { text: "#654321" } } },
+    heading: { color: { text: "#abcdef" } },
+  };
+  const nonce = document.createElement("script");
+  nonce.nonce = "elements-nonce";
+  const host = document.createElement("div");
+  const theme = document.createElement("style");
+  theme.textContent =
+    ".npe-canvas .np-block-quote a:where(:not(.np-button,.wp-element-button)){color:#000000}.npe-canvas .np-block-quote h2{color:#000000}";
+  document.body.append(nonce, theme, host);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "a",
+          type: "core/quote",
+          attrs: { text: '<a href="/a">A</a>', elements },
+          children: [{ id: "title", type: "core/heading", attrs: { text: "标题", level: 2 } }],
+        },
+        { id: "b", type: "core/quote", attrs: { text: "B", elements } },
+      ],
+    },
+  });
+  const sheet = () => host.querySelector<HTMLStyleElement>("style[data-np-block-css]")!;
+  const scoped = scopedElements(elements, ".npe-canvas")!;
+  expect(sheet().nonce).toBe("elements-nonce");
+  expect(sheet().textContent).toBe(scoped.stylesheet);
+  expect(host.querySelector("blockquote")!.classList.contains(scoped.className)).toBe(true);
+  expect(getComputedStyle(host.querySelector("blockquote a")!).color).toBe("rgb(18, 52, 86)");
+  expect(getComputedStyle(host.querySelector("blockquote h2")!).color).toBe("rgb(171, 205, 239)");
+  expect(setBlockAttrs({ elements: null })(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(sheet().textContent).toBe(scoped.stylesheet);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  canvas.view.dispatch(canvas.view.state.tr.delete(0, canvas.view.state.doc.content.size));
+  expect(sheet().textContent).toBe("");
 });
 
 it("局部 CSS 复用画布样式生命周期与宿主 nonce，去重且随编辑、撤销和删除同步", () => {

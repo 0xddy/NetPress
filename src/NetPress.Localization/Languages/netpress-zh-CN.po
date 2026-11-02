@@ -20328,3 +20328,48 @@ msgstr "Background Image"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Background.Size"
 msgstr "Background Size"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:101
+#: client/editor/src/inspector/ElementsPanel.tsx:108
+msgid "Elements.Title"
+msgstr "元素"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:104
+msgid "Elements.Options"
+msgstr "元素 选项"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:47
+msgid "Elements.Link"
+msgstr "链接"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:49
+msgid "Elements.Heading"
+msgstr "标题"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:85
+msgid "Elements.Hover"
+msgstr "光标悬停"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:88
+msgid "Elements.Text"
+msgstr "文本"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:172
+msgid "ElementsGlobal.LinkColor"
+msgstr "链接颜色"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:173
+msgid "ElementsGlobal.Text"
+msgstr "Text"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:301
+msgid "Elements.LowContrast"
+msgstr "低对比度"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:124
+msgid "Elements.LinkContrastWarning"
+msgstr "该链接颜色与背景的对比度较差。考虑增加对比度。"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:123
+msgid "Elements.TransparentTextWarning"
+msgstr "透明文字可能难以阅读。"

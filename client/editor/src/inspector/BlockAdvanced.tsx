@@ -169,6 +169,8 @@ export function BlockStyleReview({
     borderRadius: __("Border.Radius"),
     background: __("Separator.BackgroundColor"),
     gradient: __("Separator.Gradient"),
+    linkColor: __("ElementsGlobal.LinkColor"),
+    headingColor: __("ElementsGlobal.Text"),
     backgroundImage: __("Background.Image"),
     backgroundSize: __("Background.Size"),
     color: __("TextGlobal.TextColor"),

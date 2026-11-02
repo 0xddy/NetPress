@@ -223,6 +223,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           "citationFormat",
           "textAlign",
           "allowedBlocks",
+          "elements",
           "backgroundImage",
           "backgroundSize",
           "backgroundPosition",

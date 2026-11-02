@@ -284,6 +284,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             if (BlockLayout.Build(definition.Supports, attrs) is { } layout)
                 yield return layout.Css;
+            if (definition.Attribute("elements") is not null && attrs.ValueKind == JsonValueKind.Object &&
+                attrs.TryGetProperty("elements", out var elements) && BlockElements.Scoped(elements) is { } scopedElements)
+            {
+                yield return scopedElements.Stylesheet;
+            }
             if (definition.Attribute("customCss") is not null && attrs.ValueKind == JsonValueKind.Object &&
                 attrs.TryGetProperty("customCss", out var raw) && raw.ValueKind == JsonValueKind.String &&
                 BlockCss.Scoped(raw.GetString()) is { } scoped)

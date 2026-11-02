@@ -3,7 +3,7 @@ import { colord } from "colord";
 import type { TargetedPointerEvent } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../app/components/Button";
-import { Popover } from "../../app/components/Popover";
+import { Popover, type PopoverProps } from "../../app/components/Popover";
 import {
   formatGradient,
   gradientStopColor,
@@ -44,10 +44,26 @@ function resolve(
 }
 
 /** 梯度行只有编辑后才提交，纯色属性由调用者独立保存。 */
-export function GradientRow({ id, preset, custom, palette, disabled, onChange }: ColorRowProps) {
+function GradientSurface(props: PopoverProps & { readonly inline?: boolean | undefined }) {
+  return props.inline ? (
+    <div class="npe-gradient npe-gradient--inline">{props.children}</div>
+  ) : (
+    <Popover {...props} />
+  );
+}
+
+export function GradientRow({
+  id,
+  preset,
+  custom,
+  palette,
+  disabled,
+  onChange,
+  inline,
+}: ColorRowProps) {
   const anchor = useRef<HTMLButtonElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(inline ?? false);
   const [value, setValue] = useState(() => resolve(preset, custom, palette));
   const current = useRef(value);
   const [selected, setSelected] = useState<number | null>(null);
@@ -70,9 +86,9 @@ export function GradientRow({ id, preset, custom, palette, disabled, onChange }:
     if (disabled) close();
   }, [disabled]);
   useLayoutEffect(() => {
-    if (open && !disabled)
+    if (open && !disabled && !inline)
       track.current?.querySelector<HTMLButtonElement>(".npe-gradient__stop")?.focus();
-  }, [open, disabled]);
+  }, [open, disabled, inline]);
   const commit = (next: GradientValue) => {
     if (disabled) return;
     const css = formatGradient({
@@ -152,34 +168,38 @@ export function GradientRow({ id, preset, custom, palette, disabled, onChange }:
   const displayedAngle = hasValue ? value.angle : 0;
   return (
     <div class="npe-color-row npe-gradient-row">
-      <button
-        ref={anchor}
-        id={id}
-        type="button"
-        class={`npe-color-row__button${open ? " is-open" : ""}`}
-        disabled={disabled}
-        aria-expanded={open && !disabled}
-        aria-haspopup="dialog"
-        onClick={() => {
-          if (open) close();
-          else {
-            const next = resolve(preset, custom, palette);
-            current.current = next;
-            setValue(next);
-            setOpen(true);
-          }
-        }}
-      >
-        <span
-          class="npe-color-row__swatch"
-          style={
-            hasValue ? { background: formatGradient(resolve(preset, custom, palette)) } : undefined
-          }
-          aria-hidden="true"
-        />
-        <span class="npe-color-row__label">{__("GradientRow.Gradient")}</span>
-      </button>
-      {hasValue && (
+      {!inline && (
+        <button
+          ref={anchor}
+          id={id}
+          type="button"
+          class={`npe-color-row__button${open ? " is-open" : ""}`}
+          disabled={disabled}
+          aria-expanded={open && !disabled}
+          aria-haspopup="dialog"
+          onClick={() => {
+            if (open) close();
+            else {
+              const next = resolve(preset, custom, palette);
+              current.current = next;
+              setValue(next);
+              setOpen(true);
+            }
+          }}
+        >
+          <span
+            class="npe-color-row__swatch"
+            style={
+              hasValue
+                ? { background: formatGradient(resolve(preset, custom, palette)) }
+                : undefined
+            }
+            aria-hidden="true"
+          />
+          <span class="npe-color-row__label">{__("GradientRow.Gradient")}</span>
+        </button>
+      )}
+      {!inline && hasValue && (
         <Button
           class="npe-color-row__reset"
           icon="reset"
@@ -194,15 +214,18 @@ export function GradientRow({ id, preset, custom, palette, disabled, onChange }:
         />
       )}
       {open && !disabled && (
-        <Popover
+        <GradientSurface
+          inline={inline}
           anchor={anchor.current}
           placement="left-start"
           offset={
-            Number.parseFloat(
-              getComputedStyle(anchor.current!).getPropertyValue(
-                "--npa-wp-color-row-popover-offset",
-              ),
-            ) || 0
+            inline
+              ? 0
+              : Number.parseFloat(
+                  getComputedStyle(anchor.current!).getPropertyValue(
+                    "--npa-wp-color-row-popover-offset",
+                  ),
+                ) || 0
           }
           class="npe-gradient"
           role="dialog"
@@ -473,7 +496,7 @@ export function GradientRow({ id, preset, custom, palette, disabled, onChange }:
               )}
             </Popover>
           )}
-        </Popover>
+        </GradientSurface>
       )}
     </div>
   );

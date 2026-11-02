@@ -328,6 +328,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       citationFormat: { type: "enum", values: ["html"] },
       allowedBlocks: { type: "array", items: "string", default: null },
       backgroundImage: { type: "object" },
+      elements: { type: "object" },
       backgroundSize: { type: "string", maxLength: 64 },
       backgroundPosition: { type: "string", maxLength: 64 },
       backgroundRepeat: { type: "enum", values: ["repeat", "no-repeat"] },

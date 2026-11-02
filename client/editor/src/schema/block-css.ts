@@ -87,10 +87,7 @@ export function scopedBlockCss(
     (canvasPrefix !== undefined && canvasPrefix !== ".npe-canvas")
   )
     return null;
-  let hash = 14695981039346656037n;
-  for (let i = 0; i < css.length; i++)
-    hash = BigInt.asUintN(64, (hash ^ BigInt(css.charCodeAt(i))) * 1099511628211n);
-  const className = `np-custom-css-${hash.toString(16).padStart(16, "0")}`;
+  const className = blockCssScopeName(css);
   let position = 0;
   let groups = 0;
   let hasDeclarations = false;
@@ -149,6 +146,14 @@ export function scopedBlockCss(
 
 export function isSupportedBlockCss(css: unknown): boolean {
   return blockCssDeclarations(css) !== null || scopedBlockCss(css) !== null;
+}
+
+/** 与 SDK 共用 UTF16 code unit 的 FNV-1a 64 位签名。 */
+export function blockCssScopeName(css: string): string {
+  let hash = 14695981039346656037n;
+  for (let i = 0; i < css.length; i++)
+    hash = BigInt.asUintN(64, (hash ^ BigInt(css.charCodeAt(i))) * 1099511628211n);
+  return `np-custom-css-${hash.toString(16).padStart(16, "0")}`;
 }
 
 export function isBlockCssScopeClass(value: string): boolean {

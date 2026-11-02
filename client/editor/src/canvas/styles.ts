@@ -11,6 +11,7 @@ import { borderAttributes, borderBindingBlocked, safeBorderRecord } from "../sch
 import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
+import { normalizeElements } from "../schema/elements";
 import {
   backgroundAttributes,
   backgroundSetting,
@@ -56,6 +57,7 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
     names.push("textAlign");
   if (supportsGradient(definition)) names.push("gradient", "customGradient");
   names.push(...backgroundAttributes(definition));
+  if (definition.attributes.elements) names.push("elements");
   names.push(...borderAttributes(definition));
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
@@ -131,6 +133,12 @@ export function pasteBlockStyles(
           if (name === "textAlign" && (from.name !== "core/quote" || to.name !== "core/quote"))
             continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (name === "elements") {
+            value = normalizeElements(value);
+            if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
+              tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
           if (backgroundAttributes(to).includes(name)) {
             value =
               name === "backgroundImage"

@@ -20,6 +20,7 @@ import type { EditorStore } from "../ui/store";
 import { AdditionalBlockCss, BlockStyleReview } from "./BlockAdvanced";
 import { bindingsOf } from "../bindings/service";
 import { AllowedBlocksControl } from "./AllowedBlocksDialog";
+import { ElementsPanel } from "./ElementsPanel";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
@@ -305,6 +306,20 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
+      {appearance &&
+        sidebar &&
+        definition.name === "core/quote" &&
+        definition.attributes.elements && (
+          <ElementsPanel
+            store={store}
+            key={String(node.attrs.id)}
+            node={node}
+            palette={palette}
+            prefix={prefix}
+            onChange={onChangeMany}
+            announce={announce}
+          />
+        )}
       {appearance && hasSpacing && !sidebar && (
         <Box title={__("Supports.Spacing")} sidebar={sidebar}>
           {supports?.padding && (

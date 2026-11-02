@@ -7,6 +7,7 @@ import type { BlockDefinition } from "./definitions";
 import { blockCssDeclarations, isBlockCssScopeClass, scopedBlockCss } from "./block-css";
 import { colorAttrs } from "./colors";
 import { backgroundStyle } from "./background";
+import { elementTextColor, scopedElements } from "./elements";
 import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
@@ -91,6 +92,7 @@ export function wrapperAttrs(
       if (
         !(hasWidth && (token === "alignwide" || token === "alignfull")) &&
         !(definition.attributes.customCss && token === "has-custom-css") &&
+        !(definition.attributes.elements && token === "has-link-color") &&
         !isBlockCssScopeClass(token) &&
         CLASS_TOKEN.test(token)
       )
@@ -106,6 +108,10 @@ export function wrapperAttrs(
   const scoped = definition.attributes.customCss ? scopedBlockCss(attrs.customCss) : null;
   if ((css || scoped) && !classes.includes("has-custom-css")) classes.push("has-custom-css");
   if (scoped) classes.push(scoped.className);
+  const elements = definition.attributes.elements ? scopedElements(attrs.elements) : null;
+  if (elements) classes.push(elements.className);
+  if (definition.attributes.elements && elementTextColor(attrs.elements, "link"))
+    classes.push("has-link-color");
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
   return {

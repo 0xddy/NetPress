@@ -358,11 +358,21 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                     {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
                   {type:'core/paragraph',attrs:{text:'引用外正文'}},
                   {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}},
-                  {type:'core/html',attrs:{html:'<blockquote id="raw-quote">手写引用</blockquote>'}},
+                  {type:'core/html',attrs:{html:'<blockquote id="raw-quote"><a href="/raw">手写引用</a><h2>手写标题</h2></blockquote>'}},
                   {type:'core/quote',attrs:{anchor:'limited-quote',allowedBlocks:['core/paragraph']},children:[
                     {type:'core/heading',attrs:{level:3,text:'既有标题'}},
                     {type:'core/code',attrs:{text:'已有代码'}},
-                    {type:'core/list',children:[{type:'core/list-item',attrs:{text:'孙级列表项'}}]}]}]}})});
+                    {type:'core/list',children:[{type:'core/list-item',attrs:{text:'孙级列表项'}}]}]},
+                  {type:'core/quote',attrs:{anchor:'element-quote',elements:{
+                    link:{color:{text:'#123456'},':hover':{color:{text:'#abcdef'}}},
+                    heading:{color:{text:'#664422',gradient:'linear-gradient(120deg,#123456,#abcdef)'}},
+                    h2:{color:{background:'#ff0000'}}}},children:[
+                    {type:'core/paragraph',attrs:{text:'<a href="/inside">普通链接</a>'}},
+                    {type:'core/heading',attrs:{level:2,text:'二级标题'}},
+                    {type:'core/heading',attrs:{level:3,text:'三级标题'}},
+                    {type:'core/buttons',children:[{type:'core/button',attrs:{text:'按钮链接',url:'/button'}}]}]},
+                  {type:'core/quote',attrs:{anchor:'contrast-quote',customBackgroundColor:'#ffffff',elements:{link:{color:{text:'#eeeeee'}}}},
+                    children:[{type:'core/paragraph',attrs:{text:'<a href="/contrast">浅色链接</a>'}}]}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -439,10 +449,97 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await CheckQuoteAppearanceAsync(page, front);
             await CheckAllowedBlocksAsync(page, front, id);
             await CheckQuoteBackgroundAsync(page, front, imageId);
+            await CheckQuoteElementsAsync(page, front, id);
         }
         finally
         {
             await front.CloseAsync();
+        }
+    }
+
+    private static async Task CheckQuoteElementsAsync(IPage page, IPage front, long id)
+    {
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 5);
+        var quote = page.Locator("#element-quote");
+        static async Task CheckChildrenAsync(ILocator block)
+        {
+            var link = block.Locator("p a");
+            await block.Locator("h3").HoverAsync();
+            await Assertions.Expect(link).ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+            await link.HoverAsync();
+            await Assertions.Expect(link).ToHaveCSSAsync("color", "rgb(171, 205, 239)");
+            var button = block.Locator(".np-button");
+            await button.HoverAsync();
+            await Assertions.Expect(button).Not.ToHaveCSSAsync("color", "rgb(171, 205, 239)");
+            await Assertions.Expect(block.Locator("h2")).ToHaveCSSAsync("background-color", "rgb(255, 0, 0)");
+            var gradient = await block.Locator("h3").EvaluateAsync<string>("el => getComputedStyle(el).backgroundImage");
+            Assert.Contains("linear-gradient(120deg", gradient, StringComparison.Ordinal);
+            await Assertions.Expect(block.Locator("h2")).ToHaveCSSAsync("background-image", gradient);
+        }
+        await CheckChildrenAsync(quote);
+        await CheckChildrenAsync(front.Locator("#element-quote"));
+        var elements = page.Locator(".npe-elements");
+        await elements.GetByRole(AriaRole.Button, new() { Name = "链接", Exact = true }).ClickAsync();
+        var palette = page.GetByRole(AriaRole.Dialog, new() { Name = "链接", Exact = true });
+        await palette.GetByRole(AriaRole.Tab, new() { Name = "光标悬停" }).ClickAsync();
+        await CaptureEditorAsync(page, "quote-elements", "link-hover");
+        await palette.GetByRole(AriaRole.Tab, new() { Name = "默认" }).ClickAsync();
+        await palette.GetByRole(AriaRole.Button, new() { Name = "清除", Exact = true }).ClickAsync();
+        await Assertions.Expect(quote).Not.ToHaveClassAsync(new Regex(@"\bhas-link-color\b"));
+        await quote.Locator("p a").HoverAsync();
+        await Assertions.Expect(quote.Locator("p a")).ToHaveCSSAsync("color", "rgb(171, 205, 239)");
+        await palette.Locator(".npe-color-palette__preview").ClickAsync();
+        var hex = page.GetByRole(AriaRole.Textbox, new() { Name = "十六进制颜色" });
+        await hex.FillAsync("123456");
+        await Assertions.Expect(quote).ToHaveClassAsync(new Regex(@"\bhas-link-color\b"));
+        await hex.PressAsync("Escape");
+        await page.Keyboard.PressAsync("Escape");
+        await elements.GetByRole(AriaRole.Button, new() { Name = "H2", Exact = true }).ClickAsync();
+        var h2Panel = page.GetByRole(AriaRole.Dialog, new() { Name = "H2", Exact = true });
+        await h2Panel.GetByRole(AriaRole.Tab, new() { Name = "梯度" }).ClickAsync();
+        await CaptureEditorAsync(page, "quote-elements", "h2-gradient");
+        await page.Keyboard.PressAsync("Escape");
+        var advanced = await OpenAdvancedAsync(page);
+        await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 引用 样式" });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["链接颜色", "Text"]);
+        await review.GetByRole(AriaRole.Checkbox, new() { Name = "Text", Exact = true }).UncheckAsync();
+        await CaptureEditorAsync(page, "quote-elements", "review");
+        var baseline = JsonNode.Parse(await (await page.APIRequest.GetAsync("/api/v1/admin/themes/active/block-styles")).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{baseline["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        try
+        {
+            await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+            await SaveSiteChangesAsync(page);
+            var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 5)["elements"]!;
+            Assert.Null(saved["link"]!["color"]);
+            Assert.Equal("#abcdef", saved["link"]![":hover"]!["color"]!["text"]!.GetValue<string>());
+            Assert.Equal("#664422", saved["heading"]!["color"]!["text"]!.GetValue<string>());
+            await front.ReloadAsync();
+            await CheckChildrenAsync(front.Locator("#element-quote"));
+            await Assertions.Expect(front.Locator("#sample-quote cite a")).ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+            await Assertions.Expect(front.Locator("#raw-quote a")).Not.ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+            await Assertions.Expect(front.Locator("#limited-quote h3")).Not.ToHaveCSSAsync("color", "rgb(102, 68, 34)");
+            await page.ReloadAsync();
+            await CheckChildrenAsync(quote);
+            await Assertions.Expect(quote).Not.ToHaveClassAsync(new Regex(@"\bhas-link-color\b"));
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 6);
+            var warning = elements.GetByRole(AriaRole.Button, new() { Name = "低对比度" });
+            await warning.ClickAsync();
+            await Assertions.Expect(palette).ToContainTextAsync("该链接颜色与背景的对比度较差。考虑增加对比度。");
+            var defaultBounds = await palette.GetByRole(AriaRole.Tab, new() { Name = "默认" }).BoundingBoxAsync();
+            Assert.NotNull(defaultBounds);
+            Assert.InRange(defaultBounds.Height, 47, 49);
+            await CaptureEditorAsync(page, "quote-elements", "low-contrast");
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(warning).ToBeFocusedAsync();
+        }
+        finally
+        {
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
         }
     }
 
