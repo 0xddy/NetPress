@@ -4,6 +4,8 @@ using Microsoft.Extensions.Options;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Tests.Plugins;
+using NuGet.Packaging;
+using NuGet.Packaging.Signing;
 
 namespace NetPress.Kernel.Tests.Packages;
 
@@ -118,6 +120,17 @@ public sealed class PackagePipelineTests : IDisposable
         var error = Assert.Single(required);
         Assert.Equal(PluginAuditSeverity.Error, error.Severity);
         Assert.Equal("signature", error.Code);
+
+        // 验证器不可用时按同一策略处理，不能把“必须验证”的包降级为警告后继续安装。
+        using var reader = new PackageArchiveReader(path);
+        foreach (var strict in new[] { true, false })
+        {
+            var unavailable = new List<PluginAuditFinding>();
+            Assert.False(await PackagePipeline.VerifyChainAsync(reader, new UnavailableVerifier(), strict, unavailable, Ct));
+            var result = Assert.Single(unavailable);
+            Assert.Equal("signature", result.Code);
+            Assert.Equal(strict ? PluginAuditSeverity.Error : PluginAuditSeverity.Warning, result.Severity);
+        }
 
         Assert.Null(await PackagePipeline.ReadNuspecAsync(path, Ct));
 
@@ -316,6 +329,12 @@ public sealed class PackagePipelineTests : IDisposable
     {
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, PackagePipeline.MetadataFileName), $$"""{ "id": "{{ThemeId}}", "version": "{{version}}", "sha256": "x", "source": "upload" }""");
+    }
+
+    private sealed class UnavailableVerifier : IPackageSignatureVerifier
+    {
+        public Task<VerifySignaturesResult> VerifySignaturesAsync(ISignedPackageReader package, SignedPackageVerifierSettings settings, CancellationToken token, Guid telemetryOperationId) =>
+            throw new PlatformNotSupportedException("测试平台不提供证书链验证");
     }
 
     private string Write(string name, byte[] content)

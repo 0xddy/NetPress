@@ -558,22 +558,8 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
 
             var fingerprint = Convert.ToHexStringLower(certificate.GetCertHash(System.Security.Cryptography.HashAlgorithmName.SHA256));
             var trusted = settings.TrustedSigners.Any(s => string.Equals(s.Replace(":", "", StringComparison.Ordinal), fingerprint, StringComparison.OrdinalIgnoreCase));
-            var chainValid = false;
-            try
-            {
-                var verifier = new PackageSignatureVerifier([new IntegrityVerificationProvider(), new SignatureTrustAndValidityVerificationProvider()]);
-                var result = await verifier.VerifySignaturesAsync(reader, SignedPackageVerifierSettings.GetVerifyCommandDefaultPolicy(), cancellationToken);
-                chainValid = result.IsValid;
-                if (!chainValid)
-                {
-                    var reasons = string.Join("；", result.Results.SelectMany(static r => r.Issues).Where(static i => i.Level == NuGet.Common.LogLevel.Error).Select(static i => i.Message));
-                    findings.Add(new PluginAuditFinding(settings.RequireSignedPackages ? PluginAuditSeverity.Error : PluginAuditSeverity.Warning, "signature", "签名证书链校验未通过：" + reasons));
-                }
-            }
-            catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException or SignatureException)
-            {
-                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "signature", "无法校验证书链：" + ex.Message));
-            }
+            var verifier = new PackageSignatureVerifier([new IntegrityVerificationProvider(), new SignatureTrustAndValidityVerificationProvider()]);
+            var chainValid = await VerifyChainAsync(reader, verifier, settings.RequireSignedPackages, findings, cancellationToken);
 
             if (settings.TrustedSigners.Count > 0 && !trusted)
             {
@@ -597,6 +583,26 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
 
             return null;
         }
+    }
+
+    internal static async Task<bool> VerifyChainAsync(ISignedPackageReader reader, IPackageSignatureVerifier verifier, bool required,
+        ICollection<PluginAuditFinding> findings, CancellationToken cancellationToken)
+    {
+        string message;
+        try
+        {
+            var result = await verifier.VerifySignaturesAsync(reader, SignedPackageVerifierSettings.GetVerifyCommandDefaultPolicy(), cancellationToken, Guid.NewGuid());
+            if (result.IsValid)
+                return true;
+            var reasons = result.Results.SelectMany(static r => r.Issues).Where(static i => i.Level == NuGet.Common.LogLevel.Error).Select(static i => i.Message);
+            message = "签名证书链校验未通过：" + string.Join("；", reasons);
+        }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException or SignatureException)
+        {
+            message = "无法校验证书链：" + ex.Message;
+        }
+        findings.Add(new PluginAuditFinding(required ? PluginAuditSeverity.Error : PluginAuditSeverity.Warning, "signature", message));
+        return false;
     }
 
     /// <summary>读 nuspec 的 id、version、packageTypes 与标签；没有 nuspec（手工拼的 zip）或读不出返回 <see langword="null"/>。</summary>
