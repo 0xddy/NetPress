@@ -19,6 +19,7 @@ import {
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
 import { canRenameBlock } from "../canvas/names";
+import { editableHtmlTag } from "../canvas/block-html";
 import { AppContext } from "../app/services";
 import type { StyleTarget } from "../canvas/styles";
 import { pasteStyles, styleMenu } from "../toolbar/styles";
@@ -69,6 +70,7 @@ export interface ListViewProps {
   /** 锁定与解锁设置交给外壳，按稳定 ID 打开。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
   readonly onRenameBlock?: ((id: string) => void) | undefined;
+  readonly onEditBlockHtml?: ((id: string) => void) | undefined;
   readonly onVisibilityBlock?: ((ids: readonly string[]) => void) | undefined;
 }
 
@@ -470,6 +472,18 @@ export function ListView(props: ListViewProps) {
                   shortcut: "Ctrl+Alt+R",
                   closeOnSelect: false,
                   onSelect: () => props.onRenameBlock?.(row.id!),
+                },
+              ]
+            : []),
+          ...(props.onEditBlockHtml &&
+          row.id &&
+          editableHtmlTag(store.canvas.codec, row.node) !== null &&
+          (selection?.rows.length ?? 0) <= 1
+            ? [
+                {
+                  id: "edit-html",
+                  label: __("BlockHtml.Edit"),
+                  onSelect: () => props.onEditBlockHtml?.(row.id!),
                 },
               ]
             : []),

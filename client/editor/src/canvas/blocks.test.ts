@@ -1,5 +1,5 @@
 import type { Node } from "prosemirror-model";
-import { history, undo } from "prosemirror-history";
+import { history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
   NodeSelection,
@@ -9,10 +9,14 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
+import { EditorView } from "prosemirror-view";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { findById } from "../serialize/ids";
 import { idsPlugin } from "./create";
+import { applyBlockHtml, blockHtmlSource } from "./block-html";
+import { blockLocksPlugin } from "./locks";
 import { SiblingSelection } from "./block-selection";
 import {
   blockRange,
@@ -68,6 +72,153 @@ function texts(state: EditorState): unknown[] {
 const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 /** 从「一」里到「三」里：三块全选。 */
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
+
+describe("区块 HTML 编辑", () => {
+  it("站点正文从嵌套源码修改、移动、拒绝危险输入到撤销与保存重开都保留原区块", () => {
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: [
+            {
+              id: "group",
+              type: "core/group",
+              attrs: { className: "正文容器", future: { version: 3 } },
+              children: [
+                {
+                  id: "paragraph",
+                  type: "core/paragraph",
+                  name: "导语",
+                  attrs: {
+                    text: "原文",
+                    lock: { move: false, remove: true },
+                    textColor: "primary",
+                    className: "导语外观",
+                    future: { keep: [1, 2] },
+                  },
+                },
+                {
+                  id: "heading",
+                  type: "core/heading",
+                  attrs: { text: "原标题", level: 2, lock: { remove: true } },
+                },
+              ],
+            },
+            {
+              id: "bound",
+              type: "core/paragraph",
+              attrs: { text: "动态标题" },
+              bindings: { text: { source: "core/content", args: { key: "title" } } },
+            },
+            {
+              id: "unknown",
+              type: "future/card",
+              attrs: { payload: { html: "<b>扩展原文</b>" } },
+            },
+          ],
+        }),
+        plugins: [idsPlugin(), history(), blockLocksPlugin()],
+      }),
+    });
+    try {
+      const target = (id: string) => findById(view.state.doc, id)!;
+      const source = (id: string) => blockHtmlSource(codec, target(id).node);
+      const initial = docToTree(codec, view.state.doc);
+      expect(source("paragraph")).toBe("<p>原文</p>");
+      expect(source("heading")).toBe("<h2>原标题</h2>");
+      for (const id of ["group", "bound", "unknown"]) expect(source(id)).toBeNull();
+
+      const opened = source("paragraph")!;
+      const originalAttrs = target("paragraph").node.attrs;
+      // 源码打开期间移动节点并改外观，应用时仍按稳定 ID 定位正文。
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, target("paragraph").pos + 1),
+        ),
+      );
+      expect(moveBlocks(1)(view.state, view.dispatch)).toBe(true);
+      const moved = target("paragraph");
+      view.dispatch(
+        view.state.tr.setNodeMarkup(moved.pos, undefined, { ...moved.node.attrs, align: "center" }),
+      );
+      const beforeHtml = view.state.doc;
+      const edited =
+        '<p><strong>粗</strong><em>斜</em><u>下划线</u><s>删除</s><code>代码</code><mark>高亮</mark><sub>下标</sub><sup>上标</sup><br><a href="https://example.com/" title="站点">安全链接</a><a href="/about">站内</a><a href="mailto:hi@example.com">邮件</a><a href="tel:123">电话</a></p>';
+      expect(applyBlockHtml(view, codec, "paragraph", opened, edited)).toBe("ok");
+      expect(source("paragraph")).toBe(edited);
+      expect(target("paragraph").node.attrs).toEqual({ ...originalAttrs, align: "center" });
+      expect(
+        docToTree(codec, view.state.doc).blocks[0]!.children!.map((block) => block.id),
+      ).toEqual(["heading", "paragraph"]);
+      const afterHtml = view.state.doc;
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(view.state.doc.eq(beforeHtml)).toBe(true);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(view.state.doc.eq(afterHtml)).toBe(true);
+
+      // 拒绝任何未支持的结构和属性，画布与历史中的有效内容不受影响。
+      for (const invalid of [
+        "<p><script>alert(1)</script></p>",
+        '<p onclick="alert(1)">事件</p>',
+        '<p><strong style="color:red">外观</strong></p>',
+        '<p><a href="javascript:alert(1)">脚本链接</a></p>',
+        '<p><a href="data:text/html,script">数据链接</a></p>',
+        '<p><a href="java&#10;script:alert(1)">隐藏换行</a></p>',
+        '<p><a href="/" target="_blank">额外属性</a></p>',
+        '<p><img src="/a.png"></p>',
+        "<p>甲</p><p>乙</p>",
+        "前缀<p>正文</p>",
+        "<h2>跨类型</h2>",
+        "<p><!--注释--></p>",
+      ]) {
+        const beforeInvalid = view.state.doc;
+        expect(applyBlockHtml(view, codec, "paragraph", edited, invalid), invalid).toBe("invalid");
+        expect(view.state.doc).toBe(beforeInvalid);
+      }
+
+      const headingOpened = source("heading")!;
+      expect(applyBlockHtml(view, codec, "heading", headingOpened, "<p>跨类型</p>")).toBe(
+        "invalid",
+      );
+      expect(applyBlockHtml(view, codec, "heading", headingOpened, "<h3><b>新标题</b></h3>")).toBe(
+        "ok",
+      );
+      expect(source("heading")).toBe("<h3><strong>新标题</strong></h3>");
+      const latest = view.state.doc;
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(source("heading")).toBe(headingOpened);
+      expect(source("paragraph")).toBe(edited);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(view.state.doc.eq(latest)).toBe(true);
+      const beforeConflict = view.state.doc;
+      const draft = "<h4>尚未应用的草稿</h4>";
+      expect(applyBlockHtml(view, codec, "heading", headingOpened, draft)).toBe("conflict");
+      expect(view.state.doc).toBe(beforeConflict);
+      expect(applyBlockHtml(view, codec, "missing", opened, edited)).toBe("conflict");
+      expect(applyBlockHtml(view, codec, "bound", "<p>动态标题</p>", edited)).toBe("conflict");
+
+      const saved = docToTree(codec, view.state.doc);
+      expect(saved.blocks.slice(1)).toEqual(initial.blocks.slice(1));
+      expect(saved.blocks[0]!.attrs).toEqual(initial.blocks[0]!.attrs);
+      expect(saved.blocks[0]!.children![0]).toMatchObject({
+        id: "heading",
+        type: "core/heading",
+        attrs: { level: 3, lock: { remove: true }, text: "<strong>新标题</strong>" },
+      });
+      view.updateState(
+        EditorState.create({
+          doc: treeToDoc(codec, JSON.parse(JSON.stringify(saved))),
+          plugins: [idsPlugin(), history(), blockLocksPlugin()],
+        }),
+      );
+      expect(docToTree(codec, view.state.doc)).toEqual(saved);
+      expect(source("paragraph")).toBe(edited);
+      expect(source("heading")).toBe("<h3><strong>新标题</strong></h3>");
+    } finally {
+      view.destroy();
+    }
+  });
+});
 
 describe("当前区块", () => {
   it("光标在哪个顶层块里就是哪个", () => {

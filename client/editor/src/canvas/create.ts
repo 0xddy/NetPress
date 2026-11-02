@@ -49,7 +49,7 @@ import { layoutPlugin } from "./layout";
 import { queryPreviewPlugin } from "./query";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
-import { moveBlocksAnimated } from "./move";
+import { animateMove, captureMove, moveBlocksAnimated } from "./move";
 import { blockLocksPlugin } from "./locks";
 import { bindingsPlugin } from "./bindings";
 import { setTextblockType, textblockRule, wrappingRule } from "./conversions";
@@ -419,7 +419,13 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     dispatchTransaction(transaction) {
       const previous = view.state;
       const next = previous.apply(transaction);
+      const moved =
+        next.doc !== previous.doc &&
+        transaction.getMeta("uiEvent") === "drop" &&
+        transaction.steps.length > 1;
+      const before = moved ? captureMove(view) : null;
       view.updateState(next);
+      if (before) animateMove(view, before);
       if (next === previous) return;
       options.onTransaction?.(transaction);
       if (transaction.docChanged) emitChange();

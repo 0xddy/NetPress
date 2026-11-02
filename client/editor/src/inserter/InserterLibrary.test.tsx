@@ -346,6 +346,109 @@ describe("区块库", () => {
     expect(document.activeElement).toBe(items(ui)[1]);
   });
 
+  it("区块搜索按需聚合可插入样板，键盘跨结果并沿用普通与同步插入入口", async () => {
+    const patterns = fakePatternService({
+      items: [
+        patternInfo({
+          name: "theme/divider",
+          title: "分隔组合",
+          content: {
+            v: 1,
+            blocks: [{ id: "original", type: "core/paragraph", attrs: { text: "样板内容" } }],
+          },
+        }),
+        patternInfo({ name: "user/12", title: "分隔同步", source: "user", synced: true, id: 12 }),
+        patternInfo({ name: "theme/empty", title: "分隔空样板" }),
+      ],
+    });
+    const { ui, canvas, said, inserted, closed } = setup({
+      patterns,
+      at: 0,
+      tree: {
+        v: 1,
+        blocks: [{ id: "existing", type: "core/paragraph", attrs: { text: "原有内容" } }],
+      },
+    });
+    await flush();
+    expect(patterns.calls).toEqual([]);
+    type(searchBox(ui), "   ");
+    await flush();
+    expect(patterns.calls).toEqual([]);
+
+    type(searchBox(ui), " 分隔 ");
+    await flush();
+    expect(patterns.calls).toEqual(["list"]);
+    const results = [...ui.querySelectorAll<HTMLButtonElement>("[data-ins-item]")];
+    expect(
+      results.map(
+        (button) =>
+          button.querySelector(".npe-ins-item__title")?.textContent ??
+          button.querySelector(".npe-ins-pattern__title")?.textContent,
+      ),
+    ).toEqual(["分隔符", "分隔组合", "分隔同步"]);
+    expect(ui.querySelector(".npe-ins-empty")).toBeNull();
+    expect(ui.querySelector(".npe-ins-patterns.is-columns-2")).not.toBeNull();
+
+    searchBox(ui).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(results[0]);
+    results[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(document.activeElement).toBe(results[1]);
+    results[1]!.click();
+    await flush();
+    const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
+    expect(blocks.map((block) => block.attrs?.text)).toEqual(["样板内容", "原有内容"]);
+    expect(blocks[0]!.id).not.toBe("original");
+
+    type(searchBox(ui), "同步");
+    await flush();
+    expect(items(ui)).toEqual([]);
+    expect(ui.querySelector(".npe-ins-empty")).toBeNull();
+    searchBox(ui).focus();
+    searchBox(ui).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const synced = ui.querySelector<HTMLButtonElement>(".npe-ins-pattern")!;
+    expect(document.activeElement).toBe(synced);
+    synced.click();
+    await flush();
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks).toMatchObject([
+      { type: "core/pattern-ref", attrs: { ref: 12 } },
+      { type: "core/paragraph", attrs: { text: "样板内容" } },
+      { type: "core/paragraph", attrs: { text: "原有内容" } },
+    ]);
+    expect(said).toEqual(["已插入样板「分隔组合」", "已插入同步样板「分隔同步」"]);
+    expect(inserted()).toBe(2);
+    expect(closed()).toBe(0);
+
+    type(searchBox(ui), "空样板");
+    await flush();
+    expect(ui.querySelector(".npe-ins-pattern")).toBeNull();
+    expect(ui.querySelector(".npe-ins-empty")!.textContent).toBe("未找到结果。");
+    type(searchBox(ui), "");
+    await flush();
+    expect(ui.querySelector(".npe-ins-patterns")).toBeNull();
+    expect(patterns.calls).toEqual(["list"]);
+
+    // 栏目容器放不下段落和同步引用，搜索也不能列出这些样板。
+    const restricted = setup({
+      patterns,
+      at: 1,
+      tree: {
+        v: 1,
+        blocks: [
+          {
+            id: "columns",
+            type: "core/columns",
+            children: [{ id: "column", type: "core/column" }],
+          },
+        ],
+      },
+    });
+    type(searchBox(restricted.ui), "分隔");
+    await flush();
+    expect(restricted.ui.querySelector(".npe-ins-pattern")).toBeNull();
+    expect(items(restricted.ui)[0]!.getAttribute("aria-disabled")).toBe("true");
+    expect(patterns.calls).toEqual(["list"]);
+  });
+
   it("样板页签：分类列表滑出面板插样板；有搜索词时两列列结果", async () => {
     const patterns = fakePatternService({
       items: [
@@ -395,8 +498,7 @@ describe("区块库", () => {
     ui.querySelector(".npe-ins")!.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
-    await settle();
-    expect(ui.querySelector(".npe-ins-panel.is-open")).toBeNull();
+    await vi.waitFor(() => expect(ui.querySelector(".npe-ins-panel.is-open")).toBeNull());
 
     // 搜索：两列结果；同步样板插的是一个引用块（列表已经取过，不再取）
     const again = setup({ patterns, tab: "patterns" });

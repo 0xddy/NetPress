@@ -86,7 +86,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
           focused.closest(".npe-lv, .npe-phone-tools") !== null,
       );
     };
-    const onFocusOut = () => queueMicrotask(update);
+    // 浏览器在拖动把手上按下鼠标时会先 blur 画布，再 focus 按钮；等焦点转移完成再决定是否卸载工具栏。
+    let focusFrame = 0;
+    const onFocusOut = () => {
+      cancelAnimationFrame(focusFrame);
+      focusFrame = requestAnimationFrame(update);
+    };
     body.addEventListener("focusin", update);
     body.addEventListener("focusout", onFocusOut);
     document.addEventListener("focusin", update);
@@ -99,6 +104,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     });
     update();
     return () => {
+      cancelAnimationFrame(focusFrame);
       body.removeEventListener("focusin", update);
       body.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("focusin", update);
@@ -146,6 +152,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
+      onEditBlockHtml={(htmlBlockId) => app.ui.set({ htmlBlockId })}
       onVisibilityBlock={(visibilityBlockIds) => app.ui.set({ visibilityBlockIds })}
       linkRequested={linkRequested}
       onLinkClose={() => setLinkRequested(false)}

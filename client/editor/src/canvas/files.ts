@@ -9,7 +9,7 @@ import { NodeSelection, Plugin, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
 import { nodeName } from "../schema/schema";
-import { newId } from "../serialize/ids";
+import { findById, newId } from "../serialize/ids";
 
 export interface FilesOptions {
   readonly media: MediaService;
@@ -52,19 +52,6 @@ export function isEmptyMedia(node: Node): boolean {
     !node.attrs.src &&
     !node.attrs.media
   );
-}
-
-function findById(doc: Node, id: string): { node: Node; pos: number } | null {
-  let found: { node: Node; pos: number } | null = null;
-  doc.descendants((node, pos) => {
-    if (found) return false;
-    if (node.attrs.id === id) {
-      found = { node, pos };
-      return false;
-    }
-    return true;
-  });
-  return found;
 }
 
 /** 上传成功后要写进节点的属性。 */

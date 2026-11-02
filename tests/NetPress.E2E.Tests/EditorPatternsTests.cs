@@ -78,6 +78,20 @@ public sealed class EditorPatternsTests(HostFixture host) : E2EFlow(host)
             new[] { "联系方式 " + title, category });
         Assert.True(categorySaved, "输入的新分类应保存为术语并关联到样板。");
 
+        // 留在「区块」页签，按名称搜索刚保存的同步样板，用键盘再次插入引用。
+        await page.ClickAsync(".npe-header__inserter-toggle");
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
+        var search = panel.Locator(".npe-ins-search__input");
+        var patternTitle = "联系方式 " + title;
+        await search.FillAsync(patternTitle);
+        var hit = panel.GetByRole(AriaRole.Option, new() { Name = patternTitle, Exact = true });
+        await ExpectVisibleAsync(hit);
+        await search.PressAsync("ArrowDown");
+        await Assertions.Expect(hit).ToBeFocusedAsync();
+        await hit.PressAsync("Enter");
+        await Assertions.Expect(reference).ToHaveCountAsync(2);
+        await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
+
         // —— 步骤：发布，前台引用展开成样板内容，主题样板的副本也在 ——
         await PublishAsync(page);
         await ExpectSnackbarAsync(page, "已发布");

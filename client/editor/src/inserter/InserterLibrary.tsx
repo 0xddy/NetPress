@@ -297,10 +297,15 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const noBlocks = groups.every((group) => group.items.length === 0);
 
   // —— 样板页签 ——
-  const patternState = usePatternList(patterns, tab === "patterns");
+  const searchBoth = tab === "blocks" && trimmed !== "" && patterns.available;
+  const patternState = usePatternList(patterns, tab === "patterns" || searchBoth);
   const patternList = patternState.list;
   const patternCats: CategoryTab[] = patternList ? patternTabs(patternList) : [];
-  const patternHits = patternList ? searchPatterns(patternList.items, trimmed, ALL_PATTERNS) : [];
+  const patternHits = useMemo(() => {
+    if (!patternList || !trimmed) return [];
+    const hits = searchPatterns(patternList.items, trimmed, ALL_PATTERNS);
+    return searchBoth ? hits.filter((pattern) => insertPattern(codec, pattern, at)(state)) : hits;
+  }, [patternList, trimmed, searchBoth, codec, at, state]);
 
   // —— 选中的分类 ——
   const mediaCategory = mediaCategoryList.find((c) => c.key === category);
@@ -359,34 +364,53 @@ export function InserterLibrary(props: InserterLibraryProps) {
             </span>
           )}
           {tab === "blocks" &&
-            (noBlocks ? (
+            noBlocks &&
+            (!searchBoth || (patternList && patternHits.length === 0)) && (
               <div class="npe-ins-empty is-search">
                 <p>{__("CommandPalette.NoResultsFound")}</p>
               </div>
-            ) : (
-              groups.map((group) =>
-                group.items.length === 0 ? null : (
-                  <div class="npe-ins__group" key={group.key}>
-                    {group.key !== "results" && (
-                      <div class="npe-ins__panel-header">
-                        <h2 class="npe-ins__panel-title">{group.label}</h2>
-                      </div>
-                    )}
-                    <BlockTypesList
-                      items={group.items}
-                      label={group.label}
-                      onSelect={insert}
-                      onDragStart={startDrag}
-                      onDragEnd={() => {
-                        view.dragging = null;
-                      }}
-                      onHover={setHovered}
-                      isDisabled={(item) => !fits(item.definition)}
-                    />
-                  </div>
-                ),
-              )
-            ))}
+            )}
+          {tab === "blocks" &&
+            groups.map((group) =>
+              group.items.length === 0 ? null : (
+                <div class="npe-ins__group" key={group.key}>
+                  {group.key !== "results" && (
+                    <div class="npe-ins__panel-header">
+                      <h2 class="npe-ins__panel-title">{group.label}</h2>
+                    </div>
+                  )}
+                  <BlockTypesList
+                    items={group.items}
+                    label={group.label}
+                    onSelect={insert}
+                    onDragStart={startDrag}
+                    onDragEnd={() => {
+                      view.dragging = null;
+                    }}
+                    onHover={setHovered}
+                    isDisabled={(item) => !fits(item.definition)}
+                  />
+                </div>
+              ),
+            )}
+          {searchBoth && !patternList && (
+            <PatternListStatus service={patterns} state={patternState} />
+          )}
+          {searchBoth && patternHits.length > 0 && (
+            <div class="npe-ins__group">
+              <div class="npe-ins__panel-header">
+                <h2 class="npe-ins__panel-title">{__("QueryStarter.Patterns")}</h2>
+              </div>
+              <PatternGrid
+                patterns={patternHits}
+                service={patterns}
+                codec={codec}
+                onInsert={insertFromPatterns}
+                label={__("InserterLibrary.PatternSearchResults")}
+                columns={2}
+              />
+            </div>
+          )}
           {tab === "patterns" &&
             (patternList === null ? (
               <PatternListStatus service={patterns} state={patternState} />

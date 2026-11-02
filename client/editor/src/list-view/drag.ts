@@ -236,5 +236,5 @@ export function moveTransaction(
   if (source.nodes.length === 1 && NodeSelection.isSelectable(source.nodes[0]!))
     tr.setSelection(NodeSelection.create(tr.doc, at));
   else tr.setSelection(SiblingSelection.fromJSON(tr.doc, { anchor: at, head: at + size }));
-  return tr.scrollIntoView();
+  return tr.setMeta("uiEvent", "drop").scrollIntoView();
 }

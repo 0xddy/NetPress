@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -10,6 +11,87 @@ namespace NetPress.E2E.Tests;
 /// </summary>
 public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 {
+    [Fact]
+    public async Task 单块HTML编辑拒绝脚本_段落标题富文本保存重开保留身份与邻块()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        AcceptDialogs(session.Page);
+        var page = await OpenEditorAsync(session);
+        await FillTitleAsync(page, "单块 HTML 往返");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("前邻块");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("原段落");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("## 原标题");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("后邻块");
+        await SaveDraftAsync(page);
+        var id = ContentIdOf(page.Url);
+        var baseline = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        var expected = baseline.DeepClone();
+        await OpenBlockPanelsAsync(page);
+
+        // 经真实单选菜单打开源码，危险输入只留在对话框里，画布及已存草稿均不得变化。
+        await TopLevelBlockRow(page, 1).GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "编辑为 HTML", Exact = true });
+        var source = dialog.Locator("textarea");
+        await Assertions.Expect(source).ToHaveValueAsync("<p>原段落</p>");
+        const string invalid = "<p>原段落<script>window.blockHtmlScriptExecuted = true</script></p>";
+        await source.FillAsync(invalid);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await ExpectVisibleAsync(dialog.GetByRole(AriaRole.Alert));
+        await Assertions.Expect(source).ToHaveValueAsync(invalid);
+        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveTextAsync(["前邻块", "原段落", "原标题", "后邻块"]);
+        Assert.True(JsonNode.DeepEquals(baseline, JsonNode.Parse(await FetchBodyAsync(page, id))));
+        Assert.False(await page.EvaluateAsync<bool>("() => window.blockHtmlScriptExecuted === true"));
+        await CaptureEditorAsync(page, "block-html", "invalid-script");
+
+        // 修正同一份源码，行内富文本走普通草稿保存通道；标题还可调整级别。
+        const string paragraph = "修改<strong>粗体</strong>与<em>强调</em><a href=\"https://example.com/html\">链接</a><br><code>代码</code>";
+        await source.FillAsync($"<p>{paragraph}</p>");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Menuitem)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-doc > p strong")).ToHaveTextAsync("粗体");
+        await Assertions.Expect(page.Locator(".npe-doc > p em")).ToHaveTextAsync("强调");
+        await Assertions.Expect(page.Locator(".npe-doc > p a")).ToHaveAttributeAsync("href", "https://example.com/html");
+        await Assertions.Expect(page.Locator(".npe-doc > p br")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".npe-doc > p code")).ToHaveTextAsync("代码");
+        // 标题改走画布工具栏入口，两处菜单在应用后都应关闭。
+        await page.Locator(".npe-doc > h2").ClickAsync();
+        await page.Locator(".npe-doc > h2").HoverAsync();
+        await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "编辑为 HTML", Exact = true }).ClickAsync();
+        await Assertions.Expect(source).ToHaveValueAsync("<h2>原标题</h2>");
+        await source.FillAsync("<h3>修改<em>标题</em></h3>");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByRole(AriaRole.Menuitem)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-doc > h3 em")).ToHaveTextAsync("标题");
+        BlockAttrs(expected, 1)["text"] = paragraph;
+        BlockAttrs(expected, 2)["text"] = "修改<em>标题</em>";
+        BlockAttrs(expected, 2)["level"] = 3;
+        await SaveDraftAsync(page);
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
+
+        // 全树比较同时检查原 ID、顺序及邻块；重开后仍由视觉画布呈现富文本。
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveCountAsync(4);
+        await Assertions.Expect(page.Locator(".npe-doc > p").First).ToHaveTextAsync("前邻块");
+        await Assertions.Expect(page.Locator(".npe-doc > p").Last).ToHaveTextAsync("后邻块");
+        await Assertions.Expect(page.Locator(".npe-doc > p strong")).ToHaveTextAsync("粗体");
+        await Assertions.Expect(page.Locator(".npe-doc > p em")).ToHaveTextAsync("强调");
+        await Assertions.Expect(page.Locator(".npe-doc > p a")).ToHaveAttributeAsync("href", "https://example.com/html");
+        await Assertions.Expect(page.Locator(".npe-doc > p br")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".npe-doc > p code")).ToHaveTextAsync("代码");
+        await Assertions.Expect(page.Locator(".npe-doc > h3 em")).ToHaveTextAsync("标题");
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
+        await CaptureEditorAsync(page, "block-html", "saved-reopened");
+    }
+
     private static async Task<IPage> OpenEditorAsync(AdminSession session)
     {
         var page = session.Page;
@@ -81,6 +163,17 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > *").First).ToHaveTextAsync("第一段");
         await page.Keyboard.PressAsync("Control+Shift+d");
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveCountAsync(2);
+
+        // 在块内只放光标，从工具栏把手拖到末段下方，移动完整标题且不生成副本。
+        await page.Locator(".npe-doc").FocusAsync();
+        await page.Keyboard.PressAsync("Control+Home");
+        var lastBlock = page.Locator(".npe-doc > *").Last;
+        var lastBox = (await lastBlock.BoundingBoxAsync())!;
+        await toolbar.Locator(".npe-wbt__drag").DragToAsync(lastBlock, new()
+        {
+            TargetPosition = new TargetPosition { X = lastBox.Width / 2, Y = lastBox.Height - 1 },
+        });
+        await Assertions.Expect(page.Locator(".npe-doc > *")).ToHaveTextAsync(["第一段", "第二段", "第一段"]);
 
         // —— 步骤：插入器搜索并插入 ——
         page = await OpenEditorAsync(session);

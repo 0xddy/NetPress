@@ -7,6 +7,7 @@
 import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
+import { BlockHtmlDialog } from "../toolbar/BlockHtmlDialog";
 import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
 import { blockRange, blockTarget } from "../canvas/blocks";
 import { canRenameBlock } from "../canvas/names";
@@ -46,6 +47,14 @@ function useShortcuts(app: AppServices) {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
+      // HTML 草稿尚未应用时，外壳快捷键不能保存后台正文或切走编辑界面。
+      if (ui.htmlBlockId) {
+        if (mod && ["s", "k"].includes(key)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
       const rename = mod && event.altKey && !event.shiftKey && event.code === "KeyR";
       const visibility = mod && !event.altKey && event.shiftKey && event.code === "KeyH";
       const styles = mod && event.altKey && !event.shiftKey && event.code === "KeyV";
@@ -253,6 +262,14 @@ export function App({ services, canvasHost }: AppProps) {
             store={services.store}
             blockId={ui.lockBlockId}
             onClose={() => services.ui.set({ lockBlockId: null })}
+          />
+        )}
+        {ui.htmlBlockId && (
+          <BlockHtmlDialog
+            key={ui.htmlBlockId}
+            store={services.store}
+            blockId={ui.htmlBlockId}
+            onClose={() => services.ui.set({ htmlBlockId: null })}
           />
         )}
       </div>

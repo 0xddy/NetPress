@@ -16,6 +16,9 @@ export interface ModalProps {
   readonly class?: string | undefined;
   readonly children?: ComponentChildren;
   readonly showHeader?: boolean | undefined;
+  /** 需要明确确认或取消的编辑流程可关闭隐式退出。 */
+  readonly dismissOnEscape?: boolean | undefined;
+  readonly dismissOnBackdrop?: boolean | undefined;
 }
 
 const OUT_MS = 200;
@@ -28,6 +31,8 @@ export function Modal({
   class: className,
   children,
   showHeader = true,
+  dismissOnEscape = true,
+  dismissOnBackdrop = true,
 }: ModalProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
@@ -53,7 +58,7 @@ export function Modal({
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        close();
+        if (dismissOnEscape) close();
         return;
       }
       if (event.key !== "Tab" || !frame.current) return;
@@ -80,7 +85,7 @@ export function Modal({
     <div
       class={`npe-c-modal ${leaving ? "is-animating-out" : ""}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (dismissOnBackdrop && event.target === event.currentTarget) close();
       }}
     >
       <div

@@ -26,8 +26,10 @@ import {
   type BlockTarget,
 } from "../canvas/blocks";
 import { markDragging } from "../canvas/decorations";
+import { SiblingSelection } from "../canvas/block-selection";
 import { canChangeBlocks, canRemoveBlock, lockAt } from "../canvas/locks";
 import { canRenameBlock } from "../canvas/names";
+import { editableHtmlTag } from "../canvas/block-html";
 import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
@@ -128,6 +130,7 @@ export interface BlockToolsProps {
   /** 按稳定 ID 交给外壳打开锁定弹窗。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
   readonly onRenameBlock?: ((id: string) => void) | undefined;
+  readonly onEditBlockHtml?: ((id: string) => void) | undefined;
   readonly onVisibilityBlock?: ((ids: readonly string[]) => void) | undefined;
   /** 外壳保留 Ctrl K 的打开请求，直到链接浮层关闭。 */
   readonly linkRequested?: boolean | undefined;
@@ -256,6 +259,13 @@ export function BlockTools(props: BlockToolsProps) {
     props.onLockBlock
       ? () => props.onLockBlock?.(blockId)
       : undefined;
+  const openHtml =
+    target &&
+    editableHtmlTag(codec, target.node) !== null &&
+    typeof blockId === "string" &&
+    props.onEditBlockHtml
+      ? () => props.onEditBlockHtml?.(blockId)
+      : undefined;
   const openCreate =
     store.canvas.patterns.available && props.onCreatePattern
       ? () => {
@@ -374,6 +384,15 @@ export function BlockTools(props: BlockToolsProps) {
                 shortcut: "Ctrl+Alt+R",
                 closeOnSelect: false,
                 onSelect: openRename,
+              },
+            ]
+          : []),
+        ...(openHtml
+          ? [
+              {
+                id: "edit-html",
+                label: __("BlockHtml.Edit"),
+                onSelect: openHtml,
               },
             ]
           : []),
@@ -800,6 +819,7 @@ function DragHandle({
       draggable
       tabIndex={-1}
       data-npe-tb-item="1"
+      onMouseDown={(event) => event.currentTarget.focus({ preventScroll: true })}
       onDragStart={(event) => {
         const span = blockSpan(view.state);
         if (
@@ -810,6 +830,12 @@ function DragHandle({
           event.preventDefault();
           return;
         }
+        // ProseMirror 通过删除当前选区完成移动，光标或文字选区都须先扩成整块。
+        view.dispatch(
+          view.state.tr.setSelection(
+            SiblingSelection.fromJSON(view.state.doc, { anchor: span.from, head: span.to }),
+          ),
+        );
         view.dragging = { slice: view.state.doc.slice(span.from, span.to), move: true };
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", "");

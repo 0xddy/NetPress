@@ -19414,3 +19414,22 @@ msgstr "永久删除内容"
 #: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:34
 msgid "Webhooks.Comment"
 msgstr "新增评论"
+
+#: client/editor/src/list-view/ListView.tsx:485
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:47
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:58
+#: client/editor/src/toolbar/BlockTools.tsx:394
+msgid "BlockHtml.Edit"
+msgstr "编辑为 HTML"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:55
+msgid "BlockHtml.Description"
+msgstr "编辑这个段落或标题的正文标记。区块的样式、锁定和其他设置会保留。"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
+msgid "BlockHtml.Invalid"
+msgstr "请输入一个段落或标题，并使用支持的行内格式。请移除脚本、额外属性或不安全的链接后再应用。"
+
+#: client/editor/src/toolbar/BlockHtmlDialog.tsx:78
+msgid "BlockHtml.Conflict"
+msgstr "这个区块已更改或已移除。请取消并重新打开，以免覆盖其他编辑。"
