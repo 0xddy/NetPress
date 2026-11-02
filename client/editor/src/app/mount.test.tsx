@@ -1184,6 +1184,45 @@ it("后台自动保存延后未提交源码，保留焦点；失焦提交后恢�
   });
 });
 
+it("预览菜单直接打开已保存文章，待自动保存完成再导航，异常关闭预开窗口", async () => {
+  const app = mounted.services;
+  await act(async () => {
+    expect(await saveDraft(app)).toBe(true);
+  });
+  const popup = { location: { href: "about:blank" }, closed: false, close: vi.fn() };
+  const opened = vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+  const preview = async () => {
+    act(() => host.querySelector<HTMLButtonElement>(".npe-preview-dropdown button")!.click());
+    const item = Array.from(document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")).find(
+      (button) => button.textContent?.includes("在新标签页中预览"),
+    )!;
+    await act(async () => item.click());
+  };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await preview();
+    expect(opened).toHaveBeenLastCalledWith("/_np/preview/7", "np-preview");
+    expect(popup.location.href).toBe("about:blank");
+  }
+  expect(requests.filter((request) => request.url.endsWith("/autosave"))).toHaveLength(0);
+
+  let finish!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementation(() => new Promise<Response>((resolve) => (finish = resolve)));
+  act(() => {
+    app.post.edit({ title: "预览前的改动" });
+    app.autosave.current!.markChanged();
+  });
+  await preview();
+  expect(opened).toHaveBeenLastCalledWith("", "np-preview");
+  expect(popup.location.href).toBe("about:blank");
+  await act(async () => finish(new Response("{}")));
+  expect(popup.location.href).toBe("/_np/preview/7?autosave=1");
+
+  vi.spyOn(app.autosave.current!, "flush").mockRejectedValue(new Error("预览保存中断"));
+  await preview();
+  expect(popup.close).toHaveBeenCalledOnce();
+  expect(host.querySelector(".npe-c-snackbar")?.textContent).toContain("保存失败");
+});
+
 it("手机预览链接先存新草稿，失败关闭空白页，键盘重试后取得真实地址并遵守源码门禁", async () => {
   act(() => mounted.destroy());
   vi.stubGlobal("matchMedia", (query: string) => ({

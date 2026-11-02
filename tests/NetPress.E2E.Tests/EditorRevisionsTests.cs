@@ -124,10 +124,15 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(canvas);
 
         // —— 步骤：对照：刚存完没有未保存的改动，「预览」按原地址开（不带 autosave=1） ——
-        var clean = await page.RunAndWaitForPopupAsync(() => PreviewAsync(page));
-        await clean.WaitForURLAsync("**/_np/preview/**", new PageWaitForURLOptions { Timeout = Timeout });
-        Assert.DoesNotContain("autosave", clean.Url, StringComparison.Ordinal);
-        await clean.CloseAsync();
+        // 重复真实点击并关闭，覆盖曾偶发停在 about:blank 的无需保存分支。
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var clean = await page.RunAndWaitForPopupAsync(() => PreviewAsync(page));
+            await clean.WaitForURLAsync("**/_np/preview/**", new PageWaitForURLOptions { Timeout = Timeout });
+            Assert.DoesNotContain("autosave", clean.Url, StringComparison.Ordinal);
+            await ExpectTextAsync(clean.Locator("body"), "先存一稿。");
+            await clean.CloseAsync();
+        }
 
         // —— 步骤：自动保存：画布有改动后停 10 秒，编辑器自己 POST 一次，体里只有 title / excerpt / body ——
         var request = await page.RunAndWaitForRequestAsync(

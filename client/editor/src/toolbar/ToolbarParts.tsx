@@ -14,11 +14,17 @@ import { Popover, type Placement } from "../app/components/Popover";
 export function ToolbarGroup({
   children,
   class: className,
+  onMouseDownCapture,
 }: {
+  readonly onMouseDownCapture?: () => void;
   readonly children?: ComponentChildren;
   readonly class?: string | undefined;
 }) {
-  return <div class={`npe-wbt__group ${className ?? ""}`}>{children}</div>;
+  return (
+    <div class={`npe-wbt__group ${className ?? ""}`} onMouseDownCapture={onMouseDownCapture}>
+      {children}
+    </div>
+  );
 }
 
 export interface ToolbarButtonProps extends Omit<ButtonProps, "size" | "variant"> {

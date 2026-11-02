@@ -6,7 +6,7 @@
 import { __ } from "@netpress/editor-sdk";
 import { useEffect, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
-import { NodeSelection, type EditorState } from "prosemirror-state";
+import { NodeSelection, TextSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
 import type { MenuGroup } from "../app/components/DropdownMenu";
@@ -171,7 +171,30 @@ export function BlockFormats({
   ];
 
   return (
-    <ToolbarGroup class="npe-wbt__group--formats">
+    <ToolbarGroup
+      class="npe-wbt__group--formats"
+      onMouseDownCapture={() => {
+        const selection = view.dom.ownerDocument.getSelection();
+        if (
+          view.composing ||
+          !view.hasFocus() ||
+          !(view.state.selection instanceof TextSelection) ||
+          !selection?.anchorNode ||
+          !selection.focusNode ||
+          selection.isCollapsed ||
+          !view.dom.contains(selection.anchorNode) ||
+          !view.dom.contains(selection.focusNode)
+        )
+          return;
+        // 菜单获得焦点前，接收浏览器尚未派发的最后一次文字选区变化。
+        const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+        const head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+        if (anchor !== view.state.selection.anchor || head !== view.state.selection.head)
+          view.dispatch(
+            view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, head)),
+          );
+      }}
+    >
       <ToolbarButton
         label={__("Main.Bold")}
         shortcut="Ctrl+B"

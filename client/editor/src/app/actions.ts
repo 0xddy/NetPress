@@ -156,22 +156,38 @@ export async function trash(app: AppServices): Promise<boolean> {
 export function openPreview(app: AppServices): void {
   const { view, codec } = app.store.canvas;
   if (!flushBlockHtml(view, codec)) return;
-  const popup = window.open("about:blank", "np-preview");
+  const currentId = app.post.get().record.id;
+  // 无需保存时直接打开最终地址，避免空白页导航与紧接着的地址写入相互竞争。
+  if (currentId !== null && !app.post.isDirty()) {
+    window.open(previewUrl(currentId), "np-preview");
+    return;
+  }
+  // 空地址只取得窗口；已有预览窗也不会先被重新导航到 about:blank。
+  const popup = window.open("", "np-preview");
   void (async () => {
-    let id = app.post.get().record.id;
-    let autosaved = false;
-    if (id === null) {
-      if (!(await saveDraft(app))) {
+    try {
+      let id = currentId;
+      let autosaved = false;
+      if (id === null) {
+        if (!(await saveDraft(app))) {
+          popup?.close();
+          return;
+        }
+        id = app.post.get().record.id;
+      } else if (app.post.isDirty()) {
+        autosaved = (await app.autosave.current?.flush()) ?? false;
+      }
+      if (id === null) {
         popup?.close();
         return;
       }
-      id = app.post.get().record.id;
-    } else if (app.post.isDirty()) {
-      autosaved = (await app.autosave.current?.flush()) ?? false;
+      const url = `${previewUrl(id)}${autosaved ? "?autosave=1" : ""}`;
+      if (popup) {
+        if (!popup.closed) popup.location.href = url;
+      } else window.open(url, "np-preview");
+    } catch {
+      popup?.close();
+      failed(app, undefined);
     }
-    if (id === null) return;
-    const url = `${previewUrl(id)}${autosaved ? "?autosave=1" : ""}`;
-    if (popup) popup.location.href = url;
-    else window.open(url, "np-preview");
   })();
 }

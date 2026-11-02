@@ -657,6 +657,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await paragraph.ClickAsync();
         await page.Keyboard.PressAsync("Home");
         await page.Keyboard.PressAsync("Shift+End");
+        Assert.Equal("引用外正文", await paragraph.EvaluateAsync<string>("el => el.ownerDocument.getSelection().toString()"));
         await PickAsync(toolbar, "键盘输入");
         await Assertions.Expect(paragraph.Locator("kbd")).ToHaveTextAsync("引用外正文");
         await LanguageAsync(toolbar, "fr", "rtl");
