@@ -22,6 +22,7 @@ import {
   selectOnMouseDown,
   uploadingOverlay,
 } from "./chrome";
+import { imageSource } from "../../schema/schema";
 import type { ViewContext } from "./types";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
@@ -88,7 +89,8 @@ export class ImageView implements NodeView {
   }
 
   private state(): ImageState {
-    const { src, media } = this.node.attrs;
+    const { media } = this.node.attrs;
+    const src = imageSource(this.node.attrs);
     if (isUploading(this.node)) return "uploading";
     if (typeof media === "number" && media > 0) {
       if (this.checked?.id === media && !this.checked.found) return "missing";
@@ -140,8 +142,9 @@ export class ImageView implements NodeView {
 
   private image(): HTMLImageElement {
     const img = el("img");
-    const { src, alt } = this.node.attrs;
-    if (typeof src === "string" && src) img.src = src;
+    const { alt } = this.node.attrs;
+    const src = imageSource(this.node.attrs);
+    if (src) img.src = src;
     img.alt = typeof alt === "string" ? alt : "";
     img.draggable = false;
     // 地址失效（媒体文件被删、外链挂了）：按找不到处理
@@ -180,7 +183,7 @@ export class ImageView implements NodeView {
       const current = this.node.attrs.media;
       if (current !== media) return;
       this.checked = { id: media, found: info !== null };
-      if (info && !this.node.attrs.src) {
+      if (info && !imageSource(this.node.attrs)) {
         this.setAttrs({ src: info.url, width: info.width ?? null, height: info.height ?? null });
         return;
       }

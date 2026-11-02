@@ -68,6 +68,13 @@ describe("图片节点视图", () => {
     expect(img.alt).toBe("山");
     expect(figure.querySelector("figcaption")!.textContent).toBe("秦岭");
     expect(figure.querySelector(".npe-image__link")!.getAttribute("title")).toBe("https://x");
+    const old = { url: "/legacy.png", alt: "旧图", caption: "旧说明", pluginHint: "保留" };
+    const legacy = setup(old);
+    expect(legacy.figure.dataset.state).toBe("ready");
+    expect(legacy.figure.querySelector("img")!.getAttribute("src")).toBe(old.url);
+    expect(legacy.canvas.getTree().blocks[0]!.attrs).toEqual(old);
+    const both = setup({ ...old, src: "/new.png" });
+    expect(both.figure.querySelector("img")!.getAttribute("src")).toBe("/new.png");
   });
 
   it("选择图片：选完写进媒体 ID、地址、尺寸，替代文本沿用媒体库的", async () => {

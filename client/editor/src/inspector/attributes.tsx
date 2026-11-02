@@ -4,6 +4,7 @@
  */
 import type { Node } from "prosemirror-model";
 import { imageAttrsFrom } from "../media/service";
+import { EXTRA_ATTRS, imageSource } from "../schema/schema";
 import { consumedAttribute } from "../schema/canvas";
 import type { AttributeSchema, BlockDefinition } from "../schema/definitions";
 import { contentAttribute } from "../schema/definitions";
@@ -90,7 +91,22 @@ export function AttributeControl(props: {
 }) {
   const { name, schema, node, id } = props;
   const label = schema.title ?? name;
-  const value = node.attrs[name];
+  const image = props.definition.name === "core/image";
+  const value = image && name === "src" ? imageSource(node.attrs) : node.attrs[name];
+  const update = (patch: Readonly<Record<string, unknown>>) => {
+    const extra = node.attrs[EXTRA_ATTRS];
+    if (image && "src" in patch && !bindingsOf(node).src && extra && Object.hasOwn(extra, "url")) {
+      // 作者明确改了地址或移除媒体，清掉旧回退，同时保留插件属性。
+      const remaining = { ...extra };
+      delete remaining.url;
+      props.onChangeMany({
+        ...patch,
+        [EXTRA_ATTRS]: Object.keys(remaining).length ? remaining : null,
+      });
+    } else {
+      props.onChangeMany(patch);
+    }
+  };
   switch (schema.type) {
     case "string":
       return (
@@ -110,7 +126,7 @@ export function AttributeControl(props: {
           id={id}
           label={label}
           value={stringOf(value)}
-          onChange={props.onChange}
+          onChange={image && name === "src" ? (src) => update({ src }) : props.onChange}
           type="url"
           maxLength={schema.maxLength ?? undefined}
         />
@@ -172,7 +188,11 @@ export function AttributeControl(props: {
         typeof value === "number"
           ? {
               id: value,
-              url: typeof node.attrs.src === "string" ? node.attrs.src : undefined,
+              url: image
+                ? imageSource(node.attrs)
+                : typeof node.attrs.src === "string"
+                  ? node.attrs.src
+                  : undefined,
               width: numberOf(node.attrs.width) ?? undefined,
               height: numberOf(node.attrs.height) ?? undefined,
             }
@@ -188,7 +208,7 @@ export function AttributeControl(props: {
           onChange={(next) => {
             const patch: Record<string, unknown> = { [name]: next };
             if (next === null && "src" in attrs) patch.src = "";
-            props.onChangeMany(patch);
+            update(patch);
           }}
           onPick={(media) => {
             // 「附件显示设置」选的尺寸 / 对齐 / 链接到：算法与节点视图共用，只写这个区块真有的属性
@@ -197,7 +217,7 @@ export function AttributeControl(props: {
               if (key !== "media" && key in attrs) patch[key] = next;
             }
 
-            props.onChangeMany(patch);
+            update(patch);
           }}
         />
       );

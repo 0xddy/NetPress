@@ -6151,7 +6151,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:334
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:537
-#: client/editor/src/schema/schema.ts:178
+#: client/editor/src/schema/schema.ts:183
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:177
 msgid "Embed.Embed"
 msgstr ""
@@ -6693,13 +6693,13 @@ msgid "Gallery.Removed"
 msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:124
-#: client/editor/src/canvas/views/image.ts:162
+#: client/editor/src/canvas/views/image.ts:165
 msgid "Gallery.SelectImage"
 msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:129
 #: client/editor/src/canvas/views/gallery.ts:190
-#: client/editor/src/canvas/views/image.ts:167
+#: client/editor/src/canvas/views/image.ts:170
 #: client/editor/src/canvas/views/video.ts:149
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:49
 msgid "Gallery.Upload"
@@ -6775,15 +6775,15 @@ msgstr ""
 msgid "Helpers.RequestFailedHTTP"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:170
+#: client/editor/src/canvas/views/image.ts:173
 msgid "Image.ChooseAnImageFromTheMediaLibrary"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:169
+#: client/editor/src/canvas/views/image.ts:172
 msgid "Image.EnterTheImageURLInTheInspectorOnTheRight"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:171
+#: client/editor/src/canvas/views/image.ts:174
 #: client/editor/src/inserter/media.ts:42
 #: client/editor/src/schema/definitions.ts:361
 #: client/npui/src/behaviors/media-picker.ts:285
@@ -6794,25 +6794,25 @@ msgstr ""
 msgid "Image.Image"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:217
+#: client/editor/src/canvas/views/image.ts:220
 msgid "Image.ImageDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:119
+#: client/editor/src/canvas/views/image.ts:121
 msgid "Image.ImageNotFoundItHasBeenDeletedFromTheMedia"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:122
+#: client/editor/src/canvas/views/image.ts:124
 #: client/editor/src/canvas/views/video.ts:114
 msgid "Image.RemoveBlock"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:198
+#: client/editor/src/canvas/views/image.ts:201
 #: client/editor/src/canvas/views/video.ts:178
 msgid "Image.Selected"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:168
+#: client/editor/src/canvas/views/image.ts:171
 msgid "Image.YouCanAlsoDragAndDropAnImageHereOr"
 msgstr ""
 
@@ -8476,7 +8476,7 @@ msgstr ""
 
 #: client/editor-sdk/src/controls/MediaControl.tsx:105
 #: client/editor-sdk/src/controls/RefControl.tsx:164
-#: client/editor/src/canvas/views/image.ts:121
+#: client/editor/src/canvas/views/image.ts:123
 #: client/editor/src/canvas/views/video.ts:113
 #: client/editor/src/toolbar/segments.tsx:163
 #: client/editor/src/toolbar/segments.tsx:239
@@ -16037,7 +16037,7 @@ msgstr ""
 #: client/editor/src/canvas/views/video.ts:153
 #: client/editor/src/inserter/media.ts:53
 #: client/editor/src/schema/definitions.ts:475
-#: client/editor/src/schema/schema.ts:167
+#: client/editor/src/schema/schema.ts:172
 #: client/npui/src/behaviors/media-picker.ts:297
 #: client/npui/src/behaviors/media-picker.ts:1932
 #: src/NetPress.Admin/Services/MediaListService.cs:209

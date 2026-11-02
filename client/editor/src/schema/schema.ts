@@ -83,6 +83,11 @@ function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   return (node) => withWrapper(base(node), definition, node);
 }
 
+/** 旧图片的 url 保存在额外属性里，前台优先用 src，缺省才回退到 url。 */
+export function imageSource(attrs: Node["attrs"]): string {
+  return text(attrs.src) || text(attrs[EXTRA_ATTRS]?.url);
+}
+
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -123,7 +128,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return () => ["pre", { "data-np-markdown": "" }, ["code", 0]];
     case "core/image":
       return (node) => {
-        const src = text(node.attrs.src);
+        const src = imageSource(node.attrs);
         const img: DOMOutputSpec = [
           "img",
           { src: src || null, alt: text(node.attrs.alt), draggable: "false" },
