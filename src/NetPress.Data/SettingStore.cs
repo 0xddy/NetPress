@@ -9,10 +9,11 @@ using NetPress.Settings;
 namespace NetPress.Data;
 
 /// <summary><see cref="ISettingStore"/> 的 EF 实现：一键一行 JSON；保存与删除后触发 <c>Settings.Changed.For(key)</c>。</summary>
-public sealed partial class SettingStore : ISettingStore
+public sealed partial class SettingStore : ISettingStore, ISettingBatch
 {
     private readonly NetPressDbContext _db;
     private readonly IHooks _hooks;
+    private List<SettingChanged>? _changes;
 
     /// <summary>创建存储。</summary>
     /// <param name="db">核心数据库上下文。</param>
@@ -70,9 +71,15 @@ public sealed partial class SettingStore : ISettingStore
             row.Owner = owner;
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
-        _db.Entry(row).State = EntityState.Detached;
-        await _hooks.DoAsync(SettingsHooks.Changed.For(key), new SettingChanged(key, before, Parse(json)), cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+        }
+        await ChangedAsync(new SettingChanged(key, before, Parse(json)), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -86,8 +93,41 @@ public sealed partial class SettingStore : ISettingStore
         }
 
         await _db.Settings.Where(s => s.Key == key).ExecuteDeleteAsync(cancellationToken);
-        await _hooks.DoAsync(SettingsHooks.Changed.For(key), new SettingChanged(key, Parse(row.Value), null), cancellationToken);
+        await ChangedAsync(new SettingChanged(key, Parse(row.Value), null), cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task ExecuteAsync(Func<CancellationToken, Task> write, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        if (_changes is not null || _db.Database.CurrentTransaction is not null)
+            throw new InvalidOperationException("不能在已有事务中开启另一批设置写入。");
+
+        var changes = new List<SettingChanged>();
+        await using (var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken))
+        {
+            _changes = changes;
+            try
+            {
+                await write(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                _changes = null;
+            }
+        }
+        foreach (var change in changes)
+            await ChangedAsync(change, CancellationToken.None);
+    }
+
+    private async Task ChangedAsync(SettingChanged change, CancellationToken cancellationToken)
+    {
+        if (_changes is not null)
+            _changes.Add(change);
+        else
+            await _hooks.DoAsync(SettingsHooks.Changed.For(change.Key), change, cancellationToken);
     }
 
     private static JsonElement Parse(string json)

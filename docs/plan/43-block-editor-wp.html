@@ -540,6 +540,7 @@
 <p>WordPress 参考站第 506 篇文章的区块编辑器在「讨论」下显示「格式」。选「引语」后弹层保持展开，文章变为待保存；改回原来的「标准」即恢复已保存状态。经典编辑器在「发布」与分类之间显示可折叠的「形式」框。「相册」在区块编辑器显示为「图库」，两套界面的单选项顺序分别与参考站一致。实测记录见 <code>artifacts/admin-wp-remaining/post-format-quote.png</code>、<code>classic-post-format.png</code> 和 <code>format-dirty.log</code>。</p>
 <p>主题的 <code>postFormats</code> 声明可用形式。子主题缺省继承父主题，空数组关闭选择。显式保存形式会更新同一篇文章的术语关系，选「标准」时清除关系；旧客户端仅提交分类和标签仍保留原形式。站内分类法为 <code>post-format</code>，WXR 对应 WordPress 的 <code>post_format</code>。引语使用 <code>post-format-quote</code>，可在 <code>/type/quote</code> 归档和 Liquid 的 <code>content.format</code> 中读取。</p>
 <p>真实 Chromium 已在同一篇文章上通过区块编辑器选引语、发布、经典编辑器改回标准、更新后再切回区块编辑器的流程。测试还覆盖第一次并发选择、权限、自动保存、WXR 重复导入和无形式的页面。</p>
+<p>「设置 → 撰写」的「默认文章形式」提供标准和九种非标准形式。选择音频并保存后，旧文章仍使用自己的形式。使用支持文章形式的主题时，新建经典文章会选中「音频」，区块编辑器的新稿没有未保存提示，首次保存时将音频形式写入文章。默认分类和默认形式在一个事务中保存，撤销时不发送设置变更通知，成功时在提交后通知审计插件。界面对照见 <code>artifacts/admin-wp-remaining/writing-default-format.png</code> 和 <code>artifacts/post-formats/writing-settings.png</code>。</p>
 
 </article></main>
 </body>

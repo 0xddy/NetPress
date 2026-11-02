@@ -20537,26 +20537,26 @@ msgid "MediaPanel.NoImagesAttached"
 msgstr "未附加任何图片。"
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:79
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:554
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:821
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:552
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:804
 msgid "PostsPlugin.PostFormats"
 msgstr "形式"
 
-#: client/editor/src/app/sidebar/post/rows.tsx:476
-#: client/editor/src/app/sidebar/post/rows.tsx:479
-#: client/editor/src/app/sidebar/post/rows.tsx:486
+#: client/editor/src/app/sidebar/post/rows.tsx:480
+#: client/editor/src/app/sidebar/post/rows.tsx:483
+#: client/editor/src/app/sidebar/post/rows.tsx:490
 msgid "Rows.PostFormat"
 msgstr "格式"
 
-#: client/editor/src/app/sidebar/post/rows.tsx:478
+#: client/editor/src/app/sidebar/post/rows.tsx:482
 msgid "Rows.ChangePostFormat"
 msgstr "更改格式：{0}"
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:556
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:554
 msgid "Classic.PostFormats"
 msgstr "文章形式"
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:782
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:64
 msgid "Classic.FormatGallery"
 msgstr "相册"
 
@@ -20565,46 +20565,54 @@ msgid "PostFormat.Gallery"
 msgstr "图库"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:448
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:783
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:65
 msgid "PostFormat.Image"
 msgstr "图片"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:449
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:785
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:67
 msgid "PostFormat.Quote"
 msgstr "引语"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:450
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:779
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:61
 msgid "PostFormat.Aside"
 msgstr "日志"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:451
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:788
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:70
 msgid "PostFormat.Standard"
 msgstr "标准"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:452
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:786
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:68
 msgid "PostFormat.Status"
 msgstr "状态"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:453
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:781
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:63
 msgid "PostFormat.Chat"
 msgstr "聊天"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:454
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:787
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:69
 msgid "PostFormat.Video"
 msgstr "视频"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:455
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:784
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:66
 msgid "PostFormat.Link"
 msgstr "链接"
 
 #: client/editor/src/app/sidebar/post/rows.tsx:456
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:780
+#: src/NetPress.Admin/Services/WritingSettingsService.cs:62
 msgid "PostFormat.Audio"
 msgstr "音频"
+
+#: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:42
+msgid "WritingSettingsPage.DefaultPostFormat"
+msgstr "默认文章形式"
+
+#: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:92
+msgid "WritingSettingsPage.InvalidPostFormat"
+msgstr "请选择有效的默认文章形式。"

@@ -73,19 +73,42 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await page.GotoAsync($"/admin/content/post/{postId}?editor=block");
         await Assertions.Expect(formatButton).ToBeVisibleAsync();
 
-        // 同名新稿的建议要避开已发布文章。手工改过后，再改标题也应保留手工值。
-        await OpenBlockEditorAsync(page);
-        await FillTitleAsync(page, title);
-        await Assertions.Expect(slugButton).ToHaveTextAsync(slug + "-2");
-        await slugButton.ClickAsync();
-        var customSlug = $"manual-{suffix}";
-        await slugInput.FillAsync(customSlug);
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "关闭" }).ClickAsync();
-        await FillTitleAsync(page, title + " Revised");
-        await Assertions.Expect(slugButton).ToHaveTextAsync(customSlug);
-        await SaveDraftAsync(page);
-        using var draft = JsonDocument.Parse(await FetchContentAsync(page, ContentIdOf(page.Url)));
-        Assert.Equal(customSlug, draft.RootElement.GetProperty("slug").GetString());
+        await page.GotoAsync("/admin/settings/writing");
+        var setting = page.GetByLabel("默认文章形式", new() { Exact = true });
+        var previous = await setting.InputValueAsync();
+        try
+        {
+            await setting.SelectOptionAsync("audio");
+            await page.GetByRole(AriaRole.Button, new() { Name = "保存更改" }).ClickAsync();
+            await page.ReloadAsync();
+            await Assertions.Expect(setting).ToHaveValueAsync("audio");
+            await CaptureViewportAsync(page, "post-formats", "writing-settings.png");
+            await page.GotoAsync("/admin/content/post/new?editor=classic");
+            await Assertions.Expect(page.Locator("#post-format-audio")).ToBeCheckedAsync();
+            using (var existing = JsonDocument.Parse(await FetchContentAsync(page, postId)))
+                Assert.Equal("standard", existing.RootElement.GetProperty("format").GetString());
+            // 同名新稿的建议要避开已发布文章。手工改过后，再改标题也应保留手工值。
+            await OpenBlockEditorAsync(page);
+            await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "更改格式：音频" })).ToBeVisibleAsync();
+            await FillTitleAsync(page, title);
+            await Assertions.Expect(slugButton).ToHaveTextAsync(slug + "-2");
+            await slugButton.ClickAsync();
+            var customSlug = $"manual-{suffix}";
+            await slugInput.FillAsync(customSlug);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "关闭" }).ClickAsync();
+            await FillTitleAsync(page, title + " Revised");
+            await Assertions.Expect(slugButton).ToHaveTextAsync(customSlug);
+            await SaveDraftAsync(page);
+            using var draft = JsonDocument.Parse(await FetchContentAsync(page, ContentIdOf(page.Url)));
+            Assert.Equal(customSlug, draft.RootElement.GetProperty("slug").GetString());
+            Assert.Equal("audio", draft.RootElement.GetProperty("format").GetString());
+        }
+        finally
+        {
+            await page.GotoAsync("/admin/settings/writing");
+            await setting.SelectOptionAsync(previous);
+            await page.GetByRole(AriaRole.Button, new() { Name = "保存更改" }).ClickAsync();
+        }
     }
 
     [Fact]

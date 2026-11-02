@@ -17,7 +17,7 @@
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
 @inject ICapabilityChecker Capabilities
-@inject NetPress.Themes.IThemeCatalog ThemeCatalog
+@inject WritingSettingsService Formats
 @if (_definition is null)
 {
   return;
@@ -118,9 +118,7 @@
     private string NowLocal => Clock.Local(Clock.Now).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>当前主题支持的文章形式；子主题声明优先，未声明时继承父主题。</summary>
-    private IReadOnlyList<string>? ThemePostFormats => _definition?.Name == "post"
-        ? NetPress.Kernel.Themes.ThemeChains.Resolve(ThemeCatalog, Admin.Descriptor.Theme).Select(static theme => theme.PostFormats).FirstOrDefault(static formats => formats is not null)
-        : null;
+    private IReadOnlyList<string> ThemePostFormats => Formats.Supported(_definition?.Name);
 
     protected override async Task OnInitializedAsync()
     {
@@ -559,7 +557,7 @@
                 var value = format == PostFormats.Standard ? "0" : format;
                 <label class="np-check pg-formats__option" for="@("post-format-" + value)">
                   <input type="radio" id="@("post-format-" + value)" name="post_format" value="@value" checked="@((input.Format ?? PostFormats.Standard) == format)" />
-                  <NpIcon Name="@("post-format-" + format)" Size="20" Filled />@PostFormatLabel(format)
+                  <NpIcon Name="@("post-format-" + format)" Size="20" Filled />@Formats.Label(format)
                 </label>
               }
             </fieldset>
@@ -772,21 +770,6 @@
             yield return current;
         }
     }
-
-    /// <summary>文章形式名称；静态键供翻译提取。</summary>
-    private string PostFormatLabel(string format) => format switch
-    {
-        "aside" => T["PostFormat.Aside"].Value,
-        "audio" => T["PostFormat.Audio"].Value,
-        "chat" => T["PostFormat.Chat"].Value,
-        "gallery" => T["Classic.FormatGallery"].Value,
-        "image" => T["PostFormat.Image"].Value,
-        "link" => T["PostFormat.Link"].Value,
-        "quote" => T["PostFormat.Quote"].Value,
-        "status" => T["PostFormat.Status"].Value,
-        "video" => T["PostFormat.Video"].Value,
-        _ => T["PostFormat.Standard"].Value,
-    };
 
     /// <summary>「显示选项」里能开关的编辑框（同 WordPress：除「发布」外的全部，先编辑器下方的、再侧栏的）。</summary>
     private IEnumerable<(string Id, string Title)> ScreenBoxes(ContentEditModel m)

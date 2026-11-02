@@ -280,7 +280,7 @@ public sealed class ContentEditService(
     ISiteInfo site,
     AdminClock clock,
     IServiceProvider services,
-    IStringLocalizer translator, IStringLocalizerFactory localizers)
+    IStringLocalizer translator, IStringLocalizerFactory localizers, WritingSettingsService? postFormats = null)
 {
     /// <summary>正文的编辑方式（表单字段 <c>mode</c>，地址参数 <c>editor</c> 用 classic / block 切换）。</summary>
     public static class Modes
@@ -349,7 +349,11 @@ public sealed class ContentEditService(
 
         var denied = await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken);
         var input = existing is null
-            ? NewInput(user) with { CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(cancellationToken) : null }
+            ? NewInput(user) with
+            {
+                CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(cancellationToken) : null,
+                Format = postFormats?.Supported(type.Name).Count > 0 ? await postFormats.DefaultAsync(cancellationToken) : null,
+            }
             : await FromContentAsync(existing, cancellationToken);
         // 只用区块编辑器的类型（样板）：不管地址参数，总是区块编辑器
         input = await ChooseEditorAsync(input, existing, type.BlockEditorOnly ? "block" : editor, cancellationToken);

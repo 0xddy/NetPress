@@ -3644,6 +3644,8 @@ internal static class SourceMessages
         ["WpLinkPopover.ThisIsNotAValidURL"] = ["\u8FD9\u4E0D\u662F\u4E00\u4E2A\u80FD\u7528\u7684\u7F51\u5740"],
         ["WpLinkPopover.Unlink"] = ["\u53D6\u6D88\u94FE\u63A5"],
         ["WritingSettingsPage.Default"] = ["\u9ED8\u8BA4{0}{1}"],
+        ["WritingSettingsPage.DefaultPostFormat"] = ["\u9ED8\u8BA4\u6587\u7AE0\u5F62\u5F0F"],
+        ["WritingSettingsPage.InvalidPostFormat"] = ["\u8BF7\u9009\u62E9\u6709\u6548\u7684\u9ED8\u8BA4\u6587\u7AE0\u5F62\u5F0F\u3002"],
         ["WritingSettingsPage.TheYouChoseNoLongerExistsPleaseChooseAgain"] = ["\u9009\u7684{0}\u5DF2\u7ECF\u4E0D\u5728\u4E86\uFF0C\u8BF7\u91CD\u65B0\u9009\u3002"],
         ["WritingSettingsPage.WritingSettings"] = ["\u64B0\u5199\u8BBE\u7F6E"],
         ["\u5185\u5BB9\u5355\u9879\u0004BlockEditorPage.Page"] = ["\u9875\u9762"],

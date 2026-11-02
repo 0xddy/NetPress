@@ -160,10 +160,101 @@ const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
 describe("设置栏的「文章」标签", () => {
+  it("新文章以撰写默认形式为基线，首次保存保留默认值并尊重标准选择和在途修改", async () => {
+    const pageData: EditorPageData = {
+      ...data,
+      contentId: null,
+      type: { ...data.type, name: "post", postFormats: ["quote"], defaultPostFormat: "image" },
+    };
+    const { app, ui } = await setup({ ...emptyPost("post") }, pageData);
+    expect(app.post.current().format).toBe("image");
+    expect(app.post.isDirty()).toBe(false);
+    const trigger = () =>
+      [...ui.querySelectorAll<HTMLButtonElement>(".npe-post-row button")].find((button) =>
+        button.getAttribute("aria-label")?.startsWith("更改格式："),
+      )!;
+    expect(trigger().textContent).toBe("图片");
+    trigger().click();
+    await flush();
+    const radios = () => [
+      ...document.querySelectorAll<HTMLInputElement>('[aria-label="格式"] input[type="radio"]'),
+    ];
+    expect(radios().find((input) => input.checked)?.value).toBe("image");
+    radios()
+      .find((input) => input.value === "standard")!
+      .click();
+    await flush();
+    expect(app.post.current().format).toBe("standard");
+    expect(app.post.isDirty()).toBe(true);
+    radios()
+      .find((input) => input.value === "image")!
+      .click();
+    await flush();
+    expect(app.post.isDirty()).toBe(false);
+    let respond!: (response: Response) => void;
+    const fetcher = vi.fn<typeof fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const saving = app.post.save("draft");
+    const payload = JSON.parse(String(fetcher.mock.calls[0]![1]?.body));
+    expect(fetcher.mock.calls[0]![1]?.method).toBe("POST");
+    expect(payload.format).toBe("image");
+    radios()
+      .find((input) => input.value === "standard")!
+      .click();
+    respond(Response.json({ ...app.post.get().record, ...payload, id: 8, version: 1 }));
+    expect((await saving).ok).toBe(true);
+    expect(app.post.get().record.format).toBe("image");
+    expect(app.post.current().format).toBe("standard");
+    expect(app.post.isDirty()).toBe(true);
+    fetcher.mockImplementation(async (_url, init) =>
+      Response.json({ ...app.post.get().record, ...JSON.parse(String(init?.body)), version: 2 }),
+    );
+    expect((await app.post.save("save")).ok).toBe(true);
+    expect(JSON.parse(String(fetcher.mock.calls[1]![1]?.body)).format).toBe("standard");
+    expect(app.post.isDirty()).toBe(false);
+    // 下一篇在首次创建前明确选标准，也必须覆盖站点的非标准默认值。
+    const next = createPostStore({
+      context,
+      data: pageData,
+      initial: emptyPost("post"),
+      getBody: () => ({ v: 1, blocks: [] }),
+      replaceUrl: () => {},
+    });
+    next.edit({ format: "standard" });
+    expect((await next.save("draft")).ok).toBe(true);
+    expect(fetcher.mock.calls[2]![1]?.method).toBe("POST");
+    expect(JSON.parse(String(fetcher.mock.calls[2]![1]?.body)).format).toBe("standard");
+    // 旧站点不提供默认值、显式空值和标准默认值都沿用空记录的标准形式。
+    for (const defaultPostFormat of [undefined, null, "standard"]) {
+      const type = { ...data.type, name: "post", postFormats: ["quote"] };
+      const legacy = createPostStore({
+        context,
+        data: {
+          ...pageData,
+          type: defaultPostFormat === undefined ? type : { ...type, defaultPostFormat },
+        },
+        initial: emptyPost("post"),
+        getBody: () => ({ v: 1, blocks: [] }),
+      });
+      expect(legacy.current().format).toBe("standard");
+      expect(legacy.isDirty()).toBe(false);
+    }
+  });
+
   it("文章格式保留主题未提供的当前形式，选择仅标脏，正式保存后重读并可恢复标准", async () => {
     const pageData = {
       ...data,
-      type: { ...data.type, name: "post", postFormats: ["audio", "quote", "gallery"] },
+      type: {
+        ...data.type,
+        name: "post",
+        postFormats: ["audio", "quote", "gallery"],
+        defaultPostFormat: "quote",
+      },
     };
     const { app, ui } = await setup({ type: "post", format: "image" }, pageData);
     const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
@@ -262,12 +353,13 @@ describe("设置栏的「文章」标签", () => {
 
   it("没有主题格式或非文章类型时不显示格式入口", async () => {
     for (const type of [
-      { ...data.type, name: "post" },
-      { ...data.type, name: "post", postFormats: [] },
-      { ...data.type, name: "page", postFormats: ["quote"] },
+      { ...data.type, name: "post", defaultPostFormat: "quote" },
+      { ...data.type, name: "post", postFormats: [], defaultPostFormat: "quote" },
+      { ...data.type, name: "page", postFormats: ["quote"], defaultPostFormat: "quote" },
     ]) {
-      const { ui } = await setup({}, { ...data, type });
+      const { app, ui } = await setup(emptyPost(type.name), { ...data, contentId: null, type });
       expect(texts(ui, ".npe-post-row__label")).not.toContain("格式");
+      expect(app.post.current().format).toBe("standard");
     }
   });
 

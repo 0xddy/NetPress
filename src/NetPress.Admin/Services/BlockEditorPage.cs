@@ -155,6 +155,7 @@ public static class BlockEditorPage
                 },
                 ["icon"] = type.Icon,
                 ["supports"] = supports,
+                ["defaultPostFormat"] = m.Existing is null ? m.Input.Format : null,
                 ["postFormats"] = new JsonArray([.. (input.PostFormats ?? []).Select(static format => (JsonNode?)format)]),
             },
             ["contentId"] = id,

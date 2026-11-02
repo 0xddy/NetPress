@@ -206,11 +206,21 @@ export function createPostStore(options: PostStoreOptions): PostStore {
   const listeners = new Set<() => void>();
   let fieldsProvider: (() => Promise<FieldsResult>) | null = null;
   let bodyGeneration = 0;
+  // 撰写默认值是新文章的基线，不应使空白编辑页变脏；已有文章保留自己的形式。
+  const initial =
+    options.initial.id === null &&
+    options.initial.type === "post" &&
+    data.type.name === "post" &&
+    !data.region &&
+    data.type.postFormats?.length &&
+    data.type.defaultPostFormat
+      ? { ...options.initial, format: data.type.defaultPostFormat }
+      : options.initial;
   let state: PostState = {
     record:
-      options.initial.id === null && options.initial.authorId === null
-        ? { ...options.initial, authorId: context.user.id }
-        : options.initial,
+      initial.id === null && initial.authorId === null
+        ? { ...initial, authorId: context.user.id }
+        : initial,
     edits: {},
     bodyDirty: false,
     saving: null,
@@ -263,10 +273,14 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (post.slug) payload.slug = post.slug;
       if (post.authorId !== null) payload.authorId = post.authorId;
       if (post.parentId !== null) payload.parentId = post.parentId;
-      // 只提交用户明确修改的形式；主题切换后也不能把原有关联覆盖为标准。
-      if (post.type === "post" && kind !== "trash" && state.edits.format !== undefined)
-        payload.format = post.format;
       const isNew = post.id === null;
+      // 新文章首次正式保存要保留非标准默认值；后续仅提交用户明确修改的形式。
+      if (
+        post.type === "post" &&
+        kind !== "trash" &&
+        (state.edits.format !== undefined || (isNew && post.format !== "standard"))
+      )
+        payload.format = post.format;
       if (!isNew) payload.version = state.record.version;
       const json = await apiFetch<Record<string, unknown>>(
         context,

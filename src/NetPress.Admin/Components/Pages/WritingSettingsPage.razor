@@ -1,5 +1,5 @@
 @* 撰写设置（照 WordPress options-writing.php）：标题下直接是 .form-table，每个有默认术语的分类法一行「默认文章分类」（按层级缩进的下拉），最后「保存更改」。
-   WordPress 这一页的其余几行（默认文章格式、通过电子邮件发布、更新服务）NetPress 没有对应功能，不画。
+   默认文章形式列出 WordPress 固定形式，与当前主题支持的形式无关；通过电子邮件发布、更新服务没有对应功能，不画。
    Blazor 命名表单接 POST：成功写闪存并回到本页；选的术语不在了（刚被删）就留在页面上报错。 *@
 @page "/admin/settings/writing"
 @inherits AdminPage
@@ -7,6 +7,7 @@
 @inject ITaxonomyRegistry Taxonomies
 @inject IContentTypeRegistry Types
 @inject ITermStore Terms
+@inject WritingSettingsService Formats
 @inject NavigationManager Navigation
 <PageTitle>@T["WritingSettingsPage.WritingSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -23,7 +24,7 @@
   {
     <NpErrorSummary Errors="_errors" />
   }
-  @if (_rows.Count == 0)
+  @if (_rows.Count == 0 && !_hasPostFormats)
   {
     <p class="pg-settings__none">@T["SettingsPage.ThereIsNothingToChangeOnThisPageYet"].Value</p>
   }
@@ -36,6 +37,12 @@
           <NpSelect Id="@("np-default-" + row.Taxonomy.Name)" Name="@("default." + row.Taxonomy.Name)" Value="@row.Selected" Options="@row.Options" />
         </NpSettingsRow>
       }
+      @if (_hasPostFormats)
+      {
+        <NpSettingsRow For="default_post_format" Label="@T["WritingSettingsPage.DefaultPostFormat"].Value">
+          <NpSelect Id="default_post_format" Name="default_post_format" Value="@_defaultPostFormat" Options="@_formatOptions" />
+        </NpSettingsRow>
+      }
     </NpSettings>
     <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
   }
@@ -44,6 +51,9 @@
 @code {
     private IReadOnlyList<WritingRow> _rows = [];
     private IReadOnlyList<string> _errors = [];
+    private bool _hasPostFormats;
+    private string _defaultPostFormat = "0";
+    private IReadOnlyList<NpOption> _formatOptions = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -53,6 +63,13 @@
         }
 
         _rows = await LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _hasPostFormats = Taxonomies.Find(PostFormats.Taxonomy) is not null;
+        if (_hasPostFormats)
+        {
+            var format = await Formats.DefaultAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+            _defaultPostFormat = format == PostFormats.Standard ? "0" : format;
+            _formatOptions = [new NpOption("0", Formats.Label(PostFormats.Standard)), .. PostFormats.All.Select(f => new NpOption(f, Formats.Label(f)))];
+        }
     }
 
     private async Task SubmitAsync()
@@ -64,28 +81,51 @@
 
         var cancellationToken = HttpContext.RequestAborted;
         var errors = new List<string>();
+        var defaults = new List<(WritingRow Row, long Id)>();
+        string? postFormat = null;
+        // 先验证全部字段，避免非法形式或分类使其他设置提前保存；旧客户端未提交的字段保持原值。
+        if (_hasPostFormats && HttpContext.Request.Form.TryGetValue("default_post_format", out var submittedFormat))
+        {
+            var rawFormat = submittedFormat.ToString();
+            if (submittedFormat.Count != 1 || (rawFormat != "0" && !PostFormats.All.Contains(rawFormat, StringComparer.Ordinal)))
+            {
+                errors.Add(T["WritingSettingsPage.InvalidPostFormat"].Value);
+            }
+            else
+            {
+                postFormat = rawFormat == "0" ? PostFormats.Standard : rawFormat;
+                _defaultPostFormat = rawFormat;
+            }
+        }
+
         foreach (var row in _rows)
         {
-            var raw = HttpContext.Request.Form["default." + row.Taxonomy.Name].ToString();
-            if (!long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id))
+            if (!HttpContext.Request.Form.TryGetValue("default." + row.Taxonomy.Name, out var raw))
             {
                 continue;
             }
 
-            try
-            {
-                await Terms.SetDefaultAsync(row.Taxonomy.Name, id, cancellationToken);
-            }
-            catch (global::NetPress.Contents.ContentException)
+            if (raw.Count != 1 || !long.TryParse(raw.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                || await Terms.GetAsync(id, cancellationToken) is not { } term || term.Taxonomy != row.Taxonomy.Name)
             {
                 errors.Add(T["WritingSettingsPage.TheYouChoseNoLongerExistsPleaseChooseAgain", Admin.Localize(row.Taxonomy.PluginId, TermListService.Item(row.Taxonomy))].Value);
+                continue;
             }
+
+            defaults.Add((row, id));
         }
 
         if (errors.Count > 0)
         {
             _errors = errors;
-            _rows = await LoadAsync(cancellationToken);
+            return;
+        }
+
+        var submitted = defaults.ToDictionary(static pair => pair.Row.Taxonomy.Name, static pair => pair.Id, StringComparer.Ordinal);
+        if (await Formats.SaveAsync(submitted, postFormat, cancellationToken) is { } invalid)
+        {
+            var taxonomy = defaults.First(pair => pair.Row.Taxonomy.Name == invalid).Row.Taxonomy;
+            _errors = [T["WritingSettingsPage.TheYouChoseNoLongerExistsPleaseChooseAgain", Admin.Localize(taxonomy.PluginId, TermListService.Item(taxonomy))].Value];
             return;
         }
 

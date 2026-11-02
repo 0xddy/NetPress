@@ -56,6 +56,8 @@ export interface EditorPageData {
     readonly supports: readonly string[];
     /** 当前主题为文章提供的非标准形式。 */
     readonly postFormats?: readonly string[];
+    /** 新文章的默认形式；旧站点与不支持形式的编辑页可省略。 */
+    readonly defaultPostFormat?: string | null;
   };
   /** 正在编辑的内容；新建时为 null（第一次保存时创建）。 */
   readonly contentId: number | null;

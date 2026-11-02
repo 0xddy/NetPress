@@ -2653,3 +2653,5 @@ NetPress.Themes.ThemeManifest.PostFormats.get -> System.Collections.Generic.IRea
 NetPress.Themes.ThemeManifest.PostFormats.set -> void
 NetPress.Contents.ContentDraft.Format.get -> string?
 NetPress.Contents.ContentDraft.Format.init -> void
+NetPress.Settings.ISettingBatch
+NetPress.Settings.ISettingBatch.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! write, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

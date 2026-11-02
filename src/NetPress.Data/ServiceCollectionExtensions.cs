@@ -59,7 +59,9 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(new DatabaseTarget(provider.Name, connectionString));
             shell.AddScoped<SiteInstaller>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
-            shell.AddScoped<Settings.ISettingStore, SettingStore>();
+            shell.AddScoped<SettingStore>();
+            shell.AddScoped<Settings.ISettingStore>(static sp => sp.GetRequiredService<SettingStore>());
+            shell.AddScoped<Settings.ISettingBatch>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();

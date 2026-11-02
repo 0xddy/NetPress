@@ -104,6 +104,7 @@ public static class ServiceCollectionExtensions
             shell.TryAddSingleton<SiteStore>();
             shell.AddScoped<SiteSettingsService>();
             shell.AddScoped<SiteOptionsService>();
+            shell.AddScoped<WritingSettingsService>();
             shell.AddScoped<PermalinkSettingsService>();
             shell.AddScoped<SetupService>();
             shell.AddScoped<PluginDetailService>();

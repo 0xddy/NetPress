@@ -8,7 +8,7 @@ using NetPress.Modules.Posts;
 namespace NetPress.Admin.Tests;
 
 /// <summary>分类目录 / 标签页（照 WordPress edit-tags.php / term.php），三条场景：左栏表单与默认分类 → 不存在的分类法 404 → 作者打不开 → 新建 → 保存校验 → 删除 → 默认分类删不掉与批量删除；
-/// 编辑页的分类目录框 → 分层列表、排序、搜索与编辑态 → 撰写设置里换默认文章分类；编辑页的快速添加分类。</summary>
+/// 编辑页的分类目录框 → 分层列表、排序、搜索与编辑态 → 撰写设置里换默认文章分类与形式；编辑页的快速添加分类。</summary>
 public sealed partial class TermsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -256,7 +256,7 @@ public sealed partial class TermsTests
     [Fact]
     public async Task 层级列表编辑页分类框与默认分类()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
         long gear;
         await using (var scope = site.Site.CreateScope())
         {
@@ -366,7 +366,7 @@ public sealed partial class TermsTests
         // 自己不在父分类候选里
         Assert.DoesNotContain($"<option value=\"{gear}\"", editing.Body, StringComparison.Ordinal);
 
-        // —— 步骤：撰写设置里换默认文章分类 ——
+        // —— 步骤：撰写设置里换默认文章分类与形式，新文章用新值，旧文章保留自己的形式 ——
         long news;
         await using (var scope = site.Site.CreateScope())
         {
@@ -378,6 +378,23 @@ public sealed partial class TermsTests
         Assert.Contains("<h1 class=\"np-h1\">撰写设置</h1>", writing.Body, StringComparison.Ordinal);
         Assert.Contains(">默认文章分类</label>", writing.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"default.category\"", writing.Body, StringComparison.Ordinal);
+        Assert.Contains("for=\"default_post_format\">默认文章形式</label>", writing.Body, StringComparison.Ordinal);
+        var formatSelect = Regex.Match(writing.Body, "(?s)<select[^>]*id=\"default_post_format\"[^>]*>(.*?)</select>").Groups[1].Value;
+        Assert.NotEmpty(formatSelect);
+        Assert.Equal(
+            ["0", "aside", "chat", "gallery", "link", "image", "quote", "status", "video", "audio"],
+            Regex.Matches(formatSelect, "<option value=\"([^\"]+)\"").Select(static m => m.Groups[1].Value));
+        Assert.Equal(
+            ["标准", "日志", "聊天", "相册", "链接", "图片", "引语", "状态", "视频", "音频"],
+            Regex.Matches(formatSelect, "<option[^>]*>([^<]+)</option>").Select(static m => m.Groups[1].Value));
+        Assert.Matches("<option value=\"0\" selected[^>]*>标准</option>", formatSelect);
+        Assert.Matches("<input[^>]*id=\"post-format-0\"[^>]*checked", box);
+        using (var initialBlock = System.Text.Json.JsonDocument.Parse(Regex.Match(
+            (await site.GetAsync("/admin/content/post/new?editor=block", site.Admin, Ct)).Body,
+            "(?s)<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>").Groups[1].Value))
+        {
+            Assert.Equal("standard", initialBlock.RootElement.GetProperty("type").GetProperty("defaultPostFormat").GetString());
+        }
         Assert.Matches("<option value=\"[0-9]+\" selected[^>]*>未分类</option>", writing.Body);
         Assert.Contains(">保存更改<", writing.Body, StringComparison.Ordinal);
 
@@ -385,17 +402,14 @@ public sealed partial class TermsTests
         var handler = Regex.Match(writing.Body, "name=\"_handler\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
         Assert.Equal("writing", handler);
         var cookie = writing.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
-        var saved = await site.FormAsync(
-            "/admin/settings/writing",
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["_handler"] = handler,
-                ["default.category"] = news.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["__RequestVerificationToken"] = token,
-            },
-            site.Admin,
-            Headers(cookie),
-            Ct);
+        var settings = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["_handler"] = handler,
+            ["default.category"] = news.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["default_post_format"] = "quote",
+            ["__RequestVerificationToken"] = token,
+        };
+        var saved = await site.FormAsync("/admin/settings/writing", settings, site.Admin, Headers(cookie), Ct);
         Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
 
         await using (var scope = site.Site.CreateScope())
@@ -403,8 +417,83 @@ public sealed partial class TermsTests
             Assert.Equal(news, (await scope.ServiceProvider.GetRequiredService<ITermStore>().DefaultAsync("category", Ct))!.Id);
         }
 
-        // 只有能改站点设置的人能进
+        var savedWriting = await site.GetAsync("/admin/settings/writing", site.Admin, Ct);
+        Assert.Matches("<option value=\"quote\" selected[^>]*>引语</option>", savedWriting.Body);
+        var newClassic = await site.GetAsync("/admin/content/post/new?editor=classic", site.Admin, Ct);
+        Assert.Matches("<input[^>]*id=\"post-format-quote\"[^>]*checked", newClassic.Body);
+        using (var newBlock = System.Text.Json.JsonDocument.Parse(Regex.Match(
+            (await site.GetAsync("/admin/content/post/new?editor=block", site.Admin, Ct)).Body,
+            "(?s)<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>").Groups[1].Value))
+        {
+            Assert.Equal("quote", newBlock.RootElement.GetProperty("type").GetProperty("defaultPostFormat").GetString());
+        }
+        var oldClassic = await site.GetAsync($"/admin/content/post/{notesPost}?editor=classic", site.Admin, Ct);
+        Assert.Matches("<input[^>]*id=\"post-format-0\"[^>]*checked", oldClassic.Body);
+        using (var oldBlock = System.Text.Json.JsonDocument.Parse(Regex.Match(
+            (await site.GetAsync($"/admin/content/post/{notesPost}?editor=block", site.Admin, Ct)).Body,
+            "(?s)<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>").Groups[1].Value))
+        {
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, oldBlock.RootElement.GetProperty("type").GetProperty("defaultPostFormat").ValueKind);
+        }
+
+        // 非法形式（含内部 standard 与分类法别名）与不存在的分类，均不能部分写入另一项设置。
+        settings["default.category"] = gear.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var invalidFormat in new[] { "no-such-format", "standard", "post-format-aside", "" })
+        {
+            settings["default_post_format"] = invalidFormat;
+            var invalidSettings = await site.FormAsync("/admin/settings/writing", settings, site.Admin, Headers(cookie), Ct);
+            Assert.Equal(StatusCodes.Status200OK, invalidSettings.StatusCode);
+            Assert.Contains("np-errsum", invalidSettings.Body, StringComparison.Ordinal);
+            await AssertDefaultsAsync(news, "quote");
+        }
+        settings["default_post_format"] = "aside";
+        settings["default.category"] = "999999";
+        var invalidCategory = await site.FormAsync("/admin/settings/writing", settings, site.Admin, Headers(cookie), Ct);
+        Assert.Equal(StatusCodes.Status200OK, invalidCategory.StatusCode);
+        Assert.Contains("np-errsum", invalidCategory.Body, StringComparison.Ordinal);
+        await AssertDefaultsAsync(news, "quote");
+
+        // 第一项分类写入后第二项才失效：服务事务必须撤销第一项，重新请求也仍是旧值。
+        await using (var scope = site.Site.CreateScope())
+        {
+            var writingSettings = scope.ServiceProvider.GetRequiredService<NetPress.Admin.Services.WritingSettingsService>();
+            var failedTaxonomy = await writingSettings.SaveAsync(
+                new Dictionary<string, long>(StringComparer.Ordinal) { ["category"] = gear, ["no-such-taxonomy"] = news },
+                "audio", Ct);
+            Assert.Equal("no-such-taxonomy", failedTaxonomy);
+        }
+        await AssertDefaultsAsync(news, "quote");
+
+        // 旧表单只提交分类时不重置默认形式。
+        settings.Remove("default_post_format");
+        settings["default.category"] = gear.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(StatusCodes.Status302Found, (await site.FormAsync("/admin/settings/writing", settings, site.Admin, Headers(cookie), Ct)).StatusCode);
+        await AssertDefaultsAsync(gear, "quote");
+
+        // 只有能改站点设置的人能进；禁用页不注册 writing 表单，直接提交按站点策略返回 400。
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync("/admin/settings/writing", site.Editor, Ct)).StatusCode);
+        var (editorToken, editorCookie) = await TokenAsync(site, "/admin", site.Editor);
+        settings["__RequestVerificationToken"] = editorToken;
+        settings["default.category"] = news.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        settings["default_post_format"] = "audio";
+        var forbiddenSave = await site.FormAsync("/admin/settings/writing", settings, site.Editor, Headers(editorCookie), Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, forbiddenSave.StatusCode);
+        await AssertDefaultsAsync(gear, "quote");
+
+        // 标准以 WordPress 表单值 0 保存，重新打开与新文章都回到标准形式。
+        settings["__RequestVerificationToken"] = token;
+        settings["default_post_format"] = "0";
+        Assert.Equal(StatusCodes.Status302Found, (await site.FormAsync("/admin/settings/writing", settings, site.Admin, Headers(cookie), Ct)).StatusCode);
+        await AssertDefaultsAsync(news, "0");
+        Assert.Matches("<input[^>]*id=\"post-format-0\"[^>]*checked", (await site.GetAsync("/admin/content/post/new?editor=classic", site.Admin, Ct)).Body);
+
+        async Task AssertDefaultsAsync(long category, string format)
+        {
+            await using var scope = site.Site.CreateScope();
+            Assert.Equal(category, (await scope.ServiceProvider.GetRequiredService<ITermStore>().DefaultAsync("category", Ct))!.Id);
+            var page = await site.GetAsync("/admin/settings/writing", site.Admin, Ct);
+            Assert.Matches("<option value=\"" + format + "\" selected[^>]*>", page.Body);
+        }
     }
 
     [Fact]

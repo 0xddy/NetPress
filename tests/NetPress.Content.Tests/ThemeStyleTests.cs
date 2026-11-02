@@ -195,6 +195,25 @@ public sealed class ThemeStyleTests
         Assert.Null(await settings.GetAsync("acme.test", Ct));
         Assert.False(await settings.DeleteAsync("acme.test", Ct));
 
+        // 半途撤销的设置不通知审计等订阅方；成功时按写入顺序在提交之后通知。
+        var batch = scope.ServiceProvider.GetRequiredService<ISettingBatch>();
+        var previousEvents = factory.Recorder.Events.Count;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteAsync(async token =>
+        {
+            await settings.SaveAsync("acme.test", Element("1"), cancellationToken: token);
+            Assert.Equal(previousEvents, factory.Recorder.Events.Count);
+            throw new InvalidOperationException("撤销这批写入");
+        }, Ct));
+        Assert.Null(await settings.GetAsync("acme.test", Ct));
+        Assert.Equal(previousEvents, factory.Recorder.Events.Count);
+        await batch.ExecuteAsync(async token =>
+        {
+            await settings.SaveAsync("acme.test", Element("2"), cancellationToken: token);
+            Assert.True(await settings.DeleteAsync("acme.test", token));
+            Assert.Equal(previousEvents, factory.Recorder.Events.Count);
+        }, Ct);
+        Assert.Equal(["changed:acme.test:->2", "changed:acme.test:2>-"], factory.Recorder.Events.Skip(previousEvents));
+
         _ = await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync("Bad Key", Element("""{"a":1}"""), cancellationToken: Ct));
 
         // 类型化读取：主题设置就存在同一张表里
