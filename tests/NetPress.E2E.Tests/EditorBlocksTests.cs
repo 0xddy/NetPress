@@ -233,6 +233,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         // 同一张已发布图片：装饰开关清除可访问文案，撤销恢复，保存后的前台保持相同语义。
         await CheckDecorativeImageAsync(page, permalink);
+        await CheckAttachedImagesAsync(page);
 
         // —— 步骤：新开一篇；嵌入：地址表单 → 回车 → 服务端按白名单解析 → 来源与预览 ——
         page = await OpenEditorAsync(session);
@@ -360,6 +361,54 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await page.ReloadAsync();
         await Assertions.Expect(table.Locator("td")).ToHaveCountAsync(4);
         await Assertions.Expect(merged).ToHaveCountAsync(0);
+    }
+
+    /// <summary>在已保存文章上多选附加图片，并从单张图片的菜单取消附加。</summary>
+    private static async Task CheckAttachedImagesAsync(IPage page)
+    {
+        var contentId = ContentIdOf(page.Url);
+        var media = new List<JsonElement>();
+        for (var i = 0; i < 2; i++)
+            media.Add(await UploadEditorImageAsync(page, $"attached-{Guid.NewGuid():N}"));
+        await page.Locator(".npe-header__inserter-toggle").ClickAsync();
+        var panel = page.Locator(".npe-ins");
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "媒体", Exact = true }).ClickAsync();
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "附加的图片", Exact = true }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "附加图片", Exact = true }).ClickAsync();
+        var picker = page.Locator("dialog.np-picker");
+        foreach (var item in media)
+            await picker.GetByRole(AriaRole.Option, new() { Name = item.GetProperty("title").GetString(), Exact = true }).ClickAsync();
+        await picker.Locator("button.np-btn--primary").ClickAsync();
+        await Assertions.Expect(panel).ToContainTextAsync("已将 2 张图片附加至当前文章。");
+        foreach (var item in media)
+            await CheckParentAsync(item, contentId);
+
+        var first = panel.Locator($"[data-media-id='{media[0].GetProperty("id").GetInt64()}']");
+        var options = first.Locator(".npe-ins-media__options button").First;
+        var detach = page.GetByRole(AriaRole.Menuitem, new() { Name = "取消附加图片" });
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "取消附加图片" });
+        await options.ClickAsync();
+        await detach.ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        await Assertions.Expect(options).ToBeFocusedAsync();
+        await CheckParentAsync(media[0], contentId);
+        await options.ClickAsync();
+        await detach.ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "取消附加", Exact = true }).ClickAsync();
+        await Assertions.Expect(first).ToHaveCountAsync(0);
+        await CheckParentAsync(media[0], null);
+        await CheckParentAsync(media[1], contentId);
+        await panel.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器" }).ClickAsync();
+
+        async Task CheckParentAsync(JsonElement item, long? expected)
+        {
+            var response = await page.APIRequest.GetAsync($"/api/v1/media/{item.GetProperty("id").GetInt64()}");
+            Assert.Equal(200, response.Status);
+            using var document = JsonDocument.Parse(await response.TextAsync());
+            var parent = document.RootElement.GetProperty("attachedTo");
+            Assert.Equal(expected, parent.ValueKind == JsonValueKind.Null ? (long?)null : parent.GetInt64());
+            Assert.Equal(item.GetProperty("url").GetString(), document.RootElement.GetProperty("url").GetString());
+        }
     }
 
     /// <summary>复用落地页的真实上传图片，验证装饰标记与作者撤销、重开及前台。</summary>

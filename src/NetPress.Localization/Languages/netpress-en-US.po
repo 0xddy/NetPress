@@ -20494,3 +20494,44 @@ msgstr "Outline"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Button.WidthReview"
 msgstr "Width"
+
+#: client/editor/src/inserter/MediaPanel.tsx:388
+msgid "MediaPanel.AttachImages"
+msgstr "Attach images"
+
+#: client/editor/src/inserter/MediaPanel.tsx:345
+#: client/editor/src/inserter/MediaPanel.tsx:400
+msgid "MediaPanel.DetachImage"
+msgstr "Detach image"
+
+#: client/editor/src/inserter/MediaPanel.tsx:411
+msgid "MediaPanel.Detach"
+msgstr "Detach"
+
+#: client/editor/src/inserter/MediaPanel.tsx:401
+msgid "MediaPanel.DetachConfirm"
+msgstr "Detach this image from the current post? The image will remain in the Media Library."
+
+#: client/editor/src/inserter/MediaPanel.tsx:208
+msgid "MediaPanel.ImagesAttached"
+msgstr "{0} images attached to the current post."
+
+#: client/editor/src/inserter/MediaPanel.tsx:244
+msgid "MediaPanel.ImageDetached"
+msgstr "Image detached from the current post."
+
+#: client/editor/src/inserter/MediaPanel.tsx:205
+msgid "MediaPanel.AttachPartialFailure"
+msgstr "Attached {0} images. {1} failed."
+
+#: client/editor/src/inserter/MediaPanel.tsx:246
+msgid "MediaPanel.DetachFailed"
+msgstr "Could not detach image: {0}"
+
+#: client/editor/src/inserter/MediaPanel.tsx:290
+msgid "MediaPanel.NoAttachedImages"
+msgstr "No images attached to this post."
+
+#: client/editor/src/inserter/MediaPanel.tsx:194
+msgid "MediaPanel.NoImagesAttached"
+msgstr "No images were attached."

@@ -14,6 +14,9 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="attached-images">2026-11-03 · 从文章插入器附加与取消附加图片</h2>
+<p>编辑器 753 项测试通过，包含多选、部分失败重读列表、末页回退和焦点恢复。真实 Chromium 在同一篇文章上通过多选附加、确认框取消、单张解除和原件保留检查。记录见 <code>artifacts/wp-block-controls/media-attached-host.log</code>，操作见 <a href="43-block-editor-wp.html#attached-images">43 §五十二</a>。</p>
+
 <h2 id="query-100k-concurrent">2026-11-03 · 十万条内容的并发读取对照</h2>
 <p>在同一台机器上依次运行 Release 测试，分别新建 SQLite 文件和 PostgreSQL 17 Docker 容器。数据与<a href="#query-100k">单查询基准</a>相同。每档先预热 24 次，再用独立客户端查询 96 次，均分给数值范围、字段筛选加排序和术语筛选。每次绕过结果缓存，包含权限钩子、总数及整页内容物化。计时后核对总数、页码和每条内容，两库共 576 次测量全部一致。</p>
 <table><thead><tr><th>客户端</th><th>SQLite 每秒查询数</th><th>SQLite p95（ms）</th><th>PostgreSQL 每秒查询数</th><th>PostgreSQL p95（ms）</th></tr></thead><tbody>

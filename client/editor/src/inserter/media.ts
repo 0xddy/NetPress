@@ -77,6 +77,7 @@ export interface MediaQuery {
   readonly search?: string | undefined;
   readonly attachedTo?: number | null | undefined;
   readonly pageSize?: number | undefined;
+  readonly page?: number | undefined;
 }
 
 /** `GET /media` 的一项（只取用得到的字段）。 */
@@ -107,7 +108,20 @@ export function mediaUrl(apiBase: string, query: MediaQuery): string {
   if (query.attachedTo !== null && query.attachedTo !== undefined && query.attachedTo > 0)
     params.set("attachedTo", String(query.attachedTo));
   params.set("pageSize", String(query.pageSize ?? 30));
+  if (query.page && query.page > 1) params.set("page", String(query.page));
   return `${apiBase}/media?${params.toString()}`;
+}
+
+/** 更新真实附件关系；服务端以 PATCH 校验媒体编辑权限和目标内容。 */
+export async function attachMedia(
+  context: Pick<MountContext, "apiBase" | "csrf">,
+  id: number,
+  attachedTo: number,
+): Promise<void> {
+  await apiFetch(context, `${context.apiBase}/media/${id}`, {
+    method: "PATCH",
+    body: { attachedTo },
+  });
 }
 
 /** 查媒体库。 */

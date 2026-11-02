@@ -1,10 +1,11 @@
-import type { BlockTree } from "@netpress/editor-sdk";
+import { __, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
-import { fakeMediaService } from "../media/testing";
+import { fakeMediaService, mediaInfo } from "../media/testing";
+import type { MediaInfo } from "../media/service";
 import type { PatternService } from "../patterns/service";
 import { PATTERN_REF_DEFINITION, fakePatternService, patternInfo } from "../patterns/testing";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
@@ -54,6 +55,7 @@ interface SetupOptions {
   readonly context?: MountContext | null | undefined;
   readonly canPick?: boolean | undefined;
   readonly quick?: boolean | undefined;
+  readonly contentId?: number | null | undefined;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -94,7 +96,7 @@ function setup(options: SetupOptions = {}) {
           }}
           onClose={() => closed++}
           announce={(text) => said.push(text)}
-          contentId={7}
+          contentId={options.contentId === undefined ? 7 : options.contentId}
           onInserted={() => inserted++}
         />
       ),
@@ -598,5 +600,195 @@ describe("区块库", () => {
     expect(blocks.map((b) => b.type)).toEqual(["core/image"]);
     expect(blocks[0]!.attrs).toMatchObject({ media: 9, src: "/media/9.png", alt: "一张封面" });
     expect(said).toEqual(["已插入图片"]);
+  });
+
+  it("已存文章附加图片多选更新真实关系，确认取消附加和失败重试分页不改正文，迟到选择不串分类", async () => {
+    const attached = new Set<number>();
+    const failed = new Set([10]);
+    const writes: { id: number; body: unknown; init: RequestInit }[] = [];
+    const reads: string[] = [];
+    let failRead = false;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      expect(url.startsWith("/api/v1/media")).toBe(true);
+      if (init.method === "PATCH") {
+        const id = Number(url.split("/").at(-1));
+        const body = JSON.parse(String(init.body)) as { attachedTo: number };
+        writes.push({ id, body, init });
+        if (failed.has(id))
+          return new Response(JSON.stringify({ detail: "没有编辑该图片的权限" }), { status: 403 });
+        if (body.attachedTo === 0) attached.delete(id);
+        else attached.add(id);
+        return new Response("{}", { status: 200 });
+      }
+      reads.push(url);
+      if (failRead)
+        return new Response(JSON.stringify({ detail: "暂时无法查询" }), { status: 503 });
+      const query = new URL(url, "http://localhost").searchParams;
+      const list =
+        query.get("mime") === "image/" && query.get("search") !== "missing"
+          ? [...attached].map((id) => mediaInfo(id))
+          : [];
+      const start = (Number(query.get("page") ?? 1) - 1) * 20;
+      return new Response(
+        JSON.stringify({ items: list.slice(start, start + 20), total: list.length }),
+        { status: 200 },
+      );
+    });
+    const original: BlockTree = {
+      v: 1,
+      blocks: [{ id: "text", type: "core/paragraph", attrs: { text: "文章正文" } }],
+    };
+    const { ui, canvas, media, inserted, draw } = setup({
+      tab: "media",
+      context: CONTEXT,
+      canPick: true,
+      tree: original,
+    });
+    const category = (key: string) => ui.querySelector<HTMLButtonElement>(`[data-cat="${key}"]`)!;
+    const textButton = (root: ParentNode, text: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent === text,
+      )!;
+    const attachButton = () => textButton(ui, __("MediaPanel.AttachImages"));
+    const options = (id: number) =>
+      ui.querySelector<HTMLButtonElement>(
+        `[data-media-id="${id}"] .npe-ins-media__options button`,
+      )!;
+    const openDetach = async (id: number) => {
+      options(id).focus();
+      options(id).click();
+      await flush();
+      textButton(document, __("MediaPanel.DetachImage")).click();
+      await flush();
+      return document.querySelector<HTMLElement>('[role="dialog"]')!;
+    };
+    category("attached").click();
+    await settle();
+    expect(ui.textContent).toContain(__("MediaPanel.NoAttachedImages"));
+    expect(attachButton()).toBeDefined();
+    expect(reads.at(-1)).toContain("attachedTo=7");
+    expect(reads.at(-1)).toContain("pageSize=20");
+    const pick = vi
+      .spyOn(media, "pick")
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce([
+        mediaInfo(9),
+        mediaInfo(9),
+        mediaInfo(10),
+        mediaInfo(11, { mimeType: "video/mp4" }),
+      ]);
+    attachButton().click();
+    await flush();
+    expect(pick).toHaveBeenLastCalledWith({ mime: "image/", multiple: true });
+    expect(writes).toHaveLength(0);
+    expect(document.activeElement).toBe(attachButton());
+    attachButton().click();
+    await flush();
+    await flush();
+    expect(writes.map((item) => item.id)).toEqual([9, 10]);
+    expect(writes[0]!.body).toEqual({ attachedTo: 7 });
+    expect(writes[0]!.init.headers).toMatchObject({
+      "X-CSRF": "t",
+      "Content-Type": "application/json",
+    });
+    expect(ui.querySelector('[role="alert"]')!.textContent).toContain("没有编辑该图片的权限");
+    expect(
+      [...ui.querySelectorAll<HTMLElement>("[data-media-id]")].map((card) => card.dataset.mediaId),
+    ).toEqual(["9"]);
+    expect(canvas.getTree()).toEqual(original);
+    expect(inserted()).toBe(0);
+    const panelSearch = ui.querySelector<HTMLInputElement>(".npe-ins-panel input")!;
+    panelSearch.focus();
+    panelSearch.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(ui.querySelector(".npe-ins-media__item"));
+    await openDetach(9);
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(options(9));
+    expect(writes).toHaveLength(2);
+    const dialog = await openDetach(9);
+    textButton(dialog, __("MediaPanel.Detach")).click();
+    await flush();
+    await flush();
+    expect(writes.at(-1)!.body).toEqual({ attachedTo: 0 });
+    expect(ui.textContent).toContain(__("MediaPanel.NoAttachedImages"));
+    expect(document.activeElement).toBe(attachButton());
+    expect(canvas.getTree()).toEqual(original);
+
+    failed.clear();
+    pick.mockResolvedValueOnce([mediaInfo(9)]);
+    attachButton().click();
+    await flush();
+    await flush();
+    ui.querySelector<HTMLButtonElement>(".npe-ins-media__item")!.click();
+    await flush();
+    expect(inserted()).toBe(1);
+    expect(canvas.getTree().blocks.find((block) => block.id === "text")).toEqual(
+      original.blocks[0],
+    );
+    const withImage = canvas.getTree();
+    category("video").click();
+    await settle();
+    expect(attachButton()).toBeUndefined();
+    expect(ui.querySelector(".npe-ins-media__options")).toBeNull();
+    for (let id = 9; id <= 30; id++) attached.add(id);
+    failRead = true;
+    category("attached").click();
+    await settle();
+    expect(ui.textContent).toContain("暂时无法查询");
+    failRead = false;
+    textButton(ui, __("Preview.Retry")).click();
+    await flush();
+    await flush();
+    expect(ui.querySelectorAll("[data-media-id]")).toHaveLength(20);
+    ui.querySelector<HTMLButtonElement>(
+      `button[aria-label="${__("Querypagination.NextPage")}"]`,
+    )!.click();
+    await flush();
+    await flush();
+    expect(reads.at(-1)).toContain("page=2");
+    expect(ui.querySelectorAll("[data-media-id]")).toHaveLength(2);
+    for (const id of [29, 30]) {
+      const modal = await openDetach(id);
+      textButton(modal, __("MediaPanel.Detach")).click();
+      await flush();
+      await flush();
+      await flush();
+    }
+    expect(ui.querySelectorAll("[data-media-id]")).toHaveLength(20);
+    expect(ui.querySelector(".npe-ins-media__pager")).toBeNull();
+    let resolvePick: ((value: readonly MediaInfo[] | null) => void) | undefined;
+    pick.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePick = resolve;
+        }),
+    );
+    attachButton().click();
+    await flush();
+    const beforeLate = writes.length;
+    category("image").click();
+    await settle();
+    resolvePick!([mediaInfo(31)]);
+    await flush();
+    expect(writes).toHaveLength(beforeLate);
+    category("attached").click();
+    await settle();
+    canvas.view.setProps({ editable: () => false });
+    draw();
+    await flush();
+    expect(attachButton().disabled).toBe(true);
+    expect(options(9).disabled).toBe(true);
+    expect(canvas.getTree()).toEqual(withImage);
+    const unsaved = setup({ tab: "media", context: CONTEXT, contentId: null, canPick: true });
+    expect(unsaved.ui.querySelector('[data-cat="attached"]')).toBeNull();
+    canvas.destroy();
+    unsaved.canvas.destroy();
   });
 });

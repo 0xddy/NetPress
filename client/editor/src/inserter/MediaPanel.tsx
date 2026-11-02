@@ -7,11 +7,15 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../app/components/Button";
+import { DropdownMenu } from "../app/components/DropdownMenu";
+import { Modal } from "../app/components/Modal";
 import type { MountContext } from "../context";
 import type { MediaInfo } from "../media/service";
+import type { MediaService } from "../media/service";
 import type { CategoryTab } from "./CategoryTabs";
-import { listMedia, thumbnailOf, MEDIA_CATEGORIES, type MediaCategory } from "./media";
+import { attachMedia, listMedia, thumbnailOf, MEDIA_CATEGORIES, type MediaCategory } from "./media";
 import { SearchControl } from "./SearchControl";
+import { gridKeyDown } from "./BlockTypesList";
 
 /** 列表一次取多少（同 WP 的媒体分类面板）。 */
 const PAGE_SIZE = 20;
@@ -35,9 +39,10 @@ interface MediaState {
   readonly items: readonly MediaInfo[];
   readonly loading: boolean;
   readonly error: string | null;
+  readonly total: number;
 }
 
-const EMPTY: MediaState = { items: [], loading: true, error: null };
+const EMPTY: MediaState = { items: [], loading: true, error: null, total: 0 };
 
 function errorText(error: unknown): string {
   return error instanceof Error && error.message !== ""
@@ -51,13 +56,15 @@ export function useMediaList(
   category: MediaCategory,
   query: string,
   contentId: number | null,
+  page = 1,
+  revision = 0,
 ): MediaState {
   const [state, setState] = useState<MediaState>(EMPTY);
   const timer = useRef<number | undefined>(undefined);
   // layout effect：面板一滑出来就发请求（useEffect 在 jsdom 里要等 rAF）
   useLayoutEffect(() => {
     if (!context) {
-      setState({ items: [], loading: false, error: null });
+      setState({ items: [], loading: false, error: null, total: 0 });
       return;
     }
     let alive = true;
@@ -68,12 +75,14 @@ export function useMediaList(
         search: query,
         attachedTo: category.attached ? contentId : null,
         pageSize: PAGE_SIZE,
+        page,
       }).then(
-        (page) => {
-          if (alive) setState({ items: page.items, loading: false, error: null });
+        (result) => {
+          if (alive)
+            setState({ items: result.items, total: result.total, loading: false, error: null });
         },
         (failure: unknown) => {
-          if (alive) setState({ items: [], loading: false, error: errorText(failure) });
+          if (alive) setState({ items: [], total: 0, loading: false, error: errorText(failure) });
         },
       );
     };
@@ -84,7 +93,7 @@ export function useMediaList(
       alive = false;
       window.clearTimeout(timer.current);
     };
-  }, [context, category, query, contentId]);
+  }, [context, category, query, contentId, page, revision]);
   return state;
 }
 
@@ -96,6 +105,9 @@ export interface MediaCategoryPanelProps {
   readonly onInsert: (category: MediaCategory, media: MediaInfo) => void;
   /** 「打开媒体库」：开宿主的媒体选择器。 */
   readonly onLibrary?: (() => void) | undefined;
+  readonly media: MediaService;
+  readonly editable: boolean;
+  readonly announce: (message: string) => void;
 }
 
 /** 媒体分类面板：搜索 + 一列缩略图 + 「打开媒体库」。 */
@@ -105,20 +117,182 @@ export function MediaCategoryPanel({
   contentId,
   onInsert,
   onLibrary,
+  media: service,
+  editable,
+  announce,
 }: MediaCategoryPanelProps) {
   const [query, setQuery] = useState("");
-  const state = useMediaList(context, category, query, contentId);
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const working = useRef(false);
+  const alive = useRef(true);
+  const permitted = useRef(editable);
+  permitted.current = editable;
+  const root = useRef<HTMLDivElement>(null);
+  const attach = useRef<HTMLButtonElement>(null);
+  const focusAfterLoad = useRef<number | null>(null);
+  const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
+  const [pending, setPending] = useState<{ media: MediaInfo; index: number } | null>(null);
+  const state = useMediaList(context, category, query, contentId, page, revision);
+  const attached =
+    !!category.attached && category.mime === "image/" && !!context && (contentId ?? 0) > 0;
+  const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+  useLayoutEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!state.loading && state.error === null && page > pages) setPage(pages);
+  }, [state.loading, state.error, page, pages]);
+  useLayoutEffect(() => {
+    if (state.loading || focusAfterLoad.current === null) return;
+    const index = focusAfterLoad.current;
+    focusAfterLoad.current = null;
+    if (document.activeElement !== document.body && !root.current?.contains(document.activeElement))
+      return;
+    const items = [...root.current!.querySelectorAll<HTMLButtonElement>("[data-ins-item]")];
+    (
+      items[Math.min(index, items.length - 1)] ??
+      attach.current ??
+      root.current?.querySelector<HTMLInputElement>("input")
+    )?.focus();
+  }, [state.loading, state.items]);
+  const refresh = () => setRevision((value) => value + 1);
+  const report = (message: string, error = false) => {
+    setNotice({ message, error });
+    announce(message);
+  };
+  const attachImages = async () => {
+    if (
+      !attached ||
+      !context ||
+      !contentId ||
+      !service.canPick ||
+      !permitted.current ||
+      working.current
+    )
+      return;
+    working.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const selected = await service.pick({ mime: "image/", multiple: true });
+      if (!alive.current || !permitted.current || !selected) return;
+      const ids = [
+        ...new Set(
+          selected
+            .filter(
+              (item) =>
+                item.mimeType.startsWith("image/") && Number.isSafeInteger(item.id) && item.id > 0,
+            )
+            .map((item) => item.id),
+        ),
+      ];
+      if (!ids.length) {
+        report(__("MediaPanel.NoImagesAttached"));
+        return;
+      }
+      const results = await Promise.allSettled(
+        ids.map((id) => attachMedia(context, id, contentId)),
+      );
+      if (!alive.current) return;
+      const failed = results.filter((result) => result.status === "rejected");
+      refresh();
+      if (failed.length)
+        report(
+          `${sprintf(__("MediaPanel.AttachPartialFailure"), results.length - failed.length, failed.length)} ${errorText((failed[0] as PromiseRejectedResult).reason)}`,
+          true,
+        );
+      else report(sprintf(__("MediaPanel.ImagesAttached"), ids.length));
+    } catch (error) {
+      if (alive.current) {
+        refresh();
+        report(errorText(error), true);
+      }
+    } finally {
+      if (alive.current) {
+        working.current = false;
+        setBusy(false);
+        if (
+          document.activeElement === document.body ||
+          root.current?.contains(document.activeElement)
+        )
+          attach.current?.focus();
+      }
+    }
+  };
+  const closeDetach = () => {
+    const id = pending?.media.id;
+    setPending(null);
+    queueMicrotask(() =>
+      root.current
+        ?.querySelector<HTMLButtonElement>(`[data-media-id="${id}"] .npe-c-dropdown button`)
+        ?.focus(),
+    );
+  };
+  const detachImage = async () => {
+    if (!pending || !attached || !context || !permitted.current || working.current) return;
+    const target = pending;
+    closeDetach();
+    working.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await attachMedia(context, target.media.id, 0);
+      if (alive.current) report(__("MediaPanel.ImageDetached"));
+    } catch (error) {
+      if (alive.current) report(sprintf(__("MediaPanel.DetachFailed"), errorText(error)), true);
+    } finally {
+      if (alive.current) {
+        working.current = false;
+        setBusy(false);
+        focusAfterLoad.current = target.index;
+        refresh();
+      }
+    }
+  };
   return (
-    <div class="npe-ins-panel__inner">
+    <div
+      class="npe-ins-panel__inner"
+      ref={root}
+      onKeyDown={(event) => {
+        if (
+          gridKeyDown(
+            event,
+            root.current,
+            root.current?.querySelector<HTMLInputElement>("input") ?? null,
+          )
+        )
+          event.stopPropagation();
+      }}
+    >
       <div class="npe-ins-panel__search">
-        <SearchControl value={query} onChange={setQuery} label={category.searchLabel} />
+        <SearchControl
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            setPage(1);
+          }}
+          label={category.searchLabel}
+        />
       </div>
+      {notice && (
+        <div class="npe-ins-media__notice" role={notice.error ? "alert" : "status"}>
+          {notice.message}
+        </div>
+      )}
       {state.error !== null ? (
         <div class="npe-ins-empty" role="alert">
           <p class="npe-ins-empty__title">{__("MediaPanel.CouldNotLoadMedia")}</p>
           <p>{state.error}</p>
+          <Button variant="secondary" onClick={refresh}>
+            {__("Preview.Retry")}
+          </Button>
         </div>
-      ) : state.loading ? (
+      ) : state.loading && !state.items.length ? (
         <div class="npe-ins-empty" role="status">
           <p>{__("MediaPanel.LoadingMedia")}</p>
         </div>
@@ -126,46 +300,132 @@ export function MediaCategoryPanel({
         <div class="npe-ins-empty">
           <p>
             {query === ""
-              ? sprintf(__("Taxonomies.NoYet"), category.label)
+              ? attached
+                ? __("MediaPanel.NoAttachedImages")
+                : sprintf(__("Taxonomies.NoYet"), category.label)
               : sprintf(__("MediaPanel.NoMatch"), query, category.label)}
           </p>
         </div>
       ) : (
-        <div class="npe-ins-media" role="listbox" aria-label={category.label} data-ins-list="">
+        <div
+          class="npe-ins-media"
+          role={attached ? "list" : "listbox"}
+          aria-label={category.label}
+          aria-busy={state.loading}
+          data-ins-list=""
+        >
           {state.items.map((media, index) => (
-            <button
-              type="button"
+            <div
               key={media.id}
-              role="option"
-              aria-selected={false}
-              class="npe-ins-media__item"
-              data-ins-item=""
-              tabIndex={index === 0 ? 0 : -1}
-              onClick={() => onInsert(category, media)}
+              class="npe-ins-media__card"
+              data-media-id={media.id}
+              role={attached ? "listitem" : "presentation"}
             >
-              {category.mime === "image/" ? (
-                <img
-                  class="npe-ins-media__thumb"
-                  src={thumbnailOf(media)}
-                  alt={media.alt || media.title || media.fileName}
-                  loading="lazy"
+              <button
+                type="button"
+                key={media.id}
+                role={attached ? undefined : "option"}
+                aria-selected={attached ? undefined : false}
+                class="npe-ins-media__item"
+                data-ins-item=""
+                tabIndex={index === 0 ? 0 : -1}
+                onClick={() => onInsert(category, media)}
+              >
+                {category.mime === "image/" ? (
+                  <img
+                    class="npe-ins-media__thumb"
+                    src={thumbnailOf(media)}
+                    alt={media.alt || media.title || media.fileName}
+                    loading="lazy"
+                  />
+                ) : (
+                  <span class="npe-ins-media__blank">
+                    <WpIcon name={category.mime === "video/" ? "video" : "audio"} />
+                    {media.title || media.fileName}
+                  </span>
+                )}
+              </button>
+              {attached && (
+                <DropdownMenu
+                  icon="more-vertical"
+                  label={__("MoreMenu.Options")}
+                  class="npe-ins-media__options"
+                  toggleProps={{ disabled: busy || !editable }}
+                  groups={[
+                    {
+                      items: [
+                        {
+                          id: "detach",
+                          label: __("MediaPanel.DetachImage"),
+                          onSelect: () => setPending({ media, index }),
+                        },
+                      ],
+                    },
+                  ]}
                 />
-              ) : (
-                <span class="npe-ins-media__blank">
-                  <WpIcon name={category.mime === "video/" ? "video" : "audio"} />
-                  {media.title || media.fileName}
-                </span>
               )}
-            </button>
+            </div>
           ))}
         </div>
       )}
-      {onLibrary && (
+      {(onLibrary || attached || pages > 1) && (
         <div class="npe-ins-panel__foot">
-          <Button variant="secondary" onClick={onLibrary}>
-            {__("InserterLibrary.OpenMediaLibrary")}
-          </Button>
+          {pages > 1 && (
+            <nav class="npe-ins-media__pager" aria-label={category.label}>
+              <Button
+                icon="chevron-left"
+                label={__("Querypagination.PreviousPage")}
+                disabled={state.loading || page <= 1}
+                onClick={() => setPage(page - 1)}
+              />
+              <span aria-live="polite">
+                {page} / {pages}
+              </span>
+              <Button
+                icon="chevron-right"
+                label={__("Querypagination.NextPage")}
+                disabled={state.loading || page >= pages}
+                onClick={() => setPage(page + 1)}
+              />
+            </nav>
+          )}
+          {attached && service.canPick ? (
+            <Button
+              ref={attach}
+              variant="secondary"
+              disabled={busy || !editable}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                void attachImages();
+              }}
+            >
+              {__("MediaPanel.AttachImages")}
+            </Button>
+          ) : (
+            onLibrary && (
+              <Button variant="secondary" onClick={onLibrary}>
+                {__("InserterLibrary.OpenMediaLibrary")}
+              </Button>
+            )
+          )}
         </div>
+      )}
+      {pending && (
+        <Modal title={__("MediaPanel.DetachImage")} onClose={closeDetach} size="small">
+          <p>{__("MediaPanel.DetachConfirm")}</p>
+          <div class="npe-ins-media__detach-actions">
+            <Button variant="tertiary" onClick={closeDetach}>
+              {__("Common.Cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={busy || !editable}
+              onClick={() => void detachImage()}
+            >
+              {__("MediaPanel.Detach")}
+            </Button>
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -487,11 +487,15 @@ export function InserterLibrary(props: InserterLibraryProps) {
         )}
         {mediaCategory && tab === "media" && (
           <MediaCategoryPanel
+            key={`${mediaCategory.key}-${contentId ?? 0}`}
             context={context}
             category={mediaCategory}
             contentId={contentId ?? null}
             onInsert={insertMedia}
             onLibrary={store.media.canPick ? openLibrary : undefined}
+            media={store.media}
+            editable={view.editable}
+            announce={announce}
           />
         )}
       </CategoryPanel>

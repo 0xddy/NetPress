@@ -3762,6 +3762,7 @@ msgstr ""
 #: client/editor/src/canvas/views/classic-block.tsx:179
 #: client/editor/src/canvas/views/embed.ts:213
 #: client/editor/src/classic/link-options.ts:116
+#: client/editor/src/inserter/MediaPanel.tsx:418
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx:198
 #: client/editor/src/patterns/CreatePatternDialog.tsx:286
 #: client/editor/src/toolbar/BlockLockDialog.tsx:144
@@ -7705,7 +7706,7 @@ msgid "InserterLibrary.OnlyCanBePlacedIn"
 msgstr ""
 
 #: client/editor/src/inserter/InserterLibrary.tsx:465
-#: client/editor/src/inserter/MediaPanel.tsx:166
+#: client/editor/src/inserter/MediaPanel.tsx:407
 #: client/editor/src/inspector/BackgroundImageRow.tsx:182
 #: client/editor/src/toolbar/VideoControls.tsx:182
 #: client/editor/src/toolbar/VideoTracks.tsx:338
@@ -9495,19 +9496,60 @@ msgstr ""
 msgid "MediaList.UploadedBy"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:118
+#: client/editor/src/inserter/MediaPanel.tsx:402
+msgid "MediaPanel.AttachImages"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:206
+msgid "MediaPanel.AttachPartialFailure"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:289
 msgid "MediaPanel.CouldNotLoadMedia"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:123
+#: client/editor/src/inserter/MediaPanel.tsx:425
+msgid "MediaPanel.Detach"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:415
+msgid "MediaPanel.DetachConfirm"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:247
+msgid "MediaPanel.DetachFailed"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:359
+#: client/editor/src/inserter/MediaPanel.tsx:414
+msgid "MediaPanel.DetachImage"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:245
+msgid "MediaPanel.ImageDetached"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:209
+msgid "MediaPanel.ImagesAttached"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:297
 msgid "MediaPanel.LoadingMedia"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:130
+#: client/editor/src/inserter/MediaPanel.tsx:304
+msgid "MediaPanel.NoAttachedImages"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:195
+msgid "MediaPanel.NoImagesAttached"
+msgstr ""
+
+#: client/editor/src/inserter/MediaPanel.tsx:306
 msgid "MediaPanel.NoMatch"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:45
+#: client/editor/src/inserter/MediaPanel.tsx:50
 #: client/editor/src/inserter/PatternsPanel.tsx:114
 #: client/npui/src/behaviors/media-picker.ts:2011
 msgid "MediaPanel.RequestFailed"
@@ -10382,6 +10424,7 @@ msgid "MoreMenu.ManagePatterns"
 msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:133
+#: client/editor/src/inserter/MediaPanel.tsx:351
 #: client/editor/src/list-view/Row.tsx:170
 #: client/editor/src/toolbar/BlockToolbar.tsx:494
 #: client/editor/src/toolbar/BlockTools.tsx:534
@@ -12433,6 +12476,7 @@ msgstr ""
 #: client/editor-sdk/src/preview.tsx:246
 #: client/editor/src/canvas/views/bindings.ts:221
 #: client/editor/src/canvas/views/query.ts:113
+#: client/editor/src/inserter/MediaPanel.tsx:292
 #: client/editor/src/inserter/PatternsPanel.tsx:171
 #: client/npui/src/behaviors/media-picker.ts:1081
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:62
@@ -13004,6 +13048,7 @@ msgid "QueryTermPicker.UnableToLoadItems"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:87
+#: client/editor/src/inserter/MediaPanel.tsx:386
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:407
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
 #: src/NetPress.Theming/core/parts/comments.liquid:10
@@ -13024,6 +13069,7 @@ msgid "Querypagination.Pagination"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:86
+#: client/editor/src/inserter/MediaPanel.tsx:377
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:387
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
 #: src/NetPress.Theming/core/parts/comments.liquid:9
@@ -15201,7 +15247,7 @@ msgid "Taxonomies.NewName"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:136
-#: client/editor/src/inserter/MediaPanel.tsx:129
+#: client/editor/src/inserter/MediaPanel.tsx:305
 msgid "Taxonomies.NoYet"
 msgstr ""
 

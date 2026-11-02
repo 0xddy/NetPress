@@ -20494,3 +20494,44 @@ msgstr "轮廓"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Button.WidthReview"
 msgstr "Width"
+
+#: client/editor/src/inserter/MediaPanel.tsx:388
+msgid "MediaPanel.AttachImages"
+msgstr "附加图片"
+
+#: client/editor/src/inserter/MediaPanel.tsx:345
+#: client/editor/src/inserter/MediaPanel.tsx:400
+msgid "MediaPanel.DetachImage"
+msgstr "取消附加图片"
+
+#: client/editor/src/inserter/MediaPanel.tsx:411
+msgid "MediaPanel.Detach"
+msgstr "取消附加"
+
+#: client/editor/src/inserter/MediaPanel.tsx:401
+msgid "MediaPanel.DetachConfirm"
+msgstr "要从当前文章取消附加此图片吗？图片仍会保留在媒体库中。"
+
+#: client/editor/src/inserter/MediaPanel.tsx:208
+msgid "MediaPanel.ImagesAttached"
+msgstr "已将 {0} 张图片附加至当前文章。"
+
+#: client/editor/src/inserter/MediaPanel.tsx:244
+msgid "MediaPanel.ImageDetached"
+msgstr "已从当前文章取消附加此图片。"
+
+#: client/editor/src/inserter/MediaPanel.tsx:205
+msgid "MediaPanel.AttachPartialFailure"
+msgstr "已附加 {0} 张图片，{1} 张失败。"
+
+#: client/editor/src/inserter/MediaPanel.tsx:246
+msgid "MediaPanel.DetachFailed"
+msgstr "无法取消附加图片：{0}"
+
+#: client/editor/src/inserter/MediaPanel.tsx:290
+msgid "MediaPanel.NoAttachedImages"
+msgstr "当前文章尚未附加图片。"
+
+#: client/editor/src/inserter/MediaPanel.tsx:194
+msgid "MediaPanel.NoImagesAttached"
+msgstr "未附加任何图片。"
