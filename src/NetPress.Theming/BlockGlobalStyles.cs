@@ -31,6 +31,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/paragraph"] = TextKeys,
         ["core/heading"] = TextKeys,
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
+        ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
     };
     private string ActiveTheme => runtime.Theme?.Id ?? throw new InvalidOperationException("当前站点没有可编辑的主题");
 

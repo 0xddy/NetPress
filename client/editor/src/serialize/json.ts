@@ -187,7 +187,7 @@ function textOf(block: Block, attribute: string): string {
 
 /** 旧数据：core/list 的 items 字符串数组 → core/list-item 子区块（服务端保存时也做同样的升级）。 */
 function upgradeList(block: Block): Block {
-  if (block.type !== "core/list" || (block.children && block.children.length > 0)) return block;
+  if (block.type !== "core/list") return block;
   const items = block.attrs?.items;
   if (!Array.isArray(items) || items.length === 0) return block;
   const rest: Record<string, unknown> = { ...(block.attrs ?? {}) };
@@ -195,9 +195,9 @@ function upgradeList(block: Block): Block {
   const children: Block[] = items.map((text) => ({
     id: newId(),
     type: "core/list-item",
-    attrs: { text: String(text ?? "") },
+    attrs: { text: typeof text === "string" ? text : "" },
   }));
-  return { ...block, attrs: rest, children };
+  return { ...block, attrs: rest, children: [...children, ...(block.children ?? [])] };
 }
 
 function childrenOf(codec: Codec, block: Block, allowed?: readonly string[]): Node[] {

@@ -26,6 +26,7 @@ import { allowedChildren, contentAttribute, type BlockDefinition } from "./defin
 import { readVideoTrack } from "../canvas/video-tracks";
 import { supportAttributes, wrapperAttrs } from "./supports";
 import { linkRel } from "./link-rel";
+import { listDomAttrs, listNumberStyle } from "./list";
 
 /** 未知区块的节点名。 */
 export const UNKNOWN = "np_unknown";
@@ -164,10 +165,20 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         0,
       ];
     case "core/list":
-      return (node) =>
-        node.attrs.ordered
-          ? ["ol", { start: node.attrs.start === 1 ? null : node.attrs.start }, 0]
-          : ["ul", 0];
+      return (node) => {
+        const marker = node.attrs.ordered && listNumberStyle(node.attrs.type);
+        return [
+          node.attrs.ordered ? "ol" : "ul",
+          {
+            class: "np-block-list",
+            start: Number.isInteger(node.attrs.start) ? node.attrs.start : null,
+            reversed: node.attrs.reversed === true ? "" : null,
+            "data-np-list-type": listNumberStyle(node.attrs.type),
+            style: marker && marker !== "decimal" ? `list-style-type:${marker}` : null,
+          },
+          0,
+        ];
+      };
     case "core/list-item":
       return () => ["li", 0];
     case "core/quote":
@@ -355,8 +366,8 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
       return [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } }));
     case "core/list":
       return [
-        { tag: "ul", attrs: { ordered: false } },
-        { tag: "ol", attrs: { ordered: true } },
+        { tag: "ul", getAttrs: listDomAttrs },
+        { tag: "ol", getAttrs: listDomAttrs },
       ];
     case "core/list-item":
       return [{ tag: "li" }];

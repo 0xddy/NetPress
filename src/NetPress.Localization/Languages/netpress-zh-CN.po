@@ -9367,6 +9367,77 @@ msgstr "移除链接"
 msgid "ListScreenOptions.NumberOfItemsPerPage"
 msgstr "每页的项目数："
 
+#. 复选标记
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "ListInspector.Checkmark"
+msgstr "复选标记"
+
+#. 数字
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.Decimal"
+msgstr "数字"
+
+#. 列表样式
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.ListStyle"
+msgstr "列表样式"
+
+#. 列表视图
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.ListView"
+msgstr "列表视图"
+
+#. 小写字母
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.LowerAlpha"
+msgstr "小写字母"
+
+#. 小写罗马数字
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.LowerRoman"
+msgstr "小写罗马数字"
+
+#. 减少缩进量
+#: client/editor/src/toolbar/segments.tsx
+msgid "ListInspector.Outdent"
+msgstr "减少缩进量"
+
+#. 反转顺序
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.Reversed"
+msgstr "反转顺序"
+
+#. 设置
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.Settings"
+msgstr "设置"
+
+#. 起始值
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.Start"
+msgstr "起始值"
+
+#. 样式
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.Styles"
+msgstr "样式"
+
+#. 列表区块选项
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.Tabs"
+msgstr "列表区块选项"
+
+#. 大写字母
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.UpperAlpha"
+msgstr "大写字母"
+
+#. 大写罗马数字
+#: client/editor/src/inspector/ListInspector.tsx
+msgid "ListInspector.UpperRoman"
+msgstr "大写罗马数字"
+
 #. 在之后添加
 #: client/editor/src/list-view/ListView.tsx:397
 #: client/editor/src/toolbar/BlockToolbar.tsx:359
@@ -9386,6 +9457,11 @@ msgstr "在之前添加"
 #: client/editor/src/toolbar/DefaultAppender.tsx:145
 msgid "ListView.AddBlock"
 msgstr "添加区块"
+
+#. 添加 列表项
+#: client/editor/src/list-view/ListView.tsx
+msgid "ListView.AddListItem"
+msgstr "添加 列表项"
 
 #. 区块导航结构
 #: client/editor/src/list-view/ListView.tsx:591
@@ -15858,10 +15934,10 @@ msgstr "已取消表头"
 msgid "Segments.ImageLink"
 msgstr "图片链接"
 
-#. 缩进
+#. 增加缩进量
 #: client/editor/src/toolbar/segments.tsx:386
 msgid "Segments.Indent"
-msgstr "缩进"
+msgstr "增加缩进量"
 
 #. 已减少缩进
 #: client/editor/src/toolbar/segments.tsx:383
@@ -15916,10 +15992,10 @@ msgstr "布局：{0}"
 msgid "Segments.LinkSet"
 msgstr "链接（已设置）"
 
-#. 有序列表
+#. 顺序
 #: client/editor/src/toolbar/segments.tsx:371
 msgid "Segments.OrderedList"
-msgstr "有序列表"
+msgstr "顺序"
 
 #. 已设封面
 
@@ -15944,10 +16020,10 @@ msgstr "已设为表头"
 msgid "Segments.TransformedToAnOrderedList"
 msgstr "已变成有序列表"
 
-#. 无序列表
+#. 无序
 #: client/editor/src/toolbar/segments.tsx:363
 msgid "Segments.UnorderedList"
-msgstr "无序列表"
+msgstr "无序"
 
 #. 默认分享图
 #: modules/NetPress.Modules.Seo/SeoPlugin.cs:24

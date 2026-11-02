@@ -33,7 +33,7 @@ type RowId =
   | "textDecoration"
   | "textTransform"
   | "letterSpacing";
-type BlockType = "core/paragraph" | "core/heading" | "core/code" | "core/separator";
+type BlockType = "core/paragraph" | "core/heading" | "core/code" | "core/list" | "core/separator";
 type Values = Partial<
   Record<
     | BorderKey
@@ -148,7 +148,9 @@ function rowIds(node: Node): RowId[] {
         "lineHeight",
         "margin",
         "padding",
-        ...(node.type.name === "core_code" ? [] : (["textAlign"] as const)),
+        ...(["core_paragraph", "core_heading"].includes(node.type.name)
+          ? (["textAlign"] as const)
+          : []),
         "textDecoration",
         "textTransform",
         "letterSpacing",
@@ -373,7 +375,7 @@ class BlockGlobals {
     this.store.state.doc.descendants((node, pos) => {
       if (
         node.attrs.id === id &&
-        ["core/paragraph", "core/heading", "core/code", "core/separator"].includes(
+        ["core/paragraph", "core/heading", "core/code", "core/list", "core/separator"].includes(
           definitionOf(this.store.canvas.codec, node.type)?.name ?? "",
         )
       )

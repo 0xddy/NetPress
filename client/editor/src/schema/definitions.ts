@@ -5,6 +5,7 @@
 
 /** 属性类型：JSON Schema 子集 + CMS 专用类型。 */
 import { __ } from "@netpress/editor-sdk";
+import { LIST_STYLES } from "./list";
 export type AttributeType =
   | "string"
   | "integer"
@@ -261,6 +262,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "text",
     icon: "list",
     attributes: {
+      ...TEXT_APPEARANCE,
       ordered: {
         type: "boolean",
         get title() {
@@ -273,12 +275,20 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         get title() {
           return __("Common.Start");
         },
-        default: 1,
-        min: 0,
       },
+      reversed: { type: "boolean", default: false },
+      type: { type: "enum", values: LIST_STYLES },
     },
     content: { kind: "blocks", allowed: ["core/list-item"] },
-    supports: TYPOGRAPHY,
+    supports: { ...TYPOGRAPHY, anchor: true },
+    styles: [
+      {
+        name: "checkmark-list",
+        get label() {
+          return __("ListInspector.Checkmark");
+        },
+      },
+    ],
   },
   {
     name: "core/list-item",

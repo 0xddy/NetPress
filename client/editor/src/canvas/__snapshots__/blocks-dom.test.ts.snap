@@ -23,7 +23,7 @@ exports[`核心区块的画布 DOM > core/html 1`] = `"<div class="npe-atom npe-
 
 exports[`核心区块的画布 DOM > core/image 1`] = `"<figure class="npe-image np-image aligncenter hero" data-align="center"><img src="/a.png" alt="山" draggable="false"><figcaption class="npe-caption">说明</figcaption></figure>"`;
 
-exports[`核心区块的画布 DOM > core/list 1`] = `"<ol start="3"><li><p class="npe-p np-block-paragraph">一</p></li><li><p class="npe-p np-block-paragraph">二</p><ul><li><p class="npe-p np-block-paragraph">二一</p></li></ul></li></ol>"`;
+exports[`核心区块的画布 DOM > core/list 1`] = `"<ol class="np-block-list" start="3"><li><p class="npe-p np-block-paragraph">一</p></li><li><p class="npe-p np-block-paragraph">二</p><ul class="np-block-list"><li><p class="npe-p np-block-paragraph">二一</p></li></ul></li></ol>"`;
 
 exports[`核心区块的画布 DOM > core/markdown 1`] = `
 "<pre data-np-markdown=""><code># 标题

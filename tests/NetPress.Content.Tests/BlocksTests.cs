@@ -95,7 +95,9 @@ public sealed class CoreBlockDefinitionTests
         ("core/heading", "align", "enum", null),
         ("core/heading", "blockWidth", "enum", null),
         ("core/list", "ordered", "boolean", "false"),
-        ("core/list", "start", "integer", "1"),
+        ("core/list", "start", "integer", null),
+        ("core/list", "reversed", "boolean", "false"),
+        ("core/list", "type", "enum", null),
         ("core/list-item", "text", "richtext", "\"\""),
         ("core/quote", "text", "richtext", "\"\""),
         ("core/quote", "citation", "richtext", "\"\""),
@@ -171,7 +173,7 @@ public sealed class CoreBlockDefinitionTests
         var level = registry.Find("core/heading")!.Attribute("level")!;
         Assert.Equal(1, level.Min);
         Assert.Equal(6, level.Max);
-        Assert.Equal(0, registry.Find("core/list")!.Attribute("start")!.Min);
+        Assert.Null(registry.Find("core/list")!.Attribute("start")!.Min);
         var columns = registry.Find("core/gallery")!.Attribute("columns")!;
         Assert.Equal((1, 8), (columns.Min, columns.Max));
         Assert.Equal(BlockAttributeType.Media, registry.Find("core/gallery")!.Attribute("items")!.Items);

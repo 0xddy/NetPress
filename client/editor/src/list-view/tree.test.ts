@@ -52,6 +52,35 @@ const SAMPLE = `{ "v": 1, "blocks": [
   { "id": "s", "type": "core/separator" } ] }`;
 
 describe("建树", () => {
+  it("父列表作用域沿用全局位置和相对层级，失根或类型不符时保持空树", () => {
+    const doc =
+      docOf(`{"v":1,"blocks":[{"id":"outside","type":"core/paragraph","attrs":{"text":"外部"}},
+      {"id":"g","type":"core/group","children":[{"id":"l","type":"core/list","children":[
+        {"id":"li","type":"core/list-item","attrs":{"text":"一"},"children":[{"id":"inner","type":"core/list","children":[{"id":"nested","type":"core/list-item","attrs":{"text":"内"}}]}]},
+        {"id":"second","type":"core/list-item","attrs":{"text":"二"}}]}]}]}`);
+    const all = buildTree(codec, doc, new Set(["g", "l", "li", "inner"]));
+    const root = all.find((row) => row.id === "l")!;
+    const rows = buildTree(codec, doc, new Set(["li", "inner"]), "l");
+    expect(rows.map((row) => [row.id, row.depth, row.parent])).toEqual([
+      ["li", 0, -1],
+      ["inner", 1, 0],
+      ["nested", 2, 1],
+      ["second", 0, -1],
+    ]);
+    for (const row of rows) expect(doc.nodeAt(row.pos)).toBe(row.node);
+    expect(rows[0]!.parentPos).toBe(root.pos);
+    const state = EditorState.create({ doc });
+    const selected = state.apply(
+      state.tr.setSelection(TextSelection.create(doc, rows[2]!.pos + 2)),
+    );
+    expect(selectedRows(rows, selected, "l")?.rows).toEqual([2]);
+    const source = dragSource(rows, 3, []);
+    const target = dropTarget(doc, rows, source, { x: -100, y: ROW_HEIGHT * 3 - 1 }, null);
+    expect(target?.parentPos).toBe(root.pos);
+    expect(buildTree(codec, doc, none, "outside")).toEqual([]);
+    expect(buildTree(codec, doc, none, "missing")).toEqual([]);
+  });
+
   const rows = rowsOf(SAMPLE);
   const byId = (id: string) => rows.find((row) => row.id === id)!;
 

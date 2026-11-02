@@ -1,6 +1,7 @@
 import { options, render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
+import { undo } from "prosemirror-history";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ListViewPanel } from "../app/secondary/ListViewPanel";
 import { AppContext, type AppServices } from "../app/services";
@@ -15,6 +16,7 @@ import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createStore, type EditorStore } from "../ui/store";
 import { DocumentOutline } from "./DocumentOutline";
 import { ListView } from "./ListView";
+import { findById } from "../serialize/ids";
 
 // 测试里让渲染与副作用同步跑，省得到处 await
 beforeAll(() => {
@@ -180,6 +182,84 @@ function menuItems(row: HTMLElement): Map<string, HTMLButtonElement> {
 }
 
 describe("列表视图", () => {
+  it("父列表只列子项，菜单与追加保留父选区，遵守锁和撤销，失根不显示整文", () => {
+    const h = mount({
+      v: 1,
+      blocks: [
+        { id: "outside", type: "core/paragraph", attrs: { text: "外部" } },
+        {
+          id: "group",
+          type: "core/group",
+          children: [
+            {
+              id: "list",
+              type: "core/list",
+              children: [
+                { id: "one", type: "core/list-item", attrs: { text: "一" } },
+                { id: "two", type: "core/list-item", attrs: { text: "二" } },
+              ],
+            },
+          ],
+        },
+        { id: "tail", type: "core/paragraph", attrs: { text: "文末" } },
+      ],
+    });
+    const view = h.canvas.view;
+    const root = () => findById(view.state.doc, "list")!;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, root().pos)));
+    render(
+      <ListView store={h.store} rootId="list" onLockBlock={(id) => h.lockRequests.push(id)} />,
+      h.panel,
+    );
+    expect(labels(h)).toEqual(["一", "二"]);
+    const original = view.state.doc;
+    const option = rows(h)[0]!.querySelector('[aria-label="选项"]')!;
+    option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    expect((view.state.selection as NodeSelection).node.attrs.id).toBe("list");
+    click(menuItems(rows(h)[0]!).get("创建副本")!);
+    expect(root().node.childCount).toBe(3);
+    expect((view.state.selection as NodeSelection).node.attrs.id).toBe("list");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(original)).toBe(true);
+    click(menuItems(rows(h)[0]!).get("在之后添加")!);
+    expect(root().node.child(1).type.name).toBe("core_list_item");
+    expect(root().node.child(1).textContent).toBe("");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    const append = () => h.panel.querySelector<HTMLButtonElement>(".npe-lv__append")!;
+    click(append());
+    expect(root().node.childCount).toBe(3);
+    expect(root().node.lastChild!.textContent).toBe("");
+    expect(root().node.lastChild!.attrs.id).toBeTruthy();
+    expect((view.state.selection as NodeSelection).node.attrs.id).toBe("list");
+    expect(h.canvas.getTree().blocks.map((block) => block.id)).toEqual([
+      "outside",
+      "group",
+      "tail",
+    ]);
+    expect(view.state.doc.lastChild!.textContent).toBe("文末");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    view.dispatch(
+      view.state.tr.setNodeMarkup(root().pos, undefined, {
+        ...root().node.attrs,
+        templateLock: "insert",
+      }),
+    );
+    expect(append().disabled).toBe(true);
+    const locked = menuItems(rows(h)[0]!);
+    expect(locked.get("创建副本")!.disabled).toBe(true);
+    expect(locked.get("在之前添加")!.disabled).toBe(true);
+    expect([...locked.keys()].some((label) => label.startsWith("剪切"))).toBe(false);
+    toggleMenu(rows(h)[0]!);
+    h.canvas.setTree({ v: 1, blocks: SAMPLE.blocks });
+    h.store.notify();
+    expect(rows(h)).toEqual([]);
+    expect(h.panel.querySelector(".npe-lv__append")).toBeNull();
+    render(<ListView store={h.store} rootId={SAMPLE.blocks[0]!.id} />, h.panel);
+    expect(rows(h)).toEqual([]);
+    render(<ListView store={h.store} />, h.panel);
+    expect(labels(h)).toEqual(["题目", "段落", "段落", "组"]);
+  });
+
   it("一行一个区块，容器缺省收起，名字照 WordPress", () => {
     const h = mount();
     expect(labels(h)).toEqual(["题目", "段落", "段落", "组"]);

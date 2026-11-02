@@ -465,7 +465,13 @@
 <h2 id="quote-format">三十八、引文选区的独立格式栏</h2>
 <p>引文获得焦点时显示粗体、斜体、链接和更多四个控件。参考站的浮栏为 158×50，水平居中于引文字段，距其上边约 8px；空引文也能打开链接控件。选中实际文字后加链接，只修改选区；空光标处提交网址则用该网址作为可见文字。浏览器原始记录见 <code>wp-quote-format-toolbars.json</code>、<code>wp-quote-empty-buttons.json</code> 和 <code>wp-quote-empty-link.json</code>。</p>
 <p>真实宿主验证了在出处“示例作者 &lt;甲&gt; &amp; 乙”中仅选中作者名，加粗并通过 Ctrl+K 加链接，第二个空引文单独插入网址，保存后两处均在访客页面正确显示。“在新标签页打开”现在会保存 <code>target="_blank"</code> 和安全的链接关系，包含在源码、WXR 和重开后的控件状态中。出处与正文保持各自的选区，撤销仍进入同一篇文章的历史。真实界面见 <code>artifacts/quote/format-toolbar.png</code>。</p>
-<p><strong>接续核对</strong>　列表父块有列表视图、设置和样式三个页签。实测点行菜单可复制、创建副本、在前后添加或删除；点添加按钮会在列表末尾增加空项，保持父列表选中。列表样式、反转顺序、显式起始值 1、空值和负数各有不同保存结果。证据见 <code>wp-list-row-actions.json</code>、<code>wp-list-defaults.json</code>。</p>
+<p>列表三页签的操作和验收见 §三十九。列表父块有列表视图、设置和样式三个页签。实测点行菜单可复制、创建副本、在前后添加或删除；点添加按钮会在列表末尾增加空项，保持父列表选中。列表样式、反转顺序、显式起始值 1、空值和负数各有不同保存结果。证据见 <code>wp-list-row-actions.json</code>、<code>wp-list-defaults.json</code>。</p>
+
+<h2 id="list-inspector">三十九、列表父块的视图、设置与样式</h2>
+<p>列表视图只列此父块的子项，添加按钮直接在末尾插入空项，选择仍在父列表。行菜单复用文档列表已有的创建副本、复制、剪切、前后插入、重命名、锁定与删除。列表项与父列表有不同的工具栏；减少嵌套父列表的缩进会将该列表的全部子项提升一级，并选中最后一个移出的项。检查器操作期间父工具栏保持可用。</p>
+<p>设置中可选数字、大小写字母及大小写罗马数字。起始值能区分未设置、显式 1、零和负数。切回无序列表后，编号样式、起始值、反转状态保留，再切回有序时恢复。样式页提供缺省与复选标记，并复用排版、背景、尺寸和边框。复选标记用于无序列表，有序列表继续显示原编号。设置 → 高级中可编辑锚点、额外 CSS 和审阅站点默认值。</p>
+<p>真实宿主中已验证追加、创建副本、修改编号、切换顺序，再把字号设为所有列表的默认值。前台的另一列表继承 21px，手写列表保留原字号。WXR 保留 <code>wp:list</code> 和 <code>wp:list-item</code> 的嵌套结构，旧 <code>items</code> 与现有子项同时出现时两组内容均保留。核对资料见 <code>wp-list-tabs.json</code>、<code>wp-list-values.json</code>、<code>wp-list-outdent.json</code>、<code>wp-list-checkmark-ul.json</code> 与 <code>artifacts/list-parent/</code>。</p>
+<p><strong>接续核对</strong>　额外 CSS 仍需支持经过校验的、限于当前区块的嵌套选择器和媒体条件。参考站已实测同一文章中只有目标段落的 <code>strong</code> 改变颜色，媒体规则也只作用于该段落；记录在 <code>wp-nested-css.json</code>。引用的背景图片与容器子块限制、其他区块的样式细项，以及尚未接入的行内类型继续跟踪。</p>
 
 </article></main>
 </body>

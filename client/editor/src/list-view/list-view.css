@@ -350,6 +350,11 @@
   box-shadow: var(--npa-wp-ring-focus);
 }
 
+.npe-lv__append:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .npe-lv__empty {
   padding: 16px;
   color: var(--npa-wp-text-muted);

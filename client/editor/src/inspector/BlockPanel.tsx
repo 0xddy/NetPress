@@ -32,6 +32,7 @@ import { QueryPanel } from "./query/QueryPanel";
 import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
 import { BindingsPanel } from "./bindings/BindingsPanel";
 import { VideoSettingsPanel } from "./VideoSettingsPanel";
+import { ListInspector } from "./ListInspector";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -202,6 +203,20 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/list"
+      ? [
+          ...(sidebar ? ["ordered", "type", "start", "reversed"] : []),
+          "gradient",
+          "customGradient",
+          "customCss",
+          "border",
+          "borderTop",
+          "borderRight",
+          "borderBottom",
+          "borderLeft",
+          "borderRadius",
+        ]
+      : []),
     ...(definition.name === "core/quote" ? ["citation", "citationFormat", "textAlign"] : []),
     ...(definition.name === "core/code" ? ["formattedText"] : []),
     ...(definition.attributes.blockWidth ? ["blockWidth"] : []),
@@ -236,6 +251,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   ];
   const attributes = editableAttributes(definition, node, dedicatedAttributes);
   const queryPanel = sidebar && definition.name === "core/query";
+  const listPanel = sidebar && definition.name === "core/list";
   const paginationPanel =
     sidebar &&
     (definition.name === "core/query-pagination" ||
@@ -295,6 +311,18 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           )}
         </div>
       )}
+      {listPanel && (
+        <ListInspector
+          key={prefix}
+          store={store}
+          definition={definition}
+          node={node}
+          prefix={prefix}
+          onChange={setAttrs}
+          announce={announce}
+          beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
+        />
+      )}
       {queryPanel && (
         <QueryPanel
           announce={announce}
@@ -327,7 +355,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           onChange={setAttrs}
         />
       )}
-      {!queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
+      {!listPanel && !queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
         <Box
           title={
             definition.name === "core/video"
@@ -367,7 +395,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           )}
         </div>
       )}
-      {!queryPanel && !paginationPanel && (
+      {!listPanel && !queryPanel && !paginationPanel && (
         <SupportsPanels
           store={store}
           announce={announce}

@@ -121,6 +121,7 @@ export function BlockSegment(props: SegmentProps) {
     case "core/columns":
       return <ColumnsSegment {...props} />;
     case "core/list":
+    case "core/list-item":
       return <ListSegment {...props} />;
     case "core/button":
       return <ButtonSegment {...props} />;
@@ -427,38 +428,45 @@ function ColumnsSegment(props: SegmentProps) {
 function ListSegment(props: SegmentProps) {
   const { codec } = props.store.canvas;
   const ordered = props.target.node.attrs.ordered === true;
+  const parent = props.definition.name === "core/list";
   return (
     <>
       <Sep />
+      {parent && (
+        <>
+          <IconButton
+            label={__("Segments.UnorderedList")}
+            icon="format-list-bullets"
+            pressed={!ordered}
+            onClick={() =>
+              props.run(setListOrdered(codec, false), __("Segments.ConvertedToAnUnorderedList"))
+            }
+          />
+          <IconButton
+            label={__("Segments.OrderedList")}
+            icon="format-list-numbered"
+            pressed={ordered}
+            onClick={() =>
+              props.run(setListOrdered(codec, true), __("Segments.TransformedToAnOrderedList"))
+            }
+          />
+          <Sep />
+        </>
+      )}
       <IconButton
-        label={__("Segments.UnorderedList")}
-        icon="format-list-bullets"
-        pressed={!ordered}
-        onClick={() =>
-          props.run(setListOrdered(codec, false), __("Segments.ConvertedToAnUnorderedList"))
-        }
-      />
-      <IconButton
-        label={__("Segments.OrderedList")}
-        icon="format-list-numbered"
-        pressed={ordered}
-        onClick={() =>
-          props.run(setListOrdered(codec, true), __("Segments.TransformedToAnOrderedList"))
-        }
-      />
-      <Sep />
-      <IconButton
-        label={__("Main.DecreaseIndent")}
+        label={__("ListInspector.Outdent")}
         icon="format-outdent"
         disabled={!props.can(outdentListItem(codec))}
         onClick={() => props.run(outdentListItem(codec), __("Segments.IndentDecreased"))}
       />
-      <IconButton
-        label={__("Segments.Indent")}
-        icon="format-indent"
-        disabled={!props.can(indentListItem(codec))}
-        onClick={() => props.run(indentListItem(codec), __("Segments.Indented"))}
-      />
+      {!parent && (
+        <IconButton
+          label={__("Segments.Indent")}
+          icon="format-indent"
+          disabled={!props.can(indentListItem(codec))}
+          onClick={() => props.run(indentListItem(codec), __("Segments.Indented"))}
+        />
+      )}
     </>
   );
 }

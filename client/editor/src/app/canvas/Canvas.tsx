@@ -81,7 +81,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       setActive(
         body.contains(focused) ||
           inPopover ||
-          focused.closest(".npe-lv, .npe-phone-tools") !== null,
+          focused.closest(".npe-block-tab, .npe-lv, .npe-phone-tools") !== null,
       );
     };
     // 浏览器在拖动把手上按下鼠标时会先 blur 画布，再 focus 按钮；等焦点转移完成再决定是否卸载工具栏。

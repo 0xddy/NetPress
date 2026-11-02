@@ -12,6 +12,7 @@ import {
   nodeName,
 } from "../schema/schema";
 import { parseInline } from "../serialize/inline";
+import { listDomAttrs } from "../schema/list";
 import { findById, newId } from "../serialize/ids";
 import type { Codec } from "../serialize/json";
 import { parseStaticHtml } from "./block-html";
@@ -20,10 +21,16 @@ import { canInsertChildren, canRemoveBlock } from "./locks";
 
 /** 列表项正文与其后嵌套列表分别占据现有 list-item schema 的段落和子列表槽。 */
 function classicList(codec: Codec, element: Element): PmNode | null {
-  const ordered = element.localName === "ol";
-  if (!onlyAttributes(element, ordered ? ["start"] : [])) return null;
-  const start = element.getAttribute("start");
-  if (start !== null && (!/^\d+$/.test(start) || !Number.isSafeInteger(Number(start)))) return null;
+  if (!onlyAttributes(element, ["start", "reversed", "type", "style"])) return null;
+  const marker = listDomAttrs(element as HTMLElement);
+  if (
+    (element.hasAttribute("start") && marker.start === null) ||
+    (element.hasAttribute("type") && !marker.type) ||
+    (element.hasAttribute("style") &&
+      (!marker.type ||
+        !/^\s*list-style-type\s*:\s*[a-z-]+\s*;?\s*$/i.test(element.getAttribute("style") ?? "")))
+  )
+    return null;
   const rows = structuralChildren(element);
   const list = codec.schema.nodes[nodeName("core/list")];
   const item = codec.schema.nodes[nodeName("core/list-item")];
@@ -51,10 +58,7 @@ function classicList(codec: Codec, element: Element): PmNode | null {
     );
     items.push(item.createChecked({ id: newId() }, [body, ...nested]));
   }
-  return list.createChecked(
-    { id: newId(), ordered, start: start === null ? 1 : Number(start) },
-    items,
-  );
+  return list.createChecked({ id: newId(), ...marker }, items);
 }
 
 function elementBlock(codec: Codec, element: Element): PmNode | null {

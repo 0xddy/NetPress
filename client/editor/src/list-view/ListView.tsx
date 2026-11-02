@@ -5,13 +5,14 @@
  * 画布里换了选区，这边自动展开祖先、滚到那一行；容器缺省收起。很长的文档只渲染看得见的那些行。
  */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Command, EditorState } from "prosemirror-state";
+import { NodeSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockSpan,
   definitionOf,
   duplicateBlocks,
+  insertBlock,
   insertParagraph,
   moveBlocks,
   removeBlocks,
@@ -35,6 +36,7 @@ import {
 import { QuickInserter } from "../inserter/QuickInserter";
 import { copyBlocks } from "../toolbar/clipboard";
 import { scrollBehavior } from "../ui/motion";
+import { findById } from "../serialize/ids";
 import { useEditorState, type EditorStore } from "../ui/store";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import {
@@ -60,6 +62,8 @@ const VIEWPORT = 640;
 
 export interface ListViewProps {
   readonly store: EditorStore;
+  /** 仅展示该父列表的子树；目标不存在时保持空视图。 */
+  readonly rootId?: string;
   /** Esc 与行菜单之外的关闭（次栏的 × 自己管）。 */
   readonly onClose?: (() => void) | undefined;
   /** 说一句给读屏软件（选中、移动、删除之后）。 */
@@ -96,6 +100,12 @@ export function ListView(props: ListViewProps) {
   };
   const view = store.canvas.view;
   const state = useEditorState(store);
+  const scoped = props.rootId !== undefined;
+  const foundRoot = scoped ? findById(state.doc, props.rootId!) : null;
+  const root =
+    foundRoot && definitionOf(store.canvas.codec, foundRoot.node.type)?.name === "core/list"
+      ? foundRoot
+      : null;
   const scroller = useRef<HTMLDivElement>(null);
   const appender = useRef<HTMLButtonElement>(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -109,10 +119,10 @@ export function ListView(props: ListViewProps) {
   const [chip, setChip] = useState<{ readonly x: number; readonly y: number } | null>(null);
 
   const rows = useMemo(
-    () => buildTree(store.canvas.codec, state.doc, expanded),
-    [store.canvas.codec, state.doc, expanded],
+    () => buildTree(store.canvas.codec, state.doc, expanded, props.rootId),
+    [store.canvas.codec, state.doc, expanded, props.rootId],
   );
-  const selection = selectedRows(rows, state);
+  const selection = selectedRows(rows, state, props.rootId);
 
   useEffect(
     () => () => {
@@ -163,6 +173,34 @@ export function ListView(props: ListViewProps) {
   }, [cursor]);
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);
+  const rowPosition = (row: TreeRow): number | null => {
+    const pos = row.id
+      ? findById(view.state.doc, row.id)?.pos
+      : view.state.doc.nodeAt(row.pos) === row.node
+        ? row.pos
+        : null;
+    if (pos === undefined || pos === null) return null;
+    if (props.rootId !== undefined) {
+      const current = findById(view.state.doc, props.rootId);
+      if (
+        !current ||
+        definitionOf(store.canvas.codec, current.node.type)?.name !== "core/list" ||
+        pos <= current.pos ||
+        pos >= current.pos + current.node.nodeSize - 1
+      )
+        return null;
+    }
+    return pos;
+  };
+  const scopedDispatch = (tr: Transaction): void => {
+    if (props.rootId !== undefined) {
+      const current = findById(tr.doc, props.rootId);
+      if (!current || definitionOf(store.canvas.codec, current.node.type)?.name !== "core/list")
+        return;
+      tr.setSelection(NodeSelection.create(tr.doc, current.pos));
+    }
+    view.dispatch(tr);
+  };
   const inRange = (row: TreeRow) =>
     selection !== null &&
     selection.rows.length > 1 &&
@@ -173,8 +211,13 @@ export function ListView(props: ListViewProps) {
 
   /** 先把那一行选成当前区块，再执行区块命令。 */
   const act = (row: TreeRow, command: Command, said: string, focusCanvas = false): void => {
-    selectForAction(row);
-    if (run(command)) props.announce?.(said);
+    if (scoped) {
+      if (rowPosition(row) === null) return;
+      if (command(stateAt(row), scopedDispatch)) props.announce?.(said);
+    } else {
+      selectForAction(row);
+      if (run(command)) props.announce?.(said);
+    }
     if (focusCanvas) view.focus();
   };
 
@@ -182,13 +225,51 @@ export function ListView(props: ListViewProps) {
   const stateAt = (row: TreeRow): EditorState => {
     let next = view.state;
     if (inRange(row)) return next;
-    selectBlockAt(row.pos)(view.state, (tr) => {
+    const pos = scoped ? rowPosition(row) : row.pos;
+    if (pos === null) return next;
+    selectBlockAt(pos)(view.state, (tr) => {
       next = view.state.apply(tr);
     });
     return next;
   };
 
-  const can = (row: TreeRow, command: Command): boolean => command(stateAt(row), undefined);
+  const can = (row: TreeRow, command: Command): boolean =>
+    (!scoped || rowPosition(row) !== null) && command(stateAt(row), undefined);
+  const insertBeside = (row: TreeRow, where: "before" | "after"): Command => {
+    const item = store.canvas.codec.definitions.get("core/list-item");
+    return scoped && item
+      ? (current, dispatch) => {
+          const span = blockSpan(current);
+          return (
+            !!span &&
+            rowPosition(row) !== null &&
+            insertBlock(
+              store.canvas.codec,
+              item,
+              where === "before" ? span.from : span.to,
+            )(current, dispatch)
+          );
+        }
+      : insertParagraph(where);
+  };
+  const appendItem: Command = (current, dispatch) => {
+    const target = props.rootId === undefined ? null : findById(current.doc, props.rootId);
+    const item = store.canvas.codec.definitions.get("core/list-item");
+    if (
+      !target ||
+      definitionOf(store.canvas.codec, target.node.type)?.name !== "core/list" ||
+      !item
+    )
+      return false;
+    return insertBlock(
+      store.canvas.codec,
+      item,
+      target.pos + target.node.nodeSize - 1,
+    )(current, dispatch);
+  };
+  const insertionNotice = scoped
+    ? sprintf(__("InserterLibrary.Inserted"), __("Main.ListItem"))
+    : __("Create.ParagraphInserted");
 
   /** 把两端提升至较浅一行的层级；只有同父的行可以组成范围。 */
   const select = (index: number, event: MouseEvent | KeyboardEvent, fallback = index): void => {
@@ -250,6 +331,14 @@ export function ListView(props: ListViewProps) {
   const nudge = (dir: -1 | 1): void => {
     const row = rows[cursor];
     if (!row || !canDrag(cursor)) return;
+    if (scoped) {
+      act(row, moveBlocks(dir), dir < 0 ? __("Create.MovedUp") : __("Create.MovedDown"));
+      const moved = buildTree(store.canvas.codec, view.state.doc, expanded, props.rootId).findIndex(
+        (item) => item.key === row.key,
+      );
+      if (moved >= 0) setCursor(moved);
+      return;
+    }
     selectForAction(row);
     if (run(moveBlocks(dir)))
       props.announce?.(dir < 0 ? __("Create.MovedUp") : __("Create.MovedDown"));
@@ -264,7 +353,7 @@ export function ListView(props: ListViewProps) {
       return;
     }
     if (!canDrag(cursor)) return;
-    selectForAction(row);
+    if (!scoped) selectForAction(row);
     setGrabbed(true);
     props.announce?.(sprintf(__("ListView.PickUp"), row.title));
   };
@@ -302,7 +391,7 @@ export function ListView(props: ListViewProps) {
       if (targets.length === 0) return;
       event.preventDefault();
       event.stopPropagation();
-      if ((selection?.rows.length ?? 0) <= 1) run(selectBlockAt(row.pos));
+      if (!scoped && (selection?.rows.length ?? 0) <= 1) run(selectBlockAt(row.pos));
       props.onVisibilityBlock(targets.map((item) => item.id!));
       return;
     }
@@ -321,7 +410,7 @@ export function ListView(props: ListViewProps) {
         return;
       event.preventDefault();
       event.stopPropagation();
-      run(selectBlockAt(row.pos));
+      if (!scoped) run(selectBlockAt(row.pos));
       props.onRenameBlock(row.id);
       return;
     }
@@ -398,11 +487,36 @@ export function ListView(props: ListViewProps) {
             id: "copy",
             label: __("PublishPanel.Copy"),
             onSelect: () => {
-              selectForAction(row);
-              const span = blockSpan(view.state);
+              if (scoped && rowPosition(row) === null) return;
+              if (!scoped) selectForAction(row);
+              const span = blockSpan(scoped ? stateAt(row) : view.state);
               if (span) void copyBlocks(view, span);
             },
           },
+          ...(scoped && can(row, removeBlocks)
+            ? [
+                {
+                  id: "cut",
+                  label: __("BlockTools.Cut"),
+                  shortcut: "Ctrl+X",
+                  onSelect: () => {
+                    void (async () => {
+                      const before = view.state;
+                      const span = blockSpan(stateAt(row));
+                      if (!span || !can(row, removeBlocks) || !(await copyBlocks(view, span)))
+                        return;
+                      if (
+                        view.isDestroyed ||
+                        view.state.doc !== before.doc ||
+                        !view.state.selection.eq(before.selection)
+                      )
+                        return;
+                      act(row, removeBlocks, __("BlockTools.CutToClipboard"));
+                    })();
+                  },
+                },
+              ]
+            : []),
           {
             id: "duplicate",
             label: __("ListView.Duplicate"),
@@ -416,16 +530,14 @@ export function ListView(props: ListViewProps) {
           {
             id: "before",
             label: __("ListView.AddBefore"),
-            disabled: !canInsert || !can(row, insertParagraph("before")),
-            onSelect: () =>
-              act(row, insertParagraph("before"), __("Create.ParagraphInserted"), true),
+            disabled: !canInsert || !can(row, insertBeside(row, "before")),
+            onSelect: () => act(row, insertBeside(row, "before"), insertionNotice, !scoped),
           },
           {
             id: "after",
             label: __("ListView.AddAfter"),
-            disabled: !canInsert || !can(row, insertParagraph("after")),
-            onSelect: () =>
-              act(row, insertParagraph("after"), __("Create.ParagraphInserted"), true),
+            disabled: !canInsert || !can(row, insertBeside(row, "after")),
+            onSelect: () => act(row, insertBeside(row, "after"), insertionNotice, !scoped),
           },
           ...(canMoveBlock(doc, row.pos)
             ? [
@@ -513,8 +625,9 @@ export function ListView(props: ListViewProps) {
                   id: "create-pattern",
                   label: __("ListView.CreatePattern"),
                   onSelect: () => {
-                    selectForAction(row);
-                    const span = blockSpan(view.state);
+                    if (scoped && rowPosition(row) === null) return;
+                    if (!scoped) selectForAction(row);
+                    const span = blockSpan(scoped ? stateAt(row) : view.state);
                     if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
                   },
                 },
@@ -583,9 +696,22 @@ export function ListView(props: ListViewProps) {
   const onDrop = (event: DragEvent): void => {
     if (!source || !drop) return;
     event.preventDefault();
+    if (
+      scoped &&
+      (!root ||
+        drop.parentPos === null ||
+        drop.parentPos < root.pos ||
+        drop.parentPos >= root.pos + root.node.nodeSize - 1 ||
+        source.from <= root.pos ||
+        source.to >= root.pos + root.node.nodeSize)
+    ) {
+      dragEnd();
+      return;
+    }
     const tr = moveTransaction(view.state, source, drop);
     if (tr) {
-      view.dispatch(tr);
+      if (scoped) scopedDispatch(tr);
+      else view.dispatch(tr);
       props.announce?.(
         sprintf(__("ListView.Moved"), rows[source.first]?.title ?? __("InserterLibrary.Blocks")),
       );
@@ -648,6 +774,7 @@ export function ListView(props: ListViewProps) {
                 <Row
                   key={row.key}
                   row={row}
+                  selectOnMenuOpen={!scoped}
                   index={index}
                   flags={{
                     selected: picked.has(index),
@@ -680,35 +807,52 @@ export function ListView(props: ListViewProps) {
             )}
           </tbody>
         </table>
-        {props.onBrowseAll && (
-          <div class="npe-lv__appender">
-            <button
-              ref={appender}
-              type="button"
-              class="npe-lv__append"
-              aria-label={__("ListView.AddBlock")}
-              aria-haspopup="dialog"
-              aria-expanded={quickOpen}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setQuickOpen((open) => !open)}
-            >
-              <WpIcon name="plus" size={24} />
-            </button>
-            {quickOpen && (
-              <QuickInserter
-                store={store}
-                at={state.doc.content.size}
-                anchor={appender.current}
-                onClose={() => setQuickOpen(false)}
-                onBrowseAll={() => {
-                  setQuickOpen(false);
-                  props.onBrowseAll?.(view.state.doc.content.size);
-                }}
-                announce={(text) => props.announce?.(text)}
-              />
+        {scoped
+          ? root && (
+              <div class="npe-lv__appender">
+                <button
+                  type="button"
+                  class="npe-lv__append"
+                  aria-label={__("ListView.AddListItem")}
+                  disabled={!appendItem(state)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    if (appendItem(view.state, scopedDispatch)) props.announce?.(insertionNotice);
+                  }}
+                >
+                  <WpIcon name="plus" size={24} />
+                </button>
+              </div>
+            )
+          : props.onBrowseAll && (
+              <div class="npe-lv__appender">
+                <button
+                  ref={appender}
+                  type="button"
+                  class="npe-lv__append"
+                  aria-label={__("ListView.AddBlock")}
+                  aria-haspopup="dialog"
+                  aria-expanded={quickOpen}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setQuickOpen((open) => !open)}
+                >
+                  <WpIcon name="plus" size={24} />
+                </button>
+                {quickOpen && (
+                  <QuickInserter
+                    store={store}
+                    at={state.doc.content.size}
+                    anchor={appender.current}
+                    onClose={() => setQuickOpen(false)}
+                    onBrowseAll={() => {
+                      setQuickOpen(false);
+                      props.onBrowseAll?.(view.state.doc.content.size);
+                    }}
+                    announce={(text) => props.announce?.(text)}
+                  />
+                )}
+              </div>
             )}
-          </div>
-        )}
         {slot >= 0 && drop && (
           <div
             class={`npe-lv__drop ${drop.nestIn >= 0 ? "is-preview" : ""}`}

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -7,7 +8,7 @@ using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
 
-/// <summary>段落、标题与代码的 WordPress 保存结构；只投影已支持且通过校验的样式。</summary>
+/// <summary>段落、标题、代码与列表的 WordPress 保存结构；只投影已支持且通过校验的样式。</summary>
 internal static partial class TextBlockTransfer
 {
     private static readonly string[] Sides = ["top", "right", "bottom", "left"];
@@ -108,12 +109,51 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null)
+    /// <summary>列表复用文本样式外壳，保留显式起始值及切换无序后仍有效的编号设置。</summary>
+    internal static JsonObject ImportList(JsonObject? attrs, IElement? element)
+    {
+        var result = Import(attrs, element, "", heading: false);
+        foreach (var key in new[] { "text", "align", "dropCap", "blockWidth" })
+            result.Remove(key);
+        if (Text(result, "className") is { } custom)
+        {
+            var classes = custom.Split(' ').Where(static token => token is not ("alignleft" or "alignright" or "aligncenter"));
+            var value = string.Join(' ', classes);
+            if (value.Length == 0)
+                result.Remove("className");
+            else
+                result["className"] = value;
+        }
+        var ordered = attrs?["ordered"] is JsonValue orderedValue && orderedValue.TryGetValue<bool>(out var flag) ? flag : element?.LocalName == "ol";
+        if (ordered)
+            result["ordered"] = true;
+        var start = attrs?["start"]?.ToJsonString().Trim('"') ?? element?.GetAttribute("start");
+        if (int.TryParse(start, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+            result["start"] = number;
+        var reversed = attrs?["reversed"] is JsonValue reversedValue && reversedValue.TryGetValue<bool>(out var reverse) ? reverse : element?.HasAttribute("reversed") == true;
+        if (reversed)
+            result["reversed"] = true;
+        var type = Text(attrs, "type") ?? Css(element, "list-style-type") ?? (element?.GetAttribute("type") switch
+        {
+            "A" => "upper-alpha",
+            "a" => "lower-alpha",
+            "I" => "upper-roman",
+            "i" => "lower-roman",
+            "1" => "decimal",
+            _ => null,
+        });
+        if (type is "decimal" or "upper-alpha" or "lower-alpha" or "upper-roman" or "lower-roman")
+            result["type"] = type;
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
+        var list = block.Type == "core/list";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+        var normalized = list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
         var classes = new List<string>();
@@ -123,6 +163,17 @@ internal static partial class TextBlockTransfer
         var typography = new JsonObject();
         if (code)
             classes.Add("wp-block-code");
+        if (list)
+        {
+            classes.Add("wp-block-list");
+            foreach (var key in new[] { "ordered", "type", "start", "reversed" })
+            {
+                if (normalized[key] is { } value)
+                    wp[key] = value.DeepClone();
+            }
+            if (normalized["ordered"] is not null && Text(normalized, "type") is { } type && type != "decimal")
+                declarations.Add("list-style-type:" + type);
+        }
         if (heading)
         {
             classes.Add("wp-block-heading");
@@ -258,22 +309,35 @@ internal static partial class TextBlockTransfer
             style["typography"] = typography;
         if (style.Count > 0)
             wp["style"] = style;
-        var tag = code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
+        var tag = list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;
+        if (list)
+        {
+            if (normalized["reversed"] is not null)
+                html += " reversed";
+            if (normalized["start"] is { } start)
+                html += " start=\"" + start.GetValue<int>().ToString(CultureInfo.InvariantCulture) + "\"";
+        }
         var anchor = Text(normalized, "anchor");
         if (anchor is not null)
         {
             wp["anchor"] = anchor;
-            if (heading || code)
+            if (heading || code || list)
                 html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
         }
+        if (list && declarations.Count > 0)
+            html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
         if (classes.Count > 0)
             html += " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\"";
-        if (!heading && !code && anchor is not null)
+        if (!heading && !code && !list && anchor is not null)
             html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
-        if (declarations.Count > 0)
+        if (!list && declarations.Count > 0)
             html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
-        if (code)
+        if (list)
+        {
+            html += ">" + listItems + "</" + tag + ">";
+        }
+        else if (code)
         {
             var language = Text(normalized, "language");
             html += "><code" + (language is null ? "" : " class=\"language-" + WebUtility.HtmlEncode(language) + "\"") + ">" +
@@ -407,7 +471,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 

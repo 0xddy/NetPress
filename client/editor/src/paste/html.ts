@@ -4,12 +4,15 @@
  * 只做字符串 → 字符串（`transformPastedHTML` 的签名），不碰 schema。
  */
 import { cellSpanFromDOM, tableCellAlignmentFromDOM } from "../schema/canvas";
+import { listDomAttrs } from "../schema/list";
+import { linkRel } from "../schema/link-rel";
 
 /** 每个标签允许留下的属性；其余（style / class / id / lang / dir ……）一律删掉。 */
 const KEEP_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
-  a: ["href", "title"],
+  a: ["href", "title", "target", "rel"],
   img: ["src", "alt"],
-  ol: ["start"],
+  ol: ["start", "reversed"],
+  ul: ["start", "reversed"],
 };
 
 /** 整段删掉的标签（内容也不要）。 */
@@ -222,6 +225,10 @@ function safeUrl(value: string): boolean {
 function stripAttributes(root: Element): void {
   for (const element of elements(root, "*")) {
     const isCell = ["td", "th"].includes(element.tagName.toLowerCase());
+    const list =
+      element.localName === "ol" || element.localName === "ul"
+        ? listDomAttrs(element as HTMLElement)
+        : null;
     const align = isCell ? tableCellAlignmentFromDOM(element as HTMLElement) : null;
     const span = isCell ? cellSpanFromDOM(element as HTMLElement) : null;
     const language =
@@ -237,6 +244,18 @@ function stripAttributes(root: Element): void {
       if (!keep.includes(name)) element.removeAttribute(attribute.name);
       else if ((name === "href" || name === "src") && !safeUrl(attribute.value))
         element.removeAttribute(attribute.name);
+    }
+    if (element.localName === "a") {
+      const newTab = element.getAttribute("target") === "_blank";
+      if (!newTab) element.removeAttribute("target");
+      const rel = linkRel(element.getAttribute("rel"), newTab);
+      if (rel) element.setAttribute("rel", rel);
+      else element.removeAttribute("rel");
+    }
+    if (list) {
+      if (list.start === null) element.removeAttribute("start");
+      else element.setAttribute("start", String(list.start));
+      if (list.type) element.setAttribute("data-np-list-type", list.type);
     }
     if (language && /^[A-Za-z0-9_+#.-]+$/.test(language))
       element.setAttribute("data-language", language);

@@ -24,6 +24,7 @@ internal static class CoreBlocks
 
     /// <summary>文本区块的三档对齐。</summary>
     private static readonly string[] TextAligns = ["left", "center", "right"];
+    private static readonly string[] ListStyles = ["decimal", "upper-alpha", "lower-alpha", "upper-roman", "lower-roman"];
 
     /// <summary>文本区块共享的排版与颜色能力。</summary>
     private static readonly BlockSupports Typography = new()
@@ -54,10 +55,12 @@ internal static class CoreBlocks
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
-    private static BlockDefinitionBuilder TextAppearance(this BlockDefinitionBuilder builder, IReadOnlyList<string> widths) =>
-        builder
-            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
-            .Attribute(BlockAttributeDefinition.Enum("blockWidth", widths) with { Default = null })
+    private static BlockDefinitionBuilder TextAppearance(this BlockDefinitionBuilder builder, IReadOnlyList<string>? widths = null)
+    {
+        builder.Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192));
+        if (widths is not null)
+            builder.Attribute(BlockAttributeDefinition.Enum("blockWidth", widths) with { Default = null });
+        return builder
             .Attribute(BlockAttributeDefinition.Record("border"))
             .Attribute(BlockAttributeDefinition.Record("borderTop"))
             .Attribute(BlockAttributeDefinition.Record("borderRight"))
@@ -66,6 +69,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("borderRadius"))
             .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null));
+    }
 
     /// <summary>查询循环里可选的排序。</summary>
     private static readonly string[] QueryOrderBy = ["date", "title", "modified", "menu_order"];
@@ -110,9 +114,12 @@ internal static class CoreBlocks
             .Title(I18n.Mark("Common.List")).Category(BlockCategories.Text).Icon("list")
             .Description(I18n.Mark("Common.AnOrganizedCollectionOfItemsDisplayedInASpecificOrder"))
             .Attribute(BlockAttributeDefinition.Boolean("ordered", I18n.Mark("Common.Ordered")))
-            .Attribute(BlockAttributeDefinition.WholeNumber("start", I18n.Mark("Common.Start"), 1, 0))
+            .Attribute(BlockAttributeDefinition.WholeNumber("start", I18n.Mark("Common.Start")))
+            .Attribute(BlockAttributeDefinition.Boolean("reversed"))
+            .Attribute(BlockAttributeDefinition.Enum("type", ListStyles) with { Default = null })
+            .TextAppearance()
             .Content(BlockContent.Blocks("core/list-item"))
-            .Supports(Typography)
+            .Supports(Typography with { Anchor = true })
             .RenderWith<ListBlock>());
 
         registry.Add("core/list-item", b => b

@@ -121,6 +121,7 @@ internal sealed class BlockStyleRegistryContributor : IShellRegistryContributor
         var styles = new BlockStyleRegistry();
         styles.AddDefault("core/separator", "wide", NetPress.Localization.I18n.Mark("Separator.Wide"));
         styles.AddDefault("core/separator", "dots", NetPress.Localization.I18n.Mark("Separator.Dots"));
+        styles.AddDefault("core/list", "checkmark-list", NetPress.Localization.I18n.Mark("ListInspector.Checkmark"));
         registries.Add(typeof(IBlockStyleRegistry), styles, RegistrySet.CorePluginId);
     }
 }

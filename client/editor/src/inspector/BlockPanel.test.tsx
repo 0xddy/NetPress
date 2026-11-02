@@ -90,6 +90,104 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("父列表页签隔离编号与样式，保留空值和有符号起始值并响应绑定", async () => {
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "list",
+            type: "core/list",
+            attrs: { ordered: true, type: "upper-roman", reversed: true },
+            children: [{ id: "item", type: "core/list-item", attrs: { text: "本列表内容" } }],
+          },
+          { id: "outside", type: "core/paragraph", attrs: { text: "外部内容" } },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      nullMediaService,
+      {
+        apiBase: "/api",
+        csrf: { header: "X-CSRF", token: "test" },
+        user: { id: 1, name: "admin", capabilities: ["site:themes", "html:unfiltered"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "core" },
+      },
+    );
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    const tabs = () => [
+      ...ui.querySelectorAll<HTMLButtonElement>('.npe-list-inspector [role="tab"]'),
+    ];
+    const panels = () => [
+      ...ui.querySelectorAll<HTMLElement>('.npe-list-inspector [role="tabpanel"]'),
+    ];
+    expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(panels()[0]!.textContent).toContain("本列表内容");
+    expect(panels()[0]!.textContent).not.toContain("外部内容");
+    tabs()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await flush();
+    expect(document.activeElement).toBe(tabs()[1]);
+    expect(panels().map((panel) => panel.hidden)).toEqual([true, false, true]);
+    const start = () => ui.querySelector<HTMLInputElement>('input[id$="-list-start"]')!;
+    expect(start().value).toBe("");
+    for (const value of ["0", "1", "-3", ""]) {
+      start().value = value;
+      start().dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(canvas.getTree().blocks[0]!.attrs?.start).toBe(
+        value === "" ? undefined : Number(value),
+      );
+    }
+    const patch = async (values: Record<string, unknown>) => {
+      const node = canvas.view.state.doc.firstChild!;
+      canvas.view.dispatch(
+        canvas.view.state.tr.setNodeMarkup(0, undefined, { ...node.attrs, ...values }),
+      );
+      await flush();
+    };
+    await patch({ ordered: false, start: -3 });
+    expect(start()).toBeNull();
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+      type: "upper-roman",
+      start: -3,
+      reversed: true,
+    });
+    await patch({
+      ordered: true,
+      [BINDINGS_ATTR]: {
+        start: { source: "test" },
+        type: { source: "test" },
+        reversed: { source: "test" },
+      },
+    });
+    expect(start().value).toBe("-3");
+    expect(start().disabled).toBe(true);
+    expect(ui.querySelector<HTMLSelectElement>('select[id$="-list-type"]')!.disabled).toBe(true);
+    expect(ui.querySelector<HTMLInputElement>('input[id$="-list-reversed"]')!.disabled).toBe(true);
+    tabs()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    await flush();
+    expect(panels().map((panel) => panel.hidden)).toEqual([true, true, false]);
+    expect(panels()[2]!.querySelector(".npe-typography")).not.toBeNull();
+    expect(panels()[2]!.querySelector('[id$="-anchor"]')).toBeNull();
+    expect(panels()[1]!.querySelector('[id$="-anchor"]')).not.toBeNull();
+    expect(panels()[2]!.querySelector(".npe-block-global")).toBeNull();
+    const globalStyles = panels()[1]!.querySelector<HTMLElement>(".npe-block-global")!;
+    const css = panels()[1]!.querySelector('textarea[id$="-custom-css"]')!;
+    expect(globalStyles.closest("details")).toBe(css.closest("details"));
+    expect(
+      css.compareDocumentPosition(globalStyles) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      ui.querySelector("#npe-list-ordered, #npe-list-type, #npe-list-reversed, #npe-list-start"),
+    ).toBeNull();
+    canvas.view.destroy();
+  });
+
   it("父引用检查器隐藏引文与文字对齐通用字段，保留高级锚点", () => {
     const { ui, canvas, store } = setup(
       {

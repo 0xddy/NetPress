@@ -311,6 +311,8 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         foreach (var target in new[] { 1, 2 })
         {
             await SelectTopLevelBlockAsync(page, target);
+            if (target == 2)
+                await page.Locator(".npe-list-inspector").GetByRole(AriaRole.Tab, new() { Name = "样式", Exact = true }).ClickAsync();
             menu = await OpenTypographyMenuAsync(page);
             await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { NameRegex = new Regex("首字下沉") })).ToHaveCountAsync(0);
             await CloseMenuAsync(page);

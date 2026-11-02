@@ -1,4 +1,4 @@
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
@@ -56,6 +56,50 @@ describe("列表的工具栏命令", () => {
     const doc = treeToDoc(codec, JSON.parse(LIST));
     const first = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
     expect(indentListItem(codec)(first)).toBe(false);
-    expect(outdentListItem(codec)(first)).toBe(true);
+    expect(outdentListItem(codec)(first)).toBe(false);
+  });
+
+  it("减少嵌套父列表的缩进保留全部子项与相邻行，选中末个移出的项", () => {
+    const doc = treeToDoc(codec, {
+      v: 1,
+      blocks: [
+        {
+          id: "outer",
+          type: "core/list",
+          children: [
+            {
+              id: "parent",
+              type: "core/list-item",
+              attrs: { text: "父" },
+              children: [
+                {
+                  id: "nested",
+                  type: "core/list",
+                  children: [
+                    { id: "a", type: "core/list-item", attrs: { text: "甲" } },
+                    { id: "b", type: "core/list-item", attrs: { text: "乙" } },
+                  ],
+                },
+              ],
+            },
+            { id: "last", type: "core/list-item", attrs: { text: "后" } },
+          ],
+        },
+      ],
+    });
+    let pos = -1;
+    doc.descendants((node, start) => {
+      if (node.attrs.id === "nested") pos = start;
+    });
+    const selected = EditorState.create({ doc, selection: NodeSelection.create(doc, pos) });
+    const flat = apply(selected, outdentListItem(codec) as never);
+    expect(flat.ok).toBe(true);
+    expect(flat.state.doc.firstChild!.content.content.map((node) => node.attrs.id)).toEqual([
+      "parent",
+      "a",
+      "b",
+      "last",
+    ]);
+    expect((flat.state.selection as NodeSelection).node.attrs.id).toBe("b");
   });
 });

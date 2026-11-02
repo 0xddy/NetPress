@@ -206,10 +206,8 @@ public sealed partial class HtmlBlockConverter
             case "core/list":
             {
                 var list = body.QuerySelector("ul,ol");
-                var ordered = Bool(attrs, "ordered") || list?.LocalName == "ol";
-                var start = Int(attrs, "start") ?? (list is not null && int.TryParse(list.GetAttribute("start"), NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : 1);
                 var items = frame.ChildFrames.Count > 0 ? frame.Children : list is null ? [] : ListItems(list, options);
-                return items.Count == 0 ? [] : [Make("core/list", Attrs(("ordered", ordered ? true : null), ("start", start != 1 ? start : null)), items)];
+                return items.Count == 0 ? [] : [Make("core/list", TextBlockTransfer.ImportList(attrs, list), items)];
             }
 
             case "core/list-item":
@@ -544,7 +542,7 @@ public sealed partial class HtmlBlockConverter
             case "ul" or "ol":
             {
                 var items = ListItems(element, options);
-                return items.Count == 0 ? [] : [Make("core/list", Attrs(("ordered", element.LocalName == "ol" ? true : null), ("start", int.TryParse(element.GetAttribute("start"), NumberStyles.None, CultureInfo.InvariantCulture, out var start) && start != 1 ? start : null)), items)];
+                return items.Count == 0 ? [] : [Make("core/list", TextBlockTransfer.ImportList(null, element), items)];
             }
 
             case "blockquote":
@@ -668,7 +666,7 @@ public sealed partial class HtmlBlockConverter
                     var items = ListItems(nested, options);
                     if (items.Count > 0)
                     {
-                        children.Add(Make("core/list", Attrs(("ordered", nested.LocalName == "ol" ? true : null), ("start", int.TryParse(nested.GetAttribute("start"), NumberStyles.None, CultureInfo.InvariantCulture, out var start) && start != 1 ? start : null)), items));
+                        children.Add(Make("core/list", TextBlockTransfer.ImportList(null, nested), items));
                     }
                 }
             }

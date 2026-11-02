@@ -573,6 +573,116 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 列表经WXR保留编号状态样式与旧新混合项目()
+    {
+        var converter = new HtmlBlockConverter();
+        var imported = converter.Convert("""
+            <!-- wp:list {"ordered":true,"type":"upper-roman","start":7,"reversed":true} --><ol reversed start="7" style="list-style-type:upper-roman" class="wp-block-list"><!-- wp:list-item --><li>示例正文</li><!-- /wp:list-item --><!-- wp:list-item --><li></li><!-- /wp:list-item --></ol><!-- /wp:list -->
+            <!-- wp:list {"type":"upper-roman","start":7,"reversed":true} --><ul reversed start="7" class="wp-block-list"><!-- wp:list-item --><li>无序保留设置</li><!-- /wp:list-item --></ul><!-- /wp:list -->
+            <!-- wp:list {"ordered":true,"type":"decimal","start":1,"reversed":true} --><ol reversed start="1" class="wp-block-list"><li>显式一</li></ol><!-- /wp:list -->
+            <!-- wp:list {"ordered":true,"type":"decimal","reversed":true} --><ol reversed class="wp-block-list"><li>清空起点</li></ol><!-- /wp:list -->
+            <!-- wp:list {"ordered":true,"start":-3,"type":"decimal"} --><ol start="-3" class="wp-block-list"><li>负起点</li></ol><!-- /wp:list -->
+            <ol type="A" start="0" reversed id="classic-list" class="np-block-list custom alignwide has-text-align-right" style="color:#abc;background-image:linear-gradient(90deg,#123,#fed);border-width:2px;border-style:dashed;padding-left:3px;margin-right:-2px;font-size:21px;line-height:1.6"><li>字面 &lt;标签&gt; &amp;amp;<ol type="i" start="-7"><li>嵌套</li></ol></li></ol>
+            <!-- wp:list {"anchor":"styled-list","className":"plugin is-style-checkmark-list","fontSize":"large","textColor":"base","gradient":"sunset","style":{"css":"opacity:.7;","border":{"left":{"color":"var:preset|color|accent-1","width":"1px","style":"solid"},"radius":"4px"},"spacing":{"padding":{"top":"var:preset|spacing|40","bottom":"2em"},"margin":{"left":"3%","right":"-2px"}},"typography":{"fontFamily":"var:preset|font-family|body","fontWeight":"700"}}} --><ul class="wp-block-list"><li>样式列表</li></ul><!-- /wp:list -->
+            <!-- wp:list {"ordered":true,"type":"bad;position:fixed","start":2147483648,"anchor":"bad quote","className":"safe bad&lt; np-block-list","customGradient":"url(javascript:x)","customCss":"background:url(javascript:x)","border":{"width":"-2px","color":"url(x)"},"blockWidth":"full","textAlign":"right","dropCap":true} --><ol class="wp-block-list"><li>过滤未知值</li></ol><!-- /wp:list -->
+            """);
+        Assert.Equal(8, imported.Blocks.Count);
+        Assert.Equal(2, imported.Blocks[0].Children.Count);
+        Assert.Equal("", imported.Blocks[0].Children[1].GetString("text"));
+        Assert.Equal("upper-roman", imported.Blocks[1].GetString("type"));
+        Assert.False(imported.Blocks[1].GetBoolean("ordered"));
+        Assert.True(imported.Blocks[1].GetBoolean("reversed"));
+        Assert.Equal(7, imported.Blocks[1].GetInt32("start"));
+        Assert.Equal(1, imported.Blocks[2].GetInt32("start"));
+        Assert.False(imported.Blocks[3].Attrs!.Value.TryGetProperty("start", out _));
+        Assert.Equal(-3, imported.Blocks[4].GetInt32("start"));
+        Assert.Equal(0, imported.Blocks[5].GetInt32("start"));
+        Assert.Equal("upper-alpha", imported.Blocks[5].GetString("type"));
+        Assert.Equal("classic-list", imported.Blocks[5].GetString("anchor"));
+        Assert.Equal("custom", imported.Blocks[5].GetString("className"));
+        Assert.Equal("字面 &lt;标签&gt; &amp;amp;", imported.Blocks[5].Children[0].GetString("text"));
+        Assert.Equal(-7, imported.Blocks[5].Children[0].Children[0].GetInt32("start"));
+        Assert.Equal("opacity:.7;", imported.Blocks[6].GetString("customCss"));
+        Assert.Equal("safe", imported.Blocks[7].GetString("className"));
+        foreach (var key in new[] { "start", "type", "anchor", "customCss", "customGradient", "border" })
+            Assert.False(imported.Blocks[7].Attrs!.Value.TryGetProperty(key, out _));
+        foreach (var block in imported.Blocks)
+        {
+            foreach (var key in new[] { "text", "align", "textAlign", "blockWidth", "dropCap" })
+                Assert.False(block.Attrs!.Value.TryGetProperty(key, out _));
+        }
+        var extra = new List<Block>();
+        foreach (var (htmlType, type) in new[] { ("a", "lower-alpha"), ("I", "upper-roman"), ("i", "lower-roman"), ("1", "decimal") })
+        {
+            var block = Assert.Single(converter.Convert($"<ol type=\"{htmlType}\"><li>经典编号</li></ol>").Blocks);
+            Assert.Equal(type, block.GetString("type"));
+            extra.Add(block);
+        }
+        foreach (var start in new[] { int.MinValue, int.MaxValue })
+        {
+            var block = Assert.Single(converter.Convert($"<ul start=\"{start}\" reversed style=\"list-style-type:lower-alpha\"><li>边界起点</li></ul>").Blocks);
+            Assert.Equal(start, block.GetInt32("start"));
+            extra.Add(block);
+        }
+        var mixed = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/list","attrs":{"ordered":true,"start":1,"type":"decimal","items":["旧一","","旧 &amp;amp; 二"]},"children":[{"type":"core/list-item","attrs":{"text":"新项目"},"children":[{"type":"core/list","attrs":{"start":0,"reversed":true,"type":"lower-roman"},"children":[{"type":"core/list-item","attrs":{"text":"旧新嵌套"}}]}]}]}]}""").Blocks.Single();
+        imported = new BlockTree { Blocks = [.. imported.Blocks, .. extra, mixed] };
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "列表传输", AllowCustomCss = true, Body = imported }, Ct);
+        Assert.False(saved.Vetoed);
+        Assert.Equal(new[] { "旧一", "", "旧 &amp;amp; 二", "新项目" }, saved.Content!.Body.Blocks[^1].Children.Select(static child => child.GetString("text")));
+        using var buffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single();
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        var html = item.Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("<ol reversed start=\"7\" style=\"list-style-type:upper-roman\" class=\"wp-block-list\">", html, StringComparison.Ordinal);
+        Assert.Contains("<ul reversed start=\"7\" class=\"wp-block-list\">", html, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:list {\"type\":\"upper-roman\",\"start\":7,\"reversed\":true} -->", html, StringComparison.Ordinal);
+        Assert.Contains("<ol reversed start=\"1\" class=\"wp-block-list\">", html, StringComparison.Ordinal);
+        Assert.Contains("<ol reversed class=\"wp-block-list\">", html, StringComparison.Ordinal);
+        Assert.Contains("has-custom-css", html, StringComparison.Ordinal);
+        Assert.Contains("border-left-width:1px", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:fixed", html, StringComparison.Ordinal);
+        AssertLists(saved.Content.Body, converter.Convert(html), allowCss: true);
+        item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        foreach (var allowCss in new[] { true, false })
+        {
+            var slug = allowCss ? "list-with-css" : "list-without-css";
+            item.Element("title")!.Value = slug;
+            item.Element(wpNamespace + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
+            Assert.Equal(1, report.Contents);
+            var restored = await contents.FindAsync("post", slug, Ct);
+            Assert.NotNull(restored);
+            AssertLists(saved.Content.Body, restored.Body, allowCss);
+        }
+
+        static void AssertLists(BlockTree expected, BlockTree actual, bool allowCss)
+        {
+            var left = expected.Flatten().ToArray();
+            var right = actual.Flatten().ToArray();
+            Assert.Equal(left.Length, right.Length);
+            for (var index = 0; index < left.Length; index++)
+            {
+                Assert.Equal(left[index].Type, right[index].Type);
+                var attrs = left[index].Attrs is { } expectedAttrs ? JsonNode.Parse(expectedAttrs.GetRawText())!.AsObject() : new JsonObject();
+                if (!allowCss)
+                    attrs.Remove("customCss");
+                var restoredAttrs = right[index].Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
+                Assert.True(JsonNode.DeepEquals(attrs, restoredAttrs), $"列表子块 {index}");
+            }
+        }
+    }
+
+    [Fact]
     public async Task 引用经WXR保留嵌套子块顺序与字面出处()
     {
         var converter = new HtmlBlockConverter();

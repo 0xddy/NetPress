@@ -206,6 +206,86 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await CheckSeparatorClassicAsync(session);
         await CheckTextGlobalStylesAsync(session);
         await CheckQuoteAsync(session);
+        await CheckListAsync(session);
+    }
+
+    private static async Task CheckListAsync(AdminSession session)
+    {
+        var page = session.Page;
+        var id = await page.EvaluateAsync<long>(
+            """
+            async () => {
+              const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const response=await fetch(ctx.apiBase+'/content/post',{method:'POST',
+                headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
+                body:JSON.stringify({title:'列表编号与子项',status:'published',body:{v:1,blocks:[
+                  {type:'core/list',attrs:{anchor:'ranked',customFontSize:'21px'},children:[
+                    {type:'core/list-item',attrs:{text:'第一项'}},{type:'core/list-item',attrs:{text:'第二项'}}]},
+                  {type:'core/list',attrs:{anchor:'plain-list'},children:[{type:'core/list-item',attrs:{text:'另一列表'}}]},
+                  {type:'core/html',attrs:{html:'<ul id="raw-list"><li>手写列表</li></ul>'}}]}})});
+              if(!response.ok)throw Error(await response.text());return (await response.json()).id;
+            }
+            """);
+        await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
+        var inspector = page.Locator(".npe-list-inspector");
+        var items = inspector.GetByRole(AriaRole.Tabpanel);
+        await Assertions.Expect(inspector.GetByRole(AriaRole.Tab)).ToHaveCountAsync(3);
+        await Assertions.Expect(items.Locator(".npe-lv__button")).ToHaveCountAsync(2);
+        await items.GetByRole(AriaRole.Button, new() { Name = "添加 列表项" }).ClickAsync();
+        await items.GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).First.ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { NameRegex = new Regex("^创建副本") }).ClickAsync();
+        await Assertions.Expect(items.Locator(".npe-lv__button")).ToHaveCountAsync(4);
+        await CaptureEditorAsync(page, "list-parent", "items");
+        var toolbar = page.Locator(".npe-wbt");
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "顺序", Exact = true }).ClickAsync();
+        await inspector.GetByRole(AriaRole.Tab, new() { Name = "设置", Exact = true }).ClickAsync();
+        var start = inspector.GetByRole(AriaRole.Spinbutton, new() { Name = "起始值" });
+        await inspector.GetByRole(AriaRole.Combobox, new() { Name = "列表样式" }).SelectOptionAsync("upper-roman");
+        await start.FillAsync("-3");
+        await Assertions.Expect(page.Locator("#ranked")).ToHaveAttributeAsync("start", "-3");
+        await start.FillAsync("7");
+        await inspector.GetByText("反转顺序", new() { Exact = true }).ClickAsync();
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "无序", Exact = true }).ClickAsync();
+        await Assertions.Expect(start).ToBeHiddenAsync();
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "顺序", Exact = true }).ClickAsync();
+        await Assertions.Expect(start).ToHaveValueAsync("7");
+        await CaptureEditorAsync(page, "list-parent", "settings");
+        await inspector.GetByRole(AriaRole.Tab, new() { Name = "样式", Exact = true }).ClickAsync();
+        await inspector.GetByRole(AriaRole.Radio, new() { Name = "复选标记" }).ClickAsync();
+        await Assertions.Expect(page.Locator("#ranked")).ToHaveClassAsync(new Regex("is-style-checkmark-list"));
+        var settings = inspector.GetByRole(AriaRole.Tab, new() { Name = "设置", Exact = true });
+        await settings.ClickAsync();
+        await inspector.Locator("summary").GetByText("高级", new() { Exact = true }).ClickAsync();
+        await inspector.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 列表 样式" });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["字号"]);
+        var baseline = JsonNode.Parse(await (await page.APIRequest.GetAsync("/api/v1/admin/themes/active/block-styles")).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{baseline["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        var front = await session.Context.NewPageAsync();
+        try
+        {
+            await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+            await page.Keyboard.PressAsync("Control+s");
+            var changes = page.Locator(".npe-site-changes");
+            await changes.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+            await Assertions.Expect(changes).ToHaveCountAsync(0);
+            await front.GotoAsync(await PermalinkAsync(page, id));
+            var list = front.Locator("ol#ranked");
+            await Assertions.Expect(list).ToHaveAttributeAsync("reversed", "");
+            await Assertions.Expect(list).ToHaveCSSAsync("list-style-type", "upper-roman");
+            await Assertions.Expect(list).ToHaveAttributeAsync("start", "7");
+            await Assertions.Expect(list.Locator(":scope > li")).ToHaveTextAsync(["第一项", "第一项", "第二项", ""]);
+            await Assertions.Expect(front.Locator("ul#plain-list")).ToHaveCSSAsync("font-size", "21px");
+            await Assertions.Expect(front.Locator("#raw-list")).Not.ToHaveCSSAsync("font-size", "21px");
+        }
+        finally
+        {
+            await front.CloseAsync();
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
+        }
     }
 
     private static async Task CheckQuoteAsync(AdminSession session)

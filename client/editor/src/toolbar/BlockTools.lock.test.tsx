@@ -234,7 +234,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
       select(canvas, "list");
     });
     expect(button(ui, "列表").getAttribute("aria-disabled")).toBe("true");
-    await click(button(ui, "有序列表"));
+    await click(button(ui, "顺序"));
     expect(canvas.view.state.doc.firstChild!.attrs.ordered).toBe(true);
   });
 

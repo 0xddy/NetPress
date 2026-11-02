@@ -22,6 +22,7 @@ import { bindingsOf } from "../bindings/service";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
+  readonly section?: "styles" | "advanced" | undefined;
   readonly sidebar?: boolean | undefined;
   readonly definition: BlockDefinition;
   readonly node: Node;
@@ -128,7 +129,9 @@ export function SupportsPanels({
   announce,
   sidebar = false,
   beforeAdvanced,
+  section,
 }: SupportsPanelsProps) {
+  const appearance = section !== "advanced";
   const supports = definition.supports;
   const aligns = sidebar ? null : alignOptions(definition);
   const hasStyles = (definition.styles?.length ?? 0) > 0;
@@ -144,7 +147,8 @@ export function SupportsPanels({
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
-  const separatorStyles = sidebar && hasStyles && definition.name === "core/separator";
+  const separatorStyles =
+    appearance && sidebar && hasStyles && definition.name === "core/separator";
   const classNames = text(node, "className").split(/\s+/).filter(Boolean);
   const registered = definition.styles ?? [];
   const isStyleClass = (token: string) =>
@@ -204,7 +208,7 @@ export function SupportsPanels({
           />
         </section>
       )}
-      {!separatorStyles && (hasStyles || aligns) && (
+      {appearance && !separatorStyles && (hasStyles || aligns) && (
         <Box title={__("Announce.Style")} sidebar={sidebar}>
           {hasStyles && (
             <StylePicker
@@ -226,7 +230,7 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {sidebar && (
+      {appearance && sidebar && (
         <TypographyPanel
           announce={announce}
           definition={definition}
@@ -236,7 +240,7 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {hasColor && !sidebar && (
+      {appearance && hasColor && !sidebar && (
         <Box title={__("ColorRow.Color")} sidebar={sidebar}>
           {supports?.backgroundColor && (
             <ColorControl
@@ -260,7 +264,7 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {sidebar && supports?.layout && (
+      {appearance && sidebar && supports?.layout && (
         <LayoutPanel
           announce={announce}
           definition={definition}
@@ -269,7 +273,7 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {(hasSpacing || hasDimensions) && sidebar && (
+      {appearance && (hasSpacing || hasDimensions) && sidebar && (
         <DimensionsPanel
           announce={announce}
           definition={definition}
@@ -279,7 +283,7 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {sidebar && (
+      {appearance && sidebar && (
         <BorderPanel
           key={`${prefix}-${definition.name}-${node.attrs.id}`}
           definition={definition}
@@ -289,7 +293,7 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {hasSpacing && !sidebar && (
+      {appearance && hasSpacing && !sidebar && (
         <Box title={__("Supports.Spacing")} sidebar={sidebar}>
           {supports?.padding && (
             <SelectControl
@@ -336,8 +340,8 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {beforeAdvanced}
-      {hasAdvanced && (
+      {section !== "styles" && beforeAdvanced}
+      {section !== "styles" && hasAdvanced && (
         <Box title={__("QueryPanel.Advanced")} open={false} sidebar={sidebar}>
           {supports?.anchor && (
             <TextControl
@@ -360,7 +364,7 @@ export function SupportsPanels({
               onChange={(value) => onChange("className", value || null)}
             />
           )}
-          {["core/separator", "core/paragraph", "core/heading", "core/code"].includes(
+          {["core/separator", "core/paragraph", "core/heading", "core/code", "core/list"].includes(
             definition.name,
           ) && <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />}
           {definition.name === "core/separator" && (
@@ -378,7 +382,7 @@ export function SupportsPanels({
               onChange={(value) => onChange("tagName", value)}
             />
           )}
-          {["core/separator", "core/paragraph", "core/heading", "core/code"].includes(
+          {["core/separator", "core/paragraph", "core/heading", "core/code", "core/list"].includes(
             definition.name,
           ) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}

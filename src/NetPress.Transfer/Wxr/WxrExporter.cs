@@ -463,20 +463,23 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 wpBlock = QuoteTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken), renderedCitation);
             }
-            else if (block.Type is "core/list" or "core/list-item")
+            else if (block.Type == "core/list")
             {
-                // 列表外壳和旧 items 仍由现有渲染器生成，子项只复用当前 WXR 序列化入口。
+                var items = new List<Block>();
+                if (block.Attrs is { ValueKind: JsonValueKind.Object } raw && raw.TryGetProperty("items", out var legacy) && legacy.ValueKind == JsonValueKind.Array)
+                    items.AddRange(legacy.EnumerateArray().Where(static item => item.ValueKind == JsonValueKind.String).Select(static item => HtmlBlockConverter.Make("core/list-item", HtmlBlockConverter.Attrs(("text", item.GetString() ?? "")))));
+                items.AddRange(block.Children);
+                wpBlock = TextBlockTransfer.Export(block, listItems: await RenderAsync(new BlockTree { Blocks = items }, cancellationToken));
+            }
+            else if (block.Type == "core/list-item")
+            {
+                // 列表项的行内内容仍由现有渲染器生成，子列表复用当前 WXR 序列化入口。
                 var shell = new Block { Type = block.Type, Attrs = block.Attrs };
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, null, cancellationToken)).Html.Value);
                 var element = document.Body?.FirstElementChild;
-                if (element?.LocalName == (block.Type == "core/list-item" ? "li" : block.GetBoolean("ordered") ? "ol" : "ul"))
+                if (element?.LocalName == "li")
                 {
                     element.RemoveAttribute("class");
-                    if (block.Type == "core/list")
-                    {
-                        element.ClassName = "wp-block-list";
-                        element.InnerHtml = string.Concat(element.Children.Where(static child => child.LocalName == "li").Select(static child => "<!-- wp:list-item -->" + child.OuterHtml + "<!-- /wp:list-item -->"));
-                    }
                     if (block.Children is { Count: > 0 } items)
                         element.InnerHtml += await RenderAsync(new BlockTree { Blocks = items }, cancellationToken);
                     wpBlock = (BlockDelimiters.For(block)?.Attributes, element.OuterHtml);

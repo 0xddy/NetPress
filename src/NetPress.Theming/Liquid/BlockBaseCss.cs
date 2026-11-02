@@ -75,6 +75,7 @@ public static class BlockBaseCss
         :is(hr,.np-separator).is-style-wide{width:100%}
         :is(hr,.np-separator).is-style-dots{width:auto;border:0;background:none!important;height:auto;text-align:center}
         :is(hr,.np-separator).is-style-dots::before{content:"···";font:1.5em/1 serif;letter-spacing:1em;padding-left:1em}
+        ul.is-style-checkmark-list{list-style-type:"✓"}
         :is(hr,.np-separator).has-css-opacity{opacity:.4}
         .np-video{margin:0}
         .np-video video{display:block;width:100%;height:auto}

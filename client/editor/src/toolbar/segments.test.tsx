@@ -904,11 +904,10 @@ describe("工具栏共用区块控件", () => {
   it("列表：有序 / 无序与缩进", async () => {
     const { ui, canvas, select, said } = await setup();
     await select("l", true);
-    expect(labels(ui)).toEqual(
-      expect.arrayContaining(["无序列表", "有序列表", "减少缩进", "缩进"]),
-    );
-    expect(ui.querySelector('[aria-label="无序列表"]')!.getAttribute("aria-pressed")).toBe("true");
-    ui.querySelector<HTMLElement>('[aria-label="有序列表"]')!.click();
+    expect(labels(ui)).toEqual(expect.arrayContaining(["无序", "顺序", "减少缩进量"]));
+    expect(ui.querySelector('[aria-label="增加缩进量"]')).toBeNull();
+    expect(ui.querySelector('[aria-label="无序"]')!.getAttribute("aria-pressed")).toBe("true");
+    ui.querySelector<HTMLElement>('[aria-label="顺序"]')!.click();
     await flush();
     expect(canvas.view.state.doc.child(1).attrs.ordered).toBe(true);
     expect(said).toContain("已变成有序列表");

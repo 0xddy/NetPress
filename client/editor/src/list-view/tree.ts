@@ -8,6 +8,7 @@ import { blockRange, blockTarget, definitionOf, type DocState } from "../canvas/
 import { isPluginBlock } from "../inserter/catalog";
 import { UNKNOWN } from "../schema/schema";
 import type { Codec } from "../serialize/json";
+import { findById } from "../serialize/ids";
 import { rowAnchor, rowImage, rowLabel } from "./labels";
 
 /** 树里的一行。 */
@@ -69,6 +70,7 @@ export function buildTree(
   codec: Codec,
   doc: Node,
   expanded: ReadonlySet<string>,
+  rootId?: string,
 ): readonly TreeRow[] {
   const rows: TreeRow[] = [];
   const walk = (
@@ -117,7 +119,11 @@ export function buildTree(
       if (open && childFrom !== null) walk(node, pos + 1, depth + 1, childFrom, self, pos);
     });
   };
-  walk(doc, 0, 0, 0, -1, null);
+  if (rootId !== undefined) {
+    const root = findById(doc, rootId);
+    if (!root || definitionOf(codec, root.node.type)?.name !== "core/list") return rows;
+    walk(root.node, root.pos + 1, 0, 0, -1, root.pos);
+  } else walk(doc, 0, 0, 0, -1, null);
   return rows;
 }
 
@@ -142,7 +148,11 @@ export interface RowSelection {
 }
 
 /** 当前选区对应的行：多选是范围内的同级行，否则是当前区块那一行。 */
-export function selectedRows(rows: readonly TreeRow[], state: DocState): RowSelection | null {
+export function selectedRows(
+  rows: readonly TreeRow[],
+  state: DocState,
+  rootId?: string,
+): RowSelection | null {
   const range = blockRange(state);
   if (range) {
     const parentPos = state.doc.resolve(range.from);
@@ -153,6 +163,16 @@ export function selectedRows(rows: readonly TreeRow[], state: DocState): RowSele
         picked.push(index);
     });
     return { rows: picked, from: range.from, to: range.to, pos: range.from };
+  }
+  if (rootId !== undefined && state.selection.empty) {
+    let selected = -1;
+    rows.forEach((row, index) => {
+      if (state.selection.from > row.pos && state.selection.from < row.pos + row.node.nodeSize)
+        selected = index;
+    });
+    const row = rows[selected];
+    if (row)
+      return { rows: [selected], from: row.pos, to: row.pos + row.node.nodeSize, pos: row.pos };
   }
   const target = blockTarget(state);
   if (!target) return null;

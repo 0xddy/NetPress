@@ -251,6 +251,11 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
             { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
             """)).Html.Value);
+        var reversed = (await RenderAsync("""{ "type":"core/list", "attrs":{"ordered":true,"type":"upper-roman","start":-3,"reversed":true,"customMarginTop":"12px"} }""")).Html.Value;
+        Assert.Contains("list-style-type:upper-roman;margin-top:12px", reversed, StringComparison.Ordinal);
+        Assert.Contains(" reversed start=\"-3\"", reversed, StringComparison.Ordinal);
+        Assert.Contains("<ol reversed>", (await RenderAsync("""{ "type":"core/list","attrs":{"ordered":true,"reversed":true} }""")).Html.Value, StringComparison.Ordinal);
+        Assert.Contains("<ul reversed start=\"1\">", (await RenderAsync("""{ "type":"core/list","attrs":{"reversed":true,"type":"upper-roman","start":1} }""")).Html.Value, StringComparison.Ordinal);
         Assert.Equal("<hr class=\"np-block-separator x\">\n", (await RenderAsync("""{ "type": "core/separator", "attrs": { "className": "x" } }""")).Html.Value);
 
         // 列表项里嵌子列表
