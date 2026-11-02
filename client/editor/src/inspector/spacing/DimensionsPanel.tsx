@@ -420,14 +420,14 @@ function DimensionsSession({
   announce,
 }: DimensionsPanelProps) {
   const minimums = dimensionAttributes(definition);
-  const gap = !!definition.supports?.layout && !!definition.supports.blockGap;
+  const gap = !!definition.supports?.blockGap;
   const supported = [
     ...spacingAttributes(definition),
     ...(gap ? ["blockGap", "customBlockGap"] : []),
     ...minimums,
   ];
   const bindings = bindingsOf(node);
-  const defaultsVisible = definition.name === "core/group";
+  const defaultsVisible = definition.name === "core/group" || definition.name === "core/quote";
   const [visibility, setVisibility] = useState<Partial<Record<DimensionKind, boolean>>>({});
   const spacingGroups = KINDS.map((kind) => ({
     kind,

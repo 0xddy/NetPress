@@ -40,7 +40,7 @@ public sealed class BlockLayoutTests
         Assert.False(new BlockSupports().BlockGap);
         foreach (var definition in registry.All.Where(static item => item.Name.StartsWith("core/", StringComparison.Ordinal)))
         {
-            AssertCapabilities(definition.Name, definition.Name == "core/group", definition.Name == "core/group");
+            AssertCapabilities(definition.Name, definition.Name == "core/group", definition.Name is "core/group" or "core/quote");
         }
 
         foreach (var (key, _, layout, gap) in Capabilities)

@@ -80,6 +80,11 @@ public static partial class BlockWrapper
             inlineStyle = inlineStyle is null ? dimensions : inlineStyle + ";" + dimensions;
         }
 
+        if (supports.BlockGap && !supports.Layout && BlockLayout.Gap(attrs) is { } gap)
+        {
+            var declaration = "--np-child-block-gap:" + gap;
+            inlineStyle = inlineStyle is null ? declaration : inlineStyle + ";" + declaration;
+        }
         if (definition.Attribute("border") is not null)
         {
             var border = BlockBorder.Declarations(attrs);

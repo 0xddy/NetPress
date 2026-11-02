@@ -90,23 +90,25 @@ export function StylePicker(props: {
   readonly value: string;
   readonly prefix: string;
   readonly onChange: (value: string) => void;
+  readonly disabled?: boolean | undefined;
 }) {
   const styles = props.definition.styles ?? [];
   if (styles.length === 0) return null;
-  const options = [{ name: "", label: __("Common.Default") }, ...styles];
+  const quoteDefault =
+    props.definition.name === "core/quote" && styles.some((style) => style.name === "default");
+  const options = quoteDefault ? styles : [{ name: "", label: __("Common.Default") }, ...styles];
+  const selected = props.value || (quoteDefault ? "default" : "");
   const group = `${props.prefix}-style`;
   return (
     <div class="npe-styles" role="radiogroup" aria-label={__("Announce.Style")}>
       {options.map((style) => (
-        <label
-          class={`npe-style ${props.value === style.name ? "is-current" : ""}`}
-          key={style.name}
-        >
+        <label class={`npe-style ${selected === style.name ? "is-current" : ""}`} key={style.name}>
           <input
             type="radio"
             name={group}
             value={style.name}
-            checked={props.value === style.name}
+            checked={selected === style.name}
+            disabled={props.disabled}
             onChange={() => props.onChange(style.name)}
           />
           <span class={`npe-style__demo ${style.name ? `npe-style__demo--${style.name}` : ""}`} />
@@ -141,20 +143,26 @@ export function SupportsPanels({
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
   const hasDimensions =
-    supports?.minHeight === true ||
-    supports?.minWidth === true ||
-    (supports?.layout === true && supports.blockGap === true);
+    supports?.minHeight === true || supports?.minWidth === true || supports?.blockGap === true;
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
-  const separatorStyles =
-    appearance && sidebar && hasStyles && definition.name === "core/separator";
+  const dedicatedStyles =
+    appearance &&
+    sidebar &&
+    hasStyles &&
+    ["core/separator", "core/quote"].includes(definition.name);
   const classNames = text(node, "className").split(/\s+/).filter(Boolean);
   const registered = definition.styles ?? [];
   const isStyleClass = (token: string) =>
     registered.some((style) => token === `is-style-${style.name}`);
   const selectedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
-  const setSeparatorStyle = (style: string) => {
+  const quote = definition.name === "core/quote";
+  const variationBlocked =
+    quote &&
+    (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className));
+  const setRegisteredStyle = (style: string) => {
+    if (variationBlocked) return;
     const patch: Record<string, unknown> = { style: style || null };
     if (classNames.some(isStyleClass))
       patch.className = classNames.filter((name) => !isStyleClass(name)).join(" ") || null;
@@ -162,7 +170,7 @@ export function SupportsPanels({
   };
   return (
     <>
-      {separatorStyles && (
+      {dedicatedStyles && (
         <section class="npe-typography" aria-label={__("Announce.Style")}>
           <div class="npe-typography__heading">
             <h2>{__("Announce.Style")}</h2>
@@ -178,12 +186,12 @@ export function SupportsPanels({
                       id: "variation",
                       label: __("Separator.Variation"),
                       checked: selectedStyle ? undefined : true,
-                      disabled: !selectedStyle,
+                      disabled: variationBlocked || !selectedStyle,
                       ariaLabel: selectedStyle
                         ? sprintf(__("DimensionsPanel.Reset"), __("Separator.Variation"))
                         : __("Separator.Variation"),
                       shortcut: selectedStyle ? __("ColorRow.Reset") : undefined,
-                      onSelect: () => setSeparatorStyle(""),
+                      onSelect: () => setRegisteredStyle(""),
                     },
                   ],
                 },
@@ -192,8 +200,8 @@ export function SupportsPanels({
                     {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
-                      disabled: !selectedStyle,
-                      onSelect: () => setSeparatorStyle(""),
+                      disabled: variationBlocked || !selectedStyle,
+                      onSelect: () => setRegisteredStyle(""),
                     },
                   ],
                 },
@@ -204,18 +212,20 @@ export function SupportsPanels({
             definition={definition}
             value={selectedStyle}
             prefix={prefix}
-            onChange={setSeparatorStyle}
+            onChange={setRegisteredStyle}
+            disabled={variationBlocked}
           />
         </section>
       )}
-      {appearance && !separatorStyles && (hasStyles || aligns) && (
+      {appearance && !dedicatedStyles && (hasStyles || aligns) && (
         <Box title={__("Announce.Style")} sidebar={sidebar}>
           {hasStyles && (
             <StylePicker
               definition={definition}
-              value={text(node, "style")}
+              value={quote ? selectedStyle : text(node, "style")}
               prefix={prefix}
-              onChange={(value) => onChange("style", value || null)}
+              disabled={variationBlocked}
+              onChange={quote ? setRegisteredStyle : (value) => onChange("style", value || null)}
             />
           )}
           {aligns && (
@@ -364,9 +374,16 @@ export function SupportsPanels({
               onChange={(value) => onChange("className", value || null)}
             />
           )}
-          {["core/separator", "core/paragraph", "core/heading", "core/code", "core/list"].includes(
-            definition.name,
-          ) && <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />}
+          {[
+            "core/separator",
+            "core/paragraph",
+            "core/heading",
+            "core/code",
+            "core/list",
+            "core/quote",
+          ].includes(definition.name) && (
+            <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
+          )}
           {definition.name === "core/separator" && (
             <SelectControl
               id={`${prefix}-tag`}
@@ -382,9 +399,14 @@ export function SupportsPanels({
               onChange={(value) => onChange("tagName", value)}
             />
           )}
-          {["core/separator", "core/paragraph", "core/heading", "core/code", "core/list"].includes(
-            definition.name,
-          ) &&
+          {[
+            "core/separator",
+            "core/paragraph",
+            "core/heading",
+            "core/code",
+            "core/list",
+            "core/quote",
+          ].includes(definition.name) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
         </Box>
       )}

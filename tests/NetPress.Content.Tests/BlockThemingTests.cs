@@ -201,7 +201,7 @@ public sealed class BlockThemingTests
         // —— 步骤：正文异步渲染且仍然懒 ——
         // 单页：content.body 经异步成员访问器渲染
         var single = (await site.SendAsync("/hello-world", Ct)).Body;
-        Assert.Contains("<blockquote><p>异步渲染的正文</p><cite>出处</cite></blockquote>", single, StringComparison.Ordinal);
+        Assert.Contains("<blockquote class=\"np-block-quote\"><p>异步渲染的正文</p><cite>出处</cite></blockquote>", single, StringComparison.Ordinal);
 
         // 列表页模板只用标题与摘要：一块都不渲染（懒）
         var home = (await site.SendAsync("/", Ct)).Body;
@@ -220,7 +220,7 @@ public sealed class BlockThemingTests
         var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
         var css = runtime.StylesCss!;
 
-        Assert.Contains("blockquote{", css, StringComparison.Ordinal);                                                   // 三级规则还在
+        Assert.Contains(".np-block-code{font-family:", css, StringComparison.Ordinal);                                                   // 三级规则还在
         Assert.Contains(".has-primary-color{color:var(--np-color-primary)}", css, StringComparison.Ordinal);
         Assert.Contains(".has-primary-background-color{background-color:var(--np-color-primary)}", css, StringComparison.Ordinal);
         Assert.Contains(".has-padding-30{padding:1rem}", css, StringComparison.Ordinal);
@@ -236,7 +236,7 @@ public sealed class BlockThemingTests
         Assert.Contains(".has-text-align-left{text-align:left}", css, StringComparison.Ordinal);
 
         // 预设类在三级规则之后：同样是类选择器时，编辑器里选的颜色压得住主题的区块默认样式
-        Assert.True(css.IndexOf(".has-primary-color{", StringComparison.Ordinal) > css.IndexOf("blockquote{", StringComparison.Ordinal));
+        Assert.True(css.IndexOf(".has-primary-color{", StringComparison.Ordinal) > css.IndexOf(".np-block-code{font-family:", StringComparison.Ordinal));
 
         // 没有主题也有一整套（核心默认兜底），wideSize 跟着主题走
         Assert.Contains(".alignwide{max-width:1200px", StyleCss.Presets(runtime.Settings)!, StringComparison.Ordinal);
@@ -270,7 +270,7 @@ public sealed class BlockThemingTests
 
         // 顺序：基础布局 → theme.json 三级规则 → 预设与对齐类。基础布局最弱，主题压得住
         var basics = css.IndexOf(".np-columns{display:flex", StringComparison.Ordinal);
-        Assert.True(basics >= 0 && basics < css.IndexOf("blockquote{", StringComparison.Ordinal));
+        Assert.True(basics >= 0 && basics < css.IndexOf(".np-block-code{font-family:", StringComparison.Ordinal));
         Assert.True(basics < css.IndexOf(".has-primary-color{", StringComparison.Ordinal));
 
         // 画布样式表：同一串规则改写到 .npe-canvas 之下，编辑器里所见即所得

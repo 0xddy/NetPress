@@ -32,7 +32,7 @@ public static class StyleCss
         ["core/paragraph"] = ".np-block-paragraph",
         ["core/heading"] = ".np-block-heading",
         ["core/list"] = ".np-block-list",
-        ["core/quote"] = "blockquote",
+        ["core/quote"] = ".np-block-quote",
         ["core/code"] = ".np-block-code",
         ["core/image"] = "figure",
         ["core/separator"] = ".np-block-separator",
@@ -42,6 +42,7 @@ public static class StyleCss
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [
+        ("minHeight", "min-height"), ("blockGap", "--np-child-block-gap"),
         ("gradient", "background-image"),
         ("marginTop", "margin-top"), ("marginRight", "margin-right"), ("marginBottom", "margin-bottom"), ("marginLeft", "margin-left"),
         ("paddingTop", "padding-top"), ("paddingRight", "padding-right"), ("paddingBottom", "padding-bottom"), ("paddingLeft", "padding-left"),
@@ -144,7 +145,7 @@ public static class StyleCss
 
                 var declarations = new List<string>();
                 AppendDeclarations(declarations, block.Value, tokens, null);
-                if (block.Name is "core/separator" or "core/paragraph" or "core/heading" or "core/code" or "core/list")
+                if (BlockGlobalStyles.Supports(block.Name))
                 {
                     foreach (var (key, property) in BlockProperties)
                     {
@@ -152,7 +153,7 @@ public static class StyleCss
                             declarations.Add(property + ":" + raw.GetString());
                     }
                 }
-                if (block.Name is "core/paragraph" or "core/heading" or "core/code" or "core/list")
+                if (block.Name != "core/separator" && BlockGlobalStyles.Supports(block.Name))
                 {
                     foreach (var (key, property) in BlockGlobalStyles.BorderCss)
                     {

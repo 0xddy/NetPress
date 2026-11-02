@@ -180,6 +180,8 @@ export function BlockStyleReview({
     textTransform: __("TypographyPanel.LetterCase"),
     letterSpacing: __("TypographyPanel.LetterSpacing"),
     lineHeight: __("TypographyPanel.LineHeight"),
+    blockGap: __("DimensionsPanel.BlockSpacing"),
+    minHeight: __("DimensionsPanel.MinimumHeight"),
     margin: __("Separator.Margin"),
   };
   return (

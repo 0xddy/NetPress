@@ -211,7 +211,7 @@ public sealed class CoreBlockRendererHtmlTests
                 """)).Html.Value);
 
         // 引用、代码、列表、列表项、分隔线
-        Assert.Equal("<blockquote class=\"alignfull\"><p>甲</p></blockquote>\n", (await RenderAsync("""{ "type": "core/quote", "attrs": { "text": "甲", "align": "full" } }""")).Html.Value);
+        Assert.Equal("<blockquote class=\"np-block-quote alignfull\"><p>甲</p></blockquote>\n", (await RenderAsync("""{ "type": "core/quote", "attrs": { "text": "甲", "align": "full" } }""")).Html.Value);
         var quote = (await RenderAsync("""
             { "type": "core/quote", "attrs": { "text":"甲", "citation":"出处 <b>", "anchor":"sample-quote", "align":"wide", "textAlign":"right" },
               "children":[{ "type":"core/paragraph", "attrs":{"text":"乙"} },
@@ -221,7 +221,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("has-text-align-right", quote, StringComparison.Ordinal);
         Assert.Contains("id=\"sample-quote\"", quote, StringComparison.Ordinal);
         Assert.Contains("<p>甲</p><p>乙</p>\n<ul>\n<li>丙</li>\n</ul>\n<cite>出处 &lt;b&gt;</cite></blockquote>", quote, StringComparison.Ordinal);
-        Assert.Contains("<blockquote class=\"aligncenter\"><p>旧</p>", (await RenderAsync("""{ "type":"core/quote", "attrs":{"align":"center"}, "children":[{"type":"core/paragraph","attrs":{"text":"旧"}}] }""")).Html.Value, StringComparison.Ordinal);
+        Assert.Contains("<blockquote class=\"np-block-quote aligncenter\"><p>旧</p>", (await RenderAsync("""{ "type":"core/quote", "attrs":{"align":"center"}, "children":[{"type":"core/paragraph","attrs":{"text":"旧"}}] }""")).Html.Value, StringComparison.Ordinal);
         var richCitation = (await RenderAsync("""
             {"type":"core/quote","attrs":{"text":"引文","citationFormat":"html","citation":" <strong onclick='bad()'>作者</strong> &amp; &lt;b&gt; "}}
             """)).Html.Value;

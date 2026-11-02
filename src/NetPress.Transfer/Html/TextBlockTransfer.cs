@@ -8,12 +8,12 @@ using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
 
-/// <summary>段落、标题、代码与列表的 WordPress 保存结构；只投影已支持且通过校验的样式。</summary>
+/// <summary>文本区块的 WordPress 保存结构；只投影各区块已支持且通过校验的样式。</summary>
 internal static partial class TextBlockTransfer
 {
     private static readonly string[] Sides = ["top", "right", "bottom", "left"];
 
-    internal static JsonObject Import(JsonObject? attrs, IElement? element, string text, bool heading, int level = 2)
+    internal static JsonObject Import(JsonObject? attrs, IElement? element, string text, bool heading, int level = 2, bool quote = false)
     {
         var result = new JsonObject { ["text"] = text };
         if (heading)
@@ -86,6 +86,13 @@ internal static partial class TextBlockTransfer
             }
         }
         ImportBorders(result, attrs, style?["border"] as JsonObject, element, tokens);
+        if (quote)
+        {
+            Put("minHeight", Text(attrs, "minHeight") ?? Text(style?["dimensions"] as JsonObject, "minHeight") ?? Css(element, "min-height"), Length());
+            var blockGap = Text(style?["spacing"] as JsonObject, "blockGap");
+            Put("blockGap", Text(attrs, "blockGap") ?? Preset(blockGap, "spacing"), Slug());
+            Put("customBlockGap", Text(attrs, "customBlockGap") ?? blockGap, BlockGapLength());
+        }
         return result;
 
         void Put(string key, string? value, Regex pattern)
@@ -147,13 +154,14 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null)
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
         var list = block.Type == "core/list";
+        var quote = block.Type == "core/quote";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+        var normalized = quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
         var classes = new List<string>();
@@ -163,6 +171,15 @@ internal static partial class TextBlockTransfer
         var typography = new JsonObject();
         if (code)
             classes.Add("wp-block-code");
+        if (quote)
+        {
+            classes.Add("wp-block-quote");
+            if (Text(normalized, "textAlign") is { } textAlign)
+            {
+                wp["textAlign"] = textAlign;
+                classes.Add("has-text-align-" + textAlign);
+            }
+        }
         if (list)
         {
             classes.Add("wp-block-list");
@@ -182,8 +199,16 @@ internal static partial class TextBlockTransfer
         }
         if (Text(normalized, "align") is { } align)
         {
-            typography["textAlign"] = align;
-            classes.Add("has-text-align-" + align);
+            if (quote)
+            {
+                wp["align"] = align;
+                classes.Add("align" + align);
+            }
+            else
+            {
+                typography["textAlign"] = align;
+                classes.Add("has-text-align-" + align);
+            }
         }
         if (normalized["dropCap"] is not null)
         {
@@ -278,8 +303,21 @@ internal static partial class TextBlockTransfer
             if (margins.Count > 0)
                 spacing[kind] = margins;
         }
+        if (quote)
+        {
+            // WordPress 只在注释属性中保存引用的子块间距，不把本站运行时变量写进保存 HTML。
+            if (Text(normalized, "blockGap") is { } gapPreset)
+                spacing["blockGap"] = "var:preset|spacing|" + gapPreset;
+            else if (Text(normalized, "customBlockGap") is { } blockGap)
+                spacing["blockGap"] = blockGap;
+        }
         if (spacing.Count > 0)
             style["spacing"] = spacing;
+        if (quote && Text(normalized, "minHeight") is { } minHeight)
+        {
+            style["dimensions"] = new JsonObject { ["minHeight"] = minHeight };
+            declarations.Add("min-height:" + minHeight);
+        }
         if (Text(normalized, "fontFamily") is { } fontFamily)
         {
             wp["fontFamily"] = fontFamily;
@@ -309,7 +347,7 @@ internal static partial class TextBlockTransfer
             style["typography"] = typography;
         if (style.Count > 0)
             wp["style"] = style;
-        var tag = list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
+        var tag = quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;
         if (list)
         {
@@ -322,18 +360,22 @@ internal static partial class TextBlockTransfer
         if (anchor is not null)
         {
             wp["anchor"] = anchor;
-            if (heading || code || list)
+            if (heading || code || list || quote)
                 html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
         }
         if (list && declarations.Count > 0)
             html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
         if (classes.Count > 0)
             html += " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\"";
-        if (!heading && !code && !list && anchor is not null)
+        if (!heading && !code && !list && !quote && anchor is not null)
             html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
         if (!list && declarations.Count > 0)
             html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
-        if (list)
+        if (quote)
+        {
+            html += ">" + quoteContent + "</blockquote>";
+        }
+        else if (list)
         {
             html += ">" + listItems + "</" + tag + ">";
         }
@@ -498,6 +540,8 @@ internal static partial class TextBlockTransfer
     private static partial Regex FontSize();
     [GeneratedRegex(@"\A(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))\z")]
     private static partial Regex Length();
+    [GeneratedRegex(@"\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex BlockGapLength();
     [GeneratedRegex(@"\A(?:normal|italic)\z")]
     private static partial Regex FontStyle();
     [GeneratedRegex(@"\A(?:normal|bold|[1-9]\d{0,2}|1000)\z")]

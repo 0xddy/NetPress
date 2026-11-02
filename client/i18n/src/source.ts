@@ -1106,6 +1106,7 @@ export const sourceMessages: Record<string, string> = {
   "Quicktags.InsertedText": "\u63D2\u5165\u7684\u6587\u5B57",
   "Quote.AddCitation": "\u6DFB\u52A0\u5F15\u6587",
   "Quote.CitationPlaceholder": "\u5F15\u7528\u5F15\u6587",
+  "Quote.Plain": "\u6734\u7D20",
   "Quote.RemoveCitation": "\u79FB\u9664\u5F15\u6587",
   "RefControl.Clear": "\u6E05\u9664",
   "RefControl.CouldNotLoadResultsTryAnotherSearch": "\u6CA1\u53D6\u5230\uFF0C\u6362\u4E2A\u8BCD\u518D\u8BD5",

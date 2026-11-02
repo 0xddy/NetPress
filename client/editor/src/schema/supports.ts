@@ -9,7 +9,7 @@ import { colorAttrs } from "./colors";
 import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
-import { layoutAttributes, layoutStyle } from "./layout";
+import { blockGapValue, layoutAttributes, layoutStyle } from "./layout";
 import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -68,6 +68,7 @@ export function wrapperAttrs(
   const supports = definition.supports;
   const classes: string[] = [];
   const layout = layoutStyle(definition, attrs);
+  const childGap = supports?.blockGap && !supports.layout ? blockGapValue(attrs) : null;
   if (layout) classes.push(`is-layout-${layout.mode}`, layout.className);
   const align = text(attrs, "align");
   if (align && align !== "none" && supports?.align?.includes(align) && SLUG.test(align))
@@ -115,6 +116,7 @@ export function wrapperAttrs(
         colors.style,
         spacing.style,
         dimensionStyle(definition, attrs),
+        childGap !== null ? `--np-child-block-gap:${childGap}` : null,
         Object.entries(border)
           .map(([property, value]) => `${property}:${value}`)
           .join(";"),

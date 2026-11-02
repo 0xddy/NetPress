@@ -5,8 +5,10 @@ export const LAYOUT_FIELDS = ["type", "contentSize", "wideSize", "justifyContent
 export const LAYOUT_ATTRIBUTES = ["layout", "blockGap", "customBlockGap"] as const;
 
 export function layoutAttributes(definition: BlockDefinition): string[] {
-  if (!definition.supports?.layout) return [];
-  return definition.supports.blockGap ? [...LAYOUT_ATTRIBUTES] : ["layout"];
+  return [
+    ...(definition.supports?.layout ? ["layout"] : []),
+    ...(definition.supports?.blockGap ? ["blockGap", "customBlockGap"] : []),
+  ];
 }
 
 const LENGTH = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
@@ -18,6 +20,13 @@ const length = (value: unknown): string | null =>
   typeof value === "string" && value === value.trim() && LENGTH.test(value) ? value : null;
 const slug = (value: unknown): value is string =>
   typeof value === "string" && value === value.trim() && SLUG.test(value);
+
+/** 区块间距独立于布局，合法预设优先于安全的非负长度。 */
+export function blockGapValue(attrs: Readonly<Record<string, unknown>>): string | null {
+  return slug(attrs.blockGap)
+    ? `var(--np-spacing-${attrs.blockGap})`
+    : length(attrs.customBlockGap);
+}
 
 /** 只修改用户明确选择的布局字段，保留插件扩展字段。null 表示清空。 */
 export function layoutPatch(
@@ -82,11 +91,9 @@ export function layoutStyle(
   };
   const left = padding("Left");
   const right = padding("Right");
-  let gap = "var(--np-style-block-gap,1.2rem)";
-  if (definition.supports.blockGap) {
-    if (slug(attrs.blockGap)) gap = `var(--np-spacing-${attrs.blockGap})`;
-    else gap = length(attrs.customBlockGap) ?? gap;
-  }
+  const gap =
+    (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
+    "var(--np-style-block-gap,1.2rem)";
   const signature = [mode, content ?? "", wide ?? "", justify, gap, left, right].join("|");
   const className = `np-layout-${btoa(signature).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_")}`;
   let css = `.${className}>*{--np-parent-block-gap:${gap};`;

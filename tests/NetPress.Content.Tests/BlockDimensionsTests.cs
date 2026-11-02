@@ -41,7 +41,7 @@ public sealed class BlockDimensionsTests
         Assert.False(new BlockSupports().MinWidth);
         foreach (var definition in registry.All.Where(static definition => definition.Name.StartsWith("core/", StringComparison.Ordinal)))
         {
-            AssertCapabilities(definition.Name, definition.Name == "core/group", definition.Name == "core/group");
+            AssertCapabilities(definition.Name, definition.Name is "core/group" or "core/quote", definition.Name == "core/group");
         }
 
         foreach (var (name, _, height, width, _) in PluginBlocks)

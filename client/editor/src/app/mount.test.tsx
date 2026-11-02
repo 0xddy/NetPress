@@ -8,7 +8,7 @@ import { openPreview, publish, saveDraft, switchEditorMode } from "./actions";
 import type { EditorPageData } from "./data";
 import { startApp, type MountedApp } from "./mount";
 import { emptyPost } from "./post";
-import { blockGlobals } from "./block-global";
+import { blockGlobals, hasGlobalStyleChanges } from "./block-global";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -428,6 +428,153 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
     expect(store.state.doc.firstChild!.attrs.customBackgroundColor).toBeNull();
     expect(globals.pending).toBe(false);
   });
+});
+
+it("引用全局审阅遵循 WP 四行顺序，读主题默认并保护独立对齐、绑定及未选局部值", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const defaults = document.createElement("style");
+  defaults.textContent =
+    ".npe-canvas .npe-doc .np-block-quote{--np-child-block-gap:20px;padding:20px 30px;font-size:27px;min-height:0px}";
+  document.head.append(defaults);
+  let version = 2;
+  const writes: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (_url, init) => {
+    if (init?.method === "PATCH") {
+      writes.push(JSON.parse(String(init.body)));
+      return new Response("{}", { status: 409 });
+    }
+    return new Response(
+      JSON.stringify({ theme: "quote-theme", version, values: {}, inherited: {} }),
+    );
+  });
+  const attrs = {
+    text: "正文",
+    citation: "<作者> & ",
+    align: "left",
+    textAlign: "center",
+    customBlockGap: "18px",
+    minHeight: "240px",
+    customFontSize: "23px",
+    customPaddingTop: "12px",
+    customPaddingRight: "16px",
+    customPaddingBottom: "20px",
+    customPaddingLeft: "24px",
+    anchor: "quote",
+    future: { keep: true },
+  };
+  try {
+    await act(async () => {
+      store.canvas.setTree({ v: 1, blocks: [{ id: "quote", type: "core/quote", attrs }] });
+      const node = () => store.state.doc.firstChild!;
+      let rows = await globals.review(node());
+      expect(rows.map((row) => [row.id, row.current, row.next])).toEqual([
+        ["blockGap", "20px", "18px"],
+        ["fontSize", "27px", "23px"],
+        ["minHeight", "—", "240px"],
+        ["padding", "20px 30px", "12px 16px 20px 24px"],
+      ]);
+      expect(globals.pending).toBe(false);
+      expect(writes).toEqual([]);
+      expect(
+        globals.apply(
+          "quote",
+          rows.filter((row) => ["blockGap", "minHeight"].includes(row.id)),
+        ),
+      ).toBe(true);
+      expect(node().attrs).toMatchObject({
+        customBlockGap: null,
+        blockGap: null,
+        minHeight: null,
+        align: "left",
+        textAlign: "center",
+        citation: attrs.citation,
+        customFontSize: "23px",
+        customPaddingTop: "12px",
+      });
+      const preview = () =>
+        [...document.head.querySelectorAll("style")].map((style) => style.textContent).join("\n");
+      expect(preview()).toContain("--np-child-block-gap:18px");
+      expect(preview()).toContain("min-height:240px");
+      expect(preview()).not.toContain("text-align:center");
+      expect(globals.undo()).toBe(true);
+      expect(node().attrs).toMatchObject({ customBlockGap: "18px", minHeight: "240px" });
+      expect(globals.pending).toBe(false);
+      const change = (patch: Record<string, unknown>) =>
+        store.canvas.view.dispatch(
+          store.state.tr.setNodeMarkup(0, undefined, { ...node().attrs, ...patch }),
+        );
+      // 不对称四边不能被错误缩成两项或三项。
+      change({
+        customPaddingTop: "12px",
+        customPaddingRight: "12px",
+        customPaddingBottom: "20px",
+        customPaddingLeft: "24px",
+      });
+      expect((await globals.review(node())).find((row) => row.id === "padding")?.next).toBe(
+        "12px 12px 20px 24px",
+      );
+      change({ customPaddingBottom: "12px" });
+      expect((await globals.review(node())).find((row) => row.id === "padding")?.next).toBe(
+        "12px 12px 12px 24px",
+      );
+      change({ minHeight: "-1px", customBlockGap: "-2px" });
+      rows = await globals.review(node());
+      expect(rows.map((row) => row.id)).not.toContain("minHeight");
+      expect(rows.map((row) => row.id)).not.toContain("blockGap");
+      change({
+        blockGap: "40",
+        customBlockGap: "18px",
+        minHeight: "240px",
+        [BINDINGS_ATTR]: { minHeight: { source: "theme/minimum" } },
+      });
+      store.setPalette({
+        ...store.palette,
+        spacing: [{ slug: "40", name: "主题间距", value: "2rem" }],
+      });
+      rows = await globals.review(node());
+      expect(rows.find((row) => row.id === "blockGap")?.next).toBe("2rem");
+      expect(rows.map((row) => row.id)).not.toContain("minHeight");
+      expect(
+        globals.apply(
+          "quote",
+          rows.filter((row) => row.id === "blockGap"),
+        ),
+      ).toBe(true);
+      expect(node().attrs.minHeight).toBe("240px");
+      expect(preview()).toContain("--np-child-block-gap:var(--np-spacing-40)");
+      await expect(globals.save()).rejects.toThrow();
+      expect(writes).toEqual([
+        {
+          theme: "quote-theme",
+          version: 2,
+          changes: { "core/quote": { blockGap: "var(--np-spacing-40)" } },
+        },
+      ]);
+      expect(globals.pending).toBe(true);
+      version = 3;
+      await expect(globals.review(node())).rejects.toThrow();
+      expect(globals.undo()).toBe(true);
+      expect(node().attrs).toMatchObject({
+        blockGap: "40",
+        customBlockGap: "18px",
+        minHeight: "240px",
+      });
+      store.canvas.setTree({
+        v: 1,
+        blocks: [
+          {
+            id: "align-only",
+            type: "core/quote",
+            attrs: { text: "对齐", align: "left", textAlign: "right" },
+          },
+        ],
+      });
+      expect(hasGlobalStyleChanges(store.state.doc.firstChild!)).toBe(false);
+    });
+  } finally {
+    defaults.remove();
+  }
 });
 
 it("只提升所选单边框，保护绑定、扩展记录和局部圆角", async () => {

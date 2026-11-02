@@ -14851,6 +14851,12 @@ msgstr "删除的文字（删除线）"
 msgid "Quicktags.InsertedText"
 msgstr "插入的文字"
 
+#. 朴素
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "Quote.Plain"
+msgstr "朴素"
+
 #. 添加引文
 #: client/editor/src/toolbar/segments.tsx
 msgid "Quote.AddCitation"

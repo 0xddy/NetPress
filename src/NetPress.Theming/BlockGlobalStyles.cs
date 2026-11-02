@@ -32,7 +32,13 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/heading"] = TextKeys,
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
+        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight"],
     };
+
+    internal static IEnumerable<string> TextBlocks => Supported.Keys.Where(static type => type != Separator);
+
+    internal static bool Supports(string type) => Supported.ContainsKey(type);
+
     private string ActiveTheme => runtime.Theme?.Id ?? throw new InvalidOperationException("当前站点没有可编辑的主题");
 
     public async Task<BlockGlobalStyleState> GetAsync(CancellationToken cancellationToken)
@@ -275,7 +281,8 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         "textDecoration" => value is "none" or "underline" or "line-through",
         "textTransform" => value is "none" or "uppercase" or "lowercase" or "capitalize",
         "letterSpacing" => value == "normal" || Length().IsMatch(value),
-        "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
+        "minHeight" => value[0] != '-' && Length().IsMatch(value),
+        "blockGap" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
         "lineHeight" => LineHeight().IsMatch(value),
         "marginTop" or "marginRight" or "marginBottom" or "marginLeft" => Length().IsMatch(value) || SpacingPreset().IsMatch(value),
         _ when BorderCss.ContainsKey(name) => name.EndsWith("Color", StringComparison.Ordinal)

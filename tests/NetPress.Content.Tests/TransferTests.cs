@@ -699,13 +699,16 @@ public sealed class TransferTests
             <blockquote id="classic-quote" class="np-block-quote legacy alignleft has-text-align-center"><p>经典首段</p><ul><li>无序一</li><li>无序二<ol start="5"><li>经典嵌套</li></ol></li></ul><p>经典尾段</p><footer>&lt;来源&gt; &amp; 原文</footer></blockquote>
             <!-- wp:quote {"text":"旧属性<strong>引用</strong>","citation":"<strong>旧作者</strong> &amp;","align":"center","className":"old"} --><blockquote></blockquote><!-- /wp:quote -->
             <!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>无出处</p><!-- /wp:paragraph --><cite></cite></blockquote><!-- /wp:quote -->
-            <!-- wp:quote {"anchor":"bad quote","align":"bad","textAlign":"bad","className":"safe bad<"} --><blockquote><p>清理引用</p><cite>&lt;script&gt;bad()&lt;/script&gt;</cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"anchor":"bad quote","align":"bad","textAlign":"bad","className":"safe bad<","blockGap":"bad;css","customBlockGap":"-2px"} --><blockquote><p>清理引用</p><cite>&lt;script&gt;bad()&lt;/script&gt;</cite></blockquote><!-- /wp:quote -->
             <!-- wp:quote --><blockquote class="wp-block-quote"><p>混排首段</p><!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>混排列表</li><!-- /wp:list-item --></ul><!-- /wp:list --><p>混排尾段</p><cite>混排出处</cite></blockquote><!-- /wp:quote -->
             <!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>示例正文</p><!-- /wp:paragraph --><cite><strong>示例作者</strong></cite></blockquote><!-- /wp:quote -->
             <blockquote><p>经典格式引文</p><cite> <b>作者</b><i>斜体</i><a href="https://legacy.example/author?a=1&amp;b=2" title="作者 &quot;">链接</a><a href="https://legacy.example/extra?a=1&amp;b=2" target="_blank" rel="nofollow opener">新窗口</a>	结尾 </cite></blockquote>
             <blockquote><p>危险出处降级</p><cite><strong>名字</strong><script>alert(1)</script><a href="javascript:bad()">链接</a></cite></blockquote>
+            <!-- wp:quote {"className":"quote-author is-style-plain is-style-plain-12345678-1234-1234-1234-123456789abc","anchor":"appearance-quote","align":"full","textAlign":"center","fontFamily":"body","style":{"color":{"text":"#123456","background":"#fedcba","gradient":"linear-gradient(90deg,#123,#fed)"},"typography":{"fontSize":"21px","lineHeight":"1.6","fontWeight":"700","fontStyle":"italic","letterSpacing":"1px","textTransform":"uppercase","textDecoration":"underline"},"spacing":{"blockGap":"var:preset|spacing|40","padding":{"top":"2px","right":"3px","bottom":"4px","left":"5px"},"margin":{"top":"-1px","right":"2em","bottom":"3px","left":"4%"}},"border":{"width":"2px","style":"dashed","color":"#abc","radius":{"topLeft":"4px"},"left":{"color":"var:preset|color|accent-1"}},"dimensions":{"minHeight":"12rem"},"css":"opacity:.7;"}} --><blockquote class="wp-block-quote is-style-plain"><!-- wp:paragraph --><p>父块<strong>外观</strong></p><!-- /wp:paragraph --><cite><strong>格式作者</strong></cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"style":"default","className":"np-author","align":"left","textAlign":"right","minHeight":"50%","customBlockGap":"18px","customCss":"opacity:.8; & strong { color:#abc; } @media (min-width:600px) { & { padding-top:2px; } }","border":{"width":"1px","style":"solid","color":"#abc"}} --><blockquote><p>本站显式默认变体</p></blockquote><!-- /wp:quote -->
+            <blockquote id="classic-appearance" class="wp-block-quote classic-author is-style-default has-ocean-gradient-background has-large-font-size" style="min-height:120px;color:#abc;padding-right:2em;margin-left:-3px;border-bottom-width:1px;border-bottom-style:dotted;border-top-right-radius:4px"><p>经典引用父块外观</p></blockquote>
             """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
-        Assert.Equal(9, imported.Blocks.Count);
+        Assert.Equal(12, imported.Blocks.Count);
         var first = imported.Blocks[0];
         Assert.Equal("right", first.GetString("textAlign"));
         Assert.Equal("wide", first.GetString("align"));
@@ -732,6 +735,8 @@ public sealed class TransferTests
         Assert.Null(imported.Blocks[4].GetString("anchor"));
         Assert.Null(imported.Blocks[4].GetString("align"));
         Assert.Null(imported.Blocks[4].GetString("textAlign"));
+        Assert.Null(imported.Blocks[4].GetString("blockGap"));
+        Assert.Null(imported.Blocks[4].GetString("customBlockGap"));
         Assert.Equal("混排首段", imported.Blocks[5].GetString("text"));
         Assert.Equal("core/list,core/paragraph", string.Join(',', imported.Blocks[5].Children.Select(static child => child.Type)));
         Assert.Equal("<strong>示例作者</strong>", imported.Blocks[6].GetString("citation"));
@@ -740,6 +745,26 @@ public sealed class TransferTests
         const string savedNewWindowLink = "<a href=\"https://new.example/extra?a=1&amp;b=2\" target=\"_blank\" rel=\"nofollow noopener noreferrer\">新窗口</a>";
         Assert.Equal(" <strong>作者</strong><em>斜体</em><a href=\"https://new.example/author?a=1&amp;b=2\" title=\"作者 &quot;\">链接</a>" + newWindowLink + "\t结尾 ", imported.Blocks[7].GetString("citation"));
         Assert.Equal("名字alert(1)链接", imported.Blocks[8].GetString("citation"));
+        Assert.Null(first.GetString("style"));
+        Assert.Equal("plain", imported.Blocks[9].GetString("style"));
+        Assert.Equal("quote-author", imported.Blocks[9].GetString("className"));
+        Assert.Equal("full", imported.Blocks[9].GetString("align"));
+        Assert.Equal("center", imported.Blocks[9].GetString("textAlign"));
+        Assert.Equal("12rem", imported.Blocks[9].GetString("minHeight"));
+        Assert.Equal("40", imported.Blocks[9].GetString("blockGap"));
+        Assert.Equal("2px", imported.Blocks[9].GetString("customPaddingTop"));
+        Assert.Equal("-1px", imported.Blocks[9].GetString("customMarginTop"));
+        Assert.Equal("default", imported.Blocks[10].GetString("style"));
+        Assert.Equal("50%", imported.Blocks[10].GetString("minHeight"));
+        Assert.Equal("18px", imported.Blocks[10].GetString("customBlockGap"));
+        Assert.Equal("default", imported.Blocks[11].GetString("style"));
+        Assert.Equal("120px", imported.Blocks[11].GetString("minHeight"));
+        foreach (var gap in new[] { "-1px", "url(x)", "1px;position:fixed", "١px" })
+        {
+            var invalidGap = Assert.Single(converter.Convert("<!-- wp:quote " + new JsonObject { ["style"] = new JsonObject { ["spacing"] = new JsonObject { ["blockGap"] = gap } } }.ToJsonString() + " --><blockquote><p>非法间距</p></blockquote><!-- /wp:quote -->").Blocks);
+            Assert.Null(invalidGap.GetString("blockGap"));
+            Assert.Null(invalidGap.GetString("customBlockGap"));
+        }
         var old = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/quote","attrs":{"text":"保留未知属性","citation":"<strong onclick=\"bad()\">旧来源</strong> &amp;<script>bad()</script><a href=\"javascript:bad()\">旧链接</a>","align":"center","pluginData":{"keep":true}}}]}""").Blocks.Single();
         imported = new BlockTree { Blocks = [.. imported.Blocks, old] };
 
@@ -747,7 +772,7 @@ public sealed class TransferTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "引用传输", Body = imported }, Ct);
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "引用传输", AllowCustomCss = true, Body = imported }, Ct);
         Assert.False(saved.Vetoed);
         Assert.Equal("<strong>旧作者</strong> &amp;", saved.Content!.Body.Blocks[2].GetString("citation"));
         Assert.Null(saved.Content.Body.Blocks[2].GetString("citationFormat"));
@@ -771,6 +796,14 @@ public sealed class TransferTests
         Assert.Contains("<cite>&lt;strong&gt;旧作者&lt;/strong&gt; &amp;amp;</cite>", html, StringComparison.Ordinal);
         Assert.Contains("<cite>名字alert(1)链接</cite>", html, StringComparison.Ordinal);
         Assert.Contains(savedNewWindowLink, html, StringComparison.Ordinal);
+        Assert.Contains("quote-author is-style-plain has-border-color has-custom-css", html, StringComparison.Ordinal);
+        Assert.Contains("np-author is-style-default has-border-color has-custom-css", html, StringComparison.Ordinal);
+        Assert.Contains("min-height:12rem", html, StringComparison.Ordinal);
+        Assert.Contains("\"blockGap\":\"var:preset|spacing|40\"", html, StringComparison.Ordinal);
+        Assert.Contains("\"blockGap\":\"18px\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("--np-child-block-gap", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("is-style-plain-12345678", html, StringComparison.Ordinal);
+        Assert.Null(converter.Convert(html).Blocks[0].GetString("style"));
         Assert.DoesNotContain("rel=\"nofollow opener", html, StringComparison.Ordinal);
         Assert.DoesNotContain("citationFormat", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
@@ -786,7 +819,7 @@ public sealed class TransferTests
         item.Element("title")!.Value = "引用公开导入";
         item.Element(wpNamespace + "post_name")!.Value = "public-quotes";
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
-        var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+        var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = true }, Ct);
         Assert.Equal(1, report.Contents);
         var restored = await contents.FindAsync("post", "public-quotes", Ct);
         Assert.NotNull(restored);
@@ -804,12 +837,25 @@ public sealed class TransferTests
         item.Element("title")!.Value = "引用公开再次导入";
         item.Element(wpNamespace + "post_name")!.Value = "public-quotes-again";
         using var secondStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
-        var secondReport = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(secondStream, new WxrImportOptions(), Ct);
+        var secondReport = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(secondStream, new WxrImportOptions { AllowCustomCss = true }, Ct);
         Assert.Equal(1, secondReport.Contents);
         var secondRestored = await contents.FindAsync("post", "public-quotes-again", Ct);
         Assert.NotNull(secondRestored);
         AssertPublicQuoteTree(restored.Body, secondRestored.Body);
         Assert.Contains(savedNewWindowLink, secondRestored.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
+        item.Element("title")!.Value = "引用外观无CSS权限";
+        item.Element(wpNamespace + "post_name")!.Value = "public-quotes-without-css";
+        using var noCssStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+        var noCssReport = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(noCssStream, new WxrImportOptions(), Ct);
+        Assert.Equal(1, noCssReport.Contents);
+        var withoutCss = await contents.FindAsync("post", "public-quotes-without-css", Ct);
+        Assert.NotNull(withoutCss);
+        Assert.All(withoutCss.Body.Flatten(), static block => Assert.Null(block.GetString("customCss")));
+        Assert.Equal("plain", withoutCss.Body.Blocks[9].GetString("style"));
+        Assert.Equal("12rem", withoutCss.Body.Blocks[9].GetString("minHeight"));
+        Assert.Equal("40", withoutCss.Body.Blocks[9].GetString("blockGap"));
+        Assert.Equal("18px", withoutCss.Body.Blocks[10].GetString("customBlockGap"));
+        Assert.Equal("<strong>格式作者</strong>", withoutCss.Body.Blocks[9].GetString("citation"));
 
         static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual)
         {
@@ -1129,12 +1175,12 @@ public sealed class TransferTests
             ("code", "<pre><code><strong>字面</strong>代码</code></pre>"),
             ("list", "<ul><li>局部列表</li></ul>"),
             ("separator", "<hr/>"),
-            ("quote", "<blockquote><p>不支持局部CSS的引用</p></blockquote>"),
+            ("quote", "<blockquote><p>局部CSS引用</p></blockquote>"),
         })
         {
             var attrs = new JsonObject { ["className"] = "author " + runtimeClasses, ["style"] = new JsonObject { ["css"] = scopedCss } };
             var block = Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " -->" + elementHtml + "<!-- /wp:" + name + " -->").Blocks);
-            Assert.Equal(name == "quote" ? null : scopedCss, block.GetString("customCss"));
+            Assert.Equal(scopedCss, block.GetString("customCss"));
             Assert.Equal("author", block.GetString("className"));
             scopedBlocks.Add(block);
         }
@@ -1191,11 +1237,11 @@ public sealed class TransferTests
         Assert.DoesNotContain("wp-custom-css-", html, StringComparison.Ordinal);
         Assert.DoesNotContain("evil.invalid", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"author has-custom-css\">实验<strong>样例</strong></p>", html, StringComparison.Ordinal);
-        Assert.Contains("<blockquote class=\"wp-block-quote author\">", html, StringComparison.Ordinal);
+        Assert.Contains("<blockquote class=\"wp-block-quote author has-custom-css\">", html, StringComparison.Ordinal);
         var metadata = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Element(wpNamespace + "meta_value")!.Value;
         Assert.Equal(saved.Content!.Body.ToJson(), metadata);
         var metadataBody = BlockTree.Parse(metadata);
-        for (var index = scopedStart; index < scopedStart + 5; index++)
+        for (var index = scopedStart; index < scopedStart + 6; index++)
             Assert.Equal(scopedCss, metadataBody.Blocks[index].GetString("customCss"));
         var again = converter.Convert(html);
         Assert.Equal("<strong>字面</strong>代码", again.Blocks[scopedStart + 2].GetString("formattedText"));

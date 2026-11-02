@@ -27,15 +27,7 @@ internal static partial class BlockLayout
         justify = justify is "left" or "right" ? justify : "center";
         var left = Padding(supports, attrs, "Left");
         var right = Padding(supports, attrs, "Right");
-        var gap = "var(--np-style-block-gap,1.2rem)";
-        if (supports.BlockGap)
-        {
-            var preset = Text(attrs, "blockGap");
-            if (preset is not null && Slug().IsMatch(preset))
-                gap = "var(--np-spacing-" + preset + ")";
-            else if (Length(Text(attrs, "customBlockGap")) is { } custom)
-                gap = custom;
-        }
+        var gap = (supports.BlockGap ? Gap(attrs) : null) ?? "var(--np-style-block-gap,1.2rem)";
 
         // 固定顺序、仅 ASCII 的已校验值；前端使用同一编码，不依赖区块 ID 或请求次序。
         var signature = string.Join('|', mode, content ?? "", wide ?? "", justify, gap, left, right);
@@ -58,6 +50,12 @@ internal static partial class BlockLayout
         attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static string? Length(string? value) => value is not null && SafeLength().IsMatch(value) ? value : null;
+
+    internal static string? Gap(JsonElement attrs)
+    {
+        var preset = Text(attrs, "blockGap");
+        return preset is not null && Slug().IsMatch(preset) ? "var(--np-spacing-" + preset + ")" : Length(Text(attrs, "customBlockGap"));
+    }
 
     private static string Padding(BlockSupports supports, JsonElement attrs, string side)
     {

@@ -316,6 +316,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "text",
     icon: "quote",
     attributes: {
+      ...TEXT_APPEARANCE,
       text: richtext(() => __("Catalog.Text")),
       citation: {
         type: "richtext",
@@ -328,7 +329,27 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       textAlign: { type: "enum", values: ["left", "center", "right"] },
     },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/paragraph", "core/list"] },
-    supports: { anchor: true, align: ["left", "right", "wide", "full"] },
+    supports: {
+      ...TYPOGRAPHY,
+      anchor: true,
+      align: ["left", "right", "wide", "full"],
+      minHeight: true,
+      blockGap: true,
+    },
+    styles: [
+      {
+        name: "default",
+        get label() {
+          return __("Common.Default");
+        },
+      },
+      {
+        name: "plain",
+        get label() {
+          return __("Quote.Plain");
+        },
+      },
+    ],
   },
   {
     name: "core/code",

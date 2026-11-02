@@ -148,6 +148,8 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
         // 早期版本提供居中摆放，继续显示旧文章；新的摆放菜单与文字对齐各自独立。
         if (context.Block.GetString("align") == "center")
             alignment = alignment is null ? "aligncenter" : "aligncenter " + alignment;
+        if (!context.WrapperAttributes.Classes.Contains("np-block-quote", StringComparer.Ordinal))
+            alignment = alignment is null ? "np-block-quote" : "np-block-quote " + alignment;
         html.Append("<blockquote").Append(context.Wrapper(alignment)).Append('>');
         if (!string.IsNullOrEmpty(context.TypedAttrs?.Text) || context.Children.Count == 0)
             html.Append("<p>").Append(context.TypedAttrs?.Text).Append("</p>");

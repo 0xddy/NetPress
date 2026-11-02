@@ -175,13 +175,14 @@ describe("supports 的隐含属性", () => {
       supports: { align: ["wide"] },
     };
     expect(supportAttributes(image)).not.toContain("align");
-    // 最小尺寸默认关闭，核心组显式开启；只声明一边时不会隐含另一边。
+    // 组支持两个最小尺寸，引用只支持高度。
     const coreGroup = CORE_BLOCKS.find((d) => d.name === "core/group")!;
     expect(coreGroup.supports).toMatchObject({ minHeight: true, minWidth: true });
     for (const definition of CORE_BLOCKS.filter((d) => d.name !== "core/group")) {
-      expect(definition.supports?.minHeight ?? false, definition.name).toBe(false);
+      const supportsHeight = definition.name === "core/quote";
+      expect(definition.supports?.minHeight ?? false, definition.name).toBe(supportsHeight);
       expect(definition.supports?.minWidth ?? false, definition.name).toBe(false);
-      expect(supportAttributes(definition)).not.toContain("minHeight");
+      expect(supportAttributes(definition).includes("minHeight")).toBe(supportsHeight);
       expect(supportAttributes(definition)).not.toContain("minWidth");
     }
     const withoutSupports = { ...group };

@@ -1,7 +1,35 @@
+:where(.npe-doc .np-block-quote) {
+  --np-child-block-gap: 20px;
+  --npa-wp-quote-font-size: var(--np-font-size-large, 1.33rem);
+  --npa-wp-quote-citation-size: 14px;
+  border: 0 solid currentColor;
+  border-left-width: 2px;
+  padding: 20px 30px;
+  font-size: var(--npa-wp-quote-font-size);
+  font-weight: 300;
+}
+
+.npe-doc .np-block-quote.is-style-plain {
+  border: 0 none transparent;
+  padding: 0;
+}
+
+:where(.npe-doc .np-block-quote > div:not([data-quote-citation])) > :first-child {
+  margin-block: 0;
+}
+
+:where(.npe-doc .np-block-quote > div:not([data-quote-citation])) > :not(:first-child) {
+  margin-block: var(--np-child-block-gap) 0;
+}
+
 .npe-doc [data-quote-citation] > cite[contenteditable] {
   display: block;
   white-space: pre-wrap;
-  min-height: 1.5em;
+  min-height: 1.4em;
+  margin-block: var(--np-child-block-gap) 0;
+  font-size: var(--npa-wp-quote-citation-size);
+  font-style: normal;
+  line-height: 1.4;
   outline: none;
 }
 

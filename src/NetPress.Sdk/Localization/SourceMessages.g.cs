@@ -2612,6 +2612,7 @@ internal static class SourceMessages
         ["Quicktags.InsertedText"] = ["\u63D2\u5165\u7684\u6587\u5B57"],
         ["Quote.AddCitation"] = ["\u6DFB\u52A0\u5F15\u6587"],
         ["Quote.CitationPlaceholder"] = ["\u5F15\u7528\u5F15\u6587"],
+        ["Quote.Plain"] = ["\u6734\u7D20"],
         ["Quote.RemoveCitation"] = ["\u79FB\u9664\u5F15\u6587"],
         ["ReadingSettingsPage.AAHrefStaticPageASelectBelow"] = ["\u4E00\u4E2A\u003Ca href=\u0022{0}\u0022\u003E\u9759\u6001\u9875\u9762\u003C/a\u003E\uFF08\u5728\u4E0B\u65B9\u9009\u62E9\uFF09"],
         ["ReadingSettingsPage.DiscourageSearchEnginesFromIndexingThisSite"] = ["\u5EFA\u8BAE\u641C\u7D22\u5F15\u64CE\u4E0D\u7D22\u5F15\u672C\u7AD9\u70B9"],

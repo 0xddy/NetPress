@@ -340,11 +340,14 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
               const response = await fetch(ctx.apiBase+'/content/post', {method:'POST',
                 headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
                 body:JSON.stringify({title:'引用与出处',status:'published',body:{v:1,blocks:[
-                  {type:'core/quote',attrs:{anchor:'sample-quote',text:'引用首段'},children:[
+                  {type:'core/quote',attrs:{anchor:'sample-quote',text:'引用首段',customBlockGap:'18px',
+                    customFontSize:'23px',minHeight:'240px',customPaddingTop:'12px',customPaddingRight:'16px',
+                    customPaddingBottom:'20px',customPaddingLeft:'24px'},children:[
                     {type:'core/paragraph',attrs:{text:'引用第二段'}},
                     {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
                   {type:'core/paragraph',attrs:{text:'引用外正文'}},
-                  {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}}]}})});
+                  {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}},
+                  {type:'core/html',attrs:{html:'<blockquote id="raw-quote">手写引用</blockquote>'}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -418,10 +421,66 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("target", "_blank");
             await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("rel", new Regex(@"\bnoopener\b"));
             await Assertions.Expect(front.Locator("#empty-quote cite a")).ToHaveAttributeAsync("href", "https://example.test/empty");
+            await CheckQuoteAppearanceAsync(page, front);
         }
         finally
         {
             await front.CloseAsync();
+        }
+    }
+
+    private static async Task CheckQuoteAppearanceAsync(IPage page, IPage front)
+    {
+        await SelectTopLevelBlockAsync(page, 2);
+        var second = page.Locator("#empty-quote");
+        await Assertions.Expect(second).Not.ToHaveClassAsync(new Regex("is-style-"));
+        await Assertions.Expect(second).ToHaveCSSAsync("border-left-width", "2px");
+        await Assertions.Expect(second).ToHaveCSSAsync("padding-left", "30px");
+        await page.GetByRole(AriaRole.Radio, new() { Name = "朴素", Exact = true }).ClickAsync();
+        await Assertions.Expect(second).ToHaveClassAsync(new Regex("is-style-plain"));
+        await Assertions.Expect(second).ToHaveCSSAsync("border-left-width", "0px");
+        await Assertions.Expect(second).ToHaveCSSAsync("padding-left", "0px");
+        await CaptureEditorAsync(page, "quote-appearance", "plain");
+        await page.GetByRole(AriaRole.Radio, new() { Name = "默认", Exact = true }).ClickAsync();
+        await Assertions.Expect(second).ToHaveClassAsync(new Regex("is-style-default"));
+        await Assertions.Expect(second).ToHaveCSSAsync("padding-left", "30px");
+        await SelectTopLevelBlockAsync(page, 0);
+        var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+        if (await advanced.GetAttributeAsync("open") is null)
+            await advanced.Locator("summary").ClickAsync();
+        await advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("& cite { letter-spacing: 2px }");
+        await Assertions.Expect(page.Locator("#sample-quote cite")).ToHaveCSSAsync("letter-spacing", "2px");
+        await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 引用 样式" });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["区块间距", "字号", "最小高度", "内边距"]);
+        await Assertions.Expect(review.Locator("tbody tr").Nth(2).Locator("td").Nth(1)).ToHaveTextAsync("—");
+        await CaptureEditorAsync(page, "quote-appearance", "review");
+        var baseline = JsonNode.Parse(await (await page.APIRequest.GetAsync("/api/v1/admin/themes/active/block-styles")).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{baseline["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        try
+        {
+            await review.GetByRole(AriaRole.Checkbox, new() { Name = "内边距", Exact = true }).UncheckAsync();
+            await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+            await page.Keyboard.PressAsync("Control+s");
+            var changes = page.Locator(".npe-site-changes");
+            await changes.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+            await Assertions.Expect(changes).ToHaveCountAsync(0);
+            await front.ReloadAsync();
+            var other = front.Locator("#empty-quote");
+            await Assertions.Expect(other).ToHaveClassAsync(new Regex("is-style-default"));
+            await Assertions.Expect(other).ToHaveCSSAsync("min-height", "240px");
+            await Assertions.Expect(other).ToHaveCSSAsync("font-size", "23px");
+            await Assertions.Expect(other.Locator("cite")).ToHaveCSSAsync("margin-top", "18px");
+            await Assertions.Expect(other).ToHaveCSSAsync("padding-left", "30px");
+            await Assertions.Expect(front.Locator("#sample-quote")).ToHaveClassAsync(new Regex("has-text-align-right"));
+            await Assertions.Expect(front.Locator("#sample-quote")).ToHaveClassAsync(new Regex("alignwide"));
+            await Assertions.Expect(front.Locator("#sample-quote cite")).ToHaveCSSAsync("letter-spacing", "2px");
+            await Assertions.Expect(front.Locator("#raw-quote")).Not.ToHaveCSSAsync("min-height", "240px");
+        }
+        finally
+        {
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
         }
     }
 

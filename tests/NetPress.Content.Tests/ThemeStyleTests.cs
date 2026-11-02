@@ -115,7 +115,7 @@ public sealed class ThemeStyleTests
             "body{background-color:var(--np-color-surface);color:var(--np-color-text);font-size:var(--np-font-size-md)}\n"
             + "a{color:var(--np-color-primary)}\n"
             + "h1{font-size:var(--np-font-size-xl)}\n"
-            + "blockquote{border-left:4px solid var(--np-color-primary)}\n"
+            + ".np-block-quote{border-left:4px solid var(--np-color-primary)}\n"
             + ".np-block-acme-card{padding:1rem/style}\n",
             stylesCss);
 
@@ -216,7 +216,7 @@ public sealed class ThemeStyleTests
 
         Assert.Contains("--np-color-muted:#57606a", runtime.TokensCss!, StringComparison.Ordinal);    // 核心默认补上的槽位
         Assert.Contains("--np-color-primary:#2f5fd0", runtime.TokensCss!, StringComparison.Ordinal);  // Aurora 的覆盖
-        Assert.Contains("blockquote{", runtime.StylesCss!, StringComparison.Ordinal);
+        Assert.Contains(":where(.np-block-quote){", runtime.StylesCss!, StringComparison.Ordinal);
         Assert.False(string.IsNullOrEmpty(runtime.StylesHash));
         Assert.Null(runtime.ActiveVariation);
         var plain = runtime.StylesHash;

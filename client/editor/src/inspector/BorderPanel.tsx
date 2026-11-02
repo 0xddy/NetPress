@@ -157,6 +157,7 @@ export function BorderPanel({
   const names = borderAttributes(definition);
   const attrs = node.attrs;
   const bindings = bindingsOf(node);
+  const defaultVisible = definition.name === "core/quote";
   const [visibility, setVisibility] = useState<Record<string, boolean>>({});
   const [separate, setSeparate] = useState(() =>
     EDGES.slice(1).some((name) => Object.keys(borderRecord(attrs[name])).length > 0),
@@ -166,8 +167,9 @@ export function BorderPanel({
   );
   if (!names.length) return null;
   const visible = (id: string) =>
-    visibility[id] ??
-    (id === "border" ? EDGES.some((name) => !!attrs[name]) : !!attrs.borderRadius);
+    defaultVisible ||
+    (visibility[id] ??
+      (id === "border" ? EDGES.some((name) => !!attrs[name]) : !!attrs.borderRadius));
   const blocked = (name: string) => borderBindingBlocked(name, bindings);
   const reset = (fields: readonly string[]) => {
     const patch = Object.fromEntries(
@@ -237,9 +239,22 @@ export function BorderPanel({
               items: ["border", "borderRadius"].map((id) => ({
                 id,
                 label: id === "border" ? __("Border.Title") : __("Border.Corners"),
-                checked: visible(id),
+                checked:
+                  defaultVisible &&
+                  (id === "border" ? EDGES : ["borderRadius"]).some((name) => attrs[name])
+                    ? undefined
+                    : visible(id),
+                disabled:
+                  defaultVisible &&
+                  !(id === "border" ? EDGES : ["borderRadius"]).some(
+                    (name) => attrs[name] && !blocked(name),
+                  ),
                 closeOnSelect: false,
                 onSelect: () => {
+                  if (defaultVisible) {
+                    reset(id === "border" ? EDGES : ["borderRadius"]);
+                    return;
+                  }
                   setVisibility({ ...visibility, [id]: !visible(id) });
                   if (visible(id)) reset(id === "border" ? EDGES : ["borderRadius"]);
                 },

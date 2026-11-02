@@ -13,6 +13,7 @@ import { BINDINGS_ATTR } from "../schema/schema";
 import type { MountContext } from "../context";
 import * as separatorGlobal from "../app/block-global";
 import { closeHistory, undo } from "prosemirror-history";
+import { pasteBlockStyles } from "../canvas/styles";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -90,6 +91,66 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("引用全局审阅显示区块间距、字号、最小高度、内边距四行并按选择提交", async () => {
+    const context: MountContext = {
+      apiBase: "/api",
+      csrf: { header: "X-CSRF", token: "test" },
+      user: { id: 1, name: "作者", capabilities: ["site:themes"] },
+      locale: "zh-CN",
+      page: { url: "/edit", title: "编辑", pluginId: "core" },
+    };
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "quote-global",
+            type: "core/quote",
+            attrs: {
+              text: "正文",
+              customBlockGap: "18px",
+              minHeight: "240px",
+              customFontSize: "23px",
+            },
+          },
+        ],
+      },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+        ),
+      nullMediaService,
+      context,
+    );
+    const rows: readonly separatorGlobal.GlobalStyleReviewRow[] = [
+      { id: "blockGap", current: "20px", next: "18px" },
+      { id: "fontSize", current: "主题字号", next: "23px" },
+      { id: "minHeight", current: "—", next: "240px" },
+      { id: "padding", current: "20px 30px", next: "12px 16px 20px 24px" },
+    ];
+    const globals = separatorGlobal.blockGlobals(store);
+    vi.spyOn(globals, "review").mockResolvedValue(rows);
+    const apply = vi.spyOn(globals, "apply").mockReturnValue(true);
+    ui.querySelector<HTMLButtonElement>(".npe-block-global > button")!.click();
+    await flush();
+    const labels = [...document.querySelectorAll(".npe-separator-review tbody th span")].map(
+      (element) => element.textContent,
+    );
+    expect(labels).toEqual([
+      __("DimensionsPanel.BlockSpacing"),
+      __("TypographyPanel.FontSize"),
+      __("DimensionsPanel.MinimumHeight"),
+      __("Announce.Padding"),
+    ]);
+    const inputs = document.querySelectorAll<HTMLInputElement>(".npe-separator-review tbody input");
+    inputs[1]!.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>(".npe-separator-review-footer button")!.click();
+    await flush();
+    expect(apply).toHaveBeenCalledWith("quote-global", [rows[0], rows[2], rows[3]]);
+    canvas.destroy();
+  });
+
   it("父列表页签隔离编号与样式，保留空值和有符号起始值并响应绑定", async () => {
     const { ui, canvas, store } = setup(
       {
@@ -188,7 +249,7 @@ describe("检查器 · 区块标签", () => {
     canvas.view.destroy();
   });
 
-  it("父引用检查器隐藏引文与文字对齐通用字段，保留高级锚点", () => {
+  it("父引用单栏外观默认显隐与变体兼容旧类，绑定不允许清理冲突类", async () => {
     const { ui, canvas, store } = setup(
       {
         v: 1,
@@ -202,11 +263,133 @@ describe("检查器 · 区块标签", () => {
       },
       (c) =>
         c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      nullMediaService,
+      {
+        apiBase: "/api",
+        csrf: { header: "X-CSRF", token: "test" },
+        user: { id: 1, name: "admin", capabilities: ["site:themes", "html:unfiltered"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "core" },
+      },
     );
     render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
     expect(ui.querySelector('[id$="-citation"]')).toBeNull();
     expect(ui.querySelector('[id$="-textAlign"]')).toBeNull();
     expect(ui.querySelector<HTMLInputElement>('input[id$="-anchor"]')!.value).toBe("quote-anchor");
+    expect(ui.querySelector('[role="tablist"]')).toBeNull();
+    expect(ui.querySelectorAll('.npe-styles input[type="radio"]')).toHaveLength(2);
+    expect(canvas.getTree().blocks[0]!.attrs!.style).toBeUndefined();
+    expect(ui.querySelectorAll('.npe-border input[type="number"]')).toHaveLength(2);
+    expect(ui.querySelector(".npe-gradient-row")).not.toBeNull();
+    expect(ui.querySelector('textarea[id$="-custom-css"]')).not.toBeNull();
+    expect(ui.querySelector(".npe-block-global")!.closest("details")).not.toBeNull();
+    expect(
+      ui
+        .querySelector(".npe-block-global")!
+        .closest("details")!
+        .contains(ui.querySelector('textarea[id$="-custom-css"]')),
+    ).toBe(true);
+    const dimensions = ui.querySelector(".npe-dimensions")!;
+    expect(dimensions.textContent).toContain(__("Announce.Padding"));
+    expect(dimensions.textContent).toContain(__("DimensionsPanel.Margin"));
+    expect(dimensions.querySelector(".npe-gap-control")).not.toBeNull();
+    expect(canvas.view.state.doc.firstChild!.attrs.layout).toBeUndefined();
+    expect(ui.querySelector(".npe-layout")).toBeNull();
+    expect(ui.querySelector('input[id$="-minHeight"]')).toBeNull();
+    for (const name of ["customCss", "gradient", "customGradient", "minHeight"])
+      expect(ui.querySelector(`:is(input,textarea,select)[id="npe-quote-${name}"]`)).toBeNull();
+    expect(
+      ui.querySelector("textarea#npe-quote-border, textarea#npe-quote-borderRadius"),
+    ).toBeNull();
+    const pick = async (value: string) => {
+      ui.querySelector<HTMLInputElement>(`.npe-styles input[value="${value}"]`)!.click();
+      await flush();
+    };
+    const patch = async (values: Record<string, unknown>) => {
+      canvas.view.dispatch(
+        canvas.view.state.tr.setNodeMarkup(0, undefined, {
+          ...canvas.view.state.doc.firstChild!.attrs,
+          ...values,
+        }),
+      );
+      await flush();
+    };
+    const gap = () =>
+      (canvas.view.nodeDOM(0) as HTMLElement).style.getPropertyValue("--np-child-block-gap");
+    const gapField = () => ui.querySelector<HTMLElement>(".npe-gap-control")!;
+    gapField().querySelector<HTMLButtonElement>("button")!.click();
+    await flush();
+    const gapInput = gapField().querySelector<HTMLInputElement>('input[type="number"]')!;
+    gapInput.value = "12";
+    gapInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(gap()).toBe("12px");
+    gapInput.value = "";
+    gapInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(gap()).toBe("");
+    await patch({ blockGap: "20", customBlockGap: "12px" });
+    expect(gap()).toBe("var(--np-spacing-20)");
+    for (const invalid of ["-1px", "calc(1px + 2px)", "url(/x)", " 12px"]) {
+      await patch({ blockGap: null, customBlockGap: invalid });
+      expect(gap()).toBe("");
+    }
+    const copyGap = (blockGap: string | null, customBlockGap: string | null) =>
+      pasteBlockStyles(
+        canvas.codec,
+        ["quote"],
+        [{ id: "source-gap", type: "core/quote", attrs: { blockGap, customBlockGap } }],
+      )(canvas.view.state, canvas.view.dispatch);
+    copyGap(null, "2rem");
+    expect(gap()).toBe("2rem");
+    copyGap("20", null);
+    expect(gap()).toBe("var(--np-spacing-20)");
+    await patch({ [BINDINGS_ATTR]: { customBlockGap: { source: "test" } } });
+    expect(
+      [...gapField().querySelectorAll<HTMLInputElement | HTMLButtonElement>("input,button")].every(
+        (field) => field.disabled,
+      ),
+    ).toBe(true);
+    copyGap(null, "3rem");
+    expect(gap()).toBe("var(--np-spacing-20)");
+    await patch({ [BINDINGS_ATTR]: null });
+    copyGap(null, null);
+    expect(gap()).toBe("");
+    await pick("plain");
+    expect(canvas.view.state.doc.firstChild!.attrs.style).toBe("plain");
+    await pick("default");
+    expect(canvas.view.state.doc.firstChild!.attrs.style).toBe("default");
+    await patch({ style: null, className: "author is-style-plain is-style-default" });
+    expect(ui.querySelector<HTMLInputElement>('.npe-styles input[value="plain"]')!.checked).toBe(
+      true,
+    );
+    await pick("default");
+    expect(canvas.view.state.doc.firstChild!.attrs.className).toBe("author");
+    await patch({
+      style: null,
+      className: "author is-style-plain",
+      [BINDINGS_ATTR]: { className: { source: "test" } },
+    });
+    expect(
+      [...ui.querySelectorAll<HTMLInputElement>(".npe-styles input")].every(
+        (input) => input.disabled,
+      ),
+    ).toBe(true);
+    expect(canvas.view.state.doc.firstChild!.attrs.className).toBe("author is-style-plain");
+    await patch({
+      style: null,
+      className: "author",
+      [BINDINGS_ATTR]: { className: { source: "test" } },
+    });
+    await pick("plain");
+    expect(canvas.view.state.doc.firstChild!.attrs.className).toBe("author");
+    await patch({ [BINDINGS_ATTR]: { style: { source: "test" } } });
+    expect(
+      [...ui.querySelectorAll<HTMLInputElement>(".npe-styles input")].every(
+        (input) => input.disabled,
+      ),
+    ).toBe(true);
+    expect(canvas.view.state.doc.firstChild!.attrs.citation).toBe("作者");
     canvas.view.destroy();
   });
 
@@ -247,7 +430,7 @@ describe("检查器 · 区块标签", () => {
     canvas.view.destroy();
   });
 
-  it.each(["core/separator", "core/paragraph", "core/heading", "core/code"])(
+  it.each(["core/separator", "core/paragraph", "core/heading", "core/code", "core/quote"])(
     "%s 额外 CSS 保留原文、校验、清空与撤销，绑定和权限控制编辑入口",
     async (type) => {
       const context: MountContext = {
@@ -733,7 +916,7 @@ describe("检查器 · 区块标签", () => {
     expect(ui.querySelector<HTMLButtonElement>(".npe-video-settings button")!.disabled).toBe(true);
   });
 
-  it.each(["core/separator", "core/paragraph", "core/heading", "core/code"])(
+  it.each(["core/separator", "core/paragraph", "core/heading", "core/code", "core/quote"])(
     "%s 梯度保留独立纯色，背景全部重置遵守梯度绑定",
     async (type) => {
       const { ui, canvas, store } = setup(

@@ -14851,6 +14851,12 @@ msgstr "Deleted text (strikethrough)"
 msgid "Quicktags.InsertedText"
 msgstr "Inserted text"
 
+#. 朴素
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "Quote.Plain"
+msgstr "Plain"
+
 #. 添加引文
 #: client/editor/src/toolbar/segments.tsx
 msgid "Quote.AddCitation"

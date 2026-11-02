@@ -27,13 +27,23 @@ type RowId =
   | "fontStyle"
   | "fontWeight"
   | "lineHeight"
+  | "blockGap"
+  | "minHeight"
   | "margin"
   | "padding"
   | "textAlign"
   | "textDecoration"
   | "textTransform"
   | "letterSpacing";
-type BlockType = "core/paragraph" | "core/heading" | "core/code" | "core/list" | "core/separator";
+const blockTypes = [
+  "core/paragraph",
+  "core/heading",
+  "core/code",
+  "core/list",
+  "core/quote",
+  "core/separator",
+] as const;
+type BlockType = (typeof blockTypes)[number];
 type Values = Partial<
   Record<
     | BorderKey
@@ -42,6 +52,8 @@ type Values = Partial<
     | "color"
     | "fontSize"
     | "lineHeight"
+    | "blockGap"
+    | "minHeight"
     | "marginTop"
     | "marginRight"
     | "marginBottom"
@@ -80,6 +92,8 @@ const fields = {
   color: ["textColor", "customTextColor"],
   fontSize: ["fontSize", "customFontSize"],
   lineHeight: ["lineHeight"],
+  blockGap: ["blockGap", "customBlockGap"],
+  minHeight: ["minHeight"],
   fontFamily: ["fontFamily"],
   fontStyle: ["fontStyle"],
   fontWeight: ["fontWeight"],
@@ -118,6 +132,8 @@ const cssKeys = {
   color: "color",
   fontSize: "font-size",
   lineHeight: "line-height",
+  blockGap: "--np-child-block-gap",
+  minHeight: "min-height",
   fontFamily: "font-family",
   fontStyle: "font-style",
   fontWeight: "font-weight",
@@ -142,10 +158,12 @@ function rowIds(node: Node): RowId[] {
         "background",
         "color",
         "fontFamily",
+        ...(node.type.name === "core_quote" ? (["blockGap"] as const) : []),
         "fontSize",
         "fontStyle",
         "fontWeight",
         "lineHeight",
+        ...(node.type.name === "core_quote" ? (["minHeight"] as const) : []),
         "margin",
         "padding",
         ...(["core_paragraph", "core_heading"].includes(node.type.name)
@@ -214,8 +232,20 @@ function rowValues(node: Node, id: RowId): Values | null {
     textTransform: ["none", "uppercase", "lowercase", "capitalize"],
     letterSpacing: /^(?:normal|0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/,
   };
+  if (id === "minHeight" || id === "blockGap") {
+    if (id === "blockGap" && isColorSlug(attrs.blockGap))
+      return { blockGap: `var(--np-spacing-${attrs.blockGap})` };
+    const value = literal(
+      id === "minHeight" ? "minHeight" : "customBlockGap",
+      /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/,
+    );
+    if (value) return { [id]: value };
+  }
   if (id in direct) {
-    const value = literal(id === "textAlign" ? "align" : id, direct[id as keyof typeof direct]);
+    const value = literal(
+      id === "textAlign" ? rowFields(node, id)[0]! : id,
+      direct[id as keyof typeof direct],
+    );
     if (value) return { [id]: value };
   }
   if (id === "padding") {
@@ -300,7 +330,7 @@ class BlockGlobals {
     return `${this.store.context!.apiBase}/admin/themes/active/block-styles`;
   }
 
-  private display(id: RowId, values: Values): string {
+  private display(id: RowId, values: Values, quote = false): string {
     const palette = this.store.palette;
     if (isBorderRow(id)) return describeBorder(id, values, palette);
     const display = (value: string | undefined) => {
@@ -310,7 +340,7 @@ class BlockGlobals {
           value,
         );
       const entries =
-        id === "margin" || id === "padding"
+        id === "margin" || id === "padding" || id === "blockGap"
           ? palette.spacing
           : id === "fontFamily"
             ? palette.fontFamilies
@@ -323,13 +353,67 @@ class BlockGlobals {
                   : [];
       const item = entries?.find((entry) => entry.slug === (preset?.[2] ?? value));
       if (!item) return value;
-      return id === "margin" || id === "padding" ? item.value : item.name || item.slug;
+      return id === "margin" || id === "padding" || id === "blockGap"
+        ? item.value
+        : item.name || item.slug;
     };
-    if (id === "margin" || id === "padding")
-      return sides.some((side) => values[`${id}${side}`])
-        ? sides.map((side) => display(values[`${id}${side}`])).join(" ")
-        : "—";
+    if (id === "margin" || id === "padding") {
+      if (!sides.some((side) => values[`${id}${side}`])) return "—";
+      const parts = sides.map((side) => display(values[`${id}${side}`]));
+      if (quote && id === "padding" && !parts.includes("—")) {
+        if (parts[1] === parts[3]) {
+          parts.pop();
+          if (parts[0] === parts[2]) {
+            parts.pop();
+            if (parts[0] === parts[1]) parts.pop();
+          }
+        }
+      }
+      return parts.join(" ");
+    }
     return display(values[id === "background" ? "backgroundColor" : id]);
+  }
+
+  /** 主题 API 未覆盖的默认值从无局部属性的画布样本读取，字号不依赖参考站主题。 */
+  private quoteDefaults(): Values {
+    const owner = this.store.canvas.view.dom;
+    const document = owner.ownerDocument;
+    const host = owner.cloneNode(false) as HTMLElement;
+    host.removeAttribute("id");
+    host.removeAttribute("contenteditable");
+    host.removeAttribute("data-npe-global-preview");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
+    const quote = document.createElement("blockquote");
+    quote.className = "np-block-quote";
+    host.append(quote);
+    owner.parentElement!.append(host);
+    try {
+      const computed = document.defaultView!.getComputedStyle(quote);
+      const values: Values = {};
+      for (const key of [
+        "fontSize",
+        "minHeight",
+        "blockGap",
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft",
+      ] as const) {
+        const value = computed.getPropertyValue(cssKeys[key]).trim();
+        // 空引用的最小高度在 Chromium 中计算为 0px，审阅中应显示「—」。
+        if (
+          value &&
+          value !== "auto" &&
+          value !== "normal" &&
+          !(key === "minHeight" && value === "0px")
+        )
+          values[key] = value;
+      }
+      return values;
+    } finally {
+      host.remove();
+    }
   }
 
   async review(node: Node): Promise<readonly GlobalStyleReviewRow[]> {
@@ -348,10 +432,11 @@ class BlockGlobals {
       throw Error(__("SeparatorGlobal.Conflict"));
     this.baseline = state;
     const type = blockType(node);
-    const current = { ...state.values[type] };
+    const fallback = type === "core/quote" ? this.quoteDefaults() : {};
+    const current = { ...fallback, ...state.values[type] };
     for (const [key, value] of Object.entries(this.changes[type] ?? {})) {
       const name = key as keyof Values;
-      current[name] = value || state.inherited?.[type]?.[name] || "";
+      current[name] = value || state.inherited?.[type]?.[name] || fallback[name] || "";
     }
     const rows = new Map<GlobalStyleReviewRow, Values>();
     for (const id of rowIds(node)) {
@@ -360,8 +445,8 @@ class BlockGlobals {
         rows.set(
           {
             id,
-            current: this.display(id, current),
-            next: this.display(id, values),
+            current: this.display(id, current, type === "core/quote"),
+            next: this.display(id, values, type === "core/quote"),
           },
           values,
         );
@@ -375,7 +460,7 @@ class BlockGlobals {
     this.store.state.doc.descendants((node, pos) => {
       if (
         node.attrs.id === id &&
-        ["core/paragraph", "core/heading", "core/code", "core/list", "core/separator"].includes(
+        (blockTypes as readonly string[]).includes(
           definitionOf(this.store.canvas.codec, node.type)?.name ?? "",
         )
       )

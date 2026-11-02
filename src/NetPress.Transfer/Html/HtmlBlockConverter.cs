@@ -1116,14 +1116,18 @@ public sealed partial class HtmlBlockConverter
     private static partial Regex UrlAttributePattern();
 }
 
-/// <summary>引用外壳只投影已支持的摆放、文字对齐、锚点与安全类名。</summary>
+/// <summary>引用复用文本外观投影，同时保留独立的摆放、文字对齐和引文身份。</summary>
 internal static partial class QuoteTransfer
 {
     internal static string? Text(JsonObject? attrs, string key) => attrs?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     internal static JsonObject Import(JsonObject? attrs, IElement? element)
     {
-        var result = new JsonObject();
+        var result = TextBlockTransfer.Import(attrs, element, "", heading: false, quote: true);
+        foreach (var key in new[] { "text", "align", "dropCap", "blockWidth" })
+            result.Remove(key);
+        if (Text(result, "style") is not ("plain" or "default"))
+            result.Remove("style");
         var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var align = Text(attrs, "align") ?? tokens.FirstOrDefault(static token => token is "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull")?[5..];
         if (align is "left" or "right" or "center" or "wide" or "full")
@@ -1135,7 +1139,8 @@ internal static partial class QuoteTransfer
         var anchor = Text(attrs, "anchor") ?? element?.Id;
         if (anchor is not null && Anchor().IsMatch(anchor))
             result["anchor"] = anchor;
-        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && !BlockCss.IsScopeClass(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "has-custom-css" or "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull") && !token.StartsWith("has-text-align-", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        var custom = (Text(result, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token => ClassToken().IsMatch(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "alignleft" or "alignright" or "aligncenter")).ToArray();
+        result.Remove("className");
         if (custom.Length > 0)
             result["className"] = string.Join(' ', custom);
         return result;
@@ -1143,20 +1148,10 @@ internal static partial class QuoteTransfer
 
     internal static (string? Attributes, string Html) Export(Block block, string children, string? renderedCitation = null)
     {
-        var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = Import(attrs, null);
-        var classes = new List<string> { "wp-block-quote" };
-        if (Text(normalized, "textAlign") is { } textAlign)
-            classes.Add("has-text-align-" + textAlign);
-        if (Text(normalized, "align") is { } align)
-            classes.Add("align" + align);
-        if (Text(normalized, "className") is { } custom)
-            classes.Add(custom);
-        var html = "<blockquote" + (Text(normalized, "anchor") is { } anchor ? " id=\"" + WebUtility.HtmlEncode(anchor) + "\"" : "") +
-            " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\">" + children;
+        var html = children;
         if (block.GetString("citation") is { } citation && !string.IsNullOrWhiteSpace(citation))
             html += "<cite>" + (block.GetString("citationFormat") == "html" ? renderedCitation ?? WebUtility.HtmlEncode(citation) : WebUtility.HtmlEncode(citation)) + "</cite>";
-        return (normalized.Count == 0 ? null : normalized.ToJsonString(), html + "</blockquote>");
+        return TextBlockTransfer.Export(block, quoteContent: html);
     }
 
     [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]

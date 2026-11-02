@@ -30,8 +30,7 @@
   },
   "styles": {
     "color": { "background": "surface", "text": "text" },
-    "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" } },
-    "blocks": { "core/quote": { "fontStyle": "italic", "borderLeft": "4px solid primary" } }
+    "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" } }
   },
   "options": {
     "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者", "group": "文章" },
