@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 仅供 benchmark-site.ps1；引用待测 Release 副本，不重建产品或测试程序集。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <DefineConstants Condition="'$(ReferenceB)' == 'true'">$(DefineConstants);REFERENCE_B</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="NetPress.Sdk" HintPath="$(BenchmarkSdkDirectory)/NetPress.Sdk.dll" Private="false" />
+    <Reference Include="NuGet.Versioning" HintPath="$(BenchmarkSdkDirectory)/NuGet.Versioning.dll" Private="false" />
+    <EmbeddedResource Include="$(BenchmarkManifest)" LogicalName="plugin.json" />
+    <None Include="$(BenchmarkManifest)" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

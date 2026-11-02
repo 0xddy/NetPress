@@ -14,6 +14,13 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="phase9-site-benchmark">2026-11-03 · 整页命中与 PostgreSQL 20 插件宿主基准</h2>
+<p>Release 的 SQLite 完整站点经过正常请求管线，连续 100 次 GET 均命中已渲染文章；钩子计数验证始终只渲染一次，应用内 p95 为 0.576 ms。授权、Cookie、防伪表单、私密文章、密码、额外响应头及外部 SQL 提交均单独走了回归。每次访问的 CSP 头与 HTML 使用同一个当次随机数。原始样本见 <code>artifacts/wp-block-controls/page-cache-final-measure.log</code>。复测时设置 <code>NETPRESS_PAGE_CACHE_BENCHMARK=1</code>，运行 <code>AssetTests</code> 中的 CSP 场景。</p>
+<p>另一套隔离站点使用本机 Docker PostgreSQL 17、Production 配置和 Release 宿主。11 个内置模块、7 个实际示例插件和 2 个轻量测量插件均确认启用。每次未缓存的文章都带唯一渲染标记，200 次请求 p95 为 17.484 ms；三次切回 20 个插件的 Shell 构建 p95 为 604.640 ms，重建期间 7,476 次文章请求全部成功。包含 CLI 验证、描述轮询和新页面可见在内，p95 为 5.722 秒。</p>
+<p>常规 Release 构建在新进程启动至首次收到完整文章的五次测量中，p95 为 5.493 秒，超过 3 秒目标。这个结果未清除系统或数据库缓存。脚本 <code>eng/benchmark-site.ps1 -Run -TraceStartup</code> 保留逐请求 CSV、每次建连尝试、宿主监听和 Shell 切换时间。完整结果见 <code>artifacts/site-benchmark/run-42f8723636d043ecbf58a3ac02bea9b9/summary.json</code>；冷启动仍待优化。</p>
+
+<p>将同一宿主与 CLI 作为 win-x64 框架依赖的 ReadyToRun 包发布后，仍从新进程计时到完整文章 200。五次冷启动 p95 为 3.955 秒；未缓存文章 p95 为 16.967 ms，Shell 重建为 573.328 ms，重建期间 5,982 次请求无失败。结果见 <code>artifacts/site-benchmark/run-e3b70b0d82da4536b4b770b0cc50d526/summary.json</code>。预编译有所改善，仍未达到 3 秒。</p>
+
 <h2 id="attached-images">2026-11-03 · 从文章插入器附加与取消附加图片</h2>
 <p>编辑器 753 项测试通过，包含多选、部分失败重读列表、末页回退和焦点恢复。真实 Chromium 在同一篇文章上通过多选附加、确认框取消、单张解除和原件保留检查。记录见 <code>artifacts/wp-block-controls/media-attached-host.log</code>，操作见 <a href="43-block-editor-wp.html#attached-images">43 §五十二</a>。</p>
 

@@ -1,0 +1,10 @@
+{
+  "id": "netpress.benchmark.reference-b",
+  "name": "Benchmark reference B",
+  "version": "0.1.0",
+  "description": "本机基准专用：完整 Shell 的页面就绪标记。",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": {"netpress": ">=0.1.0"},
+  "assembly": "NetPress.Benchmark.ReferenceB.dll"
+}
