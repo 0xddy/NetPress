@@ -424,6 +424,46 @@ public sealed class ThemeStyleTests
         Assert.Equal("14px", replaced.GetProperty("values").GetProperty("marginTop").GetString());
         Assert.False(replaced.GetProperty("values").TryGetProperty("marginBottom", out _));
         Assert.Equal(replaced.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", path, marginRow, users.Admin, cancellationToken: Ct)).GetRawText());
+
+        // 一篇文章同时应用两种文字区块，一次补丁保存；无效的第二项不应落库第一项。
+        const string blocksPath = "/api/v1/admin/themes/active/block-styles";
+        var textVersion = replaced.GetProperty("version").GetInt32();
+        var changesByType = new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/paragraph"] = new() { ["color"] = "#234567", ["backgroundColor"] = "#ffcc00", ["marginTop"] = "12px", ["marginLeft"] = "", ["fontSize"] = "21px", ["lineHeight"] = "1.6" },
+            ["core/heading"] = new() { ["fontSize"] = "var(--np-font-size-md)", ["color"] = "url(/unexpected)" },
+        };
+        var textPatch = new { theme = "aurora", version = textVersion, changes = changesByType };
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
+        var unmodified = ApiClient.Json(await ApiClient.GetAsync(site, blocksPath, users.Admin, cancellationToken: Ct));
+        Assert.Equal(textVersion, unmodified.GetProperty("version").GetInt32());
+        Assert.Equal("#123456", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("color").GetString());
+        changesByType["core/heading"]["color"] = "#663399";
+        var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
+        var textState = ApiClient.Json(changed);
+        Assert.Equal(textState.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).GetRawText());
+        Assert.Equal("1.6", textState.GetProperty("values").GetProperty("core/paragraph").GetProperty("lineHeight").GetString());
+        Assert.Equal("#663399", textState.GetProperty("values").GetProperty("core/heading").GetProperty("color").GetString());
+        Assert.Equal(replaced.GetProperty("values").GetRawText(), textState.GetProperty("values").GetProperty("core/separator").GetRawText());
+        var rendered = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
+        {
+            tree = new
+            {
+                blocks = new object[] {
+            new { type = "core/paragraph", attrs = new { text = "文字" } }, new { type = "core/heading", attrs = new { text = "标题" } },
+            new { type = "core/html", attrs = new { html = "<p>原生正文</p><h2>原生标题</h2>" } },
+        }
+            }
+        }, users.Admin, cancellationToken: Ct);
+        var html = ApiClient.Json(rendered).GetProperty("html").GetString()!;
+        Assert.Contains("<p class=\"np-block-paragraph\">文字", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 class=\"np-block-heading\">标题", html, StringComparison.Ordinal);
+        Assert.Contains("<p>原生正文</p><h2>原生标题</h2>", html, StringComparison.Ordinal);
+        var textCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
+        Assert.Contains(".npe-canvas .np-block-paragraph{", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-block-heading{", textCanvas.Body, StringComparison.Ordinal);
     }
 
     private static JsonElement Element(string json)

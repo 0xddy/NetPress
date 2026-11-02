@@ -19835,107 +19835,107 @@ msgstr "电草"
 msgid "GradientPreset.Midnight"
 msgstr "午夜"
 
-#: client/editor/src/app/separator-global.ts:138
+#: client/editor/src/app/block-global.ts:138
 msgid "SeparatorGlobal.LoadFailed"
 msgstr "无法读取当前全局样式，请重试。"
 
-#: client/editor/src/app/separator-global.ts:269
-#: client/editor/src/app/separator-global.ts:288
+#: client/editor/src/app/block-global.ts:269
+#: client/editor/src/app/block-global.ts:288
 msgid "SeparatorGlobal.SaveFailed"
 msgstr "无法保存全局样式，请重试。"
 
-#: client/editor/src/app/separator-global.ts:145
-#: client/editor/src/app/separator-global.ts:287
+#: client/editor/src/app/block-global.ts:145
+#: client/editor/src/app/block-global.ts:287
 msgid "SeparatorGlobal.Conflict"
 msgstr "主题设置已更改。请撤销待保存的样式，再核对当前值并重新应用。"
 
 #: client/editor/src/app/mount.ts:180
 msgid "SeparatorGlobal.Applied"
-msgstr "应用了 分隔符 样式。"
+msgstr "应用了 {0} 样式。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:42
+#: client/editor/src/inspector/BlockAdvanced.tsx:42
 msgid "Separator.AdditionalCss"
 msgstr "额外 CSS"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:34
+#: client/editor/src/inspector/BlockAdvanced.tsx:34
 msgid "Separator.CssHelp"
 msgstr "添加您自己的 CSS 来自定义 分隔符 区块的外观。您不需要包含 CSS 选择器，只需添加属性和值，例如 color: red;。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:32
+#: client/editor/src/inspector/BlockAdvanced.tsx:32
 msgid "Separator.CssRemovedOnSave"
 msgstr "您没有编辑 CSS 的权限。保存后将移除已有的额外 CSS。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:38
+#: client/editor/src/inspector/BlockAdvanced.tsx:38
 msgid "Separator.CssTooLong"
 msgstr "CSS 不能超过 8192 个字符。请缩短后再应用到此区块。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:39
+#: client/editor/src/inspector/BlockAdvanced.tsx:39
 msgid "Separator.CssInvalid"
 msgstr "请输入受支持的 CSS 属性和值，使用分号分隔，不含选择器、网址或脚本。无效 CSS 会保留以供编辑，但不会应用到此区块。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:162
+#: client/editor/src/inspector/BlockAdvanced.tsx:162
 msgid "Separator.ApplyGlobally"
 msgstr "全局应用"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:164
+#: client/editor/src/inspector/BlockAdvanced.tsx:164
 msgid "Separator.GlobalHelp"
 msgstr "检查此区块的排版、间距、尺寸和颜色样式，并将其应用于所有 分隔符 区块。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:167
+#: client/editor/src/inspector/BlockAdvanced.tsx:167
 msgid "Separator.GlobalTitle"
 msgstr "全局应用 分隔符 样式"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:172
+#: client/editor/src/inspector/BlockAdvanced.tsx:172
 msgid "Separator.GlobalDescription"
 msgstr "选择要设为所有 分隔符 区块默认值的样式。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:174
+#: client/editor/src/inspector/BlockAdvanced.tsx:174
 msgid "Separator.GlobalLoading"
 msgstr "正在读取当前样式…"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:121
+#: client/editor/src/inspector/BlockAdvanced.tsx:121
 msgid "Separator.GlobalLoadError"
 msgstr "无法读取当前样式，请重试。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:144
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:146
+#: client/editor/src/inspector/BlockAdvanced.tsx:144
+#: client/editor/src/inspector/BlockAdvanced.tsx:146
 msgid "Separator.GlobalApplyError"
 msgstr "无法应用样式。请重新检查当前样式后重试。"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:181
+#: client/editor/src/inspector/BlockAdvanced.tsx:181
 msgid "Separator.Retry"
 msgstr "重试"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:150
+#: client/editor/src/inspector/BlockAdvanced.tsx:150
 msgid "Separator.BackgroundColor"
 msgstr "背景颜色"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:151
+#: client/editor/src/inspector/BlockAdvanced.tsx:151
 msgid "Separator.Gradient"
 msgstr "梯度"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:152
+#: client/editor/src/inspector/BlockAdvanced.tsx:152
 msgid "Separator.Margin"
 msgstr "外边距"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:202
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:235
+#: client/editor/src/inspector/BlockAdvanced.tsx:202
+#: client/editor/src/inspector/BlockAdvanced.tsx:235
 msgid "Separator.SelectAll"
 msgstr "全选"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:206
+#: client/editor/src/inspector/BlockAdvanced.tsx:206
 msgid "Separator.Current"
 msgstr "当前"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:207
+#: client/editor/src/inspector/BlockAdvanced.tsx:207
 msgid "Separator.New"
 msgstr "新"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:238
+#: client/editor/src/inspector/BlockAdvanced.tsx:238
 msgid "Separator.SelectedCount"
 msgstr "已选择 {0} 项"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:247
+#: client/editor/src/inspector/BlockAdvanced.tsx:247
 msgid "Separator.Apply"
 msgstr "应用"
 
@@ -19966,3 +19966,28 @@ msgstr "已修改以下内容。"
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:91
 msgid "SiteChanges.Retry"
 msgstr "重试"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.CssHelp"
+msgstr "添加您自己的 CSS 来自定义 {0} 区块的外观。您不需要包含 CSS 选择器，只需添加属性和值，例如 color: red;。"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.GlobalHelp"
+msgstr "检查此区块的排版、间距、尺寸和颜色样式，并将其应用于所有 {0} 区块。"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.GlobalTitle"
+msgstr "全局应用 {0} 样式"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.GlobalDescription"
+msgstr "选择要设为所有 {0} 区块默认值的样式。"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.TextColor"
+msgstr "文字颜色"

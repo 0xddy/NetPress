@@ -1,0 +1,289 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using AngleSharp.Dom;
+using NetPress.Blocks;
+
+namespace NetPress.Transfer.Html;
+
+/// <summary>段落与标题的 WordPress 保存结构；只投影已支持且通过校验的样式。</summary>
+internal static partial class TextBlockTransfer
+{
+    private static readonly string[] Sides = ["top", "right", "bottom", "left"];
+
+    internal static JsonObject Import(JsonObject? attrs, IElement? element, string text, bool heading, int level = 2)
+    {
+        var result = new JsonObject { ["text"] = text };
+        if (heading)
+            result["level"] = Math.Clamp(level, 1, 6);
+        var style = attrs?["style"] as JsonObject;
+        var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var align = Text(style?["typography"] as JsonObject, "textAlign") ?? Text(attrs, heading ? "textAlign" : "align") ?? Text(attrs, "align") ??
+            tokens.FirstOrDefault(static token => token.StartsWith("has-text-align-", StringComparison.Ordinal))?[15..] ?? Css(element, "text-align");
+        if (align is "left" or "center" or "right")
+            result["align"] = align;
+        if (!heading && (attrs?["dropCap"] is JsonValue drop && drop.TryGetValue<bool>(out var enabled) && enabled || tokens.Contains("has-drop-cap", StringComparer.Ordinal)))
+            result["dropCap"] = true;
+        Put("anchor", Text(attrs, "anchor") ?? element?.Id, Anchor());
+        var variant = Text(attrs, "style") ?? tokens.FirstOrDefault(static token => token.StartsWith("is-style-", StringComparison.Ordinal))?[9..];
+        Put("style", variant, Slug());
+        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && !Generated(token)).Distinct(StringComparer.Ordinal).ToArray();
+        if (custom.Length > 0)
+            result["className"] = string.Join(' ', custom);
+        var css = Text(attrs, "customCss") ?? Text(style, "css");
+        if (BlockCss.Declarations(css) is not null)
+            result["customCss"] = css;
+        foreach (var (key, wp, property, suffix) in new[]
+        {
+            ("textColor", "text", "color", "-color"),
+            ("backgroundColor", "background", "background-color", "-background-color"),
+        })
+        {
+            var preset = Text(attrs, key) ?? tokens.FirstOrDefault(token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith(suffix, StringComparison.Ordinal) && token.Length > 4 + suffix.Length &&
+                token is not ("has-text-color" or "has-background-color") && (key != "textColor" || !token.EndsWith("-background-color", StringComparison.Ordinal)))?[4..^suffix.Length];
+            var value = Text(attrs, key == "textColor" ? "customTextColor" : "customBackgroundColor") ?? Text(style?["color"] as JsonObject, wp) ?? Css(element, property);
+            preset ??= Preset(value, "color");
+            Put(key, preset, Slug());
+            Put(key == "textColor" ? "customTextColor" : "customBackgroundColor", value, Hex());
+        }
+        var size = Text(attrs, "customFontSize") ?? Text(style?["typography"] as JsonObject, "fontSize") ?? Css(element, "font-size");
+        var sizePreset = Text(attrs, "fontSize") ?? Preset(size, "font-size") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-font-size", StringComparison.Ordinal) && token.Length > 14)?[4..^10];
+        Put("fontSize", sizePreset, Slug());
+        Put("customFontSize", size, FontSize());
+        var family = Text(attrs, "fontFamily") ?? Preset(Text(style?["typography"] as JsonObject, "fontFamily") ?? Css(element, "font-family"), "font-family") ??
+            tokens.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-font-family", StringComparison.Ordinal) && token.Length > 16)?[4..^12];
+        Put("fontFamily", family, Slug());
+        foreach (var (key, property, pattern) in TypographyRules)
+            Put(key, Text(attrs, key) ?? Text(style?["typography"] as JsonObject, key) ?? Css(element, property), pattern);
+        var padding = Text(attrs, "padding") ?? Preset(Text(style?["spacing"] as JsonObject, "padding") ?? Css(element, "padding"), "spacing") ??
+            tokens.FirstOrDefault(static token => token.StartsWith("has-padding-", StringComparison.Ordinal) && !Sides.Any(side => token.StartsWith("has-padding-" + side + "-", StringComparison.Ordinal)))?[12..];
+        Put("padding", padding, Slug());
+        foreach (var kind in new[] { "margin", "padding" })
+        {
+            foreach (var side in Sides)
+            {
+                var suffix = char.ToUpperInvariant(side[0]) + side[1..];
+                var customKey = "custom" + char.ToUpperInvariant(kind[0]) + kind[1..] + suffix;
+                var margin = Text(attrs, customKey) ?? Text((style?["spacing"] as JsonObject)?[kind] as JsonObject, side) ?? Css(element, kind + "-" + side);
+                var prefix = "has-" + kind + "-" + side + "-";
+                var preset = Text(attrs, kind + suffix) ?? Preset(margin, "spacing") ?? tokens.FirstOrDefault(token => token.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
+                Put(kind + suffix, preset, Slug());
+                Put(customKey, margin, kind == "margin" ? SignedLength() : Length());
+            }
+        }
+        return result;
+
+        void Put(string key, string? value, Regex pattern)
+        {
+            if (value is not null && pattern.IsMatch(value))
+                result[key] = value;
+        }
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block)
+    {
+        var heading = block.Type == "core/heading";
+        var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
+        var normalized = Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
+        var wp = new JsonObject();
+        var classes = new List<string>();
+        var declarations = new List<string>();
+        var style = new JsonObject();
+        var colors = new JsonObject();
+        var typography = new JsonObject();
+        if (heading)
+        {
+            classes.Add("wp-block-heading");
+            if (normalized["level"]!.GetValue<int>() != 2)
+                wp["level"] = normalized["level"]!.DeepClone();
+        }
+        if (Text(normalized, "align") is { } align)
+        {
+            typography["textAlign"] = align;
+            classes.Add("has-text-align-" + align);
+        }
+        if (normalized["dropCap"] is not null)
+        {
+            wp["dropCap"] = true;
+            classes.Add("has-drop-cap");
+        }
+        var custom = Text(normalized, "className");
+        if (Text(normalized, "style") is { } variant)
+            custom = custom is null ? "is-style-" + variant : custom + " is-style-" + variant;
+        if (custom is not null)
+        {
+            wp["className"] = custom;
+            classes.Add(custom);
+        }
+        // WordPress 将自定义 CSS 标记放在颜色能力生成的类之前，声明仅写在注释的 style.css。
+        if (Text(normalized, "customCss") is { } css)
+        {
+            style["css"] = css;
+            classes.Add("has-custom-css");
+        }
+        var textPreset = Text(normalized, "textColor");
+        var backgroundPreset = Text(normalized, "backgroundColor");
+        if (textPreset is not null)
+        {
+            wp["textColor"] = textPreset;
+            classes.Add("has-" + textPreset + "-color");
+        }
+        if (backgroundPreset is not null)
+        {
+            wp["backgroundColor"] = backgroundPreset;
+            classes.Add("has-" + backgroundPreset + "-background-color");
+        }
+        if (textPreset is not null || Text(normalized, "customTextColor") is not null)
+            classes.Add("has-text-color");
+        if (backgroundPreset is not null || Text(normalized, "customBackgroundColor") is not null)
+            classes.Add("has-background");
+        AddColor("customTextColor", "text", "color");
+        AddColor("customBackgroundColor", "background", "background-color");
+        var spacing = new JsonObject();
+        foreach (var kind in new[] { "margin", "padding" })
+        {
+            var margins = new JsonObject();
+            var allPadding = kind == "padding" ? Text(normalized, "padding") : null;
+            if (allPadding is not null && !Sides.Any(side => Text(normalized, "padding" + char.ToUpperInvariant(side[0]) + side[1..]) is not null || Text(normalized, "customPadding" + char.ToUpperInvariant(side[0]) + side[1..]) is not null))
+            {
+                spacing["padding"] = "var:preset|spacing|" + allPadding;
+                declarations.Add("padding:var(--wp--preset--spacing--" + allPadding + ")");
+                continue;
+            }
+            foreach (var side in Sides)
+            {
+                var suffix = char.ToUpperInvariant(side[0]) + side[1..];
+                if (Text(normalized, kind + suffix) is { } preset)
+                {
+                    margins[side] = "var:preset|spacing|" + preset;
+                    declarations.Add(kind + "-" + side + ":var(--wp--preset--spacing--" + preset + ")");
+                }
+                else if (Text(normalized, "custom" + char.ToUpperInvariant(kind[0]) + kind[1..] + suffix) is { } margin)
+                {
+                    margins[side] = margin;
+                    declarations.Add(kind + "-" + side + ":" + margin);
+                }
+                else if (kind == "padding" && Text(normalized, "padding") is { } all)
+                {
+                    margins[side] = "var:preset|spacing|" + all;
+                    declarations.Add("padding-" + side + ":var(--wp--preset--spacing--" + all + ")");
+                }
+            }
+            if (margins.Count > 0)
+                spacing[kind] = margins;
+        }
+        if (spacing.Count > 0)
+            style["spacing"] = spacing;
+        if (Text(normalized, "fontFamily") is { } fontFamily)
+        {
+            wp["fontFamily"] = fontFamily;
+            classes.Add("has-" + fontFamily + "-font-family");
+        }
+        if (Text(normalized, "fontSize") is { } fontPreset)
+        {
+            wp["fontSize"] = fontPreset;
+            classes.Add("has-" + fontPreset + "-font-size");
+        }
+        if (Text(normalized, "customFontSize") is { } size)
+        {
+            typography["fontSize"] = size;
+            declarations.Add("font-size:" + size);
+        }
+        foreach (var (key, property, _) in TypographyRules)
+        {
+            if (Text(normalized, key) is { } value)
+            {
+                typography[key] = value;
+                declarations.Add(property + ":" + value);
+            }
+        }
+        if (colors.Count > 0)
+            style["color"] = colors;
+        if (typography.Count > 0)
+            style["typography"] = typography;
+        if (style.Count > 0)
+            wp["style"] = style;
+        var tag = heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
+        var html = "<" + tag;
+        var anchor = Text(normalized, "anchor");
+        if (anchor is not null)
+        {
+            wp["anchor"] = anchor;
+            if (heading)
+                html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
+        }
+        if (classes.Count > 0)
+            html += " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\"";
+        if (!heading && anchor is not null)
+            html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
+        if (declarations.Count > 0)
+            html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
+        html += ">" + block.GetString("text") + "</" + tag + ">";
+        return (wp.Count == 0 ? null : wp.ToJsonString(), html);
+
+        void AddColor(string key, string wpKey, string property)
+        {
+            if (Text(normalized, key) is { } value)
+            {
+                colors[wpKey] = value;
+                declarations.Add(property + ":" + value);
+            }
+        }
+    }
+
+    private static string? Text(JsonObject? attrs, string name) => attrs?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static string? Css(IElement? element, string property) => element?.GetAttribute("style")?.Split(';').Select(static declaration => declaration.Split(':', 2)).Where(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
+
+    /// <summary>兼容 WordPress 注释、保存 HTML 与旧版本本站的预设变量。</summary>
+    private static string? Preset(string? value, string category)
+    {
+        var comment = "var:preset|" + category + "|";
+        var wp = "var(--wp--preset--" + category + "--";
+        var np = "var(--np-" + category + "-";
+        return value?.StartsWith(comment, StringComparison.Ordinal) == true ? value[comment.Length..] :
+            value?.StartsWith(wp, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[wp.Length..^1] :
+            value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
+    }
+
+    private static bool Generated(string token) => token is "wp-block-heading" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+        token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
+        token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
+
+    // 顺序同 WordPress 保存到 style 属性中的排版声明。
+    private static readonly (string Key, string Property, Regex Pattern)[] TypographyRules =
+    [
+        ("fontStyle", "font-style", FontStyle()), ("fontWeight", "font-weight", Weight()),
+        ("letterSpacing", "letter-spacing", LetterSpacing()), ("lineHeight", "line-height", Number()),
+        ("textDecoration", "text-decoration", Decoration()),
+        ("textTransform", "text-transform", Transform()),
+    ];
+
+    [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
+    private static partial Regex ClassToken();
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex Anchor();
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
+    private static partial Regex Slug();
+    [GeneratedRegex(@"\A#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\z")]
+    private static partial Regex Hex();
+    [GeneratedRegex(@"\A(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex SignedLength();
+    [GeneratedRegex(@"\A(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh))\z")]
+    private static partial Regex FontSize();
+    [GeneratedRegex(@"\A(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex Length();
+    [GeneratedRegex(@"\A(?:normal|italic)\z")]
+    private static partial Regex FontStyle();
+    [GeneratedRegex(@"\A(?:normal|bold|[1-9]\d{0,2}|1000)\z")]
+    private static partial Regex Weight();
+    [GeneratedRegex(@"\A(?:normal|0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex LetterSpacing();
+    [GeneratedRegex(@"\A(?:none|underline|line-through)\z")]
+    private static partial Regex Decoration();
+    [GeneratedRegex(@"\A(?:none|uppercase|lowercase|capitalize)\z")]
+    private static partial Regex Transform();
+    [GeneratedRegex(@"\A(?:\d+(?:\.\d+)?|\.\d+)\z")]
+    private static partial Regex Number();
+}

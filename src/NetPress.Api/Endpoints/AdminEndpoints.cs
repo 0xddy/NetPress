@@ -73,6 +73,8 @@ public static class AdminEndpoints
         themes.MapGet("/{id}/options", GetOptionsAsync).WithName("GetThemeOptions").WithSummary("主题选项：清单里的声明、已存的值与叠加默认值之后的有效值");  // i18n: ignore
         themes.MapPut("/{id}/options", SaveOptionsAsync).WithName("SaveThemeOptions").WithSummary("只替换选项值（变体与用户样式不动）：按声明校验，不合法 422");  // i18n: ignore
         themes.MapGet("/{id}/variations", ListVariationsAsync).WithName("ListThemeVariations").WithSummary("可选的风格变体（含父主题的），标出当前选中的那个");  // i18n: ignore
+        themes.MapGet("/active/block-styles", async (IBlockGlobalStyles styles, CancellationToken ct) => Results.Ok(await styles.GetAsync(ct))).WithName("GetBlockGlobalStyles");
+        themes.MapPatch("/active/block-styles", ApplyBlockStylesAsync).WithName("ApplyBlockGlobalStyles");
         themes.MapGet("/active/separator-styles", async (ISeparatorGlobalStyles styles, CancellationToken ct) => Results.Ok(await styles.GetAsync(ct))).WithName("GetSeparatorGlobalStyles");
         themes.MapPatch("/active/separator-styles", ApplySeparatorStylesAsync).WithName("ApplySeparatorGlobalStyles");
         themes.MapGet("/{id}/settings", GetSettingsAsync).WithName("GetThemeSettings").WithSummary("某个主题存的整套设置：变体、选项值、用户全局样式");  // i18n: ignore
@@ -609,6 +611,21 @@ public static class AdminEndpoints
 
         var active = (await settings.GetAsync(id, cancellationToken)).Variation;
         return Results.Ok(settings.Variations(id).Select(v => new ThemeVariationResponse(v.Id, ApiText.Translate(translator, v.Title), string.Equals(v.Id, active, StringComparison.Ordinal))).ToArray());
+    }
+
+    private static async Task<IResult> ApplyBlockStylesAsync(BlockGlobalStylesWriteRequest body, IBlockGlobalStyles styles, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.Theme) || body.Changes is null || body.Version is null)
+            return Results.BadRequest();
+        try
+        {
+            var result = await styles.ApplyAsync(body.Theme, body.Version.Value, body.Changes, ct);
+            return result is null ? Results.Conflict() : Results.Ok(result);
+        }
+        catch (ArgumentException)
+        {
+            return Results.UnprocessableEntity();
+        }
     }
 
     private static async Task<IResult> ApplySeparatorStylesAsync(SeparatorStylesWriteRequest body, ISeparatorGlobalStyles styles, CancellationToken ct)

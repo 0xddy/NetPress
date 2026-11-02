@@ -101,7 +101,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Locator(".npe-doc > h2").HoverAsync();
         await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "作为 HTML 编辑", Exact = true }).ClickAsync();
-        await Assertions.Expect(source).ToHaveValueAsync("<h2>原标题</h2>");
+        await Assertions.Expect(source).ToHaveValueAsync("""<h2 class="wp-block-heading">原标题</h2>""");
         await ApplyHtmlAsync(page, "<h3>修改<em>标题</em></h3>");
         await Assertions.Expect(source).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Menuitem)).ToHaveCountAsync(0);
@@ -164,6 +164,111 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await CheckFiguresAsync(session);
         await CheckButtonVideoEmbedAsync(session);
         await CheckSeparatorClassicAsync(session);
+        await CheckTextGlobalStylesAsync(session);
+    }
+
+    private static async Task CheckTextGlobalStylesAsync(AdminSession session)
+    {
+        var page = session.Page;
+        const string endpoint = "/api/v1/admin/themes/active/block-styles";
+        var initial = JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{initial["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        var id = await page.EvaluateAsync<long>(
+            """
+            async () => {
+              const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const local = {customTextColor:'#234567',customBackgroundColor:'#ffcc00',customFontSize:'21px',
+                lineHeight:'1.6',customMarginTop:'12px'};
+              const response = await fetch(ctx.apiBase+'/content/post', {method:'POST',
+                headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
+                body:JSON.stringify({title:'文字区块全局样式',status:'published',body:{v:1,blocks:[
+                  {type:'core/paragraph',attrs:{text:'参考段落',anchor:'sample-p',...local}},
+                  {type:'core/heading',attrs:{text:'参考标题',anchor:'sample-h',...local}},
+                  {type:'core/paragraph',attrs:{text:'继承段落',anchor:'plain-p'}},
+                  {type:'core/heading',attrs:{text:'继承标题',anchor:'plain-h'}},
+                  {type:'core/html',attrs:{html:'<p id="raw-p">原生段落</p>'}}]}})});
+              if(!response.ok) throw Error(await response.text());
+              return (await response.json()).id;
+            }
+            """);
+        await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+        await OpenBlockPanelsAsync(page);
+        try
+        {
+            foreach (var (index, title) in new[] { (0, "段落"), (1, "标题") })
+            {
+                await SelectTopLevelBlockAsync(page, index);
+                var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+                if (await advanced.GetAttributeAsync("open") is null)
+                    await advanced.Locator("summary").ClickAsync();
+                await page.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("opacity: 0.75;");
+                await page.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+                var modal = page.GetByRole(AriaRole.Dialog, new() { NameRegex = new Regex("全局应用.*" + title) });
+                await Assertions.Expect(modal.Locator("tbody th")).ToHaveTextAsync(["背景颜色", "文字颜色", "字号", "行高", "外边距"]);
+                await Assertions.Expect(modal.Locator("tbody tr td:last-child")).ToHaveTextAsync(["#ffcc00", "#234567", "21px", "1.6", "12px — — —"]);
+                if (index == 0)
+                {
+                    var viewport = page.ViewportSize!;
+                    await page.SetViewportSizeAsync(1440, 900);
+                    // 等弹窗入场动画结束，再对照 WordPress 静止时的边界。
+                    await modal.EvaluateAsync("frame => Promise.all(frame.getAnimations().map(animation => animation.finished))");
+                    var desktop = await modal.BoundingBoxAsync();
+                    Assert.NotNull(desktop);
+                    Assert.InRange(desktop.Width, 959, 961);
+                    Assert.InRange(desktop.Height, 497, 500);
+                    await CaptureEditorAsync(page, "text-global", "paragraph-review");
+                    await page.SetViewportSizeAsync(390, 844);
+                    var mobile = await modal.BoundingBoxAsync();
+                    Assert.NotNull(mobile);
+                    Assert.InRange(mobile.Width, 389, 391);
+                    Assert.InRange(mobile.Height, 501, 504);
+                    Assert.InRange(mobile.Y + mobile.Height, 843, 845);
+                    await CaptureEditorAsync(page, "text-global", "paragraph-review-phone");
+                    await page.SetViewportSizeAsync(viewport.Width, viewport.Height);
+                    var reviewRows = modal.Locator("tbody tr");
+                    await reviewRows.Nth(1).GetByText("文字颜色", new() { Exact = true }).ClickAsync();
+                    await Assertions.Expect(reviewRows.Nth(1)).ToHaveAttributeAsync("aria-selected", "false");
+                    await page.Keyboard.PressAsync("ArrowDown");
+                    await page.Keyboard.PressAsync("Space");
+                    await Assertions.Expect(reviewRows.Nth(2)).ToHaveAttributeAsync("aria-selected", "false");
+                    await page.Keyboard.PressAsync("Space");
+                    await Assertions.Expect(reviewRows.Nth(2)).ToHaveAttributeAsync("aria-selected", "true");
+                }
+                await modal.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+                await Assertions.Expect(modal).ToHaveCountAsync(0);
+            }
+            Assert.True(JsonNode.DeepEquals(initial, JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync())));
+            await Assertions.Expect(page.Locator("#plain-p")).ToHaveCSSAsync("font-size", "21px");
+            await Assertions.Expect(page.Locator("#plain-h")).ToHaveCSSAsync("color", "rgb(35, 69, 103)");
+            await page.Keyboard.PressAsync("Control+s");
+            var panel = page.Locator(".npe-site-changes");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+            await Assertions.Expect(panel).ToHaveCountAsync(0);
+            var saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+            Assert.Equal("#234567", BlockAttrs(saved, 0)["customTextColor"]!.GetValue<string>());
+            Assert.Null(BlockAttrs(saved, 1)["customTextColor"]);
+            Assert.Equal("opacity: 0.75;", BlockAttrs(saved, 1)["customCss"]!.GetValue<string>());
+            var front = await session.Context.NewPageAsync();
+            try
+            {
+                await front.GotoAsync(await PermalinkAsync(page, id));
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("background-color", "rgb(255, 204, 0)");
+                await Assertions.Expect(front.Locator("#plain-h")).ToHaveCSSAsync("color", "rgb(35, 69, 103)");
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("margin-top", "12px");
+                await Assertions.Expect(front.Locator("#sample-p")).ToHaveCSSAsync("opacity", "0.75");
+                await Assertions.Expect(front.Locator("#plain-h")).ToHaveCSSAsync("opacity", "1");
+                await Assertions.Expect(front.Locator("#raw-p")).Not.ToHaveCSSAsync("background-color", "rgb(255, 204, 0)");
+            }
+            finally
+            {
+                await front.CloseAsync();
+            }
+        }
+        finally
+        {
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
+        }
     }
 
     private static async Task CheckFiguresAsync(AdminSession session)
@@ -684,14 +789,17 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         finally
         {
             // 还原共享验收站点的主题，后续作者场景从原始默认样式开始。
-            Assert.True(await page.EvaluateAsync<bool>("""
-                async ([url,body]) => {
-                  const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
-                  return (await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},body})).ok;
-                }
-                """, new[] { themeUrl, previous }));
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
         }
     }
+
+    private static async Task RestoreThemeSettingsAsync(IPage page, string themeUrl, string previous) =>
+        Assert.True(await page.EvaluateAsync<bool>("""
+            async ([url,body]) => {
+              const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              return (await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},body})).ok;
+            }
+            """, new[] { themeUrl, previous }));
 
     private static async Task InsertHtmlBlockAsync(IPage page, string name)
     {

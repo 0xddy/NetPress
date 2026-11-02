@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using NetPress.Assets;
 using NetPress.Caching;
 using NetPress.Hooks;
+using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress.Blocks;
@@ -137,6 +138,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         private readonly IHooks? _hooks;
         private readonly IObjectCache? _cache;
         private readonly IBlockStyleRegistry? _styles;
+        private readonly IReadOnlyDictionary<string, string>? _scopeClasses;
+        private readonly string? _scopeCacheKey;
         private readonly IBlockTemplateRenderer? _templates;
         private readonly IBlockBindingRegistry? _bindings;
         private readonly IRichTextSanitizer? _richText;
@@ -169,6 +172,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             _hooks = _services.GetService<IHooks>();
             _cache = _services.GetService<IObjectCache>();
             _styles = _services.GetService<IBlockStyleRegistry>();
+            _scopeClasses = _services.GetService<IBlockStyleScopes>()?.Classes;
+            if (_scopeClasses is { Count: > 0 })
+                _scopeCacheKey = string.Join('|', _scopeClasses.OrderBy(static entry => entry.Key, StringComparer.Ordinal).Select(static entry => entry.Key + "=" + entry.Value));
             _templates = _services.GetService<IBlockTemplateRenderer>();
             _bindings = _services.GetService<IBlockBindingRegistry>();
             _richText = _services.GetService<IRichTextSanitizer>();
@@ -342,6 +348,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             }
 
             var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles);
+            if (_scopeClasses?.TryGetValue(definition.Name, out var scopeClass) == true && !wrapper.Classes.Contains(scopeClass, StringComparer.Ordinal))
+                wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
             {
                 ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra, styles) : null,
@@ -505,6 +513,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             var material = new StringBuilder();
             material.Append(ready.Attrs?.GetRawText() ?? "{}");
+            // 父块缓存也可能含有文本子块；只有选择器集合变化才需重新渲染 HTML。
+            if (_scopeCacheKey is not null)
+                material.Append("|scopes=").Append(_scopeCacheKey);
             material.Append("|visibility=").Append(ready.Visibility?.GetRawText() ?? "unset");
             material.Append("|name=").Append(ready.Name?.Length ?? -1).Append(':').Append(ready.Name);
             if (ready.Children.Count > 0)

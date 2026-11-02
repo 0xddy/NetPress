@@ -11,6 +11,8 @@
 }
 
 :root {
+  --npa-wp-review-selected-bg: #e6eaf4;
+  --npa-wp-review-selected-border: #b0bbd6;
   --npa-wp-font-components:
     -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue",
     sans-serif;

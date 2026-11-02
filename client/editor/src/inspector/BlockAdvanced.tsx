@@ -1,22 +1,23 @@
-/** 分隔符的额外 CSS 与全局样式确认；应用只交给暂存服务。 */
+/** 文字与区块的额外 CSS 和全局样式确认；应用只交给暂存服务。 */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Modal } from "../app/components/Modal";
 import { Button } from "../app/components/Button";
 import {
-  hasSeparatorChanges,
-  separatorGlobals,
-  type SeparatorReviewRow,
-} from "../app/separator-global";
+  hasGlobalStyleChanges,
+  blockGlobals,
+  type GlobalStyleReviewRow,
+} from "../app/block-global";
+import { definitionOf } from "../canvas/blocks";
 import { bindingsOf } from "../bindings/service";
 import { blockCssDeclarations } from "../schema/block-css";
 import type { EditorStore } from "../ui/store";
 import { describedBy, FieldFrame } from "./controls";
-import "./SeparatorAdvanced.css";
+import "./BlockAdvanced.css";
 
 /** 无权限时不呈现可编辑 CSS，但说明已有内容的保存行为。 */
-export function SeparatorCss({
+export function AdditionalBlockCss({
   store,
   node,
   prefix,
@@ -31,7 +32,9 @@ export function SeparatorCss({
   if (!store?.context?.user.capabilities.includes("html:unfiltered"))
     return value ? <p class="np-help">{__("Separator.CssRemovedOnSave")}</p> : null;
   const id = `${prefix}-custom-css`;
-  const help = __("Separator.CssHelp");
+  const separator = node.type.name === "core_separator";
+  const name = store ? (definitionOf(store.canvas.codec, node.type)?.title ?? "") : "";
+  const help = separator ? __("Separator.CssHelp") : sprintf(__("TextGlobal.CssHelp"), name);
   const error =
     value.trim() && blockCssDeclarations(value) === null
       ? value.length > 8192
@@ -84,7 +87,7 @@ function SelectAll({
 }
 
 /** 全局样式读取可重试，关闭弹层使未完成的读取失效。 */
-export function SeparatorGlobal({
+export function BlockStyleReview({
   store,
   node,
 }: {
@@ -93,9 +96,11 @@ export function SeparatorGlobal({
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState<readonly SeparatorReviewRow[]>([]);
+  const [rows, setRows] = useState<readonly GlobalStyleReviewRow[]>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const tableBody = useRef<HTMLTableSectionElement>(null);
   const request = useRef(0);
   useLayoutEffect(
     () => () => {
@@ -113,9 +118,10 @@ export function SeparatorGlobal({
     setLoading(true);
     setError(null);
     try {
-      const result = await separatorGlobals(store).review(node);
+      const result = await blockGlobals(store).review(node);
       if (token !== request.current) return;
       setRows(result);
+      setActive(0);
       setSelected(new Set(result.map((row) => row.id)));
     } catch {
       if (token === request.current) setError(__("Separator.GlobalLoadError"));
@@ -130,12 +136,18 @@ export function SeparatorGlobal({
     else next.add(id);
     setSelected(next);
   };
+  // 表格保留真实表头，活动行使用单一 Tab 停靠点，方向键只移动焦点。
+  const focusRow = (index: number) => {
+    const next = Math.max(0, Math.min(rows.length - 1, index));
+    setActive(next);
+    tableBody.current?.rows[next]?.focus();
+  };
   const all = () =>
     setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((row) => row.id)));
   const apply = () => {
     try {
       if (
-        separatorGlobals(store).apply(
+        blockGlobals(store).apply(
           String(node.attrs.id),
           rows.filter((row) => selected.has(row.id)),
         )
@@ -146,30 +158,43 @@ export function SeparatorGlobal({
       setError(__("Separator.GlobalApplyError"));
     }
   };
+  const separator = node.type.name === "core_separator";
+  const name = definitionOf(store.canvas.codec, node.type)?.title ?? "";
   const labels = {
     background: __("Separator.BackgroundColor"),
     gradient: __("Separator.Gradient"),
+    color: __("TextGlobal.TextColor"),
+    fontSize: __("TypographyPanel.FontSize"),
+    lineHeight: __("TypographyPanel.LineHeight"),
     margin: __("Separator.Margin"),
   };
   return (
-    <div class="npe-separator-global">
+    <div class="npe-block-global">
       <span class="np-label">{__("Announce.Style")}</span>
       <Button
         variant="secondary"
-        disabled={!hasSeparatorChanges(node)}
+        disabled={!hasGlobalStyleChanges(node)}
         onClick={() => void review()}
       >
         {__("Separator.ApplyGlobally")}
       </Button>
-      <p class="np-help">{__("Separator.GlobalHelp")}</p>
+      <p class="np-help">
+        {separator ? __("Separator.GlobalHelp") : sprintf(__("TextGlobal.GlobalHelp"), name)}
+      </p>
       {open && (
         <Modal
-          title={__("Separator.GlobalTitle")}
-          class="npe-separator-global-dialog"
+          title={
+            separator ? __("Separator.GlobalTitle") : sprintf(__("TextGlobal.GlobalTitle"), name)
+          }
+          class="npe-block-global-dialog"
           onClose={close}
           size="large"
         >
-          <p class="npe-separator-review-description">{__("Separator.GlobalDescription")}</p>
+          <p class="npe-separator-review-description">
+            {separator
+              ? __("Separator.GlobalDescription")
+              : sprintf(__("TextGlobal.GlobalDescription"), name)}
+          </p>
           {loading ? (
             <p role="status">{__("Separator.GlobalLoading")}</p>
           ) : (
@@ -185,13 +210,15 @@ export function SeparatorGlobal({
               {!error && (
                 <>
                   <div class="npe-separator-review-scroll">
-                    <table class="npe-separator-review">
-                      <colgroup>
-                        <col class="npe-separator-review-check" />
-                        <col class="npe-separator-review-name" />
-                        <col class="npe-separator-review-current" />
-                        <col />
-                      </colgroup>
+                    <table class={`npe-separator-review${separator ? "" : " is-text-review"}`}>
+                      {separator && (
+                        <colgroup>
+                          <col class="npe-separator-review-check" />
+                          <col class="npe-separator-review-name" />
+                          <col class="npe-separator-review-current" />
+                          <col />
+                        </colgroup>
+                      )}
                       <thead>
                         <tr>
                           <th>
@@ -207,20 +234,50 @@ export function SeparatorGlobal({
                           <th scope="col">{__("Separator.New")}</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {rows.map((row) => (
-                          <tr key={row.id} class={selected.has(row.id) ? "is-selected" : ""}>
+                      <tbody ref={tableBody}>
+                        {rows.map((row, index) => (
+                          <tr
+                            key={row.id}
+                            class={selected.has(row.id) ? "is-selected" : ""}
+                            aria-selected={selected.has(row.id)}
+                            tabIndex={index === active ? 0 : -1}
+                            onFocus={() => setActive(index)}
+                            onClick={() => {
+                              focusRow(index);
+                              toggle(row.id);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                event.preventDefault();
+                                focusRow(index + (event.key === "ArrowDown" ? 1 : -1));
+                              } else if (
+                                event.key === " " &&
+                                event.target === event.currentTarget
+                              ) {
+                                event.preventDefault();
+                                toggle(row.id);
+                              }
+                            }}
+                          >
                             <td>
                               <input
                                 type="checkbox"
                                 checked={selected.has(row.id)}
                                 aria-label={labels[row.id]}
+                                tabIndex={-1}
+                                onClick={(event) => event.stopPropagation()}
                                 onChange={() => toggle(row.id)}
                               />
                             </td>
-                            <th scope="row">{labels[row.id]}</th>
-                            <td>{row.current || "—"}</td>
-                            <td>{row.next || "—"}</td>
+                            <th scope="row">
+                              <span>{labels[row.id]}</span>
+                            </th>
+                            <td>
+                              <span>{row.current || "—"}</span>
+                            </td>
+                            <td>
+                              <span>{row.next || "—"}</span>
+                            </td>
                           </tr>
                         ))}
                       </tbody>

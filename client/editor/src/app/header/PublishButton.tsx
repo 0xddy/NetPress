@@ -12,14 +12,14 @@ import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
 import { openPublish } from "../sidebar/publish";
 import { useUi } from "../ui";
-import { useSeparatorGlobals } from "../components/useSeparatorGlobals";
+import { useBlockGlobals } from "../components/useBlockGlobals";
 
 /** 主按钮。 */
 export function PublishButton() {
   const app = useApp();
   const post = usePost(app.post);
   const ui = useUi(app.ui);
-  const globals = useSeparatorGlobals(app.store);
+  const globals = useBlockGlobals(app.store);
   const current = app.post.current();
   const status = post.record.status;
   if (status === "trashed") return null;

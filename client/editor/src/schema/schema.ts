@@ -131,7 +131,9 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => [
         "p",
         {
-          class: node.attrs.dropCap ? "npe-p has-drop-cap" : "npe-p",
+          class: node.attrs.dropCap
+            ? "npe-p np-block-paragraph has-drop-cap"
+            : "npe-p np-block-paragraph",
           "data-align": alignAttr(node.attrs.align),
         },
         0,
@@ -139,7 +141,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/heading":
       return (node) => [
         `h${clampLevel(node.attrs.level)}`,
-        { "data-align": alignAttr(node.attrs.align) },
+        { class: "np-block-heading", "data-align": alignAttr(node.attrs.align) },
         0,
       ];
     case "core/list":

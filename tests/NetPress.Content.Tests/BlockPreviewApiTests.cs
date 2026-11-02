@@ -184,35 +184,36 @@ public sealed class BlockPreviewApiTests
     }
 
     [Fact]
-    public async Task 分隔符额外CSS在预览保留而无权限保存剥除并拒绝危险声明()
+    public async Task 区块额外CSS在预览保留而无权限保存剥除并拒绝危险声明()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
-        var block = new { type = "core/separator", attrs = new { customCss = " border-bottom-style: dashed; opacity: .7; " } };
+        const string customCss = " border-bottom-style: dashed; opacity: .7; ";
+        var blocks = new[] { "core/separator", "core/paragraph", "core/heading" }.Select(type => new { type, attrs = new { customCss, text = "文字" } }).ToArray();
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new
         {
             title = "额外样式",
             slug = "separator-css",
             status = "published",
-            body = new { v = 1, blocks = new[] { block } },
+            body = new { v = 1, blocks },
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         var saved = ApiClient.Json(created);
         var path = $"/api/v1/content/post/{saved.GetProperty("id").GetInt64()}";
         var body = saved.GetProperty("body");
-        Assert.Equal(block.attrs.customCss, body.GetProperty("blocks")[0].GetProperty("attrs").GetProperty("customCss").GetString());
+        Assert.All(body.GetProperty("blocks").EnumerateArray(), item => Assert.Equal(customCss, item.GetProperty("attrs").GetProperty("customCss").GetString()));
 
         var read = await ApiClient.GetAsync(site, path, users.Editor, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, read.StatusCode);
-        Assert.Equal(block.attrs.customCss, ApiClient.Json(read).GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").GetProperty("customCss").GetString());
+        Assert.All(ApiClient.Json(read).GetProperty("body").GetProperty("blocks").EnumerateArray(), item => Assert.Equal(customCss, item.GetProperty("attrs").GetProperty("customCss").GetString()));
         foreach (var user in new[] { users.Admin, users.Author, users.Subscriber })
         {
             var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { tree = body }, user, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
             var html = ApiClient.Json(preview).GetProperty("html").GetString()!;
             Assert.Contains("np-block-separator", html, StringComparison.Ordinal);
-            Assert.Contains("border-bottom-style:dashed;opacity:.7", html, StringComparison.Ordinal);
+            Assert.Equal(3, html.Split("border-bottom-style:dashed;opacity:.7", StringSplitOptions.None).Length - 1);
         }
 
         // 所有角色的渲染都拒绝资源请求、越界选择器及可执行声明。
@@ -232,9 +233,9 @@ public sealed class BlockPreviewApiTests
         // 编辑可读到旧值，提交内容时才按 html:unfiltered 能力剥除。
         var updated = await ApiClient.SendAsync(site, "PUT", path, new { body }, users.Editor, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
-        Assert.False(ApiClient.Json(updated).GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").TryGetProperty("customCss", out _));
+        Assert.All(ApiClient.Json(updated).GetProperty("body").GetProperty("blocks").EnumerateArray(), item => Assert.False(item.GetProperty("attrs").TryGetProperty("customCss", out _)));
         var reread = ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct));
-        Assert.False(reread.GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").TryGetProperty("customCss", out _));
+        Assert.All(reread.GetProperty("body").GetProperty("blocks").EnumerateArray(), item => Assert.False(item.GetProperty("attrs").TryGetProperty("customCss", out _)));
     }
 
     /// <summary>单块预览：POST /blocks/render 渲染一个「近期活动」。</summary>

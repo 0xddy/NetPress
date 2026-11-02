@@ -109,7 +109,7 @@ public sealed class TransferTests
         Assert.Contains("<wp:wxr_version>1.2</wp:wxr_version>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:post_type><![CDATA[attachment]]></wp:post_type>", wxr, StringComparison.Ordinal);
         Assert.Contains($"<wp:attachment_url><![CDATA[{mediaUrl}]]></wp:attachment_url>", wxr, StringComparison.Ordinal);
-        Assert.Contains("<!-- wp:heading {\"level\":2} -->", wxr, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:heading -->", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:meta_key><![CDATA[_netpress_blocks]]></wp:meta_key>", wxr, StringComparison.Ordinal);
         Assert.Contains("<category domain=\"category\" nicename=\"dotnet\"><![CDATA[dotnet]]></category>", wxr, StringComparison.Ordinal);
         Assert.Contains("<category domain=\"post_tag\" nicename=\"news\"><![CDATA[新闻]]></category>", wxr, StringComparison.Ordinal);
@@ -567,6 +567,95 @@ public sealed class TransferTests
             var restored = await contents.FindAsync("post", slug, Ct);
             Assert.NotNull(restored);
             Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[13].GetString("customCss"));
+            Assert.DoesNotContain("onclick", restored.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task 文本区块经WXR保留WordPress保存结构与授权CSS()
+    {
+        const string rawCss = "  text-decoration: underline;\n opacity: .7; ";
+        var converter = new HtmlBlockConverter();
+        var imported = converter.Convert("""
+            <!-- wp:paragraph {"align":"center","dropCap":true,"className":"custom is-style-caption","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6","textAlign":"center"},"spacing":{"margin":{"top":"12px","right":"-2em","bottom":"0","left":"var:preset|spacing|50"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
+            <p id="paragraph-anchor" class="has-text-align-center has-drop-cap custom is-style-caption has-custom-css has-text-color has-background">参考<strong>段落</strong></p>
+            <!-- /wp:paragraph -->
+            <!-- wp:heading {"level":3,"textAlign":"right","className":"heading-custom","anchor":"heading-anchor","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
+            <h3>参考<em>标题</em></h3>
+            <!-- /wp:heading -->
+            <!-- wp:paragraph {"textColor":"base","backgroundColor":"contrast","fontSize":"large","fontFamily":"body","style":{"spacing":{"margin":{"right":"var:preset|spacing|40"},"padding":{"bottom":"var:preset|spacing|30"}}}} --><p>预设</p><!-- /wp:paragraph -->
+            <!-- wp:heading {"level":4} --><h4 id="legacy" class="np-block-heading has-text-align-center extra has-accent-color has-base-background-color has-margin-bottom-30" style="font-size:var(--np-font-size-small);line-height:2;margin-top:var(--np-spacing-20);margin-left:-3px">旧导出</h4><!-- /wp:heading -->
+            <!-- wp:paragraph {"anchor":"bad quote","className":"safe bad&lt; has-custom-css","customTextColor":"url(x)","customFontSize":"-1px","lineHeight":"expression(x)","customMarginTop":"1px;position:fixed","style":{"css":"background:url(javascript:x)"}} --><p>清理</p><!-- /wp:paragraph -->
+            <!-- wp:heading {"customCss":"opacity: .7;","customBackgroundColor":"#abc","customFontSize":"2rem","marginTop":"30","paddingTop":"40","customPaddingLeft":"5px","fontWeight":"700","fontStyle":"italic","letterSpacing":"1.2px","textDecoration":"underline","textTransform":"uppercase"} --><h2>旧扁平属性</h2><!-- /wp:heading -->
+            <p id="classic-anchor" class="has-drop-cap has-text-align-left classic" style="color:#abc;background-color:#def;font-size:3vh;line-height:1.5;margin-right:5%">经典文本</p>
+            """);
+        Assert.Equal(7, imported.Blocks.Count);
+        Assert.Equal(rawCss, imported.Blocks[0].GetString("customCss"));
+        Assert.Equal("paragraph-anchor", imported.Blocks[0].GetString("anchor"));
+        Assert.Equal("caption", imported.Blocks[0].GetString("style"));
+        Assert.Equal("custom", imported.Blocks[0].GetString("className"));
+        Assert.Equal("50", imported.Blocks[0].GetString("marginLeft"));
+        Assert.Equal("-2em", imported.Blocks[0].GetString("customMarginRight"));
+        Assert.Equal("#234567", imported.Blocks[1].GetString("customTextColor"));
+        Assert.Equal("21px", imported.Blocks[1].GetString("customFontSize"));
+        Assert.Equal("1.6", imported.Blocks[1].GetString("lineHeight"));
+        Assert.Equal("base", imported.Blocks[2].GetString("textColor"));
+        Assert.Equal("large", imported.Blocks[2].GetString("fontSize"));
+        Assert.Equal("extra", imported.Blocks[3].GetString("className"));
+        Assert.Equal("small", imported.Blocks[3].GetString("fontSize"));
+        Assert.Equal("20", imported.Blocks[3].GetString("marginTop"));
+        Assert.Equal("30", imported.Blocks[3].GetString("marginBottom"));
+        Assert.Equal("safe", imported.Blocks[4].GetString("className"));
+        foreach (var key in new[] { "anchor", "customCss", "customTextColor", "customFontSize", "lineHeight", "customMarginTop" })
+            Assert.Null(imported.Blocks[4].GetString(key));
+        Assert.Equal("opacity: .7;", imported.Blocks[5].GetString("customCss"));
+        Assert.True(imported.Blocks[6].GetBoolean("dropCap"));
+        Assert.Equal("5%", imported.Blocks[6].GetString("customMarginRight"));
+
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "文本传输", AllowCustomCss = true, Body = imported }, Ct);
+        Assert.False(saved.Vetoed);
+        using var buffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single();
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        var html = item.Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("class=\"has-text-align-center has-drop-cap custom is-style-caption has-custom-css has-text-color has-background\"", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"wp-block-heading has-text-align-right heading-custom has-custom-css has-text-color has-background\"", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"color:#234567;background-color:#ffcc00;margin-top:12px;font-size:21px;line-height:1.6\"", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"has-base-color has-contrast-background-color has-text-color has-background has-body-font-family has-large-font-size\"", html, StringComparison.Ordinal);
+        Assert.Contains("padding-top:var(--wp--preset--spacing--40);padding-left:5px;font-size:2rem;font-style:italic;font-weight:700;letter-spacing:1.2px;text-decoration:underline;text-transform:uppercase", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("style=\"text-decoration", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+        var again = converter.Convert(html);
+        for (var index = 0; index < imported.Blocks.Count; index++)
+        {
+            foreach (var key in new[] { "text", "style", "anchor", "className", "align", "customCss", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor", "fontSize", "customFontSize", "lineHeight", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft", "fontFamily", "fontWeight", "fontStyle", "letterSpacing", "textDecoration", "textTransform", "paddingTop", "paddingBottom", "customPaddingLeft" })
+                Assert.Equal(imported.Blocks[index].GetString(key), again.Blocks[index].GetString(key));
+            Assert.Equal(imported.Blocks[index].GetBoolean("dropCap"), again.Blocks[index].GetBoolean("dropCap"));
+        }
+        // 移除私有元数据后走 WordPress 导入，授权 CSS 与 HTML 清洗分别生效。
+        item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        item.Element(contentNamespace + "encoded")!.Value = html + "\n<!-- wp:html --><p onclick=\"bad()\">附加内容</p><!-- /wp:html -->";
+        foreach (var allowCss in new[] { true, false })
+        {
+            var slug = allowCss ? "with-text-css" : "without-text-css";
+            item.Element("title")!.Value = slug;
+            item.Element(wpNamespace + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
+            Assert.Equal(1, report.Contents);
+            var restored = await contents.FindAsync("post", slug, Ct);
+            Assert.NotNull(restored);
+            Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[0].GetString("customCss"));
+            Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[1].GetString("customCss"));
+            Assert.Equal("heading-anchor", restored.Body.Blocks[1].GetString("anchor"));
             Assert.DoesNotContain("onclick", restored.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
         }
     }

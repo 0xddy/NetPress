@@ -427,15 +427,16 @@ public sealed class WxrExporter : IWxrExporter
                 continue;
             }
 
-            // 分隔符须输出 WordPress 的 save 结构，不能直接复用本站包装类与样式。
-            var separator = block.Type == "core/separator" ? SeparatorTransfer.Export(block) : ((string? Attributes, string Html)?)null;
-            var rendered = separator?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
+            // 文本与分隔符须输出 WordPress 的 save 结构，不能直接复用本站包装类与样式。
+            var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
+                block.Type is "core/paragraph" or "core/heading" ? TextBlockTransfer.Export(block) : ((string? Attributes, string Html)?)null;
+            var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
             if (rendered.Length == 0)
             {
                 continue;
             }
 
-            var delimiter = separator is { } line ? (Name: "separator", Attributes: line.Attributes) : BlockDelimiters.For(block);
+            var delimiter = wpBlock is { } saved ? (Name: block.Type[5..], Attributes: saved.Attributes) : BlockDelimiters.For(block);
             if (delimiter is null)
             {
                 html.Append(rendered).Append("\n\n");
@@ -575,10 +576,6 @@ internal static class BlockDelimiters
     {
         switch (block.Type)
         {
-            case "core/paragraph":
-                return ("paragraph", Attrs(("align", AlignOf(block))));
-            case "core/heading":
-                return ("heading", Attrs(("level", block.GetInt32("level", 2)), ("textAlign", AlignOf(block))));
             case "core/list":
                 return ("list", Attrs(("ordered", block.GetBoolean("ordered") ? true : null), ("start", block.GetInt32("start", 1) is var start && start != 1 ? start : null)));
             case "core/quote":
@@ -599,8 +596,6 @@ internal static class BlockDelimiters
                 return null;
         }
     }
-
-    private static string? AlignOf(Block block) => block.GetString("align") is { } align && align is not ("left" or "none") ? align : null;
 
     private static string? Attrs(params (string Key, object? Value)[] pairs)
     {

@@ -184,6 +184,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "paragraph",
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
+      customCss: { type: "string", maxLength: 8192 },
       dropCap: {
         type: "boolean",
         get title() {
@@ -201,7 +202,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
-    supports: TYPOGRAPHY,
+    supports: { ...TYPOGRAPHY, anchor: true },
   },
   {
     name: "core/heading",
@@ -215,6 +216,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "heading",
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
+      customCss: { type: "string", maxLength: 8192 },
       level: {
         type: "integer",
         get title() {

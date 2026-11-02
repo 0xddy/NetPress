@@ -74,16 +74,18 @@ internal static class CoreBlocks
             .Title(I18n.Mark("Commands.Paragraph")).Category(BlockCategories.Text).Icon("paragraph")
             .Description(I18n.Mark("Common.StartWithTheBasicBuildingBlockOfAllNarrative"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("Announce.Alignment"), "left"))
             .Attribute(BlockAttributeDefinition.Boolean("dropCap", I18n.Mark("TypographyPanel.DropCap")))
             .Content(BlockContent.Inline("text"))
-            .Supports(Typography)
+            .Supports(Typography with { Anchor = true })
             .RenderWith<ParagraphBlock>());
 
         registry.Add("core/heading", b => b
             .Title(I18n.Mark("Decorations.Title")).Category(BlockCategories.Text).Icon("heading")
             .Description(I18n.Mark("Common.IntroduceNewSectionsAndOrganizeContentToHelpVisitorsAnd"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 2, 1, 6))
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("Announce.Alignment"), "left"))
             .Content(BlockContent.Inline("text"))

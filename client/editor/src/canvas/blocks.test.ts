@@ -76,6 +76,162 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("文本站点往返 WP 五项样式和额外 CSS 标记，保留历史值并拒绝不可表达与危险源码", () => {
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: ["core/paragraph", "core/heading"].map((type, index) => ({
+            id: `text-${index}`,
+            type,
+            attrs: {
+              text: "参考<strong>文本</strong>",
+              customTextColor: "#234567",
+              customBackgroundColor: "#ffcc00",
+              customFontSize: "21px",
+              lineHeight: "1.6",
+              customMarginTop: "12px",
+              customCss: "text-decoration: underline;",
+              fontWeight: "历史值",
+              future: { keep: true },
+            },
+          })),
+        }),
+        plugins: [idsPlugin(), history()],
+      }),
+    });
+    try {
+      for (const index of [0, 1]) {
+        const id = `text-${index}`;
+        const source = () => blockHtmlSource(codec, findById(view.state.doc, id)!.node)!;
+        const tag = index === 0 ? "p" : "h2";
+        const original = source();
+        expect(original).toBe(
+          `<${tag} class="${index ? "wp-block-heading " : ""}has-custom-css has-text-color has-background" style="color:#234567;background-color:#ffcc00;margin-top:12px;font-size:21px;line-height:1.6">参考<strong>文本</strong></${tag}>`,
+        );
+        const previous = findById(view.state.doc, id)!.node.attrs;
+        expect(applyBlockHtml(view, codec, id, original, original.replace("参考", "正文"))).toBe(
+          "ok",
+        );
+        expect(findById(view.state.doc, id)!.node.attrs).toEqual(previous);
+        const edited = source().replace("#234567", "#123456").replace("12px", "-4px");
+        expect(applyBlockHtml(view, codec, id, source(), edited)).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs).toMatchObject({
+          customTextColor: "#123456",
+          customMarginTop: "-4px",
+          fontWeight: "历史值",
+          customCss: "text-decoration: underline;",
+        });
+        for (const invalid of [
+          source().replace("color:#123456", "color:expression(alert(1))"),
+          source().replace("color:#123456", "color:red"),
+          source().replace("color:#123456", "color:#123456;color:#ffffff"),
+          source().replace("line-height:1.6", "position:fixed"),
+          source().replace("has-background", "has-background has-forged-gradient-background"),
+          source().replace("has-background", "has-background has-large-font-size"),
+          source().replace("<strong>", '<strong onclick="alert(1)">'),
+        ]) {
+          const before = view.state.doc;
+          expect(applyBlockHtml(view, codec, id, source(), invalid), invalid).toBe("invalid");
+          expect(view.state.doc).toBe(before);
+        }
+        const template = document.createElement("template");
+        template.innerHTML = source();
+        const root = template.content.firstElementChild!;
+        root.classList.add("has-text-align-center", "editor-note");
+        root.setAttribute("id", `anchor-${index}`);
+        if (index === 0) root.classList.add("has-drop-cap");
+        expect(applyBlockHtml(view, codec, id, source(), root.outerHTML)).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs).toMatchObject({
+          align: "center",
+          anchor: `anchor-${index}`,
+          className: "editor-note",
+          ...(index === 0 ? { dropCap: true } : {}),
+        });
+        // 旧 bare 标签只改正文，不会隐式清理已有外观。
+        const styled = findById(view.state.doc, id)!.node.attrs;
+        expect(applyBlockHtml(view, codec, id, source(), `<${tag}>旧模式</${tag}>`)).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs).toEqual(styled);
+        expect(
+          applyBlockHtml(view, codec, id, source(), source().replace("has-custom-css ", "")),
+        ).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs.customCss).toBeNull();
+        const before = view.state.doc;
+        expect(
+          applyBlockHtml(
+            view,
+            codec,
+            id,
+            source(),
+            source().replace('class="', 'class="has-custom-css '),
+          ),
+        ).toBe("invalid");
+        expect(view.state.doc).toBe(before);
+        // WP 的两类预设都先输出颜色预设类，字体族以类表示，且标题锚点位于 class 之前。
+        const current = findById(view.state.doc, id)!;
+        view.dispatch(
+          view.state.tr.setNodeMarkup(current.pos, undefined, {
+            ...current.node.attrs,
+            align: "left",
+            dropCap: false,
+            anchor: "chapter",
+            className: "plugin is-style-display",
+            customCss: "opacity: 0.75;",
+            textColor: "accent-1",
+            backgroundColor: "base",
+            fontSize: "large",
+            customFontSize: null,
+            fontFamily: "body",
+            marginTop: "20",
+            customMarginTop: null,
+            paddingBottom: "30",
+          }),
+        );
+        const presetClasses = `${index ? "wp-block-heading " : ""}plugin is-style-display has-custom-css has-accent-1-color has-base-background-color has-text-color has-background has-body-font-family has-large-font-size`;
+        expect(source()).toBe(
+          `<${tag} ${index ? `id="chapter" class="${presetClasses}"` : `class="${presetClasses}" id="chapter"`} style="margin-top:var(--wp--preset--spacing--20);padding-bottom:var(--wp--preset--spacing--30);line-height:1.6">旧模式</${tag}>`,
+        );
+        const presetAttrs = findById(view.state.doc, id)!.node.attrs;
+        expect(
+          applyBlockHtml(view, codec, id, source(), source().replace("旧模式", "预设正文")),
+        ).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs).toEqual(presetAttrs);
+        expect(
+          applyBlockHtml(
+            view,
+            codec,
+            id,
+            source(),
+            source().replace(" has-body-font-family", " has-heading-font-family"),
+          ),
+        ).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs.fontFamily).toBe("heading");
+        expect(
+          applyBlockHtml(
+            view,
+            codec,
+            id,
+            source(),
+            source().replace(" has-accent-1-color", "").replace(" has-text-color", ""),
+          ),
+        ).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs).toMatchObject({
+          textColor: null,
+          customTextColor: null,
+        });
+      }
+      const saved = docToTree(codec, view.state.doc);
+      const reopened = treeToDoc(codec, JSON.parse(JSON.stringify(saved)));
+      expect(docToTree(codec, reopened)).toEqual(saved);
+      for (const id of ["text-0", "text-1"])
+        expect(blockHtmlSource(codec, findById(reopened, id)!.node)).toBe(
+          blockHtmlSource(codec, findById(view.state.doc, id)!.node),
+        );
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("经典转换保留同级顺序、嵌套列表、备注、旧属性与撤销，对受保护区块不执行", () => {
     const source = {
       id: "classic",
@@ -490,8 +646,8 @@ describe("区块 HTML 编辑", () => {
       const target = (id: string) => findById(view.state.doc, id)!;
       const source = (id: string) => blockHtmlSource(codec, target(id).node);
       const initial = docToTree(codec, view.state.doc);
-      expect(source("paragraph")).toBe("<p>原文</p>");
-      expect(source("heading")).toBe("<h2>原标题</h2>");
+      expect(source("paragraph")).toBe('<p class="has-primary-color has-text-color">原文</p>');
+      expect(source("heading")).toBe('<h2 class="wp-block-heading">原标题</h2>');
       expect(source("code")).toBe(
         "<pre><code>&lt;b&gt;字面量&lt;/b&gt;\n  &amp;amp;\n\n</code></pre>",
       );
@@ -499,7 +655,7 @@ describe("区块 HTML 编辑", () => {
 
       const opened = source("paragraph")!;
       const originalAttrs = target("paragraph").node.attrs;
-      // 源码打开期间移动节点并改外观，应用时仍按稳定 ID 定位正文。
+      // 源码打开期间移动节点并改未表现的元数据，应用时仍按稳定 ID 定位正文。
       view.dispatch(
         view.state.tr.setSelection(
           TextSelection.create(view.state.doc, target("paragraph").pos + 1),
@@ -508,14 +664,22 @@ describe("区块 HTML 编辑", () => {
       expect(moveBlocks(1)(view.state, view.dispatch)).toBe(true);
       const moved = target("paragraph");
       view.dispatch(
-        view.state.tr.setNodeMarkup(moved.pos, undefined, { ...moved.node.attrs, align: "center" }),
+        view.state.tr.setNodeMarkup(moved.pos, undefined, {
+          ...moved.node.attrs,
+          customFontSize: "legacy-size",
+        }),
       );
       const beforeHtml = view.state.doc;
       const edited =
         '<p><strong>粗</strong><em>斜</em><u>下划线</u><s>删除</s><code>代码</code><mark>高亮</mark><sub>下标</sub><sup>上标</sup><br><a href="https://example.com/" title="站点">安全链接</a><a href="/about">站内</a><a href="mailto:hi@example.com">邮件</a><a href="tel:123">电话</a></p>';
       expect(applyBlockHtml(view, codec, "paragraph", opened, edited)).toBe("ok");
-      expect(source("paragraph")).toBe(edited);
-      expect(target("paragraph").node.attrs).toEqual({ ...originalAttrs, align: "center" });
+      expect(source("paragraph")).toBe(
+        edited.replace("<p>", '<p class="has-primary-color has-text-color">'),
+      );
+      expect(target("paragraph").node.attrs).toEqual({
+        ...originalAttrs,
+        customFontSize: "legacy-size",
+      });
       expect(
         docToTree(codec, view.state.doc).blocks[0]!.children!.map((block) => block.id),
       ).toEqual(["heading", "paragraph", "code"]);
@@ -541,7 +705,10 @@ describe("区块 HTML 编辑", () => {
         "<p><!--注释--></p>",
       ]) {
         const beforeInvalid = view.state.doc;
-        expect(applyBlockHtml(view, codec, "paragraph", edited, invalid), invalid).toBe("invalid");
+        expect(
+          applyBlockHtml(view, codec, "paragraph", source("paragraph")!, invalid),
+          invalid,
+        ).toBe("invalid");
         expect(view.state.doc).toBe(beforeInvalid);
       }
 
@@ -552,11 +719,13 @@ describe("区块 HTML 编辑", () => {
       expect(applyBlockHtml(view, codec, "heading", headingOpened, "<h3><b>新标题</b></h3>")).toBe(
         "ok",
       );
-      expect(source("heading")).toBe("<h3><strong>新标题</strong></h3>");
+      expect(source("heading")).toBe('<h3 class="wp-block-heading"><strong>新标题</strong></h3>');
       const latest = view.state.doc;
       expect(undo(view.state, view.dispatch)).toBe(true);
       expect(source("heading")).toBe(headingOpened);
-      expect(source("paragraph")).toBe(edited);
+      expect(source("paragraph")).toBe(
+        edited.replace("<p>", '<p class="has-primary-color has-text-color">'),
+      );
       expect(redo(view.state, view.dispatch)).toBe(true);
       expect(view.state.doc.eq(latest)).toBe(true);
       const beforeConflict = view.state.doc;
@@ -610,8 +779,10 @@ describe("区块 HTML 编辑", () => {
         }),
       );
       expect(docToTree(codec, view.state.doc)).toEqual(saved);
-      expect(source("paragraph")).toBe(edited);
-      expect(source("heading")).toBe("<h3><strong>新标题</strong></h3>");
+      expect(source("paragraph")).toBe(
+        edited.replace("<p>", '<p class="has-primary-color has-text-color">'),
+      );
+      expect(source("heading")).toBe('<h3 class="wp-block-heading"><strong>新标题</strong></h3>');
       expect(source("code")).toBe(codeEdited);
     } finally {
       view.destroy();

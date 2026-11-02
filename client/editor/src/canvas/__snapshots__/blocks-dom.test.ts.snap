@@ -7,7 +7,7 @@ exports[`核心区块的画布 DOM > core/code 1`] = `
 x++;</code></pre>"
 `;
 
-exports[`核心区块的画布 DOM > core/columns 1`] = `"<div class="npe-columns np-columns alignwide" data-vertical-align="bottom"><div class="npe-column np-column" style="flex-basis: 33.33%;"><p class="npe-p">左</p></div><div class="npe-column np-column" style="flex-basis: 66.67%;"><p class="npe-p">右</p></div></div>"`;
+exports[`核心区块的画布 DOM > core/columns 1`] = `"<div class="npe-columns np-columns alignwide" data-vertical-align="bottom"><div class="npe-column np-column" style="flex-basis: 33.33%;"><p class="npe-p np-block-paragraph">左</p></div><div class="npe-column np-column" style="flex-basis: 66.67%;"><p class="npe-p np-block-paragraph">右</p></div></div>"`;
 
 exports[`核心区块的画布 DOM > core/embed 1`] = `"<figure class="npe-embed np-embed" data-provider="bilibili" data-url="https://www.bilibili.com/video/BV1xx411c7mD">https://www.bilibili.com/video/BV1xx411c7mD</figure>"`;
 
@@ -15,15 +15,15 @@ exports[`核心区块的画布 DOM > core/freeform 1`] = `"<div class="npe-class
 
 exports[`核心区块的画布 DOM > core/gallery 1`] = `"<figure class="npe-gallery np-gallery" data-columns="3"><div class="npe-gallery__grid" contenteditable="false"></div><figcaption class="npe-caption">三张</figcaption></figure>"`;
 
-exports[`核心区块的画布 DOM > core/group 1`] = `"<div class="npe-group np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXx2YXIoLS1ucC1zcGFjaW5nLTQwLDBweCl8dmFyKC0tbnAtc3BhY2luZy00MCwwcHgp alignfull has-background has-primary-background-color has-text-color has-base-color has-padding-40" id="hero"><p class="npe-p">组</p></div>"`;
+exports[`核心区块的画布 DOM > core/group 1`] = `"<div class="npe-group np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXx2YXIoLS1ucC1zcGFjaW5nLTQwLDBweCl8dmFyKC0tbnAtc3BhY2luZy00MCwwcHgp alignfull has-background has-primary-background-color has-text-color has-base-color has-padding-40" id="hero"><p class="npe-p np-block-paragraph">组</p></div>"`;
 
-exports[`核心区块的画布 DOM > core/heading 1`] = `"<h3 id="top">标题</h3>"`;
+exports[`核心区块的画布 DOM > core/heading 1`] = `"<h3 class="np-block-heading" id="top">标题</h3>"`;
 
 exports[`核心区块的画布 DOM > core/html 1`] = `"<div class="npe-atom npe-html">HTML</div>"`;
 
 exports[`核心区块的画布 DOM > core/image 1`] = `"<figure class="npe-image np-image aligncenter hero" data-align="center"><img src="/a.png" alt="山" draggable="false"><figcaption class="npe-caption">说明</figcaption></figure>"`;
 
-exports[`核心区块的画布 DOM > core/list 1`] = `"<ol start="3"><li><p class="npe-p">一</p></li><li><p class="npe-p">二</p><ul><li><p class="npe-p">二一</p></li></ul></li></ol>"`;
+exports[`核心区块的画布 DOM > core/list 1`] = `"<ol start="3"><li><p class="npe-p np-block-paragraph">一</p></li><li><p class="npe-p np-block-paragraph">二</p><ul><li><p class="npe-p np-block-paragraph">二一</p></li></ul></li></ol>"`;
 
 exports[`核心区块的画布 DOM > core/markdown 1`] = `
 "<pre data-np-markdown=""><code># 标题
@@ -32,9 +32,9 @@ exports[`核心区块的画布 DOM > core/markdown 1`] = `
   源码</code></pre>"
 `;
 
-exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p has-drop-cap" data-align="center">段 <em>落</em></p>"`;
+exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p np-block-paragraph has-drop-cap" data-align="center">段 <em>落</em></p>"`;
 
-exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="alignwide"><p class="npe-p">引</p><p class="npe-p">第二段</p></blockquote>"`;
+exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="alignwide"><p class="npe-p np-block-paragraph">引</p><p class="npe-p np-block-paragraph">第二段</p></blockquote>"`;
 
 exports[`核心区块的画布 DOM > core/separator 1`] = `"<hr class="np-block-separator is-style-wide">"`;
 

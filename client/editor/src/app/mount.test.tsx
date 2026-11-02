@@ -2,12 +2,13 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { toggleBlockHtml } from "../canvas/inline-html";
 import type { MountContext } from "../context";
+import { BINDINGS_ATTR } from "../schema/schema";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { openPreview, publish, saveDraft, switchEditorMode } from "./actions";
 import type { EditorPageData } from "./data";
 import { startApp, type MountedApp } from "./mount";
 import { emptyPost } from "./post";
-import { separatorGlobals } from "./separator-global";
+import { blockGlobals } from "./block-global";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -102,11 +103,11 @@ function enter(source: string) {
 
 it("全局样式按实体待保存：取消不写入、分开勾选、失败阻止文章写入并可重试撤销", async () => {
   const app = mounted.services;
-  const globals = separatorGlobals(app.store);
+  const globals = blockGlobals(app.store);
   const originalFetch = vi.mocked(fetch).getMockImplementation()!;
   let failStyles = true;
   vi.mocked(fetch).mockImplementation(async (url, init) => {
-    if (String(url).endsWith("/separator-styles")) {
+    if (String(url).endsWith("/block-styles")) {
       if (init?.method === "PATCH") {
         requests.push({ url: String(url), body: JSON.parse(String(init.body)) });
         if (failStyles) return new Response("{}", { status: 409 });
@@ -162,7 +163,7 @@ it("全局样式按实体待保存：取消不写入、分开勾选、失败阻�
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(requests).toHaveLength(1);
-  expect(requests[0]!.url).not.toContain("separator-styles");
+  expect(requests[0]!.url).not.toContain("block-styles");
   expect(globals.pending).toBe(true);
   expect(app.post.isDirty()).toBe(false);
   const leave = new Event("beforeunload", { cancelable: true });
@@ -175,7 +176,7 @@ it("全局样式按实体待保存：取消不写入、分开勾选、失败阻�
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(requests).toHaveLength(2);
-  expect(requests[1]!.url).toContain("separator-styles");
+  expect(requests[1]!.url).toContain("block-styles");
   expect(host.querySelector(".npe-site-changes [role=alert]")).not.toBeNull();
   expect(checkboxes()).toHaveLength(2);
   expect(app.post.isDirty()).toBe(true);
@@ -185,7 +186,7 @@ it("全局样式按实体待保存：取消不写入、分开勾选、失败阻�
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(requests.slice(2).map((request) => request.url)).toEqual([
-    "/api/v1/admin/themes/active/separator-styles",
+    "/api/v1/admin/themes/active/block-styles",
     "/api/v1/content/posts/7",
   ]);
   expect(globals.pending).toBe(false);
@@ -215,9 +216,211 @@ it("全局样式按实体待保存：取消不写入、分开勾选、失败阻�
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(requests).toHaveLength(count + 1);
-  expect(requests.at(-1)!.url).toContain("separator-styles");
+  expect(requests.at(-1)!.url).toContain("block-styles");
   expect(globals.pending).toBe(false);
   expect(app.post.isDirty()).toBe(true);
+});
+
+it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块，统一幂等保存且保留未选属性", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (!String(url).endsWith("/block-styles")) return originalFetch(url, init);
+    if (init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      requests.push({ url: String(url), body });
+      return new Response(JSON.stringify({ theme: "test", version: 3, values: body.changes }));
+    }
+    return new Response(
+      JSON.stringify({
+        theme: "test",
+        version: 2,
+        values: { "core/paragraph": { color: "#111111", marginRight: "6px" } },
+        inherited: { "core/paragraph": { marginRight: "4px" } },
+      }),
+    );
+  });
+  await act(async () => {
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "p",
+          type: "core/paragraph",
+          attrs: {
+            text: "段落",
+            customBackgroundColor: "#ffcc00",
+            customTextColor: "#234567",
+            customFontSize: "21px",
+            lineHeight: "1.6",
+            customMarginTop: "12px",
+            customCss: "text-decoration: underline;",
+            anchor: "local",
+            className: "my-class",
+            pluginHint: { keep: true },
+          },
+        },
+        {
+          id: "h",
+          type: "core/heading",
+          attrs: {
+            text: "标题",
+            level: 3,
+            textColor: "primary",
+            fontSize: "large",
+            lineHeight: "1.8",
+            customMarginRight: "10px",
+            customMarginLeft: "5px",
+          },
+        },
+        {
+          id: "sep",
+          type: "core/separator",
+          attrs: { customBackgroundColor: "#abcdef", opacity: "css" },
+        },
+        {
+          id: "sibling",
+          type: "core/paragraph",
+          attrs: { text: "邻块", customTextColor: "#123456", customFontSize: "20px" },
+        },
+      ],
+    });
+    const p = store.state.doc.child(0);
+    const rows = await globals.review(p);
+    expect(rows.map((row) => row.id)).toEqual([
+      "background",
+      "color",
+      "fontSize",
+      "lineHeight",
+      "margin",
+    ]);
+    expect(rows.find((row) => row.id === "color")?.current).toBe("#111111");
+    expect(rows.at(-1)?.next).toBe("12px — — —");
+    expect(
+      globals.apply(
+        "p",
+        rows.filter((row) => !["color", "lineHeight"].includes(row.id)),
+      ),
+    ).toBe(true);
+    expect(store.state.doc.child(0).attrs.customFontSize).toBeNull();
+    expect(store.state.doc.child(0).attrs.customTextColor).toBe("#234567");
+    store.setPalette({
+      ...store.palette,
+      colors: [{ slug: "primary", name: "主色", value: "#00f" }],
+      fontSizes: [{ slug: "large", name: "大", value: "2rem" }],
+    });
+    const headingRows = await globals.review(store.state.doc.child(1));
+    expect(headingRows.find((row) => row.id === "color")?.next).toBe("主色");
+    expect(headingRows.find((row) => row.id === "fontSize")?.next).toBe("大");
+    expect(headingRows.at(-1)?.next).toBe("— 10px — 5px");
+    expect(globals.apply("h", headingRows)).toBe(true);
+    expect(globals.undo()).toBe(true);
+    expect(store.state.doc.child(1).attrs.fontSize).toBe("large");
+    expect(store.state.doc.child(0).attrs.customFontSize).toBeNull();
+    expect(globals.apply("h", await globals.review(store.state.doc.child(1)))).toBe(true);
+    expect(globals.apply("sep", await globals.review(store.state.doc.child(2)))).toBe(true);
+  });
+  const preview = Array.from(document.head.querySelectorAll("style"))
+    .map((style) => style.textContent)
+    .join("\n");
+  expect(preview).toContain(".np-block-paragraph");
+  expect(preview).toContain(".np-block-heading");
+  expect(preview).toContain(".np-block-separator");
+  expect(preview).toContain("margin-right:4px");
+  await act(async () => {
+    await globals.save();
+    await globals.save();
+  });
+  expect(requests).toHaveLength(1);
+  expect(requests[0]!.body).toEqual({
+    theme: "test",
+    version: 2,
+    changes: {
+      "core/paragraph": {
+        backgroundColor: "#ffcc00",
+        fontSize: "21px",
+        marginTop: "12px",
+        marginRight: "",
+        marginBottom: "",
+        marginLeft: "",
+      },
+      "core/heading": {
+        color: "var(--np-color-primary)",
+        fontSize: "var(--np-font-size-large)",
+        lineHeight: "1.8",
+        marginTop: "",
+        marginRight: "10px",
+        marginBottom: "",
+        marginLeft: "5px",
+      },
+      "core/separator": { backgroundColor: "#abcdef" },
+    },
+  });
+  expect(globals.pending).toBe(false);
+  expect(store.canvas.getTree().blocks[0]!.attrs).toMatchObject({
+    text: "段落",
+    customTextColor: "#234567",
+    lineHeight: "1.6",
+    customCss: "text-decoration: underline;",
+    anchor: "local",
+    className: "my-class",
+    pluginHint: { keep: true },
+  });
+  expect(store.canvas.getTree().blocks[1]!.attrs).toMatchObject({ text: "标题", level: 3 });
+  expect(store.canvas.getTree().blocks[3]!.attrs).toMatchObject({
+    text: "邻块",
+    customTextColor: "#123456",
+    customFontSize: "20px",
+  });
+  await act(async () => {
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "changed-type",
+          type: "core/paragraph",
+          attrs: {
+            text: "原段落",
+            customBackgroundColor: "#abcdef",
+            customTextColor: "#123456",
+            customFontSize: "bad",
+          },
+        },
+      ],
+    });
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { customTextColor: { source: "test" } }),
+    );
+    const rows = await globals.review(store.state.doc.firstChild!);
+    expect(rows.map((row) => row.id)).toEqual(["background"]);
+    const changeType = () =>
+      store.canvas.setTree({
+        v: 1,
+        blocks: [
+          { id: "changed-type", type: "core/heading", attrs: { text: "同 ID 的新标题", level: 2 } },
+        ],
+      });
+    changeType();
+    expect(globals.apply("changed-type", rows)).toBe(false);
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "changed-type",
+          type: "core/paragraph",
+          attrs: { text: "原段落", customBackgroundColor: "#abcdef" },
+        },
+      ],
+    });
+    expect(globals.apply("changed-type", await globals.review(store.state.doc.firstChild!))).toBe(
+      true,
+    );
+    changeType();
+    expect(globals.undo()).toBe(true);
+    expect(store.state.doc.firstChild!.attrs.customBackgroundColor).toBeNull();
+    expect(globals.pending).toBe(false);
+  });
 });
 
 it("源码草稿纳入保存状态、快捷键、离开确认和各显式动作的共同门禁", async () => {

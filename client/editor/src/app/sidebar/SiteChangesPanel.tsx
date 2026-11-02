@@ -2,7 +2,7 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { isPublished, saveDraft, update } from "../actions";
 import { Button } from "../components/Button";
-import { useSeparatorGlobals } from "../components/useSeparatorGlobals";
+import { useBlockGlobals } from "../components/useBlockGlobals";
 import { useApp, usePost } from "../services";
 import { CheckboxControl } from "./controls/controls";
 import "./site-changes.css";
@@ -11,7 +11,7 @@ import "./site-changes.css";
 export function SiteChangesPanel() {
   const app = useApp();
   const post = usePost(app.post);
-  const globals = useSeparatorGlobals(app.store);
+  const globals = useBlockGlobals(app.store);
   const postDirty = app.post.isDirty();
   const [stylesSelected, setStylesSelected] = useState(true);
   const [postSelected, setPostSelected] = useState(true);

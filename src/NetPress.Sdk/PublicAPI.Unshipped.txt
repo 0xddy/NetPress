@@ -2540,3 +2540,18 @@ NetPress.Contents.ContentDraft.AllowCustomCss.get -> bool
 NetPress.Contents.ContentDraft.AllowCustomCss.init -> void
 NetPress.Transfer.WxrImportOptions.AllowCustomCss.get -> bool
 NetPress.Transfer.WxrImportOptions.AllowCustomCss.init -> void
+NetPress.Themes.IBlockGlobalStyles
+NetPress.Themes.IBlockGlobalStyles.ApplyAsync(string! theme, int version, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>! changes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.BlockGlobalStyleState?>!
+NetPress.Themes.IBlockGlobalStyles.GetAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.BlockGlobalStyleState!>!
+NetPress.Themes.BlockGlobalStyleState
+NetPress.Themes.BlockGlobalStyleState.Inherited.get -> System.Collections.Generic.Dictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>!
+NetPress.Themes.BlockGlobalStyleState.Inherited.set -> void
+NetPress.Themes.BlockGlobalStyleState.BlockGlobalStyleState() -> void
+NetPress.Themes.BlockGlobalStyleState.Theme.get -> string!
+NetPress.Themes.BlockGlobalStyleState.Theme.set -> void
+NetPress.Themes.BlockGlobalStyleState.Values.get -> System.Collections.Generic.Dictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>!
+NetPress.Themes.BlockGlobalStyleState.Values.set -> void
+NetPress.Themes.BlockGlobalStyleState.Version.get -> int
+NetPress.Themes.BlockGlobalStyleState.Version.set -> void
+NetPress.Themes.IBlockStyleScopes
+NetPress.Themes.IBlockStyleScopes.Classes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

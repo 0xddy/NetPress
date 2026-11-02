@@ -192,7 +192,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var p = body.QuerySelector("p");
                 var text = (p?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/paragraph", Attrs(("text", text), ("align", TextAlign(attrs?["align"]?.GetValue<string>(), p)), ("dropCap", Bool(attrs, "dropCap") ? true : null)))];
+                return text.Length == 0 ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, text, heading: false))];
             }
 
             case "core/heading":
@@ -200,7 +200,7 @@ public sealed partial class HtmlBlockConverter
                 var h = body.QuerySelector("h1,h2,h3,h4,h5,h6");
                 var level = Int(attrs, "level") ?? (h is not null && h.LocalName.Length == 2 ? h.LocalName[1] - '0' : 2);
                 var text = (h?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/heading", Attrs(("text", text), ("level", Math.Clamp(level, 1, 6)), ("align", TextAlign(attrs?["textAlign"]?.GetValue<string>(), h))))];
+                return text.Length == 0 ? [] : [Make("core/heading", TextBlockTransfer.Import(attrs, h, text, heading: true, level))];
             }
 
             case "core/list":
@@ -539,13 +539,13 @@ public sealed partial class HtmlBlockConverter
                     return [Embed(text, null)];
                 }
 
-                return [Make("core/paragraph", Attrs(("text", RewriteInline(text, options)), ("align", TextAlign(null, element))))];
+                return [Make("core/paragraph", TextBlockTransfer.Import(null, element, RewriteInline(text, options), heading: false))];
             }
 
             case "h1" or "h2" or "h3" or "h4" or "h5" or "h6":
             {
                 var text = element.InnerHtml.Trim();
-                return text.Length == 0 ? [] : [Make("core/heading", Attrs(("text", text), ("level", element.LocalName[1] - '0'), ("align", TextAlign(null, element))))];
+                return text.Length == 0 ? [] : [Make("core/heading", TextBlockTransfer.Import(null, element, text, heading: true, element.LocalName[1] - '0'))];
             }
 
             case "ul" or "ol":

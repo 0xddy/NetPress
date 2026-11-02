@@ -82,11 +82,11 @@ export function wrapperAttrs(
   if (supportsClassName(definition) && custom)
     for (const token of custom.trim().split(/\s+/))
       if (
-        !(definition.name === "core/separator" && token === "has-custom-css") &&
+        !(definition.attributes.customCss && token === "has-custom-css") &&
         CLASS_TOKEN.test(token)
       )
         classes.push(token);
-  const css = definition.name === "core/separator" ? blockCssDeclarations(attrs.customCss) : null;
+  const css = definition.attributes.customCss ? blockCssDeclarations(attrs.customCss) : null;
   if (css && !classes.includes("has-custom-css")) classes.push("has-custom-css");
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;

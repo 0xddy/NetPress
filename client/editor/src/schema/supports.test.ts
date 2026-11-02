@@ -82,6 +82,7 @@ describe("supports 的隐含属性", () => {
       "customMarginLeft",
       "marginRight",
       "customMarginRight",
+      "anchor",
       "className",
       "style",
       "lock",

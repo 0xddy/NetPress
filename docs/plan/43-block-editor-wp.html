@@ -197,7 +197,7 @@
   <li>外壳：画布不用 iframe（决定 §四 1）；缺的图标用了最近的（<code>embed</code> → <code>globe</code>，<code>layout</code> 退回通用图标，站点图标 → <code>globe</code>）。</li>
   <li>插入器已在区块搜索结果下面列出可插入样板。外部媒体源（Openverse）尚无对应功能。核心区块说明已在 §七补齐。</li>
   <li>2026-11-02 核对参考站 WordPress 7.1.4 实际下发的 block-editor.js。列表视图的 updateBlockSelection 在未按 Shift 时选择当前块，Ctrl / Meta 点击同样只选当前块；按 Shift 时取共同层级的起止块，形成连续范围。因此移除 Ctrl/Meta 离散跳选的复刻待办。NetPress 列表视图的 Shift 点击、方向键与 Home/End 支持同父嵌套范围。两端对齐到较浅层级后仍不属于同一父块时保持已有选区。画布、菜单和工具栏共用有方向的整块选区；组内复制、移动、删除与撤销保留组外兄弟。锁定、重命名与可见性分别在下文 §十三、§十五、§十六补齐。2026-11-01 再次核对参考站：当前 WordPress 列表与工具栏菜单均没有「移动到」，安装版本源码也标注旧移动模式已移除，不再作为待复刻入口。</li>
-  <li>段落、标题、代码、图片和表格可以编辑正文 HTML。按钮、视频和嵌入等静态区块仍待适配。画布与列表的拖放位移反馈见 §二十三。锁定、重命名、可见性与复制样式分别在下文 §十三、§十五、§十六、§十七补齐。</li>
+  <li>段落、标题、代码、图片、表格、按钮、视频、嵌入、分隔符和经典区块已支持原位 HTML 编辑，详见 §二十四至二十八。画布与列表的拖放位移反馈见 §二十三。锁定、重命名、可见性与复制样式分别在下文 §十三、§十五、§十六、§十七补齐。</li>
   <li>侧栏：「移至回收站」只在存过的文章上（<code>can.delete</code> 对未存的为 false，要不要改成类型级能力待定）；「移动到」之类 WP 的 ⋮ 项没有对应功能的就没放。</li>
   <li>颜色、排版、间距、最小尺寸与容器布局已在 §十八至二十二完成对照验收；后续继续核对媒体选择及其余区块专属设置。</li>
   <li>2026-11-02 核对：Word / Google 文档粘贴已有 cleanPastedHtml 与专项测试，不再列为未实现；表格已支持列对齐和矩形合并拆分，独立 Markdown 区块已通过源码保存重开与草稿预览验收。390×844 触屏模拟已通过底栏、面板、中文写作与保存重开，实机软键盘待验。</li>
@@ -418,7 +418,10 @@
 <p>分隔符高级面板中的“额外 CSS”接受颜色、边框、背景、尺寸、间距和文字等外观声明。原文随区块保存，WXR 使用 WordPress 的 <code>style.css</code> 和末尾的 <code>has-custom-css</code>。不支持的输入会显示提示，画布和前台只执行通过检查的声明。没有编辑 CSS 权限的作者仍可预览已有样式，保存前会看到这次保存将移除它的提示。后台与 REST 导入按操作者权限保留额外 CSS，命令行导入按站点操作者处理。导入文件中的原始 HTML 仍会清洗。嵌套选择器、媒体查询和资源 URL 尚未支持。</p>
 <p>“全局应用”列出梯度、背景颜色和外边距的当前值与新值。确认后只有勾选项进入站点草稿；锚点、额外 CSS、样式变体和未勾选的项目仍留在单块。作者可以通过提示条撤销，或在“准备好保存了吗？”侧栏分别勾选文章与全局样式。全局写入按活动主题和版本校验；旧版本不能覆盖其他编辑者的新值，重试已经成功的相同修改不会再次写入。主题选项、变体和其他区块默认值均保留。</p>
 <p>WordPress 实测点击“应用”不会写站点，待保存实体包括文章与全局样式。真实 NetPress 宿主验证了取消、撤销、保存重开和发布前台。普通与装饰性分隔符共享默认样式，文章里的单块 CSS 仍单独生效。参考站证据见 <code>artifacts/wp-block-controls/wp-global-live.json</code>、<code>wp-global-save.json</code> 与 <code>wp-global-phone.json</code>。两端采用相同三行样例的桌面对话框均为 960 × 384.5 像素。手机对比使用 390 × 844 视口，表格在弹窗内独立横向滚动；NetPress 运行记录见 <code>np-global.json</code>。发布文章的操作截图保存在 <code>artifacts/separator-global/</code>。</p>
-<p>下一项已对照段落和标题。用相同数据打开参考站，两种区块都列出背景颜色、文字颜色、字号、行高和外边距五行。它们把 <code>has-custom-css</code> 放在颜色标记之前，与分隔符的类顺序不同。实际注释、HTML 和对话框行记录于 <code>artifacts/wp-block-controls/wp-text-blocks-next.json</code>；NetPress 的这两种区块尚待实施。</p>
+<h2 id="text-global">二十九、段落与标题的额外 CSS 和全局样式</h2>
+<p>参考站样例的段落与标题都列出背景颜色、文字颜色、字号、行高和外边距五行。额外 CSS 保存在区块注释的 <code>style.css</code>。静态 HTML 的 <code>has-custom-css</code> 排在自定义类之后、颜色类之前。段落与标题的“对齐文本 → 右对齐文字”都写入 <code>style.typography.textAlign</code>，并生成 <code>has-text-align-right</code>。参考站操作记录见 <code>artifacts/wp-block-controls/wp-text-blocks-next.json</code>、<code>wp-text-presets.json</code> 与 <code>wp-text-align.json</code>。</p>
+<p>真实宿主已验证五行审阅与混合保存。段落取消勾选文字颜色后，与标题一起保存，前台普通段落继承字号和背景色，标题独立继承文字色。原段落的文字色和额外 CSS 保持局部生效。原生 HTML 不受区块选择器影响。未配置文字区块样式的站点保持原有 HTML。主题版本检查、分项保存、撤销和拒绝危险声明已通过仓库内测试。 参考站与 NetPress 的五行桌面弹窗均约为 960 × 499 像素；390 × 844 视口的底部弹窗均约为 390 × 503 像素。整行可点选，方向键移动活动行，空格切换当前选择。参考截图与运行记录见 <code>artifacts/wp-block-controls/wp-text-desktop.png</code>、<code>wp-text-phone.json</code> 和 <code>artifacts/text-global/</code>。</p>
+<p>余项按实测拆分。为同一段落设定更多样式后，参考站还列出梯度、字体、字体样式、字体粗细、内边距、文本装饰、字母大小写、字间距、边框和边框半径，共十五行。代码区块在五项样例下同样显示五行，按钮显示四行。证据见 <code>wp-text-all-rows.json</code> 和 <code>wp-next-advanced.json</code>。段落与标题工具栏中的区块宽度和文本对齐是两个独立入口。</p>
 
 </article></main>
 </body>

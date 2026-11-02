@@ -27,7 +27,7 @@ import { CommandPalette } from "./header/CommandPalette";
 import { SecondarySidebar } from "./secondary/SecondarySidebar";
 import { AppContext, usePost, type AppServices } from "./services";
 import { PublishPanel } from "./sidebar/PublishPanel";
-import { separatorGlobals } from "./separator-global";
+import { blockGlobals } from "./block-global";
 import { Sidebar } from "./sidebar/Sidebar";
 import { useUi } from "./ui";
 import "../tokens/wp.css";
@@ -107,8 +107,8 @@ function useShortcuts(app: AppServices) {
       }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
-        if (app.post.get().saving || separatorGlobals(app.store).busy) return;
-        if (separatorGlobals(app.store).pending || ui.publishPanel === "save") {
+        if (app.post.get().saving || blockGlobals(app.store).busy) return;
+        if (blockGlobals(app.store).pending || ui.publishPanel === "save") {
           app.ui.set({ publishPanel: "save" });
           return;
         }
@@ -167,7 +167,7 @@ export function App({ services, canvasHost }: AppProps) {
   // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!services.post.isDirty() && !separatorGlobals(services.store).pending) return;
+      if (!services.post.isDirty() && !blockGlobals(services.store).pending) return;
       event.preventDefault();
       event.returnValue = "";
     };

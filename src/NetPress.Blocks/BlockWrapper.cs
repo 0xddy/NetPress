@@ -21,6 +21,7 @@ public static partial class BlockWrapper
     {
         ArgumentNullException.ThrowIfNull(definition);
         var supports = definition.Supports;
+        var supportsCss = definition.Attribute("customCss") is not null;
         var classes = new List<string>();
         if (BlockLayout.Build(supports, attrs) is { } layout)
         {
@@ -47,7 +48,7 @@ public static partial class BlockWrapper
         {
             foreach (var token in custom.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (!(definition.Name == "core/separator" && token == "has-custom-css") && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
+                if (!(supportsCss && token == "has-custom-css") && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
                 {
                     classes.Add(token);
                 }
@@ -71,7 +72,7 @@ public static partial class BlockWrapper
             inlineStyle = inlineStyle is null ? dimensions : inlineStyle + ";" + dimensions;
         }
 
-        if (definition.Name == "core/separator" && BlockCss.Declarations(Text(attrs, "customCss")) is { } css)
+        if (supportsCss && BlockCss.Declarations(Text(attrs, "customCss")) is { } css)
         {
             if (!classes.Contains("has-custom-css"))
                 classes.Add("has-custom-css");

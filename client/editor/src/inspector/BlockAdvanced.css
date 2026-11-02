@@ -6,13 +6,13 @@
   resize: vertical;
 }
 
-.npe-separator-global > .npe-c-button {
+.npe-block-global > .npe-c-button {
   justify-content: center;
   width: 100%;
   margin-top: 8px;
 }
 
-.npe-separator-global-dialog.npe-c-modal__frame.has-size-large {
+.npe-block-global-dialog.npe-c-modal__frame.has-size-large {
   width: 960px;
   max-width: calc(100% - 32px);
   min-width: 0;
@@ -71,6 +71,7 @@
 .npe-separator-review tbody tr {
   height: 57px;
   border-top: 1px solid var(--npa-wp-border);
+  cursor: pointer;
 }
 
 .npe-separator-review tbody th {
@@ -78,7 +79,53 @@
 }
 
 .npe-separator-review .is-selected {
-  background: color-mix(in srgb, var(--npa-wp-accent) 12%, var(--npa-wp-surface));
+  background: var(--npa-wp-review-selected-bg);
+  border-color: var(--npa-wp-review-selected-border);
+}
+
+.npe-separator-review tbody tr:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: -2px;
+}
+
+/* 文字的五行比较由内容分配列宽；分隔符沿用原来的布局和高度。 */
+.npe-separator-review.is-text-review {
+  table-layout: auto;
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-separator-review.is-text-review th,
+.npe-separator-review.is-text-review td {
+  padding-block: 12px;
+  font-weight: 400;
+}
+
+.npe-separator-review.is-text-review tbody :is(th, td) > span {
+  display: block;
+  min-width: 15ch;
+  max-width: 80ch;
+}
+
+.npe-separator-review.is-text-review tbody th > span {
+  font-weight: 600;
+}
+
+.npe-separator-review.is-text-review thead th {
+  padding-block: 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+}
+
+.npe-separator-review.is-text-review th:first-child,
+.npe-separator-review.is-text-review td:first-child {
+  box-sizing: border-box;
+  width: 48px;
+  padding-inline: 24px 0;
+}
+
+.npe-separator-review.is-text-review th:last-child,
+.npe-separator-review.is-text-review td:last-child {
+  padding-inline-end: 24px;
 }
 
 .npe-separator-review input,
@@ -112,7 +159,7 @@
 }
 
 @media (max-width: 600px) {
-  .npe-separator-global-dialog.npe-c-modal__frame.has-size-large {
+  .npe-block-global-dialog.npe-c-modal__frame.has-size-large {
     width: 100%;
     max-width: 100%;
     max-height: calc(100% - 32px);

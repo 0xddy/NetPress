@@ -11,7 +11,7 @@ import { BlockPanel } from "./BlockPanel";
 import { nullMediaService, type MediaInfo, type MediaService } from "../media/service";
 import { BINDINGS_ATTR } from "../schema/schema";
 import type { MountContext } from "../context";
-import * as separatorGlobal from "../app/separator-global";
+import * as separatorGlobal from "../app/block-global";
 import { closeHistory, undo } from "prosemirror-history";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -90,60 +90,65 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
-  it("分隔符额外 CSS 保留原文、校验、清空与撤销，绑定和权限控制编辑入口", async () => {
-    const context: MountContext = {
-      apiBase: "/api",
-      csrf: { header: "X-CSRF", token: "test" },
-      user: { id: 1, name: "admin", capabilities: ["html:unfiltered"] },
-      locale: "zh-CN",
-      page: { url: "/edit", title: "编辑", pluginId: "core" },
-    };
-    const { ui, canvas, store } = setup(
-      { v: 1, blocks: [{ id: "separator-css", type: "core/separator", attrs: {} }] },
-      (c) =>
-        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
-      nullMediaService,
-      context,
-    );
-    const field = () => ui.querySelector<HTMLTextAreaElement>('textarea[id$="-custom-css"]')!;
-    const edit = async (value: string) => {
-      field().value = value;
-      field().dispatchEvent(new Event("input", { bubbles: true }));
+  it.each(["core/separator", "core/paragraph", "core/heading"])(
+    "%s 额外 CSS 保留原文、校验、清空与撤销，绑定和权限控制编辑入口",
+    async (type) => {
+      const context: MountContext = {
+        apiBase: "/api",
+        csrf: { header: "X-CSRF", token: "test" },
+        user: { id: 1, name: "admin", capabilities: ["html:unfiltered"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "core" },
+      };
+      const { ui, canvas, store } = setup(
+        { v: 1, blocks: [{ id: "separator-css", type, attrs: {} }] },
+        (c) =>
+          c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+        nullMediaService,
+        context,
+      );
+      const field = () => ui.querySelector<HTMLTextAreaElement>('textarea[id$="-custom-css"]')!;
+      const edit = async (value: string) => {
+        field().value = value;
+        field().dispatchEvent(new Event("input", { bubbles: true }));
+        await flush();
+      };
+      const raw = "  border-bottom-style: dashed;\n opacity: 0.8;  ";
+      await edit(raw);
+      expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBe(raw);
+      expect(field().value).toBe(raw);
+      expect(field().getAttribute("aria-invalid")).toBeNull();
+      await edit("background-image: url(https://example.com/a);");
+      expect(field().getAttribute("aria-invalid")).toBe("true");
+      expect(ui.querySelector('[role="alert"]')).not.toBeNull();
+      expect(
+        canvas.view.dom
+          .querySelector(`[class*="np-block-${type.slice(5)}"]`)!
+          .getAttribute("style") ?? "",
+      ).not.toContain("example.com");
+      canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+      await edit("");
+      expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBeNull();
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
       await flush();
-    };
-    const raw = "  border-bottom-style: dashed;\n opacity: 0.8;  ";
-    await edit(raw);
-    expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBe(raw);
-    expect(field().value).toBe(raw);
-    expect(field().getAttribute("aria-invalid")).toBeNull();
-    await edit("background-image: url(https://example.com/a);");
-    expect(field().getAttribute("aria-invalid")).toBe("true");
-    expect(ui.querySelector('[role="alert"]')).not.toBeNull();
-    expect(canvas.view.dom.querySelector("hr")!.getAttribute("style") ?? "").not.toContain(
-      "example.com",
-    );
-    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
-    await edit("");
-    expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBeNull();
-    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
-    await flush();
-    expect(field().value).toBe("background-image: url(https://example.com/a);");
-    const bound = canvas.view.state.tr.setNodeMarkup(0, undefined, {
-      ...canvas.view.state.doc.firstChild!.attrs,
-      customCss: raw,
-      [BINDINGS_ATTR]: { customCss: { source: "test" } },
-    });
-    canvas.view.dispatch(bound.setSelection(NodeSelection.create(bound.doc, 0)));
-    await flush();
-    expect(field().disabled).toBe(true);
-    render(<BlockPanel store={{ ...store, context: null }} announce={() => {}} />, ui);
-    expect(ui.querySelector('textarea[id$="-custom-css"]')).toBeNull();
-    expect(ui.textContent).toContain(__("Separator.CssRemovedOnSave"));
-    canvas.view.destroy();
-  });
+      expect(field().value).toBe("background-image: url(https://example.com/a);");
+      const bound = canvas.view.state.tr.setNodeMarkup(0, undefined, {
+        ...canvas.view.state.doc.firstChild!.attrs,
+        customCss: raw,
+        [BINDINGS_ATTR]: { customCss: { source: "test" } },
+      });
+      canvas.view.dispatch(bound.setSelection(NodeSelection.create(bound.doc, 0)));
+      await flush();
+      expect(field().disabled).toBe(true);
+      render(<BlockPanel store={{ ...store, context: null }} announce={() => {}} />, ui);
+      expect(ui.querySelector('textarea[id$="-custom-css"]')).toBeNull();
+      expect(ui.textContent).toContain(__("Separator.CssRemovedOnSave"));
+      canvas.view.destroy();
+    },
+  );
 
   it("分隔符全局应用支持读取重试、半选、全选、空选禁用与应用后焦点返回", async () => {
-    const rows: readonly separatorGlobal.SeparatorReviewRow[] = [
+    const rows: readonly separatorGlobal.GlobalStyleReviewRow[] = [
       { id: "gradient", current: "—", next: "linear-gradient(90deg,#123 0%,#fff 100%)" },
       { id: "background", current: "#fff", next: "#f00" },
       { id: "margin", current: "—", next: "12px — 30px —" },
@@ -162,7 +167,7 @@ describe("检查器 · 区块标签", () => {
         v: 1,
         blocks: [
           {
-            id: "separator-global",
+            id: "block-global",
             type: "core/separator",
             attrs: { customBackgroundColor: "#f00" },
           },
@@ -173,9 +178,9 @@ describe("检查器 · 区块标签", () => {
       nullMediaService,
       context,
     );
-    vi.spyOn(separatorGlobal.separatorGlobals(store), "review").mockImplementation(review);
-    vi.spyOn(separatorGlobal.separatorGlobals(store), "apply").mockImplementation(apply);
-    const opener = ui.querySelector<HTMLButtonElement>(".npe-separator-global > button")!;
+    vi.spyOn(separatorGlobal.blockGlobals(store), "review").mockImplementation(review);
+    vi.spyOn(separatorGlobal.blockGlobals(store), "apply").mockImplementation(apply);
+    const opener = ui.querySelector<HTMLButtonElement>(".npe-block-global > button")!;
     expect(opener.disabled).toBe(false);
     opener.focus();
     opener.click();
@@ -203,16 +208,16 @@ describe("检查器 · 区块标签", () => {
     await flush();
     submit().click();
     await flush();
-    expect(apply).toHaveBeenCalledWith("separator-global", [rows[1]]);
+    expect(apply).toHaveBeenCalledWith("block-global", [rows[1]]);
     expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull();
     document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     await flush();
     submit().click();
     await flush();
-    expect(apply).toHaveBeenLastCalledWith("separator-global", rows);
+    expect(apply).toHaveBeenLastCalledWith("block-global", rows);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(opener);
-    let finish: (value: readonly separatorGlobal.SeparatorReviewRow[]) => void = () => {};
+    let finish: (value: readonly separatorGlobal.GlobalStyleReviewRow[]) => void = () => {};
     review.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -231,6 +236,127 @@ describe("检查器 · 区块标签", () => {
     expect(document.activeElement).toBe(opener);
     canvas.view.destroy();
   });
+
+  it.each(["core/paragraph", "core/heading"])(
+    "%s 高级面板展示五行全局确认、按所选行应用并返回焦点",
+    async (type) => {
+      const context: MountContext = {
+        apiBase: "/api",
+        csrf: { header: "X-CSRF", token: "test" },
+        user: { id: 1, name: "admin", capabilities: ["site:themes", "html:unfiltered"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "core" },
+      };
+      const { ui, canvas, store } = setup(
+        {
+          v: 1,
+          blocks: [
+            {
+              id: "text-global",
+              type,
+              attrs: {
+                text: "参考文本",
+                customBackgroundColor: "#ffcc00",
+                customTextColor: "#234567",
+                customFontSize: "21px",
+                lineHeight: "1.6",
+                customMarginTop: "12px",
+              },
+            },
+          ],
+        },
+        (c) =>
+          c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+        nullMediaService,
+        context,
+      );
+      const rows: readonly separatorGlobal.GlobalStyleReviewRow[] = [
+        { id: "background", current: "—", next: "#ffcc00" },
+        { id: "color", current: "—", next: "#234567" },
+        { id: "fontSize", current: "—", next: "21px" },
+        { id: "lineHeight", current: "—", next: "1.6" },
+        { id: "margin", current: "—", next: "12px — — —" },
+      ];
+      vi.spyOn(separatorGlobal.blockGlobals(store), "review").mockResolvedValue(rows);
+      const apply = vi.spyOn(separatorGlobal.blockGlobals(store), "apply").mockReturnValue(true);
+      const opener = ui.querySelector<HTMLButtonElement>(".npe-block-global > button")!;
+      opener.focus();
+      opener.click();
+      await flush();
+      expect(document.querySelectorAll(".npe-separator-review tbody tr")).toHaveLength(5);
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+        `全局应用 ${type === "core/heading" ? "标题" : "段落"} 样式`,
+      );
+      expect(document.querySelector(".npe-separator-review")?.textContent).toContain(
+        __("TextGlobal.TextColor"),
+      );
+      const table = document.querySelector<HTMLTableElement>(".npe-separator-review")!;
+      expect(table.querySelector("colgroup")).toBeNull();
+      expect(table.getAttribute("role")).toBeNull();
+      expect(table.querySelectorAll('tbody th[scope="row"]')).toHaveLength(5);
+      const bodyRows = Array.from(table.querySelectorAll<HTMLTableRowElement>("tbody tr"));
+      const checkbox = table.querySelectorAll<HTMLInputElement>("tbody input");
+      const selections = () => Array.from(checkbox).map((input) => input.checked);
+      const key = async (value: string) => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }),
+        );
+        await flush();
+      };
+      expect(bodyRows.map((row) => row.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+      bodyRows[1]!.querySelector("th")!.click();
+      await flush();
+      expect(selections()).toEqual([true, false, true, true, true]);
+      expect(document.activeElement).toBe(bodyRows[1]);
+      expect(bodyRows[1]!.getAttribute("aria-selected")).toBe("false");
+      await key("ArrowDown");
+      expect(document.activeElement).toBe(bodyRows[2]);
+      expect(selections()).toEqual([true, false, true, true, true]);
+      await key(" ");
+      expect(selections()).toEqual([true, false, false, true, true]);
+      await key("ArrowUp");
+      await key(" ");
+      expect(selections()).toEqual([true, true, false, true, true]);
+      await key("ArrowUp");
+      await key("ArrowUp");
+      expect(document.activeElement).toBe(bodyRows[0]);
+      for (let index = 0; index < 5; index++) await key("ArrowDown");
+      expect(document.activeElement).toBe(bodyRows[4]);
+      expect(bodyRows.map((row) => row.tabIndex)).toEqual([-1, -1, -1, -1, 0]);
+      await key(" ");
+      expect(selections()).toEqual([true, true, false, true, false]);
+      // 输入框点击只切换一次；所有原生复选框仍有可访问名称。
+      checkbox[2]!.click();
+      await flush();
+      expect(selections()).toEqual([true, true, true, true, false]);
+      expect(Array.from(checkbox).every((input) => !!input.getAttribute("aria-label"))).toBe(true);
+      const headerAll = table.querySelector<HTMLInputElement>("thead input")!;
+      const footerAll = document.querySelector<HTMLInputElement>(
+        ".npe-separator-review-footer input",
+      )!;
+      expect(headerAll.indeterminate).toBe(true);
+      expect(footerAll.indeterminate).toBe(true);
+      headerAll.click();
+      await flush();
+      expect(selections()).toEqual([true, true, true, true, true]);
+      headerAll.click();
+      await flush();
+      expect(selections()).toEqual([false, false, false, false, false]);
+      expect(
+        document.querySelector<HTMLButtonElement>(".npe-separator-review-footer button")!.disabled,
+      ).toBe(true);
+      footerAll.click();
+      await flush();
+      checkbox[0]!.click();
+      await flush();
+      document.querySelector<HTMLButtonElement>(".npe-separator-review-footer button")!.click();
+      await flush();
+      expect(apply).toHaveBeenCalledWith("text-global", rows.slice(1));
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(opener);
+      canvas.view.destroy();
+    },
+  );
 
   it("视频设置可改播放策略和海报，异步选图不污染邻块，绑定属性保持禁用", async () => {
     const image: MediaInfo = {

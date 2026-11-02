@@ -1577,6 +1577,17 @@ public sealed class SeparatorStylesWriteRequest
     public Dictionary<string, string>? Changes { get; set; }
 }
 
+/// <summary>按区块类型分组，一次保存到同一主题版本。</summary>
+public sealed class BlockGlobalStylesWriteRequest
+{
+    /// <summary>活动主题。</summary>
+    public string? Theme { get; set; }
+    /// <summary>读取时的设置版本。</summary>
+    public int? Version { get; set; }
+    /// <summary>所选区块类型与样式。</summary>
+    public Dictionary<string, Dictionary<string, string>>? Changes { get; set; }
+}
+
 /// <summary>整体替换主题的设置。</summary>
 public sealed class ThemeSettingsWriteRequest
 {
@@ -2121,6 +2132,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(ThemeOptionsWriteRequest))]
 [JsonSerializable(typeof(ThemeVariationResponse[]))]
 [JsonSerializable(typeof(ThemeSettingsResponse))]
+[JsonSerializable(typeof(BlockGlobalStylesWriteRequest))]
+[JsonSerializable(typeof(NetPress.Themes.BlockGlobalStyleState))]
 [JsonSerializable(typeof(SeparatorStylesWriteRequest))]
 [JsonSerializable(typeof(NetPress.Themes.SeparatorStyleState))]
 [JsonSerializable(typeof(ThemeSettingsWriteRequest))]

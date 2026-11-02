@@ -12,6 +12,7 @@ import { MAX_TABLE_HTML_LENGTH, parseTableHtml, tableHtmlSource } from "./table-
 import { parseSeparatorHtml, separatorHtmlSource } from "./separator-html";
 import { supportedInline } from "./figure-html";
 import { definitionOf } from "./blocks";
+import { parseTextHtml, textHtmlSource } from "./text-html";
 
 /** 菜单判断只需读取类型和绑定，不必在每次输入时序列化正文。 */
 export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
@@ -37,7 +38,7 @@ export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
   return null;
 }
 
-/** 源码只描述本块的正文。外观、身份和锁等元数据继续由原节点持有。 */
+/** 源码投影本块可编辑的正文和外观；身份、锁及未表现的元数据继续由原节点持有。 */
 export function blockHtmlSource(codec: Codec, node: PmNode): string | null {
   const tag = editableHtmlTag(codec, node);
   if (!tag) return null;
@@ -56,6 +57,9 @@ export function blockHtmlSource(codec: Codec, node: PmNode): string | null {
       return videoHtmlSource(codec, node);
     case "core/embed":
       return embedHtmlSource(codec, node);
+    case "core/paragraph":
+    case "core/heading":
+      return textHtmlSource(codec, node, definitionOf(codec, node.type)!);
   }
   const body = serializeInline(codec.schema, node.content);
   return tag === "pre" ? `<pre><code>${body}</code></pre>` : `<${tag}>${body}</${tag}>`;
@@ -114,6 +118,8 @@ export function parseStaticHtml(
   if (type === "core/button") next = parseButtonHtml(codec, node, root);
   else if (type === "core/video") next = parseVideoHtml(codec, node, root);
   else if (type === "core/embed") next = parseEmbedHtml(codec, node, root);
+  else if (type === "core/paragraph" || type === "core/heading")
+    next = parseTextHtml(codec, node, root, definitionOf(codec, node.type)!);
   else if (root.attributes.length) return null;
   else if (tag === "figure")
     next =

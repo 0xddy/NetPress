@@ -19835,107 +19835,107 @@ msgstr "Electric grass"
 msgid "GradientPreset.Midnight"
 msgstr "Midnight"
 
-#: client/editor/src/app/separator-global.ts:138
+#: client/editor/src/app/block-global.ts:138
 msgid "SeparatorGlobal.LoadFailed"
 msgstr "Could not load the current global styles. Try again."
 
-#: client/editor/src/app/separator-global.ts:269
-#: client/editor/src/app/separator-global.ts:288
+#: client/editor/src/app/block-global.ts:269
+#: client/editor/src/app/block-global.ts:288
 msgid "SeparatorGlobal.SaveFailed"
 msgstr "Could not save global styles. Try again."
 
-#: client/editor/src/app/separator-global.ts:145
-#: client/editor/src/app/separator-global.ts:287
+#: client/editor/src/app/block-global.ts:145
+#: client/editor/src/app/block-global.ts:287
 msgid "SeparatorGlobal.Conflict"
 msgstr "The theme settings changed. Undo your pending style changes and review the current values before applying again."
 
 #: client/editor/src/app/mount.ts:180
 msgid "SeparatorGlobal.Applied"
-msgstr "Separator styles applied."
+msgstr "{0} styles applied."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:42
+#: client/editor/src/inspector/BlockAdvanced.tsx:42
 msgid "Separator.AdditionalCss"
 msgstr "Additional CSS"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:34
+#: client/editor/src/inspector/BlockAdvanced.tsx:34
 msgid "Separator.CssHelp"
 msgstr "Add your own CSS to customize the appearance of the Separator block. You do not need to include a CSS selector, just add the property and value, for example color: red;."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:32
+#: client/editor/src/inspector/BlockAdvanced.tsx:32
 msgid "Separator.CssRemovedOnSave"
 msgstr "You do not have permission to edit CSS. Existing additional CSS will be removed when you save."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:38
+#: client/editor/src/inspector/BlockAdvanced.tsx:38
 msgid "Separator.CssTooLong"
 msgstr "CSS must contain no more than 8192 characters. Shorten it to apply it to this block."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:39
+#: client/editor/src/inspector/BlockAdvanced.tsx:39
 msgid "Separator.CssInvalid"
 msgstr "Enter supported CSS properties and values separated by semicolons, without selectors, URLs or scripts. Invalid CSS is kept for editing and is not applied to this block."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:162
+#: client/editor/src/inspector/BlockAdvanced.tsx:162
 msgid "Separator.ApplyGlobally"
 msgstr "Apply globally"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:164
+#: client/editor/src/inspector/BlockAdvanced.tsx:164
 msgid "Separator.GlobalHelp"
 msgstr "Review this block’s typography, spacing, dimensions, and color styles and apply them to all Separator blocks."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:167
+#: client/editor/src/inspector/BlockAdvanced.tsx:167
 msgid "Separator.GlobalTitle"
 msgstr "Apply Separator styles globally"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:172
+#: client/editor/src/inspector/BlockAdvanced.tsx:172
 msgid "Separator.GlobalDescription"
 msgstr "Select styles to make them the default for all Separator blocks."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:174
+#: client/editor/src/inspector/BlockAdvanced.tsx:174
 msgid "Separator.GlobalLoading"
 msgstr "Loading current styles…"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:121
+#: client/editor/src/inspector/BlockAdvanced.tsx:121
 msgid "Separator.GlobalLoadError"
 msgstr "Current styles could not be loaded. Try again."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:144
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:146
+#: client/editor/src/inspector/BlockAdvanced.tsx:144
+#: client/editor/src/inspector/BlockAdvanced.tsx:146
 msgid "Separator.GlobalApplyError"
 msgstr "Styles could not be applied. Review the current styles and try again."
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:181
+#: client/editor/src/inspector/BlockAdvanced.tsx:181
 msgid "Separator.Retry"
 msgstr "Retry"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:150
+#: client/editor/src/inspector/BlockAdvanced.tsx:150
 msgid "Separator.BackgroundColor"
 msgstr "Background color"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:151
+#: client/editor/src/inspector/BlockAdvanced.tsx:151
 msgid "Separator.Gradient"
 msgstr "Gradient"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:152
+#: client/editor/src/inspector/BlockAdvanced.tsx:152
 msgid "Separator.Margin"
 msgstr "Margin"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:202
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:235
+#: client/editor/src/inspector/BlockAdvanced.tsx:202
+#: client/editor/src/inspector/BlockAdvanced.tsx:235
 msgid "Separator.SelectAll"
 msgstr "Select all"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:206
+#: client/editor/src/inspector/BlockAdvanced.tsx:206
 msgid "Separator.Current"
 msgstr "Current"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:207
+#: client/editor/src/inspector/BlockAdvanced.tsx:207
 msgid "Separator.New"
 msgstr "New"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:238
+#: client/editor/src/inspector/BlockAdvanced.tsx:238
 msgid "Separator.SelectedCount"
 msgstr "{0} styles selected"
 
-#: client/editor/src/inspector/SeparatorAdvanced.tsx:247
+#: client/editor/src/inspector/BlockAdvanced.tsx:247
 msgid "Separator.Apply"
 msgstr "Apply"
 
@@ -19966,3 +19966,28 @@ msgstr "The following content has been modified."
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:91
 msgid "SiteChanges.Retry"
 msgstr "Retry"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.CssHelp"
+msgstr "Add your own CSS to customize the appearance of the {0} block. You do not need to include a CSS selector, just add properties and values, for example color: red;."
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.GlobalHelp"
+msgstr "Review this block’s typography, spacing, dimensions, and color styles and apply them to all {0} blocks."
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.GlobalTitle"
+msgstr "Apply {0} styles globally"
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.GlobalDescription"
+msgstr "Choose which styles to set as defaults for all {0} blocks."
+
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.TextColor"
+msgstr "Text color"

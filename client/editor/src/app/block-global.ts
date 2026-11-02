@@ -6,17 +6,30 @@ import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
 import type { EditorStore } from "../ui/store";
 
-type RowId = "background" | "gradient" | "margin";
+type RowId = "background" | "gradient" | "color" | "fontSize" | "lineHeight" | "margin";
+type BlockType = "core/paragraph" | "core/heading" | "core/separator";
 type Values = Partial<
-  Record<"backgroundColor" | "gradient" | "marginTop" | "marginBottom", string>
+  Record<
+    | "backgroundColor"
+    | "gradient"
+    | "color"
+    | "fontSize"
+    | "lineHeight"
+    | "marginTop"
+    | "marginRight"
+    | "marginBottom"
+    | "marginLeft",
+    string
+  >
 >;
+type BlockValues = Partial<Record<BlockType, Values>>;
 interface ThemeState {
   theme: string;
   version: number;
-  values: Values;
-  inherited?: Values;
+  values: BlockValues;
+  inherited?: BlockValues;
 }
-export interface SeparatorReviewRow {
+export interface GlobalStyleReviewRow {
   id: RowId;
   current: string;
   next: string;
@@ -25,29 +38,76 @@ export interface SeparatorReviewRow {
 const fields = {
   background: ["backgroundColor", "customBackgroundColor"],
   gradient: ["gradient", "customGradient"],
-  margin: ["marginTop", "customMarginTop", "marginBottom", "customMarginBottom"],
+  color: ["textColor", "customTextColor"],
+  fontSize: ["fontSize", "customFontSize"],
+  lineHeight: ["lineHeight"],
+  margin: [
+    "marginTop",
+    "customMarginTop",
+    "marginRight",
+    "customMarginRight",
+    "marginBottom",
+    "customMarginBottom",
+    "marginLeft",
+    "customMarginLeft",
+  ],
 } as const;
-const sides = ["Top", "Bottom"] as const;
+const sides = ["Top", "Right", "Bottom", "Left"] as const;
 const length = /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
 const cssKeys = {
   backgroundColor: "background-color",
   gradient: "background-image",
+  color: "color",
+  fontSize: "font-size",
+  lineHeight: "line-height",
+  marginRight: "margin-right",
+  marginLeft: "margin-left",
   marginTop: "margin-top",
   marginBottom: "margin-bottom",
 } as const;
-const rowIds: RowId[] = ["gradient", "background", "margin"];
+function rowIds(node: Node): RowId[] {
+  return node.type.name === "core_separator"
+    ? ["gradient", "background", "margin"]
+    : ["background", "color", "fontSize", "lineHeight", "margin"];
+}
+function blockType(node: Node): BlockType {
+  return `core/${node.type.name.replace(/^core_/, "")}` as BlockType;
+}
+function rowFields(node: Node, id: RowId): readonly string[] {
+  return id === "margin" && blockType(node) === "core/separator"
+    ? ["marginTop", "customMarginTop", "marginBottom", "customMarginBottom"]
+    : fields[id];
+}
 let previewInstance = 0;
 
 function rowValues(node: Node, id: RowId): Values | null {
   const attrs = node.attrs,
     bindings = bindingsOf(node);
-  if (fields[id].some((key) => bindings[key])) return null;
+  if (rowFields(node, id).some((key) => bindings[key])) return null;
   if (id === "background") {
     if (isColorSlug(attrs.backgroundColor))
       return { backgroundColor: `var(--np-color-${attrs.backgroundColor})` };
     if (isCustomColor(attrs.customBackgroundColor))
       return { backgroundColor: attrs.customBackgroundColor };
   }
+  if (id === "color") {
+    if (isColorSlug(attrs.textColor)) return { color: `var(--np-color-${attrs.textColor})` };
+    if (isCustomColor(attrs.customTextColor)) return { color: attrs.customTextColor };
+  }
+  if (id === "fontSize") {
+    if (
+      typeof attrs.customFontSize === "string" &&
+      /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh))$/.test(attrs.customFontSize)
+    )
+      return { fontSize: attrs.customFontSize };
+    if (isColorSlug(attrs.fontSize)) return { fontSize: `var(--np-font-size-${attrs.fontSize})` };
+  }
+  if (
+    id === "lineHeight" &&
+    typeof attrs.lineHeight === "string" &&
+    /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(attrs.lineHeight)
+  )
+    return { lineHeight: attrs.lineHeight };
   if (id === "gradient") {
     if (isColorSlug(attrs.gradient))
       return { gradient: `var(--wp--preset--gradient--${attrs.gradient})` };
@@ -55,29 +115,38 @@ function rowValues(node: Node, id: RowId): Values | null {
   }
   if (id === "margin") {
     const values: Values = {};
-    for (const side of sides) {
+    for (const side of blockType(node) === "core/separator"
+      ? (["Top", "Bottom"] as const)
+      : sides) {
       const name = `margin${side}` as const,
         custom = attrs[`customMargin${side}`];
       if (isColorSlug(attrs[name])) values[name] = `var(--np-spacing-${attrs[name]})`;
       else if (typeof custom === "string" && length.test(custom)) values[name] = custom;
     }
-    if (Object.keys(values).length) return { marginTop: "", marginBottom: "", ...values };
+    if (Object.keys(values).length)
+      return {
+        marginTop: "",
+        marginBottom: "",
+        ...(blockType(node) === "core/separator" ? {} : { marginRight: "", marginLeft: "" }),
+        ...values,
+      };
   }
   return null;
 }
 
-export function hasSeparatorChanges(node: Node): boolean {
-  return rowIds.some((id) => rowValues(node, id) !== null);
+export function hasGlobalStyleChanges(node: Node): boolean {
+  return rowIds(node).some((id) => rowValues(node, id) !== null);
 }
 
 interface Applied {
   blockId: string;
+  type: BlockType;
   attrs: Record<string, unknown>;
-  previous: Values;
+  previous: BlockValues;
 }
-class SeparatorGlobals {
+class BlockGlobals {
   private baseline: ThemeState | null = null;
-  private changes: Values = {};
+  private changes: BlockValues = {};
   private applied: Applied[] = [];
   private listeners = new Set<() => void>();
   private overlay: HTMLStyleElement | null = null;
@@ -85,10 +154,11 @@ class SeparatorGlobals {
   private reviewState: {
     blockId: string;
     version: number;
-    rows: Map<SeparatorReviewRow, Values>;
+    type: BlockType;
+    rows: Map<GlobalStyleReviewRow, Values>;
   } | null = null;
   busy = false;
-  onApply: (() => void) | undefined;
+  onApply: ((title: string) => void) | undefined;
   constructor(private store: EditorStore) {}
   get pending() {
     return this.applied.length > 0;
@@ -103,33 +173,37 @@ class SeparatorGlobals {
     for (const listener of this.listeners) listener();
   }
   private get url() {
-    return `${this.store.context!.apiBase}/admin/themes/active/separator-styles`;
+    return `${this.store.context!.apiBase}/admin/themes/active/block-styles`;
   }
 
   private display(id: RowId, values: Values): string {
     const palette = this.store.palette;
     const display = (value: string | undefined) => {
       if (!value) return "—";
-      const preset = /^var\(--(np-color-|np-spacing-|wp--preset--gradient--)([a-z0-9-]+)\)$/.exec(
-        value,
-      );
-      if (!preset) return value;
+      const preset =
+        /^var\(--(np-color-|np-spacing-|np-font-size-|wp--preset--gradient--)([a-z0-9-]+)\)$/.exec(
+          value,
+        );
       const entries =
-        preset[1] === "np-color-"
-          ? palette.colors
-          : preset[1] === "np-spacing-"
-            ? palette.spacing
-            : palette.gradients;
-      return entries?.find((item) => item.slug === preset[2])?.value ?? value;
+        id === "margin"
+          ? palette.spacing
+          : id === "fontSize"
+            ? palette.fontSizes
+            : id === "gradient"
+              ? palette.gradients
+              : palette.colors;
+      const item = entries?.find((entry) => entry.slug === (preset?.[2] ?? value));
+      if (!item) return value;
+      return id === "margin" ? item.value : item.name || item.slug;
     };
     if (id === "margin")
-      return values.marginTop || values.marginBottom
-        ? [display(values.marginTop), "—", display(values.marginBottom), "—"].join(" ")
+      return sides.some((side) => values[`margin${side}`])
+        ? sides.map((side) => display(values[`margin${side}`])).join(" ")
         : "—";
-    return display(id === "background" ? values.backgroundColor : values.gradient);
+    return display(values[id === "background" ? "backgroundColor" : id]);
   }
 
-  async review(node: Node): Promise<readonly SeparatorReviewRow[]> {
+  async review(node: Node): Promise<readonly GlobalStyleReviewRow[]> {
     const request = ++this.reviewRequest;
     const response = await fetch(this.url, {
       credentials: "same-origin",
@@ -144,13 +218,14 @@ class SeparatorGlobals {
     )
       throw Error(__("SeparatorGlobal.Conflict"));
     this.baseline = state;
-    const current = { ...state.values };
-    for (const [key, value] of Object.entries(this.changes)) {
+    const type = blockType(node);
+    const current = { ...state.values[type] };
+    for (const [key, value] of Object.entries(this.changes[type] ?? {})) {
       const name = key as keyof Values;
-      current[name] = value || state.inherited?.[name] || "";
+      current[name] = value || state.inherited?.[type]?.[name] || "";
     }
-    const rows = new Map<SeparatorReviewRow, Values>();
-    for (const id of rowIds) {
+    const rows = new Map<GlobalStyleReviewRow, Values>();
+    for (const id of rowIds(node)) {
       const values = rowValues(node, id);
       if (values)
         rows.set(
@@ -162,7 +237,7 @@ class SeparatorGlobals {
           values,
         );
     }
-    this.reviewState = { blockId: node.attrs.id, version: state.version, rows };
+    this.reviewState = { blockId: node.attrs.id, version: state.version, type, rows };
     return [...rows.keys()];
   }
 
@@ -171,7 +246,9 @@ class SeparatorGlobals {
     this.store.state.doc.descendants((node, pos) => {
       if (
         node.attrs.id === id &&
-        definitionOf(this.store.canvas.codec, node.type)?.name === "core/separator"
+        ["core/paragraph", "core/heading", "core/separator"].includes(
+          definitionOf(this.store.canvas.codec, node.type)?.name ?? "",
+        )
       )
         found = { node, pos };
       return !found;
@@ -179,7 +256,7 @@ class SeparatorGlobals {
     return found;
   }
 
-  apply(blockId: string, rows: readonly SeparatorReviewRow[]): boolean {
+  apply(blockId: string, rows: readonly GlobalStyleReviewRow[]): boolean {
     const target = this.find(blockId),
       review = this.reviewState;
     if (
@@ -187,6 +264,7 @@ class SeparatorGlobals {
       !target ||
       !review ||
       review.blockId !== blockId ||
+      review.type !== blockType(target.node) ||
       !rows.length ||
       review.version !== this.baseline?.version
     )
@@ -199,18 +277,18 @@ class SeparatorGlobals {
       if (!values || JSON.stringify(rowValues(target.node, row.id)) !== JSON.stringify(values))
         return false;
       Object.assign(patch, values);
-      for (const key of fields[row.id]) {
+      for (const key of rowFields(target.node, row.id)) {
         attrs[key] = target.node.attrs[key];
         if (attrs[key] != null) tr.setNodeAttribute(target.pos, key, null);
       }
     }
-    this.applied.push({ blockId, attrs, previous: { ...this.changes } });
-    Object.assign(this.changes, patch);
+    this.applied.push({ blockId, type: review.type, attrs, previous: { ...this.changes } });
+    this.changes = { ...this.changes, [review.type]: { ...this.changes[review.type], ...patch } };
     this.reviewState = null;
     this.store.canvas.view.dispatch(tr);
     this.preview();
     this.notify();
-    this.onApply?.();
+    this.onApply?.(definitionOf(this.store.canvas.codec, target.node.type)!.title);
     return true;
   }
 
@@ -220,12 +298,17 @@ class SeparatorGlobals {
     if (!step) return false;
     this.changes = step.previous;
     const target = this.find(step.blockId);
-    if (target) {
+    if (target && blockType(target.node) === step.type) {
       const tr = this.store.state.tr.setMeta("addToHistory", false),
         bindings = bindingsOf(target.node);
-      for (const id of rowIds) {
-        if (fields[id].some((name) => bindings[name] || target.node.attrs[name] != null)) continue;
-        for (const name of fields[id])
+      for (const id of rowIds(target.node)) {
+        if (
+          rowFields(target.node, id).some(
+            (name) => bindings[name] || target.node.attrs[name] != null,
+          )
+        )
+          continue;
+        for (const name of rowFields(target.node, id))
           if (step.attrs[name] != null) tr.setNodeAttribute(target.pos, name, step.attrs[name]);
       }
       if (tr.docChanged) this.store.canvas.view.dispatch(tr);
@@ -241,23 +324,31 @@ class SeparatorGlobals {
     if (!this.pending) return;
     const container = this.store.canvas.view.dom;
     const token = (container.dataset.npeGlobalPreview ??= String(++previewInstance));
-    const scope = `[data-npe-global-preview="${token}"] .np-block-separator`;
     const style = document.createElement("style");
     style.nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? "";
-    // 临时主题预览与已保存的类规则一样，让兄弟区块自己的预设优先。
-    const except = {
+    // 临时预览按块类型隔离，并让本地预设继续覆盖主题默认值。
+    const except: Record<keyof Values, string> = {
       backgroundColor: '[class*="-background-color"]',
       gradient: '[class*="-gradient-background"]',
+      color: '[class~="has-text-color"]',
+      fontSize: "",
+      lineHeight: "",
       marginTop: '[class*="has-margin-top-"]',
+      marginRight: '[class*="has-margin-right-"]',
       marginBottom: '[class*="has-margin-bottom-"]',
+      marginLeft: '[class*="has-margin-left-"]',
     };
     style.textContent = Object.entries(this.changes)
-      .map(([key, value]) => {
-        const name = key as keyof Values;
-        const inherited = this.baseline?.inherited?.[name];
-        if (!value && this.baseline?.values[name] === inherited) return "";
-        const next = value || inherited || "revert";
-        return `${scope}:not(${except[name]}){${cssKeys[name]}:${next}}`;
+      .flatMap(([type, changes]) => {
+        const scope = `[data-npe-global-preview="${token}"] .np-block-${type.slice(5)}`;
+        const baseline = this.baseline?.values[type as BlockType];
+        const inherited = this.baseline?.inherited?.[type as BlockType];
+        return Object.entries(changes).map(([key, value]) => {
+          const name = key as keyof Values;
+          if (!value && baseline?.[name] === inherited?.[name]) return "";
+          const next = value || inherited?.[name] || "revert";
+          return `${scope}${except[name] ? `:not(${except[name]})` : ""}{${cssKeys[name]}:${next}}`;
+        });
       })
       .join("\n");
     document.head.appendChild(style);
@@ -314,11 +405,11 @@ class SeparatorGlobals {
   }
 }
 
-const stores = new WeakMap<EditorStore, SeparatorGlobals>();
-export function separatorGlobals(store: EditorStore): SeparatorGlobals {
+const stores = new WeakMap<EditorStore, BlockGlobals>();
+export function blockGlobals(store: EditorStore): BlockGlobals {
   let state = stores.get(store);
   if (!state) {
-    state = new SeparatorGlobals(store);
+    state = new BlockGlobals(store);
     stores.set(store, state);
   }
   return state;

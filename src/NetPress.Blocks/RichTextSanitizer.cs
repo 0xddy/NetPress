@@ -133,7 +133,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
         List<Block>? upgraded = null;
         if (attrs is not null && definition is not null)
         {
-            if (block.Type == "core/separator" && !context.AllowCustomCss && !context.AllowUnfilteredHtml)
+            if (!context.AllowCustomCss && !context.AllowUnfilteredHtml && definition.Attribute("customCss") is not null)
                 attrsChanged = attrs.Remove("customCss");
 
             foreach (var attribute in definition.Attributes)

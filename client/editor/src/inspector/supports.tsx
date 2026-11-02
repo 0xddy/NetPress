@@ -16,7 +16,7 @@ import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
-import { SeparatorCss, SeparatorGlobal } from "./SeparatorAdvanced";
+import { AdditionalBlockCss, BlockStyleReview } from "./BlockAdvanced";
 import { bindingsOf } from "../bindings/service";
 
 export interface SupportsPanelsProps {
@@ -349,8 +349,8 @@ export function SupportsPanels({
               onChange={(value) => onChange("className", value || null)}
             />
           )}
-          {definition.name === "core/separator" && (
-            <SeparatorCss store={store} node={node} prefix={prefix} onChange={onChange} />
+          {["core/separator", "core/paragraph", "core/heading"].includes(definition.name) && (
+            <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
           )}
           {definition.name === "core/separator" && (
             <SelectControl
@@ -367,9 +367,8 @@ export function SupportsPanels({
               onChange={(value) => onChange("tagName", value)}
             />
           )}
-          {definition.name === "core/separator" && store && (
-            <SeparatorGlobal key={String(node.attrs.id)} store={store} node={node} />
-          )}
+          {["core/separator", "core/paragraph", "core/heading"].includes(definition.name) &&
+            store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
         </Box>
       )}
     </>

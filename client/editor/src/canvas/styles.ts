@@ -46,7 +46,7 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   if ((textAlign(definition) || definition.supports?.align?.length) && !names.includes("align"))
     names.push("align");
   if (supportsSeparatorGradient(definition)) names.push("gradient", "customGradient");
-  if (canEditCSS && definition.name === "core/separator" && definition.attributes.customCss)
+  if (canEditCSS && definition.attributes.customCss)
     names.push("customCss");
   return names;
 }

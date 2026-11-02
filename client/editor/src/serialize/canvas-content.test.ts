@@ -131,7 +131,7 @@ describe("画布侧展开的内容往返", () => {
       ),
     ).toBe(
       // jsdom 会把 style 规范化成「属性: 值;」
-      '<div class="npe-columns np-columns" data-vertical-align="center"><div class="npe-column np-column" style="flex-basis: 30%;"><p class="npe-p">左</p></div></div>',
+      '<div class="npe-columns np-columns" data-vertical-align="center"><div class="npe-column np-column" style="flex-basis: 30%;"><p class="npe-p np-block-paragraph">左</p></div></div>',
     );
     expect(
       html(

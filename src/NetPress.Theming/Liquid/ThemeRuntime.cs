@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -23,7 +24,7 @@ namespace NetPress.Theming.Liquid;
 /// 视图渲染器、模板解析器、令牌 CSS、主题样式表。每个请求一份的东西（<see cref="TemplateContext"/>、视图模型、<see cref="PageContext"/>）
 /// 由 <see cref="FluidPageRenderer"/> 创建。没有主题时只有核心兜底模板。
 /// </summary>
-public sealed partial class ThemeRuntime : IDisposable
+public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes
 {
     /// <summary>Fluid 默认的 <see cref="HtmlEncoder.Default"/> 会把所有非 ASCII 字符（含中文）编成 <c>&amp;#x…;</c> 实体，必须放行全部区域。</summary>
     public static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
@@ -145,6 +146,8 @@ public sealed partial class ThemeRuntime : IDisposable
 
     /// <summary>合并后的 <c>styles</c>。</summary>
     public JsonElement? Styles => Volatile.Read(ref _styles).Styles;
+
+    IReadOnlyDictionary<string, string> IBlockStyleScopes.Classes => Volatile.Read(ref _styles).ScopeClasses;
 
     /// <summary>全局样式表（核心区块基础样式 + 三级样式编译结果 + 预设与对齐类）；基础样式总在，所以实际不会为 <see langword="null"/>。</summary>
     public string? StylesCss => Volatile.Read(ref _styles).StylesCss;
@@ -312,7 +315,13 @@ public sealed partial class ThemeRuntime : IDisposable
             }
         }
 
-        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, css is null ? null : StyleCss.Hash(css), options, variation?.Id);
+        var scopes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var type in new[] { "core/paragraph", "core/heading" })
+        {
+            if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
+                scopes[type] = "np-block-" + type["core/".Length..];
+        }
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
     /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
@@ -331,7 +340,7 @@ public sealed partial class ThemeRuntime : IDisposable
     }
 
     /// <summary>一次合并的结果（不可变，整体替换）。</summary>
-    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation);
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }

@@ -29,8 +29,8 @@ public static class StyleCss
 
     private static readonly Dictionary<string, string> BlockSelectors = new(StringComparer.Ordinal)
     {
-        ["core/paragraph"] = "p",
-        ["core/heading"] = "h1,h2,h3,h4,h5,h6",
+        ["core/paragraph"] = ".np-block-paragraph",
+        ["core/heading"] = ".np-block-heading",
         ["core/list"] = "ul,ol",
         ["core/quote"] = "blockquote",
         ["core/code"] = "pre",
@@ -138,11 +138,11 @@ public static class StyleCss
 
                 var declarations = new List<string>();
                 AppendDeclarations(declarations, block.Value, tokens, null);
-                if (block.Name == "core/separator")
+                if (block.Name is "core/separator" or "core/paragraph" or "core/heading")
                 {
-                    foreach (var (key, property) in new[] { ("gradient", "background-image"), ("marginTop", "margin-top"), ("marginBottom", "margin-bottom") })
+                    foreach (var (key, property) in new[] { ("gradient", "background-image"), ("marginTop", "margin-top"), ("marginBottom", "margin-bottom"), ("marginLeft", "margin-left"), ("marginRight", "margin-right") })
                     {
-                        if (block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && SeparatorGlobalStyles.Accepts(key, raw.GetString()))
+                        if (block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
                             declarations.Add(property + ":" + raw.GetString());
                     }
                 }
