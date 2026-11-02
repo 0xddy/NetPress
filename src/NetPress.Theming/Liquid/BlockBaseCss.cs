@@ -17,7 +17,7 @@ public static class BlockBaseCss
 {
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
     public static string Css { get; } = """
-        :where(.np-block-quote){--np-child-block-gap:20px;border:0 solid currentColor;border-left-width:2px;padding:20px 30px;font-size:var(--np-font-size-large,1.33rem);font-weight:300}
+        :where(.np-block-quote){--np-child-block-gap:20px;background-size:cover;border:0 solid currentColor;border-left-width:2px;padding:20px 30px;font-size:var(--np-font-size-large,1.33rem);font-weight:300}
         .np-block-quote.is-style-plain{border:0 none transparent;padding:0}
         :where(.np-block-quote)>:first-child{margin-block:0}
         :where(.np-block-quote)>:not(:first-child){margin-block:var(--np-child-block-gap) 0}

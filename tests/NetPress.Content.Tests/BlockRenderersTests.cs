@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Media;
@@ -314,6 +315,32 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal(
             "<div class=\"np-columns is-vertically-aligned-center alignwide\">\n</div>\n",
             (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center", "align": "wide" } }""")).Html.Value);
+    }
+
+    [Fact]
+    public async Task 引用背景图与渐变并存时优先显示图片并逐项校验地址和布局()
+    {
+        const string url = "/media/山景.png?size=2&v=1";
+        var image = JsonSerializer.SerializeToElement(new { url, id = 15, source = "file", title = "山景", ignored = true });
+        Assert.Equal("""{"url":"/media/山景.png?size=2&v=1","id":15,"source":"file","title":"山景"}""", BlockBackground.Read("backgroundImage", image));
+        var block = new
+        {
+            type = "core/quote",
+            attrs = new { backgroundImage = image, backgroundSize = "180px", backgroundPosition = "20% 30%", backgroundRepeat = "no-repeat", backgroundAttachment = "fixed", customGradient = "linear-gradient(120deg,#123456,#abcdef)" },
+        };
+        var html = (await RenderAsync(JsonSerializer.Serialize(block))).Html.Value;
+        Assert.Contains("linear-gradient(", html, StringComparison.Ordinal);
+        Assert.Contains("background-image:url(&quot;/media/山景.png?size=2&amp;v=1&quot;)", html, StringComparison.Ordinal);
+        Assert.True(html.IndexOf("linear-gradient(", StringComparison.Ordinal) < html.IndexOf("background-image:url(", StringComparison.Ordinal));
+        Assert.Contains("background-size:180px auto;background-position:20% 30%;background-repeat:no-repeat;background-attachment:fixed", html, StringComparison.Ordinal);
+        foreach (var bad in new[] { "data:image/png;base64,i", "javascript:x", "//example.test/a", "https://a:b@example.test/x", "/x\";color:red", "/x\\y", "/x\nq", "/</style>" })
+        {
+            var value = JsonSerializer.SerializeToElement(new { url = bad });
+            Assert.Null(BlockBackground.CssValue("backgroundImage", value));
+        }
+        Assert.Null(BlockBackground.Read("backgroundPosition", JsonSerializer.SerializeToElement("112% 20%")));
+        Assert.Equal("50% 0", BlockBackground.Read("backgroundPosition", JsonSerializer.SerializeToElement("50% 0")));
+        Assert.Null(BlockBackground.Read("backgroundSize", JsonSerializer.SerializeToElement("url(x)")));
     }
 
     private static async Task<BlockRenderResult> RenderAsync(string blockJson)

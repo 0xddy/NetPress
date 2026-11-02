@@ -6,6 +6,7 @@
 import type { BlockDefinition } from "./definitions";
 import { blockCssDeclarations, isBlockCssScopeClass, scopedBlockCss } from "./block-css";
 import { colorAttrs } from "./colors";
+import { backgroundStyle } from "./background";
 import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
@@ -114,6 +115,7 @@ export function wrapperAttrs(
       [
         typographyStyle(definition, attrs),
         colors.style,
+        backgroundStyle(definition, attrs),
         spacing.style,
         dimensionStyle(definition, attrs),
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,

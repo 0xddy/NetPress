@@ -2565,3 +2565,7 @@ static NetPress.Blocks.BlockBorder.IsLength(string? value) -> bool
 static NetPress.Blocks.BlockBorder.IsLineStyle(string? value) -> bool
 NetPress.Users.UserQuery.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!
 NetPress.Users.UserQuery.ExcludeIds.init -> void
+NetPress.Blocks.BlockBackground
+static NetPress.Blocks.BlockBackground.Read(string! name, System.Text.Json.JsonElement value) -> string?
+static NetPress.Blocks.BlockBackground.CssValue(string! name, System.Text.Json.JsonElement value) -> string?
+static NetPress.Blocks.BlockBackground.Declarations(System.Text.Json.JsonElement attrs) -> string?

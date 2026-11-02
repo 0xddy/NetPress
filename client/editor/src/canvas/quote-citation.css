@@ -2,6 +2,7 @@
   --np-child-block-gap: 20px;
   --npa-wp-quote-font-size: var(--np-font-size-large, 1.33rem);
   --npa-wp-quote-citation-size: 14px;
+  background-size: cover;
   border: 0 solid currentColor;
   border-left-width: 2px;
   padding: 20px 30px;

@@ -243,6 +243,7 @@ export function SupportsPanels({
       )}
       {appearance && sidebar && (
         <TypographyPanel
+          store={store}
           announce={announce}
           definition={definition}
           node={node}

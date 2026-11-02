@@ -32,7 +32,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/heading"] = TextKeys,
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
-        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight"],
+        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize"],
     };
 
     internal static IEnumerable<string> TextBlocks => Supported.Keys.Where(static type => type != Separator);
@@ -81,6 +81,8 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             {
                 if (IsReset(name, value))
                     block.Remove(name);
+                else if (name == "backgroundImage")
+                    block[name] = JsonNode.Parse(ImageValue(value)!);
                 else
                     block[name] = value;
             }
@@ -154,8 +156,17 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             ReadShorthand(block, "padding", keys, values);
             foreach (var key in keys)
             {
-                if (block.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                if (!block.TryGetProperty(key, out var value))
+                    continue;
+                if (key is "backgroundImage" or "backgroundSize")
+                {
+                    if (BlockBackground.Read(key, value) is { } background)
+                        values[key] = background;
+                }
+                else if (value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                {
                     values[key] = value.ToString();
+                }
             }
         }
         return result;
@@ -251,10 +262,14 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         block is { ValueKind: JsonValueKind.Object } styles &&
         !ReplacedShorthands(type, changes).Any(group => styles.TryGetProperty(group, out _)) &&
         changes.All(pair => IsReset(pair.Key, pair.Value) ? !styles.TryGetProperty(pair.Key, out _) :
-            styles.TryGetProperty(pair.Key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == pair.Value);
+            styles.TryGetProperty(pair.Key, out var value) && (pair.Key == "backgroundImage"
+                ? BlockBackground.Read(pair.Key, value) == ImageValue(pair.Value)
+                : value.ValueKind == JsonValueKind.String && value.GetString() == pair.Value));
+
+    private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (BorderCss.ContainsKey(name) || name is "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+        value == "" && (BorderCss.ContainsKey(name) || name is "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -271,6 +286,8 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
 
     internal static bool Accepts(string name, string? value) => value is { Length: > 0 and <= 8192 } && name switch
     {
+        "backgroundImage" => ImageValue(value) is not null,
+        "backgroundSize" => BlockBackground.Read(name, JsonSerializer.SerializeToElement(value)) is not null,
         "backgroundColor" or "color" => Hex().IsMatch(value) || ColorPreset().IsMatch(value),
         "gradient" => BlockGradient.IsValid(value) || GradientPreset().IsMatch(value),
         "fontFamily" => FontFamily().IsMatch(value),

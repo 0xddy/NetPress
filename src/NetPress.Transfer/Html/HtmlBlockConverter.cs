@@ -694,7 +694,7 @@ public sealed partial class HtmlBlockConverter
             QuoteTransfer.Text(attrs, "text") ?? "";
         if (children.FirstOrDefault()?.Type == "core/paragraph")
             children.RemoveAt(0);
-        var result = QuoteTransfer.Import(attrs, quote);
+        var result = QuoteTransfer.Import(attrs, quote, options.RewriteUrl);
         result["text"] = text;
         if (!string.IsNullOrWhiteSpace(citation))
         {
@@ -1119,9 +1119,15 @@ public sealed partial class HtmlBlockConverter
 /// <summary>引用复用文本外观投影，同时保留独立的摆放、文字对齐和引文身份。</summary>
 internal static partial class QuoteTransfer
 {
+    internal static readonly (string Key, string Css)[] BackgroundFields = [
+        ("backgroundImage", "background-image"), ("backgroundSize", "background-size"),
+        ("backgroundPosition", "background-position"), ("backgroundAttachment", "background-attachment"),
+        ("backgroundRepeat", "background-repeat"),
+    ];
+
     internal static string? Text(JsonObject? attrs, string key) => attrs?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    internal static JsonObject Import(JsonObject? attrs, IElement? element)
+    internal static JsonObject Import(JsonObject? attrs, IElement? element, Func<string, string>? rewriteUrl = null)
     {
         var result = TextBlockTransfer.Import(attrs, element, "", heading: false, quote: true);
         foreach (var key in new[] { "text", "align", "dropCap", "blockWidth" })
@@ -1150,6 +1156,44 @@ internal static partial class QuoteTransfer
                 .Where(static name => name is not null && BlockName().IsMatch(name)).Distinct(StringComparer.Ordinal);
             result["allowedBlocks"] = new JsonArray(names.Select(static name => (JsonNode?)JsonValue.Create(name)).ToArray());
         }
+        var background = (attrs?["style"] as JsonObject)?["background"] as JsonObject;
+        foreach (var (key, property) in BackgroundFields)
+        {
+            // 注释优先于经典内联声明；不把任意 CSS 简写或转义解释成媒体 URL。
+            var raw = attrs?[key] ?? background?[key];
+            if (raw is null && element is not null)
+            {
+                var css = element.GetAttribute("style")?.Split(';').Select(static item => item.Split(':', 2))
+                    .LastOrDefault(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase))?[1].Trim();
+                if (css is not null)
+                {
+                    if (key == "backgroundImage")
+                    {
+                        var match = BackgroundUrl().Match(css);
+                        if (match.Success)
+                            raw = new JsonObject { ["url"] = match.Groups["url"].Value };
+                    }
+                    else
+                    {
+                        raw = JsonValue.Create(css);
+                    }
+                }
+            }
+            if (raw is null || BlockBackground.Read(key, JsonSerializer.SerializeToElement(raw)) is not { } value)
+                continue;
+            if (key == "backgroundImage")
+            {
+                var image = JsonNode.Parse(value)!.AsObject();
+                if (rewriteUrl is not null)
+                    image["url"] = rewriteUrl(image["url"]!.GetValue<string>());
+                if (BlockBackground.Read(key, JsonSerializer.SerializeToElement(image)) is { } rewritten)
+                    result[key] = JsonNode.Parse(rewritten);
+            }
+            else
+            {
+                result[key] = value;
+            }
+        }
         return result;
     }
 
@@ -1167,6 +1211,8 @@ internal static partial class QuoteTransfer
     private static partial Regex Anchor();
     [GeneratedRegex(@"\A[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*\z")]
     private static partial Regex BlockName();
+    [GeneratedRegex("\\Aurl\\((?:\"(?<url>[^\"'()\\\\\\s]+)\"|'(?<url>[^\"'()\\\\\\s]+)'|(?<url>[^\"'()\\\\\\s]+))\\)\\z", RegexOptions.IgnoreCase)]
+    private static partial Regex BackgroundUrl();
 }
 
 /// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名、纯色和渐变。</summary>

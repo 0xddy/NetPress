@@ -3,6 +3,7 @@ import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
 import { AllSelection, NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
+import { BINDINGS_ATTR } from "../schema/schema";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { moveBlocks, removeBlocks } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -12,6 +13,67 @@ let canvas: Canvas;
 afterEach(() => {
   canvas?.destroy();
   document.body.replaceChildren();
+});
+
+it("背景样式复制保留媒体元数据，尊重独立绑定并安全往返和撤销", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "quote",
+          type: "core/quote",
+          attrs: { text: "原文", backgroundSize: "contain" },
+          bindings: { backgroundSize: { source: "test/size" } },
+        },
+      ],
+    },
+  });
+  const image = { url: "/quote.png", id: 7, title: "图片", source: "core-media" };
+  const paste = (attrs: Record<string, unknown>) =>
+    pasteBlockStyles(
+      canvas.codec,
+      ["quote"],
+      [{ id: "source", type: "core/quote", attrs }],
+    )(canvas.view.state, canvas.view.dispatch);
+  expect(
+    paste({
+      backgroundImage: image,
+      backgroundSize: "cover",
+      backgroundPosition: "25% 50%",
+      backgroundRepeat: "no-repeat",
+      backgroundAttachment: "fixed",
+    }),
+  ).toBe(true);
+  expect(canvas.getTree().blocks[0]).toMatchObject({
+    attrs: { backgroundImage: image, backgroundSize: "contain", backgroundPosition: "25% 50%" },
+    bindings: { backgroundSize: { source: "test/size" } },
+  });
+  expect(host.querySelector("blockquote")!.style.backgroundImage).toContain("/quote.png");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.view.state.doc.firstChild!.attrs.backgroundImage).toBeNull();
+  expect(
+    paste({
+      backgroundImage: { url: 'https://evil.test/a";color:red' },
+      backgroundPosition: "-2% 0%",
+    }),
+  ).toBe(true);
+  expect(canvas.view.state.doc.firstChild!.attrs.backgroundImage).toBeNull();
+  expect(canvas.view.state.doc.firstChild!.attrs.backgroundPosition).toBeNull();
+  canvas.view.dispatch(
+    canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+      backgroundImage: { source: "test/image" },
+      backgroundSize: { source: "test/size" },
+    }),
+  );
+  paste({ backgroundImage: image, backgroundSize: "180px" });
+  expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+    backgroundImage: null,
+    backgroundSize: "contain",
+  });
 });
 
 it("样式剪贴板按能力与稳定身份配对，批量和嵌套粘贴保留正文、绑定及元数据并支持历史与重开", async () => {

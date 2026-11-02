@@ -47,6 +47,11 @@ public sealed class ThemeStyleTests
         var c = Element("""{ "color": { "palette": [ { "slug": "text", "value": "#555" } ] } }""");
 
         var merged = StyleMerge.Merge([a, b, c]);
+        var replacement = StyleMerge.Merge([
+            Element("""{"blocks":{"core/quote":{"backgroundImage":{"url":"/first.png","id":11,"title":"旧标题"}}}}"""),
+            Element("""{"blocks":{"core/quote":{"backgroundImage":{"url":"/second.png"}}}}"""),
+        ]);
+        Assert.Equal("""{"url":"/second.png"}""", StyleMerge.Get(replacement, "blocks.core/quote.backgroundImage")!.Value.GetRawText());
 
         // 同 slug 覆盖且保持原位置，新 slug 追加
         Assert.Equal("primary=#333,text=#555,extra=#444", Slugs(merged, "color.palette"));
@@ -473,9 +478,16 @@ public sealed class ThemeStyleTests
         changesByType["core/code"]["marginLeft"] = "9px";
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
         changesByType["core/code"].Remove("marginLeft");
+        const string image = """{"url":"/media/example.png","id":15,"source":"file","title":"山景"}""";
+        changesByType["core/quote"] = new() { ["backgroundImage"] = """{"url":"javascript:bad"}""", ["backgroundSize"] = "180px" };
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
+        changesByType["core/quote"]["backgroundImage"] = image;
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
         var textState = ApiClient.Json(changed);
+        var quote = textState.GetProperty("values").GetProperty("core/quote");
+        Assert.Equal(image, quote.GetProperty("backgroundImage").GetString());
+        Assert.Equal("180px", quote.GetProperty("backgroundSize").GetString());
         Assert.Equal(textState.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).GetRawText());
         Assert.Equal("1.6", textState.GetProperty("values").GetProperty("core/paragraph").GetProperty("lineHeight").GetString());
         Assert.Equal("#663399", textState.GetProperty("values").GetProperty("core/heading").GetProperty("color").GetString());
@@ -506,6 +518,7 @@ public sealed class ThemeStyleTests
         Assert.Contains("<pre class=\"np-block-code\"><code class=\"language-html\">&lt;strong&gt;</code></pre>", html, StringComparison.Ordinal);
         Assert.Contains("<pre>原生代码</pre>", html, StringComparison.Ordinal);
         var textCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
+        Assert.Contains("background-image:url(\"/media/example.png\");background-size:180px auto", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-paragraph{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-heading{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-code{", textCanvas.Body, StringComparison.Ordinal);

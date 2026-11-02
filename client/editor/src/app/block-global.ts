@@ -4,6 +4,11 @@ import { definitionOf } from "../canvas/blocks";
 import { bindingsOf } from "../bindings/service";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
+import {
+  backgroundSetting,
+  backgroundCssValue,
+  normalizeBackgroundImage,
+} from "../schema/background";
 import type { EditorStore } from "../ui/store";
 
 import {
@@ -21,6 +26,8 @@ type RowId =
   | BorderRow
   | "background"
   | "gradient"
+  | "backgroundImage"
+  | "backgroundSize"
   | "color"
   | "fontFamily"
   | "fontSize"
@@ -49,6 +56,8 @@ type Values = Partial<
     | BorderKey
     | "backgroundColor"
     | "gradient"
+    | "backgroundImage"
+    | "backgroundSize"
     | "color"
     | "fontSize"
     | "lineHeight"
@@ -89,6 +98,8 @@ const fields = {
   ...borderFields,
   background: ["backgroundColor", "customBackgroundColor"],
   gradient: ["gradient", "customGradient"],
+  backgroundImage: ["backgroundImage"],
+  backgroundSize: ["backgroundSize"],
   color: ["textColor", "customTextColor"],
   fontSize: ["fontSize", "customFontSize"],
   lineHeight: ["lineHeight"],
@@ -129,6 +140,8 @@ const cssKeys = {
   ...borderCss,
   backgroundColor: "background-color",
   gradient: "background-image",
+  backgroundImage: "background-image",
+  backgroundSize: "background-size",
   color: "color",
   fontSize: "font-size",
   lineHeight: "line-height",
@@ -155,6 +168,9 @@ function rowIds(node: Node): RowId[] {
     ? ["gradient", "background", "margin"]
     : [
         "gradient",
+        ...(node.type.name === "core_quote"
+          ? (["backgroundImage", "backgroundSize"] as const)
+          : []),
         "background",
         "color",
         "fontFamily",
@@ -190,6 +206,10 @@ function rowValues(node: Node, id: RowId): Values | null {
     bindings = bindingsOf(node);
   if (rowFields(node, id).some((key) => bindings[key])) return null;
   if (isBorderRow(id)) return borderReviewValues(attrs, id);
+  if (id === "backgroundImage" || id === "backgroundSize") {
+    const value = backgroundSetting(id, attrs[id]);
+    return value === null ? null : { [id]: value };
+  }
   if (id === "background") {
     if (isColorSlug(attrs.backgroundColor))
       return { backgroundColor: `var(--np-color-${attrs.backgroundColor})` };
@@ -333,6 +353,10 @@ class BlockGlobals {
   private display(id: RowId, values: Values, quote = false): string {
     const palette = this.store.palette;
     if (isBorderRow(id)) return describeBorder(id, values, palette);
+    if (id === "backgroundImage") {
+      const image = normalizeBackgroundImage(values.backgroundImage);
+      return image ? JSON.stringify(image) : "—";
+    }
     const display = (value: string | undefined) => {
       if (!value) return "—";
       const preset =
@@ -390,7 +414,7 @@ class BlockGlobals {
     owner.parentElement!.append(host);
     try {
       const computed = document.defaultView!.getComputedStyle(quote);
-      const values: Values = {};
+      const values: Values = { backgroundSize: "cover" };
       for (const key of [
         "fontSize",
         "minHeight",
@@ -578,20 +602,30 @@ class BlockGlobals {
         const scope = `[data-npe-global-preview="${token}"] .np-block-${type.slice(5)}`;
         const baseline = this.baseline?.values[type as BlockType];
         const inherited = this.baseline?.inherited?.[type as BlockType];
-        return Object.entries(changes).map(([key, value]) => {
-          const name = key as keyof Values;
-          if (!value && baseline?.[name] === inherited?.[name]) return "";
-          let next = value || inherited?.[name] || "revert";
-          if (!value && next !== "revert") {
-            const preset = name.endsWith("Color")
-              ? this.store.palette.colors.find((item) => item.slug === next)
-              : undefined;
-            if (preset) next = `var(--np-color-${preset.slug})`;
-            // 继承值来自主题，按主题样式表同样的声明边界写入临时预览。
-            if (/[{};<>\\]|\/\*|url\s*\(/i.test(next)) next = "revert";
-          }
-          return `${scope}${except[name] ? `:not(${except[name]})` : ""}{${cssKeys[name]}:${next}}`;
-        });
+        return Object.entries(changes)
+          .sort(
+            ([a], [b]) =>
+              (a === "gradient" ? -1 : a === "backgroundImage" ? 1 : 0) -
+              (b === "gradient" ? -1 : b === "backgroundImage" ? 1 : 0),
+          )
+          .map(([key, value]) => {
+            const name = key as keyof Values;
+            if (!value && baseline?.[name] === inherited?.[name]) return "";
+            let next = value || inherited?.[name] || "revert";
+            if (name === "backgroundImage" || name === "backgroundSize") {
+              next = backgroundCssValue(name, next) ?? "revert";
+            }
+            if (!value && next !== "revert") {
+              const preset = name.endsWith("Color")
+                ? this.store.palette.colors.find((item) => item.slug === next)
+                : undefined;
+              if (preset) next = `var(--np-color-${preset.slug})`;
+              // 继承值来自主题，按主题样式表同样的声明边界写入临时预览。
+              if (name !== "backgroundImage" && /[{};<>\\]|\/\*|url\s*\(/i.test(next))
+                next = "revert";
+            }
+            return `${scope}${except[name] ? `:not(${except[name]})` : ""}{${cssKeys[name]}:${next}}`;
+          });
       })
       .join("\n");
     document.head.appendChild(style);

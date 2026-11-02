@@ -203,10 +203,18 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         await CheckFiguresAsync(session);
         await CheckButtonVideoEmbedAsync(session);
-        await CheckSeparatorClassicAsync(session);
+        var imageId = await CheckSeparatorClassicAsync(session);
         await CheckTextGlobalStylesAsync(session);
-        await CheckQuoteAsync(session);
+        await CheckQuoteAsync(session, imageId);
         await CheckListAsync(session);
+    }
+
+    private static async Task SaveSiteChangesAsync(IPage page)
+    {
+        await page.Keyboard.PressAsync("Control+s");
+        var changes = page.Locator(".npe-site-changes");
+        await changes.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+        await Assertions.Expect(changes).ToHaveCountAsync(0);
     }
 
     private static async Task<ILocator> OpenAdvancedAsync(IPage page)
@@ -316,10 +324,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         try
         {
             await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
-            await page.Keyboard.PressAsync("Control+s");
-            var changes = page.Locator(".npe-site-changes");
-            await changes.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
-            await Assertions.Expect(changes).ToHaveCountAsync(0);
+            await SaveSiteChangesAsync(page);
             await front.GotoAsync(await PermalinkAsync(page, id));
             var list = front.Locator("ol#ranked");
             await Assertions.Expect(list).ToHaveAttributeAsync("reversed", "");
@@ -336,7 +341,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         }
     }
 
-    private static async Task CheckQuoteAsync(AdminSession session)
+    private static async Task CheckQuoteAsync(AdminSession session, long imageId)
     {
         var page = session.Page;
         var id = await page.EvaluateAsync<long>(
@@ -433,10 +438,99 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(front.Locator("#empty-quote cite a")).ToHaveAttributeAsync("href", "https://example.test/empty");
             await CheckQuoteAppearanceAsync(page, front);
             await CheckAllowedBlocksAsync(page, front, id);
+            await CheckQuoteBackgroundAsync(page, front, imageId);
         }
         finally
         {
             await front.CloseAsync();
+        }
+    }
+
+    private static async Task CheckQuoteBackgroundAsync(IPage page, IPage front, long imageId)
+    {
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 2);
+        var target = page.Locator("#empty-quote");
+        var row = page.Locator(".npe-background-image");
+        await row.GetByRole(AriaRole.Button, new() { Name = "图片 未选择背景图片" }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "打开媒体库" }).ClickAsync();
+        var picker = page.Locator("dialog.np-picker[open]");
+        await picker.Locator($"button[data-np-picker-id='{imageId}']").ClickAsync();
+        await picker.Locator(".np-picker__confirm, .np-btn--primary").Last.ClickAsync();
+        await Assertions.Expect(picker).ToHaveCountAsync(0);
+        var url = await target.EvaluateAsync<string>("el => getComputedStyle(el).backgroundImage");
+        Assert.Contains("/media/", url, StringComparison.Ordinal);
+        await Assertions.Expect(target).ToHaveCSSAsync("background-size", "cover");
+        await Assertions.Expect(target).ToHaveCSSAsync("background-position", "0% 0%");
+        await row.GetByRole(AriaRole.Button, new() { Name = "背景尺寸、位置和重复选项。" }).ClickAsync();
+        var options = page.Locator(".npe-background-image__popover");
+        await options.GetByRole(AriaRole.Radio, new() { Name = "平铺" }).CheckAsync();
+        await options.GetByLabel("背景图片宽度", new() { Exact = true }).FillAsync("180");
+        await options.GetByRole(AriaRole.Spinbutton, new() { Name = "焦点左侧位置" }).FillAsync("20");
+        await options.GetByRole(AriaRole.Spinbutton, new() { Name = "焦点顶部位置" }).FillAsync("30");
+        await options.GetByText("固定背景", new() { Exact = true }).ClickAsync();
+        await options.GetByText("重复", new() { Exact = true }).ClickAsync();
+        await Assertions.Expect(target).ToHaveCSSAsync("background-size", "180px auto");
+        await Assertions.Expect(target).ToHaveCSSAsync("background-position", "20% 30%");
+        await Assertions.Expect(target).ToHaveCSSAsync("background-repeat", "no-repeat");
+        await Assertions.Expect(target).ToHaveCSSAsync("background-attachment", "fixed");
+        await Assertions.Expect(options).ToHaveCSSAsync("width", "260px");
+        await Assertions.Expect(options.Locator(".npe-background-image__preview > span")).ToHaveCSSAsync("width", "40px");
+        await CaptureEditorAsync(page, "quote-background", "options");
+        var attachment = options.Locator(".npe-background-image__attachment");
+        await attachment.ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "打开媒体库" }).ClickAsync();
+        await picker.Locator($"button[data-np-picker-id]:not([data-np-picker-id='{imageId}'])").First.ClickAsync();
+        await picker.Locator(".np-picker__confirm, .np-btn--primary").Last.ClickAsync();
+        await Assertions.Expect(target).Not.ToHaveCSSAsync("background-image", url);
+        var replacement = await target.EvaluateAsync<string>("el => getComputedStyle(el).backgroundImage");
+        if (!await options.IsVisibleAsync())
+            await row.GetByRole(AriaRole.Button, new() { Name = "背景尺寸、位置和重复选项。" }).ClickAsync();
+        await attachment.ClickAsync();
+        var upload = await page.RunAndWaitForFileChooserAsync(() => page.GetByRole(AriaRole.Menuitem, new() { Name = "上传", Exact = true }).ClickAsync());
+        await upload.SetFilesAsync(new FilePayload { Name = "quote-background.png", MimeType = "image/png", Buffer = TestImage.Png(40, 30, (32, 64, 128)) });
+        await Assertions.Expect(target).Not.ToHaveCSSAsync("background-image", replacement);
+        if (await options.IsVisibleAsync())
+            await page.Keyboard.PressAsync("Escape");
+        await UndoEditorAsync(page);
+        await Assertions.Expect(target).ToHaveCSSAsync("background-image", replacement);
+        await UndoEditorAsync(page);
+        await Assertions.Expect(target).ToHaveCSSAsync("background-image", url);
+        await row.GetByRole(AriaRole.Button, new() { Name = "背景尺寸、位置和重复选项。" }).ClickAsync();
+        await attachment.ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置", Exact = true }).ClickAsync();
+        await Assertions.Expect(target).ToHaveCSSAsync("background-image", "none");
+        await UndoEditorAsync(page);
+        await Assertions.Expect(target).ToHaveCSSAsync("background-position", "20% 30%");
+        await UpdateAsync(page);
+        var advanced = await OpenAdvancedAsync(page);
+        await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 引用 样式" });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["Background Image", "Background Size"]);
+        var image = JsonNode.Parse((await review.Locator("tbody tr").First.Locator("td").Last.TextContentAsync())!)!;
+        Assert.Equal(imageId, image["id"]!.GetValue<long>());
+        await CaptureEditorAsync(page, "quote-background", "review");
+        await review.GetByRole(AriaRole.Checkbox, new() { Name = "Background Size", Exact = true }).UncheckAsync();
+        var baseline = JsonNode.Parse(await (await page.APIRequest.GetAsync("/api/v1/admin/themes/active/block-styles")).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{baseline["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        try
+        {
+            await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+            await SaveSiteChangesAsync(page);
+            await front.ReloadAsync();
+            await Assertions.Expect(front.Locator("#sample-quote")).ToHaveCSSAsync("background-image", url);
+            await Assertions.Expect(front.Locator("#sample-quote")).ToHaveCSSAsync("background-size", "cover");
+            await Assertions.Expect(front.Locator("#empty-quote")).ToHaveCSSAsync("background-size", "180px auto");
+            await Assertions.Expect(front.Locator("#empty-quote")).ToHaveCSSAsync("background-position", "20% 30%");
+            await Assertions.Expect(front.Locator("#empty-quote")).ToHaveCSSAsync("background-attachment", "fixed");
+            await Assertions.Expect(front.Locator("#raw-quote")).Not.ToHaveCSSAsync("background-image", url);
+            await page.ReloadAsync();
+            await Assertions.Expect(target).ToHaveCSSAsync("background-image", url);
+        }
+        finally
+        {
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
         }
     }
 
@@ -532,10 +626,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         {
             await review.GetByRole(AriaRole.Checkbox, new() { Name = "内边距", Exact = true }).UncheckAsync();
             await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
-            await page.Keyboard.PressAsync("Control+s");
-            var changes = page.Locator(".npe-site-changes");
-            await changes.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
-            await Assertions.Expect(changes).ToHaveCountAsync(0);
+            await SaveSiteChangesAsync(page);
             await front.ReloadAsync();
             var other = front.Locator("#empty-quote");
             await Assertions.Expect(other).ToHaveClassAsync(new Regex("is-style-default"));
@@ -637,10 +728,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             Assert.True(JsonNode.DeepEquals(initial, JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync())));
             await Assertions.Expect(page.Locator("#plain-p")).ToHaveCSSAsync("font-size", "21px");
             await Assertions.Expect(page.Locator("#plain-h")).ToHaveCSSAsync("color", "rgb(35, 69, 103)");
-            await page.Keyboard.PressAsync("Control+s");
-            var panel = page.Locator(".npe-site-changes");
-            await panel.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
-            await Assertions.Expect(panel).ToHaveCountAsync(0);
+            await SaveSiteChangesAsync(page);
             var saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
             Assert.Equal("#234567", BlockAttrs(saved, 0)["customTextColor"]!.GetValue<string>());
             Assert.Null(BlockAttrs(saved, 1)["customTextColor"]);
@@ -766,9 +854,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await CaptureEditorAsync(page, "code-style", "global-review");
                 await codeReview.GetByRole(AriaRole.Checkbox, new() { Name = "行高", Exact = true }).UncheckAsync();
                 await codeReview.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
-                await page.Keyboard.PressAsync("Control+s");
-                await page.Locator(".npe-site-changes").GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
-                await Assertions.Expect(page.Locator(".npe-site-changes")).ToHaveCountAsync(0);
+                await SaveSiteChangesAsync(page);
                 await front.ReloadAsync();
                 await Assertions.Expect(front.Locator("#plain-code")).ToHaveCSSAsync("border-top-width", "2px");
                 await Assertions.Expect(front.Locator("#plain-code")).ToHaveCSSAsync("font-size", "21px");
@@ -1108,7 +1194,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.vimeo\\.com"));
     }
 
-    private static async Task CheckSeparatorClassicAsync(AdminSession session)
+    private static async Task<long> CheckSeparatorClassicAsync(AdminSession session)
     {
         var page = await OpenEditorAsync(session);
         var uploaded = await UploadEditorImageAsync(page, "classic-dialog-image", alt: "经典附件");
@@ -1232,6 +1318,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await CaptureEditorAsync(front, "separator-classic", "published");
         await CheckSeparatorGlobalStylesAsync(page, front, id);
         await front.CloseAsync();
+        return imageId;
     }
 
     private static async Task CheckSeparatorGlobalStylesAsync(IPage page, IPage front, long id)

@@ -430,6 +430,121 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
   });
 });
 
+it("引用背景图片与尺寸分别审阅，预览安全继承，失败可重试且保留未选字段与绑定", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const image = { url: "/uploads/quote.png", id: 7, source: "core-media", title: "风景" };
+  const inherited = JSON.stringify({ url: "/uploads/inherited.png" });
+  let fail = true;
+  const writes: Record<string, unknown>[] = [];
+  vi.mocked(fetch).mockImplementation(async (_url, init) => {
+    if (init?.method === "PATCH") {
+      writes.push(JSON.parse(String(init.body)));
+      if (fail) return new Response("{}", { status: 409 });
+      return new Response(
+        JSON.stringify({
+          theme: "theme",
+          version: 3,
+          values: { "core/quote": { backgroundImage: JSON.stringify(image) } },
+        }),
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        theme: "theme",
+        version: 2,
+        values: { "core/quote": { backgroundImage: inherited } },
+        inherited: { "core/quote": { backgroundImage: inherited } },
+      }),
+    );
+  });
+  await act(async () => {
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "quote-bg",
+          type: "core/quote",
+          attrs: {
+            text: "引用",
+            backgroundImage: image,
+            backgroundSize: "180px",
+            backgroundPosition: "25% 50%",
+            backgroundRepeat: "no-repeat",
+            backgroundAttachment: "fixed",
+            customGradient: "linear-gradient(90deg, #000 0%, #fff 100%)",
+          },
+        },
+      ],
+    });
+    const node = () => store.state.doc.firstChild!;
+    const rows = await globals.review(node());
+    expect(rows.map((row) => row.id)).toEqual(["gradient", "backgroundImage", "backgroundSize"]);
+    expect(rows.find((row) => row.id === "backgroundImage")).toMatchObject({
+      current: inherited,
+      next: JSON.stringify(image),
+    });
+    expect(rows.find((row) => row.id === "backgroundSize")).toMatchObject({
+      current: "cover",
+      next: "180px",
+    });
+    expect(writes).toEqual([]);
+    expect(globals.pending).toBe(false);
+    const imageRows = rows.filter((row) => row.id === "backgroundImage");
+    expect(globals.apply("quote-bg", imageRows)).toBe(true);
+    expect(node().attrs).toMatchObject({
+      backgroundImage: null,
+      backgroundSize: "180px",
+      backgroundPosition: "25% 50%",
+      backgroundRepeat: "no-repeat",
+      backgroundAttachment: "fixed",
+    });
+    const preview = () =>
+      [...document.head.querySelectorAll("style")].map((style) => style.textContent).join("\n");
+    expect(preview()).toContain('background-image:url("/uploads/quote.png")');
+    expect(preview()).not.toContain("core-media");
+    expect(globals.undo()).toBe(true);
+    expect(node().attrs.backgroundImage).toEqual(image);
+    expect(globals.pending).toBe(false);
+    let again = await globals.review(node());
+    expect(
+      globals.apply(
+        "quote-bg",
+        again.filter((row) => row.id === "backgroundSize"),
+      ),
+    ).toBe(true);
+    expect(preview()).toContain("background-size:180px auto");
+    expect(node().attrs.backgroundImage).toEqual(image);
+    expect(globals.undo()).toBe(true);
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+        backgroundSize: { source: "theme/size" },
+      }),
+    );
+    again = await globals.review(node());
+    expect(again.map((row) => row.id)).not.toContain("backgroundSize");
+    expect(
+      globals.apply(
+        "quote-bg",
+        again.filter((row) => row.id === "backgroundImage"),
+      ),
+    ).toBe(true);
+    await expect(globals.save()).rejects.toThrow();
+    expect(globals.pending).toBe(true);
+    fail = false;
+    await globals.save();
+    expect(writes).toEqual(
+      [1, 2].map(() => ({
+        theme: "theme",
+        version: 2,
+        changes: { "core/quote": { backgroundImage: JSON.stringify(image) } },
+      })),
+    );
+    expect(globals.pending).toBe(false);
+    expect(node().attrs).toMatchObject({ backgroundImage: null, backgroundSize: "180px" });
+  });
+});
+
 it("引用全局审阅遵循 WP 四行顺序，读主题默认并保护独立对齐、绑定及未选局部值", async () => {
   const { store } = mounted.services;
   const globals = blockGlobals(store);

@@ -11,6 +11,11 @@ import { borderAttributes, borderBindingBlocked, safeBorderRecord } from "../sch
 import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
+import {
+  backgroundAttributes,
+  backgroundSetting,
+  normalizeBackgroundImage,
+} from "../schema/background";
 import { LAYOUT_ATTRIBUTES, copiedLayout, layoutBindingBlocked } from "../schema/layout";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
@@ -50,6 +55,7 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   if (definition.name === "core/quote" && definition.attributes.textAlign?.type === "enum")
     names.push("textAlign");
   if (supportsGradient(definition)) names.push("gradient", "customGradient");
+  names.push(...backgroundAttributes(definition));
   names.push(...borderAttributes(definition));
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
@@ -125,6 +131,15 @@ export function pasteBlockStyles(
           if (name === "textAlign" && (from.name !== "core/quote" || to.name !== "core/quote"))
             continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (backgroundAttributes(to).includes(name)) {
+            value =
+              name === "backgroundImage"
+                ? normalizeBackgroundImage(value)
+                : backgroundSetting(name, value);
+            if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
+              tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
           if (borderNames.has(name)) {
             value = safeBorderRecord(name, value);
             if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))

@@ -16,13 +16,16 @@ import { colorCounterpart, supportsGradient } from "../../schema/colors";
 import type { ThemePalette } from "../controls/types";
 import "../../tokens/wp-typography.css";
 import "./typography.css";
+import type { EditorStore } from "../../ui/store";
+import { BackgroundImageRow } from "../BackgroundImageRow";
 
 interface TypographyPanelProps {
+  readonly store?: EditorStore | undefined;
   readonly definition: BlockDefinition;
   readonly node: Node;
   readonly palette: ThemePalette;
   readonly prefix: string;
-  readonly onChange: (patch: Readonly<Record<string, unknown>>) => void;
+  readonly onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
   readonly announce: (text: string) => void;
 }
 
@@ -419,6 +422,7 @@ export function TypographyPanel(props: TypographyPanelProps) {
 }
 
 function TypographySession({
+  store,
   definition,
   node,
   palette,
@@ -428,6 +432,8 @@ function TypographySession({
 }: TypographyPanelProps) {
   const supports = definition.supports;
   const hasGradient = supportsGradient(definition);
+  const hasImage =
+    definition.name === "core/quote" && !!definition.attributes.backgroundImage && !!store;
   const supported = typographyAttributes(definition);
   const dropCap =
     definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
@@ -479,7 +485,7 @@ function TypographySession({
       disabled: true,
     });
   const hasTypography = fixed.length > 0 || optional.length > 0;
-  if (!hasTypography && !supports?.backgroundColor && !hasGradient) return null;
+  if (!hasTypography && !supports?.backgroundColor && !hasGradient && !hasImage) return null;
 
   // 主题契约没有字体字面集合，按 WP 系统字体分支提供完整外观表。
   const weights = [
@@ -755,7 +761,7 @@ function TypographySession({
           </div>
         </section>
       )}
-      {(supports?.backgroundColor || hasGradient) && (
+      {(supports?.backgroundColor || hasGradient || hasImage) && (
         <section class="npe-typography" aria-labelledby={`${prefix}-background-heading`}>
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-background-heading`}>{__("Supports.Background")}</h2>
@@ -767,6 +773,16 @@ function TypographySession({
                 {
                   label: __("Supports.Background"),
                   items: [
+                    ...(hasImage
+                      ? [
+                          {
+                            id: "backgroundImage",
+                            label: __("BackgroundImage.Image"),
+                            checked: true,
+                            disabled: true,
+                          },
+                        ]
+                      : []),
                     ...(supports?.backgroundColor
                       ? [
                           {
@@ -815,6 +831,9 @@ function TypographySession({
               ]}
             />
           </div>
+          {hasImage && (
+            <BackgroundImageRow store={store!} node={node} prefix={prefix} onChange={onChange} />
+          )}
           {supports?.backgroundColor && (
             <ColorRow
               id={`${prefix}-backgroundColor`}

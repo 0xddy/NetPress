@@ -91,6 +91,231 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("引用背景图经图片选择器替换、切换模式与焦点，绑定锁定且重置可独立撤销", async () => {
+    const image: MediaInfo = {
+      id: 15,
+      url: "/uploads/mountain.png",
+      mimeType: "image/png",
+      title: "山景",
+      alt: "",
+      fileName: "mountain.png",
+    };
+    const pick = vi.fn().mockResolvedValue([image]);
+    const upload = vi
+      .fn()
+      .mockResolvedValue({ ...image, id: 17, title: "上传图片", url: "/uploads/new.png" });
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "quote-background",
+            type: "core/quote",
+            attrs: {
+              text: "保留正文",
+              citation: "作者",
+              customGradient: "linear-gradient(90deg, red, blue)",
+            },
+          },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      { ...nullMediaService, canPick: true, canUpload: true, pick, upload },
+    );
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+    const row = () => ui.querySelector<HTMLElement>(".npe-background-image")!;
+    const toggle = () => row().querySelector<HTMLButtonElement>(".npe-background-image__toggle")!;
+    const popover = () => document.querySelector<HTMLElement>(".npe-background-image__popover")!;
+    const click = async (button: HTMLElement) => {
+      button.click();
+      await flush();
+    };
+    const mediaItem = (label: string) =>
+      [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          '.npe-background-image__menu [role="menuitem"]',
+        ),
+      ].find((button) => button.textContent === label)!;
+    const field = (label: string) =>
+      popover().querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+    const type = async (label: string, value: string) => {
+      const input = field(label);
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    const radio = (value: string) =>
+      popover().querySelector<HTMLInputElement>(`input[type=radio][value="${value}"]`)!;
+    const check = (label: string) => {
+      const item = [...popover().querySelectorAll<HTMLLabelElement>("label")].find(
+        (item) => item.textContent === label,
+      )!;
+      return document.getElementById(item.htmlFor) as HTMLInputElement;
+    };
+    await click(toggle());
+    expect(document.querySelectorAll('.npe-background-image__menu [role="menuitem"]')).toHaveLength(
+      2,
+    );
+    await click(mediaItem(__("InserterLibrary.OpenMediaLibrary")));
+    expect(pick).toHaveBeenCalledWith({ mime: "image/" });
+    expect(attrs().backgroundImage).toEqual({
+      url: image.url,
+      id: 15,
+      source: "file",
+      title: "山景",
+    });
+    expect(attrs().backgroundSize).toBeNull();
+    await click(toggle());
+    expect(popover().querySelector(".npe-background-image__attachment")!.textContent).toBe("山景");
+    await click(popover().querySelector<HTMLButtonElement>(".npe-background-image__attachment")!);
+    mediaItem(__("InserterLibrary.OpenMediaLibrary")).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    await flush();
+    expect(document.activeElement).toBe(mediaItem(__("Gallery.Upload")));
+    mediaItem(__("Gallery.Upload")).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await flush();
+    expect(document.querySelector(".npe-background-image__menu")).toBeNull();
+    expect(document.activeElement).toBe(
+      popover().querySelector(".npe-background-image__attachment"),
+    );
+    expect(radio("cover").checked).toBe(true);
+    expect(field(__("BackgroundImage.Width")).disabled).toBe(true);
+    expect(check(__("BackgroundImage.Repeat")).disabled).toBe(true);
+    await click(radio("contain"));
+    expect(attrs().backgroundSize).toBe("contain");
+    expect(attrs().backgroundRepeat).toBe("no-repeat");
+    expect(field(__("BackgroundImage.FocalLeft")).value).toBe("50");
+    expect(check(__("BackgroundImage.Repeat")).disabled).toBe(false);
+    await click(check(__("BackgroundImage.Fixed")));
+    await click(radio("auto"));
+    await type(__("BackgroundImage.Width"), "180");
+    await type(__("BackgroundImage.FocalLeft"), "20");
+    await type(__("BackgroundImage.FocalTop"), "30");
+    await type(__("BackgroundImage.FocalTop"), "0");
+    expect(attrs().backgroundPosition).toBe("20% 0");
+    expect(field(__("BackgroundImage.FocalTop")).value).toBe("0");
+    await type(__("BackgroundImage.FocalTop"), "30");
+    expect(attrs()).toMatchObject({
+      backgroundSize: "180px",
+      backgroundPosition: "20% 30%",
+      backgroundAttachment: "fixed",
+      backgroundRepeat: null,
+    });
+    const preview = popover().querySelector<HTMLButtonElement>(".npe-background-image__preview")!;
+    preview.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await flush();
+    expect(attrs().backgroundPosition).toBe("21% 30%");
+    preview.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    await flush();
+    const unit = popover().querySelector<HTMLSelectElement>("select")!;
+    unit.value = "%";
+    unit.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(attrs().backgroundSize).toBe("180%");
+    await click(check(__("BackgroundImage.Repeat")));
+    expect(attrs().backgroundRepeat).toBe("no-repeat");
+    await click(radio("cover"));
+    expect(attrs()).toMatchObject({
+      backgroundSize: "cover",
+      backgroundPosition: null,
+      backgroundRepeat: null,
+    });
+    pick.mockResolvedValue([{ ...image, id: 16, title: "替换", url: "/uploads/replaced.png" }]);
+    await click(popover().querySelector<HTMLButtonElement>(".npe-background-image__attachment")!);
+    expect(document.querySelectorAll('.npe-background-image__menu [role="menuitem"]')).toHaveLength(
+      3,
+    );
+    await click(mediaItem(__("InserterLibrary.OpenMediaLibrary")));
+    expect(attrs().backgroundImage.id).toBe(16);
+    await click(popover().querySelector<HTMLButtonElement>(".npe-background-image__attachment")!);
+    const file = popover().querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(file.accept).toBe("image/*");
+    const nativeOpen = vi.spyOn(file, "click");
+    await click(mediaItem(__("Gallery.Upload")));
+    expect(nativeOpen).toHaveBeenCalledOnce();
+    Object.defineProperty(file, "files", {
+      configurable: true,
+      value: [new File(["png"], "new.png", { type: "image/png" })],
+    });
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(upload).toHaveBeenCalledOnce();
+    expect(attrs().backgroundImage.id).toBe(17);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(attrs().backgroundImage.id).toBe(16);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+        backgroundPosition: { source: "test" },
+        backgroundImage: { source: "test" },
+      }),
+    );
+    await flush();
+    expect(field(__("BackgroundImage.FocalLeft")).matches(":disabled")).toBe(true);
+    expect(radio("cover").matches(":disabled")).toBe(true);
+    expect(
+      row().querySelector<HTMLButtonElement>('button[aria-label="' + __("ColorRow.Reset") + '"]')!
+        .disabled,
+    ).toBe(true);
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {}));
+    await flush();
+    field(__("BackgroundImage.FocalLeft")).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await flush();
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+    await click(
+      row().querySelector<HTMLButtonElement>('button[aria-label="' + __("ColorRow.Reset") + '"]')!,
+    );
+    expect(attrs().backgroundImage).toBeNull();
+    expect(attrs().customGradient).toBe("linear-gradient(90deg, red, blue)");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(attrs().backgroundImage.id).toBe(16);
+    await click(toggle());
+    await click(popover().querySelector<HTMLButtonElement>(".npe-background-image__attachment")!);
+    await click(mediaItem(__("ColorRow.Reset")));
+    expect(attrs().backgroundImage).toBeNull();
+    expect(popover()).toBeNull();
+    expect(document.querySelector(".npe-background-image__menu")).toBeNull();
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({ text: "保留正文", citation: "作者" });
+    await click(toggle());
+    await click(popover().querySelector<HTMLButtonElement>(".npe-background-image__attachment")!);
+    let finishUpload!: (value: MediaInfo) => void;
+    upload.mockImplementationOnce(
+      () =>
+        new Promise<MediaInfo>((resolve) => {
+          finishUpload = resolve;
+        }),
+    );
+    const lateFile = popover().querySelector<HTMLInputElement>('input[type="file"]')!;
+    await click(mediaItem(__("Gallery.Upload")));
+    Object.defineProperty(lateFile, "files", {
+      configurable: true,
+      value: [new File(["png"], "late.png", { type: "image/png" })],
+    });
+    lateFile.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+        backgroundImage: { source: "test" },
+      }),
+    );
+    await flush();
+    finishUpload({ ...image, id: 18, url: "/uploads/late.png" });
+    await flush();
+    expect(attrs().backgroundImage.id).toBe(16);
+    canvas.destroy();
+  });
+
   it("允许的区块草稿按搜索分类选择，保留未知名称，应用独立撤销且取消不写入", async () => {
     const initial = ["future/plugin", "core/paragraph"];
     const { ui, canvas, store } = setup(

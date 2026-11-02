@@ -169,6 +169,8 @@ export function BlockStyleReview({
     borderRadius: __("Border.Radius"),
     background: __("Separator.BackgroundColor"),
     gradient: __("Separator.Gradient"),
+    backgroundImage: __("Background.Image"),
+    backgroundSize: __("Background.Size"),
     color: __("TextGlobal.TextColor"),
     fontSize: __("TypographyPanel.FontSize"),
     fontFamily: __("TypographyPanel.Font"),

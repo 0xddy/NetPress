@@ -3,6 +3,7 @@ import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/d
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { isAnchor, isClassName, supportAttributes, wrapperAttrs } from "./supports";
+import { normalizeBackgroundImage, backgroundSetting } from "./background";
 import {
   blockCssDeclarations,
   isBlockCssScopeClass,
@@ -28,6 +29,64 @@ const group: BlockDefinition = {
 const definitions = [...CORE_BLOCKS.filter((d) => d.name !== "core/group"), group];
 
 describe("supports 的隐含属性", () => {
+  it("背景图严格校验URL与尺寸，媒体元数据不进入CSS，图片覆盖渐变", () => {
+    const image = { url: "/uploads/quote.png", id: 12, source: "core-media", title: "风景" };
+    expect(
+      normalizeBackgroundImage(
+        JSON.stringify({ title: "风景", source: "core-media", id: 12, url: image.url, extra: 1 }),
+      ),
+    ).toEqual(image);
+    expect(backgroundSetting("backgroundImage", image)).toBe(JSON.stringify(image));
+    for (const url of [
+      "//evil.test/a",
+      "javascript:alert(1)",
+      "https://user:pass@example.com/a",
+      "/a\\b",
+      "/a\n",
+      '/a"',
+      "/a<b",
+      " /a",
+      "data:image/png,a",
+    ])
+      expect(normalizeBackgroundImage({ url })).toBeNull();
+    expect(
+      normalizeBackgroundImage({
+        url: "https://example.com/a?q=1&b=2",
+        id: 0,
+        source: "Bad",
+        title: "x".repeat(1025),
+      }),
+    ).toEqual({ url: "https://example.com/a?q=1&b=2" });
+    for (const value of ["cover", "contain", "auto", "0", ".5rem", "120%", "12px"])
+      expect(backgroundSetting("backgroundSize", value)).toBe(value);
+    for (const value of ["-1px", "12", "calc(1px)", "cover\n", "1px 2px"])
+      expect(backgroundSetting("backgroundSize", value)).toBeNull();
+    for (const value of ["left top", "center bottom", "0% 100%", ".5% 50%", "100.000% 0%"])
+      expect(backgroundSetting("backgroundPosition", value)).toBe(value);
+    for (const value of ["top left", "101% 0%", "50%  50%", "50%", "left 50%", "0% 0%\n"])
+      expect(backgroundSetting("backgroundPosition", value)).toBeNull();
+    const quote = CORE_BLOCKS.find((d) => d.name === "core/quote")!;
+    expect(backgroundSetting("backgroundPosition", "100.0000000000000001% 0%")).toBeNull();
+    expect(backgroundSetting("backgroundPosition", "100.000000000000000000000000001% 0%")).toBe(
+      "100.000000000000000000000000001% 0%",
+    );
+    const style = wrapperAttrs(quote, {
+      customGradient: "linear-gradient(90deg, #000 0%, #fff 100%)",
+      backgroundImage: image,
+      backgroundSize: "cover",
+      backgroundPosition: "0% 0%",
+      backgroundRepeat: "repeat",
+      backgroundAttachment: "scroll",
+    }).style!;
+    expect(style).toContain(
+      'background-image:url("/uploads/quote.png");background-size:cover;background-position:0% 0%;background-repeat:repeat;background-attachment:scroll',
+    );
+    expect(style.indexOf("linear-gradient")).toBeLessThan(style.indexOf('url("'));
+    expect(style).not.toContain("风景");
+    expect(wrapperAttrs(CORE_BLOCKS[0]!, { backgroundImage: image }).style ?? "").not.toContain(
+      "url(",
+    );
+  });
   it("局部 CSS 与 C# 的签名、选择器、媒体及复杂度门禁一致，生成类不能作为作者类套用", () => {
     const css =
       "letter-spacing:2.5px; & strong { color: rgb(18, 52, 86); } &:hover { letter-spacing:4.5px; } @media (min-width: 600px) { & { word-spacing: 6px; } }";

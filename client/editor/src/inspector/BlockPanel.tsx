@@ -218,7 +218,17 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         ]
       : []),
     ...(definition.name === "core/quote"
-      ? ["citation", "citationFormat", "textAlign", "allowedBlocks"]
+      ? [
+          "citation",
+          "citationFormat",
+          "textAlign",
+          "allowedBlocks",
+          "backgroundImage",
+          "backgroundSize",
+          "backgroundPosition",
+          "backgroundAttachment",
+          "backgroundRepeat",
+        ]
       : []),
     ...(definition.name === "core/code" ? ["formattedText"] : []),
     ...(definition.attributes.blockWidth ? ["blockWidth"] : []),

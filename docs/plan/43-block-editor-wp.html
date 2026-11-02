@@ -489,6 +489,11 @@
 <p>允许列表只约束将来新增的直接子块。以往引用只接纳段落与列表，已存的标题和代码会在编辑器重开时丢失。现在它们仍是可编辑的区块，首段已有的锚点、标识和格式也能保留。旧文章存在引用父块上的首段文字仍按原结构保存。已有列表可以继续在自身内部按 Enter 添加列表项；右侧列表面板展开时，键盘焦点留在正在写作的正文。</p>
 <p>受限位置上的斜线和局部插入器筛除禁用类型。从全局插入器选择禁用类型时，寻找引用外可插入的位置。WXR 区块注释保留缺省、空数组和类型名单；未知 WordPress 插件沿用现有 HTML 或容器回退。原始参考与故障复现见 <code>wp-quote-allowed-investigation.json</code>、<code>wp-quote-allowed-netpress.json</code>，本地宿主截图见 <code>artifacts/quote-allowed/</code>。</p>
 
+<h2 id="quote-background">四十三 · 引用的背景图片</h2>
+<p>引用的「背景」区可以选择媒体库图片或上传图片。附件菜单提供打开媒体库、上传和重置。焦点可以点选、拖动、按方向键微调，或直接输入百分比。覆盖、包含、平铺控制宽度与重复选项，固定背景独立切换。弹层按 WordPress 参考站的 260px 外宽、16px 内边距和 40px 焦点圈实现。替换和重置可分别撤销。</p>
+<p>WordPress 中文站的全局审阅将这两个项目显示为 <code>Background Image</code> 和 <code>Background Size</code>。仅应用图片时，其他引用使用该图，块内指定的宽度、焦点、重复和固定设置仍保留。图片和渐变同时存在时，画布显示图片。WXR 保存图片注释并保留根节点的渐变样式。服务端只生成经过验证的图片 URL 和 CSS 值，更换主题图片时会一同替换旧附件的 ID 与标题。</p>
+<p>参考站操作与计算样式见 <code>wp-quote-background-investigation.json</code>、<code>artifacts/admin-wp-remaining/background-review.json</code> 及 <code>background-geometry.json</code>。真实宿主截图见 <code>artifacts/quote-background/</code>。元素面板的链接与标题仍单列跟踪。</p>
+
 </article></main>
 </body>
 </html>

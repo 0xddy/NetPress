@@ -711,6 +711,37 @@ public sealed class TransferTests
             <!-- wp:quote {"allowedBlocks":["core/paragraph","vendor/unknown-block",12,null,{},["core/list"],"Bad/type","no-slash","core/paragraph","core/../x"," core/list","core/list<script>","a/b/c"]} --><blockquote><p>只过滤许可名称</p><h2>不会删除已有标题</h2></blockquote><!-- /wp:quote -->
             """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
         Assert.Equal(14, imported.Blocks.Count);
+        // 背景图只写 WordPress 注释，根节点仍只保存颜色/渐变；媒体标题中的实体不重复编码。
+        var backgrounds = converter.Convert("""
+            <!-- wp:quote {"style":{"color":{"gradient":"linear-gradient(120deg,#123456,#abcdef)"},"css":"opacity:.7; & strong { color:red; }","background":{"backgroundImage":{"url":"https://legacy.example/lake.png?a=1&b=2","id":15,"source":"file","title":"湖 <景> & 云","unsupported":"remove"},"backgroundSize":"180px","backgroundAttachment":"fixed","backgroundPosition":"20% 30%","backgroundRepeat":"no-repeat"}}} --><blockquote class="wp-block-quote has-background" style="background:linear-gradient(120deg,#123456,#abcdef)"><p>背景<strong>组合</strong></p></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"backgroundImage":{"url":"/uploads/local.png","id":16,"source":"file","title":"本机"},"backgroundSize":"cover","backgroundPosition":"center top","backgroundRepeat":"repeat","backgroundAttachment":"scroll"} --><blockquote><p>原生背景</p></blockquote><!-- /wp:quote -->
+            <blockquote style="background-image:url('https://legacy.example/classic.png');background-size:contain;background-position:50% 0%;background-repeat:no-repeat;background-attachment:fixed"><p>经典背景</p></blockquote>
+            <!-- wp:quote {"style":{"background":{}}} --><blockquote><p>移除背景</p></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"style":{"background":{"backgroundImage":{"url":"javascript:bad()","id":15},"backgroundSize":"1px;position:fixed","backgroundPosition":"101% 0%","backgroundRepeat":"round","backgroundAttachment":"local"}}} --><blockquote><p>危险背景</p></blockquote><!-- /wp:quote -->
+            """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
+        Assert.Equal("https://new.example/lake.png?a=1&b=2", backgrounds.Blocks[0].Attrs!.Value.GetProperty("backgroundImage").GetProperty("url").GetString());
+        Assert.Equal("湖 <景> & 云", backgrounds.Blocks[0].Attrs!.Value.GetProperty("backgroundImage").GetProperty("title").GetString());
+        Assert.False(backgrounds.Blocks[0].Attrs!.Value.GetProperty("backgroundImage").TryGetProperty("unsupported", out _));
+        Assert.Equal("https://new.example/classic.png", backgrounds.Blocks[2].Attrs!.Value.GetProperty("backgroundImage").GetProperty("url").GetString());
+        Assert.Equal("contain", backgrounds.Blocks[2].GetString("backgroundSize"));
+        Assert.All(backgrounds.Blocks.Skip(3), static block => Assert.False(block.Attrs!.Value.TryGetProperty("backgroundImage", out _)));
+        foreach (var key in new[] { "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment" })
+            Assert.Null(backgrounds.Blocks[4].GetString(key));
+        var filteredMedia = Assert.Single(converter.Convert("""<!-- wp:quote {"style":{"background":{"backgroundImage":{"url":"/uploads/safe.png","id":-1,"source":"bad source","title":"安全标题"}}}} --><blockquote><p>媒体元数据过滤</p></blockquote><!-- /wp:quote -->""").Blocks).Attrs!.Value.GetProperty("backgroundImage");
+        Assert.False(filteredMedia.TryGetProperty("id", out _));
+        Assert.False(filteredMedia.TryGetProperty("source", out _));
+        Assert.Equal("安全标题", filteredMedia.GetProperty("title").GetString());
+        foreach (var url in new[] { "//evil.invalid/x", "data:image/png;base64,AA", "https://user:pass@example.com/x", "https://example.com/\\x", "https://example.com/a\"b", "https://example.com/\nx" })
+        {
+            var attrs = new JsonObject { ["style"] = new JsonObject { ["background"] = new JsonObject { ["backgroundImage"] = new JsonObject { ["url"] = url } } } };
+            var invalid = Assert.Single(converter.Convert("<!-- wp:quote " + attrs.ToJsonString() + " --><blockquote><p>危险 URL</p></blockquote><!-- /wp:quote -->").Blocks);
+            Assert.False(invalid.Attrs!.Value.TryGetProperty("backgroundImage", out _));
+        }
+        var unsafeRewrite = Assert.Single(converter.Convert("<blockquote style=\"background-image:url('/uploads/image.png')\"><p>重写也验证</p></blockquote>", new HtmlConvertOptions { RewriteUrl = _ => "javascript:bad()" }).Blocks);
+        Assert.False(unsafeRewrite.Attrs!.Value.TryGetProperty("backgroundImage", out _));
+        var escapedUrl = Assert.Single(converter.Convert("""<blockquote style="background-image:url('/uploads/a\62.png')"><p>CSS转义不推测</p></blockquote>""").Blocks);
+        Assert.False(escapedUrl.Attrs!.Value.TryGetProperty("backgroundImage", out _));
+        imported = new BlockTree { Blocks = [.. imported.Blocks, .. backgrounds.Blocks] };
         var first = imported.Blocks[0];
         Assert.Equal("right", first.GetString("textAlign"));
         Assert.Equal("wide", first.GetString("align"));
@@ -817,6 +848,17 @@ public sealed class TransferTests
         Assert.Contains("\"blockGap\":\"var:preset|spacing|40\"", html, StringComparison.Ordinal);
         Assert.Contains("\"blockGap\":\"18px\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("--np-child-block-gap", html, StringComparison.Ordinal);
+        Assert.Contains("\"background\":{\"backgroundImage\":{\"url\":\"https://new.example/lake.png?a=1", html, StringComparison.Ordinal);
+        Assert.Contains("\"backgroundSize\":\"180px\"", html, StringComparison.Ordinal);
+        Assert.Contains("\"backgroundPosition\":\"20% 30%\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("background-image:", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("background-size:", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"background\":{}", html, StringComparison.Ordinal);
+        var quoteRoots = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html).QuerySelectorAll("blockquote");
+        Assert.Equal("background:linear-gradient(120deg,#123456,#abcdef)", quoteRoots[14].GetAttribute("style"));
+        Assert.Contains("has-background", quoteRoots[14].ClassList);
+        Assert.False(quoteRoots[15].ClassList.Contains("has-background"));
+        Assert.Null(quoteRoots[15].GetAttribute("style"));
         Assert.DoesNotContain("is-style-plain-12345678", html, StringComparison.Ordinal);
         Assert.Contains("\"allowedBlocks\":[]", html, StringComparison.Ordinal);
         Assert.Contains("\"allowedBlocks\":[\"core/paragraph\",\"vendor/unknown-block\"]", html, StringComparison.Ordinal);
@@ -875,6 +917,8 @@ public sealed class TransferTests
         Assert.Equal("40", withoutCss.Body.Blocks[9].GetString("blockGap"));
         Assert.Equal("18px", withoutCss.Body.Blocks[10].GetString("customBlockGap"));
         Assert.Equal("<strong>格式作者</strong>", withoutCss.Body.Blocks[9].GetString("citation"));
+        Assert.Equal("180px", withoutCss.Body.Blocks[14].GetString("backgroundSize"));
+        Assert.Equal("https://new.example/lake.png?a=1&b=2", withoutCss.Body.Blocks[14].Attrs!.Value.GetProperty("backgroundImage").GetProperty("url").GetString());
 
         static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual)
         {

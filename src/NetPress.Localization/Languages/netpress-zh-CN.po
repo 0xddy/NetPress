@@ -20239,3 +20239,92 @@ msgstr "您即将从您的站点永久删除这个项目。\n可能有内容引�
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor
 msgid "MediaLibrary.ConfirmDeleteReferencedFiles"
 msgstr "您即将从您的站点永久删除这些项目。\n可能有内容引用这些文件。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "BackgroundImage.Image"
+msgstr "图片"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.NotSelected"
+msgstr "未选择背景图片"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Empty"
+msgstr "图片 未选择背景图片"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Options"
+msgstr "背景尺寸、位置和重复选项。"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.FocalPoint"
+msgstr "焦点"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.MediaPreview"
+msgstr "媒体预览"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Left"
+msgstr "左"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Top"
+msgstr "顶部"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.FocalLeft"
+msgstr "焦点左侧位置"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.FocalTop"
+msgstr "焦点顶部位置"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Fixed"
+msgstr "固定背景"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Cover"
+msgstr "覆盖"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Contain"
+msgstr "包含"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Tile"
+msgstr "平铺"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.CoverHelp"
+msgstr "图像均匀地覆盖了空间。"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.ContainHelp"
+msgstr "包含的图像没有失真。"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.TileHelp"
+msgstr "图片具有固定宽度。"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Width"
+msgstr "背景图片宽度"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Repeat"
+msgstr "重复"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.ChooseFile"
+msgstr "选择文件"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Background.Image"
+msgstr "Background Image"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Background.Size"
+msgstr "Background Size"

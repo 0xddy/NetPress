@@ -174,6 +174,14 @@ internal static partial class TextBlockTransfer
         if (quote)
         {
             classes.Add("wp-block-quote");
+            var background = new JsonObject();
+            foreach (var (key, _) in QuoteTransfer.BackgroundFields)
+            {
+                if (normalized[key] is { } value)
+                    background[key] = value.DeepClone();
+            }
+            if (background.Count > 0)
+                style["background"] = background;
             if (normalized["allowedBlocks"] is { } allowed)
                 wp["allowedBlocks"] = allowed.DeepClone();
             if (Text(normalized, "textAlign") is { } textAlign)

@@ -100,6 +100,8 @@ public static partial class BlockWrapper
                 inlineStyle = inlineStyle is null ? declarations : inlineStyle + ";" + declarations;
             }
         }
+        if (definition.Attribute("backgroundImage") is not null && BlockBackground.Declarations(attrs) is { } background)
+            inlineStyle = inlineStyle is null ? background : inlineStyle + ";" + background;
         var rawCss = supportsCss ? Text(attrs, "customCss") : null;
         if (BlockCss.Declarations(rawCss) is { } css)
         {

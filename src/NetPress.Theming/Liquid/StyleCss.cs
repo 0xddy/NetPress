@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using NetPress.Blocks;
 
 namespace NetPress.Theming.Liquid;
 
@@ -161,6 +162,8 @@ public static class StyleCss
                             declarations.Add(property + ":" + raw.GetString());
                     }
                 }
+                if (block.Name == "core/quote" && BlockBackground.Declarations(block.Value) is { } background)
+                    declarations.Add(background);
                 AppendRule(css, selector, declarations);
             }
         }

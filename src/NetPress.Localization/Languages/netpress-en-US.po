@@ -20239,3 +20239,92 @@ msgstr "You are about to permanently delete this item from your site.\nContent m
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor
 msgid "MediaLibrary.ConfirmDeleteReferencedFiles"
 msgstr "You are about to permanently delete these items from your site.\nContent may reference these files.\nThis action cannot be undone.\n“Cancel” to stop, “OK” to delete."
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "BackgroundImage.Image"
+msgstr "Image"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.NotSelected"
+msgstr "No background image selected"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Empty"
+msgstr "Image No background image selected"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Options"
+msgstr "Background size, position and repeat options."
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.FocalPoint"
+msgstr "Focal point"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.MediaPreview"
+msgstr "Media preview"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Left"
+msgstr "Left"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Top"
+msgstr "Top"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.FocalLeft"
+msgstr "Focal point left position"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.FocalTop"
+msgstr "Focal point top position"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Fixed"
+msgstr "Fixed background"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Cover"
+msgstr "Cover"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Contain"
+msgstr "Contain"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Tile"
+msgstr "Tile"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.CoverHelp"
+msgstr "The image covers the space evenly."
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.ContainHelp"
+msgstr "The image is contained without distortion."
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.TileHelp"
+msgstr "The image has a fixed width."
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Width"
+msgstr "Background image width"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.Repeat"
+msgstr "Repeat"
+
+#: client/editor/src/inspector/BackgroundImageRow.tsx
+msgid "BackgroundImage.ChooseFile"
+msgstr "Choose file"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Background.Image"
+msgstr "Background Image"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Background.Size"
+msgstr "Background Size"
