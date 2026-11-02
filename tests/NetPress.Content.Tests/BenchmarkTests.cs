@@ -30,6 +30,7 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
         Assert.SkipUnless(Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK") == "1", "设 NETPRESS_BENCHMARK=1 才跑：插 10 万条内容要几十秒");
         var postgres = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_POSTGRES") == "1";
         var smoke = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_SMOKE") == "1";
+        var concurrency = Environment.GetEnvironmentVariable("NETPRESS_BENCHMARK_CONCURRENCY") == "1";
         var rows = smoke ? 2000 : Rows;
         await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
         if (container is not null)
@@ -41,7 +42,7 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
             provider = new DiagnosticProvider(provider, diagnostics);
         await using var factory = new SiteFactory(provider, container?.GetConnectionString());
         var failures = new List<string>();
-        output.WriteLine($"数据库={databaseName}，数据={rows}，样本=20，模式={(smoke ? "小样（不计正式性能门禁）" : "正式基准")}，EXPLAIN={diagnostics is not null}");
+        output.WriteLine($"数据库={databaseName}，数据={rows}，测量={(concurrency ? "并发读（每档96请求）" : "串行（20样本）")}，模式={(smoke ? "小样（不计正式性能门禁）" : "正式基准")}，EXPLAIN={diagnostics is not null}");
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(JobsPlugin)], cancellationToken: Ct);
         var clock = factory.Fixture.Clock;
         var eventType = site.Shell.Registries.Get<IContentTypeRegistry>().Find("event")!;
@@ -121,9 +122,15 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
             }
         }
         output.WriteLine(postgres ? "ANALYZE=已执行 contents / content_field_index / content_terms（采样前）" : "ANALYZE=已执行 SQLite ANALYZE（采样前）");
-        output.WriteLine("索引筛选/字段排序：正式 p95 <100ms；列表翻页、搜索、slug与缓存命中另行报告（保留旧2s上限）。所有测量含查询钩子、总数和结果物化。");
-
         var published = ContentQuery.For("event").WithStatus(ContentStatus.Published) with { NoCache = true };
+        if (concurrency)
+        {
+            await MeasureConcurrencyAsync();
+            Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+            return;
+        }
+
+        output.WriteLine("索引筛选/字段排序：正式 p95 <100ms；列表翻页、搜索、slug与缓存命中另行报告（保留旧2s上限）。所有测量含查询钩子、总数和结果物化。");
         await using (var scope = site.CreateScope())
         {
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
@@ -139,6 +146,134 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
             await Measure("缓存命中", () => contents.QueryAsync(published with { NoCache = false }, Ct));
         }
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+
+        async Task MeasureConcurrencyAsync()
+        {
+            const int warmupRequests = 24;
+            const int requests = 96;
+            var queries = new (string Label, ContentQuery Query)[]
+            {
+                ("capacity >= 500", published.WhereField("capacity", FieldOp.GreaterOrEqual, 500)),
+                ("capacity < 100 降序", published.WhereField("capacity", FieldOp.Less, 100).OrderByFieldValue("capacity", descending: true)),
+                ("category=c1", published.InTerm("category", "c1")),
+            };
+            var expected = new ContentPage[queries.Length];
+            await using (var referenceScope = site.CreateScope())
+            {
+                var contents = referenceScope.ServiceProvider.GetRequiredService<IContentStore>();
+                for (var kind = 0; kind < queries.Length; kind++)
+                {
+                    expected[kind] = await contents.QueryAsync(queries[kind].Query, Ct);
+                    Assert.NotEmpty(expected[kind].Items);
+                }
+            }
+
+            output.WriteLine("并发读：1/4/8客户端；每档预热24次、测量96次（三类各32次）；NoCache，含钩子、count和hydrate；延迟统计含失败请求，不设100ms门禁。EXPLAIN不在并发段重放。");
+            foreach (var clients in new[] { 1, 4, 8 })
+            {
+                var scopes = new List<AsyncServiceScope>(clients);
+                try
+                {
+                    var stores = new IContentStore[clients];
+                    for (var client = 0; client < clients; client++)
+                    {
+                        var scope = site.CreateScope();
+                        scopes.Add(scope);
+                        stores[client] = scope.ServiceProvider.GetRequiredService<IContentStore>();
+                        // 每档预热总量和三类比例相同，每个客户端均预热自己的作用域与连接。
+                        for (var request = client; request < warmupRequests; request += clients)
+                        {
+                            var kind = request % queries.Length;
+                            AssertSamePage(expected[kind], await stores[client].QueryAsync(queries[kind].Query, Ct));
+                        }
+                    }
+
+                    var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var readyClients = 0;
+                    var samples = new double[requests];
+                    var pages = new ContentPage?[requests];
+                    var errors = new Exception?[requests];
+                    // SQLite异步API可能同步完成；显式调度独立工作任务，全部就绪后统一起跑。
+                    var workers = Enumerable.Range(0, clients).Select(client => Task.Run(async () =>
+                    {
+                        if (Interlocked.Increment(ref readyClients) == clients)
+                            ready.SetResult();
+                        await start.Task.WaitAsync(Ct);
+                        // 固定全局序列轮转分配，1/4/8档每客户端也都均匀混合三类请求。
+                        for (var request = client; request < requests; request += clients)
+                        {
+                            Ct.ThrowIfCancellationRequested();
+                            var watch = Stopwatch.StartNew();
+                            try
+                            {
+                                pages[request] = await stores[client].QueryAsync(queries[request % queries.Length].Query, Ct);
+                            }
+                            catch (Exception exception)
+                            {
+                                errors[request] = exception;
+                            }
+                            finally
+                            {
+                                samples[request] = watch.Elapsed.TotalMilliseconds;
+                            }
+                        }
+                    }, Ct)).ToArray();
+                    await ready.Task.WaitAsync(Ct);
+                    var total = Stopwatch.StartNew();
+                    start.SetResult();
+                    await Task.WhenAll(workers);
+                    total.Stop();
+
+                    // 一致性校验在计时之外进行，完整比较总数、页信息和物化内容（含字段与术语）。
+                    var failed = 0;
+                    for (var request = 0; request < requests; request++)
+                    {
+                        if (errors[request] is null)
+                        {
+                            try
+                            {
+                                AssertSamePage(expected[request % queries.Length], pages[request]!);
+                            }
+                            catch (Exception exception)
+                            {
+                                errors[request] = exception;
+                            }
+                        }
+                        if (errors[request] is not { } error)
+                            continue;
+                        failed++;
+                        failures.Add($"{databaseName} 并发{clients} 请求{request} [{queries[request % queries.Length].Label}]：{error}");
+                    }
+
+                    output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"[并发读] 客户端={clients}，请求={requests}，失败={failed}，成功吞吐={(requests - failed) / total.Elapsed.TotalSeconds:F1} qps，总耗时={total.Elapsed.TotalSeconds:F3} s，整体p50={Percentile(samples, 0.5):F1} ms，p95={Percentile(samples, 0.95):F1} ms"));
+                    for (var kind = 0; kind < queries.Length; kind++)
+                    {
+                        var latencies = samples.Where((_, request) => request % queries.Length == kind).ToArray();
+                        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  [{queries[kind].Label}] 请求={latencies.Length}，p95={Percentile(latencies, 0.95):F1} ms"));
+                    }
+                }
+                finally
+                {
+                    foreach (var scope in scopes)
+                        await scope.DisposeAsync();
+                }
+            }
+        }
+
+        static void AssertSamePage(ContentPage expected, ContentPage actual)
+        {
+            Assert.Equal(expected.Total, actual.Total);
+            Assert.Equal(expected.Page, actual.Page);
+            Assert.Equal(expected.PageSize, actual.PageSize);
+            Assert.Equal(expected.Items, actual.Items);
+        }
+
+        static double Percentile(double[] samples, double percentile)
+        {
+            var ordered = samples.Order().ToArray();
+            return ordered[(int)Math.Ceiling(ordered.Length * percentile) - 1];
+        }
 
         async Task Measure<T>(string label, Func<Task<T>> run, bool indexed = false)
         {

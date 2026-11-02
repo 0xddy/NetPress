@@ -14,6 +14,16 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="query-100k-concurrent">2026-11-03 · 十万条内容的并发读取对照</h2>
+<p>在同一台机器上依次运行 Release 测试，分别新建 SQLite 文件和 PostgreSQL 17 Docker 容器。数据与<a href="#query-100k">单查询基准</a>相同。每档先预热 24 次，再用独立客户端查询 96 次，均分给数值范围、字段筛选加排序和术语筛选。每次绕过结果缓存，包含权限钩子、总数及整页内容物化。计时后核对总数、页码和每条内容，两库共 576 次测量全部一致。</p>
+<table><thead><tr><th>客户端</th><th>SQLite 每秒查询数</th><th>SQLite p95（ms）</th><th>PostgreSQL 每秒查询数</th><th>PostgreSQL p95（ms）</th></tr></thead><tbody>
+<tr><td>1</td><td>14.8</td><td>94.9</td><td>17.4</td><td>80.2</td></tr>
+<tr><td>4</td><td>54.0</td><td>102.5</td><td>67.8</td><td>81.3</td></tr>
+<tr><td>8</td><td>87.2</td><td>132.4</td><td>123.5</td><td>86.1</td></tr>
+</tbody></table>
+<p>两库从 4 到 8 个客户端时吞吐仍在上升。8 客户端时 PostgreSQL 的混合吞吐高约 42%，但拆开看，字段筛选加排序仍是 SQLite 较快，p95 为 51.2ms，对应 PostgreSQL 的 89.7ms。这是预热后的短时只读负载，写入竞争、持续负载和更高并发的饱和点尚未测量。</p>
+<p>复测使用同一 <code>BenchmarkTests</code>，设置 <code>NETPRESS_BENCHMARK=1</code> 和 <code>NETPRESS_BENCHMARK_CONCURRENCY=1</code>，测 PostgreSQL 再加 <code>NETPRESS_BENCHMARK_POSTGRES=1</code>。逐类 p95 和容器回收记录见 <code>artifacts/wp-block-controls/query-100k-concurrent-sqlite.log</code> 和 <code>artifacts/wp-block-controls/query-100k-concurrent-postgres.log</code>。</p>
+
 <h2 id="motion-comparison">2026-11-03 · 编辑器逐帧动效与录屏验收</h2>
 <p>真实 WordPress 与 NetPress 的侧栏、弹层、悬停、插入线、画布与列表移动已录屏对照。修复列表落位跳变、弹簧位移的小数像素与减少动效时插入线不可见的问题。保存顺序、201 区块阈值和输入守卫均已验收，见 <a href="43-block-editor-wp.html#motion-comparison">43 §五十一</a>。</p>
 
