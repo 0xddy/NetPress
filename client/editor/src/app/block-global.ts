@@ -4,6 +4,7 @@ import { definitionOf } from "../canvas/blocks";
 import { bindingsOf } from "../bindings/service";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
+import { buttonGapValue } from "../schema/layout";
 import {
   elementColor,
   elementTextColor,
@@ -57,6 +58,7 @@ const blockTypes = [
   "core/code",
   "core/list",
   "core/quote",
+  "core/buttons",
   "core/separator",
 ] as const;
 type BlockType = (typeof blockTypes)[number];
@@ -74,6 +76,8 @@ type Values = Partial<
     | "lineHeight"
     | "blockGap"
     | "minHeight"
+    | "rowGap"
+    | "columnGap"
     | "marginTop"
     | "marginRight"
     | "marginBottom"
@@ -161,6 +165,8 @@ const cssKeys = {
   fontSize: "font-size",
   lineHeight: "line-height",
   blockGap: "--np-child-block-gap",
+  rowGap: "row-gap",
+  columnGap: "column-gap",
   minHeight: "min-height",
   fontFamily: "font-family",
   fontStyle: "font-style",
@@ -179,6 +185,7 @@ const cssKeys = {
   marginBottom: "margin-bottom",
 } as const;
 function rowIds(node: Node): RowId[] {
+  if (node.type.name === "core_buttons") return ["blockGap"];
   return node.type.name === "core_separator"
     ? ["gradient", "background", "margin"]
     : [
@@ -211,6 +218,7 @@ function blockType(node: Node): BlockType {
   return `core/${node.type.name.replace(/^core_/, "")}` as BlockType;
 }
 function rowFields(node: Node, id: RowId): readonly string[] {
+  if (id === "blockGap" && node.type.name === "core_buttons") return ["buttonGap"];
   return id === "margin" && !("marginLeft" in node.attrs)
     ? ["marginTop", "customMarginTop", "marginBottom", "customMarginBottom"]
     : fields[id];
@@ -221,6 +229,14 @@ function rowValues(node: Node, id: RowId): Values | null {
   const attrs = node.attrs,
     bindings = bindingsOf(node);
   if (rowFields(node, id).some((key) => bindings[key])) return null;
+  if (id === "blockGap" && node.type.name === "core_buttons") {
+    const gap = borderRecord(attrs.buttonGap);
+    const row = buttonGapValue(gap.top);
+    const column = buttonGapValue(gap.left);
+    return row || column
+      ? { ...(row ? { rowGap: row } : {}), ...(column ? { columnGap: column } : {}) }
+      : null;
+  }
   if (isBorderRow(id)) return borderReviewValues(attrs, id);
   if (id === "linkColor" || id === "headingColor") {
     const value = elementTextColor(attrs.elements, id === "linkColor" ? "link" : "heading");
@@ -405,6 +421,11 @@ class BlockGlobals {
         ? item.value
         : item.name || item.slug;
     };
+    if (id === "blockGap" && ("rowGap" in values || "columnGap" in values)) {
+      const row = display(values.rowGap);
+      const column = display(values.columnGap);
+      return row === column ? row : row + " - " + column;
+    }
     if (id === "margin" || id === "padding") {
       if (!sides.some((side) => values[`${id}${side}`])) return "—";
       const parts = sides.map((side) => display(values[`${id}${side}`]));
@@ -423,7 +444,7 @@ class BlockGlobals {
   }
 
   /** 主题 API 未覆盖的默认值从无局部属性的画布样本读取，字号不依赖参考站主题。 */
-  private quoteDefaults(): Values {
+  private computedDefaults(type: "core/quote" | "core/buttons"): Values {
     const owner = this.store.canvas.view.dom;
     const document = owner.ownerDocument;
     const host = owner.cloneNode(false) as HTMLElement;
@@ -432,12 +453,14 @@ class BlockGlobals {
     host.removeAttribute("data-npe-global-preview");
     host.setAttribute("aria-hidden", "true");
     host.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
-    const quote = document.createElement("blockquote");
-    quote.className = "np-block-quote";
-    host.append(quote);
+    const sample = document.createElement(type === "core/buttons" ? "div" : "blockquote");
+    sample.className = type === "core/buttons" ? "np-block-buttons np-buttons" : "np-block-quote";
+    host.append(sample);
     owner.parentElement!.append(host);
     try {
-      const computed = document.defaultView!.getComputedStyle(quote);
+      const computed = document.defaultView!.getComputedStyle(sample);
+      if (type === "core/buttons")
+        return { rowGap: computed.rowGap, columnGap: computed.columnGap };
       const values: Values = { backgroundSize: "cover" };
       for (const key of [
         "fontSize",
@@ -480,7 +503,8 @@ class BlockGlobals {
       throw Error(__("SeparatorGlobal.Conflict"));
     this.baseline = state;
     const type = blockType(node);
-    const fallback = type === "core/quote" ? this.quoteDefaults() : {};
+    const fallback =
+      type === "core/quote" || type === "core/buttons" ? this.computedDefaults(type) : {};
     const current = { ...fallback, ...state.values[type] };
     for (const [key, value] of Object.entries(this.changes[type] ?? {})) {
       const name = key as keyof Values;
@@ -494,7 +518,11 @@ class BlockGlobals {
           {
             id,
             current: this.display(id, current, type === "core/quote"),
-            next: this.display(id, values, type === "core/quote"),
+            next: this.display(
+              id,
+              type === "core/buttons" ? { ...current, ...values } : values,
+              type === "core/quote",
+            ),
           },
           values,
         );
@@ -540,6 +568,25 @@ class BlockGlobals {
       if (!values || JSON.stringify(rowValues(target.node, row.id)) !== JSON.stringify(values))
         return false;
       Object.assign(patch, values);
+      if (review.type === "core/buttons" && row.id === "blockGap") {
+        const remaining = { ...borderRecord(target.node.attrs.buttonGap) };
+        const promoted: Record<string, unknown> = {};
+        for (const [axis, key] of [
+          ["top", "rowGap"],
+          ["left", "columnGap"],
+        ] as const) {
+          if (values[key] === undefined) continue;
+          promoted[axis] = remaining[axis];
+          delete remaining[axis];
+        }
+        attrs.buttonGap = promoted;
+        tr.setNodeAttribute(
+          target.pos,
+          "buttonGap",
+          Object.keys(remaining).length ? remaining : null,
+        );
+        continue;
+      }
       if (row.id === "linkColor" || row.id === "headingColor") {
         const name = row.id === "linkColor" ? "link" : "heading";
         const current = tr.doc.nodeAt(target.pos)!.attrs.elements;
@@ -579,6 +626,16 @@ class BlockGlobals {
         bindings = bindingsOf(target.node);
       for (const id of rowIds(target.node)) {
         if (id === "linkColor" || id === "headingColor") continue;
+        if (step.type === "core/buttons" && id === "blockGap") {
+          if (!bindings.buttonGap && step.attrs.buttonGap) {
+            const current = borderRecord(target.node.attrs.buttonGap);
+            tr.setNodeAttribute(target.pos, "buttonGap", {
+              ...borderRecord(step.attrs.buttonGap),
+              ...current,
+            });
+          }
+          continue;
+        }
         if (
           rowFields(target.node, id).some(
             (name) => bindings[name] || target.node.attrs[name] != null,

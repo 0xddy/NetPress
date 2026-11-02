@@ -8,6 +8,7 @@ import { parseGradient } from "../schema/gradient";
 import { borderDeclarations } from "../schema/border";
 import { scopedBlockCss } from "../schema/block-css";
 import { BINDINGS_ATTR } from "../schema/schema";
+import { buttonGapValue } from "../schema/layout";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -17,6 +18,80 @@ let canvas: Canvas;
 afterEach(() => {
   canvas?.destroy();
   document.body.replaceChildren();
+});
+
+it("按钮组双轴间距独立覆盖主题，预设安全投射，粘贴和清除可撤销且绑定保留", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "buttons",
+          type: "core/buttons",
+          attrs: {
+            buttonGap: { top: "var:preset|spacing|30", left: "0" },
+          },
+          children: [{ id: "button", type: "core/button", attrs: { text: "按钮" } }],
+        },
+      ],
+    },
+  });
+  const dom = () => canvas.view.nodeDOM(0) as HTMLElement;
+  expect(dom().classList.contains("np-block-buttons")).toBe(true);
+  expect(dom().style.rowGap).toBe("var(--np-spacing-30)");
+  expect(dom().style.columnGap).toBe("0px");
+  for (const value of [
+    "-1px",
+    "calc(1px)",
+    "var(--bad)",
+    "1px;color:red",
+    " 1px",
+    "1PX",
+    "var:preset|spacing|30\n",
+    "1".repeat(129) + "px",
+  ])
+    expect(buttonGapValue(value)).toBeNull();
+  for (const value of ["0", "0px", "1.5em", ".5rem", "20%", "2vw", "3vh"])
+    expect(buttonGapValue(value)).toBe(value);
+  canvas.view.dispatch(
+    canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+  );
+  const source: Block = {
+    id: "source",
+    type: "core/buttons",
+    attrs: { buttonGap: { top: "12px", left: "var:preset|spacing|50", bottom: "99px" } },
+  };
+  expect(
+    pasteBlockStyles(canvas.codec, ["buttons"], [source])(canvas.view.state, canvas.view.dispatch),
+  ).toBe(true);
+  expect(canvas.getTree().blocks[0]!.attrs!.buttonGap).toEqual({
+    top: "12px",
+    left: "var:preset|spacing|50",
+  });
+  expect(dom().style.rowGap).toBe("12px");
+  expect(dom().style.columnGap).toBe("var(--np-spacing-50)");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(dom().style.rowGap).toBe("var(--np-spacing-30)");
+  expect(dom().style.columnGap).toBe("0px");
+  canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+  setBlockAttrs({ buttonGap: null })(canvas.view.state, canvas.view.dispatch);
+  expect(dom().style.rowGap).toBe("");
+  expect(dom().style.columnGap).toBe("");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(dom().style.columnGap).toBe("0px");
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(dom().style.columnGap).toBe("");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  setBlockAttrs({ [BINDINGS_ATTR]: { buttonGap: { source: "test" } } })(
+    canvas.view.state,
+    canvas.view.dispatch,
+  );
+  const before = canvas.getTree();
+  pasteBlockStyles(canvas.codec, ["buttons"], [source])(canvas.view.state, canvas.view.dispatch);
+  expect(canvas.getTree()).toEqual(before);
 });
 
 it("代码呈现排版背景边框和语言，样式粘贴过滤全宽与横向外边距且保留正文", () => {

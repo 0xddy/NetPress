@@ -1490,7 +1490,58 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await front.GotoAsync(await PermalinkAsync(page, id));
         await AssertHtmlMediaFrontAsync(front);
         await CaptureEditorAsync(front, "wp-block-controls", "published-button-video-embed");
+        await CheckButtonGapAsync(page, front, id);
         await front.CloseAsync();
+    }
+
+    private static async Task CheckButtonGapAsync(IPage page, IPage front, long id)
+    {
+        await page.ReloadAsync();
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
+        var inspector = page.Locator(".npe-block-tab");
+        var styles = inspector.GetByRole(AriaRole.Tab, new() { Name = "样式", Exact = true });
+        if (await styles.CountAsync() > 0)
+            await styles.ClickAsync();
+        var vertical = inspector.GetByRole(AriaRole.Slider, new() { NameRegex = new Regex("^垂直.*区块间") });
+        var horizontal = inspector.GetByRole(AriaRole.Slider, new() { NameRegex = new Regex("^水平.*区块间") });
+        await vertical.PressAsync("End");
+        await horizontal.PressAsync("Home");
+        await horizontal.PressAsync("ArrowRight");
+        var group = page.Locator(".npe-doc .np-buttons");
+        var row = await group.EvaluateAsync<string>("el => getComputedStyle(el).rowGap");
+        var column = await group.EvaluateAsync<string>("el => getComputedStyle(el).columnGap");
+        Assert.NotEqual(row, column);
+        await UpdateAsync(page);
+        var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0)["buttonGap"]!.AsObject();
+        Assert.NotEqual(saved["top"]!.GetValue<string>(), saved["left"]!.GetValue<string>());
+        await front.ReloadAsync();
+        var published = front.Locator(".np-buttons");
+        await Assertions.Expect(published).ToHaveCSSAsync("row-gap", row);
+        await Assertions.Expect(published).ToHaveCSSAsync("column-gap", column);
+        await page.ReloadAsync();
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
+        var advanced = await OpenAdvancedAsync(page);
+        await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { NameRegex = new Regex("全局应用.*按钮") });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["区块间距"]);
+        var baseline = JsonNode.Parse(await (await page.APIRequest.GetAsync("/api/v1/admin/themes/active/block-styles")).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{baseline["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        try
+        {
+            await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+            await SaveSiteChangesAsync(page);
+            Assert.Null(BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0)["buttonGap"]);
+            await front.ReloadAsync();
+            await Assertions.Expect(published).ToHaveCSSAsync("row-gap", row);
+            await Assertions.Expect(published).ToHaveCSSAsync("column-gap", column);
+        }
+        finally
+        {
+            await RestoreThemeSettingsAsync(page, themeUrl, previous);
+        }
     }
 
     private static async Task AssertHtmlMediaFrontAsync(IPage page)

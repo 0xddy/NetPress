@@ -193,6 +193,10 @@ public sealed class CoreBlockRendererHtmlTests
                 }
                 """)).Html.Value);
 
+        var gaps = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"var:preset|spacing|30","left":"12px"}}}""");
+        Assert.Contains("style=\"row-gap:var(--np-spacing-30);column-gap:12px\"", gaps.Html.Value, StringComparison.Ordinal);
+        var invalidGap = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"0","left":"12px;color:red"}}}""");
+        Assert.Contains("style=\"row-gap:0\"", invalidGap.Html.Value, StringComparison.Ordinal);
         Assert.Equal("<a class=\"np-button has-text-align-right\" href=\"\">右</a>\n",
             (await RenderAsync("""{ "type": "core/button", "attrs": { "text": "右", "textAlign": "right" } }""")).Html.Value);
 

@@ -123,7 +123,7 @@ describe("画布侧展开的内容往返", () => {
       ),
     ).toBe(
       // 样式变体类（is-style-*）只在定义登记了该样式时才出，核心镜像没登记，所以这里没有
-      '<div class="npe-buttons np-buttons"><span class="npe-button np-button" data-url="https://x">去</span></div>',
+      '<div class="npe-buttons np-buttons np-block-buttons"><span class="npe-button np-button" data-url="https://x">去</span></div>',
     );
     expect(
       html(

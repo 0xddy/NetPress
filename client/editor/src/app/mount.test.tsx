@@ -775,6 +775,42 @@ it("引用全局审阅遵循 WP 四行顺序，读主题默认并保护独立对
   }
 });
 
+it("按钮组两轴共用一行审阅，保留继承间距与未知数据，撤销不覆盖后来的局部编辑", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const buttonGap = { left: "var:preset|spacing|40", future: "keep" };
+  vi.mocked(fetch).mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        theme: "theme",
+        version: 1,
+        values: { "core/buttons": { rowGap: "16px", columnGap: "16px" } },
+      }),
+    ),
+  );
+  await act(async () => {
+    store.setPalette({ ...store.palette, spacing: [{ slug: "40", name: "普通", value: "2rem" }] });
+    store.canvas.setTree({
+      v: 1,
+      blocks: [{ type: "core/buttons", id: "buttons", attrs: { buttonGap } }],
+    });
+    const node = () => store.state.doc.firstChild!;
+    const rows = await globals.review(node());
+    expect(rows).toEqual([{ id: "blockGap", current: "16px", next: "16px - 2rem" }]);
+    expect(globals.apply("buttons", rows)).toBe(true);
+    expect(node().attrs.buttonGap).toEqual({ future: "keep" });
+    const preview = [...document.head.querySelectorAll("style")]
+      .map((style) => style.textContent)
+      .join("");
+    expect(preview).toContain("column-gap:var(--np-spacing-40)");
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(0, "buttonGap", { future: "keep", top: "6px" }),
+    );
+    expect(globals.undo()).toBe(true);
+    expect(node().attrs.buttonGap).toEqual({ ...buttonGap, top: "6px" });
+  });
+});
+
 it("只提升所选单边框，保护绑定、扩展记录和局部圆角", async () => {
   const { store } = mounted.services;
   const globals = blockGlobals(store);

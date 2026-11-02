@@ -250,6 +250,7 @@ internal static class CoreBlocks
             .Description(I18n.Mark("Common.PromptVisitorsToTakeActionWithAGroupOfButton"))
             .Supports(new BlockSupports { Align = WideAligns })
             .Attribute(BlockAttributeDefinition.Record("layout", I18n.Mark("LayoutPanel.Layout")))
+            .Attribute(BlockAttributeDefinition.Record("buttonGap"))
             .Content(BlockContent.Blocks("core/button"))
             .RenderWith<ButtonsBlock>());
 

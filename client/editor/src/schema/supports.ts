@@ -11,7 +11,7 @@ import { elementTextColor, scopedElements } from "./elements";
 import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
-import { blockGapValue, layoutAttributes, layoutStyle } from "./layout";
+import { blockGapValue, buttonGapStyle, layoutAttributes, layoutStyle } from "./layout";
 import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -125,6 +125,7 @@ export function wrapperAttrs(
         spacing.style,
         dimensionStyle(definition, attrs),
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,
+        definition.name === "core/buttons" ? buttonGapStyle(attrs.buttonGap) : null,
         Object.entries(border)
           .map(([property, value]) => `${property}:${value}`)
           .join(";"),

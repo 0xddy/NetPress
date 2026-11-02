@@ -486,6 +486,9 @@ public sealed class ThemeStyleTests
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
         changesByType["core/quote"]["linkColor"] = "var(--wp--preset--color--primary)";
         changesByType["core/quote"]["headingColor"] = "#33669940";
+        changesByType["core/buttons"] = new() { ["rowGap"] = "var(--np-spacing-30)", ["columnGap"] = "-2px" };
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
+        changesByType["core/buttons"]["columnGap"] = "12px";
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
         var textState = ApiClient.Json(changed);
@@ -524,6 +527,7 @@ public sealed class ThemeStyleTests
         Assert.Contains("<pre class=\"np-block-code\"><code class=\"language-html\">&lt;strong&gt;</code></pre>", html, StringComparison.Ordinal);
         Assert.Contains("<pre>原生代码</pre>", html, StringComparison.Ordinal);
         var textCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
+        Assert.Contains(".npe-canvas .np-block-buttons{row-gap:var(--np-spacing-30);column-gap:12px}", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("background-image:url(\"/media/example.png\");background-size:180px auto", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-paragraph{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-heading{", textCanvas.Body, StringComparison.Ordinal);

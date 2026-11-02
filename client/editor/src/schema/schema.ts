@@ -463,7 +463,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/buttons":
       return (node) => [
         "div",
-        { class: ["npe-buttons np-buttons", ...buttonLayoutClasses(node.attrs.layout)].join(" ") },
+        {
+          class: [
+            "npe-buttons np-buttons np-block-buttons",
+            ...buttonLayoutClasses(node.attrs.layout),
+          ].join(" "),
+        },
         0,
       ];
     case "core/button":

@@ -17,7 +17,13 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     ...CORE_BLOCKS.find((item) => item.name === "core/paragraph")!,
     supports: { padding: true, margin: ["top", "bottom", "left", "right"] },
   };
-  const schema = buildSchema([group, paragraph]);
+  const buttons = CORE_BLOCKS.find((item) => item.name === "core/buttons")!;
+  const schema = buildSchema([
+    group,
+    paragraph,
+    buttons,
+    CORE_BLOCKS.find((item) => item.name === "core/button")!,
+  ]);
   const palette: ThemePalette = {
     colors: [],
     fontSizes: [],
@@ -279,6 +285,36 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     expect(button("尺寸 选项").getAttribute("aria-describedby")).toBeNull();
     expect(row("垂直 内边距").querySelector('input[type="number"]')).not.toBeNull();
     expect(row("垂直 内边距").querySelector("button")).toBeNull();
+
+    definition = buttons;
+    attrs = { id: "buttons", buttonGap: { top: "var:preset|spacing|20", left: "16px" } };
+    currentPalette = palette;
+    await show();
+    expect(host.querySelectorAll("fieldset")).toHaveLength(1);
+    expect(row("垂直 区块间距").querySelector("input")!.getAttribute("aria-valuetext")).toBe("小");
+    await key(row("垂直 区块间距").querySelector("input")!, "End");
+    expect(attrs.buttonGap).toEqual({ top: "var:preset|spacing|30", left: "16px" });
+    await input(row("水平 区块间距").querySelector<HTMLInputElement>('input[type="number"]')!, "0");
+    expect(attrs.buttonGap).toEqual({ top: "var:preset|spacing|30", left: "0" });
+    await input(row("水平 区块间距").querySelector<HTMLInputElement>('input[type="number"]')!, "");
+    expect(attrs.buttonGap).toEqual({ top: "var:preset|spacing|30" });
+    await click(row("垂直 区块间距").querySelector("button")!);
+    await input(row("垂直 区块间距").querySelector<HTMLInputElement>('input[type="number"]')!, "");
+    expect(attrs.buttonGap).toBeNull();
+    attrs = {
+      id: "buttons",
+      buttonGap: { top: "12px", left: "var:preset|spacing|unknown" },
+      [BINDINGS_ATTR]: { buttonGap: { source: "test" } },
+    };
+    await show();
+    change.mockClear();
+    expect(
+      [...host.querySelectorAll<HTMLInputElement>(".npe-spacing-row input")].every(
+        (item) => item.disabled,
+      ),
+    ).toBe(true);
+    await key(row("垂直 区块间距").querySelector("input")!, "End");
+    expect(change).not.toHaveBeenCalled();
   } finally {
     await act(() => render(null, host));
     host.remove();

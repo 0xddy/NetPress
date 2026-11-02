@@ -145,7 +145,10 @@ export function SupportsPanels({
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
   const hasDimensions =
-    supports?.minHeight === true || supports?.minWidth === true || supports?.blockGap === true;
+    supports?.minHeight === true ||
+    supports?.minWidth === true ||
+    supports?.blockGap === true ||
+    (definition.name === "core/buttons" && !!definition.attributes.buttonGap);
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
@@ -423,6 +426,7 @@ export function SupportsPanels({
             "core/code",
             "core/list",
             "core/quote",
+            "core/buttons",
           ].includes(definition.name) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
           {definition.name === "core/quote" && definition.attributes.allowedBlocks && store && (

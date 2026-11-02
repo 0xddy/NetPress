@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
@@ -416,7 +417,7 @@ public sealed class WxrExporter : IWxrExporter
 
     /// <summary>
     /// 正文 HTML：每个顶层区块渲染出来，有 WordPress 对应物的叶子区块包上 <c>&lt;!-- wp:xxx --&gt;</c> 注释（WordPress 导入后就是区块，不是一整块经典内容）；
-    /// 容器（多列、分组、按钮组）与经典块只输出 HTML。
+    /// 按钮组递归输出保存结构，其余容器（多列、分组）与经典块只输出 HTML。
     /// </summary>
     private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken)
     {
@@ -460,7 +461,39 @@ public sealed class WxrExporter : IWxrExporter
             }
             var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
                 block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block, renderedCode) : ((string? Attributes, string Html)?)null;
-            if (block.Type == "core/quote")
+            if (block.Type == "core/buttons")
+            {
+                var buttonAttributes = new JsonObject();
+                var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
+                if (source?["layout"] is JsonObject layout)
+                    buttonAttributes["layout"] = layout.DeepClone();
+                var align = block.GetString("align") is "wide" or "full" ? block.GetString("align") : null;
+                if (align is not null)
+                    buttonAttributes["align"] = align;
+                if (HtmlBlockConverter.ButtonGap(source?["buttonGap"]) is { } gap)
+                    buttonAttributes["style"] = new JsonObject { ["spacing"] = new JsonObject { ["blockGap"] = gap } };
+                var children = await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken);
+                wpBlock = (buttonAttributes.Count == 0 ? null : buttonAttributes.ToJsonString(), "<div class=\"wp-block-buttons" + (align is null ? "" : " align" + align) + "\">" + children + "</div>");
+            }
+            else if (block.Type == "core/button")
+            {
+                // 链接与行内富文本沿用可信渲染器，仅换成 WordPress 的保存外壳。
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                var link = document.Body?.QuerySelector("a");
+                if (link is not null)
+                {
+                    var align = block.GetString("textAlign");
+                    var classes = "wp-block-button__link" + (align is "left" or "center" or "right" ? " has-text-align-" + align : "") + " wp-element-button";
+                    foreach (var attribute in link.Attributes.ToArray())
+                    {
+                        if (attribute.Name is not ("href" or "target" or "rel"))
+                            link.RemoveAttribute(attribute.Name);
+                    }
+                    link.SetAttribute("class", classes);
+                    wpBlock = (null, "<div class=\"wp-block-button\">" + link.OuterHtml + "</div>");
+                }
+            }
+            else if (block.Type == "core/quote")
             {
                 var children = new List<Block>();
                 if (!string.IsNullOrEmpty(block.GetString("text")) || block.Children is not { Count: > 0 })

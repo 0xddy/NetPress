@@ -791,6 +791,12 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "button",
     attributes: {
+      buttonGap: {
+        type: "object",
+        get title() {
+          return __("DimensionsPanel.BlockSpacing");
+        },
+      },
       layout: {
         type: "object",
         get title() {

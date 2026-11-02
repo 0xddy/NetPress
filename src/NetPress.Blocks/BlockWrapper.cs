@@ -86,6 +86,8 @@ public static partial class BlockWrapper
             var declaration = "--np-child-block-gap:" + gap;
             inlineStyle = inlineStyle is null ? declaration : inlineStyle + ";" + declaration;
         }
+        if (definition.Name == "core/buttons" && BlockLayout.ButtonGaps(attrs) is { } buttonGaps)
+            inlineStyle = inlineStyle is null ? buttonGaps : inlineStyle + ";" + buttonGaps;
         if (definition.Attribute("border") is not null)
         {
             var border = BlockBorder.Declarations(attrs);

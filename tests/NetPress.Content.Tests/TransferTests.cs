@@ -1585,11 +1585,11 @@ public sealed class TransferTests
     }
 
     [Fact]
-    public void 按钮文字对齐从链接恢复且不改变组或邻块()
+    public async Task 按钮文字对齐从链接恢复且不改变组或邻块()
     {
         var tree = new HtmlBlockConverter().Convert("""
-            <!-- wp:buttons --><div class="wp-block-buttons">
-            <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link has-text-align-left wp-element-button" href="/go">链接</a></div><!-- /wp:button -->
+            <!-- wp:buttons {"align":"wide","layout":{"type":"flex","justifyContent":"right","orientation":"vertical","flexWrap":"nowrap"},"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|50"}}}} --><div class="wp-block-buttons alignwide">
+            <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link has-text-align-left wp-element-button" href="/go" target="_blank">链接<strong>文字</strong></a></div><!-- /wp:button -->
             <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button">邻块</a></div><!-- /wp:button -->
             </div><!-- /wp:buttons -->
             """);
@@ -1598,6 +1598,70 @@ public sealed class TransferTests
         Assert.Null(group.GetString("textAlign"));
         Assert.Equal("left", group.Children![0].GetString("textAlign"));
         Assert.Null(group.Children[1].GetString("textAlign"));
+        AssertGap(group, "var:preset|spacing|30", "var:preset|spacing|50");
+        var blocks = new List<Block> { group };
+        foreach (var gap in new[] { "\"12px\"", "{\"top\":\"0\",\"left\":\".5rem\"}", "{\"top\":\"2em\"}", "{\"top\":\"-1px\",\"left\":\"3vw\"}", "{\"top\":\"1px;display:none\",\"left\":\"var:preset|spacing|bad()\"}", "{\"top\":12,\"left\":{}}", "false", "\"var(--unsafe)\"", "{\"left\":\"4%\"}" })
+            blocks.Add(Assert.Single(new HtmlBlockConverter().Convert("<!-- wp:buttons {\"style\":{\"spacing\":{\"blockGap\":" + gap + "}}} --><div class=\"wp-block-buttons\"><!-- wp:button --><div class=\"wp-block-button\"><a>甲</a></div><!-- /wp:button --></div><!-- /wp:buttons -->").Blocks));
+        AssertGap(blocks[1], "12px", "12px");
+        AssertGap(blocks[2], "0", ".5rem");
+        AssertGap(blocks[3], "2em", null);
+        AssertGap(blocks[4], null, "3vw");
+        for (var index = 5; index <= 8; index++)
+            Assert.False(blocks[index].Attrs?.TryGetProperty("buttonGap", out _) ?? false);
+        AssertGap(blocks[9], null, "4%");
+        // 缺省间距和旧版布局继续独立保留。
+        blocks.Add(Assert.Single(new HtmlBlockConverter().Convert("""<!-- wp:buttons {"layout":{"justifyContent":"center"}} --><div class="wp-block-buttons"><!-- wp:button --><a>旧布局</a><!-- /wp:button --></div><!-- /wp:buttons -->""").Blocks));
+
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "按钮组间距", Slug = "buttons-gap", Body = new BlockTree { Blocks = blocks } }, Ct);
+        Assert.False(saved.Vetoed);
+        using var buffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single();
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        var html = item.Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("\"blockGap\":{\"top\":\"var:preset|spacing|30\",\"left\":\"var:preset|spacing|50\"}", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-buttons alignwide\">", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-button\">", html, StringComparison.Ordinal);
+        foreach (var runtime in new[] { "np-buttons", "np-button", "row-gap", "column-gap", "<style", "--np-", "is-vertical", "is-nowrap" })
+            Assert.DoesNotContain(runtime, html, StringComparison.Ordinal);
+        var again = new HtmlBlockConverter().Convert(html);
+        Assert.Equal(blocks.Count, again.Blocks.Count);
+        for (var index = 0; index < blocks.Count; index++)
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content!.Body.Blocks[index].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(again.Blocks[index].Attrs?.GetRawText() ?? "null")));
+        Assert.Equal("/go", again.Blocks[0].Children[0].GetString("url"));
+        Assert.Equal("_blank", again.Blocks[0].Children[0].GetString("target"));
+        Assert.Equal("链接<strong>文字</strong>", again.Blocks[0].Children[0].GetString("text"));
+        Assert.Equal("left", again.Blocks[0].Children[0].GetString("textAlign"));
+        Assert.Null(again.Blocks[0].Children[1].GetString("textAlign"));
+        foreach (var localMetadata in new[] { true, false })
+        {
+            var slug = localMetadata ? "buttons-local" : "buttons-wordpress";
+            if (!localMetadata)
+                item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+            item.Element(wpNamespace + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+            Assert.Equal(1, report.Contents);
+            var restored = await contents.FindAsync("post", slug, Ct);
+            Assert.NotNull(restored);
+            Assert.Equal(blocks.Count, restored.Body.Blocks.Count);
+            for (var index = 0; index < blocks.Count; index++)
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content!.Body.Blocks[index].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(restored.Body.Blocks[index].Attrs?.GetRawText() ?? "null")));
+            Assert.Equal("left", restored.Body.Blocks[0].Children[0].GetString("textAlign"));
+        }
+
+        static void AssertGap(Block block, string? top, string? left)
+        {
+            var gap = JsonNode.Parse(block.Attrs!.Value.GetRawText())!["buttonGap"]!;
+            Assert.Equal(top, gap["top"]?.GetValue<string>());
+            Assert.Equal(left, gap["left"]?.GetValue<string>());
+        }
     }
 
     [Fact]

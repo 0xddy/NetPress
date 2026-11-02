@@ -259,7 +259,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       : []),
     ...(definition.name === "core/freeform" ? ["html"] : []),
     ...(definition.name === "core/button" ? ["textAlign"] : []),
-    ...(definition.name === "core/buttons" ? ["layout"] : []),
+    ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
     ...(definition.name === "core/video"
       ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
       : []),

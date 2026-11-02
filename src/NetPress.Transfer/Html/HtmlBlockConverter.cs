@@ -35,6 +35,22 @@ public sealed record HtmlConvertOptions
 /// </summary>
 public sealed partial class HtmlBlockConverter
 {
+    /// <summary>按钮组仅保存两个轴的安全间距；旧版 WordPress 标量同时作用于两轴。</summary>
+    internal static JsonObject? ButtonGap(JsonNode? source)
+    {
+        var result = new JsonObject();
+        foreach (var axis in new[] { "top", "left" })
+        {
+            var value = source is JsonObject record ? record[axis] : source;
+            if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text) && text.Length <= 128 && ButtonGapValue().IsMatch(text))
+                result[axis] = text;
+        }
+        return result.Count == 0 ? null : result;
+    }
+
+    [GeneratedRegex(@"\A(?:var:preset\|spacing\|[a-z0-9][a-z0-9-]*|0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex ButtonGapValue();
+
     private static readonly HashSet<string> InlineTags = new(StringComparer.OrdinalIgnoreCase)
     {
         "a", "abbr", "b", "bdo", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time", "img", "font", "big", "tt", "label",
@@ -308,6 +324,7 @@ public sealed partial class HtmlBlockConverter
             case "core/buttons":
                 return frame.Children.Count == 0 ? [] : [Make("core/buttons", Attrs(
                     ("layout", (attrs?["layout"] as JsonObject)?.DeepClone()),
+                    ("buttonGap", ButtonGap(attrs?["buttonGap"] ?? ((attrs?["style"] as JsonObject)?["spacing"] as JsonObject)?["blockGap"])),
                     ("align", attrs?["align"]?.GetValue<string>() is "wide" or "full" ? attrs["align"]!.GetValue<string>() : null)), frame.Children)];
 
             case "core/button":

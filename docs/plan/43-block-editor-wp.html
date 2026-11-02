@@ -513,6 +513,10 @@
 <p>图片区块的「标记为装饰」初始关闭，替代文字为空也不会自动启用。打开时一次清除当前区块的替代文字、链接和图注，并隐藏对应入口；「更换」仍可打开媒体库并取消。撤销会一次恢复三项，直接关闭开关则保持空值。附件自己的描述不受影响。</p>
 <p>启用后，画布与访客页均输出 <code>alt="" role="none"</code>。WXR 用 <code>isDecorative</code> 保留装饰语义。关闭后只去掉角色，不会把作者刚清空的文字从媒体库填回来；旧文章没有保存 alt 属性时仍可读取附件描述。本地 WordPress 对照见 <code>artifacts/admin-wp-remaining/image-decorative.json</code>，宿主实测见 <code>artifacts/image-decorative-focused.log</code>。</p>
 
+<h2 id="buttons-gap">四十八 · 多个按钮的水平与垂直间距</h2>
+<p>选中「多个按钮」后，尺寸面板可分别设置垂直、水平区块间距。每个方向可选主题预设、自定义长度或零，清除一个方向保留另一个方向。设置两种间距并重开文章后，编辑器与访客页的行间距、列间距一致。</p>
+<p>全局应用用「区块间距」一行展示原值与新值。确认所选行并保存后，选中区块继承主题设置；只设置一个方向时，另一个方向沿用当前主题。WordPress 导出把两轴存于 <code>style.spacing.blockGap</code> 的 <code>top</code> 与 <code>left</code>，导入旧的单值间距会同时应用到两个方向。参考记录见 <code>artifacts/admin-wp-remaining/buttons-gap.json</code>，真实宿主记录见 <code>artifacts/wp-block-controls/button-gap-host2.log</code>。</p>
+
 </article></main>
 </body>
 </html>

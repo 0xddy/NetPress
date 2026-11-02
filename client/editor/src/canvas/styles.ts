@@ -17,7 +17,12 @@ import {
   backgroundSetting,
   normalizeBackgroundImage,
 } from "../schema/background";
-import { LAYOUT_ATTRIBUTES, copiedLayout, layoutBindingBlocked } from "../schema/layout";
+import {
+  LAYOUT_ATTRIBUTES,
+  buttonGapRecord,
+  copiedLayout,
+  layoutBindingBlocked,
+} from "../schema/layout";
 import { isClassName, supportAttributes, supportsClassName } from "../schema/supports";
 import type { Codec } from "../serialize/json";
 import { blockRange, blockTarget, definitionOf, forEachSelectedBlock } from "./blocks";
@@ -58,6 +63,8 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   if (supportsGradient(definition)) names.push("gradient", "customGradient");
   names.push(...backgroundAttributes(definition));
   if (definition.attributes.elements) names.push("elements");
+  if (definition.name === "core/buttons" && definition.attributes.buttonGap)
+    names.push("buttonGap");
   names.push(...borderAttributes(definition));
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
@@ -133,6 +140,12 @@ export function pasteBlockStyles(
           if (name === "textAlign" && (from.name !== "core/quote" || to.name !== "core/quote"))
             continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (name === "buttonGap") {
+            value = buttonGapRecord(value);
+            if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
+              tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
           if (name === "elements") {
             value = normalizeElements(value);
             if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))

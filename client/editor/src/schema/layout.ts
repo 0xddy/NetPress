@@ -21,6 +21,36 @@ const length = (value: unknown): string | null =>
 const slug = (value: unknown): value is string =>
   typeof value === "string" && value === value.trim() && SLUG.test(value);
 
+/** 按钮组的单轴间距使用 WordPress 预设引用或安全的非负长度。 */
+export function buttonGapValue(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 128 || value !== value.trim()) return null;
+  const preset = /^var:preset\|spacing\|([a-z0-9][a-z0-9-]*)$/.exec(value);
+  return preset ? `var(--np-spacing-${preset[1]})` : length(value);
+}
+
+/** 仅投射已支持的两轴，非法轴不会进入样式或样式粘贴。 */
+export function buttonGapRecord(value: unknown): Record<string, string> | null {
+  if (!object(value)) return null;
+  const entries = ["top", "left"].flatMap((axis) =>
+    buttonGapValue(value[axis]) !== null ? [[axis, value[axis] as string]] : [],
+  );
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
+export function buttonGapStyle(value: unknown): string {
+  const gap = buttonGapRecord(value);
+  return (
+    [
+      ["top", "row-gap"],
+      ["left", "column-gap"],
+    ] as const
+  )
+    .flatMap(([axis, property]) =>
+      gap?.[axis] != null ? [`${property}:${buttonGapValue(gap[axis])}`] : [],
+    )
+    .join(";");
+}
+
 /** 区块间距独立于布局，合法预设优先于安全的非负长度。 */
 export function blockGapValue(attrs: Readonly<Record<string, unknown>>): string | null {
   return slug(attrs.blockGap)

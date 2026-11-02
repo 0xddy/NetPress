@@ -57,6 +57,31 @@ internal static partial class BlockLayout
         return preset is not null && Slug().IsMatch(preset) ? "var(--np-spacing-" + preset + ")" : Length(Text(attrs, "customBlockGap"));
     }
 
+    internal static string? ButtonGaps(JsonElement attrs)
+    {
+        if (attrs.ValueKind != JsonValueKind.Object || !attrs.TryGetProperty("buttonGap", out var gap))
+            return null;
+        var row = Spacing(Text(gap, "top"));
+        var column = Spacing(Text(gap, "left"));
+        return (row, column) switch
+        {
+            (not null, not null) => $"row-gap:{row};column-gap:{column}",
+            (not null, null) => "row-gap:" + row,
+            (null, not null) => "column-gap:" + column,
+            _ => null,
+        };
+
+        static string? Spacing(string? value)
+        {
+            const string prefix = "var:preset|spacing|";
+            if (value is null || value.Length > 128)
+                return null;
+            if (value.StartsWith(prefix, StringComparison.Ordinal) && Slug().IsMatch(value[prefix.Length..]))
+                return "var(--np-spacing-" + value[prefix.Length..] + ")";
+            return Length(value);
+        }
+    }
+
     private static string Padding(BlockSupports supports, JsonElement attrs, string side)
     {
         if (!supports.Padding)

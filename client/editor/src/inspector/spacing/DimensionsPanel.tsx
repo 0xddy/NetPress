@@ -17,7 +17,7 @@ import {
   type SpacingValue,
 } from "../../schema/spacing";
 import { dimensionAttributes, type MinimumDimension } from "../../schema/dimensions";
-import { layoutBindingBlocked } from "../../schema/layout";
+import { buttonGapValue, layoutBindingBlocked } from "../../schema/layout";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
 import { SpacingIcon } from "./SpacingIcon";
@@ -37,7 +37,7 @@ function sideLabel(side: RowSide) {
     horizontal: __("DimensionsPanel.Horizontal"),
   }[side];
 }
-type DimensionKind = SpacingKind | MinimumDimension | "blockGap";
+type DimensionKind = SpacingKind | MinimumDimension | "blockGap" | "buttonGap";
 const minimumLabel = (kind: MinimumDimension) =>
   kind === "minHeight" ? __("DimensionsPanel.MinimumHeight") : __("DimensionsPanel.MinimumWidth");
 const KINDS = ["padding", "margin"] as const;
@@ -83,8 +83,8 @@ function SpacingRow({
           : 10
         : 100;
   const label =
-    kind === "blockGap"
-      ? __("DimensionsPanel.BlockSpacing")
+    kind === "blockGap" || kind === "buttonGap"
+      ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
       : minimum
         ? minimumLabel(kind)
         : `${sideLabel(side!)} ${kindLabel(kind)}`;
@@ -110,7 +110,10 @@ function SpacingRow({
       setCustomMode(true);
       onChange({
         preset: null,
-        custom: kind === "blockGap" && Number.parseFloat(text) === 0 ? "0" : text,
+        custom:
+          (kind === "blockGap" || kind === "buttonGap") && Number.parseFloat(text) === 0
+            ? "0"
+            : text,
       });
     }
   };
@@ -231,7 +234,7 @@ function SpacingRow({
           </select>
         </div>
       )}
-      {!custom && kind !== "blockGap" && presets.length + 1 > 8 ? (
+      {!custom && kind !== "blockGap" && kind !== "buttonGap" && presets.length + 1 > 8 ? (
         <select
           class="npe-spacing-row__preset-select"
           aria-label={label}
@@ -266,7 +269,7 @@ function SpacingRow({
           <input
             type="range"
             aria-label={label}
-            name={kind === "blockGap" ? label : undefined}
+            name={kind === "blockGap" || kind === "buttonGap" ? label : undefined}
             min={0}
             max={rangeMax}
             step={custom ? step : 1}
@@ -421,9 +424,11 @@ function DimensionsSession({
 }: DimensionsPanelProps) {
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
+  const buttonGap = definition.name === "core/buttons" && !!definition.attributes.buttonGap;
   const supported = [
     ...spacingAttributes(definition),
     ...(gap ? ["blockGap", "customBlockGap"] : []),
+    ...(buttonGap ? ["buttonGap"] : []),
     ...minimums,
   ];
   const bindings = bindingsOf(node);
@@ -439,17 +444,23 @@ function DimensionsSession({
     ...(gap
       ? [{ kind: "blockGap" as const, label: __("DimensionsPanel.BlockSpacing"), sides: [] }]
       : []),
+    ...(buttonGap
+      ? [{ kind: "buttonGap" as const, label: __("DimensionsPanel.BlockSpacing"), sides: [] }]
+      : []),
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
   ];
   const defaultVisible = (kind: DimensionKind) =>
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
+    (buttonGap && kind === "buttonGap") ||
     (definition.name === "core/separator" && kind === "margin");
   const blocked = (name: string) =>
-    name === "blockGap" || name === "customBlockGap"
-      ? layoutBindingBlocked(name, bindings)
-      : minimums.some((kind) => kind === name)
-        ? Object.hasOwn(bindings, name)
-        : spacingBindingBlocked(name, bindings);
+    name === "buttonGap"
+      ? Object.hasOwn(bindings, name)
+      : name === "blockGap" || name === "customBlockGap"
+        ? layoutBindingBlocked(name, bindings)
+        : minimums.some((kind) => kind === name)
+          ? Object.hasOwn(bindings, name)
+          : spacingBindingBlocked(name, bindings);
   const visible = (kind: DimensionKind) =>
     defaultVisible(kind) ||
     (visibility[kind] ??
@@ -537,6 +548,7 @@ function DimensionsSession({
                       padding: false,
                       margin: false,
                       blockGap: false,
+                      buttonGap: false,
                       minHeight: false,
                       minWidth: false,
                     });
@@ -556,7 +568,59 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "blockGap" ? (
+          kind === "buttonGap" ? (
+            <fieldset
+              key={kind}
+              class="npe-spacing-control npe-gap-control"
+              aria-label={__("DimensionsPanel.BlockSpacing")}
+            >
+              <legend>{__("DimensionsPanel.BlockSpacing")}</legend>
+              <div class="npe-spacing-control__rows">
+                {(
+                  [
+                    ["top", "vertical"],
+                    ["left", "horizontal"],
+                  ] as const
+                ).map(([axis, side]) => {
+                  const current = node.attrs.buttonGap;
+                  const record =
+                    current && typeof current === "object" && !Array.isArray(current)
+                      ? (current as Record<string, unknown>)
+                      : {};
+                  const raw = record[axis];
+                  const preset =
+                    typeof raw === "string" && buttonGapValue(raw) !== null
+                      ? (/^var:preset\|spacing\|([a-z0-9][a-z0-9-]*)$/.exec(raw)?.[1] ?? null)
+                      : null;
+                  return (
+                    <SpacingRow
+                      key={axis}
+                      kind={kind}
+                      side={side}
+                      presets={palette.spacing}
+                      disabled={blocked(kind)}
+                      value={{
+                        preset,
+                        custom: preset === null && typeof raw === "string" ? raw : null,
+                      }}
+                      onChange={(value) => {
+                        if (blocked(kind)) return;
+                        const next = { ...record };
+                        const raw =
+                          value.preset !== null
+                            ? `var:preset|spacing|${value.preset}`
+                            : value.custom;
+                        if (raw === null) delete next[axis];
+                        else if (buttonGapValue(raw) !== null) next[axis] = raw;
+                        else return;
+                        onChange({ buttonGap: Object.keys(next).length ? next : null });
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : kind === "blockGap" ? (
             <fieldset
               key={kind}
               class="npe-spacing-control npe-gap-control"

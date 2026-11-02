@@ -32,6 +32,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/heading"] = TextKeys,
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
+        ["core/buttons"] = ["rowGap", "columnGap"],
         ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize", "linkColor", "headingColor"],
     };
 
@@ -298,15 +299,18 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         if (block["elements"] is not JsonObject elements || elements[target] is not JsonObject entry || entry["color"] is not JsonObject colors)
             return;
         colors.Remove("text");
-        if (colors.Count == 0) entry.Remove("color");
-        if (entry.Count == 0) elements.Remove(target);
-        if (elements.Count == 0) block.Remove("elements");
+        if (colors.Count == 0)
+            entry.Remove("color");
+        if (entry.Count == 0)
+            elements.Remove(target);
+        if (elements.Count == 0)
+            block.Remove("elements");
     }
 
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || name is "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || name is "rowGap" or "columnGap" or "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -337,7 +341,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         "textTransform" => value is "none" or "uppercase" or "lowercase" or "capitalize",
         "letterSpacing" => value == "normal" || Length().IsMatch(value),
         "minHeight" => value[0] != '-' && Length().IsMatch(value),
-        "blockGap" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
+        "blockGap" or "rowGap" or "columnGap" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
         "lineHeight" => LineHeight().IsMatch(value),
         "marginTop" or "marginRight" or "marginBottom" or "marginLeft" => Length().IsMatch(value) || SpacingPreset().IsMatch(value),
         _ when BorderCss.ContainsKey(name) => name.EndsWith("Color", StringComparison.Ordinal)

@@ -36,6 +36,7 @@ public static class StyleCss
         ["core/quote"] = ".np-block-quote",
         ["core/code"] = ".np-block-code",
         ["core/image"] = "figure",
+        ["core/buttons"] = ".np-block-buttons",
         ["core/separator"] = ".np-block-separator",
         ["core/group"] = ".np-group",
         ["core/columns"] = ".np-columns",
@@ -164,6 +165,14 @@ public static class StyleCss
                 }
                 if (block.Name == "core/quote" && BlockBackground.Declarations(block.Value) is { } background)
                     declarations.Add(background);
+                if (block.Name == "core/buttons")
+                {
+                    foreach (var (key, property) in new[] { ("rowGap", "row-gap"), ("columnGap", "column-gap") })
+                    {
+                        if (block.Value.TryGetProperty(key, out var axis) && axis.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, axis.GetString()))
+                            declarations.Add(property + ":" + axis.GetString());
+                    }
+                }
                 AppendRule(css, selector, declarations);
                 if (block.Name == "core/quote" && block.Value.TryGetProperty("elements", out var quoteElements) &&
                     BlockElements.ThemeStyles(quoteElements) is { Length: > 0 } elementRules)
