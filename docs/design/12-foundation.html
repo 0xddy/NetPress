@@ -150,7 +150,7 @@
   <div class="st hl"><b>发布</b>标签触发：镜像推仓库、包推源、生成钩子参考文档</div>
 </div>
 <ul>
-  <li>容器镜像基于官方精简（chiseled）ASP.NET 运行时镜像，非 root 运行；数据卷 <code>/data</code> 放上传文件、插件包缓存、SQLite 数据库。</li>
+  <li>容器使用带 ICU 和系统时区库的官方 ASP.NET <code>noble-chiseled-extra</code> 运行时，以非 root 用户运行 ReadyToRun 发布包。数据卷 <code>/data</code> 保存上传文件、插件包缓存和 SQLite 数据库。</li>
   <li>同时发布自包含的 Windows / Linux 压缩包，满足不用容器的部署。</li>
   <li>文档（包括本套方案和自动生成的钩子参考）随仓库版本化，放在 <code>docs/</code>。</li>
 </ul>
