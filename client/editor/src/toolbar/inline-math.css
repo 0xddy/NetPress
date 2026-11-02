@@ -4,12 +4,12 @@
   padding: 16px;
 }
 .npe-inline-math label {
-  font-size: 13px;
+  font-size: var(--npa-wp-fs-md);
   font-weight: 500;
 }
 .npe-inline-math__error {
   margin: 0;
-  font-size: 12px;
-  color: var(--np-danger, #b32d2e);
+  font-size: var(--npa-wp-fs-sm);
+  color: var(--npa-wp-danger);
   overflow-wrap: anywhere;
 }
