@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace NetPress.Blocks;
 
-/// <summary>区块额外 CSS 的声明列表。仅接受作用于当前元素的外观属性，拒绝选择器、资源请求和标记。</summary>
+/// <summary>区块额外 CSS。渲染纯声明及限于该区块的局部规则，不允许资源请求。</summary>
 public static partial class BlockCss
 {
     /// <summary>将有效声明整理为行内样式；空值或含不支持的声明返回空引用。</summary>
@@ -46,7 +46,7 @@ public static partial class BlockCss
         "repeating-linear-gradient", "repeating-radial-gradient", "calc", "min", "max", "clamp", "var",
     };
 
-    [GeneratedRegex(@"\A(?:color|opacity|box-shadow|box-sizing|outline(?:-[a-z-]+)?|border(?:-[a-z-]+)?|background(?:-color|-image|-position|-size|-repeat)?|(?:min-|max-)?(?:width|height)|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|font(?:-[a-z-]+)?|text(?:-[a-z-]+)?|letter-spacing|line-height)\z")]
+    [GeneratedRegex(@"\A(?:color|opacity|box-shadow|box-sizing|outline(?:-[a-z-]+)?|border(?:-[a-z-]+)?|background(?:-color|-image|-position|-size|-repeat)?|(?:min-|max-)?(?:width|height)|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|font(?:-[a-z-]+)?|text(?:-[a-z-]+)?|letter-spacing|word-spacing|line-height)\z")]
     private static partial Regex Property();
 
     [GeneratedRegex(@"\A[a-zA-Z0-9#%.,()+*/! _\t\r\n-]+\z")]

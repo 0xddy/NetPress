@@ -1,6 +1,6 @@
 import type { Node as PmNode } from "prosemirror-model";
 import { hasBindings } from "../bindings/service";
-import { blockCssDeclarations } from "../schema/block-css";
+import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { borderDeclarations } from "../schema/border";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import type { BlockDefinition } from "../schema/definitions";
@@ -13,7 +13,12 @@ import type { Codec } from "../serialize/json";
 import { onlyAttributes, supportedInline } from "./figure-html";
 
 const tokens = (value: unknown): string[] =>
-  typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean) : [];
+  typeof value === "string"
+    ? value
+        .trim()
+        .split(/\s+/)
+        .filter((token) => token && !isBlockCssScopeClass(token))
+    : [];
 const LENGTH = /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
 // 不用 $ 结尾断言，避免把末尾换行当作合法语言令牌的一部分。
 const isCodeLanguage = (value: unknown): value is string =>
@@ -107,7 +112,7 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
     classes.push(`is-style-${a.style}`);
   if (borderColor) classes.push("has-border-color");
   if (borderColorPreset) classes.push(`has-${borderColorPreset}-border-color`);
-  if (blockCssDeclarations(a.customCss)) classes.push("has-custom-css");
+  if (isSupportedBlockCss(a.customCss)) classes.push("has-custom-css");
   const css: string[] = borderFields.flatMap(([, , property]) => {
     const value = border[property];
     return value && !(property === "border-color" && borderColorPreset)
@@ -212,7 +217,7 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   next.blockWidth = widths[0] ?? null;
   if (definition.name === "core/paragraph") next.dropCap = take("has-drop-cap");
   if (take("has-custom-css")) {
-    if (!blockCssDeclarations(node.attrs.customCss)) return null;
+    if (!isSupportedBlockCss(node.attrs.customCss)) return null;
     next.customCss = node.attrs.customCss;
   }
   const declarations = new Map<string, string>();
@@ -399,6 +404,12 @@ export function parseTextHtml(
       return null;
   } else if (!Array.from(root.childNodes).every(supportedInline)) return null;
   const attrs = { ...node.attrs };
+  // 编译作用域属于画布运行时，源码往返不能把它持久化成作者自定义类。
+  if (
+    typeof attrs.className === "string" &&
+    attrs.className.split(/\s+/).some(isBlockCssScopeClass)
+  )
+    attrs.className = tokens(attrs.className).join(" ") || null;
   // 旧无属性 pre 的源码从未显示语言类，继续只改正文；WP 源码则可明确修改或移除语言。
   if (content?.hasAttribute("class")) attrs.language = content.getAttribute("class")!.slice(9);
   else if (code && root.attributes.length && isCodeLanguage(node.attrs.language))

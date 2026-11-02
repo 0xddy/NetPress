@@ -275,6 +275,11 @@ describe("检查器 · 区块标签", () => {
       expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBe(raw);
       expect(field().value).toBe(raw);
       expect(field().getAttribute("aria-invalid")).toBeNull();
+      const nested =
+        "letter-spacing:2.5px; & strong { color:rgb(18,52,86); } &:hover { letter-spacing:4.5px; } @media (min-width:600px) { & { word-spacing:6px; } }";
+      await edit(nested);
+      expect(field().getAttribute("aria-invalid")).toBeNull();
+      expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBe(nested);
       await edit("background-image: url(https://example.com/a);");
       expect(field().getAttribute("aria-invalid")).toBe("true");
       expect(ui.querySelector('[role="alert"]')).not.toBeNull();

@@ -6,6 +6,8 @@ import { loadPalette } from "../inspector/palette";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { parseGradient } from "../schema/gradient";
 import { borderDeclarations } from "../schema/border";
+import { scopedBlockCss } from "../schema/block-css";
+import { BINDINGS_ATTR } from "../schema/schema";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -84,6 +86,32 @@ it("代码呈现排版背景边框和语言，样式粘贴过滤全宽与横向�
     language: "html",
     anchor: "code-anchor",
   });
+  const nested = "  opacity:.7; & strong { color:#123456; }  ";
+  const generated = scopedBlockCss(nested)!.className;
+  const nestedSource = {
+    ...source,
+    attrs: { ...source.attrs, customCss: nested, className: `example ${generated}` },
+  };
+  const paste = (allowCss: boolean, css = nested) =>
+    pasteBlockStyles(
+      canvas.codec,
+      ["code"],
+      [{ ...nestedSource, attrs: { ...nestedSource.attrs, customCss: css } }],
+      allowCss,
+    )(canvas.view.state, canvas.view.dispatch);
+  paste(false);
+  expect(canvas.getTree().blocks[0]!.attrs!.customCss).toBeUndefined();
+  paste(true);
+  expect(canvas.getTree().blocks[0]!.attrs!.customCss).toBe(nested);
+  expect(canvas.getTree().blocks[0]!.attrs!.className).toBe("example");
+  paste(true, "& strong { background:url(https://example.test/image); }");
+  expect(canvas.getTree().blocks[0]!.attrs!.customCss).toBe(nested);
+  canvas.view.dispatch(
+    canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { customCss: { source: "test" } }),
+  );
+  paste(true, "opacity:.2;");
+  expect(canvas.getTree().blocks[0]!.attrs!.customCss).toBe(nested);
+  expect(canvas.view.state.doc.firstChild!.textContent).toBe(literal);
 });
 
 it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，成对保护绑定并保留未知数据", async () => {

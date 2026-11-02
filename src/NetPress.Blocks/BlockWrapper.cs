@@ -56,7 +56,7 @@ public static partial class BlockWrapper
             {
                 if (hasWidth && token is "alignwide" or "alignfull")
                     continue;
-                if (!(supportsCss && token == "has-custom-css") && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
+                if (!(supportsCss && token == "has-custom-css") && !BlockCss.IsScopeClass(token) && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
                 {
                     classes.Add(token);
                 }
@@ -95,11 +95,17 @@ public static partial class BlockWrapper
                 inlineStyle = inlineStyle is null ? declarations : inlineStyle + ";" + declarations;
             }
         }
-        if (supportsCss && BlockCss.Declarations(Text(attrs, "customCss")) is { } css)
+        var rawCss = supportsCss ? Text(attrs, "customCss") : null;
+        if (BlockCss.Declarations(rawCss) is { } css)
         {
             if (!classes.Contains("has-custom-css"))
                 classes.Add("has-custom-css");
             inlineStyle = inlineStyle is null ? css : inlineStyle + ";" + css;
+        }
+        else if (BlockCss.Scoped(rawCss) is { } scoped)
+        {
+            classes.Add("has-custom-css");
+            classes.Add(scoped.ClassName);
         }
 
         return classes.Count == 0 && id is null && inlineStyle is null

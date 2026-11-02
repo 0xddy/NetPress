@@ -3,6 +3,12 @@ import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/d
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { isAnchor, isClassName, supportAttributes, wrapperAttrs } from "./supports";
+import {
+  blockCssDeclarations,
+  isBlockCssScopeClass,
+  isSupportedBlockCss,
+  scopedBlockCss,
+} from "./block-css";
 
 const group: BlockDefinition = {
   ...CORE_BLOCKS.find((d) => d.name === "core/group")!,
@@ -22,6 +28,81 @@ const group: BlockDefinition = {
 const definitions = [...CORE_BLOCKS.filter((d) => d.name !== "core/group"), group];
 
 describe("supports 的隐含属性", () => {
+  it("局部 CSS 与 C# 的签名、选择器、媒体及复杂度门禁一致，生成类不能作为作者类套用", () => {
+    const css =
+      "letter-spacing:2.5px; & strong { color: rgb(18, 52, 86); } &:hover { letter-spacing:4.5px; } @media (min-width: 600px) { & { word-spacing: 6px; } }";
+    // 签名向量由 C# unchecked ulong / foreach(char) 独立计算。
+    const className = "np-custom-css-2c2d8fbb781cf3c1";
+    const root = `.${className}`;
+    const stylesheet = `${root}{letter-spacing:2.5px}${root} strong{color:rgb(18, 52, 86)}${root}:hover{letter-spacing:4.5px}@media (min-width: 600px){${root}{word-spacing:6px}}`;
+    expect(scopedBlockCss(css)).toEqual({ className, stylesheet });
+    expect(scopedBlockCss(css, ".npe-canvas")).toEqual({
+      className,
+      stylesheet: stylesheet.replaceAll(root, `.npe-canvas ${root}`),
+    });
+    expect(scopedBlockCss("& { color:red; }\n")!.className).toBe("np-custom-css-babbae30d8ad312e");
+    expect(blockCssDeclarations(css)).toBeNull();
+    expect(blockCssDeclarations("word-spacing: 6px;")).toBe("word-spacing:6px");
+    expect(isSupportedBlockCss(css)).toBe(true);
+    expect(isBlockCssScopeClass(className)).toBe(true);
+    expect(isBlockCssScopeClass("wp-custom-css-0")).toBe(true);
+    expect(isBlockCssScopeClass("wp-custom-css-brand")).toBe(false);
+    expect(isBlockCssScopeClass(className + "\n")).toBe(false);
+    const paragraph = CORE_BLOCKS.find((definition) => definition.name === "core/paragraph")!;
+    expect(
+      wrapperAttrs(paragraph, {
+        customCss: css,
+        className: "author np-custom-css-0123456789abcdef",
+      }),
+    ).toMatchObject({
+      class: `author has-custom-css ${className}`,
+      style: null,
+    });
+    expect(wrapperAttrs(paragraph, { customCss: "word-spacing:6px" })).toMatchObject({
+      class: "has-custom-css",
+      style: "word-spacing:6px",
+    });
+    expect(wrapperAttrs(group, { className })).not.toHaveProperty("class", className);
+    const valid = [
+      "> strong,.note { color:red; }",
+      "&:hover { > strong { color:red; } }",
+      "@media screen and (orientation: landscape) and (prefers-color-scheme: dark) { &:focus-visible{opacity:1;} }",
+      "@media (min-width: ١px) { color:red; }", // .NET 的 \d 包含 Unicode 十进制数字。
+      "&{&{&{&{color:red;}}}}",
+      "&{color:red;}".repeat(64),
+      `${Array(16).fill("&").join(",")}{color:red;}`,
+      `${Array(12).fill("p").join(" ")}{color:red;}`,
+    ];
+    for (const source of valid) expect(scopedBlockCss(source), source).not.toBeNull();
+    const invalid = [
+      "& + body{color:red;}",
+      "& ~ div{color:red;}",
+      "& &{color:red;}",
+      "&:has(a){color:red;}",
+      "[href]{color:red;}",
+      "@import url(x);",
+      "@supports(display:grid){color:red;}",
+      "@media screen,print{color:red;}",
+      "@media (width > 10px){color:red;}",
+      "@media print{}",
+      "&{color:expression(alert(1));}",
+      "&{background:url(/x);}",
+      "&{color:red;} body{position:fixed;}",
+      "/* comment */ &{color:red;}",
+      "&{color:red;",
+      "&{color:red;}}",
+      "&{&{&{&{&{color:red;}}}}}",
+      "&{color:red;}".repeat(65),
+      `${Array(17).fill("&").join(",")}{color:red;}`,
+      `a,b,c,d{a,b,c,d{a,b{color:red;}}}`,
+      `${Array(13).fill("p").join(" ")}{color:red;}`,
+      `${"." + "x".repeat(256)}{color:red;}`,
+      " ".repeat(8192) + "&{color:red;}",
+      `a,b,c,d{a,b,c,d{${`.${"x".repeat(254)}{color:red;}`.repeat(8)}}}`,
+    ];
+    for (const source of invalid) expect(scopedBlockCss(source), source).toBeNull();
+  });
+
   it("按 supports 列出，自定义类与样式变体总在", () => {
     expect(supportAttributes(group)).toEqual([
       "align",

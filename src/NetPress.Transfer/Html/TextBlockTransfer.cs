@@ -39,7 +39,7 @@ internal static partial class TextBlockTransfer
         if (custom.Length > 0)
             result["className"] = string.Join(' ', custom);
         var css = Text(attrs, "customCss") ?? Text(style, "css");
-        if (BlockCss.Declarations(css) is not null)
+        if (BlockCss.IsSupported(css))
             result["customCss"] = css;
         foreach (var (key, wp, property, suffix) in new[]
         {
@@ -471,7 +471,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
 using EventsSample = NetPress.Samples.Events.EventsPlugin;
@@ -216,15 +217,34 @@ public sealed class BlockPreviewApiTests
             Assert.Equal(3, html.Split("border-bottom-style:dashed;opacity:.7", StringSplitOptions.None).Length - 1);
         }
 
-        // 所有角色的渲染都拒绝资源请求、越界选择器及可执行声明。
-        foreach (var css in new[] { "background:url(javascript:bad)", "color:red;}body{display:none", "width:expression(bad)", "position:fixed", "color:red;/*bad*/opacity:.5" })
+        const string nested = "letter-spacing: 2.5px; & strong { color: rgb(18, 52, 86); } @media (min-width: 600px) { & { word-spacing: 6px; } }";
+        var scope = BlockCss.Scoped(nested)!.Value;
+        Assert.Null(BlockCss.Declarations(nested));
+        Assert.True(BlockCss.IsScopeClass(scope.ClassName));
+        Assert.True(BlockCss.IsScopeClass("wp-custom-css-0"));
+        Assert.False(BlockCss.IsScopeClass("wp-custom-css-brand"));
+        Assert.Equal($".{scope.ClassName}{{letter-spacing:2.5px}}.{scope.ClassName} strong{{color:rgb(18, 52, 86)}}@media (min-width: 600px){{.{scope.ClassName}{{word-spacing:6px}}}}", scope.Stylesheet);
+        var nestedPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = "core/paragraph", attrs = new { text = "正文", customCss = nested } } }, users.Subscriber, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, nestedPreview.StatusCode);
+        Assert.Contains(scope.ClassName, ApiClient.Json(nestedPreview).GetProperty("html").GetString(), StringComparison.Ordinal);
+        var impersonation = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = "core/quote", attrs = new { className = "editorial " + scope.ClassName } } }, users.Subscriber, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, impersonation.StatusCode);
+        var quoted = ApiClient.Json(impersonation).GetProperty("html").GetString()!;
+        Assert.Contains("editorial", quoted, StringComparison.Ordinal);
+        Assert.DoesNotContain(scope.ClassName, quoted, StringComparison.Ordinal);
+
+        // 所有角色的渲染都拒绝资源请求、越界选择器及可执行声明。整条规则一起拒绝。
+        foreach (var css in new[] { "background:url(javascript:bad)", "color:red;}body{display:none", "width:expression(bad)", "position:fixed", "color:red;/*bad*/opacity:.5",
+            "color:red; & + p{color:blue}", "&, body & {color:red}", "@import x; &{color:red}", "& {color:red", "&{&{&{&{&{color:red}}}}}", string.Concat(Enumerable.Repeat("&{color:red}", 65)) })
         {
+            Assert.False(BlockCss.IsSupported(css));
             foreach (var user in new[] { users.Admin, users.Subscriber })
             {
                 var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = "core/separator", attrs = new { customCss = css } } }, user, cancellationToken: Ct);
                 Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
                 var html = ApiClient.Json(preview).GetProperty("html").GetString()!;
                 Assert.DoesNotContain("style=", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("has-custom-css", html, StringComparison.Ordinal);
                 Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
                 Assert.DoesNotContain("expression", html, StringComparison.Ordinal);
             }

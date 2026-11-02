@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { EditorView } from "prosemirror-view";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
+import { scopedBlockCss } from "../schema/block-css";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { convertClassic } from "./classic-convert";
 import { findById } from "../serialize/ids";
@@ -1080,6 +1081,8 @@ describe("区块 HTML 编辑", () => {
   });
 
   it("文本站点往返 WP 五项样式和额外 CSS 标记，保留历史值并拒绝不可表达与危险源码", () => {
+    const nestedCss =
+      "  text-decoration:underline; & strong { color:#123456; } @media (min-width:600px) { & { word-spacing:6px; } }  ";
     const view = new EditorView(document.createElement("div"), {
       state: EditorState.create({
         doc: treeToDoc(codec, {
@@ -1094,7 +1097,7 @@ describe("区块 HTML 编辑", () => {
               customFontSize: "21px",
               lineHeight: "1.6",
               customMarginTop: "12px",
-              customCss: "text-decoration: underline;",
+              customCss: nestedCss,
               fontWeight: "历史值",
               future: { keep: true },
             },
@@ -1113,6 +1116,18 @@ describe("区块 HTML 编辑", () => {
           `<${tag} class="${index ? "wp-block-heading " : ""}has-custom-css has-text-color has-background" style="color:#234567;background-color:#ffcc00;margin-top:12px;font-size:21px;line-height:1.6">参考<strong>文本</strong></${tag}>`,
         );
         const previous = findById(view.state.doc, id)!.node.attrs;
+        const generated = scopedBlockCss(nestedCss)!.className;
+        expect(original).not.toContain(generated);
+        expect(
+          applyBlockHtml(
+            view,
+            codec,
+            id,
+            original,
+            original.replace('class="', `class="${generated} `),
+          ),
+        ).toBe("ok");
+        expect(findById(view.state.doc, id)!.node.attrs).toEqual(previous);
         expect(applyBlockHtml(view, codec, id, original, original.replace("参考", "正文"))).toBe(
           "ok",
         );
@@ -1123,7 +1138,7 @@ describe("区块 HTML 编辑", () => {
           customTextColor: "#123456",
           customMarginTop: "-4px",
           fontWeight: "历史值",
-          customCss: "text-decoration: underline;",
+          customCss: nestedCss,
         });
         for (const invalid of [
           source().replace("color:#123456", "color:expression(alert(1))"),
@@ -1484,6 +1499,25 @@ describe("区块 HTML 编辑", () => {
       expect(parseSeparatorHtml(cssNode, cssTemplate.content.firstElementChild!)!.eq(cssNode)).toBe(
         true,
       );
+      const nestedCss = "  border-bottom-style:dashed; &::before { color:red; }  ";
+      const generated = scopedBlockCss(nestedCss)!.className;
+      const compiledNode = cssNode.type.createChecked({
+        ...cssNode.attrs,
+        customCss: nestedCss,
+        className: `plugin ${generated}`,
+      });
+      cssTemplate.innerHTML = separatorHtmlSource(compiledNode);
+      expect(cssTemplate.innerHTML).not.toContain(generated);
+      const restored = parseSeparatorHtml(compiledNode, cssTemplate.content.firstElementChild!)!;
+      expect(restored.attrs.className).toBe("plugin");
+      expect(restored.attrs.customCss).toBe(nestedCss);
+      cssTemplate.innerHTML = separatorHtmlSource(restored).replace(
+        'class="',
+        `class="${generated} `,
+      );
+      expect(
+        parseSeparatorHtml(restored, cssTemplate.content.firstElementChild!)!.attrs.className,
+      ).toBe("plugin");
       cssTemplate.innerHTML = cssSource.replace(" has-custom-css", "");
       const removedCss = parseSeparatorHtml(cssNode, cssTemplate.content.firstElementChild!)!;
       expect(removedCss.attrs.customCss).toBeNull();

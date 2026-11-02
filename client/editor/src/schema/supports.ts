@@ -4,7 +4,7 @@
  * 以及画布上节点的 class / id（与 src/NetPress.Blocks/BlockWrapper.cs 的 Build 一致，所见即所得靠它）。
  */
 import type { BlockDefinition } from "./definitions";
-import { blockCssDeclarations } from "./block-css";
+import { blockCssDeclarations, isBlockCssScopeClass, scopedBlockCss } from "./block-css";
 import { colorAttrs } from "./colors";
 import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
@@ -89,6 +89,7 @@ export function wrapperAttrs(
       if (
         !(hasWidth && (token === "alignwide" || token === "alignfull")) &&
         !(definition.attributes.customCss && token === "has-custom-css") &&
+        !isBlockCssScopeClass(token) &&
         CLASS_TOKEN.test(token)
       )
         classes.push(token);
@@ -100,7 +101,9 @@ export function wrapperAttrs(
     if (preset) classes.push(`has-${preset[1]}-border-color`);
   }
   const css = definition.attributes.customCss ? blockCssDeclarations(attrs.customCss) : null;
-  if (css && !classes.includes("has-custom-css")) classes.push("has-custom-css");
+  const scoped = definition.attributes.customCss ? scopedBlockCss(attrs.customCss) : null;
+  if ((css || scoped) && !classes.includes("has-custom-css")) classes.push("has-custom-css");
+  if (scoped) classes.push(scoped.className);
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
   return {

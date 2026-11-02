@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using Ganss.Xss;
 
@@ -66,6 +67,13 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
         };
         sanitizer.PostProcessNode += static (_, e) =>
         {
+            if (e.Node is IElement element && element.GetAttribute("class")?.Contains("-custom-css-", StringComparison.Ordinal) == true)
+            {
+                foreach (var token in element.ClassList.Where(BlockCss.IsScopeClass).ToArray())
+                    element.ClassList.Remove(token);
+                if (element.ClassList.Length == 0)
+                    element.RemoveAttribute("class");
+            }
             if (e.Node is IHtmlAnchorElement anchor && anchor.HasAttribute("target") && string.Equals(anchor.GetAttribute("target"), "_blank", StringComparison.OrdinalIgnoreCase))
             {
                 var relations = (anchor.GetAttribute("rel") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)

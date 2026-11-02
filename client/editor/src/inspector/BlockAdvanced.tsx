@@ -11,7 +11,7 @@ import {
 } from "../app/block-global";
 import { definitionOf } from "../canvas/blocks";
 import { bindingsOf } from "../bindings/service";
-import { blockCssDeclarations } from "../schema/block-css";
+import { isSupportedBlockCss } from "../schema/block-css";
 import type { EditorStore } from "../ui/store";
 import { describedBy, FieldFrame } from "./controls";
 import "./BlockAdvanced.css";
@@ -36,7 +36,7 @@ export function AdditionalBlockCss({
   const name = store ? (definitionOf(store.canvas.codec, node.type)?.title ?? "") : "";
   const help = separator ? __("Separator.CssHelp") : sprintf(__("TextGlobal.CssHelp"), name);
   const error =
-    value.trim() && blockCssDeclarations(value) === null
+    value.trim() && !isSupportedBlockCss(value)
       ? value.length > 8192
         ? __("Separator.CssTooLong")
         : __("Separator.CssInvalid")

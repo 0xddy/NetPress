@@ -1,5 +1,5 @@
 import type { Node as PmNode } from "prosemirror-model";
-import { blockCssDeclarations } from "../schema/block-css";
+import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
 import { isAnchor, isClassName } from "../schema/supports";
@@ -8,7 +8,11 @@ import { onlyAttributes } from "./figure-html";
 const ALIGN = ["left", "center", "right", "wide", "full"];
 const LENGTH = /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
-const tokens = (value: string): string[] => value.trim().split(/\s+/).filter(Boolean);
+const tokens = (value: string): string[] =>
+  value
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token && !isBlockCssScopeClass(token));
 
 /** WP 的分隔符使用背景色同时着色边线和点线；颜色和间距只投影当前模型支持的值。 */
 export function separatorHtmlSource(node: PmNode): string {
@@ -34,7 +38,7 @@ export function separatorHtmlSource(node: PmNode): string {
   if (isClassName(extra))
     classes.push(...tokens(extra).filter((name) => name !== "has-custom-css"));
   if (["wide", "dots"].includes(attrs.style)) classes.push(`is-style-${attrs.style}`);
-  if (blockCssDeclarations(attrs.customCss)) classes.push("has-custom-css");
+  if (isSupportedBlockCss(attrs.customCss)) classes.push("has-custom-css");
   root.setAttribute("class", [...new Set(classes)].join(" "));
   if (isAnchor(text(attrs.anchor))) root.setAttribute("id", attrs.anchor);
   const declarations: string[] = [];
@@ -93,7 +97,7 @@ function read(
   const css = take("has-css-opacity");
   if (alpha === css) return null;
   const hasCustomCss = take("has-custom-css");
-  if (hasCustomCss && !blockCssDeclarations(existingCss)) return null;
+  if (hasCustomCss && !isSupportedBlockCss(existingCss)) return null;
   const aligns = ALIGN.filter((value) => take(`align${value}`));
   const variants = ["wide", "dots"].filter((value) => take(`is-style-${value}`));
   if (aligns.length > 1 || variants.length > 1) return null;
@@ -204,6 +208,12 @@ export function parseSeparatorHtml(node: PmNode, root: Element): PmNode | null {
   );
   if (!previous) return null;
   const attrs = { ...node.attrs };
+  // 编译作用域属于画布运行时，源码往返不能把它持久化成作者自定义类。
+  if (
+    typeof attrs.className === "string" &&
+    attrs.className.split(/\s+/).some(isBlockCssScopeClass)
+  )
+    attrs.className = tokens(attrs.className).join(" ") || null;
   for (const name of Object.keys(next) as (keyof Projection)[]) {
     const same =
       name === "className"

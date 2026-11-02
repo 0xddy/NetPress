@@ -205,6 +205,9 @@ public sealed class SanitizerTests
         Assert.Equal("<b>粗</b><em>强调</em><a>坏</a> <a href=\"https://a.b/c?d=1&amp;e=2\" target=\"_blank\" rel=\"noopener noreferrer\">好</a>段 &amp; &lt;b&gt;", _sanitizer.SanitizeInline(inline));
         Assert.Equal("", _sanitizer.SanitizeInline(""));
         Assert.Equal("纯文本", _sanitizer.SanitizeInline("纯文本"));
+        const string generatedClass = "np-custom-css-fe972b41df22c8e7";
+        Assert.Equal("<span class=\"editorial\">粗体</span>", _sanitizer.SanitizeInline($"<span class=\"editorial {generatedClass}\">粗体</span>"));
+        Assert.Equal("<div>正文</div>", _sanitizer.SanitizeBlock($"<div class=\"{generatedClass}\">正文</div>"));
 
         // —— 步骤：块级白名单保留段落、图片、表格，去掉框架与表单 ——
         var block = "<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\" onerror=\"x()\"><iframe src=\"https://evil\"></iframe>"

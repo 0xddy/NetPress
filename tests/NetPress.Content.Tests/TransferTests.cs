@@ -1117,6 +1117,47 @@ public sealed class TransferTests
         }
         imported = new BlockTree { Blocks = [.. imported.Blocks, .. borderBlocks, .. legacyBorders.Blocks] };
 
+        // 真实 WordPress 局部 CSS：保留作者原文，仅支持该能力的区块可公开往返。
+        const string scopedCss = "letter-spacing:2.5px; & strong { color: rgb(18, 52, 86); } &:hover { letter-spacing:4.5px; } @media (min-width: 600px) { & { word-spacing: 6px; } }";
+        const string runtimeClasses = "np-custom-css-0123456789abcdef wp-custom-css-0";
+        var scopedStart = imported.Blocks.Count;
+        var scopedBlocks = new List<Block>();
+        foreach (var (name, elementHtml) in new[]
+        {
+            ("paragraph", "<p>实验<strong>样例</strong></p>"),
+            ("heading", "<h2>局部<strong>标题</strong></h2>"),
+            ("code", "<pre><code><strong>字面</strong>代码</code></pre>"),
+            ("list", "<ul><li>局部列表</li></ul>"),
+            ("separator", "<hr/>"),
+            ("quote", "<blockquote><p>不支持局部CSS的引用</p></blockquote>"),
+        })
+        {
+            var attrs = new JsonObject { ["className"] = "author " + runtimeClasses, ["style"] = new JsonObject { ["css"] = scopedCss } };
+            var block = Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " -->" + elementHtml + "<!-- /wp:" + name + " -->").Blocks);
+            Assert.Equal(name == "quote" ? null : scopedCss, block.GetString("customCss"));
+            Assert.Equal("author", block.GetString("className"));
+            scopedBlocks.Add(block);
+        }
+        var scopedClassic = converter.Convert("<p class=\"has-custom-css classic " + runtimeClasses + "\">经典生成类</p><hr class=\"has-custom-css classic " + runtimeClasses + "\"/><blockquote class=\"has-custom-css classic " + runtimeClasses + "\"><p>经典引用生成类</p></blockquote>");
+        foreach (var block in scopedClassic.Blocks)
+        {
+            Assert.Equal("classic", block.GetString("className"));
+            Assert.Null(block.GetString("customCss"));
+        }
+        scopedBlocks.AddRange(scopedClassic.Blocks);
+        foreach (var css in new[] { "opacity:.7; & + body { color:red; }", "opacity:.7; & strong { background:url(https://evil.invalid/x); }" })
+        {
+            foreach (var (name, element) in new[] { ("paragraph", "<p>拒绝越界CSS</p>"), ("separator", "<hr/>"), ("list", "<ul><li>拒绝列表CSS</li></ul>") })
+            {
+                var attrs = new JsonObject { ["className"] = "has-custom-css " + runtimeClasses, ["style"] = new JsonObject { ["css"] = css } };
+                var block = Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " -->" + element + "<!-- /wp:" + name + " -->").Blocks);
+                Assert.Null(block.GetString("customCss"));
+                Assert.Null(block.GetString("className"));
+                scopedBlocks.Add(block);
+            }
+        }
+        imported = new BlockTree { Blocks = [.. imported.Blocks, .. scopedBlocks] };
+
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
@@ -1146,7 +1187,18 @@ public sealed class TransferTests
         Assert.Contains("class=\"legacy-priority has-sunset-gradient-background has-base-background-color has-background\">预设优先", html, StringComparison.Ordinal);
         Assert.DoesNotContain("background:linear-gradient(0deg,#123,#fed)", html, StringComparison.Ordinal);
         Assert.DoesNotContain("position:fixed", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-custom-css-", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp-custom-css-", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.invalid", html, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"author has-custom-css\">实验<strong>样例</strong></p>", html, StringComparison.Ordinal);
+        Assert.Contains("<blockquote class=\"wp-block-quote author\">", html, StringComparison.Ordinal);
+        var metadata = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Element(wpNamespace + "meta_value")!.Value;
+        Assert.Equal(saved.Content!.Body.ToJson(), metadata);
+        var metadataBody = BlockTree.Parse(metadata);
+        for (var index = scopedStart; index < scopedStart + 5; index++)
+            Assert.Equal(scopedCss, metadataBody.Blocks[index].GetString("customCss"));
         var again = converter.Convert(html);
+        Assert.Equal("<strong>字面</strong>代码", again.Blocks[scopedStart + 2].GetString("formattedText"));
         for (var index = 0; index < imported.Blocks.Count; index++)
         {
             foreach (var key in new[] { "text", "style", "anchor", "className", "align", "customCss", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "fontSize", "customFontSize", "lineHeight", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft", "fontFamily", "fontWeight", "fontStyle", "letterSpacing", "textDecoration", "textTransform", "paddingTop", "paddingBottom", "customPaddingLeft" })
@@ -1175,6 +1227,7 @@ public sealed class TransferTests
             Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[0].GetString("customCss"));
             Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[1].GetString("customCss"));
             Assert.Equal("heading-anchor", restored.Body.Blocks[1].GetString("anchor"));
+            Assert.Equal("<strong>字面</strong>代码", restored.Body.Blocks[scopedStart + 2].GetString("formattedText"));
             for (var index = 7; index < imported.Blocks.Count; index++)
             {
                 foreach (var key in new[] { "gradient", "customGradient", "backgroundColor", "customBackgroundColor" })

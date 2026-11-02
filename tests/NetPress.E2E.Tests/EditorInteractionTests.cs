@@ -209,6 +209,48 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await CheckListAsync(session);
     }
 
+    private static async Task CheckScopedCssAsync(IPage page, IPage front, long id, string rules)
+    {
+        await SelectTopLevelBlockAsync(page, 9);
+        var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+        if (await advanced.GetAttributeAsync("open") is null)
+            await advanced.Locator("summary").ClickAsync();
+        var input = advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" });
+        await input.FillAsync("& + p {color:red}");
+        await Assertions.Expect(input).ToHaveAttributeAsync("aria-invalid", "true");
+        await input.FillAsync(rules);
+        await Assertions.Expect(input).Not.ToHaveAttributeAsync("aria-invalid", "true");
+        static async Task AssertScopedAsync(IPage surface)
+        {
+            await Assertions.Expect(surface.Locator("#scoped-p")).ToHaveCSSAsync("letter-spacing", "2.5px");
+            await Assertions.Expect(surface.Locator("#scoped-p strong")).ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+            await Assertions.Expect(surface.Locator("#also-scoped")).ToHaveCSSAsync("word-spacing", "6px");
+            await Assertions.Expect(surface.Locator("#plain-neighbor strong")).Not.ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+            await Assertions.Expect(surface.Locator("#plain-neighbor")).Not.ToHaveCSSAsync("word-spacing", "6px");
+        }
+        await AssertScopedAsync(page);
+        var scope = await page.Locator("#scoped-p").EvaluateAsync<string>("p=>[...p.classList].find(c=>/^np-custom-css-[a-f0-9]{16}$/.test(c))");
+        await UpdateAsync(page);
+        var attributes = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 9);
+        Assert.Equal(rules, attributes["customCss"]!.GetValue<string>());
+        Assert.DoesNotContain(scope, attributes["className"]?.GetValue<string>() ?? "", StringComparison.Ordinal);
+        await page.ReloadAsync();
+        await AssertScopedAsync(page);
+        await front.SetViewportSizeAsync(900, 800);
+        for (var visit = 0; visit < 2; visit++)
+        {
+            await front.ReloadAsync();
+            await AssertScopedAsync(front);
+            await Assertions.Expect(front.Locator("#scoped-p")).ToHaveClassAsync(new Regex(scope));
+            var selector = "." + scope + " strong{";
+            var styles = await front.Locator("style[nonce]").EvaluateAllAsync<string[]>("(tags, selector) => tags.map(tag => tag.textContent).filter(css => css.includes(selector))", selector);
+            Assert.Equal(2, Assert.Single(styles).Split(selector, StringSplitOptions.None).Length);
+        }
+        await front.SetViewportSizeAsync(390, 844);
+        await Assertions.Expect(front.Locator("#scoped-p")).Not.ToHaveCSSAsync("word-spacing", "6px");
+        await Assertions.Expect(front.Locator("#scoped-p strong")).ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+    }
+
     private static async Task CheckListAsync(AdminSession session)
     {
         var page = session.Page;
@@ -386,13 +428,14 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
     private static async Task CheckTextGlobalStylesAsync(AdminSession session)
     {
         var page = session.Page;
+        const string rules = "letter-spacing: 2.5px; & strong { color: rgb(18, 52, 86); } @media (min-width: 600px) { & { word-spacing: 6px; } }";
         const string endpoint = "/api/v1/admin/themes/active/block-styles";
         var initial = JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync())!;
         var themeUrl = $"/api/v1/admin/themes/{initial["theme"]!.GetValue<string>()}/settings";
         var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
         var id = await page.EvaluateAsync<long>(
             """
-            async () => {
+            async css => {
               const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
               const local = {customTextColor:'#234567',customBackgroundColor:'#ffcc00',customFontSize:'21px',
                 lineHeight:'1.6',customMarginTop:'12px'};
@@ -411,11 +454,13 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                   {type:'core/code',attrs:{text:'  <tag>\n\n &\t文字',language:'html',anchor:'code-anchor',
                     customFontSize:'21px',lineHeight:'1.6',customMarginTop:'12px',border:{width:'2px',style:'dashed'}}},
                   {type:'core/code',attrs:{text:'继承样式',anchor:'plain-code'}},
-                  {type:'core/html',attrs:{html:'<pre id="raw-pre">手写预格式化正文</pre>'}}]}})});
+                  {type:'core/html',attrs:{html:'<pre id="raw-pre">手写预格式化正文</pre>'}},
+                  ...['scoped-p','also-scoped','plain-neighbor'].map((anchor,i)=>({type:'core/paragraph',
+                    attrs:{anchor,text:'正文<strong>粗体</strong>',...(i===1?{customCss:css}:{})}}))]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
-            """);
+            """, rules);
         await page.GotoAsync($"/admin/content/post/{id}?editor=block");
         await OpenBlockPanelsAsync(page);
         try
@@ -610,6 +655,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 var codeAttrs = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 6);
                 Assert.Equal("1.6", codeAttrs["lineHeight"]!.GetValue<string>());
                 Assert.Null(codeAttrs["customFontSize"]);
+                await CheckScopedCssAsync(page, front, id, rules);
             }
             finally
             {

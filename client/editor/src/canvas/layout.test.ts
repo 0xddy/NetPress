@@ -10,11 +10,105 @@ import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard"
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
 import { pasteBlockStyles } from "./styles";
+import { scopedBlockCss } from "../schema/block-css";
+import * as blockCss from "../schema/block-css";
+import { findById } from "../serialize/ids";
 
 let canvas: Canvas;
 afterEach(() => {
   canvas?.destroy();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
+});
+
+it("局部 CSS 复用画布样式生命周期与宿主 nonce，去重且随编辑、撤销和删除同步", () => {
+  const css =
+    "letter-spacing:2px; &:hover { letter-spacing:4px; } @media (min-width: 600px) { & strong { word-spacing:6px; } }";
+  const initial = scopedBlockCss(css, ".npe-canvas")!;
+  const compile = vi.spyOn(blockCss, "scopedBlockCss");
+  const nonce = document.createElement("script");
+  nonce.nonce = "host-nonce";
+  const host = document.createElement("div");
+  document.body.append(nonce, host);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "a",
+          type: "core/paragraph",
+          attrs: {
+            text: "A<strong>后代</strong>",
+            customCss: css,
+            className: "author np-custom-css-0123456789abcdef",
+          },
+        },
+        { id: "b", type: "core/paragraph", attrs: { text: "B", customCss: css } },
+        {
+          id: "plain",
+          type: "core/paragraph",
+          attrs: { text: "纯声明", customCss: "word-spacing:2px" },
+        },
+        {
+          id: "bad",
+          type: "core/paragraph",
+          attrs: { text: "非法", customCss: "&{background:url(/x)}" },
+        },
+        { id: "unsupported", type: "core/image", attrs: { src: "/x.png", customCss: css } },
+      ],
+    },
+  });
+  const { view } = canvas;
+  const target = (id: string) => findById(view.state.doc, id)!;
+  const dom = (id: string) => view.nodeDOM(target(id).pos) as HTMLElement;
+  const sheet = () => host.querySelector<HTMLStyleElement>("style[data-np-block-css]")!;
+  expect(sheet().nonce).toBe("host-nonce");
+  expect(sheet().textContent).toBe(initial.stylesheet);
+  expect(dom("a").classList.contains(initial.className)).toBe(true);
+  expect(dom("b").classList.contains(initial.className)).toBe(true);
+  expect(dom("a").classList.contains("np-custom-css-0123456789abcdef")).toBe(false);
+  expect(dom("a").style.letterSpacing).toBe(""); // mixed 声明不作 inline，hover 才能覆盖。
+  expect(dom("plain").style.wordSpacing).toBe("2px");
+  expect(dom("bad").classList.contains("has-custom-css")).toBe(false);
+  expect(dom("unsupported").classList.contains(initial.className)).toBe(false);
+  const compilations = (source: string) =>
+    compile.mock.calls.filter(([raw, prefix]) => raw === source && prefix === ".npe-canvas").length;
+  expect(compilations(css)).toBe(1);
+  view.dispatch(view.state.tr.insertText("继续输入", target("a").pos + 1));
+  expect(compilations(css)).toBe(1);
+  expect(compilations("&{background:url(/x)}")).toBe(1);
+  const editedCss = "& strong{color:red;}";
+  const edited = scopedBlockCss(editedCss, ".npe-canvas")!;
+  view.dispatch(
+    closeHistory(view.state.tr).setNodeMarkup(target("a").pos, undefined, {
+      ...target("a").node.attrs,
+      customCss: editedCss,
+    }),
+  );
+  view.dispatch(closeHistory(view.state.tr));
+  expect(sheet().textContent).toContain(edited.stylesheet);
+  expect(sheet().textContent).toContain(initial.stylesheet);
+  expect(dom("a").classList.contains(initial.className)).toBe(false);
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(sheet().textContent).toBe(initial.stylesheet);
+  expect(redo(view.state, view.dispatch)).toBe(true);
+  const twin = target("b");
+  view.dispatch(closeHistory(view.state.tr).delete(twin.pos, twin.pos + twin.node.nodeSize));
+  expect(sheet().textContent).toBe(edited.stylesheet);
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(sheet().textContent).toContain(initial.stylesheet);
+  const oldStyle = sheet();
+  expect(compilations(css)).toBe(2); // 最后一个引用删除后丢弃缓存，撤销时重新编译。
+  canvas.setTree({
+    v: 1,
+    blocks: [{ id: "plain", type: "core/paragraph", attrs: { text: "换文档" } }],
+  });
+  expect(oldStyle.isConnected).toBe(false);
+  expect(sheet().textContent).toBe("");
+  const finalStyle = sheet();
+  canvas.destroy();
+  expect(finalStyle.isConnected).toBe(false);
 });
 
 it("原生组布局在嵌套画布去重、编辑撤销、复制绑定与保存重开中保留扩展，并随画布销毁清理", () => {

@@ -1135,7 +1135,7 @@ internal static partial class QuoteTransfer
         var anchor = Text(attrs, "anchor") ?? element?.Id;
         if (anchor is not null && Anchor().IsMatch(anchor))
             result["anchor"] = anchor;
-        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull") && !token.StartsWith("has-text-align-", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && !BlockCss.IsScopeClass(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "has-custom-css" or "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull") && !token.StartsWith("has-text-align-", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
         if (custom.Length > 0)
             result["className"] = string.Join(' ', custom);
         return result;
@@ -1212,7 +1212,7 @@ internal static partial class SeparatorTransfer
         var customCss = Text(attrs, "customCss");
         if (customCss is null && attrs?["style"] is JsonObject cssStyle)
             customCss = Text(cssStyle, "css");
-        if (BlockCss.Declarations(customCss) is not null)
+        if (BlockCss.IsSupported(customCss))
             result["customCss"] = customCss;
         foreach (var side in new[] { "top", "bottom" })
         {
@@ -1337,7 +1337,7 @@ internal static partial class SeparatorTransfer
     /// <summary>只提取白名单属性的独立声明；调用方还须校验值，不执行其余 CSS。</summary>
     private static string? CssValue(IElement? element, string property) => element?.GetAttribute("style")?.Split(';').Select(static declaration => declaration.Split(':', 2)).Where(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
 
-    private static bool IsGeneratedClass(string token) => token is "has-custom-css" or "wp-block-separator" or "np-separator" or "has-alpha-channel-opacity" or "has-css-opacity" or "has-background" or "has-text-color" or "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull" || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal)) || token.StartsWith("has-margin-top-", StringComparison.Ordinal) || token.StartsWith("has-margin-bottom-", StringComparison.Ordinal);
+    private static bool IsGeneratedClass(string token) => BlockCss.IsScopeClass(token) || token is "has-custom-css" or "wp-block-separator" or "np-separator" or "has-alpha-channel-opacity" or "has-css-opacity" or "has-background" or "has-text-color" or "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull" || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal)) || token.StartsWith("has-margin-top-", StringComparison.Ordinal) || token.StartsWith("has-margin-bottom-", StringComparison.Ordinal);
 
     [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
     private static partial Regex ClassToken();

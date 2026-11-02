@@ -8,7 +8,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { COLOR_ATTRIBUTES, colorCounterpart, supportsGradient } from "../schema/colors";
 import { borderAttributes, borderBindingBlocked, safeBorderRecord } from "../schema/border";
-import { blockCssDeclarations } from "../schema/block-css";
+import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { LAYOUT_ATTRIBUTES, copiedLayout, layoutBindingBlocked } from "../schema/layout";
@@ -140,8 +140,14 @@ export function pasteBlockStyles(
           if (value !== null && typeof value !== "string") continue;
           if (name === "blockWidth" && value && !to.attributes.blockWidth?.values?.includes(value))
             continue;
-          if (name === "customCss" && value && !blockCssDeclarations(value)) continue;
+          if (name === "customCss" && value && !isSupportedBlockCss(value)) continue;
           if (name === "className" && typeof value === "string" && !isClassName(value)) continue;
+          if (name === "className" && typeof value === "string")
+            value =
+              value
+                .split(/\s+/)
+                .filter((token) => token && !isBlockCssScopeClass(token))
+                .join(" ") || null;
           // 旧宽度类同样遵守目标能力，避免经自定义类绕过宽幅限制。
           if (name === "className" && typeof value === "string" && to.attributes.blockWidth)
             value =
