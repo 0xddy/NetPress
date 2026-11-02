@@ -1,9 +1,9 @@
-import { EditorState } from "prosemirror-state";
+import { EditorState, NodeSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MediaInfo, MediaService, PickOptions } from "../../media/service";
 import { CORE_BLOCKS, indexDefinitions } from "../../schema/definitions";
-import { buildSchema } from "../../schema/schema";
+import { BINDINGS_ATTR, buildSchema } from "../../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../../serialize/json";
 import { createNodeViews } from "./index";
 
@@ -80,43 +80,95 @@ afterEach(() => {
 });
 
 describe("视频节点视图", () => {
-  it("空态：虚线框 + 选择视频 / 上传", () => {
+  it("编辑播放器不强加前台自动播放等策略，模型设置仍原样保存", () => {
+    const fake = fakeMedia(new Map());
+    const settings = {
+      src: "/v.mp4",
+      preload: "auto",
+      playsInline: true,
+      autoplay: true,
+      loop: true,
+      muted: true,
+    };
+    const { dom, view } = open(settings, fake);
+    const video = dom.querySelector("video")!;
+    for (const name of ["autoplay", "preload", "playsinline", "loop", "muted"])
+      expect(video.hasAttribute(name)).toBe(false);
+    expect(video.getAttribute("preload")).toBe(null);
+    expect(video.muted).toBe(false);
+    expect(attrs(view)).toMatchObject({
+      src: "/v.mp4",
+      preload: "auto",
+      autoplay: true,
+      loop: true,
+      muted: true,
+    });
+    expect(
+      open({ src: "/off.mp4", controls: false }, fake).dom.querySelector("video")!.controls,
+    ).toBe(false);
+  });
+
+  it("原生媒体点击同步选块且不取消默认操作，说明编辑保留同一播放器", () => {
+    const fake = fakeMedia(new Map());
+    const { view, dom } = open({ src: "/v.mp4" }, fake);
+    const video = dom.querySelector("video")!;
+    const other = document.body.appendChild(document.createElement("input"));
+    other.focus();
+    const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+    video.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(other);
+    expect(view.state.selection instanceof NodeSelection).toBe(true);
+    expect(dom.draggable).toBe(false);
+    const key = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    video.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+    view.dispatch(view.state.tr.insertText("说明", 1));
+    expect(dom.querySelector("video")).toBe(video);
+    expect(dom.querySelector("figcaption")!.textContent).toBe("说明");
+  });
+
+  it("空态：上传、媒体库、从 URL 插入", () => {
     const fake = fakeMedia(new Map());
     const { dom } = open({ src: "", media: null }, fake);
     expect(dom.dataset.state).toBe("empty");
     expect(dom.querySelector(".npe-ph__title")?.textContent).toBe("视频");
     expect([...dom.querySelectorAll(".npe-ph__actions button")].map((b) => b.textContent)).toEqual([
-      "选择视频",
       "上传",
+      "媒体库",
+      "从 URL 插入",
     ]);
     expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe(
-      "mp4 / webm；也可以把视频拖进来。",
+      "拖放视频、上传或从媒体库中选择。",
     );
   });
 
   it("空态且不能上传：只能从媒体库选", () => {
     const fake = fakeMedia(new Map(), { canUpload: false });
     const { dom } = open({ src: "", media: null }, fake);
-    expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe("从媒体库里选一个。");
+    expect([...dom.querySelectorAll(".npe-ph__actions button")].map((b) => b.textContent)).toEqual([
+      "媒体库",
+      "从 URL 插入",
+    ]);
   });
 
-  it("空态且什么都不能：提示去检查器", () => {
+  it("无选库或上传能力时仍可从 URL 插入", () => {
     const fake = fakeMedia(new Map(), { canPick: false, canUpload: false });
     const { dom } = open({ src: "", media: null }, fake);
-    expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe("在右侧检查器里填视频地址。");
+    expect(dom.querySelector(".npe-ph__actions")?.textContent).toBe("从 URL 插入");
   });
 
-  it("正常态：一帧静止预览（不带 controls、不自动播放）+ 播放三角", () => {
+  it("正常态：使用原生控件且不自动播放，没有覆盖的播放徽章", () => {
     const fake = fakeMedia(new Map());
     const { dom } = open({ src: "/m/1.mp4", poster: "/m/1.png", media: null }, fake);
     expect(dom.dataset.state).toBe("ready");
     const video = dom.querySelector("video");
     expect(video?.getAttribute("src")).toBe("/m/1.mp4");
     expect(video?.getAttribute("poster")).toBe("/m/1.png");
-    expect(video?.getAttribute("preload")).toBe("metadata");
-    expect(video?.hasAttribute("controls")).toBe(false);
+    expect(video?.getAttribute("preload")).toBe(null);
+    expect(video?.hasAttribute("controls")).toBe(true);
     expect(video?.hasAttribute("autoplay")).toBe(false);
-    expect(dom.querySelector(".npe-video__play")?.getAttribute("aria-hidden")).toBe("true");
+    expect(dom.querySelector(".npe-video__play")).toBe(null);
   });
 
   it("上传中（blob: 预览）：预览 + 上传中遮罩", () => {
@@ -160,6 +212,52 @@ describe("视频节点视图", () => {
     expect(attrs(view).media).toBe(6);
     expect(attrs(view).src).toBe("/m/6.mp4");
     expect(fake.said).toContain("已选择 片子 6");
+  });
+
+  it("缺失媒体删除服从区块锁，异步选库不能覆盖新地址或绑定", async () => {
+    const fake = fakeMedia(new Map<number, MediaInfo | null>([[4, null]]));
+    let finish: (value: readonly MediaInfo[] | null) => void = () => {};
+    fake.media.pick = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    const { view, dom } = open({ src: "", media: 4 }, fake);
+    await flush();
+    const buttons = [...dom.querySelectorAll<HTMLButtonElement>(".npe-notice button")];
+    buttons[0]!.click();
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs,
+        src: "/new.mp4",
+        media: null,
+        lock: { remove: true },
+      }),
+    );
+    finish([info(6)]);
+    await flush();
+    expect(attrs(view).src).toBe("/new.mp4");
+    expect(attrs(view).media).toBeUndefined();
+    buttons[1]!.click();
+    expect(attrs(view).src).toBe("/new.mp4");
+    expect(fake.said).not.toContain("已删除视频");
+    const locked = open({ media: 4, lock: { remove: true } }, fake).dom;
+    await flush();
+    expect([...locked.querySelectorAll(".npe-notice button")].map((b) => b.textContent)).toEqual([
+      "更换",
+    ]);
+    const bound = open({ media: 4 }, fake);
+    await flush();
+    bound.dom.querySelector<HTMLButtonElement>(".npe-notice button")!.click();
+    bound.view.dispatch(
+      bound.view.state.tr.setNodeMarkup(0, undefined, {
+        ...bound.view.state.doc.firstChild!.attrs,
+        [BINDINGS_ATTR]: { src: { source: "test" } },
+      }),
+    );
+    finish([info(6)]);
+    await flush();
+    expect(attrs(bound.view).media).toBe(4);
+    expect(attrs(bound.view).src).toBeUndefined();
   });
 
   it("「找不到」里点删除区块：这一块从文档里消失", async () => {

@@ -1,6 +1,9 @@
 import { EditorState } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
 import { EditorView } from "prosemirror-view";
-import { afterEach, describe, expect, it } from "vitest";
+import { history, undo } from "prosemirror-history";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BINDINGS_ATTR, NAME_ATTR, VISIBILITY_ATTR, EXTRA_ATTRS } from "../../schema/schema";
 import type { EmbedInfo, MediaService } from "../../media/service";
 import { CORE_BLOCKS, indexDefinitions } from "../../schema/definitions";
 import { buildSchema } from "../../schema/schema";
@@ -56,11 +59,15 @@ function fakeMedia(): Fake {
 const views: EditorView[] = [];
 
 function open(attrs: Record<string, unknown>, fake: Fake): { view: EditorView; dom: HTMLElement } {
+  const doc = treeToDoc(codec, { v: 1, blocks: [{ id: "e1", type: "core/embed", attrs }] });
+  return openDoc(doc, fake);
+}
+
+function openDoc(doc: Node, fake: Fake): { view: EditorView; dom: HTMLElement } {
   const element = document.createElement("div");
   document.body.appendChild(element);
-  const doc = treeToDoc(codec, { v: 1, blocks: [{ id: "e1", type: "core/embed", attrs }] });
   const view = new EditorView(element, {
-    state: EditorState.create({ doc }),
+    state: EditorState.create({ doc, plugins: [history()] }),
     nodeViews: createNodeViews({
       media: fake.media,
       announce: (text) => fake.said.push(text),
@@ -112,14 +119,20 @@ afterEach(() => {
 });
 
 describe("嵌入节点视图", () => {
-  it("空态：地址表单 + 提示支持哪三家", () => {
+  it("空态：标签、说明、地址表单和真实帮助链接与参考站一致", () => {
     const fake = fakeMedia();
     const { dom } = open({ url: "", provider: "" }, fake);
     expect(dom.dataset.state).toBe("empty");
     const box = input(dom);
-    expect(box.placeholder).toBe("粘贴视频地址…");
-    expect(box.getAttribute("aria-label")).toBe("嵌入地址");
-    expect(dom.querySelector(".np-help")?.textContent).toBe("支持哔哩哔哩、YouTube、Vimeo。");
+    expect(box.placeholder).toBe("键入要在此嵌入的 URL…");
+    expect(box.getAttribute("aria-label")).toBe("嵌入URL");
+    expect(dom.querySelector(".npe-embed__description")?.textContent).toBe(
+      "粘贴至您希望显示的站点内容的链接。",
+    );
+    const help = dom.querySelector<HTMLAnchorElement>(".npe-embed__help")!;
+    expect(help.href).toBe("https://wordpress.org/documentation/article/embeds/");
+    expect(help.target).toBe("_blank");
+    expect(help.rel).toBe("noopener");
     expect([...dom.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["嵌入"]);
   });
 
@@ -155,11 +168,14 @@ describe("嵌入节点视图", () => {
     clickButton(dom, "嵌入");
     await flush();
     expect(attrs(view).url ?? "").toBe("");
-    expect(dom.dataset.state).toBe("empty");
+    expect(dom.dataset.state).toBe("unsupported");
     const error = dom.querySelector(".np-field-error");
-    expect(error?.textContent).toBe("不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址");
+    expect(error?.textContent).toBe("抱歉，此内容不能被嵌入。");
     expect(box.getAttribute("aria-invalid")).toBe("true");
-    expect(box.getAttribute("aria-describedby")).toContain(error?.id ?? "");
+    expect(box.getAttribute("aria-describedby")).toContain(
+      dom.querySelector(".npe-embed__error")?.id ?? "",
+    );
+    expect(box.value).toBe("https://example.com/x");
   });
 
   it("空地址点嵌入：提示先填一个", async () => {
@@ -177,7 +193,7 @@ describe("嵌入节点视图", () => {
     type(dom, BILI);
     clickButton(dom, "嵌入");
     await flush();
-    expect(dom.querySelector(".np-field-error")?.textContent).toBe("解析不了，稍后再试");
+    expect(dom.querySelector(".np-field-error")?.textContent).toBe("抱歉，此内容不能被嵌入。");
   });
 
   it("已有地址：先「正在加载预览…」，解析回来换成 iframe", async () => {
@@ -190,14 +206,17 @@ describe("嵌入节点视图", () => {
     expect(dom.querySelector(".npe-embed__frame iframe")).not.toBeNull();
   });
 
-  it("地址不再支持：提示条 + 更换地址", async () => {
+  it("地址不再支持：保留原地址表单、重试与转换为链接", async () => {
     const fake = fakeMedia();
     const { dom } = open({ url: "https://example.com/old", provider: "bilibili" }, fake);
     await flush();
     expect(dom.dataset.state).toBe("unsupported");
-    expect(dom.querySelector(".npe-notice__text")?.textContent).toBe("这个地址现在不支持了。");
-    clickButton(dom, "更换地址");
-    expect(dom.dataset.state).toBe("editing");
+    expect(dom.querySelector(".np-field-error")?.textContent).toBe("抱歉，此内容不能被嵌入。");
+    expect([...dom.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "嵌入",
+      "重试",
+      "转换为链接",
+    ]);
     expect(input(dom).value).toBe("https://example.com/old");
   });
 
@@ -207,7 +226,149 @@ describe("嵌入节点视图", () => {
     const { dom } = open({ url: BILI, provider: "bilibili" }, fake);
     await flush();
     expect(dom.dataset.state).toBe("error");
-    expect(dom.querySelector(".npe-notice__text")?.textContent).toBe("预览加载不出来，稍后再试。");
+    expect(dom.querySelector(".np-field-error")?.textContent).toBe("抱歉，此内容不能被嵌入。");
+  });
+
+  it("失败后重试重新请求解析；转换使用当前输入并可撤销，保留身份和元数据", async () => {
+    const fake = fakeMedia();
+    const resolver = vi.spyOn(fake.media, "resolveEmbed");
+    const { view, dom } = open({ url: "https://example.com/watch" }, fake);
+    await flush();
+    clickButton(dom, "重试");
+    await flush();
+    expect(resolver).toHaveBeenCalledTimes(2);
+    const metadata = {
+      [NAME_ATTR]: "我的嵌入",
+      [VISIBILITY_ATTR]: { hidden: true },
+      [EXTRA_ATTRS]: { future: "保留" },
+      lock: { move: true, remove: false },
+    };
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs,
+        ...metadata,
+      }),
+    );
+    type(dom, "https://example.com/new?a=1&b=2");
+    clickButton(dom, "嵌入");
+    await flush();
+    clickButton(dom, "转换为链接");
+    const paragraph = view.state.doc.firstChild!;
+    expect(paragraph.type.name).toBe("core_paragraph");
+    expect(paragraph.attrs).toMatchObject({ id: "e1", ...metadata });
+    expect(paragraph.textContent).toBe("https://example.com/new?a=1&b=2");
+    expect(paragraph.firstChild!.marks[0]?.attrs.href).toBe(paragraph.textContent);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.firstChild!.type.name).toBe("core_embed");
+  });
+
+  it("锁定、绑定和危险地址不能通过失败面板改写正文", async () => {
+    const fake = fakeMedia();
+    const resolver = vi.spyOn(fake.media, "resolveEmbed");
+    const { view, dom } = open({ url: "https://example.com/watch", lock: { remove: true } }, fake);
+    await flush();
+    const convert = () =>
+      [...dom.querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === "转换为链接",
+      )!;
+    expect(convert().disabled).toBe(true);
+    convert().click();
+    expect(view.state.doc.firstChild!.type.name).toBe("core_embed");
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs,
+        lock: null,
+        [BINDINGS_ATTR]: { url: { source: "test", args: {} } },
+      }),
+    );
+    type(dom, BILI);
+    clickButton(dom, "嵌入");
+    await flush();
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(attrs(view).url).toBe("https://example.com/watch");
+    type(dom, "javascript:alert(1)");
+    clickButton(dom, "嵌入");
+    await flush();
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(convert().disabled).toBe(true);
+    expect(input(dom).value).toBe("javascript:alert(1)");
+  });
+
+  it("并发解析与外部改址不覆盖最新输入；移动区块后结果仍写原 ID", async () => {
+    const fake = fakeMedia();
+    const waiting: ((info: EmbedInfo | null) => void)[] = [];
+    vi.spyOn(fake.media, "resolveEmbed").mockImplementation(
+      () => new Promise((resolve) => waiting.push(resolve)),
+    );
+    const { view, dom } = open({ url: "" }, fake);
+    type(dom, BILI);
+    clickButton(dom, "嵌入");
+    type(dom, "https://example.com/new");
+    clickButton(dom, "嵌入");
+    waiting[0]!(EMBEDS.get(BILI)!);
+    await flush();
+    expect(input(dom).value).toBe("https://example.com/new");
+    expect(attrs(view).url ?? "").toBe("");
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, url: BILI }),
+    );
+    waiting[1]!(null);
+    await flush();
+    expect(dom.dataset.state).toBe("loading");
+    waiting[2]!(EMBEDS.get(BILI)!);
+    await flush();
+    expect(dom.dataset.state).toBe("ready");
+    fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
+    type(dom, BILI);
+    clickButton(dom, "嵌入");
+    const paragraph = schema.nodes.core_paragraph!.create({ id: "before" });
+    view.dispatch(view.state.tr.insert(0, paragraph));
+    waiting[3]!(EMBEDS.get(BILI)!);
+    await flush();
+    expect(view.state.doc.child(0).attrs.id).toBe("before");
+    expect(view.state.doc.child(1).attrs.id).toBe("e1");
+    expect(view.state.doc.child(1).attrs.url).toBe(BILI);
+    expect(dom.dataset.state).toBe("ready");
+  });
+
+  it("父槽不接受段落或继承模板锁时，不允许转换链接", async () => {
+    const group = CORE_BLOCKS.find((definition) => definition.name === "core/group")!;
+    const definitions = [
+      ...CORE_BLOCKS,
+      {
+        ...group,
+        name: "test/embed-slot",
+        content: { kind: "blocks" as const, allowed: ["core/embed"] },
+      },
+    ];
+    const localSchema = buildSchema(definitions);
+    const localCodec = createCodec(localSchema, indexDefinitions(definitions));
+    for (const [type, attributes] of [
+      ["test/embed-slot", {}],
+      ["core/group", { templateLock: "insert" }],
+    ] as const) {
+      const doc = treeToDoc(localCodec, {
+        v: 1,
+        blocks: [
+          {
+            id: "parent",
+            type,
+            attrs: attributes,
+            children: [
+              { id: "e1", type: "core/embed", attrs: { url: "https://example.com/watch" } },
+            ],
+          },
+        ],
+      });
+      const { view, dom } = openDoc(doc, fakeMedia());
+      await flush();
+      const convert = [...dom.querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === "转换为链接",
+      )!;
+      expect(convert.disabled).toBe(true);
+      convert.click();
+      expect(view.state.doc.firstChild!.firstChild!.type.name).toBe("core_embed");
+    }
   });
 
   it("工具栏的「更换地址」事件：打开表单并预填当前地址", async () => {

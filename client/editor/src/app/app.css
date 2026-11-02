@@ -126,7 +126,9 @@ html:has(.npe-app) {
 /* 焦点模式只淡化未选中的区块，容器内有选区时保留整个分支。 */
 .npe-app.is-spotlight
   .npe-doc
-  > :not(.npe-selected):not(.npe-multi):not(:has(.npe-selected, .npe-multi)) {
+  > :not(.npe-selected):not(.npe-multi):not(.npe-source-active):not(
+    :has(.npe-selected, .npe-multi, .npe-source-active)
+  ) {
   opacity: 0.2;
 }
 

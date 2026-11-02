@@ -1,12 +1,14 @@
 import type { BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
 import { Inspector } from "./Inspector";
+import { nullMediaService, type MediaInfo, type MediaService } from "../media/service";
+import { BINDINGS_ATTR } from "../schema/schema";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -30,13 +32,17 @@ const definitions: BlockDefinition[] = CORE_BLOCKS.map((d) =>
     : d,
 );
 
-function setup(tree: BlockTree, select?: (canvas: Canvas) => void) {
+function setup(
+  tree: BlockTree,
+  select?: (canvas: Canvas) => void,
+  media: MediaService = nullMediaService,
+) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
   const canvas = createCanvas(host, { definitions, tree });
-  const store = createStore(canvas, null);
+  const store = createStore(canvas, null, media);
   canvas.view.setProps({
     dispatchTransaction(tr) {
       canvas.view.updateState(canvas.view.state.apply(tr));
@@ -77,6 +83,98 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("视频设置可改播放策略和海报，异步选图不污染邻块，绑定属性保持禁用", async () => {
+    const image: MediaInfo = {
+      id: 71,
+      url: "/poster.jpg",
+      mimeType: "image/jpeg",
+      title: "海报",
+      alt: "",
+      fileName: "poster.jpg",
+    };
+    const pick = vi.fn<MediaService["pick"]>().mockResolvedValue([image]);
+    const { ui, canvas } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "v",
+            type: "core/video",
+            attrs: { src: "/v.mp4", media: 7, pluginHint: { keep: true } },
+          },
+          { id: "p", type: "core/paragraph", attrs: { text: "邻块" } },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      { ...nullMediaService, canPick: true, pick },
+    );
+    const control = (name: string) =>
+      ui.querySelector<HTMLInputElement>(`.npe-video-settings input[id$='-${name}']`)!;
+    expect(control("playsInline").checked).toBe(true);
+    expect(control("controls").checked).toBe(true);
+    for (const name of ["autoplay", "loop", "muted", "controls", "playsInline"]) {
+      control(name).click();
+      await flush();
+    }
+    const preload = ui.querySelector<HTMLSelectElement>("select[id$='-preload']")!;
+    preload.value = "none";
+    preload.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    const settings = ui.querySelector(".npe-video-settings")!;
+    (settings.querySelector("button") as HTMLButtonElement).click();
+    await flush();
+    expect(pick).toHaveBeenCalledWith({ mime: "image/" });
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.attrs).toMatchObject({
+      src: "/v.mp4",
+      media: 7,
+      autoplay: true,
+      loop: true,
+      muted: true,
+      controls: false,
+      playsInline: false,
+      preload: "none",
+      poster: "/poster.jpg",
+      pluginHint: { keep: true },
+    });
+    pick.mockResolvedValueOnce([{ ...image, id: 72, url: "/replacement.jpg" }]);
+    (settings.querySelector("button") as HTMLButtonElement).click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.poster).toBe("/replacement.jpg");
+    (settings.querySelectorAll("button")[1] as HTMLButtonElement).click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.poster).toBe("");
+    let finish: (value: readonly MediaInfo[]) => void = () => {};
+    pick.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    (settings.querySelector("button") as HTMLButtonElement).click();
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(
+        TextSelection.create(canvas.view.state.doc, canvas.view.state.doc.firstChild!.nodeSize + 1),
+      ),
+    );
+    await flush();
+    finish([image]);
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.poster).toBe("");
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[1]!.attrs).toEqual({
+      text: "邻块",
+    });
+    const node = canvas.view.state.doc.firstChild!;
+    const bound = canvas.view.state.tr.setNodeMarkup(0, undefined, {
+      ...node.attrs,
+      [BINDINGS_ATTR]: { playsInline: { source: "test" }, poster: { source: "test" } },
+    });
+    canvas.view.dispatch(bound.setSelection(NodeSelection.create(bound.doc, 0)));
+    await flush();
+    expect(control("playsInline").disabled).toBe(true);
+    expect(ui.querySelector<HTMLButtonElement>(".npe-video-settings button")!.disabled).toBe(true);
+  });
+
   it("头部跟着当前区块，属性一组按 schema 出控件，改了就进文档", async () => {
     const { ui, canvas } = setup(THREE, (c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),

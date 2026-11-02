@@ -503,6 +503,9 @@ public sealed class MediaSnifferTests
         // —— 步骤：认不出的文本与默认禁止的 SVG ——
         Assert.Null(MediaSniffer.Detect(Encoding.UTF8.GetBytes("hello, world")));
         Assert.Null(MediaSniffer.Detect([]));
+        Assert.Equal(("text/vtt", "vtt"), MediaSniffer.Detect("WEBVTT\n\n"u8));
+        Assert.Equal(("text/vtt", "vtt"), MediaSniffer.Detect("\uFEFFWEBVTT\r\n"u8));
+        Assert.Null(MediaSniffer.Detect("WEBVTTX"u8));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>")));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("  <svg/>")));
 

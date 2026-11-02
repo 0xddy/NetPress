@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { __, WpIcon } from "@netpress/editor-sdk";
 import { useContentSearch } from "../../content-search";
+import { switchEditorMode } from "../actions";
 import { Modal } from "../components/Modal";
 import { useApp } from "../services";
 import { useUi } from "../ui";
@@ -80,13 +81,13 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
       id: "visual",
       label: __("CommandPalette.VisualEditor"),
       category: __("CommandPalette.Command"),
-      run: () => app.ui.set({ mode: "visual" }),
+      run: () => switchEditorMode(app, "visual"),
     },
     {
       id: "code",
       label: __("CommandPalette.CodeEditor"),
       category: __("CommandPalette.Command"),
-      run: () => app.ui.set({ mode: "code", secondary: null }),
+      run: () => switchEditorMode(app, "code"),
     },
     {
       id: "shortcuts",

@@ -314,6 +314,15 @@
   overflow: hidden;
 }
 
+.npe-wbt__mover.is-horizontal {
+  flex-direction: row;
+}
+
+.npe-wbt .is-horizontal .npe-wbt__mover-btn {
+  height: 100%;
+  width: 50%;
+}
+
 .npe-wbt .npe-wbt__mover-btn::before {
   left: 0;
   right: 0;

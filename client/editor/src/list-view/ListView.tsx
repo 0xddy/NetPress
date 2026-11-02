@@ -19,6 +19,7 @@ import {
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
 import { canRenameBlock } from "../canvas/names";
+import { htmlDraft } from "../canvas/inline-html";
 import { editableHtmlTag } from "../canvas/block-html";
 import { AppContext } from "../app/services";
 import type { StyleTarget } from "../canvas/styles";
@@ -477,12 +478,15 @@ export function ListView(props: ListViewProps) {
             : []),
           ...(props.onEditBlockHtml &&
           row.id &&
-          editableHtmlTag(store.canvas.codec, row.node) !== null &&
+          (htmlDraft(store.state, row.id) ||
+            editableHtmlTag(store.canvas.codec, row.node) !== null) &&
           (selection?.rows.length ?? 0) <= 1
             ? [
                 {
                   id: "edit-html",
-                  label: __("BlockHtml.Edit"),
+                  label: htmlDraft(store.state, row.id)
+                    ? __("BlockHtml.Visual")
+                    : __("BlockHtml.Edit"),
                   onSelect: () => props.onEditBlockHtml?.(row.id!),
                 },
               ]

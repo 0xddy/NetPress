@@ -5,6 +5,8 @@ import { hasBindings } from "../bindings/service";
 import { findById } from "../serialize/ids";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
+import { buttonHtmlSource, parseButtonHtml } from "./button-html";
+import { videoHtmlSource, parseVideoHtml, embedHtmlSource, parseEmbedHtml } from "./media-html";
 import { imageHtmlSource, parseImageHtml } from "./image-html";
 import { MAX_TABLE_HTML_LENGTH, parseTableHtml, tableHtmlSource } from "./table-html";
 import { supportedInline } from "./figure-html";
@@ -14,7 +16,14 @@ import { definitionOf } from "./blocks";
 export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
   if (!node.attrs.id || hasBindings(node)) return null;
   const name = definitionOf(codec, node.type)?.name;
-  if (name === "core/image" || name === "core/table") return "figure";
+  if (name === "core/button") return "div";
+  if (
+    name === "core/image" ||
+    name === "core/table" ||
+    name === "core/video" ||
+    name === "core/embed"
+  )
+    return "figure";
   if (name === "core/code") return "pre";
   if (name === "core/paragraph") return "p";
   if (name === "core/heading") {
@@ -29,10 +38,17 @@ export function editableHtmlTag(codec: Codec, node: PmNode): string | null {
 export function blockHtmlSource(codec: Codec, node: PmNode): string | null {
   const tag = editableHtmlTag(codec, node);
   if (!tag) return null;
-  if (tag === "figure") {
-    return definitionOf(codec, node.type)?.name === "core/image"
-      ? imageHtmlSource(codec, node)
-      : tableHtmlSource(codec, node);
+  switch (definitionOf(codec, node.type)?.name) {
+    case "core/button":
+      return buttonHtmlSource(codec, node);
+    case "core/image":
+      return imageHtmlSource(codec, node);
+    case "core/table":
+      return tableHtmlSource(codec, node);
+    case "core/video":
+      return videoHtmlSource(codec, node);
+    case "core/embed":
+      return embedHtmlSource(codec, node);
   }
   const body = serializeInline(codec.schema, node.content);
   return tag === "pre" ? `<pre><code>${body}</code></pre>` : `<${tag}>${body}</${tag}>`;
@@ -55,17 +71,21 @@ export function applyBlockHtml(
   const template = document.createElement("template");
   template.innerHTML = source.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
   const root = template.content.firstElementChild;
-  if (template.content.childNodes.length !== 1 || !root || root.attributes.length) return "invalid";
+  if (template.content.childNodes.length !== 1 || !root) return "invalid";
   const tag = editableHtmlTag(codec, target.node);
   const heading = tag !== null && /^h[1-6]$/.test(tag);
   if (heading ? !/^h[1-6]$/.test(root.localName) : root.localName !== tag) return "invalid";
   let next: PmNode | null;
-  if (tag === "figure") {
+  if (type === "core/button") next = parseButtonHtml(codec, target.node, root);
+  else if (type === "core/video") next = parseVideoHtml(codec, target.node, root);
+  else if (type === "core/embed") next = parseEmbedHtml(codec, target.node, root);
+  else if (root.attributes.length) return "invalid";
+  else if (tag === "figure")
     next =
       type === "core/image"
         ? parseImageHtml(codec, target.node, root)
         : parseTableHtml(codec, target.node, root);
-  } else if (tag === "pre") {
+  else if (tag === "pre") {
     const code = root.firstElementChild;
     if (
       root.childNodes.length !== 1 ||

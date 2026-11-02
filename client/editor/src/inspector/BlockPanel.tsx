@@ -31,6 +31,7 @@ import { Box, SupportsPanels } from "./supports";
 import { QueryPanel } from "./query/QueryPanel";
 import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
 import { BindingsPanel } from "./bindings/BindingsPanel";
+import { VideoSettingsPanel } from "./VideoSettingsPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -201,6 +202,11 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/button" ? ["textAlign"] : []),
+    ...(definition.name === "core/buttons" ? ["layout"] : []),
+    ...(definition.name === "core/video"
+      ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
+      : []),
     ...(sidebar && definition.name === "core/paragraph" ? ["dropCap"] : []),
     ...(module?.autoInspector && typeof module.autoInspector === "object"
       ? Object.entries(module.autoInspector)
@@ -291,14 +297,27 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           onChange={setAttrs}
         />
       )}
+      {definition.name === "core/video" && autoInspector && (
+        <VideoSettingsPanel
+          key={prefix}
+          store={store}
+          node={node}
+          prefix={prefix}
+          sidebar={sidebar}
+          onChange={setAttrs}
+        />
+      )}
       {!queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
         <Box
           title={
-            sidebar && definition.name === "core/paragraph"
-              ? __("BlockPanel.Typography")
-              : definition.title
+            definition.name === "core/video"
+              ? __("VideoSettings.Source")
+              : sidebar && definition.name === "core/paragraph"
+                ? __("BlockPanel.Typography")
+                : definition.title
           }
           sidebar={sidebar}
+          open={definition.name !== "core/video"}
         >
           <AttributeControls
             definition={definition}

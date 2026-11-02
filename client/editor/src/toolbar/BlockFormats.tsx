@@ -16,6 +16,7 @@ import { WpLinkPopover } from "./WpLinkPopover";
 export interface BlockFormatsProps {
   readonly store: EditorStore;
   readonly state: EditorState;
+  readonly hideLink?: boolean;
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
   readonly announce: (text: string) => void;
@@ -73,6 +74,7 @@ export function BlockFormats({
   store,
   state,
   linkRequested,
+  hideLink,
   onLinkClose,
   announce,
 }: BlockFormatsProps) {
@@ -159,28 +161,30 @@ export function BlockFormats({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggle("em")}
       />
-      <div class="npe-wbt__menu" ref={setLinkButton}>
-        <ToolbarButton
-          label={__("Common.Link")}
-          shortcut="Ctrl+K"
-          icon="link"
-          pressed={hasLink}
-          disabled={!formattable && !hasLink}
-          aria-haspopup="dialog"
-          aria-expanded={Boolean(showLink)}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => (showLink ? closeLink() : setLinkOpen(true))}
-        />
-        {showLink && (
-          <WpLinkPopover
-            key={link ? `${link.from}-${link.to}` : "new"}
-            store={store}
-            anchor={linkButton?.querySelector("button") ?? null}
-            announce={announce}
-            onClose={closeLink}
+      {!hideLink && (
+        <div class="npe-wbt__menu" ref={setLinkButton}>
+          <ToolbarButton
+            label={__("Common.Link")}
+            shortcut="Ctrl+K"
+            icon="link"
+            pressed={hasLink}
+            disabled={!formattable && !hasLink}
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(showLink)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (showLink ? closeLink() : setLinkOpen(true))}
           />
-        )}
-      </div>
+          {showLink && (
+            <WpLinkPopover
+              key={link ? `${link.from}-${link.to}` : "new"}
+              store={store}
+              anchor={linkButton?.querySelector("button") ?? null}
+              announce={announce}
+              onClose={closeLink}
+            />
+          )}
+        </div>
+      )}
       <ToolbarMenu
         label={__("Common.More")}
         icon="chevron-down"

@@ -905,7 +905,7 @@ function fillKinds(ui: Parts): void {
   }
 
   ui.kind.value = lockedMime ?? "";
-  ui.file.accept = lockedMime !== null ? `${lockedMime}*` : "";
+  ui.file.accept = lockedMime?.endsWith("/") ? `${lockedMime}*` : (lockedMime ?? "");
 }
 
 /** 搜索词：2 个字起才算（Search 视图：searchTerm.length > 1）。 */
@@ -1140,7 +1140,12 @@ function tile(item: Item): HTMLButtonElement {
   button.type = "button";
   button.className = "np-media-tile";
   button.setAttribute("role", "option");
-  button.setAttribute("aria-label", displayName(item));
+  const title = displayName(item);
+  const visibleName = isImage(item.mimeType) ? title : item.fileName;
+  button.setAttribute(
+    "aria-label",
+    visibleName.includes(title) ? visibleName : `${visibleName} — ${title}`,
+  );
   button.dataset["npPickerId"] = String(item.id);
   const thumb = make("span", "np-media-tile__thumb");
   if (isImage(item.mimeType)) {
@@ -1156,11 +1161,7 @@ function tile(item: Item): HTMLButtonElement {
     thumb.append(box);
   }
 
-  const strip = make(
-    "span",
-    "np-media-tile__name",
-    isImage(item.mimeType) ? displayName(item) : item.fileName,
-  );
+  const strip = make("span", "np-media-tile__name", visibleName);
   strip.setAttribute("aria-hidden", "true");
   thumb.append(strip);
   const check = make("span", "np-media-tile__check");

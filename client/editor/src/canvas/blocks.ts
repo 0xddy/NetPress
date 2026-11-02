@@ -586,6 +586,9 @@ export function createBlockNode(
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
   const preset = attrs ? pickAttrs(definition, type, attrs) : null;
+  // 新视频按 WP 默认关闭内联播放；已有文章缺少字段时仍使用历史播放设置。
+  if (definition.name === "core/video")
+    return type.createAndFill({ playsInline: false, ...preset });
   if (definition.name === "core/columns") {
     const column = codec.schema.nodes[nodeName("core/column")];
     const first = column?.createAndFill();

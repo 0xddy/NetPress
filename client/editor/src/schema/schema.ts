@@ -23,6 +23,7 @@ import {
   tableCellAlignmentFromDOM,
 } from "./canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
+import { readVideoTrack } from "../canvas/video-tracks";
 import { supportAttributes, wrapperAttrs } from "./supports";
 
 /** 未知区块的节点名。 */
@@ -81,6 +82,34 @@ function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Nod
 function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   const base = baseDOM(definition);
   return (node) => withWrapper(base(node), definition, node);
+}
+
+/** 未识别的布局对象原样保留，不生成任意 CSS。 */
+function buttonLayoutClasses(value: unknown): string[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const layout = value as Record<string, unknown>;
+  if (layout.type !== undefined && layout.type !== "flex") return [];
+  const classes: string[] = [];
+  if (
+    typeof layout.justifyContent === "string" &&
+    ["left", "center", "right", "space-between"].includes(layout.justifyContent)
+  )
+    classes.push(`is-content-justification-${layout.justifyContent}`);
+  if (
+    typeof layout.verticalAlignment === "string" &&
+    ["top", "center", "bottom", "stretch"].includes(layout.verticalAlignment)
+  )
+    classes.push(`are-vertically-aligned-${layout.verticalAlignment}`);
+  if (layout.orientation === "vertical") classes.push("is-vertical");
+  if (layout.flexWrap === "nowrap") classes.push("is-nowrap");
+  return classes;
+}
+
+/** 按钮正文的类名与 WordPress 静态 HTML 对应。 */
+export function buttonAlignmentClass(value: unknown): string {
+  return value === "left" || value === "center" || value === "right"
+    ? `has-text-align-${value}`
+    : "";
 }
 
 /** 旧图片的 url 保存在额外属性里，前台优先用 src，缺省才回退到 url。 */
@@ -157,20 +186,52 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/video":
       return (node) => {
         const src = text(node.attrs.src);
-        return src
+        let hasDefault = false;
+        const tracks: DOMOutputSpec[] = (
+          Array.isArray(node.attrs.tracks) ? node.attrs.tracks : []
+        ).flatMap((value: unknown) => {
+          const track = readVideoTrack(value);
+          if (!track) return [];
+          const selected = track.default === true && !hasDefault;
+          if (selected) hasDefault = true;
+          return [
+            [
+              "track",
+              {
+                src: track.src,
+                label: track.label ?? null,
+                srclang: track.srcLang ?? null,
+                kind: track.kind ?? "subtitles",
+                default: selected ? "" : null,
+              },
+            ] as DOMOutputSpec,
+          ];
+        });
+        const preload = text(node.attrs.preload);
+        const children: DOMOutputSpec[] = src
           ? [
-              "figure",
-              { class: "npe-video np-video" },
               [
                 "video",
-                { src, poster: text(node.attrs.poster) || null, preload: "metadata", muted: "" },
+                {
+                  src,
+                  poster: text(node.attrs.poster) || null,
+                  controls: node.attrs.controls !== false ? "" : null,
+                  autoplay: node.attrs.autoplay === true ? "" : null,
+                  loop: node.attrs.loop === true ? "" : null,
+                  muted: node.attrs.muted === true ? "" : null,
+                  playsinline: node.attrs.playsInline !== false ? "" : null,
+                  preload: ["none", "metadata", "auto"].includes(preload) ? preload : null,
+                },
+                ...tracks,
               ],
             ]
-          : [
-              "figure",
-              { class: "npe-video np-video npe-atom", "data-block": definition.name },
-              __("Video.Video"),
-            ];
+          : [];
+        if (node.inlineContent) children.push(["figcaption", { class: "npe-caption" }, 0]);
+        return [
+          "figure",
+          { class: "npe-video np-video", "data-empty": src ? null : "" },
+          ...children,
+        ];
       };
     case "core/embed":
       return (node) => [
@@ -193,11 +254,20 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/html":
       return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
     case "core/buttons":
-      return () => ["div", { class: "npe-buttons np-buttons" }, 0];
+      return (node) => [
+        "div",
+        { class: ["npe-buttons np-buttons", ...buttonLayoutClasses(node.attrs.layout)].join(" ") },
+        0,
+      ];
     case "core/button":
       return (node) => [
         "span",
-        { class: "npe-button np-button", "data-url": text(node.attrs.url) || null },
+        {
+          class: ["npe-button np-button", buttonAlignmentClass(node.attrs.textAlign)]
+            .filter(Boolean)
+            .join(" "),
+          "data-url": text(node.attrs.url) || null,
+        },
         0,
       ];
     case "core/columns":

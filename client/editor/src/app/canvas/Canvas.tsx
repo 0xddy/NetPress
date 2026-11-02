@@ -12,7 +12,10 @@ import { SlashMenu } from "../../inserter/SlashMenu";
 import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
 import { BlockTools } from "../../toolbar/BlockTools";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
+import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
+import { blockTarget, definitionOf } from "../../canvas/blocks";
+import { bindingsOf } from "../../bindings/service";
 import { canFormat, linkAt } from "../../canvas/marks";
 import { setVisibilityViewport } from "../../canvas/visibility";
 import { useApp } from "../services";
@@ -116,7 +119,25 @@ export function Canvas({ canvasHost }: CanvasProps) {
   // 画布里的 Ctrl K 是链接（不让后台的命令面板也打开）；导航键和 Esc 退出打字状态
   useEffect(() => {
     if (!body) return;
+    const selectedButton = () => {
+      const target = blockTarget(view.state);
+      return target && definitionOf(store.canvas.codec, target.node.type)?.name === "core/button"
+        ? target
+        : null;
+    };
+    const previewButton = (event: MouseEvent) => {
+      const button = selectedButton();
+      if (
+        button?.node.attrs.url &&
+        !bindingsOf(button.node).url &&
+        event.target instanceof Element &&
+        event.target.closest(".npe-button") === view.nodeDOM(button.pos)
+      )
+        setLinkRequested(true);
+    };
     const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("input, textarea, select"))
+        return;
       const mod = event.ctrlKey || event.metaKey;
       if (
         mod &&
@@ -127,7 +148,9 @@ export function Canvas({ canvasHost }: CanvasProps) {
       ) {
         event.preventDefault();
         event.stopPropagation();
-        if (canFormat(view.state) || linkAt(view.state)) setLinkRequested(true);
+        const button = selectedButton();
+        if (button ? !bindingsOf(button.node).url : canFormat(view.state) || linkAt(view.state))
+          setLinkRequested(true);
         return;
       }
       // 导航可能没有独立的选区事务，在按键冒泡时直接退出打字状态。
@@ -140,8 +163,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
     };
     // 先让 ProseMirror 处理画布按键，再拦住后台的命令面板快捷键。
     body.addEventListener("keydown", onKey);
-    return () => body.removeEventListener("keydown", onKey);
-  }, [body, view]);
+    body.addEventListener("click", previewButton);
+    return () => {
+      body.removeEventListener("keydown", onKey);
+      body.removeEventListener("click", previewButton);
+    };
+  }, [body, view, store]);
 
   const tools = (
     <BlockTools
@@ -152,7 +179,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
-      onEditBlockHtml={(htmlBlockId) => app.ui.set({ htmlBlockId })}
+      onEditBlockHtml={(id) => toggleBlockHtml(view, store.canvas.codec, id)}
       onVisibilityBlock={(visibilityBlockIds) => app.ui.set({ visibilityBlockIds })}
       linkRequested={linkRequested}
       onLinkClose={() => setLinkRequested(false)}

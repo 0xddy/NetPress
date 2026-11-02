@@ -1,4 +1,4 @@
-import type { Node } from "prosemirror-model";
+import { DOMSerializer, type Node } from "prosemirror-model";
 import { history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
@@ -74,6 +74,76 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("视频旧默认、内联播放与显式预加载经源码和保存重开保持，非法策略不进入正文", () => {
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: [
+            {
+              id: "video",
+              type: "core/video",
+              attrs: {
+                src: "/v.mp4",
+                caption: "<em>说明</em>",
+                pluginHint: { keep: true },
+                tracks: [{ src: "/zh.vtt", id: 9 }],
+              },
+            },
+          ],
+        }),
+        plugins: [history()],
+      }),
+    });
+    try {
+      const original = blockHtmlSource(codec, view.state.doc.firstChild!)!;
+      expect(original).toContain(" playsinline");
+      expect(original).not.toContain("preload=");
+      expect(applyBlockHtml(view, codec, "video", original, original)).toBe("ok");
+      const old = docToTree(codec, view.state.doc);
+      expect(old.blocks[0]!.attrs).not.toHaveProperty("playsInline");
+      expect(old.blocks[0]!.attrs).not.toHaveProperty("preload");
+      const edited = original.replace(" playsinline", ' preload="none"');
+      expect(applyBlockHtml(view, codec, "video", original, edited)).toBe("ok");
+      const saved = docToTree(codec, view.state.doc);
+      expect(saved.blocks[0]!.attrs).toMatchObject({
+        playsInline: false,
+        preload: "none",
+        caption: "<em>说明</em>",
+        pluginHint: { keep: true },
+        tracks: [{ src: "/zh.vtt", id: 9 }],
+      });
+      const current = blockHtmlSource(codec, view.state.doc.firstChild!)!;
+      expect(current).not.toContain("playsinline");
+      expect(current).toContain('preload="none"');
+      const copied = DOMSerializer.fromSchema(schema).serializeNode(
+        view.state.doc.firstChild!,
+      ) as HTMLElement;
+      expect(copied.querySelector("video")!.getAttribute("preload")).toBe("none");
+      expect(copied.querySelector("video")!.hasAttribute("playsinline")).toBe(false);
+      expect(copied.querySelector("track")!.getAttribute("src")).toBe("/zh.vtt");
+      expect(blockHtmlSource(codec, treeToDoc(codec, saved).firstChild!)).toBe(current);
+      expect(
+        applyBlockHtml(
+          view,
+          codec,
+          "video",
+          current,
+          current.replace('preload="none"', 'preload="invalid"'),
+        ),
+      ).toBe("invalid");
+      expect(docToTree(codec, view.state.doc)).toEqual(saved);
+      const reset = current.replace(' preload="none"', " playsinline");
+      expect(applyBlockHtml(view, codec, "video", current, reset)).toBe("ok");
+      expect(docToTree(codec, view.state.doc).blocks[0]!.attrs).not.toHaveProperty("preload");
+      expect(docToTree(codec, view.state.doc).blocks[0]!.attrs).not.toHaveProperty("playsInline");
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(docToTree(codec, view.state.doc)).toEqual(saved);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("站点正文从嵌套源码修改、移动、拒绝危险输入到撤销与保存重开都保留原区块", () => {
     const view = new EditorView(document.createElement("div"), {
       state: EditorState.create({

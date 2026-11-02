@@ -80,10 +80,13 @@ public static class ServiceCollectionExtensions
 
             var root = options.UploadsDirectory!;
             Directory.CreateDirectory(root);
+            var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+            types.Mappings[".vtt"] = "text/vtt";
             app.UseStaticFiles(new StaticFileOptions
             {
                 RequestPath = new PathString(options.PublicPath.TrimEnd('/')),
                 FileProvider = new PhysicalFileProvider(root),
+                ContentTypeProvider = types,
                 ServeUnknownFileTypes = false,
                 OnPrepareResponse = static response =>
                 {

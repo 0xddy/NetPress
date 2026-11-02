@@ -40,8 +40,6 @@ export interface UiState {
   readonly lockBlockId: string | null;
   /** 正在重命名的区块。 */
   readonly renameBlockId: string | null;
-  /** 正在编辑 HTML 正文的区块。 */
-  readonly htmlBlockId: string | null;
   /** 正在设置发布可见性的区块。 */
   readonly visibilityBlockIds: readonly string[] | null;
 }
@@ -106,7 +104,6 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     modal: null,
     lockBlockId: null,
     renameBlockId: null,
-    htmlBlockId: null,
     visibilityBlockIds: null,
     ...initial,
   };

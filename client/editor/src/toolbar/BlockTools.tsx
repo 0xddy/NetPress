@@ -29,6 +29,7 @@ import { markDragging } from "../canvas/decorations";
 import { SiblingSelection } from "../canvas/block-selection";
 import { canChangeBlocks, canRemoveBlock, lockAt } from "../canvas/locks";
 import { canRenameBlock } from "../canvas/names";
+import { htmlDraft, htmlField } from "../canvas/inline-html";
 import { editableHtmlTag } from "../canvas/block-html";
 import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
@@ -40,13 +41,15 @@ import type { AttributeSchema } from "../schema/definitions";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { BlockFormats } from "./BlockFormats";
-import { boundContent, hasBindings } from "../bindings/service";
+import { bindingsOf, boundContent, hasBindings } from "../bindings/service";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
-import { BlockSegment, type LinkEdit } from "./segments";
+import { BlockSegment, buttonLinkEdit, type LinkEdit } from "./segments";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
 import { WpLinkPopover } from "./WpLinkPopover";
 import { LayoutToolbar } from "./LayoutToolbar";
+import { ButtonGroupLayout, canvasWidthHint } from "./ButtonGroupLayout";
 import "./wp-block-tools.css";
+import "./block-html.css";
 
 /** 工具栏高度与它离区块的距离（同 WP：48 高、margin 8）。 */
 const BAR_HEIGHT = 48;
@@ -156,6 +159,8 @@ export function BlockTools(props: BlockToolsProps) {
   const { view, codec } = store.canvas;
   const range = blockRange(state);
   const target = range ? null : blockTarget(state);
+  const htmlId =
+    target && htmlDraft(state, target.node.attrs.id) ? String(target.node.attrs.id) : null;
   const anchorPos = range ? range.from : target?.pos;
   const [placement, setPlacement] = useState<Placement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -174,7 +179,7 @@ export function BlockTools(props: BlockToolsProps) {
       return;
     }
     const measure = () => {
-      const dom = view.nodeDOM(anchorPos);
+      const dom = (htmlId && htmlField(view, htmlId)) || view.nodeDOM(anchorPos);
       if (!(dom instanceof HTMLElement)) {
         setPlacement(null);
         return;
@@ -202,7 +207,7 @@ export function BlockTools(props: BlockToolsProps) {
       scroller?.removeEventListener("scroll", measure);
       observer?.disconnect();
     };
-  }, [state, anchorPos, container, view, scroller, fixed]);
+  }, [htmlId, state, anchorPos, container, view, scroller, fixed]);
 
   // 每次重画后让工具栏里有一个按钮能用 Tab 停进来
   useLayoutEffect(() => {
@@ -261,7 +266,7 @@ export function BlockTools(props: BlockToolsProps) {
       : undefined;
   const openHtml =
     target &&
-    editableHtmlTag(codec, target.node) !== null &&
+    (htmlId || editableHtmlTag(codec, target.node) !== null) &&
     typeof blockId === "string" &&
     props.onEditBlockHtml
       ? () => props.onEditBlockHtml?.(blockId)
@@ -391,7 +396,7 @@ export function BlockTools(props: BlockToolsProps) {
           ? [
               {
                 id: "edit-html",
-                label: __("BlockHtml.Edit"),
+                label: htmlId ? __("BlockHtml.Visual") : __("BlockHtml.Edit"),
                 onSelect: openHtml,
               },
             ]
@@ -430,6 +435,8 @@ export function BlockTools(props: BlockToolsProps) {
     },
   ];
 
+  const horizontal =
+    definition?.name === "core/button" && target?.parent.attrs.layout?.orientation !== "vertical";
   const movers = (
     <>
       {openLock && (lock?.move || lock?.remove) && (
@@ -446,22 +453,32 @@ export function BlockTools(props: BlockToolsProps) {
       {!moveLocked && (
         <div class="npe-wbt__mover-group">
           <DragHandle store={store} announce={announce} />
-          <div class="npe-wbt__mover">
+          <div class={horizontal ? "npe-wbt__mover is-horizontal" : "npe-wbt__mover"}>
             <ToolbarButton
-              label={__("ListView.MoveUp")}
-              icon="chevron-up"
+              label={horizontal ? __("Gallery.MoveLeft") : __("ListView.MoveUp")}
+              icon={horizontal ? "chevron-left" : "chevron-up"}
               class="npe-wbt__mover-btn"
               disabled={!can(moveBlocksAnimated(-1))}
               accessibleWhenDisabled
-              onClick={() => run(moveBlocksAnimated(-1), __("Create.MovedUp"))}
+              onClick={() =>
+                run(
+                  moveBlocksAnimated(-1),
+                  horizontal ? __("Gallery.MovedLeft") : __("Create.MovedUp"),
+                )
+              }
             />
             <ToolbarButton
-              label={__("ListView.MoveDown")}
-              icon="chevron-down"
+              label={horizontal ? __("Gallery.MoveRight") : __("ListView.MoveDown")}
+              icon={horizontal ? "chevron-right" : "chevron-down"}
               class="npe-wbt__mover-btn"
               disabled={!can(moveBlocksAnimated(1))}
               accessibleWhenDisabled
-              onClick={() => run(moveBlocksAnimated(1), __("Create.MovedDown"))}
+              onClick={() =>
+                run(
+                  moveBlocksAnimated(1),
+                  horizontal ? __("Gallery.MovedRight") : __("Create.MovedDown"),
+                )
+              }
             />
           </div>
         </div>
@@ -500,7 +517,28 @@ export function BlockTools(props: BlockToolsProps) {
         onKeyDown={roving.onKeyDown}
       >
         <div class="npe-wbt__bar">
-          {range ? (
+          {htmlId && openHtml ? (
+            <>
+              <ToolbarGroup>
+                <ToolbarButton
+                  class="npe-wbt__visual"
+                  label={__("BlockHtml.Visual")}
+                  onClick={openHtml}
+                >
+                  {__("BlockHtml.Visual")}
+                </ToolbarButton>
+              </ToolbarGroup>
+              <ToolbarGroup>
+                <ToolbarMenu
+                  label={__("MoreMenu.Options")}
+                  icon="more-vertical"
+                  placement="bottom-end"
+                  groups={() => optionGroups(definitionOf(codec, target!.node.type)?.title ?? "")}
+                  onClose={() => htmlField(view, htmlId)?.querySelector("textarea")?.focus()}
+                />
+              </ToolbarGroup>
+            </>
+          ) : range ? (
             <>
               <ToolbarGroup class="npe-wbt__group--block">
                 <span class="npe-wbt__count">
@@ -607,7 +645,13 @@ function SingleBlockTools(props: SingleProps) {
   const focus = () => view.focus();
 
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
-  const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
+  const [localLink, setLinkEdit] = useState<LinkEdit | null>(null);
+  const button = definition?.name === "core/button";
+  const linkEdit =
+    localLink ??
+    (button && props.linkRequested && !bindingsOf(target.node).url
+      ? buttonLinkEdit(store, target, run)
+      : null);
   const linkHost = useRef<HTMLDivElement>(null);
   const targetId = String(target.node.attrs.id ?? target.pos);
   useEffect(() => setLinkEdit(null), [targetId]);
@@ -657,25 +701,53 @@ function SingleBlockTools(props: SingleProps) {
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文本对齐与版式宽度共用既有 align 属性，按区块定义区分语义。
-  const align: AttributeSchema | undefined = definition?.attributes.align;
-  const textAlign = definition?.name === "core/paragraph" || definition?.name === "core/heading";
+  const media = definition?.name === "core/video" || definition?.name === "core/embed";
+  const alignAttr = button ? "textAlign" : "align";
+  const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
+  const textAlign =
+    button || definition?.name === "core/paragraph" || definition?.name === "core/heading";
   const aligns = textAlign ? TEXT_ALIGNS : ALIGNS;
-  const values = (align?.values ?? []).filter((value) => value in aligns);
+  const buttonLabels: Record<string, string> = button
+    ? {
+        left: __("ButtonAlign.Left"),
+        center: __("ButtonAlign.Center"),
+        right: __("ButtonAlign.Right"),
+      }
+    : {};
+  const values = (align?.values ?? (media ? definition?.supports?.align : undefined) ?? []).filter(
+    (value) => value in aligns,
+  );
   const defaultAlign = textAlign ? "left" : "none";
-  const current = String(target.node.attrs.align ?? align?.default ?? defaultAlign) || defaultAlign;
+  const current =
+    String(target.node.attrs[alignAttr] ?? align?.default ?? defaultAlign) || defaultAlign;
   const alignItem = (value: string) => ({
     id: `align:${value}`,
-    label: aligns[value]!.label,
+    label:
+      buttonLabels[value] ??
+      (media && value === "full" ? __("ButtonGroupLayout.FullWidth") : aligns[value]!.label),
+    info:
+      media && (value === "none" || value === "wide") ? canvasWidthHint(store, value) : undefined,
     icon: aligns[value]!.icon,
     iconPosition: "leading" as const,
     radio: true,
-    checked: current === value,
-    onSelect: () => run(setBlockAttr("align", value), aligns[value]!.label),
+    checked: button ? target.node.attrs.textAlign === value : current === value,
+    onSelect: () => run(setBlockAttr(alignAttr, value), aligns[value]!.label),
   });
-  const alignGroups: readonly MenuGroup[] = [
-    { items: values.filter((value) => PLACEMENTS.includes(value)).map(alignItem) },
-    { items: values.filter((value) => WIDTHS.includes(value)).map(alignItem) },
-  ];
+  const alignGroups: readonly MenuGroup[] = media
+    ? [
+        {
+          items: ["none", "wide", "full"].filter((value) => values.includes(value)).map(alignItem),
+        },
+        {
+          items: ["left", "center", "right"]
+            .filter((value) => values.includes(value))
+            .map(alignItem),
+        },
+      ]
+    : [
+        { items: values.filter((value) => PLACEMENTS.includes(value)).map(alignItem) },
+        { items: values.filter((value) => WIDTHS.includes(value)).map(alignItem) },
+      ];
   const hasAlign = alignGroups.some((group) => group.items.length > 0);
 
   return (
@@ -715,9 +787,16 @@ function SingleBlockTools(props: SingleProps) {
       {!props.hidden && (
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
+            <ButtonGroupLayout store={store} target={target} run={run} />
             {hasAlign && (
               <ToolbarMenu
-                label={textAlign ? __("BlockTools.AlignText") : __("BlockTools.ChangeAlignment")}
+                label={
+                  textAlign
+                    ? __("BlockTools.AlignText")
+                    : media
+                      ? __("Announce.Alignment")
+                      : __("BlockTools.ChangeAlignment")
+                }
                 icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
                 groups={alignGroups}
                 onClose={focus}
@@ -754,19 +833,27 @@ function SingleBlockTools(props: SingleProps) {
                 onApply={linkEdit.onApply}
                 onRemove={linkEdit.onRemove}
                 announce={announce}
-                onClose={() => setLinkEdit(null)}
+                onClose={() => {
+                  setLinkEdit(null);
+                  props.onLinkClose?.();
+                }}
               />
             )}
           </ToolbarGroup>
-          {target.node.inlineContent && (!definition || !boundContent(target.node, definition)) && (
-            <BlockFormats
-              store={store}
-              state={props.state}
-              linkRequested={props.linkRequested}
-              onLinkClose={props.onLinkClose}
-              announce={announce}
-            />
-          )}
+          {target.node.inlineContent &&
+            !(
+              definition?.name === "core/video" && !props.state.selection.$from.parent.inlineContent
+            ) &&
+            (!definition || !boundContent(target.node, definition)) && (
+              <BlockFormats
+                store={store}
+                state={props.state}
+                hideLink={button}
+                linkRequested={!button && props.linkRequested}
+                onLinkClose={props.onLinkClose}
+                announce={announce}
+              />
+            )}
         </>
       )}
       <ToolbarGroup>

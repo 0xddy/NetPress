@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Media;
 
@@ -69,11 +70,24 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
 /// <param name="Loop">循环。</param>
 /// <param name="Muted">静音。</param>
 /// <param name="Controls">显示播放控件。</param>
-public sealed record VideoAttrs(long? Media, string? Src, string? Poster, bool? Autoplay, bool? Loop, bool? Muted, bool? Controls);
+public sealed record VideoAttrs(long? Media, string? Src, string? Poster, bool? Autoplay, bool? Loop, bool? Muted, bool? Controls)
+{
+    /// <summary>视频说明，保存时按行内富文本清洗。</summary>
+    public string? Caption { get; init; }
+
+    /// <summary>WebVTT 文字音轨；保留未知存储值，只渲染支持的类型与地址。</summary>
+    public JsonElement? Tracks { get; init; }
+
+    /// <summary>移动端内联播放；旧记录未声明时保留原来的开启行为。</summary>
+    public bool? PlaysInline { get; init; }
+
+    /// <summary>显式预加载策略，仅接受 none、metadata、auto。</summary>
+    public string? Preload { get; init; }
+}
 
 /// <summary>
 /// <c>core/video</c> 的渲染器：<c>&lt;figure class="np-video"&gt;&lt;video …&gt;&lt;/video&gt;&lt;/figure&gt;</c>。
-/// 布尔属性只在为真时出现；<c>playsinline</c> 不是属性，一律输出（移动端不强制全屏）。
+/// 布尔属性只在为真时出现；旧记录默认开启 <c>playsinline</c>，预加载仅在显式设置时输出。
 /// 一个地址都没有（媒体查不到、<c>src</c> 也空）时不输出。
 /// </summary>
 public sealed class VideoBlock : BlockRenderer<VideoAttrs>
@@ -127,8 +141,74 @@ public sealed class VideoBlock : BlockRenderer<VideoAttrs>
             html.Append(" muted");
         }
 
-        return new Html(html.Append(" playsinline></video></figure>\n").ToString());
+        if (attrs?.PlaysInline != false)
+        {
+            html.Append(" playsinline");
+        }
+
+        if (attrs?.Preload is "none" or "metadata" or "auto")
+        {
+            html.Append(" preload=\"").Append(attrs.Preload).Append('"');
+        }
+
+        html.Append('>');
+        AppendTracks(html, attrs?.Tracks);
+        html.Append("</video>");
+        if (!string.IsNullOrEmpty(attrs?.Caption))
+        {
+            html.Append("<figcaption>").Append(attrs.Caption).Append("</figcaption>");
+        }
+
+        return new Html(html.Append("</figure>\n").ToString());
     }
+
+    private static void AppendTracks(StringBuilder html, JsonElement? tracks)
+    {
+        if (tracks is not { ValueKind: JsonValueKind.Array } items)
+        {
+            return;
+        }
+
+        var hasDefault = false;
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || TrackString(item, "src") is not { } source ||
+                BlockSchema.NavigationUrl(source) is not { } url || url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var kind = TrackString(item, "kind") ?? "subtitles";
+            if (kind is not ("subtitles" or "captions" or "descriptions" or "chapters" or "metadata"))
+            {
+                continue;
+            }
+
+            html.Append("<track src=\"").Append(Html.Escape(url)).Append("\" kind=\"").Append(kind).Append('"');
+            if (TrackString(item, "label") is { Length: > 0 } label)
+            {
+                html.Append(" label=\"").Append(Html.Escape(label)).Append('"');
+            }
+
+            if (TrackString(item, "srcLang") is { Length: > 0 } language)
+            {
+                html.Append(" srclang=\"").Append(Html.Escape(language)).Append('"');
+            }
+
+            if (!hasDefault && item.TryGetProperty("default", out var selected) && selected.ValueKind == JsonValueKind.True)
+            {
+                html.Append(" default");
+                hasDefault = true;
+            }
+
+            html.Append('>');
+        }
+    }
+
+    private static string? TrackString(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
 }
 
 /// <summary>嵌入的属性。</summary>

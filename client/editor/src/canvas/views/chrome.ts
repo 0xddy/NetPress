@@ -171,3 +171,9 @@ export function inChrome(event: Event, chrome: Element): boolean {
   const target = event.target;
   return target instanceof Node && chrome.contains(target);
 }
+
+/** 自定义媒体节点由视图持有根元素，采用与前台相同的区块宽度和浮动类。 */
+export function alignMediaView(dom: HTMLElement, alignment: unknown): void {
+  for (const value of ["left", "center", "right", "wide", "full"])
+    dom.classList.toggle(`align${value}`, alignment === value);
+}

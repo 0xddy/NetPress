@@ -19,8 +19,8 @@ export const TABLE_CELL = "np_table_cell";
 
 const DEFAULT: CanvasModel = { kind: "default" };
 
-/** 就地编辑说明文字的区块。视频没有说明属性，嵌入也没有。 */
-const CAPTIONED = new Set(["core/image", "core/gallery"]);
+/** 就地编辑说明文字的区块；嵌入没有说明字段。 */
+const CAPTIONED = new Set(["core/image", "core/gallery", "core/video"]);
 
 /** 一个区块在画布里的内容模型。 */
 export function canvasModel(definition: BlockDefinition): CanvasModel {

@@ -30,6 +30,8 @@ export interface AutosaveOptions {
     (() => { readonly title?: string; readonly excerpt?: string | null }) | undefined;
   /** 开始发 / 发完（外壳的「正在保存…」）。 */
   readonly onState?: ((saving: boolean, ok: boolean) => void) | undefined;
+  /** 有尚未提交的编辑草稿时暂缓；不得在后台夺取输入焦点。 */
+  readonly beforeSave?: (() => boolean) | undefined;
 }
 
 export interface Autosave {
@@ -107,6 +109,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   const save = (): Promise<boolean> => {
     if (inflight) return inflight;
     if (!isBlocksMode()) return Promise.resolve(false);
+    if (options.beforeSave && !options.beforeSave()) return Promise.resolve(false);
     const body = payload();
     const key = JSON.stringify(body);
     dirty = false;

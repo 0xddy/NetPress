@@ -479,6 +479,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "media",
     icon: "video",
+    supports: { align: ["none", "left", "center", "right", "wide", "full"] },
     attributes: {
       media: {
         type: "media",
@@ -493,12 +494,26 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
         default: "",
       },
+      caption: {
+        type: "richtext",
+        get title() {
+          return __("Common.Description");
+        },
+        default: "",
+      },
       poster: {
         type: "url",
         get title() {
           return __("Common.Cover");
         },
         default: "",
+      },
+      tracks: {
+        type: "array",
+        items: "object",
+        get title() {
+          return __("VideoTracks.Title");
+        },
       },
       autoplay: {
         type: "boolean",
@@ -528,6 +543,21 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
         default: true,
       },
+      playsInline: {
+        type: "boolean",
+        get title() {
+          return __("VideoSettings.PlaysInline");
+        },
+        // 兼容旧项目前台始终输出 playsinline 的行为。
+        default: true,
+      },
+      preload: {
+        type: "enum",
+        get title() {
+          return __("VideoSettings.Preload");
+        },
+        values: ["none", "metadata", "auto"],
+      },
     },
     content: { kind: "none" },
   },
@@ -541,6 +571,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "embed",
     icon: "embed",
+    supports: { align: ["none", "left", "center", "right", "wide", "full"] },
     attributes: {
       url: {
         type: "url",
@@ -641,7 +672,15 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "design",
     icon: "button",
-    attributes: {},
+    attributes: {
+      layout: {
+        type: "object",
+        get title() {
+          return __("LayoutPanel.Layout");
+        },
+      },
+    },
+    supports: { align: ["wide", "full"] },
     content: { kind: "blocks", allowed: ["core/button"] },
   },
   {
@@ -671,6 +710,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
         values: ["_self", "_blank"],
         default: "_self",
+      },
+      textAlign: {
+        type: "enum",
+        get title() {
+          return __("BlockTools.AlignText");
+        },
+        values: ["left", "center", "right"],
       },
       style: {
         type: "string",

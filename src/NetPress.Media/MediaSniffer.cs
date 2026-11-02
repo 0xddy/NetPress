@@ -48,6 +48,12 @@ public static class MediaSniffer
             };
         }
 
+        var vtt = head.StartsWith("\uFEFF"u8) ? head[3..] : head;
+        if (vtt.StartsWith("WEBVTT"u8) && (vtt.Length == 6 || vtt[6] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+        {
+            return ("text/vtt", "vtt");
+        }
+
         if (head.Length >= 4 && StartsWith(head, "%PDF"))
         {
             return ("application/pdf", "pdf");

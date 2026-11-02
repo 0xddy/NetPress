@@ -12,7 +12,7 @@ describe("画布内容模型", () => {
       attribute: "caption",
     });
     expect(canvasModel(defs.get("core/table")!)).toEqual({ kind: "table", attribute: "rows" });
-    expect(canvasModel(defs.get("core/video")!)).toEqual({ kind: "default" });
+    expect(canvasModel(defs.get("core/video")!)).toEqual({ kind: "caption", attribute: "caption" });
     expect(canvasModel(defs.get("core/paragraph")!)).toEqual({ kind: "default" });
     expect(consumedAttribute(defs.get("core/image")!)).toBe("caption");
     expect(consumedAttribute(defs.get("core/separator")!)).toBeNull();

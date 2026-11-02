@@ -1,0 +1,118 @@
+/* 与 WP 视频替换弹层相同：三个操作，分隔线，再显示当前媒体地址。 */
+.npe-video-replace .npe-c-popover__content {
+  padding: 0;
+}
+
+.npe-video-replace__actions {
+  padding: 8px;
+}
+
+.npe-video-replace__actions > .npe-c-button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.npe-video-replace__current {
+  padding: 16px;
+  border-top: 1px solid var(--npa-text-1);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-video-replace__current p {
+  margin: 0 0 8px;
+}
+
+.npe-video-replace__url,
+.npe-video-replace__current form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.npe-video-replace__url > a,
+.npe-video-replace__url > span,
+.npe-video-replace__current input {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 音轨列表与编辑页共用 360px WP 弹层，字段保持两列。 */
+.npe-video-tracks__body {
+  padding: 8px;
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-video-tracks h2 {
+  margin: 8px 0 16px;
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+  font-weight: 600;
+}
+
+.npe-video-tracks__footer,
+.npe-video-tracks__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.npe-video-tracks__list {
+  padding: 0;
+  list-style: none;
+}
+
+.npe-video-tracks__list small {
+  display: block;
+  color: var(--npa-text-2);
+}
+
+.npe-video-tracks__list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.npe-video-tracks__fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 0;
+  margin: 16px 0 0;
+  border: 0;
+}
+
+.npe-video-tracks__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.npe-video-tracks__columns > .npe-sb-field + .npe-sb-field,
+.npe-video-tracks__fields > .npe-sb-field + .npe-sb-toggle {
+  margin-top: 0;
+}
+
+.npe-video-tracks__kind {
+  width: 240px;
+  max-width: 100%;
+}
+
+.npe-video-tracks__footer .npe-c-button.is-destructive:not(:disabled) {
+  color: var(--npa-wp-danger);
+}
+
+.npe-video-tracks .npe-video-replace__actions {
+  padding: 0;
+}
+
+.npe-video-replace__current form {
+  flex-wrap: wrap;
+}
+
+.npe-video-replace__current input {
+  padding: 8px;
+  border: 1px solid var(--npa-border);
+}

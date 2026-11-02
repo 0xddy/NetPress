@@ -279,7 +279,10 @@ export function createMediaService(
             headers: headers({ "Content-Type": "application/json" }),
             body: JSON.stringify({ url: key }),
           });
-          if (response.status === 422 || response.status === 400) return null;
+          if (response.status === 422 || response.status === 400) {
+            embeds.delete(key);
+            return null;
+          }
           if (!response.ok)
             throw new Error(await problemText(response, __("Service.CouldNotResolveThisURL")));
           const body = (await response.json()) as {

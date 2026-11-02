@@ -236,7 +236,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await InsertAsync(page, "嵌入");
         var embed = page.Locator("figure.npe-embed");
         await Assertions.Expect(embed).ToHaveAttributeAsync("data-state", "empty");
-        await embed.Locator("input[aria-label=嵌入地址]").ClickAsync();
+        await embed.Locator("input[aria-label=嵌入URL]").ClickAsync();
         await page.Keyboard.TypeAsync("https://www.bilibili.com/video/BV1xx411c7mD");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(embed).ToHaveAttributeAsync("data-state", "ready");
@@ -247,11 +247,11 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         // —— 步骤：不支持的地址留在表单里并提示 ——
         await InsertAsync(page, "嵌入");
         var second = page.Locator("figure.npe-embed").Nth(1);
-        await second.Locator("input[aria-label=嵌入地址]").ClickAsync();
+        await second.Locator("input[aria-label=嵌入URL]").ClickAsync();
         await page.Keyboard.TypeAsync("https://example.com/not-a-video");
         await page.Keyboard.PressAsync("Enter");
-        await Assertions.Expect(second).ToContainTextAsync("不支持这个地址");
-        await Assertions.Expect(second.Locator("input[aria-label=嵌入地址]")).ToHaveValueAsync("https://example.com/not-a-video");
+        await Assertions.Expect(second).ToContainTextAsync("抱歉，此内容不能被嵌入。");
+        await Assertions.Expect(second.Locator("input[aria-label=嵌入URL]")).ToHaveValueAsync("https://example.com/not-a-video");
         await page.Keyboard.PressAsync("Escape");
 
         // —— 步骤：图库：空态 → 一次上传两张 → 两个格子；发布后前台是网格里的两张图 ——

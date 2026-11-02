@@ -156,7 +156,11 @@ export function mediaAttrs(block: string, media: MediaInfo): Record<string, unkn
     if (media.alt) attrs.alt = media.alt;
     return attrs;
   }
-  return { media: media.id, src: media.url };
+  return {
+    media: media.id,
+    src: media.url,
+    ...(block === "core/video" ? { playsInline: false } : {}),
+  };
 }
 
 /** 按 MIME 找该插的分类（「打开媒体库」选回来的）。 */

@@ -4,7 +4,15 @@
  * 失败也是提示条（WP 是错误通知；这里同样放在底部）。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
+import { flushBlockHtml } from "../canvas/inline-html";
 import type { AppServices } from "./services";
+
+/** 切换整页编辑模式前提交区块源码，验证失败时保留当前界面。 */
+export function switchEditorMode(app: AppServices, mode: "visual" | "code"): void {
+  const { view, codec } = app.store.canvas;
+  if (!flushBlockHtml(view, codec)) return;
+  app.ui.set(mode === "code" ? { mode, secondary: null } : { mode });
+}
 
 /** 内容的状态。 */
 export const STATUS = {
@@ -146,6 +154,8 @@ export async function trash(app: AppServices): Promise<boolean> {
  * 新窗口在点击的同步阶段先开好（不然会被拦），存好后再换地址。
  */
 export function openPreview(app: AppServices): void {
+  const { view, codec } = app.store.canvas;
+  if (!flushBlockHtml(view, codec)) return;
   const popup = window.open("about:blank", "np-preview");
   void (async () => {
     let id = app.post.get().record.id;

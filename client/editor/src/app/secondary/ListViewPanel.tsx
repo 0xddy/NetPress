@@ -2,6 +2,7 @@
  * 次栏里的文档概览（照 WordPress 的 editor-list-view-sidebar）：页签「列表显示 / 大纲」+ ×，
  * 下面是整篇的区块树或标题大纲。页签与关闭按钮同一行（48 高），内容区自己滚。
  */
+import { toggleBlockHtml } from "../../canvas/inline-html";
 import { __ } from "@netpress/editor-sdk";
 import { useState } from "preact/hooks";
 import { ListView } from "../../list-view/ListView";
@@ -40,7 +41,9 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
             onCreatePattern={setCreating}
             onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
             onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
-            onEditBlockHtml={(htmlBlockId) => app.ui.set({ htmlBlockId })}
+            onEditBlockHtml={(id) =>
+              toggleBlockHtml(app.store.canvas.view, app.store.canvas.codec, id)
+            }
             onVisibilityBlock={(visibilityBlockIds) => app.ui.set({ visibilityBlockIds })}
             onBrowseAll={(at) => app.ui.toggleSecondary("inserter", at)}
           />

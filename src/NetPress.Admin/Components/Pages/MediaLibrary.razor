@@ -322,18 +322,20 @@
           @foreach (var row in _model.Rows)
           {
             var title = Title(row);
+            var visible = row.ThumbnailUrl is null ? row.Item.FileName : title;
+            var tileName = visible.Contains(title, StringComparison.OrdinalIgnoreCase) ? visible : $"{visible} — {title}";
             <li>
               @if (_model.Selecting)
               {
                 <label class="np-media-tile">
-                  <input class="np-sr" type="checkbox" name="ids" value="@Str(row.Item.Id)" form="np-media-bulk" aria-label="@title" />
+                  <input class="np-sr" type="checkbox" name="ids" value="@Str(row.Item.Id)" form="np-media-bulk" aria-label="@tileName" />
                   @Tile(row, title)
                   <span class="np-media-tile__check" aria-hidden="true"><NpIcon Name="check" Size="16" /></span>
                 </label>
               }
               else
               {
-                <a class="np-media-tile" href="@row.OpenUrl" aria-label="@title" data-np-media-id="@Str(row.Item.Id)">@Tile(row, title)<span class="np-media-tile__check" aria-hidden="true"><NpIcon Name="check" Size="16" /></span></a>
+                <a class="np-media-tile" href="@row.OpenUrl" aria-label="@tileName" data-np-media-id="@Str(row.Item.Id)">@Tile(row, title)<span class="np-media-tile__check" aria-hidden="true"><NpIcon Name="check" Size="16" /></span></a>
               }
             </li>
           }

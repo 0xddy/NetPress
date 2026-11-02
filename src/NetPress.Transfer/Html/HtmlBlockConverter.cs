@@ -291,7 +291,7 @@ public sealed partial class HtmlBlockConverter
             case "core/video":
             {
                 var video = body.QuerySelector("video");
-                return video is null ? [Make("core/html", Attrs(("html", inner.Trim())))] : [Video(video, options)];
+                return video is null ? [Make("core/html", Attrs(("html", inner.Trim())))] : [Video(video, options, Int(attrs, "id"))];
             }
 
             case "core/embed":
@@ -311,13 +311,15 @@ public sealed partial class HtmlBlockConverter
                 return [];
 
             case "core/buttons":
-                return frame.Children.Count == 0 ? [] : [Make("core/buttons", null, frame.Children)];
+                return frame.Children.Count == 0 ? [] : [Make("core/buttons", Attrs(
+                    ("layout", (attrs?["layout"] as JsonObject)?.DeepClone()),
+                    ("align", attrs?["align"]?.GetValue<string>() is "wide" or "full" ? attrs["align"]!.GetValue<string>() : null)), frame.Children)];
 
             case "core/button":
             {
                 var a = body.QuerySelector("a");
                 var text = (a?.InnerHtml ?? body.TextContent).Trim();
-                return text.Length == 0 ? [] : [Make("core/button", Attrs(("text", text), ("url", Rewrite(a?.GetAttribute("href"), options)), ("target", a?.GetAttribute("target") == "_blank" ? "_blank" : null)))];
+                return text.Length == 0 ? [] : [Make("core/button", Attrs(("text", text), ("url", Rewrite(a?.GetAttribute("href"), options)), ("target", a?.GetAttribute("target") == "_blank" ? "_blank" : null), ("textAlign", TextAlign(null, a, allowLeft: true))))];
             }
 
             case "core/columns":
@@ -731,10 +733,34 @@ public sealed partial class HtmlBlockConverter
             ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null)));
     }
 
-    private static Block Video(IElement video, HtmlConvertOptions options)
+    private static Block Video(IElement video, HtmlConvertOptions options, long? wpId = null)
     {
         var src = video.GetAttribute("src") ?? video.QuerySelector("source")?.GetAttribute("src");
+        var tracks = new JsonArray();
+        var hasDefault = false;
+        foreach (var item in video.Children.Where(static child => child.LocalName == "track"))
+        {
+            var kind = item.GetAttribute("kind") ?? "subtitles";
+            var url = Rewrite(item.GetAttribute("src"), options);
+            if (string.IsNullOrWhiteSpace(url) || kind is not ("captions" or "subtitles" or "chapters" or "descriptions" or "metadata") ||
+                url.Any(char.IsControl) || url.Contains('\\', StringComparison.Ordinal) ||
+                !Uri.TryCreate(new Uri("https://netpress.invalid/"), url, out var resolved) || resolved.Scheme is not ("http" or "https"))
+            {
+                continue;
+            }
+
+            var selected = !hasDefault && item.HasAttribute("default");
+            tracks.Add(Attrs(("src", url), ("kind", kind), ("label", item.GetAttribute("label")),
+                ("srcLang", item.GetAttribute("srclang")), ("default", selected ? true : null)));
+            hasDefault |= selected;
+        }
+
         return Make("core/video", Attrs(
+            ("media", wpId is { } id ? options.MapMediaId?.Invoke(id) : null),
+            ("caption", video.Closest("figure")?.QuerySelector("figcaption")?.InnerHtml.Trim()),
+            ("tracks", tracks.Count > 0 ? tracks : null),
+            ("preload", video.GetAttribute("preload") is "auto" or "metadata" or "none" ? video.GetAttribute("preload") : null),
+            ("playsInline", video.HasAttribute("playsinline")),
             ("src", Rewrite(src, options)),
             ("poster", Rewrite(video.GetAttribute("poster"), options)),
             ("autoplay", video.HasAttribute("autoplay") ? true : null),
@@ -879,7 +905,7 @@ public sealed partial class HtmlBlockConverter
     }
 
     /// <summary>文字对齐：注释属性优先，再看样式类与内联样式。表格还认旧 align 属性，并保留显式左对齐（表头默认通常居中）。</summary>
-    private static string? TextAlign(string? fromAttributes, IElement? element, bool tableCell = false)
+    private static string? TextAlign(string? fromAttributes, IElement? element, bool tableCell = false, bool allowLeft = false)
     {
         var align = fromAttributes;
         if (align is null && element is not null)
@@ -897,7 +923,7 @@ public sealed partial class HtmlBlockConverter
             align = element?.GetAttribute("align")?.Trim().ToLowerInvariant();
         }
 
-        return align is "center" or "right" || (tableCell && align == "left") ? align : null;
+        return align is "center" or "right" || ((tableCell || allowLeft) && align == "left") ? align : null;
     }
 
     private static bool IsEmbedHost(string host) => EmbedHosts.Contains(host) || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase);

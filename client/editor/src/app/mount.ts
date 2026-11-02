@@ -7,6 +7,7 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
+import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
 import { loadPalette } from "../inspector/palette";
@@ -56,6 +57,7 @@ export function startApp(
   const autosave = createAutosaveHub();
   let store: EditorStore | null = null;
   let post: AppServices["post"] | null = null;
+  let pendingHtml = false;
   let previewTimer: ReturnType<typeof setTimeout> | null = null;
   const schedulePreview = () => {
     if (previewTimer !== null) clearTimeout(previewTimer);
@@ -85,6 +87,10 @@ export function startApp(
     announce: announcer.announce,
     onTransaction(transaction) {
       store?.notify(transaction);
+      const nextPendingHtml = hasPendingHtml(canvas.view.state);
+      if (pendingHtml && !nextPendingHtml && autosave.current?.pending)
+        autosave.current.markChanged();
+      pendingHtml = nextPendingHtml;
       if (transaction.docChanged) {
         post?.markBodyChanged();
         autosave.current?.markChanged();
@@ -99,6 +105,7 @@ export function startApp(
       context,
       content: { id, type: data.type.name },
       getTree: () => canvas.getTree(),
+      beforeSave: () => !hasPendingHtml(canvas.view.state),
       getFields: () => {
         const current = post!.current();
         return { title: current.title, excerpt: current.excerpt };
@@ -128,6 +135,30 @@ export function startApp(
           if (created.id !== null) startAutosave(created.id);
         },
       });
+  // 所有保存入口（包括直接调用文章服务）共享源码提交门禁。
+  const persistedPost = post;
+  post = {
+    ...persistedPost,
+    isDirty: () => persistedPost.isDirty() || hasPendingHtml(canvas.view.state),
+    save: (kind, status) =>
+      flushBlockHtml(canvas.view, canvas.codec)
+        ? persistedPost.save(kind, status)
+        : Promise.resolve({ ok: false }),
+    subscribe(listener) {
+      const unsubscribePost = persistedPost.subscribe(listener);
+      let pending = hasPendingHtml(canvas.view.state);
+      const unsubscribeCanvas = store!.subscribe(() => {
+        const next = hasPendingHtml(canvas.view.state);
+        if (pending === next) return;
+        pending = next;
+        listener();
+      });
+      return () => {
+        unsubscribePost();
+        unsubscribeCanvas();
+      };
+    },
+  };
   if (record.id !== null && !data.region) startAutosave(record.id);
   updatePreview();
   const unsubscribePreview = post.subscribe(schedulePreview);

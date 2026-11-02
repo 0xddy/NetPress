@@ -5,6 +5,7 @@
  */
 import { __ } from "@netpress/editor-sdk";
 import { copyBlocks } from "../../toolbar/clipboard";
+import { switchEditorMode } from "../actions";
 import { DropdownMenu, type MenuGroup } from "../components/DropdownMenu";
 import { useApp } from "../services";
 import { useUi } from "../ui";
@@ -64,7 +65,7 @@ export function MoreMenu() {
           label: __("CommandPalette.VisualEditor"),
           radio: true,
           checked: ui.mode === "visual",
-          onSelect: () => app.ui.set({ mode: "visual" }),
+          onSelect: () => switchEditorMode(app, "visual"),
         },
         {
           id: "code",
@@ -72,7 +73,7 @@ export function MoreMenu() {
           radio: true,
           shortcut: "Ctrl+Shift+Alt+M",
           checked: ui.mode === "code",
-          onSelect: () => app.ui.set({ mode: "code", secondary: null }),
+          onSelect: () => switchEditorMode(app, "code"),
         },
       ],
     },

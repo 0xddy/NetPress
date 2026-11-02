@@ -38,4 +38,4 @@ exports[`核心区块的画布 DOM > core/separator 1`] = `"<hr>"`;
 
 exports[`核心区块的画布 DOM > core/table 1`] = `"<table class="npe-table np-table" data-header=""><tbody><tr><td>名</td><td>值</td></tr><tr><td>甲</td><td><strong>1</strong></td></tr></tbody></table>"`;
 
-exports[`核心区块的画布 DOM > core/video 1`] = `"<figure class="npe-video np-video"><video src="/v.mp4" poster="/p.jpg" preload="metadata" muted=""></video></figure>"`;
+exports[`核心区块的画布 DOM > core/video 1`] = `"<figure class="npe-video np-video"><video src="/v.mp4" poster="/p.jpg" controls="" playsinline=""></video><figcaption class="npe-caption"></figcaption></figure>"`;

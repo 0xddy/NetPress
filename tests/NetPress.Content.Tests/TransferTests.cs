@@ -447,6 +447,39 @@ public sealed class TransferTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 导入视频保留说明和安全音轨(bool gutenberg)
+    {
+        const string figure = """<figure><video src="/v.mp4" preload="metadata" playsinline><track src="/a.vtt" kind="captions" srclang="zh" label="中文字幕" default><track src="javascript:x"></video><figcaption><em>说明</em></figcaption></figure>""";
+        var html = gutenberg ? $"<!-- wp:video -->{figure}<!-- /wp:video -->" : figure;
+        var block = Assert.Single(new HtmlBlockConverter().Convert(html).Blocks);
+        Assert.Equal("<em>说明</em>", block.GetString("caption"));
+        Assert.Equal("metadata", block.GetString("preload"));
+        Assert.True(block.GetBoolean("playsInline"));
+        var track = Assert.Single(block.Attrs!.Value.GetProperty("tracks").EnumerateArray());
+        Assert.Equal("/a.vtt", track.GetProperty("src").GetString());
+        Assert.Equal("zh", track.GetProperty("srcLang").GetString());
+        Assert.True(track.GetProperty("default").GetBoolean());
+    }
+
+    [Fact]
+    public void 按钮文字对齐从链接恢复且不改变组或邻块()
+    {
+        var tree = new HtmlBlockConverter().Convert("""
+            <!-- wp:buttons --><div class="wp-block-buttons">
+            <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link has-text-align-left wp-element-button" href="/go">链接</a></div><!-- /wp:button -->
+            <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button">邻块</a></div><!-- /wp:button -->
+            </div><!-- /wp:buttons -->
+            """);
+        var group = Assert.Single(tree.Blocks);
+        Assert.Equal("core/buttons", group.Type);
+        Assert.Null(group.GetString("textAlign"));
+        Assert.Equal("left", group.Children![0].GetString("textAlign"));
+        Assert.Null(group.Children[1].GetString("textAlign"));
+    }
+
     [Fact]
     public void 导入表格只保留显式有效的单元格对齐()
     {

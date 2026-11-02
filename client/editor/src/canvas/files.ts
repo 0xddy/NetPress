@@ -142,7 +142,11 @@ export function insertUploads(
     if (!type) continue;
     const id = newId();
     const preview = previewUrl(file);
-    const node = type.createAndFill({ id, src: preview });
+    const node = type.createAndFill({
+      id,
+      src: preview,
+      ...(type.name === NODE_OF.video ? { playsInline: false } : {}),
+    });
     if (!node) continue;
     last = pos;
     tr.insert(pos, node);

@@ -7340,16 +7340,6 @@ msgstr "哔哩哔哩"
 msgid "Embed.ChangeURL"
 msgstr "更换地址"
 
-#. 预览加载不出来，稍后再试。
-#: client/editor/src/canvas/views/embed.ts:145
-msgid "Embed.CouldNotLoadThePreviewPleaseTryAgainLater"
-msgstr "预览加载不出来，稍后再试。"
-
-#. 解析不了，稍后再试
-#: client/editor/src/canvas/views/embed.ts:283
-msgid "Embed.CouldNotResolveThisURLTryAgainLater"
-msgstr "解析不了，稍后再试"
-
 #. 嵌入
 #: client/editor/src/canvas/views/embed.ts:181
 #: client/editor/src/canvas/views/embed.ts:334
@@ -7360,10 +7350,10 @@ msgstr "解析不了，稍后再试"
 msgid "Embed.Embed"
 msgstr "嵌入"
 
-#. 嵌入地址
-#: client/editor/src/canvas/views/embed.ts:165
+#: client/editor/src/canvas/views/embed.ts:181
+#: client/editor/src/canvas/views/embed.ts:190
 msgid "Embed.EmbedURL"
-msgstr "嵌入地址"
+msgstr "嵌入URL"
 
 #. 已嵌入 {0}
 #: client/editor/src/canvas/views/embed.ts:280
@@ -7380,26 +7370,11 @@ msgstr "先填一个地址"
 msgid "Embed.LoadingPreview"
 msgstr "正在加载预览…"
 
-#. 粘贴视频地址…
-#: client/editor/src/canvas/views/embed.ts:164
-msgid "Embed.PasteVideoURL"
-msgstr "粘贴视频地址…"
-
-#. 支持哔哩哔哩、YouTube、Vimeo。
-#: client/editor/src/canvas/views/embed.ts:186
-msgid "Embed.SupportsBilibiliYouTubeAndVimeo"
-msgstr "支持哔哩哔哩、YouTube、Vimeo。"
-
 #. 不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址
 #: client/editor/src/canvas/views/embed.ts:271
 #: src/NetPress.Api/Endpoints/SiteEndpoints.cs:531
 msgid "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo"
 msgstr "不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址"
-
-#. 这个地址现在不支持了。
-#: client/editor/src/canvas/views/embed.ts:146
-msgid "Embed.ThisURLIsNoLongerSupported"
-msgstr "这个地址现在不支持了。"
 
 #. 哔哩哔哩视频
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46
@@ -15931,9 +15906,6 @@ msgid "Segments.OrderedList"
 msgstr "有序列表"
 
 #. 已设封面
-#: client/editor/src/toolbar/segments.tsx:224
-msgid "Segments.PosterImageSet"
-msgstr "已设封面"
 
 #. 已加一行
 #: client/editor/src/toolbar/segments.tsx:279
@@ -19245,26 +19217,6 @@ msgstr "您已指定删除此用户："
 msgid "Users.EditNamed"
 msgstr "编辑用户 {0}"
 
-#. 从媒体库里选一个。
-#: client/editor/src/canvas/views/video.ts:152
-msgid "Video.ChooseAVideoFromTheMediaLibrary"
-msgstr "从媒体库里选一个。"
-
-#. 在右侧检查器里填视频地址。
-#: client/editor/src/canvas/views/video.ts:151
-msgid "Video.EnterTheVideoURLInTheInspectorOnTheRight"
-msgstr "在右侧检查器里填视频地址。"
-
-#. mp4 / webm；也可以把视频拖进来。
-#: client/editor/src/canvas/views/video.ts:150
-msgid "Video.MP4WebMYouCanAlsoDragAndDropAVideo"
-msgstr "mp4 / webm；也可以把视频拖进来。"
-
-#. 选择视频
-#: client/editor/src/canvas/views/video.ts:144
-msgid "Video.SelectVideo"
-msgstr "选择视频"
-
 #. 视频找不到了，媒体库里已经删除。
 #: client/editor/src/canvas/views/video.ts:111
 msgid "Video.ThisVideoCouldNotBeFoundItHasBeenDeleted"
@@ -19415,44 +19367,312 @@ msgstr "永久删除内容"
 msgid "Webhooks.Comment"
 msgstr "新增评论"
 
-#: client/editor/src/list-view/ListView.tsx:485
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:51
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:66
-#: client/editor/src/toolbar/BlockTools.tsx:394
-msgid "BlockHtml.Edit"
-msgstr "编辑为 HTML"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:63
-msgid "BlockHtml.Description"
-msgstr "编辑段落、标题或代码区块的正文标记。区块的样式、锁定和其他设置会保留。"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:92
-msgid "BlockHtml.Invalid"
-msgstr "请保留当前区块的标签。段落和标题仅支持安全的行内格式。代码须放在 <pre><code> 中，字面尖括号请写为 &lt; 和 &gt;。"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:87
-msgid "BlockHtml.Conflict"
-msgstr "这个区块已更改或已移除。请取消并重新打开，以免覆盖其他编辑。"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:60
-msgid "BlockHtml.ImageDescription"
-msgstr "可编辑图片地址、替代文字、尺寸、链接和图注。媒体库关联、样式和锁定会保留。"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:62
-msgid "BlockHtml.TableDescription"
-msgstr "可编辑表头、单元格、对齐、跨度和表格说明。样式和锁定会保留。"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:89
-msgid "BlockHtml.InvalidImage"
-msgstr "请在 figure 中保留一张图片，可用安全链接包裹图片，并在图片后添加 figcaption 图注。宽和高须为正整数。"
-
-#: client/editor/src/toolbar/BlockHtmlDialog.tsx:91
-msgid "BlockHtml.InvalidTable"
-msgstr "请在 figure 中保留一个矩形表格。表头只能有一行，各行须覆盖相同列数，合并单元格不能重叠或越界。"
-
 #: client/npui/src/behaviors/media-picker.ts:544
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:507
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:520
 #: src/NetPress.Media/ServiceCollectionExtensions.cs:60
 msgid "Media.AttachmentDescription"
 msgstr "描述"
+
+#: client/editor/src/canvas/inline-html.ts:117
+#: client/editor/src/list-view/ListView.tsx:489
+#: client/editor/src/toolbar/BlockTools.tsx:398
+msgid "BlockHtml.Edit"
+msgstr "作为 HTML 编辑"
+
+#: client/editor/src/list-view/ListView.tsx:488
+#: client/editor/src/toolbar/BlockTools.tsx:398
+#: client/editor/src/toolbar/BlockTools.tsx:512
+#: client/editor/src/toolbar/BlockTools.tsx:515
+msgid "BlockHtml.Visual"
+msgstr "可视化编辑"
+
+#: client/editor/src/canvas/inline-html.ts:124
+msgid "BlockHtml.Discard"
+msgstr "恢复原内容"
+
+#: client/editor/src/canvas/inline-html.ts:255
+msgid "BlockHtml.Conflict"
+msgstr "区块正文已在别处更改。恢复原内容后可继续编辑。"
+
+#: client/editor/src/canvas/inline-html.ts:256
+msgid "BlockHtml.SourceInvalid"
+msgstr "这段 HTML 包含当前区块无法保存的内容。请检查标签、属性和链接。"
+
+#: client/editor/src/toolbar/VideoControls.tsx:141
+#: client/editor/src/toolbar/VideoControls.tsx:147
+#: client/editor/src/toolbar/VideoControls.tsx:154
+msgid "VideoControls.Replace"
+msgstr "替换"
+
+#: client/editor/src/toolbar/VideoControls.tsx:122
+msgid "VideoControls.AddCaption"
+msgstr "添加说明文字"
+
+#: client/editor/src/toolbar/VideoControls.tsx:122
+msgid "VideoControls.RemoveCaption"
+msgstr "移除说明文字"
+
+#: client/editor/src/toolbar/VideoControls.tsx:191
+msgid "VideoControls.CurrentMediaURL"
+msgstr "当前媒体网址："
+
+#: client/editor/src/toolbar/VideoControls.tsx:202
+#: client/editor/src/toolbar/VideoControls.tsx:231
+msgid "VideoControls.EditMediaURL"
+msgstr "编辑媒体网址"
+
+#: client/editor/src/toolbar/VideoControls.tsx:240
+#: client/editor/src/toolbar/VideoControls.tsx:250
+msgid "VideoControls.CopyMediaURL"
+msgstr "复制媒体网址"
+
+#: client/editor/src/toolbar/VideoControls.tsx:245
+msgid "VideoControls.MediaURLCopied"
+msgstr "已复制媒体网址"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:334
+msgid "VideoTracks.AddTrack"
+msgstr "添加音轨"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:261
+msgid "VideoTracks.File"
+msgstr "文件: {0}"
+
+#: client/editor/src/canvas/views/embed.ts:308
+msgid "Embed.InvalidURL"
+msgstr "请输入安全有效的网址。"
+
+#: client/editor/src/canvas/views/embed.ts:215
+msgid "Embed.LearnMoreAboutEmbeds"
+msgstr "了解关于嵌入的更多内容"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:86
+#: client/editor/src/schema/definitions.ts:557
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:175
+msgid "VideoSettings.Preload"
+msgstr "预加载"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:115
+#: client/editor/src/toolbar/VideoTracks.tsx:116
+msgid "VideoTracks.Changed"
+msgstr "音轨已变更或不可编辑，请重新打开后重试。"
+
+#: client/editor/src/schema/definitions.ts:515
+#: client/editor/src/toolbar/VideoTracks.tsx:227
+#: client/editor/src/toolbar/VideoTracks.tsx:228
+#: client/editor/src/toolbar/VideoTracks.tsx:233
+#: client/editor/src/toolbar/VideoTracks.tsx:238
+#: client/editor/src/toolbar/VideoTracks.tsx:304
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:169
+msgid "VideoTracks.Title"
+msgstr "文字音轨"
+
+#: client/editor/src/canvas/views/embed.ts:189
+msgid "Embed.EnterURLToEmbed"
+msgstr "键入要在此嵌入的 URL…"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:288
+msgid "VideoTracks.SetDefault"
+msgstr "设为默认轨道"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:279
+msgid "VideoTracks.Kind"
+msgstr "属性"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:266
+msgid "VideoTracks.LabelHelp"
+msgstr "音轨标题"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:331
+msgid "VideoTracks.EmptyHelp"
+msgstr "「音轨」元素可以是字幕、说明文字、章节或内容描述，其有助于更多的用户访问您的内容。"
+
+#: client/editor/src/canvas/views/embed.ts:357
+msgid "Embed.Retry"
+msgstr "重试"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:321
+msgid "VideoTracks.EditNamed"
+msgstr "编辑 {0}"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:265
+msgid "VideoTracks.Label"
+msgstr "标签"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:238
+#: client/editor/src/toolbar/VideoTracks.tsx:260
+msgid "VideoTracks.EditTrack"
+msgstr "编辑音轨"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:271
+msgid "VideoTracks.SourceLanguage"
+msgstr "源语言"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:333
+msgid "VideoTracks.ReadOnly"
+msgstr "此音轨数据当前不可编辑。"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:67
+#: client/editor/src/schema/definitions.ts:549
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:174
+msgid "VideoSettings.PlaysInline"
+msgstr "内联播放"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:294
+msgid "VideoTracks.RemoveTrack"
+msgstr "移除音轨"
+
+#: client/editor/src/canvas/views/embed.ts:359
+msgid "Embed.ConvertToLink"
+msgstr "转换为链接"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:272
+msgid "VideoTracks.LanguageHelp"
+msgstr "语言标签（英语、法语等）"
+
+#: client/editor/src/canvas/views/embed.ts:168
+#: client/editor/src/canvas/views/embed.ts:323
+#: client/editor/src/canvas/views/embed.ts:337
+msgid "Embed.CannotEmbed"
+msgstr "抱歉，此内容不能被嵌入。"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:189
+#: client/editor/src/toolbar/VideoTracks.tsx:206
+msgid "VideoTracks.WebVTTOnly"
+msgstr "请选择 WebVTT（.vtt）音轨文件。"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:311
+msgid "VideoTracks.LegacyTrack"
+msgstr "无法编辑的历史音轨（已保留）"
+
+#: client/editor/src/canvas/views/embed.ts:182
+msgid "Embed.PasteContentLink"
+msgstr "粘贴至您希望显示的站点内容的链接。"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:71
+msgid "VideoSettings.Title"
+msgstr "设置"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:93
+msgid "VideoSettings.None"
+msgstr "无"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:56
+msgid "VideoTracks.Descriptions"
+msgstr "描述"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:102
+msgid "VideoSettings.Poster"
+msgstr "海报图片"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:54
+msgid "VideoTracks.Subtitles"
+msgstr "字幕"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:91
+msgid "VideoSettings.Auto"
+msgstr "自动"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:58
+msgid "VideoTracks.Metadata"
+msgstr "元数据"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:92
+msgid "VideoSettings.Metadata"
+msgstr "元数据"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:80
+msgid "VideoSettings.PlaysInlineHelp"
+msgstr "启用时，视频将直接在移动浏览器的网页中播放，而不是在全屏播放器中打开。"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:66
+msgid "VideoSettings.Controls"
+msgstr "回放控制"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:118
+msgid "VideoSettings.SetPoster"
+msgstr "设置海报图片"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:118
+msgid "VideoSettings.ReplacePoster"
+msgstr "替换海报图片"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx:129
+msgid "VideoSettings.RemovePoster"
+msgstr "移除海报图片"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:55
+msgid "VideoTracks.Captions"
+msgstr "说明文字"
+
+#: client/editor/src/toolbar/VideoTracks.tsx:57
+msgid "VideoTracks.Chapters"
+msgstr "章节"
+
+#: client/editor/src/inspector/BlockPanel.tsx:314
+msgid "VideoSettings.Source"
+msgstr "媒体来源"
+
+#: client/editor/src/canvas/views/video.ts:190
+msgid "Video.DropVideo"
+msgstr "拖放视频、上传或从媒体库中选择。"
+
+#: client/editor/src/canvas/views/VideoUrlButton.tsx:28
+#: client/editor/src/canvas/views/VideoUrlButton.tsx:34
+msgid "Video.InsertURL"
+msgstr "从 URL 插入"
+
+#: client/editor/src/canvas/views/VideoUrlButton.tsx:54
+#: client/editor/src/canvas/views/VideoUrlButton.tsx:55
+msgid "Video.PasteURL"
+msgstr "粘贴或键入 URL"
+
+#: client/editor/src/toolbar/BlockTools.tsx:713
+msgid "ButtonAlign.Center"
+msgstr "居中文字"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:118
+msgid "ButtonGroupLayout.Center"
+msgstr "居中对齐"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:93
+msgid "ButtonGroupLayout.None"
+msgstr "无"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:114
+msgid "ButtonGroupLayout.SpaceBetween"
+msgstr "项目间距"
+
+#: client/editor/src/toolbar/BlockTools.tsx:712
+msgid "ButtonAlign.Left"
+msgstr "左对齐文字"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:43
+msgid "ButtonGroupLayout.MaximumWidth"
+msgstr "最大 {0} 宽"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:162
+msgid "ButtonGroupLayout.ChangeVertical"
+msgstr "修改垂直对齐"
+
+#: client/editor/src/toolbar/BlockTools.tsx:727
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:105
+msgid "ButtonGroupLayout.FullWidth"
+msgstr "全幅"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:117
+msgid "ButtonGroupLayout.Top"
+msgstr "顶端对齐"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:120
+msgid "ButtonGroupLayout.Stretch"
+msgstr "拉伸以填充"
+
+#: client/editor/src/toolbar/ButtonGroupLayout.tsx:119
+msgid "ButtonGroupLayout.Bottom"
+msgstr "底部对齐"
+
+#: client/editor/src/toolbar/BlockTools.tsx:714
+msgid "ButtonAlign.Right"
+msgstr "右对齐文字"

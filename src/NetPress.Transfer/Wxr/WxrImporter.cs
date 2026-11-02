@@ -575,6 +575,18 @@ public sealed partial class WxrImporter : IWxrImporter
                 changed = true;
             }
 
+            if (block.Type == "core/video" && node["tracks"] is JsonArray tracks)
+            {
+                foreach (var track in tracks.OfType<JsonObject>())
+                {
+                    if (track["id"] is JsonValue value && value.TryGetValue<long>(out var trackId) && state.MediaIds.TryGetValue(trackId, out var mappedTrack))
+                    {
+                        track["id"] = mappedTrack;
+                        changed = true;
+                    }
+                }
+            }
+
             if (node["items"] is JsonArray items)
             {
                 var mapped = new JsonArray();

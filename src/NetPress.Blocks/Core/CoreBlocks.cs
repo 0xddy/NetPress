@@ -161,13 +161,18 @@ internal static class CoreBlocks
         registry.Add("core/video", b => b
             .Title(I18n.Mark("Video.Video")).Category(BlockCategories.Media).Icon("video")
             .Description(I18n.Mark("Common.EmbedAVideoFromYourMediaLibraryOrUploadA"))
+            .Supports(new BlockSupports { Align = ImageAligns })
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")))
             .Attribute(BlockAttributeDefinition.Url("poster", I18n.Mark("Common.Cover")))
+            .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))
+            .Attribute(BlockAttributeDefinition.List("tracks", BlockAttributeType.Record, I18n.Mark("VideoTracks.Title")))
             .Attribute(BlockAttributeDefinition.Boolean("autoplay", I18n.Mark("Common.Autoplay")))
             .Attribute(BlockAttributeDefinition.Boolean("loop", I18n.Mark("Common.Loop")))
             .Attribute(BlockAttributeDefinition.Boolean("muted", I18n.Mark("Common.Muted")))
             .Attribute(BlockAttributeDefinition.Boolean("controls", I18n.Mark("Common.ShowControls"), defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Boolean("playsInline", I18n.Mark("VideoSettings.PlaysInline"), defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("preload", ["none", "metadata", "auto"], I18n.Mark("VideoSettings.Preload")) with { Default = null })
             .Content(BlockContent.None)
             .RenderWith<VideoBlock>());
 
@@ -176,6 +181,7 @@ internal static class CoreBlocks
         registry.Add("core/embed", b => b
             .Title(I18n.Mark("Embed.Embed")).Category(BlockCategories.Embed).Icon("embed")
             .Description(I18n.Mark("Common.AddABlockThatDisplaysContentEmbeddedFromSitesLike"))
+            .Supports(new BlockSupports { Align = ImageAligns })
             .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("Common.URL")))
             .Attribute(BlockAttributeDefinition.Text("provider", I18n.Mark("Common.Source")))
             .Content(BlockContent.None)
@@ -190,6 +196,8 @@ internal static class CoreBlocks
         registry.Add("core/buttons", b => b
             .Title(I18n.Mark("Common.Buttons")).Category(BlockCategories.Design).Icon("button")
             .Description(I18n.Mark("Common.PromptVisitorsToTakeActionWithAGroupOfButton"))
+            .Supports(new BlockSupports { Align = WideAligns })
+            .Attribute(BlockAttributeDefinition.Record("layout", I18n.Mark("LayoutPanel.Layout")))
             .Content(BlockContent.Blocks("core/button"))
             .RenderWith<ButtonsBlock>());
 
@@ -200,6 +208,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("Common.URL")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], I18n.Mark("Common.LinkTarget"), "_self"))
             .Attribute(BlockAttributeDefinition.Text("style", I18n.Mark("Announce.Style")))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", ["left", "center", "right"], I18n.Mark("BlockTools.AlignText")) with { Default = null })
             .Content(BlockContent.Inline("text"))
             .Parent("core/buttons")
             .RenderWith<ButtonBlock>());

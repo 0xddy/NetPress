@@ -585,7 +585,7 @@ internal static class BlockDelimiters
             case "core/image":
                 return ("image", Attrs(("id", block.GetInt32("media") is var id && id > 0 ? id : null), ("sizeSlug", block.GetString("size")), ("align", block.GetString("align") is { } align && align != "none" ? align : null)));
             case "core/video":
-                return ("video", null);
+                return ("video", Attrs(("id", block.GetInt32("media") is var media && media > 0 ? media : null)));
             case "core/embed":
                 return ("embed", Attrs(("url", block.GetString("url")), ("providerNameSlug", block.GetString("provider"))));
             case "core/separator":

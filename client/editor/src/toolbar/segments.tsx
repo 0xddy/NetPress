@@ -1,6 +1,6 @@
 /**
  * 区块工具栏「按区块换的那一段」（E3「媒体区块的工具栏」推广到所有核心区块，第 7 周补的设计）：
- * - 图片：更换、链接；图集：添加、列数；视频：更换、封面；嵌入：更换地址；
+ * - 图片：更换、链接；图集：添加、列数；视频：替换、说明文字；嵌入：更换地址；
  * - 表格：「表格」菜单（表头、加删行列）；多列：「布局」预设；列表：有序 / 无序、缩进；
  * - 按钮：链接、加按钮；按钮组：加按钮；代码：语言；
  * - 同步样板（core/pattern-ref）：编辑原样板（新标签页开后台的编辑页）、脱离同步（换成原样板区块的副本）。
@@ -8,7 +8,8 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import { bindingsOf } from "../bindings/service";
-import type { Command } from "prosemirror-state";
+import { NodeSelection, type Command } from "prosemirror-state";
+import { closeHistory } from "prosemirror-history";
 import { useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
@@ -36,6 +37,8 @@ import { clampColumns } from "../schema/schema";
 import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
+import { VideoControls } from "./VideoControls";
+import { findById } from "../serialize/ids";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
@@ -84,7 +87,7 @@ export function BlockSegment(props: SegmentProps) {
     case "core/gallery":
       return <GallerySegment {...props} />;
     case "core/video":
-      return <VideoSegment {...props} />;
+      return <VideoControls key={props.target.node.attrs.id} {...props} />;
     case "core/embed":
       return <EmbedSegment {...props} />;
     case "core/table":
@@ -210,34 +213,6 @@ function GallerySegment(props: SegmentProps) {
         groups={[{ items: columnItems }]}
         onClose={() => props.store.canvas.view.focus()}
       />
-    </>
-  );
-}
-
-function VideoSegment(props: SegmentProps) {
-  const { media } = props.store;
-  if (!media.canPick) return null;
-  const replace = async () => {
-    const chosen = await media.pick({ mime: "video/" });
-    const info = chosen?.[0];
-    if (!info) return;
-    patch(
-      props,
-      { media: info.id, src: info.url },
-      sprintf(__("Segments.ChangedTo"), info.title || info.fileName),
-    );
-  };
-  const poster = async () => {
-    const chosen = await media.pick({ mime: "image/" });
-    const info = chosen?.[0];
-    if (!info) return;
-    patch(props, { poster: info.url }, __("Segments.PosterImageSet"));
-  };
-  return (
-    <>
-      <Sep />
-      <TextButton label={__("MediaControl.Replace")} onClick={() => void replace()} />
-      <TextButton label={__("Common.Cover")} onClick={() => void poster()} />
     </>
   );
 }
@@ -449,25 +424,25 @@ function ButtonSegment(props: SegmentProps) {
   const { codec } = props.store.canvas;
   const attrs = props.target.node.attrs;
   const url = typeof attrs.url === "string" ? attrs.url : "";
+  const linkEdit = buttonLinkEdit(props.store, props.target, props.run);
   return (
     <>
       <Sep />
+      {url && (
+        <IconButton
+          label={__("Linktoolbar.RemoveLink")}
+          icon="link-off"
+          disabled={!!bindingsOf(props.target.node).url}
+          onClick={linkEdit.onRemove}
+        />
+      )}
       <IconButton
         label={url ? __("Segments.LinkSet") : __("Common.Link")}
-        icon="link"
+        icon={url ? "edit" : "link"}
         disabled={!!bindingsOf(props.target.node).url}
         pressed={url !== ""}
         haspopup="dialog"
-        onClick={() =>
-          props.openLink({
-            label: __("Segments.ButtonLink"),
-            value: url,
-            newTab: attrs.target === "_blank",
-            onApply: (href, newTab) =>
-              patch(props, { url: href, target: newTab ? "_blank" : "_self" }),
-            onRemove: () => patch(props, { url: "" }),
-          })
-        }
+        onClick={() => props.openLink(linkEdit)}
       />
       <IconButton
         label={__("Segments.AddAButton")}
@@ -476,6 +451,39 @@ function ButtonSegment(props: SegmentProps) {
       />
     </>
   );
+}
+
+/** 按钮链接是区块属性，快捷键与工具栏复用此入口，不能在正文中另建 a 标记。 */
+export function buttonLinkEdit(
+  store: EditorStore,
+  target: BlockTarget,
+  run: SegmentProps["run"],
+): LinkEdit {
+  const id: unknown = target.node.attrs.id;
+  const update =
+    (url: string, newTab: boolean): Command =>
+    (state, dispatch) => {
+      if (state.schema !== store.canvas.codec.schema) return false;
+      const found = typeof id === "string" ? findById(state.doc, id) : null;
+      if (!found || found.node.type !== target.node.type || bindingsOf(found.node).url)
+        return false;
+      if (dispatch) {
+        const attrs: Record<string, unknown> = { ...found.node.attrs, url };
+        if (!bindingsOf(found.node).target) attrs.target = newTab ? "_blank" : "_self";
+        const tr = closeHistory(state.tr).setNodeMarkup(found.pos, undefined, attrs);
+        if (state.selection instanceof NodeSelection && state.selection.from === found.pos)
+          tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+        dispatch(tr);
+      }
+      return true;
+    };
+  return {
+    label: __("Segments.ButtonLink"),
+    value: typeof target.node.attrs.url === "string" ? target.node.attrs.url : "",
+    newTab: target.node.attrs.target === "_blank",
+    onApply: (url, newTab) => run(update(url, newTab)),
+    onRemove: () => run(update("", false)),
+  };
 }
 
 function ButtonsSegment(props: SegmentProps) {

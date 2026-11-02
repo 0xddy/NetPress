@@ -1,17 +1,32 @@
 /**
  * 嵌入的节点视图（第 7 周）。原子区块，没有 contentDOM。
  * 两组界面：
- * - 没地址（或工具栏点了「更换地址」）→ 一行地址表单：输入框 + 「嵌入」，编辑时多一个「取消」；
- *   回车嵌入、Esc 取消；地址不支持时在输入框下挂一行错误，表单不关。
+ * - 没地址（或工具栏点了「更换地址」）→ 地址、说明与帮助链接，编辑时多一个「取消」；
+ *   回车嵌入、Esc 取消；地址不支持时保留作者输入，允许重试或转换为链接。
  * - 有地址 → 头一行是来源 / 标题 / 地址，下面是预览框：服务端按白名单生成的 iframe 原样放进去，
- *   iframe 不接鼠标（点一下选中这一块）。地址后来不支持了就换成提示条 + 「更换地址」。
+ *   iframe 不接鼠标（点一下选中这一块）。地址后来不支持了就恢复带错误的地址表单。
  * 解析走 media.resolveEmbed（服务端 /embeds 才是最终裁判），结果缓存在视图里，属性只存 url 与 provider。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
+import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
+import { bindingsOf, hasBindings } from "../../bindings/service";
 import type { EmbedInfo } from "../../media/service";
-import { button, el, inChrome, notice, selectOnMouseDown } from "./chrome";
+import {
+  BINDINGS_ATTR,
+  EXTRA_ATTRS,
+  IGNORED_HOOKS_ATTR,
+  NAME_ATTR,
+  VISIBILITY_ATTR,
+  nodeName,
+} from "../../schema/schema";
+import { findById } from "../../serialize/ids";
+import { iconSvg } from "../../ui/icon";
+import { safeAddress } from "../figure-html";
+import { canRemoveBlock } from "../locks";
+import { alignMediaView, button, el, inChrome, selectOnMouseDown } from "./chrome";
 import { EMBED_EDIT_EVENT, type ViewContext } from "./types";
 
 /** 来源的中文名（服务端白名单之外的原样显示）。 */
@@ -46,7 +61,9 @@ export class EmbedView implements NodeView {
   private resolved: Resolved | null = null;
   /** 正在解析的地址。 */
   private pending: string | null = null;
-  private submitting = false;
+  private generation = 0;
+  private applying = false;
+  private readonly id: string;
   private readonly helpId: string;
   private readonly errorId: string;
   private field: HTMLElement | null = null;
@@ -67,6 +84,7 @@ export class EmbedView implements NodeView {
     private readonly context: ViewContext,
   ) {
     this.node = node;
+    this.id = String(node.attrs.id ?? "");
     const uid = ++uidSeq;
     this.helpId = `npe-embed-help-${uid}`;
     this.errorId = `npe-embed-error-${uid}`;
@@ -80,17 +98,23 @@ export class EmbedView implements NodeView {
   }
 
   update(node: Node): boolean {
-    if (node.type !== this.node.type) return false;
+    if (node.type !== this.node.type || String(node.attrs.id ?? "") !== this.id) return false;
     const before = urlOf(this.node);
+    const beforeProvider = providerOf(this.node);
     const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
     this.node = node;
+    if (this.applying) return true;
     if (!changed) return true;
     // 地址被别处改了（检查器）：退出编辑态，重新解析
-    if (urlOf(node) !== before) {
+    if (urlOf(node) !== before || providerOf(node) !== beforeProvider) {
+      this.generation++;
+      this.pending = null;
+      this.resolved = null;
       this.editing = false;
       this.error = null;
+      this.draft = "";
+      this.render();
     }
-    this.render();
     return true;
   }
 
@@ -109,6 +133,7 @@ export class EmbedView implements NodeView {
 
   destroy(): void {
     this.destroyed = true;
+    this.generation++;
     this.context.events.removeEventListener(EMBED_EDIT_EVENT, this.onEditRequest);
   }
 
@@ -117,6 +142,7 @@ export class EmbedView implements NodeView {
   }
 
   private render(): void {
+    alignMediaView(this.dom, this.node.attrs.align);
     this.field = null;
     this.input = null;
     this.errorBox = null;
@@ -138,15 +164,9 @@ export class EmbedView implements NodeView {
       : "loading";
     this.dom.dataset.provider = resolved?.info?.provider ?? providerOf(this.node);
     if (resolved && !resolved.info) {
-      this.chrome.appendChild(
-        notice({
-          tone: "warning",
-          text: resolved.failed
-            ? __("Embed.CouldNotLoadThePreviewPleaseTryAgainLater")
-            : __("Embed.ThisURLIsNoLongerSupported"),
-          actions: [{ label: __("Embed.ChangeURL"), onClick: () => this.edit() }],
-        }),
-      );
+      this.draft = url;
+      this.error = __("Embed.CannotEmbed");
+      this.chrome.appendChild(this.form());
       return;
     }
     this.chrome.appendChild(this.head(resolved?.info ?? null));
@@ -156,18 +176,27 @@ export class EmbedView implements NodeView {
 
   /** 地址表单。 */
   private form(): HTMLElement {
-    const field = el("div", "np-field");
+    const field = el("div", "npe-embed__placeholder");
+    const label = el("div", "npe-embed__label");
+    label.append(iconSvg("embed", 24), el("strong", undefined, __("Embed.EmbedURL")));
+    const description = el("p", "npe-embed__description", __("Embed.PasteContentLink"));
+    description.id = this.helpId;
+    field.append(label, description);
     const row = el("div", "npe-embed__form");
     const input = el("input", "np-input np-input--sm");
     input.type = "url";
     input.value = this.draft;
-    input.placeholder = __("Embed.PasteVideoURL");
+    input.placeholder = __("Embed.EnterURLToEmbed");
     input.setAttribute("aria-label", __("Embed.EmbedURL"));
     input.setAttribute("aria-describedby", this.helpId);
     input.addEventListener("input", () => {
       this.draft = input.value;
+      this.generation++;
+      this.pending = null;
+      this.setError(null);
     });
     input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
       if (event.key === "Enter") {
         event.preventDefault();
         void this.submit();
@@ -183,8 +212,11 @@ export class EmbedView implements NodeView {
     if (this.editing)
       row.appendChild(button({ label: __("Common.Cancel"), onClick: () => this.cancel() }));
     field.appendChild(row);
-    const help = el("p", "np-help", __("Embed.SupportsBilibiliYouTubeAndVimeo"));
-    help.id = this.helpId;
+    const help = el("a", "npe-embed__help", __("Embed.LearnMoreAboutEmbeds"));
+    help.href = "https://wordpress.org/documentation/article/embeds/";
+    help.target = "_blank";
+    help.rel = "noopener";
+    help.appendChild(iconSvg("external", 12));
     field.appendChild(help);
     this.field = field;
     this.input = input;
@@ -220,16 +252,23 @@ export class EmbedView implements NodeView {
     const url = this.url();
     if (!url || this.pending === url || this.resolved?.url === url) return;
     this.pending = url;
+    const generation = ++this.generation;
+    if (!safeAddress(url)) {
+      this.pending = null;
+      this.resolved = { url, info: null, failed: false };
+      this.render();
+      return;
+    }
     void this.context.media
       .resolveEmbed(url)
       .then((info) => {
-        if (this.destroyed || this.pending !== url) return;
+        if (!this.current(generation, url)) return;
         this.pending = null;
         this.resolved = { url, info, failed: false };
         this.render();
       })
       .catch(() => {
-        if (this.destroyed || this.pending !== url) return;
+        if (!this.current(generation, url)) return;
         this.pending = null;
         this.resolved = { url, info: null, failed: true };
         this.render();
@@ -238,6 +277,8 @@ export class EmbedView implements NodeView {
 
   /** 进编辑态：预填当前地址并聚焦。 */
   private edit(): void {
+    this.generation++;
+    this.pending = null;
     this.draft = this.url();
     this.editing = true;
     this.error = null;
@@ -247,6 +288,8 @@ export class EmbedView implements NodeView {
   }
 
   private cancel(): void {
+    this.generation++;
+    this.pending = null;
     this.editing = false;
     this.error = null;
     this.draft = "";
@@ -256,33 +299,42 @@ export class EmbedView implements NodeView {
 
   /** 提交地址：解析得到才写进属性；不支持 / 出错都留在表单里。 */
   private async submit(): Promise<void> {
-    if (this.submitting) return;
     const url = this.draft.trim();
     if (!url) {
       this.setError(__("Embed.EnterAURLFirst"));
       return;
     }
-    this.submitting = true;
+    if (!safeAddress(url)) {
+      this.setError(__("Embed.InvalidURL"));
+      return;
+    }
+    const target = this.target();
+    if (!target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return;
+    const original = urlOf(target.node);
+    const generation = ++this.generation;
+    this.pending = url;
     this.setError(null);
     try {
       const info = await this.context.media.resolveEmbed(url);
-      if (this.destroyed) return;
-      if (!info) {
-        this.setError(__("Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo"));
+      if (!this.current(generation, original)) return;
+      this.pending = null;
+      if (!info || !safeAddress(info.url)) {
+        this.dom.dataset.state = "unsupported";
+        this.setError(__("Embed.CannotEmbed"));
         return;
       }
+      if (!this.setAttrs({ url: info.url, provider: info.provider })) return;
       this.resolved = { url: info.url, info, failed: false };
       this.editing = false;
       this.error = null;
       this.draft = "";
-      this.setAttrs({ url: info.url, provider: info.provider });
       this.render();
       this.context.announce(sprintf(__("Embed.Embedded"), providerLabel(info.provider)));
     } catch {
-      if (this.destroyed) return;
-      this.setError(__("Embed.CouldNotResolveThisURLTryAgainLater"));
-    } finally {
-      this.submitting = false;
+      if (!this.current(generation, original)) return;
+      this.pending = null;
+      this.dom.dataset.state = "error";
+      this.setError(__("Embed.CannotEmbed"));
     }
   }
 
@@ -294,9 +346,21 @@ export class EmbedView implements NodeView {
       this.errorBox = null;
     }
     if (text && this.field) {
-      const box = el("div", "np-field-error", text);
+      const box = el("div", "npe-embed__error");
       box.id = this.errorId;
-      box.setAttribute("role", "alert");
+      const message = el("p", "np-field-error", text);
+      message.setAttribute("role", "alert");
+      box.appendChild(message);
+      if (this.draft.trim()) {
+        const actions = el("div", "npe-embed__actions");
+        actions.appendChild(
+          button({ label: __("Embed.Retry"), onClick: () => void this.submit() }),
+        );
+        const convert = button({ label: __("Embed.ConvertToLink"), onClick: () => this.convert() });
+        convert.disabled = !this.replacement();
+        actions.appendChild(convert);
+        box.appendChild(actions);
+      }
       this.field.appendChild(box);
       this.errorBox = box;
     }
@@ -310,14 +374,74 @@ export class EmbedView implements NodeView {
     }
   }
 
-  private setAttrs(patch: Record<string, unknown>): void {
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const node = this.view.state.doc.nodeAt(pos);
-    if (!node) return;
-    this.view.dispatch(
-      this.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch }),
+  private target(): { node: Node; pos: number } | null {
+    if (this.destroyed || !this.id) return null;
+    const target = findById(this.view.state.doc, this.id);
+    return target?.node.type === this.node.type ? target : null;
+  }
+
+  /** 位置可移动，但当前区块、原地址和本次请求必须仍然对应。 */
+  private current(generation: number, original: string): boolean {
+    const target = this.target();
+    return generation === this.generation && !!target && urlOf(target.node) === original;
+  }
+
+  private setAttrs(patch: Record<string, unknown>): boolean {
+    const target = this.target();
+    if (!target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return false;
+    const { node, pos } = target;
+    this.applying = true;
+    try {
+      this.view.dispatch(
+        this.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch }),
+      );
+    } finally {
+      this.applying = false;
+    }
+    const current = this.target();
+    return (
+      !!current &&
+      Object.entries(patch).every(([name, value]) => current.node.attrs[name] === value)
     );
+  }
+
+  private replacement(): { node: Node; pos: number; end: number } | null {
+    const target = this.target();
+    const url = this.draft.trim();
+    if (
+      !target ||
+      !safeAddress(url, true) ||
+      hasBindings(target.node) ||
+      !canRemoveBlock(this.view.state.doc, target.pos)
+    )
+      return null;
+    const { schema } = this.view.state;
+    const paragraph = schema.nodes[nodeName("core/paragraph")];
+    const link = schema.marks.link;
+    if (!paragraph || !link) return null;
+    const retained = Object.fromEntries(
+      ["id", "lock", NAME_ATTR, VISIBILITY_ATTR, BINDINGS_ATTR, EXTRA_ATTRS, IGNORED_HOOKS_ATTR]
+        .map((name) => [name, target.node.attrs[name]])
+        .filter(([, value]) => value !== undefined),
+    );
+    const node = paragraph.createChecked(retained, schema.text(url, [link.create({ href: url })]));
+    const $pos = this.view.state.doc.resolve(target.pos);
+    if (!$pos.parent.canReplaceWith($pos.index(), $pos.index() + 1, paragraph)) return null;
+    return { node, pos: target.pos, end: target.pos + target.node.nodeSize };
+  }
+
+  private convert(): void {
+    const replacement = this.replacement();
+    if (!replacement) return;
+    this.generation++;
+    const tr = closeHistory(this.view.state.tr).replaceWith(
+      replacement.pos,
+      replacement.end,
+      replacement.node,
+    );
+    tr.setSelection(TextSelection.create(tr.doc, replacement.pos + 1));
+    this.view.dispatch(tr.scrollIntoView());
+    this.view.focus();
   }
 }
 

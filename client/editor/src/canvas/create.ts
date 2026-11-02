@@ -44,6 +44,7 @@ import {
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
+import { blockHtmlPlugin } from "./inline-html";
 import { visibilityPlugin } from "./visibility";
 import { layoutPlugin } from "./layout";
 import { queryPreviewPlugin } from "./query";
@@ -385,6 +386,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     blockLocksPlugin(),
     ...(options.plugins ? [bindingsPlugin(codec)] : []),
     decorationsPlugin(),
+    blockHtmlPlugin(codec),
     visibilityPlugin(codec),
     layoutPlugin(codec),
     queryPreviewPlugin(),

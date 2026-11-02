@@ -138,7 +138,7 @@ describe("画布侧展开的内容往返", () => {
         '{"v":1,"blocks":[{"id":"v","type":"core/video","attrs":{"src":"/v.mp4","poster":"/p.jpg"}}]}',
       ),
     ).toBe(
-      '<figure class="npe-video np-video"><video src="/v.mp4" poster="/p.jpg" preload="metadata" muted=""></video></figure>',
+      '<figure class="npe-video np-video"><video src="/v.mp4" poster="/p.jpg" controls="" playsinline=""></video><figcaption class="npe-caption"></figcaption></figure>',
     );
     expect(
       html(

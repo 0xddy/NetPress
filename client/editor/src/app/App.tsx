@@ -7,7 +7,6 @@
 import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
-import { BlockHtmlDialog } from "../toolbar/BlockHtmlDialog";
 import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
 import { blockRange, blockTarget } from "../canvas/blocks";
 import { canRenameBlock } from "../canvas/names";
@@ -15,7 +14,7 @@ import { visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { pasteStyles } from "../toolbar/styles";
 import { useEffect, useLayoutEffect } from "preact/hooks";
-import { isPublished, saveDraft, update } from "./actions";
+import { isPublished, saveDraft, switchEditorMode, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
 import { MetaBoxes } from "./canvas/MetaBoxes";
@@ -47,14 +46,6 @@ function useShortcuts(app: AppServices) {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
-      // HTML 草稿尚未应用时，外壳快捷键不能保存后台正文或切走编辑界面。
-      if (ui.htmlBlockId) {
-        if (mod && ["s", "k"].includes(key)) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        }
-        return;
-      }
       const rename = mod && event.altKey && !event.shiftKey && event.code === "KeyR";
       const visibility = mod && !event.altKey && event.shiftKey && event.code === "KeyH";
       const styles = mod && event.altKey && !event.shiftKey && event.code === "KeyV";
@@ -128,7 +119,7 @@ function useShortcuts(app: AppServices) {
       }
       if (mod && event.shiftKey && event.altKey && event.code === "KeyM") {
         event.preventDefault();
-        app.ui.set({ mode: ui.mode === "visual" ? "code" : "visual", secondary: null });
+        switchEditorMode(app, ui.mode === "visual" ? "code" : "visual");
         return;
       }
       if (mod && event.shiftKey && event.altKey && event.code === "KeyF") {
@@ -171,7 +162,7 @@ export function App({ services, canvasHost }: AppProps) {
   // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!services.post.isDirty() || services.post.get().saving) return;
+      if (!services.post.isDirty()) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -262,14 +253,6 @@ export function App({ services, canvasHost }: AppProps) {
             store={services.store}
             blockId={ui.lockBlockId}
             onClose={() => services.ui.set({ lockBlockId: null })}
-          />
-        )}
-        {ui.htmlBlockId && (
-          <BlockHtmlDialog
-            key={ui.htmlBlockId}
-            store={services.store}
-            blockId={ui.htmlBlockId}
-            onClose={() => services.ui.set({ htmlBlockId: null })}
           />
         )}
       </div>

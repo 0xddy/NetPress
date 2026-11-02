@@ -40,6 +40,19 @@ public sealed class CoreBlockRendererHtmlTests
             "<figure class=\"np-video\"><video src=\"/x.mp4\" controls playsinline></video></figure>\n",
             (await RenderAsync("""{ "type": "core/video", "attrs": { "src": "/x.mp4" } }""")).Html.Value);
 
+        // 旧记录不强加预加载策略；显式关闭内联与白名单策略都保持到前台。
+        Assert.Equal(
+            "<figure class=\"np-video\"><video src=\"/x.mp4\" controls preload=\"none\"></video></figure>\n",
+            (await RenderAsync("""{ "type": "core/video", "attrs": { "src": "/x.mp4", "playsInline": false, "preload": "none" } }""")).Html.Value);
+        foreach (var preload in new[] { "auto", "metadata" })
+        {
+            var video = await RenderAsync($$"""{ "type": "core/video", "attrs": { "src": "/x.mp4", "preload": "{{preload}}" } }""");
+            Assert.Contains($"playsinline preload=\"{preload}\"", video.Html.Value, StringComparison.Ordinal);
+        }
+
+        var captioned = await RenderAsync("""{ "type": "core/video", "attrs": { "src": "/v.mp4", "caption": "<em>说明</em>", "tracks": [{"src":"/cc.vtt","kind":"captions","label":"甲 & 乙","srcLang":"zh","default":true},{"src":"javascript:x","default":true},{"src":"/other.vtt","default":true}] } }""");
+        Assert.Contains("""<track src="/cc.vtt" kind="captions" label="甲 &amp; 乙" srclang="zh" default><track src="/other.vtt" kind="subtitles"></video><figcaption><em>说明</em></figcaption>""", captioned.Html.Value, StringComparison.Ordinal);
+
         // 一个地址都没有：不输出
         Assert.True((await RenderAsync("""{ "type": "core/video", "attrs": { "media": 7 } }""")).Html.IsEmpty);
 
@@ -153,6 +166,9 @@ public sealed class CoreBlockRendererHtmlTests
                   ]
                 }
                 """)).Html.Value);
+
+        Assert.Equal("<a class=\"np-button has-text-align-right\" href=\"\">右</a>\n",
+            (await RenderAsync("""{ "type": "core/button", "attrs": { "text": "右", "textAlign": "right" } }""")).Html.Value);
 
         // —— 步骤：段落与标题的文本对齐与首字下沉 ——
         Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);

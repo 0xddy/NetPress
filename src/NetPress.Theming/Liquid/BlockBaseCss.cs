@@ -49,8 +49,21 @@ public static class BlockBaseCss
         @media (max-width:600px){
         .np-gallery,.np-gallery[data-columns]{grid-template-columns:repeat(2,minmax(0,1fr))}
         }
-        .np-buttons{display:flex;flex-wrap:wrap;gap:.75rem}
+        .np-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
+        .np-buttons.is-content-justification-left{justify-content:flex-start}
+        .np-buttons.is-content-justification-center{justify-content:center}
+        .np-buttons.is-content-justification-right{justify-content:flex-end}
+        .np-buttons.is-content-justification-space-between{justify-content:space-between}
+        .np-buttons.are-vertically-aligned-top{align-items:flex-start}
+        .np-buttons.are-vertically-aligned-center{align-items:center}
+        .np-buttons.are-vertically-aligned-bottom{align-items:flex-end}
+        .np-buttons.are-vertically-aligned-stretch{align-items:stretch}
+        .np-buttons.is-vertical{flex-direction:column}
+        .np-buttons.is-nowrap{flex-wrap:nowrap}
         .np-button{display:inline-block;padding:.6em 1.25em;border-radius:.25em;background:var(--np-color-primary,#111);color:var(--np-color-surface,#fff);text-decoration:none;line-height:1.2}
+        .np-button.has-text-align-left{text-align:left}
+        .np-button.has-text-align-center{text-align:center}
+        .np-button.has-text-align-right{text-align:right}
         .np-button.is-style-outline{background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
         .np-table{width:100%;border-collapse:collapse}
         .np-table th,.np-table td{padding:.5em .75em;border:1px solid color-mix(in srgb,currentColor 20%,transparent);text-align:left;vertical-align:top}
