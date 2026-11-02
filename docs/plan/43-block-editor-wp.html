@@ -517,6 +517,10 @@
 <p>选中「多个按钮」后，尺寸面板可分别设置垂直、水平区块间距。每个方向可选主题预设、自定义长度或零，清除一个方向保留另一个方向。设置两种间距并重开文章后，编辑器与访客页的行间距、列间距一致。</p>
 <p>全局应用用「区块间距」一行展示原值与新值。确认所选行并保存后，选中区块继承主题设置；只设置一个方向时，另一个方向沿用当前主题。WordPress 导出把两轴存于 <code>style.spacing.blockGap</code> 的 <code>top</code> 与 <code>left</code>，导入旧的单值间距会同时应用到两个方向。参考记录见 <code>artifacts/admin-wp-remaining/buttons-gap.json</code>，真实宿主记录见 <code>artifacts/wp-block-controls/button-gap-host2.log</code>。</p>
 
+<h2 id="button-appearance">四十九 · 子按钮的外观与全局样式</h2>
+<p>按钮可选填充或轮廓。新插入按钮默认呈现填充外观；作者切换后保存所选变体。颜色、梯度、字号、行高、内边距、边框和圆角作用于按钮本身。原位 HTML 和 WXR 把变体及自定义类留在按钮外层，把链接、排版、颜色与边框写到内部链接。</p>
+<p>在真实宿主中从轮廓切到填充，再切回轮廓。全局审阅按参考站顺序显示八项，四边内边距归并显示为 <code>12px 20px</code>。应用并保存后，文章来源按钮保留轮廓、局部文本对齐和不透明度，第二个按钮继承颜色、排版、内边距和边框；同一页的普通链接没有获得按钮边框。参考记录见 <code>artifacts/admin-wp-remaining/button-appearance.json</code>，宿主截图见 <code>artifacts/button-appearance/global-review.png</code>。</p>
+
 </article></main>
 </body>
 </html>

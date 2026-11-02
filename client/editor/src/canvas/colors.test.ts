@@ -9,6 +9,7 @@ import { borderDeclarations } from "../schema/border";
 import { scopedBlockCss } from "../schema/block-css";
 import { BINDINGS_ATTR } from "../schema/schema";
 import { buttonGapValue } from "../schema/layout";
+import { applyBlockHtml, blockHtmlSource } from "./block-html";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
@@ -18,6 +19,90 @@ let canvas: Canvas;
 afterEach(() => {
   canvas?.destroy();
   document.body.replaceChildren();
+});
+
+it("子按钮的外观落在自身，WP源码分配外层类和内层样式，修改文案链接不丢外观", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const attrs = {
+    text: "按钮<strong>文案</strong>",
+    url: "/detail",
+    target: "_blank",
+    textAlign: "center",
+    style: "outline",
+    className: "author",
+    customTextColor: "#123456",
+    customBackgroundColor: "#abcdef",
+    customGradient: "linear-gradient(90deg,#123456,#abcdef)",
+    customFontSize: "21px",
+    lineHeight: "1.6",
+    customPaddingTop: "12px",
+    customPaddingBottom: "12px",
+    customPaddingLeft: "20px",
+    customPaddingRight: "20px",
+    border: { width: "2px", style: "dashed", color: "#334455", plugin: "keep" },
+    borderRadius: { all: "7px" },
+    customCss: "opacity:.7;",
+  };
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "group",
+          type: "core/buttons",
+          children: [{ id: "button", type: "core/button", attrs }],
+        },
+        { id: "p", type: "core/paragraph", attrs: { text: '普通<a href="/link">链接</a>' } },
+      ],
+    },
+  });
+  const node = () => canvas.view.state.doc.firstChild!.firstChild!;
+  const dom = host.querySelector<HTMLElement>(".np-block-button")!;
+  expect(dom.style.color).toBe("rgb(18, 52, 86)");
+  expect(dom.style.fontSize).toBe("21px");
+  expect(dom.style.paddingLeft).toBe("20px");
+  expect(dom.style.borderWidth).toBe("2px");
+  expect(dom.style.borderRadius).toBe("7px");
+  expect(dom.style.opacity).toBe("0.7");
+  expect(host.querySelector<HTMLElement>(".np-block-buttons")!.style.color).toBe("");
+  expect(host.querySelector<HTMLAnchorElement>('a[href="/link"]')!.style.color).toBe("");
+  const source = () => blockHtmlSource(canvas.codec, node())!;
+  const original = source();
+  const template = document.createElement("template");
+  template.innerHTML = original;
+  const wrapper = template.content.firstElementChild!;
+  const link = wrapper.firstElementChild!;
+  expect(wrapper.className).toBe("wp-block-button author is-style-outline has-custom-css");
+  expect(wrapper.hasAttribute("style")).toBe(false);
+  expect(link.classList.contains("has-custom-font-size")).toBe(true);
+  expect(link.classList.contains("has-text-align-center")).toBe(true);
+  expect(link.getAttribute("style")).toContain("font-size:21px");
+  expect(link.getAttribute("style")).not.toContain("opacity");
+  link.setAttribute("href", "/changed");
+  link.innerHTML = "更新<strong>按钮</strong>";
+  expect(applyBlockHtml(canvas.view, canvas.codec, "button", original, wrapper.outerHTML)).toBe(
+    "ok",
+  );
+  const saved = canvas.getTree();
+  expect(saved.blocks[0]!.children![0]!.attrs).toEqual({
+    ...attrs,
+    text: "更新<strong>按钮</strong>",
+    url: "/changed",
+  });
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(source()).toBe(original);
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  canvas.setTree(saved);
+  expect(source()).toContain('href="/changed"');
+  expect(node().attrs.customCss).toBe("opacity:.7;");
+  for (const invalid of [
+    source().replace('href="/changed"', 'href="javascript:alert(1)"'),
+    source().replace('style="border-', 'onclick="alert(1)" style="border-'),
+    source().replace("font-size:21px", "margin-top:20px;font-size:21px"),
+  ])
+    expect(applyBlockHtml(canvas.view, canvas.codec, "button", source(), invalid)).toBe("invalid");
 });
 
 it("按钮组双轴间距独立覆盖主题，预设安全投射，粘贴和清除可撤销且绑定保留", () => {

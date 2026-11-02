@@ -33,6 +33,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
         ["core/buttons"] = ["rowGap", "columnGap"],
+        ["core/button"] = [.. TextKeys.Where(static key => key != "textAlign" && !key.StartsWith("margin", StringComparison.Ordinal))],
         ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize", "linkColor", "headingColor"],
     };
 

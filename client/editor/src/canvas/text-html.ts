@@ -73,6 +73,7 @@ const borderPreset = (value: string) => /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)
 export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefinition): string {
   const a = node.attrs;
   const code = definition.name === "core/code";
+  const button = definition.name === "core/button";
   const root = document
     .createElement("template")
     .content.ownerDocument.createElement(
@@ -83,8 +84,8 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
     : definition.name === "core/heading"
       ? ["wp-block-heading"]
       : [];
-  if (!code && ["left", "center", "right"].includes(a.align))
-    classes.push(`has-text-align-${a.align}`);
+  const align = button ? a.textAlign : a.align;
+  if (!code && ["left", "center", "right"].includes(align)) classes.push(`has-text-align-${align}`);
   if (definition.name === "core/paragraph" && a.dropCap) classes.push("has-drop-cap");
   const gradient = isColorSlug(a.gradient) ? a.gradient : null;
   const customGradient = !gradient && parseGradient(a.customGradient) ? a.customGradient : null;
@@ -161,6 +162,8 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   }
   const typeStyle = typographyStyle(definition, a);
   if (typeStyle) {
+    if (button && typeStyle.includes("font-size:") && !isColorSlug(a.fontSize))
+      classes.push("has-custom-font-size");
     if (isColorSlug(a.fontFamily)) classes.push(`has-${a.fontFamily}-font-family`);
     for (const declaration of typeStyle.split(";")) {
       if (declaration.startsWith("font-size:var(--np-font-size-"))
@@ -187,6 +190,7 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   if (!onlyAttributes(root, ["class", "id", "style"])) return null;
   const names = tokens(root.getAttribute("class"));
   const code = definition.name === "core/code";
+  const button = definition.name === "core/button";
   if (
     code &&
     names.some((name) =>
@@ -210,10 +214,13 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   if (next.anchor !== null && !isAnchor(next.anchor as string)) return null;
   const aligns = ["left", "center", "right"].filter((align) => take(`has-text-align-${align}`));
   if (aligns.length > 1) return null;
-  if (!code) next.align = aligns[0] ?? null;
+  if (button) {
+    next.textAlign = aligns[0] ?? null;
+    delete next.align;
+  } else if (!code) next.align = aligns[0] ?? null;
   else delete next.align;
   const widths = ["wide", "full"].filter((width) => take(`align${width}`));
-  if (widths.length > 1) return null;
+  if (widths.length > 1 || (button && widths.length)) return null;
   next.blockWidth = widths[0] ?? null;
   if (definition.name === "core/paragraph") next.dropCap = take("has-drop-cap");
   if (take("has-custom-css")) {
@@ -313,12 +320,15 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     next[preset] = slug;
     next[custom] = value;
   }
-  const sizes = [...remaining].filter((name) => /^has-.+-font-size$/.test(name));
+  const sizes = [...remaining].filter(
+    (name) => /^has-.+-font-size$/.test(name) && !(button && name === "has-custom-font-size"),
+  );
   if (sizes.length > 1) return null;
   next.fontSize = sizes[0]?.slice(4, -10) ?? null;
   if (next.fontSize && !isColorSlug(next.fontSize)) return null;
   if (sizes[0]) take(sizes[0]);
   const customSize = consume("font-size");
+  if (button && take("has-custom-font-size") !== !!customSize) return null;
   if (
     customSize &&
     (next.fontSize ||
@@ -351,6 +361,10 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     for (const side of SPACING_SIDES) {
       const [preset, custom] = spacingNames(kind, side);
       const value = consume(`${kind}-${side}`);
+      if (button && kind === "margin") {
+        if (value) return null;
+        continue;
+      }
       if (code && kind === "margin" && (side === "left" || side === "right")) {
         if (value) return null;
         continue;
@@ -464,6 +478,7 @@ export function parseTextHtml(
     }
     if (next.style !== previous.style && previous.style) obsolete.add(`is-style-${previous.style}`);
     if (next.align !== previous.align) obsolete.add(`has-text-align-${previous.align}`);
+    if (next.textAlign !== previous.textAlign) obsolete.add(`has-text-align-${previous.textAlign}`);
     if (next.dropCap !== previous.dropCap) obsolete.add("has-drop-cap");
     if (next.fontSize !== previous.fontSize && previous.fontSize)
       obsolete.add(`has-${previous.fontSize}-font-size`);

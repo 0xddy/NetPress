@@ -1589,7 +1589,7 @@ public sealed class TransferTests
     {
         var tree = new HtmlBlockConverter().Convert("""
             <!-- wp:buttons {"align":"wide","layout":{"type":"flex","justifyContent":"right","orientation":"vertical","flexWrap":"nowrap"},"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|50"}}}} --><div class="wp-block-buttons alignwide">
-            <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link has-text-align-left wp-element-button" href="/go" target="_blank">链接<strong>文字</strong></a></div><!-- /wp:button -->
+            <!-- wp:button {"className":"button-author is-style-outline","style":{"color":{"text":"#123456","background":"#abcdef","gradient":"linear-gradient(90deg,#123456,#abcdef)"},"typography":{"fontSize":"21px","lineHeight":"1.6","fontWeight":"700","fontStyle":"italic","letterSpacing":"1px","textTransform":"uppercase","textDecoration":"underline"},"spacing":{"padding":{"top":"12px","right":"20px","bottom":"12px","left":"20px"},"margin":{"top":"99px"}},"border":{"width":"2px","style":"dashed","color":"#334455","radius":"7px"},"css":"opacity:.7;"}} --><div class="wp-block-button button-author is-style-outline has-custom-css"><a class="wp-block-button__link has-text-align-left wp-element-button" href="/go" target="_blank">链接<strong>文字</strong></a></div><!-- /wp:button -->
             <!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button">邻块</a></div><!-- /wp:button -->
             </div><!-- /wp:buttons -->
             """);
@@ -1598,6 +1598,16 @@ public sealed class TransferTests
         Assert.Null(group.GetString("textAlign"));
         Assert.Equal("left", group.Children![0].GetString("textAlign"));
         Assert.Null(group.Children[1].GetString("textAlign"));
+        Assert.Equal("outline", group.Children[0].GetString("style"));
+        Assert.Equal("button-author", group.Children[0].GetString("className"));
+        Assert.Equal("#123456", group.Children[0].GetString("customTextColor"));
+        Assert.Equal("#abcdef", group.Children[0].GetString("customBackgroundColor"));
+        Assert.Equal("linear-gradient(90deg,#123456,#abcdef)", group.Children[0].GetString("customGradient"));
+        Assert.Equal("21px", group.Children[0].GetString("customFontSize"));
+        Assert.Equal("1.6", group.Children[0].GetString("lineHeight"));
+        Assert.Equal("12px", group.Children[0].GetString("customPaddingTop"));
+        Assert.Equal("7px", group.Children[0].Attrs!.Value.GetProperty("borderRadius").GetProperty("all").GetString());
+        Assert.Null(group.Children[0].GetString("customMarginTop"));
         AssertGap(group, "var:preset|spacing|30", "var:preset|spacing|50");
         var blocks = new List<Block> { group };
         foreach (var gap in new[] { "\"12px\"", "{\"top\":\"0\",\"left\":\".5rem\"}", "{\"top\":\"2em\"}", "{\"top\":\"-1px\",\"left\":\"3vw\"}", "{\"top\":\"1px;display:none\",\"left\":\"var:preset|spacing|bad()\"}", "{\"top\":12,\"left\":{}}", "false", "\"var(--unsafe)\"", "{\"left\":\"4%\"}" })
@@ -1611,12 +1621,31 @@ public sealed class TransferTests
         AssertGap(blocks[9], null, "4%");
         // 缺省间距和旧版布局继续独立保留。
         blocks.Add(Assert.Single(new HtmlBlockConverter().Convert("""<!-- wp:buttons {"layout":{"justifyContent":"center"}} --><div class="wp-block-buttons"><!-- wp:button --><a>旧布局</a><!-- /wp:button --></div><!-- /wp:buttons -->""").Blocks));
+        var plain = Assert.Single(new HtmlBlockConverter().Convert("""
+            <div class="wp-block-buttons"><div class="wp-block-button plain-author is-style-fill"><a class="wp-block-button__link wp-element-button has-accent-1-color has-base-background-color has-large-font-size has-body-font-family" href="mailto:someone@example.com" style="padding-left:3px;border-width:1px;border-style:solid;border-color:#abc;border-top-left-radius:4px;font-weight:600;line-height:2">普通<strong>按钮</strong></a></div></div>
+            """).Blocks);
+        Assert.Equal("core/buttons", plain.Type);
+        Assert.Equal("fill", plain.Children[0].GetString("style"));
+        Assert.Equal("accent-1", plain.Children[0].GetString("textColor"));
+        Assert.Equal("base", plain.Children[0].GetString("backgroundColor"));
+        Assert.Equal("large", plain.Children[0].GetString("fontSize"));
+        Assert.Equal("body", plain.Children[0].GetString("fontFamily"));
+        Assert.Equal("3px", plain.Children[0].GetString("customPaddingLeft"));
+        Assert.Equal("600", plain.Children[0].GetString("fontWeight"));
+        blocks.Add(plain);
+        var unsafeButton = Assert.Single(new HtmlBlockConverter().Convert("""
+            <!-- wp:button {"anchor":"bad","className":"safe bad< is-style-bad()","customCss":"background:url(javascript:x)","customGradient":"url(javascript:x)","style":{"color":{"text":"expression(x)"},"typography":{"fontSize":"bad;css"},"spacing":{"padding":{"top":"-3px"}},"border":{"width":"-2px","color":"url(javascript:x)"}}} --><div class="wp-block-button"><a class="wp-block-button__link" href="javascript:alert(1)" onclick="bad()">清理</a></div><!-- /wp:button -->
+            """).Blocks);
+        foreach (var name in new[] { "url", "style", "anchor", "customCss", "customGradient", "customTextColor", "customFontSize", "customPaddingTop", "border" })
+            Assert.Null(JsonNode.Parse(unsafeButton.Attrs!.Value.GetRawText())?[name]);
+        Assert.Equal("safe", unsafeButton.GetString("className"));
+        blocks.Add(unsafeButton);
 
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "按钮组间距", Slug = "buttons-gap", Body = new BlockTree { Blocks = blocks } }, Ct);
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "按钮组间距", Slug = "buttons-gap", AllowUnfilteredHtml = true, Body = new BlockTree { Blocks = blocks } }, Ct);
         Assert.False(saved.Vetoed);
         using var buffer = new MemoryStream();
         await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
@@ -1630,10 +1659,28 @@ public sealed class TransferTests
         Assert.Contains("<div class=\"wp-block-button\">", html, StringComparison.Ordinal);
         foreach (var runtime in new[] { "np-buttons", "np-button", "row-gap", "column-gap", "<style", "--np-", "is-vertical", "is-nowrap" })
             Assert.DoesNotContain(runtime, html, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+        var buttonWrapper = document.QuerySelector(".button-author")!;
+        Assert.Equal("div", buttonWrapper.LocalName);
+        Assert.Contains("is-style-outline", buttonWrapper.ClassList);
+        Assert.Contains("has-custom-css", buttonWrapper.ClassList);
+        Assert.False(buttonWrapper.HasAttribute("style"));
+        var buttonLink = buttonWrapper.QuerySelector("a")!;
+        Assert.DoesNotContain("is-style-outline", buttonLink.ClassList);
+        Assert.Contains("has-text-color", buttonLink.ClassList);
+        Assert.Contains("border-width:2px", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Contains("padding-top:12px", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Contains("font-size:21px", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.DoesNotContain("opacity", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
         var again = new HtmlBlockConverter().Convert(html);
         Assert.Equal(blocks.Count, again.Blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
+        {
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content!.Body.Blocks[index].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(again.Blocks[index].Attrs?.GetRawText() ?? "null")));
+            for (var child = 0; child < blocks[index].Children.Count; child++)
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content.Body.Blocks[index].Children[child].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(again.Blocks[index].Children[child].Attrs?.GetRawText() ?? "null")), saved.Content.Body.Blocks[index].Children[child].Attrs?.GetRawText() + " -> " + again.Blocks[index].Children[child].Attrs?.GetRawText());
+        }
         Assert.Equal("/go", again.Blocks[0].Children[0].GetString("url"));
         Assert.Equal("_blank", again.Blocks[0].Children[0].GetString("target"));
         Assert.Equal("链接<strong>文字</strong>", again.Blocks[0].Children[0].GetString("text"));
@@ -1646,15 +1693,27 @@ public sealed class TransferTests
                 item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
             item.Element(wpNamespace + "post_name")!.Value = slug;
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
-            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = true }, Ct);
             Assert.Equal(1, report.Contents);
             var restored = await contents.FindAsync("post", slug, Ct);
             Assert.NotNull(restored);
             Assert.Equal(blocks.Count, restored.Body.Blocks.Count);
             for (var index = 0; index < blocks.Count; index++)
+            {
                 Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content!.Body.Blocks[index].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(restored.Body.Blocks[index].Attrs?.GetRawText() ?? "null")));
+                for (var child = 0; child < blocks[index].Children.Count; child++)
+                    Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content.Body.Blocks[index].Children[child].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(restored.Body.Blocks[index].Children[child].Attrs?.GetRawText() ?? "null")));
+            }
             Assert.Equal("left", restored.Body.Blocks[0].Children[0].GetString("textAlign"));
         }
+
+        item.Element(wpNamespace + "post_name")!.Value = "buttons-without-css";
+        using var withoutCssStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+        await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(withoutCssStream, new WxrImportOptions(), Ct);
+        var withoutCss = await contents.FindAsync("post", "buttons-without-css", Ct);
+        Assert.NotNull(withoutCss);
+        Assert.Null(withoutCss.Body.Blocks[0].Children[0].GetString("customCss"));
+        Assert.Equal("outline", withoutCss.Body.Blocks[0].Children[0].GetString("style"));
 
         static void AssertGap(Block block, string? top, string? left)
         {

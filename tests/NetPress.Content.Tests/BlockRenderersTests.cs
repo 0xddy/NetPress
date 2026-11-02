@@ -199,6 +199,13 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("style=\"row-gap:0\"", invalidGap.Html.Value, StringComparison.Ordinal);
         Assert.Equal("<a class=\"np-button has-text-align-right\" href=\"\">右</a>\n",
             (await RenderAsync("""{ "type": "core/button", "attrs": { "text": "右", "textAlign": "right" } }""")).Html.Value);
+        var outline = await RenderAsync("""{"type":"core/button","attrs":{"text":"<b>详情</b>","url":"/detail","style":"outline","customTextColor":"#123456","customFontSize":"21px","customPaddingTop":"12px","border":{"width":"2px","style":"dashed","color":"#334455"}}}""");
+        Assert.Contains("is-style-outline", outline.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("color:#123456", outline.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("font-size:21px", outline.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("padding-top:12px", outline.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("border-style:dashed", outline.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("href=\"/detail\"><b>详情</b></a>", outline.Html.Value, StringComparison.Ordinal);
 
         // —— 步骤：段落与标题的文本对齐与首字下沉 ——
         Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);

@@ -20477,3 +20477,15 @@ msgstr "Mark as decorative"
 #: client/editor/src/inspector/BlockPanel.tsx:391
 msgid "Image.DecorativeHelp"
 msgstr "Hidden from assistive technology."
+
+#. 填充
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "Button.Fill"
+msgstr "Fill"
+
+#. 轮廓
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "Button.Outline"
+msgstr "Outline"

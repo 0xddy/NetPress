@@ -62,7 +62,7 @@ internal static partial class TextBlockTransfer
         if (BlockGradient.IsValid(customGradient))
             result["customGradient"] = customGradient;
         var size = Text(attrs, "customFontSize") ?? Text(style?["typography"] as JsonObject, "fontSize") ?? Css(element, "font-size");
-        var sizePreset = Text(attrs, "fontSize") ?? Preset(size, "font-size") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-font-size", StringComparison.Ordinal) && token.Length > 14)?[4..^10];
+        var sizePreset = Text(attrs, "fontSize") ?? Preset(size, "font-size") ?? tokens.FirstOrDefault(static token => token != "has-custom-font-size" && token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-font-size", StringComparison.Ordinal) && token.Length > 14)?[4..^10];
         Put("fontSize", sizePreset, Slug());
         Put("customFontSize", size, FontSize());
         var family = Text(attrs, "fontFamily") ?? Preset(Text(style?["typography"] as JsonObject, "fontFamily") ?? Css(element, "font-family"), "font-family") ??
@@ -101,6 +101,19 @@ internal static partial class TextBlockTransfer
             if (value is not null && pattern.IsMatch(value))
                 result[key] = value;
         }
+    }
+
+    /// <summary>按钮的外壳承载变体与自定义类，链接承载颜色、边框和排版。</summary>
+    internal static JsonObject ImportButton(JsonObject? attrs, IElement? wrapper, IElement? link, string text)
+    {
+        var source = attrs?.DeepClone().AsObject() ?? new JsonObject();
+        source["className"] = string.Join(' ', Text(source, "className"), wrapper?.ClassName);
+        var result = Import(source, link, text, heading: false);
+        if (result["align"] is { } align)
+            result["textAlign"] = align.DeepClone();
+        foreach (var key in new[] { "align", "dropCap", "blockWidth", "anchor", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft" })
+            result.Remove(key);
+        return result;
     }
 
     /// <summary>代码复用文本外壳，但正文保留字面值，能力限制遵循代码区块契约。</summary>
@@ -155,14 +168,15 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null)
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
         var list = block.Type == "core/list";
         var quote = block.Type == "core/quote";
+        var button = block.Type == "core/button";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+        var normalized = button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
         var classes = new List<string>();
@@ -215,7 +229,7 @@ internal static partial class TextBlockTransfer
             if (normalized["level"]!.GetValue<int>() != 2)
                 wp["level"] = normalized["level"]!.DeepClone();
         }
-        if (Text(normalized, "align") is { } align)
+        if (Text(normalized, button ? "textAlign" : "align") is { } align)
         {
             if (quote)
             {
@@ -224,7 +238,10 @@ internal static partial class TextBlockTransfer
             }
             else
             {
-                typography["textAlign"] = align;
+                if (button)
+                    wp["textAlign"] = align;
+                else
+                    typography["textAlign"] = align;
                 classes.Add("has-text-align-" + align);
             }
         }
@@ -350,6 +367,8 @@ internal static partial class TextBlockTransfer
         {
             typography["fontSize"] = size;
             declarations.Add("font-size:" + size);
+            if (button)
+                classes.Add("has-custom-font-size");
         }
         foreach (var (key, property, _) in TypographyRules)
         {
@@ -365,6 +384,19 @@ internal static partial class TextBlockTransfer
             style["typography"] = typography;
         if (style.Count > 0)
             wp["style"] = style;
+        if (button && buttonLink is not null)
+        {
+            foreach (var attribute in buttonLink.Attributes.ToArray())
+            {
+                if (attribute.Name is not ("href" or "target" or "rel"))
+                    buttonLink.RemoveAttribute(attribute.Name);
+            }
+            var wrapperClasses = "wp-block-button" + (custom is null ? "" : " " + custom) + (Text(normalized, "customCss") is null ? "" : " has-custom-css");
+            buttonLink.SetAttribute("class", "wp-block-button__link " + string.Join(' ', classes.Where(value => value != custom && value != "has-custom-css").Append("wp-element-button")));
+            if (declarations.Count > 0)
+                buttonLink.SetAttribute("style", string.Join(';', declarations));
+            return (wp.Count == 0 ? null : wp.ToJsonString(), "<div class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + buttonLink.OuterHtml + "</div>");
+        }
         var tag = quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;
         if (list)
@@ -531,7 +563,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "wp-block-button" or "wp-block-button__link" or "wp-element-button" or "np-button" or "np-block-button" or "has-custom-font-size" or "has-custom-width" || token.StartsWith("wp-block-button__width", StringComparison.Ordinal) || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 

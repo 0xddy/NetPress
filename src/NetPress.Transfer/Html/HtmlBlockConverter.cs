@@ -331,7 +331,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var a = body.QuerySelector("a");
                 var text = (a?.InnerHtml ?? body.TextContent).Trim();
-                return text.Length == 0 ? [] : [Make("core/button", Attrs(("text", text), ("url", Rewrite(a?.GetAttribute("href"), options)), ("target", a?.GetAttribute("target") == "_blank" ? "_blank" : null), ("textAlign", TextAlign(null, a, allowLeft: true))))];
+                return text.Length == 0 ? [] : [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
             }
 
             case "core/columns":
@@ -624,6 +624,13 @@ public sealed partial class HtmlBlockConverter
 
             case "div" or "section" or "article" or "aside" or "main" or "header" or "footer" or "nav" or "center":
             {
+                if (element.ClassList.Contains("wp-block-buttons"))
+                {
+                    var buttons = element.Children.Where(static child => child.ClassList.Contains("wp-block-button")).SelectMany(child => ConvertElement(child, options)).ToList();
+                    return buttons.Count == 0 ? [] : [Make("core/buttons", Attrs(("align", AlignFromClasses(element) is "wide" or "full" ? AlignFromClasses(element) : null)), buttons)];
+                }
+                if (element.ClassList.Contains("wp-block-button") && element.QuerySelector("a") is { } button)
+                    return [Button(null, element, button, button.InnerHtml.Trim(), options)];
                 if (element.LocalName == "div" && (element.ClassList.Contains("wp-block-separator") || element.ClassList.Contains("np-separator")) && element.Children.Length == 0 && string.IsNullOrWhiteSpace(element.TextContent))
                 {
                     return [Make("core/separator", SeparatorTransfer.Import(null, element))];
@@ -641,6 +648,17 @@ public sealed partial class HtmlBlockConverter
             default:
                 return [Make("core/html", Attrs(("html", element.OuterHtml)))];
         }
+    }
+
+    private Block Button(JsonObject? attrs, IElement? wrapper, IElement? link, string text, HtmlConvertOptions options)
+    {
+        var result = TextBlockTransfer.ImportButton(attrs, wrapper, link, RewriteInline(text, options));
+        var url = Rewrite(link?.GetAttribute("href"), options);
+        if (SafeLink(url))
+            result["url"] = url;
+        if (link?.GetAttribute("target") == "_blank")
+            result["target"] = "_blank";
+        return Make("core/button", result);
     }
 
     /// <summary>容器元素：子节点按经典规则各自成块。</summary>

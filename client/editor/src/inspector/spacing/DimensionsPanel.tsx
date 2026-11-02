@@ -432,7 +432,10 @@ function DimensionsSession({
     ...minimums,
   ];
   const bindings = bindingsOf(node);
-  const defaultsVisible = definition.name === "core/group" || definition.name === "core/quote";
+  const defaultsVisible =
+    definition.name === "core/group" ||
+    definition.name === "core/quote" ||
+    definition.name === "core/button";
   const [visibility, setVisibility] = useState<Partial<Record<DimensionKind, boolean>>>({});
   const spacingGroups = KINDS.map((kind) => ({
     kind,

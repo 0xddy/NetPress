@@ -157,7 +157,7 @@ export function BorderPanel({
   const names = borderAttributes(definition);
   const attrs = node.attrs;
   const bindings = bindingsOf(node);
-  const defaultVisible = definition.name === "core/quote";
+  const defaultVisible = definition.name === "core/quote" || definition.name === "core/button";
   const [visibility, setVisibility] = useState<Record<string, boolean>>({});
   const [separate, setSeparate] = useState(() =>
     EDGES.slice(1).some((name) => Object.keys(borderRecord(attrs[name])).length > 0),

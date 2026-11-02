@@ -124,6 +124,8 @@ internal sealed class BlockStyleRegistryContributor : IShellRegistryContributor
         styles.AddDefault("core/list", "checkmark-list", NetPress.Localization.I18n.Mark("ListInspector.Checkmark"));
         styles.AddDefault("core/quote", "default", NetPress.Localization.I18n.Mark("Common.Default"));
         styles.AddDefault("core/quote", "plain", NetPress.Localization.I18n.Mark("Quote.Plain"));
+        styles.AddDefault("core/button", "fill", NetPress.Localization.I18n.Mark("Button.Fill"));
+        styles.AddDefault("core/button", "outline", NetPress.Localization.I18n.Mark("Button.Outline"));
         registries.Add(typeof(IBlockStyleRegistry), styles, RegistrySet.CorePluginId);
     }
 }

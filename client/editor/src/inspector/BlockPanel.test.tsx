@@ -91,6 +91,92 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("子按钮仅有填充和轮廓，默认不写变体，外观复用面板且旧类与绑定受保护", async () => {
+    const { canvas, store, ui } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "buttons",
+            type: "core/buttons",
+            children: [
+              { id: "button", type: "core/button", attrs: { text: "按钮", url: "/detail" } },
+            ],
+          },
+        ],
+      },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)),
+        ),
+      nullMediaService,
+      {
+        apiBase: "/api",
+        csrf: { header: "X-CSRF", token: "test" },
+        user: { id: 1, name: "admin", capabilities: ["site:themes", "html:unfiltered"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "core" },
+      },
+    );
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    const variants = () => [
+      ...ui.querySelectorAll<HTMLInputElement>('.npe-styles input[type="radio"]'),
+    ];
+    const attrs = () => canvas.getTree().blocks[0]!.children![0]!.attrs!;
+    const patch = async (values: Record<string, unknown>) => {
+      const tr = canvas.view.state.tr;
+      for (const [name, value] of Object.entries(values)) tr.setNodeAttribute(1, name, value);
+      canvas.view.dispatch(tr);
+      await flush();
+    };
+    try {
+      await flush();
+      expect(variants().map((input) => input.value)).toEqual(["fill", "outline"]);
+      expect(variants()[0]!.checked).toBe(true);
+      expect(attrs().style).toBeUndefined();
+      expect(ui.querySelector('.npe-typography label[for$="-fontSize"]')).not.toBeNull();
+      expect(ui.querySelector(".npe-gradient-row")).not.toBeNull();
+      expect(ui.querySelectorAll(".npe-dimensions fieldset")).toHaveLength(1);
+      expect(ui.querySelectorAll('.npe-border input[type="number"]')).toHaveLength(2);
+      expect(ui.querySelector('textarea[id$="-custom-css"]')).not.toBeNull();
+      expect(ui.querySelector(".npe-block-global")).not.toBeNull();
+      for (const name of ["gradient", "customGradient", "customCss", "textAlign"])
+        expect(ui.querySelector(`:is(input,textarea,select)[id="npe-button-${name}"]`)).toBeNull();
+      expect(
+        ui.querySelector("textarea#npe-button-border, textarea#npe-button-borderRadius"),
+      ).toBeNull();
+      variants()[1]!.click();
+      await flush();
+      expect(attrs().style).toBe("outline");
+      await patch({ style: null, className: "author is-style-outline" });
+      expect(variants()[1]!.checked).toBe(true);
+      variants()[0]!.click();
+      await flush();
+      expect(attrs()).toMatchObject({
+        style: "fill",
+        className: "author",
+        text: "按钮",
+        url: "/detail",
+      });
+      await patch({
+        style: null,
+        className: "author is-style-outline",
+        [BINDINGS_ATTR]: { className: { source: "test" } },
+      });
+      expect(variants().every((input) => input.disabled)).toBe(true);
+      expect(attrs().className).toBe("author is-style-outline");
+      await patch({
+        [BINDINGS_ATTR]: { style: { source: "test" }, customCss: { source: "test" } },
+      });
+      expect(variants().every((input) => input.disabled)).toBe(true);
+      expect(ui.querySelector<HTMLTextAreaElement>('textarea[id$="-custom-css"]')!.disabled).toBe(
+        true,
+      );
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it("装饰图开关单步清除文案与链接，关闭不恢复，绑定与只读保护且不改媒体库", async () => {
     const original = {
       src: "/decorative.png",

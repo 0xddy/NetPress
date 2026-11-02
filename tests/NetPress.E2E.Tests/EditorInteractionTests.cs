@@ -1000,7 +1000,15 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                   {type:'core/code',attrs:{text:'继承样式',anchor:'plain-code'}},
                   {type:'core/html',attrs:{html:'<pre id="raw-pre">手写预格式化正文</pre>'}},
                   ...['scoped-p','also-scoped','plain-neighbor'].map((anchor,i)=>({type:'core/paragraph',
-                    attrs:{anchor,text:'正文<strong>粗体</strong>',...(i===1?{customCss:css}:{})}}))]}})});
+                    attrs:{anchor,text:'正文<strong>粗体</strong>',...(i===1?{customCss:css}:{})}})),
+                  {type:'core/buttons',children:[
+                    {type:'core/button',attrs:{text:'样式按钮',url:'/button-detail',textAlign:'center',
+                      customTextColor:'#123456',customBackgroundColor:'#abcdef',customGradient:'linear-gradient(90deg,#123456,#abcdef)',
+                      customFontSize:'21px',lineHeight:'1.6',customPaddingTop:'12px',customPaddingBottom:'12px',
+                      customPaddingLeft:'20px',customPaddingRight:'20px',border:{width:'2px',style:'dashed',color:'#334455'},
+                      borderRadius:{all:'7px'}}},
+                    {type:'core/button',attrs:{text:'继承按钮',url:'/inherited'}}]},
+                  {type:'core/html',attrs:{html:'<a id="raw-button-link" href="/raw">普通链接</a>'}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -1189,6 +1197,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 Assert.Equal("1.6", codeAttrs["lineHeight"]!.GetValue<string>());
                 Assert.Null(codeAttrs["customFontSize"]);
                 await CheckScopedCssAsync(page, front, id, rules);
+                await CheckButtonAppearanceAsync(page, front, id);
             }
             finally
             {
@@ -1199,6 +1208,48 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         {
             await RestoreThemeSettingsAsync(page, themeUrl, previous);
         }
+    }
+
+    private static async Task CheckButtonAppearanceAsync(IPage page, IPage front, long id)
+    {
+        // 单个按钮的内容就在画布 span 上，点击文字可从按钮组选中子按钮。
+        var button = page.Locator(".npe-button").Filter(new() { HasText = "样式按钮" });
+        await button.ClickAsync();
+        await Assertions.Expect(button).Not.ToHaveClassAsync(new Regex("is-style-"));
+        await page.GetByRole(AriaRole.Radio, new() { Name = "轮廓", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Radio, new() { Name = "填充", Exact = true }).ClickAsync();
+        await Assertions.Expect(button).ToHaveClassAsync(new Regex("is-style-fill"));
+        await page.GetByRole(AriaRole.Radio, new() { Name = "轮廓", Exact = true }).ClickAsync();
+        await Assertions.Expect(button).ToHaveClassAsync(new Regex("is-style-outline"));
+        await Assertions.Expect(button).ToHaveCSSAsync("border-top-style", "dashed");
+        var advanced = await OpenAdvancedAsync(page);
+        await advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("opacity:.7;");
+        await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 按钮 样式" });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["梯度", "背景颜色", "文字颜色", "字号", "行高", "内边距", "边框", "边框半径"]);
+        await Assertions.Expect(review.Locator("tbody tr").Nth(5).Locator("td").Last).ToHaveTextAsync("12px 20px");
+        await CaptureEditorAsync(page, "button-appearance", "global-review");
+        await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await SaveSiteChangesAsync(page);
+        var tree = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        var local = tree["blocks"]!.AsArray().Single(node => node!["type"]!.GetValue<string>() == "core/buttons")!["children"]![0]!["attrs"]!;
+        Assert.Equal("outline", local["style"]!.GetValue<string>());
+        Assert.Equal("center", local["textAlign"]!.GetValue<string>());
+        Assert.Null(local["customFontSize"]);
+        await front.ReloadAsync();
+        foreach (var href in new[] { "/button-detail", "/inherited" })
+        {
+            var link = front.Locator($"a.np-button[href='{href}']");
+            await Assertions.Expect(link).ToHaveCSSAsync("font-size", "21px");
+            await Assertions.Expect(link).ToHaveCSSAsync("color", "rgb(18, 52, 86)");
+            await Assertions.Expect(link).ToHaveCSSAsync("padding", "12px 20px");
+            await Assertions.Expect(link).ToHaveCSSAsync("border-top-style", "dashed");
+            await Assertions.Expect(link).ToHaveCSSAsync("border-top-left-radius", "7px");
+        }
+        await Assertions.Expect(front.Locator("a[href='/button-detail']")).ToHaveCSSAsync("opacity", "0.7");
+        await Assertions.Expect(front.Locator("#raw-button-link")).Not.ToHaveCSSAsync("border-top-style", "dashed");
+        await page.ReloadAsync();
+        await Assertions.Expect(button).ToHaveClassAsync(new Regex("is-style-outline"));
     }
 
     private static async Task CheckFiguresAsync(AdminSession session)

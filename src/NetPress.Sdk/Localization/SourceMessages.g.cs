@@ -527,6 +527,8 @@ internal static class SourceMessages
         ["Border.dotted"] = ["\u70B9\u7EBF"],
         ["Border.solid"] = ["\u7EAF\u8272"],
         ["Breadcrumb.BlockNavigation"] = ["\u533A\u5757\u5BFC\u822A"],
+        ["Button.Fill"] = ["\u586B\u5145"],
+        ["Button.Outline"] = ["\u8F6E\u5ED3"],
         ["ButtonAlign.Center"] = ["\u5C45\u4E2D\u6587\u5B57"],
         ["ButtonAlign.Left"] = ["\u5DE6\u5BF9\u9F50\u6587\u5B57"],
         ["ButtonAlign.Right"] = ["\u53F3\u5BF9\u9F50\u6587\u5B57"],

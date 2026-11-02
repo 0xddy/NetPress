@@ -475,7 +475,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => [
         "span",
         {
-          class: ["npe-button np-button", textAlignmentClass(node.attrs.textAlign)]
+          class: ["npe-button np-button np-block-button", textAlignmentClass(node.attrs.textAlign)]
             .filter(Boolean)
             .join(" "),
           "data-url": text(node.attrs.url) || null,

@@ -482,15 +482,7 @@ public sealed class WxrExporter : IWxrExporter
                 var link = document.Body?.QuerySelector("a");
                 if (link is not null)
                 {
-                    var align = block.GetString("textAlign");
-                    var classes = "wp-block-button__link" + (align is "left" or "center" or "right" ? " has-text-align-" + align : "") + " wp-element-button";
-                    foreach (var attribute in link.Attributes.ToArray())
-                    {
-                        if (attribute.Name is not ("href" or "target" or "rel"))
-                            link.RemoveAttribute(attribute.Name);
-                    }
-                    link.SetAttribute("class", classes);
-                    wpBlock = (null, "<div class=\"wp-block-button\">" + link.OuterHtml + "</div>");
+                    wpBlock = TextBlockTransfer.Export(block, buttonLink: link);
                 }
             }
             else if (block.Type == "core/quote")

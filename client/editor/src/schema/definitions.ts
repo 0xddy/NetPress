@@ -818,6 +818,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "button",
     attributes: {
+      ...TEXT_APPEARANCE,
       text: richtext(() => __("Catalog.Text"), true),
       url: {
         bindable: true,
@@ -851,6 +852,21 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
+    supports: { ...TYPOGRAPHY, margin: [] },
+    styles: [
+      {
+        name: "fill",
+        get label() {
+          return __("Button.Fill");
+        },
+      },
+      {
+        name: "outline",
+        get label() {
+          return __("Button.Outline");
+        },
+      },
+    ],
     parent: ["core/buttons"],
   },
   {

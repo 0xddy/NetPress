@@ -377,6 +377,12 @@
   color: var(--npa-text-inverse);
 }
 
+.npe-button:where(.is-style-outline) {
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+}
+
 .npe-doc .npe-button.npe-empty::before {
   position: static;
   color: inherit;

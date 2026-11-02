@@ -37,6 +37,7 @@ public static class StyleCss
         ["core/code"] = ".np-block-code",
         ["core/image"] = "figure",
         ["core/buttons"] = ".np-block-buttons",
+        ["core/button"] = ".np-block-button",
         ["core/separator"] = ".np-block-separator",
         ["core/group"] = ".np-group",
         ["core/columns"] = ".np-columns",

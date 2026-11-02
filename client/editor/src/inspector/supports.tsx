@@ -98,8 +98,11 @@ export function StylePicker(props: {
   if (styles.length === 0) return null;
   const quoteDefault =
     props.definition.name === "core/quote" && styles.some((style) => style.name === "default");
-  const options = quoteDefault ? styles : [{ name: "", label: __("Common.Default") }, ...styles];
-  const selected = props.value || (quoteDefault ? "default" : "");
+  const buttonDefault =
+    props.definition.name === "core/button" && styles.some((style) => style.name === "fill");
+  const options =
+    quoteDefault || buttonDefault ? styles : [{ name: "", label: __("Common.Default") }, ...styles];
+  const selected = props.value || (quoteDefault ? "default" : buttonDefault ? "fill" : "");
   const group = `${props.prefix}-style`;
   return (
     <div class="npe-styles" role="radiogroup" aria-label={__("Announce.Style")}>
@@ -156,15 +159,16 @@ export function SupportsPanels({
     appearance &&
     sidebar &&
     hasStyles &&
-    ["core/separator", "core/quote"].includes(definition.name);
+    ["core/separator", "core/quote", "core/button"].includes(definition.name);
   const classNames = text(node, "className").split(/\s+/).filter(Boolean);
   const registered = definition.styles ?? [];
   const isStyleClass = (token: string) =>
     registered.some((style) => token === `is-style-${style.name}`);
   const selectedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
   const quote = definition.name === "core/quote";
+  const managedStyle = quote || definition.name === "core/button";
   const variationBlocked =
-    quote &&
+    managedStyle &&
     (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className));
   const setRegisteredStyle = (style: string) => {
     if (variationBlocked) return;
@@ -227,10 +231,12 @@ export function SupportsPanels({
           {hasStyles && (
             <StylePicker
               definition={definition}
-              value={quote ? selectedStyle : text(node, "style")}
+              value={managedStyle ? selectedStyle : text(node, "style")}
               prefix={prefix}
               disabled={variationBlocked}
-              onChange={quote ? setRegisteredStyle : (value) => onChange("style", value || null)}
+              onChange={
+                managedStyle ? setRegisteredStyle : (value) => onChange("style", value || null)
+              }
             />
           )}
           {aligns && (
@@ -401,6 +407,7 @@ export function SupportsPanels({
             "core/code",
             "core/list",
             "core/quote",
+            "core/button",
           ].includes(definition.name) && (
             <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
           )}
@@ -427,6 +434,7 @@ export function SupportsPanels({
             "core/list",
             "core/quote",
             "core/buttons",
+            "core/button",
           ].includes(definition.name) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
           {definition.name === "core/quote" && definition.attributes.allowedBlocks && store && (

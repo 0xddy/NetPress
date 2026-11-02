@@ -59,6 +59,7 @@ const blockTypes = [
   "core/list",
   "core/quote",
   "core/buttons",
+  "core/button",
   "core/separator",
 ] as const;
 type BlockType = (typeof blockTypes)[number];
@@ -203,7 +204,7 @@ function rowIds(node: Node): RowId[] {
         "fontWeight",
         "lineHeight",
         ...(node.type.name === "core_quote" ? (["minHeight"] as const) : []),
-        "margin",
+        ...(node.type.name === "core_button" ? [] : (["margin"] as const)),
         "padding",
         ...(["core_paragraph", "core_heading"].includes(node.type.name)
           ? (["textAlign"] as const)
@@ -387,7 +388,7 @@ class BlockGlobals {
     return `${this.store.context!.apiBase}/admin/themes/active/block-styles`;
   }
 
-  private display(id: RowId, values: Values, quote = false): string {
+  private display(id: RowId, values: Values, compactPadding = false): string {
     const palette = this.store.palette;
     if (isBorderRow(id)) return describeBorder(id, values, palette);
     if (id === "backgroundImage") {
@@ -429,7 +430,7 @@ class BlockGlobals {
     if (id === "margin" || id === "padding") {
       if (!sides.some((side) => values[`${id}${side}`])) return "—";
       const parts = sides.map((side) => display(values[`${id}${side}`]));
-      if (quote && id === "padding" && !parts.includes("—")) {
+      if (compactPadding && id === "padding" && !parts.includes("—")) {
         if (parts[1] === parts[3]) {
           parts.pop();
           if (parts[0] === parts[2]) {
@@ -503,6 +504,7 @@ class BlockGlobals {
       throw Error(__("SeparatorGlobal.Conflict"));
     this.baseline = state;
     const type = blockType(node);
+    const compactPadding = type === "core/quote" || type === "core/button";
     const fallback =
       type === "core/quote" || type === "core/buttons" ? this.computedDefaults(type) : {};
     const current = { ...fallback, ...state.values[type] };
@@ -517,11 +519,11 @@ class BlockGlobals {
         rows.set(
           {
             id,
-            current: this.display(id, current, type === "core/quote"),
+            current: this.display(id, current, compactPadding),
             next: this.display(
               id,
               type === "core/buttons" ? { ...current, ...values } : values,
-              type === "core/quote",
+              compactPadding,
             ),
           },
           values,

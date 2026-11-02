@@ -69,7 +69,7 @@ public static class BlockBaseCss
         .np-button.has-text-align-left{text-align:left}
         .np-button.has-text-align-center{text-align:center}
         .np-button.has-text-align-right{text-align:right}
-        .np-button.is-style-outline{background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
+        .np-button:where(.is-style-outline){background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
         .np-table{width:100%;border-collapse:collapse}
         .np-table th,.np-table td{padding:.5em .75em;border:1px solid color-mix(in srgb,currentColor 20%,transparent);text-align:left;vertical-align:top}
         .np-table th{font-weight:600}

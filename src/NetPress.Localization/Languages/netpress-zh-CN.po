@@ -20477,3 +20477,15 @@ msgstr "标记为装饰"
 #: client/editor/src/inspector/BlockPanel.tsx:391
 msgid "Image.DecorativeHelp"
 msgstr "对辅助技术隐藏。"
+
+#. 填充
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "Button.Fill"
+msgstr "填充"
+
+#. 轮廓
+#: client/editor/src/schema/definitions.ts
+#: src/NetPress.Blocks/BlockStyleRegistry.cs
+msgid "Button.Outline"
+msgstr "轮廓"

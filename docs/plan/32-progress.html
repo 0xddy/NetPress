@@ -14,6 +14,9 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="button-appearance">2026-11-03 · 子按钮外观与全局应用</h2>
+<p>填充与轮廓、按钮本身的颜色和排版、八项全局审阅、访客页继承、普通链接对照和重开均已在真实 Chromium 核实。编辑器 752 项通过。细节见 <a href="43-block-editor-wp.html#button-appearance">43 §四十九</a>。</p>
+
 <h2 id="package-restore">2026-11-03 · 带三个已安装插件的整站冷备恢复</h2>
 <p>在独立 SQLite 站点通过回环 HTTP 安装并启用 Forms、Membership 和 SeoEnhancements。停宿主与包服务器后，把数据库、密钥和已安装包复制到空目录并逐文件校验 SHA256。源站随后新增页面并移至离线目录；恢复站从新路径启动，未重新下载包。</p>
 <p>恢复站返回 Forms 表单和防伪字段，匿名会员文章仍返回 401，公开页的面包屑和站点地图保留正确内容，备份后的源站页面返回 404。两次运行均通过。使用 <code>eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages -VerifyRestore</code> 可复验；最终证据见 <code>artifacts/ecosystem-samples/smoke-abfd66ae386344a5a9935ebdf623a888/result.log</code>。</p>

@@ -242,9 +242,14 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
     ...(definition.name === "core/separator"
       ? ["tagName", "opacity", "gradient", "customGradient", "customCss"]
       : []),
-    ...(["core/paragraph", "core/heading", "core/code", "core/quote", "core/footnotes"].includes(
-      definition.name,
-    )
+    ...([
+      "core/paragraph",
+      "core/heading",
+      "core/code",
+      "core/quote",
+      "core/footnotes",
+      "core/button",
+    ].includes(definition.name)
       ? [
           "gradient",
           "customGradient",
