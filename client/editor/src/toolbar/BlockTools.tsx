@@ -20,6 +20,7 @@ import {
   removeBlocks,
   selectBlockAt,
   setBlockAttr,
+  setBlockAttrs,
   transformBlock,
   transformOptions,
   wrapBlocks,
@@ -47,7 +48,7 @@ import { BlockSegment, buttonLinkEdit, type LinkEdit } from "./segments";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
 import { WpLinkPopover } from "./WpLinkPopover";
 import { LayoutToolbar } from "./LayoutToolbar";
-import { ButtonGroupLayout, canvasWidthHint } from "./ButtonGroupLayout";
+import { ButtonGroupLayout, canvasWidthHint, canvasWidthOptions } from "./ButtonGroupLayout";
 import "./wp-block-tools.css";
 import "./block-html.css";
 
@@ -700,7 +701,7 @@ function SingleBlockTools(props: SingleProps) {
   const switchable =
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
-  // 文本对齐与版式宽度共用既有 align 属性，按区块定义区分语义。
+  // 段落和标题保留 align 的文字语义，宽度独立写入 blockWidth。
   const media = ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
@@ -730,8 +731,15 @@ function SingleBlockTools(props: SingleProps) {
     icon: aligns[value]!.icon,
     iconPosition: "leading" as const,
     radio: true,
-    checked: button ? target.node.attrs.textAlign === value : current === value,
-    onSelect: () => run(setBlockAttr(alignAttr, value), aligns[value]!.label),
+    checked: textAlign ? target.node.attrs[alignAttr] === value : current === value,
+    onSelect: () =>
+      run(
+        setBlockAttr(
+          alignAttr,
+          textAlign && !button && target.node.attrs[alignAttr] === value ? null : value,
+        ),
+        aligns[value]!.label,
+      ),
   });
   const alignGroups: readonly MenuGroup[] = media
     ? [
@@ -749,6 +757,35 @@ function SingleBlockTools(props: SingleProps) {
         { items: values.filter((value) => WIDTHS.includes(value)).map(alignItem) },
       ];
   const hasAlign = alignGroups.some((group) => group.items.length > 0);
+  const hasTextWidth =
+    !button &&
+    textAlign &&
+    (target.parent.type.name === "doc" ||
+      (definitionOf(codec, target.parent.type)?.supports?.layout === true &&
+        target.parent.attrs.layout?.type === "constrained"));
+  const legacyWidth = String(target.node.attrs.className ?? "")
+    .split(/\s+/)
+    .find((name) => name === "alignwide" || name === "alignfull")
+    ?.slice(5);
+  const textWidth = target.node.attrs.blockWidth ?? legacyWidth ?? "none";
+  const widths = canvasWidthOptions(store);
+  // 清除旧宽度类，避免清空属性后旧 className 又把宽度带回来；绑定类名不得覆写。
+  const widthCommand =
+    (value: string): Command =>
+    (state, dispatch, view) => {
+      const selected = blockTarget(state);
+      if (!selected) return false;
+      if (Object.hasOwn(bindingsOf(selected.node), "blockWidth")) return false;
+      const className = String(selected.node.attrs.className ?? "");
+      const classes = className.split(/\s+/).filter(Boolean);
+      const clean = classes.filter((name) => name !== "alignwide" && name !== "alignfull");
+      const hasLegacy = clean.length !== classes.length;
+      if (hasLegacy && Object.hasOwn(bindingsOf(selected.node), "className")) return false;
+      return setBlockAttrs({
+        blockWidth: value === "none" || value === textWidth ? null : value,
+        ...(hasLegacy ? { className: clean.join(" ") || null } : {}),
+      })(state, dispatch, view);
+    };
 
   return (
     <>
@@ -788,6 +825,29 @@ function SingleBlockTools(props: SingleProps) {
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
             <ButtonGroupLayout store={store} target={target} run={run} />
+            {hasTextWidth && (
+              <ToolbarMenu
+                label={__("Announce.Alignment")}
+                icon={widths.find((item) => item.value === textWidth)?.icon ?? "align-none"}
+                disabled={!can(widthCommand("none"))}
+                groups={[
+                  {
+                    items: widths.map((item) => ({
+                      id: `width:${item.value}`,
+                      label: item.label,
+                      info: item.info,
+                      icon: item.icon,
+                      iconPosition: "leading",
+                      radio: true,
+                      checked: textWidth === item.value,
+                      disabled: !can(widthCommand(item.value)),
+                      onSelect: () => run(widthCommand(item.value), item.label),
+                    })),
+                  },
+                ]}
+                onClose={focus}
+              />
+            )}
             {hasAlign && (
               <ToolbarMenu
                 label={

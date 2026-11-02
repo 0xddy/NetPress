@@ -152,7 +152,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
       expect(button(ui, "标题").getAttribute("aria-disabled")).toBe("true");
       expect(canvas.view.state.doc.nodeAt(3)!.attrs.lock).toEqual({ move: true, remove: true });
       await click(button(ui, "对齐文本"));
-      await click(menuItem("文本居中对齐"));
+      await click(menuItem("居中文字"));
       expect(canvas.view.state.doc.nodeAt(3)!.attrs.align).toBe("center");
     },
   );

@@ -185,6 +185,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
       customCss: { type: "string", maxLength: 8192 },
+      blockWidth: { type: "enum", values: ["wide", "full"] },
       dropCap: {
         type: "boolean",
         get title() {
@@ -198,7 +199,6 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
           return __("Announce.Alignment");
         },
         values: ["left", "center", "right"],
-        default: "left",
       },
     },
     content: { kind: "inline", attribute: "text" },
@@ -217,6 +217,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
       customCss: { type: "string", maxLength: 8192 },
+      blockWidth: { type: "enum", values: ["wide", "full"] },
       level: {
         type: "integer",
         get title() {
@@ -232,7 +233,6 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
           return __("Announce.Alignment");
         },
         values: ["left", "center", "right"],
-        default: "left",
       },
     },
     content: { kind: "inline", attribute: "text" },

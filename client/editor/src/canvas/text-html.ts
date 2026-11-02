@@ -1,4 +1,5 @@
 import type { Node as PmNode } from "prosemirror-model";
+import { hasBindings } from "../bindings/service";
 import { blockCssDeclarations } from "../schema/block-css";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import type { BlockDefinition } from "../schema/definitions";
@@ -38,10 +39,15 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
     .createElement("template")
     .content.ownerDocument.createElement(definition.name === "core/heading" ? `h${a.level}` : "p");
   const classes: string[] = definition.name === "core/heading" ? ["wp-block-heading"] : [];
-  if (["center", "right"].includes(a.align)) classes.push(`has-text-align-${a.align}`);
+  if (["left", "center", "right"].includes(a.align)) classes.push(`has-text-align-${a.align}`);
   if (definition.name === "core/paragraph" && a.dropCap) classes.push("has-drop-cap");
+  const extraClasses = tokens(a.className);
+  const isWidth = (name: string) => name === "alignwide" || name === "alignfull";
+  // 新字段优先；旧文档只在自定义类记录宽度时，也将它放在 WP 的独立宽度位置。
+  if (a.blockWidth === "wide" || a.blockWidth === "full") classes.push(`align${a.blockWidth}`);
+  else classes.push(...extraClasses.filter(isWidth));
   if (isClassName(typeof a.className === "string" ? a.className : ""))
-    classes.push(...tokens(a.className).filter((name) => name !== "has-custom-css"));
+    classes.push(...extraClasses.filter((name) => name !== "has-custom-css" && !isWidth(name)));
   if (isColorSlug(a.style) && definition.styles?.some((style) => style.name === a.style))
     classes.push(`is-style-${a.style}`);
   if (blockCssDeclarations(a.customCss)) classes.push("has-custom-css");
@@ -117,7 +123,10 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   if (next.anchor !== null && !isAnchor(next.anchor as string)) return null;
   const aligns = ["left", "center", "right"].filter((align) => take(`has-text-align-${align}`));
   if (aligns.length > 1) return null;
-  next.align = aligns[0] ?? "left";
+  next.align = aligns[0] ?? null;
+  const widths = ["wide", "full"].filter((width) => take(`align${width}`));
+  if (widths.length > 1) return null;
+  next.blockWidth = widths[0] ?? null;
   if (definition.name === "core/paragraph") next.dropCap = take("has-drop-cap");
   if (take("has-custom-css")) {
     if (!blockCssDeclarations(node.attrs.customCss)) return null;
@@ -228,7 +237,7 @@ export function parseTextHtml(
   root: Element,
   definition: BlockDefinition,
 ): PmNode | null {
-  if (!Array.from(root.childNodes).every(supportedInline)) return null;
+  if (hasBindings(node) || !Array.from(root.childNodes).every(supportedInline)) return null;
   const attrs = { ...node.attrs };
   if (root.attributes.length) {
     const next = read(root, node, definition);
@@ -251,6 +260,10 @@ export function parseTextHtml(
     }
     // 历史自定义类也可能承担已识别的外观；修改对应投影后清掉旧类，防止下一次生成时复活。
     const obsolete = new Set<string>();
+    if (next.blockWidth !== previous.blockWidth) {
+      obsolete.add("alignwide");
+      obsolete.add("alignfull");
+    }
     if (next.style !== previous.style && previous.style) obsolete.add(`is-style-${previous.style}`);
     if (next.align !== previous.align) obsolete.add(`has-text-align-${previous.align}`);
     if (next.dropCap !== previous.dropCap) obsolete.add("has-drop-cap");

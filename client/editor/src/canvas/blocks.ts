@@ -438,13 +438,24 @@ export function transformBlock(
       [BINDINGS_ATTR]: target.node.attrs[BINDINGS_ATTR],
       [EXTRA_ATTRS]: target.node.attrs[EXTRA_ATTRS],
     };
+    // WordPress 在段落和标题间转换时携带锚点和文字对齐；新类型从默认宽度开始。
+    const textAttrs =
+      fromDefinition.attributes.blockWidth && toDefinition.attributes.blockWidth
+        ? { anchor: target.node.attrs.anchor, align: target.node.attrs.align }
+        : {};
     let replacement: Node[];
     try {
       switch (toDefinition.content.kind) {
         case "inline":
           replacement = contents.map((content, i) =>
             toType.createChecked(
-              { ...attrs, ...(i === 0 ? retained : {}), lock, id: i === 0 ? id : null },
+              {
+                ...textAttrs,
+                ...attrs,
+                ...(i === 0 ? retained : {}),
+                lock,
+                id: i === 0 ? id : null,
+              },
               prepare(content),
             ),
           );

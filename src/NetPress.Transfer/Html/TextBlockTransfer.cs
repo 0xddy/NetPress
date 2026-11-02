@@ -19,7 +19,13 @@ internal static partial class TextBlockTransfer
             result["level"] = Math.Clamp(level, 1, 6);
         var style = attrs?["style"] as JsonObject;
         var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var align = Text(style?["typography"] as JsonObject, "textAlign") ?? Text(attrs, heading ? "textAlign" : "align") ?? Text(attrs, "align") ??
+        var wpAlign = Text(attrs, "align");
+        var width = Text(attrs, "blockWidth") ?? (wpAlign is "wide" or "full" ? wpAlign : null) ??
+            tokens.FirstOrDefault(static token => token is "alignwide" or "alignfull")?[5..];
+        if (width is "wide" or "full")
+            result["blockWidth"] = width;
+        var align = Text(style?["typography"] as JsonObject, "textAlign") ?? Text(attrs, "textAlign") ??
+            (wpAlign is "left" or "center" or "right" ? wpAlign : null) ??
             tokens.FirstOrDefault(static token => token.StartsWith("has-text-align-", StringComparison.Ordinal))?[15..] ?? Css(element, "text-align");
         if (align is "left" or "center" or "right")
             result["align"] = align;
@@ -107,6 +113,11 @@ internal static partial class TextBlockTransfer
         {
             wp["dropCap"] = true;
             classes.Add("has-drop-cap");
+        }
+        if (Text(normalized, "blockWidth") is { } width)
+        {
+            wp["align"] = width;
+            classes.Add("align" + width);
         }
         var custom = Text(normalized, "className");
         if (Text(normalized, "style") is { } variant)
@@ -247,7 +258,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => token is "wp-block-heading" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 

@@ -423,6 +423,10 @@
 <p>真实宿主已验证五行审阅与混合保存。段落取消勾选文字颜色后，与标题一起保存，前台普通段落继承字号和背景色，标题独立继承文字色。原段落的文字色和额外 CSS 保持局部生效。原生 HTML 不受区块选择器影响。未配置文字区块样式的站点保持原有 HTML。主题版本检查、分项保存、撤销和拒绝危险声明已通过仓库内测试。 参考站与 NetPress 的五行桌面弹窗均约为 960 × 499 像素；390 × 844 视口的底部弹窗均约为 390 × 503 像素。整行可点选，方向键移动活动行，空格切换当前选择。参考截图与运行记录见 <code>artifacts/wp-block-controls/wp-text-desktop.png</code>、<code>wp-text-phone.json</code> 和 <code>artifacts/text-global/</code>。</p>
 <p>余项按实测拆分。为同一段落设定更多样式后，参考站还列出梯度、字体、字体样式、字体粗细、内边距、文本装饰、字母大小写、字间距、边框和边框半径，共十五行。代码区块在五项样例下同样显示五行，按钮显示四行。证据见 <code>wp-text-all-rows.json</code> 和 <code>wp-next-advanced.json</code>。段落与标题工具栏中的区块宽度和文本对齐是两个独立入口。</p>
 
+<h2 id="text-width">三十、段落与标题的区块宽度和文字方向</h2>
+<p>顶层段落和标题分别提供“对齐”和“对齐文本”。区块宽度可选无、宽幅或全幅，再选当前宽度即可清除。另一个菜单控制文字方向，再次点击已选方向会清除选择。约束布局组中的直接子块也有宽度菜单，普通组、弹性组与栏目中的文字块只显示文字对齐。工具栏、画布和发布页保留显式左对齐与未选择之间的区别。</p>
+<p>本站仍用旧字段 <code>align</code> 存文字方向，新宽度字段为 <code>blockWidth</code>。导出给 WordPress 时，宽度写入注释的 <code>align</code>，文字方向写入 <code>style.typography.textAlign</code>。旧文档中的宽度类可在工具栏更新。复制样式时两项均传递；段落与标题相互转换时保留文字方向与锚点，新类型从默认宽度开始。真实宿主已验证宽幅、全幅、清除、保存重开和前台；参考站的操作记录在 <code>wp-text-width.json</code>、<code>wp-text-width-parents.json</code>、<code>wp-text-toggle.json</code>、<code>wp-text-width-copy.json</code> 和 <code>wp-text-width-transform.json</code>。</p>
+
 </article></main>
 </body>
 </html>

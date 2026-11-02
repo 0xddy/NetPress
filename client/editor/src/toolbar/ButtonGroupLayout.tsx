@@ -44,6 +44,30 @@ export function canvasWidthHint(store: EditorStore, width: "none" | "wide"): str
     : undefined;
 }
 
+/** 宽度菜单共用文案、图标与画布宽度提示。 */
+export function canvasWidthOptions(store: EditorStore) {
+  return [
+    {
+      value: "none",
+      label: __("ButtonGroupLayout.None"),
+      icon: "align-none",
+      info: canvasWidthHint(store, "none"),
+    },
+    {
+      value: "wide",
+      label: __("LayoutPanel.WideWidth"),
+      icon: "stretch-wide",
+      info: canvasWidthHint(store, "wide"),
+    },
+    {
+      value: "full",
+      label: __("ButtonGroupLayout.FullWidth"),
+      icon: "stretch-full-width",
+      info: undefined,
+    },
+  ];
+}
+
 export function ButtonGroupLayout({
   store,
   target,
@@ -87,26 +111,7 @@ export function ButtonGroupLayout({
       if (dispatch) dispatch(closeHistory(state.tr).setNodeAttribute(found.pos, attribute, next));
       return true;
     };
-  const widths = [
-    {
-      value: "none",
-      label: __("ButtonGroupLayout.None"),
-      icon: "align-none",
-      info: canvasWidthHint(store, "none"),
-    },
-    {
-      value: "wide",
-      label: __("LayoutPanel.WideWidth"),
-      icon: "stretch-wide",
-      info: canvasWidthHint(store, "wide"),
-    },
-    {
-      value: "full",
-      label: __("ButtonGroupLayout.FullWidth"),
-      icon: "stretch-full-width",
-      info: undefined,
-    },
-  ];
+  const widths = canvasWidthOptions(store);
   const justifications = [
     { value: "left", label: __("LayoutPanel.JustifyItemsLeft") },
     { value: "center", label: __("LayoutPanel.JustifyItemsCenter") },

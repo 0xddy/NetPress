@@ -45,9 +45,9 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   );
   if ((textAlign(definition) || definition.supports?.align?.length) && !names.includes("align"))
     names.push("align");
+  if (definition.attributes.blockWidth) names.push("blockWidth");
   if (supportsSeparatorGradient(definition)) names.push("gradient", "customGradient");
-  if (canEditCSS && definition.attributes.customCss)
-    names.push("customCss");
+  if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
 }
 
@@ -124,6 +124,7 @@ export function pasteBlockStyles(
             continue;
           }
           if (value !== null && typeof value !== "string") continue;
+          if (name === "blockWidth" && value && value !== "wide" && value !== "full") continue;
           if (name === "customCss" && value && !blockCssDeclarations(value)) continue;
           if (name === "className" && typeof value === "string" && !isClassName(value)) continue;
           if (name === "style" && value && !to.styles?.some((style) => style.name === value))

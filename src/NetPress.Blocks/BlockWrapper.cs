@@ -35,6 +35,12 @@ public static partial class BlockWrapper
             classes.Add("align" + align);
         }
 
+        // 文字区块沿用旧 align 表示文字对齐，整块宽度独立保存。
+        var width = definition.Attribute("blockWidth") is not null ? Text(attrs, "blockWidth") : null;
+        var hasWidth = width is "wide" or "full";
+        if (hasWidth)
+            classes.Add("align" + width);
+
         var colors = BlockColors.Build(supports, attrs, classes, definition.Name == "core/separator" && supports.BackgroundColor);
 
         var spacing = BlockSpacing.Build(supports, attrs, classes);
@@ -48,6 +54,8 @@ public static partial class BlockWrapper
         {
             foreach (var token in custom.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
+                if (hasWidth && token is "alignwide" or "alignfull")
+                    continue;
                 if (!(supportsCss && token == "has-custom-css") && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
                 {
                     classes.Add(token);

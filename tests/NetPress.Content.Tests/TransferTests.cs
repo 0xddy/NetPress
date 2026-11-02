@@ -577,8 +577,8 @@ public sealed class TransferTests
         const string rawCss = "  text-decoration: underline;\n opacity: .7; ";
         var converter = new HtmlBlockConverter();
         var imported = converter.Convert("""
-            <!-- wp:paragraph {"align":"center","dropCap":true,"className":"custom is-style-caption","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6","textAlign":"center"},"spacing":{"margin":{"top":"12px","right":"-2em","bottom":"0","left":"var:preset|spacing|50"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
-            <p id="paragraph-anchor" class="has-text-align-center has-drop-cap custom is-style-caption has-custom-css has-text-color has-background">参考<strong>段落</strong></p>
+            <!-- wp:paragraph {"align":"wide","dropCap":true,"className":"custom is-style-caption","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6","textAlign":"center"},"spacing":{"margin":{"top":"12px","right":"-2em","bottom":"0","left":"var:preset|spacing|50"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
+            <p id="paragraph-anchor" class="has-text-align-center has-drop-cap alignwide custom is-style-caption has-custom-css has-text-color has-background">参考<strong>段落</strong></p>
             <!-- /wp:paragraph -->
             <!-- wp:heading {"level":3,"textAlign":"right","className":"heading-custom","anchor":"heading-anchor","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
             <h3>参考<em>标题</em></h3>
@@ -592,6 +592,8 @@ public sealed class TransferTests
         Assert.Equal(7, imported.Blocks.Count);
         Assert.Equal(rawCss, imported.Blocks[0].GetString("customCss"));
         Assert.Equal("paragraph-anchor", imported.Blocks[0].GetString("anchor"));
+        Assert.Equal("wide", imported.Blocks[0].GetString("blockWidth"));
+        Assert.Equal("center", imported.Blocks[0].GetString("align"));
         Assert.Equal("caption", imported.Blocks[0].GetString("style"));
         Assert.Equal("custom", imported.Blocks[0].GetString("className"));
         Assert.Equal("50", imported.Blocks[0].GetString("marginLeft"));
@@ -625,7 +627,7 @@ public sealed class TransferTests
         XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
         XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
         var html = item.Element(contentNamespace + "encoded")!.Value;
-        Assert.Contains("class=\"has-text-align-center has-drop-cap custom is-style-caption has-custom-css has-text-color has-background\"", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"has-text-align-center has-drop-cap alignwide custom is-style-caption has-custom-css has-text-color has-background\"", html, StringComparison.Ordinal);
         Assert.Contains("class=\"wp-block-heading has-text-align-right heading-custom has-custom-css has-text-color has-background\"", html, StringComparison.Ordinal);
         Assert.Contains("style=\"color:#234567;background-color:#ffcc00;margin-top:12px;font-size:21px;line-height:1.6\"", html, StringComparison.Ordinal);
         Assert.Contains("class=\"has-base-color has-contrast-background-color has-text-color has-background has-body-font-family has-large-font-size\"", html, StringComparison.Ordinal);

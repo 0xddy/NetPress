@@ -405,6 +405,163 @@ it("按钮：解除单个链接可撤销，保留正文、扩展属性与相邻�
   expect(canvas.view.state.doc.child(0).childCount).toBe(3);
 });
 
+it.each(["core/paragraph", "core/heading"])(
+  "%s：宽度与文字对齐并存，清空保留样式、旧类迁移及绑定受保护",
+  async (type) => {
+    const attrs = {
+      text: "<strong>正文</strong>",
+      align: "right",
+      color: "#123456",
+      plugin: "keep",
+    };
+    const { ui, canvas, select } = await setupToolbar(BlockTools, undefined, {
+      v: 1,
+      blocks: [{ id: "text", type, attrs }],
+    });
+    await select("text");
+    canvas.view.dom.style.setProperty("--npa-wp-canvas-content-width", "620px");
+    canvas.view.dom.style.setProperty("--npa-wp-canvas-wide-width", "1200px");
+    await select("text");
+    const width = __("Announce.Alignment");
+    const text = __("BlockTools.AlignText");
+    expect(labels(ui).indexOf(width)).toBeLessThan(labels(ui).indexOf(text));
+    const menu = () => document.body.querySelector<HTMLElement>('[role="menu"]')!;
+    const choose = async (value: string) => {
+      await press(ui, width);
+      [...menu().querySelectorAll<HTMLButtonElement>("button")]
+        .find((item) => item.textContent?.startsWith(value))!
+        .click();
+      await flush();
+    };
+    await press(ui, width);
+    expect(menu().textContent).toContain("620px");
+    expect(menu().textContent).toContain("1200px");
+    expect(menu().querySelector('[aria-checked="true"]')!.textContent).toContain(
+      __("ButtonGroupLayout.None"),
+    );
+    await escape(menu());
+    expect(document.activeElement).toBe(namedButton(ui, width));
+    for (const [label, value] of [
+      [__("LayoutPanel.WideWidth"), "wide"],
+      [__("ButtonGroupLayout.FullWidth"), "full"],
+      [__("ButtonGroupLayout.None"), null],
+    ] as const) {
+      await choose(label);
+      expect(canvas.view.state.doc.child(0).attrs.blockWidth).toBe(value);
+      expect(canvas.getTree().blocks[0]!.attrs).toMatchObject(attrs);
+      expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(canvas.view.hasFocus()).toBe(true);
+      await press(ui, width);
+      expect(menu().querySelector('[aria-checked="true"]')!.textContent).toContain(label);
+      await escape(menu());
+    }
+    await choose(__("LayoutPanel.WideWidth"));
+    await choose(__("LayoutPanel.WideWidth"));
+    expect(canvas.view.state.doc.child(0).attrs.blockWidth).toBeNull();
+
+    // 工具栏键盘顺序与视觉顺序一致，文字菜单不会改写区块宽度。
+    namedButton(ui, width).focus();
+    namedButton(ui, width).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    expect(document.activeElement).toBe(namedButton(ui, text));
+    await choose(__("LayoutPanel.WideWidth"));
+    await press(ui, text);
+    await press(menu(), __("BlockTools.AlignTextCenter"));
+    expect(canvas.view.state.doc.child(0).attrs).toMatchObject({
+      blockWidth: "wide",
+      align: "center",
+    });
+    await patchBlock(canvas, { blockWidth: null, className: "keep alignfull extra" });
+    await press(ui, width);
+    expect(menu().querySelector('[aria-checked="true"]')!.textContent).toContain(
+      __("ButtonGroupLayout.FullWidth"),
+    );
+    await escape(menu());
+    await patchBlock(canvas, { blockWidth: "wide" });
+    await press(ui, width);
+    expect(menu().querySelector('[aria-checked="true"]')!.textContent).toContain(
+      __("LayoutPanel.WideWidth"),
+    );
+    await escape(menu());
+    await choose(__("ButtonGroupLayout.None"));
+    expect(canvas.view.state.doc.child(0).attrs).toMatchObject({
+      blockWidth: null,
+      className: "keep extra",
+      align: "center",
+    });
+    await select("text", true);
+    const selection = canvas.view.state.selection.toJSON();
+    await patchBlock(canvas, { className: "alignwide keep alignfull extra" });
+    await choose(__("ButtonGroupLayout.FullWidth"));
+    expect(canvas.view.state.doc.child(0).attrs).toMatchObject({
+      blockWidth: "full",
+      className: "keep extra",
+      align: "center",
+    });
+    expect(canvas.view.state.selection.toJSON()).toEqual(selection);
+    await patchBlock(canvas, {
+      className: "keep alignwide extra",
+      [BINDINGS_ATTR]: { className: { source: "plugin/classes" } },
+    });
+    expect(namedButton(ui, width).disabled).toBe(true);
+    await patchBlock(canvas, { className: "keep extra" });
+    expect(namedButton(ui, width).disabled).toBe(false);
+    await patchBlock(canvas, {
+      [BINDINGS_ATTR]: { blockWidth: { source: "plugin/width" } },
+    });
+    expect(namedButton(ui, width).disabled).toBe(true);
+    expect(namedButton(ui, text).disabled).toBe(false);
+  },
+);
+
+it("文字宽度菜单只在正文或直接支持受限布局的父块中出现", async () => {
+  const paragraphs = ["default", "constrained", "flex", "column", "nested"];
+  const paragraph = (id: string): Block => ({ id, type: "core/paragraph", attrs: { text: id } });
+  const tree: BlockTree = {
+    v: 1,
+    blocks: [
+      ...paragraphs.slice(0, 3).map((id) => ({
+        id: `group-${id}`,
+        type: "core/group",
+        attrs: { layout: { type: id } },
+        children: [paragraph(id)],
+      })),
+      {
+        id: "columns",
+        type: "core/columns",
+        children: [{ id: "col", type: "core/column", children: [paragraph("column")] }],
+      },
+      {
+        id: "outer",
+        type: "core/group",
+        attrs: { layout: { type: "constrained" } },
+        children: [
+          {
+            id: "inner",
+            type: "core/group",
+            attrs: { layout: { type: "default" } },
+            children: [paragraph("nested")],
+          },
+        ],
+      },
+    ],
+  };
+  const { ui, canvas } = await setupToolbar(BlockTools, undefined, tree);
+  for (const id of paragraphs) {
+    let pos = -1;
+    canvas.view.state.doc.descendants((node, offset) => {
+      if (node.attrs.id === id) pos = offset;
+    });
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, pos + 1)),
+    );
+    await flush();
+    expect(labels(ui).includes(__("Announce.Alignment"))).toBe(id === "constrained");
+    expect(labels(ui)).toContain(__("BlockTools.AlignText"));
+  }
+});
+
 it("按钮组：父子共享菜单，只改组布局，可逐次撤销并保护绑定及未知布局", async () => {
   const tree: BlockTree = {
     v: 1,

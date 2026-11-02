@@ -170,7 +170,11 @@ describe("区块树 ↔ 文档", () => {
       ],
     };
     const back = docToTree(codec, treeToDoc(codec, tree));
-    expect(back.blocks[0]).toEqual({ id: "a", type: "core/heading", attrs: { text: "x" } });
+    expect(back.blocks[0]).toEqual({
+      id: "a",
+      type: "core/heading",
+      attrs: { text: "x", align: "left" },
+    });
     expect(back.blocks[1]!.id).toMatch(/^[0-9a-z]{8}$/);
     expect(back.blocks[1]!.attrs).toBeUndefined();
   });

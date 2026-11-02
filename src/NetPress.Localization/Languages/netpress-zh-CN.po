@@ -2518,17 +2518,17 @@ msgstr "对齐文本"
 #. 文本居中对齐
 #: client/editor/src/toolbar/BlockTools.tsx:106
 msgid "BlockTools.AlignTextCenter"
-msgstr "文本居中对齐"
+msgstr "居中文字"
 
 #. 文本左对齐
 #: client/editor/src/toolbar/BlockTools.tsx:100
 msgid "BlockTools.AlignTextLeft"
-msgstr "文本左对齐"
+msgstr "左对齐文字"
 
 #. 文本右对齐
 #: client/editor/src/toolbar/BlockTools.tsx:112
 msgid "BlockTools.AlignTextRight"
-msgstr "文本右对齐"
+msgstr "右对齐文字"
 
 #. 区块工具
 #: client/editor/src/toolbar/BlockTools.tsx:457

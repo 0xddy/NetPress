@@ -1,5 +1,5 @@
 import type { Node as PmNode } from "prosemirror-model";
-import { buttonAlignmentClass } from "../schema/schema";
+import { textAlignmentClass } from "../schema/schema";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
 import { onlyAttributes, safeAddress, structuralChildren, supportedInline } from "./figure-html";
@@ -40,7 +40,7 @@ export function buttonHtmlSource(codec: Codec, node: PmNode): string {
   const anchor = inert.createElement("a");
   anchor.className = [
     "wp-block-button__link",
-    buttonAlignmentClass(node.attrs.textAlign),
+    textAlignmentClass(node.attrs.textAlign),
     "wp-element-button",
   ]
     .filter(Boolean)
@@ -71,9 +71,9 @@ export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNo
   if (!children || children.length !== 1) return null;
   const anchor = children[0]!;
   const align = ["left", "center", "right"].find((value) =>
-    anchor.classList.contains(buttonAlignmentClass(value)),
+    anchor.classList.contains(textAlignmentClass(value)),
   );
-  const classes = align ? LINK_CLASS + " " + buttonAlignmentClass(align) : LINK_CLASS;
+  const classes = align ? LINK_CLASS + " " + textAlignmentClass(align) : LINK_CLASS;
   if (
     anchor.localName !== "a" ||
     !onlyAttributes(anchor, ["class", "href", "target", "rel"]) ||

@@ -88,10 +88,12 @@ public sealed class CoreBlockDefinitionTests
     private static readonly (string Block, string Attribute, string Type, string? Default)[] Mirror =
     [
         ("core/paragraph", "text", "richtext", "\"\""),
-        ("core/paragraph", "align", "enum", "\"left\""),
+        ("core/paragraph", "align", "enum", null),
+        ("core/paragraph", "blockWidth", "enum", null),
         ("core/heading", "text", "richtext", "\"\""),
         ("core/heading", "level", "integer", "2"),
-        ("core/heading", "align", "enum", "\"left\""),
+        ("core/heading", "align", "enum", null),
+        ("core/heading", "blockWidth", "enum", null),
         ("core/list", "ordered", "boolean", "false"),
         ("core/list", "start", "integer", "1"),
         ("core/list-item", "text", "richtext", "\"\""),
@@ -161,7 +163,7 @@ public sealed class CoreBlockDefinitionTests
         }
 
         // 服务端在镜像之外多声明的属性
-        Assert.Equal(["text", "customCss", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["text", "customCss", "blockWidth", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
         Assert.Equal(["media", "src", "alt", "caption", "width", "height", "align", "link", "size"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
@@ -256,7 +258,8 @@ public sealed class BlockSchemaTests
 
         var filled = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "extra": 1, "lock": { "move": true, "remove": false }, "templateLock": false }"""));
         Assert.Equal("甲", filled.GetProperty("text").GetString());
-        Assert.Equal("left", filled.GetProperty("align").GetString());
+        Assert.False(filled.TryGetProperty("align", out _));
+        Assert.False(filled.TryGetProperty("blockWidth", out _));
         Assert.False(filled.GetProperty("dropCap").GetBoolean());
         Assert.Equal(1, filled.GetProperty("extra").GetInt32());
         Assert.True(filled.GetProperty("lock").GetProperty("move").GetBoolean());
@@ -265,8 +268,8 @@ public sealed class BlockSchemaTests
         Assert.Empty(BlockSchema.Validate(paragraph, filled));
 
         // 没有属性、不是对象时也补
-        Assert.Equal("left", BlockSchema.ApplyDefaults(paragraph, null).GetProperty("align").GetString());
-        Assert.Equal("left", BlockSchema.ApplyDefaults(paragraph, Parse("3")).GetProperty("align").GetString());
+        Assert.Equal("", BlockSchema.ApplyDefaults(paragraph, null).GetProperty("text").GetString());
+        Assert.Equal("", BlockSchema.ApplyDefaults(paragraph, Parse("3")).GetProperty("text").GetString());
 
         // 没有缺省值的属性不会凭空出现
         var image = BlockSchema.ApplyDefaults(registry.Find("core/image")!, null);

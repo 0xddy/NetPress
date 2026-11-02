@@ -238,12 +238,8 @@ describe("区块工具栏（WordPress 式）", () => {
     click(ui, "对齐文本");
     await flush();
     const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-    expect(items.map((item) => item.textContent)).toEqual([
-      "文本左对齐",
-      "文本居中对齐",
-      "文本右对齐",
-    ]);
-    expect(items[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(items.map((item) => item.textContent)).toEqual(["左对齐文字", "居中文字", "右对齐文字"]);
+    expect(items.every((item) => item.getAttribute("aria-checked") === "false")).toBe(true);
     expect(items.every((item) => item.querySelector("svg"))).toBe(true);
     items[1]!.click();
     await flush();
@@ -253,7 +249,7 @@ describe("区块工具栏（WordPress 式）", () => {
     await flush();
     expect(
       document.body.querySelector('[role="menuitemradio"][aria-checked="true"]')!.textContent,
-    ).toBe("文本居中对齐");
+    ).toBe("居中文字");
   });
 
   it("分组：切换器、拖动把手、上移下移、文字格式、选项", async () => {

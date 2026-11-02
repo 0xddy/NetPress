@@ -174,8 +174,8 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);
         Assert.Equal("<p class=\"has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "dropCap": true } }""")).Html.Value);
 
-        // 左对齐不加 class，输出和阶段 2 一样
-        Assert.Equal("<p>甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "left" } }""")).Html.Value);
+        // 显式左对齐保留方向；缺省时继续输出普通段落。
+        Assert.Equal("<p class=\"has-text-align-left\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "left" } }""")).Html.Value);
         Assert.Equal("<h3 class=\"has-text-align-right\">甲</h3>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "level": 3, "align": "right" } }""")).Html.Value);
 
         // 自己的 class 与 supports 包装（标题支持锚点）合并

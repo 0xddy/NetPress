@@ -259,6 +259,42 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await Assertions.Expect(front.Locator("#sample-p")).ToHaveCSSAsync("opacity", "0.75");
                 await Assertions.Expect(front.Locator("#plain-h")).ToHaveCSSAsync("opacity", "1");
                 await Assertions.Expect(front.Locator("#raw-p")).Not.ToHaveCSSAsync("background-color", "rgb(255, 204, 0)");
+
+                // 正文顶层可独立选择文字方向与版式宽度。保存后同类区块仍各自保留宽度。
+                await SelectTopLevelBlockAsync(page, 0);
+                var toolbar = page.Locator(".npe-wbt");
+                async Task ChooseAsync(string label, string option)
+                {
+                    await toolbar.GetByRole(AriaRole.Button, new() { Name = label, Exact = true }).ClickAsync();
+                    await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^" + option) }).ClickAsync();
+                }
+                await ChooseAsync("对齐文本", "左对齐文字");
+                await Assertions.Expect(page.Locator("#sample-p")).ToHaveClassAsync(new Regex("has-text-align-left"));
+                await ChooseAsync("对齐文本", "左对齐文字");
+                await Assertions.Expect(page.Locator("#sample-p")).Not.ToHaveClassAsync(new Regex("has-text-align-left"));
+                await ChooseAsync("对齐文本", "右对齐文字");
+                await ChooseAsync("对齐", "宽幅");
+                await Assertions.Expect(page.Locator("#sample-p")).ToHaveClassAsync(new Regex("alignwide"));
+                await Assertions.Expect(page.Locator("#sample-p")).ToHaveCSSAsync("text-align", "right");
+                await ChooseAsync("对齐", "无");
+                await Assertions.Expect(page.Locator("#sample-p")).Not.ToHaveClassAsync(new Regex("alignwide|alignfull"));
+                await Assertions.Expect(page.Locator("#sample-p")).ToHaveCSSAsync("text-align", "right");
+                await ChooseAsync("对齐", "全幅");
+                await SelectTopLevelBlockAsync(page, 1);
+                await ChooseAsync("对齐", "宽幅");
+                var updated = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+                    response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
+                Assert.True(updated.Ok);
+                var persisted = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+                Assert.Equal("right", BlockAttrs(persisted, 0)["align"]!.GetValue<string>());
+                Assert.Equal("full", BlockAttrs(persisted, 0)["blockWidth"]!.GetValue<string>());
+                Assert.Equal("wide", BlockAttrs(persisted, 1)["blockWidth"]!.GetValue<string>());
+                await front.ReloadAsync();
+                await Assertions.Expect(front.Locator("#sample-p.alignfull")).ToHaveCSSAsync("text-align", "right");
+                await Assertions.Expect(front.Locator("#sample-h.alignwide")).ToBeVisibleAsync();
+                await Assertions.Expect(front.Locator("#plain-p")).Not.ToHaveClassAsync(new Regex("alignwide|alignfull"));
+                await page.ReloadAsync();
+                await Assertions.Expect(page.Locator("#sample-p.alignfull")).ToHaveCSSAsync("text-align", "right");
             }
             finally
             {

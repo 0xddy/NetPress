@@ -11,13 +11,13 @@ namespace NetPress.Blocks;
 /// </summary>
 internal static class TextBlockClasses
 {
-    /// <summary>算根 class：居中 / 右对齐加 <c>has-text-align-{值}</c>（左对齐不加），首字下沉加 <c>has-drop-cap</c>；都没有时返回 <see langword="null"/>。</summary>
+    /// <summary>算根 class：选择文字对齐后加 <c>has-text-align-{值}</c>（未选择时不加），首字下沉加 <c>has-drop-cap</c>；都没有时返回 <see langword="null"/>。</summary>
     /// <param name="align">对齐。</param>
     /// <param name="dropCap">首字下沉。</param>
     /// <returns>class 串；没有为 <see langword="null"/>。</returns>
     public static string? For(string? align, bool dropCap = false)
     {
-        var alignment = align is "center" or "right" ? "has-text-align-" + align : null;
+        var alignment = align is "left" or "center" or "right" ? "has-text-align-" + align : null;
         return (alignment, dropCap) switch
         {
             (null, false) => null,

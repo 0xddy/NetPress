@@ -105,8 +105,8 @@ function buttonLayoutClasses(value: unknown): string[] {
   return classes;
 }
 
-/** 按钮正文的类名与 WordPress 静态 HTML 对应。 */
-export function buttonAlignmentClass(value: unknown): string {
+/** 文字方向的类名与 WordPress 静态 HTML 对应，未选时留空。 */
+export function textAlignmentClass(value: unknown): string {
   return value === "left" || value === "center" || value === "right"
     ? `has-text-align-${value}`
     : "";
@@ -131,9 +131,13 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => [
         "p",
         {
-          class: node.attrs.dropCap
-            ? "npe-p np-block-paragraph has-drop-cap"
-            : "npe-p np-block-paragraph",
+          class: [
+            "npe-p np-block-paragraph",
+            node.attrs.dropCap && "has-drop-cap",
+            textAlignmentClass(node.attrs.align),
+          ]
+            .filter(Boolean)
+            .join(" "),
           "data-align": alignAttr(node.attrs.align),
         },
         0,
@@ -141,7 +145,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/heading":
       return (node) => [
         `h${clampLevel(node.attrs.level)}`,
-        { class: "np-block-heading", "data-align": alignAttr(node.attrs.align) },
+        {
+          class: ["np-block-heading", textAlignmentClass(node.attrs.align)]
+            .filter(Boolean)
+            .join(" "),
+          "data-align": alignAttr(node.attrs.align),
+        },
         0,
       ];
     case "core/list":
@@ -277,7 +286,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => [
         "span",
         {
-          class: ["npe-button np-button", buttonAlignmentClass(node.attrs.textAlign)]
+          class: ["npe-button np-button", textAlignmentClass(node.attrs.textAlign)]
             .filter(Boolean)
             .join(" "),
           "data-url": text(node.attrs.url) || null,

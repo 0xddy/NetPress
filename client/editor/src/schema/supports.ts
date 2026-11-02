@@ -71,6 +71,10 @@ export function wrapperAttrs(
   const align = text(attrs, "align");
   if (align && align !== "none" && supports?.align?.includes(align) && SLUG.test(align))
     classes.push(`align${align}`);
+  const hasWidth =
+    definition.attributes.blockWidth &&
+    (attrs.blockWidth === "wide" || attrs.blockWidth === "full");
+  if (hasWidth) classes.push(`align${attrs.blockWidth}`);
   const colors = colorAttrs(definition, attrs);
   classes.push(...colors.classes);
   const spacing = spacingAttrs(definition, attrs);
@@ -82,6 +86,7 @@ export function wrapperAttrs(
   if (supportsClassName(definition) && custom)
     for (const token of custom.trim().split(/\s+/))
       if (
+        !(hasWidth && (token === "alignwide" || token === "alignfull")) &&
         !(definition.attributes.customCss && token === "has-custom-css") &&
         CLASS_TOKEN.test(token)
       )

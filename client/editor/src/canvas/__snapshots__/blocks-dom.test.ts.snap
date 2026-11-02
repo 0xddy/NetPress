@@ -32,7 +32,7 @@ exports[`核心区块的画布 DOM > core/markdown 1`] = `
   源码</code></pre>"
 `;
 
-exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p np-block-paragraph has-drop-cap" data-align="center">段 <em>落</em></p>"`;
+exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p np-block-paragraph has-drop-cap has-text-align-center" data-align="center">段 <em>落</em></p>"`;
 
 exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="alignwide"><p class="npe-p np-block-paragraph">引</p><p class="npe-p np-block-paragraph">第二段</p></blockquote>"`;
 

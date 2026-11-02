@@ -74,6 +74,7 @@ it("主题排版在真实画布中修改、撤销、跨类型复制与重开，�
     attrs: {
       text: "来源<strong>正文</strong>",
       ...presetStyles,
+      blockWidth: "wide",
       lock: { move: true },
       future: { editorial: "来源扩展" },
     },
@@ -255,7 +256,10 @@ it("主题排版在真实画布中修改、撤销、跨类型复制与重开，�
     ...initial,
     blocks: [
       editedSource,
-      { ...heading, attrs: { ...heading.attrs, ...copiedStyles, fontWeight: "500" } },
+      {
+        ...heading,
+        attrs: { ...heading.attrs, ...copiedStyles, blockWidth: "wide", fontWeight: "500" },
+      },
       { ...list, attrs: { ...list.attrs, ...copiedStyles } },
       invalid,
       unsupported,

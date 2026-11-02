@@ -76,6 +76,152 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("文本宽度源码按 WP 顺序独立往返，撤销恢复旧宽度并保留文字方向及绑定", () => {
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: ["core/paragraph", "core/heading"].map((type, index) => ({
+            id: `width-${index}`,
+            type,
+            attrs: {
+              text: "示例",
+              align: "right",
+              blockWidth: "wide",
+              dropCap: index === 0,
+              className: "plugin is-style-display",
+              anchor: "chapter",
+              customCss: "opacity:.7;",
+              customTextColor: "#234567",
+              backgroundColor: "base",
+              fontFamily: "body",
+              fontSize: "large",
+              customMarginTop: "12px",
+              lineHeight: "1.6",
+              future: { keep: true },
+            },
+          })),
+        }),
+        plugins: [idsPlugin(), history()],
+      }),
+    });
+    try {
+      for (const index of [0, 1]) {
+        const id = `width-${index}`;
+        const target = () => findById(view.state.doc, id)!;
+        const source = () => blockHtmlSource(codec, target().node)!;
+        const tag = index === 0 ? "p" : "h2";
+        const classes = `${index ? "wp-block-heading " : ""}has-text-align-right ${index ? "" : "has-drop-cap "}alignwide plugin is-style-display has-custom-css has-base-background-color has-text-color has-background has-body-font-family has-large-font-size`;
+        expect(source()).toBe(
+          `<${tag} ${index ? `id="chapter" class="${classes}"` : `class="${classes}" id="chapter"`} style="color:#234567;margin-top:12px;line-height:1.6">示例</${tag}>`,
+        );
+        const original = source();
+        const attrs = target().node.attrs;
+        const before = view.state.doc;
+        expect(
+          applyBlockHtml(
+            view,
+            codec,
+            id,
+            original,
+            original.replace("alignwide", "alignfull").replace("示例", "全幅正文"),
+          ),
+        ).toBe("ok");
+        expect(target().node.attrs).toEqual({ ...attrs, blockWidth: "full" });
+        const after = view.state.doc;
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(view.state.doc.eq(before)).toBe(true);
+        expect(source()).toBe(original);
+        expect(redo(view.state, view.dispatch)).toBe(true);
+        expect(view.state.doc.eq(after)).toBe(true);
+        for (const invalid of [
+          source().replace("alignfull", "alignwide alignfull"),
+          source().replace("alignfull", "alignleft"),
+        ]) {
+          const current = view.state.doc;
+          expect(applyBlockHtml(view, codec, id, source(), invalid)).toBe("invalid");
+          expect(view.state.doc).toBe(current);
+        }
+        expect(applyBlockHtml(view, codec, id, source(), source().replace(" alignfull", ""))).toBe(
+          "ok",
+        );
+        expect(target().node.attrs).toEqual({ ...attrs, blockWidth: null });
+        expect(source()).toContain("has-text-align-right");
+        // bare 旧语法不把缺失的宽度类当作清空外观。
+        expect(
+          applyBlockHtml(
+            view,
+            codec,
+            id,
+            source(),
+            source().replace("has-text-align-right", "has-text-align-right alignfull"),
+          ),
+        ).toBe("ok");
+        expect(applyBlockHtml(view, codec, id, source(), `<${tag}>旧正文</${tag}>`)).toBe("ok");
+        expect(target().node.attrs).toEqual({ ...attrs, blockWidth: "full" });
+        // 字段中的新宽度压过旧类；删掉投影时同时清理旧类，不能复活宽幅。
+        view.dispatch(
+          view.state.tr.setNodeMarkup(target().pos, undefined, {
+            ...target().node.attrs,
+            className: "plugin alignwide",
+          }),
+        );
+        expect(source()).toContain("alignfull plugin");
+        expect(source()).not.toContain("alignwide");
+        expect(applyBlockHtml(view, codec, id, source(), source().replace(" alignfull", ""))).toBe(
+          "ok",
+        );
+        expect(target().node.attrs).toMatchObject({
+          blockWidth: null,
+          align: "right",
+          className: "plugin",
+        });
+        // 只有历史类的文档仍可编辑；改宽度后迁移到独立字段。
+        view.dispatch(
+          view.state.tr.setNodeMarkup(target().pos, undefined, {
+            ...target().node.attrs,
+            className: "plugin alignwide",
+          }),
+        );
+        expect(source()).toContain("alignwide plugin");
+        expect(
+          applyBlockHtml(view, codec, id, source(), source().replace("alignwide", "alignfull")),
+        ).toBe("ok");
+        expect(target().node.attrs).toMatchObject({
+          blockWidth: "full",
+          align: "right",
+          className: "plugin",
+        });
+        const opened = source();
+        const bound = docToTree(codec, view.state.doc);
+        const block = bound.blocks.find((block) => block.id === id)!;
+        const bindings = { blockWidth: { source: "future/width", args: {} } };
+        view.updateState(
+          EditorState.create({
+            doc: treeToDoc(codec, {
+              ...bound,
+              blocks: bound.blocks.map((item) => (item === block ? { ...item, bindings } : item)),
+            }),
+            plugins: [idsPlugin(), history()],
+          }),
+        );
+        expect(blockHtmlSource(codec, target().node)).toBeNull();
+        const boundDoc = view.state.doc;
+        expect(
+          applyBlockHtml(view, codec, id, opened, opened.replace("alignfull", "alignwide")),
+        ).toBe("conflict");
+        expect(view.state.doc).toBe(boundDoc);
+        expect(
+          docToTree(codec, view.state.doc).blocks.find((block) => block.id === id)!.bindings,
+        ).toEqual(bindings);
+      }
+      const saved = docToTree(codec, view.state.doc);
+      expect(docToTree(codec, treeToDoc(codec, saved))).toEqual(saved);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("文本站点往返 WP 五项样式和额外 CSS 标记，保留历史值并拒绝不可表达与危险源码", () => {
     const view = new EditorView(document.createElement("div"), {
       state: EditorState.create({
@@ -172,7 +318,7 @@ describe("区块 HTML 编辑", () => {
         view.dispatch(
           view.state.tr.setNodeMarkup(current.pos, undefined, {
             ...current.node.attrs,
-            align: "left",
+            align: null,
             dropCap: false,
             anchor: "chapter",
             className: "plugin is-style-display",
