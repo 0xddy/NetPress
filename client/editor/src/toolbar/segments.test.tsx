@@ -15,6 +15,54 @@ import { BlockTools } from "./BlockTools";
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
+it("代码选字可经正式工具栏加粗斜体链接及更多格式，保存重开仍为原始源码", async () => {
+  const text = "  <tag>\n\n &\t文字";
+  const { ui, canvas } = await setupToolbar(BlockTools, undefined, {
+    v: 1,
+    blocks: [{ id: "code", type: "core/code", attrs: { text, language: "html" } }],
+  });
+  const selectText = async (from: number, to: number) => {
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, from, to)),
+    );
+    await flush();
+  };
+  await selectText(1, 5);
+  expect(namedButton(ui, __("Main.Bold")).disabled).toBe(false);
+  await press(ui, __("Main.Bold"));
+  await selectText(5, 7);
+  await press(ui, __("Main.Italic"));
+  await selectText(7, 9);
+  await press(ui, __("Common.Link"));
+  const link = document.querySelector<HTMLElement>(".npe-wlink")!;
+  await fill(field(link), "/code");
+  link.querySelector<HTMLButtonElement>(".npe-wlink__submit")!.click();
+  await flush();
+  await selectText(10, 12);
+  await press(ui, __("Common.More"));
+  const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+  [...menu.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.startsWith(__("Main.Strikethrough")))!
+    .click();
+  await flush();
+  const saved = canvas.getTree();
+  expect(saved.blocks[0]!.attrs!.text).toBe(text);
+  expect(saved.blocks[0]!.attrs!.formattedText).toContain("<strong>");
+  expect(saved.blocks[0]!.attrs!.formattedText).toContain("<em>");
+  expect(saved.blocks[0]!.attrs!.formattedText).toContain('href="/code"');
+  expect(saved.blocks[0]!.attrs!.formattedText).toContain("<s>");
+  canvas.setTree(saved);
+  expect(canvas.getTree()).toEqual(saved);
+  expect(canvas.view.state.doc.firstChild!.textContent).toBe(text);
+  await selectText(1, canvas.view.state.doc.content.size - 1);
+  await press(ui, __("Common.More"));
+  [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')]
+    .find((button) => button.textContent?.startsWith(__("Main.ClearFormatting")))!
+    .click();
+  await flush();
+  expect(canvas.getTree().blocks[0]!.attrs).toEqual({ text, language: "html" });
+});
+
 const DOC = {
   v: 1 as const,
   blocks: [

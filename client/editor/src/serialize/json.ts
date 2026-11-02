@@ -31,7 +31,7 @@ import { supportAttributes } from "../schema/supports";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { LAYOUT_ATTRIBUTES } from "../schema/layout";
 import { isId, newId } from "./ids";
-import { parseInline, serializeInline } from "./inline";
+import { codeInlineFragment, parseInline, serializeInline } from "./inline";
 
 /** 序列化上下文：schema 与定义表。 */
 export interface Codec {
@@ -140,6 +140,19 @@ function blockToNode(codec: Codec, block: Block): Node | null {
       // 纯文本属性保留实体、标签、缩进和空行。
       if (hasPlainInlineContent(definition)) {
         const source = textOf(block, textAttribute!);
+        if (definition.name === "core/code") {
+          // 伴随字段只在导入时读取；此后格式和文字均以节点内容为准。
+          attrs.formattedText = null;
+          return type.create(
+            attrs,
+            codeInlineFragment(
+              codec.schema,
+              type.create(attrs),
+              source,
+              block.attrs?.formattedText,
+            ),
+          );
+        }
         return type.create(attrs, source === "" ? undefined : codec.schema.text(source));
       }
       const shell = type.create(attrs);
@@ -214,6 +227,14 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   const model = canvasModel(definition);
   const attrs: Record<string, unknown> = {};
   for (const [name, schema] of Object.entries(definition.attributes)) {
+    if (definition.name === "core/code" && name === "formattedText") {
+      let marked = false;
+      node.content.forEach((child) => {
+        if (child.marks.length) marked = true;
+      });
+      if (marked) attrs.formattedText = serializeInline(codec.schema, node.content);
+      continue;
+    }
     if (model.kind !== "default" && name === model.attribute) {
       if (model.kind === "caption") {
         const html = serializeInline(codec.schema, node.content);

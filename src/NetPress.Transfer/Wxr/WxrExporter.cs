@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
 using NetPress.Comments;
@@ -428,8 +429,21 @@ public sealed class WxrExporter : IWxrExporter
             }
 
             // 文本与分隔符须输出 WordPress 的 save 结构，不能直接复用本站包装类与样式。
+            string? renderedCode = null;
+            if (block.Type == "core/code" && block.GetString("formattedText") is { Length: > 0 })
+            {
+                // 格式只信任现有渲染器的校验结果，缺少标准外壳或源码不匹配时回退到字面编码。
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                var pre = document.Body?.FirstElementChild;
+                var code = pre?.FirstElementChild;
+                if (document.Body?.ChildElementCount == 1 && pre?.LocalName == "pre" && pre.ChildNodes.Length == 1 &&
+                    code?.LocalName == "code" && code.TextContent == (block.GetString("text") ?? ""))
+                {
+                    renderedCode = code.InnerHtml;
+                }
+            }
             var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
-                block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block) : ((string? Attributes, string Html)?)null;
+                block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block, renderedCode) : ((string? Attributes, string Html)?)null;
             var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
             if (rendered.Length == 0)
             {

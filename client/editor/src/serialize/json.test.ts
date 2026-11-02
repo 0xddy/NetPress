@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "./json";
+import { EditorState, TextSelection } from "prosemirror-state";
+import { toggleMark } from "prosemirror-commands";
+import { transformBlock } from "../canvas/blocks";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -264,6 +267,108 @@ describe("区块树 ↔ 文档", () => {
 });
 
 describe("纯文本区块源码", () => {
+  it.each([
+    '<a href="javascript:alert(1)">字面</a>',
+    '<a href="/code" onclick="alert(1)">字面</a>',
+    '<strong onmouseover="alert(1)">字面</strong>',
+    "<script>alert(1)</script><strong>字面</strong>",
+    '<strong>字面</strong><img src="https://example.test/image" onerror="alert(1)">',
+  ])("原始 JSON 的危险伴随 HTML 不进入画布或链接标记：%s", (formattedText) => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [{ id: "code", type: "core/code", attrs: { text: "字面", formattedText } }],
+    };
+    const doc = treeToDoc(codec, tree);
+    expect(doc.firstChild!.textContent).toBe("字面");
+    expect(doc.firstChild!.firstChild!.marks).toEqual([]);
+    const container = document.createElement("div");
+    container.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+    expect(container.querySelector("a,script,img,[onclick],[onmouseover]")).toBeNull();
+    expect(docToTree(codec, doc).blocks[0]!.attrs).toEqual({ text: "字面" });
+  });
+
+  it("代码显式格式伴随正文保存，编辑与清除末个格式后以节点内容为准", () => {
+    const text = "  <tag>\n\n &\t文字";
+    let state = EditorState.create({
+      schema,
+      doc: treeToDoc(codec, {
+        v: 1,
+        blocks: [{ id: "code", type: "core/code", attrs: { text, language: "html" } }],
+      }),
+    });
+    const dispatch = (tr: Parameters<typeof state.apply>[0]) => {
+      state = state.apply(tr);
+    };
+    dispatch(state.tr.setSelection(TextSelection.create(state.doc, 1, 5)));
+    expect(toggleMark(schema.marks.strong!)(state, dispatch)).toBe(true);
+    dispatch(state.tr.setSelection(TextSelection.create(state.doc, 5, 7)));
+    expect(toggleMark(schema.marks.em!)(state, dispatch)).toBe(true);
+    dispatch(state.tr.addMark(7, 9, schema.marks.link!.create({ href: "/code" })));
+    dispatch(state.tr.insertText("修改", state.doc.content.size - 1));
+    const saved = docToTree(codec, state.doc);
+    expect(saved.blocks[0]!.attrs!.text).toBe(text + "修改");
+    expect(saved.blocks[0]!.attrs!.formattedText).toContain("<strong>");
+    expect(saved.blocks[0]!.attrs!.formattedText).toContain("<em>");
+    expect(saved.blocks[0]!.attrs!.formattedText).toContain('href="/code"');
+    const reopened = treeToDoc(codec, saved);
+    expect(reopened.firstChild!.type.spec).toMatchObject({
+      code: true,
+      content: "text*",
+      marks: "_",
+    });
+    expect(docToTree(codec, reopened)).toEqual(saved);
+    const container = document.createElement("div");
+    container.appendChild(DOMSerializer.fromSchema(schema).serializeFragment(reopened.content));
+    const parsed = DOMParser.fromSchema(schema).parse(container);
+    expect(parsed.firstChild!.textContent).toBe(text + "修改");
+    expect(parsed.rangeHasMark(1, parsed.content.size - 1, schema.marks.code!)).toBe(false);
+    expect(parsed.rangeHasMark(1, 5, schema.marks.strong!)).toBe(true);
+    dispatch(state.tr.removeMark(1, state.doc.content.size - 1));
+    expect(docToTree(codec, state.doc).blocks[0]!.attrs).toEqual({
+      text: text + "修改",
+      language: "html",
+    });
+  });
+
+  it.each([
+    "<strong>不匹配</strong>",
+    "<strong>x</strong><br>y",
+    "<strong></strong>",
+    "<strong>x</strong><img src='/x'>y",
+  ])("不匹配或含非文本节点的伴随格式回退字面正文：%s", (formattedText) => {
+    const text = "x\ny <em>字面</em> &amp;";
+    const doc = treeToDoc(codec, {
+      v: 1,
+      blocks: [{ id: "code", type: "core/code", attrs: { text, formattedText } }],
+    });
+    expect(doc.firstChild!.textContent).toBe(text);
+    expect(doc.firstChild!.firstChild!.marks).toEqual([]);
+    expect(docToTree(codec, doc).blocks[0]!.attrs).toEqual({ text });
+  });
+
+  it("段落变代码保留既有纯文本语义，不把段落格式变成显式代码格式", () => {
+    let state = EditorState.create({
+      schema,
+      doc: treeToDoc(codec, {
+        v: 1,
+        blocks: [
+          {
+            id: "p",
+            type: "core/paragraph",
+            attrs: { text: "<strong>&lt;tag&gt;</strong><br>  &amp;" },
+          },
+        ],
+      }),
+    });
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1)));
+    expect(
+      transformBlock(codec, "core/code")(state, (tr) => {
+        state = state.apply(tr);
+      }),
+    ).toBe(true);
+    expect(docToTree(codec, state.doc).blocks[0]!.attrs).toEqual({ text: "<tag>\n&" });
+  });
+
   it("源码、实体、标签与空白在保存和重开之间保持原样，空源码遵循缺省值", () => {
     const source = "\n# 标题\n\n&amp; <tag> **粗体**\n  缩进\t\n\n";
     const tree: BlockTree = {
@@ -306,5 +411,9 @@ describe("纯文本区块源码", () => {
     expect(parsed.firstChild!.textContent).toBe(source);
     container.innerHTML = "<pre><code>plain\n  code</code></pre>";
     expect(DOMParser.fromSchema(schema).parse(container).firstChild!.type.name).toBe("core_code");
+    container.innerHTML = "<pre><code>plain</code> trailing</pre>";
+    const mixed = DOMParser.fromSchema(schema).parse(container);
+    expect(mixed.firstChild!.textContent).toBe("plain trailing");
+    expect(mixed.firstChild!.firstChild!.marks).toEqual([]);
   });
 });

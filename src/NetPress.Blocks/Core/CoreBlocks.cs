@@ -133,11 +133,12 @@ internal static class CoreBlocks
             .Supports(new BlockSupports { Align = AllAligns })
             .RenderWith<QuoteBlock>());
 
-        // 代码正文按纯文本保存，编辑器保留字面标签与实体，CodeBlock 渲染时统一进行 HTML 编码。
+        // text 始终是完整的字面源码，仅在作者主动格式化时另存受限行内片段。
         registry.Add("core/code", b => b
             .Title(I18n.Mark("Decorations.Code")).Category(BlockCategories.Text).Icon("code")
             .Description(I18n.Mark("Common.DisplayCodeSnippetsThatRespectYourSpacingAndTabs"))
             .Attribute(BlockAttributeDefinition.PlainText("text", I18n.Mark("Decorations.Code")))
+            .Attribute(BlockAttributeDefinition.RichText("formattedText") with { Default = null })
             .Attribute(BlockAttributeDefinition.Text("language", I18n.Mark("Common.Language")))
             .TextAppearance(["wide"])
             .Content(BlockContent.Inline("text"))

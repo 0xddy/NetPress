@@ -450,7 +450,12 @@
 <h2 id="code-style">三十五、代码区块的宽度和高级样式</h2>
 <p>参考站的代码工具栏只有普通宽度和宽幅，尺寸面板提供上下外边距与四边内边距。区块可设置 HTML 锚点、额外 CSS、字体、颜色、梯度和边框。选择“全局应用”时，实测样例显示字号 21px、行高 1.6、上外边距 12px 和 2px 虚线边框四项。来源记录见 <code>artifacts/wp-block-controls/wp-code-literal.json</code>。</p>
 <p>代码使用 <code>pre.wp-block-code &gt; code</code> 保存。语言类保留在内部的 <code>code</code> 元素。空白、制表符和字面实体经过源码、画布、WXR 及访客页面后仍可区分。代码的站点样式只作用于区块生成的预格式化元素，手写的 <code>pre</code> 可以保留自己的排版。真实宿主的四项审阅截图见 <code>artifacts/code-style/global-review.png</code>。取消勾选行高后，原代码仍有 1.6，其他代码继承字号与边框。</p>
-<p><strong>接续核对</strong>　参考站实际点选“粗体”会在 <code>code</code> 内保留 <code>strong</code>，文字中的尖括号仍是字面值。“更多”还包含上标、下标、内联代码、删除线、键盘输入等操作。格式按钮、链接和其他行内类型仍需分别验证。已单独选中引用、列表、按钮和图片的父块进行后续界面对照。原始记录见 <code>wp-code-format.json</code>、<code>wp-code-more.json</code> 与 <code>wp-parent-advanced.json</code>。</p>
+<p>参考站实际点选“粗体”会在 <code>code</code> 内保留 <code>strong</code>，文字中的尖括号仍是字面值。“更多”还包含上标、下标、内联代码、删除线、键盘输入等操作。格式按钮、链接和其他行内类型仍需分别验证。已单独选中引用、列表、按钮和图片的父块进行后续界面对照。原始记录见 <code>wp-code-format.json</code>、<code>wp-code-more.json</code> 与 <code>wp-parent-advanced.json</code>。</p>
+
+<h2 id="code-format">三十六、代码中的局部格式与字面源码</h2>
+<p>作者可以在代码内选中文字后加粗、设为斜体、添加链接，或使用现有的删除线、上标、下标与行内代码。只有选中的文字带格式。直接输入的尖括号、实体、空行和制表符按原值保存。撤销或清除最后一个格式后，代码恢复普通文本的保存形式。</p>
+<p>旧文章继续以 <code>text</code> 为字面正文。有格式时另存校验过的 <code>formattedText</code>，两者必须逐字相同。宿主写入和直接渲染都检查这一点，代码源码编辑器拒绝未支持的元素或危险地址。WXR 导出复用渲染器的校验结果，导入时按安全的行内标记重建相同格式。实际编辑页已验证选中字面 <code>&lt;strong&gt;</code> 并点粗体、撤销、重做、用 Ctrl+K 添加链接、保存、重开和前台预览；链接指向的地址与被加粗的字面标签均保留。现场截图见 <code>artifacts/code-format/selected-bold.png</code>。</p>
+<p><strong>接续核对</strong>　引用的“添加引文”会聚焦 <code>cite</code>，作者名保存在嵌套段落之后；列表在父块切换顺序时保留已写好的子项。对应的实际操作见 <code>wp-parent-actions.json</code>。语言、键盘输入、内联图片、数学与脚注等其他菜单项须按功能分别核对。</p>
 
 </article></main>
 </body>

@@ -595,8 +595,21 @@ public sealed class TransferTests
             <pre><code class="language-python">旧普通代码</code></pre>
             <pre><code class="language-c#">井号语言</code></pre>
             <!-- wp:code {"language":"vb.net"} --><pre class="wp-block-code"><code>点号语言</code></pre><!-- /wp:code -->
-            """);
-        Assert.Equal(10, imported.Blocks.Count);
+            <!-- wp:code {"style":{"css":"opacity:.7;","typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"border":{"width":"2px","style":"dashed"}},"anchor":"formatted-code"} -->
+            <pre id="formatted-code" class="wp-block-code has-custom-css"><code><strong>  &lt;t</strong>ag>
+
+             &amp;	文字</code></pre>
+            <!-- /wp:code -->
+            <pre class="wp-block-code alignwide" style="padding-left:3px;border-width:1px"><code class="language-c#"> <b>粗</b><i>斜</i><u>下划线</u><del>删除</del><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code><a href="https://legacy.example/path?a=1&amp;b=2" title="引号 &quot;">链接</a> &amp;amp;	结尾
+            </code></pre>
+            <pre><code><strong>脚本</strong><script>alert(1)</script></code></pre>
+            <pre><code><a href="javascript:alert(1)">危险链接</a></code></pre>
+            <pre><code><strong>图片</strong><img src="x"></code></pre>
+            <pre><code><em>换行</em><br><wbr></code></pre>
+            <!-- wp:code {"formattedText":"<strong>过期格式</strong>"} --><pre><code>当前字面值</code></pre><!-- /wp:code -->
+            <pre><span><code><strong>缺少直接外壳</strong></code></span></pre>
+            """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
+        Assert.Equal(18, imported.Blocks.Count);
         Assert.Equal("  <tag>\n\n &\t文字", imported.Blocks[0].GetString("text"));
         Assert.Equal("opacity:.7;", imported.Blocks[0].GetString("customCss"));
         Assert.Equal("21px", imported.Blocks[0].GetString("customFontSize"));
@@ -618,6 +631,12 @@ public sealed class TransferTests
         Assert.Equal("python", imported.Blocks[7].GetString("language"));
         Assert.Equal("c#", imported.Blocks[8].GetString("language"));
         Assert.Equal("vb.net", imported.Blocks[9].GetString("language"));
+        Assert.Equal(imported.Blocks[0].GetString("text"), imported.Blocks[10].GetString("text"));
+        Assert.Equal("<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字", imported.Blocks[10].GetString("formattedText"));
+        Assert.Contains("<strong>粗</strong><em>斜</em><u>下划线</u><s>删除</s><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code>", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
+        Assert.Contains("href=\"https://new.example/path?a=1&amp;b=2\"", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
+        foreach (var block in imported.Blocks.Skip(12))
+            Assert.Null(block.GetString("formattedText"));
         foreach (var block in imported.Blocks)
         {
             foreach (var key in new[] { "align", "dropCap", "marginLeft", "marginRight", "customMarginLeft", "customMarginRight" })
@@ -645,6 +664,12 @@ public sealed class TransferTests
         Assert.DoesNotContain("onclick", html, StringComparison.Ordinal);
         Assert.DoesNotContain("margin-left", html, StringComparison.Ordinal);
         Assert.DoesNotContain("has-text-align", html, StringComparison.Ordinal);
+        Assert.Contains("<pre id=\"formatted-code\" class=\"wp-block-code has-custom-css\" style=\"border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6\"><code><strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字</code></pre>", html, StringComparison.Ordinal);
+        Assert.Contains("<code class=\"language-c#\"> <strong>粗</strong><em>斜</em>", html, StringComparison.Ordinal);
+        Assert.Contains("<code>脚本alert(1)</code>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("formattedText", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"language\":", html, StringComparison.Ordinal);
         var again = converter.Convert(html);
         Assert.Equal(imported.Blocks.Count, again.Blocks.Count);
         for (var index = 0; index < imported.Blocks.Count; index++)
@@ -670,6 +695,14 @@ public sealed class TransferTests
                     expected.Remove("customCss");
                 Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(restored.Body.Blocks[index].Attrs!.Value.GetRawText())), $"WXR 代码区块 {index}");
             }
+            using var secondBuffer = new MemoryStream();
+            await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(secondBuffer, new WxrExportOptions(), Ct);
+            var secondExport = XDocument.Parse(Encoding.UTF8.GetString(secondBuffer.ToArray()));
+            var secondHtml = secondExport.Descendants("item").Single(entry => entry.Element("title")?.Value == slug).Element(contentNamespace + "encoded")!.Value;
+            var publicBlocks = converter.Convert(secondHtml).Blocks;
+            Assert.Equal(restored.Body.Blocks.Count, publicBlocks.Count);
+            for (var index = 0; index < publicBlocks.Count; index++)
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(restored.Body.Blocks[index].Attrs!.Value.GetRawText()), JsonNode.Parse(publicBlocks[index].Attrs!.Value.GetRawText())), $"公开 HTML 再出口代码区块 {index}");
         }
     }
 

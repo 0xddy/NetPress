@@ -142,7 +142,7 @@ describe("行内格式工具栏", () => {
     expect(html(item)).toBe("前链接后");
   });
 
-  it("代码区块里不画工具栏", () => {
+  it("代码区块里选字显示格式工具栏", () => {
     const host = document.createElement("div");
     const ui = document.createElement("div");
     document.body.append(host, ui);
@@ -157,6 +157,6 @@ describe("行内格式工具栏", () => {
     mounted.push(item);
     select(item, 1, 4);
     draw(item, 0);
-    expect(item.ui.querySelector("[role=toolbar]")).toBeNull();
+    expect(item.ui.querySelector("[role=toolbar]")).not.toBeNull();
   });
 });

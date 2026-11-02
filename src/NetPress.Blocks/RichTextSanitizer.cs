@@ -138,7 +138,11 @@ public sealed class BlockSanitizer : IBlockSanitizer
 
             foreach (var attribute in definition.Attributes)
             {
-                if (attribute.Type == BlockAttributeType.RichText && !attribute.Plain)
+                if (block.Type == "core/code" && attribute.Name == "formattedText")
+                {
+                    attrsChanged |= CleanCodeFormat(attrs, block);
+                }
+                else if (attribute.Type == BlockAttributeType.RichText && !attribute.Plain)
                 {
                     attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeInline);
                 }
@@ -200,6 +204,21 @@ public sealed class BlockSanitizer : IBlockSanitizer
             Bindings = block.Bindings,
             IgnoredHookedBlocks = block.IgnoredHookedBlocks,
         };
+    }
+
+    private bool CleanCodeFormat(JsonObject attrs, Block block)
+    {
+        const string key = "formattedText";
+        if (!attrs.ContainsKey(key))
+            return false;
+        var rich = block.GetString(key);
+        var clean = CodeInlineHtml.Normalize(block.GetString("text") ?? "", rich, _sanitizer);
+        if (clean is null)
+            return attrs.Remove(key);
+        if (clean == rich)
+            return false;
+        attrs[key] = clean;
+        return true;
     }
 
     /// <summary>旧 <c>items</c> 数组 → <c>core/list-item</c> 子区块（文字按行内白名单清洗）。</summary>

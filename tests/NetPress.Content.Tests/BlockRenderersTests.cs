@@ -225,6 +225,14 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("&lt;tag&gt;", code, StringComparison.Ordinal);
         Assert.Contains("<code class=\"language-c#\">  <tag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(code), StringComparison.Ordinal);
         Assert.DoesNotContain("alignfull", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "x", "blockWidth": "full" } }""")).Html.Value, StringComparison.Ordinal);
+        var styledCode = (await RenderAsync("""
+            { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "formattedText": "<strong onclick='x()'>  &lt;t</strong>ag&gt;\n\n &amp;\t文字" } }
+            """)).Html.Value;
+        Assert.Contains("<strong>  &lt;t</strong>", styledCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("onclick", styledCode, StringComparison.Ordinal);
+        Assert.Contains("ag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(styledCode), StringComparison.Ordinal);
+        var stale = (await RenderAsync("""{ "type":"core/code", "attrs": { "text":"<new>", "formattedText":"<b>out of date</b>" } }""")).Html.Value;
+        Assert.Equal("<pre><code>&lt;new&gt;</code></pre>\n", stale);
         Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
             { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
             """)).Html.Value);
@@ -431,7 +439,10 @@ public sealed class BlockSanitizerPlainTests
               "blocks": [
                 { "type": "acme/snippet", "attrs": { "code": "<script>alert(1)</script>", "note": "好<script>x()</script>" } },
                 { "type": "core/code", "attrs": { "text": "<script>alert(1)</script>" } },
-                { "type": "core/markdown", "attrs": { "source": "# 正文\n\n<script>alert(1)</script>" } }
+                { "type": "core/markdown", "attrs": { "source": "# 正文\n\n<script>alert(1)</script>" } },
+                { "type": "core/code", "attrs": { "text": "\n\t字面 &amp;\n", "formattedText": "\n<strong onclick='bad()'>\t字面</strong> &amp;amp;\n" } },
+                { "type": "core/code", "attrs": { "text": "<script>", "formattedText": "<strong>旧内容</strong>" } },
+                { "type": "core/code", "attrs": { "text": "跳转", "formattedText": "<a href='javascript:bad()'>跳转</a>" } }
               ]
             }
             """);
@@ -446,6 +457,11 @@ public sealed class BlockSanitizerPlainTests
         Assert.True(registry.Find("core/code")!.Attribute("text")!.Plain);
         Assert.Equal("<script>alert(1)</script>", clean.Blocks[1].GetString("text"));
         Assert.Equal("# 正文\n\n<script>alert(1)</script>", clean.Blocks[2].GetString("source"));
+        Assert.Equal("\n<strong>\t字面</strong> &amp;amp;\n", clean.Blocks[3].GetString("formattedText"));
+        Assert.Null(clean.Blocks[4].GetString("formattedText"));
+        Assert.Equal("<script>", clean.Blocks[4].GetString("text"));
+        Assert.Null(clean.Blocks[5].GetString("formattedText"));
+        Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
 
         // —— 步骤：表格的单元格按行内白名单清洗 ——
         var tableSanitizer = new BlockSanitizer(new RichTextSanitizer());

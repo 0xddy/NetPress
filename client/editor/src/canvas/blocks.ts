@@ -344,9 +344,11 @@ export function inlineContents(codec: Codec, node: Node): Fragment[] {
     case "inline":
       if (hasPlainInlineContent(definition)) {
         const inline: Node[] = [];
-        node.textContent.split("\n").forEach((line, index) => {
-          if (index) inline.push(codec.schema.nodes.hard_break!.create());
-          if (line) inline.push(codec.schema.text(line));
+        node.content.forEach((child) => {
+          child.text!.split("\n").forEach((line, index) => {
+            if (index) inline.push(codec.schema.nodes.hard_break!.create());
+            if (line) inline.push(codec.schema.text(line, child.marks));
+          });
         });
         return [Fragment.from(inline)];
       }

@@ -1,4 +1,4 @@
-import { Fragment, type Node as PmNode } from "prosemirror-model";
+import type { Node as PmNode } from "prosemirror-model";
 import { hasBindings } from "../bindings/service";
 import { blockCssDeclarations } from "../schema/block-css";
 import { borderDeclarations } from "../schema/border";
@@ -171,7 +171,7 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   if (code) {
     const content = root.ownerDocument.createElement("code");
     if (isCodeLanguage(a.language)) content.setAttribute("class", `language-${a.language}`);
-    content.textContent = node.textContent;
+    content.innerHTML = serializeInline(codec.schema, node.content);
     root.append(content);
   } else root.innerHTML = serializeInline(codec.schema, node.content);
   return root.outerHTML;
@@ -387,7 +387,8 @@ export function parseTextHtml(
       root.childNodes.length !== 1 ||
       content?.localName !== "code" ||
       !onlyAttributes(content, ["class"]) ||
-      !Array.from(content.childNodes).every((child) => child.nodeType === Node.TEXT_NODE)
+      content.querySelector("br") ||
+      !Array.from(content.childNodes).every(supportedInline)
     )
       return null;
     const language = content.getAttribute("class");
@@ -478,15 +479,15 @@ export function parseTextHtml(
   }
   if (definition.name === "core/heading") attrs.level = Number(root.localName[1]);
   try {
-    return node.type.createChecked(
-      attrs,
-      code
-        ? content?.textContent
-          ? Fragment.from(codec.schema.text(content.textContent))
-          : Fragment.empty
-        : parseInline(codec.schema, root.innerHTML, node, true),
-      node.marks,
+    // 只解析 code 内部，外层代码容器不产生行内 code 标记；所有缩进和换行逐字保留。
+    const inline = parseInline(
+      codec.schema,
+      code ? content!.innerHTML : root.innerHTML,
+      node,
+      true,
     );
+    if (code && inline.textBetween(0, inline.size, "", "") !== content!.textContent) return null;
+    return node.type.createChecked(attrs, inline, node.marks);
   } catch {
     return null;
   }

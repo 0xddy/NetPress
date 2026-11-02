@@ -348,6 +348,12 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
         {
           tag: "pre:not([data-np-markdown])",
           preserveWhitespace: "full",
+          contentElement: (element) =>
+            element.childNodes.length === 1 &&
+            element.firstElementChild instanceof HTMLElement &&
+            element.firstElementChild.localName === "code"
+              ? element.firstElementChild
+              : element,
           getAttrs: (element) => ({ language: element.getAttribute("data-language") ?? "" }),
         },
       ];
@@ -474,7 +480,15 @@ const MARKS: Record<string, MarkSpec> = {
   em: { parseDOM: [{ tag: "em" }, { tag: "i" }], toDOM: () => ["em", 0] },
   underline: { parseDOM: [{ tag: "u" }], toDOM: () => ["u", 0] },
   strike: { parseDOM: [{ tag: "s" }, { tag: "del" }], toDOM: () => ["s", 0] },
-  code: { parseDOM: [{ tag: "code" }], toDOM: () => ["code", 0] },
+  code: {
+    parseDOM: [
+      {
+        tag: "code",
+        getAttrs: (element) => (element.parentElement?.localName === "pre" ? false : null),
+      },
+    ],
+    toDOM: () => ["code", 0],
+  },
   mark: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", 0] },
   sub: { parseDOM: [{ tag: "sub" }], toDOM: () => ["sub", 0] },
   sup: { parseDOM: [{ tag: "sup" }], toDOM: () => ["sup", 0] },
@@ -526,7 +540,7 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
       if (!SPACING_TYPES.has(definition.name)) spec.defining = true;
       if (hasPlainInlineContent(definition)) {
         spec.code = true;
-        spec.marks = "";
+        spec.marks = definition.name === "core/code" ? "_" : "";
       }
     }
     if (definition.content.kind === "blocks") spec.isolating = definition.name === "core/column";

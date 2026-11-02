@@ -108,7 +108,7 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block)
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
@@ -277,7 +277,7 @@ internal static partial class TextBlockTransfer
         {
             var language = Text(normalized, "language");
             html += "><code" + (language is null ? "" : " class=\"language-" + WebUtility.HtmlEncode(language) + "\"") + ">" +
-                WebUtility.HtmlEncode(block.GetString("text") ?? "") + "</code></pre>";
+                (renderedCode ?? WebUtility.HtmlEncode(block.GetString("text") ?? "")) + "</code></pre>";
         }
         else
         {

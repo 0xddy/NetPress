@@ -240,7 +240,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var pre = body.QuerySelector("pre");
                 var code = pre?.QuerySelector("code") ?? body.QuerySelector("code") ?? pre ?? body;
-                return [Make("core/code", TextBlockTransfer.ImportCode(attrs, pre ?? code, code, code.TextContent))];
+                return [Make("core/code", ImportCode(attrs, pre ?? code, code, options))];
             }
 
             case "core/image":
@@ -560,7 +560,7 @@ public sealed partial class HtmlBlockConverter
             case "pre":
             {
                 var code = element.QuerySelector("code") ?? element;
-                return [Make("core/code", TextBlockTransfer.ImportCode(null, element, code, code.TextContent))];
+                return [Make("core/code", ImportCode(null, element, code, options))];
             }
 
             case "hr":
@@ -854,6 +854,55 @@ public sealed partial class HtmlBlockConverter
     }
 
     // ---------- 小工具 ----------
+
+    /// <summary>仅将编辑器已建模的标记投影为可选格式；源码本身始终保留 DOM 字面文本。</summary>
+    private static JsonObject ImportCode(JsonObject? attrs, IElement pre, IElement code, HtmlConvertOptions options)
+    {
+        var result = TextBlockTransfer.ImportCode(attrs, pre, code, code.TextContent);
+        if (pre.LocalName != "pre" || code.LocalName != "code" || code.ParentElement != pre || code.ChildElementCount == 0)
+            return result;
+        var formatted = new StringBuilder();
+        if (Append(code, formatted))
+            result["formattedText"] = formatted.ToString();
+        return result;
+
+        bool Append(INode parent, StringBuilder html)
+        {
+            foreach (var node in parent.ChildNodes)
+            {
+                if (node is IText text)
+                {
+                    html.Append(WebUtility.HtmlEncode(text.Data));
+                    continue;
+                }
+                if (node is not IElement element || element.LocalName is not ("a" or "strong" or "b" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup"))
+                    return false;
+                var tag = element.LocalName switch { "b" => "strong", "i" => "em", "del" => "s", var name => name };
+                html.Append('<').Append(tag);
+                if (tag == "a")
+                {
+                    var href = element.GetAttribute("href");
+                    if (!SafeLink(href))
+                        return false;
+                    href = Rewrite(href, options);
+                    if (!SafeLink(href))
+                        return false;
+                    html.Append(" href=\"").Append(WebUtility.HtmlEncode(href)).Append('"');
+                    if (element.GetAttribute("title") is { } title)
+                        html.Append(" title=\"").Append(WebUtility.HtmlEncode(title)).Append('"');
+                }
+                html.Append('>');
+                if (!Append(element, html))
+                    return false;
+                html.Append("</").Append(tag).Append('>');
+            }
+            return true;
+        }
+
+        static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
+            !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl) &&
+            Uri.TryCreate(new Uri("https://netpress.invalid/"), href, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
+    }
 
     private IElement Body(string html) => _parser.ParseDocument("<!doctype html><html><body>" + html + "</body></html>").Body!;
 

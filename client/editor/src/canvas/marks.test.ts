@@ -161,8 +161,8 @@ describe("canFormat", () => {
     expect(canFormat(select(paragraph("一二三"), 2))).toBe(false);
   });
 
-  it("代码区块里不许标记", () => {
-    expect(canFormat(select(stateOf("core/code", "let a = 1"), 1, 4))).toBe(false);
+  it("代码区块允许显式标记", () => {
+    expect(canFormat(select(stateOf("core/code", "let a = 1"), 1, 4))).toBe(true);
   });
 
   it("跨区块的选区不算", () => {

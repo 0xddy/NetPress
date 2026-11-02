@@ -76,6 +76,106 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("代码源码显式添加安全行内格式，字面源码和空白逐字保存，危险草稿不改正文与历史", () => {
+    const literal = "  <tag>\n\n &\t文字\n";
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: [
+            {
+              id: "code",
+              type: "core/code",
+              attrs: {
+                text: literal,
+                language: "html",
+                anchor: "literal",
+                customCss: "opacity:.7;",
+                future: { keep: true },
+              },
+            },
+          ],
+        }),
+        plugins: [idsPlugin(), history()],
+      }),
+    });
+    try {
+      const node = () => view.state.doc.firstChild!;
+      const source = () => blockHtmlSource(codec, node())!;
+      const original = source();
+      expect(node().firstChild!.marks).toEqual([]);
+      const format = document.createElement("template");
+      format.innerHTML = original;
+      format.content.querySelector("code")!.innerHTML =
+        '<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t<a href="/safe" title="说明"><em><u><s><code><mark><sub><sup>文字</sup></sub></mark></code></s></u></em></a>\n';
+      const before = view.state.doc;
+      expect(applyBlockHtml(view, codec, "code", original, format.innerHTML)).toBe("ok");
+      expect(node().textContent).toBe(literal);
+      expect(node().firstChild!.marks.map((mark) => mark.type.name)).toEqual(["strong"]);
+      expect(node().child(1).marks).toEqual([]);
+      const marked: string[] = [];
+      node().forEach((child) => {
+        if (child.text === "文字") marked.push(...child.marks.map((mark) => mark.type.name));
+      });
+      expect(marked).toEqual(["link", "em", "underline", "strike", "code", "mark", "sub", "sup"]);
+      const edited = source();
+      expect(edited).toContain('<code class="language-html"><strong>  &lt;t</strong>');
+      const saved = docToTree(codec, view.state.doc);
+      expect(saved.blocks[0]!.attrs).toMatchObject({ text: literal, future: { keep: true } });
+      expect(saved.blocks[0]!.attrs!.formattedText).toContain("<strong>");
+      const reopened = treeToDoc(codec, saved);
+      expect(blockHtmlSource(codec, reopened.firstChild!)).toBe(edited);
+      for (const dangerous of [
+        "<script>alert(1)</script>",
+        '<a href="javascript:alert(1)">坏</a>',
+        '<a href="java&#10;script:alert(1)">坏</a>',
+        '<a href="data:text/html,bad">坏</a>',
+        '<strong onclick="alert(1)">坏</strong>',
+        '<mark style="color:red">坏</mark>',
+        "<strong>坏<br>换行</strong>",
+        "<!--注释-->",
+        "<span>未建模</span>",
+        "<img src='/x.png'>",
+      ]) {
+        const unchanged = view.state.doc;
+        const draft = edited.replace("ag&gt;", `ag&gt;${dangerous}`);
+        expect(applyBlockHtml(view, codec, "code", edited, draft), dangerous).toBe("invalid");
+        expect(view.state.doc).toBe(unchanged);
+      }
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(view.state.doc.eq(before)).toBe(true);
+      expect(source()).toBe(original);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(source()).toBe(edited);
+      expect(
+        applyBlockHtml(view, codec, "code", original, original.replace("文字", "旧草稿")),
+      ).toBe("conflict");
+      expect(applyBlockHtml(view, codec, "code", edited, original)).toBe("ok");
+      expect(node().textContent).toBe(literal);
+      node().forEach((child) => expect(child.marks).toEqual([]));
+      expect(docToTree(codec, view.state.doc).blocks[0]!.attrs).not.toHaveProperty("formattedText");
+      // 历史纯文本中的标签只作为字面文本显示；没有 formattedText 就不恢复任何标记。
+      const legacy = treeToDoc(codec, {
+        v: 1,
+        blocks: [
+          {
+            id: "legacy",
+            type: "core/code",
+            attrs: {
+              text: "<strong>历史</strong>\n\t",
+            },
+          },
+        ],
+      });
+      expect(blockHtmlSource(codec, legacy.firstChild!)).toContain(
+        "&lt;strong&gt;历史&lt;/strong&gt;\n\t",
+      );
+      expect(legacy.firstChild!.firstChild!.marks).toEqual([]);
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("代码站点往返 WP 外观和语言、保留字面空白，兼容旧 pre 并拒绝不支持的源码", () => {
     const view = new EditorView(document.createElement("div"), {
       state: EditorState.create({
@@ -165,7 +265,7 @@ describe("区块 HTML 编辑", () => {
         edited.replace('class="language-css"', 'class="language-css other"'),
         edited.replace('class="language-css"', 'class="language-css&#10;"'),
         edited.replace('class="language-css"', 'onclick="alert(1)"'),
-        edited.replace("正文", "<strong>正文</strong>"),
+        edited.replace("正文", '<strong style="color:red">正文</strong>'),
         edited.replace("正文", "正文<!--注释-->"),
       ]) {
         const before = view.state.doc;
@@ -1492,7 +1592,7 @@ describe("区块 HTML 编辑", () => {
         "<pre><code>甲</code></pre><pre><code>乙</code></pre>",
         "<pre><code>甲</code><code>乙</code></pre>",
         "<pre><code><script>alert(1)</script></code></pre>",
-        "<pre><code><strong>富文本</strong></code></pre>",
+        '<pre><code><a href="javascript:alert(1)">危险链接</a></code></pre>',
         "<pre><code>甲<br>乙</code></pre>",
         '<pre><code class="html">额外属性</code></pre>',
         "<pre>缺少代码包装</pre>",

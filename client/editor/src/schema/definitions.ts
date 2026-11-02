@@ -331,6 +331,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       ...TEXT_APPEARANCE,
       blockWidth: { type: "enum", values: ["wide"] },
+      formattedText: { type: "richtext", default: null },
       text: {
         type: "richtext",
         plain: true,

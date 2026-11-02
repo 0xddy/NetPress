@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using AngleSharp.Html.Parser;
 
 namespace NetPress.Blocks;
 
@@ -148,7 +149,38 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
 /// <param name="Language">语言（高亮由主题样式做，这里只放到 <c>&lt;code&gt;</c> 的 class 上）。</param>
 public sealed record CodeAttrs(string? Text, string? Language);
 
-/// <summary><c>core/code</c> 的渲染器：<c>&lt;pre&gt;&lt;code&gt;</c>，源码整段编码。</summary>
+/// <summary>代码的可选格式须精确表示同一段源码，旧代码始终按字面值处理。</summary>
+internal static class CodeInlineHtml
+{
+    internal static string? Normalize(string text, string? formatted, IRichTextSanitizer sanitizer)
+    {
+        if (string.IsNullOrEmpty(formatted))
+            return null;
+        // 外壳使开头、结尾的换行和空格也属于片段；清洗后再按 DOM 文本核对。
+        var clean = sanitizer.SanitizeInline("<span>" + formatted + "</span>");
+        using var document = new HtmlParser().ParseDocument(clean);
+        var body = document.Body;
+        var span = body?.FirstElementChild;
+        if (body?.ChildNodes.Length != 1 || span?.LocalName != "span" || span.ChildElementCount == 0 || span.TextContent != text)
+            return null;
+        foreach (var mark in span.QuerySelectorAll("*"))
+        {
+            if (mark.LocalName is not ("strong" or "b" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup" or "a") ||
+                mark.LocalName == "a" && BlockSchema.NavigationUrl(mark.GetAttribute("href")) is null)
+            {
+                return null;
+            }
+            foreach (var attribute in mark.Attributes.ToArray())
+            {
+                if (mark.LocalName != "a" || attribute.Name is not ("href" or "title"))
+                    mark.RemoveAttribute(attribute.Name);
+            }
+        }
+        return span.InnerHtml;
+    }
+}
+
+/// <summary><c>core/code</c> 的渲染器：仅将通过校验的行内格式用于字面源码。</summary>
 public sealed class CodeBlock : BlockRenderer<CodeAttrs>
 {
     /// <inheritdoc />
@@ -159,7 +191,11 @@ public sealed class CodeBlock : BlockRenderer<CodeAttrs>
         var classAttr = !string.IsNullOrEmpty(language) && language.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '+' or '#' or '.')
             ? $" class=\"language-{language}\""
             : "";
-        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code{classAttr}>{Html.Escape(context.TypedAttrs?.Text ?? "")}</code></pre>\n"));
+        var text = context.TypedAttrs?.Text ?? "";
+        var formatted = context.Block.GetString("formattedText") is { Length: > 0 } rich
+            ? CodeInlineHtml.Normalize(text, rich, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
+            : null;
+        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code{classAttr}>{formatted ?? Html.Escape(text)}</code></pre>\n"));
     }
 }
 

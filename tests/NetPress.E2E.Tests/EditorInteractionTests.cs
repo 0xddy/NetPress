@@ -110,10 +110,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         BlockAttrs(expected, 2)["text"] = "修改<em>标题</em>";
         BlockAttrs(expected, 2)["level"] = 3;
 
-        // 代码只允许转义后的字面文本；拒绝嵌套标记后仍可修正同一份草稿。
+        // 拒绝不能表达的元素后，仍可修正同一份草稿并保留字面尖括号。
         await OpenRowHtmlAsync(page, 4);
         await Assertions.Expect(source).ToHaveValueAsync("""<pre class="wp-block-code"><code class="language-html">初始代码</code></pre>""");
-        const string invalidCode = "<pre><code><strong>不允许的嵌套标记</strong></code></pre>";
+        const string invalidCode = "<pre><code><img src=x onerror=alert(1)>不允许的元素</code></pre>";
         await ApplyHtmlAsync(page, invalidCode);
         await ExpectVisibleAsync(page.Locator(".npe-block-html__feedback [role=alert]"));
         await Assertions.Expect(source).ToHaveValueAsync(invalidCode);
@@ -159,6 +159,46 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal(codeText, await preview.Locator("pre > code").TextContentAsync());
         await Assertions.Expect(preview.Locator("pre > code > *")).ToHaveCountAsync(0);
         await CaptureEditorAsync(preview, "block-html", "code-preview");
+        // 在字面源码中仅选中“<strong>”，点击工具栏加粗，然后保存并在两个页面核对。
+        var editorCode = page.Locator(".npe-doc > pre > code");
+        await editorCode.ClickAsync();
+        await editorCode.EvaluateAsync(
+            """
+            element => {
+              const text = element.firstChild, start = text.textContent.indexOf('<strong>');
+              const selection = element.ownerDocument.getSelection(), range = element.ownerDocument.createRange();
+              range.setStart(text, start);
+              range.setEnd(text, start + '<strong>'.length);
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }
+            """);
+        var bold = page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { NameRegex = new Regex("粗体|加粗") });
+        await bold.ClickAsync();
+        await Assertions.Expect(editorCode.Locator("strong")).ToHaveTextAsync("<strong>");
+        await page.Keyboard.PressAsync("Control+z");
+        await Assertions.Expect(editorCode.Locator("strong")).ToHaveCountAsync(0);
+        await page.Keyboard.PressAsync("Control+Shift+z");
+        await Assertions.Expect(editorCode.Locator("strong")).ToHaveTextAsync("<strong>");
+        await CaptureEditorAsync(page, "code-format", "selected-bold");
+        await editorCode.Locator("strong").EvaluateAsync("element => element.ownerDocument.getSelection().selectAllChildren(element)");
+        await page.Keyboard.PressAsync("Control+k");
+        var linkEditor = page.Locator(".npe-wlink[role=dialog]");
+        await Assertions.Expect(linkEditor.Locator(".npe-wlink__input")).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync("https://example.test/snippet");
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(editorCode.Locator("a")).ToHaveTextAsync("<strong>");
+        await SaveDraftAsync(page);
+        var formattedAttrs = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 4);
+        Assert.Equal(codeText, formattedAttrs["text"]!.GetValue<string>());
+        Assert.Contains("<strong>&lt;strong&gt;</strong>", formattedAttrs["formattedText"]!.GetValue<string>(), StringComparison.Ordinal);
+        await page.ReloadAsync();
+        await Assertions.Expect(editorCode.Locator("strong")).ToHaveTextAsync("<strong>");
+        Assert.Equal(codeText, await editorCode.TextContentAsync());
+        await preview.ReloadAsync();
+        await Assertions.Expect(preview.Locator("pre > code a > strong")).ToHaveTextAsync("<strong>");
+        await Assertions.Expect(preview.Locator("pre > code a")).ToHaveAttributeAsync("href", "https://example.test/snippet");
+        Assert.Equal(codeText, await preview.Locator("pre > code").TextContentAsync());
         await preview.CloseAsync();
 
         await CheckFiguresAsync(session);

@@ -1,7 +1,7 @@
 /**
  * 行内标记的命令与查询（行内工具栏与链接浮层用的那一层，纯状态计算，不碰 DOM）。
  * 标记本身在 schema 里：link / strong / em / underline / strike / code / mark / sub / sup；
- * 代码区块的 spec.marks 是 ""，这种块里不许任何标记，所以按钮要整条灰掉（canFormat）。
+ * 代码区块允许显式格式，其他声明 spec.marks="" 的纯文本块仍不允许格式（canFormat）。
  */
 import type { Mark, MarkType, ResolvedPos } from "prosemirror-model";
 import type { Command, EditorState } from "prosemirror-state";
