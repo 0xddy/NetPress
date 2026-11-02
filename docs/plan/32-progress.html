@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="package-restore">2026-11-03 · 带三个已安装插件的整站冷备恢复</h2>
+<p>在独立 SQLite 站点通过回环 HTTP 安装并启用 Forms、Membership 和 SeoEnhancements。停宿主与包服务器后，把数据库、密钥和已安装包复制到空目录并逐文件校验 SHA256。源站随后新增页面并移至离线目录；恢复站从新路径启动，未重新下载包。</p>
+<p>恢复站返回 Forms 表单和防伪字段，匿名会员文章仍返回 401，公开页的面包屑和站点地图保留正确内容，备份后的源站页面返回 404。两次运行均通过。使用 <code>eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages -VerifyRestore</code> 可复验；最终证据见 <code>artifacts/ecosystem-samples/smoke-abfd66ae386344a5a9935ebdf623a888/result.log</code>。</p>
+
 <h2 id="buttons-gap">2026-11-03 · 按钮组双轴间距</h2>
 <p>真实宿主已验证分别设置水平与垂直间距、保存重开、访客页计算样式和全局应用。WXR 验证了旧的单值、新的双轴、不合法长度以及没有 NetPress 私有元数据的普通 WordPress 导入。编辑器 750 项、组件库 234 项通过；常规 .NET Debug 与 Release 各通过 710 项。具体行为见 <a href="43-block-editor-wp.html#buttons-gap">43 §四十八</a>。</p>
 
@@ -163,7 +167,7 @@
 
 <h2>2026-11-02 · 阶段 9，本机 SQLite 停机恢复演练</h2>
 <p>在独立测试站点用 CLI 创建页面、上传 PNG、配置站点并登录。停止测试进程后，按相对路径和 SHA256 核对整份数据目录，在源站新增一篇页面，再将冷备恢复到空目录。恢复站启动前 5 份文件与快照逐字节一致；启动后核对备份内页面、媒体记录和 HTTP 字节、站点名称、内置插件启用列表、管理员重新登录及旧 cookie 解密。备份后新增的页面在恢复站返回 404。30 项断言均通过。复跑脚本和证据放在 artifacts/recovery-drill，成功运行号 384ab53e8a1c4721b3e4588133ec8950。</p>
-<p>此次使用同一台 Windows 机器和用户、Development 环境、SQLite 和本地文件。尚待 PostgreSQL、跨机器密钥解密、外部存储、带第三方包的恢复、生产恢复时长和容错压测。</p>
+<p>此次使用同一台 Windows 机器和用户、Development 环境、SQLite 和本地文件。当时未验收的 PostgreSQL 独立库和<a href="#package-restore">带已安装插件的整站恢复</a>已有后续记录。跨机器密钥解密、外部存储、生产恢复时长和容错压测仍需相应环境。</p>
 
 <h2>2026-11-02 · 列表视图的嵌套范围选择</h2>
 <p>按 WordPress 参考站的列表视图交互核对，Shift 点击或按键可从锚点选择同一父级的一段区块；反向选择也可收缩。不同深度先对齐，异父不扩大选区，选中父行与子孙行时归到父行。画布高亮、工具栏、行菜单、锁、移动、样式与可见性使用相同范围。回归并入原有场景；真实浏览器验收了组内倒选两段、创建副本、保留组外段落、保存重开。证据在 artifacts/nested-selection。</p>

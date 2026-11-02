@@ -6,13 +6,14 @@
   依赖 PowerShell 7、Python 3、dotnet，以及已构建的 Release CLI/Host、三个 nupkg。
   不执行构建或打包。每次运行创建独立目录，保留全部日志和响应证据。
 .EXAMPLE
-  pwsh -File eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages
+  pwsh -File eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages -VerifyRestore
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PackagesDirectory,
     [string]$OutputDirectory = '',
     [string]$PythonExecutable = 'python',
+    [switch]$VerifyRestore,
     [ValidateRange(10, 600)][int]$TimeoutSeconds = 90
 )
 
@@ -137,6 +138,52 @@ function Get-LocalResponse([string]$Path, [string]$EvidenceName) {
     return $response
 }
 
+function Test-SampleHost([string]$HostLog) {
+    $prefix = if ($HostLog -eq 'restored') { 'restored-' } else { '' }
+    $hostProcess = Start-OwnedProcess $dotnet @($hostDll, '--urls', $baseUrl, '--environment', 'Development', '--contentRoot', (Join-Path $repo 'src/NetPress.Host'), '--DataDirectory', $sitePath) $HostLog
+    $ready = $false
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+        if ($hostProcess.Process.HasExited) { throw '宿主提前退出，请检查 host 日志。' }
+        try {
+            $health = Invoke-WebRequest ($baseUrl + '/health') -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 2
+            if ($health.StatusCode -eq 200) { $ready = $true; break }
+        } catch { }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $ready) { throw '宿主未能就绪。' }
+
+    if ($HostLog -eq 'restored') {
+        $absent = Get-LocalResponse '/source-after-backup' 'restored-isolation'
+        if ($absent.StatusCode -ne 404) { throw '恢复库不应包含备份后写入源站的页面。' }
+    }
+    $forms = Get-LocalResponse '/api/netpress.samples.forms/v1/contact' ($prefix + 'forms')
+    if ($forms.StatusCode -ne 200 -or $forms.Content -notmatch '<form\b' -or $forms.Content -notmatch '__RequestVerificationToken') {
+        throw 'Forms GET 未返回含防伪字段的表单。'
+    }
+    $member = Get-LocalResponse '/api/netpress.samples.membership/v1/articles/member-smoke' ($prefix + 'membership-anonymous')
+    if ($member.StatusCode -ne 401 -or $member.Content -match 'ECOSYSTEM-SMOKE-PRIVATE') { throw 'Membership 匿名请求应为 401。' }
+    $page = Get-LocalResponse '/ecosystem-smoke' ($prefix + 'page')
+    if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'ECOSYSTEM-SMOKE-PUBLIC') { throw '公开页面未正常渲染。' }
+    $hasBreadcrumb = $false
+    foreach ($match in [regex]::Matches($page.Content, '(?is)<script\b[^>]*type\s*=\s*["'']application/ld\+json["''][^>]*>(.*?)</script>')) {
+        $json = $match.Groups[1].Value | ConvertFrom-Json -Depth 100
+        if ($json.'@type' -eq 'BreadcrumbList' -and $json.itemListElement.Count -eq 2 -and
+            $json.itemListElement[1].item -eq ($baseUrl + '/ecosystem-smoke')) { $hasBreadcrumb = $true }
+    }
+    if (-not $hasBreadcrumb) { throw '公开页面缺少有效的 BreadcrumbList JSON-LD。' }
+    $index = Get-LocalResponse '/sitemap.xml' ($prefix + 'sitemap-index')
+    [xml]$indexXml = $index.Content
+    if ($index.StatusCode -ne 200 -or $indexXml.DocumentElement.LocalName -ne 'sitemapindex' -or
+        $indexXml.DocumentElement.NamespaceURI -ne 'http://www.sitemaps.org/schemas/sitemap/0.9') { throw '站点地图索引无效。' }
+    $map = Get-LocalResponse '/sitemap-page.xml' ($prefix + 'sitemap-page')
+    [xml]$mapXml = $map.Content
+    $locations = @($mapXml.SelectNodes('//*[local-name()="url"]/*[local-name()="loc"]') | ForEach-Object { $_.InnerText })
+    if ($map.StatusCode -ne 200 -or $mapXml.DocumentElement.LocalName -ne 'urlset' -or
+        $locations -notcontains ($baseUrl + '/ecosystem-smoke') -or $map.Content -match 'member-smoke|ECOSYSTEM-SMOKE-PRIVATE') { throw '公开页面站点地图无效或泄露会员内容。' }
+    Close-OwnedProcess $hostProcess
+}
+
 try {
     foreach ($id in $ids) { Copy-Item -LiteralPath $packages[$id].FullName -Destination $httpPath }
     $serverScript = Join-Path $runPath 'package-server.py'
@@ -178,44 +225,44 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
     Invoke-Cli @('content', 'create', '--type', 'page', '--title', 'Ecosystem smoke page', '--slug', 'ecosystem-smoke', '--status', 'published', '--body', 'ECOSYSTEM-SMOKE-PUBLIC')
     Invoke-Cli @('content', 'create', '--type', 'member-article', '--title', 'Ecosystem member page', '--slug', 'member-smoke', '--status', 'private', '--body', 'ECOSYSTEM-SMOKE-PRIVATE')
 
-    $hostProcess = Start-OwnedProcess $dotnet @($hostDll, '--urls', $baseUrl, '--environment', 'Development', '--contentRoot', (Join-Path $repo 'src/NetPress.Host'), '--DataDirectory', $sitePath) 'host'
-    $ready = $false
-    $timer.Restart()
-    while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
-        if ($hostProcess.Process.HasExited) { throw '宿主提前退出，请检查 host 日志。' }
-        try {
-            $health = Invoke-WebRequest ($baseUrl + '/health') -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 2
-            if ($health.StatusCode -eq 200) { $ready = $true; break }
-        } catch { }
-        Start-Sleep -Milliseconds 250
+    Test-SampleHost 'host'
+    if ($VerifyRestore) {
+        # 源站和包服务器都已停止；可恢复的内容只取数据库、密钥与已安装包。
+        Close-OwnedProcess $server
+        $restored = Join-Path $runPath 'restored'
+        [void][IO.Directory]::CreateDirectory($restored)
+        $files = @(Get-ChildItem -LiteralPath $sitePath -File -Filter 'netpress.db*')
+        if (!$files.Count) { throw '没有可备份的 SQLite 数据文件。' }
+        foreach ($name in @('plugins','keys')) {
+            $files += @(Get-ChildItem -LiteralPath (Join-Path $sitePath $name) -File -Recurse)
+        }
+        foreach ($file in $files) {
+            $relative = [IO.Path]::GetRelativePath($sitePath, $file.FullName)
+            $dest = Join-Path $restored $relative
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+            Copy-Item -LiteralPath $file.FullName -Destination $dest
+            if ((Get-FileHash -LiteralPath $dest).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                throw "冷备文件内容不一致：$relative"
+            }
+        }
+        Invoke-Cli @('content','create','--type','page','--title','Source after backup','--slug','source-after-backup','--status','published','--body','SOURCE-ONLY')
+        $source = (Resolve-Path -LiteralPath $sitePath).Path
+        $owned = (Resolve-Path -LiteralPath $runPath).Path
+        if ($source -ne (Join-Path $owned 'site') -or [IO.Directory]::Exists((Join-Path $owned 'source-offline'))) {
+            throw '源目录不属于本次演练。'
+        }
+        Rename-Item -LiteralPath $source -NewName 'source-offline'
+        $sitePath = $restored
+        $childEnvironment['ConnectionStrings__netpress'] = "Data Source=$([IO.Path]::Combine($restored, 'netpress.db'))"
+        $childEnvironment['Plugins__InstallDirectory'] = Join-Path $restored 'plugins'
+        $childEnvironment['Plugins__ShadowCopyDirectory'] = Join-Path $restored 'shadow'
+        $childEnvironment['Identity__KeysDirectory'] = Join-Path $restored 'keys'
+        Invoke-Cli @('plugin','installed')
+        Test-SampleHost 'restored'
     }
-    if (-not $ready) { throw '宿主未能就绪。' }
-
-    $forms = Get-LocalResponse '/api/netpress.samples.forms/v1/contact' 'forms'
-    if ($forms.StatusCode -ne 200 -or $forms.Content -notmatch '<form\b' -or $forms.Content -notmatch '__RequestVerificationToken') {
-        throw 'Forms GET 未返回含防伪字段的表单。'
-    }
-    $member = Get-LocalResponse '/api/netpress.samples.membership/v1/articles/member-smoke' 'membership-anonymous'
-    if ($member.StatusCode -ne 401 -or $member.Content -match 'ECOSYSTEM-SMOKE-PRIVATE') { throw 'Membership 匿名请求应为 401。' }
-    $page = Get-LocalResponse '/ecosystem-smoke' 'page'
-    if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'ECOSYSTEM-SMOKE-PUBLIC') { throw '公开页面未正常渲染。' }
-    $hasBreadcrumb = $false
-    foreach ($match in [regex]::Matches($page.Content, '(?is)<script\b[^>]*type\s*=\s*["'']application/ld\+json["''][^>]*>(.*?)</script>')) {
-        $json = $match.Groups[1].Value | ConvertFrom-Json -Depth 100
-        if ($json.'@type' -eq 'BreadcrumbList' -and $json.itemListElement.Count -eq 2 -and
-            $json.itemListElement[1].item -eq ($baseUrl + '/ecosystem-smoke')) { $hasBreadcrumb = $true }
-    }
-    if (-not $hasBreadcrumb) { throw '公开页面缺少有效的 BreadcrumbList JSON-LD。' }
-    $index = Get-LocalResponse '/sitemap.xml' 'sitemap-index'
-    [xml]$indexXml = $index.Content
-    if ($index.StatusCode -ne 200 -or $indexXml.DocumentElement.LocalName -ne 'sitemapindex' -or
-        $indexXml.DocumentElement.NamespaceURI -ne 'http://www.sitemaps.org/schemas/sitemap/0.9') { throw '站点地图索引无效。' }
-    $map = Get-LocalResponse '/sitemap-page.xml' 'sitemap-page'
-    [xml]$mapXml = $map.Content
-    $locations = @($mapXml.SelectNodes('//*[local-name()="url"]/*[local-name()="loc"]') | ForEach-Object { $_.InnerText })
-    if ($map.StatusCode -ne 200 -or $mapXml.DocumentElement.LocalName -ne 'urlset' -or
-        $locations -notcontains ($baseUrl + '/ecosystem-smoke') -or $map.Content -match 'member-smoke|ECOSYSTEM-SMOKE-PRIVATE') { throw '公开页面站点地图无效或泄露会员内容。' }
     $summary = "PASS：三个包通过回环 HTTP URL 安装并启用；Forms GET 200；Membership 匿名 401；公开页面 BreadcrumbList 与 sitemap XML 通过。`nSite: $baseUrl`nPackages: $packageBase`nEvidence: $runPath"
+    if ($VerifyRestore) { $summary += "
+冷备恢复通过：源站离线、包服务关闭，三个插件均能在恢复站运行，恢复站不含源站后续写入。" }
     $summary | Set-Content -LiteralPath (Join-Path $runPath 'result.log') -Encoding utf8
     Write-Host $summary
 } catch {
