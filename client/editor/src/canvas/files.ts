@@ -10,6 +10,7 @@ import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
 import { nodeName } from "../schema/schema";
 import { findById, newId } from "../serialize/ids";
+import { canInsertAt } from "./blocks";
 
 export interface FilesOptions {
   readonly media: MediaService;
@@ -135,6 +136,14 @@ export function insertUploads(
   const { state } = view;
   const tr: Transaction = state.tr;
   let pos = at ?? afterCurrentBlock(state.doc, state.selection.from);
+  // 先预检全部文件，禁止的落点不能启动上传或分配 blob 预览。
+  if (
+    accepted.some((file) => {
+      const type = state.schema.nodes[NODE_OF[fileKind(file)!]];
+      return type && !canInsertAt(state.doc, pos, type);
+    })
+  )
+    return true;
   let last = pos;
   const uploads: { id: string; file: File; preview: string }[] = [];
   for (const file of accepted) {

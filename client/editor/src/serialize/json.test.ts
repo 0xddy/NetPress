@@ -65,6 +65,34 @@ const sample: BlockTree = {
 };
 
 describe("区块树 ↔ 文档", () => {
+  it("引用的允许列表仅限制新增，保存不丢已有子块、原始标识与未知插件数据", () => {
+    const children = [
+      {
+        id: "aqp",
+        type: "core/paragraph",
+        name: "真实首段",
+        attrs: { text: "保留首段", anchor: "real-p" },
+      },
+      { id: "aqh", type: "core/heading", attrs: { text: "已有标题", level: 3 } },
+      { id: "aqc", type: "core/code", attrs: { text: "<code>" } },
+      { id: "aqx", type: "sample/missing", attrs: { custom: 21 } },
+      { id: "aqi", type: "core/list-item", attrs: { text: "原数据中直接存放的列表项" } },
+    ];
+    for (const allowedBlocks of [[], ["core/paragraph", "sample/missing"]]) {
+      const tree: BlockTree = {
+        v: 1,
+        blocks: [{ id: "aq", type: "core/quote", attrs: { allowedBlocks }, children }],
+      };
+      const doc = treeToDoc(codec, tree);
+      doc.check();
+      expect(doc.firstChild!.childCount).toBe(children.length);
+      expect(doc.firstChild!.firstChild!.attrs.id).toBe("aqp");
+      expect(doc.firstChild!.child(1).type.name).toBe(nodeName("core/heading"));
+      expect(doc.firstChild!.child(2).type.name).toBe(nodeName("core/code"));
+      expect(docToTree(codec, doc)).toEqual(tree);
+    }
+  });
+
   it("往返后字节相同", () => {
     const doc = treeToDoc(codec, sample);
     const back = docToTree(codec, doc);

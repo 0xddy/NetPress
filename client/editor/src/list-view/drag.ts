@@ -12,6 +12,7 @@ import { NodeSelection, type EditorState, type Transaction } from "prosemirror-s
 import { SiblingSelection } from "../canvas/block-selection";
 import { subtreeEnd, type TreeRow } from "./tree";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
+import { allowsBlockNodes } from "../canvas/allowed-blocks";
 
 /** 行高。 */
 export const ROW_HEIGHT = 32;
@@ -115,6 +116,7 @@ export function canDrop(
     return false;
   const parent = parentNode(doc, parentPos);
   if (!parent) return false;
+  if (sourceParent !== parentPos && !allowsBlockNodes(parent, source.nodes)) return false;
   return parent.canReplace(index, index, Fragment.from(source.nodes));
 }
 

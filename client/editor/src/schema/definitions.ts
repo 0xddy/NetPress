@@ -326,9 +326,10 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "",
       },
       citationFormat: { type: "enum", values: ["html"] },
+      allowedBlocks: { type: "array", items: "string", default: null },
       textAlign: { type: "enum", values: ["left", "center", "right"] },
     },
-    content: { kind: "textblocks", attribute: "text", allowed: ["core/paragraph", "core/list"] },
+    content: { kind: "textblocks", attribute: "text" },
     supports: {
       ...TYPOGRAPHY,
       anchor: true,

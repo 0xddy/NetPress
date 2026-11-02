@@ -174,6 +174,8 @@ internal static partial class TextBlockTransfer
         if (quote)
         {
             classes.Add("wp-block-quote");
+            if (normalized["allowedBlocks"] is { } allowed)
+                wp["allowedBlocks"] = allowed.DeepClone();
             if (Text(normalized, "textAlign") is { } textAlign)
             {
                 wp["textAlign"] = textAlign;

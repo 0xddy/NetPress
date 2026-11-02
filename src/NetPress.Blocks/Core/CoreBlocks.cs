@@ -137,9 +137,10 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")))
             .Attribute(BlockAttributeDefinition.RichText("citation", I18n.Mark("Common.Citation")))
             .Attribute(BlockAttributeDefinition.Enum("citationFormat", ["html"]) with { Default = null })
+            .Attribute(BlockAttributeDefinition.List("allowedBlocks", BlockAttributeType.Text) with { Default = null })
             .TextAppearance()
             .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
-            .Content(BlockContent.TextBlocks("text", "core/paragraph", "core/list"))
+            .Content(BlockContent.TextBlocks("text"))
             .Supports(Typography with { Anchor = true, Align = ["left", "right", "wide", "full"], MinHeight = true, BlockGap = true })
             .RenderWith<QuoteBlock>());
 

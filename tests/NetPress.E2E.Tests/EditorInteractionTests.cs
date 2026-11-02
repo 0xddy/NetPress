@@ -209,12 +209,18 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await CheckListAsync(session);
     }
 
+    private static async Task<ILocator> OpenAdvancedAsync(IPage page)
+    {
+        var panel = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+        if (await panel.GetAttributeAsync("open") is null)
+            await panel.Locator("summary").ClickAsync();
+        return panel;
+    }
+
     private static async Task CheckScopedCssAsync(IPage page, IPage front, long id, string rules)
     {
         await SelectTopLevelBlockAsync(page, 9);
-        var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
-        if (await advanced.GetAttributeAsync("open") is null)
-            await advanced.Locator("summary").ClickAsync();
+        var advanced = await OpenAdvancedAsync(page);
         var input = advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" });
         await input.FillAsync("& + p {color:red}");
         await Assertions.Expect(input).ToHaveAttributeAsync("aria-invalid", "true");
@@ -347,7 +353,11 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                     {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
                   {type:'core/paragraph',attrs:{text:'引用外正文'}},
                   {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}},
-                  {type:'core/html',attrs:{html:'<blockquote id="raw-quote">手写引用</blockquote>'}}]}})});
+                  {type:'core/html',attrs:{html:'<blockquote id="raw-quote">手写引用</blockquote>'}},
+                  {type:'core/quote',attrs:{anchor:'limited-quote',allowedBlocks:['core/paragraph']},children:[
+                    {type:'core/heading',attrs:{level:3,text:'既有标题'}},
+                    {type:'core/code',attrs:{text:'已有代码'}},
+                    {type:'core/list',children:[{type:'core/list-item',attrs:{text:'孙级列表项'}}]}]}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -422,11 +432,73 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("rel", new Regex(@"\bnoopener\b"));
             await Assertions.Expect(front.Locator("#empty-quote cite a")).ToHaveAttributeAsync("href", "https://example.test/empty");
             await CheckQuoteAppearanceAsync(page, front);
+            await CheckAllowedBlocksAsync(page, front, id);
         }
         finally
         {
             await front.CloseAsync();
         }
+    }
+
+    private static async Task CheckAllowedBlocksAsync(IPage page, IPage front, long id)
+    {
+        await SelectTopLevelBlockAsync(page, 4);
+        var advanced = await OpenAdvancedAsync(page);
+        var manage = advanced.GetByRole(AriaRole.Button, new() { Name = "管理允许的区块", Exact = true });
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "管理允许的区块" });
+        await manage.ClickAsync();
+        var search = dialog.GetByRole(AriaRole.Searchbox, new() { Name = "搜索区块" });
+        await Assertions.Expect(search).ToBeFocusedAsync();
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Checkbox, new() { Name = "列表项", Exact = true })).ToHaveCountAsync(0);
+        await search.FillAsync("代码");
+        var code = dialog.GetByRole(AriaRole.Checkbox, new() { Name = "代码", Exact = true });
+        await code.CheckAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(manage).ToBeFocusedAsync();
+        await manage.ClickAsync();
+        await Assertions.Expect(code).Not.ToBeCheckedAsync();
+        var viewport = page.ViewportSize!;
+        await page.SetViewportSizeAsync(1440, 900);
+        await dialog.EvaluateAsync("frame => Promise.all(frame.getAnimations().map(animation => animation.finished))");
+        var desktop = await dialog.BoundingBoxAsync();
+        Assert.NotNull(desktop);
+        Assert.InRange(desktop.Width, 559, 561);
+        Assert.InRange(desktop.Height, 629, 631);
+        await CaptureEditorAsync(page, "quote-allowed", "desktop");
+        await page.SetViewportSizeAsync(390, 844);
+        var phone = await dialog.BoundingBoxAsync();
+        Assert.NotNull(phone);
+        Assert.InRange(phone.Width, 389, 391);
+        Assert.InRange(phone.Height, 803, 805);
+        Assert.InRange(phone.Y, 39, 41);
+        await CaptureEditorAsync(page, "quote-allowed", "phone");
+        await page.SetViewportSizeAsync(viewport.Width, viewport.Height);
+        var all = dialog.GetByRole(AriaRole.Checkbox, new() { Name = "全选", Exact = true });
+        await all.CheckAsync();
+        await all.UncheckAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await UpdateAsync(page);
+        var saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        Assert.Empty(BlockAttrs(saved, 4)["allowedBlocks"]!.AsArray());
+        await UndoEditorAsync(page);
+        await UpdateAsync(page);
+        saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        Assert.Equal("core/paragraph", Assert.Single(BlockAttrs(saved, 4)["allowedBlocks"]!.AsArray())!.GetValue<string>());
+        await page.ReloadAsync();
+        var quote = page.Locator("#limited-quote");
+        await Assertions.Expect(quote.Locator("h3")).ToHaveTextAsync("既有标题");
+        await Assertions.Expect(quote.Locator("pre")).ToHaveTextAsync("已有代码");
+        var itemText = quote.Locator("li p").First;
+        await itemText.ClickAsync();
+        await page.Keyboard.PressAsync("End");
+        Assert.True(await itemText.EvaluateAsync<bool>("p => p.closest('.npe-doc').contains(document.activeElement) && p.contains(getSelection()?.anchorNode)"));
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(quote.Locator("li")).ToHaveCountAsync(2);
+        await UpdateAsync(page);
+        await front.ReloadAsync();
+        await Assertions.Expect(front.Locator("#limited-quote h3")).ToHaveTextAsync("既有标题");
+        await Assertions.Expect(front.Locator("#limited-quote pre")).ToHaveTextAsync("已有代码");
+        await Assertions.Expect(front.Locator("#limited-quote li")).ToHaveCountAsync(2);
     }
 
     private static async Task CheckQuoteAppearanceAsync(IPage page, IPage front)
@@ -445,9 +517,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(second).ToHaveClassAsync(new Regex("is-style-default"));
         await Assertions.Expect(second).ToHaveCSSAsync("padding-left", "30px");
         await SelectTopLevelBlockAsync(page, 0);
-        var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
-        if (await advanced.GetAttributeAsync("open") is null)
-            await advanced.Locator("summary").ClickAsync();
+        var advanced = await OpenAdvancedAsync(page);
         await advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("& cite { letter-spacing: 2px }");
         await Assertions.Expect(page.Locator("#sample-quote cite")).ToHaveCSSAsync("letter-spacing", "2px");
         await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
@@ -527,10 +597,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             foreach (var (index, title) in new[] { (0, "段落"), (1, "标题") })
             {
                 await SelectTopLevelBlockAsync(page, index);
-                var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
-                if (await advanced.GetAttributeAsync("open") is null)
-                    await advanced.Locator("summary").ClickAsync();
-                await page.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("opacity: 0.75;");
+                var advanced = await OpenAdvancedAsync(page);
+                await advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("opacity: 0.75;");
                 await page.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
                 var modal = page.GetByRole(AriaRole.Dialog, new() { NameRegex = new Regex("全局应用.*" + title) });
                 await Assertions.Expect(modal.Locator("tbody th")).ToHaveTextAsync(["背景颜色", "文字颜色", "字号", "行高", "外边距"]);
@@ -651,10 +719,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await borders.GetByRole(AriaRole.Button, new() { Name = "单个圆角" }).ClickAsync();
                 await borders.GetByRole(AriaRole.Spinbutton, new() { Name = "右上方", Exact = true }).FillAsync("7");
                 await Assertions.Expect(page.Locator("#type-p")).ToHaveCSSAsync("border-top-right-radius", "7px");
-                var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
-                if (await advanced.GetAttributeAsync("open") is null)
-                    await advanced.Locator("summary").ClickAsync();
-                await page.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+                var advanced = await OpenAdvancedAsync(page);
+                await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
                 var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 段落 样式" });
                 await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync([
                     "梯度", "背景颜色", "文字颜色", "字体", "字号", "字体样式", "字体粗细", "行高",
@@ -691,9 +757,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await Assertions.Expect(page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^全幅") })).ToHaveCountAsync(0);
                 await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^宽幅") }).ClickAsync();
                 await Assertions.Expect(page.Locator("#code-anchor")).ToHaveClassAsync(new Regex("alignwide"));
-                var codeAdvanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
-                if (await codeAdvanced.GetAttributeAsync("open") is null)
-                    await codeAdvanced.Locator("summary").ClickAsync();
+                var codeAdvanced = await OpenAdvancedAsync(page);
                 await codeAdvanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("opacity: .7;");
                 await codeAdvanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
                 var codeReview = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 代码 样式" });
@@ -1184,10 +1248,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await InsertHtmlBlockAsync(page, "分隔符");
             await OpenBlockPanelsAsync(page);
             await SelectTopLevelBlockAsync(page, 0);
-            var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
-            if (await advanced.GetAttributeAsync("open") is null)
-                await advanced.Locator("summary").ClickAsync();
-            var css = page.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" });
+            var advanced = await OpenAdvancedAsync(page);
+            var css = advanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" });
             await css.FillAsync("background-image:url(/unsafe.png)");
             await Assertions.Expect(css).ToHaveAttributeAsync("aria-invalid", "true");
             const string local = "opacity: 0.65;\nborder-bottom-style: dashed;";

@@ -54,6 +54,11 @@ export function nodeName(type: string): string {
   return type.replace(/\./g, "__").replace(/[^A-Za-z0-9_]/g, "_");
 }
 
+/** 旧引用把首段文字存在父块的 text 属性；真正的 paragraph 子块保留自己的标识和属性。 */
+export function hasQuoteLead(node: Node): boolean {
+  return node.type.name === nodeName("core/quote") && node.firstChild?.attrs.quoteLead === true;
+}
+
 const SPACING_TYPES = new Set(["core/paragraph", "core/heading", "core/code"]);
 
 /** 节点类型在画布里的内容模型（buildSchema 记在 spec 上）。 */
@@ -470,6 +475,7 @@ function contentExpression(
     case "inline":
       return "inline*";
     case "textblocks": {
+      if (definition.name === "core/quote") return `(${anyBlock})+`;
       const allowed = allowedChildren(content);
       return `${nodeName("core/paragraph")} (${allowed ? allowed.map(nodeName).join(" | ") : anyBlock})*`;
     }
@@ -501,6 +507,7 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     [EXTRA_ATTRS]: { default: null },
   };
   const content = contentAttribute(definition.content);
+  if (definition.name === "core/paragraph") attrs.quoteLead = { default: false };
   const consumed = consumedAttribute(definition);
   for (const [name, schema] of Object.entries(definition.attributes)) {
     if (name === content || name === consumed) continue;
@@ -587,7 +594,8 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     const content = contentExpression(definition, definitions);
     if (content) spec.content = content;
     spec.freeContainer =
-      definition.content.kind === "blocks" && !allowedChildren(definition.content);
+      definition.name === "core/quote" ||
+      (definition.content.kind === "blocks" && !allowedChildren(definition.content));
     if (model.kind !== "default") {
       // 展开成内容的原子：边界不让退格 / 回车跨过去，整块可拖
       (spec as Record<string, unknown>).canvasModel = model.kind;

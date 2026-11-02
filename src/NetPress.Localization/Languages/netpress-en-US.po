@@ -20193,3 +20193,32 @@ msgstr "Left border"
 #: client/editor/src/app/header/PreviewDropdown.tsx
 msgid "PreviewDropdown.PreviewOpensNewWindow"
 msgstr "Preview (opens in a new tab)"
+
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Title"
+msgstr "Allowed blocks"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Manage"
+msgstr "Manage allowed blocks"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Help"
+msgstr "Specify which blocks are allowed in this container."
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Description"
+msgstr "Choose which blocks can be added to this container."
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Search"
+msgstr "Search blocks"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Available"
+msgstr "Available block types"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.NoResults"
+msgstr "No blocks found."

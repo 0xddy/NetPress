@@ -4,7 +4,8 @@ import { Slice } from "prosemirror-model";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { afterEach, expect, it, vi } from "vitest";
-import { idsPlugin } from "../canvas/create";
+import { createCanvas, idsPlugin } from "../canvas/create";
+import { findById } from "../serialize/ids";
 import { blockLocksPlugin } from "../canvas/locks";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
@@ -35,6 +36,7 @@ function clipboardEvent(type: string, data: Record<string, string> = {}): Clipbo
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
     value: {
+      files: [],
       getData: (format: string) => data[format] ?? "",
       setData: (format: string, value: string) => (data[format] = value),
       clearData: () => Object.keys(data).forEach((format) => delete data[format]),
@@ -72,6 +74,95 @@ afterEach(() => {
   for (const view of views.splice(0)) view.destroy();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+});
+
+it("受限引用的 JSON、HTML 和 Markdown 块粘贴原子拒绝，行内文字仍可编辑且未知类型按原名准入", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "quote",
+          type: "core/quote",
+          attrs: { allowedBlocks: ["core/paragraph"] },
+          children: [
+            { id: "old-heading", type: "core/heading", attrs: { text: "保留标题" } },
+            { id: "edit", type: "core/paragraph", attrs: { text: "原文" } },
+          ],
+        },
+      ],
+    },
+  });
+  const { view } = canvas;
+  views.push(view);
+  const cursor = (id: string) =>
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.create(view.state.doc, findById(view.state.doc, id)!.pos + 1),
+      ),
+    );
+  cursor("edit");
+  for (const data of [
+    {
+      "text/plain": JSON.stringify({
+        v: 1,
+        blocks: [
+          { type: "core/paragraph", attrs: { text: "可用" } },
+          { type: "core/heading", attrs: { text: "禁用" } },
+        ],
+      }),
+    },
+    { "text/html": "<p>前</p><h2>禁用</h2><p>后</p>" },
+    { "text/plain": "# 禁用标题\n\n普通段落" },
+  ]) {
+    const before = view.state.doc;
+    paste(view, data);
+    expect(view.state.doc).toBe(before);
+  }
+  cursor("old-heading");
+  paste(view, { "text/html": "<em>行内</em>" });
+  expect(
+    findById(view.state.doc, "old-heading")!.node.firstChild!.marks.map((mark) => mark.type.name),
+  ).toContain("em");
+  cursor("edit");
+  paste(view, { "text/plain": "https://www.youtube.com/watch?v=aqz-KE-bpKQ" });
+  expect(findById(view.state.doc, "edit")!.node.textContent).toContain("https://www.youtube.com/");
+  expect(canvas.getTree().blocks[0]!.children!.map((block) => block.type)).toEqual([
+    "core/heading",
+    "core/paragraph",
+  ]);
+  view.dispatch(view.state.tr.setNodeAttribute(0, "allowedBlocks", ["future/widget"]));
+  view.dispatch(
+    view.state.tr.setSelection(
+      NodeSelection.create(view.state.doc, findById(view.state.doc, "edit")!.pos),
+    ),
+  );
+  paste(view, {
+    "text/plain": '{"v":1,"blocks":[{"type":"future/widget","attrs":{"payload":"原样"}}]}',
+  });
+  expect(
+    canvas
+      .getTree()
+      .blocks[0]!.children!.some(
+        (block) => block.type === "future/widget" && block.attrs!.payload === "原样",
+      ),
+  ).toBe(true);
+  view.dispatch(view.state.tr.setNodeAttribute(0, "allowedBlocks", ["future/a-b"]));
+  const quote = view.state.doc.firstChild!;
+  view.dispatch(
+    view.state.tr.setSelection(
+      NodeSelection.create(view.state.doc, quote.nodeSize - 1 - quote.lastChild!.nodeSize),
+    ),
+  );
+  const beforeAlias = view.state.doc;
+  paste(view, {
+    "text/plain":
+      '{"v":1,"blocks":[{"type":"future/a_b","attrs":{"payload":"不能冒用另一个原名"}}]}',
+  });
+  expect(view.state.doc).toBe(beforeAlias);
 });
 
 it("完整区块原生复制、剪切和菜单复制共用序列化，跨页面保留数据并遵守历史、锁和旧粘贴路径", async () => {

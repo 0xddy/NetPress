@@ -1143,6 +1143,13 @@ internal static partial class QuoteTransfer
         result.Remove("className");
         if (custom.Length > 0)
             result["className"] = string.Join(' ', custom);
+        // 缺省与显式空数组含义不同；未知插件名称可保留，但不据此实例化或放宽清洗。
+        if (attrs?["allowedBlocks"] is JsonArray allowed)
+        {
+            var names = allowed.OfType<JsonValue>().Select(static value => value.TryGetValue<string>(out var name) ? name : null)
+                .Where(static name => name is not null && BlockName().IsMatch(name)).Distinct(StringComparer.Ordinal);
+            result["allowedBlocks"] = new JsonArray(names.Select(static name => (JsonNode?)JsonValue.Create(name)).ToArray());
+        }
         return result;
     }
 
@@ -1158,6 +1165,8 @@ internal static partial class QuoteTransfer
     private static partial Regex ClassToken();
     [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
     private static partial Regex Anchor();
+    [GeneratedRegex(@"\A[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*\z")]
+    private static partial Regex BlockName();
 }
 
 /// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名、纯色和渐变。</summary>

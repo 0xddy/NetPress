@@ -12,7 +12,7 @@ import { nullMediaService, type MediaInfo, type MediaService } from "../media/se
 import { BINDINGS_ATTR } from "../schema/schema";
 import type { MountContext } from "../context";
 import * as separatorGlobal from "../app/block-global";
-import { closeHistory, undo } from "prosemirror-history";
+import { closeHistory, undo, undoDepth } from "prosemirror-history";
 import { pasteBlockStyles } from "../canvas/styles";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -91,6 +91,145 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("允许的区块草稿按搜索分类选择，保留未知名称，应用独立撤销且取消不写入", async () => {
+    const initial = ["future/plugin", "core/paragraph"];
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "quote",
+            type: "core/quote",
+            attrs: { text: "正文", citation: "作者", allowedBlocks: initial },
+            children: [
+              { id: "existing-child", type: "core/paragraph", attrs: { text: "保留子区块" } },
+            ],
+          },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    );
+    const originalChildren = canvas.getTree().blocks[0]!.children;
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    const opener = () =>
+      ui.querySelector<HTMLButtonElement>(".npe-allowed-blocks-control > button")!;
+    const dialog = () => document.querySelector<HTMLElement>(".npe-allowed-blocks")!;
+    const button = (label: string) =>
+      [...dialog().querySelectorAll<HTMLButtonElement>("button")].find(
+        (item) => (item.getAttribute("aria-label") ?? item.textContent?.trim()) === label,
+      )!;
+    const checkbox = (label: string) => {
+      const field = [...dialog().querySelectorAll<HTMLLabelElement>("label")].find(
+        (item) => item.textContent === label,
+      )!;
+      return document.getElementById(field.htmlFor) as HTMLInputElement;
+    };
+    const open = async () => {
+      opener().closest("details")!.open = true;
+      opener().focus();
+      opener().click();
+      await flush();
+    };
+    const search = async (text: string) => {
+      const field = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    await open();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(dialog().querySelector('input[type="search"]')),
+    );
+    expect(checkbox(__("Separator.SelectAll")).indeterminate).toBe(true);
+    expect(dialog().textContent).not.toContain(__("Main.ListItem"));
+    await search("代码");
+    expect(checkbox(__("Catalog.Text")).checked).toBe(false);
+    checkbox(__("Catalog.Text")).click();
+    await flush();
+    expect(checkbox(__("Catalog.Text")).checked).toBe(true);
+    expect(checkbox(__("Separator.SelectAll")).indeterminate).toBe(true);
+    expect(canvas.view.state.doc.firstChild!.attrs.allowedBlocks).toEqual(initial);
+    button(__("Separator.Apply")).click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.allowedBlocks).toEqual([
+      ...initial,
+      "core/code",
+    ]);
+    expect(undoDepth(canvas.view.state)).toBe(1);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.allowedBlocks).toEqual(initial);
+    await open();
+    for (const fieldset of dialog().querySelectorAll("fieldset")) {
+      const category = fieldset.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      if (!category.checked || category.indeterminate) {
+        category.click();
+        await flush();
+      }
+    }
+    button(__("Separator.Apply")).click();
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs!.allowedBlocks).toBeUndefined();
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.allowedBlocks).toEqual(initial);
+    await open();
+    await search("zzzz-no-results");
+    expect(dialog().querySelector('[role="status"]')!.textContent).toBe(
+      __("AllowedBlocks.NoResults"),
+    );
+    checkbox(__("Separator.SelectAll")).click();
+    await flush();
+    expect(checkbox(__("Separator.SelectAll")).checked).toBe(true);
+    button(__("Common.Cancel")).click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.allowedBlocks).toEqual(initial);
+    await open();
+    await search("代码");
+    checkbox(__("Separator.SelectAll")).click();
+    await flush();
+    button(__("Separator.Apply")).click();
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs!.allowedBlocks).toBeUndefined();
+    await open();
+    await search("代码");
+    checkbox(__("Separator.SelectAll")).click();
+    await flush();
+    button(__("Separator.Apply")).click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.allowedBlocks).toEqual([]);
+    await open();
+    dialog()
+      .querySelector<HTMLInputElement>('input[type="search"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(opener());
+    await open();
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+        allowedBlocks: { source: "test" },
+      }),
+    );
+    await flush();
+    expect(
+      [...dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].every(
+        (input) => input.disabled,
+      ),
+    ).toBe(true);
+    expect(button(__("Separator.Apply")).disabled).toBe(true);
+    button(__("Common.Cancel")).click();
+    await flush();
+    expect(opener().disabled).toBe(true);
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+      text: "正文",
+      citation: "作者",
+      allowedBlocks: [],
+    });
+    expect(canvas.getTree().blocks[0]!.children).toEqual(originalChildren);
+    canvas.destroy();
+  });
+
   it("引用全局审阅显示区块间距、字号、最小高度、内边距四行并按选择提交", async () => {
     const context: MountContext = {
       apiBase: "/api",

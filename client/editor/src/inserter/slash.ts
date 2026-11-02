@@ -4,7 +4,7 @@
  */
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { insertBlockIn } from "../canvas/blocks";
+import { canInsert, insertionPoint, insertBlockIn } from "../canvas/blocks";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import type { CatalogItem } from "./catalog";
@@ -87,7 +87,11 @@ export function slashItems(
 ): { items: readonly CatalogItem[]; total: number } {
   const slash = slashKey.getState(state);
   if (!slash?.active) return { items: [], total: 0 };
-  const all = options.search(slash.query);
+  const point = insertionPoint(state);
+  const all = options.search(slash.query).filter((item) => {
+    const type = state.schema.nodes[nodeName(item.definition.name)];
+    return type && canInsert(point, type);
+  });
   return { items: all.slice(0, SLASH_LIMIT), total: all.length };
 }
 

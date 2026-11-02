@@ -11,6 +11,7 @@ import { Slice } from "prosemirror-model";
 import { NodeSelection, Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { canInsert, insertionPoint } from "../canvas/blocks";
+import { permitsAllowedBlocks } from "../canvas/allowed-blocks";
 import { copyBlocks } from "../patterns/commands";
 import { nodeName } from "../schema/schema";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
@@ -37,8 +38,8 @@ export function createPastePlugin(
     if (!tree) return false;
     // 空树也由本插件消费，避免默认粘贴生成占位或插入 JSON 文字。
     if (tree.blocks.length > 0) {
-      insert(view, codec, copyBlocks(tree.blocks));
-      announce(sprintf(__("Common.PastedBlocks"), tree.blocks.length));
+      if (insert(view, codec, copyBlocks(tree.blocks)))
+        announce(sprintf(__("Common.PastedBlocks"), tree.blocks.length));
     }
     return true;
   };
@@ -68,19 +69,25 @@ export function createPastePlugin(
       },
       transformPastedHTML: (html: string) => cleanPastedHtml(html),
       // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的，数一下几块
-      transformPasted(slice) {
-        if (slice.openStart === 0 && slice.openEnd === 0 && slice.content.childCount > 0)
+      transformPasted(slice, view) {
+        if (
+          slice.openStart === 0 &&
+          slice.openEnd === 0 &&
+          slice.content.childCount > 0 &&
+          permitsAllowedBlocks(view.state.tr.replaceSelection(slice), view.state)
+        )
           announce(sprintf(__("Common.PastedBlocks"), slice.content.childCount));
         return slice;
       },
-      handlePaste(view, event) {
+      handlePaste(view, event, slice) {
         if (pasteSource(view, event)) return true;
         const data = event.clipboardData;
         if (!data) return false;
         const text = data.getData("text/plain");
         if (pasteBlocks(view, text)) return true;
         // 有 HTML 就用清洗过的 HTML（ProseMirror 的解析器认 schema 里的 parseDOM 规则）
-        if (data.getData("text/html").trim() !== "") return false;
+        if (data.getData("text/html").trim() !== "")
+          return !permitsAllowedBlocks(view.state.tr.replaceSelection(slice), view.state);
         if (text.trim() === "") return false;
         // 整段就是一个视频地址：变成嵌入区块
         if (insertEmbed(view, text)) {
@@ -89,8 +96,8 @@ export function createPastePlugin(
         }
         const blocks = looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text);
         if (blocks.length === 0) return false;
-        insert(view, codec, blocks);
-        announce(sprintf(__("Common.PastedBlocks"), blocks.length));
+        if (insert(view, codec, blocks))
+          announce(sprintf(__("Common.PastedBlocks"), blocks.length));
         return true;
       },
     },
@@ -117,7 +124,10 @@ function insertEmbed(view: EditorView, text: string): boolean {
 }
 
 /** 区块当成一个块级切片插进选区（openStart / openEnd 为 0：整块插入，不与当前段落合并）。 */
-function insert(view: EditorView, codec: Codec, blocks: readonly Block[]): void {
+function insert(view: EditorView, codec: Codec, blocks: readonly Block[]): boolean {
   const doc = treeToDoc(codec, { v: 1, blocks });
-  view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content, 0, 0)).scrollIntoView());
+  const tr = view.state.tr.replaceSelection(new Slice(doc.content, 0, 0)).scrollIntoView();
+  if (!permitsAllowedBlocks(tr, view.state)) return false;
+  view.dispatch(tr);
+  return true;
 }

@@ -8,9 +8,10 @@ import { sprintf, __ } from "@netpress/editor-sdk";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
-import { insertBlockWith } from "../canvas/blocks";
+import { canInsert, insertionPoint, insertBlockWith } from "../canvas/blocks";
 import { startInserterDrag } from "../canvas/inserter-drag";
-import type { EditorStore } from "../ui/store";
+import { useEditorState, type EditorStore } from "../ui/store";
+import { nodeName } from "../schema/schema";
 import { BlockTypesList, gridKeyDown } from "./BlockTypesList";
 import {
   buildCatalog,
@@ -48,17 +49,25 @@ export function QuickInserter({
   announce,
 }: QuickInserterProps) {
   const { view, codec } = store.canvas;
+  const state = useEditorState(store);
   const [query, setQuery] = useState("");
   const results = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const catalog = useMemo(() => buildCatalog([...codec.definitions.values()]), [codec]);
 
   const trimmed = query.trim();
-  const items: CatalogItem[] = trimmed
-    ? searchCatalog(catalog, trimmed).slice(0, SHOWN)
-    : [...recentItems(catalog, loadRecent()), ...catalog]
-        .filter((item, index, all) => all.findIndex((i) => i.key === item.key) === index)
-        .slice(0, SHOWN);
+  const candidates: CatalogItem[] = trimmed
+    ? searchCatalog(catalog, trimmed)
+    : [...recentItems(catalog, loadRecent()), ...catalog].filter(
+        (item, index, all) => all.findIndex((i) => i.key === item.key) === index,
+      );
+  const point = insertionPoint(state, at);
+  const items = candidates
+    .filter((item) => {
+      const type = codec.schema.nodes[nodeName(item.definition.name)];
+      return type && canInsert(point, type);
+    })
+    .slice(0, SHOWN);
 
   const insert = (item: CatalogItem) => {
     if (

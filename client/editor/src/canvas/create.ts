@@ -53,6 +53,7 @@ import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
 import { animateMove, captureMove, moveBlocksAnimated } from "./move";
 import { blockLocksPlugin } from "./locks";
+import { allowedBlocksPlugin } from "./allowed-blocks";
 import { bindingsPlugin } from "./bindings";
 import { setTextblockType, textblockRule, wrappingRule } from "./conversions";
 import {
@@ -385,6 +386,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     gapCursor(),
     idsPlugin(),
     blockLocksPlugin(),
+    allowedBlocksPlugin(),
     ...(options.plugins ? [bindingsPlugin(codec)] : []),
     decorationsPlugin(),
     blockHtmlPlugin(codec),

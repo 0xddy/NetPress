@@ -696,7 +696,7 @@ public sealed class TransferTests
             <!-- /wp:list-item --><!-- wp:list-item --><li>第二项</li><!-- /wp:list-item --></ol>
             <!-- /wp:list --><!-- wp:paragraph {"className":"tail","style":{"typography":{"fontSize":"21px"}}} --><p class="tail" style="font-size:21px">末段<em>引用</em></p><!-- /wp:paragraph --><cite>&lt;作者&gt; &amp;amp; <em>名</em></cite></blockquote>
             <!-- /wp:quote -->
-            <blockquote id="classic-quote" class="np-block-quote legacy alignleft has-text-align-center"><p>经典首段</p><ul><li>无序一</li><li>无序二<ol start="5"><li>经典嵌套</li></ol></li></ul><p>经典尾段</p><footer>&lt;来源&gt; &amp; 原文</footer></blockquote>
+            <blockquote id="classic-quote" class="np-block-quote legacy alignleft has-text-align-center"><p>经典首段</p><ul><li>无序一</li><li>无序二<ol start="5"><li>经典嵌套</li></ol></li></ul><h3>经典已有标题</h3><pre><code>  &lt;经典&gt; &amp;amp; </code></pre><custom-plugin>经典未知插件内容</custom-plugin><p>经典尾段</p><footer>&lt;来源&gt; &amp; 原文</footer></blockquote>
             <!-- wp:quote {"text":"旧属性<strong>引用</strong>","citation":"<strong>旧作者</strong> &amp;","align":"center","className":"old"} --><blockquote></blockquote><!-- /wp:quote -->
             <!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>无出处</p><!-- /wp:paragraph --><cite></cite></blockquote><!-- /wp:quote -->
             <!-- wp:quote {"anchor":"bad quote","align":"bad","textAlign":"bad","className":"safe bad<","blockGap":"bad;css","customBlockGap":"-2px"} --><blockquote><p>清理引用</p><cite>&lt;script&gt;bad()&lt;/script&gt;</cite></blockquote><!-- /wp:quote -->
@@ -707,8 +707,10 @@ public sealed class TransferTests
             <!-- wp:quote {"className":"quote-author is-style-plain is-style-plain-12345678-1234-1234-1234-123456789abc","anchor":"appearance-quote","align":"full","textAlign":"center","fontFamily":"body","style":{"color":{"text":"#123456","background":"#fedcba","gradient":"linear-gradient(90deg,#123,#fed)"},"typography":{"fontSize":"21px","lineHeight":"1.6","fontWeight":"700","fontStyle":"italic","letterSpacing":"1px","textTransform":"uppercase","textDecoration":"underline"},"spacing":{"blockGap":"var:preset|spacing|40","padding":{"top":"2px","right":"3px","bottom":"4px","left":"5px"},"margin":{"top":"-1px","right":"2em","bottom":"3px","left":"4%"}},"border":{"width":"2px","style":"dashed","color":"#abc","radius":{"topLeft":"4px"},"left":{"color":"var:preset|color|accent-1"}},"dimensions":{"minHeight":"12rem"},"css":"opacity:.7;"}} --><blockquote class="wp-block-quote is-style-plain"><!-- wp:paragraph --><p>父块<strong>外观</strong></p><!-- /wp:paragraph --><cite><strong>格式作者</strong></cite></blockquote><!-- /wp:quote -->
             <!-- wp:quote {"style":"default","className":"np-author","align":"left","textAlign":"right","minHeight":"50%","customBlockGap":"18px","customCss":"opacity:.8; & strong { color:#abc; } @media (min-width:600px) { & { padding-top:2px; } }","border":{"width":"1px","style":"solid","color":"#abc"}} --><blockquote><p>本站显式默认变体</p></blockquote><!-- /wp:quote -->
             <blockquote id="classic-appearance" class="wp-block-quote classic-author is-style-default has-ocean-gradient-background has-large-font-size" style="min-height:120px;color:#abc;padding-right:2em;margin-left:-3px;border-bottom-width:1px;border-bottom-style:dotted;border-top-right-radius:4px"><p>经典引用父块外观</p></blockquote>
+            <!-- wp:quote {"allowedBlocks":[]} --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>禁止新增仍保留内容</p><!-- /wp:paragraph --><!-- wp:heading {"level":3} --><h3>已有标题</h3><!-- /wp:heading --><!-- wp:code --><pre><code>  &lt;x&gt; &amp;amp; </code></pre><!-- /wp:code --><!-- wp:list --><ul><li>已有列表<ol start="2"><li>已有孙级项目</li></ol></li></ul><!-- /wp:list --><!-- wp:vendor/widget {"pluginOption":"old"} --><div class="vendor-widget"><strong>未知插件可见内容</strong><script>bad()</script></div><!-- /wp:vendor/widget --><cite><strong>允许列表出处</strong></cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"allowedBlocks":["core/paragraph","vendor/unknown-block",12,null,{},["core/list"],"Bad/type","no-slash","core/paragraph","core/../x"," core/list","core/list<script>","a/b/c"]} --><blockquote><p>只过滤许可名称</p><h2>不会删除已有标题</h2></blockquote><!-- /wp:quote -->
             """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
-        Assert.Equal(12, imported.Blocks.Count);
+        Assert.Equal(14, imported.Blocks.Count);
         var first = imported.Blocks[0];
         Assert.Equal("right", first.GetString("textAlign"));
         Assert.Equal("wide", first.GetString("align"));
@@ -722,7 +724,7 @@ public sealed class TransferTests
         Assert.Equal("第一项 &lt;x&gt; &amp;amp;", first.Children[0].Children[0].GetString("text"));
         Assert.Equal(7, first.Children[0].Children[0].Children[0].GetInt32("start"));
         Assert.Equal("tail", first.Children[1].GetString("className"));
-        Assert.Equal("core/list,core/paragraph", string.Join(',', imported.Blocks[1].Children.Select(static child => child.Type)));
+        Assert.Equal("core/list,core/heading,core/code,core/html,core/paragraph", string.Join(',', imported.Blocks[1].Children.Select(static child => child.Type)));
         Assert.Equal(5, imported.Blocks[1].Children[0].Children[1].Children[0].GetInt32("start"));
         Assert.Equal("center", imported.Blocks[1].GetString("textAlign"));
         Assert.Equal("left", imported.Blocks[1].GetString("align"));
@@ -759,6 +761,19 @@ public sealed class TransferTests
         Assert.Equal("18px", imported.Blocks[10].GetString("customBlockGap"));
         Assert.Equal("default", imported.Blocks[11].GetString("style"));
         Assert.Equal("120px", imported.Blocks[11].GetString("minHeight"));
+        Assert.False(first.Attrs!.Value.TryGetProperty("allowedBlocks", out _));
+        Assert.Empty(imported.Blocks[12].Attrs!.Value.GetProperty("allowedBlocks").EnumerateArray());
+        Assert.Equal("core/heading,core/code,core/list,core/html", string.Join(',', imported.Blocks[12].Children.Select(static child => child.Type)));
+        Assert.Equal("  <x> &amp; ", imported.Blocks[12].Children[1].GetString("text"));
+        Assert.Equal("已有孙级项目", imported.Blocks[12].Children[2].Children[0].Children[0].Children[0].GetString("text"));
+        Assert.Equal(new[] { "core/paragraph", "vendor/unknown-block" }, imported.Blocks[13].Attrs!.Value.GetProperty("allowedBlocks").EnumerateArray().Select(static name => name.GetString()));
+        Assert.Equal("core/heading", Assert.Single(imported.Blocks[13].Children).Type);
+        foreach (var value in new JsonNode?[] { null, JsonValue.Create("core/paragraph"), new JsonObject() })
+        {
+            var attrs = new JsonObject { ["allowedBlocks"] = value?.DeepClone() };
+            var invalidAllowed = Assert.Single(converter.Convert("<!-- wp:quote " + attrs.ToJsonString() + " --><blockquote><p>非数组许可</p></blockquote><!-- /wp:quote -->").Blocks);
+            Assert.False(invalidAllowed.Attrs!.Value.TryGetProperty("allowedBlocks", out _));
+        }
         foreach (var gap in new[] { "-1px", "url(x)", "1px;position:fixed", "١px" })
         {
             var invalidGap = Assert.Single(converter.Convert("<!-- wp:quote " + new JsonObject { ["style"] = new JsonObject { ["spacing"] = new JsonObject { ["blockGap"] = gap } } }.ToJsonString() + " --><blockquote><p>非法间距</p></blockquote><!-- /wp:quote -->").Blocks);
@@ -803,6 +818,10 @@ public sealed class TransferTests
         Assert.Contains("\"blockGap\":\"18px\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("--np-child-block-gap", html, StringComparison.Ordinal);
         Assert.DoesNotContain("is-style-plain-12345678", html, StringComparison.Ordinal);
+        Assert.Contains("\"allowedBlocks\":[]", html, StringComparison.Ordinal);
+        Assert.Contains("\"allowedBlocks\":[\"core/paragraph\",\"vendor/unknown-block\"]", html, StringComparison.Ordinal);
+        Assert.Contains("未知插件可见内容", html, StringComparison.Ordinal);
+        Assert.Contains("经典未知插件内容", html, StringComparison.Ordinal);
         Assert.Null(converter.Convert(html).Blocks[0].GetString("style"));
         Assert.DoesNotContain("rel=\"nofollow opener", html, StringComparison.Ordinal);
         Assert.DoesNotContain("citationFormat", html, StringComparison.Ordinal);

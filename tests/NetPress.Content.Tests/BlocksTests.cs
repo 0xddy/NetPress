@@ -186,7 +186,9 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal(BlockContentKind.TextBlocks, registry.Find("core/list-item")!.Content.Kind);
         Assert.Equal(["core/list"], registry.Find("core/list-item")!.Content.Allowed);
         Assert.Equal(["core/list"], registry.Find("core/list-item")!.Parent);
-        Assert.Equal(["core/paragraph", "core/list"], registry.Find("core/quote")!.Content.Allowed);
+        var quote = registry.Find("core/quote")!;
+        Assert.Empty(quote.Content.Allowed);
+        Assert.Null(quote.Attribute("allowedBlocks")!.Default);
         Assert.Equal(BlockContentKind.None, registry.Find("core/image")!.Content.Kind);
         Assert.Equal(["core/column"], registry.Find("core/columns")!.Content.Allowed);
         Assert.Equal(["core/columns"], registry.Find("core/column")!.Parent);

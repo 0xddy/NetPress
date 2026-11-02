@@ -16,6 +16,7 @@ import { listDomAttrs } from "../schema/list";
 import { findById, newId } from "../serialize/ids";
 import type { Codec } from "../serialize/json";
 import { parseStaticHtml } from "./block-html";
+import { allowsBlockNodes } from "./allowed-blocks";
 import { onlyAttributes, structuralChildren, supportedInline } from "./figure-html";
 import { canInsertChildren, canRemoveBlock } from "./locks";
 
@@ -153,6 +154,9 @@ export function convertClassic(codec: Codec, id: string): Command {
       conversions.set(target.node, blocks);
     }
     if (!blocks || !at.parent.canReplace(at.index(), at.index() + 1, blocks)) return false;
+    const direct: PmNode[] = [];
+    blocks.forEach((node) => direct.push(node));
+    if (!allowsBlockNodes(at.parent, direct)) return false;
     if (dispatch) {
       const nodes: PmNode[] = [];
       blocks.forEach((node, _offset, index) => {

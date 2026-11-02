@@ -25,6 +25,7 @@ import {
   NAME_ATTR,
   VISIBILITY_ATTR,
   UNKNOWN,
+  hasQuoteLead,
   nodeName,
 } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
@@ -78,20 +79,22 @@ function typeOf(codec: Codec, name: string): NodeType | undefined {
   return codec.schema.nodes[nodeName(name)];
 }
 
+function unknownBlock(codec: Codec, block: Block): Node {
+  return codec.schema.nodes[UNKNOWN]!.create({
+    id: isId(block.id) ? block.id : null,
+    type: block.type,
+    [NAME_ATTR]: block.name ?? null,
+    [VISIBILITY_ATTR]: block.visibility ?? null,
+    json: JSON.stringify(block),
+    lock: block.attrs?.lock ?? null,
+    templateLock: block.attrs?.templateLock ?? null,
+  });
+}
+
 function blockToNode(codec: Codec, block: Block): Node | null {
   const definition = codec.definitions.get(block.type);
   const type = definition ? typeOf(codec, block.type) : undefined;
-  if (!definition || !type) {
-    return codec.schema.nodes[UNKNOWN]!.create({
-      id: isId(block.id) ? block.id : null,
-      type: block.type,
-      [NAME_ATTR]: block.name ?? null,
-      [VISIBILITY_ATTR]: block.visibility ?? null,
-      json: JSON.stringify(block),
-      lock: block.attrs?.lock ?? null,
-      templateLock: block.attrs?.templateLock ?? null,
-    });
-  }
+  if (!definition || !type) return unknownBlock(codec, block);
 
   block = upgradeList(block);
   const attrs: Record<string, unknown> = {
@@ -161,6 +164,18 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     case "textblocks": {
       const paragraph = typeOf(codec, "core/paragraph")!;
       const shell = paragraph.create();
+      if (definition.name === "core/quote") {
+        const children = (block.children ?? []).map((child) => {
+          const node = blockToNode(codec, child);
+          return node && type.contentMatch.matchType(node.type) ? node : unknownBlock(codec, child);
+        });
+        const text = textOf(block, textAttribute!);
+        if (text || children.length === 0)
+          children.unshift(
+            paragraph.create({ quoteLead: true }, parseInline(codec.schema, text, shell)),
+          );
+        return type.createChecked(attrs, children);
+      }
       const first = paragraph.create(
         null,
         parseInline(codec.schema, textOf(block, textAttribute!), shell),
@@ -203,7 +218,7 @@ function upgradeList(block: Block): Block {
 function childrenOf(codec: Codec, block: Block, allowed?: readonly string[]): Node[] {
   const nodes: Node[] = [];
   for (const child of block.children ?? []) {
-    // 容器里不允许的类型（旧数据、插件区块）也保留：进未知节点
+    // 固定类型容器按静态内容模型构造；未知插件区块保留其原始数据。
     const node =
       allowed && !allowed.includes(child.type) && codec.definitions.has(child.type)
         ? null
@@ -245,6 +260,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     }
     if (name === textAttribute) {
+      if (definition.name === "core/quote" && !hasQuoteLead(node)) continue;
       const html = hasPlainInlineContent(definition)
         ? node.textContent
         : content.kind === "inline"
@@ -299,7 +315,12 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   if (content.kind === "blocks" || content.kind === "textblocks") {
     const children: Block[] = [];
     node.forEach((child, _offset, index) => {
-      if (content.kind === "textblocks" && index === 0) return;
+      if (
+        content.kind === "textblocks" &&
+        index === 0 &&
+        (definition.name !== "core/quote" || hasQuoteLead(node))
+      )
+        return;
       children.push(nodeToBlock(codec, child));
     });
     if (children.length > 0) block.children = children;

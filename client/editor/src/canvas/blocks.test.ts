@@ -1,5 +1,5 @@
 import { DOMSerializer, type Node } from "prosemirror-model";
-import { history, redo, undo } from "prosemirror-history";
+import { closeHistory, history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
   NodeSelection,
@@ -10,6 +10,13 @@ import {
 } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 import { EditorView } from "prosemirror-view";
+import { splitBlock } from "prosemirror-commands";
+import { insertPattern } from "../patterns/commands";
+import { patternInfo } from "../patterns/testing";
+import { buildCatalog } from "../inserter/catalog";
+import { insertFromSlash, slashItems } from "../inserter/slash";
+import { canDrop, dragSource } from "../list-view/drag";
+import { buildTree } from "../list-view/tree";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { scopedBlockCss } from "../schema/block-css";
@@ -30,6 +37,7 @@ import {
   extendBlockSelection,
   insertBlock,
   insertBlockWith,
+  insertGlobalBlockWith,
   insertParagraph,
   insertionPoint,
   moveBlocks,
@@ -79,6 +87,209 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("允许子块只限制直接新增，保留旧块重排、未知原类型和历史，局部拒绝而全局退到父外", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [
+          {
+            id: "limited",
+            type: "core/quote",
+            attrs: { text: "旧正文", allowedBlocks: [] },
+            children: [
+              { id: "kept", type: "core/heading", attrs: { text: "已有标题" } },
+              { id: "edit", type: "core/paragraph", attrs: { text: "可继续编辑" } },
+              { id: "unknown", type: "future/widget", attrs: { payload: "原始内容" } },
+            ],
+          },
+          { id: "outside", type: "core/heading", attrs: { text: "外部标题" } },
+          { id: "outside-unknown", type: "future/widget", attrs: { payload: "可新增的未知类型" } },
+          { id: "tail", type: "core/paragraph", attrs: { text: "文末" } },
+        ],
+      },
+    });
+    try {
+      const { view, codec } = canvas;
+      const target = (id: string) => findById(view.state.doc, id)!;
+      const run = (command: Command) => command(view.state, view.dispatch, view);
+      const select = (id: string) =>
+        view.dispatch(
+          view.state.tr.setSelection(NodeSelection.create(view.state.doc, target(id).pos)),
+        );
+      const original = canvas.getTree();
+      select("limited");
+      expect(run(transformBlock(codec, "core/paragraph"))).toBe(false);
+      expect(canvas.getTree()).toEqual(original);
+      select("kept");
+      expect(run(duplicateBlocks)).toBe(false);
+      expect(run(insertParagraph("after"))).toBe(false);
+      const unchanged = view.state.doc;
+      view.dispatch(
+        view.state.tr.insert(
+          target("limited").pos + 1,
+          codec.schema.nodes.core_paragraph!.createAndFill()!,
+        ),
+      );
+      expect(view.state.doc).toBe(unchanged);
+      const rows = buildTree(codec, view.state.doc, new Set(["limited"]));
+      const source = dragSource(
+        rows,
+        rows.findIndex((row) => row.id === "outside"),
+        [],
+      );
+      expect(canDrop(view.state.doc, source, target("limited").pos, 1)).toBe(false);
+      view.dispatch(closeHistory(view.state.tr));
+      expect(run(moveBlocks(1))).toBe(true);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(original);
+      const pattern = patternInfo({
+        name: "mixed",
+        title: "混合样板",
+        content: {
+          v: 1,
+          blocks: [
+            { id: "pattern-p", type: "core/paragraph", attrs: { text: "样板段落" } },
+            { id: "pattern-h", type: "core/heading", attrs: { text: "样板标题" } },
+          ],
+        },
+      });
+      expect(
+        run(
+          insertPattern(
+            codec,
+            pattern,
+            target("limited").pos + target("limited").node.nodeSize - 1,
+          ),
+        ),
+      ).toBe(false);
+      const paragraph = target("edit");
+      view.dispatch(
+        view.state.tr.setSelection(TextSelection.create(view.state.doc, paragraph.pos + 2)),
+      );
+      expect(
+        run(
+          insertGlobalBlockWith(
+            codec,
+            CORE_BLOCKS.find((block) => block.name === "core/heading")!,
+          ),
+        ),
+      ).toBe(true);
+      expect(canvas.getTree().blocks[0]).toEqual(original.blocks[0]);
+      expect(canvas.getTree().blocks[1]!.type).toBe("core/heading");
+      expect(canvas.getTree().blocks.at(-1)!.id).toBe("tail");
+      view.dispatch(
+        view.state.tr.setNodeAttribute(target("limited").pos, "allowedBlocks", ["future/widget"]),
+      );
+      const foreign = target("outside-unknown").node;
+      view.dispatch(
+        view.state.tr.insert(target("limited").pos + target("limited").node.nodeSize - 1, foreign),
+      );
+      expect(canvas.getTree().blocks[0]!.children!.at(-1)).toMatchObject({
+        type: "future/widget",
+        attrs: { payload: "可新增的未知类型" },
+      });
+      // 新 schema 的真实段落可直接变为标题；禁用 slash 不消费用户原字串。
+      canvas.setTree({
+        v: 1,
+        blocks: [
+          {
+            id: "slash-quote",
+            type: "core/quote",
+            attrs: { allowedBlocks: ["core/paragraph"] },
+            children: [{ id: "query", type: "core/paragraph", attrs: { text: "/标题" } }],
+          },
+        ],
+      });
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, target("query").pos + 1 + "/标题".length),
+        ),
+      );
+      const heading = buildCatalog(CORE_BLOCKS).find(
+        (item) => item.definition.name === "core/heading",
+      )!;
+      const beforeSlash = canvas.getTree();
+      expect(slashItems(canvas.slash, view.state).items).toEqual([]);
+      expect(insertFromSlash(view, canvas.slash, heading)).toBe(false);
+      expect(canvas.getTree()).toEqual(beforeSlash);
+      view.dispatch(view.state.tr.setNodeAttribute(0, "allowedBlocks", null));
+      expect(insertFromSlash(view, canvas.slash, heading)).toBe(true);
+      expect(canvas.getTree().blocks[0]!.children![0]!.type).toBe("core/heading");
+      canvas.setTree({
+        v: 1,
+        blocks: [{ id: "lead", type: "core/quote", attrs: { text: "旧文字" } }],
+      });
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+      expect(blockTarget(view.state)?.node.attrs.id).toBe("lead");
+      expect(run(splitBlock)).toBe(true);
+      expect(view.state.doc.firstChild!.child(1).attrs.quoteLead).toBe(false);
+      expect(canvas.getTree().blocks[0]).toMatchObject({
+        attrs: { text: "旧" },
+        children: [{ type: "core/paragraph", attrs: { text: "文字" } }],
+      });
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("旧文字");
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
+  it("全禁用父引用保留既有标题代码列表，真实 Enter 仍可在列表文字内增加孙级", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [
+          {
+            id: "limited",
+            type: "core/quote",
+            attrs: { text: "原文", allowedBlocks: [] },
+            children: [
+              { id: "kept-heading", type: "core/heading", attrs: { text: "已有标题" } },
+              { id: "kept-code", type: "core/code", attrs: { text: "code" } },
+              {
+                id: "kept-list",
+                type: "core/list",
+                children: [
+                  { id: "kept-item", type: "core/list-item", attrs: { text: "列表文字" } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    try {
+      const { view } = canvas;
+      const item = findById(view.state.doc, "kept-item")!;
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, item.pos + 2 + "列表文字".length),
+        ),
+      );
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      view.dom.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(findById(view.state.doc, "kept-list")!.node.childCount).toBe(2);
+      expect(canvas.getTree().blocks[0]!.children!.map((block) => block.type)).toEqual([
+        "core/heading",
+        "core/code",
+        "core/list",
+      ]);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(findById(view.state.doc, "kept-list")!.node.childCount).toBe(1);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
   it("引文独立 PM 只在真实编辑时迁移表示，字面文字、行内标记与父历史共同保存", async () => {
     const host = document.createElement("div");
     document.body.append(host);

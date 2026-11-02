@@ -484,6 +484,11 @@
 <p>引用现在支持颜色、渐变、排版、四边间距、边框、圆角、额外 CSS、可选的最小高度与区块间距。改变区块间距不会打开容器布局设置。WordPress 实测中的全局审阅依次列出区块间距、字号、最小高度和内边距。引用的摆放与文字方向仍属于该实例。真实宿主取消选择内边距后保存，另一引用继承 18px 区块间距、23px 字号和 240px 最小高度，并保留原内边距；手写的 <code>blockquote</code> 不受影响。</p>
 <p>WordPress 源码中的 <code>style.spacing.blockGap</code> 只存在于区块注释。NetPress 保留预设与自定义值、显式默认与朴素变体，以及既有子块和出处。对照记录见 <code>wp-quote-visual-metrics.json</code>、<code>wp-quote-global.json</code>，宿主截图见 <code>artifacts/quote-appearance/</code>。下一批先处理允许子块与已有内容的保留，再接续背景图片和元素样式。</p>
 
+<h2 id="quote-allowed">四十二 · 引用允许的子块与已有正文</h2>
+<p>在「高级 → 管理允许的区块」中，可按名称搜索、勾选分类或逐项修改。全选作用于全部可选类型；搜索时勾选分类只改变该分类中当前可见的结果。应用全部选择会省略 <code>allowedBlocks</code>，全不选会保存空数组。取消、关闭和 Escape 不改变正文，应用后可以撤销。桌面弹窗在 1440×900 视口下为 560×630；在 390×844 视口下从顶部 40px 处铺到底部。</p>
+<p>允许列表只约束将来新增的直接子块。以往引用只接纳段落与列表，已存的标题和代码会在编辑器重开时丢失。现在它们仍是可编辑的区块，首段已有的锚点、标识和格式也能保留。旧文章存在引用父块上的首段文字仍按原结构保存。已有列表可以继续在自身内部按 Enter 添加列表项；右侧列表面板展开时，键盘焦点留在正在写作的正文。</p>
+<p>受限位置上的斜线和局部插入器筛除禁用类型。从全局插入器选择禁用类型时，寻找引用外可插入的位置。WXR 区块注释保留缺省、空数组和类型名单；未知 WordPress 插件沿用现有 HTML 或容器回退。原始参考与故障复现见 <code>wp-quote-allowed-investigation.json</code>、<code>wp-quote-allowed-netpress.json</code>，本地宿主截图见 <code>artifacts/quote-allowed/</code>。</p>
+
 </article></main>
 </body>
 </html>

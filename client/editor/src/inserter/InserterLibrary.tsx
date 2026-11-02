@@ -15,9 +15,9 @@ import { Button } from "../app/components/Button";
 import { Tabs } from "../app/components/Tabs";
 import type { InserterTab } from "../app/ui";
 import {
-  canInsert,
+  globalInsertionPoint,
   definitionOf,
-  insertBlockWith,
+  insertGlobalBlockWith,
   insertionPoint,
   type InsertionPoint,
 } from "../canvas/blocks";
@@ -132,7 +132,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
 
   const fits = (definition: BlockDefinition): boolean => {
     const type = codec.schema.nodes[nodeName(definition.name)];
-    return type !== undefined && canInsert(point, type);
+    return type !== undefined && globalInsertionPoint(state, [type], at) !== null;
   };
 
   // 媒体页签的分类（没有宿主时是空的）
@@ -181,7 +181,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
 
   const insert = (item: CatalogItem) => {
     const attrs = item.variation?.attributes;
-    if (!insertBlockWith(codec, item.definition, attrs, at)(view.state, view.dispatch)) {
+    if (!insertGlobalBlockWith(codec, item.definition, attrs, at)(view.state, view.dispatch)) {
       announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), item.title));
       return;
     }
@@ -205,7 +205,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
       announce(sprintf(__("InserterLibrary.PatternIsEmpty"), pattern.title));
       return;
     }
-    if (!insertPattern(codec, pattern, at)(view.state, view.dispatch)) {
+    if (!insertPattern(codec, pattern, at, true)(view.state, view.dispatch)) {
       announce(sprintf(__("InserterLibrary.PatternCannotBeInsertedHere"), pattern.title));
       return;
     }
@@ -226,7 +226,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
       return;
     }
     const attrs = mediaAttrs(mediaCategory.block, media);
-    if (!insertBlockWith(codec, definition, attrs, at)(view.state, view.dispatch)) {
+    if (!insertGlobalBlockWith(codec, definition, attrs, at)(view.state, view.dispatch)) {
       announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), definition.title));
       return;
     }
@@ -304,7 +304,9 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const patternHits = useMemo(() => {
     if (!patternList || !trimmed) return [];
     const hits = searchPatterns(patternList.items, trimmed, ALL_PATTERNS);
-    return searchBoth ? hits.filter((pattern) => insertPattern(codec, pattern, at)(state)) : hits;
+    return searchBoth
+      ? hits.filter((pattern) => insertPattern(codec, pattern, at, true)(state))
+      : hits;
   }, [patternList, trimmed, searchBoth, codec, at, state]);
 
   // —— 选中的分类 ——
@@ -314,6 +316,8 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const panelOpen =
     (tab === "patterns" && patternCategory !== undefined) ||
     (tab === "media" && mediaCategory !== undefined);
+  const hoveredType = hovered && codec.schema.nodes[nodeName(hovered.definition.name)];
+  const hoveredPoint = hoveredType ? globalInsertionPoint(state, [hoveredType], at) : null;
 
   return (
     <div
@@ -500,7 +504,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
           left={origin.left}
         />
       )}
-      {hovered && <InsertionIndicator store={store} at={at} />}
+      {hoveredPoint && <InsertionIndicator store={store} at={hoveredPoint.from} />}
     </div>
   );
 }

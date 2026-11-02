@@ -6,6 +6,7 @@ import type { Command } from "prosemirror-state";
 import { canJoin, findWrapping } from "prosemirror-transform";
 import { BINDINGS_ATTR, EXTRA_ATTRS, NAME_ATTR, VISIBILITY_ATTR } from "../schema/schema";
 import { canInsertChildren, canRemoveBlock } from "./locks";
+import { allowsBlockTypes } from "./allowed-blocks";
 
 /** 多个文本区块分别保留属性；只改变目标类型声明的属性。 */
 export function setTextblockType(type: NodeType, attrs: Attrs = {}): Command {
@@ -15,6 +16,13 @@ export function setTextblockType(type: NodeType, attrs: Attrs = {}): Command {
       if (node.isTextblock) selected.push({ node, pos });
     });
     if (selected.some(({ node, pos }) => node.type !== type && !canRemoveBlock(state.doc, pos)))
+      return false;
+    if (
+      selected.some(
+        ({ node, pos }) =>
+          node.type !== type && !allowsBlockTypes(state.doc.resolve(pos).parent, [type]),
+      )
+    )
       return false;
     return setBlockType(type, attrs)(
       state,
@@ -40,6 +48,7 @@ export function textblockRule(regexp: RegExp, type: NodeType, attrs: RuleAttrs =
     const $start = state.doc.resolve(start);
     if (
       !canRemoveBlock(state.doc, $start.before()) ||
+      !allowsBlockTypes($start.node(-1), [type]) ||
       !$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), type)
     )
       return null;
@@ -62,6 +71,7 @@ export function wrappingRule(
     const pos = $old.before();
     if (
       !canRemoveBlock(state.doc, pos) ||
+      !allowsBlockTypes($old.node(-1), [type]) ||
       !canInsertChildren(state.doc, $old.depth > 1 ? $old.before($old.depth - 1) : null)
     )
       return null;

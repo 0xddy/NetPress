@@ -20193,3 +20193,32 @@ msgstr "左边框"
 #: client/editor/src/app/header/PreviewDropdown.tsx
 msgid "PreviewDropdown.PreviewOpensNewWindow"
 msgstr "预览（在新窗口中打开）"
+
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Title"
+msgstr "允许的区块"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Manage"
+msgstr "管理允许的区块"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Help"
+msgstr "指定此容器内允许的区块。"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Description"
+msgstr "选择可以在此容器内添加的区块。"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Search"
+msgstr "搜索区块"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.Available"
+msgstr "可用的区块类型"
+
+#: client/editor/src/inspector/AllowedBlocksDialog.tsx
+msgid "AllowedBlocks.NoResults"
+msgstr "未找到区块。"

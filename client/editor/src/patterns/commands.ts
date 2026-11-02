@@ -5,7 +5,8 @@
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node } from "prosemirror-model";
 import { Selection, type Command, type Transaction } from "prosemirror-state";
-import { insertionPoint } from "../canvas/blocks";
+import { globalInsertionPoint, insertionPoint } from "../canvas/blocks";
+import { allowsBlockNodes } from "../canvas/allowed-blocks";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { nodeName } from "../schema/schema";
 import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
@@ -62,6 +63,7 @@ function replaceRange(tr: Transaction, from: number, to: number, nodes: readonly
   )
     return false;
   const fragment = Fragment.from(nodes);
+  if (!allowsBlockNodes($from.parent, nodes)) return false;
   if (!$from.parent.canReplace($from.index(), $to.index(), fragment)) return false;
   tr.replaceWith(from, to, fragment);
   const $start = tr.doc.resolve(from);
@@ -71,11 +73,18 @@ function replaceRange(tr: Transaction, from: number, to: number, nodes: readonly
 }
 
 /** 在插入点插样板（插入器的「样板」页签）：位置规则与插区块相同（见 insertionPoint）。 */
-export function insertPattern(codec: Codec, pattern: PatternInfo, at?: number): Command {
+export function insertPattern(
+  codec: Codec,
+  pattern: PatternInfo,
+  at?: number,
+  allowOuter = false,
+): Command {
   return (state, dispatch) => {
-    const point = insertionPoint(state, at);
+    const nodes = patternNodes(codec, pattern);
+    const point = allowOuter ? globalInsertionPoint(state, nodes, at) : insertionPoint(state, at);
+    if (!point) return false;
     const tr = state.tr;
-    if (!replaceRange(tr, point.from, point.to, patternNodes(codec, pattern))) return false;
+    if (!replaceRange(tr, point.from, point.to, nodes)) return false;
     dispatch?.(tr);
     return true;
   };

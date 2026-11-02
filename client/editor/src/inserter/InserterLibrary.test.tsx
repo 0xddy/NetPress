@@ -140,6 +140,45 @@ function dragStart(button: HTMLButtonElement) {
   return { event, dataTransfer };
 }
 
+it.each([false, true])(
+  "引用的全局禁项可父外回退，局部快速插入器不提供该候选（quick=%s）",
+  async (quick) => {
+    const { canvas, ui } = setup({
+      quick,
+      at: 1,
+      tree: {
+        v: 1,
+        blocks: [
+          {
+            id: "quote",
+            type: "core/quote",
+            attrs: { allowedBlocks: ["core/paragraph"] },
+            children: [{ id: "inside", type: "core/paragraph", attrs: { text: "引用内原文" } }],
+          },
+        ],
+      },
+    });
+    try {
+      const scope = quick ? document.querySelector<HTMLElement>(".npe-quick")! : ui;
+      type(searchBox(scope), "标题");
+      await flush();
+      if (quick) expect(items(scope)).toEqual([]);
+      else {
+        expect(items(scope)[0]!.getAttribute("aria-disabled")).not.toBe("true");
+        items(scope)[0]!.click();
+        await flush();
+        expect(canvas.getTree().blocks.map((block) => block.type)).toEqual([
+          "core/quote",
+          "core/heading",
+        ]);
+      }
+      expect(canvas.getTree().blocks[0]!.children![0]!.attrs!.text).toBe("引用内原文");
+    } finally {
+      canvas.destroy();
+    }
+  },
+);
+
 describe("区块库", () => {
   it("三个页签、搜索框自动聚焦、按分类分组；点一项插入、记最近使用，面板不关", async () => {
     const { ui, canvas, said, closed, inserted } = setup();

@@ -29,6 +29,7 @@ import { tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { SiblingSelection } from "./block-selection";
+import { allowsBlockNodes, allowsBlockTypes } from "./allowed-blocks";
 
 /** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
 export interface DocState {
@@ -81,6 +82,19 @@ export function blockTarget(state: DocState): BlockTarget | null {
   const sel = state.selection;
   if (sel instanceof NodeSelection) {
     const $pos = sel.$from;
+    if (
+      sel.node.attrs.quoteLead === true &&
+      $pos.parent.type.name === nodeName("core/quote") &&
+      $pos.index() === 0
+    )
+      return {
+        node: $pos.parent,
+        pos: $pos.before(),
+        end: $pos.after(),
+        depth: $pos.depth,
+        parent: $pos.node(-1),
+        index: $pos.index(-1),
+      };
     return {
       node: sel.node,
       pos: sel.from,
@@ -106,6 +120,13 @@ export function blockTarget(state: DocState): BlockTarget | null {
   }
   let depth = 1;
   for (let d = 1; d <= $from.depth; d++) if (isTargetBoundary($from.node(d - 1).type)) depth = d;
+  if (
+    depth > 1 &&
+    $from.node(depth).attrs.quoteLead === true &&
+    $from.node(depth - 1).type.name === nodeName("core/quote") &&
+    $from.index(depth - 1) === 0
+  )
+    depth--;
   return {
     node: $from.node(depth),
     pos: $from.before(depth),
@@ -240,6 +261,9 @@ export const duplicateBlocks: Command = (state, dispatch) => {
   const $from = state.doc.resolve(span.from);
   if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
   const content = state.doc.slice(span.from, span.to).content;
+  const children: Node[] = [];
+  content.forEach((node) => children.push(node));
+  if (!allowsBlockNodes(span.parent, children)) return false;
   const after = span.index + span.count;
   if (!span.parent.canReplace(after, after, content)) return false;
   if (dispatch) {
@@ -269,6 +293,7 @@ export function insertParagraph(where: "before" | "after"): Command {
     const span = blockSpan(state);
     const paragraph = state.schema.nodes[nodeName("core/paragraph")];
     if (!span || !paragraph) return false;
+    if (!allowsBlockTypes(span.parent, [paragraph])) return false;
     const $from = state.doc.resolve(span.from);
     if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
     const index = where === "before" ? span.index : span.index + span.count;
@@ -309,7 +334,11 @@ export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): C
     } catch {
       return false;
     }
-    if (!span.parent.canReplaceWith(span.index, span.index + span.count, type)) return false;
+    if (
+      !allowsBlockTypes(span.parent, [type]) ||
+      !span.parent.canReplaceWith(span.index, span.index + span.count, type)
+    )
+      return false;
     if (dispatch) {
       const tr = state.tr.replaceWith(span.from, span.to, wrapper);
       // 包进新容器是变换；已按移除锁检查，不把它当作跨容器拖动。
@@ -372,16 +401,33 @@ export const TRANSFORM_TARGETS: readonly string[] = [
   "core/code",
 ];
 
+/** 不能表达成文本的子块及引文不能在类型转换中被悄悄丢弃。 */
+function canFlatten(codec: Codec, node: Node): boolean {
+  const definition = definitionOf(codec, node.type);
+  if (!definition || definition.content.kind === "none") return false;
+  if (definition.name === "core/quote" && node.attrs.citation) return false;
+  if (definition.content.kind === "inline") return true;
+  let valid = true;
+  node.forEach((child) => {
+    if (!canFlatten(codec, child)) valid = false;
+  });
+  return valid;
+}
+
 /** 当前区块能变成哪些类型；原子（图片、分隔线、插件区块）不能变。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
   if (!from || from.content.kind === "none") return [];
+  if (!canFlatten(codec, target.node)) return [];
   // 父级限定了孩子类型的（按钮组里的按钮）不能变成别的
   if (!isFreeContainer(target.parent.type)) return [];
   if (inlineContents(codec, target.node).length === 0 && from.content.kind !== "inline") return [];
   return TRANSFORM_TARGETS.map((name) => codec.definitions.get(name)).filter(
     (d): d is BlockDefinition =>
-      d !== undefined && codec.schema.nodes[nodeName(d.name)] !== undefined,
+      d !== undefined &&
+      codec.schema.nodes[nodeName(d.name)] !== undefined &&
+      (d.name === from.name ||
+        allowsBlockTypes(target.parent, [codec.schema.nodes[nodeName(d.name)]!])),
   );
 }
 
@@ -410,6 +456,7 @@ export function transformBlock(
     }
 
     if (!canRemoveBlock(state.doc, target.pos)) return false;
+    if (!canFlatten(codec, target.node) || !allowsBlockTypes(target.parent, [toType])) return false;
 
     // 只允许把绑定带到同类属性，避免转换成列表后留下不再生效的动态文字。
     if (
@@ -466,7 +513,12 @@ export function transformBlock(
           replacement = [
             toType.createChecked(
               { ...attrs, ...retained, lock, id },
-              contents.map((content) => paragraph.create(null, content)),
+              contents.map((content, index) =>
+                paragraph.create(
+                  toName === "core/quote" && index === 0 ? { quoteLead: true } : null,
+                  content,
+                ),
+              ),
             ),
           ];
           break;
@@ -636,6 +688,7 @@ export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
   const index = $pos.index();
   return (
     canInsertChildren(doc, $pos.depth > 0 ? $pos.before() : null) &&
+    allowsBlockTypes($pos.parent, [type]) &&
     $pos.parent.canReplaceWith(index, index, type)
   );
 }
@@ -665,7 +718,24 @@ export interface InsertionPoint {
  * 当前区块是空段落时替换它（斜杠菜单与插入器都是这个行为）。
  */
 export function insertionPoint(state: DocState, at?: number): InsertionPoint {
-  const target = at === undefined ? blockTarget(state) : null;
+  let target = at === undefined ? blockTarget(state) : null;
+  const $cursor = state.selection.$from;
+  // 旧 attrs.text 的专用首段在工具栏归父引用，插入时仍使用它真实的局部槽位。
+  if (
+    at === undefined &&
+    state.selection.empty &&
+    $cursor.depth > 1 &&
+    $cursor.parent.attrs.quoteLead === true &&
+    $cursor.node(-1).type.name === nodeName("core/quote")
+  )
+    target = {
+      node: $cursor.parent,
+      pos: $cursor.before(),
+      end: $cursor.after(),
+      depth: $cursor.depth,
+      parent: $cursor.node(-1),
+      index: $cursor.index(-1),
+    };
   let from: number;
   let to: number;
   if (at !== undefined) {
@@ -691,7 +761,61 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
 /** 这个插入点能不能放这种节点。 */
 export function canInsert(point: InsertionPoint, type: NodeType): boolean {
   const end = point.from === point.to ? point.index : point.index + 1;
-  return point.allowed && point.parent.canReplaceWith(point.index, end, type);
+  return (
+    point.allowed &&
+    allowsBlockTypes(point.parent, [type]) &&
+    point.parent.canReplaceWith(point.index, end, type)
+  );
+}
+
+/** 顶栏插入器可在动态限制拒绝时退出最近的引用；精确落点入口不使用此回退。 */
+export function globalInsertionPoint(
+  state: DocState,
+  content: readonly (NodeType | Node)[],
+  at?: number,
+): InsertionPoint | null {
+  let point = insertionPoint(state, at);
+  while (true) {
+    const allowed = content.every((entry) =>
+      "type" in entry
+        ? allowsBlockNodes(point.parent, [entry])
+        : allowsBlockTypes(point.parent, [entry]),
+    );
+    const end = point.from === point.to ? point.index : point.index + 1;
+    if (
+      point.allowed &&
+      allowed &&
+      content.every((entry) =>
+        point.parent.canReplaceWith(point.index, end, "type" in entry ? entry.type : entry),
+      )
+    )
+      return point;
+    if (point.parent.type.name !== nodeName("core/quote") || allowed) return null;
+    const $pos = state.doc.resolve(point.from);
+    if ($pos.depth === 0) return null;
+    point = insertionPoint(state, $pos.after());
+  }
+}
+
+export function insertGlobalBlockWith(
+  codec: Codec,
+  definition: BlockDefinition,
+  attrs?: Readonly<Record<string, unknown>>,
+  at?: number,
+): Command {
+  return (state, dispatch) => {
+    const type = codec.schema.nodes[nodeName(definition.name)];
+    if (!type) return false;
+    const point = globalInsertionPoint(state, [type], at);
+    if (!point) return false;
+    const local = insertionPoint(state, at);
+    return insertBlockWith(
+      codec,
+      definition,
+      attrs,
+      point.from === local.from && point.to === local.to ? at : point.from,
+    )(state, dispatch);
+  };
 }
 
 /** 在事务上插入新区块（见 insertionPoint）；`attrs` 是变体的预设属性。返回 false 表示那里放不下。 */

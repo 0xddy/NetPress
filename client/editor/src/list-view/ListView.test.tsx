@@ -207,10 +207,13 @@ describe("列表视图", () => {
     const view = h.canvas.view;
     const root = () => findById(view.state.doc, "list")!;
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, root().pos)));
+    render(null, h.panel);
+    view.focus();
     render(
       <ListView store={h.store} rootId="list" onLockBlock={(id) => h.lockRequests.push(id)} />,
       h.panel,
     );
+    expect(document.activeElement).toBe(view.dom);
     expect(labels(h)).toEqual(["一", "二"]);
     const original = view.state.doc;
     const option = rows(h)[0]!.querySelector('[aria-label="选项"]')!;

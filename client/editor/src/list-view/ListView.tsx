@@ -167,10 +167,11 @@ export function ListView(props: ListViewProps) {
     const host = scroller.current;
     if (!host) return;
     const inside = host.contains(document.activeElement);
-    if (!inside && mounted.current) return;
+    const focusOnOpen = !mounted.current && props.rootId === undefined;
     mounted.current = true;
+    if (!inside && !focusOnOpen) return;
     host.querySelector<HTMLElement>(`[data-row="${cursor}"] .npe-lv__button`)?.focus();
-  }, [cursor]);
+  }, [cursor, props.rootId]);
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);
   const rowPosition = (row: TreeRow): number | null => {

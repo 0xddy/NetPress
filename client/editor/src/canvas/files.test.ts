@@ -34,6 +34,33 @@ function png(name = "a.png") {
 }
 
 describe("文件拖入 / 粘贴上传", () => {
+  it("引用内部不准新增图片时不启动上传，解除限制后仍在精确位置插入", async () => {
+    const { canvas, view, media } = setup(fakeMediaService(), {
+      v: 1,
+      blocks: [
+        {
+          id: "quote",
+          type: "core/quote",
+          attrs: { allowedBlocks: ["core/paragraph"] },
+          children: [{ id: "p", type: "core/paragraph", attrs: { text: "原文" } }],
+        },
+      ],
+    });
+    const before = view.state.doc;
+    expect(insertUploads(view, [png()], 1, { media })).toBe(true);
+    expect(view.state.doc).toBe(before);
+    expect(media.calls).toEqual([]);
+    view.dispatch(view.state.tr.setNodeAttribute(0, "allowedBlocks", null));
+    expect(insertUploads(view, [png()], 1, { media })).toBe(true);
+    await flush();
+    expect(canvas.getTree().blocks[0]!.children!.map((block) => block.type)).toEqual([
+      "core/image",
+      "core/paragraph",
+    ]);
+    expect(media.calls).toContain("upload:a.png");
+    canvas.destroy();
+  });
+
   it("按 MIME 分图片 / 视频，其他不管", () => {
     expect(fileKind(png())).toBe("image");
     expect(fileKind(new File([], "v.mp4", { type: "video/mp4" }))).toBe("video");

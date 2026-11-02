@@ -6,7 +6,7 @@
 import type { Node } from "prosemirror-model";
 import { blockRange, blockTarget, definitionOf, type DocState } from "../canvas/blocks";
 import { isPluginBlock } from "../inserter/catalog";
-import { UNKNOWN } from "../schema/schema";
+import { hasQuoteLead, nodeName, UNKNOWN } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import { findById } from "../serialize/ids";
 import { rowAnchor, rowImage, rowLabel } from "./labels";
@@ -59,6 +59,7 @@ export function rowKey(node: Node, pos: number): string {
 /** 从第几个孩子开始列（容器 0、列表项 / 引用 1、其他不列）。 */
 export function listFrom(codec: Codec, node: Node): number | null {
   if (node.type.name === UNKNOWN) return null;
+  if (node.type.name === nodeName("core/quote")) return hasQuoteLead(node) ? 1 : 0;
   const kind = definitionOf(codec, node.type)?.content.kind;
   if (kind === "blocks") return 0;
   if (kind === "textblocks") return 1;

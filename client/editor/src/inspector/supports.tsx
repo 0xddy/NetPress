@@ -19,6 +19,7 @@ import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
 import { AdditionalBlockCss, BlockStyleReview } from "./BlockAdvanced";
 import { bindingsOf } from "../bindings/service";
+import { AllowedBlocksControl } from "./AllowedBlocksDialog";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
@@ -408,6 +409,9 @@ export function SupportsPanels({
             "core/quote",
           ].includes(definition.name) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
+          {definition.name === "core/quote" && definition.attributes.allowedBlocks && store && (
+            <AllowedBlocksControl key={String(node.attrs.id)} store={store} node={node} />
+          )}
         </Box>
       )}
     </>
