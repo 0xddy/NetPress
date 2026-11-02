@@ -358,6 +358,109 @@ describe("检查器 · 区块标签", () => {
     },
   );
 
+  it.each(["core/paragraph", "core/heading"])(
+    "%s 十三行审阅保持参考顺序，可取消并独立选择字体样式与粗细",
+    async (type) => {
+      const context: MountContext = {
+        apiBase: "/api",
+        csrf: { header: "X-CSRF", token: "test" },
+        user: { id: 1, name: "admin", capabilities: ["site:themes"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "core" },
+      };
+      const attrs = {
+        text: "完整文字",
+        fontFamily: "body",
+        fontStyle: "italic",
+        fontWeight: "700",
+        align: "left",
+        padding: "20",
+        customPaddingLeft: "5px",
+      };
+      const { ui, canvas, store } = setup(
+        { v: 1, blocks: [{ id: "thirteen", type, attrs }] },
+        (c) =>
+          c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+        nullMediaService,
+        context,
+      );
+      const rows: readonly separatorGlobal.GlobalStyleReviewRow[] = [
+        { id: "background", current: "—", next: "#ffcc00" },
+        { id: "color", current: "—", next: "#234567" },
+        { id: "fontFamily", current: "—", next: "正文" },
+        { id: "fontSize", current: "—", next: "21px" },
+        { id: "fontStyle", current: "—", next: "italic" },
+        { id: "fontWeight", current: "—", next: "700" },
+        { id: "lineHeight", current: "—", next: "1.6" },
+        { id: "margin", current: "—", next: "12px — — —" },
+        { id: "padding", current: "—", next: "8px 8px 8px 5px" },
+        { id: "textAlign", current: "—", next: "left" },
+        { id: "textDecoration", current: "—", next: "underline" },
+        { id: "textTransform", current: "—", next: "uppercase" },
+        { id: "letterSpacing", current: "—", next: "1.2px" },
+      ];
+      vi.spyOn(separatorGlobal.blockGlobals(store), "review").mockResolvedValue(rows);
+      const apply = vi.spyOn(separatorGlobal.blockGlobals(store), "apply").mockReturnValue(true);
+      const opener = ui.querySelector<HTMLButtonElement>(".npe-block-global > button")!;
+      opener.focus();
+      opener.click();
+      await flush();
+      expect(
+        Array.from(document.querySelectorAll('tbody th[scope="row"]')).map(
+          (cell) => cell.textContent,
+        ),
+      ).toEqual([
+        __("Separator.BackgroundColor"),
+        __("TextGlobal.TextColor"),
+        __("TypographyPanel.Font"),
+        __("TypographyPanel.FontSize"),
+        __("TextGlobal.FontStyle"),
+        __("TextGlobal.FontWeight"),
+        __("TypographyPanel.LineHeight"),
+        __("Separator.Margin"),
+        __("Announce.Padding"),
+        __("TextGlobal.TextAlign"),
+        __("TextGlobal.TextDecoration"),
+        __("TypographyPanel.LetterCase"),
+        __("TypographyPanel.LetterSpacing"),
+      ]);
+      expect(document.querySelectorAll("tbody input:checked")).toHaveLength(13);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(apply).not.toHaveBeenCalled();
+      expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.attrs).toMatchObject(attrs);
+      expect(document.activeElement).toBe(opener);
+      opener.click();
+      await flush();
+      document.querySelector<HTMLInputElement>(".npe-separator-review thead input")!.click();
+      await flush();
+      const checkbox = document.querySelectorAll<HTMLInputElement>(
+        ".npe-separator-review tbody input",
+      );
+      checkbox[4]!.click();
+      await flush();
+      checkbox[5]!.click();
+      await flush();
+      checkbox[4]!.click();
+      await flush();
+      checkbox[8]!.click();
+      await flush();
+      checkbox[9]!.click();
+      await flush();
+      expect(
+        Array.from(checkbox)
+          .filter((input) => input.checked)
+          .map((input) => input.getAttribute("aria-label")),
+      ).toEqual([__("TextGlobal.FontWeight"), __("Announce.Padding"), __("TextGlobal.TextAlign")]);
+      document.querySelector<HTMLButtonElement>(".npe-separator-review-footer button")!.click();
+      await flush();
+      expect(apply).toHaveBeenCalledWith("thirteen", [rows[5], rows[8], rows[9]]);
+      expect(document.activeElement).toBe(opener);
+      canvas.view.destroy();
+    },
+  );
+
   it("视频设置可改播放策略和海报，异步选图不污染邻块，绑定属性保持禁用", async () => {
     const image: MediaInfo = {
       id: 71,

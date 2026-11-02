@@ -17,7 +17,12 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
 {
     private const string Separator = "core/separator";
     private static readonly string[] SeparatorKeys = ["backgroundColor", "gradient", "marginTop", "marginBottom"];
-    private static readonly string[] TextKeys = ["backgroundColor", "color", "fontSize", "lineHeight", "marginTop", "marginRight", "marginBottom", "marginLeft"];
+    private static readonly string[] TextKeys = [
+        "backgroundColor", "color", "fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight",
+        "marginTop", "marginRight", "marginBottom", "marginLeft", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+        "textAlign", "textDecoration", "textTransform", "letterSpacing",
+    ];
+    private static readonly string[] Sides = ["Top", "Right", "Bottom", "Left"];
     private static readonly Dictionary<string, string[]> Supported = new(StringComparer.Ordinal)
     {
         [Separator] = SeparatorKeys,
@@ -36,7 +41,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     {
         if (changes.Count == 0 || changes.Any(block =>
             !Supported.TryGetValue(block.Key, out var keys) || block.Value is not { Count: > 0 } ||
-            block.Value.Any(pair => !keys.Contains(pair.Key, StringComparer.Ordinal) || !IsMarginReset(pair.Key, pair.Value) && !Accepts(pair.Key, pair.Value))))
+            block.Value.Any(pair => !keys.Contains(pair.Key, StringComparer.Ordinal) || !IsSpacingReset(pair.Key, pair.Value) && !Accepts(pair.Key, pair.Value))))
         {
             throw new ArgumentException("无效的区块样式。", nameof(changes));
         }
@@ -48,7 +53,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         {
             // 写入已成功但响应丢失时，重试同一补丁不应制造冲突或再次递增版本。
             var stored = Read(row).Styles;
-            if (changes.All(entry => Matches(StyleMerge.Get(stored, "styles.blocks." + entry.Key), entry.Value)))
+            if (changes.All(entry => Matches(entry.Key, StyleMerge.Get(stored, "styles.blocks." + entry.Key), entry.Value)))
             {
                 return Describe(row);
             }
@@ -60,9 +65,11 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         foreach (var entry in changes)
         {
             var block = Child(blocks, entry.Key);
+            foreach (var group in ReplacedShorthands(entry.Key, entry.Value))
+                block.Remove(group);
             foreach (var (name, value) in entry.Value)
             {
-                if (IsMarginReset(name, value))
+                if (IsSpacingReset(name, value))
                     block.Remove(name);
                 else
                     block[name] = value;
@@ -131,6 +138,8 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             var values = result[type] = new(StringComparer.Ordinal);
             if (StyleMerge.Get(merged, "blocks." + type) is not { ValueKind: JsonValueKind.Object } block)
                 continue;
+            ReadShorthand(block, "margin", keys, values);
+            ReadShorthand(block, "padding", keys, values);
             foreach (var key in keys)
             {
                 if (block.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
@@ -140,13 +149,44 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         return result;
     }
 
-    private static bool Matches(JsonElement? block, Dictionary<string, string> changes) =>
-        block is { ValueKind: JsonValueKind.Object } styles && changes.All(pair =>
-            IsMarginReset(pair.Key, pair.Value) ? !styles.TryGetProperty(pair.Key, out _) :
+    private static void ReadShorthand(JsonElement block, string group, string[] keys, Dictionary<string, string> values)
+    {
+        if (!block.TryGetProperty(group, out var shorthand) || shorthand.ValueKind != JsonValueKind.String)
+            return;
+        var parts = shorthand.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length is < 1 or > 4 || parts.Any(part => !Accepts(group + "Top", part)))
+            return;
+        var top = parts[0];
+        var right = parts.ElementAtOrDefault(1) ?? top;
+        var sides = new[] { top, right, parts.ElementAtOrDefault(2) ?? top, parts.ElementAtOrDefault(3) ?? right };
+        for (var i = 0; i < Sides.Length; i++)
+        {
+            var key = group + Sides[i];
+            if (keys.Contains(key, StringComparer.Ordinal))
+                values[key] = sides[i];
+        }
+    }
+
+    // 文字块确认一组四边时移除用户层的简写，让没有选值的边回到主题默认。
+    // 分隔符只编辑上下两边，必须保留已有简写中的左右值。
+    private static IEnumerable<string> ReplacedShorthands(string type, Dictionary<string, string> changes)
+    {
+        if (type == Separator) yield break;
+        foreach (var group in new[] { "margin", "padding" })
+        {
+            if (Sides.All(side => changes.ContainsKey(group + side)))
+                yield return group;
+        }
+    }
+
+    private static bool Matches(string type, JsonElement? block, Dictionary<string, string> changes) =>
+        block is { ValueKind: JsonValueKind.Object } styles &&
+        !ReplacedShorthands(type, changes).Any(group => styles.TryGetProperty(group, out _)) &&
+        changes.All(pair => IsSpacingReset(pair.Key, pair.Value) ? !styles.TryGetProperty(pair.Key, out _) :
             styles.TryGetProperty(pair.Key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == pair.Value);
 
-    private static bool IsMarginReset(string name, string? value) =>
-        name is "marginTop" or "marginRight" or "marginBottom" or "marginLeft" && value == "";
+    private static bool IsSpacingReset(string name, string? value) =>
+        value == "" && (name is "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -165,12 +205,24 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     {
         "backgroundColor" or "color" => Hex().IsMatch(value) || ColorPreset().IsMatch(value),
         "gradient" => BlockGradient.IsValid(value) || GradientPreset().IsMatch(value),
+        "fontFamily" => FontFamily().IsMatch(value),
         "fontSize" => FontSize().IsMatch(value),
+        "fontStyle" => value is "normal" or "italic",
+        "fontWeight" => Weight().IsMatch(value),
+        "textAlign" => value is "left" or "center" or "right",
+        "textDecoration" => value is "none" or "underline" or "line-through",
+        "textTransform" => value is "none" or "uppercase" or "lowercase" or "capitalize",
+        "letterSpacing" => value == "normal" || Length().IsMatch(value),
+        "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
         "lineHeight" => LineHeight().IsMatch(value),
         "marginTop" or "marginRight" or "marginBottom" or "marginLeft" => Length().IsMatch(value) || SpacingPreset().IsMatch(value),
         _ => false,
     };
 
+    [GeneratedRegex(@"\Avar\(--np-font-family-[a-z0-9][a-z0-9-]*\)\z")]
+    private static partial Regex FontFamily();
+    [GeneratedRegex(@"\A(?:normal|bold|[1-9][0-9]{0,2}|1000)\z")]
+    private static partial Regex Weight();
     [GeneratedRegex(@"\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|em|rem|vw|vh)|var\(--np-font-size-[a-z0-9][a-z0-9-]*\))\z")]
     private static partial Regex FontSize();
     [GeneratedRegex(@"\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z")]

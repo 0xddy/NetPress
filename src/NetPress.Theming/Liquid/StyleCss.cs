@@ -41,6 +41,12 @@ public static class StyleCss
         ["core/column"] = ".np-column",
     };
 
+    private static readonly (string Key, string Property)[] BlockProperties = [
+        ("gradient", "background-image"),
+        ("marginTop", "margin-top"), ("marginRight", "margin-right"), ("marginBottom", "margin-bottom"), ("marginLeft", "margin-left"),
+        ("paddingTop", "padding-top"), ("paddingRight", "padding-right"), ("paddingBottom", "padding-bottom"), ("paddingLeft", "padding-left"),
+    ];
+
     /// <summary>允许的属性（驼峰 → CSS 属性名）与它引用的令牌种类。</summary>
     private static readonly Dictionary<string, (string Css, string? TokenPrefix)> Properties = new(StringComparer.Ordinal)
     {
@@ -140,7 +146,7 @@ public static class StyleCss
                 AppendDeclarations(declarations, block.Value, tokens, null);
                 if (block.Name is "core/separator" or "core/paragraph" or "core/heading")
                 {
-                    foreach (var (key, property) in new[] { ("gradient", "background-image"), ("marginTop", "margin-top"), ("marginBottom", "margin-bottom"), ("marginLeft", "margin-left"), ("marginRight", "margin-right") })
+                    foreach (var (key, property) in BlockProperties)
                     {
                         if (block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
                             declarations.Add(property + ":" + raw.GetString());

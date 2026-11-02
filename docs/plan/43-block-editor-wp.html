@@ -427,6 +427,11 @@
 <p>顶层段落和标题分别提供“对齐”和“对齐文本”。区块宽度可选无、宽幅或全幅，再选当前宽度即可清除。另一个菜单控制文字方向，再次点击已选方向会清除选择。约束布局组中的直接子块也有宽度菜单，普通组、弹性组与栏目中的文字块只显示文字对齐。工具栏、画布和发布页保留显式左对齐与未选择之间的区别。</p>
 <p>本站仍用旧字段 <code>align</code> 存文字方向，新宽度字段为 <code>blockWidth</code>。导出给 WordPress 时，宽度写入注释的 <code>align</code>，文字方向写入 <code>style.typography.textAlign</code>。旧文档中的宽度类可在工具栏更新。复制样式时两项均传递；段落与标题相互转换时保留文字方向与锚点，新类型从默认宽度开始。真实宿主已验证宽幅、全幅、清除、保存重开和前台；参考站的操作记录在 <code>wp-text-width.json</code>、<code>wp-text-width-parents.json</code>、<code>wp-text-toggle.json</code>、<code>wp-text-width-copy.json</code> 和 <code>wp-text-width-transform.json</code>。</p>
 
+<h2 id="text-typography-global">三十一、文字排版和内边距的全局样式审阅</h2>
+<p>段落与标题现在可审阅十三项：背景颜色、文字颜色、字体、字号、字体样式、字体粗细、行高、外边距、内边距、文字对齐、文本装饰、字母大小写和字间距。审阅表只展示原区块实际指定的值；选择站点字体预设时显示预设名称。边距使用上、右、下、左的顺序，保留主题与活动变体的默认值。</p>
+<p>已验证一个段落同时采用整体内边距预设和单边自定义值。勾选内边距会把四边有效值应用到该类区块，并移除当前段落对应的本地值。未勾选的字母大小写只影响原段落。绑定复合属性时整行不参与迁移，文字对齐与区块宽度仍可独立保存。实测资料见 <code>wp-text-typography-rows.json</code> 和 <code>artifacts/text-global/typography-review.png</code>。</p>
+<p>参考站设置更多属性后显示十六行，其中梯度、边框与边框半径尚待接入文字区块。梯度与纯色的四种组合已在真实参考站核对，结果见 <code>wp-text-gradients.json</code>。代码区块的基础样例见 <code>wp-next-advanced.json</code>。</p>
+
 </article></main>
 </body>
 </html>

@@ -187,7 +187,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                   {type:'core/heading',attrs:{text:'参考标题',anchor:'sample-h',...local}},
                   {type:'core/paragraph',attrs:{text:'继承段落',anchor:'plain-p'}},
                   {type:'core/heading',attrs:{text:'继承标题',anchor:'plain-h'}},
-                  {type:'core/html',attrs:{html:'<p id="raw-p">原生段落</p>'}}]}})});
+                  {type:'core/html',attrs:{html:'<p id="raw-p">原生段落</p>'}},
+                  {type:'core/paragraph',attrs:{text:'排版示例',anchor:'type-p',...local,fontFamily:'body',fontWeight:'700',
+                    fontStyle:'italic',textTransform:'uppercase',textDecoration:'underline',letterSpacing:'1.2px',align:'right',
+                    padding:'20',customPaddingLeft:'5px'}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -295,6 +298,33 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await Assertions.Expect(front.Locator("#plain-p")).Not.ToHaveClassAsync(new Regex("alignwide|alignfull"));
                 await page.ReloadAsync();
                 await Assertions.Expect(page.Locator("#sample-p.alignfull")).ToHaveCSSAsync("text-align", "right");
+                await OpenBlockPanelsAsync(page);
+                await SelectTopLevelBlockAsync(page, 5);
+                var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+                if (await advanced.GetAttributeAsync("open") is null)
+                    await advanced.Locator("summary").ClickAsync();
+                await page.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+                var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 段落 样式" });
+                await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync([
+                    "背景颜色", "文字颜色", "字体", "字号", "字体样式", "字体粗细", "行高",
+                    "外边距", "内边距", "Text Align", "文本装饰", "字母实例", "字间距",
+                ]);
+                await CaptureEditorAsync(page, "text-global", "typography-review");
+                await review.GetByRole(AriaRole.Checkbox, new() { Name = "字母实例", Exact = true }).UncheckAsync();
+                await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+                await Assertions.Expect(page.Locator("#plain-p")).ToHaveCSSAsync("font-style", "italic");
+                await page.Keyboard.PressAsync("Control+s");
+                var saveChanges = page.Locator(".npe-site-changes");
+                await saveChanges.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+                await Assertions.Expect(saveChanges).ToHaveCountAsync(0);
+                await front.ReloadAsync();
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("letter-spacing", "1.2px");
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("padding-left", "5px");
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("text-align", "right");
+                await Assertions.Expect(front.Locator("#plain-p")).ToHaveCSSAsync("font-weight", "700");
+                await Assertions.Expect(front.Locator("#type-p")).ToHaveCSSAsync("text-transform", "uppercase");
+                await Assertions.Expect(front.Locator("#plain-p")).Not.ToHaveCSSAsync("text-transform", "uppercase");
+                await Assertions.Expect(front.Locator("#raw-p")).Not.ToHaveCSSAsync("letter-spacing", "1.2px");
             }
             finally
             {

@@ -19991,3 +19991,19 @@ msgstr "选择要设为所有 {0} 区块默认值的样式。"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.TextColor"
 msgstr "文字颜色"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.FontStyle"
+msgstr "字体样式"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.FontWeight"
+msgstr "字体粗细"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.TextAlign"
+msgstr "Text Align"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.TextDecoration"
+msgstr "文本装饰"

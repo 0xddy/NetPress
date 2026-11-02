@@ -6,7 +6,21 @@ import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
 import type { EditorStore } from "../ui/store";
 
-type RowId = "background" | "gradient" | "color" | "fontSize" | "lineHeight" | "margin";
+type RowId =
+  | "background"
+  | "gradient"
+  | "color"
+  | "fontFamily"
+  | "fontSize"
+  | "fontStyle"
+  | "fontWeight"
+  | "lineHeight"
+  | "margin"
+  | "padding"
+  | "textAlign"
+  | "textDecoration"
+  | "textTransform"
+  | "letterSpacing";
 type BlockType = "core/paragraph" | "core/heading" | "core/separator";
 type Values = Partial<
   Record<
@@ -18,7 +32,18 @@ type Values = Partial<
     | "marginTop"
     | "marginRight"
     | "marginBottom"
-    | "marginLeft",
+    | "marginLeft"
+    | "fontFamily"
+    | "fontStyle"
+    | "fontWeight"
+    | "paddingTop"
+    | "paddingRight"
+    | "paddingBottom"
+    | "paddingLeft"
+    | "textAlign"
+    | "textDecoration"
+    | "textTransform"
+    | "letterSpacing",
     string
   >
 >;
@@ -41,6 +66,24 @@ const fields = {
   color: ["textColor", "customTextColor"],
   fontSize: ["fontSize", "customFontSize"],
   lineHeight: ["lineHeight"],
+  fontFamily: ["fontFamily"],
+  fontStyle: ["fontStyle"],
+  fontWeight: ["fontWeight"],
+  padding: [
+    "padding",
+    "paddingTop",
+    "customPaddingTop",
+    "paddingRight",
+    "customPaddingRight",
+    "paddingBottom",
+    "customPaddingBottom",
+    "paddingLeft",
+    "customPaddingLeft",
+  ],
+  textAlign: ["align"],
+  textDecoration: ["textDecoration"],
+  textTransform: ["textTransform"],
+  letterSpacing: ["letterSpacing"],
   margin: [
     "marginTop",
     "customMarginTop",
@@ -60,6 +103,17 @@ const cssKeys = {
   color: "color",
   fontSize: "font-size",
   lineHeight: "line-height",
+  fontFamily: "font-family",
+  fontStyle: "font-style",
+  fontWeight: "font-weight",
+  paddingTop: "padding-top",
+  paddingRight: "padding-right",
+  paddingBottom: "padding-bottom",
+  paddingLeft: "padding-left",
+  textAlign: "text-align",
+  textDecoration: "text-decoration",
+  textTransform: "text-transform",
+  letterSpacing: "letter-spacing",
   marginRight: "margin-right",
   marginLeft: "margin-left",
   marginTop: "margin-top",
@@ -68,7 +122,21 @@ const cssKeys = {
 function rowIds(node: Node): RowId[] {
   return node.type.name === "core_separator"
     ? ["gradient", "background", "margin"]
-    : ["background", "color", "fontSize", "lineHeight", "margin"];
+    : [
+        "background",
+        "color",
+        "fontFamily",
+        "fontSize",
+        "fontStyle",
+        "fontWeight",
+        "lineHeight",
+        "margin",
+        "padding",
+        "textAlign",
+        "textDecoration",
+        "textTransform",
+        "letterSpacing",
+      ];
 }
 function blockType(node: Node): BlockType {
   return `core/${node.type.name.replace(/^core_/, "")}` as BlockType;
@@ -108,6 +176,43 @@ function rowValues(node: Node, id: RowId): Values | null {
     /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(attrs.lineHeight)
   )
     return { lineHeight: attrs.lineHeight };
+  if (id === "fontFamily" && isColorSlug(attrs.fontFamily))
+    return { fontFamily: `var(--np-font-family-${attrs.fontFamily})` };
+  const literal = (name: string, valid: RegExp | readonly string[]) => {
+    const value: unknown = attrs[name];
+    return typeof value === "string" &&
+      value === value.trim() &&
+      (valid instanceof RegExp ? valid.test(value) : valid.includes(value))
+      ? value
+      : null;
+  };
+  const direct = {
+    fontStyle: ["normal", "italic"],
+    fontWeight: /^(?:normal|bold|[1-9]\d{0,2}|1000)$/,
+    textAlign: ["left", "center", "right"],
+    textDecoration: ["none", "underline", "line-through"],
+    textTransform: ["none", "uppercase", "lowercase", "capitalize"],
+    letterSpacing: /^(?:normal|0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/,
+  };
+  if (id in direct) {
+    const value = literal(id === "textAlign" ? "align" : id, direct[id as keyof typeof direct]);
+    if (value) return { [id]: value };
+  }
+  if (id === "padding") {
+    const values: Values = {};
+    // 先解析旧整体预设，再由每一边的显式预设或有效自定义值覆盖。
+    for (const side of sides) {
+      const name = `padding${side}` as const;
+      const custom = literal(
+        `customPadding${side}`,
+        /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/,
+      );
+      values[name] = isColorSlug(attrs[name])
+        ? `var(--np-spacing-${attrs[name]})`
+        : (custom ?? (isColorSlug(attrs.padding) ? `var(--np-spacing-${attrs.padding})` : ""));
+    }
+    if (Object.values(values).some(Boolean)) return values;
+  }
   if (id === "gradient") {
     if (isColorSlug(attrs.gradient))
       return { gradient: `var(--wp--preset--gradient--${attrs.gradient})` };
@@ -181,24 +286,28 @@ class BlockGlobals {
     const display = (value: string | undefined) => {
       if (!value) return "—";
       const preset =
-        /^var\(--(np-color-|np-spacing-|np-font-size-|wp--preset--gradient--)([a-z0-9-]+)\)$/.exec(
+        /^var\(--(np-color-|np-spacing-|np-font-size-|np-font-family-|wp--preset--gradient--)([a-z0-9-]+)\)$/.exec(
           value,
         );
       const entries =
-        id === "margin"
+        id === "margin" || id === "padding"
           ? palette.spacing
-          : id === "fontSize"
-            ? palette.fontSizes
-            : id === "gradient"
-              ? palette.gradients
-              : palette.colors;
+          : id === "fontFamily"
+            ? palette.fontFamilies
+            : id === "fontSize"
+              ? palette.fontSizes
+              : id === "gradient"
+                ? palette.gradients
+                : id === "color" || id === "background"
+                  ? palette.colors
+                  : [];
       const item = entries?.find((entry) => entry.slug === (preset?.[2] ?? value));
       if (!item) return value;
-      return id === "margin" ? item.value : item.name || item.slug;
+      return id === "margin" || id === "padding" ? item.value : item.name || item.slug;
     };
-    if (id === "margin")
-      return sides.some((side) => values[`margin${side}`])
-        ? sides.map((side) => display(values[`margin${side}`])).join(" ")
+    if (id === "margin" || id === "padding")
+      return sides.some((side) => values[`${id}${side}`])
+        ? sides.map((side) => display(values[`${id}${side}`])).join(" ")
         : "—";
     return display(values[id === "background" ? "backgroundColor" : id]);
   }
@@ -327,12 +436,33 @@ class BlockGlobals {
     const style = document.createElement("style");
     style.nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? "";
     // 临时预览按块类型隔离，并让本地预设继续覆盖主题默认值。
+    // 精确排除旧整体内边距类，避免某个单边预设遮掉其他边的主题预览。
+    const legacyPadding = new Set(this.store.palette.spacing.map((item) => item.slug));
+    this.store.state.doc.descendants((node) => {
+      if (isColorSlug(node.attrs.padding)) legacyPadding.add(node.attrs.padding);
+    });
+    const paddingExcept = (side: string) =>
+      [
+        `[class*="has-padding-${side}-"]`,
+        ...[...legacyPadding].filter(isColorSlug).map((slug) => `[class~="has-padding-${slug}"]`),
+      ].join(",");
     const except: Record<keyof Values, string> = {
       backgroundColor: '[class*="-background-color"]',
       gradient: '[class*="-gradient-background"]',
       color: '[class~="has-text-color"]',
       fontSize: "",
       lineHeight: "",
+      fontFamily: "",
+      fontStyle: "",
+      fontWeight: "",
+      paddingTop: paddingExcept("top"),
+      paddingRight: paddingExcept("right"),
+      paddingBottom: paddingExcept("bottom"),
+      paddingLeft: paddingExcept("left"),
+      textAlign: '[class*="has-text-align-"]',
+      textDecoration: "",
+      textTransform: "",
+      letterSpacing: "",
       marginTop: '[class*="has-margin-top-"]',
       marginRight: '[class*="has-margin-right-"]',
       marginBottom: '[class*="has-margin-bottom-"]',

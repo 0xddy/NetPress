@@ -1163,6 +1163,7 @@ msgstr ""
 msgid "Announce.On"
 msgstr ""
 
+#: client/editor/src/inspector/BlockAdvanced.tsx:171
 #: client/editor/src/inspector/announce.ts:20
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:45
 #: client/editor/src/inspector/supports.tsx:286
@@ -1170,8 +1171,8 @@ msgstr ""
 msgid "Announce.Padding"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:173
-#: client/editor/src/inspector/BlockAdvanced.tsx:232
+#: client/editor/src/inspector/BlockAdvanced.tsx:181
+#: client/editor/src/inspector/BlockAdvanced.tsx:240
 #: client/editor/src/inspector/announce.ts:17
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:25
 #: client/editor/src/inspector/query/QueryPanel.tsx:384
@@ -13574,11 +13575,11 @@ msgstr ""
 msgid "Separator.AdditionalCss"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:304
+#: client/editor/src/inspector/BlockAdvanced.tsx:312
 msgid "Separator.Apply"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:179
+#: client/editor/src/inspector/BlockAdvanced.tsx:187
 msgid "Separator.ApplyGlobally"
 msgstr ""
 
@@ -13602,7 +13603,7 @@ msgstr ""
 msgid "Separator.CssTooLong"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:233
+#: client/editor/src/inspector/BlockAdvanced.tsx:241
 msgid "Separator.Current"
 msgstr ""
 
@@ -13630,11 +13631,11 @@ msgstr ""
 msgid "Separator.GlobalApplyError"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:195
+#: client/editor/src/inspector/BlockAdvanced.tsx:203
 msgid "Separator.GlobalDescription"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:182
+#: client/editor/src/inspector/BlockAdvanced.tsx:190
 msgid "Separator.GlobalHelp"
 msgstr ""
 
@@ -13642,11 +13643,11 @@ msgstr ""
 msgid "Separator.GlobalLoadError"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:199
+#: client/editor/src/inspector/BlockAdvanced.tsx:207
 msgid "Separator.GlobalLoading"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:187
+#: client/editor/src/inspector/BlockAdvanced.tsx:195
 msgid "Separator.GlobalTitle"
 msgstr ""
 
@@ -13654,11 +13655,11 @@ msgstr ""
 msgid "Separator.Gradient"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:169
+#: client/editor/src/inspector/BlockAdvanced.tsx:177
 msgid "Separator.Margin"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:234
+#: client/editor/src/inspector/BlockAdvanced.tsx:242
 msgid "Separator.New"
 msgstr ""
 
@@ -13667,16 +13668,16 @@ msgstr ""
 msgid "Separator.Opacity"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:206
+#: client/editor/src/inspector/BlockAdvanced.tsx:214
 msgid "Separator.Retry"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:229
-#: client/editor/src/inspector/BlockAdvanced.tsx:292
+#: client/editor/src/inspector/BlockAdvanced.tsx:237
+#: client/editor/src/inspector/BlockAdvanced.tsx:300
 msgid "Separator.SelectAll"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:295
+#: client/editor/src/inspector/BlockAdvanced.tsx:303
 msgid "Separator.SelectedCount"
 msgstr ""
 
@@ -13699,17 +13700,17 @@ msgstr ""
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
-#: client/editor/src/app/block-global.ts:219
-#: client/editor/src/app/block-global.ts:378
+#: client/editor/src/app/block-global.ts:328
+#: client/editor/src/app/block-global.ts:508
 msgid "SeparatorGlobal.Conflict"
 msgstr ""
 
-#: client/editor/src/app/block-global.ts:212
+#: client/editor/src/app/block-global.ts:321
 msgid "SeparatorGlobal.LoadFailed"
 msgstr ""
 
-#: client/editor/src/app/block-global.ts:360
-#: client/editor/src/app/block-global.ts:379
+#: client/editor/src/app/block-global.ts:490
+#: client/editor/src/app/block-global.ts:509
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
@@ -14968,20 +14969,36 @@ msgstr ""
 msgid "TextGlobal.CssHelp"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:196
+#: client/editor/src/inspector/BlockAdvanced.tsx:169
+msgid "TextGlobal.FontStyle"
+msgstr ""
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:170
+msgid "TextGlobal.FontWeight"
+msgstr ""
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:204
 msgid "TextGlobal.GlobalDescription"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:182
+#: client/editor/src/inspector/BlockAdvanced.tsx:190
 msgid "TextGlobal.GlobalHelp"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:187
+#: client/editor/src/inspector/BlockAdvanced.tsx:195
 msgid "TextGlobal.GlobalTitle"
+msgstr ""
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:172
+msgid "TextGlobal.TextAlign"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:166
 msgid "TextGlobal.TextColor"
+msgstr ""
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:173
+msgid "TextGlobal.TextDecoration"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Fields/TextareaFieldEditor.razor:19
@@ -16041,6 +16058,7 @@ msgstr ""
 msgid "TypographyPanel.ExtraLight"
 msgstr ""
 
+#: client/editor/src/inspector/BlockAdvanced.tsx:168
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:434
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:555
 msgid "TypographyPanel.Font"
@@ -16059,10 +16077,12 @@ msgstr ""
 msgid "TypographyPanel.Increment"
 msgstr ""
 
+#: client/editor/src/inspector/BlockAdvanced.tsx:174
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:443
 msgid "TypographyPanel.LetterCase"
 msgstr ""
 
+#: client/editor/src/inspector/BlockAdvanced.tsx:175
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:441
 msgid "TypographyPanel.LetterSpacing"
 msgstr ""
@@ -16071,7 +16091,7 @@ msgstr ""
 msgid "TypographyPanel.Light"
 msgstr ""
 
-#: client/editor/src/inspector/BlockAdvanced.tsx:168
+#: client/editor/src/inspector/BlockAdvanced.tsx:176
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:440
 msgid "TypographyPanel.LineHeight"
 msgstr ""

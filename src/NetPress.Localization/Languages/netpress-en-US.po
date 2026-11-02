@@ -19991,3 +19991,19 @@ msgstr "Choose which styles to set as defaults for all {0} blocks."
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.TextColor"
 msgstr "Text color"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.FontStyle"
+msgstr "Font style"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.FontWeight"
+msgstr "Font weight"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.TextAlign"
+msgstr "Text Align"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "TextGlobal.TextDecoration"
+msgstr "Text decoration"

@@ -361,7 +361,7 @@ public sealed class ThemeStyleTests
             styles = new
             {
                 settings = new { color = new { palette = new[] { new { slug = "primary", value = "#abcdef" } } } },
-                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456"},"core/separator":{"marginBottom":"8px"}}}"""),
+                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456","padding":"8px 13px"},"core/separator":{"marginBottom":"8px"}}}"""),
             },
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, seeded.StatusCode);
@@ -430,7 +430,14 @@ public sealed class ThemeStyleTests
         var textVersion = replaced.GetProperty("version").GetInt32();
         var changesByType = new Dictionary<string, Dictionary<string, string>>
         {
-            ["core/paragraph"] = new() { ["color"] = "#234567", ["backgroundColor"] = "#ffcc00", ["marginTop"] = "12px", ["marginLeft"] = "", ["fontSize"] = "21px", ["lineHeight"] = "1.6" },
+            ["core/paragraph"] = new()
+            {
+                ["color"] = "#234567", ["backgroundColor"] = "#ffcc00", ["marginTop"] = "12px", ["marginLeft"] = "",
+                ["fontSize"] = "21px", ["lineHeight"] = "1.6", ["fontFamily"] = "var(--np-font-family-body)",
+                ["fontStyle"] = "italic", ["fontWeight"] = "700", ["textAlign"] = "right", ["letterSpacing"] = "1.2px",
+                ["textTransform"] = "uppercase", ["textDecoration"] = "underline",
+                ["paddingTop"] = "", ["paddingRight"] = "", ["paddingBottom"] = "", ["paddingLeft"] = "6px",
+            },
             ["core/heading"] = new() { ["fontSize"] = "var(--np-font-size-md)", ["color"] = "url(/unexpected)" },
         };
         var textPatch = new { theme = "aurora", version = textVersion, changes = changesByType };
@@ -439,6 +446,8 @@ public sealed class ThemeStyleTests
         var unmodified = ApiClient.Json(await ApiClient.GetAsync(site, blocksPath, users.Admin, cancellationToken: Ct));
         Assert.Equal(textVersion, unmodified.GetProperty("version").GetInt32());
         Assert.Equal("#123456", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("color").GetString());
+        Assert.Equal("13px", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("paddingRight").GetString());
+        Assert.Equal("8px", unmodified.GetProperty("values").GetProperty("core/paragraph").GetProperty("paddingBottom").GetString());
         changesByType["core/heading"]["color"] = "#663399";
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
@@ -446,6 +455,10 @@ public sealed class ThemeStyleTests
         Assert.Equal(textState.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).GetRawText());
         Assert.Equal("1.6", textState.GetProperty("values").GetProperty("core/paragraph").GetProperty("lineHeight").GetString());
         Assert.Equal("#663399", textState.GetProperty("values").GetProperty("core/heading").GetProperty("color").GetString());
+        var para = textState.GetProperty("values").GetProperty("core/paragraph");
+        Assert.Equal("6px", para.GetProperty("paddingLeft").GetString());
+        Assert.False(para.TryGetProperty("paddingRight", out _));
+        Assert.Equal("italic", para.GetProperty("fontStyle").GetString());
         Assert.Equal(replaced.GetProperty("values").GetRawText(), textState.GetProperty("values").GetProperty("core/separator").GetRawText());
         var rendered = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
         {
@@ -464,6 +477,9 @@ public sealed class ThemeStyleTests
         var textCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
         Assert.Contains(".npe-canvas .np-block-paragraph{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-heading{", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains("padding-left:6px", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains("font-family:var(--np-font-family-body)", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains("letter-spacing:1.2px", textCanvas.Body, StringComparison.Ordinal);
     }
 
     private static JsonElement Element(string json)

@@ -423,6 +423,261 @@ it("同一文章混合暂存文字和分隔符样式，撤销只恢复对应块�
   });
 });
 
+it("十三行文字样式按预设和四边解析，绑定整组保护，撤销及混合保存保留未选行", async () => {
+  const { store } = mounted.services;
+  const globals = blockGlobals(store);
+  const fetchOther = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (!String(url).endsWith("/block-styles")) return fetchOther(url, init);
+    if (init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      requests.push({ url: String(url), body });
+    }
+    return new Response(
+      JSON.stringify({
+        theme: "test",
+        version: 2,
+        values: {
+          "core/paragraph": {
+            fontFamily: "var(--np-font-family-body)",
+            textAlign: "right",
+            paddingTop: "2px",
+          },
+        },
+        inherited: {},
+      }),
+    );
+  });
+  const attrs = {
+    text: "完整样式",
+    customBackgroundColor: "#ffcc00",
+    customTextColor: "#234567",
+    fontFamily: "body",
+    customFontSize: "21px",
+    fontStyle: "italic",
+    fontWeight: "700",
+    lineHeight: "1.6",
+    customMarginTop: "12px",
+    padding: "20",
+    customPaddingLeft: "5px",
+    paddingRight: "40",
+    align: "left",
+    blockWidth: "wide",
+    textDecoration: "underline",
+    textTransform: "uppercase",
+    letterSpacing: "1.2px",
+    customCss: "opacity: 0.8;",
+    className: "keep-local",
+  };
+  await act(async () => {
+    store.setPalette({
+      ...store.palette,
+      fontFamilies: [{ slug: "body", name: "正文", value: "Manrope" }],
+      spacing: [
+        { slug: "20", name: "小", value: "8px" },
+        { slug: "40", name: "大", value: "16px" },
+      ],
+    });
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        { id: "p13", type: "core/paragraph", attrs },
+        {
+          id: "h13",
+          type: "core/heading",
+          attrs: {
+            text: "标题",
+            fontStyle: "italic",
+            fontWeight: "400",
+            align: "right",
+            blockWidth: "full",
+          },
+        },
+        {
+          id: "sep13",
+          type: "core/separator",
+          attrs: {
+            customBackgroundColor: "#abcdef",
+            customGradient: "linear-gradient(90deg, #000000 0%, #ffffff 100%)",
+            customMarginTop: "1px",
+          },
+        },
+        {
+          id: "sibling13",
+          type: "core/paragraph",
+          attrs: {
+            text: "邻块",
+            padding: "20",
+            paddingRight: "40",
+            fontFamily: "body",
+            align: "center",
+          },
+        },
+      ],
+    });
+    let rows = await globals.review(store.state.doc.child(0));
+    const ids = [
+      "background",
+      "color",
+      "fontFamily",
+      "fontSize",
+      "fontStyle",
+      "fontWeight",
+      "lineHeight",
+      "margin",
+      "padding",
+      "textAlign",
+      "textDecoration",
+      "textTransform",
+      "letterSpacing",
+    ];
+    expect(rows.map((row) => row.id)).toEqual(ids);
+    expect(rows.find((row) => row.id === "fontFamily")).toMatchObject({
+      current: "正文",
+      next: "正文",
+    });
+    expect(rows.find((row) => row.id === "padding")?.next).toBe("8px 16px 8px 5px");
+    expect(rows.find((row) => row.id === "textAlign")).toMatchObject({
+      current: "right",
+      next: "left",
+    });
+    expect(globals.pending).toBe(false);
+    expect(store.canvas.getTree().blocks[0]!.attrs).toMatchObject(attrs);
+    expect(requests).toHaveLength(0);
+    // 审阅期间新增绑定使原来的整组 padding 确认失效，其他排版行仍独立可选。
+    store.canvas.view.dispatch(
+      store.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+        customPaddingTop: { source: "test" },
+        fontStyle: { source: "test" },
+      }),
+    );
+    expect(
+      globals.apply(
+        "p13",
+        rows.filter((row) => row.id === "padding"),
+      ),
+    ).toBe(false);
+    const boundRows = await globals.review(store.state.doc.child(0));
+    expect(boundRows.map((row) => row.id)).toEqual(
+      ids.filter((id) => !["padding", "fontStyle"].includes(id)),
+    );
+    expect(store.state.doc.child(0).attrs.padding).toBe("20");
+    expect(store.state.doc.child(0).attrs.customPaddingLeft).toBe("5px");
+    store.canvas.view.dispatch(store.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {}));
+    rows = await globals.review(store.state.doc.child(0));
+    expect(globals.apply("p13", rows)).toBe(true);
+    expect(store.state.doc.child(0).attrs.padding).toBeNull();
+    expect(store.state.doc.child(0).attrs.customPaddingLeft).toBeNull();
+    expect(store.state.doc.child(0).attrs.align).toBeNull();
+    expect(store.state.doc.child(0).attrs.blockWidth).toBe("wide");
+    expect(globals.undo()).toBe(true);
+    expect(store.canvas.getTree().blocks[0]!.attrs).toMatchObject(attrs);
+    expect(globals.pending).toBe(false);
+    expect(
+      globals.apply(
+        "p13",
+        (await globals.review(store.state.doc.child(0))).filter(
+          (row) => row.id !== "letterSpacing",
+        ),
+      ),
+    ).toBe(true);
+    const headingRows = await globals.review(store.state.doc.child(1));
+    expect(headingRows.map((row) => row.id)).toEqual(["fontStyle", "fontWeight", "textAlign"]);
+    expect(
+      globals.apply(
+        "h13",
+        headingRows.filter((row) => row.id === "fontWeight"),
+      ),
+    ).toBe(true);
+    const separatorRows = await globals.review(store.state.doc.child(2));
+    expect(separatorRows.map((row) => row.id)).toEqual(["gradient", "background", "margin"]);
+    expect(globals.apply("sep13", separatorRows)).toBe(true);
+  });
+  const css = Array.from(document.head.querySelectorAll("style"))
+    .map((style) => style.textContent)
+    .join("\n");
+  for (const declaration of [
+    "font-family:var(--np-font-family-body)",
+    "font-style:italic",
+    "font-weight:700",
+    "padding-left:5px",
+    "text-align:left",
+    "text-decoration:underline",
+    "text-transform:uppercase",
+  ])
+    expect(css).toContain(declaration);
+  expect(css).toContain('[class~="has-padding-20"]');
+  expect(css).toContain('[class*="has-padding-right-"]');
+  expect(css).not.toContain("letter-spacing:1.2px");
+  await act(async () => {
+    await globals.save();
+    await globals.save();
+  });
+  const styleRequests = requests.filter((request) => request.url.endsWith("/block-styles"));
+  expect(styleRequests).toHaveLength(1);
+  expect(styleRequests[0]!.body).toMatchObject({
+    changes: {
+      "core/paragraph": {
+        fontFamily: "var(--np-font-family-body)",
+        fontStyle: "italic",
+        fontWeight: "700",
+        paddingTop: "var(--np-spacing-20)",
+        paddingRight: "var(--np-spacing-40)",
+        paddingBottom: "var(--np-spacing-20)",
+        paddingLeft: "5px",
+        textAlign: "left",
+        textDecoration: "underline",
+        textTransform: "uppercase",
+      },
+      "core/heading": { fontWeight: "400" },
+      "core/separator": { backgroundColor: "#abcdef", marginTop: "1px", marginBottom: "" },
+    },
+  });
+  const changes = styleRequests[0]!.body.changes as Record<string, Record<string, string>>;
+  expect(changes["core/paragraph"]).not.toHaveProperty("letterSpacing");
+  expect(changes["core/heading"]).not.toHaveProperty("fontStyle");
+  expect(store.canvas.getTree().blocks[0]!.attrs).toMatchObject({
+    letterSpacing: "1.2px",
+    blockWidth: "wide",
+    customCss: "opacity: 0.8;",
+    className: "keep-local",
+  });
+  expect(store.canvas.getTree().blocks[1]!.attrs).toMatchObject({
+    fontStyle: "italic",
+    align: "right",
+    blockWidth: "full",
+  });
+  expect(store.canvas.getTree().blocks[3]!.attrs).toMatchObject({
+    padding: "20",
+    paddingRight: "40",
+    fontFamily: "body",
+    align: "center",
+  });
+  await act(async () => {
+    store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "invalid13",
+          type: "core/paragraph",
+          attrs: {
+            text: "无效值",
+            fontFamily: "'Arbitrary font'",
+            fontWeight: "1001",
+            fontStyle: "oblique",
+            customPaddingLeft: "-3px",
+            letterSpacing: "2px; color:red",
+            textDecoration: "blink",
+            textTransform: "invalid",
+          },
+        },
+      ],
+    });
+    expect(await globals.review(store.state.doc.firstChild!)).toEqual([]);
+    expect(globals.pending).toBe(false);
+  });
+});
+
 it("源码草稿纳入保存状态、快捷键、离开确认和各显式动作的共同门禁", async () => {
   const app = mounted.services;
   await act(async () => {
