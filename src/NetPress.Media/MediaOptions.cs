@@ -21,6 +21,23 @@ public sealed class MediaOptions
         "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "text/vtt", "application/zip",
     };
 
-    /// <summary>是否允许 SVG（默认禁止；开启后仍只按原样存储，清洗随后加入）。</summary>
+    /// <summary>是否允许 SVG（默认禁止；开启后只存储清洗过的静态矢量图）。</summary>
     public bool AllowSvg { get; set; }
+
+    /// <summary>新上传使用的存储名：local 或 s3。</summary>
+    public string Storage { get; set; } = "local";
+
+    /// <summary>配置后即使当前写入本地，也可继续读取已入库的 S3 媒体。</summary>
+    public S3MediaOptions S3 { get; } = new();
+}
+
+/// <summary>S3 兼容对象存储。凭证按 AWS SDK 的标准凭证链提供。</summary>
+public sealed class S3MediaOptions
+{
+    public string? Bucket { get; set; }
+    public string Region { get; set; } = "us-east-1";
+    public string? Endpoint { get; set; }
+    public string? PublicBaseUrl { get; set; }
+    public string? KeyPrefix { get; set; }
+    public bool? ForcePathStyle { get; set; }
 }

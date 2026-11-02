@@ -159,7 +159,7 @@ internal sealed class CliRuntime : IAsyncDisposable
             // 命令行进程不跑工作者：job run 手动跑一轮
             .AddNetPressJobs(jobs => jobs.Worker = false)
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
-            .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
+            .AddNetPressMedia(configuration, dataDirectory)
             .AddNetPressTransfer(transfer => configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
             .AddNetPressLocalization(localization =>
             {

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="AngleSharp" />
+    <PackageReference Include="AWSSDK.S3" />
     <!-- 派生尺寸的图像库：SkiaSharp（MIT）。Linux 要带上不依赖系统字体库的原生包。 -->
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />

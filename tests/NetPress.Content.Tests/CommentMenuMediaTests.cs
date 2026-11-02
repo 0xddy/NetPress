@@ -1,5 +1,7 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -609,5 +611,64 @@ public sealed class MediaLibraryTests
         Assert.Null((await contents.GetAsync(post.Id, Ct))!.FeaturedMediaId);
         Assert.Contains("media-deleted:2026/01/cover-photo.png", factory.Recorder.Events);
         Assert.DoesNotContain("<img", (await site.SendAsync("/with-image", Ct)).Body, StringComparison.Ordinal);
+
+        // 同站显式开启 SVG：常用图形、渐变、样式和本地引用仍可用，落盘内容与元数据只代表清洗后的字节。
+        site.Shell.Services.GetRequiredService<MediaOptions>().AllowSvg = true;
+        const string unsafeSvg = """
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 60" width="100" height="60" onload="alert('svg-load')">
+              <title>静态图形</title><desc>保留说明</desc>
+              <style>.safe{fill:url(#paint);stroke:#123456}.external{fill:url(https://svg.invalid/paint);stroke:red}</style>
+              <defs><linearGradient id="paint"><stop offset="0%" stop-color="#123456"/><stop offset="100%" style="stop-color:rgb(20,40,60);stop-opacity:0.7"/></linearGradient><symbol id="shape"><circle cx="5" cy="5" r="4"/></symbol></defs>
+              <g class="safe" transform="translate(2,3)"><rect width="30" height="20" fill="url(#paint)" style="opacity:0.8;filter:url(https://svg.invalid/filter)"/><path d="M 0 0 L 20 20" stroke="#abcdef"/><text x="3" y="40">图形文字</text></g>
+              <use xlink:href="#shape" x="40"/><use href="https://svg.invalid/remote.svg#shape"/>
+              <a href="javascript:alert('svg-link')"><text>链接文字</text></a><image href="https://svg.invalid/pixel.png"/>
+              <script>alert('svg-script')</script><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">危险HTML</div></foreignObject>
+              <animate attributeName="href" values="javascript:alert(1)"/><rect width="2" height="2" onclick="alert('svg-click')"/>
+            </svg>
+            """;
+        var vector = (await library.UploadAsync(new MediaUpload { FileName = "static.svg", Content = new MemoryStream(Encoding.UTF8.GetBytes(unsafeSvg)) }, Ct)).Item;
+        Assert.NotNull(vector);
+        Assert.Equal("image/svg+xml", vector.MimeType);
+        var safeBytes = await File.ReadAllBytesAsync(Path.Combine(factory.Uploads, vector.Path.Replace('/', Path.DirectorySeparatorChar)), Ct);
+        var safeSvg = Encoding.UTF8.GetString(safeBytes);
+        var document = XDocument.Parse(safeSvg);
+        XNamespace svg = "http://www.w3.org/2000/svg";
+        Assert.Equal(svg + "svg", document.Root!.Name);
+        Assert.Equal("0 0 100 60", document.Root.Attribute("viewBox")!.Value);
+        Assert.Equal("静态图形", document.Root.Element(svg + "title")!.Value);
+        Assert.Single(document.Descendants(svg + "linearGradient"));
+        Assert.Equal(2, document.Descendants(svg + "stop").Count());
+        Assert.Contains(document.Descendants(svg + "rect"), element => element.Attribute("fill")?.Value == "url(#paint)" && element.Attribute("style")?.Value == "opacity:0.8;");
+        Assert.Contains(".safe{fill:url(#paint);stroke:#123456;}", document.Root.Element(svg + "style")!.Value, StringComparison.Ordinal);
+        Assert.Contains(document.Descendants(svg + "use"), element => element.Attribute("href")?.Value == "#shape");
+        Assert.Single(document.Descendants(svg + "path"));
+        Assert.Contains("图形文字", document.Root.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName is "script" or "foreignObject" or "animate");
+        Assert.DoesNotContain(document.Root.DescendantsAndSelf().Attributes(), attribute => attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+        Assert.All(document.Descendants().Attributes("href"), attribute => Assert.StartsWith("#", attribute.Value, StringComparison.Ordinal));
+        Assert.DoesNotContain("svg.invalid", safeSvg, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", safeSvg, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("危险HTML", safeSvg, StringComparison.Ordinal);
+        Assert.Equal(safeBytes.LongLength, vector.Size);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(safeBytes)), vector.Sha256);
+        Assert.NotEqual(unsafeSvg, safeSvg);
+        Assert.Equal(vector, await library.GetAsync(vector.Id, Ct));
+
+        // 畸形 XML、DTD 和外部实体均拒绝，不创建原件或媒体记录。
+        var beforeInvalid = (await library.QueryAsync(new MediaQuery(), Ct)).Total;
+        string[] invalidSvgs =
+        [
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><g></svg>",
+            "<!DOCTYPE svg [<!ENTITY local 'not-allowed'>]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&local;</text></svg>",
+            "<!DOCTYPE svg [<!ENTITY remote SYSTEM 'https://svg.invalid/entity'>]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&remote;</text></svg>",
+        ];
+        for (var index = 0; index < invalidSvgs.Length; index++)
+        {
+            var rejected = await library.UploadAsync(new MediaUpload { FileName = $"invalid-{index}.svg", Content = new MemoryStream(Encoding.UTF8.GetBytes(invalidSvgs[index])) }, Ct);
+            Assert.Null(rejected.Item);
+            Assert.NotEmpty(rejected.Messages);
+            Assert.False(File.Exists(Path.Combine(factory.Uploads, "2026", "01", $"invalid-{index}.svg")));
+        }
+        Assert.Equal(beforeInvalid, (await library.QueryAsync(new MediaQuery(), Ct)).Total);
     }
 }

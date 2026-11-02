@@ -21,7 +21,7 @@ internal sealed class MediaUsageQuery(NetPressDbContext db, IMediaLibrary librar
         }
         var urls = item.Variants.Keys.Select(size => library.UrlFor(item, size)).Append(item.Url);
         if (item.OriginalPath is { } original)
-            urls = urls.Append(files.PublicUrl(original));
+            urls = urls.Append(ConfiguredFileStores.For(files, item.Storage).PublicUrl(original));
         var matcher = new MediaReferenceMatcher(mediaId, new Uri(site.Current.Url), urls, blocks);
         var results = new List<MediaContentUsage>();
         var emptyBody = BlockTree.Empty.ToJson();

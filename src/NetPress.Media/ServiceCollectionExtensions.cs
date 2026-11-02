@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using NetPress.Contents;
@@ -14,10 +15,22 @@ namespace NetPress.Media;
 /// <summary>注册媒体子系统。</summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>从同一份站点配置注册媒体服务，供宿主和 CLI 共用。</summary>
+    public static IServiceCollection AddNetPressMedia(this IServiceCollection services, IConfiguration configuration, string dataDirectory) =>
+        services.AddNetPressMedia(options =>
+        {
+            var section = configuration.GetSection(MediaOptions.SectionName);
+            if (section.GetSection(nameof(MediaOptions.AllowedTypes)).Exists())
+                options.AllowedTypes.Clear();
+            section.Bind(options);
+            if (string.IsNullOrWhiteSpace(options.UploadsDirectory))
+                options.UploadsDirectory = Path.Combine(dataDirectory, "uploads");
+        });
+
     /// <summary>
     /// 注册 <c>media</c> 内容类型与图片尺寸注册表（每个 Shell 一份）、本地文件存储、SkiaSharp 图像缩放与媒体库（请求作用域），
     /// 任务 <c>media.regenerate</c> 登记进任务注册表，并把上传目录挂到 <see cref="MediaOptions.PublicPath"/> 下。
-    /// 要在 <c>AddNetPressJobs</c> 之后调用。S3 兼容存储与 SVG 清洗随后加入。
+    /// 要在 <c>AddNetPressJobs</c> 之后调用，以便登记派生尺寸的任务。
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <param name="configure">选项：上传目录、公开路径、大小与类型限制。</param>
@@ -34,7 +47,17 @@ public static class ServiceCollectionExtensions
         {
             var settings = host.GetRequiredService<MediaOptions>();
             shell.AddSingleton(settings);
-            shell.AddSingleton<IFileStore>(new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath));
+            shell.AddSingleton<IFileStore>(_ =>
+            {
+                var local = new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath);
+                return settings.Storage.ToLowerInvariant() switch
+                {
+                    "local" when string.IsNullOrWhiteSpace(settings.S3.Bucket) => local,
+                    "local" => new ConfiguredFileStores(local, new S3FileStore(settings.S3)),
+                    "s3" => new ConfiguredFileStores(new S3FileStore(settings.S3), local),
+                    _ => throw new InvalidOperationException($"未知媒体存储「{settings.Storage}」。"),
+                };
+            });
             // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
             shell.AddSingleton<IImageResizer, SkiaImageResizer>();
             shell.AddScoped<IMediaLibrary, MediaLibrary>();
@@ -81,12 +104,45 @@ public static class ServiceCollectionExtensions
 
             var root = options.UploadsDirectory!;
             Directory.CreateDirectory(root);
+            var files = new PhysicalFileProvider(root);
+            var publicPath = new PathString(options.PublicPath.TrimEnd('/'));
             var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
             types.Mappings[".vtt"] = "text/vtt";
+            // 历史站点曾允许原样保存 SVG。访客、WXR 下载与范围请求都只能取到清洗后的表示。
+            app.Use(async (http, next) =>
+            {
+                if (!(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method))
+                    || !http.Request.Path.StartsWithSegments(publicPath, out var relative)
+                    || relative.Value?.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) != true)
+                {
+                    await next(http);
+                    return;
+                }
+                var file = files.GetFileInfo(relative.Value);
+                if (!file.Exists || file.IsDirectory)
+                {
+                    http.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+                await using var stream = file.CreateReadStream();
+                var bytes = file.Length <= options.MaxSize ? SvgSanitizer.Clean(stream, options.MaxSize) : null;
+                if (bytes is null)
+                {
+                    http.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
+                    http.Response.Headers.CacheControl = "no-store";
+                    return;
+                }
+                http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                http.Response.Headers.CacheControl = "public,max-age=604800";
+                var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+                await Results.File(bytes, "image/svg+xml", lastModified: file.LastModified,
+                    entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{hash}\""), enableRangeProcessing: true).ExecuteAsync(http);
+            });
             app.UseStaticFiles(new StaticFileOptions
             {
-                RequestPath = new PathString(options.PublicPath.TrimEnd('/')),
-                FileProvider = new PhysicalFileProvider(root),
+                RequestPath = publicPath,
+                FileProvider = files,
                 ContentTypeProvider = types,
                 ServeUnknownFileTypes = false,
                 OnPrepareResponse = static response =>

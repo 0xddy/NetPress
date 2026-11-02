@@ -493,6 +493,16 @@ public interface IFileStore
     string PublicUrl(string path);
 }
 
+/// <summary>支持原子创建的文件存储，用于并发上传时保留双方的原件。</summary>
+public interface IAtomicFileStore : IFileStore
+{
+    /// <summary>创建新对象。返回 false 表示名称已占用或另一写者赢得竞争；已有字节保持原样。</summary>
+    /// <param name="path">存储内路径。</param>
+    /// <param name="content">从当前位置读取的内容，仍由调用方释放。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task<bool> TryCreateAsync(string path, Stream content, CancellationToken cancellationToken = default);
+}
+
 /// <summary>一个注册的图片尺寸。</summary>
 /// <param name="Name">尺寸名，如 <c>thumbnail</c>。</param>
 /// <param name="Width">最大宽；0 不限。</param>

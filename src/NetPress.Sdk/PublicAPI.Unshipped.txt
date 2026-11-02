@@ -2639,3 +2639,5 @@ NetPress.Themes.IThemePalette.ButtonWidths.get -> System.Collections.Generic.IRe
 NetPress.Caching.IPageCacheFeature
 NetPress.Caching.IPageCacheFeature.Exclude() -> void
 NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void
+NetPress.Media.IAtomicFileStore
+NetPress.Media.IAtomicFileStore.TryCreateAsync(string! path, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!

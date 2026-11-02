@@ -194,6 +194,8 @@ public sealed class HostFixture : IAsyncLifetime
         start.Environment["Identity__AllowInsecureOAuth"] = "true";
         // WXR 导入下载附件缺省拒绝本机地址（防 SSRF）；E2E 里附件就在这个宿主上
         start.Environment["Transfer__AllowPrivateAddresses"] = "true";
+        // 仅隔离测试站开启 SVG，覆盖真实上传后的清洗；默认拒绝由内容测试的默认站点验证。
+        start.Environment["Media__AllowSvg"] = "true";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.AspNetCore"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore"] = "Warning";

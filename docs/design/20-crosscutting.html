@@ -73,7 +73,9 @@
   <li><strong>输出</strong>：模板过滤器 <code>image_tag</code> 自动生成 <code>srcset</code> / <code>sizes</code>、<code>width</code> / <code>height</code>、懒加载、焦点裁剪。</li>
   <li><strong>安全</strong>：上传目录不执行任何内容；SVG 默认禁止上传，开启时强制清洗；可配置独立的媒体域名。</li>
 </ul>
-<p><strong>实现状态（阶段 3 第 4 周）</strong>：接收（整文件读入、上限 20 MB、魔数识别、文件名清洗、允许的类型由 <code>Media:AllowedTypes</code> 配置）、本地存储、入库、宽高（只读文件头）、<code>image_url / image_tag</code>（回退原图）、尺寸注册表已落地；分片上传、S3 兼容存储、派生尺寸任务（NetVips）、EXIF 剥离、SVG 清洗、独立媒体域名随后加入。</p>
+<p><strong>媒体实现。</strong>上传先检查大小和文件内容，再确定存储路径。默认上限为 20 MB。原件与派生尺寸写入配置的存储；已入库附件按自身记录的存储名继续读取。Skia 负责可解码图片的派生尺寸与重新生成。分片上传与独立 EXIF 清理未在本阶段验收。</p>
+<p><code>Media:AllowSvg</code> 默认为 false。开启后，静态图形、渐变、本地片段引用和允许的绘图样式可以保留；脚本、事件、外部资源、动画及外来标签不写入原件。包含 DTD 或无法按 XML 安全解析的文件被拒绝。历史本地 SVG 的原始磁盘文件保留；访问媒体 URL 时只返回清洗过的字节，并设置 sandbox CSP 和 nosniff。条件请求和范围请求也使用这份公开表示。</p>
+<p>使用 S3 时，<code>Media:Storage</code> 设为 <code>s3</code>，配置 <code>Media:S3:Bucket</code>、<code>Region</code> 和 <code>PublicBaseUrl</code>。最后一项是对象实际可公开读取的桶或 CDN 根地址。兼容服务可指定 <code>Endpoint</code> 与 <code>ForcePathStyle</code>，<code>KeyPrefix</code> 将本站对象放入桶内子目录。凭证使用 AWS SDK 标准凭证链，由部署环境提供。换回 <code>local</code> 后，只要仍保留 S3 配置，就能读取旧对象。整站备份需同时保存本地数据目录和相应桶前缀中的对象。</p>
 
 <h2>搜索</h2>
 <ul>

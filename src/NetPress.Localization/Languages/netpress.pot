@@ -9015,7 +9015,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-picker.ts:544
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:550
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:563
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:61
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:84
 msgid "Media.AttachmentDescription"
 msgstr ""
 

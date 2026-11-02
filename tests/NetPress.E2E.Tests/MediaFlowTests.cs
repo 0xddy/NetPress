@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Xml.Linq;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -5,6 +8,7 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 流程 ④：「上传媒体」页（media-new.php）选一张测试 PNG → 下面出现结果行 → 网格里点它就地打开附件详情窗口，分辨率是上传时的宽高；
 /// 改标题就地保存（「已保存。」）、网格里那一格跟着变，Esc 关掉窗口、焦点回到那一格。
+/// 同站验证显式开启 SVG 的后台上传与历史 SVG 的匿名浏览器、条件及范围响应只能取到静态安全表示。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
@@ -103,6 +107,121 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         Assert.DoesNotContain("media=", page.Url, StringComparison.Ordinal);
         Assert.Equal(name + " 改", await page.EvaluateAsync<string>("() => document.activeElement.getAttribute('aria-label')"));
         await CheckUserAvatarAsync(page, name, mediaId);
+        await CheckSvgAsync(page, name);
+    }
+
+    private async Task CheckSvgAsync(IPage page, string name)
+    {
+        const string source = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="100" height="60" viewBox="0 0 100 60" onload="document.documentElement.setAttribute('data-svg-executed','yes')">
+              <style>.paint{fill:url(#paint);stroke:#123456}.bad{fill:url(https://svg.invalid/paint)}</style>
+              <defs><linearGradient id="paint"><stop offset="0%" stop-color="red"/><stop offset="100%" stop-color="blue"/></linearGradient><symbol id="shape"><circle cx="4" cy="4" r="3"/></symbol></defs>
+              <rect class="paint" width="80" height="40"/><use href="#shape"/>
+              <script>document.documentElement.setAttribute('data-svg-executed','yes')</script>
+              <foreignObject><div xmlns="http://www.w3.org/1999/xhtml">unsafe-html</div></foreignObject>
+              <animate attributeName="href" values="javascript:alert(1)"/><image href="https://svg.invalid/image.png"/>
+            </svg>
+            """;
+        var original = Encoding.UTF8.GetBytes(source);
+        await page.GotoAsync("/admin/media?upload=1");
+        await page.SetInputFilesAsync("#np-media-file", new FilePayload
+        {
+            Name = name + "-vector.svg",
+            MimeType = "image/svg+xml",
+            Buffer = original,
+        });
+        await Assertions.Expect(page.Locator(".np-upload-item[data-state=done]").First)
+            .ToContainTextAsync(name + "-vector.svg", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await page.GotoAsync("/admin/media");
+        await page.Locator("a.np-media-tile", new PageLocatorOptions { HasTextString = name + "-vector" }).First.ClickAsync();
+        var drawer = page.Locator("[data-np-media-modal]");
+        var uploadedUrl = await drawer.Locator("#np-media-url").InputValueAsync();
+        var uploadedPath = new Uri(new Uri(Host.BaseUrl), uploadedUrl).AbsolutePath;
+        Assert.StartsWith("/media/", uploadedPath, StringComparison.Ordinal);
+        var disk = await File.ReadAllBytesAsync(Path.Combine(Host.DataDirectory, "uploads", Uri.UnescapeDataString(uploadedPath["/media/".Length..]).Replace('/', Path.DirectorySeparatorChar)), TestContext.Current.CancellationToken);
+        AssertSafeSvg(disk);
+        Assert.NotEqual(source, Encoding.UTF8.GetString(disk));
+
+        // 老站点原件未经过上传清洗：直接写入夹具独占上传目录，不能借静态文件、条件或范围响应泄露原字节。
+        var relative = "svg-regression-" + Guid.NewGuid().ToString("N");
+        var directory = Path.Combine(Host.DataDirectory, "uploads", relative);
+        Directory.CreateDirectory(directory);
+        var legacy = Path.Combine(directory, "legacy.svg");
+        await File.WriteAllBytesAsync(legacy, original, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(directory, "invalid.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"><g></svg>", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(directory, "entity.svg"), "<!DOCTYPE svg [<!ENTITY remote SYSTEM 'https://svg.invalid/entity'>]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&remote;</text></svg>", TestContext.Current.CancellationToken);
+
+        await using var visitor = await Host.NewContextAsync();
+        var uploaded = await visitor.APIRequest.GetAsync(uploadedUrl);
+        Assert.Equal(200, uploaded.Status);
+        Assert.Equal(disk, await uploaded.BodyAsync());
+        var legacyUrl = Host.Url($"/media/{relative}/legacy.svg");
+        var response = await visitor.APIRequest.GetAsync(legacyUrl);
+        Assert.Equal(200, response.Status);
+        var clean = await response.BodyAsync();
+        AssertSafeSvg(clean);
+        Assert.Equal(disk, clean);
+        Assert.Equal(original, await File.ReadAllBytesAsync(legacy, TestContext.Current.CancellationToken));
+        Assert.Contains("image/svg+xml", response.Headers["content-type"], StringComparison.Ordinal);
+        Assert.Equal("nosniff", response.Headers["x-content-type-options"]);
+        Assert.Contains("sandbox", response.Headers["content-security-policy"], StringComparison.Ordinal);
+        Assert.Contains("default-src 'none'", response.Headers["content-security-policy"], StringComparison.Ordinal);
+        var etag = response.Headers["etag"];
+        Assert.Equal('"' + Convert.ToHexStringLower(SHA256.HashData(clean)) + '"', etag);
+        var head = await visitor.APIRequest.HeadAsync(legacyUrl);
+        Assert.Equal(200, head.Status);
+        Assert.Empty(await head.BodyAsync());
+        Assert.Equal(clean.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), head.Headers["content-length"]);
+        Assert.Equal(etag, head.Headers["etag"]);
+        var unchanged = await visitor.APIRequest.GetAsync(legacyUrl, new() { Headers = new Dictionary<string, string> { ["If-None-Match"] = etag } });
+        Assert.Equal(304, unchanged.Status);
+        Assert.Empty(await unchanged.BodyAsync());
+        var unchangedHead = await visitor.APIRequest.HeadAsync(legacyUrl, new() { Headers = new Dictionary<string, string> { ["If-None-Match"] = etag } });
+        Assert.Equal(304, unchangedHead.Status);
+        Assert.Empty(await unchangedHead.BodyAsync());
+        var range = await visitor.APIRequest.GetAsync(legacyUrl, new() { Headers = new Dictionary<string, string> { ["Range"] = "bytes=0-31" } });
+        Assert.Equal(206, range.Status);
+        Assert.Equal(clean[..32], await range.BodyAsync());
+        Assert.Equal($"bytes 0-31/{clean.Length}", range.Headers["content-range"]);
+        Assert.Equal("nosniff", range.Headers["x-content-type-options"]);
+        foreach (var file in new[] { "invalid.svg", "entity.svg" })
+        {
+            var rejected = await visitor.APIRequest.GetAsync(Host.Url($"/media/{relative}/{file}"));
+            Assert.Equal(415, rejected.Status);
+            Assert.Equal("no-store", rejected.Headers["cache-control"]);
+            Assert.Empty(await rejected.BodyAsync());
+        }
+
+        var browser = await visitor.NewPageAsync();
+        await browser.RouteAsync("https://svg.invalid/**", route => route.AbortAsync());
+        var outbound = new List<string>();
+        browser.Request += (_, request) =>
+        {
+            if (request.Url.StartsWith("https://svg.invalid/", StringComparison.Ordinal))
+                outbound.Add(request.Url);
+        };
+        await browser.GotoAsync(legacyUrl);
+        await Assertions.Expect(browser.Locator("svg > rect")).ToHaveCountAsync(1);
+        await Assertions.Expect(browser.Locator("svg use")).ToHaveAttributeAsync("href", "#shape");
+        Assert.Null(await browser.Locator("svg").GetAttributeAsync("data-svg-executed"));
+        Assert.Empty(await browser.Locator("script, foreignObject, animate, [onload]").AllAsync());
+        Assert.Empty(outbound);
+    }
+
+    private static void AssertSafeSvg(byte[] bytes)
+    {
+        var source = Encoding.UTF8.GetString(bytes);
+        var document = XDocument.Parse(source);
+        XNamespace svg = "http://www.w3.org/2000/svg";
+        Assert.Equal(svg + "svg", document.Root!.Name);
+        Assert.Single(document.Descendants(svg + "linearGradient"));
+        Assert.Equal(2, document.Descendants(svg + "stop").Count());
+        Assert.Contains(".paint{fill:url(#paint);stroke:#123456;}", document.Root.Element(svg + "style")!.Value, StringComparison.Ordinal);
+        Assert.Contains(document.Descendants(svg + "use"), element => element.Attribute("href")?.Value == "#shape");
+        Assert.DoesNotContain("svg.invalid", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsafe-html", source, StringComparison.Ordinal);
+        Assert.DoesNotContain(document.Root.DescendantsAndSelf().Attributes(), attribute => attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName is "script" or "foreignObject" or "animate");
     }
 
     private static async Task CheckUserAvatarAsync(IPage page, string name, long mediaId)

@@ -14,6 +14,11 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="s3-media">2026-11-03 · S3 媒体与上传安全</h2>
+<p>用 <code>eng/smoke-s3-media.ps1 -Configuration Release -VerifyRestore</code> 停站备份后，在本机独立目录和新桶还原了站点。逐项核对 5 个文件、6 个对象的长度与 SHA256，并核对对象 Content-Type。恢复站能解密旧数据、找到附件与特色图并还原原图；备份后才发布的文章在恢复站返回 404，两站写入和删除互不影响。原始记录见 <code>artifacts/s3-media/smoke-126517c9028a41b2b966c0aeb31b474c/restore-result.log</code>。</p>
+<p>同一站点在本机 Docker 的 RustFS 1.0.0 上验证了签名请求、条件创建、读取、覆盖、删除和公开地址编码。两个独立请求同时上传同名但字节不同的 PNG，原件均保留；生成 150×150 派生图时，先前上传的同名文件也保持原样。切换两次默认存储后，已入库的本地和 S3 图片仍能编辑、还原和定位引用。Release 实物用例 1/1，通过后已回收临时桶和容器。入口是 <code>eng/smoke-s3-media.ps1</code>，证据在 <code>artifacts/s3-media/smoke-42f140bc5fdf41bd9ffacfd24fb6cd6e</code>。本轮使用回环地址和临时密钥，未使用真实云账户。</p>
+<p>开启 SVG 上传时，数据库记录的大小、哈希和存储的字节均来自清洗后的静态图。真实 Chromium 还验证了历史本地 SVG 的条件和范围响应只能读取安全表示。强制包签名模式下，平台无法校验证书链会产生安装错误。范围和证据见 <a href="44-beta-operations.html#threat-model">公测威胁模型</a>。</p>
+
 <h2 id="phase9-site-benchmark">2026-11-03 · 整页命中与 PostgreSQL 20 插件宿主基准</h2>
 <p>Release 的 SQLite 完整站点经过正常请求管线，连续 100 次 GET 均命中已渲染文章；钩子计数验证始终只渲染一次，应用内 p95 为 0.576 ms。授权、Cookie、防伪表单、私密文章、密码、额外响应头及外部 SQL 提交均单独走了回归。每次访问的 CSP 头与 HTML 使用同一个当次随机数。原始样本见 <code>artifacts/wp-block-controls/page-cache-final-measure.log</code>。复测时设置 <code>NETPRESS_PAGE_CACHE_BENCHMARK=1</code>，运行 <code>AssetTests</code> 中的 CSP 场景。</p>
 <p>另一套隔离站点使用本机 Docker PostgreSQL 17、Production 配置和 Release 宿主。11 个内置模块、7 个实际示例插件和 2 个轻量测量插件均确认启用。每次未缓存的文章都带唯一渲染标记，200 次请求 p95 为 17.484 ms；三次切回 20 个插件的 Shell 构建 p95 为 604.640 ms，重建期间 7,476 次文章请求全部成功。包含 CLI 验证、描述轮询和新页面可见在内，p95 为 5.722 秒。</p>

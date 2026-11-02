@@ -59,6 +59,7 @@
   </ItemGroup>
 
   <ItemGroup Label="图像（派生尺寸；MIT）">
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.104.8" />
     <PackageVersion Include="SkiaSharp" Version="4.153.1" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.153.1" />
   </ItemGroup>
