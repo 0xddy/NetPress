@@ -218,7 +218,7 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
                 foreach (var parameter in parameters)
                     output.WriteLine($"参数 {parameter.ParameterName} ({parameter.DbType}) = {JsonSerializer.Serialize(parameter.Value)}");
                 await using var command = connection.CreateCommand();
-                command.CommandText = (postgres ? "EXPLAIN (FORMAT TEXT) " : "EXPLAIN QUERY PLAN ") + sql;
+                command.CommandText = (postgres ? "EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) " : "EXPLAIN QUERY PLAN ") + sql;
                 command.Parameters.AddRange(parameters);
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
