@@ -119,17 +119,35 @@ function Ready-WorkerCount([string]$Name) {
 }
 function Startup-Events($Entry, [string]$Log) {
     $events=@()
+    $articleRequestId=$null
     foreach ($raw in $Log -split '\r?\n') {
         if (!$raw) { continue }
         try {
             $line=$raw | ConvertFrom-Json
             if (!$line.PSObject.Properties['Timestamp'] -or !$line.PSObject.Properties['Category']) { continue }
-            if ($line.Category -notmatch '^(?:Microsoft\.Hosting\.Lifetime|NetPress\.Data\.CoreMigrator|NetPress\.Kernel\.Shells\.)') { continue }
+            if ($line.Category -notmatch '^(?:Microsoft\.Hosting\.Lifetime|NetPress\.Data\.CoreMigrator|NetPress\.Kernel\.Shells\.|BenchmarkSite\.TraceStartup\.TraceHost$)') { continue }
+            $articleStage=$line.Category -ceq 'BenchmarkSite.TraceStartup.TraceHost'
             # PS 7.5 会把 ISO 字符串自动读成 DateTime；不能先转本地字符串，否则丢小数秒和 UTC Kind。
             $utc=if($line.Timestamp -is [DateTimeOffset]){$line.Timestamp}elseif($line.Timestamp -is [DateTime]){[DateTimeOffset]::new($line.Timestamp)}else{[DateTimeOffset]::Parse($line.Timestamp,[Globalization.CultureInfo]::InvariantCulture)}
             $relative=($utc-$Entry.startUtc).TotalMilliseconds
-            if ($null -ne $Entry.firstLegalMs -and $relative -gt $Entry.firstLegalMs) { continue }
+            # Completed 钩子可能在客户端收完正文后才写日志；仅该首请求的四个固定阶段允许跨过此截点。
+            if (!$articleStage -and $null -ne $Entry.firstLegalMs -and $relative -gt $Entry.firstLegalMs) { continue }
+            if ($articleStage) {
+                $state=$line.State
+                if ($state.Stage -cnotin @('routing-entry','main-query-resolved','template-head','request-completed') -or $state.ProcessId -ne $Entry.pid) { continue }
+                $requestId=[string]$state.RequestId
+                $elapsed=[double]$state.ElapsedMs
+                if (!$requestId -or $requestId.Length -gt 128 -or ![double]::IsFinite($elapsed) -or $elapsed -lt 0) { continue }
+                if ($null -eq $articleRequestId) {
+                    if ($state.Stage -cne 'routing-entry') { continue }
+                    $articleRequestId=$requestId
+                }
+                if ($requestId -cne $articleRequestId -or @($events | Where-Object { $_.category -ceq $line.Category -and $_.stage -ceq $state.Stage }).Count) { continue }
+            }
             $event=[ordered]@{utc=$utc.ToUniversalTime().ToString('O'); relativeMs=$relative; category=$line.Category; eventId=$line.EventId; message=(Redact $line.Message)}
+            if ($articleStage) {
+                $event.stage=$state.Stage; $event.requestElapsedMs=$elapsed; $event.requestId=$requestId; $event.processId=$state.ProcessId
+            }
             if ($line.EventId -in @(200,203) -and $line.State.PSObject.Properties['Plugins']) {
                 $event.plugins=$line.State.Plugins
                 $duration=if($line.EventId -eq 203){[double]$line.State.Build}else{[double]$line.State.Elapsed}
@@ -145,11 +163,15 @@ function Startup-Events($Entry, [string]$Log) {
 function Save-StartupTrace($Entry, [string]$Log) {
     if (!$Entry.traceStartup) { return }
     try {
+        $events=@(Startup-Events $Entry $Log)
+        $application=@($events | Where-Object category -CEQ 'BenchmarkSite.TraceStartup.TraceHost')
+        $missingStages=@(@('routing-entry','main-query-resolved','template-head','request-completed') | Where-Object { $_ -cnotin @($application | ForEach-Object { $_.stage }) })
         Write-Json ($Entry.name + '.startup.json') @{
             process=$Entry.name; processStartUtc=$Entry.startUtc.ToString('O'); pid=$Entry.pid
             measuredColdStartMs=$Entry.coldMeasuredMs; firstLegalArticleRelativeMs=$Entry.firstLegalMs
-            attempts=@($Entry.attempts); events=@(Startup-Events $Entry $Log); shellReport=$Entry.shellReport
-            notes=@('HTTP times use the original monotonic process-start stamp. UTC was sampled immediately before that stamp for log correlation only.', 'Diagnostic serialization and shell-snapshot requests happen after the cold-start measurement. Logging/in-memory tracing overhead is not subtracted.', 'CoreMigrator event 400 reports completed pending migrations only; no event does not measure or rule out migration-check time.', 'HelloPage exposes plugin IDs and total build time only. Per-step data requires the existing site:diagnostics endpoint; no credentials are created.', 'No SQL command logging is enabled. The original cold-start targets and process-start timing remain unchanged.')
+            attempts=@($Entry.attempts); events=$events; shellReport=$Entry.shellReport
+            applicationTrace=@{complete=($missingStages.Count -eq 0); missingStages=$missingStages; stages=$application}
+            notes=@('HTTP times use the original monotonic process-start stamp. UTC was sampled immediately before that stamp for log correlation only.', 'Diagnostic serialization and shell-snapshot requests happen after the cold-start measurement. Logging/in-memory tracing overhead is not subtracted.', 'Application stages describe the first target article only. Routing is the existing Routing hook after route matching, not HTTP accept; requestElapsedMs uses a monotonic clock from that hook. Completed may be logged after the client receives its first legal 200 and is retained explicitly.', 'Application tracing is enabled only for cold host processes, never CLI or steady/hot hosts. Missing stages can mean an old prebuilt reference fixture, an interrupted request or a missing template head; they do not change measured results.', 'CoreMigrator event 400 reports completed pending migrations only; no event does not measure or rule out migration-check time.', 'HelloPage exposes plugin IDs and total build time only. Per-step data requires the existing site:diagnostics endpoint; no credentials are created.', 'No SQL command logging is enabled. The original cold-start targets and process-start timing remain unchanged.')
         }
     } catch { Write-Warning ('启动诊断落盘失败（不改写基准结果）：' + $_.Exception.GetType().FullName) }
 }
@@ -222,12 +244,16 @@ function Start-Owned([string]$Executable, [string[]]$Arguments, [string]$Name, [
     $info.Environment['DOTNET_SKIP_FIRST_TIME_EXPERIENCE']='1'
     $info.Environment['DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE']='true'
     foreach ($key in @($info.Environment.Keys)) {
-        if ($key -match '^(Plugins__|ConnectionStrings__|Database__|DataDirectory$|Theming__|Media__|Localization__|Identity__|Mail__|Jobs__|Shell__|Logging__|ASPNETCORE_)') { [void]$info.Environment.Remove($key) }
+        if ($key -match '^(Plugins__|ConnectionStrings__|Database__|DataDirectory$|Theming__|Media__|Localization__|Identity__|Mail__|Jobs__|Shell__|Logging__|BenchmarkSite__|ASPNETCORE_)') { [void]$info.Environment.Remove($key) }
     }
     if ($Application) { foreach ($key in $childEnvironment.Keys) { $info.Environment[$key] = $childEnvironment[$key] } }
     if ($Docker) { $info.Environment['POSTGRES_PASSWORD'] = $secret }
     $process = [Diagnostics.Process]::new(); $process.StartInfo = $info
     $traceThisProcess=[bool]($TraceStartup -and $Name -match '^host-cold-\d+$')
+    if ($traceThisProcess) {
+        $info.Environment['BenchmarkSite__TraceStartup__TraceHost']='true'
+        $info.Environment['Logging__LogLevel__BenchmarkSite.TraceStartup.TraceHost']='Information'
+    }
     $startUtc=if($traceThisProcess){[DateTimeOffset]::UtcNow}else{$null}
     $stamp = [Diagnostics.Stopwatch]::GetTimestamp()
     if (!$process.Start()) { throw "无法启动 $Name" }
@@ -397,7 +423,7 @@ Write-Json 'plan.json' $plan
 Assert-Benchmark ((Percentile @(1,2,3,4,5)) -eq 5 -and (Percentile @(0,10)) -eq 10) 'nearest-rank p95 非负且排序正确'
 Assert-Benchmark ((Compare-Metric 'test' 100 111).regression -and !(Compare-Metric 'test' 100 110).regression) '仅超过 10% 报告退化'
 Assert-Benchmark ((Relative-Milliseconds 100 (100+[Diagnostics.Stopwatch]::Frequency)) -eq 1000) '启动尝试与原进程起点使用相同单调时钟'
-$traceFixture=[pscustomobject]@{startUtc=[DateTimeOffset]::UnixEpoch; firstLegalMs=3000}
+$traceFixture=[pscustomobject]@{startUtc=[DateTimeOffset]::UnixEpoch; firstLegalMs=3000; pid=123}
 $traceLines=@(
     '{"Timestamp":"1970-01-01T00:00:01.5000000Z","Category":"NetPress.Kernel.Shells.ShellHost","EventId":203,"Message":"built","State":{"Plugins":20,"Build":500}}',
     '{"Timestamp":"1970-01-01T00:00:02.0000000Z","Category":"Microsoft.Hosting.Lifetime","EventId":14,"Message":"listening"}',
@@ -405,6 +431,17 @@ $traceLines=@(
 ) -join "`n"
 $traceEvents=@(Startup-Events $traceFixture $traceLines)
 Assert-Benchmark ($traceEvents.Count -eq 2 -and $traceEvents[0].plugins -eq 20 -and $traceEvents[0].estimatedBuildStartRelativeMs -eq 1000 -and $traceEvents[1].relativeMs -eq 2000) 'UTC 日志只关联首合法页面之前的启动事件，构建起点明确标记为估算'
+$applicationLines=@(
+    '{"Timestamp":"1970-01-01T00:00:02.1000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7101,"Message":"routing","State":{"Stage":"routing-entry","ElapsedMs":0,"RequestId":"first","ProcessId":123}}',
+    '{"Timestamp":"1970-01-01T00:00:02.4000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7102,"Message":"resolved","State":{"Stage":"main-query-resolved","ElapsedMs":300,"RequestId":"first","ProcessId":123}}',
+    '{"Timestamp":"1970-01-01T00:00:02.7000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7104,"Message":"head","State":{"Stage":"template-head","ElapsedMs":600,"RequestId":"first","ProcessId":123}}',
+    '{"Timestamp":"1970-01-01T00:00:03.1000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7108,"Message":"completed","State":{"Stage":"request-completed","ElapsedMs":1000,"RequestId":"first","ProcessId":123}}',
+    '{"Timestamp":"1970-01-01T00:00:03.2000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7101,"Message":"later","State":{"Stage":"routing-entry","ElapsedMs":0,"RequestId":"second","ProcessId":123}}',
+    '{"Timestamp":"1970-01-01T00:00:03.3000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7104,"Message":"duplicate","State":{"Stage":"template-head","ElapsedMs":1200,"RequestId":"first","ProcessId":123}}',
+    '{"Timestamp":"1970-01-01T00:00:03.4000000Z","Category":"BenchmarkSite.TraceStartup.TraceHost","EventId":7108,"Message":"other process","State":{"Stage":"request-completed","ElapsedMs":1300,"RequestId":"first","ProcessId":999}}'
+) -join "`n"
+$applicationEvents=@(Startup-Events $traceFixture ($traceLines+"`n"+$applicationLines) | Where-Object category -CEQ 'BenchmarkSite.TraceStartup.TraceHost')
+Assert-Benchmark ($applicationEvents.Count -eq 4 -and ($applicationEvents.stage -join ',') -ceq 'routing-entry,main-query-resolved,template-head,request-completed' -and $applicationEvents[3].relativeMs -eq 3100 -and $applicationEvents[3].requestElapsedMs -eq 1000) '首次文章四阶段关联进程 UTC 与请求单调耗时，保留首 200 后 Completed，排除其它请求、进程及重复阶段'
 $phaseState['ready:self-check-0']='true'; $phaseState['ready:other-0']='true'
 Assert-Benchmark ((Ready-WorkerCount 'self-check') -eq 1 -and (Ready-WorkerCount 'hot') -eq 0) '工人就绪只读取共享字典的有效响应信号，不依赖 CSV 长度'
 $phaseState.Clear()
