@@ -103,6 +103,7 @@ public sealed class CoreBlockDefinitionTests
         // 代码正文是标记为纯文本的 richtext，渲染时整段编码。
         ("core/code", "text", "richtext", "\"\""),
         ("core/code", "language", "string", "\"\""),
+        ("core/code", "blockWidth", "enum", null),
         ("core/markdown", "source", "richtext", "\"\""),
         ("core/image", "media", "media", null),
         ("core/image", "src", "url", "\"\""),

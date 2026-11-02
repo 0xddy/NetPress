@@ -447,7 +447,10 @@
 <p>设置栏在 782px 仍占满视口，783px 起宽 280px。781px 及以下隐藏底部面包屑，782px 起为它留出 33px。390×844 下设置栏从 y=110 延伸到底部，发布检查覆盖顶栏，起点 y=46，宽 390px、高 798px。触摸打开并取消发布检查，以及保存、重开、在新窗口打开草稿预览并核对中文正文均已通过真实 Chromium 验收。</p>
 <p>WordPress 的测量记录见 <code>artifacts/wp-block-controls/wp-phone-header-fresh.json</code>、<code>wp-phone-sidebar-widths.json</code> 和 <code>wp-phone-publish.json</code>。真实宿主截图见 <code>artifacts/mobile-editor/current-overview.png</code>、<code>current-inspector.png</code> 和 <code>current-publish.png</code>。系统输入法与软键盘弹起仍需真机验收。</p>
 
-<p><strong>接续核对</strong>　代码区块还需核对高级样式、全局默认值和原位格式按钮。参考站实际点选“粗体”会在 <code>pre &gt; code</code> 内保留 <code>strong</code>，字面尖括号、换行和制表符继续作为正文。证据见 <code>wp-phone-header-fresh.json</code>、<code>wp-phone-real-buttons.json</code>、<code>wp-code-literal.json</code> 和 <code>wp-code-format.json</code>。</p>
+<h2 id="code-style">三十五、代码区块的宽度和高级样式</h2>
+<p>参考站的代码工具栏只有普通宽度和宽幅，尺寸面板提供上下外边距与四边内边距。区块可设置 HTML 锚点、额外 CSS、字体、颜色、梯度和边框。选择“全局应用”时，实测样例显示字号 21px、行高 1.6、上外边距 12px 和 2px 虚线边框四项。来源记录见 <code>artifacts/wp-block-controls/wp-code-literal.json</code>。</p>
+<p>代码使用 <code>pre.wp-block-code &gt; code</code> 保存。语言类保留在内部的 <code>code</code> 元素。空白、制表符和字面实体经过源码、画布、WXR 及访客页面后仍可区分。代码的站点样式只作用于区块生成的预格式化元素，手写的 <code>pre</code> 可以保留自己的排版。真实宿主的四项审阅截图见 <code>artifacts/code-style/global-review.png</code>。取消勾选行高后，原代码仍有 1.6，其他代码继承字号与边框。</p>
+<p><strong>接续核对</strong>　参考站实际点选“粗体”会在 <code>code</code> 内保留 <code>strong</code>，文字中的尖括号仍是字面值。“更多”还包含上标、下标、内联代码、删除线、键盘输入等操作。格式按钮、链接和其他行内类型仍需分别验证。已单独选中引用、列表、按钮和图片的父块进行后续界面对照。原始记录见 <code>wp-code-format.json</code>、<code>wp-code-more.json</code> 与 <code>wp-parent-advanced.json</code>。</p>
 
 </article></main>
 </body>

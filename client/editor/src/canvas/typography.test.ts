@@ -132,8 +132,8 @@ it("主题排版在真实画布中修改、撤销、跨类型复制与重开，�
   };
   const unsupported: Block = {
     id: "unsupported",
-    type: "core/code",
-    attrs: { text: "没有排版能力", ...presetStyles, customFontSize: "24px" },
+    type: "core/markdown",
+    attrs: { source: "没有排版能力", ...presetStyles, customFontSize: "24px" },
   };
   const unknown: Block = {
     id: "unknown",

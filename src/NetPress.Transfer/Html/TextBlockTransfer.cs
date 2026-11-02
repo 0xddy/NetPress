@@ -7,7 +7,7 @@ using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
 
-/// <summary>段落与标题的 WordPress 保存结构；只投影已支持且通过校验的样式。</summary>
+/// <summary>段落、标题与代码的 WordPress 保存结构；只投影已支持且通过校验的样式。</summary>
 internal static partial class TextBlockTransfer
 {
     private static readonly string[] Sides = ["top", "right", "bottom", "left"];
@@ -94,17 +94,35 @@ internal static partial class TextBlockTransfer
         }
     }
 
+    /// <summary>代码复用文本外壳，但正文保留字面值，能力限制遵循代码区块契约。</summary>
+    internal static JsonObject ImportCode(JsonObject? attrs, IElement? element, IElement? code, string text)
+    {
+        var result = Import(attrs, element, text, heading: false);
+        foreach (var key in new[] { "align", "dropCap", "marginLeft", "marginRight", "customMarginLeft", "customMarginRight" })
+            result.Remove(key);
+        if (Text(result, "blockWidth") != "wide")
+            result.Remove("blockWidth");
+        var language = (Text(attrs, "language") ?? code?.ClassList.FirstOrDefault(static token => token.StartsWith("language-", StringComparison.Ordinal))?[9..])?.Trim();
+        if (!string.IsNullOrEmpty(language) && language.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '+' or '#' or '.'))
+            result["language"] = language;
+        return result;
+    }
+
     internal static (string? Attributes, string Html) Export(Block block)
     {
         var heading = block.Type == "core/heading";
+        var code = block.Type == "core/code";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
+        var normalized = code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+            Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
         var classes = new List<string>();
         var declarations = new List<string>();
         var style = new JsonObject();
         var colors = new JsonObject();
         var typography = new JsonObject();
+        if (code)
+            classes.Add("wp-block-code");
         if (heading)
         {
             classes.Add("wp-block-heading");
@@ -240,22 +258,31 @@ internal static partial class TextBlockTransfer
             style["typography"] = typography;
         if (style.Count > 0)
             wp["style"] = style;
-        var tag = heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
+        var tag = code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;
         var anchor = Text(normalized, "anchor");
         if (anchor is not null)
         {
             wp["anchor"] = anchor;
-            if (heading)
+            if (heading || code)
                 html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
         }
         if (classes.Count > 0)
             html += " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\"";
-        if (!heading && anchor is not null)
+        if (!heading && !code && anchor is not null)
             html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
         if (declarations.Count > 0)
             html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
-        html += ">" + block.GetString("text") + "</" + tag + ">";
+        if (code)
+        {
+            var language = Text(normalized, "language");
+            html += "><code" + (language is null ? "" : " class=\"language-" + WebUtility.HtmlEncode(language) + "\"") + ">" +
+                WebUtility.HtmlEncode(block.GetString("text") ?? "") + "</code></pre>";
+        }
+        else
+        {
+            html += ">" + block.GetString("text") + "</" + tag + ">";
+        }
         return (wp.Count == 0 ? null : wp.ToJsonString(), html);
 
         void AddColor(string key, string wpKey, string property)
@@ -380,7 +407,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 

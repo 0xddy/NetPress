@@ -33,7 +33,7 @@ public static class StyleCss
         ["core/heading"] = ".np-block-heading",
         ["core/list"] = "ul,ol",
         ["core/quote"] = "blockquote",
-        ["core/code"] = "pre",
+        ["core/code"] = ".np-block-code",
         ["core/image"] = "figure",
         ["core/separator"] = ".np-block-separator",
         ["core/group"] = ".np-group",
@@ -144,7 +144,7 @@ public static class StyleCss
 
                 var declarations = new List<string>();
                 AppendDeclarations(declarations, block.Value, tokens, null);
-                if (block.Name is "core/separator" or "core/paragraph" or "core/heading")
+                if (block.Name is "core/separator" or "core/paragraph" or "core/heading" or "core/code")
                 {
                     foreach (var (key, property) in BlockProperties)
                     {
@@ -152,7 +152,7 @@ public static class StyleCss
                             declarations.Add(property + ":" + raw.GetString());
                     }
                 }
-                if (block.Name is "core/paragraph" or "core/heading")
+                if (block.Name is "core/paragraph" or "core/heading" or "core/code")
                 {
                     foreach (var (key, property) in BlockGlobalStyles.BorderCss)
                     {

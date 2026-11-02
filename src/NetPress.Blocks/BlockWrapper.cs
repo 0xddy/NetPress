@@ -36,8 +36,8 @@ public static partial class BlockWrapper
         }
 
         // 文字区块沿用旧 align 表示文字对齐，整块宽度独立保存。
-        var width = definition.Attribute("blockWidth") is not null ? Text(attrs, "blockWidth") : null;
-        var hasWidth = width is "wide" or "full";
+        var width = Text(attrs, "blockWidth");
+        var hasWidth = width is "wide" or "full" && definition.Attribute("blockWidth")?.Values.Contains(width, StringComparer.Ordinal) == true;
         if (hasWidth)
             classes.Add("align" + width);
 

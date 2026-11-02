@@ -238,9 +238,9 @@ public sealed partial class HtmlBlockConverter
             case "core/preformatted":
             case "core/verse":
             {
-                var code = body.QuerySelector("code") ?? body.QuerySelector("pre") ?? body;
-                var language = code.ClassList.FirstOrDefault(static c => c.StartsWith("language-", StringComparison.Ordinal))?["language-".Length..];
-                return [Make("core/code", Attrs(("text", code.TextContent), ("language", language)))];
+                var pre = body.QuerySelector("pre");
+                var code = pre?.QuerySelector("code") ?? body.QuerySelector("code") ?? pre ?? body;
+                return [Make("core/code", TextBlockTransfer.ImportCode(attrs, pre ?? code, code, code.TextContent))];
             }
 
             case "core/image":
@@ -560,8 +560,7 @@ public sealed partial class HtmlBlockConverter
             case "pre":
             {
                 var code = element.QuerySelector("code") ?? element;
-                var language = code.ClassList.FirstOrDefault(static c => c.StartsWith("language-", StringComparison.Ordinal))?["language-".Length..];
-                return [Make("core/code", Attrs(("text", code.TextContent), ("language", language)))];
+                return [Make("core/code", TextBlockTransfer.ImportCode(null, element, code, code.TextContent))];
             }
 
             case "hr":

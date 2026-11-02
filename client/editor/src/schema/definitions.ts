@@ -170,6 +170,18 @@ const TYPOGRAPHY: BlockSupportsModel = {
   margin: ["top", "bottom", "left", "right"],
 };
 
+const TEXT_APPEARANCE = {
+  customCss: { type: "string", maxLength: 8192 },
+  border: { type: "object" },
+  borderTop: { type: "object" },
+  borderRight: { type: "object" },
+  borderBottom: { type: "object" },
+  borderLeft: { type: "object" },
+  borderRadius: { type: "object" },
+  gradient: { type: "string" },
+  customGradient: { type: "string" },
+} satisfies Record<string, AttributeSchema>;
+
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
 export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
@@ -184,15 +196,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "paragraph",
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
-      customCss: { type: "string", maxLength: 8192 },
-      border: { type: "object" },
-      borderTop: { type: "object" },
-      borderRight: { type: "object" },
-      borderBottom: { type: "object" },
-      borderLeft: { type: "object" },
-      borderRadius: { type: "object" },
-      gradient: { type: "string" },
-      customGradient: { type: "string" },
+      ...TEXT_APPEARANCE,
       blockWidth: { type: "enum", values: ["wide", "full"] },
       dropCap: {
         type: "boolean",
@@ -224,15 +228,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "heading",
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
-      customCss: { type: "string", maxLength: 8192 },
-      border: { type: "object" },
-      borderTop: { type: "object" },
-      borderRight: { type: "object" },
-      borderBottom: { type: "object" },
-      borderLeft: { type: "object" },
-      borderRadius: { type: "object" },
-      gradient: { type: "string" },
-      customGradient: { type: "string" },
+      ...TEXT_APPEARANCE,
       blockWidth: { type: "enum", values: ["wide", "full"] },
       level: {
         type: "integer",
@@ -333,6 +329,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "text",
     icon: "code",
     attributes: {
+      ...TEXT_APPEARANCE,
+      blockWidth: { type: "enum", values: ["wide"] },
       text: {
         type: "richtext",
         plain: true,
@@ -350,6 +348,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
+    supports: { ...TYPOGRAPHY, anchor: true, margin: ["top", "bottom"] },
   },
   {
     name: "core/markdown",

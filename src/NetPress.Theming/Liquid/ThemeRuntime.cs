@@ -316,7 +316,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes
         }
 
         var scopes = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var type in new[] { "core/paragraph", "core/heading" })
+        foreach (var type in new[] { "core/paragraph", "core/heading", "core/code" })
         {
             if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
                 scopes[type] = "np-block-" + type["core/".Length..];

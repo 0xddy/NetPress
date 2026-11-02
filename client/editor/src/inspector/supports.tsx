@@ -360,9 +360,9 @@ export function SupportsPanels({
               onChange={(value) => onChange("className", value || null)}
             />
           )}
-          {["core/separator", "core/paragraph", "core/heading"].includes(definition.name) && (
-            <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
-          )}
+          {["core/separator", "core/paragraph", "core/heading", "core/code"].includes(
+            definition.name,
+          ) && <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />}
           {definition.name === "core/separator" && (
             <SelectControl
               id={`${prefix}-tag`}
@@ -378,7 +378,9 @@ export function SupportsPanels({
               onChange={(value) => onChange("tagName", value)}
             />
           )}
-          {["core/separator", "core/paragraph", "core/heading"].includes(definition.name) &&
+          {["core/separator", "core/paragraph", "core/heading", "core/code"].includes(
+            definition.name,
+          ) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
         </Box>
       )}

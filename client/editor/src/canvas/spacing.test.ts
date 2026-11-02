@@ -97,8 +97,8 @@ it("四边间距在真实画布读取旧值、编辑拆分、跨类型复制、�
   };
   const unsupported: Block = {
     id: "unsupported",
-    type: "core/code",
-    attrs: { text: "无间距能力", ...seeded },
+    type: "core/markdown",
+    attrs: { source: "无间距能力", ...seeded },
   };
   const unknown: Block = {
     id: "unknown",

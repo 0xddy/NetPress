@@ -701,7 +701,7 @@ function SingleBlockTools(props: SingleProps) {
   const switchable =
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
-  // 段落和标题保留 align 的文字语义，宽度独立写入 blockWidth。
+  // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
   const media = ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
@@ -759,7 +759,7 @@ function SingleBlockTools(props: SingleProps) {
   const hasAlign = alignGroups.some((group) => group.items.length > 0);
   const hasTextWidth =
     !button &&
-    textAlign &&
+    !!definition?.attributes.blockWidth &&
     (target.parent.type.name === "doc" ||
       (definitionOf(codec, target.parent.type)?.supports?.layout === true &&
         target.parent.attrs.layout?.type === "constrained"));
@@ -768,7 +768,10 @@ function SingleBlockTools(props: SingleProps) {
     .find((name) => name === "alignwide" || name === "alignfull")
     ?.slice(5);
   const textWidth = target.node.attrs.blockWidth ?? legacyWidth ?? "none";
-  const widths = canvasWidthOptions(store);
+  const widths = canvasWidthOptions(store).filter(
+    (item) =>
+      item.value === "none" || definition?.attributes.blockWidth?.values?.includes(item.value),
+  );
   // 清除旧宽度类，避免清空属性后旧 className 又把宽度带回来；绑定类名不得覆写。
   const widthCommand =
     (value: string): Command =>

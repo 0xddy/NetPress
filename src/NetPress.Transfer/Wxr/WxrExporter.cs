@@ -429,7 +429,7 @@ public sealed class WxrExporter : IWxrExporter
 
             // 文本与分隔符须输出 WordPress 的 save 结构，不能直接复用本站包装类与样式。
             var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
-                block.Type is "core/paragraph" or "core/heading" ? TextBlockTransfer.Export(block) : ((string? Attributes, string Html)?)null;
+                block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block) : ((string? Attributes, string Html)?)null;
             var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
             if (rendered.Length == 0)
             {

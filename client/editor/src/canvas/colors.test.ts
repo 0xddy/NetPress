@@ -17,6 +17,75 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it("代码呈现排版背景边框和语言，样式粘贴过滤全宽与横向外边距且保留正文", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const literal = "  <tag>\n\n &\t文字";
+  const source: Block = {
+    id: "source",
+    type: "core/paragraph",
+    attrs: {
+      text: "来源",
+      blockWidth: "full",
+      className: "alignfull example",
+      customFontSize: "21px",
+      lineHeight: "1.6",
+      customGradient: "linear-gradient(#123,#fff)",
+      customMarginTop: "12px",
+      customMarginLeft: "25px",
+      customPaddingLeft: "8px",
+      border: { width: "2px", style: "dashed" },
+      customCss: "opacity:.7;",
+    },
+  };
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "code",
+          type: "core/code",
+          attrs: { text: literal, language: "html", anchor: "code-anchor" },
+        },
+      ],
+    },
+  });
+  expect(
+    pasteBlockStyles(
+      canvas.codec,
+      ["code"],
+      [source],
+      true,
+    )(canvas.view.state, canvas.view.dispatch),
+  ).toBe(true);
+  const node = canvas.view.state.doc.firstChild!;
+  expect(node.attrs.blockWidth).toBeNull();
+  expect(node.attrs.className).toBe("example");
+  expect(node.attrs.customMarginLeft).toBeUndefined();
+  expect(node.textContent).toBe(literal);
+  const pre = canvas.view.nodeDOM(0) as HTMLElement;
+  expect(pre.classList.contains("np-block-code")).toBe(true);
+  expect(pre.dataset.language).toBe("html");
+  expect(pre.id).toBe("code-anchor");
+  expect(pre.style.fontSize).toBe("21px");
+  expect(pre.style.lineHeight).toBe("1.6");
+  expect(pre.style.marginTop).toBe("12px");
+  expect(pre.style.marginLeft).toBe("");
+  expect(pre.style.paddingLeft).toBe("8px");
+  expect(pre.style.borderWidth).toBe("2px");
+  expect(pre.style.borderStyle).toBe("dashed");
+  expect(pre.style.backgroundImage).not.toBe("");
+  expect(pre.style.opacity).toBe("0.7");
+  expect(pre.querySelector("code")!.textContent).toBe(literal);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.getTree().blocks[0]!.attrs).toEqual({
+    text: literal,
+    language: "html",
+    anchor: "code-anchor",
+  });
+});
+
 it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，成对保护绑定并保留未知数据", async () => {
   const fetcher = vi
     .fn<typeof fetch>()
@@ -152,7 +221,7 @@ it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，�
   };
   const unsupported: Block = {
     id: "unsupported",
-    type: "core/code",
+    type: "core/markdown",
     attrs: { text: "没有颜色能力", ...presetColors, fontWeight: "700", future: { value: 8 } },
   };
   const unknown: Block = {

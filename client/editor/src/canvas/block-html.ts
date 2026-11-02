@@ -1,4 +1,4 @@
-import { Fragment, type Node as PmNode } from "prosemirror-model";
+import type { Node as PmNode } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import type { EditorView } from "prosemirror-view";
 import { hasBindings } from "../bindings/service";
@@ -59,6 +59,7 @@ export function blockHtmlSource(codec: Codec, node: PmNode): string | null {
       return embedHtmlSource(codec, node);
     case "core/paragraph":
     case "core/heading":
+    case "core/code":
       return textHtmlSource(codec, node, definitionOf(codec, node.type)!);
   }
   const body = serializeInline(codec.schema, node.content);
@@ -118,24 +119,13 @@ export function parseStaticHtml(
   if (type === "core/button") next = parseButtonHtml(codec, node, root);
   else if (type === "core/video") next = parseVideoHtml(codec, node, root);
   else if (type === "core/embed") next = parseEmbedHtml(codec, node, root);
-  else if (type === "core/paragraph" || type === "core/heading")
+  else if (type === "core/paragraph" || type === "core/heading" || type === "core/code")
     next = parseTextHtml(codec, node, root, definitionOf(codec, node.type)!);
   else if (root.attributes.length) return null;
   else if (tag === "figure")
     next =
       type === "core/image" ? parseImageHtml(codec, node, root) : parseTableHtml(codec, node, root);
-  else if (tag === "pre") {
-    const code = root.firstElementChild;
-    if (
-      root.childNodes.length !== 1 ||
-      code?.localName !== "code" ||
-      code.attributes.length ||
-      !Array.from(code.childNodes).every((child) => child.nodeType === Node.TEXT_NODE)
-    )
-      return null;
-    const text = code.textContent ?? "";
-    next = node.copy(text ? Fragment.from(codec.schema.text(text)) : Fragment.empty);
-  } else {
+  else {
     if (!Array.from(root.childNodes).every(supportedInline)) return null;
     const attrs = heading ? { ...node.attrs, level: Number(root.localName[1]) } : node.attrs;
     next = node.type.createChecked(

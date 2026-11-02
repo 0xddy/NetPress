@@ -76,6 +76,154 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("代码站点往返 WP 外观和语言、保留字面空白，兼容旧 pre 并拒绝不支持的源码", () => {
+    const view = new EditorView(document.createElement("div"), {
+      state: EditorState.create({
+        doc: treeToDoc(codec, {
+          v: 1,
+          blocks: [
+            {
+              id: "code",
+              type: "core/code",
+              attrs: {
+                text: "  <tag>\n\n &\t文字\n",
+                language: "html",
+                anchor: "code-anchor",
+                className: "sample",
+                blockWidth: "wide",
+                customCss: "opacity:.7;",
+                customFontSize: "21px",
+                lineHeight: "1.6",
+                customMarginTop: "12px",
+                customPaddingLeft: "8px",
+                border: { width: "2px", style: "dashed", future: true },
+                borderRadius: { all: "4px" },
+                gradient: "sunset",
+                textColor: "primary",
+                fontFamily: "mono",
+                fontWeight: "700",
+                future: { keep: true },
+                lock: { remove: true },
+              },
+            },
+          ],
+        }),
+        plugins: [idsPlugin(), history()],
+      }),
+    });
+    try {
+      const node = () => view.state.doc.firstChild!;
+      const source = () => blockHtmlSource(codec, node())!;
+      const root = () => {
+        const template = document.createElement("template");
+        template.innerHTML = source();
+        return template.content.firstElementChild!;
+      };
+      const original = source();
+      expect(original).toContain('class="wp-block-code alignwide sample has-custom-css');
+      expect(original).toContain('id="code-anchor"');
+      expect(original).toContain("border-style:dashed;border-width:2px;border-radius:4px");
+      expect(original).toContain("margin-top:12px;padding-left:8px;font-size:21px");
+      expect(original).toContain(
+        '<code class="language-html">  &lt;tag&gt;\n\n &amp;\t文字\n</code>',
+      );
+      const attrs = node().attrs;
+      expect(applyBlockHtml(view, codec, "code", original, original.replace("文字", "正文"))).toBe(
+        "ok",
+      );
+      expect(node().attrs).toEqual(attrs);
+      expect(node().textContent).toBe("  <tag>\n\n &\t正文\n");
+      expect(node().firstChild!.marks).toEqual([]);
+      const edit = root();
+      edit.setAttribute("id", "updated-code");
+      edit.classList.remove("alignwide", "has-sunset-gradient-background");
+      edit.setAttribute(
+        "style",
+        "border-style:solid;border-width:3px;padding-top:2em;font-size:18px;line-height:1.8;background:linear-gradient(90deg, #fff 0%, #000 100%)",
+      );
+      edit.firstElementChild!.setAttribute("class", "language-css");
+      expect(applyBlockHtml(view, codec, "code", source(), edit.outerHTML)).toBe("ok");
+      expect(node().attrs).toMatchObject({
+        language: "css",
+        anchor: "updated-code",
+        blockWidth: null,
+        border: { width: "3px", style: "solid", future: true },
+        customFontSize: "18px",
+        customPaddingTop: "2em",
+        lineHeight: "1.8",
+        lock: { remove: true },
+      });
+      expect(docToTree(codec, view.state.doc).blocks[0]!.attrs!.future).toEqual({ keep: true });
+      const edited = source();
+      for (const invalid of [
+        edited.replace("wp-block-code", "wp-block-code alignfull"),
+        edited.replace("wp-block-code", "wp-block-code has-text-align-center"),
+        edited.replace("wp-block-code", "wp-block-code has-drop-cap"),
+        edited.replace('style="', 'style="margin-left:1px;'),
+        edited.replace('style="', 'style="padding-top:-1px;'),
+        edited.replace('style="', 'style="position:absolute;'),
+        edited.replace('class="language-css"', 'class="language-css other"'),
+        edited.replace('class="language-css"', 'class="language-css&#10;"'),
+        edited.replace('class="language-css"', 'onclick="alert(1)"'),
+        edited.replace("正文", "<strong>正文</strong>"),
+        edited.replace("正文", "正文<!--注释-->"),
+      ]) {
+        const before = view.state.doc;
+        expect(applyBlockHtml(view, codec, "code", source(), invalid), invalid).toBe("invalid");
+        expect(view.state.doc).toBe(before);
+      }
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(node().attrs).toEqual(attrs);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(source()).toBe(edited);
+      expect(applyBlockHtml(view, codec, "code", original, edited)).toBe("conflict");
+      for (const language of ["c#", "vb.net"]) {
+        const languageSource = source().replace(
+          'class="language-css"',
+          `class="language-${language}"`,
+        );
+        expect(applyBlockHtml(view, codec, "code", source(), languageSource)).toBe("ok");
+        expect(node().attrs.language).toBe(language);
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(node().attrs.language).toBe("css");
+      }
+      // 旧源码无语言类时保留既有语言，带 WP 属性的源码移除类时明确清空。
+      expect(
+        applyBlockHtml(
+          view,
+          codec,
+          "code",
+          source(),
+          "<pre><code>\t旧 &lt;literal&gt;\n\n</code></pre>",
+        ),
+      ).toBe("ok");
+      expect(node().attrs.language).toBe("css");
+      const cleared = root();
+      cleared.firstElementChild!.removeAttribute("class");
+      expect(applyBlockHtml(view, codec, "code", source(), cleared.outerHTML)).toBe("ok");
+      expect(node().attrs.language).toBe("");
+      const saved = docToTree(codec, view.state.doc);
+      expect(docToTree(codec, treeToDoc(codec, saved))).toEqual(saved);
+      const opened = source();
+      const bound = {
+        ...saved,
+        blocks: saved.blocks.map((block) => ({
+          ...block,
+          bindings: { text: { source: "core/content", args: { key: "title" } } },
+        })),
+      };
+      view.updateState(
+        EditorState.create({ doc: treeToDoc(codec, bound), plugins: [idsPlugin(), history()] }),
+      );
+      expect(blockHtmlSource(codec, node())).toBeNull();
+      expect(applyBlockHtml(view, codec, "code", opened, opened.replace("旧", "绑定"))).toBe(
+        "conflict",
+      );
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("文字边框站点往返 WP 预设、分边及圆角，局部编辑保留其他字段并拒绝危险和冲突输入", () => {
     const samples = [
       {
@@ -1240,7 +1388,7 @@ describe("区块 HTML 编辑", () => {
       expect(source("paragraph")).toBe('<p class="has-primary-color has-text-color">原文</p>');
       expect(source("heading")).toBe('<h2 class="wp-block-heading">原标题</h2>');
       expect(source("code")).toBe(
-        "<pre><code>&lt;b&gt;字面量&lt;/b&gt;\n  &amp;amp;\n\n</code></pre>",
+        '<pre class="wp-block-code"><code>&lt;b&gt;字面量&lt;/b&gt;\n  &amp;amp;\n\n</code></pre>',
       );
       for (const id of ["group", "bound", "unknown"]) expect(source(id)).toBeNull();
 
@@ -1330,7 +1478,7 @@ describe("区块 HTML 编辑", () => {
       const codeOpened = source("code")!;
       const codeAttrs = target("code").node.attrs;
       const codeEdited =
-        "<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;\n  &amp;entity;\n\n</code></pre>";
+        '<pre class="wp-block-code"><code>&lt;script&gt;alert(1)&lt;/script&gt;\n  &amp;entity;\n\n</code></pre>';
       expect(applyBlockHtml(view, codec, "code", codeOpened, codeEdited)).toBe("ok");
       expect(source("code")).toBe(codeEdited);
       expect(target("code").node.textContent).toBe("<script>alert(1)</script>\n  &entity;\n\n");

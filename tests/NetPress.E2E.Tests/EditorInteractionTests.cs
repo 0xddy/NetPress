@@ -112,7 +112,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         // 代码只允许转义后的字面文本；拒绝嵌套标记后仍可修正同一份草稿。
         await OpenRowHtmlAsync(page, 4);
-        await Assertions.Expect(source).ToHaveValueAsync("<pre><code>初始代码</code></pre>");
+        await Assertions.Expect(source).ToHaveValueAsync("""<pre class="wp-block-code"><code class="language-html">初始代码</code></pre>""");
         const string invalidCode = "<pre><code><strong>不允许的嵌套标记</strong></code></pre>";
         await ApplyHtmlAsync(page, invalidCode);
         await ExpectVisibleAsync(page.Locator(".npe-block-html__feedback [role=alert]"));
@@ -150,7 +150,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         // 再开单块源码确认只转义一层，前台预览仍显示原始空行、缩进和实体字面值。
         await OpenBlockPanelsAsync(page);
         await OpenRowHtmlAsync(page, 4);
-        await Assertions.Expect(source).ToHaveValueAsync(codeSource);
+        await Assertions.Expect(source).ToHaveValueAsync(codeSource.Replace("<pre><code>", """<pre class="wp-block-code"><code class="language-html">""", StringComparison.Ordinal));
         await ReturnVisualAsync(page);
         var preview = await session.Context.NewPageAsync();
         await preview.GotoAsync($"/_np/preview/{id}");
@@ -191,7 +191,11 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                   {type:'core/paragraph',attrs:{text:'排版示例',anchor:'type-p',...local,fontFamily:'body',fontWeight:'700',
                     fontStyle:'italic',textTransform:'uppercase',textDecoration:'underline',letterSpacing:'1.2px',align:'right',
                     padding:'20',customPaddingLeft:'5px',customGradient:'linear-gradient(120deg,#778899,#ffffff)',
-                    border:{color:'#778899',width:'2px',style:'dashed'},borderRadius:{all:'4px'}}}]}})});
+                    border:{color:'#778899',width:'2px',style:'dashed'},borderRadius:{all:'4px'}}},
+                  {type:'core/code',attrs:{text:'  <tag>\n\n &\t文字',language:'html',anchor:'code-anchor',
+                    customFontSize:'21px',lineHeight:'1.6',customMarginTop:'12px',border:{width:'2px',style:'dashed'}}},
+                  {type:'core/code',attrs:{text:'继承样式',anchor:'plain-code'}},
+                  {type:'core/html',attrs:{html:'<pre id="raw-pre">手写预格式化正文</pre>'}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -361,6 +365,35 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await Assertions.Expect(front.Locator("#type-p")).ToHaveCSSAsync("text-transform", "uppercase");
                 await Assertions.Expect(front.Locator("#plain-p")).Not.ToHaveCSSAsync("text-transform", "uppercase");
                 await Assertions.Expect(front.Locator("#raw-p")).Not.ToHaveCSSAsync("letter-spacing", "1.2px");
+                // 参考站的代码宽度只有普通和宽幅两档，审阅窗口只列该代码块用到的四项。
+                await SelectTopLevelBlockAsync(page, 6);
+                await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐", Exact = true }).ClickAsync();
+                await Assertions.Expect(page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^全幅") })).ToHaveCountAsync(0);
+                await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^宽幅") }).ClickAsync();
+                await Assertions.Expect(page.Locator("#code-anchor")).ToHaveClassAsync(new Regex("alignwide"));
+                var codeAdvanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+                if (await codeAdvanced.GetAttributeAsync("open") is null)
+                    await codeAdvanced.Locator("summary").ClickAsync();
+                await codeAdvanced.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" }).FillAsync("opacity: .7;");
+                await codeAdvanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+                var codeReview = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 代码 样式" });
+                await Assertions.Expect(codeReview.Locator("tbody th")).ToHaveTextAsync(["字号", "行高", "外边距", "边框"]);
+                await Assertions.Expect(codeReview.Locator("tbody tr td:last-child")).ToHaveTextAsync(["21px", "1.6", "12px — — —", "2px dashed"]);
+                await CaptureEditorAsync(page, "code-style", "global-review");
+                await codeReview.GetByRole(AriaRole.Checkbox, new() { Name = "行高", Exact = true }).UncheckAsync();
+                await codeReview.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+                await page.Keyboard.PressAsync("Control+s");
+                await page.Locator(".npe-site-changes").GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+                await Assertions.Expect(page.Locator(".npe-site-changes")).ToHaveCountAsync(0);
+                await front.ReloadAsync();
+                await Assertions.Expect(front.Locator("#plain-code")).ToHaveCSSAsync("border-top-width", "2px");
+                await Assertions.Expect(front.Locator("#plain-code")).ToHaveCSSAsync("font-size", "21px");
+                await Assertions.Expect(front.Locator("#code-anchor")).ToHaveCSSAsync("opacity", "0.7");
+                await Assertions.Expect(front.Locator("#raw-pre")).Not.ToHaveCSSAsync("font-size", "21px");
+                Assert.Equal("  <tag>\n\n &\t文字", await front.Locator("#code-anchor > code.language-html").TextContentAsync());
+                var codeAttrs = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 6);
+                Assert.Equal("1.6", codeAttrs["lineHeight"]!.GetValue<string>());
+                Assert.Null(codeAttrs["customFontSize"]);
             }
             finally
             {

@@ -90,7 +90,44 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
-  it.each(["core/separator", "core/paragraph", "core/heading"])(
+  it("代码使用专用外观面板，保留可编辑语言且不展示文字对齐或首字下沉", async () => {
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          { id: "code", type: "core/code", attrs: { text: "  <tag>\n\t&", language: "html" } },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    );
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    const language = ui.querySelector<HTMLInputElement>('input[id$="-language"]')!;
+    expect(language.value).toBe("html");
+    language.value = "xml";
+    language.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.language).toBe("xml");
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("  <tag>\n\t&");
+    expect(ui.querySelector(".npe-typography")).not.toBeNull();
+    expect(ui.querySelector(".npe-border")).not.toBeNull();
+    for (const name of [
+      "gradient",
+      "customGradient",
+      "border",
+      "borderRadius",
+      "blockWidth",
+      "align",
+      "dropCap",
+    ])
+      expect(
+        ui.querySelector(`:is(input,textarea,select)[id="${language.id.slice(0, -8)}${name}"]`),
+      ).toBeNull();
+    expect(ui.textContent).not.toContain(__("TypographyPanel.DropCap"));
+    canvas.view.destroy();
+  });
+
+  it.each(["core/separator", "core/paragraph", "core/heading", "core/code"])(
     "%s 额外 CSS 保留原文、校验、清空与撤销，绑定和权限控制编辑入口",
     async (type) => {
       const context: MountContext = {
@@ -237,7 +274,7 @@ describe("检查器 · 区块标签", () => {
     canvas.view.destroy();
   });
 
-  it.each(["core/paragraph", "core/heading"])(
+  it.each(["core/paragraph", "core/heading", "core/code"])(
     "%s 高级面板展示五行全局确认、按所选行应用并返回焦点",
     async (type) => {
       const context: MountContext = {
@@ -285,7 +322,7 @@ describe("检查器 · 区块标签", () => {
       await flush();
       expect(document.querySelectorAll(".npe-separator-review tbody tr")).toHaveLength(5);
       expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-        `全局应用 ${type === "core/heading" ? "标题" : "段落"} 样式`,
+        `全局应用 ${type === "core/heading" ? "标题" : type === "core/code" ? "代码" : "段落"} 样式`,
       );
       expect(document.querySelector(".npe-separator-review")?.textContent).toContain(
         __("TextGlobal.TextColor"),
@@ -571,7 +608,7 @@ describe("检查器 · 区块标签", () => {
     expect(ui.querySelector<HTMLButtonElement>(".npe-video-settings button")!.disabled).toBe(true);
   });
 
-  it.each(["core/separator", "core/paragraph", "core/heading"])(
+  it.each(["core/separator", "core/paragraph", "core/heading", "core/code"])(
     "%s 梯度保留独立纯色，背景全部重置遵守梯度绑定",
     async (type) => {
       const { ui, canvas, store } = setup(
@@ -640,7 +677,7 @@ describe("检查器 · 区块标签", () => {
     },
   );
 
-  it.each(["core/paragraph", "core/heading"])(
+  it.each(["core/paragraph", "core/heading", "core/code"])(
     "%s 边框与圆角真实控件保留模式、单位、颜色、绑定及独立撤销",
     async (type) => {
       const initial = {

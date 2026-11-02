@@ -53,6 +53,20 @@ internal static class CoreBlocks
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
     ];
 
+    /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
+    private static BlockDefinitionBuilder TextAppearance(this BlockDefinitionBuilder builder, IReadOnlyList<string> widths) =>
+        builder
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
+            .Attribute(BlockAttributeDefinition.Enum("blockWidth", widths) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("border"))
+            .Attribute(BlockAttributeDefinition.Record("borderTop"))
+            .Attribute(BlockAttributeDefinition.Record("borderRight"))
+            .Attribute(BlockAttributeDefinition.Record("borderBottom"))
+            .Attribute(BlockAttributeDefinition.Record("borderLeft"))
+            .Attribute(BlockAttributeDefinition.Record("borderRadius"))
+            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null));
+
     /// <summary>查询循环里可选的排序。</summary>
     private static readonly string[] QueryOrderBy = ["date", "title", "modified", "menu_order"];
 
@@ -74,16 +88,7 @@ internal static class CoreBlocks
             .Title(I18n.Mark("Commands.Paragraph")).Category(BlockCategories.Text).Icon("paragraph")
             .Description(I18n.Mark("Common.StartWithTheBasicBuildingBlockOfAllNarrative"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
-            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
-            .Attribute(BlockAttributeDefinition.Enum("blockWidth", WideAligns) with { Default = null })
-            .Attribute(BlockAttributeDefinition.Record("border"))
-            .Attribute(BlockAttributeDefinition.Record("borderTop"))
-            .Attribute(BlockAttributeDefinition.Record("borderRight"))
-            .Attribute(BlockAttributeDefinition.Record("borderBottom"))
-            .Attribute(BlockAttributeDefinition.Record("borderLeft"))
-            .Attribute(BlockAttributeDefinition.Record("borderRadius"))
-            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
-            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null))
+            .TextAppearance(WideAligns)
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("Announce.Alignment")) with { Default = null })
             .Attribute(BlockAttributeDefinition.Boolean("dropCap", I18n.Mark("TypographyPanel.DropCap")))
             .Content(BlockContent.Inline("text"))
@@ -94,16 +99,7 @@ internal static class CoreBlocks
             .Title(I18n.Mark("Decorations.Title")).Category(BlockCategories.Text).Icon("heading")
             .Description(I18n.Mark("Common.IntroduceNewSectionsAndOrganizeContentToHelpVisitorsAnd"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
-            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
-            .Attribute(BlockAttributeDefinition.Enum("blockWidth", WideAligns) with { Default = null })
-            .Attribute(BlockAttributeDefinition.Record("border"))
-            .Attribute(BlockAttributeDefinition.Record("borderTop"))
-            .Attribute(BlockAttributeDefinition.Record("borderRight"))
-            .Attribute(BlockAttributeDefinition.Record("borderBottom"))
-            .Attribute(BlockAttributeDefinition.Record("borderLeft"))
-            .Attribute(BlockAttributeDefinition.Record("borderRadius"))
-            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
-            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null))
+            .TextAppearance(WideAligns)
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 2, 1, 6))
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("Announce.Alignment")) with { Default = null })
             .Content(BlockContent.Inline("text"))
@@ -143,7 +139,9 @@ internal static class CoreBlocks
             .Description(I18n.Mark("Common.DisplayCodeSnippetsThatRespectYourSpacingAndTabs"))
             .Attribute(BlockAttributeDefinition.PlainText("text", I18n.Mark("Decorations.Code")))
             .Attribute(BlockAttributeDefinition.Text("language", I18n.Mark("Common.Language")))
+            .TextAppearance(["wide"])
             .Content(BlockContent.Inline("text"))
+            .Supports(Typography with { Anchor = true, Margin = ["top", "bottom"] })
             .RenderWith<CodeBlock>());
 
         registry.Add("core/markdown", b => b

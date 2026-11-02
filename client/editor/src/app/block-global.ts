@@ -33,7 +33,7 @@ type RowId =
   | "textDecoration"
   | "textTransform"
   | "letterSpacing";
-type BlockType = "core/paragraph" | "core/heading" | "core/separator";
+type BlockType = "core/paragraph" | "core/heading" | "core/code" | "core/separator";
 type Values = Partial<
   Record<
     | BorderKey
@@ -148,7 +148,7 @@ function rowIds(node: Node): RowId[] {
         "lineHeight",
         "margin",
         "padding",
-        "textAlign",
+        ...(node.type.name === "core_code" ? [] : (["textAlign"] as const)),
         "textDecoration",
         "textTransform",
         "letterSpacing",
@@ -159,7 +159,7 @@ function blockType(node: Node): BlockType {
   return `core/${node.type.name.replace(/^core_/, "")}` as BlockType;
 }
 function rowFields(node: Node, id: RowId): readonly string[] {
-  return id === "margin" && blockType(node) === "core/separator"
+  return id === "margin" && !("marginLeft" in node.attrs)
     ? ["marginTop", "customMarginTop", "marginBottom", "customMarginBottom"]
     : fields[id];
 }
@@ -238,9 +238,8 @@ function rowValues(node: Node, id: RowId): Values | null {
   }
   if (id === "margin") {
     const values: Values = {};
-    for (const side of blockType(node) === "core/separator"
-      ? (["Top", "Bottom"] as const)
-      : sides) {
+    const vertical = !("marginLeft" in node.attrs);
+    for (const side of vertical ? (["Top", "Bottom"] as const) : sides) {
       const name = `margin${side}` as const,
         custom = attrs[`customMargin${side}`];
       if (isColorSlug(attrs[name])) values[name] = `var(--np-spacing-${attrs[name]})`;
@@ -250,7 +249,7 @@ function rowValues(node: Node, id: RowId): Values | null {
       return {
         marginTop: "",
         marginBottom: "",
-        ...(blockType(node) === "core/separator" ? {} : { marginRight: "", marginLeft: "" }),
+        ...(vertical ? {} : { marginRight: "", marginLeft: "" }),
         ...values,
       };
   }
@@ -374,7 +373,7 @@ class BlockGlobals {
     this.store.state.doc.descendants((node, pos) => {
       if (
         node.attrs.id === id &&
-        ["core/paragraph", "core/heading", "core/separator"].includes(
+        ["core/paragraph", "core/heading", "core/code", "core/separator"].includes(
           definitionOf(this.store.canvas.codec, node.type)?.name ?? "",
         )
       )

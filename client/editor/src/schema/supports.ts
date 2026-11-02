@@ -73,8 +73,8 @@ export function wrapperAttrs(
   if (align && align !== "none" && supports?.align?.includes(align) && SLUG.test(align))
     classes.push(`align${align}`);
   const hasWidth =
-    definition.attributes.blockWidth &&
-    (attrs.blockWidth === "wide" || attrs.blockWidth === "full");
+    (attrs.blockWidth === "wide" || attrs.blockWidth === "full") &&
+    definition.attributes.blockWidth?.values?.includes(attrs.blockWidth);
   if (hasWidth) classes.push(`align${attrs.blockWidth}`);
   const colors = colorAttrs(definition, attrs);
   classes.push(...colors.classes);

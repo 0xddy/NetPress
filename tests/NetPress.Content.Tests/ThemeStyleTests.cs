@@ -456,6 +456,7 @@ public sealed class ThemeStyleTests
                 ["paddingLeft"] = "6px",
             },
             ["core/heading"] = new() { ["fontSize"] = "var(--np-font-size-md)", ["color"] = "url(/unexpected)" },
+            ["core/code"] = new() { ["marginTop"] = "12px", ["borderWidth"] = "2px", ["borderStyle"] = "dashed" },
         };
         var textPatch = new { theme = "aurora", version = textVersion, changes = changesByType };
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Editor, cancellationToken: Ct)).StatusCode);
@@ -469,6 +470,9 @@ public sealed class ThemeStyleTests
         Assert.Equal("1px", beforeBorder.GetProperty("borderWidth").GetString());
         Assert.Equal("3px", beforeBorder.GetProperty("borderLeftWidth").GetString());
         changesByType["core/heading"]["color"] = "#663399";
+        changesByType["core/code"]["marginLeft"] = "9px";
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
+        changesByType["core/code"].Remove("marginLeft");
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
         var textState = ApiClient.Json(changed);
@@ -490,7 +494,8 @@ public sealed class ThemeStyleTests
             {
                 blocks = new object[] {
             new { type = "core/paragraph", attrs = new { text = "文字" } }, new { type = "core/heading", attrs = new { text = "标题" } },
-            new { type = "core/html", attrs = new { html = "<p>原生正文</p><h2>原生标题</h2>" } },
+            new { type = "core/code", attrs = new { text = "<strong>", language = "html" } },
+            new { type = "core/html", attrs = new { html = "<p>原生正文</p><h2>原生标题</h2><pre>原生代码</pre>" } },
         }
             }
         }, users.Admin, cancellationToken: Ct);
@@ -498,9 +503,12 @@ public sealed class ThemeStyleTests
         Assert.Contains("<p class=\"np-block-paragraph\">文字", html, StringComparison.Ordinal);
         Assert.Contains("<h2 class=\"np-block-heading\">标题", html, StringComparison.Ordinal);
         Assert.Contains("<p>原生正文</p><h2>原生标题</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("<pre class=\"np-block-code\"><code class=\"language-html\">&lt;strong&gt;</code></pre>", html, StringComparison.Ordinal);
+        Assert.Contains("<pre>原生代码</pre>", html, StringComparison.Ordinal);
         var textCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
         Assert.Contains(".npe-canvas .np-block-paragraph{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-heading{", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-block-code{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("padding-left:6px", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("font-family:var(--np-font-family-body)", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("letter-spacing:1.2px", textCanvas.Body, StringComparison.Ordinal);

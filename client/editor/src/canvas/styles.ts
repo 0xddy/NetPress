@@ -134,13 +134,26 @@ export function pasteBlockStyles(
             continue;
           }
           if (value !== null && typeof value !== "string") continue;
-          if (name === "blockWidth" && value && value !== "wide" && value !== "full") continue;
+          if (name === "blockWidth" && value && !to.attributes.blockWidth?.values?.includes(value))
+            continue;
           if (name === "customCss" && value && !blockCssDeclarations(value)) continue;
           if (name === "className" && typeof value === "string" && !isClassName(value)) continue;
+          // 旧宽度类同样遵守目标能力，避免经自定义类绕过宽幅限制。
+          if (name === "className" && typeof value === "string" && to.attributes.blockWidth)
+            value =
+              value
+                .split(/\s+/)
+                .filter(
+                  (token) =>
+                    !["alignwide", "alignfull"].includes(token) ||
+                    to.attributes.blockWidth?.values?.includes(token.slice(5)),
+                )
+                .join(" ") || null;
           if (name === "style" && value && !to.styles?.some((style) => style.name === value))
             continue;
           if (
             name === "align" &&
+            typeof value === "string" &&
             value &&
             !(to.attributes.align?.values ?? to.supports?.align ?? []).includes(value)
           )

@@ -573,6 +573,107 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 代码经WXR保留WordPress外壳样式与字面正文()
+    {
+        var converter = new HtmlBlockConverter();
+        var imported = converter.Convert("""
+            <!-- wp:code {"style":{"css":"opacity:.7;","typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"border":{"width":"2px","style":"dashed"}},"anchor":"code-anchor"} -->
+            <pre id="code-anchor" class="wp-block-code has-custom-css" style="border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6"><code>  &lt;tag>
+
+             &amp;	文字</code></pre>
+            <!-- /wp:code -->
+            <pre class="np-block-code legacy alignwide has-ocean-gradient-background has-background has-body-font-family has-large-font-size has-accent-1-border-color has-border-color" id="classic-code" style="border-width:1px;border-top-left-radius:3px;padding-right:5px;margin-bottom:-2px;margin-left:8px;font-weight:700"><code class="language-csharp">
+              &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp;amp;
+
+            </code></pre>
+            <!-- wp:code {"align":"wide","textColor":"base","backgroundColor":"contrast","gradient":"sunset","fontFamily":"body","style":{"color":{"gradient":"linear-gradient(120deg,#778899,#ffffff)","text":"#abc"},"spacing":{"padding":{"top":"var:preset|spacing|40","right":"2em","bottom":"0","left":"3%"},"margin":{"top":"-1px","right":"4px","bottom":"var:preset|spacing|30","left":"5px"}},"border":{"left":{"width":"2px","style":"solid","color":"var:preset|color|accent-2"},"radius":{"bottomRight":"4px"}},"typography":{"fontStyle":"italic","letterSpacing":"1px","textDecoration":"underline","textTransform":"uppercase"}}} --><pre class="wp-block-code"><code>组合 &amp; &lt;b&gt;原文&lt;/b&gt;</code></pre><!-- /wp:code -->
+            <pre class="wp-block-code has-background" style="background-image:radial-gradient(#123,#fed);color:#1234;line-height:2"><code class="language-c++">  &amp;lt; &lt; &gt; &#9;
+            </code></pre>
+            <!-- wp:code {"align":"full","dropCap":true,"textAlign":"center","language":"bad\" onclick=\"bad()","className":"safe bad&lt; has-drop-cap has-text-align-center alignfull","anchor":"bad quote","customCss":"background:url(javascript:x)","customGradient":"url(javascript:x)","border":{"width":"-1px","color":"url(javascript:x)"},"style":{"spacing":{"margin":{"left":"2px","right":"3px"}},"typography":{"textAlign":"right","fontSize":"expression(x)"}}} --><pre><code>清理</code></pre><!-- /wp:code -->
+            <pre><code class="language-bad&quot;onclick">无效语言</code></pre>
+            <pre><code></code></pre>
+            <pre><code class="language-python">旧普通代码</code></pre>
+            <pre><code class="language-c#">井号语言</code></pre>
+            <!-- wp:code {"language":"vb.net"} --><pre class="wp-block-code"><code>点号语言</code></pre><!-- /wp:code -->
+            """);
+        Assert.Equal(10, imported.Blocks.Count);
+        Assert.Equal("  <tag>\n\n &\t文字", imported.Blocks[0].GetString("text"));
+        Assert.Equal("opacity:.7;", imported.Blocks[0].GetString("customCss"));
+        Assert.Equal("21px", imported.Blocks[0].GetString("customFontSize"));
+        Assert.Equal("12px", imported.Blocks[0].GetString("customMarginTop"));
+        Assert.Equal("csharp", imported.Blocks[1].GetString("language"));
+        Assert.Equal("legacy", imported.Blocks[1].GetString("className"));
+        Assert.Equal("wide", imported.Blocks[1].GetString("blockWidth"));
+        Assert.Equal("ocean", imported.Blocks[1].GetString("gradient"));
+        Assert.Equal("5px", imported.Blocks[1].GetString("customPaddingRight"));
+        Assert.Equal("40", imported.Blocks[2].GetString("paddingTop"));
+        Assert.Equal("30", imported.Blocks[2].GetString("marginBottom"));
+        Assert.Equal("c++", imported.Blocks[3].GetString("language"));
+        Assert.Equal("radial-gradient(#123,#fed)", imported.Blocks[3].GetString("customGradient"));
+        Assert.Equal("safe", imported.Blocks[4].GetString("className"));
+        foreach (var key in new[] { "blockWidth", "language", "anchor", "customCss", "customGradient", "border", "customFontSize" })
+            Assert.False(imported.Blocks[4].Attrs!.Value.TryGetProperty(key, out _));
+        Assert.Null(imported.Blocks[5].GetString("language"));
+        Assert.Equal("", imported.Blocks[6].GetString("text"));
+        Assert.Equal("python", imported.Blocks[7].GetString("language"));
+        Assert.Equal("c#", imported.Blocks[8].GetString("language"));
+        Assert.Equal("vb.net", imported.Blocks[9].GetString("language"));
+        foreach (var block in imported.Blocks)
+        {
+            foreach (var key in new[] { "align", "dropCap", "marginLeft", "marginRight", "customMarginLeft", "customMarginRight" })
+                Assert.False(block.Attrs!.Value.TryGetProperty(key, out _));
+        }
+
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "代码传输", AllowCustomCss = true, Body = imported }, Ct);
+        Assert.False(saved.Vetoed);
+        using var buffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single();
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        var html = item.Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("<pre id=\"code-anchor\" class=\"wp-block-code has-custom-css\" style=\"border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6\"><code>  &lt;tag&gt;\n\n &amp;\t文字</code></pre>", html, StringComparison.Ordinal);
+        Assert.Contains("<code class=\"language-csharp\">\n  &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp;amp;\n\n</code>", html, StringComparison.Ordinal);
+        Assert.Contains("<pre class=\"wp-block-code\"><code></code></pre>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("onclick", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("margin-left", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("has-text-align", html, StringComparison.Ordinal);
+        var again = converter.Convert(html);
+        Assert.Equal(imported.Blocks.Count, again.Blocks.Count);
+        for (var index = 0; index < imported.Blocks.Count; index++)
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(imported.Blocks[index].Attrs!.Value.GetRawText()), JsonNode.Parse(again.Blocks[index].Attrs!.Value.GetRawText())), $"代码区块 {index}");
+
+        // 移除本站元数据，验证真实 WXR 导入及自定义 CSS 的授权边界。
+        item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        foreach (var allowCss in new[] { true, false })
+        {
+            var slug = allowCss ? "code-with-css" : "code-without-css";
+            item.Element("title")!.Value = slug;
+            item.Element(wpNamespace + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
+            Assert.Equal(1, report.Contents);
+            var restored = await contents.FindAsync("post", slug, Ct);
+            Assert.NotNull(restored);
+            Assert.Equal(allowCss ? "opacity:.7;" : null, restored.Body.Blocks[0].GetString("customCss"));
+            for (var index = 0; index < imported.Blocks.Count; index++)
+            {
+                var expected = JsonNode.Parse(imported.Blocks[index].Attrs!.Value.GetRawText())!.AsObject();
+                if (!allowCss)
+                    expected.Remove("customCss");
+                Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(restored.Body.Blocks[index].Attrs!.Value.GetRawText())), $"WXR 代码区块 {index}");
+            }
+        }
+    }
+
+    [Fact]
     public async Task 文本区块经WXR保留WordPress保存结构与授权CSS()
     {
         const string rawCss = "  text-decoration: underline;\n opacity: .7; ";

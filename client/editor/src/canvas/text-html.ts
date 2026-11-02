@@ -1,4 +1,4 @@
-import type { Node as PmNode } from "prosemirror-model";
+import { Fragment, type Node as PmNode } from "prosemirror-model";
 import { hasBindings } from "../bindings/service";
 import { blockCssDeclarations } from "../schema/block-css";
 import { borderDeclarations } from "../schema/border";
@@ -15,6 +15,9 @@ import { onlyAttributes, supportedInline } from "./figure-html";
 const tokens = (value: unknown): string[] =>
   typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean) : [];
 const LENGTH = /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
+// 不用 $ 结尾断言，避免把末尾换行当作合法语言令牌的一部分。
+const isCodeLanguage = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && !/[^a-zA-Z0-9_+#.-]/.test(value);
 const typography = {
   fontFamily: "font-family",
   fontWeight: "font-weight",
@@ -64,11 +67,19 @@ const borderPreset = (value: string) => /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)
 /** 源码使用 WP 的外观语法；额外 CSS 只显示标记，声明仍由原节点持有。 */
 export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefinition): string {
   const a = node.attrs;
+  const code = definition.name === "core/code";
   const root = document
     .createElement("template")
-    .content.ownerDocument.createElement(definition.name === "core/heading" ? `h${a.level}` : "p");
-  const classes: string[] = definition.name === "core/heading" ? ["wp-block-heading"] : [];
-  if (["left", "center", "right"].includes(a.align)) classes.push(`has-text-align-${a.align}`);
+    .content.ownerDocument.createElement(
+      code ? "pre" : definition.name === "core/heading" ? `h${a.level}` : "p",
+    );
+  const classes: string[] = code
+    ? ["wp-block-code"]
+    : definition.name === "core/heading"
+      ? ["wp-block-heading"]
+      : [];
+  if (!code && ["left", "center", "right"].includes(a.align))
+    classes.push(`has-text-align-${a.align}`);
   if (definition.name === "core/paragraph" && a.dropCap) classes.push("has-drop-cap");
   const gradient = isColorSlug(a.gradient) ? a.gradient : null;
   const customGradient = !gradient && parseGradient(a.customGradient) ? a.customGradient : null;
@@ -76,9 +87,10 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   const borderColor = border["border-color"];
   const borderColorPreset = borderColor ? borderPreset(borderColor) : null;
   const extraClasses = tokens(a.className);
-  const isWidth = (name: string) => name === "alignwide" || name === "alignfull";
+  const isWidth = (name: string) => name === "alignwide" || (!code && name === "alignfull");
   // 新字段优先；旧文档只在自定义类记录宽度时，也将它放在 WP 的独立宽度位置。
-  if (a.blockWidth === "wide" || a.blockWidth === "full") classes.push(`align${a.blockWidth}`);
+  if (a.blockWidth === "wide" || (!code && a.blockWidth === "full"))
+    classes.push(`align${a.blockWidth}`);
   else classes.push(...extraClasses.filter(isWidth));
   if (isClassName(typeof a.className === "string" ? a.className : ""))
     classes.push(
@@ -130,6 +142,7 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   if (isColorSlug(a.padding)) classes.push(`has-padding-${a.padding}`);
   for (const kind of ["margin", "padding"] as const) {
     for (const side of SPACING_SIDES) {
+      if (code && kind === "margin" && (side === "left" || side === "right")) continue;
       const [preset, custom] = spacingNames(kind, side);
       if (isColorSlug(a[preset]))
         css.push(`${kind}-${side}:var(--wp--preset--spacing--${a[preset]})`);
@@ -155,7 +168,12 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
   if (classes.length) root.setAttribute("class", [...new Set(classes)].join(" "));
   if (definition.name !== "core/heading" && anchor) root.setAttribute("id", anchor);
   if (css.length) root.setAttribute("style", css.join(";"));
-  root.innerHTML = serializeInline(codec.schema, node.content);
+  if (code) {
+    const content = root.ownerDocument.createElement("code");
+    if (isCodeLanguage(a.language)) content.setAttribute("class", `language-${a.language}`);
+    content.textContent = node.textContent;
+    root.append(content);
+  } else root.innerHTML = serializeInline(codec.schema, node.content);
   return root.outerHTML;
 }
 
@@ -163,10 +181,19 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
 function read(root: Element, node: PmNode, definition: BlockDefinition): Projection | null {
   if (!onlyAttributes(root, ["class", "id", "style"])) return null;
   const names = tokens(root.getAttribute("class"));
+  const code = definition.name === "core/code";
+  if (
+    code &&
+    names.some((name) =>
+      /^(?:has-text-align-|has-drop-cap$|alignfull$|wp-block-heading$)/.test(name),
+    )
+  )
+    return null;
   if (new Set(names).size !== names.length || !isClassName(names.join(" "))) return null;
   const remaining = new Set(names);
   const take = (name: string) => remaining.delete(name);
   take("wp-block-heading");
+  if (code) take("wp-block-code");
   if (root.localName === "p" && names.includes("wp-block-heading")) return null;
   const next: Projection = {
     align: "left",
@@ -178,7 +205,8 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   if (next.anchor !== null && !isAnchor(next.anchor as string)) return null;
   const aligns = ["left", "center", "right"].filter((align) => take(`has-text-align-${align}`));
   if (aligns.length > 1) return null;
-  next.align = aligns[0] ?? null;
+  if (!code) next.align = aligns[0] ?? null;
+  else delete next.align;
   const widths = ["wide", "full"].filter((width) => take(`align${width}`));
   if (widths.length > 1) return null;
   next.blockWidth = widths[0] ?? null;
@@ -318,6 +346,10 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     for (const side of SPACING_SIDES) {
       const [preset, custom] = spacingNames(kind, side);
       const value = consume(`${kind}-${side}`);
+      if (code && kind === "margin" && (side === "left" || side === "right")) {
+        if (value) return null;
+        continue;
+      }
       const slug = value && /^var\(--wp--preset--spacing--([a-z0-9][a-z0-9-]*)\)$/.exec(value)?.[1];
       next[preset] = slug || null;
       next[custom] = value && !slug ? value : null;
@@ -347,8 +379,29 @@ export function parseTextHtml(
   root: Element,
   definition: BlockDefinition,
 ): PmNode | null {
-  if (hasBindings(node) || !Array.from(root.childNodes).every(supportedInline)) return null;
+  if (hasBindings(node)) return null;
+  const code = definition.name === "core/code";
+  const content = code ? root.firstElementChild : null;
+  if (code) {
+    if (
+      root.childNodes.length !== 1 ||
+      content?.localName !== "code" ||
+      !onlyAttributes(content, ["class"]) ||
+      !Array.from(content.childNodes).every((child) => child.nodeType === Node.TEXT_NODE)
+    )
+      return null;
+    const language = content.getAttribute("class");
+    if (
+      language !== null &&
+      (!language.startsWith("language-") || !isCodeLanguage(language.slice(9)))
+    )
+      return null;
+  } else if (!Array.from(root.childNodes).every(supportedInline)) return null;
   const attrs = { ...node.attrs };
+  // 旧无属性 pre 的源码从未显示语言类，继续只改正文；WP 源码则可明确修改或移除语言。
+  if (content?.hasAttribute("class")) attrs.language = content.getAttribute("class")!.slice(9);
+  else if (code && root.attributes.length && isCodeLanguage(node.attrs.language))
+    attrs.language = "";
   if (root.attributes.length) {
     const next = read(root, node, definition);
     const template = document.createElement("template");
@@ -427,7 +480,11 @@ export function parseTextHtml(
   try {
     return node.type.createChecked(
       attrs,
-      parseInline(codec.schema, root.innerHTML, node, true),
+      code
+        ? content?.textContent
+          ? Fragment.from(codec.schema.text(content.textContent))
+          : Fragment.empty
+        : parseInline(codec.schema, root.innerHTML, node, true),
       node.marks,
     );
   } catch {

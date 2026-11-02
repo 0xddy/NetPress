@@ -163,7 +163,11 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/quote":
       return () => ["blockquote", 0];
     case "core/code":
-      return (node) => ["pre", { "data-language": node.attrs.language || null }, ["code", 0]];
+      return (node) => [
+        "pre",
+        { class: "np-block-code", "data-language": node.attrs.language || null },
+        ["code", 0],
+      ];
     case "core/markdown":
       return () => ["pre", { "data-np-markdown": "" }, ["code", 0]];
     case "core/image":

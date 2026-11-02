@@ -10,6 +10,7 @@ import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
 import { BlockToolbar } from "./BlockToolbar";
+import { BlockTools } from "./BlockTools";
 
 const THREE = {
   v: 1 as const,
@@ -80,6 +81,47 @@ function click(root: ParentNode, label: string): void {
 }
 
 describe("区块工具栏", () => {
+  it("代码宽度只提供普通与宽幅，重复宽幅取消且正文与语言保持原样", async () => {
+    const { ui, canvas, store } = await setup(
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      undefined,
+      {
+        tree: {
+          v: 1,
+          blocks: [
+            {
+              id: "code",
+              type: "core/code",
+              attrs: { text: "  <tag>\n\n &\t文字", language: "html" },
+            },
+          ],
+        },
+      },
+    );
+    render(<BlockTools store={store} container={null} fixed announce={() => {}} />, ui);
+    await flush();
+    const open = async () => {
+      click(ui, "对齐");
+      await flush();
+    };
+    const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+    await open();
+    expect(items().map((item) => item.textContent)).toEqual(["无", "宽幅"]);
+    items()[1]!.click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.blockWidth).toBe("wide");
+    await open();
+    expect(items()[1]!.getAttribute("aria-checked")).toBe("true");
+    items()[1]!.click();
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs).toEqual({
+      text: "  <tag>\n\n &\t文字",
+      language: "html",
+    });
+    expect(ui.querySelector('[aria-label="对齐文字"]')).toBeNull();
+  });
+
   it("锁定菜单本地打开弹窗，应用后菜单改为解锁，移除锁仍允许同父级移动", async () => {
     const { ui, canvas } = await setup((c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),

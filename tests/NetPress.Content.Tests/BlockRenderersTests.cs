@@ -213,6 +213,18 @@ public sealed class CoreBlockRendererHtmlTests
         // 引用、代码、列表、列表项、分隔线
         Assert.Equal("<blockquote class=\"alignfull\"><p>甲</p></blockquote>\n", (await RenderAsync("""{ "type": "core/quote", "attrs": { "text": "甲", "align": "full" } }""")).Html.Value);
         Assert.Equal("<pre class=\"x\"><code>&lt;b&gt;</code></pre>\n", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "<b>", "className": "x" } }""")).Html.Value);
+        var code = (await RenderAsync("""
+            { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "language": "c#", "blockWidth": "wide",
+              "anchor": "sample-code", "customMarginTop": "12px", "customMarginLeft": "23px", "border": { "width": "2px", "style": "dashed" } } }
+            """)).Html.Value;
+        Assert.Contains("alignwide", code, StringComparison.Ordinal);
+        Assert.Contains("id=\"sample-code\"", code, StringComparison.Ordinal);
+        Assert.Contains("margin-top:12px", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("margin-left", code, StringComparison.Ordinal);
+        Assert.Contains("border-style:dashed", code, StringComparison.Ordinal);
+        Assert.Contains("&lt;tag&gt;", code, StringComparison.Ordinal);
+        Assert.Contains("<code class=\"language-c#\">  <tag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(code), StringComparison.Ordinal);
+        Assert.DoesNotContain("alignfull", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "x", "blockWidth": "full" } }""")).Html.Value, StringComparison.Ordinal);
         Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
             { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
             """)).Html.Value);
