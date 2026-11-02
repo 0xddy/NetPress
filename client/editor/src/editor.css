@@ -368,6 +368,11 @@
   gap: var(--npa-sp-2);
 }
 
+.npe-buttons.is-vertical {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .npe-button {
   display: inline-block;
   min-width: 2em;
@@ -377,16 +382,38 @@
   color: var(--npa-text-inverse);
 }
 
+.npe-buttons > .np-button-box {
+  width: var(--np-button-width, auto);
+  min-width: 0;
+  flex-basis: var(--np-button-basis, auto);
+}
+
+.npe-buttons.is-vertical > .np-button-box {
+  width: var(--np-button-vertical, var(--np-button-width, auto));
+}
+
+.np-button-box > .npe-button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
 .npe-button:where(.is-style-outline) {
   border: 2px solid currentColor;
   background: transparent;
   color: inherit;
 }
 
-.npe-doc .npe-button.npe-empty::before {
+.npe-doc .np-button-box.npe-empty::before {
+  content: none;
+}
+
+.npe-doc .np-button-box.npe-empty > .npe-button::before {
+  content: attr(data-placeholder);
   position: static;
   color: inherit;
   opacity: 0.6;
+  pointer-events: none;
 }
 
 /* 多列：垂直对齐 */

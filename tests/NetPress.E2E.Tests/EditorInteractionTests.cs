@@ -1008,7 +1008,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                       customPaddingLeft:'20px',customPaddingRight:'20px',border:{width:'2px',style:'dashed',color:'#334455'},
                       borderRadius:{all:'7px'}}},
                     {type:'core/button',attrs:{text:'继承按钮',url:'/inherited'}}]},
-                  {type:'core/html',attrs:{html:'<a id="raw-button-link" href="/raw">普通链接</a>'}}]}})});
+                  {type:'core/html',attrs:{html:'<a id="raw-button-link" href="/raw">普通链接</a>'}},
+                  {type:'core/buttons',attrs:{layout:{type:'flex',orientation:'vertical'}},children:[
+                    {type:'core/button',attrs:{text:'垂直按钮',url:'/vertical',buttonWidth:'var:preset|dimension|25'}}]}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -1232,7 +1234,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
         await SaveSiteChangesAsync(page);
         var tree = JsonNode.Parse(await FetchBodyAsync(page, id))!;
-        var local = tree["blocks"]!.AsArray().Single(node => node!["type"]!.GetValue<string>() == "core/buttons")!["children"]![0]!["attrs"]!;
+        var local = tree["blocks"]!.AsArray().First(node => node!["type"]!.GetValue<string>() == "core/buttons")!["children"]![0]!["attrs"]!;
         Assert.Equal("outline", local["style"]!.GetValue<string>());
         Assert.Equal("center", local["textAlign"]!.GetValue<string>());
         Assert.Null(local["customFontSize"]);
@@ -1250,6 +1252,67 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(front.Locator("#raw-button-link")).Not.ToHaveCSSAsync("border-top-style", "dashed");
         await page.ReloadAsync();
         await Assertions.Expect(button).ToHaveClassAsync(new Regex("is-style-outline"));
+        await CheckButtonWidthAsync(page, front, button);
+    }
+
+    private static async Task CheckButtonWidthAsync(IPage page, IPage front, ILocator button)
+    {
+        await button.ClickAsync();
+        var panel = page.Locator(".npe-block-tab");
+        var slider = panel.GetByRole(AriaRole.Slider, new() { Name = "宽度", Exact = true });
+        var control = panel.Locator(".npe-spacing-row:has(input[type=range][aria-label='宽度'])");
+        var box = page.Locator(".np-button-box").Filter(new() { HasText = "样式按钮" });
+        var link = front.Locator("a[href='/button-detail']");
+        await slider.PressAsync("End");
+        await UpdateAsync(page);
+        await front.ReloadAsync();
+        await Assertions.Expect(link.Locator("..")).ToHaveCSSAsync("flex-basis", "100%");
+        await slider.PressAsync("Home");
+        await Assertions.Expect(box).ToHaveCSSAsync("width", "0px");
+        Assert.True((await button.BoundingBoxAsync())!.Width > 0);
+        await UpdateAsync(page);
+        await front.ReloadAsync();
+        Assert.True((await link.BoundingBoxAsync())!.Width > 0);
+        await slider.PressAsync("ArrowRight");
+        await UpdateAsync(page);
+        await front.ReloadAsync();
+        foreach (var href in new[] { "/button-detail", "/vertical" })
+        {
+            var visitorBox = front.Locator($"a[href='{href}']").Locator("..");
+            var delta = await visitorBox.EvaluateAsync<double>(
+                """
+                el => {
+                    const group = el.parentElement, probe = document.createElement('span');
+                    probe.style.cssText = 'position:absolute;width:var(--np-style-block-gap,.5em);padding:0;border:0';
+                    el.append(probe);
+                    const gap = probe.getBoundingClientRect().width;
+                    probe.remove();
+                    const wanted = group.clientWidth * .25 - (group.classList.contains('is-vertical') ? 0 : gap * .75);
+                    return el.getBoundingClientRect().width - wanted;
+                }
+                """);
+            Assert.InRange(delta, -1d, 1d);
+        }
+        await control.GetByRole(AriaRole.Button, new() { Name = "设置自定义值" }).ClickAsync();
+        var number = control.GetByRole(AriaRole.Spinbutton, new() { Name = "宽度", Exact = true });
+        await Assertions.Expect(number).ToHaveValueAsync("25");
+        await control.Locator("select").SelectOptionAsync("px");
+        await number.FillAsync("180");
+        await Assertions.Expect(box).ToHaveCSSAsync("width", "180px");
+        await CaptureEditorAsync(page, "button-width", "custom-pixels");
+        var advanced = await OpenAdvancedAsync(page);
+        await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+        var review = page.GetByRole(AriaRole.Dialog, new() { Name = "全局应用 按钮 样式" });
+        await Assertions.Expect(review.Locator("tbody th")).ToHaveTextAsync(["Width"]);
+        await Assertions.Expect(review.Locator("tbody tr td:last-child")).ToHaveTextAsync("180px");
+        await CaptureEditorAsync(page, "button-width", "global-review");
+        await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await SaveSiteChangesAsync(page);
+        await front.ReloadAsync();
+        await Assertions.Expect(front.Locator("a[href='/inherited']").Locator("..")).ToHaveCSSAsync("width", "180px");
+        await Assertions.Expect(front.Locator("a[href='/vertical']").Locator("..")).Not.ToHaveCSSAsync("width", "180px");
+        await page.ReloadAsync();
+        await Assertions.Expect(box).ToHaveCSSAsync("width", "180px");
     }
 
     private static async Task CheckFiguresAsync(AdminSession session)

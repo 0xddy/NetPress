@@ -2631,3 +2631,8 @@ static NetPress.Blocks.BlockFootnotes.Reference(string? id, int number) -> strin
 
 NetPress.Blocks.BlockSupports.Multiple.get -> bool
 NetPress.Blocks.BlockSupports.Multiple.init -> void
+NetPress.Blocks.BlockButtonWidth
+static NetPress.Blocks.BlockButtonWidth.Defaults.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+static NetPress.Blocks.BlockButtonWidth.IsValid(string? value) -> bool
+static NetPress.Blocks.BlockButtonWidth.BoxStyle(string? value, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>? dimensions, bool global = false) -> string?
+NetPress.Themes.IThemePalette.ButtonWidths.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!

@@ -4,7 +4,7 @@ import { definitionOf } from "../canvas/blocks";
 import { bindingsOf } from "../bindings/service";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
-import { buttonGapValue } from "../schema/layout";
+import { buttonGapValue, buttonWidthStyle, buttonWidthValue } from "../schema/layout";
 import {
   elementColor,
   elementTextColor,
@@ -45,6 +45,7 @@ type RowId =
   | "fontWeight"
   | "lineHeight"
   | "blockGap"
+  | "width"
   | "minHeight"
   | "margin"
   | "padding"
@@ -76,6 +77,7 @@ type Values = Partial<
     | "fontSize"
     | "lineHeight"
     | "blockGap"
+    | "width"
     | "minHeight"
     | "rowGap"
     | "columnGap"
@@ -122,6 +124,7 @@ const fields = {
   fontSize: ["fontSize", "customFontSize"],
   lineHeight: ["lineHeight"],
   blockGap: ["blockGap", "customBlockGap"],
+  width: ["buttonWidth"],
   minHeight: ["minHeight"],
   fontFamily: ["fontFamily"],
   fontStyle: ["fontStyle"],
@@ -166,6 +169,7 @@ const cssKeys = {
   fontSize: "font-size",
   lineHeight: "line-height",
   blockGap: "--np-child-block-gap",
+  width: "width",
   rowGap: "row-gap",
   columnGap: "column-gap",
   minHeight: "min-height",
@@ -203,6 +207,7 @@ function rowIds(node: Node): RowId[] {
         "fontStyle",
         "fontWeight",
         "lineHeight",
+        ...(node.type.name === "core_button" ? (["width"] as const) : []),
         ...(node.type.name === "core_quote" ? (["minHeight"] as const) : []),
         ...(node.type.name === "core_button" ? [] : (["margin"] as const)),
         "padding",
@@ -230,6 +235,10 @@ function rowValues(node: Node, id: RowId): Values | null {
   const attrs = node.attrs,
     bindings = bindingsOf(node);
   if (rowFields(node, id).some((key) => bindings[key])) return null;
+  if (id === "width") {
+    const width = buttonWidthValue(attrs.buttonWidth);
+    return width ? { width } : null;
+  }
   if (id === "blockGap" && node.type.name === "core_buttons") {
     const gap = borderRecord(attrs.buttonGap);
     const row = buttonGapValue(gap.top);
@@ -390,6 +399,15 @@ class BlockGlobals {
 
   private display(id: RowId, values: Values, compactPadding = false): string {
     const palette = this.store.palette;
+    if (id === "width") {
+      const value = values.width;
+      if (!value) return "—";
+      const prefix = "var:preset|dimension|";
+      return value.startsWith(prefix)
+        ? (palette.buttonWidths?.find((item) => item.slug === value.slice(prefix.length))?.name ??
+            value.slice(prefix.length))
+        : value;
+    }
     if (isBorderRow(id)) return describeBorder(id, values, palette);
     if (id === "backgroundImage") {
       const image = normalizeBackgroundImage(values.backgroundImage);
@@ -723,6 +741,15 @@ class BlockGlobals {
             const name = key as keyof Values;
             if (!value && baseline?.[name] === inherited?.[name]) return "";
             let next = value || inherited?.[name] || "revert";
+            if (name === "width") {
+              const dimensions = buttonWidthStyle(
+                next,
+                this.store.palette.buttonWidths,
+                true,
+                true,
+              );
+              return dimensions ? `${scope}-box{${dimensions}}` : "";
+            }
             if (name === "linkColor" || name === "headingColor")
               next = elementColor(next) ?? "revert";
             if (name === "backgroundImage" || name === "backgroundSize") {

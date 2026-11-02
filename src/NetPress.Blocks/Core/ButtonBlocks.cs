@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using NetPress.Themes;
 
 namespace NetPress.Blocks;
 
@@ -69,9 +70,22 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs;
+        var text = attrs?.Text ?? "";
+        if (text.Length == 0 && !context.Options.Preview)
+            return ValueTask.FromResult(Html.Empty);
         var html = new StringBuilder(96);
         var align = context.Block.GetString("textAlign");
         var classes = align is "left" or "center" or "right" ? $"np-button has-text-align-{align}" : "np-button";
+        var width = context.Block.GetString("buttonWidth");
+        var hasScope = context.WrapperAttributes.Classes.Contains("np-block-button");
+        var boxed = hasScope || width != "0" && BlockButtonWidth.IsValid(width);
+        if (boxed)
+        {
+            html.Append(hasScope ? "<div class=\"np-button-box np-block-button-box\"" : "<div class=\"np-button-box\"");
+            if (width is not null && BlockButtonWidth.BoxStyle(width, (context.Services.GetService(typeof(IThemePalette)) as IThemePalette)?.ButtonWidths) is { } style)
+                html.Append(" style=\"").Append(Html.Escape(style)).Append('"');
+            html.Append('>');
+        }
         html.Append("<a").Append(context.Wrapper(classes));
         var url = string.IsNullOrEmpty(attrs?.Url) ? "" : BlockSchema.NavigationUrl(attrs.Url);
         if (url is not null)
@@ -84,7 +98,7 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
             html.Append(" target=\"_blank\" rel=\"noopener noreferrer\"");
         }
 
-        html.Append('>').Append(attrs?.Text).Append("</a>\n");
+        html.Append('>').Append(text).Append(boxed ? "</a></div>\n" : "</a>\n");
         return ValueTask.FromResult(new Html(html.ToString()));
     }
 }

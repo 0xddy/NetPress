@@ -1,5 +1,6 @@
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
+import { Fragment, Slice } from "prosemirror-model";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPalette } from "../inspector/palette";
@@ -8,7 +9,8 @@ import { parseGradient } from "../schema/gradient";
 import { borderDeclarations } from "../schema/border";
 import { scopedBlockCss } from "../schema/block-css";
 import { BINDINGS_ATTR } from "../schema/schema";
-import { buttonGapValue } from "../schema/layout";
+import { buttonGapValue, buttonWidthStyle } from "../schema/layout";
+import { createStore } from "../ui/store";
 import { applyBlockHtml, blockHtmlSource } from "./block-html";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { setBlockAttrs } from "./blocks";
@@ -25,6 +27,7 @@ it("子按钮的外观落在自身，WP源码分配外层类和内层样式，�
   const host = document.createElement("div");
   document.body.append(host);
   const attrs = {
+    buttonWidth: "var:preset|dimension|25",
     text: "按钮<strong>文案</strong>",
     url: "/detail",
     target: "_blank",
@@ -60,6 +63,19 @@ it("子按钮的外观落在自身，WP源码分配外层类和内层样式，�
   });
   const node = () => canvas.view.state.doc.firstChild!.firstChild!;
   const dom = host.querySelector<HTMLElement>(".np-block-button")!;
+  const box = () => canvas.view.nodeDOM(1) as HTMLElement;
+  expect(box().classList.contains("np-block-button-box")).toBe(true);
+  expect(box().style.getPropertyValue("--np-button-width")).toBe(
+    "calc(25% - var(--np-style-block-gap,.5em) * (1 - 25 / 100))",
+  );
+  const store = createStore(canvas, null);
+  const overridden = [{ slug: "25", name: "主题宽度", value: "40%" }];
+  store.setPalette({ colors: [], fontSizes: [], spacing: [], buttonWidths: overridden });
+  expect(box().style.getPropertyValue("--np-button-width")).toBe(
+    "calc(40% - var(--np-style-block-gap,.5em) * (1 - 40 / 100))",
+  );
+  expect(box().style.getPropertyValue("--np-button-vertical")).toBe("40%");
+  expect(node().attrs.buttonWidth).toBe("var:preset|dimension|25");
   expect(dom.style.color).toBe("rgb(18, 52, 86)");
   expect(dom.style.fontSize).toBe("21px");
   expect(dom.style.paddingLeft).toBe("20px");
@@ -80,6 +96,7 @@ it("子按钮的外观落在自身，WP源码分配外层类和内层样式，�
   expect(link.classList.contains("has-text-align-center")).toBe(true);
   expect(link.getAttribute("style")).toContain("font-size:21px");
   expect(link.getAttribute("style")).not.toContain("opacity");
+  expect(link.getAttribute("style")).not.toMatch(/(?:^|;)width:/);
   link.setAttribute("href", "/changed");
   link.innerHTML = "更新<strong>按钮</strong>";
   expect(applyBlockHtml(canvas.view, canvas.codec, "button", original, wrapper.outerHTML)).toBe(
@@ -97,12 +114,90 @@ it("子按钮的外观落在自身，WP源码分配外层类和内层样式，�
   canvas.setTree(saved);
   expect(source()).toContain('href="/changed"');
   expect(node().attrs.customCss).toBe("opacity:.7;");
+  canvas.view.dispatch(
+    canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)),
+  );
+  const beforeWidth = source();
+  for (const [width, vertical] of [
+    ["40%", "40%"],
+    ["180px", "180px"],
+    ["0px", "0px"],
+    ["0%", "0%"],
+    ["0", "0px"],
+    ["var:preset|dimension|100", "100%"],
+    [null, ""],
+  ] as const) {
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    setBlockAttrs({ buttonWidth: width })(canvas.view.state, canvas.view.dispatch);
+    expect(source()).toBe(beforeWidth);
+    expect(box().style.getPropertyValue("--np-button-vertical")).toBe(vertical);
+    expect(box().style.getPropertyValue("--np-button-basis")).toBe(
+      width === null ? "" : vertical === "100%" ? "100%" : "auto",
+    );
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(node().attrs.buttonWidth).toBe("var:preset|dimension|25");
+  }
+  expect(buttonWidthStyle("0")).toBeNull();
+  expect(buttonWidthStyle("0", undefined, false, true)).toBe(
+    "--np-button-width:0px;--np-button-vertical:0px;--np-button-basis:auto",
+  );
+  expect(buttonWidthStyle("var:preset|dimension|25", undefined, false, true)).toBe(
+    "--np-button-width:calc(25% - var(--np-style-block-gap,.5em) * (1 - 25 / 100));--np-button-vertical:calc(25% - var(--np-style-block-gap,.5em) * (1 - 25 / 100));--np-button-basis:auto",
+  );
+  expect(buttonWidthStyle("var:preset|dimension|100", undefined, false, true)).toBe(
+    "--np-button-width:100%;--np-button-vertical:100%;--np-button-basis:auto",
+  );
+  expect(
+    buttonWidthStyle("var:preset|dimension|zero", [{ slug: "zero", name: "零", value: "0" }]),
+  ).toBe("--np-button-width:0px;--np-button-vertical:0px;--np-button-basis:auto");
+  for (const invalid of ["-1px", "calc(1px)", "var:preset|dimension|a\n", "1px;color:red"])
+    expect(buttonWidthStyle(invalid)).toBeNull();
   for (const invalid of [
     source().replace('href="/changed"', 'href="javascript:alert(1)"'),
     source().replace('style="border-', 'onclick="alert(1)" style="border-'),
     source().replace("font-size:21px", "margin-top:20px;font-size:21px"),
   ])
     expect(applyBlockHtml(canvas.view, canvas.codec, "button", source(), invalid)).toBe("invalid");
+  const copied = blockClipboardText(canvas.codec, new Slice(Fragment.from(node()), 0, 0));
+  expect(parseBlockClipboard(copied)!.blocks[0]!.attrs!.buttonWidth).toBe(
+    "var:preset|dimension|25",
+  );
+  const paste = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, "clipboardData", {
+    value: {
+      getData: (type: string) => (type === "text/plain" ? copied : ""),
+      files: [],
+      items: [],
+    },
+  });
+  expect(canvas.view.pasteText(copied, paste as ClipboardEvent)).toBe(true);
+  expect(canvas.getTree().blocks[0]!.children).toHaveLength(1);
+  expect(canvas.getTree().blocks[0]!.children![0]!.id).not.toBe("button");
+  expect(
+    canvas
+      .getTree()
+      .blocks[0]!.children!.every(
+        (button) => button.attrs!.buttonWidth === "var:preset|dimension|25",
+      ),
+  ).toBe(true);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  pasteBlockStyles(
+    canvas.codec,
+    ["button"],
+    [{ id: "width-source", type: "core/button", attrs: { buttonWidth: "180px" } }],
+  )(canvas.view.state, canvas.view.dispatch);
+  expect(node().attrs.buttonWidth).toBe("180px");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  setBlockAttrs({ [BINDINGS_ATTR]: { buttonWidth: { source: "test" } } })(
+    canvas.view.state,
+    canvas.view.dispatch,
+  );
+  pasteBlockStyles(
+    canvas.codec,
+    ["button"],
+    [{ id: "width-source", type: "core/button", attrs: { buttonWidth: "180px" } }],
+  )(canvas.view.state, canvas.view.dispatch);
+  expect(node().attrs.buttonWidth).toBe("var:preset|dimension|25");
 });
 
 it("按钮组双轴间距独立覆盖主题，预设安全投射，粘贴和清除可撤销且绑定保留", () => {
@@ -284,6 +379,10 @@ it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，�
             { slug: "paper", name: "纸色", value: "#fafafa" },
             { slug: "ink", name: "墨色", value: "#222222" },
           ],
+          buttonWidths: [
+            { slug: "25", name: "主题宽度", value: "40%" },
+            { slug: "unsafe", name: "不安全", value: "calc(1px)" },
+          ],
           fontSizes: [],
           spacing: [],
         }),
@@ -293,6 +392,7 @@ it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，�
       new Response(JSON.stringify({ colors: [], fontSizes: [], spacing: [] })),
     );
   const palette = await loadPalette("/api/v1", fetcher);
+  expect(palette.buttonWidths).toEqual([{ slug: "25", name: "主题宽度", value: "40%" }]);
   const definitions = CORE_BLOCKS.map((definition) => {
     if (["core/paragraph", "core/heading", "core/list"].includes(definition.name))
       return { ...definition, styles: [{ name: "boxed", label: "带框" }] };

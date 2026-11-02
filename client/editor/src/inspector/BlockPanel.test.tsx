@@ -136,7 +136,7 @@ describe("检查器 · 区块标签", () => {
       expect(attrs().style).toBeUndefined();
       expect(ui.querySelector('.npe-typography label[for$="-fontSize"]')).not.toBeNull();
       expect(ui.querySelector(".npe-gradient-row")).not.toBeNull();
-      expect(ui.querySelectorAll(".npe-dimensions fieldset")).toHaveLength(1);
+      expect(ui.querySelectorAll(".npe-dimensions fieldset")).toHaveLength(2);
       expect(ui.querySelectorAll('.npe-border input[type="number"]')).toHaveLength(2);
       expect(ui.querySelector('textarea[id$="-custom-css"]')).not.toBeNull();
       expect(ui.querySelector(".npe-block-global")).not.toBeNull();

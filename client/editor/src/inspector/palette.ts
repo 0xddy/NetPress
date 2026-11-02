@@ -2,6 +2,7 @@
  * 当前主题的预设（调色板 / 字号 / 间距）：GET {apiBase}/blocks/palette。取不到就是空的（控件各自显示「主题没有调色板」）。
  */
 import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/types";
+import { buttonWidthValue } from "../schema/layout";
 
 interface PaletteResponse {
   readonly gradients?: readonly ThemePreset[];
@@ -9,6 +10,7 @@ interface PaletteResponse {
   readonly fontSizes?: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing?: readonly ThemePreset[];
+  readonly buttonWidths?: readonly ThemePreset[];
 }
 
 function presets(list: readonly ThemePreset[] | undefined): readonly ThemePreset[] {
@@ -35,6 +37,16 @@ export async function loadPalette(
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),
+      ...(body.buttonWidths
+        ? {
+            buttonWidths: presets(body.buttonWidths).filter(
+              (preset) =>
+                buttonWidthValue(`var:preset|dimension|${preset.slug}`) !== null &&
+                buttonWidthValue(preset.value) === preset.value &&
+                !preset.value.startsWith("var:"),
+            ),
+          }
+        : {}),
     };
   } catch (error) {
     console.warn("[editor] 取不到主题预设", error); // i18n: ignore — 开发诊断。

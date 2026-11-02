@@ -20489,3 +20489,8 @@ msgstr "Fill"
 #: src/NetPress.Blocks/BlockStyleRegistry.cs
 msgid "Button.Outline"
 msgstr "Outline"
+
+#. Width
+#: client/editor/src/inspector/BlockAdvanced.tsx
+msgid "Button.WidthReview"
+msgstr "Width"

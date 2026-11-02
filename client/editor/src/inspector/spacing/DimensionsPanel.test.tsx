@@ -18,12 +18,8 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     supports: { padding: true, margin: ["top", "bottom", "left", "right"] },
   };
   const buttons = CORE_BLOCKS.find((item) => item.name === "core/buttons")!;
-  const schema = buildSchema([
-    group,
-    paragraph,
-    buttons,
-    CORE_BLOCKS.find((item) => item.name === "core/button")!,
-  ]);
+  const childButton = CORE_BLOCKS.find((item) => item.name === "core/button")!;
+  const schema = buildSchema([group, paragraph, buttons, childButton]);
   const palette: ThemePalette = {
     colors: [],
     fontSizes: [],
@@ -35,6 +31,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
   let attrs: Record<string, unknown> = { id: "group", padding: "20" };
   let definition = group;
   let currentPalette = palette;
+  let disabled = false;
   const announce = vi.fn();
   const change = vi.fn((patch: Readonly<Record<string, unknown>>) => {
     attrs = { ...attrs, ...patch };
@@ -47,6 +44,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
           node={schema.nodes[nodeName(definition.name)]!.create(attrs)}
           palette={currentPalette}
           prefix="test"
+          disabled={disabled}
           announce={announce}
           onChange={change}
         />,
@@ -314,6 +312,49 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
       ),
     ).toBe(true);
     await key(row("垂直 区块间距").querySelector("input")!, "End");
+    expect(change).not.toHaveBeenCalled();
+
+    definition = childButton;
+    attrs = { id: "button", buttonWidth: "var:preset|dimension|25" };
+    await show();
+    expect(row("宽度").querySelector("input")!.getAttribute("aria-valuetext")).toBe("25");
+    await key(row("宽度").querySelector("input")!, "End");
+    expect(attrs.buttonWidth).toBe("var:preset|dimension|100");
+    change.mockClear();
+    await click(row("宽度").querySelector("button")!);
+    expect(change).not.toHaveBeenCalled();
+    expect(row("宽度").querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe("100");
+    await input(row("宽度").querySelector<HTMLInputElement>('input[type="number"]')!, "40");
+    expect(attrs.buttonWidth).toBe("40%");
+    const widthUnit = row("宽度").querySelector("select")!;
+    await act(() => {
+      widthUnit.value = "px";
+      widthUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await show();
+    await input(row("宽度").querySelector<HTMLInputElement>('input[type="number"]')!, "180");
+    expect(attrs.buttonWidth).toBe("180px");
+    await input(row("宽度").querySelector<HTMLInputElement>('input[type="number"]')!, "0");
+    expect(attrs.buttonWidth).toBe("0px");
+    await act(() => {
+      widthUnit.value = "%";
+      widthUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await show();
+    expect(attrs.buttonWidth).toBe("0%");
+    await input(row("宽度").querySelector<HTMLInputElement>('input[type="number"]')!, "");
+    expect(attrs.buttonWidth).toBeNull();
+    await click(row("宽度").querySelector("button")!);
+    await key(row("宽度").querySelector("input")!, "Home");
+    expect(attrs.buttonWidth).toBe("0");
+    attrs = { ...attrs, [BINDINGS_ATTR]: { buttonWidth: { source: "test" } } };
+    await show();
+    expect(row("宽度").querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
+    attrs = { id: "button", buttonWidth: "40%" };
+    disabled = true;
+    await show();
+    change.mockClear();
+    await key(row("宽度").querySelector("input")!, "End");
     expect(change).not.toHaveBeenCalled();
   } finally {
     await act(() => render(null, host));

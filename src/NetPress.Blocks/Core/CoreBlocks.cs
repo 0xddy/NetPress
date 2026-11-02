@@ -262,6 +262,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("target", ["_self", "_blank"], I18n.Mark("Common.LinkTarget"), "_self"))
             .Attribute(BlockAttributeDefinition.Text("style", I18n.Mark("Announce.Style")))
             .Attribute(BlockAttributeDefinition.Enum("textAlign", ["left", "center", "right"], I18n.Mark("BlockTools.AlignText")) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("buttonWidth", defaultValue: null))
             .TextAppearance()
             .Supports(Typography with { Margin = [] })
             .Content(BlockContent.Inline("text"))

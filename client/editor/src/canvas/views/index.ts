@@ -19,6 +19,7 @@ import { QueryBlockView } from "./query-block";
 import { bindingView } from "./bindings";
 import { QuoteCitationView } from "../quote-citation";
 import { FootnotesView } from "../footnotes";
+import { ButtonView } from "./button";
 import {
   QueryContainerView,
   QueryPaginationLinkView,
@@ -34,6 +35,7 @@ export function createNodeViews(
   definitions: readonly BlockDefinition[] = [],
 ): NodeViewMap {
   const views: NodeViewMap = {
+    [nodeName("core/button")]: (node, view) => new ButtonView(node, view),
     [nodeName("core/footnotes")]: (node, view, getPos) => new FootnotesView(node, view, getPos),
     [nodeName("core/quote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
     [nodeName("core/image")]: imageView(context),

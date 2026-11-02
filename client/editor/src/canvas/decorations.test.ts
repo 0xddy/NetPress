@@ -40,7 +40,8 @@ describe("占位提示", () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)));
     const button = view.dom.querySelector(".npe-button")!;
     expect(button.getAttribute("data-placeholder")).toBe("按钮文字");
-    expect(button.classList.contains("npe-empty")).toBe(true);
+    expect(button.parentElement!.classList.contains("npe-empty")).toBe(true);
+    expect(view.domAtPos(6).node).toBe(button);
   });
 
   it("有字的块不提示；空段落不管光标在不在都提示（同 WordPress）", () => {

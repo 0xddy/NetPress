@@ -17,7 +17,12 @@ import {
   type SpacingValue,
 } from "../../schema/spacing";
 import { dimensionAttributes, type MinimumDimension } from "../../schema/dimensions";
-import { buttonGapValue, layoutBindingBlocked } from "../../schema/layout";
+import {
+  buttonGapValue,
+  buttonWidthValue,
+  DEFAULT_BUTTON_WIDTHS,
+  layoutBindingBlocked,
+} from "../../schema/layout";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
 import { SpacingIcon } from "./SpacingIcon";
@@ -37,7 +42,7 @@ function sideLabel(side: RowSide) {
     horizontal: __("DimensionsPanel.Horizontal"),
   }[side];
 }
-type DimensionKind = SpacingKind | MinimumDimension | "blockGap" | "buttonGap";
+type DimensionKind = SpacingKind | MinimumDimension | "blockGap" | "buttonGap" | "buttonWidth";
 const minimumLabel = (kind: MinimumDimension) =>
   kind === "minHeight" ? __("DimensionsPanel.MinimumHeight") : __("DimensionsPanel.MinimumWidth");
 const KINDS = ["padding", "margin"] as const;
@@ -71,7 +76,8 @@ function SpacingRow({
   const parsed = LENGTH.exec(raw);
   const quantity = parsed?.[1] ?? raw;
   const unit = parsed?.[2] ?? emptyUnit;
-  const step = unit === "em" || unit === "rem" ? 0.01 : 1;
+  const step =
+    unit === "em" || unit === "rem" ? 0.01 : kind === "buttonWidth" && unit !== "px" ? 0.1 : 1;
   const maximum =
     unit === "px"
       ? minimum
@@ -83,11 +89,13 @@ function SpacingRow({
           : 10
         : 100;
   const label =
-    kind === "blockGap" || kind === "buttonGap"
-      ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
-      : minimum
-        ? minimumLabel(kind)
-        : `${sideLabel(side!)} ${kindLabel(kind)}`;
+    kind === "buttonWidth"
+      ? __("Common.Width")
+      : kind === "blockGap" || kind === "buttonGap"
+        ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
+        : minimum
+          ? minimumLabel(kind)
+          : `${sideLabel(side!)} ${kindLabel(kind)}`;
   const rangeValue = custom
     ? parsed
       ? Math.max(0, Math.min(maximum, Number(quantity)))
@@ -234,7 +242,11 @@ function SpacingRow({
           </select>
         </div>
       )}
-      {!custom && kind !== "blockGap" && kind !== "buttonGap" && presets.length + 1 > 8 ? (
+      {!custom &&
+      kind !== "blockGap" &&
+      kind !== "buttonGap" &&
+      kind !== "buttonWidth" &&
+      presets.length + 1 > 8 ? (
         <select
           class="npe-spacing-row__preset-select"
           aria-label={label}
@@ -345,9 +357,11 @@ function SpacingControl({
   node,
   palette,
   onChange,
+  disabled = false,
 }: Pick<DimensionsPanelProps, "node" | "palette" | "onChange"> & {
   readonly kind: SpacingKind;
   readonly sides: readonly SpacingSide[];
+  readonly disabled?: boolean;
 }) {
   const values = spacingValues(kind, node.attrs);
   const equal = (a: SpacingSide, b: SpacingSide) =>
@@ -383,9 +397,9 @@ function SpacingControl({
       )}
       <div class="npe-spacing-control__rows">
         {rows.map((row) => {
-          const disabled = row.sides.some((side) =>
-            spacingBindingBlocked(spacingNames(kind, side)[0], bindings),
-          );
+          const rowDisabled =
+            disabled ||
+            row.sides.some((side) => spacingBindingBlocked(spacingNames(kind, side)[0], bindings));
           return (
             <SpacingRow
               key={row.side}
@@ -393,9 +407,9 @@ function SpacingControl({
               kind={kind}
               value={values[row.sides[0]!]}
               presets={palette.spacing}
-              disabled={disabled}
+              disabled={rowDisabled}
               onChange={(value) => {
-                if (!disabled) onChange(spacingPatch(kind, node.attrs, row.sides, value));
+                if (!rowDisabled) onChange(spacingPatch(kind, node.attrs, row.sides, value));
               }}
             />
           );
@@ -421,14 +435,17 @@ function DimensionsSession({
   prefix,
   onChange,
   announce,
+  disabled = false,
 }: DimensionsPanelProps) {
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
   const buttonGap = definition.name === "core/buttons" && !!definition.attributes.buttonGap;
+  const buttonWidth = definition.name === "core/button" && !!definition.attributes.buttonWidth;
   const supported = [
     ...spacingAttributes(definition),
     ...(gap ? ["blockGap", "customBlockGap"] : []),
     ...(buttonGap ? ["buttonGap"] : []),
+    ...(buttonWidth ? ["buttonWidth"] : []),
     ...minimums,
   ];
   const bindings = bindingsOf(node);
@@ -450,20 +467,25 @@ function DimensionsSession({
     ...(buttonGap
       ? [{ kind: "buttonGap" as const, label: __("DimensionsPanel.BlockSpacing"), sides: [] }]
       : []),
+    ...(buttonWidth
+      ? [{ kind: "buttonWidth" as const, label: __("Common.Width"), sides: [] }]
+      : []),
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
   ];
   const defaultVisible = (kind: DimensionKind) =>
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
     (buttonGap && kind === "buttonGap") ||
+    (buttonWidth && kind === "buttonWidth") ||
     (definition.name === "core/separator" && kind === "margin");
   const blocked = (name: string) =>
-    name === "buttonGap"
+    disabled ||
+    (name === "buttonGap" || name === "buttonWidth"
       ? Object.hasOwn(bindings, name)
       : name === "blockGap" || name === "customBlockGap"
         ? layoutBindingBlocked(name, bindings)
         : minimums.some((kind) => kind === name)
           ? Object.hasOwn(bindings, name)
-          : spacingBindingBlocked(name, bindings);
+          : spacingBindingBlocked(name, bindings));
   const visible = (kind: DimensionKind) =>
     defaultVisible(kind) ||
     (visibility[kind] ??
@@ -552,6 +574,7 @@ function DimensionsSession({
                       margin: false,
                       blockGap: false,
                       buttonGap: false,
+                      buttonWidth: false,
                       minHeight: false,
                       minWidth: false,
                     });
@@ -571,7 +594,41 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "buttonGap" ? (
+          kind === "buttonWidth" ? (
+            <fieldset
+              key={kind}
+              class="npe-spacing-control npe-button-width-control"
+              aria-label={__("Common.Width")}
+            >
+              <legend>{__("Common.Width")}</legend>
+              <div class="npe-spacing-control__rows">
+                <SpacingRow
+                  kind={kind}
+                  presets={palette.buttonWidths ?? DEFAULT_BUTTON_WIDTHS}
+                  disabled={blocked(kind)}
+                  value={{
+                    preset:
+                      typeof node.attrs.buttonWidth === "string" &&
+                      node.attrs.buttonWidth.startsWith("var:preset|dimension|")
+                        ? node.attrs.buttonWidth.slice(21)
+                        : null,
+                    custom:
+                      typeof node.attrs.buttonWidth === "string" &&
+                      !node.attrs.buttonWidth.startsWith("var:preset|dimension|")
+                        ? node.attrs.buttonWidth
+                        : null,
+                  }}
+                  onChange={(value) => {
+                    if (blocked(kind)) return;
+                    const raw =
+                      value.preset !== null ? `var:preset|dimension|${value.preset}` : value.custom;
+                    if (raw === null || buttonWidthValue(raw) !== null)
+                      onChange({ buttonWidth: raw });
+                  }}
+                />
+              </div>
+            </fieldset>
+          ) : kind === "buttonGap" ? (
             <fieldset
               key={kind}
               class="npe-spacing-control npe-gap-control"
@@ -679,6 +736,7 @@ function DimensionsSession({
               node={node}
               palette={palette}
               onChange={onChange}
+              disabled={disabled}
             />
           ),
         )}

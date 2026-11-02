@@ -1,5 +1,49 @@
 /** 普通流与受限布局；与服务端 BlockLayout 使用相同的属性和作用域样式。 */
 import type { BlockDefinition } from "./definitions";
+import type { ThemePreset } from "@netpress/editor-sdk";
+import { isBorderLength } from "./border";
+
+export const DEFAULT_BUTTON_WIDTHS: readonly ThemePreset[] = [25, 50, 75, 100].map((width) => ({
+  slug: String(width),
+  name: String(width),
+  value: `${width}%`,
+}));
+
+export function buttonWidthValue(value: unknown): string | null {
+  if (isBorderLength(value)) return value;
+  return typeof value === "string" &&
+    value.length <= 128 &&
+    value === value.trim() &&
+    /^var:preset\|dimension\|[a-z0-9][a-z0-9-]*$/.test(value)
+    ? value
+    : null;
+}
+
+/** 百分比扣除水平间距；局部裸零在访客端不覆盖全局，编辑态仍保留零宽。 */
+export function buttonWidthStyle(
+  value: unknown,
+  presets: readonly ThemePreset[] = DEFAULT_BUTTON_WIDTHS,
+  canvas = false,
+  global = false,
+): string | null {
+  const raw = buttonWidthValue(value);
+  if (raw === null) return null;
+  if (raw === "0" && !canvas && !global) return null;
+  const slug = raw.startsWith("var:preset|dimension|") ? raw.slice(21) : null;
+  let width = raw;
+  if (slug !== null) {
+    const resolved =
+      presets.find((item) => item.slug === slug)?.value ??
+      DEFAULT_BUTTON_WIDTHS.find((item) => item.slug === slug)?.value;
+    width = isBorderLength(resolved) ? resolved : `var(--np-dimension-${slug})`;
+  }
+  if (width === "0") width = "0px";
+  const horizontal =
+    width.endsWith("%") && width !== "100%"
+      ? `calc(${width} - var(--np-style-block-gap,.5em) * (1 - ${width.slice(0, -1)} / 100))`
+      : width;
+  return `--np-button-width:${horizontal};--np-button-vertical:${global ? horizontal : width};--np-button-basis:${!global && width === "100%" ? "100%" : "auto"}`;
+}
 
 export const LAYOUT_FIELDS = ["type", "contentSize", "wideSize", "justifyContent"] as const;
 export const LAYOUT_ATTRIBUTES = ["layout", "blockGap", "customBlockGap"] as const;

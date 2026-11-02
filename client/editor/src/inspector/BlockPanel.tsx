@@ -171,6 +171,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const autoInspector = module?.autoInspector !== false;
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
+    if (!view.editable) return;
     // 重置、术语增删与分页设置各自独立，不与前后输入合并成同一个撤销步骤。
     const separate =
       separateHistory ||
@@ -263,7 +264,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
         ]
       : []),
     ...(definition.name === "core/freeform" ? ["html"] : []),
-    ...(definition.name === "core/button" ? ["textAlign"] : []),
+    ...(definition.name === "core/button" ? ["textAlign", "buttonWidth"] : []),
     ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
     ...(definition.name === "core/video"
       ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]

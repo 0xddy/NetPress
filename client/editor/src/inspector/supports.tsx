@@ -151,7 +151,8 @@ export function SupportsPanels({
     supports?.minHeight === true ||
     supports?.minWidth === true ||
     supports?.blockGap === true ||
-    (definition.name === "core/buttons" && !!definition.attributes.buttonGap);
+    (definition.name === "core/buttons" && !!definition.attributes.buttonGap) ||
+    (definition.name === "core/button" && !!definition.attributes.buttonWidth);
   const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
@@ -297,6 +298,7 @@ export function SupportsPanels({
       )}
       {appearance && (hasSpacing || hasDimensions) && sidebar && (
         <DimensionsPanel
+          disabled={store ? !store.canvas.view.editable : false}
           announce={announce}
           definition={definition}
           node={node}

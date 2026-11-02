@@ -6,6 +6,7 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
+import { setButtonWidths } from "../canvas/views/button";
 import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
 import { nullMediaService, type MediaService } from "../media/service";
 
@@ -48,6 +49,7 @@ export function createStore(
     },
     setPalette(next) {
       palette = next;
+      setButtonWidths(canvas.view, next.buttonWidths);
       for (const listener of listeners) listener();
     },
     subscribe(listener) {

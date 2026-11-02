@@ -20,6 +20,7 @@ import {
 import {
   LAYOUT_ATTRIBUTES,
   buttonGapRecord,
+  buttonWidthValue,
   copiedLayout,
   layoutBindingBlocked,
 } from "../schema/layout";
@@ -65,6 +66,8 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   if (definition.attributes.elements) names.push("elements");
   if (definition.name === "core/buttons" && definition.attributes.buttonGap)
     names.push("buttonGap");
+  if (definition.name === "core/button" && definition.attributes.buttonWidth)
+    names.push("buttonWidth");
   names.push(...borderAttributes(definition));
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
   return names;
@@ -144,6 +147,11 @@ export function pasteBlockStyles(
             value = buttonGapRecord(value);
             if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
               tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
+          if (name === "buttonWidth") {
+            value = buttonWidthValue(value);
+            if (target.node.attrs[name] !== value) tr.setNodeAttribute(target.pos, name, value);
             continue;
           }
           if (name === "elements") {

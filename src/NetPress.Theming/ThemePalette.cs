@@ -80,6 +80,21 @@ public sealed class ThemePalette : IThemePalette
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Spacing => Read(_runtime.Settings, SpacingPath, "size");
 
+    /// <inheritdoc />
+    public IReadOnlyList<ThemePreset> ButtonWidths => ReadButtonWidths(_runtime.Settings);
+
+    internal static IReadOnlyList<ThemePreset> ReadButtonWidths(JsonElement? settings)
+    {
+        const string path = "dimensions.dimensionSizes";
+        var presets = NetPress.Blocks.BlockButtonWidth.Defaults.ToDictionary(item => item.Slug, StringComparer.Ordinal);
+        foreach (var preset in Read(settings, path, "size").Concat(Read(settings, "blocks.core/button." + path, "size")))
+        {
+            if (NetPress.Blocks.BlockBorder.IsLength(preset.Value))
+                presets[preset.Slug] = preset;
+        }
+        return [.. presets.Values];
+    }
+
     /// <summary>读一组预设。</summary>
     /// <param name="settings">合并后的 <c>settings</c>。</param>
     /// <param name="path">点路径（<c>color.palette</c>……）。</param>

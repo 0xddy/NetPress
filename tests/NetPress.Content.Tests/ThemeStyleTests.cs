@@ -61,6 +61,9 @@ public sealed class ThemeStyleTests
         Assert.Equal("b", StyleMerge.Get(merged, "scalar")!.Value.GetString());            // 标量覆盖
         Assert.Null(StyleMerge.Get(merged, "color.nope"));
         Assert.Null(StyleMerge.Get(merged, "scalar.deep"));
+        var dimensionTheme = Element("""{"dimensions":{"dimensionSizes":[{"slug":"wide","size":"60%"}]},"blocks":{"core/button":{"dimensions":{"dimensionSizes":[{"slug":"wide","size":"180px"}]}}}}""");
+        var dimensionStyles = Element("""{"blocks":{"core/button":{"width":"var:preset|dimension|wide"}}}""");
+        Assert.Contains(".np-block-button-box{--np-button-width:180px;", StyleCss.Compile(dimensionStyles, dimensionTheme), StringComparison.Ordinal);
 
         // null 层跳过；非对象的层跳过；全为 null 返回 null
         Assert.Equal(Slugs(StyleMerge.Merge([a, b]), "color.palette"), Slugs(StyleMerge.Merge([a, null, b]), "color.palette"));
@@ -492,6 +495,7 @@ public sealed class ThemeStyleTests
         changesByType["core/button"] = new() { ["fontSize"] = "21px", ["color"] = "#123456", ["marginTop"] = "3px" };
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct)).StatusCode);
         changesByType["core/button"].Remove("marginTop");
+        changesByType["core/button"]["width"] = "var:preset|dimension|75";
         var changed = await ApiClient.SendAsync(site, "PATCH", blocksPath, textPatch, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
         var textState = ApiClient.Json(changed);
@@ -532,6 +536,7 @@ public sealed class ThemeStyleTests
         var textCanvas = await site.SendAsync("/_np/editor/styles.css", Ct);
         Assert.Contains(".npe-canvas .np-block-buttons{row-gap:var(--np-spacing-30);column-gap:12px}", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-button{", textCanvas.Body, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .np-block-button-box{--np-button-width:calc(75% - ", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains("background-image:url(\"/media/example.png\");background-size:180px auto", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-paragraph{", textCanvas.Body, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-block-heading{", textCanvas.Body, StringComparison.Ordinal);

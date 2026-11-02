@@ -819,6 +819,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "button",
     attributes: {
       ...TEXT_APPEARANCE,
+      buttonWidth: { type: "string" },
       text: richtext(() => __("Catalog.Text"), true),
       url: {
         bindable: true,

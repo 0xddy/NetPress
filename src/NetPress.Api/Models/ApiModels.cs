@@ -1184,6 +1184,9 @@ public sealed class BlockPaletteResponse
 
     /// <summary>间距。</summary>
     public IReadOnlyList<ThemePresetResponse> Spacing { get; set; } = [];
+
+    /// <summary>按钮的尺寸预设。</summary>
+    public IReadOnlyList<ThemePresetResponse> ButtonWidths { get; set; } = [];
 }
 
 /// <summary>插入器里的一个样板。</summary>

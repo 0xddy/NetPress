@@ -521,6 +521,11 @@
 <p>按钮可选填充或轮廓。新插入按钮默认呈现填充外观；作者切换后保存所选变体。颜色、梯度、字号、行高、内边距、边框和圆角作用于按钮本身。原位 HTML 和 WXR 把变体及自定义类留在按钮外层，把链接、排版、颜色与边框写到内部链接。</p>
 <p>在真实宿主中从轮廓切到填充，再切回轮廓。全局审阅按参考站顺序显示八项，四边内边距归并显示为 <code>12px 20px</code>。应用并保存后，文章来源按钮保留轮廓、局部文本对齐和不透明度，第二个按钮继承颜色、排版、内边距和边框；同一页的普通链接没有获得按钮边框。参考记录见 <code>artifacts/admin-wp-remaining/button-appearance.json</code>，宿主截图见 <code>artifacts/button-appearance/global-review.png</code>。</p>
 
+<h2 id="button-width">五十 · 子按钮宽度</h2>
+<p>「宽度」滑杆提供 25%、50%、75%、100% 以及主题设置的尺寸。切到自定义输入保留原预设，选定单位后可输入百分比或长度，清空和撤销均保留按钮链接与文字。文章保存宽度原值；WXR 在 <code>style.dimensions.width</code> 记录宽度，静态 HTML 不写运行时布局类。</p>
+<p>本地 WordPress 参考站的 645px 按钮组里，局部 25% 水平宽为 146.84px，纵向为 161.25px；局部 100% 的 flex-basis 为 100%。全局 25% 在纵向也扣除间距，全局 100% 的 flex-basis 仍是 auto。单块显式零在画布外层宽度为零，链接仍有可点击的内边距；访客页沿用主题宽度，未指定全局宽度时为自然宽度。NetPress 的筛选场景已用实际浏览器核对保存重开、两个方向、零和全局应用 180px，另一个按钮继承宽度，已有局部预设继续优先。</p>
+<p>WordPress 草稿预览见 <code>artifacts/admin-wp-remaining/button-width-preview.json</code>。全局例使用仅在单个 PHP 进程生效的主题过滤器，把 WordPress 渲染的 HTML 与样式交给 Chromium 测量；见 <code>button-global-geometry.json</code>。NetPress 完整宿主用例见 <code>artifacts/wp-block-controls/button-width-browser3.log</code>。</p>
+
 </article></main>
 </body>
 </html>

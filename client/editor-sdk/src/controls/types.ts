@@ -19,6 +19,7 @@ export interface ThemePalette {
   readonly fontSizes: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing: readonly ThemePreset[];
+  readonly buttonWidths?: readonly ThemePreset[];
 }
 
 /** 空调色板（没有宿主、取不到时）。 */

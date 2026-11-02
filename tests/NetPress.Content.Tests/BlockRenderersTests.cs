@@ -206,6 +206,19 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("padding-top:12px", outline.Html.Value, StringComparison.Ordinal);
         Assert.Contains("border-style:dashed", outline.Html.Value, StringComparison.Ordinal);
         Assert.Contains("href=\"/detail\"><b>详情</b></a>", outline.Html.Value, StringComparison.Ordinal);
+        foreach (var (width, expected) in new[] {
+            ("var:preset|dimension|25", "calc(25% - var(--np-style-block-gap,.5em) * (1 - 25 / 100))"),
+            ("40%", "calc(40% - var(--np-style-block-gap,.5em) * (1 - 40 / 100))"),
+            ("var:preset|dimension|100", "100%"), ("180px", "180px"), ("0px", "0px"),
+        })
+        {
+            var drawn = (await RenderAsync($$$"""{"type":"core/button","attrs":{"text":"按钮","url":"/x","buttonWidth":"{{{width}}}"}}""")).Html.Value;
+            Assert.Contains("--np-button-width:" + expected + ";", drawn, StringComparison.Ordinal);
+            Assert.Contains("<a class=\"np-button\" href=\"/x\">按钮</a></div>", drawn, StringComparison.Ordinal);
+        }
+        foreach (var width in new[] { "0", "12px;color:red" })
+            Assert.DoesNotContain("np-button-box", (await RenderAsync($$$"""{"type":"core/button","attrs":{"text":"按钮","buttonWidth":"{{{width}}}"}}""")).Html.Value, StringComparison.Ordinal);
+        Assert.Empty((await RenderAsync("""{"type":"core/button","attrs":{"text":"","buttonWidth":"180px"}}""")).Html.Value);
 
         // —— 步骤：段落与标题的文本对齐与首字下沉 ——
         Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);

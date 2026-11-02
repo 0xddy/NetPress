@@ -126,7 +126,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
         button?.node.attrs.url &&
         !bindingsOf(button.node).url &&
         event.target instanceof Element &&
-        event.target.closest(".npe-button") === view.nodeDOM(button.pos)
+        view.nodeDOM(button.pos)?.contains(event.target.closest(".npe-button"))
       )
         setLinkRequested(true);
     };

@@ -27,6 +27,7 @@ import {
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 import { readVideoTrack } from "../canvas/video-tracks";
 import { supportAttributes, wrapperAttrs } from "./supports";
+import { buttonWidthStyle } from "./layout";
 import { linkRel } from "./link-rel";
 import { listDomAttrs, listNumberStyle } from "./list";
 import {
@@ -172,6 +173,15 @@ function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Nod
 /** 节点的编辑视图（画布里怎么画）。没列出的容器画成 div.npe-block，原子画成占位。 */
 function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   const base = baseDOM(definition);
+  if (definition.name === "core/button")
+    return (node) => [
+      "div",
+      {
+        class: "np-button-box np-block-button-box",
+        style: buttonWidthStyle(node.attrs.buttonWidth, undefined, true),
+      },
+      withWrapper(base(node), definition, node),
+    ];
   return (node) => withWrapper(base(node), definition, node);
 }
 

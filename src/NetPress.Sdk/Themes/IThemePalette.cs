@@ -26,4 +26,7 @@ public interface IThemePalette
 
     /// <summary>间距。</summary>
     IReadOnlyList<ThemePreset> Spacing { get; }
+
+    /// <summary>按钮使用的宽度预设；既有主题服务沿用四档百分比。</summary>
+    IReadOnlyList<ThemePreset> ButtonWidths => NetPress.Blocks.BlockButtonWidth.Defaults;
 }

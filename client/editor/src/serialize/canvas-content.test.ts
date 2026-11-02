@@ -122,8 +122,8 @@ describe("画布侧展开的内容往返", () => {
         '{"v":1,"blocks":[{"id":"bs","type":"core/buttons","children":[{"id":"b1","type":"core/button","attrs":{"text":"去","url":"https://x","style":"outline"}}]}]}',
       ),
     ).toBe(
-      // 样式变体类（is-style-*）只在定义登记了该样式时才出，核心镜像没登记，所以这里没有
-      '<div class="npe-buttons np-buttons np-block-buttons"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去</span></div>',
+      // 外层只承担组内宽度，轮廓及其它外观留在可编辑的按钮上。
+      '<div class="npe-buttons np-buttons np-block-buttons"><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去</span></div></div>',
     );
     expect(
       html(

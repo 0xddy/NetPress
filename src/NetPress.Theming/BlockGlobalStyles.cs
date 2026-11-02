@@ -33,7 +33,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
         ["core/buttons"] = ["rowGap", "columnGap"],
-        ["core/button"] = [.. TextKeys.Where(static key => key != "textAlign" && !key.StartsWith("margin", StringComparison.Ordinal))],
+        ["core/button"] = [.. TextKeys.Where(static key => key != "textAlign" && !key.StartsWith("margin", StringComparison.Ordinal)), "width"],
         ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize", "linkColor", "headingColor"],
     };
 
@@ -311,7 +311,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || name is "rowGap" or "columnGap" or "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || name is "width" or "rowGap" or "columnGap" or "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -328,6 +328,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
 
     internal static bool Accepts(string name, string? value) => value is { Length: > 0 and <= 8192 } && name switch
     {
+        "width" => BlockButtonWidth.IsValid(value),
         "backgroundImage" => ImageValue(value) is not null,
         "linkColor" or "headingColor" => BlockElements.StoredColor(value) is not null,
         "backgroundSize" => BlockBackground.Read(name, JsonSerializer.SerializeToElement(value)) is not null,

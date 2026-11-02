@@ -175,6 +175,11 @@ public static class StyleCss
                     }
                 }
                 AppendRule(css, selector, declarations);
+                if (block.Name == "core/button" && block.Value.TryGetProperty("width", out var width) && width.ValueKind == JsonValueKind.String &&
+                    BlockButtonWidth.BoxStyle(width.GetString(), ThemePalette.ReadButtonWidths(settings), global: true) is { } buttonWidth)
+                {
+                    AppendRule(css, ".np-block-button-box", [buttonWidth]);
+                }
                 if (block.Name == "core/quote" && block.Value.TryGetProperty("elements", out var quoteElements) &&
                     BlockElements.ThemeStyles(quoteElements) is { Length: > 0 } elementRules)
                 {

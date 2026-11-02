@@ -8,6 +8,7 @@ export interface DimensionsPanelProps {
   readonly node: Node;
   readonly palette: ThemePalette;
   readonly prefix: string;
+  readonly disabled?: boolean;
   readonly onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
   readonly announce: (text: string) => void;
 }

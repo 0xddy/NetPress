@@ -65,6 +65,9 @@ public static class BlockBaseCss
         .np-buttons.are-vertically-aligned-stretch{align-items:stretch}
         .np-buttons.is-vertical{flex-direction:column}
         .np-buttons.is-nowrap{flex-wrap:nowrap}
+        .np-buttons>.np-button-box{width:var(--np-button-width,auto);flex-basis:var(--np-button-basis,auto)}
+        .np-buttons.is-vertical>.np-button-box{width:var(--np-button-vertical,var(--np-button-width,auto))}
+        .np-button-box>.np-button{box-sizing:border-box;width:100%}
         .np-button{display:inline-block;padding:.6em 1.25em;border-radius:.25em;background:var(--np-color-primary,#111);color:var(--np-color-surface,#fff);text-decoration:none;line-height:1.2}
         .np-button.has-text-align-left{text-align:left}
         .np-button.has-text-align-center{text-align:center}

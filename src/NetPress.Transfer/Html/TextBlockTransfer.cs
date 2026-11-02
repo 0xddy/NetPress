@@ -109,6 +109,27 @@ internal static partial class TextBlockTransfer
         var source = attrs?.DeepClone().AsObject() ?? new JsonObject();
         source["className"] = string.Join(' ', Text(source, "className"), wrapper?.ClassName);
         var result = Import(source, link, text, heading: false);
+        var width = Text(attrs, "buttonWidth") ?? Text((attrs?["style"] as JsonObject)?["dimensions"] as JsonObject, "width");
+        // WordPress 的旧数值宽比升级为百分数；仅成对的标准宽度标记可从纯 HTML 恢复。
+        var tokens = (Text(source, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var legacyClass = tokens.FirstOrDefault(static token => token is "wp-block-button__width-25" or "wp-block-button__width-50" or "wp-block-button__width-75" or "wp-block-button__width-100");
+        var legacyMarkers = legacyClass is not null && tokens.Contains("has-custom-width", StringComparer.Ordinal);
+        if (width is null && attrs?["width"] is JsonValue oldWidth && oldWidth.TryGetValue<decimal>(out var percentage) && percentage > 0)
+            width = percentage.ToString(CultureInfo.InvariantCulture) + "%";
+        if (width is null && legacyMarkers)
+            width = legacyClass![23..] + "%";
+        if (BlockButtonWidth.IsValid(width))
+        {
+            result["buttonWidth"] = width;
+            if (Text(result, "className") is { } custom)
+            {
+                var filtered = string.Join(' ', custom.Split(' ').Where(token => token is not ("has-custom-width" or "wp-block-button__width") && (!legacyMarkers || token != legacyClass)));
+                if (filtered.Length == 0)
+                    result.Remove("className");
+                else
+                    result["className"] = filtered;
+            }
+        }
         if (result["align"] is { } align)
             result["textAlign"] = align.DeepClone();
         foreach (var key in new[] { "align", "dropCap", "blockWidth", "anchor", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft" })
@@ -386,6 +407,11 @@ internal static partial class TextBlockTransfer
             wp["style"] = style;
         if (button && buttonLink is not null)
         {
+            if (Text(normalized, "buttonWidth") is { } buttonWidth)
+            {
+                style["dimensions"] = new JsonObject { ["width"] = buttonWidth };
+                wp["style"] = style;
+            }
             foreach (var attribute in buttonLink.Attributes.ToArray())
             {
                 if (attribute.Name is not ("href" or "target" or "rel"))
@@ -563,7 +589,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "wp-block-button" or "wp-block-button__link" or "wp-element-button" or "np-button" or "np-block-button" or "has-custom-font-size" or "has-custom-width" || token.StartsWith("wp-block-button__width", StringComparison.Ordinal) || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "wp-block-button" or "wp-block-button__link" or "wp-element-button" or "np-button" or "np-block-button" or "has-custom-font-size" || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 

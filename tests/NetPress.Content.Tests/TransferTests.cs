@@ -1640,6 +1640,48 @@ public sealed class TransferTests
             Assert.Null(JsonNode.Parse(unsafeButton.Attrs!.Value.GetRawText())?[name]);
         Assert.Equal("safe", unsafeButton.GetString("className"));
         blocks.Add(unsafeButton);
+        var boundWidthIndex = blocks.Count;
+        var widthValues = new[] { "var:preset|dimension|25", "var:preset|dimension|50", "var:preset|dimension|75", "var:preset|dimension|100", "var:preset|dimension|theme-wide", "var:preset|dimension|unknown-safe", "37.5%", "180px", "0", ".5rem", "-1px", "180px;display:none", "var(--np-dimension-25)", "var:preset|dimension|bad()", "var:preset|dimension|-bad", "calc(100% - 1px)", "url(javascript:x)" };
+        for (var index = 0; index < widthValues.Length; index++)
+        {
+            var source = new JsonObject { ["className"] = "width-author is-style-outline", ["style"] = new JsonObject { ["dimensions"] = new JsonObject { ["width"] = widthValues[index] }, ["spacing"] = new JsonObject { ["padding"] = new JsonObject { ["top"] = "2px" } } } };
+            var button = Assert.Single(new HtmlBlockConverter().Convert("<!-- wp:button " + source.ToJsonString() + " --><div class=\"wp-block-button width-author is-style-outline\"><a class=\"wp-block-button__link wp-element-button\" href=\"/width\">宽度</a></div><!-- /wp:button -->").Blocks);
+            Assert.Equal(index < 10 ? widthValues[index] : null, button.GetString("buttonWidth"));
+            Assert.Equal("outline", button.GetString("style"));
+            Assert.Equal("/width", button.GetString("url"));
+            if (index == 0)
+            {
+                using var args = System.Text.Json.JsonDocument.Parse("""{"key":"button-url"}""");
+                button.Bindings = new Dictionary<string, BlockBinding> { ["url"] = new() { Source = "core/field", Args = args.RootElement.Clone() } };
+            }
+            blocks.Add(button);
+        }
+        foreach (var nonString in new JsonNode?[] { JsonValue.Create(25), new JsonObject(), JsonValue.Create(false), null })
+        {
+            var source = new JsonObject { ["style"] = new JsonObject { ["dimensions"] = new JsonObject { ["width"] = nonString } } };
+            var button = Assert.Single(new HtmlBlockConverter().Convert("<!-- wp:button " + source.ToJsonString() + " --><div class=\"wp-block-button\"><a>非字符串宽度</a></div><!-- /wp:button -->").Blocks);
+            Assert.Null(button.GetString("buttonWidth"));
+            blocks.Add(button);
+        }
+        foreach (var (value, expected) in new[] { ("25", "25%"), ("50.5", "50.5%"), ("0", (string?)null), ("-25", null), ("\"25\"", null) })
+        {
+            var legacy = Assert.Single(new HtmlBlockConverter().Convert("<!-- wp:button {\"width\":" + value + "} --><div class=\"wp-block-button legacy-author\"><a href=\"/legacy\">旧宽比</a></div><!-- /wp:button -->").Blocks);
+            Assert.Equal(expected, legacy.GetString("buttonWidth"));
+            blocks.Add(legacy);
+        }
+        foreach (var (classes, expectedWidth, expectedClasses) in new[]
+        {
+            ("has-custom-width wp-block-button__width-25", "25%", (string?)null),
+            ("has-custom-width wp-block-button__width-100", "100%", null),
+            ("wp-block-button__width-25", null, "wp-block-button__width-25"),
+            ("has-custom-width wp-block-button__width-theme", null, "has-custom-width wp-block-button__width-theme"),
+        })
+        {
+            var legacy = Assert.Single(new HtmlBlockConverter().Convert("<div class=\"wp-block-button " + classes + "\"><a>宽比类</a></div>").Blocks);
+            Assert.Equal(expectedWidth, legacy.GetString("buttonWidth"));
+            Assert.Equal(expectedClasses, legacy.GetString("className"));
+            blocks.Add(legacy);
+        }
 
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -1673,6 +1715,14 @@ public sealed class TransferTests
         Assert.Contains("padding-top:12px", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Contains("font-size:21px", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
         Assert.DoesNotContain("opacity", buttonLink.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Contains("\"dimensions\":{\"width\":\"var:preset|dimension|theme-wide\"}", html, StringComparison.Ordinal);
+        Assert.Contains("\"dimensions\":{\"width\":\"0\"}", html, StringComparison.Ordinal);
+        foreach (var widthButton in document.QuerySelectorAll(".width-author"))
+        {
+            Assert.Equal("wp-block-button width-author is-style-outline", widthButton.ClassName);
+            Assert.False(widthButton.HasAttribute("style"));
+            Assert.Equal("padding-top:2px", widthButton.QuerySelector("a")!.GetAttribute("style"));
+        }
         var again = new HtmlBlockConverter().Convert(html);
         Assert.Equal(blocks.Count, again.Blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
@@ -1705,6 +1755,8 @@ public sealed class TransferTests
                     Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content.Body.Blocks[index].Children[child].Attrs?.GetRawText() ?? "null"), JsonNode.Parse(restored.Body.Blocks[index].Children[child].Attrs?.GetRawText() ?? "null")));
             }
             Assert.Equal("left", restored.Body.Blocks[0].Children[0].GetString("textAlign"));
+            if (localMetadata)
+                Assert.Equal("button-url", restored.Body.Blocks[boundWidthIndex].Bindings!["url"].Arg("key"));
         }
 
         item.Element(wpNamespace + "post_name")!.Value = "buttons-without-css";

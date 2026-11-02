@@ -185,6 +185,7 @@ export function BlockStyleReview({
     letterSpacing: __("TypographyPanel.LetterSpacing"),
     lineHeight: __("TypographyPanel.LineHeight"),
     blockGap: __("DimensionsPanel.BlockSpacing"),
+    width: __("Button.WidthReview"),
     minHeight: __("DimensionsPanel.MinimumHeight"),
     margin: __("Separator.Margin"),
   };
