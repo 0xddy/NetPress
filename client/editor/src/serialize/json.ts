@@ -25,6 +25,9 @@ import {
   NAME_ATTR,
   VISIBILITY_ATTR,
   UNKNOWN,
+  INLINE_IMAGE,
+  INLINE_MATH,
+  FOOTNOTE,
   hasQuoteLead,
   nodeName,
 } from "../schema/schema";
@@ -126,8 +129,17 @@ function blockToNode(codec: Codec, block: Block): Node | null {
 
   // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
   if (model.kind === "caption") {
+    if (definition.name === "core/image" && attrs.isDecorative === true) {
+      attrs.alt = "";
+      attrs.link = "";
+    }
     const shell = type.create(attrs);
-    return type.create(attrs, parseInline(codec.schema, textOf(block, model.attribute), shell));
+    return type.create(
+      attrs,
+      definition.name === "core/image" && attrs.isDecorative === true
+        ? []
+        : parseInline(codec.schema, textOf(block, model.attribute), shell),
+    );
   }
   if (model.kind === "table")
     return type.create(
@@ -245,12 +257,19 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     if (definition.name === "core/code" && name === "formattedText") {
       let marked = false;
       node.content.forEach((child) => {
-        if (child.marks.length) marked = true;
+        if (
+          child.marks.length ||
+          child.type.name === INLINE_IMAGE ||
+          child.type.name === INLINE_MATH ||
+          child.type.name === FOOTNOTE
+        )
+          marked = true;
       });
       if (marked) attrs.formattedText = serializeInline(codec.schema, node.content);
       continue;
     }
     if (model.kind !== "default" && name === model.attribute) {
+      if (definition.name === "core/image" && node.attrs.isDecorative === true) continue;
       if (model.kind === "caption") {
         const html = serializeInline(codec.schema, node.content);
         if (html !== "" || schema.default !== "") attrs[name] = html;
@@ -271,6 +290,12 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     }
     const value = node.attrs[name];
     if (value === undefined || value === null) continue;
+    if (
+      definition.name === "core/image" &&
+      node.attrs.isDecorative === true &&
+      (name === "alt" || name === "link")
+    )
+      continue;
     if (schema.default !== undefined && JSON.stringify(value) === JSON.stringify(schema.default))
       continue;
     attrs[name] = value;

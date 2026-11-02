@@ -1,0 +1,9 @@
+.npe-footnotes {
+  min-height: 24px;
+}
+.npe-footnotes [data-footnote-editable] {
+  display: inline-block;
+  min-width: 40px;
+  white-space: pre-wrap;
+  outline: none;
+}

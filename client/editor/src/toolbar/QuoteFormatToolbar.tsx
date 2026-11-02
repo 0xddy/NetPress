@@ -1,4 +1,4 @@
-/** 引文的独立格式栏只转交内嵌编辑视图，正文工具栏仍使用主视图。 */
+/** 引文与脚注的独立格式栏只转交当前内嵌编辑视图。 */
 import { __ } from "@netpress/editor-sdk";
 import { createPortal } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -48,7 +48,7 @@ export function QuoteFormatToolbar({
   }, [owner, enabled]);
 
   useLayoutEffect(() => {
-    const cite = target?.view.dom.closest("cite");
+    const cite = target?.view.dom.closest("cite,[data-footnote-editable]");
     if (!enabled || !cite) {
       setPosition(null);
       return;
@@ -83,7 +83,11 @@ export function QuoteFormatToolbar({
       ref={root}
       class="npe-wbt npe-quote-format npe-quote-format-toolbar"
       role="toolbar"
-      aria-label={__("Common.Citation")}
+      aria-label={
+        target.view.dom.closest("[data-footnote-editable]")
+          ? __("Footnotes.Title")
+          : __("Common.Citation")
+      }
       style={{ left: `${position.left}px`, top: `${position.top}px` }}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -94,7 +98,7 @@ export function QuoteFormatToolbar({
       }}
     >
       <BlockFormats
-        key={target.blockId}
+        key={`${target.blockId}:${target.view.dom.id}`}
         store={store}
         view={target.view}
         state={target.view.state}

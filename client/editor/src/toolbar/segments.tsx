@@ -195,7 +195,7 @@ function ImageSegment(props: SegmentProps) {
       {
         media: info.id,
         src: info.url,
-        alt: attrs.alt || info.alt,
+        alt: attrs.isDecorative === true ? "" : attrs.alt || info.alt,
         width: info.width ?? null,
         height: info.height ?? null,
       },
@@ -209,21 +209,23 @@ function ImageSegment(props: SegmentProps) {
       {media.canPick && !bindings.src && !bindings.media && (
         <TextButton label={__("MediaControl.Replace")} onClick={() => void replace()} />
       )}
-      <IconButton
-        label={link ? __("Segments.LinkSet") : __("Common.Link")}
-        icon="link"
-        pressed={link !== ""}
-        haspopup="dialog"
-        disabled={!!bindings.link}
-        onClick={() =>
-          props.openLink({
-            label: __("Segments.ImageLink"),
-            value: link,
-            onApply: (href) => patch(props, { link: href }),
-            onRemove: () => patch(props, { link: "" }),
-          })
-        }
-      />
+      {attrs.isDecorative !== true && (
+        <IconButton
+          label={link ? __("Segments.LinkSet") : __("Common.Link")}
+          icon="link"
+          pressed={link !== ""}
+          haspopup="dialog"
+          disabled={!!bindings.link}
+          onClick={() =>
+            props.openLink({
+              label: __("Segments.ImageLink"),
+              value: link,
+              onApply: (href) => patch(props, { link: href }),
+              onRemove: () => patch(props, { link: "" }),
+            })
+          }
+        />
+      )}
     </>
   );
 }

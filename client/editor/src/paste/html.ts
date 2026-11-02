@@ -6,6 +6,9 @@
 import { cellSpanFromDOM, tableCellAlignmentFromDOM } from "../schema/canvas";
 import { listDomAttrs } from "../schema/list";
 import { linkRel } from "../schema/link-rel";
+import { inlineImageAttrs } from "../canvas/figure-html";
+import { inlineMathAttrs, inlineMathDOM } from "../schema/inline-math";
+import { footnoteAttrs, footnoteDOM, footnoteId } from "../schema/footnote";
 
 /** 每个标签允许留下的属性；其余（style / class / id / lang / dir ……）一律删掉。 */
 const KEEP_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
@@ -223,7 +226,57 @@ function safeUrl(value: string): boolean {
 }
 
 function stripAttributes(root: Element): void {
+  const protectedNodes = new Set<Element>();
   for (const element of elements(root, "*")) {
+    if (protectedNodes.has(element)) continue;
+    if (!root.contains(element)) continue;
+    if (element.matches("ol.wp-block-footnotes")) {
+      for (const attr of [...element.attributes]) element.removeAttribute(attr.name);
+      element.className = "wp-block-footnotes";
+      for (const li of Array.from(element.children)) {
+        const body = li.querySelector(":scope > span[id]");
+        const id = footnoteId(body?.id);
+        if (!body || !id) {
+          li.remove();
+          continue;
+        }
+        const text = document.createElement("span"),
+          back = document.createElement("a");
+        text.id = id;
+        text.innerHTML = cleanPastedHtml(body.innerHTML);
+        back.href = `#${id}-link`;
+        back.textContent = "↩︎";
+        for (const attr of [...li.attributes]) li.removeAttribute(attr.name);
+        li.replaceChildren(text, document.createTextNode(" "), back);
+      }
+      for (const child of element.querySelectorAll("*")) protectedNodes.add(child);
+      continue;
+    }
+    if (element.localName === "sup" && element.hasAttribute("data-fn")) {
+      const attrs = footnoteAttrs(element);
+      if (attrs) element.replaceWith(footnoteDOM(attrs));
+      else element.remove();
+      continue;
+    }
+    if (element.localName === "math") {
+      const attrs = inlineMathAttrs(element);
+      if (attrs) element.replaceWith(inlineMathDOM(attrs));
+      else element.remove();
+      continue;
+    }
+    if (element.localName === "img") {
+      const attrs = inlineImageAttrs(element);
+      if (!attrs) {
+        element.remove();
+        continue;
+      }
+      for (const attribute of [...element.attributes]) element.removeAttribute(attribute.name);
+      if (attrs.className) element.setAttribute("class", attrs.className);
+      if (attrs.style) element.setAttribute("style", attrs.style);
+      element.setAttribute("src", attrs.src);
+      element.setAttribute("alt", attrs.alt);
+      continue;
+    }
     const isCell = ["td", "th"].includes(element.tagName.toLowerCase());
     const list =
       element.localName === "ol" || element.localName === "ul"
@@ -269,12 +322,14 @@ function stripAttributes(root: Element): void {
 function unwrapWrappers(root: Element): void {
   // 倒序：里层先处理完，外层再判断自己装的是块还是行内
   for (const element of elements(root, "span,font,div").reverse()) {
+    if (element.closest("ol.wp-block-footnotes")) continue;
     if (element.tagName.toLowerCase() !== "div") {
       unwrap(element);
       continue;
     }
     if (element.querySelector(BLOCK_TAGS)) unwrap(element);
-    else if (blank(element.textContent) && !element.querySelector("img,br,hr")) element.remove();
+    else if (blank(element.textContent) && !element.querySelector("img,math,br,hr"))
+      element.remove();
     else rename(element, "p");
   }
 }
@@ -316,10 +371,10 @@ function dropTrailingBreaks(root: Element): void {
 /** 空段落（Word 的 `<p><o:p>&nbsp;</o:p></p>`）与空列表删掉。 */
 function removeEmptyBlocks(root: Element): void {
   for (const block of elements(root, "p,h1,h2,h3,h4,h5,h6")) {
-    if (blank(block.textContent) && !block.querySelector("img,br,hr")) block.remove();
+    if (blank(block.textContent) && !block.querySelector("img,math,br,hr")) block.remove();
   }
   for (const list of elements(root, "ul,ol")) {
-    if (!list.querySelector("li")) list.remove();
+    if (!list.querySelector("li") && !list.matches("ol.wp-block-footnotes")) list.remove();
   }
 }
 

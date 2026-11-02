@@ -257,9 +257,179 @@ public sealed class TransferTests
         await using (var scope = target.CreateScope())
         {
             await VerifyAttachmentDescriptionAsync(scope.ServiceProvider, fetcher, targetUsers.Admin.GetUserId());
+            await VerifyFootnotesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifyDecorativeImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
 
         await 验证附件下载的连接边界与正文超时Async();
+    }
+
+    private static async Task VerifyDecorativeImagesWxrAsync(IServiceProvider services, long? authorId)
+    {
+        var media = services.GetRequiredService<IMediaLibrary>();
+        var asset = (await media.UploadAsync(new MediaUpload { FileName = "decorative.png", Content = new MemoryStream(ApiClient.Pixel), Alt = "媒体库描述", Caption = "媒体库说明", AuthorId = authorId }, Ct)).Item!;
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "装饰图片往返",
+            Slug = "decorative-original",
+            AuthorId = authorId,
+            Body = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/image","attrs":{"media":{{{asset.Id}}},"isDecorative":true,"alt":"作者旧描述","caption":"作者旧说明","link":"/old"}},{"type":"core/image","attrs":{"media":{{{asset.Id}}},"alt":"","caption":"常规说明","link":"/normal"}},{"type":"core/image","attrs":{"src":"/old-empty.png","alt":""}}]}"""),
+        }, Ct)).Content!;
+        var decorative = saved.Body.Blocks[0];
+        Assert.Equal("", decorative.GetString("alt"));
+        Assert.Null(decorative.GetString("link"));
+        Assert.Null(decorative.GetString("caption"));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "decorative-original");
+        export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item).Remove();
+        var html = item.Element(content + "encoded")!.Value;
+        Assert.Contains("\"isDecorative\":true", html, StringComparison.Ordinal);
+        using (var doc = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
+        {
+            var images = doc.QuerySelectorAll("img");
+            Assert.Equal("", images[0].GetAttribute("alt"));
+            Assert.Equal("none", images[0].GetAttribute("role"));
+            Assert.Null(images[0].Closest("a"));
+            Assert.Null(images[0].Closest("figure")!.QuerySelector("figcaption"));
+            Assert.Equal("", images[1].GetAttribute("alt"));
+            Assert.Null(images[1].GetAttribute("role"));
+            Assert.Null(images[2].GetAttribute("role"));
+        }
+        async Task<Content> Import(string slug)
+        {
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            Assert.Equal(1, (await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId }, Ct)).Contents);
+            return (await contents.FindAsync("post", slug, Ct))!;
+        }
+        Assert.Equal(saved.Body.ToJson(), (await Import("decorative-local")).Body.ToJson());
+        item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        // WordPress 注释可独立承载身份；无 role 的空替代文本仍是普通图片。
+        item.Element(content + "encoded")!.Value = html.Replace(" role=\"none\"", "", StringComparison.Ordinal);
+        var restored = await Import("decorative-public");
+        Assert.True(restored.Body.Blocks[0].GetBoolean("isDecorative"));
+        Assert.Equal("", restored.Body.Blocks[0].GetString("alt"));
+        Assert.Null(restored.Body.Blocks[0].GetString("link"));
+        Assert.Null(restored.Body.Blocks[0].GetString("caption"));
+        Assert.False(restored.Body.Blocks[1].GetBoolean("isDecorative"));
+        Assert.Equal("/normal", restored.Body.Blocks[1].GetString("link"));
+        Assert.Equal("常规说明", restored.Body.Blocks[1].GetString("caption"));
+        Assert.False(restored.Body.Blocks[2].GetBoolean("isDecorative"));
+        var classic = new HtmlBlockConverter().Convert("""<figure><a href="/old"><img src="/dec.png" alt="旧描述" role="presentation"></a><figcaption>旧说明</figcaption></figure><figure><img src="/none.png" role="none" alt=""></figure><figure><img src="/empty.png" alt=""></figure>""");
+        Assert.True(classic.Blocks[0].GetBoolean("isDecorative"));
+        Assert.True(classic.Blocks[1].GetBoolean("isDecorative"));
+        Assert.Null(classic.Blocks[0].GetString("link"));
+        Assert.Null(classic.Blocks[0].GetString("caption"));
+        Assert.Equal("", classic.Blocks[0].GetString("alt"));
+        Assert.False(classic.Blocks[2].GetBoolean("isDecorative"));
+    }
+
+    private static async Task VerifyFootnotesWxrAsync(IServiceProvider services, long? authorId)
+    {
+        const string firstId = "64b20c53-147a-47fe-a972-a2606b5b2786";
+        const string secondId = "a87db6d0-ffff-43a3-8b69-9fed7af7c9f6";
+        const string thirdId = "71437eb6-e9de-418b-ab7d-c8012d495100";
+        const string imageUrl = "https://old.example.com/wp-content/uploads/2024/01/footnote.png";
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var notes = new JsonArray
+        {
+            new JsonObject { ["id"] = firstId, ["content"] = $"<strong>注 &lt;甲&gt; &amp;</strong><a href=\"{imageUrl}\">附件</a><img class=\"wp-image-99001\" src=\"{imageUrl}\" alt=\"注图\" style=\"width: 12px;\">" },
+            new JsonObject { ["id"] = secondId, ["content"] = "" },
+            new JsonObject { ["id"] = thirdId, ["content"] = "<script>bad()</script><a href=\"javascript:bad()\">安全文字</a>" },
+            new JsonObject { ["id"] = firstId, ["content"] = "重复不会覆盖第一项" },
+            new JsonObject { ["id"] = "bad", ["content"] = "非法 ID" },
+            12,
+        };
+        var html = "<!-- wp:paragraph --><p>正文<sup data-fn=\"" + firstId.ToUpperInvariant() + "\" class=\"fn\" onclick=\"bad()\"><a href=\"javascript:bad()\">01</a></sup></p><!-- /wp:paragraph -->" +
+            "<!-- wp:quote --><blockquote><p>引用正文</p><cite>作者" + BlockFootnotes.Reference(secondId, 2) + "</cite></blockquote><!-- /wp:quote -->" +
+            "<!-- wp:code --><pre class=\"wp-block-code\"><code>源码" + BlockFootnotes.Reference(thirdId, 3) + "</code></pre><!-- /wp:code -->\n<!-- wp:footnotes /-->";
+        XElement Meta(string key, string value) => new(wp + "postmeta", new XElement(wp + "meta_key", key), new XElement(wp + "meta_value", new XCData(value)));
+        XElement Post(long id, string slug, string body, string metadata) => new("item", new XElement("title", slug), new XElement(wp + "post_id", id), new XElement(wp + "post_name", slug), new XElement(wp + "post_type", "post"), new XElement(wp + "status", "draft"), new XElement(content + "encoded", new XCData(body)), Meta("footnotes", metadata));
+        var channel = new XElement("channel", new XElement(wp + "wxr_version", "1.2"), new XElement(wp + "base_site_url", "https://old.example.com"),
+            new XElement("item", new XElement("title", "脚注图片"), new XElement(wp + "post_id", 99001), new XElement(wp + "post_type", "attachment"), new XElement(wp + "attachment_url", imageUrl)),
+            Post(99002, "wp-footnotes", html, notes.ToJsonString()));
+        var feed = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content), channel));
+        var importer = services.GetRequiredService<IWxrImporter>();
+        async Task Import(XDocument xml, bool fetch = false)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml.ToString()));
+            var result = await importer.ImportAsync(stream, new WxrImportOptions { FetchAttachments = fetch, FallbackAuthorId = authorId }, Ct);
+            Assert.Equal(1, result.Contents);
+        }
+        await Import(feed, fetch: true);
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.FindAsync("post", "wp-footnotes", Ct))!;
+        var list = saved.Body.Blocks.Single(static block => block.Type == "core/footnotes");
+        var values = list.Attrs!.Value.GetProperty("notes");
+        Assert.Equal(3, values.GetArrayLength());
+        Assert.Equal("", values[1].GetProperty("content").GetString());
+        Assert.Contains("&lt;甲&gt; &amp;", values[0].GetProperty("content").GetString()!, StringComparison.Ordinal);
+        Assert.DoesNotContain(imageUrl, values[0].GetProperty("content").GetString()!, StringComparison.Ordinal);
+        Assert.Contains("<img", values[0].GetProperty("content").GetString()!, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", values[2].GetProperty("content").GetString()!, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", values[2].GetProperty("content").GetString()!, StringComparison.Ordinal);
+        Assert.Contains(BlockFootnotes.Reference(firstId, 1)!, saved.Body.Blocks[0].GetString("text")!, StringComparison.Ordinal);
+        Assert.Contains(BlockFootnotes.Reference(secondId, 2)!, saved.Body.Blocks[1].GetString("citation")!, StringComparison.Ordinal);
+        Assert.Contains(BlockFootnotes.Reference(thirdId, 3)!, saved.Body.Blocks[2].GetString("formattedText")!, StringComparison.Ordinal);
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "wp-footnotes");
+        Assert.Contains("<!-- wp:footnotes /-->", item.Element(content + "encoded")!.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp-block-footnotes", item.Element(content + "encoded")!.Value, StringComparison.Ordinal);
+        var meta = item.Elements(wp + "postmeta").Single(entry => entry.Element(wp + "meta_key")?.Value == "footnotes");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(values.GetRawText()), JsonNode.Parse(meta.Element(wp + "meta_value")!.Value)));
+        export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item).Remove();
+        item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        item.Element(wp + "post_id")!.Value = "99003";
+        item.Element(wp + "post_name")!.Value = "wp-footnotes-public";
+        await Import(export);
+        var restored = (await contents.FindAsync("post", "wp-footnotes-public", Ct))!;
+        Assert.Equal(new BlockTree { Blocks = saved.Body.Blocks.Take(3).ToArray() }.ToJson(), new BlockTree { Blocks = restored.Body.Blocks.Take(3).ToArray() }.ToJson());
+        var restoredNotes = restored.Body.Blocks.Single(static block => block.Type == "core/footnotes").Attrs!.Value.GetProperty("notes");
+        Assert.Equal(values.EnumerateArray().Select(static note => note.GetProperty("id").GetString()), restoredNotes.EnumerateArray().Select(static note => note.GetProperty("id").GetString()));
+        for (var index = 1; index < values.GetArrayLength(); index++)
+            Assert.Equal(values[index].GetProperty("content").GetString(), restoredNotes[index].GetProperty("content").GetString());
+        using (var expectedNote = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(values[0].GetProperty("content").GetString()!))
+        using (var actualNote = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(restoredNotes[0].GetProperty("content").GetString()!))
+        {
+            Assert.Equal(expectedNote.Body!.TextContent, actualNote.Body!.TextContent);
+            Assert.Equal(expectedNote.QuerySelector("a")!.GetAttribute("href"), actualNote.QuerySelector("a")!.GetAttribute("href"));
+            foreach (var attribute in new[] { "src", "alt", "style" })
+                Assert.Equal(expectedNote.QuerySelector("img")!.GetAttribute(attribute), actualNote.QuerySelector("img")!.GetAttribute(attribute));
+        }
+        // 私有树优先；坏的公开元数据不能覆盖已有的合法块树。
+        item.Add(Meta("_netpress_blocks", saved.Body.ToJson()));
+        meta.Element(wp + "meta_value")!.Value = "not-json";
+        item.Element(wp + "post_id")!.Value = "99004";
+        item.Element(wp + "post_name")!.Value = "wp-footnotes-private";
+        await Import(export);
+        Assert.Equal(saved.Body.ToJson(), (await contents.FindAsync("post", "wp-footnotes-private", Ct))!.Body.ToJson());
+        item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        var variant = 0;
+        foreach (var invalid in new[] { "not-json", "{}", "12", "[]" })
+        {
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = "wp-footnotes-empty-" + variant++;
+            item.Element(content + "encoded")!.Value = "<!-- wp:paragraph --><p>普通正文 &lt;保留&gt;</p><!-- /wp:paragraph --><!-- wp:footnotes /-->";
+            meta.Element(wp + "meta_value")!.Value = invalid;
+            await Import(export);
+            var empty = (await contents.FindAsync("post", item.Element(wp + "post_name")!.Value, Ct))!;
+            Assert.Contains("普通正文", empty.Body.Blocks[0].GetString("text")!, StringComparison.Ordinal);
+            Assert.Equal(0, empty.Body.Blocks.Single(static block => block.Type == "core/footnotes").Attrs!.Value.GetProperty("notes").GetArrayLength());
+        }
+        using var emptyBuffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(emptyBuffer, new WxrExportOptions(), Ct);
+        var emptyItem = XDocument.Parse(Encoding.UTF8.GetString(emptyBuffer.ToArray())).Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "wp-footnotes-empty-3");
+        Assert.Equal("[]", emptyItem.Elements(wp + "postmeta").Single(entry => entry.Element(wp + "meta_key")?.Value == "footnotes").Element(wp + "meta_value")!.Value);
+        Assert.Contains("<!-- wp:footnotes /-->", emptyItem.Element(content + "encoded")!.Value, StringComparison.Ordinal);
     }
 
     private static async Task VerifyAttachmentDescriptionAsync(IServiceProvider services, FakeFetcher fetcher, long? authorId)
@@ -686,6 +856,21 @@ public sealed class TransferTests
     public async Task 引用经WXR保留嵌套子块顺序与字面出处()
     {
         var converter = new HtmlBlockConverter();
+        var images = converter.Convert("""
+            <!-- wp:paragraph --><p>前<a href="/link"><img src="https://old.test/a.png" class="wp-image-7" style="width: 150px;" alt="山景"></a>后</p><!-- /wp:paragraph -->
+            <!-- wp:code --><pre class="wp-block-code"><code>前<img src="https://old.test/a.png" class="wp-image-7" style="width: 150px;" alt="山景">后</code></pre><!-- /wp:code -->
+            <!-- wp:quote --><blockquote class="wp-block-quote"><cite><img src="https://old.test/a.png" class="wp-image-7" style="width: 150px;" alt="山景"></cite></blockquote><!-- /wp:quote -->
+            """, new HtmlConvertOptions { MapMediaId = id => id == 7 ? 15 : null, RewriteUrl = url => url.Replace("https://old.test", "https://new.test", StringComparison.Ordinal) });
+        const string mappedImage = """<img class="wp-image-15" style="width: 150px;" src="https://new.test/a.png" alt="山景">""";
+        Assert.Equal("前<a href=\"/link\">" + mappedImage + "</a>后", images.Blocks[0].GetString("text"));
+        Assert.Equal("前后", images.Blocks[1].GetString("text"));
+        Assert.Equal("前" + mappedImage + "后", images.Blocks[1].GetString("formattedText"));
+        Assert.Equal(mappedImage, images.Blocks[2].GetString("citation"));
+        const string formula = """<math data-latex="x^2"><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math>""";
+        var mathBlocks = converter.Convert($"<!-- wp:code --><pre><code>前{formula}后</code></pre><!-- /wp:code --><!-- wp:quote --><blockquote><cite>{formula}</cite></blockquote><!-- /wp:quote -->");
+        Assert.Equal("前x^2后", mathBlocks.Blocks[0].GetString("text"));
+        Assert.Equal("前" + formula + "后", mathBlocks.Blocks[0].GetString("formattedText"));
+        Assert.Equal(formula, mathBlocks.Blocks[1].GetString("citation"));
         var imported = converter.Convert("""
             <!-- wp:quote {"textAlign":"right","align":"wide","anchor":"quote-anchor","className":"custom"} -->
             <blockquote id="quote-anchor" class="wp-block-quote has-text-align-right alignwide custom"><!-- wp:paragraph -->
@@ -995,7 +1180,7 @@ public sealed class TransferTests
 
              &amp;	文字</code></pre>
             <!-- /wp:code -->
-            <pre class="wp-block-code alignwide" style="padding-left:3px;border-width:1px"><code class="language-c#"> <b>粗</b><i>斜</i><u>下划线</u><del>删除</del><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code><a href="https://legacy.example/path?a=1&amp;b=2" title="引号 &quot;">链接</a> &amp;amp;	结尾
+            <pre class="wp-block-code alignwide" style="padding-left:3px;border-width:1px"><code class="language-c#"> <b>粗</b><i>斜</i><u>下划线</u><del>删除</del><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code><bdo lang="fr" dir="rtl" onmouseover="evil()"><kbd>entrée</kbd></bdo><a href="https://legacy.example/path?a=1&amp;b=2" title="引号 &quot;">链接</a> &amp;amp;	结尾
             </code></pre>
             <pre><code><strong>脚本</strong><script>alert(1)</script></code></pre>
             <pre><code><a href="javascript:alert(1)">危险链接</a></code></pre>
@@ -1029,6 +1214,7 @@ public sealed class TransferTests
         Assert.Equal(imported.Blocks[0].GetString("text"), imported.Blocks[10].GetString("text"));
         Assert.Equal("<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字", imported.Blocks[10].GetString("formattedText"));
         Assert.Contains("<strong>粗</strong><em>斜</em><u>下划线</u><s>删除</s><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code>", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
+        Assert.Contains("""<bdo lang="fr" dir="rtl"><kbd>entrée</kbd></bdo>""", System.Net.WebUtility.HtmlDecode(imported.Blocks[11].GetString("formattedText"))!, StringComparison.Ordinal);
         Assert.Contains("href=\"https://new.example/path?a=1&amp;b=2\"", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
         foreach (var block in imported.Blocks.Skip(12))
             Assert.Null(block.GetString("formattedText"));

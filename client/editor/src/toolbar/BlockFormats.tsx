@@ -1,18 +1,23 @@
 /**
  * 区块工具栏里的「文字格式」那一组（照 WordPress：把原来单独浮着的行内工具栏并进区块工具栏）：
- * 加粗、斜体、链接，再一个「更多」⌄ 收起下划线、行内代码、删除线、高亮、上标、下标、清除格式。
+ * 加粗、斜体、链接；「更多」按 WordPress 顺序呈现格式，并保留下划线与清除格式。
  * 链接按钮与 Ctrl K 都开链接浮层，快捷键请求由外壳保留到关闭。
  */
 import { __ } from "@netpress/editor-sdk";
 import { useEffect, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
-import type { EditorState } from "prosemirror-state";
+import { NodeSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu } from "./ToolbarParts";
 import { WpLinkPopover } from "./WpLinkPopover";
+import { formatOptions } from "./format-options";
+import { LanguagePopover } from "./LanguagePopover";
+import { imageEditable, useInlineImage } from "./InlineImage";
+import { useInlineMath } from "./InlineMath";
+import { canInsertFootnote, insertFootnote } from "../canvas/footnotes";
 
 export interface BlockFormatsProps {
   readonly store: EditorStore;
@@ -26,53 +31,6 @@ export interface BlockFormatsProps {
   readonly onLinkClose?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
-
-/** 「更多」里的格式：标记名 → 名字与快捷键。 */
-const MORE_FORMATS: readonly {
-  readonly mark: string;
-  readonly label: string;
-  readonly key?: string;
-}[] = [
-  {
-    mark: "underline",
-    get label() {
-      return __("TypographyPanel.Underline");
-    },
-    key: "Ctrl+U",
-  },
-  {
-    mark: "code",
-    get label() {
-      return __("BlockFormats.InlineCode");
-    },
-    key: "Shift+Alt+X",
-  },
-  {
-    mark: "strike",
-    get label() {
-      return __("Main.Strikethrough");
-    },
-    key: "Shift+Alt+D",
-  },
-  {
-    mark: "mark",
-    get label() {
-      return __("BlockFormats.Highlight");
-    },
-  },
-  {
-    mark: "sup",
-    get label() {
-      return __("BlockFormats.Superscript");
-    },
-  },
-  {
-    mark: "sub",
-    get label() {
-      return __("BlockFormats.Subscript");
-    },
-  },
-];
 
 /** 文字格式组；这个区块不是富文本就不画。 */
 export function BlockFormats({
@@ -88,15 +46,32 @@ export function BlockFormats({
 }: BlockFormatsProps) {
   const view = nestedView ?? store.canvas.view;
   const [linkOpen, setLinkOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [moreAnchor, setMoreAnchor] = useState<HTMLDivElement | null>(null);
   const [linkButton, setLinkButton] = useState<HTMLDivElement | null>(null);
+  const image = useInlineImage(
+    store,
+    view,
+    state,
+    moreAnchor?.querySelector("button") ?? null,
+    popoverClass,
+  );
 
   const formattable =
+    store.canvas.view.editable &&
     (!nestedView || nestedView.editable) &&
     (canFormat(state) ||
       (allowCaret &&
         state.selection.empty &&
         state.selection.$from.parent.inlineContent &&
         state.selection.$from.parent.type.spec.marks !== ""));
+  const math = useInlineMath(
+    store,
+    view,
+    state,
+    moreAnchor?.querySelector("button") ?? null,
+    popoverClass,
+  );
   const link = linkAt(state);
   const hasLink = link !== null;
 
@@ -128,19 +103,58 @@ export function BlockFormats({
 
   const moreGroups: readonly MenuGroup[] = [
     {
-      items: MORE_FORMATS.filter((item) => state.schema.marks[item.mark] !== undefined).map(
-        (item) => ({
+      items: formatOptions()
+        .filter(
+          (item) =>
+            state.schema.marks[item.mark] !== undefined ||
+            (item.mark === "inlineImage" && state.schema.nodes.inlineImage) ||
+            (item.mark === "inlineMath" && state.schema.nodes.inlineMath) ||
+            (item.mark === "footnote" && state.schema.nodes.footnote),
+        )
+        .map((item) => ({
           id: item.mark,
           label: item.label,
           shortcut: item.key,
-          checked: active(item.mark),
-          disabled: !formattable,
-          onSelect: () => toggle(item.mark),
-        }),
-      ),
+          checked:
+            item.mark === "inlineImage"
+              ? state.selection instanceof NodeSelection &&
+                state.selection.node.type.name === "inlineImage"
+              : item.mark === "inlineMath"
+                ? math.active
+                : item.mark === "footnote"
+                  ? state.selection instanceof NodeSelection &&
+                    state.selection.node.type.name === "footnote"
+                  : active(item.mark),
+          disabled:
+            item.mark === "inlineImage"
+              ? !store.media.canPick || !imageEditable(store, view)
+              : item.mark === "inlineMath"
+                ? !math.editable
+                : item.mark === "footnote"
+                  ? !canInsertFootnote(store, view)
+                  : !formattable,
+          onSelect: () =>
+            item.mark === "inlineImage"
+              ? void image.insert()
+              : item.mark === "inlineMath"
+                ? void math.toggle()
+                : item.mark === "footnote"
+                  ? void insertFootnote(store, view)
+                  : item.mark === "language" && !active("language")
+                    ? setLanguageOpen(true)
+                    : toggle(item.mark),
+        })),
     },
     {
       items: [
+        {
+          id: "underline",
+          label: __("TypographyPanel.Underline"),
+          shortcut: "Ctrl+U",
+          checked: active("underline"),
+          disabled: !formattable,
+          onSelect: () => toggle("underline"),
+        },
         {
           id: "clear",
           label: __("Main.ClearFormatting"),
@@ -204,14 +218,26 @@ export function BlockFormats({
           )}
         </div>
       )}
-      <ToolbarMenu
-        label={__("Common.More")}
-        icon="chevron-down"
-        placement="bottom-end"
-        groups={moreGroups}
-        popoverClass={popoverClass}
-        onClose={() => view.focus()}
-      />
+      <div ref={setMoreAnchor}>
+        <ToolbarMenu
+          label={__("Common.More")}
+          icon="chevron-down"
+          placement="bottom-end"
+          groups={moreGroups}
+          popoverClass={popoverClass}
+          onClose={() => view.focus()}
+        />
+      </div>
+      {languageOpen && (
+        <LanguagePopover
+          view={view}
+          anchor={moreAnchor?.querySelector("button") ?? null}
+          class={popoverClass}
+          onClose={() => setLanguageOpen(false)}
+        />
+      )}
+      {image.popover}
+      {math.popover}
     </ToolbarGroup>
   );
 }

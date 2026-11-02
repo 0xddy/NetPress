@@ -15,7 +15,11 @@ namespace NetPress.Blocks;
 /// <param name="Height">高。</param>
 /// <param name="Link">点击后跳转的地址；有就把图片包进 <c>&lt;a&gt;</c>。</param>
 /// <param name="Size">用哪一档派生尺寸（<c>thumbnail</c> / <c>medium</c> / <c>large</c>……；空或 <c>full</c> 是原件）；只在没给 <c>src</c>、按 <c>media</c> 取地址时起作用。</param>
-public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, int? Width, int? Height, string? Link, string? Size = null);
+public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, int? Width, int? Height, string? Link, string? Size = null)
+{
+    /// <summary>作为装饰图时不向辅助技术提供图片、说明或链接。</summary>
+    public bool IsDecorative { get; init; }
+}
 
 /// <summary>
 /// <c>core/image</c> 的渲染器：<c>&lt;figure class="np-image"&gt;&lt;img …&gt;&lt;figcaption&gt;…&lt;/figcaption&gt;&lt;/figure&gt;</c>
@@ -44,7 +48,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
                 // 「附件显示设置」选的尺寸：有那一档派生文件就用它的地址与宽高，没有（没生成、full）就是原件
                 var variant = attrs.Size is { Length: > 0 } size && size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
                 source = source.Length > 0 ? source : variant is null ? item.Url : library.UrlFor(item, attrs.Size);
-                alt = alt.Length > 0 ? alt : item.Alt;
+                alt = attrs.Alt ?? item.Alt;
                 width ??= variant?.Width ?? item.Width;
                 height ??= variant?.Height ?? item.Height;
             }
@@ -52,13 +56,16 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
 
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper("np-image")).Append('>');
-        var link = BlockSchema.NavigationUrl(attrs?.Link);
+        var decorative = attrs?.IsDecorative == true;
+        var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
         if (link is not null)
         {
             html.Append("<a href=\"").Append(Html.Escape(link)).Append("\">");
         }
 
-        html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(alt)).Append('"');
+        html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(decorative ? "" : Html.Escape(alt)).Append('"');
+        if (decorative)
+            html.Append(" role=\"none\"");
         if (width is { } w && w > 0)
         {
             html.Append(" width=\"").Append(w.ToString(CultureInfo.InvariantCulture)).Append('"');
@@ -75,7 +82,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
             html.Append("</a>");
         }
 
-        if (attrs?.Caption is { Length: > 0 } caption)
+        if (!decorative && attrs?.Caption is { Length: > 0 } caption)
         {
             html.Append("<figcaption>").Append(caption).Append("</figcaption>");
         }

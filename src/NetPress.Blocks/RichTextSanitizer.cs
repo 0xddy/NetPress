@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
+using AngleSharp.Html.Parser;
 using Ganss.Xss;
 
 namespace NetPress.Blocks;
@@ -11,9 +13,9 @@ namespace NetPress.Blocks;
 /// 预格式化、图片、表格等。两者都去掉脚本、样式、事件属性与 <c>javascript:</c> 之类的协议；被去掉的普通标签保留其文本，
 /// 脚本、样式、框架这类元素连内容一起去掉。<c>target="_blank"</c> 的链接补 <c>rel="noopener noreferrer"</c>。
 /// </summary>
-public sealed class RichTextSanitizer : IRichTextSanitizer
+public sealed partial class RichTextSanitizer : IRichTextSanitizer
 {
-    private static readonly string[] InlineTags = ["a", "abbr", "b", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time"];
+    private static readonly string[] InlineTags = ["a", "abbr", "b", "bdo", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time"];
     private static readonly string[] BlockTags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "figure", "figcaption", "img", "hr", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "div", "details", "summary", "dl", "dt", "dd"];
     private static readonly string[] Attributes = ["href", "title", "rel", "target", "class", "lang", "dir", "datetime", "src", "alt", "width", "height", "loading", "decoding", "colspan", "rowspan", "scope", "start", "open"];
     private static readonly string[] Schemes = ["http", "https", "mailto", "tel"];
@@ -22,6 +24,7 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
     private static readonly HashSet<string> DropWithContent = new(["script", "style", "iframe", "frame", "frameset", "object", "embed", "applet", "noscript", "template", "textarea", "select", "option", "svg", "math", "head", "title", "meta", "link", "base", "form", "input", "button"], StringComparer.OrdinalIgnoreCase);
 
     private readonly HtmlSanitizer _inline = Create(InlineTags);
+    private readonly HtmlSanitizer _blockInline = Create([.. InlineTags, "img"], blockInline: true);
     private readonly HtmlSanitizer _block = Create([.. InlineTags, .. BlockTags], keepMore: true);
 
     /// <inheritdoc />
@@ -32,21 +35,54 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
     }
 
     /// <inheritdoc />
+    public string SanitizeBlockInline(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        return SanitizeObjects(_blockInline, html);
+    }
+
+    /// <inheritdoc />
     public string SanitizeBlock(string html)
     {
         ArgumentNullException.ThrowIfNull(html);
-        return html.Length == 0 ? html : _block.Sanitize(html);
+        return SanitizeObjects(_block, html);
     }
 
-    private static HtmlSanitizer Create(IEnumerable<string> tags, bool keepMore = false)
+    // HTML 清洗器默认拒绝外来命名空间。先把公式投影为受限 MathML；仅在普通富文本清洗后放回该公式。
+    private static string SanitizeObjects(HtmlSanitizer sanitizer, string html)
+    {
+        if (html.Length == 0 || !html.Contains("<math", StringComparison.OrdinalIgnoreCase))
+            return html.Length == 0 ? html : sanitizer.Sanitize(html);
+        using var document = new HtmlParser().ParseDocument("<body>" + html);
+        var body = document.Body!;
+        var formulas = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var math in body.QuerySelectorAll("math"))
+        {
+            if (InlineMath.Markup(math.OuterHtml) is not { } markup)
+            {
+                math.Remove();
+                continue;
+            }
+            var token = "npmath" + Guid.NewGuid().ToString("N");
+            formulas.Add(token, markup);
+            math.Parent!.ReplaceChild(document.CreateTextNode(token), math);
+        }
+        var clean = sanitizer.Sanitize(body.InnerHtml);
+        return formulas.Count == 0 ? clean : FormulaToken().Replace(clean, match => formulas.GetValueOrDefault(match.Value, match.Value));
+    }
+
+    [GeneratedRegex("npmath[0-9a-f]{32}")]
+    private static partial Regex FormulaToken();
+
+    private static HtmlSanitizer Create(IEnumerable<string> tags, bool keepMore = false, bool blockInline = false)
     {
         var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
         {
             AllowedTags = new HashSet<string>(tags, StringComparer.OrdinalIgnoreCase),
-            AllowedAttributes = new HashSet<string>(Attributes, StringComparer.OrdinalIgnoreCase),
+            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn"] : Attributes, StringComparer.OrdinalIgnoreCase),
             AllowedSchemes = new HashSet<string>(Schemes, StringComparer.OrdinalIgnoreCase),
             UriAttributes = new HashSet<string>(["href", "src"], StringComparer.OrdinalIgnoreCase),
-            AllowedCssProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            AllowedCssProperties = new HashSet<string>(keepMore || blockInline ? ["width"] : [], StringComparer.OrdinalIgnoreCase),
             AllowedAtRules = new HashSet<AngleSharp.Css.Dom.CssRuleType>(),
         })
         {
@@ -65,8 +101,32 @@ public sealed class RichTextSanitizer : IRichTextSanitizer
                 e.Tag.InnerHtml = "";
             }
         };
-        sanitizer.PostProcessNode += static (_, e) =>
+        sanitizer.PostProcessNode += (_, e) =>
         {
+            if (e.Node is IElement footnote && footnote.GetAttribute("data-fn") is { } id)
+            {
+                if (footnote.LocalName == "sup" && int.TryParse(footnote.TextContent, out var number) && BlockFootnotes.Reference(id, number) is { } reference)
+                {
+                    footnote.OuterHtml = reference;
+                    return;
+                }
+                footnote.RemoveAttribute("data-fn");
+            }
+            if (blockInline && e.Node is IElement { LocalName: "img" } image)
+            {
+                if (InlineImage.Markup(image.GetAttribute("src"), image.GetAttribute("alt"), image.ClassName, image.GetAttribute("style")) is { } markup)
+                    image.OuterHtml = markup;
+                else
+                    image.Remove();
+                return;
+            }
+            if (e.Node is IElement styled && styled.GetAttribute("style") is { } style)
+            {
+                if (styled.LocalName == "img" && InlineImage.Width(style) is { } width)
+                    styled.SetAttribute("style", "width: " + width + ";");
+                else
+                    styled.RemoveAttribute("style");
+            }
             if (e.Node is IElement element && element.GetAttribute("class")?.Contains("-custom-css-", StringComparison.Ordinal) == true)
             {
                 foreach (var token in element.ClassList.Where(BlockCss.IsScopeClass).ToArray())
@@ -134,7 +194,8 @@ public sealed class BlockSanitizer : IBlockSanitizer
             blocks.Add(SanitizeBlock(block, context, ref changed));
         }
 
-        return changed ? new BlockTree { Version = tree.Version, Blocks = blocks, IgnoredHookedBlocks = tree.IgnoredHookedBlocks } : tree;
+        var cleaned = changed ? new BlockTree { Version = tree.Version, Blocks = blocks, IgnoredHookedBlocks = tree.IgnoredHookedBlocks } : tree;
+        return new FootnoteDocument(_registry).Sync(cleaned);
     }
 
     private Block SanitizeBlock(Block block, SanitizeContext context, ref bool changed)
@@ -145,8 +206,27 @@ public sealed class BlockSanitizer : IBlockSanitizer
         List<Block>? upgraded = null;
         if (attrs is not null && definition is not null)
         {
+            if (block.Type == "core/image" && block.GetBoolean("isDecorative"))
+            {
+                attrsChanged |= attrs.Remove("link");
+                attrsChanged |= attrs.Remove("caption");
+                if (block.GetString("alt") != "")
+                {
+                    attrs["alt"] = "";
+                    attrsChanged = true;
+                }
+            }
+            if (block.Type == "core/footnotes" && block.Attrs is { } footnotes && footnotes.TryGetProperty("notes", out var source))
+            {
+                var notes = BlockFootnotes.Notes(source, _sanitizer.SanitizeBlockInline);
+                if (!JsonNode.DeepEquals(attrs["notes"], notes))
+                {
+                    attrs["notes"] = notes;
+                    attrsChanged = true;
+                }
+            }
             if (!context.AllowCustomCss && !context.AllowUnfilteredHtml && definition.Attribute("customCss") is not null)
-                attrsChanged = attrs.Remove("customCss");
+                attrsChanged |= attrs.Remove("customCss");
 
             foreach (var attribute in definition.Attributes)
             {
@@ -160,7 +240,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
                 }
                 else if (attribute.Type == BlockAttributeType.RichText && !attribute.Plain)
                 {
-                    attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeInline);
+                    attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeBlockInline);
                 }
                 else if (attribute is { Type: BlockAttributeType.List, Items: BlockAttributeType.Record })
                 {
@@ -243,7 +323,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
         var blocks = new List<Block>(items.Count);
         foreach (var item in items)
         {
-            var text = item is JsonValue value && value.TryGetValue<string>(out var raw) ? _sanitizer.SanitizeInline(raw) : "";
+            var text = item is JsonValue value && value.TryGetValue<string>(out var raw) ? _sanitizer.SanitizeBlockInline(raw) : "";
             var attrs = new JsonObject { ["text"] = text };
             blocks.Add(new Block { Type = "core/list-item", Attrs = ToElement(attrs) });
         }
@@ -274,7 +354,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
                     continue;
                 }
 
-                var result = _sanitizer.SanitizeInline(text);
+                var result = _sanitizer.SanitizeBlockInline(text);
                 if (!string.Equals(result, text, StringComparison.Ordinal))
                 {
                     cells[i] = result;

@@ -1,4 +1,5 @@
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { __, type Block, type BlockTree } from "@netpress/editor-sdk";
 import { closeHistory, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
@@ -19,15 +20,159 @@ import type { EditorView } from "prosemirror-view";
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
-it("引文浮栏只格式化内部选区，空光标链接可插入地址并保留新窗口设置", async () => {
-  const { canvas, store, select } = await setupToolbar(BlockTools, undefined, {
+it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代文字", async () => {
+  const replacement = mediaInfo(77, { url: "/new.png", alt: "媒体自身文案" });
+  const { canvas, ui, select } = await setupToolbar(
+    BlockTools,
+    fakeMediaService({ picks: [[replacement]], items: { 77: replacement } }),
+    {
+      v: 1,
+      blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png", isDecorative: true } }],
+    },
+  );
+  try {
+    await select("image");
+    expect(namedButton(ui, __("Common.Link"))).toBeUndefined();
+    expect(namedButton(ui, __("MediaControl.Replace"))).toBeDefined();
+    await press(ui, __("MediaControl.Replace"));
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+      src: "/new.png",
+      media: 77,
+      isDecorative: true,
+    });
+    expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("alt");
+    expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("link");
+    expect(canvas.view.dom.querySelector("img")!.getAttribute("role")).toBe("none");
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("正文和代码的实际脚注菜单插入到选区末尾，编号与返回链接往返焦点并可撤销", async () => {
+  for (const type of ["core/paragraph", "core/code"]) {
+    const { canvas, ui } = await setupToolbar(BlockTools, undefined, {
+      v: 1,
+      blocks: [{ id: "source", type, attrs: { text: "甲乙丙" } }],
+    });
+    try {
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, 1, 3)),
+      );
+      await flush();
+      await press(ui, __("Common.More"));
+      await press(document.body, __("Footnotes.Title"));
+      await flush();
+      const reference = canvas.view.dom.querySelector<HTMLElement>("sup[data-fn]")!;
+      expect(reference).not.toBeNull();
+      expect(canvas.view.state.doc.firstChild!.textContent).toBe("甲乙1丙");
+      const id = reference.dataset.fn!,
+        note = document.getElementById(id)!;
+      expect(document.activeElement).toBe(note);
+      expect(note.contains(document.getSelection()!.anchorNode)).toBe(true);
+      const saved = canvas.getTree();
+      expect(saved.blocks.at(-1)!.type).toBe("core/footnotes");
+      expect(
+        type === "core/code" ? saved.blocks[0]!.attrs!.formattedText : saved.blocks[0]!.attrs!.text,
+      ).toContain("甲乙<sup");
+      document.querySelector<HTMLAnchorElement>(`a[href="#${id}-link"]`)!.click();
+      await flush();
+      expect(canvas.view.hasFocus()).toBe(true);
+      expect(canvas.view.state.selection.from).toBe(4);
+      reference.querySelector("a")!.click();
+      await flush();
+      expect(document.activeElement).toBe(note);
+      canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      expect(canvas.getTree().blocks[0]).toEqual({ id: "source", type, attrs: { text: "甲乙丙" } });
+      expect(canvas.getTree().blocks).toHaveLength(2);
+      expect(canvas.getTree().blocks[1]!.type).toBe("core/footnotes");
+      expect(canvas.view.state.doc.lastChild!.attrs.notes).toEqual([]);
+    } finally {
+      render(null, ui);
+      canvas.destroy();
+    }
+  }
+});
+
+it("出处脚注沿用内部选区，注释格式栏编辑对应note并返回原出处", async () => {
+  const { canvas, store, ui } = await setupToolbar(BlockTools, undefined, {
     v: 1,
-    blocks: [{ id: "quote", type: "core/quote", attrs: { text: "保留正文" } }],
+    blocks: [
+      {
+        id: "q",
+        type: "core/quote",
+        attrs: { text: "正文不变", citation: "甲乙丙", citationFormat: "html" },
+      },
+    ],
   });
   const host = document.createElement("div");
   document.body.append(host);
   mounts.push(host);
-  render(<QuoteFormatToolbar store={store} enabled announce={() => {}} />, host);
+  act(() => render(<QuoteFormatToolbar store={store} enabled announce={() => {}} />, host));
+  await flush();
+  let active: EditorView | undefined;
+  const capture = (event: Event) => {
+    const detail = (event as CustomEvent<QuoteFormatDetail>).detail;
+    if (detail.action !== "close") active = detail.view;
+  };
+  canvas.view.dom.addEventListener(QUOTE_FORMAT_EVENT, capture);
+  try {
+    const cite = canvas.view.dom.querySelector<HTMLElement>("cite")!;
+    cite.focus();
+    await flush();
+    const citationView = active!;
+    citationView.dispatch(
+      citationView.state.tr.setSelection(TextSelection.create(citationView.state.doc, 0, 2)),
+    );
+    await flush();
+    await press(document.querySelector(".npe-quote-format")!, __("Common.More"));
+    await press(document.body, __("Footnotes.Title"));
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("正文不变");
+    expect(canvas.getTree().blocks[0]!.attrs!.citation).toContain("甲乙<sup");
+    const reference = cite.querySelector<HTMLElement>("sup[data-fn]")!,
+      id = reference.dataset.fn!;
+    const note = document.getElementById(id)!;
+    expect(document.activeElement).toBe(note);
+    const noteView = active!;
+    expect(noteView.dom).toBe(note);
+    const bar = document.querySelector<HTMLElement>(
+      `.npe-quote-format[aria-label="${__("Footnotes.Title")}"]`,
+    )!;
+    expect(bar).not.toBeNull();
+    await press(bar, __("Main.Bold"));
+    noteView.dispatch(noteView.state.tr.insertText("注记"));
+    await flush();
+    expect(canvas.getTree().blocks.at(-1)!.attrs!.notes).toEqual([
+      { id, content: "<strong>注记</strong>" },
+    ]);
+    document.querySelector<HTMLAnchorElement>(`a[href="#${id}-link"]`)!.click();
+    await flush();
+    expect(document.activeElement).toBe(cite);
+    expect(citationView.state.selection.from).toBe(3);
+    expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("正文不变");
+  } finally {
+    canvas.view.dom.removeEventListener(QUOTE_FORMAT_EVENT, capture);
+    render(null, host);
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("引文浮栏只格式化内部选区，空光标链接可插入地址并保留新窗口设置", async () => {
+  const { canvas, store, select } = await setupToolbar(
+    BlockTools,
+    fakeMediaService({ picks: [[mediaInfo(15, { width: 80 })]] }),
+    {
+      v: 1,
+      blocks: [{ id: "quote", type: "core/quote", attrs: { text: "保留正文" } }],
+    },
+  );
+  const host = document.createElement("div");
+  document.body.append(host);
+  mounts.push(host);
+  act(() => render(<QuoteFormatToolbar store={store} enabled announce={() => {}} />, host));
   await flush();
   let inner: EditorView | undefined;
   const capture = (event: Event) => {
@@ -80,6 +225,43 @@ it("引文浮栏只格式化内部选区，空光标链接可插入地址并保�
   expect(inner!.state.doc.rangeHasMark(0, 5, inner!.state.schema.marks.strong!)).toBe(true);
   expect(inner!.state.doc.textContent).toBe("https://example.test/citation");
   expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("保留正文");
+  await press(bar(), __("Common.More"));
+  await press(document.body, __("BlockFormats.KeyboardInput"));
+  expect(inner!.state.doc.rangeHasMark(0, 5, inner!.state.schema.marks.kbd!)).toBe(true);
+  vi.spyOn(inner!, "coordsAtPos").mockImplementation((pos) => ({
+    left: pos === 0 ? 400 : 450,
+    right: pos === 0 ? 400 : 450,
+    top: 300,
+    bottom: 320,
+  }));
+  await press(bar(), __("Common.More"));
+  await press(document.body, __("Common.Language"));
+  const languageDialog = () =>
+    document.querySelector<HTMLElement>(
+      '[role="dialog"][aria-label="' + __("Common.Language") + '"]',
+    )!;
+  expect(languageDialog().style.left).toBe("400px");
+  expect(languageDialog().style.top).toBe("328px");
+  languageDialog().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await flush();
+  expect(languageDialog()).toBeNull();
+  expect(inner!.state.selection.from).toBe(0);
+  expect(inner!.state.selection.to).toBe(5);
+  await press(bar(), __("Common.More"));
+  await press(document.body, __("Common.Language"));
+  const languageForm = document.querySelector<HTMLFormElement>(".npe-language")!;
+  expect(languageForm.querySelector("select")!.value).toBe("ltr");
+  await fill(languageForm.querySelector("input")!, "fr");
+  languageForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await flush();
+  expect(inner!.state.doc.rangeHasMark(0, 5, inner!.state.schema.marks.language!)).toBe(true);
+  expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("保留正文");
+  expect(document.activeElement).toBe(cite);
+  await press(bar(), __("Common.More"));
+  await press(document.body, __("BlockFormats.InlineImage"));
+  expect(canvas.getTree().blocks[0]!.attrs!.citation).toContain('class="wp-image-15"');
+  expect(canvas.getTree().blocks[0]!.attrs!.citation).toContain("width: 80px;");
+  expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("保留正文");
   render(null, host);
   canvas.view.dom.removeEventListener(QUOTE_FORMAT_EVENT, capture);
   expect(document.querySelector(".npe-quote-format")).toBeNull();
@@ -88,10 +270,14 @@ it("引文浮栏只格式化内部选区，空光标链接可插入地址并保�
 
 it("代码选字可经正式工具栏加粗斜体链接及更多格式，保存重开仍为原始源码", async () => {
   const text = "  <tag>\n\n &\t文字";
-  const { ui, canvas } = await setupToolbar(BlockTools, undefined, {
-    v: 1,
-    blocks: [{ id: "code", type: "core/code", attrs: { text, language: "html" } }],
-  });
+  const { ui, canvas } = await setupToolbar(
+    BlockTools,
+    fakeMediaService({ picks: [[mediaInfo(16)]] }),
+    {
+      v: 1,
+      blocks: [{ id: "code", type: "core/code", attrs: { text, language: "html" } }],
+    },
+  );
   const selectText = async (from: number, to: number) => {
     canvas.view.dispatch(
       canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, from, to)),
@@ -116,12 +302,36 @@ it("代码选字可经正式工具栏加粗斜体链接及更多格式，保存�
     .find((button) => button.textContent?.startsWith(__("Main.Strikethrough")))!
     .click();
   await flush();
+  await selectText(1, 5);
+  await press(ui, __("Common.More"));
+  const formatItems = [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')];
+  expect(formatItems.slice(0, 10).map((button) => button.textContent)).toEqual([
+    __("BlockFormats.Superscript"),
+    __("BlockFormats.Subscript"),
+    expect.stringContaining(__("BlockFormats.InlineCode")),
+    __("BlockFormats.InlineImage"),
+    expect.stringContaining(__("Main.Strikethrough")),
+    __("InlineMath.Title"),
+    __("Footnotes.Title"),
+    __("Common.Language"),
+    __("BlockFormats.KeyboardInput"),
+    __("BlockFormats.Highlight"),
+  ]);
+  await press(document.body, __("BlockFormats.KeyboardInput"));
+  await press(ui, __("Common.More"));
+  await press(document.body, __("Common.Language"));
+  const language = document.querySelector<HTMLFormElement>(".npe-language")!;
+  await fill(language.querySelector("input")!, "en");
+  language.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await flush();
   const saved = canvas.getTree();
   expect(saved.blocks[0]!.attrs!.text).toBe(text);
   expect(saved.blocks[0]!.attrs!.formattedText).toContain("<strong>");
   expect(saved.blocks[0]!.attrs!.formattedText).toContain("<em>");
   expect(saved.blocks[0]!.attrs!.formattedText).toContain('href="/code"');
   expect(saved.blocks[0]!.attrs!.formattedText).toContain("<s>");
+  expect(saved.blocks[0]!.attrs!.formattedText).toContain("<kbd>");
+  expect(saved.blocks[0]!.attrs!.formattedText).toContain('<bdo lang="en" dir="ltr">');
   canvas.setTree(saved);
   expect(canvas.getTree()).toEqual(saved);
   expect(canvas.view.state.doc.firstChild!.textContent).toBe(text);
@@ -132,6 +342,12 @@ it("代码选字可经正式工具栏加粗斜体链接及更多格式，保存�
     .click();
   await flush();
   expect(canvas.getTree().blocks[0]!.attrs).toEqual({ text, language: "html" });
+  await selectText(1, 5);
+  await press(ui, __("Common.More"));
+  await press(document.body, __("BlockFormats.InlineImage"));
+  expect(canvas.getTree().blocks[0]!.attrs!.text).toBe(text.slice(4));
+  expect(canvas.getTree().blocks[0]!.attrs!.formattedText).toContain('class="wp-image-16"');
+  expect(document.querySelector("form.npe-inline-image input")).not.toBeNull();
 });
 
 const DOC = {

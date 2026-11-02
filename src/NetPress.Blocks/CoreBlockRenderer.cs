@@ -483,7 +483,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                         return JsonValue.Create(text);
                     }
 
-                    return JsonValue.Create(value.IsHtml ? _richText?.SanitizeInline(text) ?? Html.Escape(text) : Html.Escape(text));
+                    return JsonValue.Create(value.IsHtml ? _richText?.SanitizeBlockInline(text) ?? Html.Escape(text) : Html.Escape(text));
                 case BlockAttributeType.Text or BlockAttributeType.Enum or BlockAttributeType.Color when text is not null:
                     return JsonValue.Create(text);
                 case BlockAttributeType.Url when text is not null:

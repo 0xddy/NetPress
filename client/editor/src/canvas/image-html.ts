@@ -28,19 +28,21 @@ export function imageHtmlSource(codec: Codec, node: PmNode): string {
   const img = inert.createElement("img");
   // 只使用显式地址和旧 url 回退，不固化媒体库按 size 生成的地址。
   img.setAttribute("src", imageSource(node.attrs));
-  img.setAttribute("alt", text(node.attrs.alt));
+  const decorative = node.attrs.isDecorative === true;
+  img.setAttribute("alt", decorative ? "" : text(node.attrs.alt));
+  if (decorative) img.setAttribute("role", "none");
   for (const name of ["width", "height"] as const) {
     const value = dimensionSource(node.attrs[name]);
     if (value !== null) img.setAttribute(name, value);
   }
-  const link = text(node.attrs.link);
+  const link = decorative ? "" : text(node.attrs.link);
   if (link) {
     const anchor = inert.createElement("a");
     anchor.setAttribute("href", link);
     anchor.appendChild(img);
     figure.appendChild(anchor);
   } else figure.appendChild(img);
-  if (node.content.size) {
+  if (!decorative && node.content.size) {
     const caption = inert.createElement("figcaption");
     caption.innerHTML = serializeInline(codec.schema, node.content);
     figure.appendChild(caption);
@@ -66,10 +68,16 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   if (
     img.localName !== "img" ||
     img.childNodes.length ||
-    !onlyAttributes(img, ["src", "alt", "width", "height"])
+    !onlyAttributes(img, ["src", "alt", "width", "height", "role"])
   )
     return null;
   const caption = children[1];
+  const decorative = img.getAttribute("role") === "none";
+  if (
+    (img.hasAttribute("role") && !decorative) ||
+    (decorative && (link || caption || (img.getAttribute("alt") ?? "") !== ""))
+  )
+    return null;
   if (
     caption &&
     (caption.localName !== "figcaption" ||
@@ -81,6 +89,8 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   const src = img.getAttribute("src") ?? "";
   if (src !== "" && !safeAddress(src)) return null;
   const attrs = { ...node.attrs };
+  if (decorative) attrs.isDecorative = true;
+  else if (node.attrs.isDecorative === true) attrs.isDecorative = null;
   if (src !== imageSource(node.attrs)) {
     attrs.src = src;
     // 显式换地址（含清空）才移除旧回退，其他未知属性仍原样保留。

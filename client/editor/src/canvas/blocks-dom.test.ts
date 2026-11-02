@@ -20,6 +20,13 @@ function html(block: object): string {
 }
 
 const SAMPLES: Record<string, object> = {
+  "core/footnotes": {
+    id: "notes",
+    type: "core/footnotes",
+    attrs: {
+      notes: [{ id: "11111111-1111-4111-8111-111111111111", content: "脚注<strong>正文</strong>" }],
+    },
+  },
   "core/paragraph": {
     id: "a",
     type: "core/paragraph",

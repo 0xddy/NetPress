@@ -77,20 +77,9 @@ public static partial class BlockBackground
 
     private static JsonObject? ImageObject(JsonElement image)
     {
-        if (image.ValueKind != JsonValueKind.Object || Text(image, "url") is not { Length: > 0 and <= 4096 } url ||
-            url != url.Trim() || url.Any(char.IsControl) || url.IndexOfAny(['\\', '"', '<', '>']) >= 0)
-        {
+        var url = image.ValueKind == JsonValueKind.Object ? Text(image, "url") : null;
+        if (!InlineImage.IsSafeSource(url))
             return null;
-        }
-        if (url[0] == '/')
-        {
-            if (url.StartsWith("//", StringComparison.Ordinal))
-                return null;
-        }
-        else if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0 || uri.UserInfo.Length != 0)
-        {
-            return null;
-        }
         var result = new JsonObject { ["url"] = url };
         if (image.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var number) && number is > 0 and <= 9007199254740991)
             result["id"] = number;

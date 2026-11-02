@@ -1,9 +1,10 @@
 /**
- * 行内富文本 ↔ ProseMirror 片段。存储里是受限 HTML 字符串（strong / em / a / code / mark / sub / sup / s / u / br），
+ * 行内富文本 ↔ ProseMirror 片段。存储里是受限 HTML 字符串（含 kbd 与带 lang/dir 的 bdo），
  * 标记的嵌套顺序由 schema 决定（链接最外层），同一片段序列化两次字节相同。
  */
 import { DOMParser, DOMSerializer, Fragment, type Node, type Schema } from "prosemirror-model";
-import { supportedInline } from "../canvas/figure-html";
+import { supportedInline, inlineLiteralText } from "../canvas/figure-html";
+import { INLINE_IMAGE, INLINE_MATH, FOOTNOTE } from "../schema/schema";
 
 const parsers = new WeakMap<Schema, DOMParser>();
 const serializers = new WeakMap<Schema, DOMSerializer>();
@@ -34,13 +35,13 @@ export function parseInline(
   preserveWhitespace = false,
 ): Fragment {
   if (!html) return Fragment.empty;
-  const container = document.createElement("div");
+  const container = document.createElement("template");
   container.innerHTML = html;
   const options =
     into.type.spec.code || preserveWhitespace
       ? { topNode: into, preserveWhitespace: "full" as const }
       : { topNode: into };
-  return parserFor(schema).parse(container, options).content;
+  return parserFor(schema).parse(container.content, options).content;
 }
 
 /** 行内片段 → 受限 HTML。 */
@@ -51,7 +52,7 @@ export function serializeInline(schema: Schema, fragment: Fragment): string {
   return container.innerHTML;
 }
 
-/** 代码伴随格式只有在文本逐字一致且没有行内原子时才生效；旧正文始终按字面读取。 */
+/** 代码伴随格式只接受文字与安全图片；图片的纯文字贡献为空，旧正文始终按字面读取。 */
 export function codeInlineFragment(
   schema: Schema,
   node: Node,
@@ -64,7 +65,7 @@ export function codeInlineFragment(
     template.innerHTML = formattedText;
     if (
       !template.content.querySelector("br") &&
-      template.content.textContent === text &&
+      inlineLiteralText(template.content) === text &&
       Array.from(template.content.childNodes).every(supportedInline)
     ) {
       const fragment = parserFor(schema).parse(template.content, {
@@ -73,7 +74,13 @@ export function codeInlineFragment(
       }).content;
       let valid = true;
       fragment.forEach((child) => {
-        if (!child.isText) valid = false;
+        if (
+          !child.isText &&
+          child.type.name !== INLINE_IMAGE &&
+          child.type.name !== INLINE_MATH &&
+          child.type.name !== FOOTNOTE
+        )
+          valid = false;
       });
       if (valid && fragment.textBetween(0, fragment.size) === text) return fragment;
     }

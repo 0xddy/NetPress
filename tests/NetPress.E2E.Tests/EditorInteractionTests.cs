@@ -372,7 +372,15 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                     {type:'core/heading',attrs:{level:3,text:'三级标题'}},
                     {type:'core/buttons',children:[{type:'core/button',attrs:{text:'按钮链接',url:'/button'}}]}]},
                   {type:'core/quote',attrs:{anchor:'contrast-quote',customBackgroundColor:'#ffffff',elements:{link:{color:{text:'#eeeeee'}}}},
-                    children:[{type:'core/paragraph',attrs:{text:'<a href="/contrast">浅色链接</a>'}}]}]}})});
+                    children:[{type:'core/paragraph',attrs:{text:'<a href="/contrast">浅色链接</a>'}}]},
+                  {type:'core/paragraph',attrs:{anchor:'inline-image-p',text:'插图替换'}},
+                  {type:'core/quote',attrs:{anchor:'image-cite',text:'用图作出处',citation:'替换',citationFormat:'html'}},
+                  {type:'core/code',attrs:{anchor:'inline-image-code',text:'替换'}},
+                  {type:'core/paragraph',attrs:{anchor:'inline-math-p',text:'x^2'}},
+                  {type:'core/code',attrs:{anchor:'inline-math-code',text:'a+b'}},
+                  {type:'core/quote',attrs:{anchor:'inline-math-cite',text:'有公式的出处',citation:'x',citationFormat:'html'}},
+                  {type:'core/paragraph',attrs:{anchor:'footnote-p',text:'正文脚注'}},
+                  {type:'core/quote',attrs:{anchor:'footnote-cite',text:'带脚注的引文',citation:'出处脚注',citationFormat:'html'}}]}})});
               if(!response.ok) throw Error(await response.text());
               return (await response.json()).id;
             }
@@ -450,11 +458,230 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await CheckAllowedBlocksAsync(page, front, id);
             await CheckQuoteBackgroundAsync(page, front, imageId);
             await CheckQuoteElementsAsync(page, front, id);
+            await CheckInlineLanguageAsync(page, front, id);
+            await CheckInlineImageAsync(page, front, id, imageId);
+            await CheckInlineMathAsync(page, front, id);
+            await CheckFootnotesAsync(page, front, id);
         }
         finally
         {
             await front.CloseAsync();
         }
+    }
+
+    private static async Task CheckFootnotesAsync(IPage page, IPage front, long id)
+    {
+        var paragraph = page.Locator("#footnote-p");
+        var cite = page.Locator("#footnote-cite cite[contenteditable=true]");
+        var list = page.Locator(".npe-footnotes");
+        async Task<string> AddAsync(ILocator target, ILocator toolbar, string note)
+        {
+            await target.ClickAsync();
+            await page.Keyboard.PressAsync("End");
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "更多", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "脚注", Exact = true }).ClickAsync();
+            var reference = target.Locator("sup.fn");
+            await Assertions.Expect(reference).ToBeVisibleAsync();
+            var id = (await reference.GetAttributeAsync("data-fn"))!;
+            var input = list.Locator($"[id='{id}'][contenteditable=true]");
+            await Assertions.Expect(input).ToBeFocusedAsync();
+            await page.Keyboard.InsertTextAsync(note);
+            await Assertions.Expect(input).ToHaveTextAsync(note);
+            return id;
+        }
+        var first = await AddAsync(paragraph, page.Locator(".npe-wbt"), "脚注甲");
+        var second = await AddAsync(cite, page.Locator(".npe-quote-format-toolbar"), "脚注乙");
+        await Assertions.Expect(list.Locator("li")).ToHaveCountAsync(2);
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(paragraph.Locator("sup.fn")).ToHaveTextAsync("1");
+        await Assertions.Expect(cite.Locator("sup.fn")).ToHaveTextAsync("2");
+        await front.ReloadAsync();
+        await front.Locator("#footnote-cite cite sup a").ClickAsync();
+        Assert.Equal("#" + second, new Uri(front.Url).Fragment);
+        await front.Locator($"li[id='{second}'] a").ClickAsync();
+        Assert.Equal("#" + second + "-link", new Uri(front.Url).Fragment);
+        await CaptureEditorAsync(front, "footnotes", "published");
+
+        await list.Locator($"a[href='#{first}-link']").ClickAsync();
+        await page.Keyboard.PressAsync("Backspace");
+        await Assertions.Expect(paragraph.Locator("sup.fn")).ToHaveCountAsync(0);
+        await Assertions.Expect(cite.Locator("sup.fn")).ToHaveTextAsync("1");
+        await Assertions.Expect(list.Locator("li")).ToHaveCountAsync(1);
+        await UndoEditorAsync(page);
+        await Assertions.Expect(list.Locator($"[id='{first}']")).ToHaveTextAsync("脚注甲");
+        await Assertions.Expect(cite.Locator("sup.fn")).ToHaveTextAsync("2");
+        foreach (var footnote in new[] { first, second })
+        {
+            await list.Locator($"a[href='#{footnote}-link']").ClickAsync();
+            await page.Keyboard.PressAsync("Backspace");
+        }
+        await Assertions.Expect(list.Locator("li")).ToHaveCountAsync(0);
+        await UpdateAsync(page);
+        var saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        var tail = saved["blocks"]!.AsArray().Last()!;
+        Assert.Equal("core/footnotes", tail["type"]!.GetValue<string>());
+        Assert.Empty(tail["attrs"]!["notes"]!.AsArray());
+        await front.ReloadAsync();
+        await Assertions.Expect(front.Locator(".np-block-footnotes")).ToHaveCountAsync(0);
+    }
+
+    private static async Task CheckInlineMathAsync(IPage page, IPage front, long id)
+    {
+        var bar = page.Locator(".npe-wbt");
+        var paragraph = page.Locator("#inline-math-p");
+        var code = page.Locator("#inline-math-code");
+        var cite = page.Locator("#inline-math-cite cite[contenteditable=true]");
+        var popup = page.GetByRole(AriaRole.Dialog, new() { Name = "LaTeX 数学语法" });
+        var source = popup.GetByRole(AriaRole.Textbox);
+        async Task ConvertAsync(ILocator target, ILocator toolbar)
+        {
+            await target.ClickAsync();
+            await page.Keyboard.PressAsync("Home");
+            await page.Keyboard.PressAsync("Shift+End");
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "更多", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "数学", Exact = true }).ClickAsync();
+            await Assertions.Expect(source).ToBeVisibleAsync();
+        }
+        await ConvertAsync(paragraph, bar);
+        await Assertions.Expect(paragraph.Locator("math msup")).ToHaveCountAsync(1);
+        await source.FillAsync(@"\frac{");
+        await Assertions.Expect(popup.Locator("[role=alert]")).ToBeVisibleAsync();
+        await Assertions.Expect(paragraph.Locator("math")).ToHaveAttributeAsync("data-latex", "x^2");
+        await CaptureEditorAsync(page, "inline-math", "error");
+        await source.FillAsync(@"\frac{1}{2}");
+        await Assertions.Expect(paragraph.Locator("mfrac")).ToHaveCountAsync(1);
+        await source.PressAsync("Enter");
+        await Assertions.Expect(popup).ToHaveCountAsync(0);
+        await ConvertAsync(code, bar);
+        await Assertions.Expect(source).ToHaveValueAsync("a+b");
+        await source.PressAsync("Enter");
+        await ConvertAsync(cite, page.Locator(".npe-quote-format-toolbar"));
+        await source.FillAsync("x^3");
+        await Assertions.Expect(cite.Locator("msup")).ToHaveCountAsync(1);
+        await source.PressAsync("Enter");
+        await UpdateAsync(page);
+        var attrs = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 11);
+        Assert.Equal("a+b", attrs["text"]!.GetValue<string>());
+        await page.ReloadAsync();
+        await Assertions.Expect(cite.Locator("math")).ToHaveAttributeAsync("data-latex", "x^3");
+        await front.ReloadAsync();
+        await Assertions.Expect(front.Locator("#inline-math-p mfrac")).ToHaveCountAsync(1);
+        await Assertions.Expect(front.Locator("#inline-math-code math")).ToHaveAttributeAsync("data-latex", "a+b");
+        await Assertions.Expect(front.Locator("#inline-math-cite cite math")).ToHaveAttributeAsync("data-latex", "x^3");
+    }
+
+    private static async Task CheckInlineImageAsync(IPage page, IPage front, long id, long imageId)
+    {
+        var paragraph = page.Locator(".npe-doc #inline-image-p");
+        var cite = page.Locator("#image-cite cite[contenteditable=true]");
+        var code = page.Locator(".npe-doc #inline-image-code");
+        var bar = page.Locator(".npe-wbt");
+        var picker = page.Locator("dialog.np-picker[open]");
+        async Task OpenPickerAsync(ILocator toolbar)
+        {
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "更多", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "内联图片", Exact = true }).ClickAsync();
+            await Assertions.Expect(picker).ToBeVisibleAsync();
+        }
+        async Task InsertAsync(ILocator target, ILocator toolbar)
+        {
+            await target.ClickAsync();
+            await page.Keyboard.PressAsync("End");
+            await page.Keyboard.PressAsync("Shift+ArrowLeft");
+            await page.Keyboard.PressAsync("Shift+ArrowLeft");
+            Assert.Equal("替换", await page.EvaluateAsync<string>("() => getSelection().toString()"));
+            await OpenPickerAsync(toolbar);
+            await picker.Locator($"button[data-np-picker-id='{imageId}']").ClickAsync();
+            await picker.Locator(".np-picker__confirm, .np-btn--primary").Last.ClickAsync();
+            await Assertions.Expect(target.Locator("img[src]")).ToHaveClassAsync(new Regex($"wp-image-{imageId}"));
+        }
+        await paragraph.ClickAsync();
+        await page.Keyboard.PressAsync("Home");
+        await page.Keyboard.PressAsync("Shift+End");
+        await OpenPickerAsync(bar);
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(paragraph).ToHaveTextAsync("插图替换");
+        await InsertAsync(paragraph, bar);
+        var image = paragraph.Locator("img[src]");
+        await image.ClickAsync();
+        var edit = page.Locator("form.npe-inline-image");
+        await edit.GetByRole(AriaRole.Spinbutton, new() { Name = "宽度" }).FillAsync("84");
+        await edit.GetByRole(AriaRole.Textbox, new() { Name = "替代文本" }).FillAsync("山景");
+        await CaptureEditorAsync(page, "inline-image", "settings");
+        await edit.GetByRole(AriaRole.Button, new() { Name = "应用" }).ClickAsync();
+        await Assertions.Expect(image).ToHaveAttributeAsync("alt", "山景");
+        await Assertions.Expect(image).ToHaveCSSAsync("width", "84px");
+        await InsertAsync(cite, page.Locator(".npe-quote-format-toolbar"));
+        await InsertAsync(code, bar);
+        await UpdateAsync(page);
+        var body = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        Assert.Equal("", BlockAttrs(body, 9)["text"]?.GetValue<string>() ?? "");
+        Assert.Contains("wp-image-", BlockAttrs(body, 9)["formattedText"]!.GetValue<string>(), StringComparison.Ordinal);
+        await page.ReloadAsync();
+        await Assertions.Expect(cite.Locator("img[src]")).ToBeVisibleAsync();
+        await front.ReloadAsync();
+        await Assertions.Expect(front.Locator("#inline-image-p img")).ToHaveCSSAsync("width", "84px");
+        await Assertions.Expect(front.Locator("#image-cite cite img")).ToHaveCountAsync(1);
+        await Assertions.Expect(front.Locator("#inline-image-code code img")).ToHaveCountAsync(1);
+        await image.ClickAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await page.Keyboard.PressAsync("Backspace");
+        await Assertions.Expect(image).ToHaveCountAsync(0);
+        await UndoEditorAsync(page);
+        await Assertions.Expect(image).ToHaveAttributeAsync("alt", "山景");
+        await Assertions.Expect(image).ToHaveCSSAsync("width", "84px");
+    }
+
+    private static async Task CheckInlineLanguageAsync(IPage page, IPage front, long id)
+    {
+        var paragraph = page.Locator(".npe-doc > p").Filter(new() { HasText = "引用外正文" });
+        var cite = page.Locator("#sample-quote cite[contenteditable=true]");
+        var toolbar = page.Locator(".npe-wbt");
+        var citationToolbar = page.Locator(".npe-quote-format-toolbar");
+        async Task PickAsync(ILocator bar, string name)
+        {
+            await bar.GetByRole(AriaRole.Button, new() { Name = "更多", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = name, Exact = true }).ClickAsync();
+        }
+        async Task LanguageAsync(ILocator bar, string language, string direction)
+        {
+            await PickAsync(bar, "语言");
+            var popup = page.GetByRole(AriaRole.Dialog, new() { Name = "语言", Exact = true });
+            await popup.GetByRole(AriaRole.Textbox, new() { Name = "语言" }).FillAsync(language);
+            await popup.GetByRole(AriaRole.Combobox, new() { Name = "文本方向" }).SelectOptionAsync(direction);
+            await CaptureEditorAsync(page, "inline-language", direction);
+            await popup.GetByRole(AriaRole.Button, new() { Name = "应用" }).ClickAsync();
+        }
+        await paragraph.ClickAsync();
+        await page.Keyboard.PressAsync("Home");
+        await page.Keyboard.PressAsync("Shift+End");
+        await PickAsync(toolbar, "键盘输入");
+        await Assertions.Expect(paragraph.Locator("kbd")).ToHaveTextAsync("引用外正文");
+        await LanguageAsync(toolbar, "fr", "rtl");
+        await Assertions.Expect(paragraph.Locator("bdo[lang=fr][dir=rtl]")).ToHaveTextAsync("引用外正文");
+        await PickAsync(toolbar, "语言");
+        await Assertions.Expect(paragraph.Locator("bdo")).ToHaveCountAsync(0);
+        await Assertions.Expect(paragraph.Locator("kbd")).ToHaveTextAsync("引用外正文");
+        await UndoEditorAsync(page);
+        await Assertions.Expect(paragraph.Locator("bdo[lang=fr]")).ToHaveTextAsync("引用外正文");
+
+        await cite.Locator("strong").ClickAsync();
+        await page.Keyboard.PressAsync("End");
+        await page.Keyboard.PressAsync("Shift+ArrowLeft");
+        await PickAsync(citationToolbar, "键盘输入");
+        await Assertions.Expect(cite.Locator("kbd")).ToHaveTextAsync("乙");
+        await LanguageAsync(citationToolbar, "zh-Hans", "ltr");
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(paragraph.Locator("bdo[lang=fr][dir=rtl]")).ToHaveTextAsync("引用外正文");
+        await Assertions.Expect(cite.Locator("bdo[lang=zh-Hans][dir=ltr]")).ToHaveTextAsync("乙");
+        await front.ReloadAsync();
+        await Assertions.Expect(front.Locator("p bdo[lang=fr]")).ToHaveTextAsync("引用外正文");
+        await Assertions.Expect(front.Locator("#sample-quote cite kbd")).ToHaveTextAsync("乙");
+        await Assertions.Expect(front.Locator("#sample-quote cite bdo[dir=ltr]")).ToHaveTextAsync("乙");
+        var saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
+        Assert.Contains("<kbd>", BlockAttrs(saved, 1)["text"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     private static async Task CheckQuoteElementsAsync(IPage page, IPage front, long id)

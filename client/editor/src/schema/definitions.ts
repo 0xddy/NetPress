@@ -72,6 +72,7 @@ export function allowedChildren(content: ContentModel): readonly string[] | unde
 
 /** 通用能力（服务端 BlockSupports）：声明了的，检查器自动给控件，渲染与画布都包上 class。 */
 export interface BlockSupportsModel {
+  readonly multiple?: boolean;
   /** 允许的对齐：left / center / right / wide / full；空表示不支持。 */
   readonly align?: readonly string[];
   readonly backgroundColor?: boolean;
@@ -444,7 +445,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         get title() {
           return __("Common.AlternativeText");
         },
-        default: "",
+      },
+      isDecorative: {
+        type: "boolean",
+        get title() {
+          return __("Image.Decorative");
+        },
+        default: false,
       },
       caption: {
         bindable: true,
@@ -904,6 +911,20 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       anchor: true,
       templateLock: true,
     },
+  },
+  {
+    name: "core/footnotes",
+    get title() {
+      return __("Footnotes.Title");
+    },
+    get description() {
+      return __("Footnotes.Description");
+    },
+    category: "text",
+    icon: "list",
+    attributes: { ...TEXT_APPEARANCE, notes: { type: "array", items: "object", default: [] } },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true, inserter: false, multiple: false },
   },
 ];
 

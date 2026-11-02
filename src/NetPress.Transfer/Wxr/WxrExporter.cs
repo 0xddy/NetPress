@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
@@ -33,6 +34,7 @@ public sealed class WxrExporter : IWxrExporter
     private readonly ISiteInfo _site;
     private readonly TimeProvider _time;
     private readonly ILogger<WxrExporter> _logger;
+    private readonly IRichTextSanitizer? _richText;
 
     /// <summary>创建导出器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -47,7 +49,8 @@ public sealed class WxrExporter : IWxrExporter
     /// <param name="logger">日志。</param>
     /// <param name="comments">评论存储；评论模块没启用时没有。</param>
     /// <param name="media">媒体库；没有媒体子系统时附件只有内容行。</param>
-    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null)
+    /// <param name="richText">现有富文本清洗器；独立调用未提供时脚注按字面编码。</param>
+    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IRichTextSanitizer? richText = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -71,6 +74,7 @@ public sealed class WxrExporter : IWxrExporter
         _logger = logger;
         _comments = comments;
         _media = media;
+        _richText = richText;
     }
 
     /// <inheritdoc />
@@ -348,6 +352,13 @@ public sealed class WxrExporter : IWxrExporter
             {
                 await MetaAsync(writer, WxrNamespaces.BlocksMeta, content.Body.ToJson());
             }
+            var footnotes = content.Body.Flatten().FirstOrDefault(static block => block.Type == "core/footnotes");
+            if (footnotes is not null)
+            {
+                var notes = footnotes.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty("notes", out var values)
+                    ? BlockFootnotes.Notes(values, value => _richText?.SanitizeBlockInline(value) ?? WebUtility.HtmlEncode(value)) : [];
+                await MetaAsync(writer, WxrNamespaces.FootnotesMeta, notes.ToJsonString());
+            }
 
             if (content.Fields.Count > 0)
             {
@@ -417,6 +428,11 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (block.Type == "core/footnotes")
+            {
+                html.Append("<!-- wp:footnotes /-->\n\n");
+                continue;
+            }
             // 同步样板的引用：照 WordPress 写成自闭合的 wp:block 注释，不展开样板内容
             if (block.Type == PatternContent.RefBlock)
             {
@@ -640,7 +656,7 @@ internal static class BlockDelimiters
             case "core/code":
                 return ("code", null);
             case "core/image":
-                return ("image", Attrs(("id", block.GetInt32("media") is var id && id > 0 ? id : null), ("sizeSlug", block.GetString("size")), ("align", block.GetString("align") is { } align && align != "none" ? align : null)));
+                return ("image", Attrs(("id", block.GetInt32("media") is var id && id > 0 ? id : null), ("sizeSlug", block.GetString("size")), ("align", block.GetString("align") is { } align && align != "none" ? align : null), ("isDecorative", block.GetBoolean("isDecorative") ? true : null)));
             case "core/video":
                 return ("video", Attrs(("id", block.GetInt32("media") is var media && media > 0 ? media : null)));
             case "core/embed":

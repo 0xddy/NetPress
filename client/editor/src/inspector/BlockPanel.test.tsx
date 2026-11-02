@@ -91,6 +91,61 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("装饰图开关单步清除文案与链接，关闭不恢复，绑定与只读保护且不改媒体库", async () => {
+    const original = {
+      src: "/decorative.png",
+      alt: "山湖",
+      caption: "图<strong>注</strong>",
+      link: "/detail",
+    };
+    const { canvas, store, ui } = setup(
+      { v: 1, blocks: [{ id: "image", type: "core/image", attrs: original }] },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+        ),
+    );
+    const checkbox = () => ui.querySelector<HTMLInputElement>('input[id$="-isDecorative"]')!;
+    try {
+      await flush();
+      expect(checkbox().checked).toBe(false);
+      const depth = undoDepth(canvas.view.state);
+      checkbox().click();
+      await flush();
+      expect(checkbox().checked).toBe(true);
+      expect(ui.textContent).toContain(__("Image.DecorativeHelp"));
+      expect(ui.querySelector('input[id$="-alt"],input[id$="-link"]')).toBeNull();
+      expect(canvas.view.state.doc.firstChild!.content.size).toBe(0);
+      const image = canvas.view.dom.querySelector("img")!;
+      expect(image.alt).toBe("");
+      expect(image.getAttribute("role")).toBe("none");
+      expect(canvas.view.dom.querySelector<HTMLElement>("figcaption")!.hidden).toBe(true);
+      expect(canvas.getTree().blocks[0]!.attrs).toEqual({ src: original.src, isDecorative: true });
+      expect(undoDepth(canvas.view.state) - depth).toBe(1);
+      undo(canvas.view.state, canvas.view.dispatch);
+      await flush();
+      expect(canvas.getTree().blocks[0]!.attrs).toEqual(original);
+      checkbox().click();
+      await flush();
+      checkbox().click();
+      await flush();
+      expect(canvas.getTree().blocks[0]!.attrs).toEqual({ src: original.src, alt: "" });
+      expect(checkbox().checked).toBe(false);
+      canvas.view.dispatch(
+        canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { alt: { source: "test/alt" } }),
+      );
+      await flush();
+      expect(checkbox().disabled).toBe(true);
+      canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, null));
+      canvas.view.setProps({ editable: () => false });
+      store.notify();
+      await flush();
+      expect(checkbox().disabled).toBe(true);
+    } finally {
+      render(null, ui);
+      canvas.destroy();
+    }
+  });
   it("链接对比度读取实际画布与祖先背景，仅默认链接告警，透明与焦点沿用WP", async () => {
     const { ui, canvas, store, said } = setup(
       {

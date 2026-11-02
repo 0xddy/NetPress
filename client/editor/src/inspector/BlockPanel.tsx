@@ -33,6 +33,8 @@ import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
 import { BindingsPanel } from "./bindings/BindingsPanel";
 import { VideoSettingsPanel } from "./VideoSettingsPanel";
 import { ListInspector } from "./ListInspector";
+import { ToggleControl } from "./controls";
+import { setImageDecorative } from "../canvas/image-decorative";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -203,6 +205,10 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/image"
+      ? ["isDecorative", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
+      : []),
+    ...(definition.name === "core/footnotes" ? ["notes"] : []),
     ...(definition.name === "core/list"
       ? [
           ...(sidebar ? ["ordered", "type", "start", "reversed"] : []),
@@ -236,7 +242,9 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
     ...(definition.name === "core/separator"
       ? ["tagName", "opacity", "gradient", "customGradient", "customCss"]
       : []),
-    ...(["core/paragraph", "core/heading", "core/code", "core/quote"].includes(definition.name)
+    ...(["core/paragraph", "core/heading", "core/code", "core/quote", "core/footnotes"].includes(
+      definition.name,
+    )
       ? [
           "gradient",
           "customGradient",
@@ -380,6 +388,22 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           sidebar={sidebar}
           open={definition.name !== "core/video"}
         >
+          {definition.name === "core/image" && (
+            <ToggleControl
+              id={`${prefix}-isDecorative`}
+              label={__("Image.Decorative")}
+              value={node.attrs.isDecorative === true}
+              help={node.attrs.isDecorative === true ? __("Image.DecorativeHelp") : undefined}
+              disabled={
+                !view.editable || !setImageDecorative(node.attrs.isDecorative !== true)(view.state)
+              }
+              onChange={(value) => {
+                if (!view.editable) return;
+                if (setImageDecorative(value)(view.state, view.dispatch, view))
+                  view.dispatch(closeHistory(view.state.tr));
+              }}
+            />
+          )}
           <AttributeControls
             definition={definition}
             node={node}

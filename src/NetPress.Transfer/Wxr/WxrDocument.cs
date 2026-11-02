@@ -21,6 +21,8 @@ internal static class WxrNamespaces
 
     /// <summary>自定义字段：正文区块树 JSON（NetPress 之间往返时一字不差）。</summary>
     public const string BlocksMeta = "_netpress_blocks";
+    /// <summary>WordPress 的文章级脚注 JSON 数组。</summary>
+    public const string FootnotesMeta = "footnotes";
 
     /// <summary>自定义字段：字段值 JSON。</summary>
     public const string FieldsMeta = "_netpress_fields";

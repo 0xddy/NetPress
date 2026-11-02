@@ -20362,18 +20362,6 @@ msgstr "链接颜色"
 msgid "ElementsGlobal.Text"
 msgstr "Text"
 
-#: client/editor/src/inspector/ElementsPanel.tsx:301
-msgid "Elements.LowContrast"
-msgstr "低对比度"
-
-#: client/editor/src/inspector/ElementsPanel.tsx:124
-msgid "Elements.LinkContrastWarning"
-msgstr "该链接颜色与背景的对比度较差。考虑增加对比度。"
-
-#: client/editor/src/inspector/ElementsPanel.tsx:123
-msgid "Elements.TransparentTextWarning"
-msgstr "透明文字可能难以阅读。"
-
 msgid "MediaUsage.View"
 msgstr "查看引用位置"
 
@@ -20396,3 +20384,96 @@ msgstr "区块位置：{0}"
 
 msgid "MediaUsage.Next"
 msgstr "继续查询"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:301
+msgid "Elements.LowContrast"
+msgstr "低对比度"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:124
+msgid "Elements.LinkContrastWarning"
+msgstr "该链接颜色与背景的对比度较差。考虑增加对比度。"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:123
+msgid "Elements.TransparentTextWarning"
+msgstr "透明文字可能难以阅读。"
+
+#: client/editor/src/toolbar/format-options.ts:11
+msgid "BlockFormats.KeyboardInput"
+msgstr "键盘输入"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:54
+msgid "BlockFormats.LanguageHelp"
+msgstr "有效的语言属性，如「cn」或「en」。"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:55
+msgid "BlockFormats.TextDirection"
+msgstr "文本方向"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:62
+msgid "BlockFormats.LeftToRight"
+msgstr "从左到右"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:63
+msgid "BlockFormats.RightToLeft"
+msgstr "从右到左"
+
+#: client/editor/src/toolbar/InlineImage.tsx:140
+#: client/editor/src/toolbar/format-options.ts:9
+msgid "BlockFormats.InlineImage"
+msgstr "内联图片"
+
+#: client/editor/src/toolbar/InlineImage.tsx:193
+msgid "BlockFormats.DescribeImagePurpose"
+msgstr "描述图片的用途。"
+
+#: client/editor/src/toolbar/InlineImage.tsx:196
+msgid "BlockFormats.DecorativeImage"
+msgstr "若仅作装饰，请留空。"
+
+#: client/editor/src/toolbar/InlineMath.tsx:19
+#: client/editor/src/toolbar/InlineMath.tsx:30
+#: client/editor/src/toolbar/InlineMath.tsx:32
+msgid "InlineMath.Invalid"
+msgstr "无法解析此数学表达式。"
+
+#: client/editor/src/toolbar/InlineMath.tsx:212
+#: client/editor/src/toolbar/InlineMath.tsx:233
+msgid "InlineMath.Syntax"
+msgstr "LaTeX 数学语法"
+
+#: client/editor/src/toolbar/InlineMath.tsx:239
+msgid "InlineMath.Placeholder"
+msgstr "例如：x^2, \\frac{a}{b}"
+
+#: client/editor/src/toolbar/format-options.ts:11
+msgid "InlineMath.Title"
+msgstr "数学"
+
+#: client/editor/src/schema/definitions.ts:191
+#: client/editor/src/toolbar/QuoteFormatToolbar.tsx:88
+#: client/editor/src/toolbar/format-options.ts:12
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:173
+msgid "Footnotes.Title"
+msgstr "脚注"
+
+#: client/editor/src/schema/definitions.ts:194
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:174
+msgid "Footnotes.Description"
+msgstr "显示添加到页面的脚注。"
+
+#: client/editor/src/canvas/footnotes.ts:271
+#: client/editor/src/canvas/footnotes.ts:390
+#: src/NetPress.Blocks/Core/FootnotesBlock.cs:34
+#, csharp-format
+msgid "Footnotes.Backlink"
+msgstr "跳转到脚注引用 {0}"
+
+#: client/editor/src/inspector/BlockPanel.tsx:389
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:187
+msgid "Image.Decorative"
+msgstr "标记为装饰"
+
+
+#: client/editor/src/inspector/BlockPanel.tsx:391
+msgid "Image.DecorativeHelp"
+msgstr "对辅助技术隐藏。"

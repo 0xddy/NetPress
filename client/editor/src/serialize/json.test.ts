@@ -7,6 +7,9 @@ import { createCodec, docToTree, treeToDoc } from "./json";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { transformBlock } from "../canvas/blocks";
+import { parseInline, serializeInline } from "./inline";
+import { cleanPastedHtml } from "../paste/html";
+import { normalizeInlineMath } from "../schema/inline-math";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -65,6 +68,159 @@ const sample: BlockTree = {
 };
 
 describe("区块树 ↔ 文档", () => {
+  it("公式原子在正文、标题、单项与代码往返，代码图片取空而公式取LaTeX", () => {
+    const latex = "\\frac{1}{2}";
+    const math = `<math data-latex="${latex}"><semantics><mfrac><mn>1</mn><mn>2</mn></mfrac><annotation encoding="application/x-tex">${latex}</annotation></semantics></math>`;
+    const html = `前${math}<img src="/a.png" alt="图">后`;
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "p", type: "core/paragraph", attrs: { text: html } },
+        { id: "h", type: "core/heading", attrs: { text: html } },
+        {
+          id: "l",
+          type: "core/list",
+          children: [{ id: "li", type: "core/list-item", attrs: { text: html } }],
+        },
+        { id: "c", type: "core/code", attrs: { text: `前${latex}后`, formattedText: html } },
+      ],
+    };
+    const doc = treeToDoc(codec, tree);
+    expect(doc.firstChild!.child(1).type.name).toBe("inlineMath");
+    expect(doc.child(3).textContent).toBe(`前${latex}后`);
+    expect(docToTree(codec, doc)).toEqual(tree);
+    expect(docToTree(codec, treeToDoc(codec, docToTree(codec, doc)))).toEqual(tree);
+    const cleaned = cleanPastedHtml(
+      `<p>${math.replace("<mn>1</mn>", '<mn onclick="bad()" mathcolor="red" href="https://evil.test">1</mn><annotation-xml encoding="text/html"><iframe src="https://evil.test"></iframe></annotation-xml><maction actiontype="toggle"><mi>x</mi></maction>')}</p>`,
+    );
+    expect(cleaned).toContain('<mn mathcolor="red">1</mn>');
+    expect(cleaned).not.toMatch(/onclick|href=|iframe|annotation-xml|maction/);
+    const fragment = parseInline(schema, cleaned, schema.nodes.core_paragraph!.create());
+    expect(fragment.firstChild!.type.name).toBe("inlineMath");
+    expect(normalizeInlineMath("x", "</math><img src='/bad'>")).toBeNull();
+    expect(normalizeInlineMath("x".repeat(4097), "<mi>x</mi>")).toBeNull();
+    expect(normalizeInlineMath("x", "<mrow>".repeat(34) + "x" + "</mrow>".repeat(34))).toBeNull();
+    expect(normalizeInlineMath("x", "<mi>x</mi>".repeat(1025))).toBeNull();
+  });
+  it("行内图片在正文和代码中保留附件类、宽度及外层链接，图片对代码文本贡献为空", () => {
+    const html =
+      '<a href="/image"><img class="wp-image-42" style="width: 120.5px;" src="/u/a.png" alt="图 &amp; 片"></a>';
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "p", type: "core/paragraph", attrs: { text: `前${html}后` } },
+        { id: "c", type: "core/code", attrs: { text: "前后", formattedText: `前${html}后` } },
+        { id: "only", type: "core/code", attrs: { formattedText: html } },
+      ],
+    };
+    const doc = treeToDoc(codec, tree);
+    expect(doc.firstChild!.child(1).type.name).toBe("inlineImage");
+    expect(doc.firstChild!.child(1).marks[0]!.type.name).toBe("link");
+    expect(docToTree(codec, doc)).toEqual(tree);
+    expect(docToTree(codec, treeToDoc(codec, docToTree(codec, doc)))).toEqual(tree);
+    const pasted = cleanPastedHtml(
+      `<p>前<a href="/image"><img class="junk wp-image-42 injected" style="width:120.5px;position:fixed" src="/u/a.png" alt="图 &amp; 片" onerror="bad()"></a>后</p>`,
+    );
+    const container = document.createElement("template");
+    container.innerHTML = pasted;
+    const paragraph = DOMParser.fromSchema(schema).parse(container.content).firstChild!;
+    expect(serializeInline(schema, paragraph.content)).toBe(`前${html}后`);
+    expect(paragraph.child(1).attrs).toEqual({
+      src: "/u/a.png",
+      alt: "图 & 片",
+      className: "wp-image-42",
+      style: "width: 120.5px;",
+    });
+    const code = doc.child(2);
+    const removed = code.type.create(code.attrs);
+    expect(
+      docToTree(codec, schema.topNodeType.create(null, [removed])).blocks[0]!.attrs,
+    ).toBeUndefined();
+  });
+  it("行内图片拒绝危险地址，旧字面代码与受损伴随字段仍回退原文", () => {
+    for (const src of [
+      "//evil.test/a",
+      "https://u:p@evil.test/a",
+      "javascript:bad()",
+      "data:image/png,x",
+      "x.png",
+      "/bad\\x",
+      "/bad&#10;x",
+    ]) {
+      const html = `x<img src="${src}" style="width:150px" alt="图">y`;
+      const doc = treeToDoc(codec, {
+        v: 1,
+        blocks: [
+          { id: "c", type: "core/code", attrs: { text: "xy", formattedText: html } },
+          { id: "p", type: "core/paragraph", attrs: { text: html } },
+        ],
+      });
+      expect(doc.firstChild!.childCount).toBe(1);
+      expect(doc.firstChild!.textContent).toBe("xy");
+      expect(docToTree(codec, doc).blocks[0]!.attrs).toEqual({ text: "xy" });
+      expect(doc.child(1).childCount).toBe(1);
+    }
+    const literal = '<img src="/safe.png">';
+    expect(
+      treeToDoc(codec, {
+        v: 1,
+        blocks: [{ id: "old", type: "core/code", attrs: { text: literal } }],
+      }).firstChild!.textContent,
+    ).toBe(literal);
+  });
+  it("键盘输入和语言标记在正文、标题、列表与格式化代码中嵌套往返，DOM剪贴板只保留建模属性", () => {
+    const html = '<bdo lang="fr" dir="rtl"><strong><kbd>texte &lt;x&gt;</kbd></strong></bdo>';
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "p", type: "core/paragraph", attrs: { text: html } },
+        { id: "h", type: "core/heading", attrs: { text: html, level: 3 } },
+        {
+          id: "l",
+          type: "core/list",
+          children: [{ id: "li", type: "core/list-item", attrs: { text: html } }],
+        },
+        { id: "c", type: "core/code", attrs: { text: "texte <x>", formattedText: html } },
+      ],
+    };
+    const doc = treeToDoc(codec, tree);
+    expect(docToTree(codec, doc)).toEqual(tree);
+    expect(docToTree(codec, treeToDoc(codec, docToTree(codec, doc)))).toEqual(tree);
+    const container = document.createElement("div");
+    container.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+    const pasted = DOMParser.fromSchema(schema).parse(container);
+    const paragraph = pasted.firstChild!;
+    expect(paragraph.firstChild!.marks.map((mark) => mark.type.name)).toEqual([
+      "language",
+      "strong",
+      "kbd",
+    ]);
+    expect(paragraph.firstChild!.marks[0]!.attrs).toEqual({ lang: "fr", dir: "rtl" });
+    const emptyLanguage = parseInline(
+      schema,
+      '<bdo><kbd class="old" onclick="bad()">键</kbd></bdo>',
+      schema.nodes.core_paragraph!.create(),
+    );
+    expect(serializeInline(schema, emptyLanguage)).toBe(
+      '<bdo lang="" dir="ltr"><kbd>键</kbd></bdo>',
+    );
+    expect(
+      serializeInline(
+        schema,
+        parseInline(
+          schema,
+          '<bdo lang="fr" dir="auto">字</bdo>',
+          schema.nodes.core_paragraph!.create(),
+        ),
+      ),
+    ).toBe("字");
+    const legacy = treeToDoc(codec, {
+      v: 1,
+      blocks: [{ id: "old", type: "core/code", attrs: { text: "<kbd>字</kbd>" } }],
+    });
+    expect(legacy.firstChild!.textContent).toBe("<kbd>字</kbd>");
+    expect(legacy.firstChild!.firstChild!.marks).toEqual([]);
+  });
   it("引用的允许列表仅限制新增，保存不丢已有子块、原始标识与未知插件数据", () => {
     const children = [
       {
@@ -341,7 +497,7 @@ describe("纯文本区块源码", () => {
     const reopened = treeToDoc(codec, saved);
     expect(reopened.firstChild!.type.spec).toMatchObject({
       code: true,
-      content: "text*",
+      content: "(text | inlineImage | inlineMath | footnote)*",
       marks: "_",
     });
     expect(docToTree(codec, reopened)).toEqual(saved);

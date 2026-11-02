@@ -22,6 +22,8 @@ import {
   NAME_ATTR,
   VISIBILITY_ATTR,
   UNKNOWN,
+  INLINE_MATH,
+  FOOTNOTE,
   canvasKind,
   nodeName,
 } from "../schema/schema";
@@ -29,7 +31,12 @@ import { tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { SiblingSelection } from "./block-selection";
-import { allowsBlockNodes, allowsBlockTypes } from "./allowed-blocks";
+import {
+  allowsBlockNodes,
+  allowsBlockTypes,
+  canAddBlockType,
+  permitsMultipleBlocks,
+} from "./allowed-blocks";
 
 /** 命令只用得到文档与选区；EditorState 与 Transaction 都满足。 */
 export interface DocState {
@@ -80,7 +87,7 @@ function isTargetBoundary(parent: NodeType): boolean {
  */
 export function blockTarget(state: DocState): BlockTarget | null {
   const sel = state.selection;
-  if (sel instanceof NodeSelection) {
+  if (sel instanceof NodeSelection && sel.node.isBlock) {
     const $pos = sel.$from;
     if (
       sel.node.attrs.quoteLead === true &&
@@ -108,7 +115,7 @@ export function blockTarget(state: DocState): BlockTarget | null {
   if ($from.depth === 0) {
     // 间隙光标 / 全选：落在文档层，取后面那个节点
     const node = state.doc.nodeAt($from.pos);
-    if (!node) return null;
+    if (!node || !node.isBlock) return null;
     return {
       node,
       pos: $from.pos,
@@ -266,6 +273,7 @@ export const duplicateBlocks: Command = (state, dispatch) => {
   if (!allowsBlockNodes(span.parent, children)) return false;
   const after = span.index + span.count;
   if (!span.parent.canReplace(after, after, content)) return false;
+  if (!permitsMultipleBlocks(state.tr.insert(span.to, content), state)) return false;
   if (dispatch) {
     const tr = state.tr.insert(span.to, content);
     tr.setSelection(shiftSelection(state.selection, tr.doc, span.to - span.from));
@@ -374,6 +382,10 @@ export function inlineContents(codec: Codec, node: Node): Fragment[] {
       if (hasPlainInlineContent(definition)) {
         const inline: Node[] = [];
         node.content.forEach((child) => {
+          if (!child.isText) {
+            inline.push(child);
+            return;
+          }
           child.text!.split("\n").forEach((line, index) => {
             if (index) inline.push(codec.schema.nodes.hard_break!.create());
             if (line) inline.push(codec.schema.text(line, child.marks));
@@ -475,7 +487,13 @@ export function transformBlock(
     const prepare = (fragment: Fragment) => {
       if (!hasPlainInlineContent(toDefinition)) return fragment;
       const text = fragment.textBetween(0, fragment.size, "", (node) =>
-        node.type.name === "hard_break" ? "\n" : "",
+        node.type.name === "hard_break"
+          ? "\n"
+          : node.type.name === FOOTNOTE
+            ? String(node.attrs.number)
+            : node.type.name === INLINE_MATH
+              ? String(node.attrs.latex ?? "")
+              : "",
       );
       return text ? Fragment.from(codec.schema.text(text)) : Fragment.empty;
     };
@@ -566,6 +584,11 @@ export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command
       Object.entries(patch).filter(([name]) => {
         const counterpart = colorCounterpart(name);
         return (
+          !(
+            target.node.type.name === "core_image" &&
+            target.node.attrs.isDecorative === true &&
+            ["alt", "link"].includes(name)
+          ) &&
           !bindings[name] &&
           !(counterpart && bindings[counterpart]) &&
           !spacingBindingBlocked(name, bindings) &&
@@ -684,6 +707,7 @@ export function createTableNode(
 
 /** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */
 export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
+  if (!canAddBlockType(doc, type)) return false;
   const $pos = doc.resolve(pos);
   const index = $pos.index();
   return (
@@ -706,6 +730,7 @@ function selectInserted(tr: Transaction, node: Node, pos: number): void {
 
 /** 新区块放哪：位置、要不要替换掉那里的空段落、所在的父节点。 */
 export interface InsertionPoint {
+  readonly doc?: Node;
   readonly from: number;
   readonly to: number;
   readonly parent: Node;
@@ -751,6 +776,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
   const $from = state.doc.resolve(from);
   return {
     from,
+    doc: state.doc,
     to,
     parent: $from.parent,
     index: $from.index(),
@@ -760,6 +786,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
 
 /** 这个插入点能不能放这种节点。 */
 export function canInsert(point: InsertionPoint, type: NodeType): boolean {
+  if (!canAddBlockType(point.doc ?? point.parent, type)) return false;
   const end = point.from === point.to ? point.index : point.index + 1;
   return (
     point.allowed &&

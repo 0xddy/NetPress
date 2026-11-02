@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
+using AngleSharp.Html;
 using AngleSharp.Html.Parser;
 using NetPress.Blocks;
 
@@ -36,7 +37,7 @@ public sealed partial class HtmlBlockConverter
 {
     private static readonly HashSet<string> InlineTags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "a", "abbr", "b", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time", "img", "font", "big", "tt", "label",
+        "a", "abbr", "b", "bdo", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time", "img", "font", "big", "tt", "label",
     };
 
     private static readonly HashSet<string> EmbedHosts = new(StringComparer.OrdinalIgnoreCase)
@@ -188,11 +189,13 @@ public sealed partial class HtmlBlockConverter
         var body = Body(inner);
         switch (frame.Name)
         {
+            case "core/footnotes":
+                return [Make("core/footnotes", new JsonObject { ["notes"] = new JsonArray() })];
             case "core/paragraph":
             {
                 var p = body.QuerySelector("p");
                 var text = (p?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, text, heading: false))];
+                return text.Length == 0 ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, RewriteInline(text, options), heading: false))];
             }
 
             case "core/heading":
@@ -200,7 +203,7 @@ public sealed partial class HtmlBlockConverter
                 var h = body.QuerySelector("h1,h2,h3,h4,h5,h6");
                 var level = Int(attrs, "level") ?? (h is not null && h.LocalName.Length == 2 ? h.LocalName[1] - '0' : 2);
                 var text = (h?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/heading", TextBlockTransfer.Import(attrs, h, text, heading: true, level))];
+                return text.Length == 0 ? [] : [Make("core/heading", TextBlockTransfer.Import(attrs, h, RewriteInline(text, options), heading: true, level))];
             }
 
             case "core/list":
@@ -243,7 +246,7 @@ public sealed partial class HtmlBlockConverter
                 }
 
                 var figure = body.QuerySelector("figure");
-                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), Int(attrs, "id"), attrs?["sizeSlug"]?.GetValue<string>(), options)];
+                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), Int(attrs, "id"), attrs?["sizeSlug"]?.GetValue<string>(), options, Bool(attrs, "isDecorative"))];
             }
 
             case "core/gallery":
@@ -696,11 +699,12 @@ public sealed partial class HtmlBlockConverter
             children.RemoveAt(0);
         var result = QuoteTransfer.Import(attrs, quote, options.RewriteUrl);
         result["text"] = text;
-        if (!string.IsNullOrWhiteSpace(citation))
+        var formattedCitation = cite?.LocalName == "cite" ? ProjectInline(cite, options) : null;
+        if (!string.IsNullOrWhiteSpace(citation) || formattedCitation is not null && cite?.QuerySelector("img,math") is not null)
         {
             if (cite is not null)
             {
-                result["citation"] = (cite.LocalName == "cite" ? ProjectInline(cite, options) : null) ?? WebUtility.HtmlEncode(citation);
+                result["citation"] = formattedCitation ?? WebUtility.HtmlEncode(citation);
                 result["citationFormat"] = "html";
             }
             else
@@ -711,8 +715,9 @@ public sealed partial class HtmlBlockConverter
         return [Make("core/quote", result, children.Count == 0 ? null : children)];
     }
 
-    private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options)
+    private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options, bool decorative = false)
     {
+        decorative |= img.GetAttribute("role") is "none" or "presentation";
         var id = wpId ?? WpImageId(img);
         long? media = id is { } raw ? options.MapMediaId?.Invoke(raw) : null;
         var size = sizeSlug ?? img.ClassList.FirstOrDefault(static c => c.StartsWith("size-", StringComparison.Ordinal))?["size-".Length..];
@@ -720,12 +725,13 @@ public sealed partial class HtmlBlockConverter
         return Make("core/image", Attrs(
             ("media", media),
             ("src", Rewrite(img.GetAttribute("src"), options)),
-            ("alt", img.GetAttribute("alt") ?? ""),
-            ("caption", string.IsNullOrWhiteSpace(caption) ? null : caption),
+            ("alt", decorative ? "" : img.GetAttribute("alt") ?? ""),
+            ("isDecorative", decorative ? true : null),
+            ("caption", decorative || string.IsNullOrWhiteSpace(caption) ? null : caption),
             ("width", int.TryParse(img.GetAttribute("width"), NumberStyles.None, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null),
             ("height", int.TryParse(img.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out var height) && height > 0 ? height : null),
             ("align", align is "left" or "center" or "right" or "wide" or "full" ? align : null),
-            ("link", string.IsNullOrEmpty(href) ? null : Rewrite(href, options)),
+            ("link", decorative || string.IsNullOrEmpty(href) ? null : Rewrite(href, options)),
             ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null)));
     }
 
@@ -849,7 +855,15 @@ public sealed partial class HtmlBlockConverter
     /// <summary>仅将编辑器已建模的标记投影为可选格式；源码本身始终保留 DOM 字面文本。</summary>
     private static JsonObject ImportCode(JsonObject? attrs, IElement pre, IElement code, HtmlConvertOptions options)
     {
-        var result = TextBlockTransfer.ImportCode(attrs, pre, code, code.TextContent);
+        var literal = code.TextContent;
+        if (code.QuerySelector("math[data-latex]") is not null)
+        {
+            var clone = (IElement)code.Clone();
+            foreach (var math in clone.QuerySelectorAll("math[data-latex]"))
+                math.Parent!.ReplaceChild(code.Owner!.CreateTextNode(math.GetAttribute("data-latex")!), math);
+            literal = clone.TextContent;
+        }
+        var result = TextBlockTransfer.ImportCode(attrs, pre, code, literal);
         if (pre.LocalName != "pre" || code.LocalName != "code" || code.ParentElement != pre || code.ChildElementCount == 0)
             return result;
         if (ProjectInline(code, options) is { } formatted)
@@ -869,13 +883,40 @@ public sealed partial class HtmlBlockConverter
             {
                 if (node is IText text)
                 {
-                    html.Append(WebUtility.HtmlEncode(text.Data));
+                    html.Append(HtmlMarkupFormatter.Instance.Text(text));
                     continue;
                 }
-                if (node is not IElement element || element.LocalName is not ("a" or "strong" or "b" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup"))
+                if (node is IElement { LocalName: "img" } image)
+                {
+                    if (InlineImageMarkup(image, options) is not { } markup)
+                        return false;
+                    html.Append(markup);
+                    continue;
+                }
+                if (node is IElement { LocalName: "math" } math)
+                {
+                    if (InlineMath.Markup(math.OuterHtml) is not { } markup)
+                        return false;
+                    html.Append(markup);
+                    continue;
+                }
+                if (node is IElement { LocalName: "sup" } footnote && int.TryParse(footnote.TextContent, out var number) &&
+                    BlockFootnotes.Reference(footnote.GetAttribute("data-fn"), number) is { } reference)
+                {
+                    html.Append(reference);
+                    continue;
+                }
+                if (node is not IElement element || element.LocalName is not ("a" or "strong" or "b" or "bdo" or "kbd" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup"))
                     return false;
                 var tag = element.LocalName switch { "b" => "strong", "i" => "em", "del" => "s", var name => name };
                 html.Append('<').Append(tag);
+                if (tag == "bdo")
+                {
+                    if (element.GetAttribute("lang") is { } language)
+                        html.Append(" lang=\"").Append(WebUtility.HtmlEncode(language)).Append('"');
+                    if (element.GetAttribute("dir") is "ltr" or "rtl")
+                        html.Append(" dir=\"").Append(element.GetAttribute("dir")).Append('"');
+                }
                 if (tag == "a")
                 {
                     var href = element.GetAttribute("href");
@@ -908,10 +949,11 @@ public sealed partial class HtmlBlockConverter
             return true;
         }
 
-        static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
-            !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl) &&
-            Uri.TryCreate(new Uri("https://netpress.invalid/"), href, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
     }
+
+    private static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
+        !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl) &&
+        Uri.TryCreate(new Uri("https://netpress.invalid/"), href, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
 
     private IElement Body(string html) => _parser.ParseDocument("<!doctype html><html><body>" + html + "</body></html>").Body!;
 
@@ -1020,14 +1062,48 @@ public sealed partial class HtmlBlockConverter
     private static string? Rewrite(string? url, HtmlConvertOptions options) => string.IsNullOrEmpty(url) ? null : options.RewriteUrl?.Invoke(url) ?? url;
 
     /// <summary>行内 HTML 里的 <c>src</c> / <c>href</c> 也换地址。</summary>
-    private static string RewriteInline(string html, HtmlConvertOptions options)
+    internal string RewriteInline(string html, HtmlConvertOptions options)
     {
+        if (html.Contains("<img", StringComparison.OrdinalIgnoreCase))
+        {
+            var root = Body(html);
+            foreach (var image in root.QuerySelectorAll("img"))
+            {
+                if (InlineImageMarkup(image, options) is { } markup)
+                    image.OuterHtml = markup;
+                else
+                    image.Remove();
+            }
+            if (options.RewriteUrl is not null)
+            {
+                foreach (var anchor in root.QuerySelectorAll("a[href]"))
+                {
+                    var href = anchor.GetAttribute("href");
+                    if (SafeLink(href) && Rewrite(href, options) is { } next && SafeLink(next))
+                        anchor.SetAttribute("href", next);
+                    else
+                        anchor.RemoveAttribute("href");
+                }
+            }
+            return root.InnerHtml;
+        }
         if (options.RewriteUrl is null || !html.Contains('=', StringComparison.Ordinal))
         {
             return html;
         }
 
         return UrlAttributePattern().Replace(html, m => m.Groups["attr"].Value + "=\"" + options.RewriteUrl(m.Groups["url"].Value) + "\"");
+    }
+
+    private static string? InlineImageMarkup(IElement image, HtmlConvertOptions options)
+    {
+        var src = image.GetAttribute("src");
+        if (!InlineImage.IsSafeSource(src))
+            return null;
+        var sourceId = WpImageId(image);
+        var localId = sourceId is { } id && options.MapMediaId is not null ? options.MapMediaId(id) : sourceId;
+        var classes = localId is > 0 ? "wp-image-" + localId.Value.ToString(CultureInfo.InvariantCulture) : null;
+        return InlineImage.Markup(Rewrite(src, options), image.GetAttribute("alt"), classes, image.GetAttribute("style"));
     }
 
     private static int? Int(JsonObject? attrs, string name)

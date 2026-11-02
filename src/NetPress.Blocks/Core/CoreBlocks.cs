@@ -46,7 +46,7 @@ internal static class CoreBlocks
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
     internal static IReadOnlyList<string> Names { get; } =
     [
-        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown",
+        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown", "core/footnotes",
         "core/image", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
@@ -169,12 +169,22 @@ internal static class CoreBlocks
             .Content(BlockContent.Inline("source"))
             .RenderWith<MarkdownBlock>());
 
+        registry.Add("core/footnotes", b => b
+            .Title(I18n.Mark("Footnotes.Title")).Category(BlockCategories.Text).Icon("list")
+            .Description(I18n.Mark("Footnotes.Description"))
+            .Attribute(BlockAttributeDefinition.List("notes", BlockAttributeType.Record))
+            .TextAppearance()
+            .Content(BlockContent.None)
+            .Supports(Typography with { Anchor = true, Inserter = false, Multiple = false })
+            .RenderWith<FootnotesBlock>());
+
         registry.Add("core/image", b => b
             .Title(I18n.Mark("Image.Image")).Category(BlockCategories.Media).Icon("media")
             .Description(I18n.Mark("Common.InsertAnImageToMakeAVisualStatement"))
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")) with { Bindable = true })
-            .Attribute(BlockAttributeDefinition.Text("alt", I18n.Mark("Common.AlternativeText")) with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Text("alt", I18n.Mark("Common.AlternativeText"), defaultValue: null) with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Boolean("isDecorative", I18n.Mark("Image.Decorative")))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.WholeNumber("width", I18n.Mark("Labels.Width")))
             .Attribute(BlockAttributeDefinition.WholeNumber("height", I18n.Mark("Common.Height")))

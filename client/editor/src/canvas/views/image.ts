@@ -81,6 +81,7 @@ export class ImageView implements NodeView {
 
   ignoreMutation(mutation: { type: string; target: globalThis.Node }): boolean {
     if (mutation.type === "selection") return false;
+    if (mutation.type === "attributes" && mutation.target === this.contentDOM) return true;
     return !this.contentDOM.contains(mutation.target);
   }
 
@@ -103,6 +104,9 @@ export class ImageView implements NodeView {
   private render(): void {
     const state = this.state();
     this.dom.dataset.state = state;
+    this.contentDOM.hidden = this.node.attrs.isDecorative === true;
+    if (this.node.attrs.isDecorative === true) this.contentDOM.contentEditable = "false";
+    else this.contentDOM.removeAttribute("contenteditable");
     this.dom.dataset.align = alignOf(this.node.attrs.align);
     this.chrome.replaceChildren();
     switch (state) {
@@ -128,7 +132,11 @@ export class ImageView implements NodeView {
         break;
       case "ready": {
         this.chrome.appendChild(this.image());
-        if (typeof this.node.attrs.link === "string" && this.node.attrs.link) {
+        if (
+          this.node.attrs.isDecorative !== true &&
+          typeof this.node.attrs.link === "string" &&
+          this.node.attrs.link
+        ) {
           const badge = el("span", "npe-image__link");
           badge.title = this.node.attrs.link;
           badge.appendChild(iconSvg("link", 14));
@@ -145,7 +153,8 @@ export class ImageView implements NodeView {
     const { alt } = this.node.attrs;
     const src = imageSource(this.node.attrs);
     if (src) img.src = src;
-    img.alt = typeof alt === "string" ? alt : "";
+    img.alt = this.node.attrs.isDecorative === true ? "" : typeof alt === "string" ? alt : "";
+    if (this.node.attrs.isDecorative === true) img.setAttribute("role", "none");
     img.draggable = false;
     // 地址失效（媒体文件被删、外链挂了）：按找不到处理
     img.addEventListener("error", () => {
@@ -197,7 +206,11 @@ export class ImageView implements NodeView {
     if (!info || this.destroyed) return;
     this.checked = { id: info.id, found: true };
     // 媒体窗口「附件显示设置」选的尺寸 / 对齐 / 链接到一起写进属性
-    this.setAttrs({ ...imageAttrsFrom(info), alt: this.node.attrs.alt || info.alt });
+    this.setAttrs({
+      ...imageAttrsFrom(info),
+      alt: this.node.attrs.isDecorative === true ? "" : this.node.attrs.alt || info.alt,
+      ...(this.node.attrs.isDecorative === true ? { link: "" } : {}),
+    });
     this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
   }
 

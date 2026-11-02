@@ -165,6 +165,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(table.Locator("td:nth-child(2).has-text-align-right")).ToHaveCountAsync(3);
         await Assertions.Expect(table.Locator("tr").First.Locator("td").Nth(1)).ToHaveCSSAsync("text-align", "right");
         await Assertions.Expect(table.Locator("td:nth-child(1)[class*='has-text-align-']")).ToHaveCountAsync(0);
+
         await page.Keyboard.PressAsync("Escape");
 
         // —— 步骤：按钮：文字 + 链接浮层（回车应用）；再加一条分隔符 ——
@@ -229,6 +230,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
         await Assertions.Expect(table.Locator("td:nth-child(2).has-text-align-right")).ToHaveCountAsync(3);
         await Assertions.Expect(table.Locator("td:nth-child(1)[class*='has-text-align-']")).ToHaveCountAsync(0);
+
+        // 同一张已发布图片：装饰开关清除可访问文案，撤销恢复，保存后的前台保持相同语义。
+        await CheckDecorativeImageAsync(page, permalink);
 
         // —— 步骤：新开一篇；嵌入：地址表单 → 回车 → 服务端按白名单解析 → 来源与预览 ——
         page = await OpenEditorAsync(session);
@@ -356,6 +360,131 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await page.ReloadAsync();
         await Assertions.Expect(table.Locator("td")).ToHaveCountAsync(4);
         await Assertions.Expect(merged).ToHaveCountAsync(0);
+    }
+
+    /// <summary>复用落地页的真实上传图片，验证装饰标记与作者撤销、重开及前台。</summary>
+    private static async Task CheckDecorativeImageAsync(IPage page, string permalink)
+    {
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 1);
+        var image = page.Locator("figure.npe-image");
+        var img = image.Locator(".npe-image__body img");
+        var caption = image.Locator("figcaption");
+        var settings = page.Locator(".npe-block-tab");
+        var decorative = settings.GetByRole(AriaRole.Checkbox, new() { Name = "标记为装饰", Exact = true });
+        var alt = settings.GetByRole(AriaRole.Textbox, new() { Name = "替代文本", Exact = true });
+        var link = settings.GetByRole(AriaRole.Textbox, new() { Name = "链接", Exact = true });
+        async Task SetDecorativeAsync(bool value)
+        {
+            if (await decorative.IsCheckedAsync() != value)
+                await settings.GetByText("标记为装饰", new() { Exact = true }).ClickAsync();
+            if (value)
+                await Assertions.Expect(decorative).ToBeCheckedAsync();
+            else
+                await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
+        }
+
+        // 没有替代文字也不能推断为装饰；先建立可被一次撤销完整恢复的真实文案。
+        await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
+        await Assertions.Expect(alt).ToHaveValueAsync("");
+        await alt.FillAsync("封面替代文字");
+        await link.FillAsync("/decorative-target");
+        await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
+        var dialogSeen = false;
+        EventHandler<IDialog> recordDialog = (_, _) => dialogSeen = true;
+        page.Dialog += recordDialog;
+        try
+        {
+            await SetDecorativeAsync(true);
+            await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
+            Assert.False(dialogSeen, "标记装饰应立即生效，不出现确认对话框。");
+        }
+        finally
+        {
+            page.Dialog -= recordDialog;
+        }
+
+        await Assertions.Expect(decorative).ToBeCheckedAsync();
+        await Assertions.Expect(settings.GetByText("对辅助技术隐藏。", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(alt).ToHaveCountAsync(0);
+        await Assertions.Expect(link).ToHaveCountAsync(0);
+        await Assertions.Expect(caption).ToBeHiddenAsync();
+        await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
+        await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
+        // 设置栏正在持有焦点时画布浮栏会隐藏；回到图片再验证它自己的操作入口。
+        await image.Locator(".npe-image__body").ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-wbt button[aria-label='链接'], .npe-wbt button[aria-label='链接（已设置）']")).ToHaveCountAsync(0);
+        var replace = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "更换", Exact = true });
+        await Assertions.Expect(replace).ToBeEnabledAsync();
+        await replace.ClickAsync();
+        var picker = page.Locator("dialog.np-picker[open]");
+        await Assertions.Expect(picker).ToBeVisibleAsync();
+        await picker.Locator(".np-picker__close").ClickAsync();
+        await Assertions.Expect(picker).ToHaveCountAsync(0);
+        await Assertions.Expect(decorative).ToBeCheckedAsync();
+        await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
+
+        await UndoEditorAsync(page);
+        await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
+        await Assertions.Expect(alt).ToHaveValueAsync("封面替代文字");
+        await Assertions.Expect(link).ToHaveValueAsync("/decorative-target");
+        await Assertions.Expect(caption).ToBeVisibleAsync();
+        await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
+        await Assertions.Expect(img).Not.ToHaveAttributeAsync("role", "none");
+
+        await SetDecorativeAsync(true);
+        await SetDecorativeAsync(false);
+        await Assertions.Expect(alt).ToHaveValueAsync("");
+        await Assertions.Expect(link).ToHaveValueAsync("");
+        await Assertions.Expect(caption).ToHaveTextAsync("");
+
+        await SetDecorativeAsync(true);
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 1);
+        await Assertions.Expect(decorative).ToBeCheckedAsync();
+        await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
+        using (var saved = JsonDocument.Parse(await FetchBodyAsync(page, ContentIdOf(page.Url))))
+        {
+            var attrs = Descendants(saved.RootElement.GetProperty("blocks")).Single(block => block.GetProperty("type").GetString() == "core/image").GetProperty("attrs");
+            Assert.True(attrs.GetProperty("isDecorative").GetBoolean());
+            foreach (var name in new[] { "alt", "link", "caption" })
+                Assert.True(!attrs.TryGetProperty(name, out var value) || value.GetString() == "", $"装饰图不保存 {name} 文案。");
+        }
+
+        var front = await page.Context.NewPageAsync();
+        front.SetDefaultTimeout(Timeout);
+        try
+        {
+            await front.GotoAsync(permalink);
+            var figure = front.Locator("main figure.np-image");
+            await Assertions.Expect(figure.Locator("img")).ToHaveAttributeAsync("role", "none");
+            await Assertions.Expect(figure.Locator("img")).ToHaveAttributeAsync("alt", "");
+            await Assertions.Expect(figure.Locator("a, figcaption")).ToHaveCountAsync(0);
+
+            await SetDecorativeAsync(false);
+            await UpdateAsync(page);
+            await page.ReloadAsync();
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 1);
+            await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
+            await Assertions.Expect(alt).ToHaveValueAsync("");
+            await Assertions.Expect(link).ToHaveValueAsync("");
+            using (var saved = JsonDocument.Parse(await FetchBodyAsync(page, ContentIdOf(page.Url))))
+            {
+                var attrs = Descendants(saved.RootElement.GetProperty("blocks")).Single(block => block.GetProperty("type").GetString() == "core/image").GetProperty("attrs");
+                Assert.False(attrs.TryGetProperty("isDecorative", out _));
+            }
+            await front.ReloadAsync();
+            await Assertions.Expect(figure.Locator("img")).Not.ToHaveAttributeAsync("role", "none");
+            await Assertions.Expect(figure.Locator("img")).ToHaveAttributeAsync("alt", "");
+            await Assertions.Expect(figure.Locator("a, figcaption")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await front.CloseAsync();
+        }
     }
 
     private static IEnumerable<JsonElement> Descendants(JsonElement blocks)

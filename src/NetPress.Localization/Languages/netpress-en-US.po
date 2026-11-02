@@ -20362,18 +20362,6 @@ msgstr "Link Color"
 msgid "ElementsGlobal.Text"
 msgstr "Text"
 
-#: client/editor/src/inspector/ElementsPanel.tsx:301
-msgid "Elements.LowContrast"
-msgstr "Low contrast"
-
-#: client/editor/src/inspector/ElementsPanel.tsx:124
-msgid "Elements.LinkContrastWarning"
-msgstr "This link color has poor contrast against the background. Consider increasing contrast."
-
-#: client/editor/src/inspector/ElementsPanel.tsx:123
-msgid "Elements.TransparentTextWarning"
-msgstr "Transparent text may be hard for people to read."
-
 msgid "MediaUsage.View"
 msgstr "View usage locations"
 
@@ -20396,3 +20384,96 @@ msgstr "Block positions: {0}"
 
 msgid "MediaUsage.Next"
 msgstr "Continue search"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:301
+msgid "Elements.LowContrast"
+msgstr "Low contrast"
+
+#: client/editor/src/inspector/ElementsPanel.tsx:124
+msgid "Elements.LinkContrastWarning"
+msgstr "This link color has poor contrast against the background. Consider increasing contrast."
+
+#: client/editor/src/inspector/ElementsPanel.tsx:123
+msgid "Elements.TransparentTextWarning"
+msgstr "Transparent text may be hard for people to read."
+
+#: client/editor/src/toolbar/format-options.ts:11
+msgid "BlockFormats.KeyboardInput"
+msgstr "Keyboard input"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:54
+msgid "BlockFormats.LanguageHelp"
+msgstr "A valid language attribute, like “en” or “fr”."
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:55
+msgid "BlockFormats.TextDirection"
+msgstr "Text direction"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:62
+msgid "BlockFormats.LeftToRight"
+msgstr "Left to right"
+
+#: client/editor/src/toolbar/LanguagePopover.tsx:63
+msgid "BlockFormats.RightToLeft"
+msgstr "Right to left"
+
+#: client/editor/src/toolbar/InlineImage.tsx:140
+#: client/editor/src/toolbar/format-options.ts:9
+msgid "BlockFormats.InlineImage"
+msgstr "Inline image"
+
+#: client/editor/src/toolbar/InlineImage.tsx:193
+msgid "BlockFormats.DescribeImagePurpose"
+msgstr "Describe the purpose of the image."
+
+#: client/editor/src/toolbar/InlineImage.tsx:196
+msgid "BlockFormats.DecorativeImage"
+msgstr "Leave empty if decorative."
+
+#: client/editor/src/toolbar/InlineMath.tsx:19
+#: client/editor/src/toolbar/InlineMath.tsx:30
+#: client/editor/src/toolbar/InlineMath.tsx:32
+msgid "InlineMath.Invalid"
+msgstr "Unable to parse this math expression."
+
+#: client/editor/src/toolbar/InlineMath.tsx:212
+#: client/editor/src/toolbar/InlineMath.tsx:233
+msgid "InlineMath.Syntax"
+msgstr "LaTeX math syntax"
+
+#: client/editor/src/toolbar/InlineMath.tsx:239
+msgid "InlineMath.Placeholder"
+msgstr "For example: x^2, \\frac{a}{b}"
+
+#: client/editor/src/toolbar/format-options.ts:11
+msgid "InlineMath.Title"
+msgstr "Math"
+
+#: client/editor/src/schema/definitions.ts:191
+#: client/editor/src/toolbar/QuoteFormatToolbar.tsx:88
+#: client/editor/src/toolbar/format-options.ts:12
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:173
+msgid "Footnotes.Title"
+msgstr "Footnotes"
+
+#: client/editor/src/schema/definitions.ts:194
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:174
+msgid "Footnotes.Description"
+msgstr "Display footnotes added to the page."
+
+#: client/editor/src/canvas/footnotes.ts:271
+#: client/editor/src/canvas/footnotes.ts:390
+#: src/NetPress.Blocks/Core/FootnotesBlock.cs:34
+#, csharp-format
+msgid "Footnotes.Backlink"
+msgstr "Jump to footnote reference {0}"
+
+#: client/editor/src/inspector/BlockPanel.tsx:389
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:187
+msgid "Image.Decorative"
+msgstr "Mark as decorative"
+
+
+#: client/editor/src/inspector/BlockPanel.tsx:391
+msgid "Image.DecorativeHelp"
+msgstr "Hidden from assistive technology."

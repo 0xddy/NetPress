@@ -6,10 +6,22 @@ import { Schema, Slice, type Fragment, type Node } from "prosemirror-model";
 import { EditorState, TextSelection, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { bindingsOf } from "../bindings/service";
-import { quoteCitationText } from "../schema/schema";
+import {
+  INLINE_IMAGE,
+  inlineImageSpec,
+  INLINE_MATH,
+  inlineMathSpec,
+  FOOTNOTE,
+  footnoteSpec,
+  quoteCitationText,
+} from "../schema/schema";
 import { codeInlineFragment } from "../serialize/inline";
-import { supportedInline } from "./figure-html";
+import { supportedInline, inlineLiteralText } from "./figure-html";
 import { notifyQuoteFormat } from "./quote-format";
+import { importFootnoteClipboard } from "./footnotes";
+
+const inlineViews = new WeakMap<Element, EditorView>();
+export const quoteInlineView = (dom: Element): EditorView | undefined => inlineViews.get(dom);
 
 export class QuoteInlineEditor {
   readonly view: EditorView;
@@ -25,7 +37,16 @@ export class QuoteInlineEditor {
   ) {
     this.node = node;
     const schema = new Schema({
-      nodes: { doc: { content: "text*", whitespace: "pre" }, text: {} },
+      nodes: {
+        doc: {
+          content: `(text | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`,
+          whitespace: "pre",
+        },
+        text: {},
+        [INLINE_IMAGE]: inlineImageSpec,
+        [INLINE_MATH]: inlineMathSpec,
+        [FOOTNOTE]: footnoteSpec,
+      },
       marks: owner.state.schema.spec.marks,
     });
     const parentHistory =
@@ -44,6 +65,9 @@ export class QuoteInlineEditor {
     this.view = new EditorView(
       { mount: dom },
       {
+        ...(owner.someProp("clipboardSerializer")
+          ? { clipboardSerializer: owner.someProp("clipboardSerializer")! }
+          : {}),
         state: EditorState.create({
           doc: schema.topNodeType.create(null, this.fragment(schema)),
           plugins: [
@@ -93,6 +117,7 @@ export class QuoteInlineEditor {
         },
         handlePaste: (view, event) => {
           const html = event.clipboardData?.getData("text/html") ?? "";
+          importFootnoteClipboard(owner, html);
           const template = document.createElement("template");
           template.innerHTML = html;
           if (
@@ -100,7 +125,7 @@ export class QuoteInlineEditor {
             !template.content.querySelector("br") &&
             Array.from(template.content.childNodes).every(supportedInline)
           ) {
-            const text = template.content.textContent ?? "";
+            const text = inlineLiteralText(template.content);
             const fragment = codeInlineFragment(schema, schema.topNodeType.create(), text, html);
             view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)));
           } else
@@ -115,6 +140,7 @@ export class QuoteInlineEditor {
         },
       },
     );
+    inlineViews.set(dom, this.view);
     dom.ownerDocument.addEventListener("focusin", this.focusChanged);
     dom.ownerDocument.addEventListener("pointerdown", this.pointerDown);
   }
@@ -169,10 +195,32 @@ export class QuoteInlineEditor {
   }
   private readonly focusChanged = () => this.checkFocus();
   private readonly pointerDown = (event: Event) => {
-    if (!this.related(event.target)) this.notify("close");
+    if (!this.shown || this.related(event.target)) return;
+    // 内层选中对象时，外层仍选着整块引用。切回正文先同步其插入点，随后的文字扩选才沿用刚点击的区块。
+    if (
+      event instanceof MouseEvent &&
+      event.button === 0 &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.target instanceof Element &&
+      this.owner.dom.contains(event.target) &&
+      !event.target.closest('[contenteditable="false"],button,input,textarea,a,img,math')
+    ) {
+      const hit = this.owner.posAtCoords({ left: event.clientX, top: event.clientY });
+      if (hit && this.owner.state.doc.resolve(hit.pos).parent.inlineContent)
+        this.owner.dispatch(
+          this.owner.state.tr
+            .setSelection(TextSelection.create(this.owner.state.doc, hit.pos))
+            .setMeta("addToHistory", false),
+        );
+    }
+    this.notify("close");
   };
 
   destroy(): void {
+    inlineViews.delete(this.dom);
     this.notify("close");
     this.dom.ownerDocument.removeEventListener("focusin", this.focusChanged);
     this.dom.ownerDocument.removeEventListener("pointerdown", this.pointerDown);

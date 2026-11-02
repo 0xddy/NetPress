@@ -11,6 +11,8 @@ exports[`核心区块的画布 DOM > core/columns 1`] = `"<div class="npe-column
 
 exports[`核心区块的画布 DOM > core/embed 1`] = `"<figure class="npe-embed np-embed" data-provider="bilibili" data-url="https://www.bilibili.com/video/BV1xx411c7mD">https://www.bilibili.com/video/BV1xx411c7mD</figure>"`;
 
+exports[`核心区块的画布 DOM > core/footnotes 1`] = `"<ol class="wp-block-footnotes np-block-footnotes"><li><span id="11111111-1111-4111-8111-111111111111">脚注<strong>正文</strong></span> <a href="#11111111-1111-4111-8111-111111111111-link">↩︎</a></li></ol>"`;
+
 exports[`核心区块的画布 DOM > core/freeform 1`] = `"<div class="npe-classic">&lt;p&gt;经典&lt;/p&gt;</div>"`;
 
 exports[`核心区块的画布 DOM > core/gallery 1`] = `"<figure class="npe-gallery np-gallery" data-columns="3"><div class="npe-gallery__grid" contenteditable="false"></div><figcaption class="npe-caption">三张</figcaption></figure>"`;

@@ -14,6 +14,11 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="inline-objects">2026-11-03 · 行内格式、媒体、公式与脚注</h2>
+<p>已在真实宿主完成语言、键盘输入、内联图片、数学与脚注的保存重开。代码块支持只在选区内保留图片或公式，引用出处也可以只含一张图片。图片宽度和替代文字、无效 LaTeX 的错误提示、脚注双向跳转与删除撤销均已操作验证，见 <a href="43-block-editor-wp.html#inline-formats">43 §四十五</a> 与 <a href="43-block-editor-wp.html#footnotes">43 §四十六</a>。</p>
+
+<p>前端编辑器 748 项通过。常规 .NET Debug 和 Release 各 710 项通过，56 项按开关跳过；行内格式与脚注的完整 Chromium 回归 53 项通过。图片装饰流程另在已有落地页场景中验证了开关、撤销、保存、重开和访客页，见 <a href="43-block-editor-wp.html#decorative-image">43 §四十七</a>。</p>
+
 <h2 id="query-100k">2026-11-03 · 十万条内容的 SQLite 与 PostgreSQL 对照</h2>
 <p>用同一版 Release 程序分别新建 SQLite 文件和 Docker PostgreSQL 17 容器。每库写入 100,000 条内容、200,000 行字段索引和 100,000 条术语关联，提交后更新统计信息。每条查询预热一次，再计时 20 次，包含匿名可见性钩子、总数和结果物化。以下数值为本机 p95，单位为毫秒。</p>
 <table><thead><tr><th>查询</th><th>SQLite</th><th>PostgreSQL 17</th></tr></thead><tbody>
@@ -24,6 +29,7 @@
 <tr><td>仅会员字段与匿名可见性相交，结果为空</td><td>28.7</td><td>27.4</td></tr>
 </tbody></table>
 <p>两种数据库均通过阶段 3 的 100ms 门禁。迁移前采用相同统计信息时，SQLite 的范围查询为 134.2ms、术语筛选为 112.1ms。新的数值字段索引和术语索引都包含内容 ID，执行计划可直接从索引取得匹配项。PostgreSQL 的字段排序仍接近门槛。每个测试容器在运行结束后释放。</p>
+<p>另一次 PostgreSQL 诊断中，字段筛选加排序的端到端 p95 为 94.5ms。计时结束后对同一查询运行 <code>EXPLAIN (ANALYZE, BUFFERS)</code>，总数查询耗时 29.9ms，分页查询 59.3ms，加载本页术语 0.14ms。分页阶段从 7,713 条候选中按字段最小值取前 10 条，求最小值的子查询执行了 7,713 次。这里的三个耗时是一次执行计划的观测值。完整计划见 <code>artifacts/wp-block-controls/query-100k-postgres-explain.log</code>。</p>
 <p>设置 <code>NETPRESS_BENCHMARK=1</code> 并运行 <code>NetPress.Content.Tests</code> 中的 <code>BenchmarkTests</code> 可复测 SQLite；另设 <code>NETPRESS_BENCHMARK_POSTGRES=1</code> 可复测本机 Docker PostgreSQL。<code>NETPRESS_BENCHMARK_EXPLAIN=1</code> 另行输出实际 SQL、参数和执行计划。正式输出见 <code>artifacts/wp-block-controls/query-100k-sqlite-final.log</code> 和 <code>artifacts/wp-block-controls/query-100k-postgres-final.log</code>。</p>
 
 <h2 id="media-usage">2026-11-03 · 附件具体用在哪些内容里</h2>

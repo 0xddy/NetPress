@@ -500,6 +500,19 @@
 <p>有默认链接色且对比度不足时，行内的「低对比度」按钮会打开同一个颜色弹层，提示原因；按 Esc 后焦点回到刚才的按钮。真实宿主核对了警告内容、48px 高的页签和实际点击，截图见 <code>artifacts/quote-elements/low-contrast.png</code>。</p>
 <p>参考站的序列化、标题渐变和选择器优先级分别记录在 <code>artifacts/wp-block-controls/wp-quote-elements-variants.json</code> 与 <code>artifacts/admin-wp-remaining/elements-priority.json</code>。真实宿主已通过清除默认色、输入自定义色、保存重开、局部与全局混用，以及访客页按钮和手写引用的对照，截图见 <code>artifacts/quote-elements/</code>。</p>
 
+<h2 id="inline-formats">四十五 · 键盘输入、语言、内联图片与数学</h2>
+<p>段落、代码和引用出处共用「更多」格式菜单。键盘输入保存为 <code>kbd</code>；语言弹层有语言与文本方向两项，默认从左到右，应用后写入 <code>bdo</code>。再次点击已激活的语言即可移除。真实宿主验证了选择、取消、撤销、保存重开及访客页。</p>
+<p>内联图片替换选中的文字，初始宽度取附件实际宽度与 150px 中较小的一项。选中图片可以调整宽度和替代文字。在宿主中把段落图片改为 84px，同时在出处和代码里插入图片，保存重开与访客页都保留了图片。仅含图片的出处能够继续编辑。由引用出处切回正文时，主编辑器会把插入点同步到实际点击的位置。</p>
+<p>数学弹层使用与本地 WordPress 相同版本的 Temml 0.10.34。输入有误会显示解析错误，画布保留最近一次有效公式；修正为分式后，访客页输出可读取的 MathML。代码中保留 LaTeX 源码作字面回退，出处和 WXR 会保留有效公式。参考站记录见 <code>artifacts/admin-wp-remaining/inline-image-edit.json</code> 与 <code>inline-math-edit.json</code>；宿主截图见 <code>artifacts/inline-language/</code>、<code>artifacts/inline-image/</code> 和 <code>artifacts/inline-math/</code>。</p>
+
+<h2 id="footnotes">四十六 · 脚注与文末列表</h2>
+<p>段落、代码及引用出处的更多菜单都可插入脚注。编辑器把编号放在选区末尾，焦点进入对应注释。删除第一条后，后面的编号随之更新；撤销会恢复原来的注释。删除最后一条后，文章仍保留空脚注区块，访客页不输出空列表。</p>
+<p>真实宿主保存了正文和出处的两条脚注，重开后编号分别为 1、2，访客点击编号可到文末，再由返回链接回到原引用。WXR 写入自闭合的 <code>wp:footnotes</code> 注释和独立的 <code>footnotes</code> 元数据；NetPress 正文保存脚注 ID、内容和文档次序。WordPress 对照记录见 <code>artifacts/admin-wp-remaining/inline-footnote-edit.json</code>，访客截图见 <code>artifacts/footnotes/published.png</code>。</p>
+
+<h2 id="decorative-image">四十七 · 图片的装饰标记</h2>
+<p>图片区块的「标记为装饰」初始关闭，替代文字为空也不会自动启用。打开时一次清除当前区块的替代文字、链接和图注，并隐藏对应入口；「更换」仍可打开媒体库并取消。撤销会一次恢复三项，直接关闭开关则保持空值。附件自己的描述不受影响。</p>
+<p>启用后，画布与访客页均输出 <code>alt="" role="none"</code>。WXR 用 <code>isDecorative</code> 保留装饰语义。关闭后只去掉角色，不会把作者刚清空的文字从媒体库填回来；旧文章没有保存 alt 属性时仍可读取附件描述。本地 WordPress 对照见 <code>artifacts/admin-wp-remaining/image-decorative.json</code>，宿主实测见 <code>artifacts/image-decorative-focused.log</code>。</p>
+
 </article></main>
 </body>
 </html>

@@ -25,6 +25,8 @@ export type Placement =
 export interface PopoverProps {
   /** 锚点（按钮、行）。 */
   readonly anchor: HTMLElement | null;
+  /** 仅替换定位矩形；真实锚点仍用于外部点击判断与 Escape 焦点返回。 */
+  readonly anchorRect?: (() => DOMRect) | undefined;
   readonly placement?: Placement | undefined;
   /** 与锚点的距离。 */
   readonly offset?: number | undefined;
@@ -147,12 +149,12 @@ export function Popover(props: PopoverProps) {
 
   useLayoutEffect(() => {
     const element = box.current;
-    if (!anchor || !element) return;
+    if (!element || (!anchor && !props.anchorRect)) return;
     const update = () => {
       const rect = element.getBoundingClientRect();
       setPosition(
         place(
-          anchor.getBoundingClientRect(),
+          props.anchorRect?.() ?? anchor!.getBoundingClientRect(),
           { width: rect.width, height: rect.height },
           placement,
           offset,
@@ -169,7 +171,7 @@ export function Popover(props: PopoverProps) {
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [anchor, placement, offset]);
+  }, [anchor, props.anchorRect, placement, offset]);
 
   useLayoutEffect(() => {
     if (!focusOnMount) return;

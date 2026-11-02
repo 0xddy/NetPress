@@ -526,7 +526,32 @@ public sealed partial class WxrImporter : IWxrImporter
 
         try
         {
-            return _converter.Convert(item.Content, convertOptions);
+            var tree = _converter.Convert(item.Content, convertOptions);
+            if (item.MetaValue(WxrNamespaces.FootnotesMeta) is { } metadata)
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(metadata);
+                    if (document.RootElement.ValueKind == JsonValueKind.Array)
+                    {
+                        var notes = BlockFootnotes.Notes(document.RootElement, html => _converter.RewriteInline(html, convertOptions));
+                        var lists = tree.Flatten().Where(static block => block.Type == "core/footnotes").ToArray();
+                        if (lists.Length == 0)
+                            tree = new BlockTree { Blocks = [.. tree.Blocks, HtmlBlockConverter.Make("core/footnotes", new JsonObject { ["notes"] = notes })] };
+                        foreach (var list in lists)
+                        {
+                            var attrs = list.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
+                            attrs["notes"] = notes.DeepClone();
+                            list.Attrs = JsonSerializer.SerializeToElement(attrs);
+                        }
+                    }
+                }
+                catch (JsonException)
+                {
+                    // 损坏的脚注元数据不影响普通正文；清洗仍统一由保存管线处理。
+                }
+            }
+            return tree;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

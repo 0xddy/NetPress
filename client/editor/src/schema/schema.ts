@@ -6,6 +6,8 @@
 import { __ } from "@netpress/editor-sdk";
 import {
   Schema,
+  DOMParser as PmDOMParser,
+  DOMSerializer,
   type DOMOutputSpec,
   type MarkSpec,
   type Node,
@@ -27,6 +29,88 @@ import { readVideoTrack } from "../canvas/video-tracks";
 import { supportAttributes, wrapperAttrs } from "./supports";
 import { linkRel } from "./link-rel";
 import { listDomAttrs, listNumberStyle } from "./list";
+import {
+  inlineImageAttrs,
+  safeInlineImageSource,
+  supportedInline,
+  inlineLiteralText,
+} from "../canvas/figure-html";
+import { inlineMathAttrs, inlineMathDOM, normalizeInlineMath } from "./inline-math";
+import { footnoteAttrs, footnoteId, footnoteNotes } from "./footnote";
+
+export const FOOTNOTE = "footnote";
+export const footnoteSpec: NodeSpec = {
+  inline: true,
+  group: "inline",
+  atom: true,
+  attrs: { id: { default: "" }, number: { default: 1 } },
+  leafText: (node) => String(node.attrs.number),
+  parseDOM: [
+    { tag: "sup[data-fn]", priority: 60, getAttrs: (element) => footnoteAttrs(element) ?? false },
+  ],
+  toDOM: (node) => {
+    const id = footnoteId(node.attrs.id);
+    return id
+      ? [
+          "sup",
+          { "data-fn": id, class: "fn" },
+          ["a", { href: `#${id}`, id: `${id}-link` }, String(node.attrs.number)],
+        ]
+      : ["sup"];
+  },
+};
+
+export const INLINE_MATH = "inlineMath";
+export const inlineMathSpec: NodeSpec = {
+  inline: true,
+  group: "inline",
+  atom: true,
+  attrs: { latex: { default: "" }, mathML: { default: "" } },
+  leafText: (node) => String(node.attrs.latex ?? ""),
+  parseDOM: [{ tag: "math[data-latex]", getAttrs: (element) => inlineMathAttrs(element) ?? false }],
+  toDOM: (node) => {
+    const attrs = normalizeInlineMath(node.attrs.latex, node.attrs.mathML);
+    return attrs ? inlineMathDOM(attrs) : ["span"];
+  },
+};
+
+export const INLINE_IMAGE = "inlineImage";
+/** 行内图片独立于媒体区块；出处的独立 schema 复用同一规格。 */
+export const inlineImageSpec: NodeSpec = {
+  inline: true,
+  group: "inline",
+  atom: true,
+  attrs: {
+    src: { default: "" },
+    alt: { default: "" },
+    className: { default: "" },
+    style: { default: "" },
+  },
+  leafText: () => "",
+  parseDOM: [
+    { tag: "img[src]", priority: 40, getAttrs: (element) => inlineImageAttrs(element) ?? false },
+  ],
+  toDOM: (node) => {
+    if (!safeInlineImageSource(node.attrs.src)) return ["span"];
+    const element = document.createElement("img");
+    element.setAttribute("src", String(node.attrs.src ?? ""));
+    element.setAttribute("alt", String(node.attrs.alt ?? ""));
+    element.setAttribute("class", String(node.attrs.className ?? ""));
+    element.setAttribute("style", String(node.attrs.style ?? ""));
+    const attrs = inlineImageAttrs(element);
+    return attrs
+      ? [
+          "img",
+          {
+            ...(attrs.className ? { class: attrs.className } : {}),
+            ...(attrs.style ? { style: attrs.style } : {}),
+            src: attrs.src,
+            alt: attrs.alt,
+          },
+        ]
+      : ["span"];
+  },
+};
 
 /** 未知区块的节点名。 */
 export const UNKNOWN = "np_unknown";
@@ -134,7 +218,29 @@ export function quoteCitationText(node: Node): string {
   if (node.attrs.citationFormat !== "html") return value;
   const template = document.createElement("template");
   template.innerHTML = value;
-  return template.content.textContent ?? "";
+  return inlineLiteralText(template.content);
+}
+
+/** 原生 DOM/剪贴板也保留安全的引文行内对象，不把图片退成空文字。 */
+function quoteCitationDOM(node: Node): HTMLElement | null {
+  if (!node.attrs.citation) return null;
+  const cite = document.createElement("cite");
+  const template = document.createElement("template");
+  template.innerHTML = text(node.attrs.citation);
+  const paragraph = node.type.schema.nodes[nodeName("core/paragraph")];
+  if (
+    node.attrs.citationFormat === "html" &&
+    paragraph &&
+    !template.content.querySelector("br") &&
+    Array.from(template.content.childNodes).every(supportedInline)
+  ) {
+    const content = PmDOMParser.fromSchema(node.type.schema).parse(template.content, {
+      topNode: paragraph.create(),
+      preserveWhitespace: "full",
+    }).content;
+    cite.appendChild(DOMSerializer.fromSchema(node.type.schema).serializeFragment(content));
+  } else cite.textContent = quoteCitationText(node);
+  return cite;
 }
 
 /**
@@ -186,17 +292,49 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       };
     case "core/list-item":
       return () => ["li", 0];
+    case "core/footnotes":
+      return (node) => {
+        const ol = document.createElement("ol");
+        const paragraph = node.type.schema.nodes[nodeName("core/paragraph")];
+        for (const note of footnoteNotes(node.attrs.notes)) {
+          const li = document.createElement("li"),
+            body = document.createElement("span"),
+            back = document.createElement("a");
+          body.id = note.id;
+          if (paragraph) {
+            const template = document.createElement("template");
+            template.innerHTML = note.content;
+            const content = PmDOMParser.fromSchema(node.type.schema).parse(template.content, {
+              topNode: paragraph.create(),
+              preserveWhitespace: "full",
+            }).content;
+            body.append(DOMSerializer.fromSchema(node.type.schema).serializeFragment(content));
+          }
+          back.href = `#${note.id}-link`;
+          back.textContent = "↩︎";
+          li.append(body, document.createTextNode(" "), back);
+          ol.append(li);
+        }
+        return [
+          "ol",
+          { class: "wp-block-footnotes np-block-footnotes" },
+          ...Array.from(ol.children),
+        ] as DOMOutputSpec;
+      };
     case "core/quote":
-      return (node) => [
-        "blockquote",
-        {
-          class: ["np-block-quote", textAlignmentClass(node.attrs.textAlign)]
-            .filter(Boolean)
-            .join(" "),
-        },
-        ["div", 0],
-        ...(quoteCitationText(node) ? [["cite", quoteCitationText(node)] as DOMOutputSpec] : []),
-      ];
+      return (node) => {
+        const cite = quoteCitationDOM(node);
+        return [
+          "blockquote",
+          {
+            class: ["np-block-quote", textAlignmentClass(node.attrs.textAlign)]
+              .filter(Boolean)
+              .join(" "),
+          },
+          ["div", 0],
+          ...(cite ? [cite] : []),
+        ];
+      };
     case "core/code":
       return (node) => [
         "pre",
@@ -210,7 +348,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         const src = imageSource(node.attrs);
         const img: DOMOutputSpec = [
           "img",
-          { src: src || null, alt: text(node.attrs.alt), draggable: "false" },
+          {
+            src: src || null,
+            alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
+            role: node.attrs.isDecorative === true ? "none" : null,
+            draggable: "false",
+          },
         ];
         return [
           "figure",
@@ -220,7 +363,9 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
             "data-empty": src ? null : "",
           },
           img,
-          ["figcaption", { class: "npe-caption" }, 0],
+          ...(node.attrs.isDecorative === true
+            ? []
+            : [["figcaption", { class: "npe-caption" }, 0] as DOMOutputSpec]),
         ];
       };
     case "core/gallery":
@@ -365,6 +510,21 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/footnotes":
+      return [
+        {
+          tag: "ol.wp-block-footnotes",
+          priority: 60,
+          getAttrs: (element) => ({
+            notes: footnoteNotes(
+              Array.from(element.querySelectorAll(":scope > li")).map((li) => {
+                const body = li.querySelector(":scope > span[id]");
+                return { id: body?.id, content: body?.innerHTML ?? "" };
+              }),
+            ),
+          }),
+        },
+      ];
     case "core/paragraph":
       return [{ tag: "p" }];
     case "core/heading":
@@ -381,7 +541,15 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
         {
           tag: "blockquote",
           getAttrs: (element) => ({
-            citation: element.querySelector(":scope > cite")?.textContent ?? "",
+            ...(() => {
+              const cite = element.querySelector(":scope > cite");
+              const formatted =
+                !!cite?.childElementCount && Array.from(cite.childNodes).every(supportedInline);
+              return {
+                citation: formatted ? cite!.innerHTML : (cite?.textContent ?? ""),
+                citationFormat: formatted ? "html" : null,
+              };
+            })(),
             anchor: element.getAttribute("id"),
             textAlign:
               ["left", "center", "right"].find((align) =>
@@ -441,7 +609,11 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
 }
 
 function imageAttrs(img: Element): Record<string, unknown> {
-  return { src: img.getAttribute("src") ?? "", alt: img.getAttribute("alt") ?? "" };
+  return {
+    src: img.getAttribute("src") ?? "",
+    alt: img.getAttribute("role") === "none" ? "" : (img.getAttribute("alt") ?? ""),
+    ...(img.getAttribute("role") === "none" ? { isDecorative: true } : {}),
+  };
 }
 
 function alignAttr(value: unknown): string | null {
@@ -464,7 +636,10 @@ function contentExpression(
   definition: BlockDefinition,
   definitions: readonly BlockDefinition[],
 ): string | undefined {
-  if (hasPlainInlineContent(definition)) return "text*";
+  if (hasPlainInlineContent(definition))
+    return definition.name === "core/code"
+      ? `(text | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`
+      : "text*";
   const model = canvasModel(definition);
   if (model.kind === "caption") return "inline*";
   if (model.kind === "table") return `${TABLE_ROW}+`;
@@ -550,6 +725,28 @@ const MARKS: Record<string, MarkSpec> = {
       0,
     ],
   },
+  language: {
+    attrs: { lang: { default: "" }, dir: { default: "ltr" } },
+    parseDOM: [
+      {
+        tag: "bdo",
+        getAttrs: (dom) => {
+          const dir = dom.getAttribute("dir") ?? "ltr";
+          return dir === "ltr" || dir === "rtl"
+            ? { lang: dom.getAttribute("lang") ?? "", dir }
+            : false;
+        },
+      },
+    ],
+    toDOM: (mark) => [
+      "bdo",
+      {
+        lang: typeof mark.attrs.lang === "string" ? mark.attrs.lang : "",
+        dir: mark.attrs.dir === "rtl" ? "rtl" : "ltr",
+      },
+      0,
+    ],
+  },
   strong: { parseDOM: [{ tag: "strong" }, { tag: "b" }], toDOM: () => ["strong", 0] },
   em: { parseDOM: [{ tag: "em" }, { tag: "i" }], toDOM: () => ["em", 0] },
   underline: { parseDOM: [{ tag: "u" }], toDOM: () => ["u", 0] },
@@ -564,6 +761,7 @@ const MARKS: Record<string, MarkSpec> = {
     toDOM: () => ["code", 0],
   },
   mark: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", 0] },
+  kbd: { parseDOM: [{ tag: "kbd" }], toDOM: () => ["kbd", 0] },
   sub: { parseDOM: [{ tag: "sub" }], toDOM: () => ["sub", 0] },
   sup: { parseDOM: [{ tag: "sup" }], toDOM: () => ["sup", 0] },
 };
@@ -573,6 +771,25 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
   const nodes: Record<string, NodeSpec> = {
     doc: { content: "block+", attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
     text: { group: "inline" },
+    [INLINE_MATH]: inlineMathSpec,
+    [FOOTNOTE]: footnoteSpec,
+    [INLINE_IMAGE]: {
+      ...inlineImageSpec,
+      parseDOM: [
+        {
+          tag: "img[src]",
+          priority: 60,
+          context: [
+            ...definitions
+              .filter((d) => d.content.kind === "inline" || canvasModel(d).kind === "caption")
+              .map((d) => `${nodeName(d.name)}/`),
+            `${TABLE_CELL}/`,
+          ].join("|"),
+          getAttrs: (element) => inlineImageAttrs(element) ?? false,
+        },
+        ...inlineImageSpec.parseDOM!,
+      ],
+    },
     hard_break: {
       inline: true,
       group: "inline",
@@ -586,6 +803,7 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     const name = nodeName(definition.name);
     const model = canvasModel(definition);
     const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };
+    spec.multiple = definition.supports?.multiple !== false;
     // 只能出现在特定父区块里的，不进 block 组（内容表达式按名字指定）
     // GET /blocks 给的是空数组、本地镜像是 undefined：都算「没有父级限制」
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";

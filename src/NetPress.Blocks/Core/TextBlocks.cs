@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 
 namespace NetPress.Blocks;
@@ -169,7 +170,7 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
     /// <summary>在容器中清洗，以保留出处开头与末尾的空白。</summary>
     internal static string SanitizeCitation(string citation, IRichTextSanitizer sanitizer)
     {
-        using var document = new HtmlParser().ParseDocument(sanitizer.SanitizeInline("<span>" + citation + "</span>"));
+        using var document = new HtmlParser().ParseDocument(sanitizer.SanitizeBlockInline("<span>" + citation + "</span>"));
         var body = document.Body;
         return body?.ChildNodes.Length == 1 && body.FirstElementChild?.LocalName == "span"
             ? body.FirstElementChild.InnerHtml
@@ -190,21 +191,51 @@ internal static class CodeInlineHtml
         if (string.IsNullOrEmpty(formatted))
             return null;
         // 外壳使开头、结尾的换行和空格也属于片段；清洗后再按 DOM 文本核对。
-        var clean = sanitizer.SanitizeInline("<span>" + formatted + "</span>");
+        var clean = sanitizer.SanitizeBlockInline("<span>" + formatted + "</span>");
         using var document = new HtmlParser().ParseDocument(clean);
         var body = document.Body;
         var span = body?.FirstElementChild;
-        if (body?.ChildNodes.Length != 1 || span?.LocalName != "span" || span.ChildElementCount == 0 || span.TextContent != text)
+        if (body?.ChildNodes.Length != 1 || span?.LocalName != "span" || span.ChildElementCount == 0)
+            return null;
+        var literal = (IElement)span.Clone();
+        foreach (var formula in literal.QuerySelectorAll("math"))
+            formula.Parent!.ReplaceChild(document.CreateTextNode(formula.GetAttribute("data-latex") ?? ""), formula);
+        if (literal.TextContent != text)
             return null;
         foreach (var mark in span.QuerySelectorAll("*"))
         {
-            if (mark.LocalName is not ("strong" or "b" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup" or "a") ||
+            if (mark.LocalName == "sup" && int.TryParse(mark.TextContent, out var number) && BlockFootnotes.Reference(mark.GetAttribute("data-fn"), number) is { } reference)
+            {
+                mark.OuterHtml = reference;
+                continue;
+            }
+            if (mark.Closest("sup[data-fn]") is not null)
+                continue;
+            if (mark.LocalName == "math")
+            {
+                if (InlineMath.Markup(mark.OuterHtml) is not { } math)
+                    return null;
+                mark.OuterHtml = math;
+                continue;
+            }
+            if (mark.Closest("math") is not null)
+                continue;
+            if (mark.LocalName == "img")
+            {
+                if (InlineImage.Markup(mark.GetAttribute("src"), mark.GetAttribute("alt"), mark.ClassName, mark.GetAttribute("style")) is not { } markup)
+                    return null;
+                mark.OuterHtml = markup;
+                continue;
+            }
+            if (mark.LocalName is not ("strong" or "b" or "bdo" or "kbd" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup" or "a") ||
                 mark.LocalName == "a" && BlockSchema.NavigationUrl(mark.GetAttribute("href")) is null)
             {
                 return null;
             }
             foreach (var attribute in mark.Attributes.ToArray())
             {
+                if (mark.LocalName == "bdo" && (attribute.Name == "lang" || attribute.Name == "dir" && attribute.Value is "ltr" or "rtl"))
+                    continue;
                 if (mark.LocalName != "a" || attribute.Name is not ("href" or "title" or "target" or "rel") ||
                     attribute.Name == "target" && attribute.Value != "_blank")
                 {

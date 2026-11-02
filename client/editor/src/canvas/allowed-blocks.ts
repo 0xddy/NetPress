@@ -29,8 +29,33 @@ export function allowsBlockNodes(parent: Node, nodes: readonly Node[]): boolean 
   return !allowed || nodes.every((node) => allowed.has(nameOf(node)));
 }
 
+/** 单实例只限制新增，不拒绝打开既有多实例正文；历史由原事务恢复。 */
+export function permitsMultipleBlocks(tr: Transaction, state: Pick<EditorState, "doc">): boolean {
+  if (!tr.docChanged || isHistoryTransaction(tr)) return true;
+  const count = (doc: Node) => {
+    const counts = new Map<string, number>();
+    doc.descendants((node) => {
+      if (node.type.spec.multiple === false)
+        counts.set(node.type.name, (counts.get(node.type.name) ?? 0) + 1);
+    });
+    return counts;
+  };
+  const before = count(state.doc),
+    after = count(tr.doc);
+  return [...after].every(([name, total]) => total <= Math.max(1, before.get(name) ?? 0));
+}
+export function canAddBlockType(doc: Node, type: NodeType): boolean {
+  if (type.spec.multiple !== false) return true;
+  let found = false;
+  doc.descendants((node) => {
+    if (node.type === type) found = true;
+  });
+  return !found;
+}
+
 /** 只审核已有引用的新增直接孩子；身份多重集也能识别补 ID 之前的重复副本。 */
 export function permitsAllowedBlocks(tr: Transaction, state: Pick<EditorState, "doc">): boolean {
+  if (!permitsMultipleBlocks(tr, state)) return false;
   if (!tr.docChanged || isHistoryTransaction(tr)) return true;
   const quotes = new Map<unknown, Node>();
   state.doc.descendants((node) => {

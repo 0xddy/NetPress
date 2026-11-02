@@ -19,6 +19,9 @@ public interface IRichTextSanitizer
     /// <returns>清洗后的 HTML。</returns>
     string SanitizeInline(string html);
 
+    /// <summary>清洗文章区块内的行内对象和文字。已有扩展沿用自己的行内清洗策略。</summary>
+    string SanitizeBlockInline(string html) => SanitizeInline(html);
+
     /// <summary>清洗一段块级 HTML（原始 HTML 区块、富文本字段里的段落）：允许常见块级标签，仍去掉脚本与事件属性。</summary>
     /// <param name="html">提交的 HTML。</param>
     /// <returns>清洗后的 HTML。</returns>

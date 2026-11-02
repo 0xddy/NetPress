@@ -2614,3 +2614,20 @@ static NetPress.Media.MediaContentUsage.operator !=(NetPress.Media.MediaContentU
 static NetPress.Media.MediaContentUsage.operator ==(NetPress.Media.MediaContentUsage? left, NetPress.Media.MediaContentUsage? right) -> bool
 static NetPress.Media.MediaUsagePage.operator !=(NetPress.Media.MediaUsagePage? left, NetPress.Media.MediaUsagePage? right) -> bool
 static NetPress.Media.MediaUsagePage.operator ==(NetPress.Media.MediaUsagePage? left, NetPress.Media.MediaUsagePage? right) -> bool
+
+NetPress.Blocks.IRichTextSanitizer.SanitizeBlockInline(string! html) -> string!
+NetPress.Blocks.InlineImage
+static NetPress.Blocks.InlineImage.IsSafeSource(string? url) -> bool
+static NetPress.Blocks.InlineImage.Markup(string? src, string? alt, string? classes, string? style) -> string?
+static NetPress.Blocks.InlineImage.Width(string? style) -> string?
+
+NetPress.Blocks.InlineMath
+static NetPress.Blocks.InlineMath.Markup(string? markup) -> string?
+
+NetPress.Blocks.BlockFootnotes
+static NetPress.Blocks.BlockFootnotes.Id(string? id) -> string?
+static NetPress.Blocks.BlockFootnotes.Notes(System.Text.Json.JsonElement values, System.Func<string!, string!>? sanitize = null) -> System.Text.Json.Nodes.JsonArray!
+static NetPress.Blocks.BlockFootnotes.Reference(string? id, int number) -> string?
+
+NetPress.Blocks.BlockSupports.Multiple.get -> bool
+NetPress.Blocks.BlockSupports.Multiple.init -> void

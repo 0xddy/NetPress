@@ -79,6 +79,31 @@ public sealed class CoreBlockRendererHtmlTests
             + "</a><figcaption>说明</figcaption></figure>\n",
             image.Html.Value);
         Assert.Equal(["media:1"], image.CacheTags);
+        // 装饰身份优先于作者旧值和媒体库回退；地址、尺寸与缓存依赖仍保留。
+        const string decorativeJson = """{"type":"core/image","attrs":{"media":1,"isDecorative":true,"alt":"作者旧描述","link":"/old-link","caption":"作者旧说明"}}""";
+        var decorative = await RenderAsync(decorativeJson);
+        Assert.Contains("src=\"/media/a.webp\" alt=\"\" role=\"none\" width=\"800\" height=\"600\"", decorative.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("甲图", decorative.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("作者旧", decorative.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("<a ", decorative.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("<figcaption", decorative.Html.Value, StringComparison.Ordinal);
+        Assert.Equal(["media:1"], decorative.CacheTags);
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var normalized = new BlockSanitizer(new RichTextSanitizer(), registry).Sanitize(BlockTree.Parse("{\"v\":1,\"blocks\":[" + decorativeJson + "]}"), new SanitizeContext()).Blocks[0];
+        Assert.Equal("", normalized.GetString("alt"));
+        Assert.Null(normalized.GetString("link"));
+        Assert.Null(normalized.GetString("caption"));
+        var restoredAttrs = System.Text.Json.Nodes.JsonNode.Parse(normalized.Attrs!.Value.GetRawText())!.AsObject();
+        restoredAttrs["isDecorative"] = false;
+        normalized.Attrs = JsonSerializer.SerializeToElement(restoredAttrs);
+        var restoredImage = (await RenderAsync(JsonSerializer.Serialize(normalized, BlockTreeJsonContext.Default.Block))).Html.Value;
+        Assert.DoesNotContain("role=", restoredImage, StringComparison.Ordinal);
+        Assert.DoesNotContain("作者旧", restoredImage, StringComparison.Ordinal);
+        Assert.DoesNotContain("<a ", restoredImage, StringComparison.Ordinal);
+        Assert.DoesNotContain("<figcaption", restoredImage, StringComparison.Ordinal);
+        Assert.Contains("alt=\"\"", restoredImage, StringComparison.Ordinal); // 关闭装饰标记后仍保留作者明确清空的替代文字。
 
         // img 标签本身和阶段 2 一样（UnitTests 里那条断言钉的就是它）；figure 的 np-image 是渲染器自己加的
         //（基础样式认它），align* class 是管线的 supports 包装算的
@@ -228,6 +253,34 @@ public sealed class CoreBlockRendererHtmlTests
             """)).Html.Value;
         Assert.Contains("<cite> <strong>作者</strong> &amp; &lt;b&gt; </cite>", richCitation, StringComparison.Ordinal);
         Assert.DoesNotContain("onclick", richCitation, StringComparison.Ordinal);
+        const string languageMarks = "<bdo lang='fr' dir='rtl' onclick='bad()'><kbd>bonjour &amp; au revoir</kbd></bdo>";
+        var translated = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/quote", attrs = new { citationFormat = "html", citation = languageMarks } }))).Html.Value;
+        const string safeMarks = """<bdo lang="fr" dir="rtl"><kbd>bonjour &amp; au revoir</kbd></bdo>""";
+        Assert.Contains("<cite>" + safeMarks + "</cite>", translated, StringComparison.Ordinal);
+        var keyboardCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "bonjour & au revoir", formattedText = languageMarks } }))).Html.Value;
+        Assert.Equal("<pre><code>" + safeMarks + "</code></pre>\n", keyboardCode);
+        const string inlineImage = "<img class='wp-image-15 other' src='/a.png' alt='山景' style='width: 150px; position: fixed' onerror='bad()'>";
+        const string safeImage = """<img class="wp-image-15" style="width: 150px;" src="/a.png" alt="山景">""";
+        var inlineSanitizer = new RichTextSanitizer();
+        Assert.Equal("前" + safeImage + "后", inlineSanitizer.SanitizeBlockInline("前" + inlineImage + "后"));
+        Assert.Equal("前后", inlineSanitizer.SanitizeInline("前" + inlineImage + "后"));
+        foreach (var unsafeUrl in new[] { "javascript:bad", "//example.test/p.png", "data:image/png;base64,x", "https://x:y@example.test/p.png" })
+            Assert.Equal("前后", inlineSanitizer.SanitizeBlockInline($"前<img src='{unsafeUrl}'>后"));
+        var imageCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "前后", formattedText = "前" + inlineImage + "后" } }))).Html.Value;
+        Assert.Equal("<pre><code>前" + safeImage + "后</code></pre>\n", imageCode);
+        Assert.Equal("<span>普通文字</span>", inlineSanitizer.SanitizeBlockInline("<span style='width: 150px'>普通文字</span>"));
+        const string math = """<math data-latex="x^2"><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math>""";
+        Assert.Equal(math, InlineMath.Markup(math));
+        Assert.Equal("前" + math + "后", inlineSanitizer.SanitizeBlockInline("前" + math + "后"));
+        Assert.Equal("前后", inlineSanitizer.SanitizeInline("前" + math + "后"));
+        var mathCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "前x^2后", formattedText = "前" + math + "后" } }))).Html.Value;
+        Assert.Equal("<pre><code>前" + math + "后</code></pre>\n", mathCode);
+        const string unsafeMath = """<math data-latex="x" onclick="bad()"><mrow><mi style="background:url(https://bad.test)">x</mi><annotation-xml><script>alert(1)</script></annotation-xml><maction href="javascript:bad()"><mi>不要</mi></maction></mrow></math>""";
+        const string safeMath = """<math data-latex="x"><mrow><mi>x</mi></mrow></math>""";
+        Assert.Equal(safeMath, InlineMath.Markup(unsafeMath));
+        Assert.Equal(safeMath, inlineSanitizer.SanitizeBlock(unsafeMath));
+        Assert.Null(InlineMath.Markup("<math><mi>x</mi></math>"));
+        Assert.Null(InlineMath.Markup("""<!DOCTYPE math [<!ENTITY leak SYSTEM "file:///secret">]><math data-latex="x">&leak;</math>"""));
         Assert.Equal("<pre class=\"x\"><code>&lt;b&gt;</code></pre>\n", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "<b>", "className": "x" } }""")).Html.Value);
         var code = (await RenderAsync("""
             { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "language": "c#", "blockWidth": "wide",
@@ -371,6 +424,48 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("np-custom-css-", hoverOnly.Html.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("has-link-color", hoverOnly.Html.Value, StringComparison.Ordinal);
         Assert.Null(BlockElements.Scoped(JsonSerializer.SerializeToElement(new { h1 = new { color = new { gradient = "url(/bad)" } } })));
+    }
+
+    [Fact]
+    public async Task 脚注随引用阅读顺序重排且删除末项保留空列表()
+    {
+        const string bodyId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        const string citeId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+        const string unused = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var sanitizer = new BlockSanitizer(new RichTextSanitizer(), registry);
+        var tree = BlockTree.Parse(JsonSerializer.Serialize(new
+        {
+            v = 1,
+            blocks = new object[]
+            {
+                new { type = "core/quote", attrs = new { citationFormat = "html", citation = BlockFootnotes.Reference(citeId, 9) }, children = new[] { new { type = "core/paragraph", attrs = new { text = BlockFootnotes.Reference(bodyId, 8) } } } },
+                new { type = "core/footnotes", attrs = new { notes = new[] { new { id = citeId, content = "乙" }, new { id = unused, content = "未引用" }, new { id = bodyId, content = "<em onclick='bad()'>甲</em>" } } } },
+            },
+        }));
+        var clean = sanitizer.Sanitize(tree, new SanitizeContext());
+        Assert.Equal(BlockFootnotes.Reference(bodyId, 1), clean.Blocks[0].Children[0].GetString("text"));
+        Assert.Equal(BlockFootnotes.Reference(citeId, 2), clean.Blocks[0].GetString("citation"));
+        var notes = clean.Blocks[1].Attrs!.Value.GetProperty("notes");
+        Assert.Equal([bodyId, citeId], notes.EnumerateArray().Select(note => note.GetProperty("id").GetString()));
+        Assert.Equal("<em>甲</em>", notes[0].GetProperty("content").GetString());
+        Assert.Equal(clean.ToJson(), sanitizer.Sanitize(clean, new SanitizeContext()).ToJson());
+        var html = (await RenderAsync(JsonSerializer.Serialize(clean.Blocks[1], BlockTreeJsonContext.Default.Block))).Html.Value;
+        Assert.Contains($"<li id=\"{bodyId}\"><em>甲</em> <a href=\"#{bodyId}-link\"", html, StringComparison.Ordinal);
+        var empty = sanitizer.Sanitize(new BlockTree { Blocks = [clean.Blocks[1]] }, new SanitizeContext());
+        Assert.Empty(empty.Blocks[0].Attrs!.Value.GetProperty("notes").EnumerateArray());
+        Assert.True((await RenderAsync(JsonSerializer.Serialize(empty.Blocks[0], BlockTreeJsonContext.Default.Block))).Html.IsEmpty);
+        var repeated = clean.Blocks[0].Children[0];
+        var duplicate = sanitizer.Sanitize(new BlockTree { Blocks = [repeated, repeated, clean.Blocks[1]] }, new SanitizeContext());
+        var copies = duplicate.Blocks[2].Attrs!.Value.GetProperty("notes");
+        Assert.Equal(2, copies.GetArrayLength());
+        var copyId = copies[1].GetProperty("id").GetString();
+        Assert.NotEqual(bodyId, copyId);
+        Assert.Equal(BlockFootnotes.Reference(copyId, 2), duplicate.Blocks[1].GetString("text"));
+        Assert.Equal("<em>甲</em>", copies[1].GetProperty("content").GetString());
+        Assert.Equal(duplicate.ToJson(), sanitizer.Sanitize(duplicate, new SanitizeContext()).ToJson());
     }
 
     private static async Task<BlockRenderResult> RenderAsync(string blockJson)

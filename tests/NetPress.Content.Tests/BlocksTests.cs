@@ -109,7 +109,7 @@ public sealed class CoreBlockDefinitionTests
         ("core/markdown", "source", "richtext", "\"\""),
         ("core/image", "media", "media", null),
         ("core/image", "src", "url", "\"\""),
-        ("core/image", "alt", "string", "\"\""),
+        ("core/image", "alt", "string", null),
         ("core/image", "caption", "richtext", "\"\""),
         ("core/image", "width", "integer", null),
         ("core/image", "height", "integer", null),
@@ -167,7 +167,7 @@ public sealed class CoreBlockDefinitionTests
 
         // 服务端在镜像之外多声明的属性
         Assert.Equal(["text", "customCss", "blockWidth", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "gradient", "customGradient", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
-        Assert.Equal(["media", "src", "alt", "caption", "width", "height", "align", "link", "size"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["media", "src", "alt", "isDecorative", "caption", "width", "height", "align", "link", "size"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
         var level = registry.Find("core/heading")!.Attribute("level")!;
@@ -202,8 +202,12 @@ public sealed class CoreBlockDefinitionTests
         var group = registry.Find("core/group")!.Supports;
         Assert.Equal((true, true, true, true), (group.BackgroundColor, group.TextColor, group.Padding, group.Anchor));
         // 同步样板的引用不包元素，没有自定义 class，也不进插入器；别的都有自定义 class、都进插入器
-        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
+        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock && d.Name != "core/footnotes"), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
         Assert.Equal((false, false), (registry.Find(PatternContent.RefBlock)!.Supports.ClassName, registry.Find(PatternContent.RefBlock)!.Supports.Inserter));
+        var footnotes = registry.Find("core/footnotes")!.Supports;
+        Assert.True(footnotes.ClassName);
+        Assert.False(footnotes.Inserter);
+        Assert.False(footnotes.Multiple);
 
         // 锁定控件默认开启，只有三个结构容器提供内部模板锁定。
         Assert.True(new BlockSupports().Lock);

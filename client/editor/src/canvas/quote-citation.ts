@@ -19,7 +19,7 @@ import {
 import { bindingsOf } from "../bindings/service";
 import { nodeName, quoteCitationText } from "../schema/schema";
 import { findById } from "../serialize/ids";
-import { serializeInline } from "../serialize/inline";
+import { codeInlineFragment, serializeInline } from "../serialize/inline";
 import { QuoteInlineEditor } from "./quote-inline";
 import "./quote-citation.css";
 
@@ -40,7 +40,13 @@ function ensureCitationCaret(cite: HTMLElement): void {
 }
 
 export function quoteCitationOpen(state: EditorState, node: Node): boolean {
-  return !!citation(node) || !!key.getState(state)?.has(node.attrs.id);
+  if (citation(node) || key.getState(state)?.has(node.attrs.id)) return true;
+  const paragraph = state.schema.nodes[nodeName("core/paragraph")];
+  return (
+    !!paragraph &&
+    node.attrs.citationFormat === "html" &&
+    codeInlineFragment(state.schema, paragraph.create(), "", node.attrs.citation).size > 0
+  );
 }
 
 export function toggleQuoteCitation(id: string): Command {

@@ -10,7 +10,7 @@ import { isAnchor, isClassName } from "../schema/supports";
 import { typographyStyle } from "../schema/typography";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
-import { onlyAttributes, supportedInline } from "./figure-html";
+import { onlyAttributes, supportedInline, inlineLiteralText } from "./figure-html";
 
 const tokens = (value: unknown): string[] =>
   typeof value === "string"
@@ -497,7 +497,7 @@ export function parseTextHtml(
       node,
       true,
     );
-    if (code && inline.textBetween(0, inline.size, "", "") !== content!.textContent) return null;
+    if (code && inline.textBetween(0, inline.size) !== inlineLiteralText(content!)) return null;
     return node.type.createChecked(attrs, inline, node.marks);
   } catch {
     return null;

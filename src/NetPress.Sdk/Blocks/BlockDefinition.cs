@@ -420,6 +420,9 @@ public sealed record BlockSupports
     /// <summary>是否出现在插入器与斜杠菜单里（相当于 WordPress supports 的 <c>inserter</c>）；<see langword="false"/> 的只能由别的入口插入（同步样板的引用区块）。</summary>
     public bool Inserter { get; init; } = true;
 
+    /// <summary>同一篇文章是否可以插入多份。脚注等由整篇文章共享的区块只允许一份。</summary>
+    public bool Multiple { get; init; } = true;
+
     /// <summary>是否允许编辑器显示锁定与解锁控件；锁定是编辑提示，不是服务端权限。</summary>
     public bool Lock { get; init; } = true;
 

@@ -216,6 +216,10 @@ export function AttributeControl(props: {
             for (const [key, next] of Object.entries(imageAttrsFrom(media))) {
               if (key !== "media" && key in attrs) patch[key] = next;
             }
+            if (image && node.attrs.isDecorative === true) {
+              patch.alt = "";
+              patch.link = "";
+            }
 
             update(patch);
           }}

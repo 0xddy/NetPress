@@ -1,4 +1,4 @@
-import { DOMSerializer, type Node } from "prosemirror-model";
+import { DOMSerializer, Fragment, Slice, type Node } from "prosemirror-model";
 import { closeHistory, history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
@@ -24,6 +24,8 @@ import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { convertClassic } from "./classic-convert";
 import { findById } from "../serialize/ids";
 import { createCanvas, idsPlugin } from "./create";
+import { setImageDecorative } from "./image-decorative";
+import { cleanPastedHtml } from "../paste/html";
 import { quoteCitationOpen, toggleQuoteCitation } from "./quote-citation";
 import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "./quote-format";
 import { applyBlockHtml, blockHtmlSource } from "./block-html";
@@ -40,6 +42,7 @@ import {
   insertGlobalBlockWith,
   insertParagraph,
   insertionPoint,
+  canInsertAt,
   moveBlocks,
   removeBlocks,
   setBlockAttr,
@@ -87,6 +90,59 @@ const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
 
 describe("区块 HTML 编辑", () => {
+  it("图片装饰标记投影role=none并清空链接图注，源码与保存重开安全且可一次撤销", () => {
+    const original = {
+      src: "/image.png",
+      alt: "说明",
+      link: "/detail",
+      caption: "图<strong>注</strong>",
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: { v: 1, blocks: [{ id: "image", type: "core/image", attrs: original }] },
+    });
+    const { view } = canvas,
+      source = () => blockHtmlSource(canvas.codec, view.state.doc.firstChild!)!;
+    try {
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      const before = source();
+      expect(setImageDecorative(true)(view.state, view.dispatch, view)).toBe(true);
+      const decorated = source();
+      expect(decorated).toBe('<figure><img src="/image.png" alt="" role="none"></figure>');
+      for (const invalid of [
+        '<figure><img src="/image.png" alt="内容" role="none"></figure>',
+        '<figure><a href="/x"><img src="/image.png" role="none"></a></figure>',
+        '<figure><img src="/image.png" role="none"><figcaption>图注</figcaption></figure>',
+        '<figure><img src="/image.png" role="button"></figure>',
+      ]) {
+        const unchanged = view.state.doc;
+        expect(applyBlockHtml(view, canvas.codec, "image", decorated, invalid)).toBe("invalid");
+        expect(view.state.doc).toBe(unchanged);
+      }
+      const saved = canvas.getTree();
+      expect(saved.blocks[0]!.attrs).toEqual({ src: "/image.png", isDecorative: true });
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(source()).toBe(before);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(source()).toBe(decorated);
+      canvas.setTree(saved);
+      expect(source()).toBe(decorated);
+      expect(setImageDecorative(false)(view.state, view.dispatch, view)).toBe(true);
+      expect(canvas.getTree().blocks[0]!.attrs).toEqual({ src: "/image.png", alt: "" });
+      expect(applyBlockHtml(view, canvas.codec, "image", source(), decorated)).toBe("ok");
+      expect(canvas.getTree().blocks[0]!.attrs!.isDecorative).toBe(true);
+      canvas.setTree({
+        v: 1,
+        blocks: [{ id: "image", type: "core/image", attrs: { ...original, isDecorative: false } }],
+      });
+      expect(canvas.getTree().blocks[0]!.attrs).toEqual(original);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
   it("允许子块只限制直接新增，保留旧块重排、未知原类型和历史，局部拒绝而全局退到父外", () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -290,6 +346,266 @@ describe("区块 HTML 编辑", () => {
     }
   });
 
+  it("行内图片通过正文及代码HTML入口、引文独立PM保存，删除撤销与重开不丢对象", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [
+          { id: "p", type: "core/paragraph", attrs: { text: "前后" } },
+          { id: "code", type: "core/code", attrs: { text: "前后" } },
+          { id: "q", type: "core/quote", attrs: { text: "正文", citation: "作者" } },
+        ],
+      },
+    });
+    const { view, codec } = canvas;
+    const image =
+      '<a href="/image"><img class="wp-image-42" style="width: 120px;" src="/u/inline.png" alt="图片"></a>';
+    const source = (id: string) => blockHtmlSource(codec, findById(view.state.doc, id)!.node)!;
+    try {
+      for (const id of ["p", "code"]) {
+        const old = source(id);
+        expect(applyBlockHtml(view, codec, id, old, old.replace("前后", `前${image}后`))).toBe(
+          "ok",
+        );
+        expect(source(id)).toContain(image);
+      }
+      expect(findById(view.state.doc, "code")!.node.textContent).toBe("前后");
+      for (const id of ["p", "code"]) {
+        const target = findById(view.state.doc, id)!;
+        view.dispatch(
+          view.state.tr.setSelection(NodeSelection.create(view.state.doc, target.pos + 2)),
+        );
+        expect(blockTarget(view.state)!.node.attrs.id).toBe(id);
+      }
+      let detail: QuoteFormatDetail | undefined;
+      view.dom.addEventListener(QUOTE_FORMAT_EVENT, (event) => {
+        detail = (event as CustomEvent<QuoteFormatDetail>).detail;
+      });
+      host.querySelector("cite")!.focus();
+      const inner = detail!.view;
+      const picture = inner.state.schema.nodes.inlineImage!.create(
+        { src: "/u/inline.png", alt: "图片", className: "wp-image-42", style: "width: 120px;" },
+        null,
+        [inner.state.schema.marks.link!.create({ href: "/image" })],
+      );
+      inner.dispatch(inner.state.tr.replaceWith(0, inner.state.doc.content.size, picture));
+      expect(findById(view.state.doc, "q")!.node.attrs.citation).toBe(image);
+      const saved = canvas.getTree();
+      const clipboard = document.createElement("div");
+      clipboard.appendChild(
+        DOMSerializer.fromSchema(view.state.schema).serializeNode(
+          findById(view.state.doc, "q")!.node,
+        ),
+      );
+      expect(clipboard.querySelector("cite")!.innerHTML).toBe(image);
+      canvas.setTree(saved);
+      expect(host.querySelector("cite")!.hidden).toBe(false);
+      expect(
+        host
+          .querySelector("cite")!
+          .querySelector('img[src="/u/inline.png"]')!
+          .getAttribute("style"),
+      ).toBe("width: 120px;");
+      host.querySelector("cite")!.focus();
+      const reopened = detail!.view;
+      reopened.dispatch(reopened.state.tr.delete(0, reopened.state.doc.content.size));
+      expect(findById(view.state.doc, "q")!.node.attrs.citation).toBe("");
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(saved);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+  it("脚注按正文和出处统一编号，复制去重带正文、删除清理/撤销恢复，整篇剪贴板不丢注释", () => {
+    const ids = [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333",
+    ];
+    const ref = (id: string, number = 9) =>
+      `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">${number}</a></sup>`;
+    const host = document.createElement("div"),
+      otherHost = document.createElement("div");
+    document.body.append(host, otherHost);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [
+          { id: "p", type: "core/paragraph", attrs: { text: `正文${ref(ids[0]!)}` } },
+          {
+            id: "q",
+            type: "core/quote",
+            attrs: { text: `引用${ref(ids[1]!)}`, citation: ref(ids[0]!), citationFormat: "html" },
+          },
+          { id: "c", type: "core/code", attrs: { text: "9", formattedText: ref(ids[2]!) } },
+          {
+            id: "notes",
+            type: "core/footnotes",
+            attrs: {
+              notes: ids.map((id, index) => ({ id, content: `注释${index}<strong>粗体</strong>` })),
+            },
+          },
+        ],
+      },
+    });
+    const other = createCanvas(otherHost, { definitions: CORE_BLOCKS });
+    const { view } = canvas;
+    const notes = () =>
+      findById(view.state.doc, "notes")!.node.attrs.notes as { id: string; content: string }[];
+    try {
+      expect([...host.querySelectorAll("sup[data-fn]")].map((node) => node.textContent)).toEqual([
+        "1",
+        "2",
+        "3",
+        "4",
+      ]);
+      expect(notes()).toHaveLength(4);
+      expect(notes()[2]!.id).not.toBe(ids[0]);
+      expect(notes()[2]!.content).toBe(notes()[0]!.content);
+      expect(findById(view.state.doc, "c")!.node.textContent).toBe("4");
+      const initial = canvas.getTree();
+      const paragraph = view.state.doc.firstChild!;
+      view.dispatch(view.state.tr.insert(paragraph.nodeSize - 1, paragraph.content));
+      expect(notes()).toHaveLength(5);
+      expect(notes()[1]!.id).not.toBe(ids[0]);
+      expect(notes()[1]!.content).toBe(notes()[0]!.content);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(initial);
+      const clipboard = document.createElement("div");
+      clipboard.append(
+        DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content),
+      );
+      expect(
+        other.view.pasteHTML(
+          cleanPastedHtml(clipboard.innerHTML),
+          new Event("paste") as ClipboardEvent,
+        ),
+      ).toBe(true);
+      const pasted = other.getTree().blocks.find((block) => block.type === "core/footnotes")!;
+      expect(pasted.attrs!.notes).toEqual(notes());
+      const payload = document.createElement("div");
+      payload.append(
+        view
+          .someProp("clipboardSerializer")!
+          .serializeFragment(Fragment.from(view.state.doc.firstChild!.lastChild!)),
+      );
+      expect(payload.innerHTML).toContain("data-np-note");
+      other.setTree({
+        v: 1,
+        blocks: [{ id: "target", type: "core/paragraph", attrs: { text: "" } }],
+      });
+      const event = new Event("paste");
+      Object.defineProperty(event, "clipboardData", {
+        value: {
+          files: [],
+          items: [],
+          getData: (type: string) => (type === "text/html" ? payload.innerHTML : ""),
+        },
+      });
+      expect(other.view.pasteHTML(payload.innerHTML, event as ClipboardEvent)).toBe(true);
+      expect(
+        other.getTree().blocks.find((block) => block.type === "core/footnotes")!.attrs!.notes,
+      ).toEqual([notes()[0]]);
+      expect(JSON.stringify(other.getTree())).not.toContain("data-np-note");
+      const tail = findById(view.state.doc, "notes")!;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, tail.pos)));
+      expect(duplicateBlocks(view.state)).toBe(false);
+      expect(canInsertAt(view.state.doc, view.state.doc.content.size, tail.node.type)).toBe(false);
+      const beforeMultiple = view.state.doc;
+      view.dispatch(view.state.tr.insert(view.state.doc.content.size, tail.node));
+      expect(view.state.doc).toBe(beforeMultiple);
+      const tr = view.state.tr;
+      const positions: number[] = [];
+      view.state.doc.descendants((node, pos) => {
+        if (node.type.name === "footnote") positions.push(pos);
+      });
+      for (const pos of positions.reverse()) tr.delete(pos, pos + 1);
+      const quote = findById(tr.doc, "q")!;
+      tr.setNodeAttribute(quote.pos, "citation", "").setNodeAttribute(
+        quote.pos,
+        "citationFormat",
+        null,
+      );
+      view.dispatch(closeHistory(tr));
+      expect(notes()).toEqual([]);
+      expect(canvas.getTree().blocks.at(-1)!.type).toBe("core/footnotes");
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(initial);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(notes()).toEqual([]);
+    } finally {
+      canvas.destroy();
+      other.destroy();
+      host.remove();
+      otherHost.remove();
+    }
+  });
+
+  it("公式经HTML和出处独立PM保留源码，选中原子仍定位父引用/列表，删除可撤销重开", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const math =
+      '<math data-latex="x^2"><semantics><msup><mi>x</mi><mn>2</mn></msup></semantics></math>';
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [
+          { id: "code", type: "core/code", attrs: { text: "前后" } },
+          {
+            id: "q",
+            type: "core/quote",
+            attrs: { text: math, citation: math, citationFormat: "html" },
+          },
+          {
+            id: "l",
+            type: "core/list",
+            children: [{ id: "li", type: "core/list-item", attrs: { text: math } }],
+          },
+        ],
+      },
+    });
+    const { view, codec } = canvas;
+    try {
+      const code = findById(view.state.doc, "code")!;
+      const source = blockHtmlSource(codec, code.node)!;
+      expect(
+        applyBlockHtml(view, codec, "code", source, source.replace("前后", `前${math}后`)),
+      ).toBe("ok");
+      expect(findById(view.state.doc, "code")!.node.textContent).toBe("前x^2后");
+      let atom = 0;
+      view.state.doc.descendants((node, pos) => {
+        if (node.type.name === "inlineMath") {
+          atom++;
+          view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+          expect(["code", "q", "l"]).toContain(blockTarget(view.state)!.node.attrs.id);
+        }
+      });
+      expect(atom).toBe(3);
+      let detail: QuoteFormatDetail | undefined;
+      view.dom.addEventListener(QUOTE_FORMAT_EVENT, (event) => {
+        detail = (event as CustomEvent<QuoteFormatDetail>).detail;
+      });
+      const cite = host.querySelector("cite")!;
+      cite.focus();
+      expect(detail!.view.state.doc.textContent).toBe("x^2");
+      const saved = canvas.getTree();
+      detail!.view.dispatch(detail!.view.state.tr.delete(0, detail!.view.state.doc.content.size));
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(saved);
+      canvas.setTree(saved);
+      expect(host.querySelector("cite math")!.getAttribute("data-latex")).toBe("x^2");
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
   it("引文独立 PM 只在真实编辑时迁移表示，字面文字、行内标记与父历史共同保存", async () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -381,7 +697,7 @@ describe("区块 HTML 编辑", () => {
             type: "core/quote",
             attrs: {
               text: "正文",
-              citation: " <b>新</b> ",
+              citation: ' <bdo lang="fr" dir="rtl"><b><kbd>新</kbd></b></bdo> ',
               citationFormat: "html",
             },
           },
@@ -389,9 +705,46 @@ describe("区块 HTML 编辑", () => {
       });
       cite().focus();
       expect(detail!.view.state.doc.child(1).marks.map((mark) => mark.type.name)).toEqual([
+        "language",
         "strong",
+        "kbd",
       ]);
-      expect(citationNode().attrs.citation).toBe(" <b>新</b> ");
+      const importedCitation = ' <bdo lang="fr" dir="rtl"><b><kbd>新</kbd></b></bdo> ';
+      expect(citationNode().attrs.citation).toBe(importedCitation);
+      expect(detail!.view.state.doc.child(1).marks[0]!.attrs).toEqual({ lang: "fr", dir: "rtl" });
+      // 引文粘贴也经同一白名单与schema，空语言和默认方向保留，尖括号仍为字面。
+      const citationEditor = detail!.view;
+      citationEditor.dispatch(
+        citationEditor.state.tr.setSelection(
+          TextSelection.create(citationEditor.state.doc, 0, citationEditor.state.doc.content.size),
+        ),
+      );
+      const paste = new Event("paste", { cancelable: true });
+      Object.defineProperty(paste, "clipboardData", {
+        value: {
+          getData: (type: string) =>
+            type === "text/html"
+              ? '<bdo lang="" dir="ltr"><kbd><em>paste &lt;x&gt;</em></kbd></bdo>'
+              : "paste <x>",
+        },
+      });
+      expect(
+        citationEditor.props.handlePaste!(citationEditor, paste as ClipboardEvent, Slice.empty),
+      ).toBe(true);
+      expect(citationEditor.state.doc.textContent).toBe("paste <x>");
+      expect(citationNode().attrs.citation).toBe(
+        '<bdo lang="" dir="ltr"><em><kbd>paste &lt;x&gt;</kbd></em></bdo>',
+      );
+      const savedCitation = canvas.getTree();
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(citationNode().attrs.citation).toBe(importedCitation);
+      canvas.setTree(savedCitation);
+      cite().focus();
+      expect(detail!.view.state.doc.firstChild!.marks.map((mark) => mark.type.name)).toEqual([
+        "language",
+        "em",
+        "kbd",
+      ]);
       canvas.setTree({
         v: 1,
         blocks: [{ id: "quote", type: "core/quote", attrs: { text: "正文" } }],
@@ -486,7 +839,7 @@ describe("区块 HTML 编辑", () => {
       const format = document.createElement("template");
       format.innerHTML = original;
       format.content.querySelector("code")!.innerHTML =
-        '<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t<a href="/safe" title="说明"><em><u><s><code><mark><sub><sup>文字</sup></sub></mark></code></s></u></em></a>\n';
+        '<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t<a href="/safe" title="说明"><bdo lang="fr" dir="rtl"><em><u><s><code><mark><kbd><sub><sup>文字</sup></sub></kbd></mark></code></s></u></em></bdo></a>\n';
       const before = view.state.doc;
       expect(applyBlockHtml(view, codec, "code", original, format.innerHTML)).toBe("ok");
       expect(node().textContent).toBe(literal);
@@ -496,7 +849,18 @@ describe("区块 HTML 编辑", () => {
       node().forEach((child) => {
         if (child.text === "文字") marked.push(...child.marks.map((mark) => mark.type.name));
       });
-      expect(marked).toEqual(["link", "em", "underline", "strike", "code", "mark", "sub", "sup"]);
+      expect(marked).toEqual([
+        "link",
+        "language",
+        "em",
+        "underline",
+        "strike",
+        "code",
+        "mark",
+        "kbd",
+        "sub",
+        "sup",
+      ]);
       const edited = source();
       expect(edited).toContain('<code class="language-html"><strong>  &lt;t</strong>');
       const saved = docToTree(codec, view.state.doc);
@@ -510,11 +874,15 @@ describe("区块 HTML 编辑", () => {
         '<a href="java&#10;script:alert(1)">坏</a>',
         '<a href="data:text/html,bad">坏</a>',
         '<strong onclick="alert(1)">坏</strong>',
+        '<kbd onclick="alert(1)">坏</kbd>',
+        '<bdo lang="fr" dir="auto">坏</bdo>',
+        '<bdo lang="fr" dir="rtl" style="color:red">坏</bdo>',
+        '<bdo lang="fr" dir="rtl" onclick="bad()">坏</bdo>',
         '<mark style="color:red">坏</mark>',
         "<strong>坏<br>换行</strong>",
         "<!--注释-->",
         "<span>未建模</span>",
-        "<img src='/x.png'>",
+        "<img src='//x.test/x.png'>",
       ]) {
         const unchanged = view.state.doc;
         const draft = edited.replace("ag&gt;", `ag&gt;${dangerous}`);
@@ -1949,7 +2317,7 @@ describe("区块 HTML 编辑", () => {
         '<p><a href="data:text/html,script">数据链接</a></p>',
         '<p><a href="java&#10;script:alert(1)">隐藏换行</a></p>',
         '<p><a href="/" target="_top">不支持的目标</a></p>',
-        '<p><img src="/a.png"></p>',
+        '<p><img src="javascript:bad"></p>',
         "<p>甲</p><p>乙</p>",
         "前缀<p>正文</p>",
         "<h2>跨类型</h2>",

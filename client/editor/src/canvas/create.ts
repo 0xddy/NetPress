@@ -46,6 +46,7 @@ import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { blockHtmlPlugin } from "./inline-html";
 import { quoteCitationPlugin } from "./quote-citation";
+import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
 import { layoutPlugin } from "./layout";
 import { queryPreviewPlugin } from "./query";
@@ -143,7 +144,11 @@ export function idsPlugin(): Plugin {
 /** 打开旧正文时先补齐 ID，使第一次编辑和锁定检查也有稳定的区块身份。 */
 function identifyInitialState(state: EditorState): EditorState {
   const tr = identifyBlocks(state);
-  return tr ? EditorState.create({ doc: tr.doc, plugins: state.plugins }) : state;
+  const identified = tr ? EditorState.create({ doc: tr.doc, plugins: state.plugins }) : state;
+  const footnotes = syncFootnotes(identified);
+  return footnotes
+    ? EditorState.create({ doc: footnotes.doc, plugins: state.plugins })
+    : identified;
 }
 
 /**
@@ -391,6 +396,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     decorationsPlugin(),
     blockHtmlPlugin(codec),
     quoteCitationPlugin(),
+    footnotesPlugin(),
     visibilityPlugin(codec),
     layoutPlugin(codec),
     queryPreviewPlugin(),
