@@ -442,7 +442,12 @@
 <p>统一边框与圆角各占一个审阅项，普通完整文字样例共有十六项。仅设置上、右两边时则分别出现上边框和右边框，可只将其中一边设为站点默认；其他边、圆角、扩展数据与绑定不受影响。颜色预设按主题名称显示，四角的审阅值按顺时针顺序呈现。WordPress 参考记录见 <code>wp-text-border-review.json</code>、<code>wp-text-border-values.json</code>、<code>wp-text-border-reset.json</code> 与 <code>wp-text-borders.json</code>。</p>
 <p>真实宿主验收覆盖色板、线型、分边、收拢、按角编辑、全局保存与访客前台。完整十六项审阅时取消勾选圆角，原段落保留右上角 7px，其他段落继承统一的 2px 点线边框。参考站与本地截图在 <code>artifacts/wp-block-controls/wp-border-palette.png</code>、<code>wp-border-phone.png</code>、<code>artifacts/text-border/</code> 和 <code>artifacts/text-global/border-typography-review.png</code>。</p>
 
-<p><strong>接续核对</strong>　小屏编辑器顶栏、主栏和次栏的宽度及开关状态需要按参考站断点对齐。代码区块还需核对高级样式、全局默认值和原位格式按钮。参考站实际点选“粗体”会在 <code>pre &gt; code</code> 内保留 <code>strong</code>，字面尖括号、换行和制表符继续作为正文。证据见 <code>wp-phone-header-fresh.json</code>、<code>wp-phone-real-buttons.json</code>、<code>wp-code-literal.json</code> 和 <code>wp-code-format.json</code>。</p>
+<h2 id="mobile-shell">三十四、小屏编辑器的顶栏和侧栏</h2>
+<p>在 390×844 的触屏视口中，编辑器顶栏高 64px。599px 及以下直接显示预览入口，保存草稿显示图标。600px 起显示文章标题，782px 起显示撤销与重做。设置与文档概览各自保留开关，同时开启时设置盖住概览，关闭设置即可返回原有列表。被遮盖的画布和面板不接收键盘输入。</p>
+<p>设置栏在 782px 仍占满视口，783px 起宽 280px。781px 及以下隐藏底部面包屑，782px 起为它留出 33px。390×844 下设置栏从 y=110 延伸到底部，发布检查覆盖顶栏，起点 y=46，宽 390px、高 798px。触摸打开并取消发布检查，以及保存、重开、在新窗口打开草稿预览并核对中文正文均已通过真实 Chromium 验收。</p>
+<p>WordPress 的测量记录见 <code>artifacts/wp-block-controls/wp-phone-header-fresh.json</code>、<code>wp-phone-sidebar-widths.json</code> 和 <code>wp-phone-publish.json</code>。真实宿主截图见 <code>artifacts/mobile-editor/current-overview.png</code>、<code>current-inspector.png</code> 和 <code>current-publish.png</code>。系统输入法与软键盘弹起仍需真机验收。</p>
+
+<p><strong>接续核对</strong>　代码区块还需核对高级样式、全局默认值和原位格式按钮。参考站实际点选“粗体”会在 <code>pre &gt; code</code> 内保留 <code>strong</code>，字面尖括号、换行和制表符继续作为正文。证据见 <code>wp-phone-header-fresh.json</code>、<code>wp-phone-real-buttons.json</code>、<code>wp-code-literal.json</code> 和 <code>wp-code-format.json</code>。</p>
 
 </article></main>
 </body>

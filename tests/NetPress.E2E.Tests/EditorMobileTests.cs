@@ -25,6 +25,10 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             await OpenBlockEditorAsync(page);
             Assert.True(await page.EvaluateAsync<bool>("matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0"));
             Assert.Equal(390, await page.EvaluateAsync<int>("innerWidth"));
+            var header = page.Locator(".npe-app__header");
+            await Assertions.Expect(header).ToHaveCSSAsync("height", "64px");
+            await Assertions.Expect(header.GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true })).ToHaveCountAsync(0);
+            await Assertions.Expect(header.GetByRole(AriaRole.Button, new() { Name = "重做", Exact = true })).ToHaveCountAsync(0);
 
             stage = "关闭初始检查器，恢复写作画布";
             var settings = page.Locator(".npe-header__sidebar-toggle");
@@ -61,6 +65,27 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             await TapAsync(tree.First);
             await Assertions.Expect(page.Locator(".npe-lv tr[role=row]").First).ToHaveAttributeAsync("aria-selected", "true");
             await ScreenshotAsync(page, "overview");
+            var left = page.Locator(".npe-app__secondary.is-open");
+            var sidebar = page.Locator(".npe-app__sidebar.is-open");
+            await Assertions.Expect(left).ToHaveCSSAsync("width", "390px");
+            // 参考站的设置和概览各自记住开关；在手机上，设置盖住概览。
+            await TapAsync(settings);
+            await Assertions.Expect(overview).ToHaveAttributeAsync("aria-expanded", "true");
+            await Assertions.Expect(settings).ToHaveAttributeAsync("aria-expanded", "true");
+            await Assertions.Expect(sidebar).ToHaveCSSAsync("width", "390px");
+            await Assertions.Expect(sidebar).ToHaveCSSAsync("height", "734px");
+            await Assertions.Expect(page.Locator(".npe-app__footer")).ToBeHiddenAsync();
+            Assert.True(await sidebar.EvaluateAsync<bool>("panel => panel.contains(document.elementFromPoint(195, 190))"));
+            await page.SetViewportSizeAsync(782, 844);
+            await Assertions.Expect(sidebar).ToHaveCSSAsync("width", "782px");
+            await Assertions.Expect(sidebar).ToHaveCSSAsync("height", "701px");
+            await Assertions.Expect(page.Locator(".npe-app__footer")).ToBeVisibleAsync();
+            await page.SetViewportSizeAsync(783, 844);
+            await Assertions.Expect(sidebar).ToHaveCSSAsync("width", "280px");
+            await page.SetViewportSizeAsync(390, 844);
+            await TapAsync(settings);
+            await Assertions.Expect(settings).ToHaveAttributeAsync("aria-expanded", "false");
+            await Assertions.Expect(left).ToBeVisibleAsync();
             await TapAsync(overview);
             await Assertions.Expect(page.Locator(".npe-app__secondary")).ToHaveCountAsync(0);
 
@@ -132,6 +157,26 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(page.Locator(".npe-doc > p").Nth(1)).ToHaveTextAsync(second + "已核对。");
             await AssertCanvasWidthAsync(page);
             await ScreenshotAsync(page, "reopened");
+            stage = "打开发布检查并返回草稿";
+            await TapAsync(header.Locator(".npe-header__publish"));
+            var publishPanel = page.Locator(".npe-app__actions");
+            await Assertions.Expect(publishPanel).ToHaveCSSAsync("width", "390px");
+            await Assertions.Expect(publishPanel).ToHaveCSSAsync("height", "798px");
+            await Assertions.Expect(header).ToBeHiddenAsync();
+            await ScreenshotAsync(page, "publish");
+            await TapAsync(publishPanel.Locator(".npe-publish-panel__header-cancel button"));
+            await Assertions.Expect(header).ToBeVisibleAsync();
+            stage = "直接从手机顶栏预览已保存草稿";
+            var previewLink = header.GetByRole(AriaRole.Link, new() { Name = "预览（在新窗口中打开）", Exact = true });
+            var preview = await page.RunAndWaitForPopupAsync(() => TapAsync(previewLink));
+            try
+            {
+                await Assertions.Expect(preview.Locator("article.entry")).ToContainTextAsync(second);
+            }
+            finally
+            {
+                await preview.CloseAsync();
+            }
         }
         catch (Exception exception)
         {

@@ -4809,6 +4809,7 @@ msgstr "Passwords may be at most {0} characters."
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:432
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:157
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:57
+#: client/editor/src/app/header/PreviewDropdown.tsx
 msgid "ContentEdit.Preview"
 msgstr "Preview"
 
@@ -20091,3 +20092,7 @@ msgstr "Bottom border"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Border.LeftBorder"
 msgstr "Left border"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx
+msgid "PreviewDropdown.PreviewOpensNewWindow"
+msgstr "Preview (opens in a new tab)"

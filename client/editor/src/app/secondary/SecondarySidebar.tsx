@@ -13,7 +13,7 @@ import { ListViewPanel } from "./ListViewPanel";
 import "./secondary.css";
 
 /** 次栏。 */
-export function SecondarySidebar() {
+export function SecondarySidebar({ covered = false }: { readonly covered?: boolean } = {}) {
   const app = useApp();
   const ui = useUi(app.ui);
   const { mounted, stage } = usePresence(ui.secondary !== null, 250);
@@ -27,6 +27,7 @@ export function SecondarySidebar() {
   };
   return (
     <div
+      inert={covered}
       class={`npe-app__secondary ${stage === "open" ? "is-open" : ""}`}
       role="region"
       aria-label={

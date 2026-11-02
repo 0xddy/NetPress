@@ -4809,6 +4809,7 @@ msgstr "密码最多 {0} 个字符。"
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:432
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:157
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:57
+#: client/editor/src/app/header/PreviewDropdown.tsx
 msgid "ContentEdit.Preview"
 msgstr "预览"
 
@@ -20091,3 +20092,7 @@ msgstr "下边框"
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Border.LeftBorder"
 msgstr "左边框"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx
+msgid "PreviewDropdown.PreviewOpensNewWindow"
+msgstr "预览（在新窗口中打开）"

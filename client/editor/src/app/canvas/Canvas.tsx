@@ -4,6 +4,7 @@
  * 缺省追加器、斜杠菜单、创建样板对话框）定位在 .npe-body 里，随画布一起滚。正在打字时给 .npe-body 挂 is-typing。
  * 代码编辑器模式下画布藏起来（不卸载，撤销历史还在），换成代码编辑器。
  */
+import { useViewportMatch } from "../components/useViewportMatch";
 import { __ } from "@netpress/editor-sdk";
 import { createPortal } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
@@ -36,14 +37,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const { view } = store.canvas;
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
-  const phoneQuery = useMemo(() => window.matchMedia?.("(max-width: 599px)"), []);
-  const [phone, setPhone] = useState(phoneQuery?.matches ?? false);
-  useLayoutEffect(() => {
-    if (!phoneQuery) return;
-    const changed = () => setPhone(phoneQuery.matches);
-    phoneQuery.addEventListener("change", changed);
-    return () => phoneQuery.removeEventListener("change", changed);
-  }, [phoneQuery]);
+  const phone = useViewportMatch("(max-width: 599px)");
   const [typing, setTyping] = useState(false);
   const [linkRequested, setLinkRequested] = useState(false);
   const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(

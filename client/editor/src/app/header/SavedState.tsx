@@ -23,9 +23,11 @@ export function SavedState() {
         size="compact"
         disabled
         accessibleWhenDisabled
+        icon="cloud-upload"
+        label={__("PublishButton.Saving")}
         aria-live="polite"
       >
-        {__("PublishButton.Saving")}
+        <span class="npe-saved-state__text">{__("PublishButton.Saving")}</span>
       </Button>
     );
   }
@@ -35,23 +37,28 @@ export function SavedState() {
         class="npe-saved-state is-saved"
         size="compact"
         icon="check"
+        label={__("SavedState.Saved")}
         disabled
         accessibleWhenDisabled
       >
-        {__("SavedState.Saved")}
+        <span class="npe-saved-state__text">{__("SavedState.Saved")}</span>
       </Button>
     );
   }
   return (
     <Button
       class="npe-header__save-draft"
+      icon="cloud-upload"
+      label={status === "pending" ? __("SavedState.SaveAsPending") : __("SavedState.SaveDraft")}
       variant="tertiary"
       size="compact"
       disabled={post.saving !== null}
       shortcut="Ctrl+S"
       onClick={() => void saveDraft(app)}
     >
-      {status === "pending" ? __("SavedState.SaveAsPending") : __("SavedState.SaveDraft")}
+      <span class="npe-saved-state__text">
+        {status === "pending" ? __("SavedState.SaveAsPending") : __("SavedState.SaveDraft")}
+      </span>
     </Button>
   );
 }

@@ -113,11 +113,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     set(patch) {
       const next = { ...state, ...patch };
       const compact = compactViewport();
-      if (compact && patch.secondary) next.sidebarOpen = false;
-      if (compact && patch.sidebarOpen) {
-        next.secondary = null;
-        next.insertAt = null;
-      }
+      // 手机设置栏会覆盖已打开的概览，关闭设置后恢复先前的次栏。
       if (
         patch.sidebarOpen !== undefined ||
         patch.fullscreen !== undefined ||

@@ -802,3 +802,57 @@ it("后台自动保存延后未提交源码，保留焦点；失焦提交后恢�
     body: { blocks: [{ attrs: { text: "正在输入" } }] },
   });
 });
+
+it("手机预览链接先存新草稿，失败关闭空白页，键盘重试后取得真实地址并遵守源码门禁", async () => {
+  act(() => mounted.destroy());
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion") || query.includes("max-width"),
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  await act(async () => {
+    mounted = startApp(host, context, data, CORE_BLOCKS, {
+      ...emptyPost("posts"),
+      body: { v: 1, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "原文" } }] },
+    });
+  });
+  const link = host.querySelector<HTMLAnchorElement>(".npe-preview-link")!;
+  expect(link.hasAttribute("href")).toBe(false);
+  expect(link.getAttribute("role")).toBe("link");
+  expect(link.tabIndex).toBe(0);
+  expect(host.querySelector(".npe-preview-dropdown")).toBeNull();
+  expect(host.querySelector(".npe-header__save-draft")?.getAttribute("aria-label")).toBeTruthy();
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async () => new Response("{}", { status: 500 }));
+  const popup = { location: { href: "about:blank" }, close: vi.fn() };
+  const opened = vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+  await act(async () => {
+    link.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(popup.close).toHaveBeenCalledOnce();
+  expect(link.hasAttribute("href")).toBe(false);
+  vi.mocked(fetch).mockImplementation(originalFetch);
+  await act(async () => {
+    link.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(popup.location.href).toBe("/_np/preview/7");
+  expect(link.getAttribute("href")).toBe("/_np/preview/7");
+  expect(link.getAttribute("target")).toBe("np-preview");
+  const app = mounted.services;
+  await act(async () => {
+    toggleBlockHtml(app.store.canvas.view, app.store.canvas.codec, "a");
+  });
+  input = host.querySelector<HTMLTextAreaElement>("[data-np-html-for] textarea")!;
+  enter("<script>不可表示</script>");
+  opened.mockClear();
+  const count = requests.length;
+  await act(async () => {
+    link.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(opened).not.toHaveBeenCalled();
+  expect(requests).toHaveLength(count);
+  expect(document.activeElement).toBe(input);
+});

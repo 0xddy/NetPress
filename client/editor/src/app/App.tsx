@@ -4,6 +4,7 @@
  * 「发布前检查」「发布之后」是盖在右边、从顶到底的覆盖层（同 WP 的 interface-interface-skeleton__actions）；
  * 弹出层落在最外层的 .npe-app__popovers。外壳级的快捷键、离开页面前的提醒、冲突时先自动保存也在这里。
  */
+import { useViewportMatch } from "./components/useViewportMatch";
 import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
@@ -161,6 +162,8 @@ function useShortcuts(app: AppServices) {
 /** 外壳。 */
 export function App({ services, canvasHost }: AppProps) {
   const ui = useUi(services.ui);
+  const compact = useViewportMatch("(max-width: 782px)");
+  const coverAll = compact && ui.publishPanel !== null;
   const post = usePost(services.post);
   useShortcuts(services);
 
@@ -197,11 +200,12 @@ export function App({ services, canvasHost }: AppProps) {
   return (
     <AppContext.Provider value={services}>
       <div class={classes}>
-        <Header />
+        <Header covered={coverAll} />
         <div class="npe-app__body">
-          <SecondarySidebar />
+          <SecondarySidebar covered={coverAll || (compact && ui.sidebarOpen)} />
           <div
             class="npe-app__content"
+            inert={compact && (ui.secondary !== null || ui.sidebarOpen || ui.publishPanel !== null)}
             role="region"
             aria-label={__("App.EditorContent")}
             tabIndex={-1}
@@ -211,10 +215,11 @@ export function App({ services, canvasHost }: AppProps) {
             <MetaBoxes />
             <Snackbars notices={services.notices} />
           </div>
-          <Sidebar />
+          <Sidebar covered={coverAll} />
         </div>
         <div
           class="npe-app__footer"
+          inert={coverAll}
           role="region"
           aria-label={__("App.EditorFooter")}
           tabIndex={-1}

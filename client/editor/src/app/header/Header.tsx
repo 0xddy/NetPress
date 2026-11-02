@@ -48,6 +48,7 @@ function DocumentTools() {
         />
         <Button
           size="compact"
+          class="npe-header__undo"
           icon="undo"
           label={__("Header.Undo")}
           shortcut="Ctrl+Z"
@@ -58,6 +59,7 @@ function DocumentTools() {
         />
         <Button
           size="compact"
+          class="npe-header__redo"
           icon="redo"
           label={__("Header.Redo")}
           shortcut="Ctrl+Shift+Z"
@@ -111,11 +113,17 @@ function DocumentBar() {
 }
 
 /** 顶栏。 */
-export function Header() {
+export function Header({ covered = false }: { readonly covered?: boolean } = {}) {
   const app = useApp();
   const ui = useUi(app.ui);
   return (
-    <div class="npe-app__header" role="region" aria-label={__("Header.EditorTopBar")} tabIndex={-1}>
+    <div
+      inert={covered}
+      class="npe-app__header"
+      role="region"
+      aria-label={__("Header.EditorTopBar")}
+      tabIndex={-1}
+    >
       <div class="npe-header__back">
         <Button
           size="compact"

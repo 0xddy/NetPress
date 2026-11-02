@@ -2473,6 +2473,7 @@ internal static class SourceMessages
         ["PreviewDropdown.Desktop"] = ["\u684C\u9762\u7AEF"],
         ["PreviewDropdown.Mobile"] = ["\u79FB\u52A8\u7AEF"],
         ["PreviewDropdown.PreviewInNewTab"] = ["\u5728\u65B0\u6807\u7B7E\u9875\u4E2D\u9884\u89C8"],
+        ["PreviewDropdown.PreviewOpensNewWindow"] = ["\u9884\u89C8\uFF08\u5728\u65B0\u7A97\u53E3\u4E2D\u6253\u5F00\uFF09"],
         ["PreviewDropdown.PreviewTheDesktopViewport"] = ["\u9884\u89C8\u684C\u9762\u8BBE\u5907\u89C6\u53E3\u3002"],
         ["PreviewDropdown.PreviewTheMobileViewport"] = ["\u9884\u89C8\u79FB\u52A8\u8BBE\u5907\u89C6\u53E3\u3002"],
         ["PreviewDropdown.PreviewTheTabletViewport"] = ["\u9884\u89C8\u5E73\u677F\u7535\u8111\u89C6\u53E3\u3002"],

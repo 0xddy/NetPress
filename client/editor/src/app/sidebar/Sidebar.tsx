@@ -18,7 +18,7 @@ import "../../tokens/wp-sidebar.css";
 import "./sidebar.css";
 
 /** 设置栏。 */
-export function Sidebar() {
+export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}) {
   const app = useApp();
   const ui = useUi(app.ui);
   const open = ui.sidebarOpen;
@@ -44,6 +44,7 @@ export function Sidebar() {
   ];
   return (
     <div
+      inert={covered}
       class={`npe-app__sidebar ${stage === "open" ? "is-open" : ""}`}
       role="region"
       aria-label={__("Sidebar.EditorSettings")}

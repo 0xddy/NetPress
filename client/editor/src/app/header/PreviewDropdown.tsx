@@ -2,10 +2,11 @@
  * 预览下拉（照 WordPress 的 PreviewDropdown）：按钮图标跟着当前设备（桌面 / 平板 / 手机）；
  * 菜单第一组选画布宽度（单选，打勾），第二组「在新标签页中预览 ↗」（先存后看）。
  */
+import { useViewportMatch } from "../components/useViewportMatch";
 import { __ } from "@netpress/editor-sdk";
-import { openPreview } from "../actions";
+import { openPreview, previewUrl } from "../actions";
 import { DropdownMenu } from "../components/DropdownMenu";
-import { useApp } from "../services";
+import { useApp, usePost } from "../services";
 import { useUi, type DeviceType } from "../ui";
 
 /** 预览下拉。 */
@@ -37,6 +38,37 @@ export function PreviewDropdown() {
   ];
   const app = useApp();
   const ui = useUi(app.ui);
+  const post = usePost(app.post);
+  const phone = useViewportMatch("(max-width: 599px)");
+  if (phone) {
+    const id = post.record.id;
+    return (
+      <a
+        class="npe-preview-link npe-c-button is-compact"
+        {...(id === null ? { role: "link", tabIndex: 0 } : { href: previewUrl(id) })}
+        target="np-preview"
+        rel="noopener"
+        aria-label={__("PreviewDropdown.PreviewOpensNewWindow")}
+        onClick={(event) => {
+          if (
+            id !== null &&
+            !app.post.isDirty() &&
+            (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+          )
+            return;
+          event.preventDefault();
+          openPreview(app);
+        }}
+        onKeyDown={(event) => {
+          if (id !== null || event.key !== "Enter") return;
+          event.preventDefault();
+          openPreview(app);
+        }}
+      >
+        {__("ContentEdit.Preview")}
+      </a>
+    );
+  }
   const current = DEVICES.find((d) => d.id === ui.device) ?? DEVICES[0]!;
   return (
     <DropdownMenu

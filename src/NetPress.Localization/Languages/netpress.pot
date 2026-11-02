@@ -671,7 +671,7 @@ msgstr ""
 
 #: client/editor/src/app/actions.ts:82
 #: client/editor/src/app/actions.ts:117
-#: client/editor/src/app/header/Header.tsx:123
+#: client/editor/src/app/header/Header.tsx:131
 #: client/editor/src/app/sidebar/PublishPanel.tsx:129
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:50
 msgid "Actions.View"
@@ -1218,11 +1218,11 @@ msgstr ""
 msgid "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:206
+#: client/editor/src/app/App.tsx:210
 msgid "App.EditorContent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:219
+#: client/editor/src/app/App.tsx:224
 msgid "App.EditorFooter"
 msgstr ""
 
@@ -2416,7 +2416,7 @@ msgstr ""
 msgid "ButtonGroupLayout.Top"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:193
+#: client/editor/src/app/canvas/Canvas.tsx:187
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
@@ -2879,8 +2879,8 @@ msgid "CommandPalette.SearchCommandsAndSettings"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:76
-#: client/editor/src/app/header/Header.tsx:141
-#: client/editor/src/app/sidebar/Sidebar.tsx:58
+#: client/editor/src/app/header/Header.tsx:149
+#: client/editor/src/app/sidebar/Sidebar.tsx:59
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:24
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:69
 #: client/editor/src/inspector/query/QueryPanel.tsx:383
@@ -3921,7 +3921,7 @@ msgstr ""
 msgid "Common.Rows"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:228
+#: client/editor/src/app/App.tsx:233
 #: client/editor/src/app/header/PublishButton.tsx:41
 #: client/editor/src/app/header/PublishButton.tsx:58
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:92
@@ -4067,7 +4067,7 @@ msgstr ""
 msgid "Content.ParentLabel"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:228
+#: client/editor/src/app/App.tsx:233
 #: client/editor/src/app/header/PublishButton.tsx:71
 #: client/editor/src/app/sidebar/PublishPanel.tsx:157
 #: client/editor/src/app/sidebar/post/rows.tsx:221
@@ -4269,6 +4269,7 @@ msgstr ""
 msgid "ContentEdit.PasswordsMayBeAtMostCharacters"
 msgstr ""
 
+#: client/editor/src/app/header/PreviewDropdown.tsx:68
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:432
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:157
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:57
@@ -7034,9 +7035,9 @@ msgstr ""
 msgid "GradientRow.Type"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:73
+#: client/editor/src/app/header/Header.tsx:75
 #: client/editor/src/app/secondary/ListViewPanel.tsx:31
-#: client/editor/src/app/secondary/SecondarySidebar.tsx:33
+#: client/editor/src/app/secondary/SecondarySidebar.tsx:34
 msgid "Header.DocumentOverview"
 msgstr ""
 
@@ -7044,15 +7045,15 @@ msgstr ""
 msgid "Header.DocumentTools"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:118
+#: client/editor/src/app/header/Header.tsx:124
 msgid "Header.EditorTopBar"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:98
+#: client/editor/src/app/header/Header.tsx:100
 msgid "Header.OpenCommandPaletteCtrlK"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:62
+#: client/editor/src/app/header/Header.tsx:64
 #: client/editor/src/classic/tools-dialog.ts:391
 #: client/editor/src/ui/Bar.tsx:65
 #: client/editor/src/ui/Bar.tsx:66
@@ -7060,14 +7061,14 @@ msgstr ""
 msgid "Header.Redo"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:67
+#: client/editor/src/app/header/Header.tsx:69
 #: client/editor/src/canvas/create.ts:191
 #: client/editor/src/canvas/create.ts:192
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:52
+#: client/editor/src/app/header/Header.tsx:53
 #: client/editor/src/app/mount.ts:183
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:113
 #: client/editor/src/classic/tools-dialog.ts:390
@@ -7082,14 +7083,14 @@ msgstr ""
 msgid "Header.Undo"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:57
+#: client/editor/src/app/header/Header.tsx:58
 #: client/editor/src/canvas/create.ts:190
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:99
-#: client/editor/src/app/header/Header.tsx:104
+#: client/editor/src/app/header/Header.tsx:101
+#: client/editor/src/app/header/Header.tsx:106
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:87
 msgid "Header.Untitled"
 msgstr ""
@@ -12049,38 +12050,42 @@ msgstr ""
 msgid "Preview.ThisBlock"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:21
+#: client/editor/src/app/header/PreviewDropdown.tsx:22
 #: client/editor/src/inspector/BlockPanel.tsx:261
 msgid "PreviewDropdown.Desktop"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:33
+#: client/editor/src/app/header/PreviewDropdown.tsx:34
 #: client/editor/src/inspector/BlockPanel.tsx:264
 msgid "PreviewDropdown.Mobile"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:62
+#: client/editor/src/app/header/PreviewDropdown.tsx:94
 msgid "PreviewDropdown.PreviewInNewTab"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:23
+#: client/editor/src/app/header/PreviewDropdown.tsx:51
+msgid "PreviewDropdown.PreviewOpensNewWindow"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:24
 msgid "PreviewDropdown.PreviewTheDesktopViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:35
+#: client/editor/src/app/header/PreviewDropdown.tsx:36
 msgid "PreviewDropdown.PreviewTheMobileViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:29
+#: client/editor/src/app/header/PreviewDropdown.tsx:30
 msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:27
+#: client/editor/src/app/header/PreviewDropdown.tsx:28
 #: client/editor/src/inspector/BlockPanel.tsx:263
 msgid "PreviewDropdown.Tablet"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:45
+#: client/editor/src/app/header/PreviewDropdown.tsx:77
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:234
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:48
 #: src/NetPress.Admin/Components/Pages/Terms.razor:193
@@ -12126,7 +12131,8 @@ msgstr ""
 
 #: client/editor/src/app/header/PublishButton.tsx:41
 #: client/editor/src/app/header/PublishButton.tsx:58
-#: client/editor/src/app/header/SavedState.tsx:28
+#: client/editor/src/app/header/SavedState.tsx:27
+#: client/editor/src/app/header/SavedState.tsx:30
 #: client/editor/src/app/sidebar/PublishPanel.tsx:195
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:89
 #: src/NetPress.UI/NpText.cs:17
@@ -13454,18 +13460,21 @@ msgstr ""
 msgid "Rows.Visibility"
 msgstr ""
 
-#: client/editor/src/app/header/SavedState.tsx:54
+#: client/editor/src/app/header/SavedState.tsx:52
+#: client/editor/src/app/header/SavedState.tsx:60
 msgid "SavedState.SaveAsPending"
 msgstr ""
 
-#: client/editor/src/app/header/SavedState.tsx:54
+#: client/editor/src/app/header/SavedState.tsx:52
+#: client/editor/src/app/header/SavedState.tsx:60
 #: client/npui/src/behaviors/classic.ts:498
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:105
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:335
 msgid "SavedState.SaveDraft"
 msgstr ""
 
-#: client/editor/src/app/header/SavedState.tsx:41
+#: client/editor/src/app/header/SavedState.tsx:40
+#: client/editor/src/app/header/SavedState.tsx:44
 #: client/npui/src/behaviors/save-state.ts:36
 msgid "SavedState.Saved"
 msgstr ""
@@ -13483,7 +13492,7 @@ msgstr ""
 msgid "SearchControl.ResetSearch"
 msgstr ""
 
-#: client/editor/src/app/secondary/SecondarySidebar.tsx:33
+#: client/editor/src/app/secondary/SecondarySidebar.tsx:34
 msgid "SecondarySidebar.BlockLibrary"
 msgstr ""
 
@@ -14075,11 +14084,11 @@ msgctxt "单个区块"
 msgid "Sidebar.Block"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:64
+#: client/editor/src/app/sidebar/Sidebar.tsx:65
 msgid "Sidebar.CloseSettings"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:49
+#: client/editor/src/app/sidebar/Sidebar.tsx:50
 msgid "Sidebar.EditorSettings"
 msgstr ""
 
