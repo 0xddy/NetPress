@@ -289,6 +289,11 @@ public sealed class UserDirectory : IUserDirectory
             var ids = query.Ids;
             source = source.Where(x => ids.Contains(x.Account.Id));
         }
+        if (query.ExcludeIds.Count > 0)
+        {
+            var excluded = query.ExcludeIds;
+            source = source.Where(x => !excluded.Contains(x.Account.Id));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {

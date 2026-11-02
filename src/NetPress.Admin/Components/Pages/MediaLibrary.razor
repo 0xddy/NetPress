@@ -561,11 +561,11 @@
 }
 
 @code {
-    /// <summary>WordPress 删一项前的确认（媒体窗口的 l10n.warnDelete）。</summary>
-    private string WarnDelete => T["Mediapicker.YouAreAboutToPermanentlyDeleteThisItemFromYour"].Value;
+    /// <summary>单项永久删除前的确认，提醒文件可能仍被内容引用。</summary>
+    private string WarnDelete => T["MediaLibrary.ConfirmDeleteReferencedFile"].Value;
 
-    /// <summary>WordPress 批量删除、列表行内删除前的确认（l10n.warnBulkDelete / showNotice.warn）。</summary>
-    private string WarnBulkDelete => T["MediaLibrary.YouAreAboutToPermanentlyDeleteTheseItemsFromYour"].Value;
+    /// <summary>批量及列表行内永久删除前的确认，沿用 WordPress 的复数提示并提醒可能被内容引用。</summary>
+    private string WarnBulkDelete => T["MediaLibrary.ConfirmDeleteReferencedFiles"].Value;
 
     private MediaListModel? _model;
 

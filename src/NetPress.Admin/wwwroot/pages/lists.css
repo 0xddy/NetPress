@@ -42,7 +42,7 @@
 /* ── 用户（users.php：角色 15%；用户名列 32 方头像左浮） ── */
 .pg-users__table { min-width: 640px; }
 .pg-users__col-role { width: 15%; }
-.pg-users__avatar { float: left; margin: 1px 10px 0 0; }
+.pg-users__avatar { float: left; width: 32px; height: 32px; margin: 1px 10px 0 0; }
 /* 「将角色变更为…」+「更改」（users.php 的 .alignleft.actions）：与批量操作那组隔开 17（工具条间距 6 + 11），组内 6 */
 .pg-users__role-change { display: inline-flex; align-items: center; gap: 6px; margin-left: 11px; }
 .pg-users__role-change .np-select { width: auto; }
@@ -54,6 +54,9 @@
 .pg-users-delete__reassign label { margin-right: 6px; }
 .pg-users-delete__reassign .np-select { width: auto; }
 .pg-users-delete__submit { padding-top: 10px; }
+.pg-users-delete__search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 1em 0; }
+.pg-users-delete__search .np-input { width: 240px; max-width: 100%; }
+.pg-users-delete__submit .np-btn + .np-btn { margin-left: 6px; }
 
 /* ── 评论（edit-comments.php：作者 20%、回复至 15%、提交于 14%，其余给评论） ── */
 .pg-comments__table { min-width: 760px; }

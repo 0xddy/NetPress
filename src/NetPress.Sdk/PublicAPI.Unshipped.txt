@@ -2563,3 +2563,5 @@ static NetPress.Blocks.BlockBorder.Color(string? value) -> string?
 static NetPress.Blocks.BlockBorder.Declarations(System.Text.Json.JsonElement attrs) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static NetPress.Blocks.BlockBorder.IsLength(string? value) -> bool
 static NetPress.Blocks.BlockBorder.IsLineStyle(string? value) -> bool
+NetPress.Users.UserQuery.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Users.UserQuery.ExcludeIds.init -> void

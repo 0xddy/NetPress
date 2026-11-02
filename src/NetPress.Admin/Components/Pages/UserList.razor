@@ -10,6 +10,7 @@
 @inject IRoleDirectory RoleDir
 @inject NetPress.Routing.IPermalinkRouter Permalinks
 @inject NavigationManager Navigation
+@inject NetPress.Media.IMediaLibrary Media
 <PageTitle>@T["PatternsPanel.User"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
@@ -17,14 +18,35 @@
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-@if (_users is null)
-{
-  return;
-}
 @if (_deleting.Count > 0)
 {
   @* 删除确认页（users.php?action=delete）：一句话、被删的人（当前用户不会被删除）、内容归属、「确认删除」 *@
   <NpPageHeader Title="@T["UserEdit.DeleteUsers"].Value" />
+  @if (_browseCandidates)
+  {
+    @* 独立 GET 表单不携带 POST 防伪字段；搜索只重置候选页，不改变原用户列表。 *@
+    <form method="get" action="@_base.Path" class="pg-users-delete__search">
+      @foreach (var hidden in _base.Hidden())
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+      @foreach (var key in new[] { "q", "page", "pageSize" })
+      {
+        @if (_base.Text(key) is { } value)
+        {
+          <input type="hidden" name="@key" value="@value" />
+        }
+      }
+      <input type="hidden" name="delete" value="@_deleteIds" />
+      <label for="np-recipient-search">@T["UserList.SearchRecipients"].Value</label>
+      <input type="search" class="np-input" id="np-recipient-search" name="recipientSearch" value="@_recipientSearch" />
+      <NpButton Type="submit">@T["UserList.SearchUsers"].Value</NpButton>
+      @if (_recipientSearch is not null)
+      {
+        <a href="@RecipientClearUrl">@T["UserList.ClearRecipientSearch"].Value</a>
+      }
+    </form>
+  }
   <form method="post" action="@Endpoints.UserActionEndpoints.UsersPath" class="pg-users-delete">
     <AntiforgeryToken />
     <input type="hidden" name="action" value="delete" />
@@ -45,16 +67,31 @@
       <legend>@(_deleting.Count == 1 ? T["UserList.WhatShouldBeDoneWithTheContentOwnedByThis"].Value : T["UserList.WhatShouldBeDoneWithTheContentOwnedByThese"].Value)</legend>
       <label for="np-user-reassign">@T["UserList.AttributeAllContentTo"].Value</label>
       <select class="np-select" id="np-user-reassign" name="reassignTo" required>
+        <option value="" selected>@T["UserList.SelectUser"].Value</option>
         @foreach (var option in _candidates)
         {
           <option value="@option.Value">@option.Label</option>
         }
       </select>
+      @if (_candidates.Count == 0)
+      {
+        <p role="status">@T["UserList.NoUsersFound"].Value</p>
+      }
     </fieldset>
     <p class="pg-users-delete__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary">@T["RolesPage.ConfirmDeletion"].Value</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" Disabled="@(_candidates.Count == 0)">@T["RolesPage.ConfirmDeletion"].Value</NpButton>
+      <NpButton Href="@_base.ToString()">@T["Common.Cancel"].Value</NpButton>
     </p>
   </form>
+  @if (_browseCandidates && _candidatePage is { } recipients)
+  {
+    @* 翻页不属于删除 POST，页码框回车不会触发确认删除。 *@
+    <NpPagination Id="np-recipient-pager" Page="@recipients.Page" PageCount="@recipients.TotalPages" Total="@recipients.Total" PageSize="@recipients.PageSize" UrlFor="@RecipientPageUrl" />
+  }
+  return;
+}
+@if (_users is null)
+{
   return;
 }
 <NpPageHeader Title="@T["PatternsPanel.User"].Value">
@@ -111,8 +148,7 @@
               <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Str(user.Id)" form="np-users-actions" aria-label="@(T["BlockTools.Select", user.UserName].Value)" /></th>
             }
             <td class="pg-users__col-username">
-              @* 头像媒体还没接：一律是灰底剪影（NpAvatar 在没有图片时整块 aria-hidden） *@
-              <NpAvatar Name="@user.DisplayName" class="np-avatar--square pg-users__avatar" />
+              <NpAvatar Name="" Src="@AvatarUrl(user)" class="np-avatar--square pg-users__avatar" />
               <strong>
                 @if (_canEdit)
                 {
@@ -171,6 +207,11 @@
     private UserPage? _users;
     private IReadOnlyList<Role> _roles = [];
     private IReadOnlyList<NpOption> _candidates = [];
+    private UserPage? _candidatePage;
+    private bool _browseCandidates;
+    private string _deleteIds = "";
+    private string? _recipientSearch;
+    private IReadOnlyDictionary<long, NetPress.Media.MediaItem> _avatars = new Dictionary<long, NetPress.Media.MediaItem>();
     private IReadOnlyList<NpViewLink> _views = [];
     private List<User> _deleting = [];
     private bool _selfInDelete;
@@ -196,11 +237,62 @@
 
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         // 删除确认页的开关只在地址里，不该跟着筛选、翻页与提交后的回跳一起带走
-        _base = ListQuery.Parse(query.Without(["delete"]));
+        _base = query;
+        foreach (var key in new[] { "delete", "recipientSearch", "recipientPage" })
+        {
+            _base = ListQuery.Parse(_base.With(key, null, resetPage: false));
+        }
+        _canDelete = await Admin.HasAsync(NetPress.Users.Capabilities.UsersDelete, cancellationToken);
+
+        // ?delete=1,2：批量「删除」与行操作「删除」都到这里确认（照 users.php?action=delete&users[]=…）
+        if (_canDelete && query.Text("delete") is { } wanted)
+        {
+            var ids = wanted.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(static v => long.TryParse(v, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0)
+                .Where(static id => id > 0)
+                .Distinct()
+                .ToList();
+            _deleteIds = string.Join(',', ids.Select(Str));
+            _selfInDelete = Admin.UserId is { } self && ids.Contains(self);
+            if (_selfInDelete && await UserDir.GetAsync(Admin.UserId!.Value, cancellationToken) is { } me)
+            {
+                _selfName = me.UserName;
+            }
+
+            var others = ids.Where(id => id != Admin.UserId).ToList();
+            var found = others.Count == 0 ? new Dictionary<long, User>() : await UserDir.ForIdsAsync(others, cancellationToken);
+            _deleting = [.. others.Where(found.ContainsKey).Select(id => found[id])];
+            if (_deleting.Count > 0)
+            {
+                // 先排除实际删除集合再统计分页；批量中的当前登录人仍可接收内容。
+                var candidateQuery = new UserQuery { ExcludeIds = [.. _deleting.Select(u => u.Id)], Order = UserOrder.UserName };
+                var page = await UserDir.QueryAsync(candidateQuery.Paged(1, 100), cancellationToken);
+                _browseCandidates = page.Total > 100;
+                if (_browseCandidates)
+                {
+                    _recipientSearch = query.Text("recipientSearch");
+                    var requestedPage = Math.Clamp(query.Number("recipientPage") ?? 1, 1, Math.Max(1, page.TotalPages));
+                    candidateQuery = candidateQuery with { Search = _recipientSearch };
+                    if (_recipientSearch is not null || requestedPage != 1)
+                    {
+                        page = await UserDir.QueryAsync(candidateQuery.Paged(requestedPage, 100), cancellationToken);
+                        var lastPage = Math.Max(1, page.TotalPages);
+                        if (requestedPage > lastPage)
+                        {
+                            page = await UserDir.QueryAsync(candidateQuery.Paged(lastPage, 100), cancellationToken);
+                        }
+                    }
+                }
+
+                _candidatePage = page;
+                _candidates = [.. page.Items.Select(u => new NpOption(Str(u.Id), u.DisplayName + " (" + u.UserName + ")"))];
+                return;
+            }
+        }
+
         _role = _base.Text("role");
         _canCreate = await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
         _canEdit = await Admin.HasAsync(NetPress.Users.Capabilities.UsersEdit, cancellationToken);
-        _canDelete = await Admin.HasAsync(NetPress.Users.Capabilities.UsersDelete, cancellationToken);
         _canPromote = await Admin.HasAsync(NetPress.Users.Capabilities.UsersPromote, cancellationToken);
         _roles = await RoleDir.AllAsync(cancellationToken);
         _users = await UserDir.QueryAsync(
@@ -221,35 +313,24 @@
 
         _views = views;
 
-        // ?delete=1,2：批量「删除」与行操作「删除」都到这里确认（照 users.php?action=delete&users[]=…）
-        if (_canDelete && query.Text("delete") is { } wanted)
+        var avatarIds = _users.Items.Where(u => u.AvatarMediaId is not null).Select(u => u.AvatarMediaId!.Value).Distinct().ToList();
+        if (avatarIds.Count > 0)
         {
-            var ids = wanted.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(static v => long.TryParse(v, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : 0)
-                .Where(static id => id > 0)
-                .Distinct()
-                .ToList();
-            _selfInDelete = Admin.UserId is { } self && ids.Contains(self);
-            if (_selfInDelete && await UserDir.GetAsync(Admin.UserId!.Value, cancellationToken) is { } me)
-            {
-                _selfName = me.UserName;
-            }
-
-            var others = ids.Where(id => id != Admin.UserId).ToList();
-            var found = others.Count == 0 ? new Dictionary<long, User>() : await UserDir.ForIdsAsync(others, cancellationToken);
-            _deleting = [.. others.Where(found.ContainsKey).Select(id => found[id])];
-            if (_deleting.Count > 0)
-            {
-                // 接收内容的候选：前 100 位其他用户（用户选择器是缺口，35 §D）
-                var page = await UserDir.QueryAsync(new UserQuery { Order = UserOrder.UserName }.Paged(1, 100), cancellationToken);
-                _candidates = [.. page.Items.Where(u => !others.Contains(u.Id)).Select(u => new NpOption(Str(u.Id), T["Supports.Label", u.UserName, u.DisplayName].Value))];
-            }
+            _avatars = await Media.ForIdsAsync(avatarIds, cancellationToken);
         }
     }
 
     private static string Str(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private string PageUrl(int page) => _base.With("page", Str(page), resetPage: false);
+
+    private string RecipientClearUrl => _base.With("delete", _deleteIds, resetPage: false);
+
+    private string RecipientPageUrl(int page) => ListQuery.Parse(ListQuery.Parse(RecipientClearUrl)
+        .With("recipientSearch", _recipientSearch, resetPage: false)).With("recipientPage", Str(page), resetPage: false);
+
+    private string? AvatarUrl(User user) => user.AvatarMediaId is { } id && _avatars.TryGetValue(id, out var item) && item.IsImage
+        ? Media.UrlFor(item, NetPress.Media.ImageSizes.Thumbnail) : null;
 
     private string RoleLabel(string name) =>
         _roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? T[label].Value : name;

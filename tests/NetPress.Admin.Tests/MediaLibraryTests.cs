@@ -34,6 +34,8 @@ public sealed partial class MediaLibraryTests
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
         var seeded = await SeedAsync(site);
+        const string warnDelete = "您即将从您的站点永久删除这个项目。&#xA;可能有内容引用此文件。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。";
+        const string warnBulkDelete = "您即将从您的站点永久删除这些项目。&#xA;可能有内容引用这些文件。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。";
 
         // —— 步骤：管理员看到网格与筛选 ——
         var response = await site.GetAsync("/admin/media", site.Admin, Ct);
@@ -76,7 +78,7 @@ public sealed partial class MediaLibraryTests
         Assert.Contains("<span class=\"np-sr\">关闭上传器</span>", html, StringComparison.Ordinal);
         Assert.Contains("class=\"np-drop-overlay\" hidden aria-hidden=\"true\" data-np-media-drop", html, StringComparison.Ordinal);
         Assert.Contains("data-np-media-grid=\"\" data-np-media-page=\"1\" data-np-media-pages=\"1\" data-np-media-total=\"4\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-np-media-delete-selected>永久删除</button>", html, StringComparison.Ordinal);
+        Assert.Contains($"data-np-confirm=\"{warnBulkDelete}\" data-np-media-delete-selected>永久删除</button>", html, StringComparison.Ordinal);
 
         // 翻页：页码要留着（以前 Without 把它去掉了，第二页还是第一页）
         var second = await site.GetAsync("/admin/media?pageSize=1&page=2", site.Admin, Ct);
@@ -98,6 +100,7 @@ public sealed partial class MediaLibraryTests
         Assert.Contains("name=\"ids\"", select.Body, StringComparison.Ordinal);
         Assert.Contains("form=\"np-media-bulk\"", select.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"action\" value=\"delete\"", select.Body, StringComparison.Ordinal);
+        Assert.Contains($"name=\"action\" value=\"delete\" data-np-confirm=\"{warnBulkDelete}\"", select.Body, StringComparison.Ordinal);
         Assert.Contains(">取消</a>", select.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(">批量选择</a>", select.Body, StringComparison.Ordinal);
 
@@ -120,7 +123,8 @@ public sealed partial class MediaLibraryTests
         Assert.Contains("value=\"delete:", table, StringComparison.Ordinal);
         Assert.Contains(">复制 URL</button>", table, StringComparison.Ordinal);
         Assert.Contains(">下载文件</a>", table, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"delete\" data-np-danger=", table, StringComparison.Ordinal);
+        Assert.Contains($"<option value=\"delete\" data-np-danger=\"{warnBulkDelete}\"", table, StringComparison.Ordinal);
+        Assert.Contains($"value=\"delete:{seeded.Image}\" class=\"is-danger\" data-np-confirm=\"{warnBulkDelete}\"", table, StringComparison.Ordinal);
         Assert.Contains("id=\"np-pager-top-current\"", table, StringComparison.Ordinal);
         Assert.Contains("id=\"np-pager-bottom-current\"", table, StringComparison.Ordinal);
         Assert.Contains("name=\"mode\" value=\"list\"", table, StringComparison.Ordinal);
@@ -187,8 +191,8 @@ public sealed partial class MediaLibraryTests
 
         // 删除：另一张表单 + 危险确认
         Assert.Contains($"name=\"action\" value=\"delete:{seeded.Image}\"", modal, StringComparison.Ordinal);
-        // 删除前的确认照 WordPress 媒体窗口的原话；有脚本时就地 DELETE（data-np-media-delete）
-        Assert.Contains("data-np-confirm=\"您即将从您的站点永久删除这个项目。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。\" data-np-media-delete>永久删除</button>", modal, StringComparison.Ordinal);
+        // 保留 WordPress 的不可撤消与取消/确认提示，并说明可能被内容引用；不代表查到了实际引用。
+        Assert.Contains($"data-np-confirm=\"{warnDelete}\" data-np-media-delete>永久删除</button>", modal, StringComparison.Ordinal);
         // 字段改了就存时的状态：转圈与「已保存。」；复制后就地「已复制！」
         Assert.Contains("<span class=\"pg-media__saved\" hidden>已保存。</span>", modal, StringComparison.Ordinal);
         Assert.Contains("<span class=\"np-copy__success\" hidden aria-hidden=\"true\">已复制！</span>", modal, StringComparison.Ordinal);

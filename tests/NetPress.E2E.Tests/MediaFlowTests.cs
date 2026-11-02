@@ -54,6 +54,7 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
 
         // 就地打开（WordPress 媒体网格：地址跟着变成 ?media=），字段改了就存：转圈后「已保存。」
         Assert.Contains("media=", page.Url, StringComparison.Ordinal);
+        var mediaId = await page.EvaluateAsync<long>("() => Number(new URL(location.href).searchParams.get('media'))");
         var title = drawer.Locator("#np-media-title");
         await title.FillAsync(name + " 改");
         await title.PressAsync("Tab");
@@ -61,10 +62,62 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         // 网格里那一格的名字跟着变
         await Assertions.Expect(page.Locator("a.np-media-tile[aria-label='" + name + " 改']")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
 
+        var warning = new TaskCompletionSource<IDialog>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void CaptureDialog(object? sender, IDialog dialog) => warning.TrySetResult(dialog);
+        page.Dialog += CaptureDialog;
+        try
+        {
+            var click = drawer.Locator("[data-np-media-delete]").ClickAsync();
+            var dialog = await warning.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await dialog.DismissAsync();
+            await click;
+            Assert.Contains("引用", dialog.Message, StringComparison.Ordinal);
+            await Assertions.Expect(drawer).ToBeVisibleAsync();
+        }
+        finally
+        {
+            page.Dialog -= CaptureDialog;
+        }
+
         // Esc 关掉窗口：地址回到网格，焦点回到那一格
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(drawer).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         Assert.DoesNotContain("media=", page.Url, StringComparison.Ordinal);
         Assert.Equal(name + " 改", await page.EvaluateAsync<string>("() => document.activeElement.getAttribute('aria-label')"));
+        await CheckUserAvatarAsync(page, name, mediaId);
+    }
+
+    private static async Task CheckUserAvatarAsync(IPage page, string name, long mediaId)
+    {
+        var id = await page.EvaluateAsync<long>(
+            """
+            async ({name, mediaId}) => {
+              const csrf = document.querySelector('meta[name="np-csrf"]');
+              const result = await fetch('/api/v1/users', {method:'POST',
+                headers:{'Content-Type':'application/json',[csrf.dataset.header || 'X-CSRF-Token']:csrf.content},
+                body:JSON.stringify({userName:name,displayName:'媒体头像用户',email:name+'@example.test',
+                  avatarMediaId:mediaId,password:crypto.randomUUID()+'aA!9'})});
+              if(!result.ok)throw Error(await result.text());return (await result.json()).id;
+            }
+            """, new { name, mediaId });
+        await page.GotoAsync("/admin/users?q=" + name);
+        var row = page.Locator("tbody tr").Filter(new() { HasText = name });
+        var avatar = row.Locator("img");
+        await Assertions.Expect(avatar).ToHaveAttributeAsync("alt", "");
+        await Assertions.Expect(avatar).ToHaveAttributeAsync("width", "32");
+        await Assertions.Expect(avatar).ToHaveAttributeAsync("height", "32");
+        Assert.True((await page.APIRequest.GetAsync((await avatar.GetAttributeAsync("src"))!)).Ok);
+        await CaptureEditorAsync(page, "admin-accounts", "avatar");
+        await row.HoverAsync();
+        await row.GetByRole(AriaRole.Link, new() { Name = "删除", Exact = true }).ClickAsync();
+        var select = page.Locator("#np-user-reassign");
+        await Assertions.Expect(select).ToHaveValueAsync("");
+        await Assertions.Expect(select.Locator($"option[value='{id}']")).ToHaveCountAsync(0);
+        await CaptureEditorAsync(page, "admin-accounts", "reassign");
+        var admin = await page.EvaluateAsync<string>("async () => String((await (await fetch('/api/v1/me')).json()).id)");
+        await select.SelectOptionAsync(admin);
+        await page.GetByRole(AriaRole.Button, new() { Name = "确认删除" }).ClickAsync();
+        await Assertions.Expect(page.Locator("tbody tr").Filter(new() { HasText = name })).ToHaveCountAsync(0);
+        Assert.Equal(404, (await page.APIRequest.GetAsync($"/api/v1/users/{id}")).Status);
     }
 }

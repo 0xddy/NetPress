@@ -162,6 +162,9 @@ public sealed record UserQuery
     /// <summary>只要这些 ID。</summary>
     public IReadOnlyList<long> Ids { get; init; } = [];
 
+    /// <summary>排除这些账户，筛选先于总数统计与分页。</summary>
+    public IReadOnlyList<long> ExcludeIds { get; init; } = [];
+
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
 

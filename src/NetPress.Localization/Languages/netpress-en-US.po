@@ -20222,3 +20222,20 @@ msgstr "Available block types"
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx
 msgid "AllowedBlocks.NoResults"
 msgstr "No blocks found."
+
+msgid "UserList.SelectUser"
+msgstr "Select a user"
+
+msgid "UserList.SearchRecipients"
+msgstr "Search content recipients"
+
+msgid "UserList.ClearRecipientSearch"
+msgstr "Clear search"
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor
+msgid "MediaLibrary.ConfirmDeleteReferencedFile"
+msgstr "You are about to permanently delete this item from your site.\nContent may reference this file.\nThis action cannot be undone.\n“Cancel” to stop, “OK” to delete."
+
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor
+msgid "MediaLibrary.ConfirmDeleteReferencedFiles"
+msgstr "You are about to permanently delete these items from your site.\nContent may reference these files.\nThis action cannot be undone.\n“Cancel” to stop, “OK” to delete."

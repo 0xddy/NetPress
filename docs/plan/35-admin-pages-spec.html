@@ -262,7 +262,7 @@
   <tr><td>筛选</td><td>搜索、类型（全部 / 图片 / 视频 / 音频 / 文档 → <code>mime=image/</code> 等前缀）、上传者、视图网格 / 列表</td><td><code>GET /media?search&amp;mime&amp;author&amp;page</code></td></tr>
   <tr><td>网格项</td><td>缩略（<strong>目前是原图</strong>，用 <code>object-fit</code> 裁切；非图片用类型图标）、标题、类型 · 大小；多选模式</td><td>—</td></tr>
   <tr><td>详情抽屉</td><td>预览；字段：标题、替代文本、说明（可编辑）；只读：文件名、MIME、大小、尺寸（宽 × 高，图片）、上传者、时间、URL（复制）；删除</td><td><code>GET /media/{id}</code>、<code>PATCH /media/{id}</code>（title / alt / caption）、<code>DELETE /media/{id}</code></td></tr>
-  <tr><td>删除</td><td>确认；「可能有内容引用它」（引用查询 <span class="tag change">缺</span>，只做文字提示）</td><td>—</td></tr>
+  <tr><td>删除</td><td>列表和网格的永久删除确认均提示文章或页面可能引用文件。具体引用位置仍需后端查询。</td><td>—</td></tr>
 </table></div>
 
 <h2>P11 媒体选择器（弹窗）</h2>
@@ -279,7 +279,7 @@
   <tr><td>筛选</td><td>搜索（登录名 / 显示名 / 邮箱）、角色</td><td><code>GET /users?search=&amp;role=&amp;page</code>（<code>users:list</code>）</td></tr>
   <tr><td>列</td><td>头像 + 显示名 + 登录名、邮箱、角色（标签）、状态（锁定）、注册时间；行内：编辑、删除</td><td>响应：<code>id、userName、email、displayName、slug、roles、isLockedOut、createdAt</code></td></tr>
   <tr><td>新建</td><td>进 P13</td><td><code>users:create</code></td></tr>
-  <tr><td>删除</td><td>对话框：「把 TA 的内容转移给」用户选择（必选）+ 危险确认</td><td><code>DELETE /users/{id}?reassignTo={userId}</code>（<code>users:delete</code>）</td></tr>
+  <tr><td>删除</td><td>确认页必须选择内容接收者。待删账户先排除；候选超过 100 人时，可搜索登录名、显示名或邮箱并翻页。</td><td><code>DELETE /users/{id}?reassignTo={userId}</code>（<code>users:delete</code>）</td></tr>
 </table></div>
 
 <h2>P13 用户编辑 / 新建</h2>

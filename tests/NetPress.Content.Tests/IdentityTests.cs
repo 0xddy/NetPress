@@ -196,6 +196,9 @@ public sealed class IdentityTests
         // 查询
         Assert.Equal(["Alice Liddell", "爱丽丝"], (await users.QueryAsync(new UserQuery(), Ct)).Items.Select(static u => u.DisplayName));
         Assert.Equal(["alice-two"], (await users.QueryAsync(new UserQuery { Role = "editor" }, Ct)).Items.Select(static u => u.UserName));
+        var eligible = await users.QueryAsync(new UserQuery { Ids = [alice.Id, alice2.Id], ExcludeIds = [alice.Id], Search = "alice" }.Paged(1, 1), Ct);
+        Assert.Equal(1, eligible.Total);
+        Assert.Equal(alice2.Id, Assert.Single(eligible.Items).Id);
         Assert.Equal(["alice-two"], (await users.QueryAsync(new UserQuery { Search = "alice2@" }, Ct)).Items.Select(static u => u.UserName));
         Assert.Equal(1, (await users.QueryAsync(new UserQuery { Search = "爱丽丝" }, Ct)).Total);
         Assert.Equal(["alice-two", "Alice"], (await users.QueryAsync(new UserQuery { Order = UserOrder.CreatedDescending }, Ct)).Items.Select(static u => u.UserName));
