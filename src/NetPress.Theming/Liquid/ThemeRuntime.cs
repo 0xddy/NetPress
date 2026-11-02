@@ -40,6 +40,7 @@ public sealed partial class ThemeRuntime : IDisposable
     private readonly List<IDisposable> _disposables = [];
     private readonly IReadOnlyList<IFileProvider> _layers;
     private ThemeStyleSet _styles;
+    private readonly SemaphoreSlim _refreshSettings = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
     private readonly Microsoft.Extensions.Localization.IStringLocalizer? _translator;
@@ -165,6 +166,23 @@ public sealed partial class ThemeRuntime : IDisposable
         Volatile.Write(ref _styles, Compute(settings));
     }
 
+    // 并发写请求可能按相反顺序完成通知，串行重读已提交值才不会让前台回到较早版本。
+    internal async Task RefreshStoredSettingsAsync(NetPress.Settings.ISettingStore settings)
+    {
+        if (Theme is not { } theme)
+            return;
+        await _refreshSettings.WaitAsync();
+        try
+        {
+            var latest = await settings.GetAsync(ThemeSettingsStore.KeyOf(theme.Id), ThemeSettingsJsonContext.Default.ThemeSettings);
+            ApplySettings(latest ?? ThemeSettings.Empty);
+        }
+        finally
+        {
+            _refreshSettings.Release();
+        }
+    }
+
     /// <summary>读主题链上的风格变体文件 <c>styles/*.json</c>；父主题先、子主题后，同名覆盖。</summary>
     /// <param name="chain">主题链（子在前）。</param>
     /// <returns>变体。</returns>
@@ -247,25 +265,30 @@ public sealed partial class ThemeRuntime : IDisposable
         return result;
     }
 
+    internal JsonElement? EffectiveStyles(ThemeSettings stored, bool includeUser = true)
+    {
+        var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
+        return MergeStyles(variation, includeUser ? StyleMerge.Get(stored.Styles, "styles") : null);
+    }
+
+    private JsonElement? MergeStyles(StyleVariation? variation, JsonElement? userStyles) =>
+        StyleMerge.Merge([ParseConstant(CoreTheme.StylesJson), .. Chain.Reverse().Select(static theme => theme.Manifest.Styles), variation?.Styles, userStyles]);
+
     private ThemeStyleSet Compute(ThemeSettings stored)
     {
         var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
         var userSettings = StyleMerge.Get(stored.Styles, "settings");
         var userStyles = StyleMerge.Get(stored.Styles, "styles");
         var settingsLayers = new List<JsonElement?> { ParseConstant(CoreTheme.SettingsJson) };
-        var stylesLayers = new List<JsonElement?> { ParseConstant(CoreTheme.StylesJson) };
         foreach (var theme in Chain.Reverse())
         {
             settingsLayers.Add(theme.Manifest.Settings);
-            stylesLayers.Add(theme.Manifest.Styles);
         }
 
         settingsLayers.Add(variation?.Settings);
-        stylesLayers.Add(variation?.Styles);
         settingsLayers.Add(userSettings);
-        stylesLayers.Add(userStyles);
         var settings = StyleMerge.Merge(settingsLayers);
-        var styles = StyleMerge.Merge(stylesLayers);
+        var styles = MergeStyles(variation, userStyles);
 
         // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
         //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
@@ -678,6 +701,7 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _refreshSettings.Dispose();
         foreach (var disposable in _disposables)
         {
             disposable.Dispose();

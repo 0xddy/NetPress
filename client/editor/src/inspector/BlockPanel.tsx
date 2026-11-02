@@ -203,7 +203,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
     ...(definition.name === "core/separator"
-      ? ["tagName", "opacity", "gradient", "customGradient"]
+      ? ["tagName", "opacity", "gradient", "customGradient", "customCss"]
       : []),
     ...(definition.name === "core/freeform" ? ["html"] : []),
     ...(definition.name === "core/button" ? ["textAlign"] : []),
@@ -353,6 +353,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
       )}
       {!queryPanel && !paginationPanel && (
         <SupportsPanels
+          store={store}
           announce={announce}
           sidebar={sidebar}
           definition={definition}

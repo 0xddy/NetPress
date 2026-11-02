@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 NetPress.Documents.DocumentEntry<T>
 NetPress.Documents.DocumentEntry<T>.Collection.get -> string!
 NetPress.Documents.DocumentEntry<T>.Collection.init -> void
@@ -2517,3 +2517,26 @@ static NetPress.Media.MediaContentType.WithDescription(NetPress.Contents.Content
 NetPress.Blocks.BlockGradient
 static NetPress.Blocks.BlockGradient.IsValid(string? value) -> bool
 NetPress.Themes.IThemePalette.Gradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Blocks.BlockCss
+static NetPress.Blocks.BlockCss.Declarations(string? css) -> string?
+
+NetPress.Themes.ISeparatorGlobalStyles
+NetPress.Themes.ISeparatorGlobalStyles.ApplyAsync(string! theme, int version, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! changes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.SeparatorStyleState?>!
+NetPress.Themes.ISeparatorGlobalStyles.GetAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.SeparatorStyleState!>!
+NetPress.Themes.SeparatorStyleState
+NetPress.Blocks.SanitizeContext.AllowCustomCss.get -> bool
+NetPress.Blocks.SanitizeContext.AllowCustomCss.init -> void
+
+NetPress.Themes.SeparatorStyleState.Inherited.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.SeparatorStyleState.Inherited.set -> void
+NetPress.Themes.SeparatorStyleState.SeparatorStyleState() -> void
+NetPress.Themes.SeparatorStyleState.Theme.get -> string!
+NetPress.Themes.SeparatorStyleState.Theme.set -> void
+NetPress.Themes.SeparatorStyleState.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.SeparatorStyleState.Values.set -> void
+NetPress.Themes.SeparatorStyleState.Version.get -> int
+NetPress.Themes.SeparatorStyleState.Version.set -> void
+NetPress.Contents.ContentDraft.AllowCustomCss.get -> bool
+NetPress.Contents.ContentDraft.AllowCustomCss.init -> void
+NetPress.Transfer.WxrImportOptions.AllowCustomCss.get -> bool
+NetPress.Transfer.WxrImportOptions.AllowCustomCss.init -> void

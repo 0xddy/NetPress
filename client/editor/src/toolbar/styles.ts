@@ -55,6 +55,7 @@ export async function pasteStyles(
       codec,
       targets.map(({ id }) => id),
       tree.blocks,
+      store.context?.user.capabilities.includes("html:unfiltered") === true,
     )(view.state, view.dispatch)
   )
     return;

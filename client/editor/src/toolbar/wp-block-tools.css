@@ -21,7 +21,7 @@
 }
 
 /* 分隔线本身就是内容边框，不能随选中态外框一起清掉。 */
-.npe-app .npe-doc > hr {
+:where(.npe-app) .npe-doc > hr {
   border-top: var(--npa-wp-separator-width) solid currentcolor;
   margin-block: var(--npa-wp-separator-margin);
 }

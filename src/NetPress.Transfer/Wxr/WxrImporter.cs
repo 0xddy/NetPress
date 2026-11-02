@@ -469,6 +469,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Status = status,
                 Excerpt = item.Excerpt,
                 Body = BodyOf(item, convertOptions, state),
+                AllowCustomCss = state.Options.AllowCustomCss,
                 Terms = TermsOf(item, type, state),
                 FeaturedMediaId = long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail) && state.MediaIds.TryGetValue(thumbnail, out var featured) ? featured : null,
                 AuthorId = state.AuthorOf(item.Creator),

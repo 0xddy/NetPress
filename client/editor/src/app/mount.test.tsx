@@ -7,6 +7,7 @@ import { openPreview, publish, saveDraft, switchEditorMode } from "./actions";
 import type { EditorPageData } from "./data";
 import { startApp, type MountedApp } from "./mount";
 import { emptyPost } from "./post";
+import { separatorGlobals } from "./separator-global";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -98,6 +99,126 @@ function enter(source: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("全局样式按实体待保存：取消不写入、分开勾选、失败阻止文章写入并可重试撤销", async () => {
+  const app = mounted.services;
+  const globals = separatorGlobals(app.store);
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  let failStyles = true;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/separator-styles")) {
+      if (init?.method === "PATCH") {
+        requests.push({ url: String(url), body: JSON.parse(String(init.body)) });
+        if (failStyles) return new Response("{}", { status: 409 });
+      }
+      return new Response(JSON.stringify({ theme: "test", version: 1, values: {} }));
+    }
+    return originalFetch(url, init);
+  });
+  await act(async () => {
+    app.store.canvas.setTree({
+      v: 1,
+      blocks: [{ id: "sep", type: "core/separator", attrs: { customBackgroundColor: "#ff0000" } }],
+    });
+    app.post.markBodyChanged();
+    const rows = await globals.review(app.store.state.doc.firstChild!);
+    expect(globals.apply("sep", rows)).toBe(true);
+  });
+  expect(host.querySelector(".npe-header__publish")?.textContent).toBe("保存");
+  expect(requests).toHaveLength(0);
+  const open = async () => {
+    await act(async () => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }),
+      );
+    });
+    expect(app.ui.get().publishPanel).toBe("save");
+  };
+  const saveButton = () =>
+    host.querySelector<HTMLButtonElement>(
+      ".npe-site-changes .npe-publish-panel__header-publish button",
+    )!;
+  const checkboxes = () =>
+    Array.from(host.querySelectorAll<HTMLInputElement>(".npe-site-changes input[type=checkbox]"));
+  await open();
+  act(() =>
+    host
+      .querySelector<HTMLButtonElement>(
+        ".npe-site-changes .npe-publish-panel__header-cancel button",
+      )!
+      .click(),
+  );
+  expect(requests).toHaveLength(0);
+  expect(globals.pending).toBe(true);
+  await open();
+  act(() => {
+    checkboxes()[0]!.click();
+    checkboxes()[1]!.click();
+  });
+  expect(saveButton().disabled).toBe(true);
+  act(() => checkboxes()[1]!.click());
+  await act(async () => {
+    saveButton().click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(requests).toHaveLength(1);
+  expect(requests[0]!.url).not.toContain("separator-styles");
+  expect(globals.pending).toBe(true);
+  expect(app.post.isDirty()).toBe(false);
+  const leave = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leave);
+  expect(leave.defaultPrevented).toBe(true);
+  act(() => app.post.edit({ title: "待保存文章" }));
+  await open();
+  await act(async () => {
+    saveButton().click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.url).toContain("separator-styles");
+  expect(host.querySelector(".npe-site-changes [role=alert]")).not.toBeNull();
+  expect(checkboxes()).toHaveLength(2);
+  expect(app.post.isDirty()).toBe(true);
+  failStyles = false;
+  await act(async () => {
+    saveButton().click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(requests.slice(2).map((request) => request.url)).toEqual([
+    "/api/v1/admin/themes/active/separator-styles",
+    "/api/v1/content/posts/7",
+  ]);
+  expect(globals.pending).toBe(false);
+  expect(app.post.isDirty()).toBe(false);
+  expect(app.ui.get().publishPanel).toBeNull();
+  await act(async () => {
+    app.store.canvas.view.dispatch(
+      app.store.state.tr.setNodeAttribute(0, "customBackgroundColor", "#00ff00"),
+    );
+    const rows = await globals.review(app.store.state.doc.firstChild!);
+    expect(globals.apply("sep", rows)).toBe(true);
+  });
+  expect(globals.pending).toBe(true);
+  const count = requests.length;
+  act(() => host.querySelector<HTMLButtonElement>("button.npe-c-snackbar__action")!.click());
+  expect(globals.pending).toBe(false);
+  expect(app.store.state.doc.firstChild!.attrs.customBackgroundColor).toBe("#00ff00");
+  expect(requests).toHaveLength(count);
+  await act(async () => {
+    const rows = await globals.review(app.store.state.doc.firstChild!);
+    expect(globals.apply("sep", rows)).toBe(true);
+  });
+  await open();
+  act(() => checkboxes()[1]!.click());
+  await act(async () => {
+    saveButton().click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(requests).toHaveLength(count + 1);
+  expect(requests.at(-1)!.url).toContain("separator-styles");
+  expect(globals.pending).toBe(false);
+  expect(app.post.isDirty()).toBe(true);
+});
 
 it("源码草稿纳入保存状态、快捷键、离开确认和各显式动作的共同门禁", async () => {
   const app = mounted.services;

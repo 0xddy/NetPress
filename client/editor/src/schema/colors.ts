@@ -70,7 +70,9 @@ export function colorAttrs(
       custom = attrs[customName];
     const separatorColor = definition.name === "core/separator" && property === "background-color";
     if (isColorSlug(preset)) {
-      classes.push(marker, `has-${preset}-${property}`);
+      classes.push(marker);
+      if (!separatorColor || !(isColorSlug(attrs.gradient) || parseGradient(attrs.customGradient)))
+        classes.push(`has-${preset}-${property}`);
       if (separatorColor) classes.push("has-text-color", `has-${preset}-color`);
     } else if (isCustomColor(custom)) {
       classes.push(marker);

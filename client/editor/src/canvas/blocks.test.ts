@@ -174,7 +174,7 @@ describe("区块 HTML 编辑", () => {
       });
       expect(source()).toBe(switched);
       const custom =
-        '<hr class="wp-block-separator alignfull has-text-color has-css-opacity has-background is-style-dots extension is-style-plugin" id="next" style="background-color:#123456;color:#123456;margin-top:12px;margin-bottom:var(--wp--preset--spacing--60)"/>';
+        '<hr class="wp-block-separator alignfull has-text-color has-css-opacity has-background extension is-style-plugin is-style-dots" id="next" style="background-color:#123456;color:#123456;margin-top:12px;margin-bottom:var(--wp--preset--spacing--60)"/>';
       expect(applyBlockHtml(view, codec, "separator", source(), custom)).toBe("ok");
       const customTree = docToTree(codec, view.state.doc);
       expect(customTree.blocks[0]).toMatchObject({
@@ -303,6 +303,42 @@ describe("区块 HTML 编辑", () => {
       unsupported.innerHTML =
         '<hr class="wp-block-separator has-alpha-channel-opacity has-background"/>';
       expect(parseSeparatorHtml(noGradient, unsupported.content.firstElementChild!)).toBeNull();
+      const rawCss = "  border-bottom-style: dashed;\n color: red; ";
+      const cssNode = gradientNode.type.createChecked({
+        ...gradientNode.attrs,
+        backgroundColor: "base",
+        gradient: "midnight",
+        customBackgroundColor: null,
+        style: "dots",
+        className: "plugin",
+        customCss: rawCss,
+      });
+      const cssSource = separatorHtmlSource(cssNode);
+      expect(cssSource).toBe(
+        '<hr class="wp-block-separator has-text-color has-base-color has-alpha-channel-opacity has-midnight-gradient-background has-background plugin is-style-dots has-custom-css" style="margin-top:3px"/>',
+      );
+      const cssTemplate = document.createElement("template");
+      cssTemplate.innerHTML = cssSource;
+      expect(parseSeparatorHtml(cssNode, cssTemplate.content.firstElementChild!)!.eq(cssNode)).toBe(
+        true,
+      );
+      cssTemplate.innerHTML = cssSource.replace(" has-custom-css", "");
+      const removedCss = parseSeparatorHtml(cssNode, cssTemplate.content.firstElementChild!)!;
+      expect(removedCss.attrs.customCss).toBeNull();
+      expect(removedCss.attrs.npExtraAttrs).toEqual(cssNode.attrs.npExtraAttrs);
+      cssTemplate.innerHTML = cssSource;
+      expect(parseSeparatorHtml(removedCss, cssTemplate.content.firstElementChild!)).toBeNull();
+      const rejectedCss = cssNode.type.createChecked({
+        ...cssNode.attrs,
+        customCss: "background:url(javascript:x)",
+      });
+      const rejectedSource = separatorHtmlSource(rejectedCss);
+      expect(rejectedSource).not.toContain("has-custom-css");
+      expect(rejectedSource).not.toContain("javascript");
+      cssTemplate.innerHTML = rejectedSource;
+      expect(
+        parseSeparatorHtml(rejectedCss, cssTemplate.content.firstElementChild!)!.eq(rejectedCss),
+      ).toBe(true);
       const cleared = '<div class="wp-block-separator has-alpha-channel-opacity extension"></div>';
       expect(applyBlockHtml(view, codec, "separator", source(), cleared)).toBe("ok");
       expect(source()).toBe(cleared);

@@ -104,6 +104,9 @@ public sealed record WxrImportOptions
 
     /// <summary>「下载并导入文件附件」：按 <c>wp:attachment_url</c> 取回文件存进媒体库，正文里的旧地址换成新地址。</summary>
     public bool FetchAttachments { get; init; }
+
+    /// <summary>导入操作者可编辑 CSS 时保留分隔符外观声明，原始 HTML 仍照常清洗。</summary>
+    public bool AllowCustomCss { get; init; }
 }
 
 /// <summary>导入的结果：各类条数、跳过的、没成的。</summary>

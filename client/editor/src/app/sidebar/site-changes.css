@@ -1,0 +1,41 @@
+.npe-site-changes__intro {
+  padding: 24px 16px 16px;
+}
+
+.npe-site-changes__intro h2 {
+  margin: 0 0 16px;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+
+.npe-site-changes__intro p,
+.npe-site-changes__details p {
+  margin: 0 0 8px;
+}
+
+.npe-site-changes__entity {
+  padding: 16px;
+  border-top: 1px solid var(--npa-wp-separator);
+}
+
+.npe-site-changes__details {
+  margin: 16px 0 0 24px;
+  font-size: var(--npa-wp-fs-sm);
+}
+
+.npe-site-changes__details strong {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.npe-site-changes__error {
+  margin: 0 16px 16px;
+  padding: 12px;
+  border-left: 4px solid var(--npa-wp-danger);
+  background: var(--npa-wp-danger-tint);
+}
+
+.npe-site-changes__error p {
+  margin: 0 0 8px;
+}

@@ -1566,7 +1566,18 @@ public sealed record ThemeSettingsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Options,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Styles);
 
-/// <summary>写主题设置（整体替换，没给的属性按清空算）。</summary>
+/// <summary>编辑器中确认要存为站点默认值的分隔符样式。</summary>
+public sealed class SeparatorStylesWriteRequest
+{
+    /// <summary>打开样式对话框时的主题。</summary>
+    public string? Theme { get; set; }
+    /// <summary>打开时的主题设置版本。</summary>
+    public int? Version { get; set; }
+    /// <summary>选中的分隔符样式。</summary>
+    public Dictionary<string, string>? Changes { get; set; }
+}
+
+/// <summary>整体替换主题的设置。</summary>
 public sealed class ThemeSettingsWriteRequest
 {
     /// <summary>选中的风格变体。</summary>
@@ -2110,6 +2121,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(ThemeOptionsWriteRequest))]
 [JsonSerializable(typeof(ThemeVariationResponse[]))]
 [JsonSerializable(typeof(ThemeSettingsResponse))]
+[JsonSerializable(typeof(SeparatorStylesWriteRequest))]
+[JsonSerializable(typeof(NetPress.Themes.SeparatorStyleState))]
 [JsonSerializable(typeof(ThemeSettingsWriteRequest))]
 [JsonSerializable(typeof(DescriptorResponse))]
 [JsonSerializable(typeof(JobResponse))]

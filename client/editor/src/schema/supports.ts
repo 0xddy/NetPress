@@ -4,6 +4,7 @@
  * 以及画布上节点的 class / id（与 src/NetPress.Blocks/BlockWrapper.cs 的 Build 一致，所见即所得靠它）。
  */
 import type { BlockDefinition } from "./definitions";
+import { blockCssDeclarations } from "./block-css";
 import { colorAttrs } from "./colors";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
@@ -80,7 +81,13 @@ export function wrapperAttrs(
   const custom = text(attrs, "className");
   if (supportsClassName(definition) && custom)
     for (const token of custom.trim().split(/\s+/))
-      if (CLASS_TOKEN.test(token)) classes.push(token);
+      if (
+        !(definition.name === "core/separator" && token === "has-custom-css") &&
+        CLASS_TOKEN.test(token)
+      )
+        classes.push(token);
+  const css = definition.name === "core/separator" ? blockCssDeclarations(attrs.customCss) : null;
+  if (css && !classes.includes("has-custom-css")) classes.push("has-custom-css");
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
   return {
@@ -92,6 +99,7 @@ export function wrapperAttrs(
         colors.style,
         spacing.style,
         dimensionStyle(definition, attrs),
+        css,
       ]
         .filter(Boolean)
         .join(";") || null,

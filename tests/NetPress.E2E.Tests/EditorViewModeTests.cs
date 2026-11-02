@@ -167,7 +167,9 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
 
         // 站内链接建议由真实搜索接口返回，应用后保留选中的文字。
         var linkedParagraph = page.Locator(".npe-doc > p", new PageLocatorOptions { HasText = "第一段文字" });
-        await linkedParagraph.ClickAsync();
+        // 点击首字进入文本编辑；段落中部的大片空白也可触发区块选择。
+        await linkedParagraph.ClickAsync(new() { Position = new Position { X = 3, Y = 8 } });
+        await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("Home");
         await page.Keyboard.PressAsync("Shift+End");
         await Assertions.Expect(page.Locator(".npe-wbt button[aria-label=链接]")).ToBeEnabledAsync();

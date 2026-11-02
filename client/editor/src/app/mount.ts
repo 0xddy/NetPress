@@ -17,6 +17,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { createAnnouncer } from "../ui/announce";
 import { createStore, type EditorStore } from "../ui/store";
 import { createPluginSupport } from "../main";
+import { separatorGlobals } from "./separator-global";
 import { App } from "./App";
 import { createNotices } from "./components/Snackbars";
 import type { EditorPageData } from "./data";
@@ -105,7 +106,7 @@ export function startApp(
       context,
       content: { id, type: data.type.name },
       getTree: () => canvas.getTree(),
-      beforeSave: () => !hasPendingHtml(canvas.view.state),
+      beforeSave: () => !hasPendingHtml(canvas.view.state) && !separatorGlobals(store!).pending,
       getFields: () => {
         const current = post!.current();
         return { title: current.title, excerpt: current.excerpt };
@@ -174,6 +175,16 @@ export function startApp(
     autosave,
   };
   // 外壳渲染进自己的容器：直接渲染进挂载点会让 Preact 认领挂载点里现成的元素（播报区）当根
+  const globals = separatorGlobals(store);
+  globals.onApply = () => {
+    const message = __("SeparatorGlobal.Applied");
+    services.notices.notify(
+      message,
+      { label: __("Header.Undo"), onClick: () => globals.undo() },
+      "separator-global",
+    );
+    services.announce(message);
+  };
   const root = document.createElement("div");
   root.className = "npe-app-root";
   element.appendChild(root);
@@ -185,6 +196,7 @@ export function startApp(
   return {
     services,
     destroy() {
+      globals.destroy();
       unsubscribePreview();
       if (previewTimer !== null) clearTimeout(previewTimer);
       autosave.current?.destroy();

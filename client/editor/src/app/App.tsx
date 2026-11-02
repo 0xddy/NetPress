@@ -27,6 +27,7 @@ import { CommandPalette } from "./header/CommandPalette";
 import { SecondarySidebar } from "./secondary/SecondarySidebar";
 import { AppContext, usePost, type AppServices } from "./services";
 import { PublishPanel } from "./sidebar/PublishPanel";
+import { separatorGlobals } from "./separator-global";
 import { Sidebar } from "./sidebar/Sidebar";
 import { useUi } from "./ui";
 import "../tokens/wp.css";
@@ -106,7 +107,11 @@ function useShortcuts(app: AppServices) {
       }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
-        if (app.post.get().saving) return;
+        if (app.post.get().saving || separatorGlobals(app.store).busy) return;
+        if (separatorGlobals(app.store).pending || ui.publishPanel === "save") {
+          app.ui.set({ publishPanel: "save" });
+          return;
+        }
         if (isPublished(app.post.get().record.status)) {
           if (app.post.isDirty()) void update(app);
         } else void saveDraft(app);
@@ -162,7 +167,7 @@ export function App({ services, canvasHost }: AppProps) {
   // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!services.post.isDirty()) return;
+      if (!services.post.isDirty() && !separatorGlobals(services.store).pending) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -220,7 +225,7 @@ export function App({ services, canvasHost }: AppProps) {
           <div
             class="npe-app__actions"
             role="region"
-            aria-label={__("Content.Publish")}
+            aria-label={ui.publishPanel === "save" ? __("Common.Save") : __("Content.Publish")}
             tabIndex={-1}
           >
             <PublishPanel />

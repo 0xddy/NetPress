@@ -469,8 +469,12 @@ public sealed class TransferTests
             <hr class="wp-block-separator has-alpha-channel-opacity has-gradient-background has-background-color"/>
             <hr class="wp-block-separator has-alpha-channel-opacity has-background" style="background-image:radial-gradient(#123 0%,#fed 100%)"/>
             <hr class="wp-block-separator has-alpha-channel-opacity has-background" style="background-image:url(javascript:x)"/>
+            <!-- wp:separator {"backgroundColor":"base","gradient":"midnight","className":"plugin is-style-dots","style":{"css":"  border-bottom-style: dashed;\n color: red; "}} --><hr class="wp-block-separator has-text-color has-base-color has-alpha-channel-opacity has-midnight-gradient-background has-background plugin is-style-dots has-custom-css"/><!-- /wp:separator -->
+            <!-- wp:separator {"style":{"css":"background:url(javascript:x)"}} --><hr class="wp-block-separator has-alpha-channel-opacity has-custom-css"/><!-- /wp:separator -->
+            <hr class="wp-block-separator has-alpha-channel-opacity has-custom-css"/>
+            <!-- wp:separator {"customCss":"opacity: .7;"} --><hr/><!-- /wp:separator -->
             """);
-        Assert.Equal(13, imported.Blocks.Count);
+        Assert.Equal(17, imported.Blocks.Count);
         Assert.Equal("hr", imported.Blocks[0].GetString("tagName"));
         Assert.Equal("dots", imported.Blocks[1].GetString("style"));
         Assert.Equal("custom", imported.Blocks[1].GetString("className"));
@@ -502,16 +506,26 @@ public sealed class TransferTests
         Assert.Null(imported.Blocks[10].GetString("backgroundColor"));
         Assert.Equal("radial-gradient(#123 0%,#fed 100%)", imported.Blocks[11].GetString("customGradient"));
         Assert.Null(imported.Blocks[12].GetString("customGradient"));
+        const string rawCss = "  border-bottom-style: dashed;\n color: red; ";
+        Assert.Equal(rawCss, imported.Blocks[13].GetString("customCss"));
+        Assert.Equal("base", imported.Blocks[13].GetString("backgroundColor"));
+        Assert.Equal("plugin", imported.Blocks[13].GetString("className"));
+        Assert.Null(imported.Blocks[14].GetString("customCss"));
+        Assert.Null(imported.Blocks[14].GetString("className"));
+        Assert.Null(imported.Blocks[15].GetString("customCss"));
+        Assert.Null(imported.Blocks[15].GetString("className"));
+        Assert.Equal("opacity: .7;", imported.Blocks[16].GetString("customCss"));
         var classic = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/freeform","attrs":{"html":"<p>经典 <strong>原文</strong></p>"}}]}""").Blocks.Single();
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "分隔符传输", Body = new BlockTree { Blocks = [.. imported.Blocks, classic] } }, Ct);
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "分隔符传输", AllowUnfilteredHtml = true, Body = new BlockTree { Blocks = [.. imported.Blocks, classic] } }, Ct);
         Assert.False(saved.Vetoed);
         using var buffer = new MemoryStream();
         await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
-        var item = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray())).Descendants("item").Single();
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single();
         XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
         XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
         var html = item.Element(contentNamespace + "encoded")!.Value;
@@ -522,6 +536,11 @@ public sealed class TransferTests
         Assert.Contains("<hr class=\"wp-block-separator has-alpha-channel-opacity has-background\"/>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("background:linear-gradient", html, StringComparison.Ordinal);
         Assert.DoesNotContain("position:fixed", html, StringComparison.Ordinal);
+        Assert.Contains("has-midnight-gradient-background has-background plugin is-style-dots has-custom-css", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("style=\"border-bottom-style", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+        var exportedCss = converter.Convert(html).Blocks[13].GetString("customCss");
+        Assert.Equal(rawCss, exportedCss);
         Assert.EndsWith("<p>经典 <strong>原文</strong></p>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("wp:freeform", html, StringComparison.Ordinal);
         var metadata = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Element(wpNamespace + "meta_value")!.Value;
@@ -529,10 +548,26 @@ public sealed class TransferTests
         var again = converter.Convert(html);
         for (var index = 0; index < imported.Blocks.Count; index++)
         {
-            foreach (var name in new[] { "tagName", "opacity", "style", "className", "anchor", "align", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "marginTop", "customMarginTop", "marginBottom", "customMarginBottom" })
+            foreach (var name in new[] { "tagName", "opacity", "style", "className", "anchor", "align", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "customCss", "marginTop", "customMarginTop", "marginBottom", "customMarginBottom" })
             {
                 Assert.Equal(imported.Blocks[index].GetString(name), again.Blocks[index].GetString(name));
             }
+        }
+        // 走真实 WordPress 文件导入管道，源码没有 NetPress 私有元数据；授权 CSS 不会放行原始 HTML。
+        item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        item.Element(contentNamespace + "encoded")!.Value = html + "\n<!-- wp:html --><p onclick=\"bad()\">附加内容</p><!-- /wp:html -->";
+        foreach (var allowCss in new[] { true, false })
+        {
+            var slug = allowCss ? "with-separator-css" : "without-separator-css";
+            item.Element("title")!.Value = slug;
+            item.Element(wpNamespace + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
+            Assert.Equal(1, report.Contents);
+            var restored = await contents.FindAsync("post", slug, Ct);
+            Assert.NotNull(restored);
+            Assert.Equal(allowCss ? rawCss : null, restored.Body.Blocks[13].GetString("customCss"));
+            Assert.DoesNotContain("onclick", restored.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
         }
     }
 

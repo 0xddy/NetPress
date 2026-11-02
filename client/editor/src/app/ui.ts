@@ -11,7 +11,7 @@ export type SecondaryPanel = "inserter" | "listView" | null;
 export type SidebarTab = "post" | "block";
 
 /** 发布面板：发布前检查 / 发布之后。 */
-export type PublishPanel = "pre" | "post" | null;
+export type PublishPanel = "pre" | "post" | "save" | null;
 
 /** 设备预览（画布宽度）。 */
 export type DeviceType = "desktop" | "tablet" | "mobile";

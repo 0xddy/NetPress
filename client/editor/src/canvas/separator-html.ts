@@ -1,4 +1,5 @@
 import type { Node as PmNode } from "prosemirror-model";
+import { blockCssDeclarations } from "../schema/block-css";
 import { isColorSlug, isCustomColor } from "../schema/colors";
 import { parseGradient } from "../schema/gradient";
 import { isAnchor, isClassName } from "../schema/supports";
@@ -26,12 +27,14 @@ export function separatorHtmlSource(node: PmNode): string {
   if (preset || custom) classes.push("has-text-color");
   if (preset) classes.push(`has-${preset}-color`);
   classes.push(`has-${attrs.opacity === "css" ? "css" : "alpha-channel"}-opacity`);
-  if (preset) classes.push(`has-${preset}-background-color`);
+  if (preset && !gradient && !customGradient) classes.push(`has-${preset}-background-color`);
   if (gradient) classes.push(`has-${gradient}-gradient-background`);
   if (preset || custom || gradient || customGradient) classes.push("has-background");
-  if (["wide", "dots"].includes(attrs.style)) classes.push(`is-style-${attrs.style}`);
   const extra = text(attrs.className);
-  if (isClassName(extra)) classes.push(...tokens(extra));
+  if (isClassName(extra))
+    classes.push(...tokens(extra).filter((name) => name !== "has-custom-css"));
+  if (["wide", "dots"].includes(attrs.style)) classes.push(`is-style-${attrs.style}`);
+  if (blockCssDeclarations(attrs.customCss)) classes.push("has-custom-css");
   root.setAttribute("class", [...new Set(classes)].join(" "));
   if (isAnchor(text(attrs.anchor))) root.setAttribute("id", attrs.anchor);
   const declarations: string[] = [];
@@ -60,6 +63,7 @@ interface Projection {
   customBackgroundColor: string | null;
   gradient: string | null;
   customGradient: string | null;
+  customCss: string | null;
   marginTop: string | null;
   customMarginTop: string | null;
   marginBottom: string | null;
@@ -71,6 +75,7 @@ function read(
   root: Element,
   existingClasses: ReadonlySet<string>,
   existingGradient: unknown,
+  existingCss: unknown,
 ): Projection | null {
   if (
     !["hr", "div"].includes(root.localName) ||
@@ -87,6 +92,8 @@ function read(
   const alpha = take("has-alpha-channel-opacity");
   const css = take("has-css-opacity");
   if (alpha === css) return null;
+  const hasCustomCss = take("has-custom-css");
+  if (hasCustomCss && !blockCssDeclarations(existingCss)) return null;
   const aligns = ALIGN.filter((value) => take(`align${value}`));
   const variants = ["wide", "dots"].filter((value) => take(`is-style-${value}`));
   if (aligns.length > 1 || variants.length > 1) return null;
@@ -102,7 +109,12 @@ function read(
   }
   const backgroundClasses = [...remaining].filter((name) => /^has-.+-background-color$/.test(name));
   if (backgroundClasses.length > 1) return null;
-  const preset = backgroundClasses[0]?.slice(4, -17) ?? null;
+  const textClasses = [...remaining].filter(
+    (name) =>
+      /^has-.+-color$/.test(name) && !["has-text-color", ...backgroundClasses].includes(name),
+  );
+  if (textClasses.length > 1) return null;
+  const preset = backgroundClasses[0]?.slice(4, -17) ?? textClasses[0]?.slice(4, -6) ?? null;
   const custom = declarations.get("background-color") ?? null;
   const gradientClasses = [...remaining].filter((name) =>
     /^has-.+-gradient-background$/.test(name),
@@ -126,8 +138,11 @@ function read(
     return null;
   if (preset || custom) {
     if (!take("has-text-color")) return null;
-    if (preset && (!take(`has-${preset}-background-color`) || !take(`has-${preset}-color`)))
-      return null;
+    if (preset) {
+      const backgroundClass = take(`has-${preset}-background-color`);
+      if ((!backgroundClass && !gradient && !customGradient) || !take(`has-${preset}-color`))
+        return null;
+    }
   }
   if (gradient && !take(`has-${gradient}-gradient-background`)) return null;
   if (preset || custom || gradient || customGradient) {
@@ -156,6 +171,7 @@ function read(
     customBackgroundColor: custom,
     gradient,
     customGradient,
+    customCss: hasCustomCss ? (existingCss as string) : null,
     marginTop: null,
     customMarginTop: null,
     marginBottom: null,
@@ -176,11 +192,16 @@ function read(
 export function parseSeparatorHtml(node: PmNode, root: Element): PmNode | null {
   const existingClasses = new Set(tokens(text(node.attrs.className)));
   const existingGradient = isColorSlug(node.attrs.gradient) ? null : node.attrs.customGradient;
-  const next = read(root, existingClasses, existingGradient);
+  const next = read(root, existingClasses, existingGradient, node.attrs.customCss);
   if (!next) return null;
   const template = document.createElement("template");
   template.innerHTML = separatorHtmlSource(node);
-  const previous = read(template.content.firstElementChild!, existingClasses, existingGradient);
+  const previous = read(
+    template.content.firstElementChild!,
+    existingClasses,
+    existingGradient,
+    node.attrs.customCss,
+  );
   if (!previous) return null;
   const attrs = { ...node.attrs };
   for (const name of Object.keys(next) as (keyof Projection)[]) {

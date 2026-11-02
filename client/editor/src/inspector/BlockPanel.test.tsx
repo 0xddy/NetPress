@@ -1,4 +1,4 @@
-import type { BlockTree } from "@netpress/editor-sdk";
+import { __, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,9 @@ import { Inspector } from "./Inspector";
 import { BlockPanel } from "./BlockPanel";
 import { nullMediaService, type MediaInfo, type MediaService } from "../media/service";
 import { BINDINGS_ATTR } from "../schema/schema";
+import type { MountContext } from "../context";
+import * as separatorGlobal from "../app/separator-global";
+import { closeHistory, undo } from "prosemirror-history";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -37,13 +40,14 @@ function setup(
   tree: BlockTree,
   select?: (canvas: Canvas) => void,
   media: MediaService = nullMediaService,
+  context: MountContext | null = null,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
   const canvas = createCanvas(host, { definitions, tree });
-  const store = createStore(canvas, null, media);
+  const store = createStore(canvas, context, media);
   canvas.view.setProps({
     dispatchTransaction(tr) {
       canvas.view.updateState(canvas.view.state.apply(tr));
@@ -66,6 +70,8 @@ function setup(
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  for (const el of mounts) render(null, el);
   for (const el of mounts) el.remove();
   mounts = [];
 });
@@ -84,6 +90,148 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("分隔符额外 CSS 保留原文、校验、清空与撤销，绑定和权限控制编辑入口", async () => {
+    const context: MountContext = {
+      apiBase: "/api",
+      csrf: { header: "X-CSRF", token: "test" },
+      user: { id: 1, name: "admin", capabilities: ["html:unfiltered"] },
+      locale: "zh-CN",
+      page: { url: "/edit", title: "编辑", pluginId: "core" },
+    };
+    const { ui, canvas, store } = setup(
+      { v: 1, blocks: [{ id: "separator-css", type: "core/separator", attrs: {} }] },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      nullMediaService,
+      context,
+    );
+    const field = () => ui.querySelector<HTMLTextAreaElement>('textarea[id$="-custom-css"]')!;
+    const edit = async (value: string) => {
+      field().value = value;
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    const raw = "  border-bottom-style: dashed;\n opacity: 0.8;  ";
+    await edit(raw);
+    expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBe(raw);
+    expect(field().value).toBe(raw);
+    expect(field().getAttribute("aria-invalid")).toBeNull();
+    await edit("background-image: url(https://example.com/a);");
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+    expect(ui.querySelector('[role="alert"]')).not.toBeNull();
+    expect(canvas.view.dom.querySelector("hr")!.getAttribute("style") ?? "").not.toContain(
+      "example.com",
+    );
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    await edit("");
+    expect(canvas.view.state.doc.firstChild!.attrs.customCss).toBeNull();
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(field().value).toBe("background-image: url(https://example.com/a);");
+    const bound = canvas.view.state.tr.setNodeMarkup(0, undefined, {
+      ...canvas.view.state.doc.firstChild!.attrs,
+      customCss: raw,
+      [BINDINGS_ATTR]: { customCss: { source: "test" } },
+    });
+    canvas.view.dispatch(bound.setSelection(NodeSelection.create(bound.doc, 0)));
+    await flush();
+    expect(field().disabled).toBe(true);
+    render(<BlockPanel store={{ ...store, context: null }} announce={() => {}} />, ui);
+    expect(ui.querySelector('textarea[id$="-custom-css"]')).toBeNull();
+    expect(ui.textContent).toContain(__("Separator.CssRemovedOnSave"));
+    canvas.view.destroy();
+  });
+
+  it("分隔符全局应用支持读取重试、半选、全选、空选禁用与应用后焦点返回", async () => {
+    const rows: readonly separatorGlobal.SeparatorReviewRow[] = [
+      { id: "gradient", current: "—", next: "linear-gradient(90deg,#123 0%,#fff 100%)" },
+      { id: "background", current: "#fff", next: "#f00" },
+      { id: "margin", current: "—", next: "12px — 30px —" },
+    ];
+    const review = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(rows);
+    const apply = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    const context: MountContext = {
+      apiBase: "/api",
+      csrf: { header: "X-CSRF", token: "test" },
+      user: { id: 1, name: "admin", capabilities: ["site:themes"] },
+      locale: "zh-CN",
+      page: { url: "/edit", title: "编辑", pluginId: "core" },
+    };
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "separator-global",
+            type: "core/separator",
+            attrs: { customBackgroundColor: "#f00" },
+          },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      nullMediaService,
+      context,
+    );
+    vi.spyOn(separatorGlobal.separatorGlobals(store), "review").mockImplementation(review);
+    vi.spyOn(separatorGlobal.separatorGlobals(store), "apply").mockImplementation(apply);
+    const opener = ui.querySelector<HTMLButtonElement>(".npe-separator-global > button")!;
+    expect(opener.disabled).toBe(false);
+    opener.focus();
+    opener.click();
+    await flush();
+    expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await flush();
+    const checkboxes = () => [
+      ...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="checkbox"]'),
+    ];
+    expect(checkboxes().every((input) => input.checked)).toBe(true);
+    checkboxes()[1]!.click();
+    await flush();
+    expect(checkboxes()[0]!.indeterminate).toBe(true);
+    expect(checkboxes().at(-1)!.indeterminate).toBe(true);
+    checkboxes()[0]!.click();
+    await flush();
+    expect(checkboxes().every((input) => input.checked)).toBe(true);
+    checkboxes().at(-1)!.click();
+    await flush();
+    const submit = () =>
+      document.querySelector<HTMLButtonElement>(".npe-separator-review-footer button")!;
+    expect(submit().disabled).toBe(true);
+    checkboxes()[2]!.click();
+    await flush();
+    submit().click();
+    await flush();
+    expect(apply).toHaveBeenCalledWith("separator-global", [rows[1]]);
+    expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await flush();
+    submit().click();
+    await flush();
+    expect(apply).toHaveBeenLastCalledWith("separator-global", rows);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    let finish: (value: readonly separatorGlobal.SeparatorReviewRow[]) => void = () => {};
+    review.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    opener.click();
+    await flush();
+    expect(document.querySelector('[role="dialog"] [role="status"]')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    finish(rows);
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    canvas.view.destroy();
+  });
+
   it("视频设置可改播放策略和海报，异步选图不污染邻块，绑定属性保持禁用", async () => {
     const image: MediaInfo = {
       id: 71,

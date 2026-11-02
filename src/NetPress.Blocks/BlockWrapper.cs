@@ -47,7 +47,7 @@ public static partial class BlockWrapper
         {
             foreach (var token in custom.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
+                if (!(definition.Name == "core/separator" && token == "has-custom-css") && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
                 {
                     classes.Add(token);
                 }
@@ -69,6 +69,13 @@ public static partial class BlockWrapper
         if (BlockDimensions.Build(supports, attrs) is { } dimensions)
         {
             inlineStyle = inlineStyle is null ? dimensions : inlineStyle + ";" + dimensions;
+        }
+
+        if (definition.Name == "core/separator" && BlockCss.Declarations(Text(attrs, "customCss")) is { } css)
+        {
+            if (!classes.Contains("has-custom-css"))
+                classes.Add("has-custom-css");
+            inlineStyle = inlineStyle is null ? css : inlineStyle + ";" + css;
         }
 
         return classes.Count == 0 && id is null && inlineStyle is null

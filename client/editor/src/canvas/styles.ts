@@ -7,6 +7,7 @@ import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { TYPOGRAPHY_ATTRIBUTES } from "../schema/typography";
 import { COLOR_ATTRIBUTES, colorCounterpart, supportsSeparatorGradient } from "../schema/colors";
+import { blockCssDeclarations } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { LAYOUT_ATTRIBUTES, copiedLayout, layoutBindingBlocked } from "../schema/layout";
@@ -36,7 +37,7 @@ function textAlign(definition: BlockDefinition): boolean {
 }
 
 /** NetPress 已实现的样式能力；锚点、结构锁和内容属性不参与复制。 */
-function styleAttributes(definition: BlockDefinition): string[] {
+function styleAttributes(definition: BlockDefinition, canEditCSS = false): string[] {
   const names = supportAttributes(definition).filter(
     (name) =>
       STYLE_ATTRIBUTES.has(name) &&
@@ -45,6 +46,8 @@ function styleAttributes(definition: BlockDefinition): string[] {
   if ((textAlign(definition) || definition.supports?.align?.length) && !names.includes("align"))
     names.push("align");
   if (supportsSeparatorGradient(definition)) names.push("gradient", "customGradient");
+  if (canEditCSS && definition.name === "core/separator" && definition.attributes.customCss)
+    names.push("customCss");
   return names;
 }
 
@@ -87,6 +90,7 @@ export function pasteBlockStyles(
   codec: Codec,
   ids: readonly string[],
   sources: readonly Block[],
+  canEditCSS = false,
 ): Command {
   return (state, dispatch) => {
     const wanted = new Set(ids);
@@ -103,9 +107,9 @@ export function pasteBlockStyles(
       const from = codec.definitions.get(source.type);
       const to = definitionOf(codec, target.node.type);
       if (from && to) {
-        const accepted = new Set(styleAttributes(to));
+        const accepted = new Set(styleAttributes(to, canEditCSS));
         const bindings = bindingsOf(target.node);
-        for (const name of styleAttributes(from)) {
+        for (const name of styleAttributes(from, canEditCSS)) {
           if (!accepted.has(name) || !(name in target.node.attrs) || bindings[name]) continue;
           const counterpart = colorCounterpart(name);
           if (counterpart && bindings[counterpart]) continue;
@@ -120,6 +124,7 @@ export function pasteBlockStyles(
             continue;
           }
           if (value !== null && typeof value !== "string") continue;
+          if (name === "customCss" && value && !blockCssDeclarations(value)) continue;
           if (name === "className" && typeof value === "string" && !isClassName(value)) continue;
           if (name === "style" && value && !to.styles?.some((style) => style.name === value))
             continue;

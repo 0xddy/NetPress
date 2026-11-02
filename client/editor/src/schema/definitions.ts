@@ -623,6 +623,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       gradient: { type: "string" },
       customGradient: { type: "string" },
+      customCss: { type: "string", maxLength: 8192 },
       tagName: {
         type: "enum",
         get title() {

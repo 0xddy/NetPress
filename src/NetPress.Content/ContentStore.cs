@@ -197,7 +197,7 @@ public sealed class ContentStore : IContentStore
         {
             Fields = validation.Fields,
             Terms = terms,
-            Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml)),
+            Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss }),
             Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken),
         };
 

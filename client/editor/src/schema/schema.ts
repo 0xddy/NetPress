@@ -253,6 +253,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => {
         const decorative = node.attrs.tagName === "div";
         const classes = [
+          "np-block-separator",
           decorative ? "np-separator" : "",
           node.attrs.opacity === "css" ? "has-css-opacity" : "",
         ]

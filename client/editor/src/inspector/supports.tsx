@@ -15,8 +15,12 @@ import { TypographyPanel } from "./typography/TypographyPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { DropdownMenu } from "../app/components/DropdownMenu";
+import type { EditorStore } from "../ui/store";
+import { SeparatorCss, SeparatorGlobal } from "./SeparatorAdvanced";
+import { bindingsOf } from "../bindings/service";
 
 export interface SupportsPanelsProps {
+  readonly store?: EditorStore | undefined;
   readonly sidebar?: boolean | undefined;
   readonly definition: BlockDefinition;
   readonly node: Node;
@@ -113,6 +117,7 @@ export function StylePicker(props: {
 
 /** 样式 / 颜色 / 间距 / 高级。 */
 export function SupportsPanels({
+  store,
   definition,
   node,
   palette,
@@ -345,8 +350,12 @@ export function SupportsPanels({
             />
           )}
           {definition.name === "core/separator" && (
+            <SeparatorCss store={store} node={node} prefix={prefix} onChange={onChange} />
+          )}
+          {definition.name === "core/separator" && (
             <SelectControl
               id={`${prefix}-tag`}
+              disabled={!!bindingsOf(node).tagName}
               label={__("Separator.Element")}
               help={__("Separator.ElementHelp")}
               segmented={false}
@@ -357,6 +366,9 @@ export function SupportsPanels({
               ]}
               onChange={(value) => onChange("tagName", value)}
             />
+          )}
+          {definition.name === "core/separator" && store && (
+            <SeparatorGlobal key={String(node.attrs.id)} store={store} node={node} />
           )}
         </Box>
       )}

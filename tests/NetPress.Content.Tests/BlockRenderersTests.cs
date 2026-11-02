@@ -199,7 +199,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
             { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
             """)).Html.Value);
-        Assert.Equal("<hr class=\"x\">\n", (await RenderAsync("""{ "type": "core/separator", "attrs": { "className": "x" } }""")).Html.Value);
+        Assert.Equal("<hr class=\"np-block-separator x\">\n", (await RenderAsync("""{ "type": "core/separator", "attrs": { "className": "x" } }""")).Html.Value);
 
         // 列表项里嵌子列表
         Assert.Equal(

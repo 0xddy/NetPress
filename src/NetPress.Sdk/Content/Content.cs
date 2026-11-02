@@ -170,6 +170,9 @@ public sealed record ContentDraft(string Type)
     /// </summary>
     public bool AllowUnfilteredHtml { get; init; }
 
+    /// <summary>受信任的调用方在核对 CSS 权限后可以保留区块外观声明，不放行原始 HTML。</summary>
+    public bool AllowCustomCss { get; init; }
+
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; init; }
 
@@ -207,7 +210,7 @@ public sealed record ContentDraft(string Type)
         other is not null
         && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
-        && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml
+        && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt;
 

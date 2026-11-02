@@ -631,6 +631,14 @@
   text-decoration: none;
 }
 
+button.npe-c-snackbar__action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* —— 菜单（下拉的内容） —— */
 .npe-c-menu {
   box-sizing: border-box;

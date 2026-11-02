@@ -65,7 +65,7 @@ public sealed class CoreBlockRendererTests
         Assert.Contains("<blockquote><p>引文</p><cite>出处 &lt;b&gt;</cite></blockquote>", html, StringComparison.Ordinal);
         Assert.Contains("<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>", html, StringComparison.Ordinal);
         Assert.Contains("<img src=\"/a.webp\" alt=\"图 &quot;a&quot;\" width=\"640\" height=\"360\" loading=\"lazy\" decoding=\"async\">", html, StringComparison.Ordinal);
-        Assert.Contains("<hr>", html, StringComparison.Ordinal);
+        Assert.Contains("<hr class=\"np-block-separator\">", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"raw\">x</div>", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"np-columns\">\n<div class=\"np-column\">\n<p>栏</p>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("不该出现", html, StringComparison.Ordinal);

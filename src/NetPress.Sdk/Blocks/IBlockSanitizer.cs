@@ -2,7 +2,11 @@ namespace NetPress.Blocks;
 
 /// <summary>清洗时的上下文。</summary>
 /// <param name="AllowUnfilteredHtml">提交者是否有 <c>html:unfiltered</c> 能力：原始 HTML 区块与富文本里的危险内容是否保留。</param>
-public readonly record struct SanitizeContext(bool AllowUnfilteredHtml);
+public readonly record struct SanitizeContext(bool AllowUnfilteredHtml)
+{
+    /// <summary>预览或有权限的导入可以保留区块外观声明，同时继续清洗原始 HTML。</summary>
+    public bool AllowCustomCss { get; init; }
+}
 
 /// <summary>
 /// 行内富文本的清洗：按白名单保留 <c>strong</c>、<c>em</c>、<c>a</c>、<c>code</c>、<c>mark</c>、<c>sub</c>、<c>sup</c>、<c>br</c> 等，

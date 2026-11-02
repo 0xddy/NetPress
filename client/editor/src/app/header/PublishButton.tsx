@@ -12,15 +12,36 @@ import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
 import { openPublish } from "../sidebar/publish";
 import { useUi } from "../ui";
+import { useSeparatorGlobals } from "../components/useSeparatorGlobals";
 
 /** 主按钮。 */
 export function PublishButton() {
   const app = useApp();
   const post = usePost(app.post);
   const ui = useUi(app.ui);
+  const globals = useSeparatorGlobals(app.store);
   const current = app.post.current();
   const status = post.record.status;
   if (status === "trashed") return null;
+  if (globals.pending || ui.publishPanel === "save") {
+    const busy = globals.busy || post.saving !== null;
+    return (
+      <Button
+        class="npe-header__publish"
+        variant="primary"
+        size="compact"
+        busy={busy}
+        disabled={busy}
+        accessibleWhenDisabled
+        shortcut="Ctrl+S"
+        aria-expanded={ui.publishPanel === "save"}
+        aria-haspopup="true"
+        onClick={() => app.ui.set({ publishPanel: ui.publishPanel === "save" ? null : "save" })}
+      >
+        {busy ? __("PublishButton.Saving") : __("Common.Save")}
+      </Button>
+    );
+  }
   if (isPublished(status)) {
     const busy = post.saving === "save";
     return (

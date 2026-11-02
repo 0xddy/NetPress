@@ -36,7 +36,7 @@ exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p has-
 
 exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="alignwide"><p class="npe-p">引</p><p class="npe-p">第二段</p></blockquote>"`;
 
-exports[`核心区块的画布 DOM > core/separator 1`] = `"<hr class="is-style-wide">"`;
+exports[`核心区块的画布 DOM > core/separator 1`] = `"<hr class="np-block-separator is-style-wide">"`;
 
 exports[`核心区块的画布 DOM > core/table 1`] = `"<table class="npe-table np-table" data-header=""><tbody><tr><td>名</td><td>值</td></tr><tr><td>甲</td><td><strong>1</strong></td></tr></tbody></table>"`;
 

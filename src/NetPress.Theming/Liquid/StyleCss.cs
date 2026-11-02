@@ -35,7 +35,7 @@ public static class StyleCss
         ["core/quote"] = "blockquote",
         ["core/code"] = "pre",
         ["core/image"] = "figure",
-        ["core/separator"] = "hr",
+        ["core/separator"] = ".np-block-separator",
         ["core/group"] = ".np-group",
         ["core/columns"] = ".np-columns",
         ["core/column"] = ".np-column",
@@ -138,6 +138,14 @@ public static class StyleCss
 
                 var declarations = new List<string>();
                 AppendDeclarations(declarations, block.Value, tokens, null);
+                if (block.Name == "core/separator")
+                {
+                    foreach (var (key, property) in new[] { ("gradient", "background-image"), ("marginTop", "margin-top"), ("marginBottom", "margin-bottom") })
+                    {
+                        if (block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && SeparatorGlobalStyles.Accepts(key, raw.GetString()))
+                            declarations.Add(property + ":" + raw.GetString());
+                    }
+                }
                 AppendRule(css, selector, declarations);
             }
         }

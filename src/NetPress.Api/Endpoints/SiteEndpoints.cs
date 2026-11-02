@@ -467,7 +467,7 @@ public static class SiteEndpoints
         }
 
         var options = new BlockRenderOptions { Preview = true, Context = context };
-        var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken));
+        var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken)) { AllowCustomCss = true };
         if (body.Block is { } block)
         {
             var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);

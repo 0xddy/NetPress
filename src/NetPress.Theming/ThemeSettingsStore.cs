@@ -96,7 +96,7 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
         await _settings.SaveAsync(KeyOf(themeId), JsonSerializer.SerializeToElement(normalized, ThemeSettingsJsonContext.Default.ThemeSettings), null, cancellationToken);
         if (_runtime.Theme?.Id == themeId)
         {
-            _runtime.ApplySettings(normalized);
+            await _runtime.RefreshStoredSettingsAsync(_settings);
         }
 
         return ThemeSettingsSaveResult.Saved(normalized);

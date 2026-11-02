@@ -605,7 +605,92 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(front.GetByText("第一段已编辑", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(front.Locator("table td").Filter(new() { HasText = "表格" })).ToHaveCountAsync(1);
         await CaptureEditorAsync(front, "separator-classic", "published");
+        await CheckSeparatorGlobalStylesAsync(page, front, id);
         await front.CloseAsync();
+    }
+
+    private static async Task CheckSeparatorGlobalStylesAsync(IPage page, IPage front, long id)
+    {
+        const string endpoint = "/api/v1/admin/themes/active/separator-styles";
+        var state = JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{state["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        try
+        {
+            await page.ReloadAsync();
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 4);
+            await InsertHtmlBlockAsync(page, "分隔符");
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 0);
+            var advanced = page.Locator("details").Filter(new() { Has = page.Locator("summary").GetByText("高级", new() { Exact = true }) });
+            if (await advanced.GetAttributeAsync("open") is null)
+                await advanced.Locator("summary").ClickAsync();
+            var css = page.GetByRole(AriaRole.Textbox, new() { Name = "额外 CSS" });
+            await css.FillAsync("background-image:url(/unsafe.png)");
+            await Assertions.Expect(css).ToHaveAttributeAsync("aria-invalid", "true");
+            const string local = "opacity: 0.65;\nborder-bottom-style: dashed;";
+            await css.FillAsync(local);
+            await Assertions.Expect(page.Locator("#chapter")).ToHaveCSSAsync("opacity", "0.65");
+            await OpenRowHtmlAsync(page, 0);
+            var source = page.Locator("textarea.npe-block-html__source");
+            var html = await source.InputValueAsync();
+            Assert.Contains("has-custom-css", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.65", html, StringComparison.Ordinal);
+            await ApplyHtmlAsync(page, html.Replace("></div>", " style=\"margin-top:23px\"></div>", StringComparison.Ordinal));
+            await SelectTopLevelBlockAsync(page, 0);
+            var open = page.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true });
+            var modal = page.GetByRole(AriaRole.Dialog, new() { NameRegex = new Regex("全局应用.*分隔符") });
+            await open.ClickAsync();
+            var gradient = modal.GetByRole(AriaRole.Checkbox, new() { Name = "梯度", Exact = true });
+            await Assertions.Expect(gradient).ToBeCheckedAsync();
+            await CaptureEditorAsync(page, "separator-global", "review");
+            await modal.PressAsync("Escape");
+            await Assertions.Expect(open).ToBeFocusedAsync();
+            async Task ApplyMarginAsync()
+            {
+                await open.ClickAsync();
+                await gradient.UncheckAsync();
+                await modal.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+            }
+            await ApplyMarginAsync();
+            await page.Locator(".npe-c-snackbar").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+            await ApplyMarginAsync();
+            var pending = JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync());
+            Assert.True(JsonNode.DeepEquals(state, pending));
+            await page.Keyboard.PressAsync("Control+s");
+            var panel = page.Locator(".npe-site-changes");
+            await Assertions.Expect(panel).ToBeVisibleAsync();
+            await panel.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+            await page.Locator(".npe-app__header .npe-header__publish").ClickAsync();
+            await CaptureEditorAsync(page, "separator-global", "save");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+            await Assertions.Expect(panel).ToHaveCountAsync(0);
+            var attrs = JsonNode.Parse(await FetchBodyAsync(page, id))!["blocks"]![0]!["attrs"]!;
+            Assert.Equal(local, attrs["customCss"]!.GetValue<string>());
+            Assert.Null(attrs["customMarginTop"]);
+            Assert.StartsWith("radial-gradient(", attrs["customGradient"]!.GetValue<string>(), StringComparison.Ordinal);
+            var saved = JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync())!;
+            Assert.Equal("23px", saved["values"]!["marginTop"]!.GetValue<string>());
+            await front.ReloadAsync();
+            await Assertions.Expect(front.Locator("#chapter.has-custom-css")).ToHaveCSSAsync("margin-top", "23px");
+            await Assertions.Expect(front.Locator("#chapter")).ToHaveCSSAsync("opacity", "0.65");
+            await Assertions.Expect(front.Locator("hr.np-block-separator")).ToHaveCSSAsync("margin-top", "23px");
+            await Assertions.Expect(front.Locator("hr.np-block-separator")).ToHaveCSSAsync("opacity", "1");
+            await page.ReloadAsync();
+            await Assertions.Expect(page.Locator("#chapter")).ToHaveCSSAsync("margin-top", "23px");
+            await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCSSAsync("margin-top", "23px");
+        }
+        finally
+        {
+            // 还原共享验收站点的主题，后续作者场景从原始默认样式开始。
+            Assert.True(await page.EvaluateAsync<bool>("""
+                async ([url,body]) => {
+                  const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+                  return (await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},body})).ok;
+                }
+                """, new[] { themeUrl, previous }));
+        }
     }
 
     private static async Task InsertHtmlBlockAsync(IPage page, string name)

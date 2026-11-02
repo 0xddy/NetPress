@@ -193,10 +193,10 @@ public sealed class SeparatorBlock : BlockRenderer
         ArgumentNullException.ThrowIfNull(context);
         var decorative = context.Block.GetString("tagName") == "div";
         var cssOpacity = context.Block.GetString("opacity") == "css";
-        var classes = decorative ? "np-separator" : "";
+        var classes = decorative ? "np-block-separator np-separator" : "np-block-separator";
         if (cssOpacity)
         {
-            classes = decorative ? "np-separator has-css-opacity" : "has-css-opacity";
+            classes += " has-css-opacity";
         }
 
         var wrapper = context.Wrapper(classes);

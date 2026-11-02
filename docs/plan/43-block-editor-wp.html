@@ -407,12 +407,18 @@
 <h2 id="separator-classic">二十六、分隔符和经典区块</h2>
 <p>“分隔符”支持普通、宽线和点线样式。在“高级 → HTML 元素”中可选 <code>hr</code> 或装饰性 <code>div</code>；“作为 HTML 编辑”在画布原位显示对应源码。已对照 WordPress 的锚点、额外 CSS 类、对齐、背景预设与自定义纯色、上下外边距。无法表示的声明保留在输入框中供作者修正。WXR 使用相应的 WordPress 注释与静态元素输出。</p>
 <p>经典区块的“编辑”打开可全屏的富文本对话框，取消不改变正文，保存后可撤销。多个顶层元素可以直接在原位源码中编辑。转换时，段落、标题、普通表格和可表示的列表成为独立区块，无法表示的元素和注释保留为自定义 HTML。转换可整体撤销，原区块身份保留在首块，邻块顺序不变。画布与模态中的旧 HTML 预览只重建可展示的元素与属性。</p>
-<p>桌面 1440 × 900 下，参考站与 NetPress 的普通分隔线均宽 645 像素，宽线均宽 1060 像素；经典对话框均为 784 × 630，全屏模式均为 1360 × 820。390 × 844 的触屏视口可编辑、保存、重开；全屏切换与取消均可通过按钮完成。桌面参考站、移动触屏视口与真实发布验收证据分别保存在 <code>artifacts/wp-block-controls/</code> 和 <code>artifacts/separator-classic/</code>。参考站的渐变编辑器支持拖动或用方向键移动色标，也可修改颜色、移除色标；原始控件记录见 <code>wp-separator-gradient.json</code>。渐变背景的后续验收见下一节。额外 CSS 和全局应用样式仍待实现。移动端真机输入法尚未验收。</p>
+<p>桌面 1440 × 900 下，参考站与 NetPress 的普通分隔线均宽 645 像素，宽线均宽 1060 像素；经典对话框均为 784 × 630，全屏模式均为 1360 × 820。390 × 844 的触屏视口可编辑、保存、重开；全屏切换与取消均可通过按钮完成。桌面参考站、移动触屏视口与真实发布验收证据分别保存在 <code>artifacts/wp-block-controls/</code> 和 <code>artifacts/separator-classic/</code>。参考站的渐变编辑器支持拖动或用方向键移动色标，也可修改颜色、移除色标；原始控件记录见 <code>wp-separator-gradient.json</code>。渐变背景的后续验收见下一节。额外 CSS 声明和全局应用样式的范围见 §二十八。移动端真机输入法尚未验收。</p>
 
 <h2 id="separator-gradient">二十七、分隔符的背景梯度</h2>
 <p>在 WordPress 中文参考站，“区块 → 背景 → 梯度”与纯色分别设置。打开弹层不会写入默认色。左右方向键每次移动色标 10 个百分点；点击轨道的加号打开颜色选择器，选色后才添加。作者也可以拖动色标，切换线性与径向、修改角度，或清除渐变。仅剩两个色标时不能再移除。主题在 <code>settings.color.gradients</code> 中声明的有效预设出现在选择器中。与参考站一致，关闭 <code>defaultGradients</code> 时不列出 WordPress 的 12 个默认色板，但它们的 CSS 变量与类仍可显示旧文章，主题可以覆盖同名预设。分隔符的外边距默认可见，“样式 → 变体 / 重置全部”可单独清除变体。</p>
 <p>参考站将自定义值保存为注释中的 <code>style.color.gradient</code>，分隔符标签只增加 <code>has-background</code>，点线继续沿用文字颜色。NetPress 的源码、WXR 和主题渲染遵循这个行为；改动分隔符标签或外边距不会丢失注释里的渐变。预设以 slug 保存，重新加载时从当前主题取值。参考站序列化、键盘和手机弹层记录在 <code>artifacts/wp-block-controls/gradient-metrics.json</code>、<code>wp-grad-interaction.json</code> 和 <code>wp-grad-phone.json</code>。NetPress 的真实发布与手机弹层验收见 <code>artifacts/separator-gradient/</code>。</p>
-<p>下一批对照“高级”里的额外 CSS 和“全局应用”。参考站实测，输入一条 CSS 声明后，WordPress 把它存为注释里的 <code>style.css</code> 并给元素追加 <code>has-custom-css</code>。“全局应用”作用于同类型的所有区块。字段和保存源码已记录于 <code>artifacts/wp-block-controls/wp-separator-advanced-next.json</code>。</p>
+<p>随后对照了“高级”里的额外 CSS 和“全局应用”。参考站实测，输入一条 CSS 声明后，WordPress 把它存为注释里的 <code>style.css</code> 并给元素追加 <code>has-custom-css</code>。“全局应用”作用于同类型的所有区块。字段和保存源码已记录于 <code>artifacts/wp-block-controls/wp-separator-advanced-next.json</code>。</p>
+
+<h2 id="separator-global">二十八、分隔符额外 CSS 与全局样式</h2>
+<p>分隔符高级面板中的“额外 CSS”接受颜色、边框、背景、尺寸、间距和文字等外观声明。原文随区块保存，WXR 使用 WordPress 的 <code>style.css</code> 和末尾的 <code>has-custom-css</code>。不支持的输入会显示提示，画布和前台只执行通过检查的声明。没有编辑 CSS 权限的作者仍可预览已有样式，保存前会看到这次保存将移除它的提示。后台与 REST 导入按操作者权限保留额外 CSS，命令行导入按站点操作者处理。导入文件中的原始 HTML 仍会清洗。嵌套选择器、媒体查询和资源 URL 尚未支持。</p>
+<p>“全局应用”列出梯度、背景颜色和外边距的当前值与新值。确认后只有勾选项进入站点草稿；锚点、额外 CSS、样式变体和未勾选的项目仍留在单块。作者可以通过提示条撤销，或在“准备好保存了吗？”侧栏分别勾选文章与全局样式。全局写入按活动主题和版本校验；旧版本不能覆盖其他编辑者的新值，重试已经成功的相同修改不会再次写入。主题选项、变体和其他区块默认值均保留。</p>
+<p>WordPress 实测点击“应用”不会写站点，待保存实体包括文章与全局样式。真实 NetPress 宿主验证了取消、撤销、保存重开和发布前台。普通与装饰性分隔符共享默认样式，文章里的单块 CSS 仍单独生效。参考站证据见 <code>artifacts/wp-block-controls/wp-global-live.json</code>、<code>wp-global-save.json</code> 与 <code>wp-global-phone.json</code>。两端采用相同三行样例的桌面对话框均为 960 × 384.5 像素。手机对比使用 390 × 844 视口，表格在弹窗内独立横向滚动；NetPress 运行记录见 <code>np-global.json</code>。发布文章的操作截图保存在 <code>artifacts/separator-global/</code>。</p>
+<p>下一项已对照段落和标题。用相同数据打开参考站，两种区块都列出背景颜色、文字颜色、字号、行高和外边距五行。它们把 <code>has-custom-css</code> 放在颜色标记之前，与分隔符的类顺序不同。实际注释、HTML 和对话框行记录于 <code>artifacts/wp-block-controls/wp-text-blocks-next.json</code>；NetPress 的这两种区块尚待实施。</p>
 
 </article></main>
 </body>

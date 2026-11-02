@@ -25,6 +25,7 @@ import { VisibilityControl } from "./post/rows";
 import { FlatTerms } from "./post/Taxonomies";
 import { prePublishEnabled, setPrePublishEnabled } from "./publish";
 import "./publish.css";
+import { SiteChangesPanel } from "./SiteChangesPanel";
 
 /** 完整的、能看懂的地址：相对路径补上站点地址，%xx 解回来；没有地址给 null。 */
 export function absoluteUrl(siteUrl: string, url: string | null): string | null {
@@ -40,7 +41,13 @@ export function absoluteUrl(siteUrl: string, url: string | null): string | null 
 /** 发布面板。 */
 export function PublishPanel() {
   const ui = useUi(useApp().ui);
-  return ui.publishPanel === "post" ? <PostPublish /> : <PrePublish />;
+  return ui.publishPanel === "save" ? (
+    <SiteChangesPanel />
+  ) : ui.publishPanel === "post" ? (
+    <PostPublish />
+  ) : (
+    <PrePublish />
+  );
 }
 
 /** 「{标题} 现已上线。」 */

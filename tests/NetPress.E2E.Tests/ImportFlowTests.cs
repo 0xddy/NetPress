@@ -64,6 +64,7 @@ public sealed class ImportFlowTests(HostFixture host) : E2EFlow(host)
         Assert.Equal(200, response!.Status);
         await Assertions.Expect(front.Locator("article.entry h1")).ToHaveTextAsync($"导入的文章 {tag}");
         await Assertions.Expect(front.Locator("article.entry")).ToContainTextAsync("从旧站搬过来的正文。");
+        await Assertions.Expect(front.Locator("article.entry hr.has-custom-css")).ToHaveCSSAsync("opacity", "0.63");
         var image = front.Locator("article.entry img").First;
         var src = await image.GetAttributeAsync("src");
         Assert.False(string.IsNullOrEmpty(src), "文章里没有图。");
@@ -105,6 +106,10 @@ public sealed class ImportFlowTests(HostFixture host) : E2EFlow(host)
             <content:encoded><![CDATA[<!-- wp:paragraph -->
         <p>从旧站搬过来的正文。</p>
         <!-- /wp:paragraph -->
+
+        <!-- wp:separator {"style":{"css":"opacity: 0.63;"} } -->
+        <hr class="wp-block-separator has-alpha-channel-opacity has-custom-css"/>
+        <!-- /wp:separator -->
 
         <!-- wp:image {"id":901} -->
         <figure class="wp-block-image"><img src="{{imageUrl}}" alt="旧图" class="wp-image-901"/></figure>

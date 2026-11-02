@@ -34,7 +34,11 @@ internal static partial class BlockColors
             if (Text(attrs, presetName) is { } preset && Slug().IsMatch(preset))
             {
                 classes.Add(marker);
-                classes.Add($"has-{preset}-{property}");
+                if (!separator || property != "background-color" ||
+                    !((Text(attrs, "gradient") is { } gradient && Slug().IsMatch(gradient)) || BlockGradient.IsValid(Text(attrs, "customGradient"))))
+                {
+                    classes.Add($"has-{preset}-{property}");
+                }
                 if (separator && property == "background-color")
                 {
                     classes.Add("has-text-color");

@@ -11,7 +11,19 @@ export interface SnackbarNotice {
   readonly key?: string | undefined;
   readonly text: string;
   readonly action?:
-    { readonly label: string; readonly href: string; readonly external?: boolean } | undefined;
+    | {
+        readonly label: string;
+        readonly href: string;
+        readonly external?: boolean;
+        readonly onClick?: never;
+      }
+    | {
+        readonly label: string;
+        readonly onClick: () => void;
+        readonly href?: never;
+        readonly external?: never;
+      }
+    | undefined;
 }
 
 /** 提示条的发出端。 */
@@ -89,18 +101,31 @@ function Snackbar({
           >
             {notice.text}
           </button>
-          {notice.action && (
-            <a
+          {notice.action?.onClick ? (
+            <button
+              type="button"
               class="npe-c-snackbar__action"
-              href={notice.action.href}
-              target={notice.action.external ? "_blank" : undefined}
-              rel={notice.action.external ? "noopener" : undefined}
+              onClick={() => {
+                notice.action?.onClick?.();
+                onDismiss();
+              }}
             >
               {notice.action.label}
-              {notice.action.external && (
-                <span aria-label={__("Snackbars.OpensInANewWindow")}> ↗</span>
-              )}
-            </a>
+            </button>
+          ) : (
+            notice.action && (
+              <a
+                class="npe-c-snackbar__action"
+                href={notice.action.href}
+                target={notice.action.external ? "_blank" : undefined}
+                rel={notice.action.external ? "noopener" : undefined}
+              >
+                {notice.action.label}
+                {notice.action.external && (
+                  <span aria-label={__("Snackbars.OpensInANewWindow")}> ↗</span>
+                )}
+              </a>
+            )
           )}
         </div>
       </div>

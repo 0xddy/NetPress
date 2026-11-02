@@ -125,6 +125,7 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
         {
             Authors = assignments,
             FallbackAuthorId = admin.UserId,
+            AllowCustomCss = await admin.HasAsync(Capabilities.HtmlUnfiltered, cancellationToken),
             FetchAttachments = form[FetchField].ToString() == "1",
         };
 

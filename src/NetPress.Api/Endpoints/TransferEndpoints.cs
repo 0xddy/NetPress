@@ -124,7 +124,7 @@ public static class TransferEndpoints
         }
     }
 
-    private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
@@ -155,7 +155,14 @@ public static class TransferEndpoints
         try
         {
             await using var stream = file.OpenReadStream();
-            report = await importer.ImportAsync(stream, new WxrImportOptions { Authors = assignments, FetchAttachments = fetchAttachments ?? false, FallbackAuthorId = currentUser.Id }, cancellationToken);
+            var options = new WxrImportOptions
+            {
+                Authors = assignments,
+                FetchAttachments = fetchAttachments ?? false,
+                FallbackAuthorId = currentUser.Id,
+                AllowCustomCss = await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken),
+            };
+            report = await importer.ImportAsync(stream, options, cancellationToken);
         }
         catch (WxrFormatException ex)
         {

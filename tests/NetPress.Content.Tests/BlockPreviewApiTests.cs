@@ -122,7 +122,7 @@ public sealed class BlockPreviewApiTests
         var blocks = new object[] { new { type = "core/paragraph", attrs = new { text = "甲" } }, new { type = "core/separator" } };
         var fromBody = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { body = new { v = 1, blocks } }, users.Subscriber, cancellationToken: Ct));
         var fromTree = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { tree = new { v = 1, blocks } }, users.Subscriber, cancellationToken: Ct));
-        Assert.Equal("<p>甲</p>\n<hr>\n", fromBody.GetProperty("html").GetString());
+        Assert.Equal("<p>甲</p>\n<hr class=\"np-block-separator\">\n", fromBody.GetProperty("html").GetString());
         Assert.Equal(fromBody.GetProperty("html").GetString(), fromTree.GetProperty("html").GetString());
         Assert.Empty(fromTree.GetProperty("cacheTags").EnumerateArray());
     }
@@ -181,6 +181,60 @@ public sealed class BlockPreviewApiTests
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
         Assert.Contains("不支持这个地址", rejected.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = " " }, users.Author, cancellationToken: Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task 分隔符额外CSS在预览保留而无权限保存剥除并拒绝危险声明()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var block = new { type = "core/separator", attrs = new { customCss = " border-bottom-style: dashed; opacity: .7; " } };
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new
+        {
+            title = "额外样式",
+            slug = "separator-css",
+            status = "published",
+            body = new { v = 1, blocks = new[] { block } },
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var saved = ApiClient.Json(created);
+        var path = $"/api/v1/content/post/{saved.GetProperty("id").GetInt64()}";
+        var body = saved.GetProperty("body");
+        Assert.Equal(block.attrs.customCss, body.GetProperty("blocks")[0].GetProperty("attrs").GetProperty("customCss").GetString());
+
+        var read = await ApiClient.GetAsync(site, path, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, read.StatusCode);
+        Assert.Equal(block.attrs.customCss, ApiClient.Json(read).GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").GetProperty("customCss").GetString());
+        foreach (var user in new[] { users.Admin, users.Author, users.Subscriber })
+        {
+            var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { tree = body }, user, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+            var html = ApiClient.Json(preview).GetProperty("html").GetString()!;
+            Assert.Contains("np-block-separator", html, StringComparison.Ordinal);
+            Assert.Contains("border-bottom-style:dashed;opacity:.7", html, StringComparison.Ordinal);
+        }
+
+        // 所有角色的渲染都拒绝资源请求、越界选择器及可执行声明。
+        foreach (var css in new[] { "background:url(javascript:bad)", "color:red;}body{display:none", "width:expression(bad)", "position:fixed", "color:red;/*bad*/opacity:.5" })
+        {
+            foreach (var user in new[] { users.Admin, users.Subscriber })
+            {
+                var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = "core/separator", attrs = new { customCss = css } } }, user, cancellationToken: Ct);
+                Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+                var html = ApiClient.Json(preview).GetProperty("html").GetString()!;
+                Assert.DoesNotContain("style=", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("javascript", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("expression", html, StringComparison.Ordinal);
+            }
+        }
+
+        // 编辑可读到旧值，提交内容时才按 html:unfiltered 能力剥除。
+        var updated = await ApiClient.SendAsync(site, "PUT", path, new { body }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+        Assert.False(ApiClient.Json(updated).GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").TryGetProperty("customCss", out _));
+        var reread = ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct));
+        Assert.False(reread.GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").TryGetProperty("customCss", out _));
     }
 
     /// <summary>单块预览：POST /blocks/render 渲染一个「近期活动」。</summary>

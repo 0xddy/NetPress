@@ -337,6 +337,95 @@ public sealed class ThemeStyleTests
         Assert.Contains("[false|首页标语|dark]", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task 分隔符默认样式按当前主题合并并校验权限版本和画布作用域()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await SeedAsync(site);
+        const string path = "/api/v1/admin/themes/active/separator-styles";
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, path, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, path, users.Editor, cancellationToken: Ct)).StatusCode);
+        var initial = ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct));
+        Assert.Equal("aurora", initial.GetProperty("theme").GetString());
+        Assert.Equal(-1, initial.GetProperty("version").GetInt32());
+        Assert.Equal(JsonValueKind.Object, initial.GetProperty("values").ValueKind);
+
+        // 已有选项、变体、令牌与兄弟区块必须在局部补丁后保留。
+        var seeded = await ApiClient.SendAsync(site, "PUT", "/api/v1/admin/themes/aurora/settings", new
+        {
+            variation = "dark",
+            options = new { heroText = "保留标语", showAuthorBox = false },
+            styles = new
+            {
+                settings = new { color = new { palette = new[] { new { slug = "primary", value = "#abcdef" } } } },
+                styles = Element("""{"blocks":{"core/paragraph":{"color":"#123456"},"core/separator":{"marginBottom":"8px"}}}"""),
+            },
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, seeded.StatusCode);
+        var before = ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct));
+        var version = before.GetProperty("version").GetInt32();
+        Assert.Equal("8px", before.GetProperty("values").GetProperty("marginBottom").GetString());
+        var patch = new { theme = "aurora", version, changes = new { backgroundColor = "#c0ffee", gradient = "linear-gradient(90deg,#abc 0%,#fff 100%)", marginTop = "-2rem" } };
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", path, patch, users.Editor, cancellationToken: Ct)).StatusCode);
+        var applied = await ApiClient.SendAsync(site, "PATCH", path, patch, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, applied.StatusCode);
+        var state = ApiClient.Json(applied);
+        Assert.True(state.GetProperty("version").GetInt32() > version);
+        Assert.Equal("#c0ffee", state.GetProperty("values").GetProperty("backgroundColor").GetString());
+        Assert.Equal("8px", state.GetProperty("values").GetProperty("marginBottom").GetString());
+        Assert.Equal(state.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", path, patch, users.Admin, cancellationToken: Ct)).GetRawText());
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "PATCH", path, new { theme = "aurora", version, changes = new { marginTop = "99px" } }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "PATCH", path, new { theme = "starter", version = state.GetProperty("version").GetInt32(), changes = new { marginTop = "99px" } }, users.Admin, cancellationToken: Ct)).StatusCode);
+
+        foreach (var changes in new[]
+        {
+            new Dictionary<string, string> { ["position"] = "fixed" },
+            new Dictionary<string, string> { ["backgroundColor"] = "#fff;position:fixed" },
+            new Dictionary<string, string> { ["gradient"] = "url(javascript:bad)" },
+            new Dictionary<string, string> { ["marginTop"] = "expression(bad)" },
+            new Dictionary<string, string>(),
+        })
+        {
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "PATCH", path, new { theme = "aurora", version = state.GetProperty("version").GetInt32(), changes }, users.Admin, cancellationToken: Ct)).StatusCode);
+        }
+        Assert.Equal(state.GetRawText(), ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct)).GetRawText());
+        var stored = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/themes/aurora/settings", users.Admin, cancellationToken: Ct));
+        Assert.Equal("dark", stored.GetProperty("variation").GetString());
+        Assert.Equal("保留标语", stored.GetProperty("options").GetProperty("heroText").GetString());
+        Assert.False(stored.GetProperty("options").GetProperty("showAuthorBox").GetBoolean());
+        Assert.Equal("#123456", stored.GetProperty("styles").GetProperty("styles").GetProperty("blocks").GetProperty("core/paragraph").GetProperty("color").GetString());
+        Assert.Equal("#abcdef", stored.GetProperty("styles").GetProperty("settings").GetProperty("color").GetProperty("palette")[0].GetProperty("value").GetString());
+
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        var css = await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct);
+        Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
+        Assert.Contains(".np-block-separator{", css.Body, StringComparison.Ordinal);
+        Assert.Contains("background-color:#c0ffee", css.Body, StringComparison.Ordinal);
+        Assert.Contains("margin-top:-2rem", css.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("hr{background-color:#c0ffee", css.Body, StringComparison.Ordinal);
+        var canvas = await site.SendAsync("/_np/editor/styles.css", Ct);
+        Assert.Equal(StatusCodes.Status200OK, canvas.StatusCode);
+        Assert.Contains(".npe-canvas .np-block-separator{", canvas.Body, StringComparison.Ordinal);
+        Assert.Contains("background-color:#c0ffee", canvas.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n.np-block-separator{", canvas.Body, StringComparison.Ordinal);
+
+        // 同一站点切到另一主题再切回，默认值与已存补丁互不污染。
+        Assert.True((await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "starter" }, Ct)).Succeeded);
+        var other = ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct));
+        Assert.Equal("starter", other.GetProperty("theme").GetString());
+        Assert.DoesNotContain("#c0ffee", other.GetProperty("values").GetRawText(), StringComparison.Ordinal);
+        Assert.True((await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "aurora" }, Ct)).Succeeded);
+        Assert.Equal(state.GetRawText(), ApiClient.Json(await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct)).GetRawText());
+        var marginRow = new { theme = "aurora", version = state.GetProperty("version").GetInt32(), changes = new { marginTop = "14px", marginBottom = "" } };
+        var replaced = ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", path, marginRow, users.Admin, cancellationToken: Ct));
+        Assert.Equal("14px", replaced.GetProperty("values").GetProperty("marginTop").GetString());
+        Assert.False(replaced.GetProperty("values").TryGetProperty("marginBottom", out _));
+        Assert.Equal(replaced.GetRawText(), ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", path, marginRow, users.Admin, cancellationToken: Ct)).GetRawText());
+    }
+
     private static JsonElement Element(string json)
     {
         using var document = JsonDocument.Parse(json);

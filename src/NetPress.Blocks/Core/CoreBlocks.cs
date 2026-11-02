@@ -194,6 +194,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["hr", "div"], I18n.Mark("Separator.Element"), "hr"))
             .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .Attribute(BlockAttributeDefinition.Enum("opacity", ["alpha-channel", "css"], I18n.Mark("Separator.Opacity"), "alpha-channel"))
             .Content(BlockContent.None)
             .RenderWith<SeparatorBlock>());

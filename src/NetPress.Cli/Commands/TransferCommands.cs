@@ -164,7 +164,14 @@ internal static class TransferCommands
             try
             {
                 await using var stream = source.OpenRead();
-                report = await importer.ImportAsync(stream, new WxrImportOptions { Authors = assignments, FetchAttachments = parse.GetValue(fetch), FallbackAuthorId = fallbackId }, cancellationToken);
+                var options = new WxrImportOptions
+                {
+                    Authors = assignments,
+                    FetchAttachments = parse.GetValue(fetch),
+                    FallbackAuthorId = fallbackId,
+                    AllowCustomCss = true,
+                };
+                report = await importer.ImportAsync(stream, options, cancellationToken);
             }
             catch (WxrFormatException ex)
             {
