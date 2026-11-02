@@ -1,7 +1,10 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { afterEach, describe, expect, it } from "vitest";
-import { fakeMediaService } from "../media/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MountContext } from "../context";
+import { downloadOpenverse, searchOpenverse } from "../inserter/openverse";
+import { createMediaService } from "../media/service";
+import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
 import { createCanvas } from "./create";
@@ -34,6 +37,158 @@ function png(name = "a.png") {
 }
 
 describe("文件拖入 / 粘贴上传", () => {
+  it("Openverse 匿名检索公有领域图片，安全署名随文件上传，失败时保留外部插入所需信息", async () => {
+    const signal = new AbortController().signal;
+    const anonymous = { credentials: "omit", referrerPolicy: "no-referrer", signal };
+    const candidate = {
+      id: "12345678-1234-1234-1234-123456789abc",
+      title: "File:Sample flower &amp; leaf",
+      url: "https://images.example.org/flower.png?download=1",
+      thumbnail: "https://images.example.org/thumb.png",
+      creator: "Example Artist",
+      creator_url: "https://example.org/artist",
+      foreign_landing_url: "https://example.org/source",
+      license: "cc0",
+      license_version: "1.0",
+      license_url: "https://creativecommons.org/publicdomain/zero/1.0/",
+      mature: false,
+    };
+    const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+    const fetcher = vi.fn<typeof fetch>();
+    const search = (results: unknown[], query = "") => {
+      fetcher.mockResolvedValueOnce(json({ results }));
+      return searchOpenverse(query, signal);
+    };
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const [image] = await search([candidate], "   ");
+      const endpoint = new URL(String(fetcher.mock.calls[0]![0]));
+      expect(endpoint.origin + endpoint.pathname).toBe("https://api.openverse.org/v1/images/");
+      expect(Object.fromEntries(endpoint.searchParams)).toEqual({
+        page_size: "20",
+        q: "",
+        mature: "false",
+        excluded_source: "flickr,inaturalist,wikimedia",
+        license: "pdm,cc0",
+      });
+      expect(fetcher.mock.calls[0]![1]).toEqual(anonymous);
+      expect(image!.title).toBe("Sample flower & leaf");
+      const caption = document.createElement("div");
+      caption.innerHTML = image!.caption;
+      expect(caption.textContent).toContain("File:Sample flower & leaf");
+      expect(caption.querySelectorAll("a")[2]!.href).toBe(
+        "https://creativecommons.org/publicdomain/zero/1.0/?ref=openverse",
+      );
+
+      // 同一来源的返回也不可信：许可、敏感图和非网页协议仍要逐项筛掉。
+      const safe = await search([
+        null,
+        "坏数据",
+        { ...candidate, id: "wrong" },
+        { ...candidate, license: "by" },
+        { ...candidate, mature: true },
+        { ...candidate, url: "javascript:alert(1)" },
+        { ...candidate, url: "data:image/png;base64,AA==" },
+        { ...candidate, url: "https://user:secret@images.example.org/image.png" },
+        {
+          ...candidate,
+          license: "pdm",
+          title: "fIlE:&lt;img src=x onerror=alert(1)&gt;",
+          creator: "<script>alert(2)</script>",
+          creator_url: "javascript:alert(3)",
+          foreign_landing_url: "data:text/html,bad",
+          license_url: "javascript:alert(4)",
+          thumbnail: "javascript:alert(5)",
+        },
+      ]);
+      expect(safe).toHaveLength(1);
+      expect(safe[0]!.title).toBe("<img src=x onerror=alert(1)>");
+      expect(safe[0]!.thumbnail).toBe(candidate.url);
+      caption.innerHTML = safe[0]!.caption;
+      expect(caption.querySelector("a, img, script, [onerror]")).toBeNull();
+      expect(caption.textContent).toContain("<script>alert(2)</script>");
+      expect(caption.textContent).toContain("pdm");
+      expect(await search(Array(21).fill(candidate), "  花  ")).toHaveLength(20);
+      expect(new URL(String(fetcher.mock.lastCall![0])).searchParams.get("q")).toBe("花");
+
+      for (const response of [json({}, 503), json({ results: {} }), new Response("not-json")]) {
+        fetcher.mockResolvedValueOnce(response);
+        await expect(searchOpenverse("花", signal)).rejects.toThrow();
+      }
+      const abort = new DOMException("已取消", "AbortError");
+      fetcher.mockRejectedValueOnce(abort);
+      await expect(searchOpenverse("花", signal)).rejects.toBe(abort);
+
+      fetcher.mockResolvedValueOnce(
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { "Content-Type": "image/png; charset=binary" },
+        }),
+      );
+      const file = await downloadOpenverse(image!, signal, 3);
+      expect(file).toMatchObject({ name: "flower.png", type: "image/png", size: 3 });
+      expect(fetcher.mock.lastCall).toEqual([candidate.url, anonymous]);
+
+      const cancel = vi.fn();
+      const oversized = new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(new Uint8Array([1, 2]));
+          stream.enqueue(new Uint8Array([3, 4]));
+        },
+        cancel,
+      });
+      for (const response of [
+        new Response("不可用", { status: 503 }),
+        new Response(null),
+        new Response(new Uint8Array()),
+        new Response(new Uint8Array([1]), { headers: { "Content-Length": "4" } }),
+        new Response(oversized),
+      ]) {
+        fetcher.mockResolvedValueOnce(response);
+        await expect(downloadOpenverse(image!, signal, 3)).rejects.toThrow();
+      }
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(oversized.locked).toBe(false);
+      const interrupted = new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.error(abort);
+        },
+      });
+      fetcher.mockResolvedValueOnce(new Response(interrupted));
+      await expect(downloadOpenverse(image!, signal, 3)).rejects.toBe(abort);
+      expect(interrupted.locked).toBe(false);
+
+      // 复用宿主媒体上传契约：署名、CSRF 和内容附件关系一起交给已有服务。
+      const context: MountContext = {
+        apiBase: "/api/v1",
+        csrf: { header: "X-CSRF", token: "test-token" },
+        user: { id: 1, name: "编辑", capabilities: ["media:upload"] },
+        locale: "zh-CN",
+        page: { url: "/edit", title: "编辑", pluginId: "netpress" },
+      };
+      const uploaded = mediaInfo(42, { caption: image!.caption });
+      fetcher.mockResolvedValueOnce(json(uploaded));
+      const service = createMediaService(context, fetcher, 7);
+      const saved = await service.upload(file, undefined, { caption: image!.caption, signal });
+      const [url, options] = fetcher.mock.lastCall!;
+      expect(url).toBe("/api/v1/media");
+      expect(options).toMatchObject({
+        method: "POST",
+        credentials: "same-origin",
+        signal,
+        headers: { Accept: "application/json", "X-CSRF": "test-token" },
+      });
+      expect(Object.fromEntries(options!.body as FormData)).toEqual({
+        file: expect.objectContaining({ name: "flower.png", size: 3, type: "image/png" }),
+        title: "flower",
+        caption: image!.caption,
+        attachedTo: "7",
+      });
+      expect(saved).toMatchObject(uploaded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("引用内部不准新增图片时不启动上传，解除限制后仍在精确位置插入", async () => {
     const { canvas, view, media } = setup(fakeMediaService(), {
       v: 1,

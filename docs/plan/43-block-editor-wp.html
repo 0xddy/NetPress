@@ -138,7 +138,7 @@
   <li><strong>编辑内核不动</strong>：ProseMirror 文档 = 区块树、编解码、命令、粘贴、上传、插件区块、样板、绑定原样保留；重做的是外壳、面板、工具栏、样式与动画。</li>
   <li><strong>图标</strong>：照 Dashicons 的做法，从参考站的脚本里提取 @wordpress/icons 用到的图标路径，放在 <code>client/npui/icons/wp-icons/</code>（GPL-2.0-or-later，附许可说明，隔离在这个目录与生成的表里）。</li>
   <li><strong>画布采用作用域容器</strong>，<code>.npe-canvas</code> 承载区块样式。2026-11-01 按用户截图更正，编辑器的基础字体、标题与内容宽度采用参考站 Twenty Twenty-Five 的实测值，见 §七。</li>
-  <li><strong>能力范围</strong>由 NetPress 已实现的功能决定。文章形式已在<a href="#post-formats">五十三</a>完成；Openverse、区块目录、缩放视图和样式书另列。专注模式与焦点模式已在 §六完成。</li>
+  <li><strong>能力范围</strong>由 NetPress 已实现的功能决定。文章形式已在<a href="#post-formats">五十三</a>完成；Openverse 图片来源已在<a href="#openverse">五十四</a>完成，区块目录、缩放视图和样式书另列。专注模式与焦点模式已在 §六完成。</li>
 </ul>
 
 <h3>2. 42 第 4 周：区块钩子与区域编辑</h3>
@@ -195,7 +195,7 @@
 <h3>3. 与 WordPress 还差的（下次打磨）</h3>
 <ul>
   <li>外壳：画布不用 iframe（决定 §四 1）；缺的图标用了最近的（<code>embed</code> → <code>globe</code>，<code>layout</code> 退回通用图标，站点图标 → <code>globe</code>）。</li>
-  <li>插入器已在区块搜索结果下面列出可插入样板。外部媒体源（Openverse）尚无对应功能。核心区块说明已在 §七补齐。</li>
+  <li>插入器已在区块搜索结果下面列出可插入样板。Openverse 外部图片来源的检索、导入和外链确认见<a href="#openverse">五十四</a>。核心区块说明已在 §七补齐。</li>
   <li>2026-11-02 核对参考站 WordPress 7.1.4 实际下发的 block-editor.js。列表视图的 updateBlockSelection 在未按 Shift 时选择当前块，Ctrl / Meta 点击同样只选当前块；按 Shift 时取共同层级的起止块，形成连续范围。因此移除 Ctrl/Meta 离散跳选的复刻待办。NetPress 列表视图的 Shift 点击、方向键与 Home/End 支持同父嵌套范围。两端对齐到较浅层级后仍不属于同一父块时保持已有选区。画布、菜单和工具栏共用有方向的整块选区；组内复制、移动、删除与撤销保留组外兄弟。锁定、重命名与可见性分别在下文 §十三、§十五、§十六补齐。2026-11-01 再次核对参考站：当前 WordPress 列表与工具栏菜单均没有「移动到」，安装版本源码也标注旧移动模式已移除，不再作为待复刻入口。</li>
   <li>段落、标题、代码、图片、表格、按钮、视频、嵌入、分隔符和经典区块已支持原位 HTML 编辑，详见 §二十四至二十八。画布与列表的拖放位移反馈见 §二十三。锁定、重命名、可见性与复制样式分别在下文 §十三、§十五、§十六、§十七补齐。</li>
   <li>侧栏：「移至回收站」只在存过的文章上（<code>can.delete</code> 对未存的为 false，要不要改成类型级能力待定）；「移动到」之类 WP 的 ⋮ 项没有对应功能的就没放。</li>
@@ -541,6 +541,11 @@
 <p>主题的 <code>postFormats</code> 声明可用形式。子主题缺省继承父主题，空数组关闭选择。显式保存形式会更新同一篇文章的术语关系，选「标准」时清除关系；旧客户端仅提交分类和标签仍保留原形式。站内分类法为 <code>post-format</code>，WXR 对应 WordPress 的 <code>post_format</code>。引语使用 <code>post-format-quote</code>，可在 <code>/type/quote</code> 归档和 Liquid 的 <code>content.format</code> 中读取。</p>
 <p>真实 Chromium 已在同一篇文章上通过区块编辑器选引语、发布、经典编辑器改回标准、更新后再切回区块编辑器的流程。测试还覆盖第一次并发选择、权限、自动保存、WXR 重复导入和无形式的页面。</p>
 <p>「设置 → 撰写」的「默认文章形式」提供标准和九种非标准形式。选择音频并保存后，旧文章仍使用自己的形式。使用支持文章形式的主题时，新建经典文章会选中「音频」，区块编辑器的新稿没有未保存提示，首次保存时将音频形式写入文章。默认分类和默认形式在一个事务中保存，撤销时不发送设置变更通知，成功时在提交后通知审计插件。界面对照见 <code>artifacts/admin-wp-remaining/writing-default-format.png</code> 和 <code>artifacts/post-formats/writing-settings.png</code>。</p>
+
+<h2 id="openverse">五十四 · Openverse 图片来源</h2>
+<p>对照 WordPress 参考站的文章编辑器，打开插入器的「媒体 → Openverse」才向来源请求图片。检索使用 PDM 与 CC0 许可，最多显示 20 张。结果支持键盘选择，图片的选项菜单可打开对应作品的报告页。离开面板会取消当前检索或下载。</p>
+<p>点击图片会先下载并按站点上传上限校验，再将原图和署名存入本站媒体库，附加到当前文章。下载失败或没有上传权限时显示「插入外部图片」。取消会留在原处，确认才插入外链。本站上传被拒时保留错误并允许重试。</p>
+<p>真实 Chromium 验证了检索重试、报告链接、上传拒绝和成功、文件字节、父文章、可点击署名以及更新后重开。参考截图在 <code>artifacts/admin-wp-remaining/openverse-list.png</code>，本站截图与日志在 <code>artifacts/openverse-netpress</code>。在 1440 × 900 截图中，两站外链确认框的白色主体均从 x=480 到 959、y=333 到 567。本机与 Docker 均未能连通公共搜索端点，验收使用受控的搜索结果和原图响应，附件存储和编辑宿主均为实物。</p>
 
 </article></main>
 </body>

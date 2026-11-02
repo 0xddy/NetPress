@@ -129,17 +129,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
 
   // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
   if (model.kind === "caption") {
-    if (definition.name === "core/image" && attrs.isDecorative === true) {
-      attrs.alt = "";
-      attrs.link = "";
-    }
-    const shell = type.create(attrs);
-    return type.create(
-      attrs,
-      definition.name === "core/image" && attrs.isDecorative === true
-        ? []
-        : parseInline(codec.schema, textOf(block, model.attribute), shell),
-    );
+    return captionedNode(type, attrs, textOf(block, model.attribute));
   }
   if (model.kind === "table")
     return type.create(
@@ -361,6 +351,18 @@ function nodeToBlock(codec: Codec, node: Node): Block {
 
 function firstParagraph(node: Node): Fragment {
   return node.childCount > 0 ? node.child(0).content : Fragment.empty;
+}
+
+/** 图片、图集和视频在插入与重开时用同一种可编辑的说明节点。 */
+export function captionedNode(
+  type: NodeType,
+  attrs: Record<string, unknown> | null,
+  caption: string,
+): Node {
+  if (type.name === nodeName("core/image") && attrs?.isDecorative === true)
+    return type.create({ ...attrs, alt: "", link: "" });
+  const shell = type.create(attrs);
+  return caption ? shell.copy(parseInline(type.schema, caption, shell)) : shell;
 }
 
 /** 一个节点 → 区块（插件编辑模块的 props 用；缺 id 的给临时 id）。 */

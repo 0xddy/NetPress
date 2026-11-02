@@ -69,6 +69,15 @@ export const MEDIA_CATEGORIES: readonly MediaCategory[] = [
     mime: "audio/",
     block: "core/audio",
   },
+  {
+    key: "openverse",
+    label: "Openverse",
+    get searchLabel() {
+      return __("Openverse.SearchImages");
+    },
+    mime: "image/",
+    block: "core/image",
+  },
 ];
 
 /** 查询。 */
@@ -179,5 +188,7 @@ export function mediaAttrs(block: string, media: MediaInfo): Record<string, unkn
 
 /** 按 MIME 找该插的分类（「打开媒体库」选回来的）。 */
 export function categoryForMime(mimeType: string): MediaCategory | undefined {
-  return MEDIA_CATEGORIES.find((c) => !c.attached && mimeType.startsWith(c.mime));
+  return MEDIA_CATEGORIES.find(
+    (c) => !c.attached && c.key !== "openverse" && mimeType.startsWith(c.mime),
+  );
 }

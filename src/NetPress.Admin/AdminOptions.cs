@@ -12,6 +12,9 @@ public sealed class AdminOptions
     /// <summary>是否提供规范页 <c>/admin/ui</c>（NP/UI 的活规范：令牌、组件与页面范式，用真组件渲染；需要 <c>site:diagnostics</c>）。</summary>
     public bool UiBoard { get; set; } = true;
 
+    /// <summary>Openverse 单张图片的下载上限（字节）；零关闭这个媒体来源。</summary>
+    public long OpenverseMaxBytes { get; set; } = 20 * 1024 * 1024;
+
     /// <summary>
     /// <c>/admin</c> 下响应的 <c>Content-Security-Policy</c> 头，<c>{nonce}</c> 换成本次请求的随机数（页面上每个 <c>&lt;script&gt;</c> 都带它）。
     /// 默认空：不发（Blazor 自己那条 <c>frame-ancestors 'self'</c> 照旧）。配了就作为另一条同名头追加，浏览器按两条策略的交集执行。

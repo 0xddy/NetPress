@@ -587,6 +587,16 @@
   padding: 0 var(--npa-wpi-panel-pad) var(--npa-wpi-pad);
 }
 
+/* Openverse 的来源报告菜单在悬停或键盘进入图片时显示。 */
+.npe-ins-openverse .npe-ins-media__options {
+  opacity: 0;
+}
+
+.npe-ins-openverse .npe-ins-media__card:hover .npe-ins-media__options,
+.npe-ins-openverse .npe-ins-media__card:focus-within .npe-ins-media__options {
+  opacity: 1;
+}
+
 .npe-ins-media__pager,
 .npe-ins-media__detach-actions {
   display: flex;
@@ -606,6 +616,29 @@
 .npe-ins-media__detach-actions {
   justify-content: flex-end;
   margin-top: 24px;
+}
+
+/* WP 外部图片确认框：桌面 480px，正文两个段落相隔 12px。 */
+.npe-ins-external-dialog {
+  width: 480px;
+}
+
+.npe-ins-external-dialog .npe-c-modal__content {
+  padding-top: 4px;
+  line-height: 1.5;
+}
+
+.npe-ins-external-dialog p {
+  margin: 0;
+}
+
+.npe-ins-external-dialog p + p {
+  margin-top: 12px;
+}
+
+.npe-ins-external-dialog .npe-ins-media__detach-actions .npe-c-button {
+  min-width: 52px;
+  height: 40px;
 }
 
 .npe-ins-media__item::after {

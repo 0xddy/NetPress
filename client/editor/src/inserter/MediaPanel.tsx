@@ -26,7 +26,80 @@ export function mediaTabs(
   contentId: number | null,
 ): readonly MediaCategory[] {
   if (!context) return [];
-  return MEDIA_CATEGORIES.filter((category) => !category.attached || (contentId ?? 0) > 0);
+  return MEDIA_CATEGORIES.filter(
+    (category) =>
+      (!category.attached || (contentId ?? 0) > 0) &&
+      (category.key !== "openverse" || (context.openverseMaxBytes ?? 0) > 0),
+  );
+}
+
+/** 只在媒体页签探测本地来源；空的附加列表仍提供「附加图片」。 */
+export function useMediaCategories(
+  context: MountContext | null,
+  contentId: number | null,
+  enabled: boolean,
+  registered: ReadonlySet<string>,
+  selected: string | null,
+  signal: AbortSignal,
+): readonly MediaCategory[] {
+  const [available, setAvailable] = useState<{
+    context: MountContext;
+    contentId: number | null;
+    keys: ReadonlySet<string>;
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (!enabled) {
+      setAvailable(null);
+      return;
+    }
+    if (!context || signal.aborted) return;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort);
+    const local = mediaTabs(context, contentId).filter(
+      (item) => item.key !== "openverse" && registered.has(item.block),
+    );
+    void Promise.all(
+      local.map(async (item) => {
+        try {
+          const result = await listMedia(
+            context,
+            { mime: item.mime, attachedTo: item.attached ? contentId : null, pageSize: 1 },
+            (input, init) => fetch(input, { ...init, signal: controller.signal }),
+          );
+          return result.items.length > 0 ? item.key : null;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((keys) => {
+      if (!controller.signal.aborted && !signal.aborted)
+        setAvailable((previous) => ({
+          context,
+          contentId,
+          // 编辑期间清空来源也保留已显示的入口，避免移走分类按钮的键盘焦点。
+          keys: new Set([
+            ...(previous?.context === context && previous.contentId === contentId
+              ? previous.keys
+              : []),
+            ...keys.filter((key) => key !== null),
+          ]),
+        }));
+    });
+    return () => {
+      controller.abort();
+      signal.removeEventListener("abort", abort);
+    };
+  }, [context, contentId, enabled, registered, signal]);
+  const current = available?.context === context && available.contentId === contentId;
+  return mediaTabs(context, contentId).filter(
+    (item) =>
+      registered.has(item.block) &&
+      (item.attached ||
+        item.key === "openverse" ||
+        item.key === selected ||
+        (current && available.keys.has(item.key))),
+  );
 }
 
 /** 分类列表用的页签。 */
@@ -58,31 +131,40 @@ export function useMediaList(
   contentId: number | null,
   page = 1,
   revision = 0,
+  signal?: AbortSignal,
 ): MediaState {
   const [state, setState] = useState<MediaState>(EMPTY);
   const timer = useRef<number | undefined>(undefined);
   // layout effect：面板一滑出来就发请求（useEffect 在 jsdom 里要等 rAF）
   useLayoutEffect(() => {
-    if (!context) {
+    if (!context || signal?.aborted) {
       setState({ items: [], loading: false, error: null, total: 0 });
       return;
     }
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort);
     let alive = true;
     setState((old) => ({ ...old, loading: true, error: null }));
     const run = () => {
-      listMedia(context, {
-        mime: category.mime,
-        search: query,
-        attachedTo: category.attached ? contentId : null,
-        pageSize: PAGE_SIZE,
-        page,
-      }).then(
+      listMedia(
+        context,
+        {
+          mime: category.mime,
+          search: query,
+          attachedTo: category.attached ? contentId : null,
+          pageSize: PAGE_SIZE,
+          page,
+        },
+        (input, init) => fetch(input, { ...init, signal: controller.signal }),
+      ).then(
         (result) => {
-          if (alive)
+          if (alive && !controller.signal.aborted)
             setState({ items: result.items, total: result.total, loading: false, error: null });
         },
         (failure: unknown) => {
-          if (alive) setState({ items: [], total: 0, loading: false, error: errorText(failure) });
+          if (alive && !controller.signal.aborted)
+            setState({ items: [], total: 0, loading: false, error: errorText(failure) });
         },
       );
     };
@@ -91,9 +173,11 @@ export function useMediaList(
     else timer.current = window.setTimeout(run, 250);
     return () => {
       alive = false;
+      controller.abort();
+      signal?.removeEventListener("abort", abort);
       window.clearTimeout(timer.current);
     };
-  }, [context, category, query, contentId, page, revision]);
+  }, [context, category, query, contentId, page, revision, signal]);
   return state;
 }
 
@@ -108,6 +192,7 @@ export interface MediaCategoryPanelProps {
   readonly media: MediaService;
   readonly editable: boolean;
   readonly announce: (message: string) => void;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** 媒体分类面板：搜索 + 一列缩略图 + 「打开媒体库」。 */
@@ -120,6 +205,7 @@ export function MediaCategoryPanel({
   media: service,
   editable,
   announce,
+  signal,
 }: MediaCategoryPanelProps) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -134,16 +220,21 @@ export function MediaCategoryPanel({
   const focusAfterLoad = useRef<number | null>(null);
   const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
   const [pending, setPending] = useState<{ media: MediaInfo; index: number } | null>(null);
-  const state = useMediaList(context, category, query, contentId, page, revision);
+  const state = useMediaList(context, category, query, contentId, page, revision, signal);
   const attached =
     !!category.attached && category.mime === "image/" && !!context && (contentId ?? 0) > 0;
   const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    alive.current = !signal?.aborted;
+    const abort = () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+    signal?.addEventListener("abort", abort);
+    return () => {
+      alive.current = false;
+      signal?.removeEventListener("abort", abort);
+    };
+  }, [signal]);
   useLayoutEffect(() => {
     if (!state.loading && state.error === null && page > pages) setPage(pages);
   }, [state.loading, state.error, page, pages]);
@@ -171,6 +262,7 @@ export function MediaCategoryPanel({
       !context ||
       !contentId ||
       !service.canPick ||
+      !alive.current ||
       !permitted.current ||
       working.current
     )
@@ -234,7 +326,15 @@ export function MediaCategoryPanel({
     );
   };
   const detachImage = async () => {
-    if (!pending || !attached || !context || !permitted.current || working.current) return;
+    if (
+      !pending ||
+      !attached ||
+      !context ||
+      !alive.current ||
+      !permitted.current ||
+      working.current
+    )
+      return;
     const target = pending;
     closeDetach();
     working.current = true;
@@ -329,7 +429,9 @@ export function MediaCategoryPanel({
                 class="npe-ins-media__item"
                 data-ins-item=""
                 tabIndex={index === 0 ? 0 : -1}
-                onClick={() => onInsert(category, media)}
+                onClick={() => {
+                  if (alive.current && permitted.current) onInsert(category, media);
+                }}
               >
                 {category.mime === "image/" ? (
                   <img

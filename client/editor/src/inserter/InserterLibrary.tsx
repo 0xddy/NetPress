@@ -46,7 +46,8 @@ import { CategoryPanel, CategoryTabs, type CategoryTab } from "./CategoryTabs";
 import { InserterPreview } from "./InserterPreview";
 import { InsertionIndicator } from "./InsertionIndicator";
 import { categoryForMime, mediaAttrs, type MediaCategory } from "./media";
-import { MediaCategoryPanel, mediaCategoryTabs, mediaTabs } from "./MediaPanel";
+import { MediaCategoryPanel, mediaCategoryTabs, useMediaCategories } from "./MediaPanel";
+import { OpenversePanel } from "./OpenversePanel";
 import {
   ALL_PATTERNS,
   PatternCategoryPanel,
@@ -135,8 +136,18 @@ export function InserterLibrary(props: InserterLibraryProps) {
     return type !== undefined && globalInsertionPoint(state, [type], at) !== null;
   };
 
-  // 媒体页签的分类（没有宿主时是空的）
-  const mediaCategoryList = mediaTabs(context, contentId ?? null);
+  // 分类面板在退出动画期间保留旧子树；由插入器同步撤销其异步工作。
+  const mediaLifetime = useMemo(() => new AbortController(), [category, tab, contentId]);
+  useLayoutEffect(() => () => mediaLifetime.abort(), [mediaLifetime]);
+  const mediaBlocks = useMemo(() => new Set(codec.definitions.keys()), [codec]);
+  const mediaCategoryList = useMediaCategories(
+    context,
+    contentId ?? null,
+    tab === "media",
+    mediaBlocks,
+    category,
+    mediaLifetime.signal,
+  );
   const mediaCats = mediaCategoryTabs(mediaCategoryList);
 
   // 换页签：清掉搜索词、选中的分类与悬停预览（焦点留在页签上，←→ 才能接着换）
@@ -217,7 +228,11 @@ export function InserterLibrary(props: InserterLibraryProps) {
     onInserted?.();
   };
 
-  const insertMedia = (mediaCategory: MediaCategory, media: MediaInfo) => {
+  const insertMediaAttrs = (
+    mediaCategory: MediaCategory,
+    attrs: Record<string, unknown>,
+    notice?: string,
+  ) => {
     const definition = codec.definitions.get(mediaCategory.block);
     if (!definition) {
       announce(
@@ -225,14 +240,16 @@ export function InserterLibrary(props: InserterLibraryProps) {
       );
       return;
     }
-    const attrs = mediaAttrs(mediaCategory.block, media);
     if (!insertGlobalBlockWith(codec, definition, attrs, at)(view.state, view.dispatch)) {
       announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), definition.title));
       return;
     }
-    announce(sprintf(__("InserterLibrary.Inserted"), definition.title));
+    announce(notice ?? sprintf(__("InserterLibrary.Inserted"), definition.title));
     onInserted?.();
   };
+
+  const insertMedia = (mediaCategory: MediaCategory, media: MediaInfo) =>
+    insertMediaAttrs(mediaCategory, mediaAttrs(mediaCategory.block, media));
 
   const openLibrary = () => {
     if (!store.media.canPick) return;
@@ -485,7 +502,18 @@ export function InserterLibrary(props: InserterLibraryProps) {
             onInsert={insertFromPatterns}
           />
         )}
-        {mediaCategory && tab === "media" && (
+        {mediaCategory?.key === "openverse" && tab === "media" && context && (
+          <OpenversePanel
+            key={`openverse-${contentId ?? 0}`}
+            media={store.media}
+            maxBytes={context.openverseMaxBytes ?? 0}
+            signal={mediaLifetime.signal}
+            editable={view.editable}
+            onInsert={(attrs, notice) => insertMediaAttrs(mediaCategory, attrs, notice)}
+            announce={announce}
+          />
+        )}
+        {mediaCategory && mediaCategory.key !== "openverse" && tab === "media" && (
           <MediaCategoryPanel
             key={`${mediaCategory.key}-${contentId ?? 0}`}
             context={context}
@@ -496,6 +524,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
             media={store.media}
             editable={view.editable}
             announce={announce}
+            signal={mediaLifetime.signal}
           />
         )}
       </CategoryPanel>

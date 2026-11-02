@@ -8,5 +8,6 @@ export interface MountContext {
     readonly capabilities: readonly string[];
   };
   readonly locale: string;
+  readonly openverseMaxBytes?: number;
   readonly page: { readonly url: string; readonly title: string; readonly pluginId: string };
 }

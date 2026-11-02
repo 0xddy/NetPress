@@ -10882,7 +10882,8 @@ msgid "Mediapicker.MediaLibrary"
 msgstr "媒体库"
 
 #. 媒体列表
-#: client/npui/src/behaviors/media-picker.ts:1080
+#: client/editor/src/inserter/OpenversePanel.tsx:178
+#: client/npui/src/behaviors/media-picker.ts:1109
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:319
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:321
 msgid "Mediapicker.MediaList"
@@ -20616,3 +20617,64 @@ msgstr "默认文章形式"
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:92
 msgid "WritingSettingsPage.InvalidPostFormat"
 msgstr "请选择有效的默认文章形式。"
+
+#: client/editor/src/inserter/openverse.ts:59
+msgid "Openverse.Work"
+msgstr "作品"
+
+#: client/editor/src/inserter/openverse.ts:63
+msgid "Openverse.WorkByAuthor"
+msgstr "《 {0} 》 作者为 {1}，授权方式为 {2}"
+
+#: client/editor/src/inserter/openverse.ts:63
+msgid "Openverse.UntitledByAuthor"
+msgstr "{0} 的作者为 {1}，授权方式为 {2}"
+
+#: client/editor/src/inserter/openverse.ts:68
+msgid "Openverse.WorkLicense"
+msgstr "《 {0} 》的授权为 {1}"
+
+#: client/editor/src/inserter/openverse.ts:68
+msgid "Openverse.UntitledLicense"
+msgstr "{0}/ {1}"
+
+#: client/editor/src/inserter/openverse.ts:71
+msgid "Openverse.NoTitle"
+msgstr "无标题"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:79
+#: client/editor/src/inserter/openverse.ts:97
+#: client/editor/src/inserter/openverse.ts:100
+msgid "Openverse.SearchFailed"
+msgstr "未能获取 Openverse 图片。"
+
+#: client/editor/src/inserter/openverse.ts:121
+#: client/editor/src/inserter/openverse.ts:133
+#: client/editor/src/inserter/openverse.ts:140
+msgid "Openverse.DownloadFailed"
+msgstr "无法下载这张图片。"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:152
+#: client/editor/src/inserter/media.ts:76
+msgid "Openverse.SearchImages"
+msgstr "搜索 Openverse"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:212
+msgid "Openverse.ReportImage"
+msgstr "报告 image 相关问题"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:231
+msgid "Openverse.InsertExternalImage"
+msgstr "插入外部图片"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:235
+msgid "Openverse.ExternalImageExplanation"
+msgstr "此图片无法上传至您的媒体库，但可以使用外部图片的方式插入，"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:236
+msgid "Openverse.ExternalImageWarning"
+msgstr "外部图片可在没有警告的情况下被外部提供者删除，甚至可能会产生与隐私权相关的法律合规问题。"
+
+#: client/editor/src/inserter/OpenversePanel.tsx:122
+msgid "Openverse.UploadedAndInserted"
+msgstr "图片已上传并插入。"

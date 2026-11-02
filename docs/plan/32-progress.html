@@ -14,6 +14,9 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="openverse">2026-11-03 · 插入 Openverse 图片</h2>
+<p>已对照 WordPress 文章插入器，真实宿主通过图片入库、附加到当前文章、署名链接保存重开和外链确认。现场还修复了已上传图片首次插入时画布遗漏署名的问题。外部搜索服务的连通条件与验收记录见<a href="43-block-editor-wp.html#openverse">编辑器 §五十四</a>。</p>
+
 <h2 id="s3-media">2026-11-03 · S3 媒体与上传安全</h2>
 <p>用 <code>eng/smoke-s3-media.ps1 -Configuration Release -VerifyRestore</code> 停站备份后，在本机独立目录和新桶还原了站点。逐项核对 5 个文件、6 个对象的长度与 SHA256，并核对对象 Content-Type。恢复站能解密旧数据、找到附件与特色图并还原原图；备份后才发布的文章在恢复站返回 404，两站写入和删除互不影响。原始记录见 <code>artifacts/s3-media/smoke-126517c9028a41b2b966c0aeb31b474c/restore-result.log</code>。</p>
 <p>同一站点在本机 Docker 的 RustFS 1.0.0 上验证了签名请求、条件创建、读取、覆盖、删除和公开地址编码。两个独立请求同时上传同名但字节不同的 PNG，原件均保留；生成 150×150 派生图时，先前上传的同名文件也保持原样。切换两次默认存储后，已入库的本地和 S3 图片仍能编辑、还原和定位引用。Release 实物用例 1/1，通过后已回收临时桶和容器。入口是 <code>eng/smoke-s3-media.ps1</code>，证据在 <code>artifacts/s3-media/smoke-42f140bc5fdf41bd9ffacfd24fb6cd6e</code>。本轮使用回环地址和临时密钥，未使用真实云账户。</p>
@@ -51,6 +54,7 @@
 <tr><td>64</td><td>65.9</td><td>945.9</td><td>269.0</td><td>421.6</td></tr>
 </tbody></table>
 <p>本轮 6,144 次测量均成功。在已测档位中，SQLite 的吞吐从 8 到 16 客户端开始下降，PG 从 32 到 64 也开始下降。32 客户端下 PG 吞吐约为 SQLite 的 4.25 倍。数据反映本机 NetPress 预热后的短时只读请求，包含 .NET 调度和数据库驱动；未隔离引擎单独耗时，也未测并发写入。</p>
+<p>同一轮 64 客户端测量中，每类各有 256 个样本。数值范围查询的 p95 是 SQLite 694.2 ms、PG 324.1 ms；术语筛选是 981.8 ms、265.2 ms；字段筛选加排序是 233.5 ms、478.8 ms。字段排序在单客户端实测也由 SQLite 领先（26.9 ms 对 82.8 ms）。因此应按站点实际的查询组合判断换库收益。</p>
 <p>首次使用 Docker 默认的 64 MiB <code>/dev/shm</code>，PG 在 32 客户端全部通过，64 客户端的 768 次中有 54 次报 <code>SQLSTATE 53100</code>，错误指向动态共享内存段空间不足。仅将临时容器的共享内存上限改为 512 MiB 后从头复测，得到上表。两轮的镜像和 SQL 相同。复测时在前述并发开关上加 <code>NETPRESS_BENCHMARK_SATURATION=1</code>。原始日志位于 <code>artifacts/wp-block-controls/query-100k-saturation-sqlite.log</code>、<code>query-100k-saturation-postgres.log</code>（保留首次失败）及 <code>query-100k-saturation-postgres-512m.log</code>。</p>
 
 <h2 id="motion-comparison">2026-11-03 · 编辑器逐帧动效与录屏验收</h2>

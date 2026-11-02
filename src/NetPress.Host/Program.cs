@@ -108,7 +108,8 @@ builder.Services
         }
     })
     .AddNetPressApi()
-    .AddNetPressAdmin();
+    .AddNetPressAdmin(admin => admin.OpenverseMaxBytes = builder.Configuration.GetValue("Admin:EnableOpenverseMediaCategory", true)
+        ? builder.Configuration.GetValue("Media:MaxSize", new MediaOptions().MaxSize) : 0);
 
 builder.Services.AddHealthChecks();
 

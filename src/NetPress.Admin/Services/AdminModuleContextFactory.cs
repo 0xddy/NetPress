@@ -8,7 +8,8 @@ namespace NetPress.Admin.Services;
 /// 防伪令牌、当前用户与能力、语言、页面信息。两处用同一份，模块里看到的形状一致。
 /// </summary>
 /// <param name="antiforgery">防伪。</param>
-public sealed class AdminModuleContextFactory(IAntiforgery antiforgery)
+/// <param name="options">后台媒体来源选项。</param>
+public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOptions options)
 {
     /// <summary>拼上下文并序列化（已处理 <c>&lt;</c>，可直接放进 <c>&lt;script type="application/json"&gt;</c>）。</summary>
     /// <param name="admin">当前后台会话（页面基类的 <c>Admin</c>）。</param>
@@ -33,6 +34,7 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery)
                 Capabilities = [.. capabilities.Order(StringComparer.Ordinal)],
             },
             Locale = string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
+            OpenverseMaxBytes = options.OpenverseMaxBytes,
             Page = new AdminModulePageInfo { Url = url, Title = title, PluginId = pluginId },
         });
     }

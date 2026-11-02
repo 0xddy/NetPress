@@ -21,6 +21,9 @@ public sealed class AdminModuleContext
     /// <summary>界面语言。</summary>
     public string Locale { get; set; } = "zh-CN";
 
+    /// <summary>编辑器的外部图片来源；没有正数上限时不显示。</summary>
+    public long OpenverseMaxBytes { get; set; }
+
     /// <summary>这一页。</summary>
     public AdminModulePageInfo Page { get; set; } = new();
 }

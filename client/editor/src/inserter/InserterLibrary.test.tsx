@@ -56,6 +56,7 @@ interface SetupOptions {
   readonly canPick?: boolean | undefined;
   readonly quick?: boolean | undefined;
   readonly contentId?: number | null | undefined;
+  readonly definitions?: readonly BlockDefinition[] | undefined;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -64,7 +65,7 @@ function setup(options: SetupOptions = {}) {
   document.body.append(host, ui);
   mounts.push(host, ui);
   const canvas: Canvas = createCanvas(host, {
-    definitions: DEFINITIONS,
+    definitions: options.definitions ?? DEFINITIONS,
     tree: options.tree ?? { v: 1, blocks: [] },
     ...(options.patterns ? { patterns: options.patterns } : {}),
   });
@@ -586,8 +587,9 @@ describe("区块库", () => {
       );
     });
     const { ui, canvas, said } = setup({ tab: "media", context: CONTEXT });
+    await flush();
     const cats = [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-cats__tab")];
-    expect(cats.map((c) => c.textContent)).toEqual(["附加的图片", "图片", "视频", "音频"]);
+    expect(cats.map((c) => c.textContent)).toEqual(["附加的图片", "图片", "视频"]);
 
     cats[1]!.click();
     await settle();
@@ -600,6 +602,100 @@ describe("区块库", () => {
     expect(blocks.map((b) => b.type)).toEqual(["core/image"]);
     expect(blocks[0]!.attrs).toMatchObject({ media: 9, src: "/media/9.png", alt: "一张封面" });
     expect(said).toEqual(["已插入图片"]);
+  });
+
+  it("媒体来源按需查一项，隐藏空类别和未注册区块，取消过期查询且保留分类焦点", async () => {
+    const reads: { url: URL; signal: AbortSignal; resolve: (response: Response) => void }[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = new URL(String(input), "http://localhost");
+      expect(url.pathname).toBe("/api/v1/media");
+      return new Promise<Response>((resolve) => {
+        reads.push({ url, signal: init.signal!, resolve });
+      });
+    });
+    const options = {
+      context: { ...CONTEXT, openverseMaxBytes: 1024 },
+      contentId: 7,
+      definitions: DEFINITIONS.filter((definition) => definition.name !== "core/audio"),
+    };
+    const { ui, canvas, draw } = setup(options);
+    const tab = (text: string) =>
+      [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins__head [role=tab]")].find(
+        (button) => button.textContent === text,
+      )!;
+    const categories = () =>
+      [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-cats__tab")].map(
+        (button) => button.dataset.cat,
+      );
+    const complete = (requests: typeof reads, hasImages: boolean) => {
+      for (const request of requests) {
+        const image =
+          hasImages &&
+          request.url.searchParams.get("mime") === "image/" &&
+          !request.url.searchParams.has("attachedTo");
+        request.resolve(
+          new Response(
+            JSON.stringify({
+              items: image ? [mediaInfo(9)] : [],
+              total: image ? 1 : 0,
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+    };
+    await flush();
+    expect(reads).toHaveLength(0);
+    tab("媒体").click();
+    await flush();
+    expect(categories()).toEqual(["attached", "openverse"]);
+    expect(reads).toHaveLength(3);
+    expect(reads.every((request) => request.url.searchParams.get("pageSize") === "1")).toBe(true);
+    const attached = ui.querySelector<HTMLButtonElement>('[data-cat="attached"]')!;
+    attached.focus();
+    complete(reads, true);
+    await flush();
+    await flush();
+    expect(categories()).toEqual(["attached", "image", "openverse"]);
+    expect(document.activeElement).toBe(attached);
+
+    const image = ui.querySelector<HTMLButtonElement>('[data-cat="image"]')!;
+    image.focus();
+    image.click();
+    await flush();
+    complete(reads.slice(3), false);
+    await settle();
+    expect(image.getAttribute("aria-selected")).toBe("true");
+    expect(ui.querySelector(".npe-ins-panel.is-open")).not.toBeNull();
+    expect(document.activeElement).toBe(image);
+
+    options.contentId = 8;
+    draw();
+    await flush();
+    const articleReads = reads.filter((request) => !request.signal.aborted);
+    expect(articleReads.length).toBeGreaterThan(0);
+    expect(
+      reads
+        .filter((request) => request.url.searchParams.get("attachedTo") === "7")
+        .every((request) => request.signal.aborted),
+    ).toBe(true);
+    tab("区块").click();
+    await flush();
+    expect(articleReads.every((request) => request.signal.aborted)).toBe(true);
+    complete(articleReads, true);
+    await flush();
+    expect(ui.querySelector(".npe-ins-cats__tab")).toBeNull();
+
+    tab("媒体").click();
+    await flush();
+    const pending = reads.filter((request) => !request.signal.aborted);
+    expect(categories()).toEqual(["attached", "openverse"]);
+    render(null, ui);
+    expect(pending.every((request) => request.signal.aborted)).toBe(true);
+    complete(pending, true);
+    await flush();
+    expect(ui.textContent).toBe("");
+    canvas.destroy();
   });
 
   it("已存文章附加图片多选更新真实关系，确认取消附加和失败重试分页不改正文，迟到选择不串分类", async () => {
@@ -625,6 +721,8 @@ describe("区块库", () => {
       if (failRead)
         return new Response(JSON.stringify({ detail: "暂时无法查询" }), { status: 503 });
       const query = new URL(url, "http://localhost").searchParams;
+      if (query.get("pageSize") === "1" && !query.has("attachedTo"))
+        return new Response(JSON.stringify({ items: [mediaInfo(9)], total: 1 }), { status: 200 });
       const list =
         query.get("mime") === "image/" && query.get("search") !== "missing"
           ? [...attached].map((id) => mediaInfo(id))

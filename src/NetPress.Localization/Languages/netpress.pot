@@ -1743,6 +1743,7 @@ msgstr ""
 msgid "BackgroundImage.Width"
 msgstr ""
 
+#: client/editor/src/inserter/OpenversePanel.tsx:254
 #: client/editor/src/ui/Bar.tsx:48
 msgid "Bar.Insert"
 msgstr ""
@@ -2708,6 +2709,7 @@ msgid "Categories.CouldNotAddPleaseTryAgain"
 msgstr ""
 
 #: client/editor/src/canvas/views/chrome.ts:142
+#: client/editor/src/inserter/OpenversePanel.tsx:226
 #: client/editor/src/toolbar/VideoTracks.tsx:351
 #: client/npui/src/behaviors/media-picker.ts:1179
 msgid "Chrome.Uploading"
@@ -2973,7 +2975,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:70
 #: client/editor/src/app/header/Header.tsx:42
-#: client/editor/src/inserter/InserterLibrary.tsx:327
+#: client/editor/src/inserter/InserterLibrary.tsx:344
 msgid "CommandPalette.BlockInserter"
 msgstr ""
 
@@ -3044,7 +3046,8 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:194
 #: client/editor/src/canvas/views/QueryStarter.tsx:210
 #: client/editor/src/canvas/views/query.ts:134
-#: client/editor/src/inserter/InserterLibrary.tsx:374
+#: client/editor/src/inserter/InserterLibrary.tsx:391
+#: client/editor/src/inserter/OpenversePanel.tsx:172
 #: client/npui/src/behaviors/menus.ts:916
 #: client/npui/src/behaviors/tag-suggest.ts:187
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:205
@@ -3770,7 +3773,8 @@ msgstr ""
 #: client/editor/src/canvas/views/classic-block.tsx:179
 #: client/editor/src/canvas/views/embed.ts:213
 #: client/editor/src/classic/link-options.ts:116
-#: client/editor/src/inserter/MediaPanel.tsx:418
+#: client/editor/src/inserter/MediaPanel.tsx:520
+#: client/editor/src/inserter/OpenversePanel.tsx:239
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx:198
 #: client/editor/src/patterns/CreatePatternDialog.tsx:286
 #: client/editor/src/toolbar/BlockLockDialog.tsx:144
@@ -4136,7 +4140,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/RefControl.tsx:184
 #: client/editor/src/canvas/views/QueryStarter.tsx:178
 #: client/editor/src/classic/link-options.ts:104
-#: client/editor/src/inserter/InserterLibrary.tsx:360
+#: client/editor/src/inserter/InserterLibrary.tsx:377
 #: client/editor/src/inserter/QuickInserter.tsx:114
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:370
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:372
@@ -6890,8 +6894,9 @@ msgstr ""
 
 #: client/editor/src/canvas/files.ts:95
 #: client/editor/src/canvas/views/gallery.ts:266
+#: client/editor/src/inserter/OpenversePanel.tsx:127
 #: client/editor/src/inspector/BackgroundImageRow.tsx:113
-#: client/editor/src/media/service.ts:265
+#: client/editor/src/media/service.ts:271
 #: client/editor/src/toolbar/VideoControls.tsx:92
 #: client/editor/src/toolbar/VideoTracks.tsx:218
 msgid "Files.UploadFailed"
@@ -6914,7 +6919,7 @@ msgstr ""
 #: client/editor/src/canvas/files.ts:111
 #: client/editor/src/canvas/files.ts:133
 #: client/editor/src/canvas/views/gallery.ts:242
-#: client/editor/src/media/service.ts:247
+#: client/editor/src/media/service.ts:251
 msgid "Files.YouDoNotHavePermissionToUploadMedia"
 msgstr ""
 
@@ -7622,11 +7627,11 @@ msgstr ""
 msgid "Inlineedit.SomeSelectedPostsHaveThisCategory"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:443
+#: client/editor/src/inserter/InserterLibrary.tsx:460
 msgid "InserterLibrary.BlockPatternCategories"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:72
+#: client/editor/src/inserter/InserterLibrary.tsx:73
 #: client/editor/src/inserter/QuickInserter.tsx:124
 #: client/editor/src/inspector/Inspector.tsx:36
 #: client/editor/src/list-view/ListView.tsx:761
@@ -7638,38 +7643,38 @@ msgstr ""
 msgid "InserterLibrary.Blocks"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:185
-#: client/editor/src/inserter/InserterLibrary.tsx:230
+#: client/editor/src/inserter/InserterLibrary.tsx:196
+#: client/editor/src/inserter/InserterLibrary.tsx:244
 #: client/editor/src/inserter/QuickInserter.tsx:81
 msgid "InserterLibrary.CannotBeInsertedHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:341
+#: client/editor/src/inserter/InserterLibrary.tsx:358
 msgid "InserterLibrary.CloseBlockInserter"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:190
-#: client/editor/src/inserter/InserterLibrary.tsx:233
+#: client/editor/src/inserter/InserterLibrary.tsx:201
+#: client/editor/src/inserter/InserterLibrary.tsx:247
 #: client/editor/src/inserter/QuickInserter.tsx:85
 #: client/editor/src/inserter/SlashMenu.tsx:38
 #: client/editor/src/list-view/ListView.tsx:316
 msgid "InserterLibrary.Inserted"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:215
+#: client/editor/src/inserter/InserterLibrary.tsx:226
 msgid "InserterLibrary.InsertedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:214
+#: client/editor/src/inserter/InserterLibrary.tsx:225
 msgid "InserterLibrary.InsertedSyncedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:271
+#: client/editor/src/inserter/InserterLibrary.tsx:288
 #: client/editor/src/inspector/BlockPanel.tsx:107
 msgid "InserterLibrary.Inside"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:278
+#: client/editor/src/inserter/InserterLibrary.tsx:295
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:50
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:438
@@ -7680,7 +7685,7 @@ msgstr ""
 msgid "InserterLibrary.Label"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:84
+#: client/editor/src/inserter/InserterLibrary.tsx:85
 #: client/editor/src/inserter/catalog.ts:66
 #: client/editor/src/schema/definitions.ts:431
 #: client/editor/src/schema/definitions.ts:519
@@ -7697,61 +7702,61 @@ msgstr ""
 msgid "InserterLibrary.Media"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:457
+#: client/editor/src/inserter/InserterLibrary.tsx:474
 msgid "InserterLibrary.MediaCategories"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:244
+#: client/editor/src/inserter/InserterLibrary.tsx:261
 msgid "InserterLibrary.NoBlockIsAvailableForThisFile"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:424
+#: client/editor/src/inserter/InserterLibrary.tsx:441
 msgid "InserterLibrary.NoPatternsNamed"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:276
+#: client/editor/src/inserter/InserterLibrary.tsx:293
 msgid "InserterLibrary.OnlyCanBePlacedIn"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:465
-#: client/editor/src/inserter/MediaPanel.tsx:407
+#: client/editor/src/inserter/InserterLibrary.tsx:482
+#: client/editor/src/inserter/MediaPanel.tsx:509
 #: client/editor/src/inspector/BackgroundImageRow.tsx:182
 #: client/editor/src/toolbar/VideoControls.tsx:182
 #: client/editor/src/toolbar/VideoTracks.tsx:338
 msgid "InserterLibrary.OpenMediaLibrary"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:209
+#: client/editor/src/inserter/InserterLibrary.tsx:220
 msgid "InserterLibrary.PatternCannotBeInsertedHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:205
+#: client/editor/src/inserter/InserterLibrary.tsx:216
 msgid "InserterLibrary.PatternIsEmpty"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:413
-#: client/editor/src/inserter/InserterLibrary.tsx:432
+#: client/editor/src/inserter/InserterLibrary.tsx:430
+#: client/editor/src/inserter/InserterLibrary.tsx:449
 msgid "InserterLibrary.PatternSearchResults"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:292
+#: client/editor/src/inserter/InserterLibrary.tsx:309
 #: client/npui/src/behaviors/cmdk.ts:194
 msgid "InserterLibrary.RecentlyUsed"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:284
+#: client/editor/src/inserter/InserterLibrary.tsx:301
 msgid "InserterLibrary.SearchResults"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:224
+#: client/editor/src/inserter/InserterLibrary.tsx:239
 msgid "InserterLibrary.TheBlockIsNotAvailableOnThisSite"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:450
+#: client/editor/src/inserter/InserterLibrary.tsx:467
 msgid "InserterLibrary.TheMediaLibraryCannotBeReachedFromHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:335
+#: client/editor/src/inserter/InserterLibrary.tsx:352
 msgid "InserterLibrary.WhatToInsert"
 msgstr ""
 
@@ -9506,60 +9511,61 @@ msgstr ""
 msgid "MediaList.UploadedBy"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:402
+#: client/editor/src/inserter/MediaPanel.tsx:504
 msgid "MediaPanel.AttachImages"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:206
+#: client/editor/src/inserter/MediaPanel.tsx:298
 msgid "MediaPanel.AttachPartialFailure"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:289
+#: client/editor/src/inserter/MediaPanel.tsx:389
 msgid "MediaPanel.CouldNotLoadMedia"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:425
+#: client/editor/src/inserter/MediaPanel.tsx:527
 msgid "MediaPanel.Detach"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:415
+#: client/editor/src/inserter/MediaPanel.tsx:517
 msgid "MediaPanel.DetachConfirm"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:247
+#: client/editor/src/inserter/MediaPanel.tsx:347
 msgid "MediaPanel.DetachFailed"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:359
-#: client/editor/src/inserter/MediaPanel.tsx:414
+#: client/editor/src/inserter/MediaPanel.tsx:461
+#: client/editor/src/inserter/MediaPanel.tsx:516
 msgid "MediaPanel.DetachImage"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:245
+#: client/editor/src/inserter/MediaPanel.tsx:345
 msgid "MediaPanel.ImageDetached"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:209
+#: client/editor/src/inserter/MediaPanel.tsx:301
 msgid "MediaPanel.ImagesAttached"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:297
+#: client/editor/src/inserter/MediaPanel.tsx:397
+#: client/editor/src/inserter/OpenversePanel.tsx:168
 msgid "MediaPanel.LoadingMedia"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:304
+#: client/editor/src/inserter/MediaPanel.tsx:404
 msgid "MediaPanel.NoAttachedImages"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:195
+#: client/editor/src/inserter/MediaPanel.tsx:287
 msgid "MediaPanel.NoImagesAttached"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:306
+#: client/editor/src/inserter/MediaPanel.tsx:406
 msgid "MediaPanel.NoMatch"
 msgstr ""
 
-#: client/editor/src/inserter/MediaPanel.tsx:50
+#: client/editor/src/inserter/MediaPanel.tsx:123
 #: client/editor/src/inserter/PatternsPanel.tsx:114
 #: client/npui/src/behaviors/media-picker.ts:2011
 msgid "MediaPanel.RequestFailed"
@@ -9851,6 +9857,7 @@ msgstr ""
 msgid "Mediapicker.MediaLibrary"
 msgstr ""
 
+#: client/editor/src/inserter/OpenversePanel.tsx:178
 #: client/npui/src/behaviors/media-picker.ts:1109
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:319
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:321
@@ -10434,7 +10441,8 @@ msgid "MoreMenu.ManagePatterns"
 msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:133
-#: client/editor/src/inserter/MediaPanel.tsx:351
+#: client/editor/src/inserter/MediaPanel.tsx:453
+#: client/editor/src/inserter/OpenversePanel.tsx:205
 #: client/editor/src/list-view/Row.tsx:170
 #: client/editor/src/toolbar/BlockToolbar.tsx:494
 #: client/editor/src/toolbar/BlockTools.tsx:534
@@ -10774,6 +10782,67 @@ msgstr ""
 
 #: src/NetPress.Identity/OAuthApplicationService.cs:143
 msgid "OAuthApplication.YouDoNotHavePermissionToManageApplications"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:121
+#: client/editor/src/inserter/openverse.ts:133
+#: client/editor/src/inserter/openverse.ts:140
+msgid "Openverse.DownloadFailed"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:235
+msgid "Openverse.ExternalImageExplanation"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:236
+msgid "Openverse.ExternalImageWarning"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:231
+msgid "Openverse.InsertExternalImage"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:71
+msgid "Openverse.NoTitle"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:212
+msgid "Openverse.ReportImage"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:79
+#: client/editor/src/inserter/openverse.ts:97
+#: client/editor/src/inserter/openverse.ts:100
+msgid "Openverse.SearchFailed"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:152
+#: client/editor/src/inserter/media.ts:76
+msgid "Openverse.SearchImages"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:63
+msgid "Openverse.UntitledByAuthor"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:68
+msgid "Openverse.UntitledLicense"
+msgstr ""
+
+#: client/editor/src/inserter/OpenversePanel.tsx:122
+msgid "Openverse.UploadedAndInserted"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:59
+msgid "Openverse.Work"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:63
+msgid "Openverse.WorkByAuthor"
+msgstr ""
+
+#: client/editor/src/inserter/openverse.ts:68
+msgid "Openverse.WorkLicense"
 msgstr ""
 
 #: client/npui/src/behaviors/options.ts:139
@@ -12541,7 +12610,8 @@ msgstr ""
 #: client/editor-sdk/src/preview.tsx:246
 #: client/editor/src/canvas/views/bindings.ts:221
 #: client/editor/src/canvas/views/query.ts:113
-#: client/editor/src/inserter/MediaPanel.tsx:292
+#: client/editor/src/inserter/MediaPanel.tsx:392
+#: client/editor/src/inserter/OpenversePanel.tsx:161
 #: client/editor/src/inserter/PatternsPanel.tsx:171
 #: client/npui/src/behaviors/media-picker.ts:1081
 #: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:62
@@ -13065,8 +13135,8 @@ msgid "QueryStarter.ImageDateTitle"
 msgstr ""
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:187
-#: client/editor/src/inserter/InserterLibrary.tsx:78
-#: client/editor/src/inserter/InserterLibrary.tsx:406
+#: client/editor/src/inserter/InserterLibrary.tsx:79
+#: client/editor/src/inserter/InserterLibrary.tsx:423
 msgid "QueryStarter.Patterns"
 msgstr ""
 
@@ -13113,7 +13183,7 @@ msgid "QueryTermPicker.UnableToLoadItems"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:87
-#: client/editor/src/inserter/MediaPanel.tsx:386
+#: client/editor/src/inserter/MediaPanel.tsx:488
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:407
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
 #: src/NetPress.Theming/core/parts/comments.liquid:10
@@ -13134,7 +13204,7 @@ msgid "Querypagination.Pagination"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:86
-#: client/editor/src/inserter/MediaPanel.tsx:377
+#: client/editor/src/inserter/MediaPanel.tsx:479
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:387
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
 #: src/NetPress.Theming/core/parts/comments.liquid:9
@@ -14370,7 +14440,7 @@ msgstr ""
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
-#: client/editor/src/media/service.ts:287
+#: client/editor/src/media/service.ts:293
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
@@ -14392,11 +14462,11 @@ msgstr ""
 msgid "Service.PreviewIsNotAvailableHere"
 msgstr ""
 
-#: client/editor/src/media/service.ts:263
+#: client/editor/src/media/service.ts:269
 msgid "Service.UploadFailedNetworkUnavailable"
 msgstr ""
 
-#: client/editor/src/media/service.ts:79
+#: client/editor/src/media/service.ts:83
 msgid "Service.UploadingIsNotAvailableHere"
 msgstr ""
 
@@ -15322,7 +15392,7 @@ msgid "Taxonomies.NewName"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:136
-#: client/editor/src/inserter/MediaPanel.tsx:305
+#: client/editor/src/inserter/MediaPanel.tsx:405
 msgid "Taxonomies.NoYet"
 msgstr ""
 

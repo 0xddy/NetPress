@@ -58,7 +58,11 @@ export interface MediaService {
   /** 按 ID 查媒体；查不到（删了、没权限、没宿主）给 null。同一 ID 只查一次。 */
   get(id: number): Promise<MediaInfo | null>;
   /** 上传一个文件；失败抛 Error，message 是能给用户看的一句话。 */
-  upload(file: File, onProgress?: UploadProgress): Promise<MediaInfo>;
+  upload(
+    file: File,
+    onProgress?: UploadProgress,
+    metadata?: { readonly caption?: string; readonly signal?: AbortSignal },
+  ): Promise<MediaInfo>;
   /** 把地址解析成嵌入；不支持的地址给 null；网络错误抛 Error。同一地址只解析一次。 */
   resolveEmbed(url: string): Promise<EmbedInfo | null>;
   /** 打开宿主的媒体选择器；取消给 null。 */
@@ -243,12 +247,13 @@ export function createMediaService(
       }
       return pending;
     },
-    async upload(file, onProgress) {
+    async upload(file, onProgress, metadata) {
       if (!canUpload) throw new Error(__("Files.YouDoNotHavePermissionToUploadMedia"));
       onProgress?.(0);
       const form = new FormData();
       form.append("file", file, file.name);
       form.append("title", file.name.replace(/\.[^.]+$/, ""));
+      if (metadata?.caption) form.append("caption", metadata.caption);
       // 「上传至」：在内容编辑器里传的文件挂到这篇内容上（WordPress 的 post_parent）
       if (attachedTo !== null && attachedTo > 0) form.append("attachedTo", String(attachedTo));
       let response: Response;
@@ -258,6 +263,7 @@ export function createMediaService(
           credentials: "same-origin",
           headers: headers(),
           body: form,
+          signal: metadata?.signal ?? null,
         });
       } catch {
         throw new Error(__("Service.UploadFailedNetworkUnavailable"));

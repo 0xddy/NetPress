@@ -234,6 +234,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         // 同一张已发布图片：装饰开关清除可访问文案，撤销恢复，保存后的前台保持相同语义。
         await CheckDecorativeImageAsync(page, permalink);
         await CheckAttachedImagesAsync(page);
+        await CheckOpenverseAsync(page);
 
         // —— 步骤：新开一篇；嵌入：地址表单 → 回车 → 服务端按白名单解析 → 来源与预览 ——
         page = await OpenEditorAsync(session);
@@ -361,6 +362,138 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await page.ReloadAsync();
         await Assertions.Expect(table.Locator("td")).ToHaveCountAsync(4);
         await Assertions.Expect(merged).ToHaveCountAsync(0);
+    }
+
+    /// <summary>在同一篇已保存文章中检索 Openverse，验证真实上传、失败边界、署名及保存重开。</summary>
+    private static async Task CheckOpenverseAsync(IPage page)
+    {
+        const string localId = "12345678-1234-4234-8234-123456789abc";
+        const string externalId = "87654321-4321-4321-8321-cba987654321";
+        const string localUrl = "https://images.example.org/netpress-openverse/local.png";
+        const string externalUrl = "https://images.example.org/netpress-openverse/external.png";
+        var searchCount = 0;
+        var queries = new List<string>();
+        var invalidUpload = true;
+        var png = TestImage.Png(320, 200, (90, 150, 80));
+        var originalCount = await page.Locator("figure.npe-image").CountAsync();
+        var contentId = ContentIdOf(page.Url);
+        await page.RouteAsync("https://api.openverse.org/v1/images/**", async route =>
+        {
+            var uri = new Uri(route.Request.Url);
+            queries.Add(uri.Query);
+            Assert.Contains("page_size=20", uri.Query, StringComparison.Ordinal);
+            Assert.Contains("license=pdm%2Ccc0", uri.Query, StringComparison.Ordinal);
+            await route.FulfillAsync(new()
+            {
+                Status = ++searchCount == 1 ? 503 : 200,
+                ContentType = "application/json",
+                Body = JsonSerializer.Serialize(new
+                {
+                    results = new[]
+                    {
+                        new { id = localId, title = "本地花园 &amp; 光", url = localUrl, thumbnail = localUrl + "?thumbnail", creator = "园丁 <script>作者</script>", creator_url = "https://example.org/author", foreign_landing_url = "https://example.org/work", license = "cc0", license_version = "1.0", license_url = "https://creativecommons.org/publicdomain/zero/1.0/", mature = false },
+                        new { id = externalId, title = "外部花园", url = externalUrl, thumbnail = localUrl + "?thumbnail", creator = "外部作者", creator_url = "javascript:alert(1)", foreign_landing_url = "https://example.org/external", license = "pdm", license_version = "1.0", license_url = "https://creativecommons.org/publicdomain/mark/1.0/", mature = false }
+                    }
+                })
+            });
+        });
+        await page.RouteAsync("https://images.example.org/netpress-openverse/**", async route =>
+        {
+            await route.FulfillAsync(new()
+            {
+                Status = route.Request.Url == externalUrl ? 503 : 200,
+                ContentType = "image/png",
+                // 仅外部下载使用替身；不可识别的真实文件交由本机上传 API 拒绝。
+                BodyBytes = invalidUpload && route.Request.Url == localUrl ? new byte[] { 1, 2, 3 } : png
+            });
+        });
+        await page.Locator(".npe-header__inserter-toggle").ClickAsync();
+        var panel = page.Locator(".npe-ins");
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "媒体", Exact = true }).ClickAsync();
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "Openverse", Exact = true }).ClickAsync();
+        var source = panel.Locator(".npe-ins-openverse");
+        await Assertions.Expect(source.GetByRole(AriaRole.Alert)).ToContainTextAsync("未能获取 Openverse 图片。");
+        await source.GetByRole(AriaRole.Button, new() { Name = "重试", Exact = true }).ClickAsync();
+        await Assertions.Expect(source.GetByRole(AriaRole.Option)).ToHaveCountAsync(2);
+        var searched = page.WaitForResponseAsync(response => response.Url.StartsWith("https://api.openverse.org/v1/images/", StringComparison.Ordinal) && response.Url.Contains("q=%E8%8A%B1%E5%9B%AD", StringComparison.Ordinal));
+        await source.GetByRole(AriaRole.Searchbox, new() { Name = "搜索 Openverse", Exact = true }).FillAsync("花园");
+        Assert.Equal(200, (await searched).Status);
+        await Assertions.Expect(source.GetByRole(AriaRole.Option)).ToHaveCountAsync(2);
+        Assert.Contains(queries, query => query.Contains("q=%E8%8A%B1%E5%9B%AD", StringComparison.Ordinal));
+        await CaptureViewportAsync(page, "openverse-netpress", "openverse-list.png");
+
+        var local = source.GetByRole(AriaRole.Option, new() { Name = "本地花园 & 光", Exact = true });
+        await local.HoverAsync();
+        await source.Locator(".npe-ins-media__options button").First.ClickAsync();
+        var report = page.GetByRole(AriaRole.Menuitem, new() { Name = "报告 image 相关问题", Exact = true });
+        await Assertions.Expect(report).ToHaveAttributeAsync("href", $"https://wordpress.org/openverse/image/{localId}/report/");
+        await Assertions.Expect(report).ToHaveAttributeAsync("target", "_blank");
+        // 捕获真实菜单点击的外链目标，避免浏览器实际访问报告站。
+        await report.EvaluateAsync("element => element.addEventListener('click', event => { event.preventDefault(); document.documentElement.dataset.openverseReport = element.href; }, { once: true })");
+        await report.ClickAsync();
+        await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("data-openverse-report", $"https://wordpress.org/openverse/image/{localId}/report/");
+
+        var failedUpload = page.WaitForResponseAsync(response => response.Request.Method == "POST" && new Uri(response.Url).AbsolutePath == "/api/v1/media");
+        await local.ClickAsync();
+        Assert.Equal(422, (await failedUpload).Status);
+        await Assertions.Expect(source.GetByRole(AriaRole.Alert)).ToContainTextAsync("无法识别的文件类型");
+        await Assertions.Expect(page.GetByRole(AriaRole.Dialog, new() { Name = "插入外部图片", Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("figure.npe-image")).ToHaveCountAsync(originalCount);
+
+        invalidUpload = false;
+        var upload = page.WaitForResponseAsync(response => response.Request.Method == "POST" && new Uri(response.Url).AbsolutePath == "/api/v1/media");
+        await local.ClickAsync();
+        var uploadedResponse = await upload;
+        Assert.Equal(201, uploadedResponse.Status);
+        using var uploaded = JsonDocument.Parse(await uploadedResponse.TextAsync());
+        var mediaId = uploaded.RootElement.GetProperty("id").GetInt64();
+        var mediaUrl = uploaded.RootElement.GetProperty("url").GetString()!;
+        Assert.StartsWith("/media/", mediaUrl, StringComparison.Ordinal);
+        var actualFile = await page.APIRequest.GetAsync(mediaUrl);
+        Assert.Equal(200, actualFile.Status);
+        Assert.Equal(png, await actualFile.BodyAsync());
+        var mediaResponse = await page.APIRequest.GetAsync($"/api/v1/media/{mediaId}");
+        Assert.Equal(200, mediaResponse.Status);
+        using var media = JsonDocument.Parse(await mediaResponse.TextAsync());
+        Assert.Equal(contentId, media.RootElement.GetProperty("attachedTo").GetInt64());
+        var localFigure = page.Locator("figure.npe-image").Filter(new() { Has = page.Locator($".npe-image__body img[src='{mediaUrl}']") });
+        await Assertions.Expect(localFigure).ToHaveCountAsync(1);
+        await Assertions.Expect(localFigure.Locator("figcaption")).ToContainTextAsync("园丁 <script>作者</script>");
+        await Assertions.Expect(localFigure.Locator("figcaption script, figcaption a[href^='javascript:' i]")).ToHaveCountAsync(0);
+        await Assertions.Expect(localFigure.Locator("figcaption a")).ToHaveCountAsync(3);
+        await Assertions.Expect(localFigure.Locator("figcaption a[href='https://example.org/work']")).ToHaveCountAsync(1);
+        await Assertions.Expect(localFigure.Locator("figcaption a[href='https://creativecommons.org/publicdomain/zero/1.0/?ref=openverse']")).ToHaveCountAsync(1);
+        foreach (var link in await localFigure.Locator("figcaption a").AllAsync())
+        {
+            await Assertions.Expect(link).ToHaveAttributeAsync("target", "_blank");
+            await Assertions.Expect(link).ToHaveAttributeAsync("rel", new Regex("noopener"));
+        }
+
+        // 插入后面板保持开启；下载失败的取消不产生内容，再次确认才允许外链。
+        var external = source.GetByRole(AriaRole.Option, new() { Name = "外部花园", Exact = true });
+        var confirm = page.GetByRole(AriaRole.Dialog, new() { Name = "插入外部图片", Exact = true });
+        await external.ClickAsync();
+        await Assertions.Expect(confirm).ToBeVisibleAsync();
+        await CaptureViewportAsync(page, "openverse-netpress", "openverse-external-confirm.png");
+        await confirm.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator("figure.npe-image")).ToHaveCountAsync(originalCount + 1);
+        await external.ClickAsync();
+        await confirm.GetByRole(AriaRole.Button, new() { Name = "插入", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator($".npe-image__body img[src='{externalUrl}']")).ToHaveCountAsync(1);
+        await panel.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器" }).ClickAsync();
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        await Assertions.Expect(localFigure).ToHaveCountAsync(1);
+        await Assertions.Expect(localFigure.Locator("figcaption")).ToContainTextAsync("园丁 <script>作者</script>");
+        await Assertions.Expect(page.Locator($".npe-image__body img[src='{externalUrl}']")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".npe-doc figcaption script, .npe-doc figcaption a[href^='javascript:' i]")).ToHaveCountAsync(0);
+        using var saved = JsonDocument.Parse(await FetchBodyAsync(page, contentId));
+        var imageAttrs = Descendants(saved.RootElement.GetProperty("blocks")).Where(block => block.GetProperty("type").GetString() == "core/image").Select(block => block.GetProperty("attrs")).ToList();
+        Assert.Contains(imageAttrs, attrs => attrs.TryGetProperty("media", out var id) && id.ValueKind == JsonValueKind.Number && id.GetInt64() == mediaId);
+        Assert.Contains(imageAttrs, attrs => attrs.GetProperty("src").GetString() == externalUrl && (!attrs.TryGetProperty("media", out var id) || id.ValueKind == JsonValueKind.Null));
+        var directory = Path.Combine(RepoPaths.Artifacts, "openverse-netpress");
+        Directory.CreateDirectory(directory);
+        await File.AppendAllTextAsync(Path.Combine(directory, "success.log"), $"{TimeProvider.System.GetUtcNow():O} Openverse Chromium：检索重试、搜索、报告链接、真实上传拒绝及成功、附加当前文章、署名、安全链接、外部确认取消/插入、保存重开通过。{Environment.NewLine}");
     }
 
     /// <summary>在已保存文章上多选附加图片，并从单张图片的菜单取消附加。</summary>

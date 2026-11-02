@@ -27,7 +27,7 @@ import {
   canvasKind,
   nodeName,
 } from "../schema/schema";
-import { tableRows, type Codec } from "../serialize/json";
+import { captionedNode, tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { SiblingSelection } from "./block-selection";
@@ -673,10 +673,14 @@ export function createBlockNode(
 ): Node | null {
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
-  const preset = attrs ? pickAttrs(definition, type, attrs) : null;
+  let preset = attrs ? pickAttrs(definition, type, attrs) : null;
   // 新视频按 WP 默认关闭内联播放；已有文章缺少字段时仍使用历史播放设置。
-  if (definition.name === "core/video")
-    return type.createAndFill({ playsInline: false, ...preset });
+  if (definition.name === "core/video") preset = { playsInline: false, ...preset };
+  const model = canvasModel(definition);
+  if (model.kind === "caption") {
+    const caption = attrs?.[model.attribute];
+    return captionedNode(type, preset, typeof caption === "string" ? caption : "");
+  }
   if (definition.name === "core/columns") {
     const column = codec.schema.nodes[nodeName("core/column")];
     const first = column?.createAndFill();
@@ -684,8 +688,7 @@ export function createBlockNode(
     if (first && second) return type.createAndFill(preset, [first, second]);
   }
   // 新表格 2 行 2 格（行业惯例：Gutenberg 也是 2 × 2 起步）
-  if (canvasModel(definition).kind === "table")
-    return createTableNode(codec, definition, 2, 2, preset);
+  if (model.kind === "table") return createTableNode(codec, definition, 2, 2, preset);
   return type.createAndFill(preset);
 }
 
