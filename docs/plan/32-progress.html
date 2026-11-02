@@ -2231,7 +2231,7 @@
   <tr><td>只有声明了要查询的字段才进索引表；按字段筛选走复合索引</td><td>通过</td><td><code>FieldStoreTests.按字段过滤与排序走索引表</code>：数字、文本（含 Contains / StartsWith）、时间、选项（多值）、布尔、关联八种过滤与按字段排序；没指定类型、字段未声明可索引、字段不属于该类型、值类型不对都抛 <code>ContentException</code></td></tr>
   <tr><td>保存经过校验、清洗、钩子</td><td>通过</td><td>校验不通过按「被拒绝」返回并列出全部问题（<code>字段校验不通过按拒绝返回列出全部问题</code>），不触发任何钩子；正文区块树的富文本属性按行内白名单清洗，原始 HTML 区块看 <code>AllowUnfilteredHtml</code>（<code>正文保存时按白名单清洗原始HTML看能力</code>）</td></tr>
   <tr><td>状态也是注册表，插件可加状态</td><td>通过</td><td><code>插件注册的状态可用未注册的拒绝</code>：插件加的 <code>legal-review</code> 能保存、记在该插件名下、不公开、触发 <code>StatusChanged</code> 不触发 <code>Published</code>；未注册的状态抛异常</td></tr>
-  <tr><td>10 万条内容下按可索引字段筛选 p95 &lt; 100 ms</td><td>待第 5 周</td><td>随查询缓存与两层查询钩子一起做基准；本周的 SQL 形状是「索引表 EXISTS 子查询」，四个 <code>(type, field, value_*)</code> 复合索引已建</td></tr>
+  <tr><td>10 万条内容下按可索引字段筛选 p95 &lt; 100 ms</td><td>后续已验收</td><td>SQLite 和 PostgreSQL 17 的同数据实测见<a href="#query-100k">十万条查询对照</a>。本周建成的是索引表 EXISTS 子查询，四个 <code>(type, field, value_*)</code> 复合索引已建</td></tr>
 </table></div>
 
 <h3>本周做了什么</h3>
