@@ -121,6 +121,15 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** 旧引文逐字显示；显式 HTML 表示仅在惰性模板中读取文案，不挂载作者提供的节点。 */
+export function quoteCitationText(node: Node): string {
+  const value = text(node.attrs.citation);
+  if (node.attrs.citationFormat !== "html") return value;
+  const template = document.createElement("template");
+  template.innerHTML = value;
+  return template.content.textContent ?? "";
+}
+
 /**
  * 画布里的 DOM 与前台同一套类名（np-*），再加编辑器自己的（npe-*）。
  * 图片 / 图集 / 视频 / 嵌入在画布里由节点视图接管（canvas/views），这里的 toDOM 供剪贴板、序列化与测试用。
@@ -161,7 +170,16 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/list-item":
       return () => ["li", 0];
     case "core/quote":
-      return () => ["blockquote", 0];
+      return (node) => [
+        "blockquote",
+        {
+          class: ["np-block-quote", textAlignmentClass(node.attrs.textAlign)]
+            .filter(Boolean)
+            .join(" "),
+        },
+        ["div", 0],
+        ...(quoteCitationText(node) ? [["cite", quoteCitationText(node)] as DOMOutputSpec] : []),
+      ];
     case "core/code":
       return (node) => [
         "pre",
@@ -342,7 +360,25 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
     case "core/list-item":
       return [{ tag: "li" }];
     case "core/quote":
-      return [{ tag: "blockquote" }];
+      return [
+        {
+          tag: "blockquote",
+          getAttrs: (element) => ({
+            citation: element.querySelector(":scope > cite")?.textContent ?? "",
+            anchor: element.getAttribute("id"),
+            textAlign:
+              ["left", "center", "right"].find((align) =>
+                element.classList.contains(`has-text-align-${align}`),
+              ) ?? null,
+          }),
+          contentElement: (element) => {
+            // 引文属于属性，粘贴或读取 DOM 时不能再变成引用正文的一段。
+            const content = element.cloneNode(true) as HTMLElement;
+            content.querySelector(":scope > cite")?.remove();
+            return content;
+          },
+        },
+      ];
     case "core/code":
       return [
         {

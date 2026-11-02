@@ -205,6 +205,70 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await CheckButtonVideoEmbedAsync(session);
         await CheckSeparatorClassicAsync(session);
         await CheckTextGlobalStylesAsync(session);
+        await CheckQuoteAsync(session);
+    }
+
+    private static async Task CheckQuoteAsync(AdminSession session)
+    {
+        var page = session.Page;
+        var id = await page.EvaluateAsync<long>(
+            """
+            async () => {
+              const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const response = await fetch(ctx.apiBase+'/content/post', {method:'POST',
+                headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
+                body:JSON.stringify({title:'引用与出处',status:'published',body:{v:1,blocks:[
+                  {type:'core/quote',attrs:{anchor:'sample-quote',text:'引用首段'},children:[
+                    {type:'core/paragraph',attrs:{text:'引用第二段'}},
+                    {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
+                  {type:'core/paragraph',attrs:{text:'引用外正文'}}]}})});
+              if(!response.ok) throw Error(await response.text());
+              return (await response.json()).id;
+            }
+            """);
+        await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+        await OpenBlockPanelsAsync(page);
+        await SelectTopLevelBlockAsync(page, 0);
+        var toolbar = page.Locator(".npe-wbt");
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^宽幅") }).ClickAsync();
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐文本", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^右对齐文字") }).ClickAsync();
+        var quote = page.Locator(".npe-doc #sample-quote");
+        await Assertions.Expect(quote).ToHaveClassAsync(new Regex("alignwide"));
+        await Assertions.Expect(quote).ToHaveClassAsync(new Regex("has-text-align-right"));
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "添加引文", Exact = true }).ClickAsync();
+        var cite = quote.Locator("cite[contenteditable=true]");
+        await Assertions.Expect(cite).ToBeFocusedAsync();
+        Assert.True(await cite.EvaluateAsync<bool>("el => el.contains(el.ownerDocument.getSelection().anchorNode)"), "原生文字插入点应位于引文内。");
+        const string author = "示例作者 <甲> & 乙";
+        await page.Keyboard.InsertTextAsync(author);
+        await Assertions.Expect(cite).ToHaveTextAsync(author);
+        await CaptureEditorAsync(page, "quote", "citation");
+        await toolbar.GetByRole(AriaRole.Button, new() { Name = "移除引文", Exact = true }).ClickAsync();
+        await Assertions.Expect(cite).ToBeHiddenAsync();
+        await page.Keyboard.PressAsync("Control+z");
+        await Assertions.Expect(cite).ToHaveTextAsync(author);
+        await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+            r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
+        var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0);
+        Assert.Equal("html", saved["citationFormat"]!.GetValue<string>());
+        Assert.Equal(author, System.Net.WebUtility.HtmlDecode(saved["citation"]!.GetValue<string>()));
+        Assert.Equal("right", saved["textAlign"]!.GetValue<string>());
+        await page.ReloadAsync();
+        await Assertions.Expect(quote.Locator("cite")).ToHaveTextAsync(author);
+        var front = await session.Context.NewPageAsync();
+        try
+        {
+            await front.GotoAsync(await PermalinkAsync(page, id));
+            var published = front.Locator("blockquote#sample-quote.alignwide.has-text-align-right");
+            await Assertions.Expect(published.Locator(":scope > *")).ToHaveTextAsync(["引用首段", "引用第二段", "引用子项", author]);
+            await Assertions.Expect(published.Locator("cite:last-child")).ToHaveTextAsync(author);
+        }
+        finally
+        {
+            await front.CloseAsync();
+        }
     }
 
     private static async Task CheckTextGlobalStylesAsync(AdminSession session)

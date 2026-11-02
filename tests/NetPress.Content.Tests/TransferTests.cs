@@ -573,6 +573,133 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 引用经WXR保留嵌套子块顺序与字面出处()
+    {
+        var converter = new HtmlBlockConverter();
+        var imported = converter.Convert("""
+            <!-- wp:quote {"textAlign":"right","align":"wide","anchor":"quote-anchor","className":"custom"} -->
+            <blockquote id="quote-anchor" class="wp-block-quote has-text-align-right alignwide custom"><!-- wp:paragraph -->
+            <p>首段<strong>引用</strong> &lt;标签&gt; &amp;amp;</p>
+            <!-- /wp:paragraph --><!-- wp:list {"ordered":true,"start":3} -->
+            <ol class="wp-block-list" start="3"><!-- wp:list-item -->
+            <li>第一项 &lt;x&gt; &amp;amp;<!-- wp:list {"ordered":true,"start":7} --><ol class="wp-block-list" start="7"><!-- wp:list-item --><li>嵌套项目</li><!-- /wp:list-item --></ol><!-- /wp:list --></li>
+            <!-- /wp:list-item --><!-- wp:list-item --><li>第二项</li><!-- /wp:list-item --></ol>
+            <!-- /wp:list --><!-- wp:paragraph {"className":"tail","style":{"typography":{"fontSize":"21px"}}} --><p class="tail" style="font-size:21px">末段<em>引用</em></p><!-- /wp:paragraph --><cite>&lt;作者&gt; &amp;amp; <em>名</em></cite></blockquote>
+            <!-- /wp:quote -->
+            <blockquote id="classic-quote" class="np-block-quote legacy alignleft has-text-align-center"><p>经典首段</p><ul><li>无序一</li><li>无序二<ol start="5"><li>经典嵌套</li></ol></li></ul><p>经典尾段</p><footer>&lt;来源&gt; &amp; 原文</footer></blockquote>
+            <!-- wp:quote {"text":"旧属性<strong>引用</strong>","citation":"<strong>旧作者</strong> &amp;","align":"center","className":"old"} --><blockquote></blockquote><!-- /wp:quote -->
+            <!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>无出处</p><!-- /wp:paragraph --><cite></cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote {"anchor":"bad quote","align":"bad","textAlign":"bad","className":"safe bad<"} --><blockquote><p>清理引用</p><cite>&lt;script&gt;bad()&lt;/script&gt;</cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote --><blockquote class="wp-block-quote"><p>混排首段</p><!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>混排列表</li><!-- /wp:list-item --></ul><!-- /wp:list --><p>混排尾段</p><cite>混排出处</cite></blockquote><!-- /wp:quote -->
+            <!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>示例正文</p><!-- /wp:paragraph --><cite><strong>示例作者</strong></cite></blockquote><!-- /wp:quote -->
+            <blockquote><p>经典格式引文</p><cite> <b>作者</b><i>斜体</i><a href="https://legacy.example/author?a=1&amp;b=2" title="作者 &quot;">链接</a>	结尾 </cite></blockquote>
+            <blockquote><p>危险出处降级</p><cite><strong>名字</strong><script>alert(1)</script><a href="javascript:bad()">链接</a></cite></blockquote>
+            """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
+        Assert.Equal(9, imported.Blocks.Count);
+        var first = imported.Blocks[0];
+        Assert.Equal("right", first.GetString("textAlign"));
+        Assert.Equal("wide", first.GetString("align"));
+        Assert.Equal("quote-anchor", first.GetString("anchor"));
+        Assert.Equal("custom", first.GetString("className"));
+        Assert.Equal("&lt;作者&gt; &amp;amp; <em>名</em>", first.GetString("citation"));
+        Assert.Equal("html", first.GetString("citationFormat"));
+        Assert.Equal("core/list,core/paragraph", string.Join(',', first.Children.Select(static child => child.Type)));
+        Assert.Equal(3, first.Children[0].GetInt32("start"));
+        Assert.Equal(2, first.Children[0].Children.Count);
+        Assert.Equal("第一项 &lt;x&gt; &amp;amp;", first.Children[0].Children[0].GetString("text"));
+        Assert.Equal(7, first.Children[0].Children[0].Children[0].GetInt32("start"));
+        Assert.Equal("tail", first.Children[1].GetString("className"));
+        Assert.Equal("core/list,core/paragraph", string.Join(',', imported.Blocks[1].Children.Select(static child => child.Type)));
+        Assert.Equal(5, imported.Blocks[1].Children[0].Children[1].Children[0].GetInt32("start"));
+        Assert.Equal("center", imported.Blocks[1].GetString("textAlign"));
+        Assert.Equal("left", imported.Blocks[1].GetString("align"));
+        Assert.Equal("旧属性<strong>引用</strong>", imported.Blocks[2].GetString("text"));
+        Assert.Equal("<strong>旧作者</strong> &amp;", imported.Blocks[2].GetString("citation"));
+        Assert.Null(imported.Blocks[2].GetString("citationFormat"));
+        Assert.Null(imported.Blocks[3].GetString("citation"));
+        Assert.Null(imported.Blocks[3].GetString("citationFormat"));
+        Assert.Equal("safe", imported.Blocks[4].GetString("className"));
+        Assert.Null(imported.Blocks[4].GetString("anchor"));
+        Assert.Null(imported.Blocks[4].GetString("align"));
+        Assert.Null(imported.Blocks[4].GetString("textAlign"));
+        Assert.Equal("混排首段", imported.Blocks[5].GetString("text"));
+        Assert.Equal("core/list,core/paragraph", string.Join(',', imported.Blocks[5].Children.Select(static child => child.Type)));
+        Assert.Equal("<strong>示例作者</strong>", imported.Blocks[6].GetString("citation"));
+        Assert.Equal("html", imported.Blocks[6].GetString("citationFormat"));
+        Assert.Equal(" <strong>作者</strong><em>斜体</em><a href=\"https://new.example/author?a=1&amp;b=2\" title=\"作者 &quot;\">链接</a>\t结尾 ", imported.Blocks[7].GetString("citation"));
+        Assert.Equal("名字alert(1)链接", imported.Blocks[8].GetString("citation"));
+        var old = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/quote","attrs":{"text":"保留未知属性","citation":"<strong onclick=\"bad()\">旧来源</strong> &amp;<script>bad()</script><a href=\"javascript:bad()\">旧链接</a>","align":"center","pluginData":{"keep":true}}}]}""").Blocks.Single();
+        imported = new BlockTree { Blocks = [.. imported.Blocks, old] };
+
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var saved = await contents.SaveAsync(new ContentDraft("post") { Title = "引用传输", Body = imported }, Ct);
+        Assert.False(saved.Vetoed);
+        Assert.Equal("<strong>旧作者</strong> &amp;", saved.Content!.Body.Blocks[2].GetString("citation"));
+        Assert.Null(saved.Content.Body.Blocks[2].GetString("citationFormat"));
+        Assert.Null(saved.Content.Body.Blocks[^1].GetString("citationFormat"));
+        Assert.DoesNotContain("onclick", saved.Content.Body.Blocks[^1].GetString("citation")!, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", saved.Content.Body.Blocks[^1].GetString("citation")!, StringComparison.Ordinal);
+        using var buffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single();
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        var html = item.Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("<blockquote id=\"quote-anchor\" class=\"wp-block-quote has-text-align-right alignwide custom\"><!-- wp:paragraph -->", html, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:list {\"ordered\":true,\"start\":3} -->", html, StringComparison.Ordinal);
+        Assert.Contains("<ol start=\"3\" class=\"wp-block-list\"><!-- wp:list-item -->", html, StringComparison.Ordinal);
+        Assert.Contains("<cite>&lt;作者&gt; &amp;amp; <em>名</em></cite></blockquote>", html, StringComparison.Ordinal);
+        Assert.Contains("<cite>&lt;script&gt;bad()&lt;/script&gt;</cite>", html, StringComparison.Ordinal);
+        Assert.Contains("<cite><strong>示例作者</strong></cite>", html, StringComparison.Ordinal);
+        Assert.Contains("<cite>&lt;strong&gt;旧作者&lt;/strong&gt; &amp;amp;</cite>", html, StringComparison.Ordinal);
+        Assert.Contains("<cite>名字alert(1)链接</cite>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("citationFormat", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("pluginData", html, StringComparison.Ordinal);
+        AssertPublicQuoteTree(saved.Content.Body, converter.Convert(html));
+        var metadata = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Element(wpNamespace + "meta_value")!.Value;
+        Assert.Equal(saved.Content!.Body.ToJson(), metadata);
+        Assert.Contains("pluginData", metadata, StringComparison.Ordinal);
+
+        // 移除私有元数据，验证公开 WordPress 保存 HTML 已足以恢复引用及列表子项。
+        item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        item.Element("title")!.Value = "引用公开导入";
+        item.Element(wpNamespace + "post_name")!.Value = "public-quotes";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+        var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+        Assert.Equal(1, report.Contents);
+        var restored = await contents.FindAsync("post", "public-quotes", Ct);
+        Assert.NotNull(restored);
+        AssertPublicQuoteTree(saved.Content.Body, restored.Body);
+
+        static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual)
+        {
+            var left = expected.Flatten().ToArray();
+            var right = actual.Flatten().ToArray();
+            Assert.Equal(left.Length, right.Length);
+            for (var index = 0; index < left.Length; index++)
+            {
+                Assert.Equal(left[index].Type, right[index].Type);
+                var attrs = left[index].Attrs is { } expectedAttrs ? JsonNode.Parse(expectedAttrs.GetRawText())!.AsObject() : new JsonObject();
+                attrs.Remove("pluginData");
+                // 历史出处先按字面导出，公开 HTML 再导入后才带显式的 HTML 标记。
+                if (left[index].Type == "core/quote" && left[index].GetString("citationFormat") != "html" && left[index].GetString("citation") is { Length: > 0 } citation)
+                {
+                    attrs["citation"] = WebUtility.HtmlEncode(citation);
+                    attrs["citationFormat"] = "html";
+                }
+                var actualAttrs = right[index].Attrs is { } restoredAttrs ? JsonNode.Parse(restoredAttrs.GetRawText())!.AsObject() : new JsonObject();
+                Assert.True(JsonNode.DeepEquals(attrs, actualAttrs), $"引用子块 {index}");
+            }
+        }
+    }
+
+    [Fact]
     public async Task 代码经WXR保留WordPress外壳样式与字面正文()
     {
         var converter = new HtmlBlockConverter();

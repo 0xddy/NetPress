@@ -17,6 +17,7 @@ import { videoView } from "./video";
 import { PostTemplateView } from "./query";
 import { QueryBlockView } from "./query-block";
 import { bindingView } from "./bindings";
+import { QuoteCitationView } from "../quote-citation";
 import {
   QueryContainerView,
   QueryPaginationLinkView,
@@ -32,6 +33,7 @@ export function createNodeViews(
   definitions: readonly BlockDefinition[] = [],
 ): NodeViewMap {
   const views: NodeViewMap = {
+    [nodeName("core/quote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
     [nodeName("core/image")]: imageView(context),
     [nodeName("core/gallery")]: galleryView(context),
     [nodeName("core/video")]: videoView(context),

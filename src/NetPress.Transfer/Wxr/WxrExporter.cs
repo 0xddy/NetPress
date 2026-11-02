@@ -444,6 +444,44 @@ public sealed class WxrExporter : IWxrExporter
             }
             var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
                 block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block, renderedCode) : ((string? Attributes, string Html)?)null;
+            if (block.Type == "core/quote")
+            {
+                var children = new List<Block>();
+                if (!string.IsNullOrEmpty(block.GetString("text")) || block.Children is not { Count: > 0 })
+                    children.Add(HtmlBlockConverter.Make("core/paragraph", HtmlBlockConverter.Attrs(("text", block.GetString("text") ?? ""))));
+                if (block.Children is { Count: > 0 })
+                    children.AddRange(block.Children);
+                string? renderedCitation = null;
+                if (block.GetString("citationFormat") == "html" && !string.IsNullOrWhiteSpace(block.GetString("citation")))
+                {
+                    // 出处的清洗只交给可信渲染器，WXR 仅提取直接 cite 的保存内容。
+                    var shell = new Block { Type = block.Type, Attrs = block.Attrs };
+                    using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, null, cancellationToken)).Html.Value);
+                    var quote = document.Body?.FirstElementChild;
+                    if (quote?.LocalName == "blockquote")
+                        renderedCitation = quote.Children.FirstOrDefault(static child => child.LocalName == "cite")?.InnerHtml;
+                }
+                wpBlock = QuoteTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken), renderedCitation);
+            }
+            else if (block.Type is "core/list" or "core/list-item")
+            {
+                // 列表外壳和旧 items 仍由现有渲染器生成，子项只复用当前 WXR 序列化入口。
+                var shell = new Block { Type = block.Type, Attrs = block.Attrs };
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, null, cancellationToken)).Html.Value);
+                var element = document.Body?.FirstElementChild;
+                if (element?.LocalName == (block.Type == "core/list-item" ? "li" : block.GetBoolean("ordered") ? "ol" : "ul"))
+                {
+                    element.RemoveAttribute("class");
+                    if (block.Type == "core/list")
+                    {
+                        element.ClassName = "wp-block-list";
+                        element.InnerHtml = string.Concat(element.Children.Where(static child => child.LocalName == "li").Select(static child => "<!-- wp:list-item -->" + child.OuterHtml + "<!-- /wp:list-item -->"));
+                    }
+                    if (block.Children is { Count: > 0 } items)
+                        element.InnerHtml += await RenderAsync(new BlockTree { Blocks = items }, cancellationToken);
+                    wpBlock = (BlockDelimiters.For(block)?.Attributes, element.OuterHtml);
+                }
+            }
             var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
             if (rendered.Length == 0)
             {
@@ -592,6 +630,8 @@ internal static class BlockDelimiters
         {
             case "core/list":
                 return ("list", Attrs(("ordered", block.GetBoolean("ordered") ? true : null), ("start", block.GetInt32("start", 1) is var start && start != 1 ? start : null)));
+            case "core/list-item":
+                return ("list-item", null);
             case "core/quote":
                 return ("quote", null);
             case "core/code":

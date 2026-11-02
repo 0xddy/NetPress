@@ -41,6 +41,7 @@ import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
 import { findById } from "../serialize/ids";
+import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
@@ -127,6 +128,23 @@ export function BlockSegment(props: SegmentProps) {
       return <ButtonsSegment {...props} />;
     case "core/code":
       return <CodeSegment {...props} />;
+    case "core/quote": {
+      const id = props.target.node.attrs.id;
+      if (typeof id !== "string" || !props.definition.attributes.citation) return null;
+      const command = toggleQuoteCitation(id);
+      return (
+        <ToolbarButton
+          label={
+            quoteCitationOpen(props.store.state, props.target.node)
+              ? __("Quote.RemoveCitation")
+              : __("Quote.AddCitation")
+          }
+          icon="quote"
+          disabled={!props.can(command) || !!bindingsOf(props.target.node).citation}
+          onClick={() => props.run(command)}
+        />
+      );
+    }
     case PATTERN_REF:
       return <PatternRefSegment {...props} />;
     default:

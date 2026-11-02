@@ -90,6 +90,28 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("父引用检查器隐藏引文与文字对齐通用字段，保留高级锚点", () => {
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "quote",
+            type: "core/quote",
+            attrs: { text: "正文", citation: "作者", textAlign: "right", anchor: "quote-anchor" },
+          },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    );
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    expect(ui.querySelector('[id$="-citation"]')).toBeNull();
+    expect(ui.querySelector('[id$="-textAlign"]')).toBeNull();
+    expect(ui.querySelector<HTMLInputElement>('input[id$="-anchor"]')!.value).toBe("quote-anchor");
+    canvas.view.destroy();
+  });
+
   it("代码使用专用外观面板，保留可编辑语言且不展示文字对齐或首字下沉", async () => {
     const { ui, canvas, store } = setup(
       {

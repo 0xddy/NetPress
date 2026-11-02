@@ -122,7 +122,7 @@ public sealed class ListItemBlock : BlockRenderer<ListItemAttrs>
 
 /// <summary>引用的属性。</summary>
 /// <param name="Text">行内富文本。</param>
-/// <param name="Citation">出处（输出时 HTML 编码）。</param>
+/// <param name="Citation">出处，旧资料按字面值输出，新编辑器显式声明行内 HTML。</param>
 public sealed record QuoteAttrs(string? Text, string? Citation);
 
 /// <summary><c>core/quote</c> 的渲染器：<c>&lt;blockquote&gt;&lt;p&gt;…&lt;/p&gt;&lt;cite&gt;…&lt;/cite&gt;&lt;/blockquote&gt;</c>。</summary>
@@ -133,14 +133,34 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var html = new StringBuilder(96);
-        html.Append("<blockquote").Append(context.Wrapper()).Append("><p>").Append(context.TypedAttrs?.Text).Append("</p>");
+        var alignment = TextBlockClasses.For(context.Block.GetString("textAlign"));
+        // 早期版本提供居中摆放，继续显示旧文章；新的摆放菜单与文字对齐各自独立。
+        if (context.Block.GetString("align") == "center")
+            alignment = alignment is null ? "aligncenter" : "aligncenter " + alignment;
+        html.Append("<blockquote").Append(context.Wrapper(alignment)).Append('>');
+        if (!string.IsNullOrEmpty(context.TypedAttrs?.Text) || context.Children.Count == 0)
+            html.Append("<p>").Append(context.TypedAttrs?.Text).Append("</p>");
+        html.Append(context.ChildrenHtml.Value);
         if (context.TypedAttrs?.Citation is { Length: > 0 } citation)
         {
-            html.Append("<cite>").Append(Html.Escape(citation)).Append("</cite>");
+            var body = context.Block.GetString("citationFormat") == "html"
+                ? SanitizeCitation(citation, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
+                : Html.Escape(citation);
+            html.Append("<cite>").Append(body).Append("</cite>");
         }
 
         html.Append("</blockquote>\n");
         return ValueTask.FromResult(new Html(html.ToString()));
+    }
+
+    /// <summary>在容器中清洗，以保留出处开头与末尾的空白。</summary>
+    internal static string SanitizeCitation(string citation, IRichTextSanitizer sanitizer)
+    {
+        using var document = new HtmlParser().ParseDocument(sanitizer.SanitizeInline("<span>" + citation + "</span>"));
+        var body = document.Body;
+        return body?.ChildNodes.Length == 1 && body.FirstElementChild?.LocalName == "span"
+            ? body.FirstElementChild.InnerHtml
+            : Html.Escape(citation);
     }
 }
 

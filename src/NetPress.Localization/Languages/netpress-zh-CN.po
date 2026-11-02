@@ -14775,6 +14775,21 @@ msgstr "删除的文字（删除线）"
 msgid "Quicktags.InsertedText"
 msgstr "插入的文字"
 
+#. 添加引文
+#: client/editor/src/toolbar/segments.tsx
+msgid "Quote.AddCitation"
+msgstr "添加引文"
+
+#. 引用引文
+#: client/editor/src/canvas/quote-citation.ts
+msgid "Quote.CitationPlaceholder"
+msgstr "引用引文"
+
+#. 移除引文
+#: client/editor/src/toolbar/segments.tsx
+msgid "Quote.RemoveCitation"
+msgstr "移除引文"
+
 #. 一个<a href="{0}">静态页面</a>（在下方选择）
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:51
 msgid "ReadingSettingsPage.AAHrefStaticPageASelectBelow"

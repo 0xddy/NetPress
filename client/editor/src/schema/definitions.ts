@@ -314,9 +314,11 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
         default: "",
       },
+      citationFormat: { type: "enum", values: ["html"] },
+      textAlign: { type: "enum", values: ["left", "center", "right"] },
     },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/paragraph", "core/list"] },
-    supports: { align: ["left", "center", "right", "wide", "full"] },
+    supports: { anchor: true, align: ["left", "right", "wide", "full"] },
   },
   {
     name: "core/code",

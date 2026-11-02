@@ -1,0 +1,16 @@
+.npe-doc [data-quote-citation] > cite[contenteditable] {
+  display: block;
+  white-space: pre-wrap;
+  min-height: 1.5em;
+  outline: none;
+}
+
+.npe-doc [data-quote-citation] > cite[contenteditable][hidden] {
+  display: none;
+}
+
+.npe-doc [data-quote-citation] > cite[contenteditable]:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.55;
+  pointer-events: none;
+}

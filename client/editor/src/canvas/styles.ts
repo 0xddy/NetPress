@@ -47,6 +47,8 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
   if ((textAlign(definition) || definition.supports?.align?.length) && !names.includes("align"))
     names.push("align");
   if (definition.attributes.blockWidth) names.push("blockWidth");
+  if (definition.name === "core/quote" && definition.attributes.textAlign?.type === "enum")
+    names.push("textAlign");
   if (supportsGradient(definition)) names.push("gradient", "customGradient");
   names.push(...borderAttributes(definition));
   if (canEditCSS && definition.attributes.customCss) names.push("customCss");
@@ -120,6 +122,8 @@ export function pasteBlockStyles(
           if (layoutBindingBlocked(name, bindings)) continue;
           if (borderNames.has(name) && borderBindingBlocked(name, bindings)) continue;
           if (name === "align" && textAlign(from) !== textAlign(to)) continue;
+          if (name === "textAlign" && (from.name !== "core/quote" || to.name !== "core/quote"))
+            continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
           if (borderNames.has(name)) {
             value = safeBorderRecord(name, value);
@@ -150,6 +154,12 @@ export function pasteBlockStyles(
                 )
                 .join(" ") || null;
           if (name === "style" && value && !to.styles?.some((style) => style.name === value))
+            continue;
+          if (
+            name === "textAlign" &&
+            typeof value === "string" &&
+            !to.attributes.textAlign?.values?.includes(value)
+          )
             continue;
           if (
             name === "align" &&

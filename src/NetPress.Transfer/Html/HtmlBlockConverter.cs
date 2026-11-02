@@ -221,17 +221,10 @@ public sealed partial class HtmlBlockConverter
             case "core/quote":
             case "core/pullquote":
             {
-                // 新式引用：段落是嵌套的注释块，外壳里只剩 blockquote 与 cite——第一段做引文，其余做子块
-                if (frame.Children.Count > 0)
-                {
-                    var first = frame.Children[0];
-                    var rest = frame.Children.Skip(first.Type == "core/paragraph" ? 1 : 0).ToList();
-                    var text = first.Type == "core/paragraph" ? first.GetString("text") ?? "" : "";
-                    var cite = body.QuerySelector("cite")?.InnerHtml.Trim();
-                    return [Make("core/quote", Attrs(("text", text), ("citation", string.IsNullOrEmpty(cite) ? null : cite)), rest.Count == 0 ? null : rest)];
-                }
-
-                return Quote(body.QuerySelector("blockquote") ?? body, options);
+                // 纯注释子块复用已转换结果；经典内容混排时才重新解析完整保存 HTML。
+                var shell = body.QuerySelector("blockquote");
+                var children = frame.ChildFrames.Count > 0 && shell is not null && shell.Children.All(static child => child.LocalName is "cite" or "footer") ? frame.Children : null;
+                return Quote(Body(outer).QuerySelector("blockquote") ?? body, options, attrs, children);
             }
 
             case "core/code":
@@ -675,7 +668,7 @@ public sealed partial class HtmlBlockConverter
                     var items = ListItems(nested, options);
                     if (items.Count > 0)
                     {
-                        children.Add(Make("core/list", Attrs(("ordered", nested.LocalName == "ol" ? true : null)), items));
+                        children.Add(Make("core/list", Attrs(("ordered", nested.LocalName == "ol" ? true : null), ("start", int.TryParse(nested.GetAttribute("start"), NumberStyles.None, CultureInfo.InvariantCulture, out var start) && start != 1 ? start : null)), items));
                     }
                 }
             }
@@ -685,39 +678,39 @@ public sealed partial class HtmlBlockConverter
             }
             else if (node.NodeType == NodeType.Text)
             {
-                text.Append(node.TextContent);
+                text.Append(WebUtility.HtmlEncode(node.TextContent));
             }
         }
 
         return Make("core/list-item", Attrs(("text", RewriteInline(text.ToString().Trim(), options))), children.Count == 0 ? null : children);
     }
 
-    private static List<Block> Quote(IElement quote, HtmlConvertOptions options)
+    private List<Block> Quote(IElement quote, HtmlConvertOptions options, JsonObject? attrs = null, IReadOnlyList<Block>? framedChildren = null)
     {
-        var cite = quote.QuerySelector("cite") ?? quote.QuerySelector("footer");
-        var paragraphs = quote.Children.Where(static c => c.LocalName == "p").ToList();
-        string text;
-        var children = new List<Block>();
-        if (paragraphs.Count > 0)
+        var clone = (IElement)quote.Clone();
+        var cite = clone.Children.FirstOrDefault(static child => child.LocalName is "cite" or "footer");
+        var citation = cite?.TextContent ?? QuoteTransfer.Text(attrs, "citation");
+        cite?.Remove();
+        var children = (framedChildren ?? Convert(clone.InnerHtml, options).Blocks).ToList();
+        var text = children.FirstOrDefault()?.Type == "core/paragraph" ? children[0].GetString("text") ?? "" :
+            QuoteTransfer.Text(attrs, "text") ?? "";
+        if (children.FirstOrDefault()?.Type == "core/paragraph")
+            children.RemoveAt(0);
+        var result = QuoteTransfer.Import(attrs, quote);
+        result["text"] = text;
+        if (!string.IsNullOrWhiteSpace(citation))
         {
-            text = paragraphs[0].InnerHtml.Trim();
-            children.AddRange(paragraphs.Skip(1).Select(p => p.InnerHtml.Trim()).Where(static t => t.Length > 0).Select(t => Make("core/paragraph", Attrs(("text", t)))));
+            if (cite is not null)
+            {
+                result["citation"] = (cite.LocalName == "cite" ? ProjectInline(cite, options) : null) ?? WebUtility.HtmlEncode(citation);
+                result["citationFormat"] = "html";
+            }
+            else
+            {
+                result["citation"] = citation;
+            }
         }
-        else
-        {
-            var clone = quote.Clone() as IElement ?? quote;
-            clone.QuerySelector("cite")?.Remove();
-            clone.QuerySelector("footer")?.Remove();
-            text = clone.InnerHtml.Trim();
-        }
-
-        if (text.Length == 0 && children.Count == 0)
-        {
-            return [];
-        }
-
-        _ = options;
-        return [Make("core/quote", Attrs(("text", text), ("citation", cite?.InnerHtml.Trim())), children.Count == 0 ? null : children)];
+        return [Make("core/quote", result, children.Count == 0 ? null : children)];
     }
 
     private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options)
@@ -861,10 +854,16 @@ public sealed partial class HtmlBlockConverter
         var result = TextBlockTransfer.ImportCode(attrs, pre, code, code.TextContent);
         if (pre.LocalName != "pre" || code.LocalName != "code" || code.ParentElement != pre || code.ChildElementCount == 0)
             return result;
-        var formatted = new StringBuilder();
-        if (Append(code, formatted))
-            result["formattedText"] = formatted.ToString();
+        if (ProjectInline(code, options) is { } formatted)
+            result["formattedText"] = formatted;
         return result;
+    }
+
+    /// <summary>按编辑器已建模的标记复用安全投影；任何无法表达的节点使整个格式降级为字面文本。</summary>
+    private static string? ProjectInline(IElement source, HtmlConvertOptions options)
+    {
+        var formatted = new StringBuilder();
+        return Append(source, formatted) ? formatted.ToString() : null;
 
         bool Append(INode parent, StringBuilder html)
         {
@@ -1105,6 +1104,55 @@ public sealed partial class HtmlBlockConverter
 
     [GeneratedRegex(@"(?<attr>\b(?:src|href))=""(?<url>[^""]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UrlAttributePattern();
+}
+
+/// <summary>引用外壳只投影已支持的摆放、文字对齐、锚点与安全类名。</summary>
+internal static partial class QuoteTransfer
+{
+    internal static string? Text(JsonObject? attrs, string key) => attrs?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    internal static JsonObject Import(JsonObject? attrs, IElement? element)
+    {
+        var result = new JsonObject();
+        var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var align = Text(attrs, "align") ?? tokens.FirstOrDefault(static token => token is "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull")?[5..];
+        if (align is "left" or "right" or "center" or "wide" or "full")
+            result["align"] = align;
+        var textAlign = Text(attrs, "textAlign") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-text-align-", StringComparison.Ordinal))?[15..] ??
+            element?.GetAttribute("style")?.Split(';').Select(static item => item.Split(':', 2)).Where(static pair => pair.Length == 2 && pair[0].Trim().Equals("text-align", StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
+        if (textAlign is "left" or "center" or "right")
+            result["textAlign"] = textAlign;
+        var anchor = Text(attrs, "anchor") ?? element?.Id;
+        if (anchor is not null && Anchor().IsMatch(anchor))
+            result["anchor"] = anchor;
+        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull") && !token.StartsWith("has-text-align-", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        if (custom.Length > 0)
+            result["className"] = string.Join(' ', custom);
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block, string children, string? renderedCitation = null)
+    {
+        var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
+        var normalized = Import(attrs, null);
+        var classes = new List<string> { "wp-block-quote" };
+        if (Text(normalized, "textAlign") is { } textAlign)
+            classes.Add("has-text-align-" + textAlign);
+        if (Text(normalized, "align") is { } align)
+            classes.Add("align" + align);
+        if (Text(normalized, "className") is { } custom)
+            classes.Add(custom);
+        var html = "<blockquote" + (Text(normalized, "anchor") is { } anchor ? " id=\"" + WebUtility.HtmlEncode(anchor) + "\"" : "") +
+            " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\">" + children;
+        if (block.GetString("citation") is { } citation && !string.IsNullOrWhiteSpace(citation))
+            html += "<cite>" + (block.GetString("citationFormat") == "html" ? renderedCitation ?? WebUtility.HtmlEncode(citation) : WebUtility.HtmlEncode(citation)) + "</cite>";
+        return (normalized.Count == 0 ? null : normalized.ToJsonString(), html + "</blockquote>");
+    }
+
+    [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
+    private static partial Regex ClassToken();
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex Anchor();
 }
 
 /// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名、纯色和渐变。</summary>

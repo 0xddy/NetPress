@@ -648,6 +648,7 @@ function SingleBlockTools(props: SingleProps) {
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
   const [localLink, setLinkEdit] = useState<LinkEdit | null>(null);
   const button = definition?.name === "core/button";
+  const quote = definition?.name === "core/quote";
   const linkEdit =
     localLink ??
     (button && props.linkRequested && !bindingsOf(target.node).url
@@ -702,7 +703,8 @@ function SingleBlockTools(props: SingleProps) {
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const media = ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
+  const media =
+    quote || ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
   const textAlign =
@@ -715,9 +717,11 @@ function SingleBlockTools(props: SingleProps) {
         right: __("ButtonAlign.Right"),
       }
     : {};
-  const values = (align?.values ?? (media ? definition?.supports?.align : undefined) ?? []).filter(
-    (value) => value in aligns,
-  );
+  const values = (
+    quote
+      ? ["none", ...(definition?.supports?.align ?? []).filter((value) => value !== "center")]
+      : (align?.values ?? (media ? definition?.supports?.align : undefined) ?? [])
+  ).filter((value) => value in aligns);
   const defaultAlign = textAlign ? "left" : "none";
   const current =
     String(target.node.attrs[alignAttr] ?? align?.default ?? defaultAlign) || defaultAlign;
@@ -732,11 +736,15 @@ function SingleBlockTools(props: SingleProps) {
     iconPosition: "leading" as const,
     radio: true,
     checked: textAlign ? target.node.attrs[alignAttr] === value : current === value,
+    disabled: !can(setBlockAttr(alignAttr, value === "none" ? null : value)),
     onSelect: () =>
       run(
         setBlockAttr(
           alignAttr,
-          textAlign && !button && target.node.attrs[alignAttr] === value ? null : value,
+          ((textAlign && !button) || quote) &&
+            (value === "none" || target.node.attrs[alignAttr] === value)
+            ? null
+            : value,
         ),
         aligns[value]!.label,
       ),
@@ -862,6 +870,35 @@ function SingleBlockTools(props: SingleProps) {
                 }
                 icon={aligns[current]?.icon ?? aligns[defaultAlign]!.icon}
                 groups={alignGroups}
+                onClose={focus}
+              />
+            )}
+            {quote && definition?.attributes.textAlign?.type === "enum" && (
+              <ToolbarMenu
+                label={__("BlockTools.AlignText")}
+                icon={TEXT_ALIGNS[String(target.node.attrs.textAlign)]?.icon ?? "align-left"}
+                disabled={!can(setBlockAttr("textAlign", null))}
+                groups={[
+                  {
+                    items: (definition.attributes.textAlign.values ?? [])
+                      .filter((value) => value in TEXT_ALIGNS)
+                      .map((value) => ({
+                        id: `textAlign:${value}`,
+                        label: TEXT_ALIGNS[value]!.label,
+                        icon: TEXT_ALIGNS[value]!.icon,
+                        iconPosition: "leading" as const,
+                        radio: true,
+                        checked: target.node.attrs.textAlign === value,
+                        onSelect: () =>
+                          run(
+                            setBlockAttr(
+                              "textAlign",
+                              target.node.attrs.textAlign === value ? null : value,
+                            ),
+                          ),
+                      })),
+                  },
+                ]}
                 onClose={focus}
               />
             )}

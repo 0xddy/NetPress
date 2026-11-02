@@ -142,6 +142,10 @@ public sealed class BlockSanitizer : IBlockSanitizer
                 {
                     attrsChanged |= CleanCodeFormat(attrs, block);
                 }
+                else if (block.Type == "core/quote" && attribute.Name == "citation" && block.GetString("citationFormat") == "html")
+                {
+                    attrsChanged |= Clean(attrs, attribute.Name, text => QuoteBlock.SanitizeCitation(text, _sanitizer));
+                }
                 else if (attribute.Type == BlockAttributeType.RichText && !attribute.Plain)
                 {
                     attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeInline);

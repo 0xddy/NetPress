@@ -6,7 +6,8 @@ import { CellSelection } from "prosemirror-tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { fakeMediaService, mediaInfo } from "../media/testing";
-import { CORE_BLOCKS } from "../schema/definitions";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
+import { pasteBlockStyles } from "../canvas/styles";
 import { BINDINGS_ATTR } from "../schema/schema";
 import { createStore } from "../ui/store";
 import { BlockToolbar } from "./BlockToolbar";
@@ -107,13 +108,14 @@ async function setupToolbar(
   Toolbar: typeof BlockTools,
   media = fakeMediaService(),
   tree: BlockTree = DOC,
+  definitions: readonly BlockDefinition[] = CORE_BLOCKS,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
-  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree, media });
+  const canvas = createCanvas(host, { definitions, tree, media });
   const store = createStore(canvas, null, media);
   canvas.view.setProps({
     dispatchTransaction(tr) {
@@ -153,6 +155,121 @@ function clickText(root: ParentNode, text: string) {
   if (!button) throw new Error(`没有「${text}」`);
   button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
+
+it("切换父引用时引文按钮刷新，绑定变化同步禁用操作", async () => {
+  const tree: BlockTree = {
+    v: 1,
+    blocks: [
+      { id: "q1", type: "core/quote", attrs: { text: "正文", citation: "作者", align: "center" } },
+      { id: "q2", type: "core/quote", attrs: { text: "另一引用" } },
+    ],
+  };
+  const { ui, canvas, select } = await setupToolbar(BlockTools, undefined, tree);
+  await select("q1");
+  const menu = () => document.querySelector<HTMLElement>('[role="menu"]')!;
+  expect(namedButton(ui, __("Quote.RemoveCitation"))).toBeDefined();
+  await select("q2");
+  expect(namedButton(ui, __("Quote.AddCitation"))).toBeDefined();
+  await select("q1");
+  expect(namedButton(ui, __("Quote.RemoveCitation"))).toBeDefined();
+  // 宿主覆盖首次设置；这里保留再次选择清除这一独有分支。
+  for (const [menuLabel, option, attribute] of [
+    [__("Announce.Alignment"), __("LayoutPanel.WideWidth"), "align"],
+    [__("BlockTools.AlignText"), __("BlockTools.AlignTextRight"), "textAlign"],
+  ] as const) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await press(ui, menuLabel);
+      clickText(menu(), option);
+      await flush();
+      if (attempt === 0) expect(canvas.view.state.doc.firstChild!.attrs[attribute]).not.toBeNull();
+    }
+    expect(canvas.view.state.doc.firstChild!.attrs[attribute]).toBeNull();
+  }
+  const tr = canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+    citation: { source: "test" },
+    textAlign: { source: "test" },
+    align: { source: "test" },
+  });
+  canvas.view.dispatch(tr);
+  await flush();
+  expect(namedButton(ui, __("Quote.RemoveCitation")).disabled).toBe(true);
+  expect(namedButton(ui, __("BlockTools.AlignText")).disabled).toBe(true);
+  await press(ui, __("Announce.Alignment"));
+  expect(
+    [...menu().querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].every(
+      (item) => item.disabled,
+    ),
+  ).toBe(true);
+});
+
+it("旧引用 registry 未声明 textAlign 时不提供文字对齐按钮", async () => {
+  const definitions = CORE_BLOCKS.map((definition) => {
+    if (definition.name !== "core/quote") return definition;
+    const attributes = { ...definition.attributes };
+    delete attributes.textAlign;
+    return { ...definition, attributes };
+  });
+  const quote: Block = {
+    id: "q",
+    type: "core/quote",
+    attrs: { text: "引用", align: "right", textAlign: "center" },
+  };
+  const { ui, select } = await setupToolbar(
+    BlockTools,
+    undefined,
+    { v: 1, blocks: [quote] },
+    definitions,
+  );
+  await select("q");
+  expect(namedButton(ui, __("BlockTools.AlignText"))).toBeUndefined();
+});
+
+it("引用样式复制保留引文与绑定，隔离文字对齐和摆放语义", async () => {
+  const source: Block = {
+    id: "source",
+    type: "core/quote",
+    attrs: { text: "来源", citation: "来源作者", textAlign: "right", align: "wide" },
+  };
+  const paragraph: Block = {
+    id: "paragraph",
+    type: "core/paragraph",
+    attrs: { text: "段落", align: "center" },
+  };
+  const { canvas } = await setupToolbar(BlockTools, undefined, {
+    v: 1,
+    blocks: [
+      source,
+      {
+        id: "target",
+        type: "core/quote",
+        attrs: { text: "正文", citation: "保留作者", textAlign: "left", align: "left" },
+      },
+      {
+        id: "bound",
+        type: "core/quote",
+        attrs: { text: "绑定", textAlign: "center" },
+        bindings: { textAlign: { source: "test" } },
+      },
+      paragraph,
+    ],
+  });
+  pasteBlockStyles(
+    canvas.codec,
+    ["target", "bound", "paragraph"],
+    [source],
+  )(canvas.view.state, canvas.view.dispatch);
+  expect(canvas.getTree().blocks[1]!.attrs).toEqual({
+    text: "正文",
+    citation: "保留作者",
+    textAlign: "right",
+    align: "wide",
+  });
+  expect(canvas.getTree().blocks[2]!.attrs!.textAlign).toBe("center");
+  expect(canvas.getTree().blocks[3]!.attrs!.align).toBe("center");
+  pasteBlockStyles(canvas.codec, ["target"], [paragraph])(canvas.view.state, canvas.view.dispatch);
+  expect(canvas.getTree().blocks[1]!.attrs!.align).toBe("wide");
+  expect(canvas.getTree().blocks[1]!.attrs!.textAlign).toBe("right");
+});
 
 // 共用行为只跑正式工具栏；两种链接浮层的差异另在下方矩阵覆盖。
 const neighbor = { id: "neighbor", type: "core/paragraph", attrs: { text: "邻块" } };
