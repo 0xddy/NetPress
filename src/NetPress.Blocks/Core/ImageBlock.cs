@@ -52,7 +52,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
 
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper("np-image")).Append('>');
-        if (attrs?.Link is { Length: > 0 } link)
+        var link = BlockSchema.NavigationUrl(attrs?.Link);
+        if (link is not null)
         {
             html.Append("<a href=\"").Append(Html.Escape(link)).Append("\">");
         }
@@ -69,7 +70,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         }
 
         html.Append(" loading=\"lazy\" decoding=\"async\">");
-        if (attrs?.Link is { Length: > 0 })
+        if (link is not null)
         {
             html.Append("</a>");
         }

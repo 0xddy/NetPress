@@ -28,8 +28,14 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs;
         var html = new StringBuilder(96);
-        html.Append("<a").Append(context.Wrapper("np-button")).Append(" href=\"").Append(Html.Escape(attrs?.Url ?? "")).Append('"');
-        if (string.Equals(attrs?.Target, "_blank", StringComparison.Ordinal))
+        html.Append("<a").Append(context.Wrapper("np-button"));
+        var url = string.IsNullOrEmpty(attrs?.Url) ? "" : BlockSchema.NavigationUrl(attrs.Url);
+        if (url is not null)
+        {
+            html.Append(" href=\"").Append(Html.Escape(url)).Append('"');
+        }
+
+        if (url is not null && string.Equals(attrs?.Target, "_blank", StringComparison.Ordinal))
         {
             html.Append(" target=\"_blank\" rel=\"noopener noreferrer\"");
         }

@@ -467,7 +467,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 case BlockAttributeType.Text or BlockAttributeType.Enum or BlockAttributeType.Color when text is not null:
                     return JsonValue.Create(text);
                 case BlockAttributeType.Url when text is not null:
-                    return SafeUrl(text) ? JsonValue.Create(text.Trim()) : null;
+                    return JsonValue.Create(BlockSchema.NavigationUrl(text, allowRelativePath: false));
                 case BlockAttributeType.Number:
                     return raw.ValueKind == JsonValueKind.Number ? JsonValue.Create(raw.GetDouble())
                         : text is not null && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var real) ? JsonValue.Create(real)
@@ -487,22 +487,6 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 default:
                     return null;
             }
-        }
-
-        private static bool SafeUrl(string url)
-        {
-            var trimmed = url.Trim();
-            if (trimmed.Length == 0)
-            {
-                return false;
-            }
-
-            if (trimmed.StartsWith('/') || trimmed.StartsWith('#') || trimmed.StartsWith('?'))
-            {
-                return !trimmed.StartsWith("//", StringComparison.Ordinal) || Uri.TryCreate("https:" + trimmed, UriKind.Absolute, out _);
-            }
-
-            return Uri.TryCreate(trimmed, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https" or "mailto" or "tel";
         }
 
         private BlockRenderer Renderer(Type type)

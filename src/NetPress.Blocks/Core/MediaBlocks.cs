@@ -147,9 +147,14 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<EmbedAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.TypedAttrs?.Url is not { Length: > 0 } url)
+        if (string.IsNullOrWhiteSpace(context.TypedAttrs?.Url))
         {
             return Html.Empty;
+        }
+
+        if (BlockSchema.NavigationUrl(context.TypedAttrs.Url) is not { } url)
+        {
+            return new Html($"<p{context.Wrapper()}>{Html.Escape(context.TypedAttrs.Url)}</p>\n");
         }
 
         if (context.Services.GetService<IEmbedResolver>() is { } resolver

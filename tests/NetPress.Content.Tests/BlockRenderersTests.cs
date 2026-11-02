@@ -72,6 +72,18 @@ public sealed class CoreBlockRendererHtmlTests
             "<figure class=\"np-image\"><img src=\"/a.webp\" alt=\"图\" loading=\"lazy\" decoding=\"async\"></figure>\n",
             (await RenderAsync("""{ "type": "core/image", "attrs": { "url": "/a.webp", "alt": "图" } }""")).Html.Value);
 
+        // 旧正文或导入内容未经当前编辑器校验，渲染时仍不能生成可执行链接。
+        var unsafeImage = await RenderAsync("""{ "type": "core/image", "attrs": { "src": "/a.png", "link": "JaVaScRiPt:alert(1)" } }""");
+        Assert.DoesNotContain("<a ", unsafeImage.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("src=\"/a.png\"", unsafeImage.Html.Value, StringComparison.Ordinal);
+        var unsafeEmbed = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "data:text/html,example" } }""");
+        Assert.Equal("<p>data:text/html,example</p>\n", unsafeEmbed.Html.Value);
+        var unsafeButton = await RenderAsync("""{ "type": "core/button", "attrs": { "text": "文字", "url": "java\tscript:alert(1)" } }""");
+        Assert.DoesNotContain("href=", unsafeButton.Html.Value, StringComparison.Ordinal);
+        Assert.Contains(">文字</a>", unsafeButton.Html.Value, StringComparison.Ordinal);
+        var localButton = await RenderAsync("""{ "type": "core/button", "attrs": { "text": "下一页", "url": "../读我?x=1&y=2" } }""");
+        Assert.Contains("href=\"../读我?x=1&amp;y=2\"", localButton.Html.Value, StringComparison.Ordinal);
+
         // 「附件显示设置」选的尺寸：有那一档就用它的地址与宽高；full 或没那一档就是原件
         Assert.Equal(
             "<figure class=\"np-image\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" width=\"150\" height=\"150\" loading=\"lazy\" decoding=\"async\"></figure>\n",

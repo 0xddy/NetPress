@@ -332,6 +332,25 @@ public static partial class BlockSchema
 
     private static bool IsPositiveId(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) && id > 0;
 
+    private static readonly Uri SiteBase = new("https://netpress.invalid/");
+
+    /// <summary>渲染作者提供的链接时限制协议，防止旧正文或导入数据绕过保存时的校验。</summary>
+    internal static string? NavigationUrl(string? value, bool allowRelativePath = true)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl) || value.Contains('\\', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var url = value.Trim();
+        if (!Uri.TryCreate(SiteBase, url, out var resolved) || resolved.Scheme is not ("http" or "https" or "mailto" or "tel"))
+        {
+            return null;
+        }
+
+        return allowRelativePath || url[0] is '/' or '#' or '?' || Uri.TryCreate(url, UriKind.Absolute, out _) ? url : null;
+    }
+
     private static bool IsAllowedUrl(string url)
     {
         if (url.Length == 0)
