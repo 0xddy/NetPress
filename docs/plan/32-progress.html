@@ -28,8 +28,8 @@
 <tr><td>匿名成员可见性钩子</td><td>51.2</td><td>30.8</td></tr>
 <tr><td>仅会员字段与匿名可见性相交，结果为空</td><td>28.7</td><td>27.4</td></tr>
 </tbody></table>
-<p>两种数据库均通过阶段 3 的 100ms 门禁。迁移前采用相同统计信息时，SQLite 的范围查询为 134.2ms、术语筛选为 112.1ms。新的数值字段索引和术语索引都包含内容 ID，执行计划可直接从索引取得匹配项。PostgreSQL 的字段排序仍接近门槛。每个测试容器在运行结束后释放。</p>
-<p>另一次 PostgreSQL 诊断中，字段筛选加排序的端到端 p95 为 94.5ms。计时结束后对同一查询运行 <code>EXPLAIN (ANALYZE, BUFFERS)</code>，总数查询耗时 29.9ms，分页查询 59.3ms，加载本页术语 0.14ms。分页阶段从 7,713 条候选中按字段最小值取前 10 条，求最小值的子查询执行了 7,713 次。这里的三个耗时是一次执行计划的观测值。完整计划见 <code>artifacts/wp-block-controls/query-100k-postgres-explain.log</code>。</p>
+<p>表中这轮两库的五项均低于 100ms。迁移前采用相同统计信息时，SQLite 的范围查询为 134.2ms、术语筛选为 112.1ms。新的数值字段索引和术语索引都包含内容 ID，执行计划可直接从索引取得匹配项。PostgreSQL 的字段排序仍接近门槛。每个测试容器在运行结束后释放。</p>
+<p>另一次 PostgreSQL 诊断中，字段筛选加排序的端到端 p95 为 94.5ms。计时结束后对同一查询运行 <code>EXPLAIN (ANALYZE, BUFFERS)</code>，总数查询耗时 29.9ms，分页查询 59.3ms，加载本页术语 0.14ms。分页阶段从 7,713 条候选中按字段最小值取前 10 条，求最小值的子查询执行了 7,713 次。这里的三个耗时是一次执行计划的观测值。完整计划见 <code>artifacts/wp-block-controls/query-100k-postgres-explain.log</code>。再次启动独立容器仅运行查询基准时，排序项 p95 为 193.6ms，其他四项仍低于 100ms。当前 PG 排序项的稳定达标仍待验收，复测日志见 <code>artifacts/wp-block-controls/query-100k-postgres-isolated-plan.log</code>。</p>
 <p>设置 <code>NETPRESS_BENCHMARK=1</code> 并运行 <code>NetPress.Content.Tests</code> 中的 <code>BenchmarkTests</code> 可复测 SQLite；另设 <code>NETPRESS_BENCHMARK_POSTGRES=1</code> 可复测本机 Docker PostgreSQL。<code>NETPRESS_BENCHMARK_EXPLAIN=1</code> 另行输出实际 SQL、参数和执行计划。正式输出见 <code>artifacts/wp-block-controls/query-100k-sqlite-final.log</code> 和 <code>artifacts/wp-block-controls/query-100k-postgres-final.log</code>。</p>
 
 <h2 id="media-usage">2026-11-03 · 附件具体用在哪些内容里</h2>
@@ -2231,7 +2231,7 @@
   <tr><td>只有声明了要查询的字段才进索引表；按字段筛选走复合索引</td><td>通过</td><td><code>FieldStoreTests.按字段过滤与排序走索引表</code>：数字、文本（含 Contains / StartsWith）、时间、选项（多值）、布尔、关联八种过滤与按字段排序；没指定类型、字段未声明可索引、字段不属于该类型、值类型不对都抛 <code>ContentException</code></td></tr>
   <tr><td>保存经过校验、清洗、钩子</td><td>通过</td><td>校验不通过按「被拒绝」返回并列出全部问题（<code>字段校验不通过按拒绝返回列出全部问题</code>），不触发任何钩子；正文区块树的富文本属性按行内白名单清洗，原始 HTML 区块看 <code>AllowUnfilteredHtml</code>（<code>正文保存时按白名单清洗原始HTML看能力</code>）</td></tr>
   <tr><td>状态也是注册表，插件可加状态</td><td>通过</td><td><code>插件注册的状态可用未注册的拒绝</code>：插件加的 <code>legal-review</code> 能保存、记在该插件名下、不公开、触发 <code>StatusChanged</code> 不触发 <code>Published</code>；未注册的状态抛异常</td></tr>
-  <tr><td>10 万条内容下按可索引字段筛选 p95 &lt; 100 ms</td><td>后续已验收</td><td>SQLite 和 PostgreSQL 17 的同数据实测见<a href="#query-100k">十万条查询对照</a>。本周建成的是索引表 EXISTS 子查询，四个 <code>(type, field, value_*)</code> 复合索引已建</td></tr>
+  <tr><td>10 万条内容下按可索引字段筛选 p95 &lt; 100 ms</td><td>已实测，PG 排序仍不稳定</td><td>SQLite 和 PostgreSQL 17 的同数据实测见<a href="#query-100k">十万条查询对照</a>。本周建成的是索引表 EXISTS 子查询，四个 <code>(type, field, value_*)</code> 复合索引已建</td></tr>
 </table></div>
 
 <h3>本周做了什么</h3>

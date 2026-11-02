@@ -88,7 +88,7 @@
   <li><code>ContentQuery</code> 完整版、两层查询钩子、查询缓存与标签失效；</li>
   <li>REST API v1 全部核心资源 + OpenAPI 文档。</li>
 </ul>
-<p><strong>验收</strong>：所有资源可经 REST 增删改查；能力矩阵测试（每个角色 × 每种操作 × 自己 / 他人 / 各状态）全部通过；10 万条内容下按可索引字段筛选的列表查询 p95 &lt; 100 ms。SQLite 与本机 Docker PostgreSQL 17 已用相同数据、索引与采样方法通过，见 <a href="32-progress.html#query-100k">十万条查询对照</a>。</p>
+<p><strong>验收</strong>：所有资源可经 REST 增删改查；能力矩阵测试（每个角色 × 每种操作 × 自己 / 他人 / 各状态）全部通过；10 万条内容下按可索引字段筛选的列表查询 p95 &lt; 100 ms。SQLite 与本机 Docker PostgreSQL 17 已用相同数据和采样方法验收。PG 的字段筛选加排序在复测中超标，稳定性仍待验证，见 <a href="32-progress.html#query-100k">十万条查询对照</a>。</p>
 
 <h2>阶段 4：主题系统（4 周）</h2>
 <ul>
