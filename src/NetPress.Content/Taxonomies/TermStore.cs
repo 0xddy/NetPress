@@ -140,10 +140,18 @@ public sealed class TermStore : ITermStore
             return TermSaveResult.Rejected(errors);
         }
 
+        var format = taxonomy.Name == PostFormats.Taxonomy;
+        if (format)
+        {
+            if (PostFormats.FromSlug(slug) == PostFormats.Standard || (before is not null && before.Slug != slug))
+                return TermSaveResult.Rejected(["文章形式需要已定义的固定术语别名。"]);
+            if (before is null && await FindAsync(taxonomy.Name, slug, cancellationToken) is { } existing)
+                return TermSaveResult.Saved(existing);
+        }
         draft = draft with
         {
             Name = name,
-            Slug = await EnsureUniqueSlugAsync(taxonomy.Name, slug, draft.Id, cancellationToken),
+            Slug = format ? slug : await EnsureUniqueSlugAsync(taxonomy.Name, slug, draft.Id, cancellationToken),
             Description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim(),
             Fields = validation.Fields,
         };
@@ -156,6 +164,8 @@ public sealed class TermStore : ITermStore
         }
 
         draft = saving.Draft;
+        if (format && draft.Slug != slug)
+            return TermSaveResult.Rejected(["文章形式的术语别名不可修改。"]);
         if (row is null)
         {
             row = new TermRecord
@@ -188,6 +198,13 @@ public sealed class TermStore : ITermStore
         }
         catch (DbUpdateException ex)
         {
+            // 两个作者同时第一次选择同一形式，共用数据库唯一约束决定的那一条术语。
+            if (format && before is null)
+            {
+                _db.Entry(row).State = EntityState.Detached;
+                if (await FindAsync(taxonomy.Name, slug, cancellationToken) is { } winner)
+                    return TermSaveResult.Saved(winner);
+            }
             throw new ContentException($"保存术语失败：{ex.GetBaseException().Message}", ex);
         }
 

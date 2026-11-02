@@ -161,6 +161,10 @@ public sealed record ContentDraft(string Type)
     /// <summary>挂的术语：分类法 → 术语 ID。保存时校验分类法挂在该类型上、术语属于该分类法；整体替换。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
+    /// <summary>显式修改文章形式。standard 清除形式，缺省时按 Terms 保存。</summary>
+    public string? Format { get; init; }
+
+
     /// <summary>特色图的媒体 ID；保存时校验它是一条媒体。</summary>
     public long? FeaturedMediaId { get; init; }
 
@@ -210,7 +214,7 @@ public sealed record ContentDraft(string Type)
         other is not null
         && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
-        && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
+        && Format == other.Format && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt;
 

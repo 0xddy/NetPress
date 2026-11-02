@@ -103,11 +103,15 @@ public sealed class ContentViewFactory
         {
             var content = items[i];
             var view = views[i];
+            if (content.Type == "post")
+                view.Format = PostFormats.Standard;
             if (byContent.TryGetValue(content.Id, out var byTaxonomy))
             {
                 foreach (var (taxonomy, terms) in byTaxonomy)
                 {
                     view.Terms[taxonomy] = [.. terms.Select(TermViewOf)];
+                    if (content.Type == "post" && taxonomy == PostFormats.Taxonomy && terms.Count > 0)
+                        view.Format = PostFormats.FromSlug(terms[0].Slug);
                 }
             }
 

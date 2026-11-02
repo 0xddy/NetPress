@@ -2641,3 +2641,15 @@ NetPress.Caching.IPageCacheFeature.Exclude() -> void
 NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void
 NetPress.Media.IAtomicFileStore
 NetPress.Media.IAtomicFileStore.TryCreateAsync(string! path, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Contents.PostFormats
+const NetPress.Contents.PostFormats.Standard = "standard" -> string!
+const NetPress.Contents.PostFormats.Taxonomy = "post-format" -> string!
+static NetPress.Contents.PostFormats.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static NetPress.Contents.PostFormats.FromSlug(string? slug) -> string!
+NetPress.Contents.Taxonomies.TaxonomyBuilder.HideFromAdmin() -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowInAdmin.get -> bool
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowInAdmin.init -> void
+NetPress.Themes.ThemeManifest.PostFormats.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Themes.ThemeManifest.PostFormats.set -> void
+NetPress.Contents.ContentDraft.Format.get -> string?
+NetPress.Contents.ContentDraft.Format.init -> void

@@ -416,6 +416,17 @@ public static class ContentEndpoints
     }
 
     /// <summary>请求体 → 草稿：没给的属性保持底稿的值。</summary>
+    private static IReadOnlyDictionary<string, IReadOnlyList<long>> ApplyTerms(ContentDraft draft, ContentWriteRequest body)
+    {
+        if (body.Terms is not { } terms)
+            return draft.Terms;
+        var updated = JsonFields.ToTerms(terms);
+        // 旧客户端只提交可见分类法，文章形式由专门的 format 字段或显式的术语关系更新。
+        if (draft.Terms.TryGetValue(PostFormats.Taxonomy, out var format))
+            updated.TryAdd(PostFormats.Taxonomy, format);
+        return updated;
+    }
+
     internal static ContentDraft Apply(ContentDraft draft, ContentWriteRequest body) => draft with
     {
         Title = body.Title ?? draft.Title,
@@ -424,7 +435,8 @@ public static class ContentEndpoints
         Excerpt = body.Excerpt ?? draft.Excerpt,
         Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
         Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
-        Terms = body.Terms is { } terms ? JsonFields.ToTerms(terms) : draft.Terms,
+        Terms = ApplyTerms(draft, body),
+        Format = body.Format,
         FeaturedMediaId = body.FeaturedMediaId ?? draft.FeaturedMediaId,
         AuthorId = body.AuthorId ?? draft.AuthorId,
         ParentId = body.ParentId ?? draft.ParentId,

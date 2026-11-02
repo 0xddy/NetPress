@@ -76,6 +76,7 @@ public sealed class PostsPlugin : Plugin
             .For(PostType)
             .DefaultTerm(UncategorizedSlug, "未分类", UncategorizedNames));  // i18n: ignore
         shell.Taxonomies.Add(TagTaxonomy, t => t.Label(I18n.Mark("QueryPanel.Tag")).Public("tag").For(PostType));
+        shell.Taxonomies.Add(PostFormats.Taxonomy, t => t.Label(I18n.Mark("PostsPlugin.PostFormats")).Public("type").HideFromAdmin().For(PostType));
 
         // 样板：正文就是区块树，只用区块编辑器；不上前台。同步状态照 WordPress 的 wp_pattern_sync_status，缺省同步；
         // 投稿者不能建（同步样板一改处处变），作者能建自己的

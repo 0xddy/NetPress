@@ -1,4 +1,4 @@
-<article class="card">
+<article class="card{% if item.format %} format-{{ item.format }}{% endif %}">
   <h2>{% if item.sticky %}<span class="sticky-label">{{ '置顶' | t }}</span> {% endif %}<a href="{{ item.url }}">{{ item.title }}</a></h2>
   <p class="meta"><time datetime="{{ item.published_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ item.published_at | date: '%Y年%-m月%-d日' }}</time></p>
   {% if item.featured_image %}{{ item.featured_image | image_tag: 'card', loading: 'lazy' }}{% endif %}

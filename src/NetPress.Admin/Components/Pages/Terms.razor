@@ -9,7 +9,7 @@
 @inject ITaxonomyRegistry Taxonomies
 @inject TermListService Lists
 @inject NavigationManager Navigation
-@if (_definition is null)
+@if (_definition is not { ShowInAdmin: true })
 {
   return;
 }

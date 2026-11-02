@@ -54,6 +54,8 @@ export interface EditorPageData {
     readonly label: string;
     readonly icon: string;
     readonly supports: readonly string[];
+    /** 当前主题为文章提供的非标准形式。 */
+    readonly postFormats?: readonly string[];
   };
   /** 正在编辑的内容；新建时为 null（第一次保存时创建）。 */
   readonly contentId: number | null;

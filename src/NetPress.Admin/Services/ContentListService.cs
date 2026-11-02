@@ -275,7 +275,7 @@ public sealed class ContentListService(
 
         var readPrivate = owned.Contains(Capabilities.Content(group, Capabilities.ReadPrivate));
         var definition = lists.Find(type.Name);
-        var attached = taxonomies.All.Where(t => t.AppliesTo(type)).ToList();
+        var attached = taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type)).ToList();
 
         // 基础查询：范围（自己的 / 全部）、搜索、作者、术语、插件筛选；状态与分页后面加
         var baseQuery = ContentQuery.For(type.Name) with { NoCache = true, Search = query.Search };
@@ -455,7 +455,7 @@ public sealed class ContentListService(
         }
 
         var definition = lists.Find(type.Name);
-        var attached = taxonomies.All.Where(t => t.AppliesTo(type)).ToList();
+        var attached = taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type)).ToList();
         var (_, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
         var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), cancellationToken);

@@ -18,6 +18,7 @@ import {
   ToggleGroupControl,
 } from "../controls/controls";
 import { DateTimePicker } from "./DateTimePicker";
+import { useEditorState } from "../../../ui/store";
 import {
   STATUS_INFO,
   STATUS_ORDER,
@@ -49,6 +50,7 @@ export interface PostRowProps {
   /** 弹出层标题行右边的动作（发布那一行的「现在」）。 */
   readonly actions?: ((close: () => void) => ComponentChildren) | undefined;
   readonly width?: number | undefined;
+  readonly disabled?: boolean | undefined;
   readonly children: (close: () => void) => ComponentChildren;
 }
 
@@ -61,6 +63,7 @@ export function PostRow({
   title,
   actions,
   width = 320,
+  disabled,
   children,
 }: PostRowProps) {
   const [open, setOpen] = useState(false);
@@ -80,6 +83,7 @@ export function PostRow({
           icon={icon}
           iconSize={24}
           aria-expanded={open}
+          disabled={disabled}
           onClick={() => setOpen((value) => !value)}
         >
           {value}
@@ -437,6 +441,64 @@ export function DiscussionRow() {
   );
 }
 
+/** WordPress 编辑器按本地化标签排序；这里保持中文参考站的固定顺序。 */
+function postFormats() {
+  return [
+    { value: "gallery", label: __("PostFormat.Gallery") },
+    { value: "image", label: __("PostFormat.Image") },
+    { value: "quote", label: __("PostFormat.Quote") },
+    { value: "aside", label: __("PostFormat.Aside") },
+    { value: "standard", label: __("PostFormat.Standard") },
+    { value: "status", label: __("PostFormat.Status") },
+    { value: "chat", label: __("PostFormat.Chat") },
+    { value: "video", label: __("PostFormat.Video") },
+    { value: "link", label: __("PostFormat.Link") },
+    { value: "audio", label: __("PostFormat.Audio") },
+  ];
+}
+
+/** 文章形式：改动留在本地，选择之后仍保持弹层打开。 */
+export function PostFormatRow() {
+  const app = useApp();
+  usePost(app.post);
+  useEditorState(app.store);
+  const post = app.post.current();
+  const supported = app.data.type.postFormats ?? [];
+  const formats = postFormats();
+  if (app.data.region || app.data.type.name !== "post" || !supported.length) return null;
+  const options = formats.filter(
+    (format) =>
+      format.value === "standard" ||
+      supported.includes(format.value) ||
+      format.value === post.format ||
+      format.value === app.post.get().record.format,
+  );
+  const value = formats.find((format) => format.value === post.format)?.label ?? post.format;
+  const disabled = !app.store.canvas.view.editable;
+  return (
+    <PostRow
+      label={__("Rows.PostFormat")}
+      value={value}
+      accessibleLabel={sprintf(__("Rows.ChangePostFormat"), value)}
+      title={__("Rows.PostFormat")}
+      width={280}
+      disabled={disabled}
+    >
+      {() => (
+        <RadioControl
+          class="npe-post-format__options"
+          label={__("Rows.PostFormat")}
+          options={options.map((option) => ({ ...option, disabled }))}
+          selected={post.format}
+          onChange={(format) => {
+            if (app.store.canvas.view.editable && format !== post.format) app.post.edit({ format });
+          }}
+        />
+      )}
+    </PostRow>
+  );
+}
+
 /** 父级（层级类型）。 */
 export function ParentRow() {
   const app = useApp();
@@ -506,6 +568,7 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       {supports.includes("author") && <AuthorRow />}
       {app.data.templates.length > 0 && <TemplateRow />}
       {supports.includes("comments") && <DiscussionRow />}
+      <PostFormatRow />
       {supports.includes("hierarchy") && (app.data.parents?.length ?? 0) > 0 && <ParentRow />}
       {supports.includes("ordering") && <OrderRow />}
     </div>

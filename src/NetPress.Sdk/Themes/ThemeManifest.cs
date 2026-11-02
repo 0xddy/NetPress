@@ -53,6 +53,9 @@ public sealed record ThemeManifest
     /// <summary>支持的特性，如 <c>featured-image</c>、<c>custom-logo</c>。</summary>
     public IReadOnlyList<string> Supports { get; set; } = [];
 
+    /// <summary>编辑器可选的非标准文章形式；缺省继承父主题，空数组关闭形式选择。</summary>
+    public IReadOnlyList<string>? PostFormats { get; set; }
+
     /// <summary>菜单位置：位置名 → 显示名。</summary>
     public IReadOnlyDictionary<string, string> Menus { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
@@ -105,6 +108,11 @@ public sealed record ThemeManifest
     public void Validate()
     {
         var errors = new List<string>();
+        if (PostFormats is not null && (PostFormats.Any(format => !Contents.PostFormats.All.Contains(format, StringComparer.Ordinal))
+            || PostFormats.Distinct(StringComparer.Ordinal).Count() != PostFormats.Count))
+        {
+            errors.Add("postFormats 只能声明不重复的 WordPress 非标准文章形式。");
+        }
         if (!IsValidId(Id))
         {
             errors.Add($"主题 id「{Id}」不合法：小写字母开头，只能含小写字母、数字、连字符。");

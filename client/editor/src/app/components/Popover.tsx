@@ -72,7 +72,7 @@ function opposite(side: Position["side"]): Position["side"] {
   return side === "top" ? "bottom" : side === "bottom" ? "top" : side === "left" ? "right" : "left";
 }
 
-/** 算位置：先按要的那边放，放不下翻到对面，最后挤回视口。 */
+/** 算位置：同一侧先试另一条对齐边，再翻到对侧，最后限制在视口内。 */
 export function place(
   anchor: DOMRect,
   size: { width: number; height: number },
@@ -81,23 +81,23 @@ export function place(
   viewport = { width: window.innerWidth, height: window.innerHeight },
 ): Position {
   const [rawSide, align] = placement.split("-") as [Position["side"], "start" | "end" | undefined];
-  const at = (side: Position["side"]): Position => {
+  const at = (side: Position["side"], edge = align): Position => {
     let top = 0;
     let left = 0;
     if (side === "bottom" || side === "top") {
       top = side === "bottom" ? anchor.bottom + offset : anchor.top - offset - size.height;
       left =
-        align === "start"
+        edge === "start"
           ? anchor.left
-          : align === "end"
+          : edge === "end"
             ? anchor.right - size.width
             : anchor.left + anchor.width / 2 - size.width / 2;
     } else {
       left = side === "right" ? anchor.right + offset : anchor.left - offset - size.width;
       top =
-        align === "start"
+        edge === "start"
           ? anchor.top
-          : align === "end"
+          : edge === "end"
             ? anchor.bottom - size.height
             : anchor.top + anchor.height / 2 - size.height / 2;
     }
@@ -110,8 +110,12 @@ export function place(
     p.left + size.width <= viewport.width - MARGIN;
   let position = at(rawSide);
   if (!fits(position)) {
-    const flipped = at(opposite(rawSide));
-    if (fits(flipped)) position = flipped;
+    const otherSide = opposite(rawSide);
+    const otherEdge = align === "start" ? "end" : "start";
+    const candidates = align
+      ? [at(rawSide, otherEdge), at(otherSide), at(otherSide, otherEdge)]
+      : [at(otherSide)];
+    position = candidates.find(fits) ?? position;
   }
   return {
     side: position.side,

@@ -42,6 +42,9 @@ public sealed record ContentEditInput
     /// <summary>摘要。</summary>
     public string? Excerpt { get; init; }
 
+    /// <summary>经典编辑器显式选择的文章形式。</summary>
+    public string? Format { get; init; }
+
     /// <summary>状态下拉的值。</summary>
     public string Status { get; init; } = ContentStatus.Draft;
 
@@ -432,6 +435,7 @@ public sealed class ContentEditService(
             BodyJson = form["body"].ToString(),
             Text = form["text"].ToString(),
             Excerpt = Text(form, "excerpt"),
+            Format = Text(form, "post_format") is { } format ? format == "0" ? PostFormats.Standard : format : null,
             Status = visibility switch
             {
                 "private" => ContentStatus.Private,
@@ -558,6 +562,7 @@ public sealed class ContentEditService(
             Body = body,
             Fields = input.Fields,
             Terms = termsResult,
+            Format = input.Format,
             FeaturedMediaId = type.Supports.HasFlag(ContentFeature.FeaturedImage) ? input.FeaturedMediaId : existing?.FeaturedMediaId,
             AuthorId = canChangeAuthor && input.AuthorId is { } author ? author : existing?.AuthorId ?? user.GetUserId(),
             ParentId = type.Supports.HasFlag(ContentFeature.Hierarchy) ? input.ParentId : existing?.ParentId,
@@ -974,7 +979,7 @@ public sealed class ContentEditService(
     public IReadOnlyList<TaxonomyDefinition> TaxonomiesOf(ContentTypeDefinition type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return [.. taxonomies.All.Where(t => t.AppliesTo(type))];
+        return [.. taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type))];
     }
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
@@ -1142,6 +1147,8 @@ public sealed class ContentEditService(
             TermIds = termIds,
             TermNames = termNames,
             FeaturedMediaId = content.FeaturedMediaId,
+            Format = content.Type == "post" && current.TryGetValue(PostFormats.Taxonomy, out var formats) && formats.Count > 0
+                ? PostFormats.FromSlug(formats[0].Slug) : null,
             Fields = content.Fields,
             Version = content.Version,
         };
@@ -1186,7 +1193,9 @@ public sealed class ContentEditService(
 
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>> ResolveTermsAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, List<string> errors, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        // 通用术语表单只更新显示的分类法，保留专用控件或插件管理的既有关系。
+        var result = existing is null ? new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+            : new Dictionary<string, IReadOnlyList<long>>(existing.Terms, StringComparer.Ordinal);
         var current = existing is null ? null : await terms.ForContentAsync(existing.Id, cancellationToken);
         foreach (var taxonomy in TaxonomiesOf(type))
         {

@@ -172,7 +172,7 @@ public sealed class ContentStore : IContentStore
         }
 
         var validation = _fields.Validate(type, draft.Fields);
-        var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, cancellationToken);
+        var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, draft.Format, cancellationToken);
         var featuredErrors = new List<string>();
         if (draft.FeaturedMediaId is { } mediaId)
         {
@@ -928,10 +928,38 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <summary>校验术语关联：分类法要挂在该类型上，术语要存在且属于该分类法；去重；空列表当没有。</summary>
-    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<long>> Terms, IReadOnlyList<string> Errors)> NormalizeTermsAsync(ContentTypeDefinition type, IReadOnlyDictionary<string, IReadOnlyList<long>> submitted, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<long>> Terms, IReadOnlyList<string> Errors)> NormalizeTermsAsync(ContentTypeDefinition type, IReadOnlyDictionary<string, IReadOnlyList<long>> submitted, string? format, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var normalized = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        if (format is not null)
+        {
+            if (type.Name != "post" || _taxonomies.Find(PostFormats.Taxonomy) is null || _terms is null
+                || (format != PostFormats.Standard && !PostFormats.All.Contains(format, StringComparer.Ordinal)))
+            {
+                return (normalized, ["此内容不支持所选的文章形式。"]);
+            }
+
+            var assigned = new Dictionary<string, IReadOnlyList<long>>(submitted, StringComparer.Ordinal);
+            if (format == PostFormats.Standard)
+            {
+                assigned.Remove(PostFormats.Taxonomy);
+            }
+            else
+            {
+                var slug = "post-format-" + format;
+                var term = await _terms.FindAsync(PostFormats.Taxonomy, slug, cancellationToken);
+                if (term is null)
+                {
+                    var saved = await _terms.SaveAsync(new TermDraft(PostFormats.Taxonomy) { Name = slug, Slug = slug }, cancellationToken);
+                    if (saved.Term is null)
+                        return (normalized, saved.Messages);
+                    term = saved.Term;
+                }
+                assigned[PostFormats.Taxonomy] = [term.Id];
+            }
+            submitted = assigned;
+        }
         if (submitted.Count == 0)
         {
             return (normalized, errors);
@@ -980,6 +1008,8 @@ public sealed class ContentStore : IContentStore
 
             if (distinct.Count > 0)
             {
+                if (taxonomyName == PostFormats.Taxonomy && distinct.Count > 1)
+                    errors.Add("文章只能选择一种形式。");
                 normalized[taxonomyName] = distinct;
             }
         }

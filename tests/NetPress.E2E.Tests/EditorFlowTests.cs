@@ -18,6 +18,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await using var session = await SignInAsync();
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
+        await page.SetViewportSizeAsync(1440, 900);
         var me = await page.EvaluateAsync<JsonElement>("async () => (await fetch('/api/v1/me')).json()");
         var authorName = me.GetProperty("displayName").GetString();
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -28,6 +29,14 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await page.GotoAsync("/admin/content/post");
         await page.Locator(".np-page-head__actions a[href='/admin/content/post/new']").ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "切换到区块编辑器" }).ClickAsync();
+        var formatButton = page.GetByRole(AriaRole.Button, new() { Name = "更改格式：标准" });
+        await formatButton.ClickAsync();
+        var quote = page.GetByRole(AriaRole.Radio, new() { Name = "引语", Exact = true });
+        await quote.CheckAsync();
+        await Assertions.Expect(quote).ToBeCheckedAsync();
+        await CaptureViewportAsync(page, "post-formats", "block-quote.png");
+        await quote.PressAsync("Escape");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "更改格式：引语" })).ToBeFocusedAsync();
         await ExpectVisibleAsync(page.GetByRole(AriaRole.Button, new() { Name = $"更改作者：{authorName}", Exact = true }));
         var slugButton = page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^更改链接：") });
         await Assertions.Expect(slugButton).ToHaveTextAsync("untitled");
@@ -41,8 +50,28 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await PublishAsync(page);
         using var published = JsonDocument.Parse(await FetchContentAsync(page, ContentIdOf(page.Url)));
         Assert.Equal("published", published.RootElement.GetProperty("status").GetString());
+        Assert.Equal("quote", published.RootElement.GetProperty("format").GetString());
         Assert.Equal(me.GetProperty("id").GetInt64(), published.RootElement.GetProperty("authorId").GetInt64());
         Assert.Equal(slug, published.RootElement.GetProperty("slug").GetString());
+
+        // 两套编辑器共享同一条形式关系。经典编辑器改选时，直到更新文章才落库。
+        var postId = ContentIdOf(page.Url);
+        await page.GotoAsync($"/admin/content/post/{postId}?editor=classic");
+        var classic = page.Locator("#formatdiv");
+        var quoteClassic = classic.GetByRole(AriaRole.Radio, new() { Name = "引语", Exact = true });
+        if (!await quoteClassic.IsVisibleAsync())
+            await classic.Locator("[data-np-postbox-toggle]").ClickAsync();
+        await Assertions.Expect(quoteClassic).ToBeCheckedAsync();
+        await CaptureViewportAsync(page, "post-formats", "classic-quote.png");
+        await classic.GetByRole(AriaRole.Radio, new() { Name = "标准", Exact = true }).CheckAsync();
+        using (var beforeUpdate = JsonDocument.Parse(await FetchContentAsync(page, postId)))
+            Assert.Equal("quote", beforeUpdate.RootElement.GetProperty("format").GetString());
+        await page.Locator("[data-np-publish-primary]").ClickAsync();
+        await page.WaitForLoadStateAsync();
+        using (var afterUpdate = JsonDocument.Parse(await FetchContentAsync(page, postId)))
+            Assert.Equal("standard", afterUpdate.RootElement.GetProperty("format").GetString());
+        await page.GotoAsync($"/admin/content/post/{postId}?editor=block");
+        await Assertions.Expect(formatButton).ToBeVisibleAsync();
 
         // 同名新稿的建议要避开已发布文章。手工改过后，再改标题也应保留手工值。
         await OpenBlockEditorAsync(page);

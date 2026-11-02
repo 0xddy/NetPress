@@ -118,7 +118,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             var order = 30;
             foreach (var taxonomy in taxonomies.All)
             {
-                if (!taxonomy.AppliesTo(type))
+                if (!taxonomy.ShowInAdmin || !taxonomy.AppliesTo(type))
                 {
                     continue;
                 }

@@ -154,7 +154,7 @@ public sealed class WxrExporter : IWxrExporter
                 {
                     await writer.WriteStartElementAsync("wp", "term", null);
                     await Wp(writer, "term_id", term.Id.ToString(CultureInfo.InvariantCulture));
-                    await WpCData(writer, "term_taxonomy", term.Taxonomy);
+                    await WpCData(writer, "term_taxonomy", DomainFor(term.Taxonomy));
                     await WpCData(writer, "term_slug", term.Slug);
                     await WpCData(writer, "term_parent", parent);
                     await WpCData(writer, "term_name", term.Name);
@@ -572,6 +572,7 @@ public sealed class WxrExporter : IWxrExporter
     private static string DomainFor(string taxonomy) => taxonomy switch
     {
         TaxonomyNames.Tag => "post_tag",
+        PostFormats.Taxonomy => "post_format",
         PatternContent.CategoryTaxonomy => TaxonomyNames.WordPressPatternCategory,
         _ => taxonomy,
     };

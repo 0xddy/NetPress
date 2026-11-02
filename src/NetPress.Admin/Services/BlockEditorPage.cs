@@ -30,6 +30,7 @@ public static class BlockEditorPage
     /// <param name="CanUnfilteredHtml">能写不过滤的 HTML。</param>
     /// <param name="NewerAutosave">比内容新的自动保存修订 ID；没有为 <see langword="null"/>。</param>
     /// <param name="CanManagePatterns">能管理样板（右上角菜单「管理区块样板」）。</param>
+    /// <param name="PostFormats">当前主题为文章提供的非标准形式。</param>
     public sealed record Input(
         ContentEditModel Model,
         SiteInfo Site,
@@ -37,7 +38,8 @@ public static class BlockEditorPage
         string TimeZone,
         bool CanUnfilteredHtml,
         long? NewerAutosave,
-        bool CanManagePatterns);
+        bool CanManagePatterns,
+        IReadOnlyList<string>? PostFormats = null);
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
     /// <param name="type">内容类型。</param>
@@ -153,6 +155,7 @@ public static class BlockEditorPage
                 },
                 ["icon"] = type.Icon,
                 ["supports"] = supports,
+                ["postFormats"] = new JsonArray([.. (input.PostFormats ?? []).Select(static format => (JsonNode?)format)]),
             },
             ["contentId"] = id,
             ["can"] = new JsonObject

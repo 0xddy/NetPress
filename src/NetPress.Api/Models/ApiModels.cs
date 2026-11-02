@@ -32,6 +32,9 @@ public sealed class ContentWriteRequest
     /// <summary>术语：分类法 → 术语 ID 数组。</summary>
     public JsonElement? Terms { get; set; }
 
+    /// <summary>文章形式；standard 清除已有形式，缺省保留。</summary>
+    public string? Format { get; set; }
+
     /// <summary>特色图媒体 ID。</summary>
     public long? FeaturedMediaId { get; set; }
 

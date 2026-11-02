@@ -17,6 +17,7 @@
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
 @inject ICapabilityChecker Capabilities
+@inject NetPress.Themes.IThemeCatalog ThemeCatalog
 @if (_definition is null)
 {
   return;
@@ -116,6 +117,11 @@
     /// <summary>站点时区的现在（「发布」框脚本拿它判断定时）。</summary>
     private string NowLocal => Clock.Local(Clock.Now).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
 
+    /// <summary>当前主题支持的文章形式；子主题声明优先，未声明时继承父主题。</summary>
+    private IReadOnlyList<string>? ThemePostFormats => _definition?.Name == "post"
+        ? NetPress.Kernel.Themes.ThemeChains.Resolve(ThemeCatalog, Admin.Descriptor.Theme).Select(static theme => theme.PostFormats).FirstOrDefault(static formats => formats is not null)
+        : null;
+
     protected override async Task OnInitializedAsync()
     {
         _definition = Types.Find(Type);
@@ -178,7 +184,8 @@
             Clock.Zone.Id,
             await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken),
             NewerAutosave(model)?.Revision.Id,
-            Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken)), T, Admin);
+            Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken),
+            ThemePostFormats), T, Admin);
 
     private async Task SubmitAsync()
     {
@@ -542,6 +549,23 @@
           </div>
         </NpPostbox>
 
+        @if (ThemePostFormats is { Count: > 0 } formats)
+        {
+          <NpPostbox Id="formatdiv" hidden="@IsHidden("formatdiv")" Title="@T["PostsPlugin.PostFormats"].Value">
+            <fieldset id="post-formats-select" class="pg-formats" disabled="@locked">
+              <legend class="np-sr">@T["Classic.PostFormats"].Value</legend>
+              @foreach (var format in ClassicPostFormats(formats, input.Format))
+              {
+                var value = format == PostFormats.Standard ? "0" : format;
+                <label class="np-check pg-formats__option" for="@("post-format-" + value)">
+                  <input type="radio" id="@("post-format-" + value)" name="post_format" value="@value" checked="@((input.Format ?? PostFormats.Standard) == format)" />
+                  <NpIcon Name="@("post-format-" + format)" Size="20" Filled />@PostFormatLabel(format)
+                </label>
+              }
+            </fieldset>
+          </NpPostbox>
+        }
+
         @foreach (var panel in m.Taxonomies)
         {
           var taxLabel = Admin.Localize(panel.Taxonomy.PluginId, TermListService.Label(panel.Taxonomy));
@@ -734,6 +758,36 @@
 
     private bool IsHidden(string box) => _screen.IsSaved ? _screen.Hidden.Contains(box) : HiddenByDefault.Contains(box, StringComparer.Ordinal);
 
+    /// <summary>标准形式置首，依主题顺序列出，并保留主题不再支持的当前形式。</summary>
+    private static IEnumerable<string> ClassicPostFormats(IReadOnlyList<string> formats, string? current)
+    {
+        yield return PostFormats.Standard;
+        foreach (var format in formats)
+        {
+            yield return format;
+        }
+
+        if (current is not null && current != PostFormats.Standard && !formats.Contains(current, StringComparer.Ordinal))
+        {
+            yield return current;
+        }
+    }
+
+    /// <summary>文章形式名称；静态键供翻译提取。</summary>
+    private string PostFormatLabel(string format) => format switch
+    {
+        "aside" => T["PostFormat.Aside"].Value,
+        "audio" => T["PostFormat.Audio"].Value,
+        "chat" => T["PostFormat.Chat"].Value,
+        "gallery" => T["Classic.FormatGallery"].Value,
+        "image" => T["PostFormat.Image"].Value,
+        "link" => T["PostFormat.Link"].Value,
+        "quote" => T["PostFormat.Quote"].Value,
+        "status" => T["PostFormat.Status"].Value,
+        "video" => T["PostFormat.Video"].Value,
+        _ => T["PostFormat.Standard"].Value,
+    };
+
     /// <summary>「显示选项」里能开关的编辑框（同 WordPress：除「发布」外的全部，先编辑器下方的、再侧栏的）。</summary>
     private IEnumerable<(string Id, string Title)> ScreenBoxes(ContentEditModel m)
     {
@@ -760,6 +814,11 @@
         if (m.CanChangeAuthor)
         {
             yield return ("authordiv", T["Rows.Author"].Value);
+        }
+
+        if (ThemePostFormats is { Count: > 0 })
+        {
+            yield return ("formatdiv", T["PostsPlugin.PostFormats"].Value);
         }
 
         foreach (var panel in m.Taxonomies)

@@ -206,16 +206,8 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
     }
 
     /// <summary>保留修复后关键写作步骤的手机视口截图，与首次失败证据分开。</summary>
-    private static async Task ScreenshotAsync(IPage page, string name)
-    {
-        var directory = Path.Combine(RepoPaths.Artifacts, "mobile-editor");
-        Directory.CreateDirectory(directory);
-        await page.ScreenshotAsync(new PageScreenshotOptions
-        {
-            Path = Path.Combine(directory, $"current-{name}.png"),
-            Animations = ScreenshotAnimations.Disabled,
-        });
-    }
+    private static Task ScreenshotAsync(IPage page, string name) =>
+        CaptureViewportAsync(page, "mobile-editor", $"current-{name}.png");
 
     /// <summary>面板关闭后画布应占满手机宽度，正文不能靠横向滚动才能读写。</summary>
     private static async Task AssertCanvasWidthAsync(IPage page)

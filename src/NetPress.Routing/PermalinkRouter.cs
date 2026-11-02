@@ -106,6 +106,13 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
                 return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = page };
             }
 
+            if (query?["post_format"].ToString() is { Length: > 0 } format
+                && tables.TermArchives.FirstOrDefault(static a => a.Taxonomy == PostFormats.Taxonomy) is { } formatArchive)
+            {
+                if (int.TryParse(query["paged"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var requestedPage) && requestedPage > 0)
+                    page = requestedPage;
+                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = formatArchive.Types, Taxonomy = PostFormats.Taxonomy, Term = "post-format-" + format, Page = page };
+            }
             return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = page };
         }
 
@@ -129,7 +136,8 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         {
             if (segments.Length == archive.Base.Length + 1 && segments[^1].Length > 0 && archive.Base.AsSpan().SequenceEqual(segments.AsSpan(0, archive.Base.Length)))
             {
-                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = archive.Types, Taxonomy = archive.Taxonomy, Term = segments[^1], Page = page };
+                var term = archive.Taxonomy == PostFormats.Taxonomy ? "post-format-" + segments[^1] : segments[^1];
+                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = archive.Types, Taxonomy = archive.Taxonomy, Term = term, Page = page };
             }
         }
 
@@ -205,8 +213,15 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
             return null;
         }
 
-        var archive = Current().TermArchives.FirstOrDefault(a => a.Taxonomy == taxonomy);
+        var tables = Current();
+        var archive = tables.TermArchives.FirstOrDefault(a => a.Taxonomy == taxonomy);
         var prefix = archive is null ? "/" + definition.Archive : "/" + string.Join('/', archive.Base);
+        if (taxonomy == PostFormats.Taxonomy && slug.StartsWith("post-format-", StringComparison.Ordinal))
+        {
+            slug = slug["post-format-".Length..];
+            if (tables.Plain)
+                return "/?post_format=" + Uri.EscapeDataString(slug) + (page > 1 ? "&paged=" + page.ToString(CultureInfo.InvariantCulture) : "");
+        }
         return WithPage(prefix + "/" + Uri.EscapeDataString(slug), page);
     }
 

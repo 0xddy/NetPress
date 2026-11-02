@@ -49,6 +49,17 @@ MAP = {
     "post-status": "post-status",
     "visibility": "visibility",
     "backup": "backup",
+    # 经典编辑器「形式」框
+    "post-format-standard": "admin-post",
+    "post-format-aside": "format-aside",
+    "post-format-audio": "format-audio",
+    "post-format-chat": "format-chat",
+    "post-format-gallery": "format-gallery",
+    "post-format-image": "format-image",
+    "post-format-link": "admin-links",
+    "post-format-quote": "format-quote",
+    "post-format-status": "format-status",
+    "post-format-video": "format-video",
     # 设置 → 常规「站点语言」标签后面
     "translation": "translation",
     # 经典编辑器工具条（TinyMCE 在 WordPress 里用的那些）

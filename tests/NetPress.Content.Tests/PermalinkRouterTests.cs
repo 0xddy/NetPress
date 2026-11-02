@@ -24,6 +24,7 @@ public sealed class PermalinkRouterTests
         taxonomies.Add("category", static t => t.Label("分类").Hierarchical().Public("category").For("post"));
         taxonomies.Add("event-category", static t => t.Label("活动分类").Public("event-category").For("event", "note"));
         taxonomies.Add("internal-tag", static t => t.Label("内部标签").For("post"));
+        taxonomies.Add(PostFormats.Taxonomy, static t => t.Public("type").For("post"));
         taxonomies.Add("tag", static t => t.Label("标签").Public("tag").For("post"));
         taxonomies.Freeze();
         return settings is null
@@ -85,6 +86,9 @@ public sealed class PermalinkRouterTests
         Assert.Equal([42L], ContentQuery.FromRoute(byId).Ids);
 
         var plain = CreateRouter(new PermalinkSettings("", null, null));
+        Assert.Equal("/?post_format=quote&paged=2", plain.TermArchiveFor(PostFormats.Taxonomy, "post-format-quote", 2));
+        var formatRoute = plain.Match("/", new QueryCollection(new Dictionary<string, StringValues> { ["post_format"] = "quote", ["paged"] = "2" }));
+        Assert.Equal((RouteKind.TermArchive, PostFormats.Taxonomy, "post-format-quote", 2), (formatRoute.Kind, formatRoute.Taxonomy, formatRoute.Term, formatRoute.Page));
         Assert.Equal("/?p=42", plain.PermalinkFor(Post(42, "hello", DateTimeOffset.UnixEpoch)));
         var query = new QueryCollection(new Dictionary<string, StringValues> { ["p"] = "42" });
         var plainRoute = plain.Match("/", query);

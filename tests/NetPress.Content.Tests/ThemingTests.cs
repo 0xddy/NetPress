@@ -99,7 +99,7 @@ public sealed class ThemingTests
         // 主题的 assets/main.css 走资源注册表（句柄 = 主题 ID，每页排队）
         Assert.Contains("<link rel=\"stylesheet\" id=\"aurora-css\" href=\"/_themes/aurora/0.1.0/main.css\">", html, StringComparison.Ordinal);
         Assert.Contains("<body class=\"singular singular-post\">", html, StringComparison.Ordinal);
-        Assert.Contains("<article class=\"entry\">", html, StringComparison.Ordinal);
+        Assert.Contains("<article class=\"entry format-standard\">", html, StringComparison.Ordinal);
         Assert.Contains("<h1>Hello World ✦</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<p>你好，世界 &lt;b&gt;</p>", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"site-title\"><a href=\"/\">测试站</a></p>", html, StringComparison.Ordinal);
@@ -127,7 +127,7 @@ public sealed class ThemingTests
         var front = await site.SendAsync("/", Ct);
         Assert.Equal(200, front.StatusCode);
         Assert.Contains("<body class=\"home\">", front.Body, StringComparison.Ordinal);
-        Assert.Contains("<article class=\"card\">", front.Body, StringComparison.Ordinal);
+        Assert.Contains("<article class=\"card format-standard\">", front.Body, StringComparison.Ordinal);
         Assert.Contains("rel=\"next\" href=\"/page/2\"", front.Body, StringComparison.Ordinal);
         Assert.Contains("<title>测试站</title>", front.Body, StringComparison.Ordinal);
 

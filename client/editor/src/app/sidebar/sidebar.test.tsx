@@ -11,7 +11,7 @@ import { ReviewNotice } from "../components/ReviewNotice";
 import { CodeEditor } from "../canvas/CodeEditor";
 import type { EditorPageData } from "../data";
 import { Header } from "../header/Header";
-import { createPostStore, emptyPost, type PostRecord } from "../post";
+import { createPostStore, emptyPost, readPost, type PostRecord } from "../post";
 import { createRegionStore } from "../region";
 import { AppContext, createAutosaveHub, useApp, type AppServices } from "../services";
 import { createUiStore, useUi } from "../ui";
@@ -160,6 +160,117 @@ const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
 describe("设置栏的「文章」标签", () => {
+  it("文章格式保留主题未提供的当前形式，选择仅标脏，正式保存后重读并可恢复标准", async () => {
+    const pageData = {
+      ...data,
+      type: { ...data.type, name: "post", postFormats: ["audio", "quote", "gallery"] },
+    };
+    const { app, ui } = await setup({ type: "post", format: "image" }, pageData);
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json({ ...app.post.get().record, ...body, version: 2 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    expect(app.post.isDirty()).toBe(false);
+    const trigger = () =>
+      [...ui.querySelectorAll<HTMLButtonElement>(".npe-post-row button")].find((button) =>
+        button.getAttribute("aria-label")?.startsWith("更改格式："),
+      )!;
+    expect(trigger().textContent).toBe("图片");
+    trigger().click();
+    await flush();
+    const popover = () =>
+      document.querySelector<HTMLElement>('[role="dialog"][aria-label="格式"]')!;
+    const radios = () => [...popover().querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios().map((input) => input.value)).toEqual([
+      "gallery",
+      "image",
+      "quote",
+      "standard",
+      "audio",
+    ]);
+    expect(radios().find((input) => input.checked)?.value).toBe("image");
+    expect(fetcher).not.toHaveBeenCalled();
+    // 未修改形式时保存不携带 format，也不会重置主题已不再提供的图片形式。
+    expect((await app.post.save("save")).ok).toBe(true);
+    expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).not.toHaveProperty("format");
+    expect(app.post.current().format).toBe("image");
+    radios()
+      .find((input) => input.value === "quote")!
+      .click();
+    await flush();
+    expect(app.post.isDirty()).toBe(true);
+    expect(app.post.current().format).toBe("quote");
+    expect(trigger().textContent).toBe("引语");
+    expect(popover()).not.toBeNull();
+    radios()
+      .find((input) => input.value === "image")!
+      .click();
+    await flush();
+    expect(app.post.isDirty()).toBe(false);
+    radios()
+      .find((input) => input.value === "quote")!
+      .click();
+    await flush();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    let respond!: (response: Response) => void;
+    fetcher.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve;
+        }),
+    );
+    const saving = app.post.save("save");
+    const payload = JSON.parse(String(fetcher.mock.calls[1]![1]?.body));
+    expect(payload.format).toBe("quote");
+    radios()
+      .find((input) => input.value === "image")!
+      .click();
+    respond(Response.json({ ...app.post.get().record, ...payload, version: 3 }));
+    expect((await saving).ok).toBe(true);
+    expect(app.post.get().record.format).toBe("quote");
+    expect(app.post.current().format).toBe("image");
+    expect(app.post.isDirty()).toBe(true);
+    await flush();
+    radios()
+      .find((input) => input.value === "quote")!
+      .click();
+    expect(readPost({ ...app.post.current(), ...payload }, "post").format).toBe("quote");
+    expect(app.post.isDirty()).toBe(false);
+    await flush();
+    radios()
+      .find((input) => input.value === "standard")!
+      .click();
+    await flush();
+    expect(app.post.current().format).toBe("standard");
+    expect((await app.post.save("save")).ok).toBe(true);
+    expect(JSON.parse(String(fetcher.mock.calls[2]![1]?.body)).format).toBe("standard");
+    popover().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    trigger().click();
+    await flush();
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await flush();
+    expect(popover()).toBeNull();
+    app.store.canvas.view.setProps({ editable: () => false });
+    app.store.notify();
+    await flush();
+    expect(trigger().disabled).toBe(true);
+  });
+
+  it("没有主题格式或非文章类型时不显示格式入口", async () => {
+    for (const type of [
+      { ...data.type, name: "post" },
+      { ...data.type, name: "post", postFormats: [] },
+      { ...data.type, name: "page", postFormats: ["quote"] },
+    ]) {
+      const { ui } = await setup({}, { ...data, type });
+      expect(texts(ui, ".npe-post-row__label")).not.toContain("格式");
+    }
+  });
+
   it("区域也使用正式保存响应的诊断，失败保持提示，再次通过后清除且不覆盖画布", async () => {
     const { app, ui } = await setup(
       {

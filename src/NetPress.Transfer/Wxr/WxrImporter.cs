@@ -338,6 +338,7 @@ public sealed partial class WxrImporter : IWxrImporter
     private static string TaxonomyFor(string domain) => domain switch
     {
         "post_tag" => TaxonomyNames.Tag,
+        "post_format" => PostFormats.Taxonomy,
         TaxonomyNames.WordPressPatternCategory => PatternContent.CategoryTaxonomy,
         _ => domain,
     };

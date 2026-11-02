@@ -19,6 +19,8 @@ using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
+using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Transfer;
 using NetPress.Transfer.Html;
@@ -250,7 +252,34 @@ public sealed class TransferTests
 
             var comment = Assert.Single((await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = classic.Id }, Ct)).Items);
             Assert.Equal(("老读者", CommentStatus.Approved, new DateTimeOffset(2024, 1, 16, 1, 0, 0, TimeSpan.Zero)), (comment.AuthorName, comment.Status, comment.CreatedAt));
+
+            await VerifyPostFormatsWxrAsync(scope.ServiceProvider, [blocks.Id, classic.Id]);
         }
+
+        // 原生 WordPress 的形式术语贯通 Aurora 单篇、归档卡片和分页；标准文章与页面不混入引语归档。
+        var quote = await target.SendAsync("/block-post", Ct);
+        Assert.Equal(StatusCodes.Status200OK, quote.StatusCode);
+        Assert.Contains("<article class=\"entry format-quote\">", quote.Body, StringComparison.Ordinal);
+        var standard = await target.SendAsync("/hello-world", Ct);
+        Assert.Contains("<article class=\"entry format-standard\">", standard.Body, StringComparison.Ordinal);
+        var page = await target.SendAsync("/about", Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.DoesNotContain("format-", page.Body, StringComparison.Ordinal);
+
+        var archive = await target.SendAsync("/type/quote/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, archive.StatusCode);
+        Assert.Contains("taxonomy-post-format term-post-format-quote", archive.Body, StringComparison.Ordinal);
+        Assert.Contains("<article class=\"card format-quote\">", archive.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/classic-post\"", archive.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/type/quote/page/2\"", archive.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/hello-world\"", archive.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/about\"", archive.Body, StringComparison.Ordinal);
+        var next = await target.SendAsync("/type/quote/page/2", Ct);
+        Assert.Equal(StatusCodes.Status200OK, next.StatusCode);
+        Assert.Contains("<article class=\"card format-quote\">", next.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/block-post\"", next.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/classic-post\"", next.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status404NotFound, (await target.SendAsync("/type/quote/page/3", Ct)).StatusCode);
 
         // —— 步骤：WXR 中的附件地址不可信，真实 HTTP 重定向也不能绕过内网检查 ——
         // 同一目标站再勾选下载附件，验证描述、独立图注和重复导入的边界。
@@ -262,6 +291,39 @@ public sealed class TransferTests
         }
 
         await 验证附件下载的连接边界与正文超时Async();
+    }
+
+    /// <summary>在同一导入站点验证 WordPress 形式声明、重复项去重与再次导入的幂等性。</summary>
+    private static async Task VerifyPostFormatsWxrAsync(IServiceProvider services, IReadOnlyList<long> postIds)
+    {
+        var terms = services.GetRequiredService<ITermStore>();
+        var quote = await terms.FindAsync(PostFormats.Taxonomy, "post-format-quote", Ct);
+        Assert.NotNull(quote);
+        foreach (var id in postIds)
+            Assert.Equal(quote.Id, Assert.Single((await terms.ForContentAsync(id, Ct))[PostFormats.Taxonomy]).Id);
+
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var declaration = Assert.Single(document.Descendants(wp + "term"), term => term.Element(wp + "term_taxonomy")?.Value == "post_format");
+        Assert.Equal("post-format-quote", declaration.Element(wp + "term_slug")!.Value);
+        foreach (var slug in new[] { "block-post", "classic-post" })
+        {
+            var item = document.Descendants("item").Single(item => item.Element(wp + "post_name")?.Value == slug);
+            var format = Assert.Single(item.Elements("category"), term => term.Attribute("domain")?.Value == "post_format");
+            Assert.Equal("post-format-quote", format.Attribute("nicename")!.Value);
+        }
+        Assert.DoesNotContain(document.Descendants("category"), term => term.Attribute("domain")?.Value == PostFormats.Taxonomy);
+        var again = await services.GetRequiredService<IWxrImporter>().ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(WordPressSample)), new WxrImportOptions(), Ct);
+        Assert.Equal(0, again.Contents);
+        Assert.Equal(0, again.Terms);
+        foreach (var id in postIds)
+            Assert.Equal(quote.Id, Assert.Single((await terms.ForContentAsync(id, Ct))[PostFormats.Taxonomy]).Id);
+        var router = services.GetRequiredService<IPermalinkRouter>();
+        Assert.Equal("/type/quote", router.TermArchiveFor(PostFormats.Taxonomy, quote.Slug));
+        Assert.Equal("/type/quote/page/2", router.TermArchiveFor(PostFormats.Taxonomy, quote.Slug, 2));
+        await services.GetRequiredService<ISiteOptions>().SaveReadingAsync(new ReadingSettings { PostsPerPage = 1 }, Ct);
     }
 
     private static async Task VerifyDecorativeImagesWxrAsync(IServiceProvider services, long? authorId)
@@ -1831,6 +1893,7 @@ public sealed class TransferTests
           <wp:author><wp:author_id>1</wp:author_id><wp:author_login><![CDATA[wpadmin]]></wp:author_login><wp:author_email><![CDATA[wp@example.com]]></wp:author_email><wp:author_display_name><![CDATA[站长]]></wp:author_display_name></wp:author>
           <wp:author><wp:author_id>2</wp:author_id><wp:author_login><![CDATA[guest]]></wp:author_login><wp:author_email><![CDATA[guest@example.com]]></wp:author_email><wp:author_display_name><![CDATA[客座]]></wp:author_display_name></wp:author>
           <wp:category><wp:term_id>3</wp:term_id><wp:category_nicename><![CDATA[wordpress]]></wp:category_nicename><wp:category_parent><![CDATA[]]></wp:category_parent><wp:cat_name><![CDATA[WordPress]]></wp:cat_name></wp:category>
+          <wp:term><wp:term_id>4</wp:term_id><wp:term_taxonomy><![CDATA[post_format]]></wp:term_taxonomy><wp:term_slug><![CDATA[post-format-quote]]></wp:term_slug><wp:term_name><![CDATA[引语]]></wp:term_name></wp:term>
           <item>
             <title>区块文章</title>
             <dc:creator><![CDATA[wpadmin]]></dc:creator>
@@ -1873,6 +1936,8 @@ public sealed class TransferTests
             <wp:post_type><![CDATA[post]]></wp:post_type>
             <wp:is_sticky>0</wp:is_sticky>
             <category domain="category" nicename="wordpress"><![CDATA[WordPress]]></category>
+            <category domain="post_format" nicename="post-format-quote"><![CDATA[引语]]></category>
+            <category domain="post_format" nicename="post-format-quote"><![CDATA[引语]]></category>
           </item>
           <item>
             <title>经典文章</title>
@@ -1891,6 +1956,7 @@ public sealed class TransferTests
             <wp:post_name><![CDATA[classic-post]]></wp:post_name>
             <wp:status><![CDATA[publish]]></wp:status>
             <wp:post_type><![CDATA[post]]></wp:post_type>
+            <category domain="post_format" nicename="post-format-quote"><![CDATA[引语]]></category>
             <wp:comment>
               <wp:comment_id>5</wp:comment_id>
               <wp:comment_author><![CDATA[老读者]]></wp:comment_author>

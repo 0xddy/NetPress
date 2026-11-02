@@ -33,6 +33,8 @@ export interface PostRecord {
   /** 固定链接；没有前台页面的类型为 null。 */
   readonly url: string | null;
   readonly password: string | null;
+  /** 文章形式；其他内容类型不使用。 */
+  readonly format: string;
 }
 
 /** 可以改的那些字段。 */
@@ -54,6 +56,7 @@ export type PostEdits = Partial<
     | "template"
     | "publishedAt"
     | "password"
+    | "format"
   >
 >;
 
@@ -135,6 +138,7 @@ export function emptyPost(type: string): PostRecord {
     version: 0,
     url: null,
     password: null,
+    format: "standard",
   };
 }
 
@@ -166,6 +170,7 @@ export function readPost(json: Record<string, unknown>, type: string): PostRecor
     version: pick("version") ?? 0,
     url: pick("url"),
     password: pick("password"),
+    format: pick("format") ?? "standard",
   };
 }
 
@@ -238,6 +243,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         if (parsed.fields) fields = parsed.fields;
       }
       const post = current();
+      const sentEdits = state.edits;
       const generation = bodyGeneration;
       const payload: Record<string, unknown> = {
         title: post.title,
@@ -257,6 +263,9 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (post.slug) payload.slug = post.slug;
       if (post.authorId !== null) payload.authorId = post.authorId;
       if (post.parentId !== null) payload.parentId = post.parentId;
+      // 只提交用户明确修改的形式；主题切换后也不能把原有关联覆盖为标准。
+      if (post.type === "post" && kind !== "trash" && state.edits.format !== undefined)
+        payload.format = post.format;
       const isNew = post.id === null;
       if (!isNew) payload.version = state.record.version;
       const json = await apiFetch<Record<string, unknown>>(
@@ -269,9 +278,15 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         },
       );
       const record = readPost(json, data.type.name);
+      // 请求在途时作者还能继续编辑，包括把刚发送的形式改回原值。
+      const latest = current();
+      const keys = Object.keys({ ...sentEdits, ...state.edits }) as (keyof PostEdits)[];
+      const unsaved = keys.filter(
+        (key) => latest[key] !== post[key] && latest[key] !== record[key],
+      );
       set({
         record,
-        edits: {},
+        edits: Object.fromEntries(unsaved.map((key) => [key, latest[key]])),
         bodyDirty: bodyGeneration !== generation,
         saving: null,
         savedAt: Date.now(),
@@ -298,7 +313,9 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     get: () => state,
     current,
     edit(edits) {
-      set({ edits: { ...state.edits, ...edits } });
+      const next = { ...state.edits, ...edits };
+      if (next.format === state.record.format) delete next.format;
+      set({ edits: next });
     },
     markBodyChanged() {
       bodyGeneration++;

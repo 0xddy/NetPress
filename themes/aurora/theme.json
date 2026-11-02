@@ -8,6 +8,7 @@
   "parent": null,
   "requires": { "netpress": ">=0.1.0" },
   "supports": [ "featured-image", "custom-logo", "dark-mode" ],
+  "postFormats": [ "aside", "audio", "chat", "gallery", "image", "link", "quote", "status", "video" ],
   "menus": { "primary": "主导航", "footer": "页脚链接" },
   "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
   "imageSizes": { "card": { "width": 640, "height": 360, "crop": true } },

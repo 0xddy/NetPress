@@ -69,6 +69,14 @@ public abstract partial class E2EFlow(HostFixture host)
         return new GuestSession(context, page);
     }
 
+    /// <summary>保留验收时的视口，减少动效不影响截图。</summary>
+    protected static async Task CaptureViewportAsync(IPage page, string group, string fileName)
+    {
+        var directory = Path.Combine(RepoPaths.Artifacts, group);
+        Directory.CreateDirectory(directory);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(directory, fileName), Animations = ScreenshotAnimations.Disabled });
+    }
+
     /// <summary>编辑页地址的匹配式（末尾是内容 ID）。</summary>
     /// <returns>匹配式。</returns>
     [GeneratedRegex(@"/admin/content/[a-z0-9-]+/(\d+)(?:$|[?#])")]

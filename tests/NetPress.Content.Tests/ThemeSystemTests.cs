@@ -266,9 +266,9 @@ public sealed class ThemeSystemTests
                 Assert.Contains("<p class=\"colophon\">主题站", response.Body, StringComparison.Ordinal);
             }
 
-            Assert.Contains("<article class=\"card\">", home.Body, StringComparison.Ordinal);
+            Assert.Contains("<article class=\"card format-standard\">", home.Body, StringComparison.Ordinal);
             Assert.Contains("href=\"/hello-world\">Hello World</a>", home.Body, StringComparison.Ordinal);
-            Assert.Contains("<article class=\"entry\">", single.Body, StringComparison.Ordinal);
+            Assert.Contains("<article class=\"entry format-standard\">", single.Body, StringComparison.Ordinal);
             Assert.Contains("<h1>Hello World</h1>", single.Body, StringComparison.Ordinal);
             Assert.Contains("<p>你好，世界</p>", single.Body, StringComparison.Ordinal);
 

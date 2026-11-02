@@ -26,6 +26,9 @@ public sealed record TaxonomyDefinition
     /// <summary>是否有前台术语归档页。</summary>
     public bool IsPublic { get; init; }
 
+    /// <summary>是否在后台提供通用的术语菜单、编辑面板和列表控件。</summary>
+    public bool ShowInAdmin { get; init; } = true;
+
     /// <summary>术语归档的路径段，如 <c>category</c> → <c>/category/{slug}</c>；不公开为 <see langword="null"/>。</summary>
     public string? Archive { get; init; }
 
@@ -80,6 +83,13 @@ public sealed class TaxonomyBuilder
 
     /// <summary>当前定义。</summary>
     public TaxonomyDefinition Definition => _definition;
+
+    /// <summary>由专用控件管理此分类法。</summary>
+    public TaxonomyBuilder HideFromAdmin()
+    {
+        _definition = _definition with { ShowInAdmin = false };
+        return this;
+    }
 
     /// <summary>显示名。</summary>
     /// <param name="label">显示名。</param>

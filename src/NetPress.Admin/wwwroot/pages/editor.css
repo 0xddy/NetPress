@@ -54,7 +54,7 @@
   inset-inline-start: 0;
   padding: 10px;
   color: var(--npa-text-3);
-  font-size: 1.7em;
+  font-size: calc(var(--npa-fs-md) * 1.7);
   line-height: calc(var(--npa-fs-md) * 1.4);
   pointer-events: none;
 }
@@ -68,7 +68,7 @@
   border-radius: var(--npa-r-sm);
   background: var(--npa-surface);
   color: var(--npa-text);
-  font-size: 1.7em;
+  font-size: calc(var(--npa-fs-md) * 1.7);
   line-height: 100%;
   outline: none;
 }
@@ -173,6 +173,13 @@
 .pg-publish__major { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border-top: 1px solid var(--npa-border-light); background: var(--npa-surface-subtle); }
 .pg-publish__trash { padding: 0; border: 0; background: none; color: var(--npa-danger-link); font-size: var(--npa-fs-md); text-decoration: underline; cursor: pointer; }
 .pg-publish__trash:hover { color: var(--npa-danger-solid-hover); }
+
+/* 文章形式（WordPress #formatdiv）：标准置首，20px Dashicons 与单选项同行。 */
+.pg-formats { margin: 0; padding: 0; border: 0; line-height: 2; }
+.pg-post .np-postbox__inside:has(> .pg-formats) { margin: 6px 0 0; }
+.pg-formats__option { display: flex; align-items: center; gap: 0; min-height: 27.75px; line-height: 2; color: var(--npa-text-body); }
+.pg-formats__option > input { margin: 1px 7px 0 0; }
+.pg-formats__option > svg { flex: none; margin: -4px 7px 0 0; color: var(--npa-border-light); }
 
 /* 分类目录框（WordPress #categorydiv）：「所有分类 / 最多使用」标签 + 有边框的勾选列表（最高 200 滚动）+「+ 添加分类」就地展开的快速添加 */
 /* #poststuff .inside 下边距是 0：框底就是「+ 添加分类」的下边距 10 + 内边距 12（别的框里的段落自带 1em 下边距，用的是 11 的近似） */

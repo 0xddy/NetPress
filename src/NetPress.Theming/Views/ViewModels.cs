@@ -131,6 +131,9 @@ public sealed class ContentView
     /// <summary>类型。</summary>
     public string Type => _content.Type;
 
+    /// <summary>文章形式，如 quote；文章没有形式时为 standard，其他类型为空。</summary>
+    public string? Format { get; internal set; }
+
     /// <summary>状态。</summary>
     public string Status => _content.Status;
 

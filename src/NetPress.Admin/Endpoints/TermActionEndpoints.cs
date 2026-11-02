@@ -67,7 +67,7 @@ public static class TermActionEndpoints
             return;
         }
 
-        if (taxonomies.Find(name) is not { } taxonomy)
+        if (taxonomies.Find(name) is not { ShowInAdmin: true } taxonomy)
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
@@ -270,7 +270,7 @@ public static class TermActionEndpoints
             return;
         }
 
-        if (taxonomies.Find(form["taxonomy"].ToString()) is not { Hierarchical: true } taxonomy)
+        if (taxonomies.Find(form["taxonomy"].ToString()) is not { Hierarchical: true, ShowInAdmin: true } taxonomy)
         {
             await WriteAsync(http, StatusCodes.Status404NotFound, TermQuickAddResponse.Failure(translator["TermAction.NoSuchTaxonomy"].Value), cancellationToken);
             return;

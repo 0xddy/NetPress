@@ -3,7 +3,17 @@ import { useRef, useState } from "preact/hooks";
 import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import { Modal } from "./Modal";
-import { Popover } from "./Popover";
+import { place, Popover } from "./Popover";
+
+it("文章格式弹层在同一侧按视口选择顶边或底边", () => {
+  const position = (top: number) =>
+    place(new DOMRect(1176, top, 248, 32), { width: 280, height: 340 }, "left-start", 36, {
+      width: 1440,
+      height: 900,
+    });
+  expect(position(565)).toEqual({ left: 860, top: 257, side: "left" });
+  expect(position(485)).toEqual({ left: 860, top: 485, side: "left" });
+});
 
 it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移除监听", () => {
   const host = document.createElement("div");

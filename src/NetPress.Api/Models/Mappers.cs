@@ -284,7 +284,8 @@ public sealed class ContentJson
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(http);
         var authors = include.Author ? await _users.ForIdsAsync([.. items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct()], cancellationToken) : null;
-        var terms = include.Terms && items.Count > 0 ? await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken) : null;
+        var termIds = items.Where(c => include.Terms || (c.Type == "post" && c.Terms.ContainsKey(PostFormats.Taxonomy))).Select(static c => c.Id).ToArray();
+        var terms = termIds.Length > 0 ? await _terms.ForContentsAsync(termIds, cancellationToken) : null;
         var media = include.Featured ? await _media.ForIdsAsync([.. items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct()], cancellationToken) : null;
 
         var result = new List<JsonObject>(items.Count);
@@ -330,7 +331,12 @@ public sealed class ContentJson
                 json["author"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(author, _router, includeEmail: false), ApiJsonContext.Default.UserResponse);
             }
 
-            if (terms is not null && terms.TryGetValue(content.Id, out var byTaxonomy))
+            if (content.Type == "post")
+            {
+                var formats = terms?.GetValueOrDefault(content.Id)?.GetValueOrDefault(PostFormats.Taxonomy);
+                json["format"] = PostFormats.FromSlug(formats is { Count: > 0 } ? formats[0].Slug : null);
+            }
+            if (include.Terms && terms is not null && terms.TryGetValue(content.Id, out var byTaxonomy))
             {
                 var node = new JsonObject();
                 foreach (var (taxonomy, list) in byTaxonomy)
