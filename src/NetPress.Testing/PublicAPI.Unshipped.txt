@@ -5,3 +5,6 @@ NetPress.Testing.TestSiteOptions.Install.set -> void
 NetPress.Testing.TestSite.MailDirectory.get -> string?
 
 NetPress.Testing.TestSite.LanguagesDirectory.get -> string?
+
+NetPress.Testing.TestSiteOptions.Database.get -> (NetPress.Data.IDatabaseProvider! Provider, string! ConnectionString)?
+NetPress.Testing.TestSiteOptions.Database.set -> void

@@ -32,6 +32,9 @@ public sealed class TestSiteOptions
     /// <summary>SQLite 库文件；空则每个站点一个临时文件（释放时删除）。</summary>
     public string? DatabasePath { get; set; }
 
+    /// <summary>使用调用方提供的测试数据库。调用方负责创建和释放该数据库；缺省使用独立 SQLite 文件。</summary>
+    public (IDatabaseProvider Provider, string ConnectionString)? Database { get; set; }
+
     /// <summary>主题目录（<c>themes/</c>）；空则不加载主题，页面全部由核心兜底模板渲染。</summary>
     public string? ThemesPath { get; set; }
 
@@ -83,10 +86,10 @@ public sealed partial class ShellFixture
         // 站点自己的翻译表目录（{域}-{语言}.po）同样每个站点一个，测试往里放文件就能盖过程序集自带的译文
         var languages = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "languages-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-        var connectionString = $"Data Source={databasePath}";
+        var (provider, connectionString) = options.Database ?? (new SqliteDatabaseProvider(), $"Data Source={databasePath}");
 
         // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
-        await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), connectionString).BuildServiceProvider())
+        await using (var data = new ServiceCollection().AddNetPressData(provider, connectionString).BuildServiceProvider())
         {
             await using (var migrating = data.CreateAsyncScope())
             {
@@ -112,7 +115,7 @@ public sealed partial class ShellFixture
             hostServices: services =>
             {
                 services
-                    .AddNetPressData(new SqliteDatabaseProvider(), connectionString)
+                    .AddNetPressData(provider, connectionString)
                     .AddNetPressContent()
                     .AddNetPressRouting()
                     .AddNetPressTheming()
@@ -147,7 +150,7 @@ public sealed partial class ShellFixture
         site.ThemeInstallDirectory = themeInstalls;
         site.MailDirectory = mail;
         site.LanguagesDirectory = languages;
-        site.DatabasePath = databasePath;
+        site.DatabasePath = options.Database is null ? databasePath : null;
         return site;
     }
 }

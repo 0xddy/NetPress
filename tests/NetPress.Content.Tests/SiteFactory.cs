@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
@@ -9,8 +10,8 @@ using NetPress.Testing;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>用 SQLite 临时库起一个带内容、路由、区块、占位渲染的站点。</summary>
-internal sealed class SiteFactory : IAsyncDisposable
+/// <summary>用独立测试库起一个带内容、路由、区块、占位渲染的站点，缺省为 SQLite 临时文件。</summary>
+internal sealed class SiteFactory(IDatabaseProvider? provider = null, string? connectionString = null) : IAsyncDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), "netpress-tests", $"content-{Guid.NewGuid():N}.db");
     private readonly string _uploads = Path.Combine(Path.GetTempPath(), "netpress-tests", $"uploads-{Guid.NewGuid():N}");
@@ -43,7 +44,15 @@ internal sealed class SiteFactory : IAsyncDisposable
         var recorder = Recorder;
         var logs = Logs;
         return await _fixture.CreateSiteAsync(
-            new TestSiteOptions { DatabasePath = _path, UploadsDirectory = _uploads, ThemesPath = themesPath ?? ThemesPath, Theme = theme ?? "aurora", Install = install },
+            new TestSiteOptions
+            {
+                DatabasePath = _path,
+                Database = provider is null ? null : (provider, connectionString ?? $"Data Source={_path}"),
+                UploadsDirectory = _uploads,
+                ThemesPath = themesPath ?? ThemesPath,
+                Theme = theme ?? "aurora",
+                Install = install,
+            },
             plugins,
             configure: kernel =>
             {

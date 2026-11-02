@@ -442,9 +442,6 @@ namespace NetPress.Data.PostgreSql.Migrations
                     b.HasIndex("ContentId")
                         .HasDatabaseName("ix_content_field_index_content_id");
 
-                    b.HasIndex("Type", "Field", "ValueNumber")
-                        .HasDatabaseName("ix_content_field_index_type_field_value_number");
-
                     b.HasIndex("Type", "Field", "ValueRef")
                         .HasDatabaseName("ix_content_field_index_type_field_value_ref");
 
@@ -453,6 +450,9 @@ namespace NetPress.Data.PostgreSql.Migrations
 
                     b.HasIndex("Type", "Field", "ValueTime")
                         .HasDatabaseName("ix_content_field_index_type_field_value_time");
+
+                    b.HasIndex("Type", "Field", "ValueNumber", "ContentId")
+                        .HasDatabaseName("ix_content_field_index_type_field_value_number_content_id");
 
                     b.ToTable("content_field_index", (string)null);
                 });
@@ -713,8 +713,8 @@ namespace NetPress.Data.PostgreSql.Migrations
                     b.HasKey("ContentId", "TermId")
                         .HasName("pk_content_terms");
 
-                    b.HasIndex("TermId")
-                        .HasDatabaseName("ix_content_terms_term_id");
+                    b.HasIndex("TermId", "ContentId")
+                        .HasDatabaseName("ix_content_terms_term_id_content_id");
 
                     b.ToTable("content_terms", (string)null);
                 });

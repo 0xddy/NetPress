@@ -14,6 +14,18 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="query-100k">2026-11-03 · 十万条内容的 SQLite 与 PostgreSQL 对照</h2>
+<p>用同一版 Release 程序分别新建 SQLite 文件和 Docker PostgreSQL 17 容器。每库写入 100,000 条内容、200,000 行字段索引和 100,000 条术语关联，提交后更新统计信息。每条查询预热一次，再计时 20 次，包含匿名可见性钩子、总数和结果物化。以下数值为本机 p95，单位为毫秒。</p>
+<table><thead><tr><th>查询</th><th>SQLite</th><th>PostgreSQL 17</th></tr></thead><tbody>
+<tr><td>名额至少 500</td><td>95.3</td><td>37.8</td></tr>
+<tr><td>按字段筛选并排序</td><td>27.4</td><td>99.0</td></tr>
+<tr><td>按术语筛选</td><td>86.4</td><td>45.2</td></tr>
+<tr><td>匿名成员可见性钩子</td><td>51.2</td><td>30.8</td></tr>
+<tr><td>仅会员字段与匿名可见性相交，结果为空</td><td>28.7</td><td>27.4</td></tr>
+</tbody></table>
+<p>两种数据库均通过阶段 3 的 100ms 门禁。迁移前采用相同统计信息时，SQLite 的范围查询为 134.2ms、术语筛选为 112.1ms。新的数值字段索引和术语索引都包含内容 ID，执行计划可直接从索引取得匹配项。PostgreSQL 的字段排序仍接近门槛。每个测试容器在运行结束后释放。</p>
+<p>设置 <code>NETPRESS_BENCHMARK=1</code> 并运行 <code>NetPress.Content.Tests</code> 中的 <code>BenchmarkTests</code> 可复测 SQLite；另设 <code>NETPRESS_BENCHMARK_POSTGRES=1</code> 可复测本机 Docker PostgreSQL。<code>NETPRESS_BENCHMARK_EXPLAIN=1</code> 另行输出实际 SQL、参数和执行计划。正式输出见 <code>artifacts/wp-block-controls/query-100k-sqlite-final.log</code> 和 <code>artifacts/wp-block-controls/query-100k-postgres-final.log</code>。</p>
+
 <h2>2026-11-03 · 引用内的链接与标题</h2>
 <p>已在 WordPress 和真实宿主核对链接的默认色、悬停色与标题渐变。只将默认链接色应用到全站，保存重开后，其他引用会继承它；当前引用保留自己的悬停色和 H2 底色，按钮和手写引用继续使用自身样式。全局审阅与 WXR 行为见 <a href="43-block-editor-wp.html#quote-elements">43 §四十四</a>。</p>
 

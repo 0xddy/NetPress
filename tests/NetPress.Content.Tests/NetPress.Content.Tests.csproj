@@ -11,6 +11,8 @@
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <ProjectReference Include="../../src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
     <ProjectReference Include="../../src/NetPress.Content/NetPress.Content.csproj" />
     <ProjectReference Include="../../src/NetPress.Routing/NetPress.Routing.csproj" />
     <ProjectReference Include="../../src/NetPress.Theming/NetPress.Theming.csproj" />

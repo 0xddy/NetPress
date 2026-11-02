@@ -1081,10 +1081,8 @@ public sealed class ContentStore : IContentStore
             return exclude ? rows : rows.Where(static c => false);
         }
 
-        var links = _db.ContentTerms;
-        return exclude
-            ? rows.Where(c => !links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)))
-            : rows.Where(c => links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)));
+        var matches = _db.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(link => link.ContentId);
+        return exclude ? rows.Where(row => !matches.Contains(row.Id)) : rows.Where(row => matches.Contains(row.Id));
     }
 
     /// <summary>从属行（索引、术语关联、修订）只写不读：写完就不再跟踪，免得下次整体替换或删内容时跟踪器按旧行级联、与库里对不上。</summary>
@@ -1113,7 +1111,18 @@ public sealed class ContentStore : IContentStore
     {
         var kind = ResolveIndexKind(types, filter.Field);
         var field = filter.Field;
-        var index = _db.ContentFieldIndex;
+        // 先按 (内容类型、字段、索引值) 找出匹配 ID；重复字段值和缺失字段都遵循原有集合语义。
+        var index = _db.ContentFieldIndex.Where(i => i.Field == field);
+        if (types.Count == 1)
+        {
+            var type = types[0];
+            index = index.Where(i => i.Type == type);
+        }
+        else if (types.Count > 1)
+        {
+            index = index.Where(i => types.Contains(i.Type));
+        }
+        Expression<Func<ContentFieldIndexRecord, bool>> matches;
         switch (kind)
         {
             case FieldIndexKind.Text:
@@ -1125,17 +1134,17 @@ public sealed class ContentStore : IContentStore
                     FieldOp.StartsWith => EscapeLike(value) + "%",
                     _ => "",
                 };
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value),
-                    FieldOp.Contains or FieldOp.StartsWith => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\")),
-                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) > 0),
-                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) >= 0),
-                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) < 0),
-                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) <= 0),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueText == value,
+                    FieldOp.Contains or FieldOp.StartsWith => i => i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\"),
+                    FieldOp.Greater => i => string.Compare(i.ValueText, value) > 0,
+                    FieldOp.GreaterOrEqual => i => string.Compare(i.ValueText, value) >= 0,
+                    FieldOp.Less => i => string.Compare(i.ValueText, value) < 0,
+                    FieldOp.LessOrEqual => i => string.Compare(i.ValueText, value) <= 0,
                     _ => throw new ContentException($"字段「{field}」不支持比较符 {filter.Op}"),
                 };
+                break;
             }
 
             case FieldIndexKind.Number:
@@ -1145,16 +1154,16 @@ public sealed class ContentStore : IContentStore
                     throw new ContentException($"字段「{field}」按数字索引，「{filter.Value}」不是数字");
                 }
 
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value),
-                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber > value),
-                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber >= value),
-                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber < value),
-                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber <= value),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueNumber == value,
+                    FieldOp.Greater => i => i.ValueNumber > value,
+                    FieldOp.GreaterOrEqual => i => i.ValueNumber >= value,
+                    FieldOp.Less => i => i.ValueNumber < value,
+                    FieldOp.LessOrEqual => i => i.ValueNumber <= value,
                     _ => throw new ContentException($"字段「{field}」按数字索引，不支持比较符 {filter.Op}"),
                 };
+                break;
             }
 
             case FieldIndexKind.Time:
@@ -1165,16 +1174,16 @@ public sealed class ContentStore : IContentStore
                 }
 
                 var value = parsed.UtcDateTime;
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value),
-                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime > value),
-                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime >= value),
-                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime < value),
-                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime <= value),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueTime == value,
+                    FieldOp.Greater => i => i.ValueTime > value,
+                    FieldOp.GreaterOrEqual => i => i.ValueTime >= value,
+                    FieldOp.Less => i => i.ValueTime < value,
+                    FieldOp.LessOrEqual => i => i.ValueTime <= value,
                     _ => throw new ContentException($"字段「{field}」按时间索引，不支持比较符 {filter.Op}"),
                 };
+                break;
             }
 
             case FieldIndexKind.Reference:
@@ -1184,17 +1193,19 @@ public sealed class ContentStore : IContentStore
                     throw new ContentException($"字段「{field}」按引用索引，「{filter.Value}」不是 ID");
                 }
 
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueRef == value,
                     _ => throw new ContentException($"字段「{field}」按引用索引，只支持等于与不等于"),
                 };
+                break;
             }
 
             default:
                 throw new ContentException($"字段「{field}」不可查询：没有在内容类型上声明为可索引，或字段类型不可索引");
         }
+        var ids = index.Where(matches).Select(i => i.ContentId);
+        return filter.Op == FieldOp.NotEqual ? row => !ids.Contains(row.Id) : row => ids.Contains(row.Id);
     }
 
     /// <summary>把表达式钩子留下的 <see cref="ContentFieldMatch.Matches"/> 占位换成索引表的子查询。</summary>

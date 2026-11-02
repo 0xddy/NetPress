@@ -237,7 +237,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
             index.HasOne<ContentRecord>().WithMany().HasForeignKey(static i => i.ContentId).OnDelete(DeleteBehavior.Cascade);
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueText });
-            index.HasIndex(static i => new { i.Type, i.Field, i.ValueNumber });
+            index.HasIndex(static i => new { i.Type, i.Field, i.ValueNumber, i.ContentId });
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueTime });
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueRef });
             index.HasIndex(static i => i.ContentId);
@@ -267,7 +267,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             link.HasKey(static l => new { l.ContentId, l.TermId });
             link.HasOne<ContentRecord>().WithMany().HasForeignKey(static l => l.ContentId).OnDelete(DeleteBehavior.Cascade);
             link.HasOne<TermRecord>().WithMany().HasForeignKey(static l => l.TermId).OnDelete(DeleteBehavior.Cascade);
-            link.HasIndex(static l => l.TermId);
+            link.HasIndex(static l => new { l.TermId, l.ContentId });
         });
 
         builder.Entity<ContentRevisionRecord>(revision =>
