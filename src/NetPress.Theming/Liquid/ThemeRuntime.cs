@@ -42,6 +42,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes
     private readonly IReadOnlyList<IFileProvider> _layers;
     private ThemeStyleSet _styles;
     private readonly SemaphoreSlim _refreshSettings = new(1, 1);
+    internal SemaphoreSlim TemplateRefresh { get; } = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
     private readonly Microsoft.Extensions.Localization.IStringLocalizer? _translator;
@@ -711,6 +712,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes
     public void Dispose()
     {
         _refreshSettings.Dispose();
+        TemplateRefresh.Dispose();
         foreach (var disposable in _disposables)
         {
             disposable.Dispose();

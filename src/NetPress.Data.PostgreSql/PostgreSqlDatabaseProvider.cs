@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace NetPress.Data.PostgreSql;
 
 /// <summary>PostgreSQL：一等公民。jsonb + GIN、全文检索、<c>SKIP LOCKED</c> 任务队列。</summary>
-public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider
+public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider
 {
     /// <inheritdoc />
     public string Name => "postgresql";
@@ -28,6 +28,10 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider
 
     /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => new PostgresAdvisoryLock(connectionString);
+
+    /// <inheritdoc />
+    public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
+        new(new Npgsql.NpgsqlConnection(connectionString), "SELECT pg_current_snapshot()::text");
 
     private sealed class PostgreSqlFeatures : IDatabaseFeatures
     {

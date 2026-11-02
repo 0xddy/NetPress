@@ -44,11 +44,15 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddHostedService<CoreMigrator>();
+        var trackWrites = configuration?.GetValue<bool>("Caching:TrackDatabaseWrites") == true
+            || configuration?.GetValue<bool>("Caching:Pages:Enabled") == true;
         // 每个 Shell 的容器里也要有 DbContext（请求作用域）与数据库提供者
         services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
         {
             shell.AddSingleton(provider);
             shell.AddSingleton(provider.Features);
+            if (trackWrites && provider is IDatabaseCacheRevisionProvider revisionProvider)
+                shell.AddSingleton(_ => revisionProvider.CreateCacheRevision(connectionString));
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
             shell.AddSingleton<SiteSnapshotProvider>();
             shell.AddSingleton<PermalinkSettingsProvider>();

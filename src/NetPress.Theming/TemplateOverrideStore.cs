@@ -123,7 +123,7 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         }
     }
 
-    private async Task RefreshRuntimeAsync(string themeId, CancellationToken cancellationToken)
+    internal async Task RefreshRuntimeAsync(string themeId, CancellationToken cancellationToken)
     {
         var ids = _runtime.Chain.Select(static t => t.Id).ToList();
         if (!ids.Contains(themeId, StringComparer.Ordinal))
@@ -131,9 +131,18 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
             return;
         }
 
-        var rows = await _db.ThemeTemplates.AsNoTracking().Where(t => ids.Contains(t.ThemeId)).ToListAsync(cancellationToken);
-        _runtime.Overrides.Reload(Order(rows, ids));
-        _runtime.Invalidate();
+        // 站内保存与其他节点的刷新可以同时到达；较早的读取不能覆盖后一次加载的模板。
+        await _runtime.TemplateRefresh.WaitAsync(cancellationToken);
+        try
+        {
+            var rows = await _db.ThemeTemplates.AsNoTracking().Where(t => ids.Contains(t.ThemeId)).ToListAsync(cancellationToken);
+            _runtime.Overrides.Reload(Order(rows, ids));
+            _runtime.Invalidate();
+        }
+        finally
+        {
+            _runtime.TemplateRefresh.Release();
+        }
     }
 
     private static IEnumerable<(string Path, string Content, DateTimeOffset Stamp)> Order(List<ThemeTemplateRecord> rows, List<string> chain) =>

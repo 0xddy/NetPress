@@ -2636,3 +2636,6 @@ static NetPress.Blocks.BlockButtonWidth.Defaults.get -> System.Collections.Gener
 static NetPress.Blocks.BlockButtonWidth.IsValid(string? value) -> bool
 static NetPress.Blocks.BlockButtonWidth.BoxStyle(string? value, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>? dimensions, bool global = false) -> string?
 NetPress.Themes.IThemePalette.ButtonWidths.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Caching.IPageCacheFeature
+NetPress.Caching.IPageCacheFeature.Exclude() -> void
+NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void

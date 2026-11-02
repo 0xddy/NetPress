@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
 using NetPress.Api;
@@ -29,6 +30,9 @@ namespace NetPress.Testing;
 /// <summary>完整站点的选项：SQLite 库、主题、上传目录、后台任务。全部缺省时是一个临时目录里的空站点，释放时删除。</summary>
 public sealed class TestSiteOptions
 {
+    /// <summary>数据与主题子系统配置；空时保持默认注册行为。</summary>
+    public IConfiguration? Configuration { get; set; }
+
     /// <summary>SQLite 库文件；空则每个站点一个临时文件（释放时删除）。</summary>
     public string? DatabasePath { get; set; }
 
@@ -89,7 +93,7 @@ public sealed partial class ShellFixture
         var (provider, connectionString) = options.Database ?? (new SqliteDatabaseProvider(), $"Data Source={databasePath}");
 
         // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
-        await using (var data = new ServiceCollection().AddNetPressData(provider, connectionString).BuildServiceProvider())
+        await using (var data = new ServiceCollection().AddNetPressData(provider, connectionString, options.Configuration).BuildServiceProvider())
         {
             await using (var migrating = data.CreateAsyncScope())
             {
@@ -115,10 +119,10 @@ public sealed partial class ShellFixture
             hostServices: services =>
             {
                 services
-                    .AddNetPressData(provider, connectionString)
+                    .AddNetPressData(provider, connectionString, options.Configuration)
                     .AddNetPressContent()
                     .AddNetPressRouting()
-                    .AddNetPressTheming()
+                    .AddNetPressTheming(options.Configuration)
                     .AddNetPressBlocks()
                     .AddNetPressIdentity()
                     .AddNetPressJobs(jobs => jobs.Worker = options.RunJobsWorker)

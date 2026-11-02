@@ -8,3 +8,6 @@ NetPress.Testing.TestSite.LanguagesDirectory.get -> string?
 
 NetPress.Testing.TestSiteOptions.Database.get -> (NetPress.Data.IDatabaseProvider! Provider, string! ConnectionString)?
 NetPress.Testing.TestSiteOptions.Database.set -> void
+
+NetPress.Testing.TestSiteOptions.Configuration.get -> Microsoft.Extensions.Configuration.IConfiguration?
+NetPress.Testing.TestSiteOptions.Configuration.set -> void

@@ -1,4 +1,8 @@
 using System.Globalization;
+using System.Diagnostics;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -6,9 +10,10 @@ using NetPress.Assets;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Modules.Posts;
+using NetPress.Rendering;
+using NetPress.Routing;
 using NetPress.Testing;
 using NetPress.Themes;
-using NetPress.Theming;
 using NetPress.Theming.Assets;
 using NuGet.Versioning;
 
@@ -43,7 +48,7 @@ public sealed class AssetPlugin : Plugin
 /// 资源排队：注册表校验与地址解析、依赖顺序、头部与页脚标记（纯单元，一个用例走完）；
 /// 插件按页面类型排队与模板里的 <c>{% asset %}</c>（同一个站点）；CSP 随机数；主题链。
 /// </summary>
-public sealed class AssetTests
+public sealed class AssetTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -215,16 +220,149 @@ public sealed class AssetTests
     [Fact]
     public async Task 内容安全策略头带本次请求的随机数()
     {
-        // 配了 Themes:ContentSecurityPolicy 才发头，{nonce} 换成页面里内联标签用的那个值
+        // 整页命中仍进入主路由与结束钩子；只跳过实际模板渲染。
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Caching:Pages:Enabled"] = "true",
+            ["Caching:Pages:Paths:0"] = "/hello-world",
+            ["Themes:ContentSecurityPolicy"] = "script-src 'nonce-{nonce}'",
+        }).Build();
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync(
-            [typeof(PostsPlugin)],
-            configure: static kernel => kernel.Services.Configure<ThemingOptions>(static o => o.ContentSecurityPolicy = "script-src 'nonce-{nonce}'"),
-            cancellationToken: Ct);
+            [typeof(PostsPlugin), typeof(RecorderPlugin), typeof(PageCacheProbePlugin)],
+            null, null, null, true, Ct, configuration: configuration);
         await SeedAsync(site);
+        var users = await TestUsers.CreateAsync(site, Ct);
 
         var response = await site.SendAsync("/hello-world", Ct);
         Assert.Equal("script-src 'nonce-" + NonceOf(response.Body) + "'", response.Headers["Content-Security-Policy"].ToString());
+        var rendered = RenderCount();
+        Assert.True(rendered > 0);
+        var hit = await site.SendAsync("/hello-world", Ct);
+        Assert.Equal(rendered, RenderCount());
+        Assert.Equal(response.Body.Replace(NonceOf(response.Body), "NONCE", StringComparison.Ordinal), hit.Body.Replace(NonceOf(hit.Body), "NONCE", StringComparison.Ordinal));
+        Assert.NotEqual(NonceOf(response.Body), NonceOf(hit.Body));
+        Assert.Equal("script-src 'nonce-" + NonceOf(hit.Body) + "'", hit.Headers["Content-Security-Policy"].ToString());
+        Assert.Equal(2, factory.Recorder.Events.Count(static e => e == "completed:200"));
+        Assert.Equal(2, factory.Recorder.Events.Count(static e => e == "intercept"));
+
+        // 只有显式启用才做串行整页原始延迟测量，保留每个样本供复查。
+        if (Environment.GetEnvironmentVariable("NETPRESS_PAGE_CACHE_BENCHMARK") == "1")
+        {
+            for (var i = 0; i < 10; i++)
+                Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
+            var samples = new double[100];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var start = Stopwatch.GetTimestamp();
+                var measured = await site.SendAsync("/hello-world", Ct);
+                samples[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                Assert.Equal(200, measured.StatusCode);
+            }
+            Assert.Equal(rendered, RenderCount());
+            var p95 = samples.Order().ElementAt(94);
+            output.WriteLine("整页缓存100 GET原始毫秒=" + string.Join(',', samples.Select(static n => n.ToString("F3", CultureInfo.InvariantCulture))));
+            output.WriteLine($"整页缓存p95={p95:F3}ms；目标<5ms");
+            Assert.True(p95 < 5, $"匿名整页缓存命中 p95={p95:F3}ms，目标<5ms。");
+        }
+
+        // 查询、登录和任意 Cookie 都必须实际渲染，也不覆盖匿名缓存。
+        foreach (var request in new[]
+        {
+            new TestRequest("/hello-world?probe=1"),
+            new TestRequest("/hello-world") { User = users.Admin },
+            new TestRequest("/hello-world") { Headers = ApiClient.Headers(("Cookie", "probe=1")) },
+            new TestRequest("/hello-world") { Headers = ApiClient.Headers(("Authorization", "Bearer ignored")) },
+            new TestRequest("/hello-world") { Headers = ApiClient.Headers(("Cache-Control", "no-cache")) },
+            new TestRequest("/hello-world") { Headers = ApiClient.Headers(("X-Probe-No-Cache", "1")) },
+        })
+        {
+            var before = RenderCount();
+            Assert.Equal(200, (await site.SendAsync(request, Ct)).StatusCode);
+            Assert.Equal(before + 1, RenderCount());
+        }
+        var beforeHit = RenderCount();
+        Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
+        Assert.Equal(beforeHit, RenderCount());
+        await site.Shell.Services.GetRequiredService<Microsoft.AspNetCore.OutputCaching.IOutputCacheStore>().EvictByTagAsync("probe:head", Ct);
+        Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
+        Assert.Equal(beforeHit + 1, RenderCount());
+
+        var alias = new TestRequest("/hello-world") { Headers = ApiClient.Headers(("Host", "alias.example.test")) };
+        var fixedOrigin = await site.SendAsync(alias, Ct);
+        Assert.Equal(beforeHit + 1, RenderCount());
+        Assert.DoesNotContain("alias.example.test", fixedOrigin.Body, StringComparison.Ordinal);
+        var urlOptions = site.Shell.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<NetPress.Theming.SiteOptions>>().Value;
+        urlOptions.UrlFromRequest = true;
+        var aliasPage = await site.SendAsync(alias, Ct);
+        Assert.Contains("http://alias.example.test/hello-world", aliasPage.Body, StringComparison.Ordinal);
+        var localPage = await site.SendAsync("/hello-world", Ct);
+        Assert.Contains("http://localhost/hello-world", localPage.Body, StringComparison.Ordinal);
+        var separateOrigins = RenderCount();
+        Assert.Contains("http://alias.example.test/hello-world", (await site.SendAsync(alias, Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(separateOrigins, RenderCount());
+        urlOptions.UrlFromRequest = false;
+
+        // 外部连接直接提交正文且不修改 Version，不通过站内失效钩子。
+        await using (var connection = new SqliteConnection($"Data Source={site.DatabasePath}"))
+        {
+            await connection.OpenAsync(Ct);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE contents SET Body = @body WHERE Slug = 'hello-world'";
+            command.Parameters.AddWithValue("@body", BlockTree.FromText("外部提交新正文").ToJson());
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+        }
+        var changed = await site.SendAsync("/hello-world", Ct);
+        Assert.Contains("外部提交新正文", changed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("你好，世界", changed.Body, StringComparison.Ordinal);
+
+        // 缓存公开正文后改私密和密码，旧正文不能绕过授权。
+        var post = (await site.Content.QueryAsync(ContentQuery.For("post"), Ct)).Items.Single();
+        post = (await site.Content.SaveAsync(post.ToDraft() with { Status = ContentStatus.Private }, Ct)).Content!;
+        var hidden = await site.SendAsync("/hello-world", Ct);
+        Assert.Equal(404, hidden.StatusCode);
+        Assert.DoesNotContain("外部提交新正文", hidden.Body, StringComparison.Ordinal);
+        post = (await site.Content.SaveAsync(post.ToDraft() with { Status = ContentStatus.Published }, Ct)).Content!;
+        Assert.Contains("外部提交新正文", (await site.SendAsync("/hello-world", Ct)).Body, StringComparison.Ordinal);
+        post = (await site.Content.SaveAsync(post.ToDraft() with { Password = "secret" }, Ct)).Content!;
+        var locked = await site.SendAsync("/hello-world", Ct);
+        Assert.Contains("post-password-form", locked.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("外部提交新正文", locked.Body, StringComparison.Ordinal);
+        post = (await site.Content.SaveAsync(post.ToDraft() with { Password = null }, Ct)).Content!;
+
+        // 重建 Shell 后不会取到旧容器中的整页，随后仍可复用。
+        var beforeReload = RenderCount();
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(RecorderPlugin), typeof(PageCacheProbePlugin)], Ct)).Succeeded);
+        Assert.Contains("外部提交新正文", (await site.SendAsync("/hello-world", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(beforeReload + 1, RenderCount());
+        Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
+        Assert.Equal(beforeReload + 1, RenderCount());
+
+        // 模板渲染中加个性化响应头，不可把正文作为公共页写入。
+        factory.Recorder.Add("personalize");
+        await using (var scope = site.CreateScope())
+        {
+            Assert.False((await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/single.liquid", "{% layout 'base' %}<p>{{ content.title }}</p>", Ct)).Vetoed);
+        }
+        var personalCount = RenderCount();
+        var personal = await site.SendAsync("/hello-world", Ct);
+        Assert.True(personal.Headers.ContainsKey("X-Page-Personal"));
+        Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
+        Assert.Equal(personalCount + 2, RenderCount());
+
+        // 防伪表单出 Cookie，后续无 Cookie 的匿名请求必须再次渲染。
+        factory.Recorder.Clear();
+        await using (var scope = site.CreateScope())
+        {
+            Assert.False((await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/single.liquid", "{% layout 'base' %}{% form 'login' %}<button>登录</button>{% endform %}", Ct)).Vetoed);
+        }
+        var formCount = RenderCount();
+        var form = await site.SendAsync("/hello-world", Ct);
+        Assert.True(form.Headers.ContainsKey("Set-Cookie"));
+        Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
+        Assert.Equal(formCount + 2, RenderCount());
+
+        int RenderCount() => factory.Recorder.Events.Count(static e => e == "page-render");
 
         await using var bare = new SiteFactory();
         await using var plain = await bare.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -280,5 +418,31 @@ public sealed class AssetTests
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
         _ = await store.SaveAsync(new ContentDraft("post") { Title = "Hello World", Status = ContentStatus.Published, Body = BlockTree.FromText("你好，世界"), Excerpt = "第一篇" }, Ct);
+    }
+}
+
+/// <summary>记录实际模板头部渲染及逐请求拦截；可模拟渲染期间的个性化响应头。</summary>
+public sealed class PageCacheProbePlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        shell.Hooks.Takeover(RequestHooks.Intercept, static (_, ctx) =>
+        {
+            var http = ctx.Services.GetRequiredService<IHttpContextAccessor>().HttpContext;
+            if (http?.Request.Headers.ContainsKey("X-Probe-No-Cache") == true)
+                http.Features.Get<NetPress.Caching.IPageCacheFeature>()?.Exclude();
+            ctx.Services.GetRequiredService<Recorder>().Add("intercept");
+            return ValueTask.FromResult(NetPress.Hooks.Takeover.Unhandled<IResult>());
+        }, id: "cache-intercept");
+        shell.Hooks.FilterAsync(RenderHooks.Head, static (html, _, ctx) =>
+        {
+            var recorder = ctx.Services.GetRequiredService<Recorder>();
+            recorder.Add("page-render");
+            ctx.Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Features.Get<NetPress.Caching.IPageCacheFeature>()?.AddTag("probe:head");
+            var marker = Guid.NewGuid().ToString("N");
+            if (recorder.Events.Contains("personalize", StringComparer.Ordinal))
+                ctx.Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Response.Headers["X-Page-Personal"] = marker;
+            return ValueTask.FromResult(new Html(html.Value + "<meta name=\"cache-render\" content=\"" + marker + "\">"));
+        }, id: "cache-head");
     }
 }

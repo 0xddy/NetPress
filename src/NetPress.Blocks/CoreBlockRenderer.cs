@@ -98,7 +98,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             builder.Append((await run.RenderAsync(tree.Blocks[i], run.Options.Context, i).ConfigureAwait(false)).Value);
         }
 
-        return new BlockRenderResult(new Html(builder.ToString()), [.. run.Tags.Order(StringComparer.Ordinal)]) { Styles = [.. run.Styles.Order(StringComparer.Ordinal)] };
+        return DocumentResult(new Html(builder.ToString()), run);
     }
 
     /// <inheritdoc />
@@ -107,6 +107,16 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         ArgumentNullException.ThrowIfNull(block);
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
         var html = await run.RenderAsync(run.Expand(block), run.Options.Context).ConfigureAwait(false);
+        return DocumentResult(html, run);
+    }
+
+    private BlockRenderResult DocumentResult(Html html, Run run)
+    {
+        if (_http?.HttpContext?.Features.Get<IPageCacheFeature>() is { } page)
+        {
+            foreach (var tag in run.Tags)
+                page.AddTag(tag);
+        }
         return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)]) { Styles = [.. run.Styles.Order(StringComparer.Ordinal)] };
     }
 

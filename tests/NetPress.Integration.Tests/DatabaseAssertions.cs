@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -32,9 +34,13 @@ internal static class DatabaseAssertions
     public static async Task 内容保存查询与前台请求(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
     {
         await using var fixture = new ShellFixture();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Caching:TrackDatabaseWrites"] = "true",
+        }).Build();
         await using var site = await fixture.CreateSiteAsync(
             plugins: [typeof(PostsPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
+            hostServices: services => services.AddNetPressData(provider, connectionString, configuration).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
             cancellationToken: cancellationToken);
         var slug = $"roundtrip-{Guid.NewGuid():N}";
         await using (var scope = site.CreateScope())
@@ -81,6 +87,90 @@ internal static class DatabaseAssertions
         Assert.False(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
         Assert.True(await packages.RemoveAsync(theme, cancellationToken: cancellationToken));
         Assert.True(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
+
+        await 独立连接提交后版本与对象缓存共同更新(site, provider, slug, cancellationToken);
+    }
+
+    private static async Task 独立连接提交后版本与对象缓存共同更新(TestSite site, IDatabaseProvider provider, string slug, CancellationToken cancellationToken)
+    {
+        // 始终复用 Shell 的观察者：SQLite 的 data_version 只能在同一连接上比较。
+        var revision = site.Shell.Services.GetRequiredService<DatabaseCacheRevision>();
+        var cache = site.Shell.Services.GetRequiredService<IObjectCache>();
+        var key = $"revision-test:{slug}";
+        var builds = 0;
+        async ValueTask<string> ReadDatabase(CancellationToken ct)
+        {
+            await using var scope = site.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Contents
+                .AsNoTracking().Where(c => c.Slug == slug).Select(c => c.Title).SingleAsync(ct);
+        }
+        async ValueTask<string> Build(CancellationToken ct)
+        {
+            builds++;
+            return await ReadDatabase(ct);
+        }
+        ValueTask<string> ReadCache() => cache.GetOrCreateAsync(key, Build, [], cancellationToken: cancellationToken);
+
+        var stable = await revision.ReadAsync(cancellationToken);
+        Assert.True(stable > 0);
+        Assert.Equal(stable, await revision.ReadAsync(cancellationToken));
+        Assert.Equal(stable, await revision.ReadAsync(cancellationToken));
+        var original = await ReadDatabase(cancellationToken);
+        Assert.Equal(original, await ReadCache());
+        Assert.Equal(original, await ReadCache());
+        Assert.Equal(1, builds);
+
+        await using var writerScope = site.CreateScope();
+        var writer = writerScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        // 原生 SQL 绕过 SaveChanges；独立读取连接只能看见已提交内容。
+        await using (var transaction = await writer.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await writer.Database.ExecuteSqlInterpolatedAsync($"UPDATE contents SET title = {"应回滚"} WHERE slug = {slug}", cancellationToken));
+            var duringWrite = await revision.ReadAsync(cancellationToken);
+            Assert.True(duringWrite >= stable);
+            if (provider.Name == "sqlite")
+                Assert.Equal(stable, duringWrite);
+            Assert.Equal(original, await ReadDatabase(cancellationToken));
+            Assert.Equal(original, await ReadCache());
+            await transaction.RollbackAsync(cancellationToken);
+            var afterRollback = await revision.ReadAsync(cancellationToken);
+            Assert.True(afterRollback >= duringWrite);
+            Assert.Equal(afterRollback, await revision.ReadAsync(cancellationToken));
+            Assert.Equal(original, await ReadCache());
+        }
+
+        // PostgreSQL 的快照可在事务开始或回滚时变化，提交必须仍产生新代。
+        await using (var transaction = await writer.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await writer.Contents.Where(c => c.Slug == slug)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Title, "跨连接已提交"), cancellationToken));
+            var beforeCommit = await revision.ReadAsync(cancellationToken);
+            Assert.Equal(original, await ReadCache());
+            await transaction.CommitAsync(cancellationToken);
+            var afterCommit = await revision.ReadAsync(cancellationToken);
+            Assert.True(afterCommit > beforeCommit);
+            Assert.Equal(afterCommit, await revision.ReadAsync(cancellationToken));
+            var previousBuilds = builds;
+            Assert.Equal("跨连接已提交", await ReadCache());
+            Assert.Equal(previousBuilds + 1, builds);
+            Assert.Equal("跨连接已提交", await ReadCache());
+            Assert.Equal(previousBuilds + 1, builds);
+        }
+
+        // 建值读取后、回填缓存前提交，旧结果可以返回本次调用，但不能复用到下次。
+        cache.Remove(key);
+        var beforeRace = builds;
+        var raced = await cache.GetOrCreateAsync(key, async ct =>
+        {
+            var old = await Build(ct);
+            Assert.Equal(1, await writer.Database.ExecuteSqlInterpolatedAsync($"UPDATE contents SET title = {"建值期间已提交"} WHERE slug = {slug}", ct));
+            return old;
+        }, [], cancellationToken: cancellationToken);
+        Assert.Equal("跨连接已提交", raced);
+        Assert.Equal("建值期间已提交", await ReadCache());
+        Assert.Equal(beforeRace + 2, builds);
+        Assert.Equal("建值期间已提交", await ReadCache());
+        Assert.Equal(beforeRace + 2, builds);
     }
 
     public static async Task 插件自建表的迁移与读写(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)

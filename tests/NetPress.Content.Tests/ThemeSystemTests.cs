@@ -108,7 +108,9 @@ public sealed class ThemeSystemTests
 
         // Shell 重建后覆盖仍在（从库里装进新运行时）
         Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(ApiPlugin), typeof(RegionWidgetPlugin)], Ct)).Succeeded);
-        Assert.Contains("首页覆盖", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        var anonymousHome = await site.SendAsync("/", Ct);
+        Assert.Contains("首页覆盖", anonymousHome.Body, StringComparison.Ordinal);
+        Assert.False(anonymousHome.Headers.ContainsKey("Set-Cookie"));
         Assert.Equal(2, site.Shell.Services.GetRequiredService<ThemeRuntime>().Overrides.Count);
 
         // —— 步骤：区域内容与区域钩子 ——
@@ -167,12 +169,19 @@ public sealed class ThemeSystemTests
                 {% form 'signup' %}x{% endform %}
                 {% form 'missing' %}x{% endform %}
                 [{% csrf %}]
+                <span data-token="{{ csrf_token }}">{{ csrf_field }}</span>
                 {{ 'Hello World' | slugify }}|{{ '你好世界 hello world' | word_count }}|{{ '你好世界 hello world' | reading_time }}|{{ site.name | json }}|{{ posts.size | json }}
                 """;
             Assert.False((await store.SaveAsync("aurora", "templates/index.liquid", template.Replace("exclude: first", $"exclude: {firstId}", StringComparison.Ordinal), Ct)).Vetoed);
         }
 
-        var body = (await site.SendAsync("/", Ct)).Body;
+        var formPage = await site.SendAsync("/", Ct);
+        Assert.Single(formPage.Headers.SetCookie);
+        var body = formPage.Body;
+        var span = body.Split("<span data-token=\"", StringSplitOptions.None)[1];
+        var token = span[..span.IndexOf('"', StringComparison.Ordinal)];
+        Assert.NotEmpty(token);
+        Assert.Contains($"value=\"{token}\"></span>", span, StringComparison.Ordinal);
         Assert.Contains("[Alpha,Beta,]", body, StringComparison.Ordinal);
         Assert.Contains("[Alpha,Beta,Gamma,]", body, StringComparison.Ordinal);
         Assert.Contains("[大活动:500,中活动:100,]", body, StringComparison.Ordinal);

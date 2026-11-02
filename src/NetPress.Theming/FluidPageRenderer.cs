@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Fluid;
+using Fluid.Values;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -130,15 +131,23 @@ public sealed class FluidPageRenderer : IPageRenderer
 
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
     {
-        string template;
         string html;
+        var cache = request is not CustomRequest && statusCode == StatusCodes.Status200OK ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
         try
         {
-            template = _theme.Resolver.Resolve(request, _hooks);
-            var context = await CreateContextAsync(http, request, cancellationToken);
-            using var writer = new StringWriter(CultureInfo.InvariantCulture);
-            await _theme.Renderer.RenderViewAsync(writer, template, context);
-            html = writer.ToString();
+            if (cache is not null && await cache.ReadAsync(http, request, _queue.Nonce, cancellationToken) is { } cached)
+            {
+                html = cached;
+            }
+            else
+            {
+                var template = _theme.Resolver.Resolve(request, _hooks);
+                var context = await CreateContextAsync(http, request, cancellationToken);
+                using var writer = new StringWriter(CultureInfo.InvariantCulture);
+                await _theme.Renderer.RenderViewAsync(writer, template, context);
+                html = writer.ToString();
+                cache?.Stage(http, request, _queue.Nonce, html);
+            }
         }
         catch (Exception ex) when (ex is ParseException or InvalidOperationException or FileNotFoundException or FluidException)
         {
@@ -282,14 +291,11 @@ public sealed class FluidPageRenderer : IPageRenderer
             NextUrl = request.Contents.HasNext ? PageUrl(route, request.Contents.Page + 1) : null,
         };
 
-        Html? csrfField = null;
-        string? csrfToken = null;
-        if (http.RequestServices.GetService<IAntiforgery>() is { } antiforgery)
-        {
-            var tokens = antiforgery.GetAndStoreTokens(http);
-            csrfToken = tokens.RequestToken ?? "";
-            csrfField = new Html($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(csrfToken)}\">");
-        }
+        // 普通浏览页不应因建模板上下文就写访客 cookie。表单、标签和变量首次使用时才取同一组令牌。
+        var antiforgery = http.RequestServices.GetService<IAntiforgery>();
+        var tokens = antiforgery is null ? null : new Lazy<AntiforgeryTokenSet>(() => antiforgery.GetAndStoreTokens(http));
+        var csrfField = tokens is null ? null : new Lazy<Html>(() => new Html(
+            $"<input type=\"hidden\" name=\"{tokens.Value.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.Value.RequestToken)}\">"));
 
         var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
 
@@ -300,7 +306,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         var footerHtml = await _hooks.ApplyAsync(RenderHooks.Footer, Html.Empty, request, cancellationToken);
         var page = new PageContext
         {
-            CsrfField = csrfField,
+            DeferredCsrfField = csrfField,
             Title = title,
             Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
             Canonical = baseUrl + route.Path,
@@ -333,10 +339,10 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("page", request.Data.ToDictionary(static kv => kv.Key, static kv => kv.Value, StringComparer.Ordinal));
 
         // 防伪令牌：表单放 {{ csrf_field }} 或 {% csrf %}，脚本用 {{ csrf_token }}（头名见 API 的 /account/csrf）
-        if (csrfField is not null)
+        if (csrfField is not null && tokens is not null)
         {
-            context.SetValue("csrf_token", csrfToken ?? "");
-            context.SetValue("csrf_field", csrfField);
+            context.SetValue("csrf_token", new FactoryValue(() => StringValue.Create(tokens.Value.RequestToken ?? "")));
+            context.SetValue("csrf_field", new FactoryValue(() => StringValue.Create(csrfField.Value.Value, encode: false)));
         }
 
         // 评论表单：评论模块启用时才有地址；「讨论」设置决定要不要登录、名字邮箱是否必填、回复的是哪条

@@ -58,7 +58,9 @@ public sealed class PageContext
     public IRequestContext? Request { get; init; }
 
     /// <summary>防伪字段（<c>{% csrf %}</c> 与 <c>{% form %}</c> 输出）。</summary>
-    public Html? CsrfField { get; init; }
+    public Html? CsrfField { get => field ?? DeferredCsrfField?.Value; init; }
+
+    internal Lazy<Html>? DeferredCsrfField { get; init; }
 
     /// <summary>取消令牌。</summary>
     public CancellationToken CancellationToken { get; init; }

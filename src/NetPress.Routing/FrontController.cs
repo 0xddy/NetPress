@@ -158,6 +158,8 @@ public sealed class FrontController
             }
 
             query = _hooks.Apply(QueryHooks.Building, query, new QueryBuildArgs(route, IsMain: true));
+            if (query.NoCache)
+                http.Features.Get<NetPress.Caching.IPageCacheFeature>()?.Exclude();
             contents = await _contents.QueryAsync(query, cancellationToken);
         }
 

@@ -31,6 +31,11 @@
   <li>WordPress 的“瞬态”直接对应 <code>HybridCache.GetOrCreateAsync</code>，不再往设置表里塞缓存。</li>
 </ul>
 
+<h3 id="public-page-cache">匿名页面缓存配置</h3>
+<p>在 <code>Caching:Pages:Enabled</code> 打开后，将可以向所有匿名访客交付同一份 HTML 的路径列入 <code>Caching:Pages:Paths</code>。例如配置路径数组 <code>["/", "/hello-world"]</code>。路径逐个精确匹配；主题编辑预览、草稿预览、后台和账户操作不应列入。请求仍经过当前路由、权限检查、拦截与结束钩子。缓存只复用主题渲染的正文，默认有效一分钟，单页上限 256 KiB，每个 Shell 的输出存储默认上限 32 MiB。</p>
+<p>带身份、Cookie、查询串、条件或范围头的请求绕过共享输出。表单首次需要防伪令牌才写 Cookie；有私有响应头或个性化渲染副作用的页面不会写入缓存。命中时替换 HTML 中本次渲染的随机数，并用相同的新值生成 CSP 头。插件按请求决定显示内容时，应在路由或拦截钩子中调用 <code>http.Features.Get&lt;IPageCacheFeature&gt;()?.Exclude()</code>。插件可以用 <code>AddTag</code> 登记依赖；文章、主查询、区块及对象缓存依赖也会加入输出条目的标签。</p>
+<p>启用页面缓存会同时观察数据库的已提交变更。只需让对象缓存识别其他进程写入时，可单独打开 <code>Caching:TrackDatabaseWrites</code>。SQLite 用一条专用只读观察连接比较 <code>PRAGMA main.data_version</code>；PostgreSQL 比较 <code>pg_current_snapshot()</code> 的完整事务快照。数据库标记变化时保守地更新整库缓存代数，可能因不相关的事务重建缓存。依赖外部服务、时钟或用户位置的路径，须由插件逐请求排除，或留在允许共享的路径清单之外。配置和测试依据见 <a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a>。</p>
+
 <h2>后台任务</h2>
 <pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
     id           BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,

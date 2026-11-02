@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -507,6 +506,23 @@ public sealed class QueryCacheTests
         Assert.Equal(0, cache.Count);
         cache.RemoveByTag("nope");
         cache.Clear();
-        Assert.Equal(JsonValueKind.Undefined, default(JsonElement).ValueKind);
+
+        // 慢查询已读到旧值时发生写入。先跑完的新查询不能被后来返回的旧结果覆盖。
+        foreach (var invalidate in new Action[] { () => cache.Remove("page"), () => cache.RemoveByTag("page:7"), cache.Clear })
+        {
+            cache.Clear();
+            var old = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstRead = cache.GetOrCreateAsync("page", _ => new ValueTask<string>(old.Task), ["page:7"], cancellationToken: Ct);
+            invalidate();
+            Assert.Equal("新版", await cache.GetOrCreateAsync("page", _ => ValueTask.FromResult("新版"), ["page:7"], cancellationToken: Ct));
+            old.SetResult("旧版");
+            Assert.Equal("旧版", await firstRead);
+            Assert.Equal("新版", await cache.GetOrCreateAsync("page", Factory, [], cancellationToken: Ct));
+        }
+
+        cache.Remove("page");
+        await cache.GetOrCreateAsync("page", _ => ValueTask.FromResult("另一标签"), ["page:8"], cancellationToken: Ct);
+        cache.RemoveByTag("page:7");
+        Assert.Equal("另一标签", await cache.GetOrCreateAsync("page", Factory, [], cancellationToken: Ct));
     }
 }
