@@ -54,7 +54,7 @@
   <tr><td>标题改了，网格里那一格的名字跟着变</td><td><code>media-views.js:3437</code> _syncTitle</td><td>无</td><td>已做</td></tr>
   <tr><td>「复制网址至剪贴板」后旁边「已复制！」3 秒，念「文件 URL 已复制至剪贴板」</td><td><code>media-views.js:3547</code></td><td>弹 toast「已复制」</td><td>已做（<code>copy.ts</code> 加了就地提示：按钮在 <code>.np-copy</code> 里且有 <code>.np-copy__success</code> 时用它）</td></tr>
   <tr><td>「永久删除」：确认「您即将从您的站点永久删除这个项目。…」→ 删除 → 窗口关掉、焦点到前一格（没有就后一格）；失败提示「删除附件时发生错误。」</td><td><code>media-views.js:3656</code>、<code>3611</code></td><td>表单提交，确认文案自拟</td><td>已做</td></tr>
-  <tr><td>「编辑图片」、「编辑详细信息」、「描述」字段</td><td><code>media-template.php</code> attachment-details-two-column</td><td>无</td><td>「编辑图片」41 第 4 周已做（2026-10-26）：详情里的链接进 <code>/admin/media/{id}/edit-image</code>，照 image-edit.php 的工具条 / 拉伸图片 / 裁剪图像 / 恢复原始图片，预览在客户端 canvas 画，保存走 <code>POST /api/v1/media/{id}/edit</code>；「编辑详细信息」与「描述」字段仍不做（没有单独的附件编辑页、媒体没有描述字段）</td></tr>
+  <tr><td>「编辑图片」、「编辑详细信息」、「描述」字段</td><td><code>media-template.php</code> attachment-details-two-column</td><td>无</td><td>「编辑图片」41 第 4 周已做（2026-10-26）：详情里的链接进 <code>/admin/media/{id}/edit-image</code>，照 image-edit.php 的工具条 / 拉伸图片 / 裁剪图像 / 恢复原始图片，预览在客户端 canvas 画，保存走 <code>POST /api/v1/media/{id}/edit</code>。2026-11-02 补齐独立附件描述，选择器和媒体详情均可编辑与清除，WXR 与图注分别往返，见 43 §二十四。独立的附件编辑页仍待安排</td></tr>
 </table></div>
 
 <h2>四、媒体库列表（upload.php?mode=list）</h2>
