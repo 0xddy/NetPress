@@ -58,6 +58,7 @@ import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation
 import { imageToCover } from "../canvas/cover";
 import { CoverSegment } from "./CoverControls";
 import { SiteLogoSegment } from "./SiteLogoControls";
+import { PageListEdit } from "../inspector/PageListPanel";
 import { PostDateControls } from "./PostDateControls";
 
 /** 打开属性模式的链接浮层。 */
@@ -152,6 +153,8 @@ export function BlockSegment(props: SegmentProps) {
     case "core/list":
     case "core/list-item":
       return <ListSegment {...props} />;
+    case "core/page-list":
+      return <PageListEdit store={props.store} node={props.target.node} confirm />;
     case "core/navigation":
     case "core/navigation-submenu":
     case "core/navigation-link":

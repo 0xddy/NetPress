@@ -21872,3 +21872,33 @@ msgstr "<a> 元素应用于导航到另一个页面或当前页面上的某个�
 
 msgid "Button.ElementHelpButton"
 msgstr "<button> 元素应用于在当前页面执行操作的交互式控件，例如打开模态窗或切换内容可见性。"
+
+msgid "PageList.Title"
+msgstr "页面列表"
+
+msgid "PageList.Description"
+msgstr "显示所有页面的列表。"
+
+msgid "PageList.Parent"
+msgstr "父级"
+
+msgid "PageList.ParentHelp"
+msgstr "选择一个页面以仅显示其子页面。"
+
+msgid "PageList.ConvertDescription"
+msgstr "该导航菜单显示网站页面。编辑它可以添加、删除或重新排序页面。不过，新页面将不再自动添加。"
+
+msgid "PageList.EditTitle"
+msgstr "编辑页面列表"
+
+msgid "PageList.Empty"
+msgstr "页面列表：无法获取页面。"
+
+msgid "PageList.NoChildren"
+msgstr "页面列表：「{0}」页面没有子页面。"
+
+msgid "PageList.Loading"
+msgstr "正在加载页面…"
+
+msgid "PageList.NoTitle"
+msgstr "（无标题）"

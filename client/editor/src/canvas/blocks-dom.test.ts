@@ -254,6 +254,7 @@ const SAMPLES: Record<string, object> = {
       { id: "nav-link", type: "core/navigation-link", attrs: { label: "栏目", url: "/column" } },
     ],
   },
+  "core/page-list": { id: "pages", type: "core/page-list" },
   "core/navigation-overlay-close": {
     id: "nav-close",
     type: "core/navigation-overlay-close",

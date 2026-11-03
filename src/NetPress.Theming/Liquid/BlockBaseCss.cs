@@ -170,11 +170,13 @@ public static class BlockBaseCss
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content{color:inherit;text-decoration:none}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content:hover{text-decoration:underline}
         .np-navigation__list{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem);list-style:none;margin:0;padding:0}
+        .np-page-list{box-sizing:border-box}.np-page-list.is-navigation-child{display:flex;flex-flow:inherit;justify-content:inherit;align-items:inherit;gap:inherit;list-style:none;margin:0;padding:0}.np-page-list:not(.is-navigation-child) .np-navigation__submenu-list{list-style:revert;margin-block:0;padding-inline-start:revert}
         .np-navigation__submenu-list{list-style:none;margin:0;padding-inline-start:1em}
         .np-navigation-submenu--interactive{position:relative;display:flex;align-items:center}
         .np-navigation__toggle[hidden],.np-navigation__submenu-list[hidden]{display:none!important}
         .np-navigation__toggle{display:inline-flex;align-items:center;justify-content:center;margin:0 0 0 .25em;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:1.25em;min-height:1.25em}
         .np-navigation__toggle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+        .np-navigation__indicator{display:inline-flex;align-items:center}.np-navigation__indicator svg{display:block;width:.6em;height:.6em}
         .np-navigation-submenu--interactive:has(>.np-navigation__toggle[data-trigger=click]:not([hidden]))>.np-navigation-item__content{display:none}
         .np-navigation__toggle[data-indicator=none]>.np-navigation__indicator{display:none}
         .np-navigation__toggle[data-indicator=none]:not([data-trigger=click]):not(:focus-visible){position:absolute;width:1px;height:1px;min-width:0;min-height:0;overflow:hidden;clip-path:inset(50%)}

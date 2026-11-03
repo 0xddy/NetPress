@@ -160,7 +160,8 @@ public sealed class CoreBlockDefinitionTests
         // —— 步骤：名字、标题、分类与渲染方式 ——
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
-        Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "embed", "theme" }, StringComparer.Ordinal));
+        Assert.Equal(BlockCategories.Widgets, registry.Find("core/page-list")!.Category);
+        Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "widgets", "embed", "theme" }, StringComparer.Ordinal));
         Assert.All(registry.All, static d => Assert.Equal("netpress", d.PluginId));
 
         // 所有核心区块都有 C# 渲染器。

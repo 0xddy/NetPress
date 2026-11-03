@@ -4,6 +4,8 @@
  * 那一段不单独列一行。另有选中行的计算（单选 / 同级多选 / 分支）与选中区块的祖先（自动展开用）。
  */
 import type { Node } from "prosemirror-model";
+import { __ } from "@netpress/editor-sdk";
+import { pageBranches, pageListNavigation, type PageItem, type PageBranch } from "../page-list";
 import { blockRange, blockTarget, definitionOf, type DocState } from "../canvas/blocks";
 import { isPluginBlock } from "../inserter/catalog";
 import { hasQuoteLead, nodeName, UNKNOWN } from "../schema/schema";
@@ -14,6 +16,12 @@ import { isSharedNavigation } from "../canvas/navigation-menu";
 
 /** 树里的一行。 */
 export interface TreeRow {
+  /** 动态页面只是预览，pos/node 指向所属真实页面列表。 */
+  readonly dynamicPage?: {
+    readonly ownerId: string;
+    readonly pageId: number;
+    readonly navigation: boolean;
+  };
   /** 节点前的位置。 */
   readonly pos: number;
   readonly node: Node;
@@ -74,6 +82,7 @@ export function buildTree(
   doc: Node,
   expanded: ReadonlySet<string>,
   rootId?: string,
+  pages: readonly PageItem[] = [],
 ): readonly TreeRow[] {
   const rows: TreeRow[] = [];
   const walk = (
@@ -95,7 +104,11 @@ export function buildTree(
       const pos = start + offset;
       const key = rowKey(node, pos);
       const childFrom = listFrom(codec, node);
-      const expandable = childFrom !== null && node.childCount > childFrom;
+      const pageList = node.type.name === nodeName("core/page-list");
+      const branches = pageList ? pageBranches(pages, Number(node.attrs.parentPageID ?? 0)) : [];
+      const expandable = pageList
+        ? branches.length > 0
+        : childFrom !== null && node.childCount > childFrom;
       const open = expandable && expanded.has(key);
       const definition = node.type.name === UNKNOWN ? undefined : definitionOf(codec, node.type);
       const self = rows.length;
@@ -120,6 +133,51 @@ export function buildTree(
         unknown: node.type.name === UNKNOWN,
       });
       if (open && childFrom !== null) walk(node, pos + 1, depth + 1, childFrom, self, pos);
+      if (open && pageList && node.attrs.id) {
+        const navigation = pageListNavigation(doc, pos) !== null;
+        const stack: {
+          branch: PageBranch;
+          parent: number;
+          depth: number;
+          index: number;
+          total: number;
+        }[] = [];
+        const push = (items: readonly PageBranch[], parent: number, depth: number) => {
+          for (let index = items.length - 1; index >= 0; index--)
+            stack.push({ branch: items[index]!, parent, depth, index, total: items.length });
+        };
+        push(branches, self, depth + 1);
+        while (stack.length) {
+          const entry = stack.pop()!,
+            branch = entry.branch;
+          const virtualKey = `page-list:${node.attrs.id}:${branch.page.id}`;
+          const expandedPage = branch.children.length > 0 && expanded.has(virtualKey);
+          const rowIndex = rows.length;
+          rows.push({
+            ...rows[self]!,
+            dynamicPage: { ownerId: node.attrs.id, pageId: branch.page.id, navigation },
+            id: null,
+            key: virtualKey,
+            label: branch.page.title.trim() ? branch.page.title : __("PageList.NoTitle"),
+            title: branch.page.title,
+            icon: "link",
+            depth: entry.depth,
+            parent: entry.parent,
+            parentPos: pos,
+            expandable: branch.children.length > 0,
+            expanded: expandedPage,
+            listFrom: null,
+            childIndex: entry.index,
+            posInSet: entry.index + 1,
+            setSize: entry.total,
+            anchor: "",
+            image: "",
+            plugin: false,
+            unknown: false,
+          });
+          if (expandedPage) push(branch.children, rowIndex, entry.depth + 1);
+        }
+      }
     });
   };
   if (rootId !== undefined) {
@@ -162,7 +220,12 @@ export function selectedRows(
     const parent = parentPos.depth > 0 ? parentPos.before() : null;
     const picked: number[] = [];
     rows.forEach((row, index) => {
-      if (row.parentPos === parent && row.pos >= range.from && row.pos < range.to)
+      if (
+        !row.dynamicPage &&
+        row.parentPos === parent &&
+        row.pos >= range.from &&
+        row.pos < range.to
+      )
         picked.push(index);
     });
     return { rows: picked, from: range.from, to: range.to, pos: range.from };
@@ -179,7 +242,7 @@ export function selectedRows(
   }
   const target = blockTarget(state);
   if (!target) return null;
-  const index = rows.findIndex((row) => row.pos === target.pos);
+  const index = rows.findIndex((row) => !row.dynamicPage && row.pos === target.pos);
   return { rows: index >= 0 ? [index] : [], from: target.pos, to: target.end, pos: target.pos };
 }
 

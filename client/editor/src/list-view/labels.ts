@@ -29,6 +29,7 @@ const BLOCK_ICONS: Readonly<Record<string, string>> = {
   "core/column": "column",
   "core/buttons": "buttons",
   "core/button": "button",
+  "core/page-list": "pages",
   "core/table": "block-table",
   "core/group": "group",
   "core/freeform": "classic",

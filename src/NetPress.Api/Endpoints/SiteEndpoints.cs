@@ -68,6 +68,7 @@ public static class SiteEndpoints
         var blocks = api.MapGroup("/blocks").WithTags("区块");  // i18n: ignore
         blocks.MapGet("/", Definitions).WithName("ListBlockDefinitions").WithSummary("全部区块定义：编辑器按它生成 schema 与控件");  // i18n: ignore
         blocks.MapGet("/palette", Palette).WithName("GetBlockPalette").WithSummary("当前主题的颜色、字号、间距预设：编辑器的对应控件按它出选项（要登录）");  // i18n: ignore
+        blocks.MapGet("/page-list", PageListAsync).WithName("GetBlockPageList");
         blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：整棵树（tree）或单个区块（block + context），清洗后渲染成 HTML 与缓存标签（要登录）");  // i18n: ignore
         blocks.MapPost("/bindings", BindingsAsync).WithName("ListBlockBindingFields").WithSummary("当前区块可选的绑定数据源与字段（要登录，有内容上下文时要能编辑）");  // i18n: ignore
 
@@ -437,6 +438,16 @@ public static class SiteEndpoints
         return Etags.NotModified(http, etag)
             ? Results.StatusCode(StatusCodes.Status304NotModified)
             : Results.Bytes(json, "application/json; charset=utf-8");
+    }
+
+    private static async Task<IResult> PageListAsync(HttpContext http, IContentStore store, IPermalinkRouter router, ApiOptions options, CancellationToken cancellationToken)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+            return CapabilityEndpointExtensions.Unauthenticated();
+        var (page, size) = Paging.Read(http, ContentQuery.MaxPageSize, Math.Min(ContentQuery.MaxPageSize, options.MaxPageSize));
+        var result = await store.ReadPublishedPageLinksAsync(router, page, size, cancellationToken);
+        Paging.WriteHeaders(http, page, size, result.Total);
+        return Results.Ok(new PageResponse<PageListEntry>(result.Items, page, size, result.Total));
     }
 
     /// <summary>

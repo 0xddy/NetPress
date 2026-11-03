@@ -44,6 +44,70 @@ public sealed class AcmePlugin : Plugin
 /// </summary>
 public sealed class BlocksApiTests
 {
+    [Fact]
+    public async Task 页面索引和页面列表按公开状态与父级显示并跟随站点变化()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        async Task<Content> Add(string title, int order, long? parent = null, string status = ContentStatus.Published, string? password = null)
+        {
+            var result = await store.SaveAsync(new ContentDraft("page") { Title = title, SortOrder = order, ParentId = parent, Status = status, Password = password }, Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            return result.Content!;
+        }
+        var root = await Add("列表根页", 0);
+        var last = await Add("B & C", 1, root.Id);
+        var first = await Add("A <child>", 1, root.Id);
+        var grandchild = await Add("公开有密码", 3, first.Id, password: "protected-content");
+        await Add("草稿", 0, root.Id, ContentStatus.Draft);
+        const string path = "/api/v1/blocks/page-list?pageSize=2";
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, path, cancellationToken: Ct)).StatusCode);
+        var ids = new List<long>();
+        for (var page = 1; ; page++)
+        {
+            var result = ApiClient.Json(await ApiClient.GetAsync(site, path + "&page=" + page, users.Subscriber, cancellationToken: Ct));
+            foreach (var entry in result.GetProperty("items").EnumerateArray())
+            {
+                Assert.Equal(["id", "parentId", "title", "url"], entry.EnumerateObject().Select(property => property.Name));
+                ids.Add(entry.GetProperty("id").GetInt64());
+            }
+            if (page >= result.GetProperty("totalPages").GetInt32())
+                break;
+        }
+        Assert.Equal([root.Id, first.Id, last.Id, grandchild.Id], ids);
+        var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+        Block List(long parent) => new() { Type = "core/page-list", Attrs = JsonSerializer.SerializeToElement(new { parentPageID = parent, anchor = "pages" }) };
+        async Task<AngleSharp.Dom.IDocument> Render(Block block, long? current = null) =>
+            new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await renderer.RenderBlockAsync(block,
+                new BlockRenderOptions { Context = new Dictionary<string, object?> { [BlockContextKeys.ContentId] = current } }, Ct)).Html.Value);
+        using (var filtered = await Render(List(root.Id), grandchild.Id))
+        {
+            Assert.Equal(["A <child>", "公开有密码", "B & C"], filtered.QuerySelectorAll("#pages a").Select(a => a.TextContent));
+            Assert.Empty(filtered.QuerySelectorAll("button"));
+            Assert.Contains("公开有密码", filtered.QuerySelector("#pages > li > ul")!.TextContent, StringComparison.Ordinal);
+            Assert.Equal("公开有密码", filtered.QuerySelector("li.current-menu-ancestor .current-menu-item > a[aria-current=page]")!.TextContent);
+        }
+        using (var missing = await Render(List(-1)))
+            Assert.Null(missing.QuerySelector("ul"));
+        using (var leaf = await Render(List(last.Id)))
+            Assert.Null(leaf.QuerySelector("ul"));
+        var nav = new Block { Type = "core/navigation", Children = [List(root.Id)], Attrs = JsonSerializer.SerializeToElement(new { overlayMenu = "never" }) };
+        using (var nested = await Render(nav))
+            Assert.Single(nested.QuerySelectorAll("nav #pages button.np-navigation__toggle"));
+        var submenu = new Block { Type = "core/navigation-submenu", Attrs = JsonSerializer.SerializeToElement(new { label = "目录" }), Children = [List(root.Id)] };
+        using (var nested = await Render(new Block { Type = nav.Type, Attrs = nav.Attrs, Children = [submenu] }))
+        {
+            Assert.Equal(2, nested.QuerySelectorAll("nav > ul > li > ul > li").Length);
+            Assert.Null(nested.QuerySelector("ul.np-navigation__submenu-list > ul"));
+        }
+        await Add("新增子页", 0, last.Id);
+        using var changed = await Render(List(last.Id));
+        Assert.Equal("新增子页", changed.QuerySelector("#pages a")!.TextContent);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Acme 插件在当前 Shell 里的版本（合成清单给的 1.0.0，不写死）。</summary>

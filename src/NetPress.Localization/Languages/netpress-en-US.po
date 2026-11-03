@@ -21872,3 +21872,33 @@ msgstr "The <a> element should be used to navigate to another page or a location
 
 msgid "Button.ElementHelpButton"
 msgstr "The <button> element should be used for interactive controls that perform an action on the current page, such as opening a modal or toggling content visibility."
+
+msgid "PageList.Title"
+msgstr "Page List"
+
+msgid "PageList.Description"
+msgstr "Display a list of all pages."
+
+msgid "PageList.Parent"
+msgstr "Parent"
+
+msgid "PageList.ParentHelp"
+msgstr "Choose a page to show only its subpages."
+
+msgid "PageList.ConvertDescription"
+msgstr "This Navigation Menu displays your website’s pages. Editing it will enable you to add, delete, or reorder pages. However, new pages will no longer be added automatically."
+
+msgid "PageList.EditTitle"
+msgstr "Edit Page List"
+
+msgid "PageList.Empty"
+msgstr "Page List: Cannot retrieve Pages."
+
+msgid "PageList.NoChildren"
+msgstr "Page List: \"{0}\" page has no children."
+
+msgid "PageList.Loading"
+msgstr "Loading pages…"
+
+msgid "PageList.NoTitle"
+msgstr "(no title)"

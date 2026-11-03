@@ -84,6 +84,8 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
       role="row"
       data-row={index}
       data-block-id={row.id ?? undefined}
+      data-page-id={row.dynamicPage?.pageId}
+      data-page-list-id={row.dynamicPage?.ownerId}
       aria-level={row.depth + 1}
       aria-posinset={row.posInSet}
       aria-setsize={row.setSize}
@@ -165,20 +167,22 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
         </div>
       </td>
       <td class="npe-lv__menu-cell" role="gridcell">
-        <DropdownMenu
-          icon="more-vertical"
-          label={__("MoreMenu.Options")}
-          groups={() => actions.menu(row)}
-          placement="bottom-end"
-          toggleProps={{
-            size: "small",
-            tabIndex: -1,
-            onMouseDown: (event) => {
-              keepFocus(event);
-              if (selectOnMenuOpen && !flags.selected) actions.select(index, event);
-            },
-          }}
-        />
+        {!row.dynamicPage && (
+          <DropdownMenu
+            icon="more-vertical"
+            label={__("MoreMenu.Options")}
+            groups={() => actions.menu(row)}
+            placement="bottom-end"
+            toggleProps={{
+              size: "small",
+              tabIndex: -1,
+              onMouseDown: (event) => {
+                keepFocus(event);
+                if (selectOnMenuOpen && !flags.selected) actions.select(index, event);
+              },
+            }}
+          />
+        )}
       </td>
     </tr>
   );

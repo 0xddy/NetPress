@@ -222,6 +222,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var body = Body(inner);
         switch (frame.Name)
         {
+            case "core/page-list":
+                return [Make(frame.Name, PageListTransfer.Import(attrs))];
+
             case "core/navigation-overlay-close":
                 return [Make(frame.Name, Attrs(("displayMode", QuoteTransfer.Text(attrs, "displayMode")), ("text", QuoteTransfer.Text(attrs, "text")),
                     ("className", QuoteTransfer.Text(attrs, "className")), ("anchor", QuoteTransfer.Text(attrs, "anchor"))))];

@@ -2754,3 +2754,23 @@ NetPress.Blocks.INavigationOverlayFiles.ListAsync(string! theme, System.Threadin
 NetPress.Blocks.INavigationOverlayFiles.ReadAsync(string! theme, string! slug, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Blocks.BlockTree?>!
 NetPress.Blocks.IWordPressBlockReader
 NetPress.Blocks.IWordPressBlockReader.Read(string! markup) -> NetPress.Blocks.BlockTree!
+NetPress.Routing.PageListEntry
+NetPress.Routing.PageListEntry.<Clone>$() -> NetPress.Routing.PageListEntry!
+NetPress.Routing.PageListEntry.Deconstruct(out long Id, out long? ParentId, out string! Title, out string! Url) -> void
+NetPress.Routing.PageListEntry.Equals(NetPress.Routing.PageListEntry? other) -> bool
+NetPress.Routing.PageListEntry.Id.get -> long
+NetPress.Routing.PageListEntry.Id.init -> void
+NetPress.Routing.PageListEntry.PageListEntry(long Id, long? ParentId, string! Title, string! Url) -> void
+NetPress.Routing.PageListEntry.ParentId.get -> long?
+NetPress.Routing.PageListEntry.ParentId.init -> void
+NetPress.Routing.PageListEntry.Title.get -> string!
+NetPress.Routing.PageListEntry.Title.init -> void
+NetPress.Routing.PageListEntry.Url.get -> string!
+NetPress.Routing.PageListEntry.Url.init -> void
+NetPress.Routing.PublishedPageLinks
+override NetPress.Routing.PageListEntry.Equals(object? obj) -> bool
+override NetPress.Routing.PageListEntry.GetHashCode() -> int
+override NetPress.Routing.PageListEntry.ToString() -> string!
+static NetPress.Routing.PageListEntry.operator !=(NetPress.Routing.PageListEntry? left, NetPress.Routing.PageListEntry? right) -> bool
+static NetPress.Routing.PageListEntry.operator ==(NetPress.Routing.PageListEntry? left, NetPress.Routing.PageListEntry? right) -> bool
+static NetPress.Routing.PublishedPageLinks.ReadPublishedPageLinksAsync(this NetPress.Contents.IContentStore! store, NetPress.Routing.IPermalinkRouter! router, int page, int pageSize, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyList<NetPress.Routing.PageListEntry!>! Items, int Total, bool HasNext)>!

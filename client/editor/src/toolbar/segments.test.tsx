@@ -2997,3 +2997,95 @@ it("导航工具栏编辑属性链接并转换子菜单，标签富文本、邻�
   expect(item().type).toBe("core/navigation-link");
   canvas.destroy();
 });
+
+
+it("页面列表完整加载旧页与百页层级，父级组合框重置、导航确认转换、撤销及缺父隔离", async () => {
+  const { fetchPageList, convertPageList, setPageListParent, pageBranches, pageListData } = await import("../page-list");
+  const pages = Array.from({ length: 106 }, (_, index) => ({ id: index + 1, parentId: index === 1 || index === 3 ? 1 : index === 2 ? 2 : null, title: index === 0 ? "旧页面 <&>" : `页面 ${index + 1}`, url: `/page-${index + 1}/` }));
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const page = Number(new URL(String(url), "https://example.test").searchParams.get("page"));
+    return new Response(JSON.stringify({ items: pages.slice((page - 1) * 100, page * 100), page, pageSize: 100, total: 106, totalPages: 2 }), { status: 200 });
+  });
+  const tree: BlockTree = { v: 1, blocks: [
+    { id: "standalone", type: "core/page-list", attrs: { parentPageID: 1 } },
+    { id: "navigation", type: "core/navigation", children: [
+      { id: "before", type: "core/navigation-link", attrs: { label: "之前", url: "/before" } },
+      { id: "pages", type: "core/page-list", attrs: { author: { keep: true }, anchor: "page-index" } },
+      { id: "after", type: "core/navigation-link", attrs: { label: "之后", url: "/after" } },
+    ] },
+  ] };
+  const { canvas, ui, store, select } = await setupToolbar(BlockTools, undefined, tree);
+  const sidebar = document.createElement("div"); document.body.append(sidebar); mounts.push(sidebar);
+  render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, sidebar);
+  try {
+    await flush(); await flush(); await select("standalone");
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(canvas.view.dom.querySelector(".npe-page-list")?.textContent).toContain("页面 3");
+    expect(canvas.getTree().blocks[0]!.children).toBeUndefined();
+    expect(namedButton(ui, __("Common.Edit"))).toBeUndefined();
+    const combo = () => sidebar.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    combo().dispatchEvent(new FocusEvent("focus", { bubbles: true }));
+    await fill(combo(), "页面 4");
+    combo().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await flush();
+    expect(canvas.getTree().blocks[0]!.attrs!.parentPageID).toBe(4);
+    expect(canvas.view.dom.querySelector(".npe-page-list .npe-page-list__notice")).not.toBeNull();
+    await press(sidebar, __("Common.Reset"));
+    expect(canvas.getTree().blocks[0]!.attrs?.parentPageID).toBeUndefined();
+    await select("pages");
+    const original = canvas.getTree();
+    await press(ui, __("Common.Edit"));
+    expect(dialog(__("PageList.EditTitle"))).not.toBeNull();
+    await press(dialog(__("PageList.EditTitle")), __("Common.Cancel"));
+    expect(canvas.getTree()).toEqual(original);
+    await press(ui, __("Common.Edit"));
+    await press(dialog(__("PageList.EditTitle")), __("Common.Edit"));
+    const menu = canvas.getTree().blocks[1]!;
+    expect(menu.children![0]!.id).toBe("before"); expect(menu.children!.at(-1)!.id).toBe("after");
+    expect(menu.children![1]).toMatchObject({ id: "pages", type: "core/navigation-submenu", attrs: { targetId: 1, kind: "post-type", entityType: "page", label: "旧页面 &lt;&amp;&gt;", author: { keep: true }, anchor: "page-index" } });
+    expect(menu.children![1]!.children![0]!.children![0]!.attrs!.targetId).toBe(3);
+    let count = 0; const visit = (blocks: readonly Block[]) => { for (const block of blocks) { if (block.attrs?.entityType === "page") count++; visit(block.children ?? []); } }; visit(menu.children!); expect(count).toBe(106);
+    expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(canvas.view.state.selection.from).toBe(posOf(canvas, "navigation"));
+    await restore(canvas); expect(canvas.getTree()).toEqual(original);
+    await select("pages");
+    await press(sidebar, __("Common.Edit"));
+    expect(document.body.querySelector('.npe-page-list-modal')).toBeNull();
+    await restore(canvas); await select("pages");
+    const found = findById(canvas.view.state.doc, "pages")!;
+    canvas.view.dispatch(canvas.view.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, parentPageID: -1, npExtraAttrs: { wpPendingNavigationTarget: { sourceId: 777 }, plugin: "keep" } })); await flush();
+    expect(canvas.getTree().blocks[1]!.children![1]!.attrs!.parentPageID).toBe(-1);
+    expect(namedButton(ui, __("Common.Edit"))?.disabled).toBe(true);
+    expect(convertPageList(canvas.codec, "pages", pages)(canvas.view.state)).toBe(false);
+    expect(setPageListParent("pages", 1)(canvas.view.state, canvas.view.dispatch, canvas.view)).toBe(true); await flush();
+    expect(canvas.getTree().blocks[1]!.children![1]!.attrs).not.toHaveProperty("wpPendingNavigationTarget");
+    canvas.view.setProps({ editable: () => false }); store.notify(); await flush();
+    expect(combo().disabled).toBe(true);
+    expect(convertPageList(canvas.codec, "pages", pages)(canvas.view.state, canvas.view.dispatch, canvas.view)).toBe(false);
+    expect(setPageListParent("pages", 0)(canvas.view.state, canvas.view.dispatch, canvas.view)).toBe(false);
+    request.mockImplementation(async () => new Response(JSON.stringify({ items: [], page: 1, pageSize: 100, total: 106, totalPages: 2 }), { status: 200 }));
+    await expect(fetchPageList("/incomplete")).rejects.toThrow();
+    request.mockImplementation(async () => new Response("denied", { status: 403 }));
+    await expect(fetchPageList("/forbidden")).rejects.toThrow();
+    const failedHost = document.createElement("div");
+    const failedCanvas = createCanvas(failedHost, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "failed", type: "core/page-list" }] } });
+    await flush(); await flush();
+    expect(failedHost.querySelector('.npe-page-list [role="alert"]')).not.toBeNull();
+    request.mockImplementation(async () => new Response(JSON.stringify({ items: [], page: 1, pageSize: 100, total: 0, totalPages: 0 }), { status: 200 }));
+    const stop = pageListData(failedCanvas.view).subscribe(() => {});
+    await flush(); await flush();
+    expect(failedHost.querySelector('.npe-page-list [role="status"]')).not.toBeNull();
+    expect(pageListData(failedCanvas.view).snapshot.status).toBe("ready");
+    expect(failedCanvas.getTree().blocks[0]!.children).toBeUndefined();
+    stop(); failedCanvas.destroy();
+    const deep = Array.from({ length: 10000 }, (_, index) => ({ id: index + 1, parentId: index || null, title: `Deep ${index}`, url: `/deep-${index}` }));
+    request.mockImplementation(async (url) => {
+      const page = Number(new URL(String(url), "https://example.test").searchParams.get("page"));
+      return new Response(JSON.stringify({ items: deep.slice((page - 1) * 100, page * 100), page, pageSize: 100, total: deep.length, totalPages: 100 }), { status: 200 });
+    });
+    const complete = await fetchPageList("/deep");
+    let branches = pageBranches(complete, 0), depth = 0;
+    while (branches[0]) { depth++; branches = branches[0].children; }
+    expect(depth).toBe(10000);
+    expect(pageBranches([{ id: 1, parentId: 2, title: "one", url: "/one" }, { id: 2, parentId: 1, title: "two", url: "/two" }], 1)[0]!.children).toEqual([]);
+  } finally { request.mockRestore(); render(null, sidebar); canvas.destroy(); }
+});

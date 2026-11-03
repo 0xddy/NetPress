@@ -118,6 +118,9 @@ public sealed class NavigationBlock : BlockRenderer
 /// <summary>导航链接和子菜单共用作者属性、地址清洗和内容可见性检查。</summary>
 public sealed class NavigationItemBlock : BlockRenderer
 {
+    internal const string InsideSubmenu = "netpress.navigation.insideSubmenu";
+    private static readonly IReadOnlyDictionary<string, object?> SubmenuContext = new Dictionary<string, object?> { [InsideSubmenu] = true };
+
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
@@ -168,30 +171,36 @@ public sealed class NavigationItemBlock : BlockRenderer
         if (!string.IsNullOrEmpty(description))
             html.Append("<span class=\"np-navigation-item__description\">").Append(sanitizer?.SanitizeBlockInline(description) ?? Html.Escape(description)).Append("</span>");
         html.Append("</a>");
-        if (submenu && context.ChildrenHtml.Value.Length > 0)
+        var children = submenu ? await context.RenderChildrenAsync(SubmenuContext).ConfigureAwait(false) : Html.Empty;
+        if (children.Value.Length > 0)
         {
             var visibility = context.Context.GetValueOrDefault(NavigationBlock.SubmenuVisibility) as string;
             if (visibility != "always")
             {
-                if (!context.Options.Preview)
-                    context.Services.GetService<NavigationAssets>()?.Enqueue();
                 using var labelDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(safeLabel);
                 var plain = labelDocument.Body?.TextContent ?? "";
-                var translator = PostData.Translator(context.Services);
-                var toggle = translator["Navigation.ToggleSubmenu", plain].Value;
-                html.Append("<button type=\"button\" class=\"np-navigation__toggle\" hidden aria-expanded=\"false\" aria-label=\"").Append(Html.Escape(toggle)).Append('"');
-                if (visibility == "click")
-                    html.Append(" data-trigger=\"click\"");
-                if (context.Context.GetValueOrDefault(NavigationBlock.SubmenuIcons) is false)
-                    html.Append(" data-indicator=\"none\"");
-                html.Append('>');
-                if (visibility == "click")
-                    html.Append("<span class=\"np-navigation-item__label\">").Append(safeLabel).Append("</span>");
-                html.Append("<span class=\"np-navigation__indicator\" aria-hidden=\"true\">⌄</span></button>");
+                AppendToggle(html, context, plain, safeLabel, visibility);
             }
-            html.Append("<ul class=\"np-navigation__submenu-list\">").Append(context.ChildrenHtml.Value).Append("</ul>");
+            html.Append("<ul class=\"np-navigation__submenu-list\">").Append(children.Value).Append("</ul>");
         }
         return new Html(html.Append("</li>\n").ToString());
+    }
+
+    internal static void AppendToggle(StringBuilder html, BlockRenderContext context, string plain, string safeLabel, string? visibility)
+    {
+        if (!context.Options.Preview)
+            context.Services.GetService<NavigationAssets>()?.Enqueue();
+        var translator = PostData.Translator(context.Services);
+        var toggle = translator["Navigation.ToggleSubmenu", plain].Value;
+        html.Append("<button type=\"button\" class=\"np-navigation__toggle\" hidden aria-expanded=\"false\" aria-label=\"").Append(Html.Escape(toggle)).Append('"');
+        if (visibility == "click")
+            html.Append(" data-trigger=\"click\"");
+        if (context.Context.GetValueOrDefault(NavigationBlock.SubmenuIcons) is false)
+            html.Append(" data-indicator=\"none\"");
+        html.Append('>');
+        if (visibility == "click")
+            html.Append("<span class=\"np-navigation-item__label\">").Append(safeLabel).Append("</span>");
+        html.Append("<span class=\"np-navigation__indicator\" aria-hidden=\"true\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\"><path d=\"M1.50002 4L6.00002 8L10.5 4\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg></span></button>");
     }
 }
 

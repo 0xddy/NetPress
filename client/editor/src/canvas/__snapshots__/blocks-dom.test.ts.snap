@@ -44,6 +44,8 @@ exports[`核心区块的画布 DOM > core/navigation-overlay-close 1`] = `"<div 
 
 exports[`核心区块的画布 DOM > core/navigation-submenu 1`] = `"<div class="npe-navigation-submenu"><p class="npe-p np-block-paragraph">子菜单</p><span class="npe-navigation-link">子链接</span></div>"`;
 
+exports[`核心区块的画布 DOM > core/page-list 1`] = `"<div class="npe-page-list np-page-list wp-block-page-list" data-block="core/page-list"></div>"`;
+
 exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p np-block-paragraph has-drop-cap has-text-align-center" data-align="center">段 <em>落</em></p>"`;
 
 exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="np-block-quote alignwide"><div><p class="npe-p np-block-paragraph">引</p><p class="npe-p np-block-paragraph">第二段</p></div><cite>出处</cite></blockquote>"`;

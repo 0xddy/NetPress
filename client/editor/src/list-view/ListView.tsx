@@ -52,6 +52,9 @@ import {
   type DropTarget,
 } from "./drag";
 import { Row } from "./Row";
+import type { Node as PmNode } from "prosemirror-model";
+import { usePageList, convertPageList } from "../page-list";
+import { PageListConvertModal } from "../inspector/PageListPanel";
 import { ancestorKeys, buildTree, selectedRows, subtreeEnd, type TreeRow } from "./tree";
 import "./list-view.css";
 
@@ -119,9 +122,19 @@ export function ListView(props: ListViewProps) {
   const [drop, setDrop] = useState<DropTarget | null>(null);
   const [chip, setChip] = useState<{ readonly x: number; readonly y: number } | null>(null);
 
+  const hasPageList = useMemo(() => {
+    let found = false;
+    state.doc.descendants((node) => {
+      if (node.type.name === "core_page_list") found = true;
+      return !found;
+    });
+    return found;
+  }, [state.doc]);
+  const pageSnapshot = usePageList(view, store.context?.apiBase, hasPageList);
+  const [pageEdit, setPageEdit] = useState<{ node: PmNode; key: string } | null>(null);
   const rows = useMemo(
-    () => buildTree(store.canvas.codec, state.doc, expanded, props.rootId),
-    [store.canvas.codec, state.doc, expanded, props.rootId],
+    () => buildTree(store.canvas.codec, state.doc, expanded, props.rootId, pageSnapshot.pages),
+    [store.canvas.codec, state.doc, expanded, props.rootId, pageSnapshot.pages],
   );
   const selection = selectedRows(rows, state, props.rootId);
 
@@ -155,15 +168,16 @@ export function ListView(props: ListViewProps) {
     if (!host || !previousPositions || !canAnimateMove(view)) return;
     const origin = host.getBoundingClientRect();
     // 先统一读布局，再播放；平铺的列表行没有画布那样的父子位移继承。
-    const changes = [...host.querySelectorAll<HTMLElement>(".npe-lv__leaf[data-block-id]")]
-      .flatMap((element) => {
+    const changes = [...host.querySelectorAll<HTMLElement>(".npe-lv__leaf[data-block-id]")].flatMap(
+      (element) => {
         const before = previousPositions.get(element.dataset.blockId!);
         if (!before) return [];
         const rect = element.getBoundingClientRect();
         const x = before.x - (rect.left - origin.left);
         const y = before.y - (rect.top - origin.top);
         return Math.abs(x) < 1 && Math.abs(y) < 1 ? [] : [{ element, x, y }];
-      });
+      },
+    );
     const cancel = changes.map(({ element, x, y }) => animatePosition(element, x, y));
     return () => cancel.forEach((stop) => stop());
   }, [previousPositions, view]);
@@ -316,11 +330,48 @@ export function ListView(props: ListViewProps) {
     ? sprintf(__("InserterLibrary.Inserted"), __("Main.ListItem"))
     : __("Create.ParagraphInserted");
 
+  const editDynamicPage = (row: TreeRow): void => {
+    if (
+      !row.dynamicPage?.navigation ||
+      !view.editable ||
+      pageSnapshot.status !== "ready" ||
+      !convertPageList(
+        store.canvas.codec,
+        row.dynamicPage.ownerId,
+        pageSnapshot.pages,
+        row.node,
+      )(view.state)
+    )
+      return;
+    setPageEdit({ node: row.node, key: row.key });
+  };
+  const closePageEdit = () => {
+    const key = pageEdit?.key;
+    setPageEdit(null);
+    if (key)
+      window.setTimeout(() => {
+        const row = rows.findIndex((item) => item.key === key);
+        if (
+          row >= 0 &&
+          findById(view.state.doc, String(pageEdit!.node.attrs.id))?.node.type.name ===
+            pageEdit!.node.type.name
+        )
+          scroller.current
+            ?.querySelector<HTMLElement>(`[data-row="${row}"] .npe-lv__button`)
+            ?.focus();
+      });
+  };
+
   /** 把两端提升至较浅一行的层级；只有同父的行可以组成范围。 */
   const select = (index: number, event: MouseEvent | KeyboardEvent, fallback = index): void => {
     const row = rows[index];
     if (!row) return;
     setCursor(index);
+    if (row.dynamicPage) {
+      if (event.type !== "keydown") editDynamicPage(row);
+      return;
+    }
+    if (rows[fallback]?.dynamicPage && event.shiftKey) return;
     if (event.shiftKey && (selection || event.type === "keydown")) {
       event.preventDefault();
       const reversed = state.selection.anchor > state.selection.head;
@@ -365,7 +416,19 @@ export function ListView(props: ListViewProps) {
   /** 多选拖动按整段判断；容器内部的锁由锁契约处理。 */
   const canDrag = (index: number): boolean => {
     const row = rows[index];
-    if (!row || !canMoveBlock(view.state.doc, row.pos)) return false;
+    if (!row) return false;
+    if (row.dynamicPage)
+      return (
+        row.dynamicPage.navigation &&
+        view.editable &&
+        convertPageList(
+          store.canvas.codec,
+          row.dynamicPage.ownerId,
+          pageSnapshot.pages,
+          row.node,
+        )(view.state)
+      );
+    if (!canMoveBlock(view.state.doc, row.pos)) return false;
     return (
       !selection?.rows.includes(index) ||
       canChangeBlocks(view.state.doc, selection.from, selection.to, "move")
@@ -413,6 +476,17 @@ export function ListView(props: ListViewProps) {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const row = rows[cursor];
+    if (
+      row?.dynamicPage &&
+      !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(
+        event.key,
+      )
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Enter" || event.key === " ") editDynamicPage(row);
+      return;
+    }
     if (
       (event.ctrlKey || event.metaKey) &&
       event.altKey &&
@@ -700,6 +774,14 @@ export function ListView(props: ListViewProps) {
   };
 
   const dragStart = (index: number, event: DragEvent): void => {
+    const row = rows[index];
+    if (row?.dynamicPage) {
+      event.preventDefault();
+      event.stopPropagation();
+      setCursor(index);
+      editDynamicPage(row);
+      return;
+    }
     const picked = dragSource(rows, index, selection?.rows ?? []);
     if (!canChangeBlocks(view.state.doc, picked.from, picked.to, "move")) {
       event.preventDefault();
@@ -721,6 +803,10 @@ export function ListView(props: ListViewProps) {
   };
 
   const onDragOver = (event: DragEvent): void => {
+    if (event.target instanceof Element && event.target.closest("[data-page-id]")) {
+      setDrop(null);
+      return;
+    }
     if (!source) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
@@ -830,7 +916,7 @@ export function ListView(props: ListViewProps) {
                     nesting: drop?.nestIn === index,
                     displace: source ? displacement(source, drop, index) : 0,
                     focused: index === cursor,
-                    locked: lock.move || lock.remove,
+                    locked: row.dynamicPage ? !canDrag(index) : lock.move || lock.remove,
                     hidden: isBlockHidden(store.canvas.codec, row.node, currentViewport(state)),
                     draggable: canDrag(index),
                   }}
@@ -917,6 +1003,9 @@ export function ListView(props: ListViewProps) {
           <WpIcon name={rows[source.first]?.icon ?? "block-default"} />
           {rows[source.first]?.label ?? ""}
         </div>
+      )}
+      {pageEdit && (
+        <PageListConvertModal store={store} node={pageEdit.node} onClose={closePageEdit} />
       )}
       {rows.length === 0 && <p class="npe-lv__empty">{__("ListView.NoBlocksYet")}</p>}
     </div>

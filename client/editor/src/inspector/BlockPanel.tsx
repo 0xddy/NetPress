@@ -40,6 +40,7 @@ import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
 import { postDateVariation, type PostDateSite } from "./post-date";
 import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
+import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
 
@@ -239,6 +240,7 @@ export function BlockPanel({
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
     ...(definition.name === "core/spacer" ? ["height", "width"] : []),
+    ...(definition.name === "core/page-list" ? ["parentPageID", "elements"] : []),
     ...(["core/site-title", "core/site-tagline", "core/site-logo"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
@@ -307,6 +309,7 @@ export function BlockPanel({
       "core/code",
       "core/quote",
       "core/footnotes",
+      "core/page-list",
       "core/button",
       "core/group",
     ].includes(definition.name)
@@ -468,6 +471,7 @@ export function BlockPanel({
             sidebar={sidebar}
           />
         )}
+      {definition.name === "core/page-list" && autoInspector && <PageListPanel key={prefix} store={store} node={node} prefix={prefix} />}
       {definition.name === "core/cover" && autoInspector && (
         <CoverInspector
           key={prefix}

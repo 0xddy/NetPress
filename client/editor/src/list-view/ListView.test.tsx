@@ -2,7 +2,7 @@ import { options, render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { undo } from "prosemirror-history";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ListViewPanel } from "../app/secondary/ListViewPanel";
 import { AppContext, type AppServices } from "../app/services";
 import { createUiStore } from "../app/ui";
@@ -793,4 +793,93 @@ describe("大纲", () => {
     click(items[1]!.querySelector(".npe-lvo__button")!);
     expect(selectedText(h)).toBe("二");
   });
+});
+
+it("动态页面概览展开层级且不写正文，独立锁定，导航点击和原生拖动先确认，取消回焦与转换撤销", async () => {
+  const pages = [
+    { id: 1, parentId: null, title: "Root", url: "/root" },
+    { id: 2, parentId: 1, title: "First child", url: "/first" },
+    { id: 3, parentId: 2, title: "Grandchild", url: "/grand" },
+    { id: 4, parentId: 1, title: "Second child", url: "/second" },
+  ];
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(
+      new Response(
+        JSON.stringify({ items: pages, page: 1, pageSize: 100, total: 4, totalPages: 1 }),
+      ),
+    );
+  const h = mount({
+    v: 1,
+    blocks: [
+      { id: "standalone", type: "core/page-list", attrs: { parentPageID: 1 } },
+      {
+        id: "nav",
+        type: "core/navigation",
+        children: [
+          { id: "list", type: "core/page-list", attrs: { parentPageID: 1 } },
+          { id: "neighbor", type: "core/navigation-link", attrs: { label: "Neighbor" } },
+        ],
+      },
+    ],
+  });
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const root = (id: string) => h.panel.querySelector<HTMLElement>(`[data-block-id="${id}"]`)!;
+  const page = (owner: string, id: number) =>
+    h.panel.querySelector<HTMLElement>(`[data-page-list-id="${owner}"][data-page-id="${id}"]`)!;
+  const modal = () => document.body.querySelector<HTMLElement>(".npe-page-list-modal")!;
+  const modalButton = (index: number) =>
+    modal().querySelectorAll<HTMLButtonElement>(".npe-page-list-modal__buttons button")[index]!;
+  try {
+    await flush();
+    await flush();
+    const before = h.canvas.getTree();
+    click(root("standalone").querySelector(".npe-lv__expander")!);
+    expect(page("standalone", 2).getAttribute("aria-level")).toBe("2");
+    expect(page("standalone", 2).draggable).toBe(false);
+    expect(page("standalone", 2).querySelector(".npe-lv__lock")).not.toBeNull();
+    expect(page("standalone", 2).querySelector(".npe-lv__menu-cell button")).toBeNull();
+    click(page("standalone", 2).querySelector(".npe-lv__expander")!);
+    expect(page("standalone", 3).getAttribute("aria-level")).toBe("3");
+    click(button(page("standalone", 2)));
+    expect(modal()).toBeNull();
+    expect(h.canvas.getTree()).toEqual(before);
+    click(root("nav").querySelector(".npe-lv__expander")!);
+    click(root("list").querySelector(".npe-lv__expander")!);
+    expect(page("list", 2).draggable).toBe(true);
+    click(button(page("list", 2)));
+    expect(modal()).not.toBeNull();
+    modalButton(0).click();
+    await flush();
+    expect(h.canvas.getTree()).toEqual(before);
+    expect(document.activeElement).toBe(button(page("list", 2)));
+    const drag = new Event("dragstart", { bubbles: true, cancelable: true });
+    page("list", 2).dispatchEvent(drag);
+    expect(drag.defaultPrevented).toBe(true);
+    expect(modal()).not.toBeNull();
+    modalButton(0).click();
+    await flush();
+    press(tree(h), "Enter");
+    expect(modal()).not.toBeNull();
+    modalButton(1).click();
+    await flush();
+    expect(h.canvas.getTree().blocks[1]!.children!.map((item) => item.type)).toEqual([
+      "core/navigation-submenu",
+      "core/navigation-link",
+      "core/navigation-link",
+    ]);
+    expect(h.canvas.view.state.selection.from).toBe(findById(h.canvas.view.state.doc, "nav")!.pos);
+    expect(undo(h.canvas.view.state, h.canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(h.canvas.getTree()).toEqual(before);
+    h.canvas.view.setProps({ editable: () => false });
+    h.store.notify();
+    click(root("list").querySelector(".npe-lv__expander")!); // 展开状态按真实块身份保留，若已展开则再次打开。
+    if (!page("list", 2)) click(root("list").querySelector(".npe-lv__expander")!);
+    expect(page("list", 2).draggable).toBe(false);
+    click(button(page("list", 2)));
+    expect(modal()).toBeNull();
+  } finally {
+    request.mockRestore();
+  }
 });

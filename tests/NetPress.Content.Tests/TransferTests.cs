@@ -820,6 +820,157 @@ public sealed class TransferTests
         var afterGuest = await db.Contents.AsNoTracking().Where(static item => item.Type == NavigationContent.Type).OrderBy(static item => item.Id)
             .Select(static item => new { item.Id, item.Version, item.Body, item.Status }).ToArrayAsync(Ct);
         Assert.Equal(beforeGuest, afterGuest);
+        await VerifyPageListsWxrAsync(services);
+    }
+
+    private static async Task VerifyPageListsWxrAsync(IServiceProvider services)
+    {
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var contents = services.GetRequiredService<IContentStore>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var local = (await contents.SaveAsync(new ContentDraft("page") { Title = "同号本地页面", Slug = "page-list-local", Status = ContentStatus.Published }, Ct)).Content!;
+        var collision = (await contents.SaveAsync(new ContentDraft("page") { Title = "不得错列同号本地子页", Slug = "page-list-local-child", ParentId = local.Id, Status = ContentStatus.Published }, Ct)).Content!;
+        Assert.NotNull(collision);
+        // 来源 Alpha 已存在于目标，须在跳过保存时照常建立页面映射。
+        var existing = (await contents.SaveAsync(new ContentDraft("page") { Title = "Alpha root", Slug = "page-list-alpha", Status = ContentStatus.Published }, Ct)).Content!;
+        XElement Item(long id, string type, string slug, string title, string body = "", long parent = 0) => new("item",
+            new XElement("title", title), new XElement(wp + "post_id", id), new XElement(wp + "post_type", type),
+            new XElement(wp + "post_name", slug), new XElement(wp + "status", "publish"), new XElement(wp + "post_parent", parent), new XElement(content + "encoded", new XCData(body)));
+        // page-list-reference/proof.json 的真实自闭合声明，故意把文章放在来源父页面之前。
+        var markup = """
+            <!-- wp:page-list /-->
+            <!-- wp:page-list {"parentPageID":5,"anchor":"page-list-styled","className":"author-pages","metadata":{"name":"页面目录","categories":["navigation"]},"fontSize":"large","textColor":"accent-1","style":{"color":{"background":"#abcdef"},"typography":{"fontFamily":"var:preset|font-family|body","fontWeight":"600","lineHeight":"1.5"},"spacing":{"margin":{"top":"var:preset|spacing|30"},"padding":{"left":"3px"}},"border":{"width":"2px","style":"solid","color":"#123456","radius":"4px"},"elements":{"link":{"color":{"text":"var:preset|color|accent-2"}}}}} /-->
+            <!-- wp:page-list {"parentPageID":8} /-->
+            <!-- wp:navigation {"overlayMenu":"never"} --><!-- wp:page-list {"parentPageID":5} /--><!-- wp:navigation-submenu {"label":"页面栏目","url":"/pages"} --><!-- wp:page-list {"parentPageID":5} /--><!-- /wp:navigation-submenu --><!-- /wp:navigation -->
+            <!-- wp:page-list {"parentPageID":15,"className":"source-post-not-page"} /-->
+            <!-- wp:page-list {"parentPageID":5,"className":"author-reset"} /-->
+            """ + "<!-- wp:page-list {\"parentPageID\":" + local.Id.ToString(CultureInfo.InvariantCulture) + "} /-->";
+        var input = new XDocument(new XElement("rss", new XAttribute("version", "2.0"), new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement("title", "真实页面列表迁移"), new XElement("link", "https://page-list.example.invalid"), new XElement(wp + "wxr_version", "1.2"),
+                Item(15, "post", "page-list-proof", "Page list proof", markup),
+                Item(5, "page", "page-list-alpha", "Alpha root"), Item(8, "page", "page-list-leaf", "Second child", parent: 5),
+                Item(9, "page", "page-list-first", "First child", parent: 5), Item(10, "page", "page-list-grand", "Grandchild", parent: 9))));
+        async Task Import(IServiceProvider provider, XDocument document)
+        {
+            using var buffer = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            var report = await provider.GetRequiredService<IWxrImporter>().ImportAsync(buffer, new WxrImportOptions(), Ct);
+            Assert.Empty(report.Problems);
+        }
+        // 缺父首先为空，补齐来源后重试现有文章，正向引用才可回填。
+        var partial = new XDocument(input);
+        partial.Descendants("item").Skip(1).Remove();
+        await Import(services, partial);
+        var article = (await contents.FindAsync("post", "page-list-proof", Ct))!;
+        Assert.Equal(-1, article.Body.Blocks[1].GetInt32("parentPageID"));
+        Assert.Equal("", (await renderer.RenderBlockAsync(article.Body.Blocks[1], null, Ct)).Html.Value);
+        Assert.Equal(-1, article.Body.Blocks[^1].GetInt32("parentPageID"));
+        Assert.Equal("", (await renderer.RenderBlockAsync(article.Body.Blocks[^1], null, Ct)).Html.Value);
+        var reset = JsonNode.Parse(article.Body.Blocks[^2].Attrs!.Value.GetRawText())!.AsObject();
+        reset["parentPageID"] = 0;
+        article.Body.Blocks[^2].Attrs = JsonSerializer.SerializeToElement(reset);
+        Assert.False((await contents.SaveAsync(article.ToDraft(), Ct)).Vetoed);
+        await Import(services, input);
+        article = (await contents.FindAsync("post", "page-list-proof", Ct))!;
+        Assert.Equal(0, article.Body.Blocks[^2].GetInt32("parentPageID"));
+        Assert.Equal(existing.Id, article.Body.Blocks[1].Attrs!.Value.GetProperty("parentPageID").GetInt64());
+        Assert.All(article.Body.Flatten().Where(block => block.Type == "core/page-list"), block => Assert.Empty(block.Children));
+        Assert.Equal("", (await renderer.RenderBlockAsync(article.Body.Blocks[2], null, Ct)).Html.Value);
+        Assert.Equal(-1, article.Body.Blocks[^1].GetInt32("parentPageID"));
+        Assert.Equal("", (await renderer.RenderBlockAsync(article.Body.Blocks[^1], null, Ct)).Html.Value);
+        Assert.Equal("页面目录", JsonNode.Parse(article.Body.Blocks[1].Attrs!.Value.GetRawText())!["metadata"]!["name"]!.GetValue<string>());
+        Assert.Equal("3px", article.Body.Blocks[1].GetString("customPaddingLeft"));
+        Assert.Equal("600", article.Body.Blocks[1].GetString("fontWeight"));
+        var selectedHtml = (await renderer.RenderBlockAsync(article.Body.Blocks[1], null, Ct)).Html.Value;
+        Assert.Contains("First child", selectedHtml, StringComparison.Ordinal);
+        Assert.Contains("Grandchild", selectedHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("同号本地", selectedHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Alpha root", selectedHtml, StringComparison.Ordinal);
+        Assert.Equal(-1, article.Body.Blocks[^3].GetInt32("parentPageID"));
+        Assert.Equal("", (await renderer.RenderBlockAsync(article.Body.Blocks[^3], null, Ct)).Html.Value);
+        var unsafeList = Assert.Single(new HtmlBlockConverter().Convert("""<!-- wp:page-list {"parentPageID":"5","anchor":"bad()","className":"safe bad<","style":{"color":{"text":"expression(x)"},"typography":{"fontSize":"1px;display:none"},"border":{"color":"url(javascript:x)"}}} /-->""").Blocks);
+        Assert.Equal(-1, unsafeList.GetInt32("parentPageID"));
+        Assert.Equal("safe", unsafeList.GetString("className"));
+        foreach (var key in new[] { "anchor", "customTextColor", "customFontSize", "border" })
+            Assert.Null(JsonNode.Parse(unsafeList.Attrs!.Value.GetRawText())![key]);
+        var before = article.Body.ToJson();
+        await contents.SaveAsync(new ContentDraft("page") { Title = "动态新增子页", Slug = "page-list-new", ParentId = existing.Id, Status = ContentStatus.Published }, Ct);
+        Assert.Contains("动态新增子页", (await renderer.RenderBlockAsync(article.Body.Blocks[1], null, Ct)).Html.Value, StringComparison.Ordinal);
+        Assert.Equal(before, article.Body.ToJson());
+
+        async Task<XDocument> Export(IServiceProvider provider)
+        {
+            using var buffer = new MemoryStream();
+            await provider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+            document.Descendants("item").Where(item => item.Element(wp + "post_name")?.Value.StartsWith("page-list-", StringComparison.Ordinal) != true ||
+                item.Element(wp + "post_name")!.Value.StartsWith("page-list-local", StringComparison.Ordinal)).Remove();
+            var post = document.Descendants("item").Single(item => item.Element(wp + "post_name")!.Value == "page-list-proof");
+            var html = post.Element(content + "encoded")!.Value;
+            Assert.Contains("<!-- wp:page-list /-->", html, StringComparison.Ordinal);
+            Assert.Contains("\"parentPageID\":-1", html, StringComparison.Ordinal);
+            foreach (var forbidden in new[] { "<ul", "<li", "First child", "动态新增子页", "wpPendingNavigationTarget", "np-page-list", "<a " })
+                Assert.DoesNotContain(forbidden, html, StringComparison.Ordinal);
+            // 两轮都强制文章先于父页面，不让导出顺序偶然掩盖映射缺口。
+            post.Remove();
+            document.Root!.Element("channel")!.AddFirst(post);
+            return document;
+        }
+        var exported = await Export(services);
+        foreach (var privateBackup in new[] { true, false })
+        {
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+            await using var scope = site.CreateScope();
+            var target = scope.ServiceProvider;
+            var store = target.GetRequiredService<IContentStore>();
+            await store.SaveAsync(new ContentDraft("page") { Title = "目标站已有页面", Slug = "target-existing", Status = ContentStatus.Published }, Ct);
+            var transfer = new XDocument(exported);
+            for (var round = 0; round < 2; round++)
+            {
+                if (!privateBackup)
+                    transfer.Descendants(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+                await Import(target, transfer);
+                var imported = (await store.FindAsync("post", "page-list-proof", Ct))!;
+                var parent = (await store.FindAsync("page", "page-list-alpha", Ct))!;
+                Assert.Equal(parent.Id, imported.Body.Blocks[1].Attrs!.Value.GetProperty("parentPageID").GetInt64());
+                Assert.Equal(parent.Id, imported.Body.Blocks[3].Children[0].Attrs!.Value.GetProperty("parentPageID").GetInt64());
+                Assert.Equal(parent.Id, imported.Body.Blocks[3].Children[1].Children[0].Attrs!.Value.GetProperty("parentPageID").GetInt64());
+                Assert.All(imported.Body.Flatten().Where(block => block.Type == "core/page-list"), block => Assert.Empty(block.Children));
+                Assert.Equal(-1, imported.Body.Blocks[^1].GetInt32("parentPageID"));
+                Assert.False(imported.Body.Blocks[^1].Attrs!.Value.TryGetProperty("wpPendingNavigationTarget", out _));
+                Assert.Equal(-1, imported.Body.Blocks[^3].GetInt32("parentPageID"));
+                Assert.Equal("", (await target.GetRequiredService<IBlockRenderer>().RenderBlockAsync(imported.Body.Blocks[^1], null, Ct)).Html.Value);
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(article.Body.Blocks[1].Attrs!.Value.GetRawText())!["elements"], JsonNode.Parse(imported.Body.Blocks[1].Attrs!.Value.GetRawText())!["elements"]));
+                var expectedAppearance = JsonNode.Parse(article.Body.Blocks[1].Attrs!.Value.GetRawText())!.AsObject();
+                var actualAppearance = JsonNode.Parse(imported.Body.Blocks[1].Attrs!.Value.GetRawText())!.AsObject();
+                expectedAppearance.Remove("parentPageID");
+                actualAppearance.Remove("parentPageID");
+                Assert.True(JsonNode.DeepEquals(expectedAppearance, actualAppearance), expectedAppearance + " -> " + actualAppearance);
+                Assert.Equal(0, imported.Body.Blocks[^2].GetInt32("parentPageID"));
+                Assert.Equal("3px", imported.Body.Blocks[1].GetString("customPaddingLeft"));
+                Assert.Contains("动态新增子页", (await target.GetRequiredService<IBlockRenderer>().RenderBlockAsync(imported.Body.Blocks[1], null, Ct)).Html.Value, StringComparison.Ordinal);
+                if (round == 1)
+                    break;
+                transfer = await Export(target);
+                // 再次导入分配新 ID；已存在的来源记录保留，验证不会误用同号旧页面。
+                foreach (var item in transfer.Descendants("item"))
+                {
+                    item.Element(wp + "post_name")!.Value += "-round2";
+                    item.Element("title")!.Value += "-round2";
+                }
+                if (round == 0)
+                {
+                    // 第二轮仍用固定的查询名称，移走第一轮记录以形成真实的新映射。
+                    foreach (var item in (await store.QueryAsync(new ContentQuery { Types = ["page"], PageSize = ContentQuery.MaxPageSize }, Ct)).Items.Where(item => item.Slug.StartsWith("page-list-", StringComparison.Ordinal)))
+                        await store.SaveAsync(item.ToDraft() with { Slug = item.Slug + "-old" }, Ct);
+                    var old = (await store.FindAsync("post", "page-list-proof", Ct))!;
+                    await store.SaveAsync(old.ToDraft() with { Slug = "page-list-proof-old" }, Ct);
+                    foreach (var item in transfer.Descendants("item"))
+                        item.Element(wp + "post_name")!.Value = item.Element(wp + "post_name")!.Value.Replace("-round2", "", StringComparison.Ordinal);
+                }
+            }
+        }
     }
 
     private static async Task VerifyNavigationOverlaysWxrAsync(IServiceProvider services, NetPress.Testing.TestSite site)

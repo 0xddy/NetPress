@@ -466,6 +466,8 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 state.Skipped++;
                 state.ContentIds[item.Id] = existing.Id;
+                if (type.Name == "page")
+                    state.PageIds[item.Id] = existing.Id;
                 if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
                     state.PendingNavigation.Add((existing.Id, origin));
                 continue;
@@ -505,6 +507,8 @@ public sealed partial class WxrImporter : IWxrImporter
 
                 state.Contents++;
                 state.ContentIds[item.Id] = result.Content!.Id;
+                if (type.Name == "page")
+                    state.PageIds[item.Id] = result.Content.Id;
                 if (hasForwardLinks)
                     state.PendingNavigation.Add((result.Content.Id, origin));
                 if (item.Parent > 0)
@@ -574,7 +578,7 @@ public sealed partial class WxrImporter : IWxrImporter
         }
     }
 
-    // 未解析的引用保持为零，公共渲染不会读到同号内容。持久保留来源可在导入中断后重试。
+    // 未解析的引用保持为零（页面列表为 -1，避免扩大成根列表），不读取同号本地内容；来源供中断后重试。
     private const string PendingNavigationAttribute = "wpPendingNavigationTarget";
 
     private static bool RemapNavigation(BlockTree tree, ImportState state, string origin)
@@ -590,7 +594,7 @@ public sealed partial class WxrImporter : IWxrImporter
             if (attrs.TryGetProperty(attribute, out var raw) && raw.ValueKind == JsonValueKind.Number && raw.TryGetInt64(out var oldId) && oldId > 0)
             {
                 var mapped = MapNavigationId(block, oldId, state);
-                values[attribute] = mapped;
+                values[attribute] = mapped > 0 ? mapped : block.Type == "core/page-list" ? -1 : 0;
                 if (mapped == 0)
                 {
                     values[PendingNavigationAttribute] = new JsonObject { ["origin"] = origin, ["id"] = oldId };
@@ -607,17 +611,19 @@ public sealed partial class WxrImporter : IWxrImporter
     private static string? NavigationIdAttribute(Block block) => block.Type switch
     {
         "core/navigation" => "ref",
+        "core/page-list" => "parentPageID",
         "core/navigation-link" or "core/navigation-submenu" => "targetId",
         _ => null,
     };
 
     private static long MapNavigationId(Block block, long sourceId, ImportState state) =>
+        block.Type == "core/page-list" ? state.PageIds.GetValueOrDefault(sourceId) :
         block.GetString("kind") == "taxonomy" ? state.NavigationTerms.GetValueOrDefault((block.GetString("entityType") ?? "", sourceId))
             : state.ContentIds.GetValueOrDefault(sourceId);
 
     private static long? PendingNavigationId(Block block, string origin) =>
         NavigationIdAttribute(block) is { } attribute && block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
-        attrs.TryGetProperty(attribute, out var current) && current.ValueKind == JsonValueKind.Number && current.TryGetInt64(out var zero) && zero == 0 &&
+        attrs.TryGetProperty(attribute, out var current) && current.ValueKind == JsonValueKind.Number && current.TryGetInt64(out var unresolved) && unresolved == (block.Type == "core/page-list" ? -1 : 0) &&
         attrs.TryGetProperty(PendingNavigationAttribute, out var marker) && marker.ValueKind == JsonValueKind.Object &&
         marker.TryGetProperty("origin", out var source) && source.ValueKind == JsonValueKind.String && source.GetString() == origin &&
         marker.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var value) && value > 0 ? value : null;
@@ -985,6 +991,8 @@ public sealed partial class WxrImporter : IWxrImporter
         public List<(long ContentId, string Origin)> PendingNavigation { get; } = [];
 
         public Dictionary<long, long> ContentIds { get; } = [];
+
+        public Dictionary<long, long> PageIds { get; } = [];
 
         public Dictionary<long, long> MediaIds { get; } = [];
 

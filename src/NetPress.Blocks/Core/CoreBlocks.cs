@@ -55,7 +55,7 @@ internal static class CoreBlocks
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
-        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo",
+        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -558,7 +558,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("overlay", I18n.Mark("Navigation.OverlayTemplate"), defaultValue: null))
             .Attribute(BlockAttributeDefinition.Enum("overlayMenu", ["never", "mobile", "always"], I18n.Mark("Navigation.OverlayVisibility"), "mobile"))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
-            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu"))
+            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list"))
             .RendersChildren()
             .Supports(Typography with { Anchor = true })
             .RenderWith<NavigationBlock>());
@@ -591,6 +591,14 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
             .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Padding = true, Margin = ["top", "right", "bottom", "left"] })
             .Content(BlockContent.None).RenderWith<SiteLogoBlock>());
+
+        registry.Add("core/page-list", b => b
+            .Title(I18n.Mark("PageList.Title")).Category(BlockCategories.Widgets).Icon("pages")
+            .Description(I18n.Mark("PageList.Description"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("parentPageID", defaultValue: 0, min: -1))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .TextAppearance().Supports(Typography with { Anchor = true })
+            .Content(BlockContent.None).RenderWith<PageListBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)
@@ -625,9 +633,11 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("opensInNewTab", I18n.Mark("ImageLink.OpenInNewWindow")))
             .Parent("core/navigation", "core/navigation-submenu")
-            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu") : BlockContent.Inline("label"))
+            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu", "core/page-list") : BlockContent.Inline("label"))
             .Supports(Typography with { Anchor = true })
             .RenderWith<NavigationItemBlock>();
+        if (submenu)
+            builder.RendersChildren();
     }
 
     private static BlockRegistry CreateDefault()

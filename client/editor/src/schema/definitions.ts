@@ -1075,8 +1075,19 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       openSubmenusOnClick: { type: "boolean" },
       overlay: { type: "string" },
     },
-    content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu"] },
+    content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] },
     supports: { ...TYPOGRAPHY, anchor: true },
+  },
+  {
+    name: "core/page-list",
+    get title() { return __("PageList.Title"); },
+    get description() { return __("PageList.Description"); },
+    category: "widgets",
+    icon: "pages",
+    attributes: { ...TEXT_APPEARANCE, elements: { type: "object" }, parentPageID: { type: "integer", default: 0, min: -1 } },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true },
+    render: "renderer",
   },
   {
     name: "core/navigation-overlay-close",
@@ -1126,7 +1137,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       ? {
           kind: "textblocks",
           attribute: "label",
-          allowed: ["core/navigation-link", "core/navigation-submenu"],
+          allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list"],
         }
       : { kind: "inline", attribute: "label" },
     supports: { ...TYPOGRAPHY, anchor: true },

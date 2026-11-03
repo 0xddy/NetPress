@@ -66,40 +66,9 @@ internal static class NavigationFallback
             };
         }
 
-        async Task<BlockTree> PagesAsync()
-        {
-            if (services.GetService<IPermalinkRouter>() is not { } router)
-                return BlockTree.Empty;
-            var pages = new List<Content>();
-            var query = new ContentQuery { Types = ["page"], Statuses = [ContentStatus.Published], Order = ContentOrder.SortOrder, PageSize = ContentQuery.MaxPageSize };
-            ContentPage page;
-            do
-            {
-                page = await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false);
-                pages.AddRange(page.Items);
-                query = query with { Page = query.Page + 1 };
-            }
-            while (page.HasNext);
-            var children = pages.ToLookup(static item => item.ParentId);
-            return new BlockTree { Blocks = Build(null) };
-
-            List<Block> Build(long? parentId)
-            {
-                var blocks = new List<Block>();
-                foreach (var item in children[parentId])
-                {
-                    if (router.PermalinkFor(item) is not { } url || !known.Add(item.Id))
-                        continue;
-                    var nested = Build(item.Id);
-                    blocks.Add(new Block
-                    {
-                        Type = nested.Count > 0 ? "core/navigation-submenu" : "core/navigation-link",
-                        Attrs = JsonSerializer.SerializeToElement(new { label = Html.Escape(item.Title), url, kind = "post-type", targetId = item.Id }),
-                        Children = nested,
-                    });
-                }
-                return blocks;
-            }
-        }
+        async Task<BlockTree> PagesAsync() =>
+            services.GetService<IPermalinkRouter>() is { } router
+                ? await PageListBlock.TreeAsync(store, router, null, known, PostData.ContentId(context.Context), context.CancellationToken).ConfigureAwait(false)
+                : BlockTree.Empty;
     }
 }

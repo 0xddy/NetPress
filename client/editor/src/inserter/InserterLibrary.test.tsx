@@ -198,7 +198,7 @@ describe("区块库", () => {
     ]);
     expect(ui.querySelector('[aria-label="关闭区块插入器"]')).not.toBeNull();
     expect(document.activeElement).toBe(searchBox(ui));
-    expect(titles(ui)).toEqual(["文字", "媒体", "设计", "主题", "嵌入"]);
+    expect(titles(ui)).toEqual(["文字", "媒体", "设计", "小工具", "主题", "嵌入"]);
 
     type(searchBox(ui), "分隔");
     await flush();

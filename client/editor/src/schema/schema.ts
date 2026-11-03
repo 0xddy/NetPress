@@ -504,6 +504,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => ["div", { class: "npe-classic" }, text(node.attrs.html)];
     case "core/html":
       return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
+    case "core/page-list":
+      return () => ["div", { class: "npe-page-list np-page-list wp-block-page-list", "data-block": "core/page-list" }];
     case "core/navigation":
       return (node) => ["nav", { class: "npe-navigation", "aria-label": node.attrs.ariaLabel }, 0];
     case "core/navigation-link":

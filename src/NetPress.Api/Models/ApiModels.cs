@@ -2213,6 +2213,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(EmbedRequest))]
 [JsonSerializable(typeof(EmbedResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
+[JsonSerializable(typeof(PageResponse<NetPress.Routing.PageListEntry>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(PluginInstallResponse))]
 [JsonSerializable(typeof(PluginSourceInstallRequest))]

@@ -92,8 +92,8 @@ describe("目录", () => {
 
   it("分组按固定顺序，插件分类排后面", () => {
     const groups = groupCatalog(items);
-    expect(groups.map((g) => g.key)).toEqual(["text", "media", "design", "theme", "embed", "events"]);
-    expect(groups.map((group) => group.label)).toEqual(["文字", "媒体", "设计", "主题", "嵌入", "events"]);
+    expect(groups.map((g) => g.key)).toEqual(["text", "media", "design", "widgets", "theme", "embed", "events"]);
+    expect(groups.map((group) => group.label)).toEqual(["文字", "媒体", "设计", "小工具", "主题", "嵌入", "events"]);
   });
 
   it("变体各成一条，排在定义后面，图标与说明回落到定义", () => {

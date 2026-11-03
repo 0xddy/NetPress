@@ -14,12 +14,23 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="page-list">2026-11-04 · 显式页面列表与转换为导航链接</h2>
+<p>在 WordPress 中，独立页面列表按页面的排序值与标题显示已发布页面及其层级。选择父页面后只显示后代；选中叶子页面时，画布会提示该页没有子页面，访客正文不产生空列表。独立列表没有子菜单按钮；导航内可用 Enter 展开、Esc 关闭。在导航工具栏选择“编辑”会先确认，侧栏里的“编辑”直接转换。父页选择、两条入口、键盘操作和真实 WXR 见 <code>artifacts/admin-wp-remaining/page-list-reference/</code>。</p>
+<p>在包含 106 个已发布页面的参考站，访客列表显示 106 项；WordPress 编辑器只读 100 项，实际转出的导航链接也是 100 项。NetPress 的编辑器按页读取完整列表再转换，保留第 101 项以后的页面。页面列表本身只保存父页面与外观设置，新增页面仍可自动出现在未转换的列表中。</p>
+
+<p>文档概览的列表视图也能展开动态子页。独立列表的子页锁定、不能拖动；导航内点击或拖动子页会打开同一转换确认框。取消后正文保持动态、焦点回到原条目；确认后可一步撤销。虚拟行不会进入正文或 WXR。访客端嵌入子菜单时直接输出列表项；Enter 与 Esc 可展开、收起并更新读屏状态。真实 WordPress 参照见 <code>artifacts/admin-wp-remaining/page-list-reference/listview.json</code>，NetPress 两视口、键盘、读屏树及导出样本见 <code>artifacts/admin-wp-remaining/page-list-live/</code>。</p>
+<p>公开 WXR 使用自闭合的 <code>wp:page-list</code> 注释。父页面按来源站点的页面 ID 重映射。缺父时区块保持空列表并保留来源，后续补导入才会恢复；如果作者已手动选择根列表或其它父页，补导入不会改回旧值。携带私有备份和只留公开正文的两类样本均验证了前向引用、缺失父页及两轮往返。</p>
+<p>在同一份 211 页数据上，分别用 SQLite 和隔离 Docker PostgreSQL 比较两种渲染路径，每种路径各量 8 次清空应用查询缓存、8 次命中缓存的请求。206 个链接从标题和固定链接直接生成 HTML 后，SQLite 的热渲染中位数从 17.079 ms 降至 1.470 ms，PostgreSQL 从 27.296 ms 降至 0.825 ms。每库核对顺序、父子、地址、标题和当前页。区块冷渲染仍各执行 6 条 SQL，热渲染均为 0 条；显示 3 个子页面时冷查询也仍扫描全站已发布页面、读取内容字段与术语。整页请求另有自己的查询。测量使用本机测试宿主，耗时未计网络，运行版本、范围与原始数据见 <code>artifacts/admin-wp-remaining/page-list-perf/comparison.json</code>。</p>
+
+<p>最终冻结版本的桌面与窄屏实机验收包括 106 项保存重开、文档概览动态行、子菜单直接输出列表项和五份 WXR 原生解析与再序列化。两视口的层级缩进均为 40px。Chrome 端到端测试 53 项、前端 841 项通过；Debug 与 Release 各通过 717 项，另有 57 项专项跳过。两种构建零警告，类型、lint 和 .NET 格式检查通过。</p>
+<p>下一批共享菜单已对照 WordPress。文章侧栏可切换菜单、导入经典菜单和新建草稿；重命名、复制、删除位于站点编辑器的导航管理页。强制删除后原文章仍持有原引用，访客不回退到副本。编辑、作者、订阅者对管理操作均返回 403。记录见 <code>artifacts/admin-wp-remaining/navigation-shared-reference/manage-result.json</code>，这些管理入口仍待接入。</p>
+
 <h2 id="button-element">2026-11-04 · 按钮区块的 HTML 元素</h2>
 <p>隔离 WordPress 的「高级 → HTML 元素」可在默认链接与原生按钮之间切换。切为按钮后工具栏链接与链接关系控件隐藏；在同一次编辑中切回链接会恢复地址和打开目标。以按钮保存并重开后，链接地址、目标窗口及 rel 均为空，标题和富文本仍在。原生 <code>button</code>、<code>submit</code>、<code>reset</code> 三种类型均可从已有文章载入，参考编辑器没有单独的类型下拉框。公开文章的表单外点击、保存的 HTML、真实 WXR 和截图见 <code>artifacts/admin-wp-remaining/button-element-reference/result.json</code>。</p>
 <p>NetPress 已将元素选择接入画布、工具栏、撤销、HTML 编辑和粘贴。公开 WXR 区分链接与原生按钮，按原生结构保存元素类型、标题、富文本和绑定元数据。移除私有备份字段后，空按钮和三种类型都经过两轮往返测试。</p>
 <p>从提交按钮切回链接后，WordPress 会在公开注释保留 <code>type:submit</code>，链接自身没有 type 属性；再次切换会恢复原类型。HTML 锚点只出现在按钮的外层 div。已用真实 Chrome 验证两种元素的链接工具栏、Ctrl+K、撤销、保存重开、片段链接与锚点。五种导出样本由隔离 WordPress 解析、序列化并重新解析。桌面和窄屏下，同文本的原生按钮与链接具有相同的字号、行高、内边距和尺寸。访客点击在文章的表单外验证。完整记录见 <code>artifacts/admin-wp-remaining/button-element-live/evidence.json</code>。</p>
 <p>本批最终构建通过 53 项真实 Chrome 端到端用例、838 项前端测试。Debug 与 Release 各通过 716 项、跳过 57 项专项测试，构建零警告；类型、lint 与 .NET 格式检查通过。</p>
-<p>下一批显式页面列表已经在 WordPress 实测。独立列表显示已发布的页面及其层级，指定父页面只显示其后代，叶子页面在画布显示没有子页面的提示。导航内从工具栏选择“编辑”要确认，从侧栏选择“编辑”直接将动态列表转为链接和子菜单。访客结果、父页面选择和两条操作路径见 <code>artifacts/admin-wp-remaining/page-list-reference/proof.json</code>。另用 106 个已发布页面复核：WordPress 访客列表有 106 项，编辑器请求取 100 项，转换后只有 100 个链接。记录见同目录 <code>bulk.json</code>；后续实现需专门验收大站的转换范围。NetPress 的显式页面列表仍待实现。</p>
+<p>下一批显式页面列表已经在 WordPress 实测。独立列表显示已发布的页面及其层级，指定父页面只显示其后代，叶子页面在画布显示没有子页面的提示。导航内从工具栏选择“编辑”要确认，从侧栏选择“编辑”直接将动态列表转为链接和子菜单。访客结果、父页面选择和两条操作路径见 <code>artifacts/admin-wp-remaining/page-list-reference/proof.json</code>。另用 106 个已发布页面复核：WordPress 访客列表有 106 项，编辑器请求取 100 项，转换后只有 100 个链接。记录见同目录 <code>bulk.json</code>；后续实现需专门验收大站的转换范围。实现与验收见<a href="#page-list">显式页面列表</a>。</p>
 
 <h2 id="site-logo-overlay">2026-11-04 · 站点 Logo、浏览器图标和第五款导航覆盖层</h2>
 <p>WordPress 实测中，第一次从空 Logo 占位按钮选图，若站点尚无图标，会同时填入 Logo 和图标；从工具栏选择图片只更新 Logo。站点设置和文章分别进入保存面板。同一附件可在不同 Logo 区块设不同宽度、是否链接主页及是否打开新窗口。原生访客页按附件比例显示，图像没有替代文字时使用站点标题。选择路径、分项保存请求、访客图像与图标记录在 <code>artifacts/admin-wp-remaining/site-logo-reference/</code>。</p>

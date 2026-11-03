@@ -462,6 +462,7 @@ export function SupportsPanels({
             "core/code",
             "core/list",
             "core/quote",
+            "core/page-list",
             "core/button",
           ].includes(definition.name) && (
             <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
