@@ -171,8 +171,10 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             AddTag(CacheTags.Content(item.Id));
             AddTag(CacheTags.Type(item.Type));
         }
-        if (request.Term is { } term) AddTag(CacheTags.Term(term.Id));
-        if (request.Author is { } author) AddTag(CacheTags.Author(author.Id));
+        if (request.Term is { } term)
+            AddTag(CacheTags.Term(term.Id));
+        if (request.Author is { } author)
+            AddTag(CacheTags.Author(author.Id));
     }
 
     private static Dictionary<string, string> RenderHeaders(HttpResponse response) =>
