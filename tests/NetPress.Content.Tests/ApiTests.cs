@@ -299,6 +299,20 @@ public sealed class ContentApiTests
             }
         }
 
+        // 编辑批准投稿并排期后，投稿者可以读自己的文章，但不能再改写或删除它。
+        var submission = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "已审定的投稿" }, users.Contributor, cancellationToken: Ct));
+        var scheduledUrl = $"/api/v1/content/post/{submission.GetProperty("id").GetInt64()}";
+        var approval = await ApiClient.SendAsync(site, "PUT", scheduledUrl, new { status = "scheduled", publishedAt = DateTimeOffset.UnixEpoch.AddYears(100) }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, approval.StatusCode);
+        var ownScheduled = await ApiClient.SendAsync(site, "GET", scheduledUrl, null, users.Contributor, cancellationToken: Ct);
+        Assert.Equal("scheduled", ApiClient.Json(ownScheduled).GetProperty("status").GetString());
+        var editScheduled = await ApiClient.SendAsync(site, "PUT", scheduledUrl, new { title = "未经复审的修改" }, users.Contributor, cancellationToken: Ct);
+        var deleteScheduled = await ApiClient.SendAsync(site, "DELETE", scheduledUrl, null, users.Contributor, cancellationToken: Ct);
+        Assert.Equal((StatusCodes.Status403Forbidden, StatusCodes.Status403Forbidden), (editScheduled.StatusCode, deleteScheduled.StatusCode));
+        var approved = ApiClient.Json(await ApiClient.SendAsync(site, "GET", scheduledUrl, null, users.Editor, cancellationToken: Ct));
+        Assert.Equal("已审定的投稿", approved.GetProperty("title").GetString());
+        Assert.Equal("scheduled", approved.GetProperty("status").GetString());
+
         // —— 步骤：回收站状态也要求删除能力，不能借普通编辑绕过 ——
         await using (var scope = site.CreateScope())
         {

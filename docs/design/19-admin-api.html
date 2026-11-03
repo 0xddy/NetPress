@@ -224,7 +224,7 @@ internal sealed class ContentOperationHandler(ICapabilityChecker caps, IHooks ho
     private static string[] EditCapabilities(Content c, ClaimsPrincipal user)
     {
         List&lt;string&gt; required = [c.AuthorId == user.Id() ? Cap.Edit(c.Type) : Cap.EditOthers(c.Type)];
-        if (c.Status == ContentStatus.Published) required.Add(Cap.EditPublished(c.Type));
+        if (c.Status is ContentStatus.Published or ContentStatus.Scheduled) required.Add(Cap.EditPublished(c.Type));
         if (c.Status == ContentStatus.Private) required.Add(Cap.ReadPrivate(c.Type));
         return [.. required];
     }
