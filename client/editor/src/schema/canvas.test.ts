@@ -8,7 +8,7 @@ describe("画布内容模型", () => {
   it("图片与图集的说明是内容，表格的 rows 是内容，其他按定义", () => {
     expect(canvasModel(defs.get("core/image")!)).toEqual({ kind: "caption", attribute: "caption" });
     expect(canvasModel(defs.get("core/gallery")!)).toEqual({
-      kind: "caption",
+      kind: "gallery",
       attribute: "caption",
     });
     expect(canvasModel(defs.get("core/table")!)).toEqual({ kind: "table", attribute: "rows" });

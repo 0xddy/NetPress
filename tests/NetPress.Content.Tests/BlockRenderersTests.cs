@@ -32,6 +32,24 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [], "columns": 3 } }""")).Html.IsEmpty);
         Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [7] } }""")).Html.IsEmpty);
 
+        // 真实子图优先于旧宿主的 ID 投影，逐张保留重复项、外链和独立说明。
+        var nestedGallery = await RenderAsync("""
+            {"type":"core/gallery","attrs":{"items":[2],"caption":"整组说明","navigationButtonType":"both"},
+             "children":[{"type":"core/image","attrs":{"media":1,"lightbox":{"enabled":true},"caption":"图一"}},
+                         {"type":"core/image","attrs":{"media":7}},
+                         {"type":"core/image","attrs":{"media":1,"link":"/custom","caption":"同图另一说明"}},
+                         {"type":"core/image","attrs":{"src":"/external.png","alt":"外链"}}]}
+            """);
+        var group = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(nestedGallery.Html.Value).QuerySelector(".np-gallery")!;
+        Assert.Equal("both", group.GetAttribute("data-np-gallery-nav"));
+        Assert.Equal(new[] { "/media/a.webp", "/media/a.webp", "/external.png" },
+            group.QuerySelectorAll(":scope > .np-gallery__item img").Select(static img => img.GetAttribute("src")));
+        Assert.Single(group.QuerySelectorAll("button.np-image__enlarge"));
+        Assert.Equal("/custom", group.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("整组说明", group.QuerySelector(":scope > figcaption")!.TextContent);
+        Assert.Equal(new[] { "图一", "同图另一说明" },
+            group.QuerySelectorAll(":scope > figure > figcaption").Select(static el => el.TextContent));
+
         // —— 步骤：视频的布尔属性只在为真时出现，媒体优先于地址 ——
         Assert.Equal(
             "<figure class=\"np-video\"><video src=\"/media/a.webp\" poster=\"/p.jpg\" autoplay muted playsinline></video></figure>\n",

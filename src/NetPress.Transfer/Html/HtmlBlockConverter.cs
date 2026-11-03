@@ -270,36 +270,7 @@ public sealed partial class HtmlBlockConverter
 
             case "core/gallery":
             {
-                var ids = new List<long>();
-                if (attrs?["ids"] is JsonArray array)
-                {
-                    ids.AddRange(array.Select(static n => n?.GetValue<long>() ?? 0).Where(static n => n > 0));
-                }
-
-                foreach (var child in frame.Children.Where(static c => c.Type == "core/image"))
-                {
-                    if (child.Attrs is { } childAttrs && childAttrs.TryGetProperty("media", out var mediaId) && mediaId.TryGetInt64(out var id))
-                    {
-                        ids.Add(id);
-                    }
-                }
-
-                foreach (var img in body.QuerySelectorAll("img"))
-                {
-                    if (WpImageId(img) is { } id)
-                    {
-                        ids.Add(id);
-                    }
-                }
-
-                var mapped = ids.Distinct().Select(id => frame.Children.Count > 0 && frame.Children.Any(c => c.Type == "core/image" && c.GetInt32("media") == id) ? id : options.MapMediaId?.Invoke(id)).Where(static id => id is > 0).Select(static id => id!.Value).Distinct().ToList();
-                if (mapped.Count > 0)
-                {
-                    return [Make("core/gallery", Attrs(("items", mapped), ("columns", Int(attrs, "columns")), ("caption", body.QuerySelector("figure > figcaption")?.InnerHtml.Trim())))];
-                }
-
-                // 对不上媒体 ID 的图集：每张图各自一块，地址照改
-                return [.. body.QuerySelectorAll("img").Select(img => Image(img, null, img.Closest("figure")?.QuerySelector("figcaption")?.InnerHtml.Trim(), null, null, null, options))];
+                return [Gallery(attrs, body.QuerySelector("figure,ul"), frame.Children, options)];
             }
 
             case "core/video":
@@ -481,7 +452,7 @@ public sealed partial class HtmlBlockConverter
         if (gallery.Success)
         {
             var ids = (ShortcodeAttribute(gallery.Groups["attrs"].Value, "ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(id => long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? options.MapMediaId?.Invoke(n) : null)
+                .Select(id => long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (options.MapMediaId is { } map ? map(n) : n) : null)
                 .Where(static id => id is > 0)
                 .Select(static id => id!.Value)
                 .ToList();
@@ -537,6 +508,8 @@ public sealed partial class HtmlBlockConverter
 
     private List<Block> ConvertElement(IElement element, HtmlConvertOptions options)
     {
+        if (element.ClassList.Contains("wp-block-gallery"))
+            return [Gallery(null, element, [], options)];
         switch (element.LocalName)
         {
             case "p":
@@ -763,11 +736,60 @@ public sealed partial class HtmlBlockConverter
         return [Make("core/quote", result, children.Count == 0 ? null : children)];
     }
 
+    private static Block Gallery(JsonObject? source, IElement? shell, IReadOnlyList<Block> nested, HtmlConvertOptions options)
+    {
+        var children = nested.Where(static child => child.Type == "core/image").ToList();
+        // 嵌套块已经完成映射，不能重新从包装 HTML 扫描或二次映射附件。
+        if (children.Count == 0 && shell is not null)
+        {
+            foreach (var img in shell.QuerySelectorAll("img"))
+            {
+                var figure = img.Closest("figure");
+                var item = img.Closest("li");
+                var caption = figure != shell ? figure?.Children.FirstOrDefault(static c => c.LocalName == "figcaption")?.InnerHtml.Trim() : null;
+                caption ??= item?.QuerySelector("figcaption")?.InnerHtml.Trim();
+                children.Add(Image(img, img.ParentElement is { LocalName: "a" } anchor ? anchor : null, caption, null, long.TryParse(img.GetAttribute("data-id"), NumberStyles.None, CultureInfo.InvariantCulture, out var legacyId) && legacyId > 0 ? legacyId : null,
+                    source?["sizeSlug"]?.GetValue<string>(), options));
+            }
+        }
+        var ids = children.Select(static child => child.GetInt32("media")).Where(static id => id > 0).Select(static id => (long)id).ToList();
+        if (children.Count == 0 && source?["ids"] is JsonArray oldIds)
+        {
+            foreach (var node in oldIds)
+            {
+                if (node is JsonValue value && value.TryGetValue<long>(out var raw) && raw > 0 &&
+                    (options.MapMediaId is { } map ? map(raw) : raw) is > 0 and var mapped)
+                {
+                    ids.Add(mapped);
+                }
+            }
+        }
+        var columns = Int(source, "columns");
+        if (columns is null && shell?.ClassList.FirstOrDefault(static c => c.StartsWith("columns-", StringComparison.Ordinal)) is { } columnClass &&
+            int.TryParse(columnClass.AsSpan(8), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+        {
+            columns = parsed;
+        }
+
+        var attrs = Attrs(("items", ids.Count > 0 ? ids : null), ("columns", columns),
+            ("caption", shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim()),
+            ("align", source?["align"]?.GetValue<string>() ?? (shell is null ? null : AlignFromClasses(shell)))) ?? new JsonObject();
+        foreach (var key in new[] { "linkTo", "navigationButtonType", "imageCrop", "fixedHeight", "sizeSlug", "aspectRatio" })
+        {
+            if (source?[key] is { } value)
+                attrs[key] = value.DeepClone();
+        }
+
+        if (source?["imageCrop"] is null && shell is not null && !shell.ClassList.Contains("is-cropped"))
+            attrs["imageCrop"] = false;
+        return Make("core/gallery", attrs, children);
+    }
+
     private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options, bool decorative = false, JsonObject? wpAttrs = null)
     {
         decorative |= img.GetAttribute("role") is "none" or "presentation";
         var id = wpId ?? WpImageId(img);
-        long? media = id is { } raw ? options.MapMediaId?.Invoke(raw) : null;
+        long? media = id is { } raw ? options.MapMediaId is { } map ? map(raw) : raw : null;
         var size = sizeSlug ?? img.ClassList.FirstOrDefault(static c => c.StartsWith("size-", StringComparison.Ordinal))?["size-".Length..];
         var href = anchor?.GetAttribute("href");
         var attributes = Attrs(

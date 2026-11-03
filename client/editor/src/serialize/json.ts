@@ -10,6 +10,7 @@ import {
   TABLE_CELL,
   TABLE_ROW,
   canvasModel,
+  GALLERY_CAPTION,
   consumedAttribute,
   hasPlainInlineContent,
   readTableRowData,
@@ -130,6 +131,22 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
   if (model.kind === "caption") {
     return captionedNode(type, attrs, textOf(block, model.attribute));
+  }
+  if (model.kind === "gallery") {
+    const legacy = Array.isArray(block.attrs?.items) ? block.attrs.items : [];
+    const images = block.children?.length
+      ? block.children.filter((child) => child.type === "core/image")
+      : legacy
+          .filter((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0)
+          .map((id) => ({ id: newId(), type: "core/image", attrs: { media: id } }));
+    const nodes = images
+      .map((image) => blockToNode(codec, image))
+      .filter((node): node is Node => node?.type.name === nodeName("core/image"));
+    const caption = codec.schema.nodes[GALLERY_CAPTION]!;
+    nodes.push(
+      caption.create(null, parseInline(codec.schema, textOf(block, "caption"), caption.create())),
+    );
+    return type.create(attrs, nodes);
   }
   if (model.kind === "table")
     return type.create(
@@ -260,8 +277,9 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     }
     if (model.kind !== "default" && name === model.attribute) {
       if (definition.name === "core/image" && node.attrs.isDecorative === true) continue;
-      if (model.kind === "caption") {
-        const html = serializeInline(codec.schema, node.content);
+      if (model.kind === "caption" || model.kind === "gallery") {
+        const rich = model.kind === "gallery" ? node.lastChild : node;
+        const html = rich ? serializeInline(codec.schema, rich.content) : "";
         if (html !== "" || schema.default !== "") attrs[name] = html;
       } else {
         attrs[name] = rowsOf(codec, node);
@@ -279,6 +297,17 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     }
     const value = node.attrs[name];
+    if (model.kind === "gallery" && name === "items") {
+      // 子区块是唯一编辑来源；旧宿主仍可按其原顺序读取媒体 ID。
+      const ids: number[] = [];
+      node.forEach((child) => {
+        const media = child.attrs.media;
+        if (child.type.name === nodeName("core/image") && Number.isSafeInteger(media) && media > 0)
+          ids.push(media);
+      });
+      if (ids.length) attrs.items = ids;
+      continue;
+    }
     if (value === undefined || value === null) continue;
     if (
       definition.name === "core/image" &&
@@ -330,6 +359,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
   if (content.kind === "blocks" || content.kind === "textblocks") {
     const children: Block[] = [];
     node.forEach((child, _offset, index) => {
+      if (model.kind === "gallery" && child.type.name === GALLERY_CAPTION) return;
       if (
         content.kind === "textblocks" &&
         index === 0 &&

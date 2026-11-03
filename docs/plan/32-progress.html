@@ -17,6 +17,9 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="gallery-image-links">2026-11-03 · 图库子图片区块与组内导航</h2>
+<p>WordPress 7.1.4 编辑器与真实前台的 14 个编辑状态和 19 个前台状态已在参考站核对。NetPress 的同篇文章包含新建图库和旧版附件 ID 图库，真实 Chromium 完成了 41 项检查，覆盖父工具栏四种链接、单图覆盖、总说明与子说明、排序/撤销、重复和缺失附件、三种导航外观、首尾循环、跨图库隔离、关闭回焦和 CSP。390×844 为模拟视口，物理触屏与 RTL 单列。整站 Chromium 首轮 52/53，引用出处的连续扩选少选一字。相同断言随后两次定点复验通过，完整重跑 53/53 通过，未定位首次失败的原因。正式 CLI 导出的 WXR 在 WordPress 7.1.4 递归解析有效，父级链接目标和导航样式、子图顺序、重复 ID、说明及放大状态均另作精确比对。见<a href="43-block-editor-wp.html#gallery-image-links">图库操作说明</a>与 <code>artifacts/gallery-native-live/run-aaf81b9768dd46c69b5639bafb7d4758/</code>。</p>
+
 <h2 id="gallery-media-batch">2026-11-03 · 图库批量读取附件</h2>
 <p>旧版图库逐项读取附件。改为批量查询后，仍按原有条目顺序渲染，重复图片照常显示，查不到的条目跳过。批量媒体接口原本只从内容查询的第一页取附件；现在按内容查询的单页上限分批处理。SQLite 和 Docker PostgreSQL 均通过 201 个不同附件加重复与缺失 ID 的完整性断言。</p>
 <p>在同一 SQLite 站点关闭整页缓存，依次运行旧版和新版 Release 宿主，读取含 16 个不同附件、两个重复项、一个缺失项的同一篇图库。三次请求的媒体表 SQL 均从 19 条降为 1 条；冷请求总 SQL 从 86 条降到 23 条，两次预热后的请求均从 31 条降到 13 条。18 张图的次序、替代文字、富文本说明和图库 HTML 哈希完全一致，实际图像资源返回 200。该对照计数 SQL，未测量提速比例。证据在 <code>artifacts/gallery-query-live/run-81880aefc1e0483f9a49f823bec0cfcb/comparison.json</code>。</p>

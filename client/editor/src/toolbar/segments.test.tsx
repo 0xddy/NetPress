@@ -18,6 +18,7 @@ import { QuoteFormatToolbar } from "./QuoteFormatToolbar";
 import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-format";
 import type { EditorView } from "prosemirror-view";
 import { BlockPanel } from "../inspector/BlockPanel";
+import { findById } from "../serialize/ids";
 
 it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳定区块身份", async () => {
   const media = fakeMediaService({
@@ -79,7 +80,8 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     await press(panel(), __("Common.Edit"));
     await fill(field(panel()), "");
     await press(panel(), __("ImageLink.ToImage"));
-    expect(attrs().link).toBe("/image.png");
+    expect(attrs().link).toBe("/media/7.png");
+    expect(attrs().linkDestination).toBe("media");
     await press(panel(), __("Common.Edit"));
     option("ImageLink.Enlarge").click();
     await flush();
@@ -128,6 +130,164 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     store.notify();
     await flush();
     expect(namedButton(ui, __("Common.Link")).disabled).toBe(true);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("图库父链接四项批改真实图片，单图覆写、说明和导航外观独立保存且可撤销", async () => {
+  const media = fakeMediaService({
+    items: { 7: mediaInfo(7, { url: "/original.png", attachmentUrl: "/attachment/7" }) },
+  });
+  const { canvas, store, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      {
+        id: "gallery",
+        type: "core/gallery",
+        attrs: { caption: "总说明" },
+        children: [
+          {
+            id: "a",
+            type: "core/image",
+            attrs: { media: 7, src: "/resized.png", caption: "单图说明" },
+          },
+          {
+            id: "b",
+            type: "core/image",
+            attrs: { src: "https://example.test/external.png", isDecorative: true },
+          },
+        ],
+      },
+    ],
+  });
+  const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
+  const batch = async (label: string) => {
+    await select("gallery");
+    await press(ui, __("Common.Link"));
+    const menu = document.body.querySelector('[role="menu"]')!;
+    [...menu.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.startsWith(label))!
+      .click();
+    await flush();
+  };
+  try {
+    await batch(__("GalleryLink.ToAttachment"));
+    expect(attrs("a").link).toBe("/attachment/7");
+    expect(attrs("a").linkDestination).toBe("attachment");
+    await restore(canvas);
+    await batch(__("GalleryLink.ToMedia"));
+    expect(attrs("a").link).toBe("/original.png");
+    expect(attrs("b").link).toBe("https://example.test/external.png");
+    expect(attrs("b").isDecorative).toBe(true);
+    expect(findById(canvas.view.state.doc, "a")!.node.textContent).toBe("单图说明");
+    expect(canvas.view.state.doc.firstChild!.lastChild!.textContent).toBe("总说明");
+    await restore(canvas);
+    expect(attrs("gallery").linkTo).toBe("none");
+    expect(attrs("a").link).toBe("");
+    await batch(__("ImageLink.Enlarge"));
+    expect(attrs("a").lightbox).toEqual({ enabled: true });
+    expect(attrs("b").lightbox).toEqual({ enabled: true });
+    const inspector = document.createElement("div");
+    mounts.push(inspector);
+    document.body.append(inspector);
+    render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, inspector);
+    await flush();
+    const navigation = () => inspector.querySelector<HTMLElement>('[role="radiogroup"]')!;
+    expect(navigation().querySelector('[aria-checked="true"]')!.textContent).toBe(
+      __("GalleryLink.Icon"),
+    );
+    clickText(navigation(), __("GalleryLink.Both"));
+    await flush();
+    expect(attrs("gallery").navigationButtonType).toBe("both");
+    const image = findById(canvas.view.state.doc, "a")!;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, image.pos)),
+    );
+    await flush();
+    await press(ui, __("Common.Link"));
+    await press(dialog(__("Segments.ImageLink")), __("ImageLink.DisableEnlarge"));
+    expect(attrs("a").lightbox).toBeNull();
+    expect(attrs("gallery").linkTo).toBe("lightbox");
+    await escape(dialog(__("Segments.ImageLink")));
+    await batch(__("ImageLink.Enlarge"));
+    expect(attrs("a").lightbox).toEqual({ enabled: true });
+    await batch(__("ColorControl.None"));
+    expect(attrs("a").linkDestination).toBe("none");
+    expect(navigation()).toBeNull();
+    store.setPalette({ ...store.palette, imageLightboxEnabled: true });
+    await batch(__("ImageLink.Enlarge"));
+    expect(attrs("a").lightbox).toBeNull();
+    await batch(__("GalleryLink.ToMedia"));
+    expect(attrs("a").lightbox).toEqual({ enabled: false });
+    store.setPalette({ ...store.palette, canEditImageLightbox: false });
+    await press(ui, __("Common.Link"));
+    const enlarge = [
+      ...document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button'),
+    ].find((button) => button.textContent?.startsWith(__("ImageLink.Enlarge")))!;
+    expect(enlarge.disabled).toBe(true);
+    await escape(document.body.querySelector<HTMLElement>('[role="menu"]')!);
+    const bound = findById(canvas.view.state.doc, "a")!;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(bound.pos, undefined, {
+        ...bound.node.attrs,
+        [BINDINGS_ATTR]: { link: { source: "test/link" } },
+      }),
+    );
+    await flush();
+    expect(namedButton(ui, __("Common.Link")).disabled).toBe(true);
+    await select("gallery");
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(namedButton(ui, __("Common.Link")).disabled).toBe(true);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("图库链接媒体读取返回时切块或原图替换，拒绝迟到批改", async () => {
+  const pending = deferred<ReturnType<typeof mediaInfo> | null>();
+  let lookup = pending;
+  const media = { ...fakeMediaService(), get: () => lookup.promise };
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      {
+        id: "gallery",
+        type: "core/gallery",
+        children: [{ id: "a", type: "core/image", attrs: { media: 7, src: "/before.png" } }],
+      },
+      { id: "other", type: "core/paragraph", attrs: { text: "其他" } },
+    ],
+  });
+  try {
+    await select("gallery");
+    await press(ui, __("Common.Link"));
+    clickText(document.body.querySelector('[role="menu"]')!, __("GalleryLink.ToMedia"));
+    await select("other");
+    pending.resolve(mediaInfo(7));
+    await flush();
+    expect(findById(canvas.view.state.doc, "gallery")!.node.attrs.linkTo).toBe("none");
+    expect(findById(canvas.view.state.doc, "a")!.node.attrs.link).toBe("");
+    lookup = deferred<ReturnType<typeof mediaInfo> | null>();
+    await select("gallery");
+    await press(ui, __("Common.Link"));
+    clickText(document.body.querySelector('[role="menu"]')!, __("GalleryLink.ToMedia"));
+    const before = findById(canvas.view.state.doc, "a")!;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(before.pos, undefined, {
+        ...before.node.attrs,
+        media: 8,
+        src: "/replacement.png",
+      }),
+    );
+    lookup.resolve(mediaInfo(7));
+    await flush();
+    expect(findById(canvas.view.state.doc, "gallery")!.node.attrs.linkTo).toBe("none");
+    expect(findById(canvas.view.state.doc, "a")!.node.attrs.link).toBe("");
   } finally {
     render(null, ui);
     canvas.destroy();
@@ -1942,7 +2102,12 @@ describe("工具栏共用区块控件", () => {
     );
     clickText(ui, "添加");
     await flush();
-    expect(canvas.view.state.doc.child(5).attrs.items).toEqual([1, 2, 3]);
+    const gallery = canvas.view.state.doc.child(5);
+    const mediaIds: number[] = [];
+    gallery.forEach((child) => {
+      if (child.type.name === "core_image") mediaIds.push(child.attrs.media as number);
+    });
+    expect(mediaIds).toEqual([1, 2, 3]);
 
     await select("t");
     expect(labels(ui)).toContain("表格");

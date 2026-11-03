@@ -36,6 +36,7 @@ import { ListInspector } from "./ListInspector";
 import { ToggleControl } from "./controls";
 import { setImageDecorative } from "../canvas/image-decorative";
 import { CoverInspector } from "./CoverInspector";
+import { GalleryNavigationControl } from "./GalleryNavigationControl";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -218,6 +219,17 @@ export function BlockPanel({
   const dedicatedAttributes = [
     ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position"] : []),
+    ...(definition.name === "core/gallery"
+      ? [
+          "linkTo",
+          "navigationButtonType",
+          "imageCrop",
+          "fixedHeight",
+          "sizeSlug",
+          "aspectRatio",
+          "align",
+        ]
+      : []),
     ...(definition.name === "core/image"
       ? ["isDecorative", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
       : []),
@@ -278,7 +290,9 @@ export function BlockPanel({
     ...(definition.name === "core/freeform" ? ["html"] : []),
     ...(definition.name === "core/button" ? ["textAlign", "buttonWidth"] : []),
     ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
-    ...(definition.name === "core/image" ? ["lightbox", "duotone", "duotonePreset"] : []),
+    ...(definition.name === "core/image"
+      ? ["lightbox", "linkDestination", "duotone", "duotonePreset"]
+      : []),
     ...(definition.name === "core/video"
       ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
       : []),
@@ -446,6 +460,14 @@ export function BlockPanel({
             onChangeMany={setAttrs}
             exclude={dedicatedAttributes}
           />
+          {definition.name === "core/gallery" && (
+            <GalleryNavigationControl
+              store={store}
+              node={node}
+              prefix={prefix}
+              onChange={setAttrs}
+            />
+          )}
         </Box>
       )}
       {!zoomGroup && module?.inspector && plugins && (

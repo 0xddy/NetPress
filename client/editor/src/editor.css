@@ -313,8 +313,7 @@
 .npe-image[data-state="empty"] .npe-caption,
 .npe-image[data-state="missing"] .npe-caption,
 .npe-image[data-state="uploading"] .npe-caption,
-.npe-image[data-caption-empty="true"]:not(.npe-editing-image-caption) .npe-caption,
-.npe-gallery[data-state="empty"] .npe-caption {
+.npe-image[data-caption-empty="true"]:not(.npe-editing-image-caption) .npe-caption {
   display: none;
 }
 
@@ -481,6 +480,46 @@
 
 .npe-gallery[data-columns="8"] {
   --npe-columns: 8;
+}
+
+/* 真正子区块的说明仍可编辑，整体说明跨过所有图片列。 */
+.npe-gallery__grid > .npe-gallery__caption {
+  grid-column: 1 / -1;
+}
+
+.npe-gallery__grid > .npe-image.npe-gallery__item {
+  display: block;
+  min-width: 0;
+  aspect-ratio: auto;
+  overflow: visible;
+}
+
+.npe-gallery__grid > .npe-image .npe-image__body {
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+}
+
+.npe-gallery__grid > .npe-image .npe-image__body img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.npe-gallery__media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2);
+  margin-top: var(--npa-sp-2);
+}
+
+.npe-gallery__media > .npe-gallery__add {
+  flex-direction: row;
+  width: 100%;
+  padding: var(--npa-sp-2);
+  aspect-ratio: auto;
+}
+
+.npe-gallery__media > .npe-gallery__item {
+  width: 96px;
 }
 
 /* 第 7 周：图集 / 视频 / 嵌入（节点视图） */

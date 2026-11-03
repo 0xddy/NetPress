@@ -467,6 +467,22 @@ public sealed class WxrExporter : IWxrExporter
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
                 wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
             }
+            else if (block.Type == "core/gallery")
+            {
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                var children = block.Children.Where(static child => child.Type == "core/image").ToList();
+                if (block.Children.Count == 0 && block.Attrs is { ValueKind: JsonValueKind.Object } gallery &&
+                    gallery.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array && _media is not null)
+                {
+                    // 旧宿主只存附件 ID；逐项恢复真实图片区块，顺序与重复均有意义。
+                    foreach (var entry in items.EnumerateArray())
+                    {
+                        if (entry.TryGetInt64(out var id) && id > 0 && await _media.GetAsync(id, cancellationToken) is not null)
+                            children.Add(HtmlBlockConverter.Make("core/image", HtmlBlockConverter.Attrs(("media", id), ("linkDestination", "none"))));
+                    }
+                }
+                wpBlock = GalleryTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken), document.Body?.FirstElementChild);
+            }
             else if (block.Type == "core/cover")
             {
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);

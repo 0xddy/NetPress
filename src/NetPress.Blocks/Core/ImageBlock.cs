@@ -49,11 +49,13 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var decorative = attrs?.IsDecorative == true;
         var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
         var enlarge = !decorative && link is null && LightboxEnabled(attrs?.Lightbox, context.Services);
+        var gallery = context.Context.GetValueOrDefault(GalleryBlock.MediaContextKey) as GalleryBlock.MediaLookup;
         if (attrs?.Media is { } id && id > 0)
         {
             context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
-            if (context.Services.GetService<IMediaLibrary>() is { } library
-                && await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is { } item)
+            if (context.Services.GetService<IMediaLibrary>() is { } library &&
+                (gallery?.Requested.Contains(id) == true ? gallery.Found.GetValueOrDefault(id) :
+                    await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false)) is { } item)
             {
                 // 「附件显示设置」选的尺寸：有那一档派生文件就用它的地址与宽高，没有（没生成、full）就是原件
                 var variant = attrs.Size is { Length: > 0 } size && size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
@@ -66,8 +68,10 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
             }
         }
 
+        if (gallery is not null && !InlineImage.IsSafeSource(source))
+            return Html.Empty;
         var html = new StringBuilder(192);
-        html.Append("<figure").Append(context.Wrapper("np-image")).Append('>');
+        html.Append("<figure").Append(context.Wrapper(gallery is null ? "np-image" : "np-image np-gallery__item")).Append('>');
         var filterId = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         if (link is not null)
         {

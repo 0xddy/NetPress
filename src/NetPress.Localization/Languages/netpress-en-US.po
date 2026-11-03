@@ -7970,11 +7970,6 @@ msgstr "Moved left"
 msgid "Gallery.MovedRight"
 msgstr "Moved right"
 
-#. 找不到
-#: client/editor/src/canvas/views/gallery.ts:149
-msgid "Gallery.NotFound"
-msgstr "Not found"
-
 #. 已移除
 #: client/editor/src/canvas/views/gallery.ts:224
 msgid "Gallery.Removed"
@@ -21365,3 +21360,39 @@ msgstr "Link to attachment page"
 
 msgid "ImageLink.Placeholder"
 msgstr "Paste URL or type to search"
+
+msgid "Gallery.PreviousImage"
+msgstr "Previous"
+
+msgid "Gallery.NextImage"
+msgstr "Next"
+
+msgid "Gallery.EnlargeImageAt"
+msgstr "Enlarge image {0} of {1}"
+
+msgid "Gallery.EnlargedImageAt"
+msgstr "Enlarged image {0} of {1}"
+
+msgid "Gallery.EnlargedImageAtWithAlt"
+msgstr "Enlarged image {0} of {1}: {2}"
+
+msgid "GalleryLink.ToAttachment"
+msgstr "Link images to attachment pages"
+
+msgid "GalleryLink.ToMedia"
+msgstr "Link images to media files"
+
+msgid "GalleryLink.NavigationType"
+msgstr "Navigation button type"
+
+msgid "GalleryLink.NavigationHelp"
+msgstr "Adjust the appearance of the buttons in the lightbox."
+
+msgid "GalleryLink.Icon"
+msgstr "Icon"
+
+msgid "GalleryLink.Text"
+msgstr "Text"
+
+msgid "GalleryLink.Both"
+msgstr "Both"

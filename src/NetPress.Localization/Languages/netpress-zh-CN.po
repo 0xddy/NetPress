@@ -7970,11 +7970,6 @@ msgstr "已左移"
 msgid "Gallery.MovedRight"
 msgstr "已右移"
 
-#. 找不到
-#: client/editor/src/canvas/views/gallery.ts:149
-msgid "Gallery.NotFound"
-msgstr "找不到"
-
 #. 已移除
 #: client/editor/src/canvas/views/gallery.ts:224
 msgid "Gallery.Removed"
@@ -21365,3 +21360,39 @@ msgstr "链接到附件页面"
 
 msgid "ImageLink.Placeholder"
 msgstr "粘贴 URL 或键入来搜索"
+
+msgid "Gallery.PreviousImage"
+msgstr "上一个"
+
+msgid "Gallery.NextImage"
+msgstr "下一个"
+
+msgid "Gallery.EnlargeImageAt"
+msgstr "放大第 {0} 张，共 {1} 张"
+
+msgid "Gallery.EnlargedImageAt"
+msgstr "放大图片第 {0} 张，共 {1} 张"
+
+msgid "Gallery.EnlargedImageAtWithAlt"
+msgstr "放大图片第 {0} 张，共 {1} 张：{2}"
+
+msgid "GalleryLink.ToAttachment"
+msgstr "将图像链接到附件页面"
+
+msgid "GalleryLink.ToMedia"
+msgstr "将图像链接到媒体文件"
+
+msgid "GalleryLink.NavigationType"
+msgstr "导航按钮类型"
+
+msgid "GalleryLink.NavigationHelp"
+msgstr "调整灯箱中按钮的外观。"
+
+msgid "GalleryLink.Icon"
+msgstr "图标"
+
+msgid "GalleryLink.Text"
+msgstr "文本"
+
+msgid "GalleryLink.Both"
+msgstr "两者"

@@ -11,6 +11,8 @@ internal static partial class ImageTransfer
 {
     internal static void Import(JsonObject target, JsonObject? source)
     {
+        if (Text(source?["linkDestination"]) is ("none" or "media" or "attachment" or "custom") and var destination)
+            target["linkDestination"] = destination;
         if (Lightbox(source?["lightbox"]) is { } lightbox)
             target["lightbox"] = lightbox;
         foreach (var dimension in new[] { "width", "height" })
@@ -37,6 +39,8 @@ internal static partial class ImageTransfer
     internal static JsonObject Attributes(Block block)
     {
         var result = new JsonObject();
+        if (block.GetString("linkDestination") is ("none" or "media" or "attachment" or "custom") and var destination)
+            result["linkDestination"] = destination;
         if (block.GetInt32("media") is > 0 and var id)
             result["id"] = id;
         if (block.GetString("size") is { } size)
@@ -74,6 +78,11 @@ internal static partial class ImageTransfer
             (Text(attributes["sizeSlug"]) is { } size ? " size-" + size : "") +
             (width is not null || height is not null ? " is-resized" : ""));
         figure.RemoveAttribute("style");
+        foreach (var element in figure.QuerySelectorAll("*").Prepend(figure))
+        {
+            foreach (var attribute in element.Attributes.Where(static a => a.Name.StartsWith("data-", StringComparison.Ordinal)).ToArray())
+                element.RemoveAttribute(attribute.Name);
+        }
         // SVG 和放大按钮仅属于本站视图；外部保存 HTML 始终保持 WordPress 的 image.save 结构。
         foreach (var trigger in figure.QuerySelectorAll("button.np-image__enlarge"))
             trigger.Remove();

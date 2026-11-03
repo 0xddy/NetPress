@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Localization;
 using NetPress.Media;
 
 namespace NetPress.Blocks;
@@ -10,7 +11,11 @@ namespace NetPress.Blocks;
 /// <param name="Items">媒体 ID，按展示顺序。</param>
 /// <param name="Columns">列数 1–8（只输出成 <c>data-columns</c>，具体栅格由主题样式决定）。</param>
 /// <param name="Caption">说明（行内富文本，原样输出）。</param>
-public sealed record GalleryAttrs(IReadOnlyList<long>? Items, int? Columns, string? Caption);
+public sealed record GalleryAttrs(IReadOnlyList<long>? Items, int? Columns, string? Caption)
+{
+    /// <summary>图库导航按钮显示图标、文字或两者。</summary>
+    public string? NavigationButtonType { get; init; }
+}
 
 /// <summary>
 /// <c>core/gallery</c> 的渲染器：<c>&lt;figure class="np-gallery" data-columns="3"&gt;</c> 里每张图一个
@@ -19,10 +24,50 @@ public sealed record GalleryAttrs(IReadOnlyList<long>? Items, int? Columns, stri
 /// </summary>
 public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
 {
+    internal const string MediaContextKey = "netpress/core-gallery-media";
+
+    internal sealed record MediaLookup(HashSet<long> Requested, IReadOnlyDictionary<long, MediaItem> Found);
+
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<GalleryAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.Block.Children.Count > 0)
+        {
+            // 新文档以独立图片区块为准，按批读取附件后仍逐个执行正常区块渲染和绑定。
+            var ids = new HashSet<long>();
+            foreach (var child in context.Block.Children)
+            {
+                if (child.Type == "core/image" && child.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
+                    attrs.TryGetProperty("media", out var mediaId) && mediaId.ValueKind == JsonValueKind.Number &&
+                    mediaId.TryGetInt64(out var id) && id > 0)
+                {
+                    ids.Add(id);
+                }
+            }
+            var extras = new Dictionary<string, object?>();
+            var mediaLibrary = context.Services.GetService<IMediaLibrary>();
+            IReadOnlyDictionary<long, MediaItem> matches = mediaLibrary is not null && ids.Count > 0
+                ? await mediaLibrary.ForIdsAsync([.. ids], context.CancellationToken).ConfigureAwait(false)
+                : new Dictionary<long, MediaItem>();
+            extras[MediaContextKey] = new MediaLookup(ids, matches);
+            var children = await context.RenderChildrenAsync(extras).ConfigureAwait(false);
+            if (children.IsEmpty)
+                return Html.Empty;
+            var mode = context.TypedAttrs?.NavigationButtonType;
+            var text = PostData.Translator(context.Services);
+            var native = new StringBuilder("<figure").Append(context.Wrapper(context.Block.GetBoolean("imageCrop", true) ? "np-gallery is-cropped" : "np-gallery")).Append(" data-columns=\"")
+                .Append(Math.Clamp(context.TypedAttrs?.Columns ?? 3, 1, 8).ToString(CultureInfo.InvariantCulture))
+                .Append("\" data-np-gallery-nav=\"").Append(mode is "text" or "both" ? mode : "icon")
+                .Append("\" data-previous-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.PreviousImage")].Value))
+                .Append("\" data-next-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.NextImage")].Value))
+                .Append("\" data-enlarge-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargeImageAt")].Value))
+                .Append("\" data-enlarged-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargedImageAt")].Value))
+                .Append("\" data-enlarged-alt-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargedImageAtWithAlt")].Value)).Append("\">").Append(children.Value);
+            if (context.TypedAttrs?.Caption is { Length: > 0 } description)
+                native.Append("<figcaption>").Append(description).Append("</figcaption>");
+            return new Html(native.Append("</figure>\n").ToString());
+        }
         if (context.TypedAttrs?.Items is not { Count: > 0 } items || context.Services.GetService<IMediaLibrary>() is not { } library)
         {
             return Html.Empty;

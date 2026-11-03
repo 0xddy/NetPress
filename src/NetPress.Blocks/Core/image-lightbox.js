@@ -3,6 +3,18 @@
   let activeDialog;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const triggers = document.querySelectorAll("figure.np-image > button.np-image__enlarge");
+  const groups = new Map();
+  const format = (pattern, ...values) => pattern.replace(/\{(\d+)\}/g, (_, index) => values[index]);
+  for (const trigger of triggers) {
+    const gallery = trigger.closest("figure[data-np-gallery-nav]");
+    if (!gallery) continue;
+    if (!groups.has(gallery)) groups.set(gallery, []);
+    groups.get(gallery).push(trigger);
+  }
+  for (const [gallery, buttons] of groups) {
+    if (buttons.length < 2) continue;
+    buttons.forEach((button, index) => button.setAttribute("aria-label", format(gallery.dataset.enlargeLabel, index + 1, buttons.length)));
+  }
   const positionTrigger = (trigger) => {
     const image = trigger.parentElement.querySelector(":scope > img");
     if (!image) return;
@@ -26,8 +38,11 @@
     const trigger = event.target.closest("button.np-image__enlarge");
     const source = trigger || (event.target.matches("figure.np-image > img") && event.target.parentElement.querySelector(":scope > button.np-image__enlarge"));
     if (!source || activeDialog || !source.dataset.fullSrc) return;
-    const original = source.parentElement.querySelector(":scope > img");
+    let original = source.parentElement.querySelector(":scope > img");
     if (!original) return;
+    const gallery = source.closest("figure[data-np-gallery-nav]");
+    const slides = groups.get(gallery) || [];
+    let current = slides.indexOf(source);
     const dialog = document.createElement("dialog");
     activeDialog = dialog;
     dialog.className = "np-image-lightbox";
@@ -57,6 +72,53 @@
     svg.append(path);
     close.append(svg);
     dialog.append(close, image);
+    const controls = [close];
+    const updateLabel = () => dialog.setAttribute("aria-label", original.alt
+      ? format(gallery.dataset.enlargedAltLabel, current + 1, slides.length, original.alt)
+      : format(gallery.dataset.enlargedLabel, current + 1, slides.length));
+    const navigate = (direction) => {
+      if (closing || slides.length < 2) return;
+      animation?.cancel();
+      original.classList.remove("np-image__lightbox-source");
+      current = (current + direction + slides.length) % slides.length;
+      const selected = slides[current];
+      original = selected.parentElement.querySelector(":scope > img");
+      image.alt = original.alt;
+      image.src = selected.dataset.fullSrc;
+      const style = getComputedStyle(original);
+      image.style.borderRadius = style.borderRadius;
+      image.style.filter = style.filter;
+      if (!motion.matches) original.classList.add("np-image__lightbox-source");
+      updateLabel();
+      layout();
+    };
+    if (slides.length > 1) {
+      updateLabel();
+      for (const [step, name, label] of [[-1, "prev", gallery.dataset.previousLabel], [1, "next", gallery.dataset.nextLabel]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "np-image-lightbox__nav is-" + name;
+        button.setAttribute("aria-label", label);
+        if (gallery.dataset.npGalleryNav !== "text") {
+          const icon = document.createElementNS(svg.namespaceURI, "svg");
+          icon.setAttribute("viewBox", "0 0 24 24");
+          icon.setAttribute("width", "24");
+          icon.setAttribute("height", "24");
+          icon.setAttribute("aria-hidden", "true");
+          const arrow = document.createElementNS(svg.namespaceURI, "path");
+          arrow.setAttribute("d", step < 0 ? "m14 6-6 6 6 6" : "m10 6 6 6-6 6");
+          arrow.setAttribute("fill", "none");
+          arrow.setAttribute("stroke", "currentColor");
+          arrow.setAttribute("stroke-width", "1.5");
+          icon.append(arrow);
+          button.append(icon);
+        }
+        if (gallery.dataset.npGalleryNav !== "icon") button.append(document.createTextNode(label));
+        button.addEventListener("click", () => navigate(step));
+        controls.push(button);
+        dialog.append(button);
+      }
+    }
 
     const root = document.documentElement;
     const scrollX = window.scrollX;
@@ -111,11 +173,19 @@
       }
     };
     close.addEventListener("click", requestClose);
-    dialog.addEventListener("click", (click) => { if (!close.contains(click.target)) requestClose(); });
+    dialog.addEventListener("click", (click) => { if (!controls.some(button => button.contains(click.target))) requestClose(); });
     dialog.addEventListener("cancel", (cancel) => { cancel.preventDefault(); requestClose(); });
     dialog.addEventListener("keydown", (key) => {
-      // 遮罩接收初始焦点，Tab 永远停留在唯一控件（关闭按钮）。
-      if (key.key === "Tab") { key.preventDefault(); close.focus(); }
+      if (key.key === "Tab") {
+        key.preventDefault();
+        const index = controls.indexOf(document.activeElement);
+        const next = index < 0 ? (key.shiftKey ? controls.length - 1 : 0)
+          : (index + (key.shiftKey ? -1 : 1) + controls.length) % controls.length;
+        controls[next].focus();
+      } else if (slides.length > 1 && (key.key === "ArrowLeft" || key.key === "ArrowRight")) {
+        key.preventDefault();
+        navigate(key.key === "ArrowLeft" ? -1 : 1);
+      }
     });
     dialog.addEventListener("close", () => {
       window.removeEventListener("resize", resize);

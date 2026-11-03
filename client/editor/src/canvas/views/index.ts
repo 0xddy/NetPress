@@ -9,8 +9,7 @@ import type { Codec } from "../../serialize/json";
 import { classicView } from "./classic-block";
 import { CoverView } from "./cover";
 import { embedView } from "./embed";
-import { galleryView } from "./gallery";
-import { imageView } from "./image";
+import { galleryAwareImageView, galleryView } from "./gallery";
 import { patternRefView } from "./pattern";
 import { pluginView, usesPluginView } from "./plugin";
 import type { NodeViewMap, ViewContext } from "./types";
@@ -39,7 +38,7 @@ export function createNodeViews(
     [nodeName("core/button")]: (node, view) => new ButtonView(node, view),
     [nodeName("core/footnotes")]: (node, view, getPos) => new FootnotesView(node, view, getPos),
     [nodeName("core/quote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
-    [nodeName("core/image")]: imageView(context),
+    [nodeName("core/image")]: galleryAwareImageView(context),
     [nodeName("core/gallery")]: galleryView(context),
     [nodeName("core/video")]: videoView(context),
     [nodeName("core/embed")]: embedView(context),

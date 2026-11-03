@@ -293,6 +293,7 @@ public sealed class TransferTests
             await VerifyDuotoneImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyLightboxImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyGroupsWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifyGalleriesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyCoversWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
 
@@ -633,6 +634,120 @@ public sealed class TransferTests
     }
 
     /// <summary>同一站点中，图片灯箱三态经标准 WordPress 注释往返，运行时按钮不进入保存 HTML。</summary>
+    private static async Task VerifyGalleriesWxrAsync(IServiceProvider services, long? authorId)
+    {
+        var asset = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "gallery.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            AuthorId = authorId,
+            Alt = "媒体替代文本",
+        }, Ct)).Item!;
+        var converter = new HtmlBlockConverter();
+        var source = $$$$"""
+            <!-- wp:gallery {"columns":2,"linkTo":"lightbox","navigationButtonType":"both","imageCrop":false,"fixedHeight":false,"sizeSlug":"medium","aspectRatio":"4/3","align":"wide"} -->
+            <figure class="wp-block-gallery alignwide has-nested-images columns-2">
+            <!-- wp:image {"id":71,"sizeSlug":"large","linkDestination":"none","lightbox":{"enabled":true}} --><figure class="wp-block-image size-large"><img src="https://old.example/one.png" alt="第一张" class="wp-image-71"/><figcaption class="wp-element-caption">子图<strong>一</strong></figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"id":71,"sizeSlug":"large","linkDestination":"custom","lightbox":{"enabled":false}} --><figure class="wp-block-image size-large"><a href="https://old.example/destination"><img src="https://old.example/two.png" alt="重复附件" class="wp-image-71"/></a><figcaption class="wp-element-caption">子图二</figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"linkDestination":"media"} --><figure class="wp-block-image"><a href="https://old.example/external-full.png"><img src="https://old.example/external.png" alt="外部图片"/></a></figure><!-- /wp:image -->
+            <figcaption class="blocks-gallery-caption wp-element-caption">图库<strong>总说明</strong></figcaption></figure><!-- /wp:gallery -->
+            """;
+        var mappedIds = new List<long>();
+        var tree = converter.Convert(source, new HtmlConvertOptions
+        {
+            MapMediaId = id => { mappedIds.Add(id); return id == 71 ? asset.Id : null; },
+            RewriteUrl = static url => url.Replace("https://old.example", "https://new.example", StringComparison.Ordinal),
+        });
+        Assert.Equal(new long[] { 71, 71 }, mappedIds);
+        var gallery = Assert.Single(tree.Blocks);
+        Assert.Equal("core/gallery", gallery.Type);
+        Assert.Equal(3, gallery.Children.Count);
+        Assert.Equal(2, gallery.Attrs!.Value.GetProperty("items").GetArrayLength());
+        Assert.Equal("图库<strong>总说明</strong>", gallery.GetString("caption"));
+        Assert.Equal("子图<strong>一</strong>", gallery.Children[0].GetString("caption"));
+        Assert.Equal("https://new.example/destination", gallery.Children[1].GetString("link"));
+        Assert.Equal("https://new.example/external.png", gallery.Children[2].GetString("src"));
+        Assert.True(gallery.Children[0].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        Assert.False(gallery.Children[1].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "原生嵌套图库",
+            Slug = "gallery-original",
+            AuthorId = authorId,
+            Body = tree,
+        }, Ct)).Content!;
+        var legacy = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "旧图库",
+            Slug = "gallery-legacy",
+            AuthorId = authorId,
+            Body = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/gallery","attrs":{"items":[{{{asset.Id}}},{{{asset.Id}}}],"caption":"旧图库总说明"}}]}"""),
+        }, Ct)).Content!;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "gallery-original");
+        var html = item.Element(content + "encoded")!.Value;
+        var legacyHtml = export.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == legacy.Slug).Element(content + "encoded")!.Value;
+        Assert.Contains("<!-- wp:gallery", html, StringComparison.Ordinal);
+        Assert.Contains("has-nested-images columns-2", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("is-cropped", html, StringComparison.Ordinal);
+        foreach (var runtime in new[] { "<button", "<svg", "np-gallery", "np-image__enlarge", "data-np-", "data-full-src", "data-wp-" })
+            Assert.DoesNotContain(runtime, html, StringComparison.Ordinal);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
+        {
+            Assert.Equal(3, document.QuerySelectorAll("figure.wp-block-image").Length);
+            Assert.Equal("图库<strong>总说明</strong>", Assert.Single(document.QuerySelectorAll("figcaption.blocks-gallery-caption")).InnerHtml);
+        }
+        var legacyGallery = Assert.Single(converter.Convert(legacyHtml).Blocks);
+        Assert.Equal(2, legacyGallery.Children.Count);
+        Assert.Equal(asset.Id, legacyGallery.Children[0].GetInt32("media"));
+        Assert.Equal(asset.Id, legacyGallery.Children[1].GetInt32("media"));
+        Assert.Equal("旧图库总说明", legacyGallery.GetString("caption"));
+        export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item && entry.Element(wp + "post_id")?.Value != asset.Id.ToString(CultureInfo.InvariantCulture)).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "gallery-private";
+        using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString())))
+        {
+            Assert.Equal(1, (await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId, FetchAttachments = true }, Ct)).Contents);
+        }
+        Assert.Equal(saved.Body.ToJson(), (await contents.FindAsync("post", "gallery-private", Ct))!.Body.ToJson());
+        item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        item.Element(wp + "post_name")!.Value = "gallery-public";
+        using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString())))
+        {
+            Assert.Equal(1, (await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId, FetchAttachments = true }, Ct)).Contents);
+        }
+        var restored = Assert.Single((await contents.FindAsync("post", "gallery-public", Ct))!.Body.Blocks);
+        Assert.Equal(3, restored.Children.Count);
+        Assert.Equal("both", restored.GetString("navigationButtonType"));
+        Assert.Equal("lightbox", restored.GetString("linkTo"));
+        Assert.False(restored.GetBoolean("imageCrop"));
+        Assert.False(restored.GetBoolean("fixedHeight"));
+        Assert.Equal("4/3", restored.GetString("aspectRatio"));
+        Assert.Equal("medium", restored.GetString("sizeSlug"));
+        Assert.Equal("wide", restored.GetString("align"));
+        Assert.Equal("图库<strong>总说明</strong>", restored.GetString("caption"));
+        Assert.Equal("子图<strong>一</strong>", restored.Children[0].GetString("caption"));
+        Assert.Equal("custom", restored.Children[1].GetString("linkDestination"));
+        Assert.Equal("media", restored.Children[2].GetString("linkDestination"));
+        Assert.Equal("https://new.example/external.png", restored.Children[2].GetString("src"));
+        Assert.Equal("https://new.example/external-full.png", restored.Children[2].GetString("link"));
+        Assert.Equal(asset.Id, restored.Children[0].GetInt32("media"));
+        Assert.Equal(asset.Id, restored.Children[1].GetInt32("media"));
+        var oldMarkup = Assert.Single(converter.Convert("<ul class=\"wp-block-gallery columns-2 is-cropped\"><li class=\"blocks-gallery-item\"><figure><img src=\"/old.png\" data-id=\"71\"/><figcaption>子图旧说明</figcaption></figure></li><li class=\"blocks-gallery-item\"><figure><img src=\"/external.png\"/></figure></li></ul>").Blocks);
+        Assert.Equal(2, oldMarkup.Children.Count);
+        Assert.Null(oldMarkup.GetString("caption"));
+        Assert.Equal("子图旧说明", oldMarkup.Children[0].GetString("caption"));
+        Assert.Equal(71, oldMarkup.Children[0].GetInt32("media"));
+        var shortcode = Assert.Single(converter.Convert("[gallery ids=\"71,71\" columns=\"2\"]").Blocks);
+        Assert.Equal(2, shortcode.Attrs!.Value.GetProperty("items").GetArrayLength());
+        Assert.Equal(2, Assert.Single(converter.Convert("<!-- wp:gallery {\"ids\":[71,71]} /-->").Blocks).Attrs!.Value.GetProperty("items").GetArrayLength());
+    }
+
     private static async Task VerifyLightboxImagesWxrAsync(IServiceProvider services, long? authorId)
     {
         var asset = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload

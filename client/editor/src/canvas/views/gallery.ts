@@ -1,17 +1,16 @@
-/**
- * 图集的节点视图（第 7 周）。结构照 image.ts：dom / chrome（网格，contenteditable=false）/ contentDOM（说明）。
- * 两个状态按属性算出来，不另存：
- * - 空态：items 为空 → 虚线框，「选择图片 / 上传」，提示能一起拖进来；
- * - 正常：每个媒体 ID 一个方格（正方形裁切，与前台一致），格子上悬停 / 聚焦出「左移 / 右移 / 移除」，
- *   最后一格是虚线的「添加」。
- * 唯一的本地状态是「正在上传的那几个格子」——文件还没传完，没有媒体 ID 可以写进文档。
- */
+/** 图库以真正的图片子区块编辑；总说明始终是最后一个富文本节点。 */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
+import { NodeSelection, type Command } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
-import type { MediaInfo } from "../../media/service";
-import { clampColumns } from "../../schema/schema";
-import { iconSvg } from "../../ui/icon";
+import { imageAttrsFrom, type MediaInfo } from "../../media/service";
+import { nodeName, clampColumns } from "../../schema/schema";
+import { findById, newId } from "../../serialize/ids";
+import { galleryImageLinkAttrs } from "../../toolbar/gallery-links";
+import { parseInline } from "../../serialize/inline";
+import { canInsertChildren, canMoveBlock, canRemoveBlock } from "../locks";
+import { ImageView } from "./image";
+import { canvasPalette } from "./image-duotone";
 import {
   button,
   el,
@@ -20,19 +19,52 @@ import {
   inChrome,
   placeholderBox,
   uploadingOverlay,
-  selectOnMouseDown,
 } from "./chrome";
 import type { ViewContext } from "./types";
 
-/** 正在上传的一个格子（上传完就变成 items 里的一个 ID）。 */
+const changedEvent = "npe:gallery-children-changed";
 interface Pending {
   readonly key: number;
   readonly name: string;
+  readonly controller: AbortController;
 }
-
 let pendingSeq = 0;
 
-/** 图集节点视图。 */
+/** 按父图库稳定 ID 追加媒体，供媒体入口和工具栏共用。 */
+export function addGalleryImages(
+  id: string,
+  chosen: readonly MediaInfo[],
+  themeLightboxEnabled = false,
+): Command {
+  return (state, dispatch) => {
+    const live = findById(state.doc, id);
+    const type = state.schema.nodes[nodeName("core/image")];
+    if (
+      !live ||
+      live.node.type.name !== nodeName("core/gallery") ||
+      !type ||
+      !canInsertChildren(state.doc, live.pos)
+    )
+      return false;
+    const images = chosen
+      .filter((info) => info.mimeType.startsWith("image/"))
+      .map((info) => {
+        const base = { ...imageAttrsFrom(info), id: newId(), alt: info.alt };
+        const attrs = {
+          ...base,
+          ...galleryImageLinkAttrs(live.node.attrs.linkTo, base, info, themeLightboxEnabled),
+        };
+        const shell = type.create(attrs);
+        return type.create(attrs, parseInline(type.schema, info.caption ?? "", shell));
+      });
+    if (!images.length) return false;
+    const at = live.pos + live.node.nodeSize - 1 - (live.node.lastChild?.nodeSize ?? 0);
+    dispatch?.(state.tr.insert(at, images));
+    return true;
+  };
+}
+
+/** 图库外壳只管理媒体入口；ProseMirror 自己管理整个子树。 */
 export class GalleryView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
@@ -40,10 +72,7 @@ export class GalleryView implements NodeView {
   private readonly input: HTMLInputElement;
   private node: Node;
   private destroyed = false;
-  /** 查过的媒体：ID → 信息（null = 媒体库里没有）。 */
-  private readonly found = new Map<number, MediaInfo | null>();
-  /** 正在查的媒体 ID（别重复查）。 */
-  private readonly loading = new Set<number>();
+  private pickVersion = 0;
   private pending: Pending[] = [];
 
   constructor(
@@ -54,33 +83,27 @@ export class GalleryView implements NodeView {
   ) {
     this.node = node;
     this.dom = el("figure", "npe-gallery np-gallery");
-    this.chrome = el("div", "npe-gallery__grid");
-    selectOnMouseDown(this.chrome, view, getPos);
-    this.chrome.setAttribute("contenteditable", "false");
-    this.contentDOM = el("figcaption", "npe-caption");
+    this.contentDOM = el("div", "npe-gallery__grid");
+    this.chrome = el("div", "npe-gallery__media");
+    this.chrome.contentEditable = "false";
     this.input = fileInput("image/*", true, (files) => this.upload(files));
-    this.dom.appendChild(this.chrome);
-    this.dom.appendChild(this.contentDOM);
-    this.dom.appendChild(this.input);
+    this.dom.append(this.contentDOM, this.chrome, this.input);
+    // 先于画布的通用文件插件处理，避免把图库粘贴变成顶层图片。
+    this.view.dom.addEventListener("paste", this.pasteFiles, true);
+    this.dom.addEventListener("drop", this.receiveFiles, true);
+    this.dom.addEventListener("dragover", this.dragOver);
     this.render();
   }
 
   update(node: Node): boolean {
     if (node.type !== this.node.type) return false;
-    const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
     this.node = node;
-    if (changed) this.render();
+    this.render();
     return true;
   }
 
   stopEvent(event: Event): boolean {
-    // 格子上的小按钮与文件框自己处理；格子本身交给 ProseMirror（点一下选中整块、能拖）
-    if (event.target === this.input) return true;
-    return (
-      inChrome(event, this.chrome) &&
-      event.target instanceof Element &&
-      event.target.closest("button, input, a") !== null
-    );
+    return event.target === this.input || inChrome(event, this.chrome);
   }
 
   ignoreMutation(mutation: { type: string; target: globalThis.Node }): boolean {
@@ -90,30 +113,51 @@ export class GalleryView implements NodeView {
 
   destroy(): void {
     this.destroyed = true;
+    this.pickVersion++;
+    for (const entry of this.pending) entry.controller.abort();
+    this.view.dom.removeEventListener("paste", this.pasteFiles, true);
+    this.dom.removeEventListener("drop", this.receiveFiles, true);
+    this.dom.removeEventListener("dragover", this.dragOver);
   }
 
-  /** 媒体 ID 列表（不是数字的都丢掉）。 */
-  private items(): number[] {
-    const value = this.node.attrs.items;
-    if (!Array.isArray(value)) return [];
-    return value.filter((item): item is number => typeof item === "number" && item > 0);
+  private live(): { node: Node; pos: number } | null {
+    if (this.destroyed || !this.view.editable) return null;
+    const pos = this.getPos();
+    if (pos === undefined) return null;
+    const node = this.view.state.doc.nodeAt(pos);
+    return node?.type === this.node.type && node.attrs.id === this.node.attrs.id
+      ? { node, pos }
+      : null;
+  }
+
+  private canAdd(): boolean {
+    const live = this.live();
+    return !!live && canInsertChildren(this.view.state.doc, live.pos);
   }
 
   private render(): void {
-    const items = this.items();
-    const empty = items.length === 0 && this.pending.length === 0;
+    const empty = this.node.childCount <= 1 && this.pending.length === 0;
     this.dom.dataset.state = empty ? "empty" : "ready";
     this.dom.dataset.columns = String(clampColumns(this.node.attrs.columns));
     this.chrome.replaceChildren();
-    if (empty) {
-      this.chrome.appendChild(this.emptyBox());
-      return;
+    if (empty) this.chrome.appendChild(this.emptyBox());
+    else {
+      for (const entry of this.pending) {
+        const cell = el("figure", "npe-gallery__item");
+        cell.dataset.state = "uploading";
+        cell.dataset.pending = String(entry.key);
+        cell.title = entry.name;
+        cell.appendChild(uploadingOverlay());
+        this.chrome.appendChild(cell);
+      }
+      const add = this.addCell();
+      if (add) this.chrome.appendChild(add);
     }
-    items.forEach((id, index) => this.chrome.appendChild(this.cell(id, index, items.length)));
-    for (const entry of this.pending) this.chrome.appendChild(this.pendingCell(entry));
-    const add = this.addCell();
-    if (add) this.chrome.appendChild(add);
-    this.fetchMissing(items);
+    for (const item of this.chrome.querySelectorAll<HTMLButtonElement>("button"))
+      item.disabled = !this.canAdd();
+    queueMicrotask(() => {
+      if (!this.destroyed) this.context.events.dispatchEvent(new Event(changedEvent));
+    });
   }
 
   private emptyBox(): HTMLElement {
@@ -127,57 +171,17 @@ export class GalleryView implements NodeView {
       });
     if (media.canUpload)
       actions.push({ label: __("Gallery.Upload"), onClick: () => this.input.click() });
-    const hint =
-      actions.length === 0
-        ? __("Gallery.AddImagesInTheInspectorOnTheRight")
-        : __("Gallery.YouCanAlsoDragInSeveralImagesAtOnce");
-    return placeholderBox({ icon: "gallery", title: __("Gallery.Gallery"), hint, actions });
+    return placeholderBox({
+      icon: "gallery",
+      title: __("Gallery.Gallery"),
+      hint:
+        actions.length === 0
+          ? __("Gallery.AddImagesInTheInspectorOnTheRight")
+          : __("Gallery.YouCanAlsoDragInSeveralImagesAtOnce"),
+      actions,
+    });
   }
 
-  /** 一个媒体的格子。 */
-  private cell(id: number, index: number, count: number): HTMLElement {
-    const cell = el("figure", "npe-gallery__item");
-    cell.dataset.media = String(id);
-    const info = this.found.get(id);
-    if (info === undefined) {
-      // 还在查媒体库：先留一个空格子，查到了再画
-      cell.dataset.state = "loading";
-    } else if (info === null) {
-      cell.dataset.state = "missing";
-      const miss = el("span", "npe-gallery__miss");
-      miss.appendChild(iconSvg("warning", 16));
-      miss.appendChild(el("span", "npe-gallery__miss-text", __("Gallery.NotFound")));
-      cell.appendChild(miss);
-    } else {
-      const img = el("img");
-      img.src = info.url;
-      img.alt = info.alt;
-      img.draggable = false;
-      cell.appendChild(img);
-    }
-    const actions = el("span", "npe-gallery__acts");
-    const left = iconButton(__("Gallery.MoveLeft"), "chevron-left", () => this.move(index, -1));
-    left.disabled = index === 0;
-    const right = iconButton(__("Gallery.MoveRight"), "chevron-right", () => this.move(index, 1));
-    right.disabled = index === count - 1;
-    actions.appendChild(left);
-    actions.appendChild(right);
-    actions.appendChild(iconButton(__("MediaControl.Remove"), "close", () => this.remove(index)));
-    cell.appendChild(actions);
-    return cell;
-  }
-
-  /** 正在上传的格子。 */
-  private pendingCell(entry: Pending): HTMLElement {
-    const cell = el("figure", "npe-gallery__item");
-    cell.dataset.state = "uploading";
-    cell.dataset.pending = String(entry.key);
-    cell.title = entry.name;
-    cell.appendChild(uploadingOverlay());
-    return cell;
-  }
-
-  /** 最后一格：添加 / 上传。两样都没有就不画。 */
   private addCell(): HTMLElement | null {
     const { media } = this.context;
     if (!media.canPick && !media.canUpload) return null;
@@ -191,73 +195,85 @@ export class GalleryView implements NodeView {
     return cell;
   }
 
-  /** 格子里的图：没查过的查一次媒体库，查到了重画。 */
-  private fetchMissing(items: readonly number[]): void {
-    for (const id of items) {
-      if (this.found.has(id) || this.loading.has(id)) continue;
-      this.loading.add(id);
-      void this.context.media.get(id).then((info) => {
-        this.loading.delete(id);
-        this.found.set(id, info);
-        if (!this.destroyed) this.render();
-      });
-    }
-  }
-
-  private move(index: number, dir: -1 | 1): void {
-    const items = this.items();
-    const to = index + dir;
-    const from = items[index];
-    const swap = items[to];
-    if (from === undefined || swap === undefined) return;
-    const next = [...items];
-    next[index] = swap;
-    next[to] = from;
-    this.setAttrs({ items: next });
-    this.context.announce(dir < 0 ? __("Gallery.MovedLeft") : __("Gallery.MovedRight"));
-  }
-
-  private remove(index: number): void {
-    const items = this.items();
-    if (items[index] === undefined) return;
-    this.setAttrs({ items: items.filter((_, i) => i !== index) });
-    this.context.announce(__("Gallery.Removed"));
+  /** 在总说明前插入完整图片节点，保留相邻子图和总说明的全部内容。 */
+  private append(chosen: readonly MediaInfo[]): boolean {
+    const live = this.live();
+    if (!live || !this.canAdd()) return false;
+    const palette = canvasPalette(this.context.events);
+    const themeLightboxEnabled =
+      !!palette && "imageLightboxEnabled" in palette && palette.imageLightboxEnabled === true;
+    return addGalleryImages(
+      live.node.attrs.id as string,
+      chosen,
+      themeLightboxEnabled,
+    )(this.view.state, this.view.dispatch);
   }
 
   private async pick(): Promise<void> {
-    const chosen = await this.context.media.pick({ mime: "image/", multiple: true });
-    if (!chosen || chosen.length === 0 || this.destroyed) return;
-    for (const info of chosen) this.found.set(info.id, info);
-    this.setAttrs({ items: [...this.items(), ...chosen.map((info) => info.id)] });
-    this.context.announce(
-      chosen.length === 1
-        ? __("Gallery.ImageAdded")
-        : sprintf(__("Gallery.AddedImages"), chosen.length),
-    );
+    if (!this.context.media.canPick || !this.canAdd()) return;
+    const version = ++this.pickVersion;
+    try {
+      const chosen = await this.context.media.pick({ mime: "image/", multiple: true });
+      if (version !== this.pickVersion || !chosen?.length || !this.append(chosen)) return;
+      this.context.announce(
+        chosen.length === 1
+          ? __("Gallery.ImageAdded")
+          : sprintf(__("Gallery.AddedImages"), chosen.length),
+      );
+    } catch (error: unknown) {
+      if (!this.destroyed && version === this.pickVersion)
+        this.context.announce(error instanceof Error ? error.message : __("Files.UploadFailed"));
+    }
   }
 
-  /** 多文件上传：每个文件先占一个「上传中」格子，拿到媒体 ID 再追加进 items。 */
+  private readonly pasteFiles = (event: ClipboardEvent): void => {
+    const live = this.live();
+    const { selection } = this.view.state;
+    if (!live || selection.from < live.pos || selection.to > live.pos + live.node.nodeSize) return;
+    this.receiveFiles(event);
+  };
+
+  private readonly receiveFiles = (event: Event): void => {
+    const transfer =
+      event.type === "paste"
+        ? (event as ClipboardEvent).clipboardData
+        : (event as DragEvent).dataTransfer;
+    const files = [...(transfer?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+    if (!files.length) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.upload(files);
+  };
+
+  private readonly dragOver = (event: DragEvent): void => {
+    if ([...(event.dataTransfer?.types ?? [])].includes("Files")) event.preventDefault();
+  };
+
   private upload(files: readonly File[]): void {
+    if (!this.canAdd()) return;
     if (!this.context.media.canUpload) {
       this.context.announce(__("Files.YouDoNotHavePermissionToUploadMedia"));
       return;
     }
-    for (const file of files) this.uploadOne(file);
+    for (const file of files.filter((item) => item.type.startsWith("image/"))) this.uploadOne(file);
   }
 
   private uploadOne(file: File): void {
-    const entry: Pending = { key: ++pendingSeq, name: file.name };
+    const entry: Pending = {
+      key: ++pendingSeq,
+      name: file.name,
+      controller: new AbortController(),
+    };
     this.pending = [...this.pending, entry];
     this.render();
     void this.context.media
-      .upload(file)
+      .upload(file, undefined, { signal: entry.controller.signal })
       .then((info) => {
         this.pending = this.pending.filter((item) => item !== entry);
         if (this.destroyed) return;
-        this.found.set(info.id, info);
-        this.setAttrs({ items: [...this.items(), info.id] });
+        if (this.append([info]))
+          this.context.announce(sprintf(__("Files.Uploaded"), info.fileName || file.name));
         this.render();
-        this.context.announce(sprintf(__("Files.Uploaded"), info.fileName || file.name));
       })
       .catch((error: unknown) => {
         this.pending = this.pending.filter((item) => item !== entry);
@@ -266,26 +282,152 @@ export class GalleryView implements NodeView {
         this.context.announce(error instanceof Error ? error.message : __("Files.UploadFailed"));
       });
   }
+}
 
-  private setAttrs(patch: Record<string, unknown>): void {
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const node = this.view.state.doc.nodeAt(pos);
-    if (!node) return;
-    this.view.dispatch(
-      this.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch }),
+/** 复用单图的选择、说明、替换及媒体解析，只为图库加结构操作。 */
+class GalleryImageView extends ImageView {
+  private disposed = false;
+  private readonly actions: HTMLElement;
+  private readonly left: HTMLButtonElement;
+  private readonly right: HTMLButtonElement;
+  private readonly removeButton: HTMLButtonElement;
+  constructor(
+    node: Node,
+    private readonly galleryView: EditorView,
+    private readonly imagePos: () => number | undefined,
+    private readonly galleryContext: ViewContext,
+  ) {
+    super(node, galleryView, imagePos, galleryContext);
+    this.dom.classList.add("npe-gallery__item");
+    this.actions = el("span", "npe-gallery__acts");
+    this.actions.contentEditable = "false";
+    this.left = iconButton(__("Gallery.MoveLeft"), "chevron-left", () => this.move(-1));
+    this.right = iconButton(__("Gallery.MoveRight"), "chevron-right", () => this.move(1));
+    this.removeButton = iconButton(__("MediaControl.Remove"), "close", () => this.removeImage());
+    this.actions.append(this.left, this.right, this.removeButton);
+    this.dom.appendChild(this.actions);
+    galleryContext.events.addEventListener(changedEvent, this.refreshControls);
+    this.refreshControls();
+    if (
+      node.attrs.media &&
+      !node.attrs.src &&
+      !node.attrs.url &&
+      node.attrs.alt == null &&
+      node.attrs.isDecorative !== true
+    ) {
+      const id = node.attrs.id;
+      const media = node.attrs.media;
+      void galleryContext.media
+        .get(media as number)
+        .then((info) => {
+          const location = this.location();
+          if (
+            !info ||
+            !location ||
+            location.node.attrs.id !== id ||
+            location.node.attrs.media !== media ||
+            location.node.attrs.alt != null ||
+            location.node.attrs.isDecorative === true
+          )
+            return;
+          galleryView.dispatch(
+            galleryView.state.tr.setNodeMarkup(location.pos, undefined, {
+              ...location.node.attrs,
+              alt: info.alt,
+            }),
+          );
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  override update(node: Node): boolean {
+    const result = super.update(node);
+    if (result) this.refreshControls();
+    return result;
+  }
+
+  override stopEvent(event: Event): boolean {
+    return inChrome(event, this.actions) || super.stopEvent(event);
+  }
+
+  override destroy(): void {
+    this.disposed = true;
+    this.galleryContext.events.removeEventListener(changedEvent, this.refreshControls);
+    super.destroy();
+  }
+
+  private location() {
+    if (this.disposed) return null;
+    const pos = this.imagePos();
+    if (pos === undefined) return null;
+    const { doc } = this.galleryView.state;
+    const $pos = doc.resolve(pos);
+    if ($pos.parent.type.name !== nodeName("core/gallery")) return null;
+    const node = doc.nodeAt(pos);
+    if (!node || node.type.name !== nodeName("core/image")) return null;
+    return { pos, node, parent: $pos.parent, index: $pos.index() };
+  }
+
+  private readonly refreshControls = (): void => {
+    const location = this.location();
+    if (!location) return;
+    const { doc } = this.galleryView.state;
+    const { pos, node, parent, index } = location;
+    this.dom.dataset.media = String(node.attrs.media ?? "");
+    const editable = this.galleryView.editable;
+    const movable = editable && canMoveBlock(doc, pos);
+    this.left.disabled =
+      !movable ||
+      index === 0 ||
+      !canMoveBlock(doc, pos - (parent.maybeChild(index - 1)?.nodeSize ?? 0));
+    this.right.disabled =
+      !movable || index >= parent.childCount - 2 || !canMoveBlock(doc, pos + node.nodeSize);
+    this.removeButton.disabled = !editable || !canRemoveBlock(doc, pos);
+  };
+
+  private move(dir: -1 | 1): void {
+    this.refreshControls();
+    if ((dir < 0 ? this.left : this.right).disabled) return;
+    const location = this.location();
+    if (!location) return;
+    const { node, pos, parent, index } = location;
+    const adjacent = parent.child(index + dir);
+    const from = dir < 0 ? pos - adjacent.nodeSize : pos;
+    const to = dir < 0 ? pos + node.nodeSize : pos + node.nodeSize + adjacent.nodeSize;
+    const tr = this.galleryView.state.tr.replaceWith(
+      from,
+      to,
+      dir < 0 ? [node, adjacent] : [adjacent, node],
     );
+    tr.setSelection(NodeSelection.create(tr.doc, dir < 0 ? from : from + adjacent.nodeSize));
+    this.galleryView.dispatch(tr);
+    this.galleryContext.announce(dir < 0 ? __("Gallery.MovedLeft") : __("Gallery.MovedRight"));
+  }
+
+  private removeImage(): void {
+    this.refreshControls();
+    const location = this.location();
+    if (!location || this.removeButton.disabled) return;
+    this.galleryView.dispatch(
+      this.galleryView.state.tr.delete(location.pos, location.pos + location.node.nodeSize),
+    );
+    this.galleryContext.announce(__("Gallery.Removed"));
   }
 }
 
-function sameAttrs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => a[key] === b[key]);
-}
-
-/** 工厂（给 nodeViews 表）。 */
 export function galleryView(context: ViewContext) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
     new GalleryView(node, view, getPos, context);
+}
+
+/** 同一图片节点在图库内也保留独立的 NodeView 和编辑选区。 */
+export function galleryAwareImageView(context: ViewContext) {
+  return (node: Node, view: EditorView, getPos: () => number | undefined) => {
+    const pos = getPos();
+    return pos !== undefined &&
+      view.state.doc.resolve(pos).parent.type.name === nodeName("core/gallery")
+      ? new GalleryImageView(node, view, getPos, context)
+      : new ImageView(node, view, getPos, context);
+  };
 }

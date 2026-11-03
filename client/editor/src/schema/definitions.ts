@@ -501,6 +501,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         values: ["thumbnail", "medium", "large", "full"],
         default: "full",
       },
+      linkDestination: { type: "enum", values: ["none", "media", "attachment", "custom"] },
     },
     content: { kind: "none" },
     supports: { align: ["left", "center", "right", "wide", "full"], anchor: true },
@@ -573,6 +574,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "media",
     icon: "gallery",
+    supports: { align: ["none", "left", "center", "right", "wide", "full"], anchor: true },
     attributes: {
       items: {
         type: "array",
@@ -592,8 +594,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         max: 8,
       },
       caption: richtext(() => __("Common.Description")),
+      linkTo: { type: "enum", values: ["none", "media", "attachment", "lightbox"], default: "none" },
+      navigationButtonType: { type: "enum", values: ["icon", "text", "both"], default: "icon" },
+      imageCrop: { type: "boolean", default: true },
+      fixedHeight: { type: "boolean", default: true },
+      sizeSlug: { type: "string", default: "large" },
+      aspectRatio: { type: "string", default: "auto" },
     },
-    content: { kind: "none" },
+    content: { kind: "blocks", allowed: ["core/image"] },
   },
   {
     name: "core/video",

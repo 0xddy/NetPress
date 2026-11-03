@@ -41,7 +41,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
   const hits = useContentSearch(store.context, open && editor ? draft.trim() : "");
   const [mediaURL, setMediaURL] = useState("");
   const [attachmentURL, setAttachmentURL] = useState("");
-  const source = imageSource(attrs) || mediaURL;
+  const source = mediaURL || imageSource(attrs);
   useLayoutEffect(() => {
     setOpen(false);
     setEditing(false);
@@ -74,6 +74,11 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
       const found = findById(state.doc, id);
       if (!found || found.node.type.name !== "core_image" || found.node.attrs.isDecorative)
         return false;
+      if (
+        found.node.attrs.media !== attrs.media ||
+        imageSource(found.node.attrs) !== imageSource(attrs)
+      )
+        return false;
       const bindings = bindingsOf(found.node);
       if (Object.keys(values).some((key) => bindings[key])) return false;
       if (dispatch)
@@ -82,7 +87,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
         );
       return true;
     };
-  const disabled = !props.can(command({ link: "", lightbox: null }));
+  const disabled = !props.can(command({ link: "", lightbox: null, linkDestination: "none" }));
   useLayoutEffect(() => {
     if (disabled || attrs.isDecorative) setOpen(false);
   }, [disabled, attrs.isDecorative]);
@@ -102,7 +107,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
     setBad(false);
     setActive(-1);
   };
-  const apply = (url = draft, preset = false) => {
+  const apply = (url = draft, preset: "media" | "attachment" | false = false) => {
     const href = normalizeHref(url);
     if (!href) {
       setBad(true);
@@ -110,7 +115,8 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
       return;
     }
     // WP 的内置目标沿用已禁用状态；输入自定义网址时显式关闭灯箱。
-    change(preset && !enabled ? { link: href } : { link: href, lightbox: { enabled: false } });
+    const values = { link: href, linkDestination: preset || "custom" };
+    change(preset && !enabled ? values : { ...values, lightbox: { enabled: false } });
   };
   const enlarge = (value: boolean) => {
     if (
@@ -120,7 +126,11 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
       return;
     // 与 WP onSetLightbox 一致：同于主题值时移除覆盖，异于主题值时显式保存。
     const lightbox = value === setting ? null : { enabled: value };
-    change(value ? { link: "", lightbox, isDecorative: false } : { lightbox });
+    change(
+      value
+        ? { link: "", lightbox, linkDestination: "none", isDecorative: false }
+        : { lightbox, linkDestination: "none" },
+    );
   };
   if (attrs.isDecorative === true) return null;
   return (
@@ -257,7 +267,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                     <button
                       type="button"
                       class="npe-image-link__option"
-                      onClick={() => apply(source, true)}
+                      onClick={() => apply(source, "media")}
                     >
                       <WpIcon name="image" />
                       {__("ImageLink.ToImage")}
@@ -267,7 +277,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                     <button
                       type="button"
                       class="npe-image-link__option"
-                      onClick={() => apply(attachmentURL, true)}
+                      onClick={() => apply(attachmentURL, "attachment")}
                     >
                       <WpIcon name="page" />
                       {__("ImageLink.ToAttachment")}
@@ -312,7 +322,11 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                   label={__("WpLinkPopover.Unlink")}
                   size="compact"
                   onClick={() =>
-                    change({ link: "", lightbox: setting && allow ? { enabled: false } : null })
+                    change({
+                      link: "",
+                      linkDestination: "none",
+                      lightbox: setting && allow ? { enabled: false } : null,
+                    })
                   }
                 />
               </div>

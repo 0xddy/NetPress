@@ -70,10 +70,33 @@ describe("画布侧展开的内容往返", () => {
   it("图集的说明同样是内容；items 留在属性里", () => {
     const json =
       '{"v":1,"blocks":[{"id":"g","type":"core/gallery","attrs":{"items":[3,5],"columns":2,"caption":"<em>两张</em>"}}]}';
-    expect(roundTrip(json)).toBe(json);
     const gallery = treeToDoc(codec, JSON.parse(json)).child(0);
     expect(gallery.attrs.items).toEqual([3, 5]);
     expect(gallery.textContent).toBe("两张");
+    const upgraded = JSON.parse(roundTrip(json));
+    const children = upgraded.blocks[0].children;
+    expect(
+      children.map((child: { type: string; attrs: { media: number } }) => [
+        child.type,
+        child.attrs.media,
+      ]),
+    ).toEqual([
+      ["core/image", 3],
+      ["core/image", 5],
+    ]);
+    expect(new Set(children.map((child: { id: string }) => child.id)).size).toBe(2);
+    expect(upgraded.blocks[0].attrs).toEqual(JSON.parse(json).blocks[0].attrs);
+    expect(roundTrip(JSON.stringify(upgraded))).toBe(JSON.stringify(upgraded));
+    const container = document.createElement("div");
+    container.innerHTML =
+      '<figure class="wp-block-gallery columns-2"><figure><img src="/a.png"><figcaption>子说明</figcaption></figure><figure><img src="/b.png"></figure><figcaption>总说明</figcaption></figure>';
+    const pasted = docToTree(codec, DOMParser.fromSchema(schema).parse(container)).blocks[0]!;
+    expect(pasted.type).toBe("core/gallery");
+    expect(pasted.attrs?.caption).toBe("总说明");
+    expect(pasted.children?.map((child) => [child.attrs?.src, child.attrs?.caption])).toEqual([
+      ["/a.png", "子说明"],
+      ["/b.png", undefined],
+    ]);
   });
 
   it("表格的 rows 变成行 / 格节点，往返字节相同；空表给 1 × 1", () => {

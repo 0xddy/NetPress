@@ -1,4 +1,4 @@
-import { EditorState } from "prosemirror-state";
+import { EditorState, NodeSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MediaInfo, MediaService, PickOptions } from "../../media/service";
@@ -6,6 +6,8 @@ import { CORE_BLOCKS, indexDefinitions } from "../../schema/definitions";
 import { buildSchema } from "../../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../../serialize/json";
 import { createNodeViews } from "./index";
+import { addGalleryImages } from "./gallery";
+import { GALLERY_CAPTION } from "../../schema/canvas";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -55,12 +57,16 @@ function fakeMedia(
 
 const views: EditorView[] = [];
 
-function open(attrs: Record<string, unknown>, fake: Fake): { view: EditorView; dom: HTMLElement } {
+function open(
+  attrs: Record<string, unknown>,
+  fake: Fake,
+  children?: ReturnType<typeof docToTree>["blocks"],
+): { view: EditorView; dom: HTMLElement } {
   const element = document.createElement("div");
   document.body.appendChild(element);
   const doc = treeToDoc(codec, {
     v: 1,
-    blocks: [{ id: "g1", type: "core/gallery", attrs }],
+    blocks: [{ id: "g1", type: "core/gallery", attrs, ...(children ? { children } : {}) }],
   });
   const view = new EditorView(element, {
     state: EditorState.create({ doc }),
@@ -123,10 +129,10 @@ describe("图集节点视图", () => {
     expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe("在右侧检查器里加图片。");
   });
 
-  it("说明是节点内容：figcaption 就是 contentDOM", () => {
+  it("总说明是最后一个独立富文本节点", () => {
     const fake = fakeMedia(new Map([[1, info(1)]]));
     const { dom } = open({ items: [1], columns: 2, caption: "一句说明" }, fake);
-    expect(dom.querySelector(".npe-caption")?.textContent).toBe("一句说明");
+    expect(dom.querySelector(".npe-gallery__caption")?.textContent).toBe("一句说明");
     expect(dom.dataset.columns).toBe("2");
   });
 
@@ -145,7 +151,9 @@ describe("图集节点视图", () => {
     expect(list[0]?.querySelector("img")?.getAttribute("src")).toBe("/m/1.png");
     expect(list[0]?.querySelector("img")?.getAttribute("alt")).toBe("替代 1");
     expect(list[1]?.dataset.state).toBe("missing");
-    expect(list[1]?.querySelector(".npe-gallery__miss-text")?.textContent).toBe("找不到");
+    expect(list[1]?.querySelector(".npe-notice__text")?.textContent).toBe(
+      "图片找不到了，媒体库里已经删除。",
+    );
     // 最后一格是添加
     expect(dom.querySelector(".npe-gallery__add")).not.toBeNull();
   });
@@ -208,7 +216,7 @@ describe("图集节点视图", () => {
     fake.uploaded = info(5);
     const { view, dom } = open({ items: [1], columns: 3 }, fake);
     await flush();
-    const input = dom.querySelector<HTMLInputElement>("input.npe-file");
+    const input = dom.querySelector<HTMLInputElement>(":scope > input.npe-file");
     if (!input) throw new Error("没有文件框");
     Object.defineProperty(input, "files", {
       value: [new File(["x"], "a.png", { type: "image/png" })],
@@ -226,7 +234,7 @@ describe("图集节点视图", () => {
     fake.uploaded = new Error("文件太大");
     const { view, dom } = open({ items: [1], columns: 3 }, fake);
     await flush();
-    const input = dom.querySelector<HTMLInputElement>("input.npe-file");
+    const input = dom.querySelector<HTMLInputElement>(":scope > input.npe-file");
     if (!input) throw new Error("没有文件框");
     Object.defineProperty(input, "files", {
       value: [new File(["x"], "a.png", { type: "image/png" })],
@@ -236,5 +244,194 @@ describe("图集节点视图", () => {
     expect(items(view)).toEqual([1]);
     expect(cells(dom).some((cell) => cell.dataset.state === "uploading")).toBe(false);
     expect(fake.said).toContain("文件太大");
+  });
+
+  it("编辑真实子图与富文本说明、排序和移除后保留稳定 ID 及整体说明", async () => {
+    const fake = fakeMedia(
+      new Map([
+        [1, info(1)],
+        [2, info(2)],
+      ]),
+    );
+    const { view, dom } = open({ caption: "<strong>整组说明</strong>" }, fake, [
+      {
+        id: "image-one",
+        type: "core/image",
+        attrs: { media: 1, src: "/one.png", alt: "第一张", caption: "<em>图一说明</em>" },
+      },
+      {
+        id: "image-two",
+        type: "core/image",
+        attrs: { media: 2, src: "/two.png", alt: "第二张", caption: "图二说明" },
+      },
+    ]);
+    await flush();
+    expect(dom.querySelector(".npe-gallery__grid")?.hasAttribute("contenteditable")).toBe(false);
+    expect(view.state.doc.firstChild?.lastChild?.type.name).toBe(GALLERY_CAPTION);
+    const first = view.state.doc.nodeAt(1)!;
+    view.dispatch(
+      view.state.tr.setNodeMarkup(1, undefined, {
+        ...first.attrs,
+        src: "/edited.png",
+        alt: "已编辑",
+      }),
+    );
+    view.dispatch(view.state.tr.insertText("补充", 2));
+    const body = cells(dom)[0]?.querySelector(".npe-image__body");
+    body?.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true }));
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect((view.state.selection as NodeSelection).node.attrs.id).toBe("image-one");
+    act(dom, 0, "右移").click();
+    let tree = docToTree(codec, view.state.doc).blocks[0]!;
+    expect(tree.children?.map((child) => child.id)).toEqual(["image-two", "image-one"]);
+    expect(tree.children?.[1]?.attrs).toMatchObject({
+      src: "/edited.png",
+      alt: "已编辑",
+      caption: "<em>补充图一说明</em>",
+    });
+    expect(tree.attrs?.caption).toBe("<strong>整组说明</strong>");
+    act(dom, 0, "移除").click();
+    tree = docToTree(codec, view.state.doc).blocks[0]!;
+    expect(tree.children?.map((child) => child.id)).toEqual(["image-one"]);
+    expect(tree.attrs?.caption).toBe("<strong>整组说明</strong>");
+    act(dom, 0, "移除").click();
+    expect(view.state.doc.firstChild?.childCount).toBe(1);
+    expect(dom.dataset.state).toBe("empty");
+    expect(dom.querySelector(".npe-gallery__caption")?.textContent).toBe("整组说明");
+    expect(dom.querySelector(".npe-ph__actions button")).not.toBeNull();
+  });
+
+  it("多选追加真实子图并继承父链接，取消选择与锁定图库不会更改内容", async () => {
+    const fake = fakeMedia(new Map());
+    fake.picked = [info(7, { caption: "<strong>媒体说明</strong>" }), info(8)];
+    const { view, dom } = open({ items: [], linkTo: "lightbox" }, fake);
+    dom.querySelector<HTMLButtonElement>(".npe-ph__actions button")?.click();
+    await flush();
+    const tree = docToTree(codec, view.state.doc).blocks[0]!;
+    expect(tree.children).toHaveLength(2);
+    expect(new Set(tree.children?.map((child) => child.id)).size).toBe(2);
+    expect(tree.children?.[0]?.attrs).toMatchObject({
+      media: 7,
+      alt: "替代 7",
+      caption: "<strong>媒体说明</strong>",
+      lightbox: { enabled: true },
+    });
+    fake.picked = null;
+    dom.querySelector<HTMLButtonElement>(".npe-gallery__add button")?.click();
+    await flush();
+    expect(docToTree(codec, view.state.doc).blocks[0]?.children).toHaveLength(2);
+    const gallery = view.state.doc.firstChild!;
+    view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, { ...gallery.attrs, templateLock: "all" }),
+    );
+    expect(addGalleryImages("g1", [info(9)])(view.state, view.dispatch)).toBe(false);
+    await flush();
+    expect(act(dom, 0, "右移").disabled).toBe(true);
+    expect(act(dom, 0, "移除").disabled).toBe(true);
+  });
+
+  it("媒体窗口旧响应与删除图库后的上传回包不会写回文档", async () => {
+    const fake = fakeMedia(new Map());
+    const picks: ((value: readonly MediaInfo[] | null) => void)[] = [];
+    fake.media.pick = () => new Promise((resolve) => picks.push(resolve));
+    const { view, dom } = open({ items: [] }, fake);
+    const choose = dom.querySelector<HTMLButtonElement>(".npe-ph__actions button")!;
+    choose.click();
+    choose.click();
+    picks[1]?.([info(8)]);
+    await flush();
+    picks[0]?.([info(7)]);
+    await flush();
+    expect(items(view)).toEqual([8]);
+    let finish: ((value: MediaInfo) => void) | undefined;
+    fake.media.upload = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    const input = dom.querySelector<HTMLInputElement>(":scope > input.npe-file")!;
+    Object.defineProperty(input, "files", {
+      value: [new File(["x"], "a.png", { type: "image/png" })],
+    });
+    input.dispatchEvent(new Event("change"));
+    view.dispatch(view.state.tr.delete(0, view.state.doc.firstChild!.nodeSize));
+    finish?.(info(99));
+    await flush();
+    expect(view.state.doc.textContent).toBe("");
+    expect(view.state.doc.firstChild?.type.name).not.toBe("core_gallery");
+  });
+
+  it("新建空图库保留空总说明，粘贴多图追加图库而不创建顶层图片", async () => {
+    const fake = fakeMedia(new Map());
+    const { view, dom } = open({ items: [] }, fake);
+    const empty = schema.nodes.core_gallery!.createAndFill({ id: "new-gallery" })!;
+    view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, empty));
+    const current = view.dom.querySelector<HTMLElement>(".npe-gallery")!;
+    expect(current.querySelector(".npe-gallery__caption")).not.toBeNull();
+    expect(current.querySelector(".npe-ph__actions button")).not.toBeNull();
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", {
+      value: {
+        files: [
+          new File(["a"], "one.png", { type: "image/png" }),
+          new File(["b"], "two.png", { type: "image/png" }),
+        ],
+      },
+    });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await flush();
+    expect(view.state.doc.childCount).toBe(1);
+    expect(view.state.doc.firstChild?.childCount).toBe(3);
+    expect(docToTree(codec, view.state.doc).blocks[0]?.children).toHaveLength(2);
+    expect(dom.isConnected).toBe(true);
+  });
+
+  it("媒体查询尊重子图显式留空的替代文本与装饰图片", async () => {
+    const fake = fakeMedia(
+      new Map([
+        [1, info(1)],
+        [2, info(2)],
+      ]),
+    );
+    const { view } = open({}, fake, [
+      { id: "empty-alt", type: "core/image", attrs: { media: 1, alt: "" } },
+      { id: "decorative", type: "core/image", attrs: { media: 2, isDecorative: true } },
+    ]);
+    await flush();
+    const children = docToTree(codec, view.state.doc).blocks[0]?.children;
+    expect(children?.[0]?.attrs?.alt).toBe("");
+    expect(children?.[1]?.attrs?.alt ?? "").toBe("");
+  });
+
+  it("编辑器根粘贴只交给当前选中的图库，销毁图库注销监听", async () => {
+    const fake = fakeMedia(new Map());
+    const { view } = open({ items: [] }, fake);
+    const second = schema.nodes.core_gallery!.createAndFill({ id: "second" })!;
+    const at = view.state.doc.content.size;
+    const tr = view.state.tr.insert(at, second);
+    view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+    const paste = () => {
+      const event = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "clipboardData", {
+        value: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+      });
+      view.dom.dispatchEvent(event);
+      return event;
+    };
+    expect(paste().defaultPrevented).toBe(true);
+    await flush();
+    expect(view.state.doc.firstChild?.childCount).toBe(1);
+    expect(view.state.doc.child(1).childCount).toBe(2);
+    view.dispatch(view.state.tr.delete(at, at + view.state.doc.child(1).nodeSize));
+    const root = view.dom;
+    view.destroy();
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", {
+      value: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    root.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    views.splice(views.indexOf(view), 1);
   });
 });

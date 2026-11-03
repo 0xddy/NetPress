@@ -12,7 +12,7 @@ import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
-import { setBlockAttrs, type BlockTarget } from "../canvas/blocks";
+import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
 import { convertClassic } from "../canvas/classic-convert";
 import { addButton } from "../canvas/buttons";
@@ -43,6 +43,8 @@ import { VideoControls } from "./VideoControls";
 import { ImageReplaceMenu } from "./ImageReplaceMenu";
 import { ImageCropControl } from "./ImageCropControl";
 import { ImageLinkControl } from "./ImageLinkControl";
+import { GalleryLinkControl } from "./GalleryLinkControl";
+import { addGalleryImages } from "../canvas/views/gallery";
 import { ImageDuotoneControl } from "./ImageDuotoneControl";
 import { CaptionButton } from "./CaptionButton";
 import { editingImageCaption, toggleImageCaption } from "../canvas/image-caption";
@@ -227,14 +229,16 @@ function ImageSegment(props: SegmentProps) {
 function GallerySegment(props: SegmentProps) {
   const { media } = props.store;
   const attrs = props.target.node.attrs;
-  const items = Array.isArray(attrs.items) ? (attrs.items as unknown[]) : [];
   const columns = clampColumns(attrs.columns);
+  const id: unknown = attrs.id;
   const add = async () => {
+    if (typeof id !== "string" || !props.store.canvas.view.editable) return;
     const chosen = await media.pick({ mime: "image/", multiple: true });
     if (!chosen || chosen.length === 0) return;
-    const ids = chosen.map((info) => info.id).filter((id) => !items.includes(id));
-    if (ids.length === 0) return;
-    patch(props, { items: [...items, ...ids] }, sprintf(__("Segments.AddedImages"), ids.length));
+    if (!props.store.canvas.view.editable || blockTarget(props.store.state)?.node.attrs.id !== id)
+      return;
+    const command = addGalleryImages(id, chosen, props.store.palette.imageLightboxEnabled === true);
+    if (props.can(command)) props.run(command, sprintf(__("Segments.AddedImages"), chosen.length));
   };
   const columnItems: MenuEntry[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
     id: `columns:${n}`,
@@ -246,7 +250,14 @@ function GallerySegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {media.canPick && <TextButton label={__("Common.Add")} onClick={() => void add()} />}
+      <GalleryLinkControl props={props} />
+      {media.canPick && (
+        <TextButton
+          label={__("Common.Add")}
+          disabled={!props.store.canvas.view.editable}
+          onClick={() => void add()}
+        />
+      )}
       <ToolbarMenu
         label={sprintf(__("Table.ColumnsAnnouncement"), columns)}
         text={sprintf(__("Table.ColumnCount"), columns)}

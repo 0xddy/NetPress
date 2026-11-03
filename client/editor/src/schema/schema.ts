@@ -18,6 +18,7 @@ import {
 import {
   TABLE_CELL,
   TABLE_ROW,
+  GALLERY_CAPTION,
   cellSpanFromDOM,
   canvasModel,
   consumedAttribute,
@@ -380,6 +381,15 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         ];
       };
     case "core/gallery":
+      if (definition.content.kind === "blocks")
+        return (node) => [
+          "figure",
+          {
+            class: "npe-gallery np-gallery",
+            "data-columns": String(clampColumns(node.attrs.columns)),
+          },
+          0,
+        ];
       return (node) => [
         "figure",
         {
@@ -609,11 +619,27 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
       return [{ tag: "pre[data-np-markdown]", preserveWhitespace: "full" }];
     case "core/separator":
       return [{ tag: "hr" }, { tag: "div.np-separator", getAttrs: () => ({ tagName: "div" }) }];
+    case "core/gallery":
+      if (definition.content.kind !== "blocks") return undefined;
+      return [
+        {
+          tag: "figure:is(.npe-gallery,.np-gallery,.wp-block-gallery)",
+          priority: 65,
+          getAttrs: (element) => {
+            const value =
+              element.getAttribute("data-columns") ??
+              element.className.match(/\bcolumns-(\d+)\b/)?.[1];
+            return value ? { columns: clampColumns(Number(value)) } : {};
+          },
+        },
+      ];
     case "core/image":
       return [
         {
           tag: "figure",
-          contentElement: "figcaption",
+          contentElement: (element) =>
+            element.querySelector(":scope > figcaption") ??
+            element.ownerDocument.createElement("figcaption"),
           getAttrs: (dom) => {
             const img = dom.querySelector("img");
             return img ? imageAttrs(img) : false;
@@ -668,6 +694,10 @@ function contentExpression(
       ? `(text | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`
       : "text*";
   const model = canvasModel(definition);
+  if (model.kind === "gallery")
+    return definitions.some((d) => d.name === "core/image")
+      ? `${nodeName("core/image")}* ${GALLERY_CAPTION}`
+      : GALLERY_CAPTION;
   if (model.kind === "caption") return "inline*";
   if (model.kind === "table") return `${TABLE_ROW}+`;
   const content = definition.content;
@@ -866,6 +896,16 @@ export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
     }
     if (definition.content.kind === "blocks") spec.isolating = definition.name === "core/column";
     nodes[name] = spec;
+  }
+  if (definitions.some((d) => canvasModel(d).kind === "gallery")) {
+    nodes[GALLERY_CAPTION] = {
+      content: "inline*",
+      selectable: false,
+      defining: true,
+      isolating: true,
+      parseDOM: [{ tag: "figure:is(.npe-gallery,.np-gallery,.wp-block-gallery) > figcaption" }],
+      toDOM: () => ["figcaption", { class: "npe-caption npe-gallery__caption" }, 0],
+    };
   }
   if (hasTable) {
     nodes[TABLE_ROW] = {

@@ -194,6 +194,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("align", ImageAligns, I18n.Mark("Announce.Alignment"), "none"))
             .Attribute(BlockAttributeDefinition.Url("link", I18n.Mark("Common.Link")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, I18n.Mark("DimensionsPanel.Size"), "full"))
+            .Attribute(BlockAttributeDefinition.Enum("linkDestination", ["none", "media", "attachment", "custom"]))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
             .RenderWith<ImageBlock>());
@@ -229,7 +230,15 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.WholeNumber("columns", I18n.Mark("Common.Columns"), 3, 1, 8))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))
-            .Content(BlockContent.None)
+            .Attribute(BlockAttributeDefinition.Enum("linkTo", ["none", "media", "attachment", "lightbox"], defaultValue: "none"))
+            .Attribute(BlockAttributeDefinition.Enum("navigationButtonType", ["icon", "text", "both"], defaultValue: "icon"))
+            .Attribute(BlockAttributeDefinition.Boolean("imageCrop", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Boolean("fixedHeight", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Text("sizeSlug", defaultValue: "large"))
+            .Attribute(BlockAttributeDefinition.Text("aspectRatio", defaultValue: "auto"))
+            .Content(BlockContent.Blocks("core/image"))
+            .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
+            .RendersChildren()
             .RenderWith<GalleryBlock>());
 
         registry.Add("core/video", b => b
