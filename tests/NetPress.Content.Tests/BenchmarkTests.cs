@@ -283,12 +283,6 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
             Assert.Equal(expected.Items, actual.Items);
         }
 
-        static double Percentile(double[] samples, double percentile)
-        {
-            var ordered = samples.Order().ToArray();
-            return ordered[(int)Math.Ceiling(ordered.Length * percentile) - 1];
-        }
-
         async Task Measure<T>(string label, Func<Task<T>> run, bool indexed = false)
         {
             _ = await run();   // 预热（JIT、查询编译）
@@ -319,6 +313,12 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
                 await diagnostics.ExplainAsync(db.Database.GetDbConnection(), postgres, label, output, Ct);
             }
         }
+    }
+
+    private static double Percentile(double[] samples, double percentile)
+    {
+        var ordered = samples.Order().ToArray();
+        return ordered[(int)Math.Ceiling(ordered.Length * percentile) - 1];
     }
 
     private sealed class DiagnosticProvider(IDatabaseProvider inner, QueryDiagnostics diagnostics) : IDatabaseProvider
@@ -369,9 +369,33 @@ public sealed class BenchmarkTests(ITestOutputHelper output)
                 await using var command = connection.CreateCommand();
                 command.CommandText = (postgres ? "EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) " : "EXPLAIN QUERY PLAN ") + sql;
                 command.Parameters.AddRange(parameters);
-                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-                while (await reader.ReadAsync(cancellationToken))
-                    output.WriteLine(string.Join(" | ", Enumerable.Range(0, reader.FieldCount).Select(reader.GetValue)));
+                await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+                {
+                    while (await reader.ReadAsync(cancellationToken))
+                        output.WriteLine(string.Join(" | ", Enumerable.Range(0, reader.FieldCount).Select(reader.GetValue)));
+                }
+
+                // 两个驱动都读完整个结果集，排除内容服务、EF 跟踪和对象组装；仍包含驱动与传输。
+                command.CommandText = sql;
+                var samples = new double[20];
+                var rows = 0;
+                for (var sample = -1; sample < samples.Length; sample++)
+                {
+                    var start = Stopwatch.GetTimestamp();
+                    rows = 0;
+                    await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+                    {
+                        object[] values = new object[reader.FieldCount];
+                        while (await reader.ReadAsync(cancellationToken))
+                        {
+                            reader.GetValues(values);
+                            rows++;
+                        }
+                    }
+                    if (sample >= 0)
+                        samples[sample] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                }
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"SQL重放 [{label}] 返回行={rows}，样本={samples.Length}，p50={Percentile(samples, 0.5):F2} ms，p95={Percentile(samples, 0.95):F2} ms"));
             }
             _commands.Clear();
         }

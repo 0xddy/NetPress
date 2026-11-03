@@ -106,6 +106,15 @@
 <p>在一次性测试库里给按内容 ID 取值的路径增加覆盖索引，排序 p95 仍为 99.9ms。两种先聚合再连接的查询写法为 108.6ms 和 121.2ms，这几种实验均未进入正式实现。保留原有查询，改为让 PostgreSQL 收集 <code>type, field, value_number</code> 的联合统计，两个独立容器的排序 p95 为 85.4ms 和 76.2ms。正式迁移在现有站点也会执行 <code>ANALYZE content_field_index</code>。迁移后的 Release 实测五项依次为范围 52.3ms、排序 82.8ms、术语 48.5ms、匿名钩子 32.8ms、空结果 31.9ms。记录见 <code>artifacts/wp-block-controls/query-100k-postgres-migrated.log</code>。这组数据衡量预热后的单查询延迟，并发吞吐另行验收。</p>
 <p>设置 <code>NETPRESS_BENCHMARK=1</code> 并运行 <code>NetPress.Content.Tests</code> 中的 <code>BenchmarkTests</code> 可复测 SQLite；另设 <code>NETPRESS_BENCHMARK_POSTGRES=1</code> 可复测本机 Docker PostgreSQL。<code>NETPRESS_BENCHMARK_EXPLAIN=1</code> 另行输出实际 SQL、参数和执行计划。本轮正式输出见 <code>artifacts/wp-block-controls/query-100k-sqlite-migrated.log</code> 和 <code>artifacts/wp-block-controls/query-100k-postgres-migrated.log</code>。</p>
 
+<h3 id="query-driver-replay">分开计时总数、分页和术语读取</h3>
+<p>使用当前迁移分别重建十万条内容的 SQLite 文件和 Docker PostgreSQL 17.11。记录内容服务实际发出的参数化 SQL，绕过 EF 和内容服务，在同一数据库连接上分别预热每条语句，再读取全部结果 20 次。下表是驱动侧 p95，含结果传输，单位为毫秒。各阶段分开采样，不能相加得到整条请求的 p95。</p>
+<table><thead><tr><th>查询</th><th>SQLite 总数 / 分页 / 本页术语</th><th>PG 总数 / 分页 / 本页术语</th><th>内容服务整次 p95（SQLite / PG）</th></tr></thead><tbody>
+<tr><td>数值范围</td><td>41.21 / 55.27 / 0.02</td><td>36.37 / 11.91 / 0.71</td><td>95.3 / 54.7</td></tr>
+<tr><td>字段筛选加排序</td><td>9.97 / 16.19 / 0.02</td><td>31.98 / 45.36 / 0.73</td><td>28.5 / 78.8</td></tr>
+<tr><td>术语筛选</td><td>36.61 / 46.77 / 0.02</td><td>34.30 / 7.42 / 0.75</td><td>83.6 / 44.1</td></tr>
+</tbody></table>
+<p>范围和术语筛选的主要差距出现在分页 SQL。字段排序时，SQLite 的计数和分页都更快。这一轮是单客户端，不能独立解释并发吞吐的上限。首次诊断同时运行了另一项区块基准并遇到构建负载，PG 两项超过 100 ms；只运行精确类名 <code>NetPress.Contents.Tests.BenchmarkTests</code> 后，两库各五项索引门禁均通过。设置 <code>NETPRESS_BENCHMARK_EXPLAIN=1</code> 即可取得计划和分段计时。两次独立测量的 SQL、参数和原始计时在 <code>artifacts/wp-block-controls/query-driver-isolated-sqlite.log</code> 和 <code>query-driver-isolated-postgres.log</code>，首次 PG 结果保留在 <code>query-driver-replay-postgres.log</code>。</p>
+
 <h2 id="media-usage">2026-11-03 · 附件具体用在哪些内容里</h2>
 <p>附件详情新增「查看引用位置」。只有点开后才检查已保存的内容，列出当前用户可编辑文章的标题、特色图片、字段名和区块位置。一次查询返回 20 篇，继续查询保留原来的媒体筛选。历史修订、主题和站外页面不属于这次查询。原有永久删除提醒继续显示。</p>
 <p>在 21 篇引用内容的测试中验证了翻页、同一篇多处使用、私稿权限和编辑后的结果。真实 Chromium 上传附件后，又在草稿里将它设为特色图片并插入组内，详情正确列出两处使用，文章链接、取消删除、Esc 返回网格和焦点恢复均已通过。截图见 <code>artifacts/media-usages/attachment.png</code>。</p>
