@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Kernel.Plugins;
@@ -10,7 +11,7 @@ namespace NetPress.Kernel.Tests.Plugins;
 
 /// <summary>
 /// 更新、回滚、包同步用的插件包与本地目录插件源：包 ID 与插件 ID 相同（装包、查版本都按插件 ID 走），
-/// 主程序集借示例插件编译出来的真程序集，换版本只改清单与 nuspec 里的 version。
+/// 主程序集默认借用示例插件；可传入自行编译的镜像，验证更新后真实程序集和行为发生变化。
 /// </summary>
 internal static class TestFeed
 {
@@ -24,8 +25,9 @@ internal static class TestFeed
     /// <param name="version">版本。</param>
     /// <param name="pluginId">插件 ID（= 包 ID）。</param>
     /// <param name="dependencies">清单里的 <c>dependencies</c>（插件 ID 列表，约束一律 <c>*</c>）。</param>
+    /// <param name="assemblyImage">主程序集镜像；为空时使用示例插件。</param>
     /// <returns>nupkg 内容。</returns>
-    public static byte[] Package(string version, string pluginId = PluginId, IReadOnlyList<string>? dependencies = null)
+    public static byte[] Package(string version, string pluginId = PluginId, IReadOnlyList<string>? dependencies = null, byte[]? assemblyImage = null)
     {
         var dependsOn = dependencies is { Count: > 0 }
             ? ",\n  \"dependencies\": { " + string.Join(", ", dependencies.Select(static d => $"\"{d}\": \"*\"")) + " }"
@@ -39,12 +41,30 @@ internal static class TestFeed
             }
             """;
 
-        return TestPackages.BuildRaw(
+        var package = TestPackages.BuildRaw(
         [
             ("plugin.json", Encoding.UTF8.GetBytes(manifest)),
-            (TestPackages.LibPrefix + TestPackages.AssemblyFile, File.ReadAllBytes(Path.Combine(TestPackages.SampleDirectory, TestPackages.AssemblyFile))),
+            (TestPackages.LibPrefix + TestPackages.AssemblyFile, assemblyImage ?? File.ReadAllBytes(Path.Combine(TestPackages.SampleDirectory, TestPackages.AssemblyFile))),
             ($"{pluginId}.nuspec", Encoding.UTF8.GetBytes(Nuspec(pluginId, version))),
         ]);
+        if (assemblyImage is null)
+        {
+            return package;
+        }
+
+        // 真程序集版本使用相同包内时间，覆盖 NuGet 可复现构建或同一 ZIP 时间粒度下的影子目录碰撞。
+        using var buffer = new MemoryStream();
+        buffer.Write(package);
+        buffer.Position = 0;
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            foreach (var entry in zip.Entries)
+            {
+                entry.LastWriteTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            }
+        }
+
+        return buffer.ToArray();
     }
 
     /// <summary>在 <c>{root}/feed</c> 下放若干版本的包，返回插件源目录。</summary>

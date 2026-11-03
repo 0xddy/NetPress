@@ -1,5 +1,9 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Hooks;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Tests.Shells;
 using NetPress.Testing;
 using NuGet.Versioning;
 
@@ -19,11 +23,17 @@ public sealed class PluginUpdaterTests
         var root = TestFeed.NewRoot();
         try
         {
-            var feed = TestFeed.WriteFeed(root, "1.0.0", "1.1.0", "2.0.0-preview.1");
+            var feed = TestFeed.WriteFeed(root, "2.0.0-preview.1");
+            // 两个包包含不同的真程序集，钩子输出也不同；不能只改清单冒充热替换。
+            foreach (var version in new[] { "1.0.0", "1.1.0" })
+            {
+                TestFeed.Publish(feed, TestFeed.Package(version, assemblyImage: CompileVersion(version)), version);
+            }
             await using var fixture = new ShellFixture();
             await using var site = await CreateAsync(fixture, root, feed);
             await InstallAsync(site, "1.0.0");
             await TestFeed.EnableAsync(site, TestFeed.PluginId, "1.0.0");
+            var original = await AssertVersionAsync(site, "1.0.0");
             var updater = Updater(site);
 
             // —— 步骤：检查更新只给稳定版 ——
@@ -44,6 +54,12 @@ public sealed class PluginUpdaterTests
             Assert.Equal("1.0.0", result.From!.ToNormalizedString());
             Assert.Equal("1.1.0", result.To!.ToNormalizedString());
             Assert.Equal("1.1.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
+            var replacement = await AssertVersionAsync(site, "1.1.0");
+            Assert.NotEqual(original.Module, replacement.Module);
+            Assert.NotEqual(original.Path, replacement.Path);
+            await AssertCollectedAsync(site, original.Context);
+            // 旧上下文消失时新版本仍在服务，证明回收发生在运行时替换之后。
+            Assert.Equal(replacement, await AssertVersionAsync(site, "1.1.0"));
             Assert.Equal(3, site.Store.Current!.Version);   // 启动 1、启用 2、更新 3
             Assert.Equal(["1.0.0", "1.1.0"], Versions(site));
             Assert.Empty(updater.Available);
@@ -71,6 +87,9 @@ public sealed class PluginUpdaterTests
             Assert.Equal("1.1.0", rolled.From!.ToNormalizedString());
             Assert.Equal("1.0.0", rolled.To!.ToNormalizedString());
             Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
+            var restored = await AssertVersionAsync(site, "1.0.0");
+            Assert.Equal(original.Module, restored.Module);
+            await AssertCollectedAsync(site, replacement.Context);
             Assert.Empty(updater.Observations);
             Assert.Equal(["1.0.0", "1.1.0"], Versions(site));
 
@@ -85,6 +104,15 @@ public sealed class PluginUpdaterTests
             Assert.Equal("no-previous", forward.Code);
             Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, TestFeed.PluginId));
             Assert.Equal(4, site.Store.Current!.Version);
+
+            // —— 步骤：回滚后仍可停用，钩子恢复原样，上下文也被回收 ——
+            await DisableAsync(site);
+            await AssertCollectedAsync(site, restored.Context);
+            Assert.Empty(site.HostServices.GetRequiredService<PluginLoader>().Diagnostics().Loaded);
+            await using (var scope = site.CreateScope())
+            {
+                Assert.Equal("标题", scope.ServiceProvider.GetRequiredService<IHooks>().Apply(ContentHooks.Title, "标题", new ContentRef(1, "post")));
+            }
 
             // —— 步骤：当前是预发布版：预览版也算新版本 ——
             TestFeed.Publish(feed, TestFeed.Package("1.0.0-beta.1"), "1.0.0-beta.1");
@@ -207,6 +235,70 @@ public sealed class PluginUpdaterTests
         {
             TestFeed.Cleanup(root);
         }
+    }
+
+    /// <summary>沿用私有依赖测试的编译夹具，生成两个程序集版本和标题输出都不同的插件。</summary>
+    private static byte[] CompileVersion(string version) => PrivateDependencyPlugins.Emit(
+        Path.GetFileNameWithoutExtension(TestPackages.AssemblyFile),
+        $$"""
+        [assembly: System.Reflection.AssemblyVersion("{{version}}.0")]
+        [assembly: NetPress.Plugins.PluginEntry(typeof(Acme.UpdatePlugin))]
+        namespace Acme;
+        public sealed class UpdatePlugin : NetPress.Plugin
+        {
+            public override void Configure(NetPress.IShellBuilder shell) => shell.Hooks.Filter(
+                NetPress.Contents.ContentHooks.Title, static (title, _) => title + "[{{version}}]", id: "version");
+        }
+        """,
+        PrivateDependencyPlugins.PlatformReferences());
+
+    /// <summary>在独立栈帧执行钩子并读取已加载镜像，只把值类型和字符串带回回收断言。</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<(string Context, Guid Module, string Path)> AssertVersionAsync(TestSite site, string version)
+    {
+        await using var scope = site.CreateScope();
+        Assert.Equal("标题[" + version + "]", scope.ServiceProvider.GetRequiredService<IHooks>().Apply(ContentHooks.Title, "标题", new ContentRef(1, "post")));
+        var loaded = site.Shell.Plugins.Single(static p => p.Context.Id == TestFeed.PluginId).Loaded;
+        Assert.True(loaded.IsCollectible);
+        Assert.Equal(version, loaded.Descriptor.Version.ToNormalizedString());
+        Assert.Equal(new Version(version + ".0"), loaded.Assembly.GetName().Version);
+        Assert.Equal("Acme.UpdatePlugin", loaded.EntryType.FullName);
+        Assert.Equal(Path.Combine(loaded.Directory, TestPackages.AssemblyFile), loaded.Assembly.Location);
+        Assert.True(File.Exists(loaded.Assembly.Location), $"当前活动插件的影子程序集已被清扫：{loaded.Assembly.Location}");
+        Assert.Equal($"plugin:{TestFeed.PluginId}@{version}", loaded.Context!.Name);
+        TestContext.Current.TestOutputHelper?.WriteLine($"已执行 {loaded.EntryType.FullName}，程序集版本={loaded.Assembly.GetName().Version}，上下文={loaded.Context.Name}，MVID={loaded.Assembly.ManifestModule.ModuleVersionId}，输出=标题[{version}]，镜像={loaded.Assembly.Location}");
+        return (loaded.Context.Name!, loaded.Assembly.ManifestModule.ModuleVersionId, loaded.Assembly.Location);
+    }
+
+    /// <summary>先等旧 Shell 退休，再在干净续体上验证旧上下文回收。</summary>
+    private static async Task AssertCollectedAsync(TestSite site, string context)
+    {
+        var loader = site.HostServices.GetRequiredService<PluginLoader>();
+        await TestFeed.WaitAsync(() => loader.Diagnostics().Unloaded.Any(u => u.Name == context), () => $"{context} 尚未卸载");
+        await Task.Yield();
+        for (var i = 0; i < 10; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            if (loader.Diagnostics().Unloaded.Where(u => u.Name == context).All(static u => !u.IsAlive))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine($"已回收 {context}，IsAlive=false");
+                return;
+            }
+
+            await Task.Delay(100, Ct);
+        }
+
+        Assert.Fail($"热替换后的旧加载上下文仍存活：{context}");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task DisableAsync(TestSite site)
+    {
+        var result = await site.ReloadAsync([typeof(AlphaPlugin)], Ct);
+        Assert.True(result.Succeeded, result.Error?.Message);
+        await result.Retirement!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
     }
 
     private static Task<TestSite> CreateAsync(ShellFixture fixture, string root, string feed, Action<PluginOptions>? configure = null) =>
