@@ -230,16 +230,28 @@ internal static partial class BlockLayout
             (null, not null) => "column-gap:" + column,
             _ => null,
         };
+    }
 
-        static string? Spacing(string? value)
-        {
-            const string prefix = "var:preset|spacing|";
-            if (value is null || value.Length > 128)
-                return null;
-            if (value.StartsWith(prefix, StringComparison.Ordinal) && Slug().IsMatch(value[prefix.Length..]))
-                return "var(--np-spacing-" + value[prefix.Length..] + ")";
-            return Length(value);
-        }
+    internal static string? Spacing(string? value)
+    {
+        const string prefix = "var:preset|spacing|";
+        if (value is null || value.Length > 128)
+            return null;
+        if (value.StartsWith(prefix, StringComparison.Ordinal) && Slug().IsMatch(value[prefix.Length..]))
+            return "var(--np-spacing-" + value[prefix.Length..] + ")";
+        return Length(value);
+    }
+
+    internal static string? FlexItemCss(JsonElement attrs)
+    {
+        if (attrs.ValueKind != JsonValueKind.Object || !attrs.TryGetProperty("flexItem", out var item))
+            return null;
+        var mode = Text(item, "selfStretch");
+        if (mode == "fill")
+            return "flex-grow:1";
+        if (mode is not ("fixed" or "fixedNoShrink") || Spacing(Text(item, "flexSize")) is not { } basis)
+            return null;
+        return $"flex-basis:{basis};box-sizing:border-box" + (mode == "fixedNoShrink" ? ";flex-shrink:0" : "");
     }
 
     private static string Padding(BlockSupports supports, JsonElement attrs, string side)

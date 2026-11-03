@@ -237,6 +237,12 @@ export function LengthControl({
           min={spacing ? undefined : 0}
           step={step}
           disabled={disabled}
+          onKeyDown={(event) => {
+            if (disabled || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+            event.preventDefault();
+            const next = Math.round((Number(quantity || 0) + (event.key === "ArrowUp" ? 1 : -1) * step * (event.shiftKey ? 10 : 1)) * 100) / 100;
+            onChange(`${spacing ? next : Math.max(0, next)}${unit}`);
+          }}
           onInput={(event) => {
             const input = event.currentTarget;
             if (input.validity.badInput) return;

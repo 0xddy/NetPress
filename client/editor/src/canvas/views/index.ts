@@ -1,3 +1,4 @@
+import { SpacerView } from "./spacer";
 /**
  * 节点视图表：节点名 → 构造器。图片在 image.ts；图集 / 视频 / 嵌入各一个文件，结构照 image.ts；
  * 插件区块（以及任何带编辑模块的原子区块）走 plugin.tsx；同步样板的引用块走 pattern.ts（也是 plugin.tsx 那一套）。
@@ -50,6 +51,8 @@ export function createNodeViews(
   const cover = definitions.find((definition) => definition.name === "core/cover");
   if (cover)
     views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);
+  const spacer = definitions.find((definition) => definition.name === "core/spacer");
+  if (spacer) views[nodeName("core/spacer")] = (node, view, getPos) => new SpacerView(node, view, getPos, spacer);
   if (!codec) return views;
   views[nodeName("core/freeform")] = classicView(context);
   views[nodeName("core/query")] = (node, view, getPos) =>

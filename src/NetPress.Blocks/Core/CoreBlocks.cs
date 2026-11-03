@@ -55,7 +55,7 @@ internal static class CoreBlocks
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
-        "core/site-title", "core/site-tagline",
+        "core/site-title", "core/site-tagline", "core/spacer",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -355,6 +355,7 @@ internal static class CoreBlocks
                 MinHeight = true,
                 MinWidth = true,
                 Layout = true,
+                LineHeight = true,
                 BlockGap = true,
                 Anchor = true,
                 TemplateLock = true,
@@ -565,6 +566,12 @@ internal static class CoreBlocks
             .Content(BlockContent.Inline("text")).Supports(Typography).RenderWith<NavigationOverlayCloseBlock>());
         registry.Add("core/site-title", b => SiteIdentity(b, title: true));
         registry.Add("core/site-tagline", b => SiteIdentity(b, title: false));
+        registry.Add("core/spacer", b => b
+            .Title(I18n.Mark("Spacer.Title")).Description(I18n.Mark("Spacer.Description")).Category(BlockCategories.Design).Icon("resize-corner-ne")
+            .Attribute(BlockAttributeDefinition.Text("height", I18n.Mark("MediaImageEdit.Height"), "100px"))
+            .Attribute(BlockAttributeDefinition.Text("width", I18n.Mark("Common.Width"), defaultValue: null))
+            .Supports(new BlockSupports { Anchor = true, Margin = ["top", "bottom"] })
+            .Content(BlockContent.None).RenderWith<SpacerBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

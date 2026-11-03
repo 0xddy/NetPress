@@ -25,7 +25,7 @@ KEEP = {
     "paragraph", "heading", "heading-level-1", "heading-level-2", "heading-level-3", "heading-level-4", "heading-level-5", "heading-level-6",
     "list", "list-item", "quote", "code", "preformatted", "image", "gallery", "embed-generic", "separator", "buttons", "button",
     "columns", "column", "group", "row", "stack", "grid", "table", "html", "classic", "block-default", "block-table", "shortcode",
-    "spacer", "cover", "media-and-text", "pull-left", "pull-right", "format-list-bullets", "format-list-numbered", "format-indent",
+    "spacer", "resize-corner-ne", "cover", "media-and-text", "pull-left", "pull-right", "format-list-bullets", "format-list-numbered", "format-indent",
     "format-outdent", "page-break", "verse", "details", "header", "footer", "sidebar", "widget",
     # 格式与对齐
     "format-bold", "format-italic", "link", "link-off", "format-strikethrough", "format-underline", "superscript", "subscript",

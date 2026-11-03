@@ -197,7 +197,7 @@ internal static partial class TextBlockTransfer
         {
             "anchor", "className", "style", "customCss", "blockWidth", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor",
             "padding", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft",
-            "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap",
+            "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap", "lineHeight", "elements",
         };
         foreach (var key in result.Select(static pair => pair.Key).Where(key => !allowed.Contains(key)).ToArray())
             result.Remove(key);
@@ -208,13 +208,18 @@ internal static partial class TextBlockTransfer
         }
         if (Text(result, "className") is { } custom)
         {
-            var classes = string.Join(' ', custom.Split(' ').Where(static token => token is not ("wp-block-group" or "np-group" or "np-block-group") &&
+            var classes = string.Join(' ', custom.Split(' ').Where(static token => token is not ("wp-block-group" or "np-group" or "np-block-group" or "has-link-color") &&
                 !token.StartsWith("np-layout-", StringComparison.Ordinal) && !token.StartsWith("is-layout-", StringComparison.Ordinal) &&
                 token is not ("is-position-sticky" or "is-position-fixed") && !token.StartsWith("wp-container-", StringComparison.Ordinal)));
             if (classes.Length == 0)
                 result.Remove("className");
             else
                 result["className"] = classes;
+        }
+        if ((attrs?["elements"] ?? (attrs?["style"] as JsonObject)?["elements"]) is { } elements &&
+            BlockElements.Normalize(JsonSerializer.SerializeToElement(elements)) is { } normalizedElements)
+        {
+            result["elements"] = normalizedElements;
         }
         // 只接受已支持的定位类型；外来偏移和保存 HTML 的任意 CSS 不进入本站执行路径。
         var position = Text(attrs, "position") ?? Text((attrs?["style"] as JsonObject)?["position"] as JsonObject, "type");
@@ -310,8 +315,9 @@ internal static partial class TextBlockTransfer
         if (code)
             classes.Add("wp-block-code");
         if (quote)
-        {
             classes.Add("wp-block-quote");
+        if (quote || group)
+        {
             if (normalized["elements"] is { } elements)
             {
                 style["elements"] = elements.DeepClone();
@@ -319,6 +325,9 @@ internal static partial class TextBlockTransfer
                 if (BlockElements.TextColor(JsonSerializer.SerializeToElement(elements), "link") is not null)
                     classes.Add("has-link-color");
             }
+        }
+        if (quote)
+        {
             var background = new JsonObject();
             foreach (var (key, _) in QuoteTransfer.BackgroundFields)
             {

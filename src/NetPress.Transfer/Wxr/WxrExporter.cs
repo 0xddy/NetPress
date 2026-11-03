@@ -585,6 +585,10 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 wpBlock = CoverTransfer.Export(block, document.Body?.FirstElementChild, await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken), mediaSource);
             }
+            else if (block.Type == "core/spacer")
+            {
+                wpBlock = SpacerTransfer.Export(block);
+            }
             else if (block.Type == "core/group")
             {
                 wpBlock = TextBlockTransfer.Export(block, groupContent: await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken));

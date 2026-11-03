@@ -26,6 +26,7 @@ import {
 } from "../../schema/layout";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
+import { FlexItemControl } from "../FlexItemControl";
 import { SpacingIcon } from "./SpacingIcon";
 import "../../tokens/wp-spacing.css";
 import "./spacing.css";
@@ -44,15 +45,16 @@ function sideLabel(side: RowSide) {
   }[side];
 }
 type DimensionKind =
-  SpacingKind | MinimumDimension | "blockGap" | "buttonGap" | "buttonWidth" | "gridSpan";
+  SpacingKind | MinimumDimension | "blockGap" | "buttonGap" | "buttonWidth" | "gridSpan" | "flexItem";
 const minimumLabel = (kind: MinimumDimension) =>
   kind === "minHeight" ? __("DimensionsPanel.MinimumHeight") : __("DimensionsPanel.MinimumWidth");
 const KINDS = ["padding", "margin"] as const;
 const kindLabel = (kind: SpacingKind) =>
   kind === "padding" ? __("Announce.Padding") : __("DimensionsPanel.Margin");
 
-function SpacingRow({
+export function SpacingRow({
   side,
+  label: labelOverride,
   kind,
   value,
   presets,
@@ -60,7 +62,8 @@ function SpacingRow({
   onChange,
 }: {
   readonly side?: RowSide;
-  readonly kind: Exclude<DimensionKind, "gridSpan">;
+  readonly label?: string;
+  readonly kind: Exclude<DimensionKind, "gridSpan" | "flexItem">;
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
@@ -90,14 +93,14 @@ function SpacingRow({
           ? 50
           : 10
         : 100;
-  const label =
+  const label = labelOverride ?? (
     kind === "buttonWidth"
       ? __("Common.Width")
       : kind === "blockGap" || kind === "buttonGap"
         ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
         : minimum
           ? minimumLabel(kind)
-          : `${sideLabel(side!)} ${kindLabel(kind)}`;
+          : `${sideLabel(side!)} ${kindLabel(kind)}`);
   const rangeValue = custom
     ? parsed
       ? Math.max(0, Math.min(maximum, Number(quantity)))
@@ -439,6 +442,7 @@ function DimensionsSession({
   announce,
   disabled = false,
   grid,
+  flex,
 }: DimensionsPanelProps) {
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
@@ -451,6 +455,7 @@ function DimensionsSession({
     ...(buttonWidth ? ["buttonWidth"] : []),
     ...minimums,
     ...(grid ? ["gridSpan"] : []),
+    ...(flex ? ["flexItem"] : []),
   ];
   const bindings = bindingsOf(node);
   const defaultsVisible =
@@ -478,16 +483,18 @@ function DimensionsSession({
     ...(grid
       ? [{ kind: "gridSpan" as const, label: __("DimensionsPanel.GridSpan"), sides: [] }]
       : []),
+    ...(flex ? [{ kind: "flexItem" as const, label: flex.vertical ? __("Spacer.Height") : __("Common.Width"), sides: [] }] : []),
   ];
   const defaultVisible = (kind: DimensionKind) =>
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
     (buttonGap && kind === "buttonGap") ||
     (buttonWidth && kind === "buttonWidth") ||
     (grid && kind === "gridSpan") ||
-    (definition.name === "core/separator" && kind === "margin");
+    (flex && kind === "flexItem") ||
+    (["core/separator", "core/spacer"].includes(definition.name) && kind === "margin");
   const blocked = (name: string) =>
     disabled ||
-    (name === "buttonGap" || name === "buttonWidth" || name === "gridSpan"
+    (name === "flexItem" || name === "buttonGap" || name === "buttonWidth" || name === "gridSpan"
       ? Object.hasOwn(bindings, name)
       : name === "blockGap" || name === "customBlockGap"
         ? layoutBindingBlocked(name, bindings)
@@ -602,7 +609,9 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "gridSpan" ? (
+          kind === "flexItem" ? (
+            <FlexItemControl key={kind} node={node} vertical={!!flex?.vertical} disabled={blocked(kind)} onChange={onChange} />
+          ) : kind === "gridSpan" ? (
             <div key={kind} class="npe-grid-span">
               {(["columnSpan", "rowSpan"] as const).map((axis) => {
                 const span = readGridSpan(node.attrs.gridSpan);

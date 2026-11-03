@@ -2247,6 +2247,57 @@ msgstr "Post List: Title, Date and Excerpt"
 #. 查询循环
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:178
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:195
+msgid "Spacer.Title"
+msgstr "Spacer"
+
+msgid "Spacer.SettingsOptions"
+msgstr "Settings options"
+
+msgid "Spacer.Height"
+msgstr "Height"
+
+msgid "Spacer.ResizeHeight"
+msgstr "Resize spacer height"
+
+msgid "Spacer.ResizeWidth"
+msgstr "Resize spacer width"
+
+msgid "FlexItem.Fit"
+msgstr "Fit"
+
+msgid "FlexItem.Fill"
+msgstr "Grow"
+
+msgid "FlexItem.Fixed"
+msgstr "Max"
+
+msgid "FlexItem.FixedNoShrink"
+msgstr "Fixed"
+
+msgid "FlexItem.FitHelp"
+msgstr "Fit to content."
+
+msgid "FlexItem.FillHelp"
+msgstr "Stretch to fill available space."
+
+msgid "FlexItem.FixedWidthHelp"
+msgstr "Specify a maximum width."
+
+msgid "FlexItem.FixedHeightHelp"
+msgstr "Specify a maximum height."
+
+msgid "FlexItem.FixedNoShrinkWidthHelp"
+msgstr "Specify a fixed width."
+
+msgid "FlexItem.FixedNoShrinkHeightHelp"
+msgstr "Specify a fixed height."
+
+msgid "Spacer.Description"
+msgstr "Add white space between blocks and customize its height."
+
+msgid "BlockPatternRegistry.NavigationOverlayOrangeBackground"
+msgstr "Overlay with orange background"
+
 msgid "BlockPatternRegistry.NavigationOverlay"
 msgstr "Navigation Overlay"
 

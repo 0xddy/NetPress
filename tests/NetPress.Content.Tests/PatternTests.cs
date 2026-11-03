@@ -25,7 +25,7 @@ public sealed class PatternTests
 
         // —— 步骤：注册表 ——
         var registry = site.Shell.Services.GetRequiredService<IBlockPatternRegistry>();
-        string[] overlayNames = ["core/navigation-overlay", "core/navigation-overlay-black-bg", "core/navigation-overlay-centered"];
+        string[] overlayNames = ["core/navigation-overlay", "core/navigation-overlay-black-bg", "core/navigation-overlay-accent-bg", "core/navigation-overlay-centered"];
         Assert.Equal(["core/query-posts", "core/query-grid", .. overlayNames, "samples/pricing"], registry.All.Select(static p => p.Name));
         var pricing = registry.Find("samples/pricing")!;
         Assert.Equal(("samples/pricing", "netpress.tests.pattern-sample-plugin", BlockPatternSource.Plugin), (pricing.Name, pricing.Owner, pricing.Source));
@@ -80,9 +80,9 @@ public sealed class PatternTests
             site.Services.GetRequiredService<SiteSnapshotProvider>().Refresh();
             var localized = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns", users.Editor, cancellationToken: Ct));
             var overlays = localized.GetProperty("items").EnumerateArray().Where(item => overlayNames.Contains(item.GetProperty("name").GetString())).ToArray();
-            Assert.Equal(3, overlays.Length);
+            Assert.Equal(overlayNames.Length, overlays.Length);
             Assert.Contains(localized.GetProperty("categories").EnumerateArray(), category => category.GetProperty("name").GetString() == "navigation" && category.GetProperty("label").GetString() == (locale == "zh-CN" ? "导航" : "Navigation"));
-            string[] titles = locale == "zh-CN" ? ["导航覆盖层", "黑色背景覆盖层", "覆盖层导航居中"] : ["Navigation Overlay", "Overlay with black background", "Overlay with centered navigation"];
+            string[] titles = locale == "zh-CN" ? ["导航覆盖层", "黑色背景覆盖层", "橙色背景覆盖层", "覆盖层导航居中"] : ["Navigation Overlay", "Overlay with black background", "Overlay with orange background", "Overlay with centered navigation"];
             Assert.Equal(titles, overlays.Select(static item => item.GetProperty("title").GetString()));
             foreach (var item in overlays)
             {
@@ -103,9 +103,17 @@ public sealed class PatternTests
                 Assert.Contains(design switch
                 {
                     "core/navigation-overlay-black-bg" => "background-color:#000000",
+                    "core/navigation-overlay-accent-bg" => "background-color:#f57600",
                     "core/navigation-overlay-centered" => "background-color:#eeeeee",
                     _ => "has-white-background-color",
                 }, previewHtml, StringComparison.Ordinal);
+                if (design == "core/navigation-overlay-accent-bg")
+                {
+                    Assert.Contains("np-site-title", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("height:10rem", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("line-height:0.8", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("np-grid-span-0-0-at-2-2", previewHtml, StringComparison.Ordinal);
+                }
                 await using var applyScope = site.CreateScope();
                 var contents = applyScope.ServiceProvider.GetRequiredService<IContentStore>();
                 var applied = await contents.SaveAsync(new ContentDraft("page") { Title = "覆盖层设计", Body = BlockTree.Parse(content.GetRawText()) }, Ct);

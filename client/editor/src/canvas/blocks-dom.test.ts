@@ -101,6 +101,7 @@ function html(block: object): string {
 
 const SAMPLES: Record<string, object> = {
   "core/site-title": { id: "site-title", type: "core/site-title", attrs: { level: 2, textAlign: "center", isLink: false } },
+  "core/spacer": { id: "spacer", type: "core/spacer", attrs: { height: "10rem", anchor: "break" } },
   "core/site-tagline": { id: "site-tagline", type: "core/site-tagline", attrs: { level: 0 } },
   "core/footnotes": {
     id: "notes",

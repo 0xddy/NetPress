@@ -2247,6 +2247,57 @@ msgstr "文章列表：标题、日期与摘要"
 #. 查询循环
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:178
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:195
+msgid "Spacer.Title"
+msgstr "间隔"
+
+msgid "Spacer.SettingsOptions"
+msgstr "设置 选项"
+
+msgid "Spacer.Height"
+msgstr "高度"
+
+msgid "Spacer.ResizeHeight"
+msgstr "调整间隔高度"
+
+msgid "Spacer.ResizeWidth"
+msgstr "调整间隔宽度"
+
+msgid "FlexItem.Fit"
+msgstr "适应"
+
+msgid "FlexItem.Fill"
+msgstr "扩展"
+
+msgid "FlexItem.Fixed"
+msgstr "最大值"
+
+msgid "FlexItem.FixedNoShrink"
+msgstr "固定"
+
+msgid "FlexItem.FitHelp"
+msgstr "适应内容。"
+
+msgid "FlexItem.FillHelp"
+msgstr "拉伸以填充可用空间。"
+
+msgid "FlexItem.FixedWidthHelp"
+msgstr "指定最大宽度。"
+
+msgid "FlexItem.FixedHeightHelp"
+msgstr "指定最大高度。"
+
+msgid "FlexItem.FixedNoShrinkWidthHelp"
+msgstr "指定固定宽度。"
+
+msgid "FlexItem.FixedNoShrinkHeightHelp"
+msgstr "指定固定高度。"
+
+msgid "Spacer.Description"
+msgstr "在区块间添加空白并自定义其高度。"
+
+msgid "BlockPatternRegistry.NavigationOverlayOrangeBackground"
+msgstr "橙色背景覆盖层"
+
 msgid "BlockPatternRegistry.NavigationOverlay"
 msgstr "导航覆盖层"
 

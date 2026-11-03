@@ -97,7 +97,32 @@ export function syncGridLayout(
   state: EditorState,
   previous?: EditorState,
 ): Transaction | null {
-  if (!hasGridData(state.doc)) return null;
+  let tr: Transaction | null = null;
+  state.doc.descendants((node, pos, parent) => {
+    if (definitionOf(codec, node.type)?.name !== "core/spacer") return;
+    const layout = record(parent?.attrs.layout);
+    const flex = record(node.attrs.flexItem);
+    const vertical = layout.type === "flex" ? layout.orientation === "vertical" : layout.orientation !== "horizontal";
+    const axis = vertical ? "height" : "width";
+    const patch: Record<string, unknown> = {};
+    if (layout.type === "flex") {
+      if (flex.flexSize === undefined) {
+        patch[axis] = "0px";
+        patch.flexItem = { ...flex, selfStretch: "fixed", flexSize: node.attrs[axis] || "100px" };
+      } else if ((flex.selfStretch === "fit" || flex.selfStretch === "fill") && node.attrs[axis] != null) {
+        patch[axis] = null;
+      }
+    } else if (flex.selfStretch) {
+      patch[axis] = flex.flexSize ?? null;
+      const { selfStretch: _mode, flexSize: _size, ...extension } = flex;
+      patch.flexItem = Object.keys(extension).length ? extension : null;
+    }
+    for (const [key, value] of Object.entries(patch)) {
+      tr ??= state.tr;
+      tr.setNodeAttribute(pos, key, value);
+    }
+  });
+  if (!hasGridData(state.doc)) return tr;
   const before = new Map<string, { node: Node; parent: Node }>();
   previous?.doc.descendants((node, _pos, parent) => {
     const manual =
@@ -106,7 +131,6 @@ export function syncGridLayout(
       before.set(node.attrs.id, { node, parent });
     return hasGridData(node);
   });
-  let tr: Transaction | null = null;
   const patch = (pos: number, name: string, value: unknown) => {
     tr ??= state.tr;
     tr.setNodeAttribute(pos, name, value);
@@ -252,6 +276,8 @@ export function layoutPlugin(codec: Codec): Plugin {
       return {
         update(next, previous) {
           if (!next.state.doc.eq(previous.doc)) update();
+          // 父级布局、选区与只读状态可能变化，而子区块节点本身未发生变化。
+          next.dom.dispatchEvent(new Event("npe:layout"));
         },
         destroy() {
           scopedCache.clear();

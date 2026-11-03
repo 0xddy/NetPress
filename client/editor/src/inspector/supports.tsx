@@ -1,3 +1,5 @@
+import { SpacerSettings } from "./SpacerSettings";
+import { blockTarget } from "../canvas/blocks";
 /**
  * supports 的控件（E5 的「样式」「颜色」「高级」三组，加「间距」）：样式变体、对齐、背景 / 文字色（取主题调色板）、
  * 内外边距（取主题间距预设）、锚点、自定义类。只画定义声明了的。
@@ -146,6 +148,9 @@ export function SupportsPanels({
   section,
 }: SupportsPanelsProps) {
   const grid = useGridContext(store, node);
+  const target = store && blockTarget(store.canvas.view.state);
+  const parentLayout = target?.node === node ? target.parent.attrs.layout : null;
+  const flex = parentLayout?.type === "flex" ? { vertical: parentLayout.orientation === "vertical" } : undefined;
   const zoomGroup = section === "zoom" && sidebar && definition.name === "core/group";
   const appearance = section !== "advanced" && !zoomGroup;
   const supports = definition.supports;
@@ -308,9 +313,13 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {appearance && (hasSpacing || hasDimensions || grid) && sidebar && (
+      {section !== "styles" && section !== "advanced" && definition.name === "core/spacer" && !flex && (
+        <SpacerSettings store={store} definition={definition} node={node} palette={palette} prefix={prefix} onChange={onChange} onChangeMany={onChangeMany} announce={announce} />
+      )}
+      {appearance && (hasSpacing || hasDimensions || grid || flex) && sidebar && (
         <DimensionsPanel
           grid={grid}
+          flex={flex}
           disabled={store ? !store.canvas.view.editable : false}
           announce={announce}
           definition={definition}

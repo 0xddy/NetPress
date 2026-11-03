@@ -1,3 +1,4 @@
+import { spacerStyle } from "./layout";
 /**
  * 区块定义 → ProseMirror schema。一棵 ProseMirror 文档就是一棵区块树：
  * 每种区块是一种节点，属性是节点属性，子区块是子节点；编辑器不认识的类型是一个原子节点 `np_unknown`，原样保留 JSON。
@@ -478,6 +479,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         { class: "npe-table np-table", "data-header": node.attrs.hasHeader === true ? "" : null },
         ["tbody", 0],
       ];
+    case "core/spacer":
+      return (node) => ["div", { class: "np-block-spacer", "aria-hidden": "true", style: spacerStyle(node.attrs) }];
     case "core/separator":
       return (node) => {
         const decorative = node.attrs.tagName === "div";
@@ -636,6 +639,8 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
       ];
     case "core/markdown":
       return [{ tag: "pre[data-np-markdown]", preserveWhitespace: "full" }];
+    case "core/spacer":
+      return [{ tag: "div.np-block-spacer", getAttrs: (element) => ({ height: element.style.height || "100px", width: element.style.width || null }) }];
     case "core/separator":
       return [{ tag: "hr" }, { tag: "div.np-separator", getAttrs: () => ({ tagName: "div" }) }];
     case "core/gallery":

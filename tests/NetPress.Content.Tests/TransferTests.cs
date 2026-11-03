@@ -1236,6 +1236,7 @@ public sealed class TransferTests
             await VerifyDuotoneImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyLightboxImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyGroupsWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifySpacersWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyGalleriesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyCoversWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
@@ -1416,6 +1417,78 @@ public sealed class TransferTests
         Assert.Contains("background-image:url(" + media.Url + ")", mediaHtml, StringComparison.Ordinal);
     }
 
+    private static async Task VerifySpacersWxrAsync(IServiceProvider services, long? authorId)
+    {
+        const string native = """
+            <!-- wp:spacer --><div style="height:100px" aria-hidden="true" class="wp-block-spacer"></div><!-- /wp:spacer -->
+            <!-- wp:spacer {"height":"var:preset|spacing|50","anchor":"spacer-anchor","className":"custom-spacer","metadata":{"name":"留白"},"style":{"spacing":{"margin":{"top":"2rem","bottom":"var:preset|spacing|30"}},"color":{"background":"#123456"},"layout":{"columnSpan":2,"rowStart":3}}} --><div class="wp-block-spacer"></div><!-- /wp:spacer -->
+            <!-- wp:spacer {"height":142,"width":"25%","style":{"layout":{"selfStretch":"fixedNoShrink","flexSize":"var:preset|spacing|40"}}} --><div class="wp-block-spacer"></div><!-- /wp:spacer -->
+            <!-- wp:spacer {"width":"0px","style":{"layout":{"selfStretch":"fill","flexSize":null}}} --><div style="width:0px" class="wp-block-spacer"></div><!-- /wp:spacer -->
+            <!-- wp:spacer {"width":"3rem","style":{"layout":{"selfStretch":"fit"}}} --><div style="width:3rem" class="wp-block-spacer"></div><!-- /wp:spacer -->
+            <!-- wp:paragraph {"style":{"layout":{"columnSpan":2,"selfStretch":"fixed","flexSize":"150px"}}} --><p>通用伸缩子项</p><!-- /wp:paragraph -->
+            <!-- wp:more --><!--more--><!-- /wp:more --><!-- wp:nextpage --><!--nextpage--><!-- /wp:nextpage -->
+            """;
+        var converter = new HtmlBlockConverter();
+        var tree = converter.Convert(native);
+        Assert.Equal(6, tree.Blocks.Count);
+        Assert.Equal("100px", tree.Blocks[0].GetString("height"));
+        Assert.Equal("142px", tree.Blocks[2].GetString("height"));
+        Assert.Equal("fixed", tree.Blocks[5].Attrs!.Value.GetProperty("flexItem").GetProperty("selfStretch").GetString());
+        Assert.Equal(2, tree.Blocks[5].Attrs!.Value.GetProperty("gridSpan").GetProperty("columnSpan").GetInt32());
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var rendered = (await renderer.RenderBlockAsync(tree.Blocks[2], null, Ct)).Html.Value;
+        Assert.Contains("height:142px", rendered, StringComparison.Ordinal);
+        Assert.Contains("width:25%", rendered, StringComparison.Ordinal);
+        Assert.Contains("flex-basis:var(--np-spacing-40)", rendered, StringComparison.Ordinal);
+        Assert.Contains("flex-shrink:0", rendered, StringComparison.Ordinal);
+        var paragraph = (await renderer.RenderBlockAsync(tree.Blocks[5], null, Ct)).Html.Value;
+        Assert.Contains("flex-basis:150px", paragraph, StringComparison.Ordinal);
+        var margins = (await renderer.RenderBlockAsync(tree.Blocks[1], null, Ct)).Html.Value;
+        Assert.Contains("margin-top:2rem", margins, StringComparison.Ordinal);
+        Assert.Contains("has-margin-bottom-30", margins, StringComparison.Ordinal);
+        var fill = (await renderer.RenderBlockAsync(tree.Blocks[3], null, Ct)).Html.Value;
+        Assert.Contains("flex-grow:1", fill, StringComparison.Ordinal);
+        Assert.DoesNotContain("height:", fill, StringComparison.Ordinal);
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "间隔公开格式往返", Slug = "spacer-original", AuthorId = authorId, Body = tree }, Ct)).Content!;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        for (var round = 0; round < 2; round++)
+        {
+            using var buffer = new MemoryStream();
+            await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+            var selected = document.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == saved.Slug);
+            document.Root!.Element("channel")!.Elements("item").Where(entry => entry != selected).Remove();
+            selected.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            var html = selected.Element(content + "encoded")!.Value;
+            Assert.Equal(5, CountOf(html, "<!-- wp:spacer"));
+            Assert.Contains("<div style=\"height:100px\" aria-hidden=\"true\" class=\"wp-block-spacer\"></div>", html, StringComparison.Ordinal);
+            Assert.Contains("height:var(--wp--preset--spacing--50)", html, StringComparison.Ordinal);
+            Assert.Contains("style=\"width:0px\" aria-hidden=\"true\"", html, StringComparison.Ordinal);
+            Assert.Contains("style=\"width:3rem\" aria-hidden=\"true\"", html, StringComparison.Ordinal);
+            Assert.Contains("\"selfStretch\":\"fixed\"", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("flexItem", html, StringComparison.Ordinal);
+            selected.Element(wp + "post_id")!.Value = "0";
+            selected.Element(wp + "post_name")!.Value = "spacer-public-" + round;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId }, Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            saved = (await contents.FindAsync("post", "spacer-public-" + round, Ct))!;
+            Assert.Equal("var:preset|spacing|50", saved.Body.Blocks[1].GetString("height"));
+            Assert.Equal("spacer-anchor", saved.Body.Blocks[1].GetString("anchor"));
+            Assert.Equal("留白", saved.Body.Blocks[1].Attrs!.Value.GetProperty("metadata").GetProperty("name").GetString());
+            Assert.Equal(3, saved.Body.Blocks[1].Attrs!.Value.GetProperty("gridPosition").GetProperty("rowStart").GetInt32());
+            Assert.Equal(JsonValueKind.Null, saved.Body.Blocks[3].Attrs!.Value.GetProperty("flexItem").GetProperty("flexSize").ValueKind);
+        }
+        var unsafeTree = converter.Convert("""<!-- wp:spacer {"height":"1px;position:fixed","width":"url(javascript:x)","style":{"layout":{"selfStretch":"fixedNoShrink","flexSize":"1px;position:fixed"}}} --><div class="wp-block-spacer"></div><!-- /wp:spacer -->""");
+        var safe = (await renderer.RenderBlockAsync(unsafeTree.Blocks[0], null, Ct)).Html.Value;
+        Assert.Contains("height:100px", safe, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:", safe, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript", safe, StringComparison.Ordinal);
+    }
+
     private static async Task VerifyGroupsWxrAsync(IServiceProvider services, long? authorId)
     {
         var contents = services.GetRequiredService<IContentStore>();
@@ -1424,7 +1497,7 @@ public sealed class TransferTests
             Title = "分组公开格式往返",
             Slug = "group-original",
             AuthorId = authorId,
-            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"article","align":"wide","anchor":"group-anchor","position":"sticky","className":"group-custom","textColor":"accent","customBackgroundColor":"#123456","paddingTop":"40","customMarginBottom":"2rem","minHeight":"20vh","minWidth":"10rem","blockGap":"30","layout":{"type":"constrained","contentSize":"640px","wideSize":"960px","justifyContent":"left"}},"children":[{"type":"core/paragraph","attrs":{"text":"分组里的文字"}},{"type":"core/group","attrs":{"tagName":"section"},"children":[{"type":"core/paragraph","attrs":{"text":"嵌套内容"}}]}]},{"type":"core/group","attrs":{"tagName":"main"}}]}"""),
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"article","align":"wide","anchor":"group-anchor","position":"sticky","className":"group-custom","lineHeight":"0.8","elements":{"link":{"color":{"text":"#334455"}}},"textColor":"accent","customBackgroundColor":"#123456","paddingTop":"40","customMarginBottom":"2rem","minHeight":"20vh","minWidth":"10rem","blockGap":"30","layout":{"type":"constrained","contentSize":"640px","wideSize":"960px","justifyContent":"left"}},"children":[{"type":"core/paragraph","attrs":{"text":"分组里的文字"}},{"type":"core/group","attrs":{"tagName":"section"},"children":[{"type":"core/paragraph","attrs":{"text":"嵌套内容"}}]}]},{"type":"core/group","attrs":{"tagName":"main"}}]}"""),
         }, Ct)).Content!;
         XNamespace wp = "http://wordpress.org/export/1.2/";
         XNamespace content = "http://purl.org/rss/1.0/modules/content/";
@@ -1452,6 +1525,8 @@ public sealed class TransferTests
         var exported = await Export(saved.Slug);
         var html = exported.Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.Equal(3, CountOf(html, "<!-- wp:group"));
+        Assert.Contains("line-height:0.8", html, StringComparison.Ordinal);
+        Assert.Contains("has-link-color", html, StringComparison.Ordinal);
         Assert.Contains("<article", html, StringComparison.Ordinal);
         Assert.Contains("wp-block-group", html, StringComparison.Ordinal);
         Assert.Contains("<main class=\"wp-block-group\"></main>", html, StringComparison.Ordinal);
@@ -1472,7 +1547,8 @@ public sealed class TransferTests
         Assert.Null(downgraded.Body.Blocks[0].GetString("tagName"));
         var safeHtml = (await Export(downgraded.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.DoesNotContain("<script", safeHtml, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"wp-block-group alignwide", safeHtml, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-group", safeHtml, StringComparison.Ordinal);
+        Assert.Contains("alignwide", safeHtml, StringComparison.Ordinal);
 
         // 旧内部属性与原生 WordPress 属性都能识别；默认和不支持的类型不启用定位。
         var legacy = new HtmlBlockConverter().Convert("""<!-- wp:group {"position":"sticky"} --><div class="wp-block-group"></div><!-- /wp:group -->""");

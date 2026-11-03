@@ -336,3 +336,19 @@
 .npe-gap-control .npe-spacing-row {
   gap: var(--npa-wp-spacing-gap-control-gap);
 }
+
+.npe-flex-item__modes {
+  clear: both;
+  min-width: 0;
+}
+
+.npe-flex-item__modes .npe-sb-toggle-group {
+  padding: 0;
+  border: 1px solid var(--npa-wp-separator);
+  background: var(--npa-wp-surface);
+}
+
+.npe-flex-item__modes .npe-sb-toggle-group__option {
+  min-width: 0;
+  padding: 4px 8px;
+}

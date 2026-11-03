@@ -322,3 +322,18 @@ export function layoutStyle(
 function layoutClassName(signature: string): string {
   return `np-layout-${btoa(signature).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_")}`;
 }
+
+/** Flex 子项尺寸与服务端 BlockLayout.FlexItemCss 保持一致。 */
+export function flexItemStyle(value: unknown): string | null {
+  if (!object(value)) return null;
+  if (value.selfStretch === "fill") return "flex-grow:1";
+  const basis = buttonGapValue(value.flexSize);
+  if (!["fixed", "fixedNoShrink"].includes(String(value.selfStretch)) || basis === null) return null;
+  return `flex-basis:${basis};box-sizing:border-box${value.selfStretch === "fixedNoShrink" ? ";flex-shrink:0" : ""}`;
+}
+
+export function spacerStyle(attrs: Readonly<Record<string, unknown>>): string {
+  const mode = object(attrs.flexItem) ? attrs.flexItem.selfStretch : null;
+  return [mode === "fit" || mode === "fill" ? null : `height:${buttonGapValue(attrs.height) ?? "100px"}`,
+    buttonGapValue(attrs.width) !== null ? `width:${buttonGapValue(attrs.width)}` : null].filter(Boolean).join(";");
+}

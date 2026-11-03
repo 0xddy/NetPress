@@ -323,6 +323,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make("core/separator", SeparatorTransfer.Import(attrs, body.QuerySelector("hr,div.wp-block-separator,div.np-separator")))];
 
             case "core/spacer":
+                return [Make("core/spacer", SpacerTransfer.Import(attrs, body.QuerySelector("div")))];
+
             case "core/more":
             case "core/nextpage":
             case "core/page-break":

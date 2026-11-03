@@ -236,6 +236,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/spacer" ? ["height", "width"] : []),
     ...(["core/site-title", "core/site-tagline"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(

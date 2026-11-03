@@ -1157,6 +1157,16 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
     render: "renderer",
   })),
+  {
+    name: "core/spacer",
+    get title() { return __("Spacer.Title"); },
+    get description() { return __("Spacer.Description"); },
+    category: "design", icon: "resize-corner-ne",
+    attributes: { height: { type: "string", default: "100px" }, width: { type: "string" } },
+    content: { kind: "none" },
+    supports: { margin: ["top", "bottom"], anchor: true },
+    render: "renderer",
+  },
 ];
 
 /** 按名字索引。 */

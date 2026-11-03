@@ -13,6 +13,7 @@ import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
 import {
   blockGapValue,
+  flexItemStyle,
   buttonGapStyle,
   layoutAttributes,
   layoutStyle,
@@ -59,7 +60,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   names.push(...layoutAttributes(definition));
   if (supports?.anchor) names.push("anchor");
   if (supportsClassName(definition)) names.push("className");
-  names.push("style", "lock", "templateLock", "gridSpan", "gridPosition");
+  names.push("style", "lock", "templateLock", "gridSpan", "gridPosition", "flexItem");
   return names;
 }
 
@@ -132,6 +133,7 @@ export function wrapperAttrs(
         backgroundStyle(definition, attrs),
         spacing.style,
         dimensionStyle(definition, attrs),
+        flexItemStyle(attrs.flexItem),
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,
         definition.name === "core/buttons" ? buttonGapStyle(attrs.buttonGap) : null,
         Object.entries(border)
