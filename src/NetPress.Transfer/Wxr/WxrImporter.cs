@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Media;
 using NetPress.Settings;
@@ -112,7 +113,8 @@ public sealed partial class WxrImporter : IWxrImporter
         ArgumentNullException.ThrowIfNull(wxr);
         ArgumentNullException.ThrowIfNull(options);
         var document = await WxrDocument.LoadAsync(wxr, TimeZones.Resolve(_site.Current.TimeZone), cancellationToken);
-        var state = new ImportState(options);
+        var tracksReferences = _types.All.Any(static type => type.Fields.Any(static field => field.Type is FieldTypes.Relation or FieldTypes.Media));
+        var state = new ImportState(options, document, tracksReferences);
 
         await MapUsersAsync(document, state, cancellationToken);
         await ImportTermsAsync(document, state, cancellationToken);
@@ -386,7 +388,7 @@ public sealed partial class WxrImporter : IWxrImporter
             if (SlugOf(item) is { } slug && await _contents.FindAsync(MediaContentType.Name, slug, cancellationToken) is { } existing && string.Equals(existing.Title, item.Title, StringComparison.Ordinal) && await _media.GetAsync(existing.Id, cancellationToken) is { } known)
             {
                 state.Skipped++;
-                state.ContentIds[item.Id] = known.Id;
+                state.MapContent(item.Id, known.Id, MediaContentType.Name);
                 state.MediaIds[item.Id] = known.Id;
                 state.MapUrl(url.ToString(), _site.Current.Absolute(known.Url));
                 continue;
@@ -419,7 +421,7 @@ public sealed partial class WxrImporter : IWxrImporter
 
             var media = result.Item!;
             state.Media++;
-            state.ContentIds[item.Id] = media.Id;
+            state.MapContent(item.Id, media.Id, MediaContentType.Name);
             state.MediaIds[item.Id] = media.Id;
             state.MapUrl(url.ToString(), _site.Current.Absolute(media.Url));
             if (item.Parent > 0)
@@ -443,7 +445,7 @@ public sealed partial class WxrImporter : IWxrImporter
         };
 
         // 样板先导：别的内容里的同步样板引用（wp:block 的 ref）要换成本站样板的 ID
-        foreach (var item in document.Items.Where(static i => i.Type != "attachment").OrderBy(static i => i.Type == TaxonomyNames.WordPressPattern ? 0 : 1))
+        foreach (var item in OrderedContents(document))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var overlay = OverlayIdentity(item);
@@ -465,7 +467,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 (overlay.HasValue || string.Equals(existing.Title, item.Title, StringComparison.Ordinal)))
             {
                 state.Skipped++;
-                state.ContentIds[item.Id] = existing.Id;
+                state.MapContent(item.Id, existing.Id, existing.Type);
                 if (type.Name == "page")
                     state.PageIds[item.Id] = existing.Id;
                 if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
@@ -476,6 +478,28 @@ public sealed partial class WxrImporter : IWxrImporter
             var status = StatusOf(item.Status);
             var body = BodyOf(item, convertOptions, state);
             var hasForwardLinks = RemapNavigation(body, state, origin);
+            var fields = FieldsOf(item, type, out var references);
+            var pending = new List<WxrReferenceField>();
+            var invalidRequired = false;
+            foreach (var reference in references)
+            {
+                var mapped = reference.Resolve(state.FieldTargets, out var missing);
+                if (mapped is { } value)
+                    fields[reference.Field.Name] = value;
+                if (missing == 0)
+                    continue;
+                if (reference.Field.Required)
+                {
+                    state.Problem($"「{item.Title}」的必填字段 {reference.Field.Name} 有 {missing} 个关联目标缺失或类型不符，跳过此内容。");
+                    invalidRequired = true;
+                }
+                else
+                {
+                    pending.Add(reference);
+                }
+            }
+            if (invalidRequired)
+                continue;
             var draft = new ContentDraft(type.Name)
             {
                 Title = item.Title.Length > 0 ? item.Title : "（无标题）",
@@ -493,7 +517,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Password = item.Password,
                 Sticky = item.Sticky,
                 CommentsOpen = item.CommentsOpen,
-                Fields = FieldsOf(item, type),
+                Fields = fields,
             };
 
             try
@@ -506,7 +530,9 @@ public sealed partial class WxrImporter : IWxrImporter
                 }
 
                 state.Contents++;
-                state.ContentIds[item.Id] = result.Content!.Id;
+                state.MapContent(item.Id, result.Content!.Id, type.Name);
+                if (pending.Count > 0)
+                    state.PendingFields.Add((result.Content, pending));
                 if (type.Name == "page")
                     state.PageIds[item.Id] = result.Content.Id;
                 if (hasForwardLinks)
@@ -523,6 +549,60 @@ public sealed partial class WxrImporter : IWxrImporter
         }
 
         state.FlushSkippedTypes();
+    }
+
+    /// <summary>必填引用不能先保存为空。先导入可用目标，再依赖原顺序处理无法排序的环，并由字段校验报告。</summary>
+    private IEnumerable<WxrItem> OrderedContents(WxrDocument document)
+    {
+        var items = document.Items.Where(static item => item.Type != "attachment")
+            .OrderBy(static item => item.Type == TaxonomyNames.WordPressPattern ? 0 : 1).ToList();
+        if (!_types.All.Any(static type => type.Fields.Any(static field => field.Required && field.Type == FieldTypes.Relation)))
+        {
+            foreach (var item in items)
+                yield return item;
+            yield break;
+        }
+        var ids = items.Where(static item => item.Id > 0).Select(static item => item.Id).ToHashSet();
+        var dependants = new Dictionary<long, List<WxrItem>>();
+        var waiting = new Dictionary<WxrItem, int>(ReferenceEqualityComparer.Instance);
+        var ready = new Queue<WxrItem>();
+        foreach (var item in items)
+        {
+            if (_types.Find(TypeFor(item.Type)) is { } type && type.Fields.Any(static field => field.Required && field.Type == FieldTypes.Relation))
+            {
+                _ = FieldsOf(item, type, out var references);
+                var dependencies = references.Where(static field => field.Field.Required)
+                    .SelectMany(static field => field.Targets).Select(static target => target.Id).Where(ids.Contains).Distinct().ToArray();
+                if (dependencies.Length > 0)
+                {
+                    waiting.Add(item, dependencies.Length);
+                    foreach (var target in dependencies)
+                    {
+                        if (!dependants.TryGetValue(target, out var list))
+                            dependants[target] = list = [];
+                        list.Add(item);
+                    }
+                    continue;
+                }
+            }
+            ready.Enqueue(item);
+        }
+        while (ready.TryDequeue(out var item))
+        {
+            yield return item;
+            if (!dependants.Remove(item.Id, out var children))
+                continue;
+            foreach (var child in children)
+            {
+                if (--waiting[child] == 0)
+                {
+                    waiting.Remove(child);
+                    ready.Enqueue(child);
+                }
+            }
+        }
+        foreach (var item in items.Where(waiting.ContainsKey))
+            yield return item;
     }
 
     private BlockTree BodyOf(WxrItem item, HtmlConvertOptions convertOptions, ImportState state)
@@ -733,13 +813,19 @@ public sealed partial class WxrImporter : IWxrImporter
         return terms;
     }
 
-    private static Dictionary<string, JsonElement> FieldsOf(WxrItem item, ContentTypeDefinition type)
+    private static Dictionary<string, JsonElement> FieldsOf(WxrItem item, ContentTypeDefinition type, out List<WxrReferenceField> references)
     {
+        references = [];
         var fields = NetPressFieldsOf(item, type);
+        if (type.Fields.Count == 0)
+            return fields;
+        var publicMeta = item.Meta.ToLookup(static row => row.Key, static row => row.Value, StringComparer.Ordinal);
         foreach (var field in type.Fields)
         {
-            if (!fields.ContainsKey(field.Name) && WxrScalarFields.Supports(field) && item.MetaValue(field.Name) is { } value)
-                fields[field.Name] = WxrScalarFields.Import(field, value);
+            if (WxrReferenceField.Read(field, fields, publicMeta) is { } reference)
+                references.Add(reference);
+            else if (!fields.ContainsKey(field.Name) && WxrPublicFields.Import(field, publicMeta[field.Name]) is { } value)
+                fields[field.Name] = value;
         }
 
         // WordPress 的样板：同步状态在 wp_pattern_sync_status（只有不同步的写 unsynced）
@@ -824,6 +910,43 @@ public sealed partial class WxrImporter : IWxrImporter
     private async Task BackfillAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
     {
         _ = document;
+        foreach (var (created, references) in state.PendingFields)
+        {
+            if (await _contents.GetAsync(created.Id, cancellationToken) is not { } current)
+                continue;
+            var fields = new Dictionary<string, JsonElement>(current.Fields, StringComparer.Ordinal);
+            var changed = false;
+            foreach (var reference in references)
+            {
+                var name = reference.Field.Name;
+                var mapped = reference.Resolve(state.FieldTargets, out var missing);
+                if (missing > 0)
+                    state.Problem($"「{current.Title}」的字段 {name} 跳过 {missing} 个缺失或类型不符的关联目标。");
+                if (mapped is not { } value)
+                    continue;
+                var hasCurrent = current.Fields.TryGetValue(name, out var old);
+                if (hasCurrent != created.Fields.TryGetValue(name, out var initial) ||
+                    (hasCurrent && (!JsonElement.DeepEquals(old, initial) || JsonElement.DeepEquals(old, value))))
+                {
+                    continue;
+                }
+                fields[name] = value;
+                changed = true;
+            }
+            if (changed)
+            {
+                try
+                {
+                    var saved = await _contents.SaveAsync(current.ToDraft() with { Fields = fields, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                    if (saved.Vetoed)
+                        state.Problem($"「{current.Title}」的关联字段回填失败：{string.Join("；", saved.Messages)}");
+                }
+                catch (ContentException ex)
+                {
+                    state.Problem($"「{current.Title}」的关联字段回填失败：{ex.Message}");
+                }
+            }
+        }
         foreach (var (contentId, origin) in state.PendingNavigation)
         {
             if (await _contents.GetAsync(contentId, cancellationToken) is not { } content)
@@ -971,12 +1094,14 @@ public sealed partial class WxrImporter : IWxrImporter
     }
 
     /// <summary>一次导入过程中的映射与计数。</summary>
-    private sealed class ImportState(WxrImportOptions options)
+    private sealed class ImportState(WxrImportOptions options, WxrDocument document, bool tracksReferences)
     {
         private readonly Dictionary<string, int> _skippedInternal = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _skippedUnknown = new(StringComparer.Ordinal);
         private readonly HashSet<string> _skippedTaxonomies = new(StringComparer.Ordinal);
         private readonly List<string> _problems = [];
+        private readonly HashSet<long>? _ambiguousIds = tracksReferences ? document.Items.Where(static item => item.Id > 0)
+            .GroupBy(static item => item.Id).Where(static group => group.Skip(1).Any()).Select(static group => group.Key).ToHashSet() : null;
         private readonly Dictionary<string, string> _urls = new(StringComparer.Ordinal);
 
         public WxrImportOptions Options { get; } = options;
@@ -991,6 +1116,15 @@ public sealed partial class WxrImporter : IWxrImporter
         public List<(long ContentId, string Origin)> PendingNavigation { get; } = [];
 
         public Dictionary<long, long> ContentIds { get; } = [];
+        public Dictionary<long, ContentLink> FieldTargets { get; } = [];
+        public List<(Content Created, List<WxrReferenceField> References)> PendingFields { get; } = [];
+
+        public void MapContent(long sourceId, long id, string type)
+        {
+            ContentIds[sourceId] = id;
+            if (sourceId > 0 && _ambiguousIds is not null && !_ambiguousIds.Contains(sourceId))
+                FieldTargets[sourceId] = new ContentLink { Id = id, Type = type };
+        }
 
         public Dictionary<long, long> PageIds { get; } = [];
 

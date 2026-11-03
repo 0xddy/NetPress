@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="wxr-public-references">2026-11-04 · 多值与跨内容引用字段的公开 WXR 迁移</h2>
+<p>WordPress 7.1.4 的原生导出可用同名多行元数据保存多个值，也可在一行存放 PHP 序列化数组。WXR 不携带字段的注册类型。NetPress 根据目标站的字段定义读取多选、内容关联或媒体引用；普通整数字段保留数值。多选按原顺序导出为同名行，保留重复项。序列化字符串按 UTF-8 字节计数，只解开一层包装，中文、表情及看起来像序列化数据的普通文本均已验证。</p>
+<p>两套独立 SQLite 站点经 CLI 走完 A→B→A。两轮输入都移除了 <code>_netpress_fields</code>，目标站预先放入与源 ID 相同的内容。单条与多条关联均只指向本次导入的目标，附件使用下载后的本地媒体 ID。可选关联跳过缺失或类型不符的项并报告；必填字段有缺失时跳过整条内容。站点测试额外验证必填前向引用、可选循环引用和重复导入保留用户编辑。同一 Release 在源站 SQLite、目标站 Docker PostgreSQL 的组合下也完成了两轮公开迁移。全部由新内容构成且互为必填的循环目前会报告无法解析，仍待支持整组导入。</p>
+<p>WordPress 的注册字段和原始导出在 <code>artifacts/admin-wp-remaining/multi-field-reference/</code>，包含重复键、PHP 数组、UTF-8 字节长度、REST 权限和未注册字段的 27 项核对。NetPress 的双站数据、原始 WXR、访问结果和构建哈希在 <code>artifacts/admin-wp-remaining/multi-field-live/evidence-release-final/summary.json</code>。PostgreSQL 实测保存在 <code>artifacts/admin-wp-remaining/multi-field-live/evidence-pg/</code>。Debug 与 Release 各通过 719 项常规测试，各跳过 57 项专项。单独启用 Chrome 的 53 项全部通过。</p>
 <h2 id="shared-navigation">2026-11-04 · 多篇文章共用导航菜单</h2>
 <p>在文章的导航区块侧栏可以连续切换共享菜单、导入经典菜单或新建草稿。经典菜单的层级、链接目标及链接属性随导入保留。编辑共享链接仅修改菜单草稿；文章保存的是菜单引用。保存面板可单独勾选菜单或文章，放弃待发布的菜单仍是草稿。实际键入后只保存菜单，两个引用它的公开页面均显示新文字。</p>
 <p>管理页 <code>/admin/site-editor/navigation</code> 使用站点编辑器布局。详情侧栏列出链接与子菜单，点击项目会在编辑器选中对应区块，「+」添加的临时链接可一步撤销。菜单操作已验证重命名取消和保存、按已保存版本创建独立副本、删除取消和确认。删除后保留文章原引用，编辑器显示不可用提示，访客页面不显示其他菜单。管理与编辑需要站点外观权限，公开菜单可读取，普通用户可查看自己持有的菜单草稿。</p>
@@ -100,7 +104,7 @@
 
 <h2 id="binding-wxr">2026-11-03 · WordPress 字段绑定的公开 WXR 往返</h2>
 <p>在隔离的 SQLite 站点用 CLI 导入并导出两篇文章，WordPress 7.1.4 的编辑器重新解析了其中七个区块。段落、标题、图片和按钮的绑定声明与保存原文分别保留。未知来源的嵌套参数仍在；空图片和按钮与原生保存结果一致，分别省略空的 <code>src</code> 和 <code>href</code>。一张实际 PNG 从源附件 123 映射到目标附件 2，区块注释与图片类名同步更新。原始 WXR、导出文件、解析结果及构建哈希见 <code>artifacts/admin-wp-remaining/binding-transfer-live/</code>。</p>
-<p>已注册的单值标量字段可直接经 <code>wp:postmeta</code> 迁移，正常保存仍执行类型、范围与富文本校验。两项站点测试分别从导出文件剥除本站区块或字段备份后再次导入。多选、媒体引用及关联字段仍走本站专用字段备份，公开字段迁移尚未覆盖这些类型。</p>
+<p>已注册的单值标量字段可直接经 <code>wp:postmeta</code> 迁移，正常保存仍执行类型、范围与富文本校验。两项站点测试分别从导出文件剥除本站区块或字段备份后再次导入。多选、媒体及关联字段的后续公开迁移见<a href="#wxr-public-references">双站往返记录</a>。</p>
 
 <h2 id="group-variants-live">2026-11-03 · 群组变体、空组追加器和旧网格</h2>
 <p>普通群组、行、堆叠和网格已走通多选、检查器、工具栏和插入器。专项在同一篇文章上核对父布局与子跨度的保存、撤销、宽窄访客布局和 WordPress 原生解析。追加验收修复了三个正常使用时可见的问题：普通插入器丢布局对象、空组缺少组内加号、空段落在行或堆叠中无法点击。旧手动网格的行数、子项位置和重置分别用真实旧文章结构验证。四套独立站点合计 55 项浏览器检查，均经 CLI 导出并由 WordPress 7.1.4 原生解析，目录索引见 <code>artifacts/group-variants-live/evidence.json</code>。WXR 回归将正常布局、子块布局和非法输入分别集中到三篇文章，每篇只走一次公开导出。详见<a href="43-block-editor-wp.html#group-variants">控件行为与本机证据</a>。</p>

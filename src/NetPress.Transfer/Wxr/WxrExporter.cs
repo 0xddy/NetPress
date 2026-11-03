@@ -382,8 +382,11 @@ public sealed class WxrExporter : IWxrExporter
                 {
                     foreach (var field in definition.Fields)
                     {
-                        if (WxrScalarFields.Supports(field) && content.Fields.TryGetValue(field.Name, out var value) && WxrScalarFields.Export(value) is { } text)
-                            await MetaAsync(writer, field.Name, text);
+                        if (content.Fields.TryGetValue(field.Name, out var value))
+                        {
+                            foreach (var row in WxrPublicFields.Export(field, value))
+                                await MetaAsync(writer, field.Name, row);
+                        }
                     }
                 }
             }
