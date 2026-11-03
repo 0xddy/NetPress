@@ -14,6 +14,8 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="binding-text-selection">2026-11-04 · 从绑定文字返回普通段落时保留首键</h2>
+<p>点击普通段落时，浏览器光标可能先于 ProseMirror 选区移动。过去，绑定保护会按旧选区拦截此时输入的第一个空格或字母。编辑器现在在点击可编辑文字时同步文本选区，仍允许浏览器处理原生聚焦和拖选。Windows 上的 Chrome 156 使用 0 和 12 毫秒逐键间隔核对了 40 个修复与正常对照场景，旧处理逻辑在 16 个对照中均复现丢字。完整宿主中两种间隔输入的 <code>Article original changed</code> 在 DOM、文档树、正式保存与重新打开时一致。诊断见 <code>artifacts/admin-wp-remaining/paragraph-input-diagnosis/evidence.json</code>，宿主补证见 <code>artifacts/admin-wp-remaining/custom-binding-live/supplement-evidence.json</code>。</p>
 <h2 id="custom-binding-write">2026-11-04 · 插件来源编辑当前文章的绑定文本</h2>
 <p>活动样本提供可写及只读两种来源。段落、标题或列表项可用插件的 <code>getValues</code> 显示暂存字段，允许写入的位置由 <code>canUserEditValue</code> 与 <code>setValues</code> 配合处理。一次编辑涉及多个字段时，校验、写入和撤销以整组为单位。解除绑定或导出本站区块树时仍保留原文。SDK 本地包已核对运行时导出和类型声明。</p>
 <p>真实 Chrome 在同一活动中编辑两个段落与一个只读镜像。未保存访客看见旧值，保存重开后三处显示新值。整次撤销回基线会禁用「保存」，部分撤销、再次输入或另外修改正文仍可保存。真实撤权返回 403，隔离保存钩子返回 500，两种情况下暂存输入和访客已发布值都保留，恢复后保存成功。桌面、390 像素宽画布、CLI 导出及各文件哈希在 <code>artifacts/admin-wp-remaining/custom-binding-live/evidence.json</code>。WordPress 7.1.4 的对照在 <code>custom-binding-reference</code> 与 <code>custom-binding-undo-reference</code>。此批 Debug、Release 各通过 719 项，另有 57 项专项跳过；独立 Chrome 53 项、编辑器 848 项、界面组件 240 项通过。</p>

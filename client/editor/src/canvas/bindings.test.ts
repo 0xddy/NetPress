@@ -63,6 +63,34 @@ function run(canvas: Canvas, command: Command): void {
   canvas.view.dispatch(closeHistory(canvas.view.state.tr));
 }
 
+/** 模拟 Chrome 尚未发出 selectionchange 时，从绑定节点快速点击普通文字。 */
+function leaveBindingForText(canvas: Canvas, boundId: string, textId: string, selectSource = true) {
+  const { view } = canvas;
+  const source = findById(view.state.doc, boundId)!;
+  const target = findById(view.state.doc, textId)!;
+  const end = target.pos + 1 + target.node.content.size;
+  if (selectSource)
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, source.pos)));
+  const hit = vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: end, inside: target.pos });
+  const click = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+  (view.nodeDOM(target.pos) as HTMLElement).dispatchEvent(click);
+  hit.mockRestore();
+  expect(click.defaultPrevented).toBe(false);
+  expect(view.state.selection).toBeInstanceOf(TextSelection);
+  expect(view.state.selection.from).toBe(end);
+  expect(
+    view.someProp("handleTextInput", (handler) =>
+      handler(view, end, end, " ", () => view.state.tr.insertText(" ")),
+    ),
+  ).toBeUndefined();
+  view.dispatch(closeHistory(view.state.tr).insertText(" changed"));
+  expect(findById(view.state.doc, textId)!.node.textContent).toBe(
+    target.node.textContent + " changed",
+  );
+  run(canvas, undo);
+  expect(findById(view.state.doc, textId)!.node.eq(target.node)).toBe(true);
+}
+
 it("同一字段的两块原文经输入与输入法同步，工具栏和快捷键共享撤销，解绑和只读不污染表单或正文", async () => {
   const form = document.createElement("form");
   form.innerHTML = `
@@ -230,6 +258,8 @@ it("同一字段的两块原文经输入与输入法同步，工具栏和快捷�
   expect(new FormData(form).get("field.note")).toBe("元框外部编辑");
   expect(form.querySelector<HTMLInputElement>('[name="field.locked"]')!.value).toBe("禁用字段");
   expect(form.querySelector<HTMLInputElement>('[name="field.readonly"]')!.value).toBe("只读字段");
+  leaveBindingForText(canvas, "second", "first");
+  expect(input.value).toBe("元框外部编辑");
 });
 
 it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、复制、撤销、解除后保存都不丢数据", async () => {
@@ -798,6 +828,7 @@ it("自定义文本绑定两段与只读镜像同步，批量校验、输入法�
       bound("late", "events/late"),
       bound("failed", "events/fail"),
       { id: "list", type: "core/list", children: [bound("item", "events/text", "core/list-item")] },
+      { id: "ordinary", type: "core/paragraph", attrs: { text: "Article original" } },
     ],
     preview,
     CORE_BLOCKS,
@@ -815,6 +846,8 @@ it("自定义文本绑定两段与只读镜像同步，批量校验、输入法�
   expect(editors().map((editor) => editor.textContent)).toEqual(["初值", "初值", "初值"]);
   expect(mirror().textContent).toBe("初值");
   expect(mirror().getAttribute("aria-readonly")).toBe("true");
+  expect(canvas.view.state.selection).toBeInstanceOf(TextSelection);
+  leaveBindingForText(canvas, "first", "ordinary", false);
   write(editors()[0]!, "批量新值");
   expect(field("note").value).toBe("批量新值");
   expect(field("extra").value).toBe("批量新值副");
@@ -878,6 +911,8 @@ it("自定义文本绑定两段与只读镜像同步，批量校验、输入法�
   expect(canvas.view.dom.querySelector('[data-np-bound-source="events/fail"]')).toBeNull();
   expect(canvas.getTree().blocks[0]).toEqual(tree.blocks[0]);
   expect(canvas.getTree().blocks[3]?.bindings).toBeUndefined();
+  leaveBindingForText(canvas, "first", "ordinary");
+  expect(field("note").value).toBe("表单变更");
 });
 
 it("自定义模块在查询或其它文章上下文不读暂存字段，只读画布不调用写入且销毁后忽略异步结果", async () => {

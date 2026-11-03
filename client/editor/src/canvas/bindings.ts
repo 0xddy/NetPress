@@ -16,6 +16,30 @@ export function bindingsPlugin(codec: Codec): Plugin {
     },
     props: {
       handleDOMEvents: {
+        mousedown(view, event) {
+          if (
+            event.button !== 0 ||
+            event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            (event.target instanceof Element && event.target.closest("[data-np-bound-field]"))
+          )
+            return false;
+          const current = blockTarget(view.state);
+          const selected = current && definitionOf(codec, current.node.type);
+          if (!selected || !boundContent(current!.node, selected)) return false;
+          const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (!hit || !view.state.doc.resolve(hit.pos).parent.inlineContent) return false;
+          const next = TextSelection.create(view.state.doc, hit.pos);
+          const target = blockTarget({ doc: view.state.doc, selection: next });
+          const definition = target && definitionOf(codec, target.node.type);
+          if (!definition || boundContent(target!.node, definition)) return false;
+          // 离开嵌套的字段编辑器时，Chrome 的 DOM 光标先移动、selectionchange 后到。
+          // 在原生点击/拖选前同步 PM，避免首键仍按旧绑定整块选区被拦截。
+          view.dispatch(view.state.tr.setSelection(next).setMeta("pointer", true));
+          return false;
+        },
         beforeinput(view, event) {
           const selection = view.state.selection;
           if (!(selection instanceof NodeSelection) || !event.inputType?.startsWith("insert"))
