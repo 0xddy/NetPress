@@ -54,7 +54,7 @@
   <tr><td>S5 后台组件库</td><td>MudBlazor 与 Fluent UI Blazor 各做一个列表页 + 编辑页，哪个更合适？</td><td>确定组件库或决定自研</td></tr>
 </table></div>
 
-<p>2026-11-03 回查相邻的 <code>NetPress-prototypes</code> 原型仓库。S1 的 <code>S1-PluginLoading/RESULT.md</code> 记录了不同依赖版本共存和两个 Razor 路由返回 200。纯逻辑插件连续 20 次均成功卸载，经过 Razor 渲染后 5 次均未卸载。此次未找到 S1 的独立运行日志。S2 的 <code>results/A_2000rps_switch250ms.bombardier.json</code> 记录了 120,014 个 2xx，原型报告记录同期 233 次切换，最大 1.08 ms。S3 的 BenchmarkDotNet 日志记录单篇文章平均 31.439 µs，折合单核每秒约 31,800 页。</p>
+<p>2026-11-03 回查相邻的 <code>NetPress-prototypes</code> 原型目录。S1 的 <code>S1-PluginLoading/RESULT.md</code> 记录了不同依赖版本共存和两个 Razor 路由返回 200。纯逻辑插件连续 20 次均成功卸载，经过 Razor 渲染后 5 次均未卸载。已核对 10 月 22 日的原始输出：<code>S1-PluginLoading/host-run.txt</code> 列出同时加载的三份 Newtonsoft.Json 及两个插件路由的状态码；<code>unloadlab-run.txt</code> 和 <code>unloadlab-verify.txt</code> 按场景记录卸载次数，包含停止计时器、退出后台线程和退订宿主事件的对照。S2 的 <code>results/A_2000rps_switch250ms.bombardier.json</code> 记录了 120,014 个 2xx，原型报告记录同期 233 次切换，最大 1.08 ms。S3 的 BenchmarkDotNet 日志记录单篇文章平均 31.439 µs，折合单核每秒约 31,800 页。</p>
 <p>S4、S5 未单独运行最初设想的比较。后续已确定直接使用 ProseMirror 和自研后台组件层，选择依据见 <a href="31-decisions.html">D2 和 D3 的决策记录</a>。</p>
 
 <h2>阶段 1：项目基座（1–2 周）</h2>
