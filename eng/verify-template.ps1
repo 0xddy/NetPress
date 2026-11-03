@@ -135,7 +135,8 @@ try {
     if (-not (Test-Path (Join-Path $testDir "AcmeEventsPluginTests.cs"))) { throw "测试文件应重命名为 AcmeEventsPluginTests.cs" }
     $testCsproj = Read-TextFile $testProject
     if ($testCsproj -notmatch [regex]::Escape("Include=""NetPress.Testing"" Version=""$version""")) { throw "测试项目应引用 NetPress.Testing $version：`n$testCsproj" }
-    Invoke-Step "跑生成的测试项目" { dotnet test $testProject -c $Configuration --nologo }
+    Invoke-Step "核对仓库外消费者的传递依赖安全公告" { dotnet restore $testProject --force-evaluate -p:NuGetAuditMode=all "-p:WarningsAsErrors=NU1902%3BNU1903%3BNU1904" --nologo }
+    Invoke-Step "跑生成的测试项目" { dotnet test $testProject -c $Configuration --no-restore --nologo }
 
     $packOut = Join-Path $work "packages"
     Invoke-Step "打包已构建的插件" { dotnet pack $pluginDir -c $Configuration --no-build -o $packOut --nologo }

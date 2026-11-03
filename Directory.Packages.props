@@ -54,6 +54,7 @@
     <PackageVersion Include="NuGet.Packaging" Version="7.9.0" />
     <!-- NuGet.Packaging 传递引用的旧版有已知漏洞（NU1902/NU1903），直接钉到当前版 -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.13" />
     <PackageVersion Include="Cronos" Version="0.13.0" />
     <PackageVersion Include="MailKit" Version="4.18.2" />
   </ItemGroup>

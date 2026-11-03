@@ -16,6 +16,14 @@
     <PackageReference Include="OpenIddict.Validation.AspNetCore" />
     <PackageReference Include="OpenIddict.Validation.DataProtection" />
     <PackageReference Include="OpenIddict.Validation.ServerIntegration" />
+    <PackageReference Include="System.Security.Cryptography.Xml" />
   </ItemGroup>
+
+  <!-- 纯 SDK 的插件测试项目通过 Testing 消费此包，NuGet 无法按本站的 FrameworkReference 裁剪 OpenIddict 的旧依赖。 -->
+  <Target Name="KeepXmlDependencyForPackageConsumers" AfterTargets="AddPrunePackageReferences">
+    <ItemGroup>
+      <PrunePackageReference Remove="System.Security.Cryptography.Xml" />
+    </ItemGroup>
+  </Target>
 
 </Project>

@@ -18,6 +18,10 @@
 <p>复跑工作流的 <code>dotnet pack -c Release --no-build</code> 时，插件的引用项目仍被要求执行 Build；排除这个问题后，Events 包又使用了程序集的大小写，而清单与插件源使用小写 ID。SDK 和插件构建目标现在只解析已构建的引用，生成 nuspec 前从清单读取插件 ID。</p>
 <p>工作流命令在本机打出 40 个包。每个含 <code>plugin.json</code> 的包均核对了 nuspec ID，SDK 包包含生成器 DLL。用独立版本号打包后，把插件模板生成到仓库以外的临时目录；生成插件的构建、测试以及跳过构建的打包均通过，依赖示例只能引用 Events 导出的契约程序集。主题模板也成功生成。原始输出在 <code>artifacts/ci-template/run-5e800d4004d746169531c5a5a9cbf2b1/fresh-consumer.log</code>。这是本地工作流复验，未触发远程 CI。</p>
 
+<h2 id="template-crypto-audit">2026-11-03 · 仓库外插件模板的传递依赖</h2>
+<p>仓库内构建使用 ASP.NET 共享框架，独立模板测试项目却从 NetPress.Testing、NetPress.Identity 和 OpenIddict 的两个数据保护包解析到 System.Security.Cryptography.Xml 10.0.11。NuGet 在仓库外报出三个高严重性公告。Identity 发布包现在声明最低版本 10.0.13；针对这项依赖保留 nuspec 条目，避免宿主的框架裁剪改变外部项目得到的版本。修补范围见微软的<a href="https://github.com/advisories/GHSA-7hqp-7c5m-4vq6">安全公告</a>。</p>
+<p>用本地候选包生成全新插件，NuGet 还原对中、高、严重级别公告执行失败检查。测试项目的所有 XML 加密依赖路径都解析为 10.0.13，包含传递依赖的漏洞查询没有报告已知漏洞。生成的四项测试、插件打包、依赖契约正反例和主题生成通过。原始依赖链在 <code>artifacts/wp-block-controls/template-xml-dependency.log</code>，修复后的图、还原和实测见 <code>artifacts/template-crypto-audit/patched-graph.log</code>、<code>consumer-vulnerabilities.log</code> 与 <code>fresh-consumer.log</code>。</p>
+
 <h2 id="post-list-mode">2026-11-03 · 经典文章列表查看模式</h2>
 <p>文章和页面共用按账号保存的紧凑 / 扩展视图。中文无标题短摘要、密码保护、层级内容、快速编辑后的新行及行操作在鼠标移开后的实际位置均已验收。真实 WordPress 和 NetPress 的操作、截图及证据见<a href="40-admin-wp-interactions-content.html#list-mode">文章列表查看模式</a>。</p>
 <p>Release 构建零警告。常规 Debug 与 Release 各通过 710 项、57 项由开关跳过；真实 Chromium 53 项通过，无跳过。追加的行操作屏幕位置断言在 Debug Chromium 专项通过。证据为 <code>artifacts/wp-block-controls/post-list-mode-full-chrome.log</code>、<code>post-list-mode-actions-chrome.log</code> 与 <code>post-list-mode-admin-final.log</code>。</p>
