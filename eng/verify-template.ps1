@@ -138,7 +138,7 @@ try {
     Invoke-Step "跑生成的测试项目" { dotnet test $testProject -c $Configuration --nologo }
 
     $packOut = Join-Path $work "packages"
-    Invoke-Step "打包插件" { dotnet pack $pluginDir -c $Configuration -o $packOut --nologo }
+    Invoke-Step "打包已构建的插件" { dotnet pack $pluginDir -c $Configuration --no-build -o $packOut --nologo }
     # 插件包的 ID 是清单里的插件 ID，不是程序集名：acme.events.0.1.0.nupkg（-clike 大小写敏感，Acme.Events.* 不算）
     $pluginPackage = Get-ChildItem $packOut -Filter "*.nupkg" | Where-Object { $_.Name -clike "acme.events.*" } | Select-Object -First 1
     if (-not $pluginPackage) { throw "没有产出 acme.events.*.nupkg（包 ID 应为小写的插件 ID），实际：$((Get-ChildItem $packOut -Filter '*.nupkg' | ForEach-Object { $_.Name }) -join ', ')" }
