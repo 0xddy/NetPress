@@ -772,6 +772,49 @@ describe("检查器 · 区块标签", () => {
       );
       expect(relation().getAttribute("aria-describedby")).toBe("npe-button-rel-help");
       expect(ui.querySelector("input#npe-button-target")).toBeNull();
+      const element = () => ui.querySelector<HTMLSelectElement>("select#npe-button-tagName")!;
+      expect([...element().options].map((option) => option.value)).toEqual(["a", "button"]);
+      expect(element().value).toBe("a");
+      const switchElement = async (value: string) => {
+        element().value = value;
+        element().dispatchEvent(new Event("change", { bubbles: true }));
+        await flush();
+      };
+      const anchorInput = ui.querySelector<HTMLInputElement>("input#npe-button-anchor")!;
+      expect(anchorInput).not.toBeNull();
+      anchorInput.value = "button-destination";
+      anchorInput.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(attrs().anchor).toBe("button-destination");
+      expect(canvas.view.dom.querySelector(".np-button-box")?.id).toBe("button-destination");
+      expect(canvas.view.dom.querySelector(".npe-button")?.id).toBe("");
+      await switchElement("button");
+      expect(attrs().tagName).toBe("button");
+      expect(attrs().anchor).toBe("button-destination");
+      expect(canvas.view.dom.querySelectorAll("#button-destination")).toHaveLength(1);
+      expect(attrs()).not.toHaveProperty("url");
+      expect(relation()).toBeNull();
+      expect(canvas.view.state.doc.nodeAt(1)!.attrs.url).toBe("/detail");
+      expect(canvas.view.dom.querySelector("button.npe-button")?.getAttribute("type")).toBe(
+        "button",
+      );
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      await flush();
+      expect(element().value).toBe("a");
+      expect(attrs()).toMatchObject({ url: "/detail", target: "named-frame", rel: "external" });
+      await patch({ type: "submit" });
+      await switchElement("button");
+      expect(canvas.view.dom.querySelector("button.npe-button")?.getAttribute("type")).toBe("submit");
+      await switchElement("a");
+      expect(attrs().type).toBe("submit");
+      expect(attrs().url).toBe("/detail");
+      await patch({ [BINDINGS_ATTR]: { tagName: { source: "test" } } });
+      expect(element().disabled).toBe(true);
+      await switchElement("button");
+      expect(canvas.view.state.doc.nodeAt(1)!.attrs.tagName).toBe("a");
+      await patch({ [BINDINGS_ATTR]: null });
+      expect(ui.querySelector("#npe-button-type, #npe-button-title")).toBeNull();
+
       for (const value of ["nofollow sponsored", ""]) {
         relation().value = value;
         relation().dispatchEvent(new Event("input", { bubbles: true }));

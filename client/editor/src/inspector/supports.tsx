@@ -466,6 +466,28 @@ export function SupportsPanels({
           ].includes(definition.name) && (
             <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
           )}
+          {definition.name === "core/button" && (
+            <SelectControl
+              id={`${prefix}-tagName`}
+              label={__("Cover.HTMLElement")}
+              help={
+                node.attrs.tagName === "button"
+                  ? __("Button.ElementHelpButton")
+                  : __("Button.ElementHelpA")
+              }
+              value={text(node, "tagName") || "a"}
+              segmented={false}
+              disabled={store?.canvas.view.editable === false || !!bindingsOf(node).tagName}
+              options={[
+                { value: "a", label: __("Button.DefaultA") },
+                { value: "button", label: "<button>" },
+              ]}
+              onChange={(value) => {
+                if (store?.canvas.view.editable !== false && !bindingsOf(node).tagName)
+                  onChange("tagName", value);
+              }}
+            />
+          )}
           {["core/image", "core/button"].includes(definition.name) && (
             <BlockLinkAttribute
               store={store}

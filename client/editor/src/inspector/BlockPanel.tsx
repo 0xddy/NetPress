@@ -208,7 +208,8 @@ export function BlockPanel({
       separateHistory ||
       (definition.name === "core/query" && "termFilters" in patch) ||
       definition.name === "core/query-pagination" ||
-      definition.name === "core/query-pagination-numbers";
+      definition.name === "core/query-pagination-numbers" ||
+      (definition.name === "core/button" && "tagName" in patch);
     if (
       !setBlockAttrs(patch)(view.state, (transaction) => {
         view.dispatch(separate ? closeHistory(transaction) : transaction);
@@ -322,7 +323,9 @@ export function BlockPanel({
         ]
       : []),
     ...(definition.name === "core/freeform" ? ["html"] : []),
-    ...(definition.name === "core/button" ? ["textAlign", "buttonWidth", "rel", "target"] : []),
+    ...(definition.name === "core/button"
+      ? ["textAlign", "buttonWidth", "rel", "target", "tagName", "type", "title"]
+      : []),
     ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
     ...(definition.name === "core/image"
       ? [

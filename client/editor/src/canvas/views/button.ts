@@ -27,6 +27,7 @@ export class ButtonView implements NodeView {
     const rendered = DOMSerializer.renderSpec(document, node.type.spec.toDOM!(node));
     this.dom = rendered.dom as HTMLElement;
     this.contentDOM = rendered.contentDOM!;
+    this.contentDOM.addEventListener("click", (event) => event.preventDefault());
     this.contentDOM.dataset.placeholder = __("Decorations.ButtonText");
     let views = buttons.get(view);
     if (!views) buttons.set(view, (views = new Set()));

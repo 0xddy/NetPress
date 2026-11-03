@@ -2918,6 +2918,18 @@ describe.each([
     await press(reopen, "应用");
     expect(canvas.view.state.doc.child(0).child(0).attrs.target).toBeNull();
     expect(canvas.view.state.doc.child(0).child(0).attrs.rel).toBe("external ugc nofollow");
+    const current = canvas.view.state.doc.child(0).child(0);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(1, undefined, { ...current.attrs, tagName: "button" }),
+    );
+    await flush();
+    expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
+    expect(namedButton(ui, __("Common.Link"))).toBeUndefined();
+    expect(namedButton(ui, __("Linktoolbar.RemoveLink"))).toBeUndefined();
+    expect(namedButton(ui, __("Segments.AddAButton"))).toBeDefined();
+    expect(canvas.getTree().blocks[0]!.children![0]!.attrs).not.toHaveProperty("url");
+    await restore(canvas);
+    expect(namedButton(ui, __("Segments.LinkSet"))).toBeDefined();
   });
 
   it("图片的版式宽度沿用 align，专属按钮使用统一零件", async () => {

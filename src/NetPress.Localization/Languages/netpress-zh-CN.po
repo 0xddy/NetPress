@@ -21863,3 +21863,12 @@ msgstr "了解更多"
 
 msgid "BlockPatternRegistry.NavigationOverlayGetStartedToday"
 msgstr "立即开始！"
+
+msgid "Button.DefaultA"
+msgstr "默认 (<a>)"
+
+msgid "Button.ElementHelpA"
+msgstr "<a> 元素应用于导航到另一个页面或当前页面上的某个位置。"
+
+msgid "Button.ElementHelpButton"
+msgstr "<button> 元素应用于在当前页面执行操作的交互式控件，例如打开模态窗或切换内容可见性。"

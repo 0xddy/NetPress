@@ -14,6 +14,13 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="button-element">2026-11-04 · 按钮区块的 HTML 元素</h2>
+<p>隔离 WordPress 的「高级 → HTML 元素」可在默认链接与原生按钮之间切换。切为按钮后工具栏链接与链接关系控件隐藏；在同一次编辑中切回链接会恢复地址和打开目标。以按钮保存并重开后，链接地址、目标窗口及 rel 均为空，标题和富文本仍在。原生 <code>button</code>、<code>submit</code>、<code>reset</code> 三种类型均可从已有文章载入，参考编辑器没有单独的类型下拉框。公开文章的表单外点击、保存的 HTML、真实 WXR 和截图见 <code>artifacts/admin-wp-remaining/button-element-reference/result.json</code>。</p>
+<p>NetPress 已将元素选择接入画布、工具栏、撤销、HTML 编辑和粘贴。公开 WXR 区分链接与原生按钮，按原生结构保存元素类型、标题、富文本和绑定元数据。移除私有备份字段后，空按钮和三种类型都经过两轮往返测试。</p>
+<p>从提交按钮切回链接后，WordPress 会在公开注释保留 <code>type:submit</code>，链接自身没有 type 属性；再次切换会恢复原类型。HTML 锚点只出现在按钮的外层 div。已用真实 Chrome 验证两种元素的链接工具栏、Ctrl+K、撤销、保存重开、片段链接与锚点。五种导出样本由隔离 WordPress 解析、序列化并重新解析。桌面和窄屏下，同文本的原生按钮与链接具有相同的字号、行高、内边距和尺寸。访客点击在文章的表单外验证。完整记录见 <code>artifacts/admin-wp-remaining/button-element-live/evidence.json</code>。</p>
+<p>本批最终构建通过 53 项真实 Chrome 端到端用例、838 项前端测试。Debug 与 Release 各通过 716 项、跳过 57 项专项测试，构建零警告；类型、lint 与 .NET 格式检查通过。</p>
+<p>下一批显式页面列表已经在 WordPress 实测。独立列表显示已发布的页面及其层级，指定父页面只显示其后代，叶子页面在画布显示没有子页面的提示。导航内从工具栏选择“编辑”要确认，从侧栏选择“编辑”直接将动态列表转为链接和子菜单。访客结果、父页面选择和两条操作路径见 <code>artifacts/admin-wp-remaining/page-list-reference/proof.json</code>。另用 106 个已发布页面复核：WordPress 访客列表有 106 项，编辑器请求取 100 项，转换后只有 100 个链接。记录见同目录 <code>bulk.json</code>；后续实现需专门验收大站的转换范围。NetPress 的显式页面列表仍待实现。</p>
+
 <h2 id="site-logo-overlay">2026-11-04 · 站点 Logo、浏览器图标和第五款导航覆盖层</h2>
 <p>WordPress 实测中，第一次从空 Logo 占位按钮选图，若站点尚无图标，会同时填入 Logo 和图标；从工具栏选择图片只更新 Logo。站点设置和文章分别进入保存面板。同一附件可在不同 Logo 区块设不同宽度、是否链接主页及是否打开新窗口。原生访客页按附件比例显示，图像没有替代文字时使用站点标题。选择路径、分项保存请求、访客图像与图标记录在 <code>artifacts/admin-wp-remaining/site-logo-reference/</code>。</p>
 <p>NetPress 编辑会话共享 Logo 和站点图标草稿。复核面板可只保存其中一项；同字段的旧值冲突，或附件不存在、不是图片时，整个请求都不写入。SQLite 与隔离 Docker PostgreSQL 均从已有站点升级，核对了站点、内容和附件保留，随后删除附件会解除对应的 Logo 或图标引用。公开 WXR 保留宽度、链接、对齐、圆形样式、双色及留白设置，导入后显示目标站点自己的 Logo。</p>
@@ -21,7 +28,7 @@
 <p>真实 Chrome 完成选图、拖动宽度、替换、清空撤销、裁剪取消和裁剪副本保存，再以访客身份验证图像与图标。两端使用同一张 160×160 图片和同一示例页面。390px 下标题与菜单链接字号分别为 18.2744px、28.2744px，1440px 下分别为 22px、32px，均与 WordPress 参考站一致。两个视口的分隔线均为 1px 实线。CTA 按钮颜色、圆角和外层留白取当前主题的设置，Aurora 与参考主题的视觉差异保存在 <code>artifacts/admin-wp-remaining/site-logo-live/comparison.json</code>，完整验收索引在同目录 <code>evidence.json</code>。</p>
 
 <p>最终冻结资源通过 Chrome 端到端 53 项、前端 838 项。Debug 与 Release 均为零警告，各通过 716 项并跳过 57 项专项测试。PostgreSQL 升级与附件删除另以隔离容器实跑。</p>
-<p>下一项 HTML 按钮已在隔离 WordPress 实测：高级面板可切换链接与按钮，没有单独的 type 下拉框。保存前切回链接可恢复原地址；以按钮保存并重开后链接属性消失，标题与正文保留。三种按钮类型的实际 WXR 和访客 DOM 记录在 <code>artifacts/admin-wp-remaining/button-element-reference/result.json</code>，NetPress 实现待接入。</p>
+
 
 <h2 id="spacer-overlay">2026-11-04 · 间隔区块与橙色导航覆盖层</h2>
 <p>在隔离的 WordPress 7.1.4 中，普通间隔默认高 100px，向下拖动 42px 后保存为 142px。行内新间隔的宽度是 0px，布局分配 100px；侧栏改宽度时只改变布局分配值，右侧把手拖动则同时写入宽度和分配值。「适应」「扩展」「最大值」「固定」分别对应 <code>fit</code>、<code>fill</code>、<code>fixed</code>、<code>fixedNoShrink</code>。高度预设、单位切换、方向键与重置的公开保存结构，以及 1440px 和 390px 访客页面的实际尺寸，见 <code>artifacts/admin-wp-remaining/spacer-reference/</code>。</p>

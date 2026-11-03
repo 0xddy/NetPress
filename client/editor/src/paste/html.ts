@@ -5,6 +5,7 @@
  */
 import { cellSpanFromDOM, tableCellAlignmentFromDOM } from "../schema/canvas";
 import { listDomAttrs } from "../schema/list";
+import { isAnchor } from "../schema/supports";
 import { linkRel } from "../schema/link-rel";
 import { readImageAnchor } from "../schema/image-link";
 import { inlineImageAttrs } from "../canvas/figure-html";
@@ -15,6 +16,7 @@ import { footnoteAttrs, footnoteDOM, footnoteId } from "../schema/footnote";
 const KEEP_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   a: ["href", "title", "target", "rel"],
   img: ["src", "alt"],
+  button: ["title", "type"],
   ol: ["start", "reversed"],
   ul: ["start", "reversed"],
 };
@@ -298,6 +300,23 @@ function stripAttributes(root: Element): void {
       element.firstElementChild?.localName === "img"
         ? readImageAnchor(element)
         : null;
+    // 只保留已知按钮结构类，不能让网页粘贴附带任意作者样式或事件。
+    const buttonClass = [...element.classList].filter((name) =>
+      [
+        "wp-block-buttons",
+        "np-block-buttons",
+        "npe-buttons",
+        "wp-block-button",
+        "np-button-box",
+        "wp-block-button__link",
+        "wp-element-button",
+        "np-block-button",
+        "npe-button",
+      ].includes(name),
+    );
+    const buttonAnchor = element.matches("div:is(.wp-block-button,.np-button-box,.np-block-button-box)")
+      ? element.getAttribute("id")
+      : null;
     const keep = KEEP_ATTRIBUTES[element.tagName.toLowerCase()] ?? [];
     for (const attribute of [...element.attributes]) {
       const name = attribute.name.toLowerCase();
@@ -306,6 +325,13 @@ function stripAttributes(root: Element): void {
       else if ((name === "href" || name === "src") && !safeUrl(attribute.value))
         element.removeAttribute(attribute.name);
     }
+    if (buttonClass.length) element.setAttribute("class", buttonClass.join(" "));
+    if (buttonAnchor && isAnchor(buttonAnchor)) element.setAttribute("id", buttonAnchor);
+    if (
+      element.localName === "button" &&
+      !["button", "submit", "reset"].includes(element.getAttribute("type") ?? "")
+    )
+      element.setAttribute("type", "button");
     if (element.localName === "a") {
       const newTab = element.getAttribute("target") === "_blank";
       if (!newTab) element.removeAttribute("target");
@@ -330,7 +356,13 @@ function stripAttributes(root: Element): void {
 function unwrapWrappers(root: Element): void {
   // 倒序：里层先处理完，外层再判断自己装的是块还是行内
   for (const element of elements(root, "span,font,div").reverse()) {
-    if (element.closest("ol.wp-block-footnotes")) continue;
+    if (
+      element.closest("ol.wp-block-footnotes") ||
+      element.matches(
+        ".wp-block-buttons,.np-block-buttons,.npe-buttons,.wp-block-button,.np-button-box,.np-block-button,.npe-button",
+      )
+    )
+      continue;
     if (element.tagName.toLowerCase() !== "div") {
       unwrap(element);
       continue;

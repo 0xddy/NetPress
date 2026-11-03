@@ -2516,6 +2516,47 @@ describe("区块 HTML 编辑", () => {
         expect(applyBlockHtml(view, codec, "button", buttonSource, invalid)).toBe("invalid");
         expect(view.state.doc).toBe(before);
       }
+      const withAnchor = buttonSource.replace(
+        '<div class="wp-block-button', '<div id="anchor-button" class="wp-block-button',
+      );
+      expect(applyBlockHtml(view, codec, "button", buttonSource, withAnchor)).toBe("ok");
+      expect(buttonSaved().attrs!.anchor).toBe("anchor-button");
+      expect(source("button")).toContain('<div class="wp-block-button');
+      expect(source("button")).toContain('id="anchor-button"');
+      expect(source("button")).not.toMatch(/<a[^>]* id=/);
+      for (const invalid of [
+        source("button")!.replace('id="anchor-button"', 'id="invalid id"'),
+        source("button")!.replace('<a ', '<a id="nested" '),
+      ]) expect(applyBlockHtml(view, codec, "button", source("button")!, invalid)).toBe("invalid");
+      // HTML 模式复用同一语义元素契约；未重开前链接回退仍在内存。
+      for (const type of ["button", "submit", "reset"]) {
+        const before = source("button")!;
+        const template = document.createElement("template");
+        template.innerHTML = before;
+        const old = template.content.querySelector("a,button")!;
+        const action = document.createElement("button");
+        action.className = old.className;
+        if (old.hasAttribute("style")) action.setAttribute("style", old.getAttribute("style")!);
+        action.type = type as "button" | "submit" | "reset";
+        action.title = "作者标题";
+        action.innerHTML = old.innerHTML;
+        old.replaceWith(action);
+        expect(applyBlockHtml(view, codec, "button", before, template.innerHTML)).toBe("ok");
+        expect(buttonSaved().attrs).toMatchObject({
+          tagName: "button", title: "作者标题", anchor: "anchor-button",
+        });
+        expect(source("button")).not.toMatch(/<button[^>]* id=/);
+        expect(buttonSaved().attrs).not.toHaveProperty("url");
+        expect(buttonSaved().attrs).not.toHaveProperty("target");
+        expect(buttonSaved().attrs).not.toHaveProperty("rel");
+        const reopened = treeToDoc(codec, saved());
+        expect(blockHtmlSource(codec, findById(reopened, "button")!.node)).toContain(
+          `type="${type}"`,
+        );
+        expect(source("button")).not.toContain("href=");
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(source("button")).toBe(before);
+      }
       const image = source("image")!;
       expect(image).toContain("/old.png");
       expect(image).toContain('title="作者标题 &quot;<&amp;"');

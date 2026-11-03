@@ -386,6 +386,11 @@
   align-items: flex-start;
 }
 
+:where(button.npe-button) {
+  font: inherit;
+  border-width: 0;
+}
+
 .npe-button {
   display: inline-block;
   min-width: 2em;

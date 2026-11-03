@@ -24,7 +24,7 @@ public sealed class ButtonsBlock : ContainerBlockRenderer
 public sealed record ButtonAttrs(string? Text, string? Url, string? Target);
 
 /// <summary>
-/// <c>core/button</c> 的渲染器：<c>&lt;a class="np-button" href="…"&gt;文字&lt;/a&gt;</c>。
+/// <c>core/button</c> 按作者选择渲染主页内外的链接或原生 HTML 按钮。按钮只接受 button、submit、reset 三种类型。
 /// <c>_blank</c> 时补 <c>rel="noopener noreferrer"</c>；样式变体不在这里管——
 /// <c>style</c> 属性由 supports 包装输出成 <c>is-style-{名字}</c> class。
 /// </summary>
@@ -42,18 +42,29 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
         var align = context.Block.GetString("textAlign");
         var classes = align is "left" or "center" or "right" ? $"np-button has-text-align-{align}" : "np-button";
         var width = context.Block.GetString("buttonWidth");
-        var hasScope = context.WrapperAttributes.Classes.Contains("np-block-button");
-        var boxed = hasScope || width != "0" && BlockButtonWidth.IsValid(width);
+        var wrapper = context.WrapperAttributes;
+        var hasScope = wrapper.Classes.Contains("np-block-button");
+        var boxed = hasScope || wrapper.Id is not null || width != "0" && BlockButtonWidth.IsValid(width);
         if (boxed)
         {
             html.Append(hasScope ? "<div class=\"np-button-box np-block-button-box\"" : "<div class=\"np-button-box\"");
+            if (wrapper.Id is { } anchor)
+            {
+                html.Append(" id=\"").Append(Html.Escape(anchor)).Append('"');
+                wrapper = wrapper with { Id = null };
+            }
             if (width is not null && BlockButtonWidth.BoxStyle(width, (context.Services.GetService(typeof(IThemePalette)) as IThemePalette)?.ButtonWidths) is { } style)
                 html.Append(" style=\"").Append(Html.Escape(style)).Append('"');
             html.Append('>');
         }
-        html.Append("<a").Append(context.Wrapper(classes));
-        var url = BlockSchema.NavigationUrl(attrs?.Url);
-        if (url is not null)
+        var button = context.Block.GetString("tagName") == "button";
+        html.Append(button ? "<button" : "<a").Append(wrapper.ToAttributes(classes));
+        if (button)
+        {
+            var type = context.Block.GetString("type");
+            html.Append(" type=\"").Append(type is "submit" or "reset" ? type : "button").Append('"');
+        }
+        else if (BlockSchema.NavigationUrl(attrs?.Url) is { } url)
         {
             html.Append(" href=\"").Append(Html.Escape(url)).Append('"');
             var target = attrs?.Target;
@@ -68,7 +79,12 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
                 html.Append(" rel=\"").Append(Html.Escape(rel)).Append('"');
         }
 
-        html.Append('>').Append(text).Append(boxed ? "</a></div>\n" : "</a>\n");
+        if (context.Block.GetString("title") is { } title)
+            html.Append(" title=\"").Append(Html.Escape(title)).Append('"');
+        html.Append('>').Append(text).Append(button ? "</button>" : "</a>");
+        if (boxed)
+            html.Append("</div>");
+        html.Append('\n');
         return ValueTask.FromResult(new Html(html.ToString()));
     }
 }

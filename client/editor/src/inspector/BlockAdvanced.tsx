@@ -33,7 +33,7 @@ export function BlockLinkAttribute({
 }) {
   const image = definition.name === "core/image";
   const name = image ? "title" : "rel";
-  if (!definition.attributes[name]) return null;
+  if (!definition.attributes[name] || (!image && node.attrs.tagName === "button")) return null;
   const id = `${prefix}-${name}`;
   const label = image ? __("MenuEditor.TitleAttribute") : __("ImageLink.Relation");
   const help = image ? __("Image.TitleAttributeHelp") : __("ImageLink.RelationHelp");

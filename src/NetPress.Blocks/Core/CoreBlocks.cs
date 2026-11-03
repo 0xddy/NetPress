@@ -308,6 +308,9 @@ internal static class CoreBlocks
         registry.Add("core/button", b => b
             .Title(I18n.Mark("Common.Button")).Category(BlockCategories.Design).Icon("button")
             .Description(I18n.Mark("Common.PromptVisitorsToTakeActionWithAButtonStyleLink"))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["a", "button"], I18n.Mark("QueryPanel.Tag"), "a"))
+            .Attribute(BlockAttributeDefinition.Enum("type", ["button", "submit", "reset"], defaultValue: "button"))
+            .Attribute(BlockAttributeDefinition.Text("title", defaultValue: null))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("Common.URL")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.Text("target", I18n.Mark("Common.LinkTarget"), defaultValue: null) with { Bindable = true })
@@ -316,7 +319,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("textAlign", ["left", "center", "right"], I18n.Mark("BlockTools.AlignText")) with { Default = null })
             .Attribute(BlockAttributeDefinition.Text("buttonWidth", defaultValue: null))
             .TextAppearance()
-            .Supports(Typography with { Margin = [] })
+            .Supports(Typography with { Anchor = true, Margin = [] })
             .Content(BlockContent.Inline("text"))
             .Parent("core/buttons")
             .RenderWith<ButtonBlock>());

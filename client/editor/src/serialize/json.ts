@@ -297,6 +297,12 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     }
     const value = node.attrs[name];
+    if (
+      definition.name === "core/button" &&
+      node.attrs.tagName === "button" &&
+      ["url", "target", "rel"].includes(name)
+    )
+      continue;
     if (model.kind === "gallery" && name === "items") {
       // 子区块是唯一编辑来源；旧宿主仍可按其原顺序读取媒体 ID。
       const ids: number[] = [];

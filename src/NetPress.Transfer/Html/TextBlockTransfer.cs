@@ -109,6 +109,20 @@ internal static partial class TextBlockTransfer
         var source = attrs?.DeepClone().AsObject() ?? new JsonObject();
         source["className"] = string.Join(' ', Text(source, "className"), wrapper?.ClassName);
         var result = Import(source, link, text, heading: false);
+        // 锚点属于按钮外壳；注释属性优先于外壳 id，内层元素的 id 不升级为区块锚点。
+        result.Remove("anchor");
+        var anchor = Text(attrs, "anchor") ?? wrapper?.Id;
+        if (anchor is not null && Anchor().IsMatch(anchor))
+            result["anchor"] = anchor;
+        var tag = Text(attrs, "tagName") ?? link?.LocalName;
+        if (tag == "button")
+            result["tagName"] = "button";
+        // <a> 的 type 是 MIME 提示；休眠的按钮类型只从区块注释恢复。
+        var type = Text(attrs, "type") ?? (tag == "button" ? link?.GetAttribute("type") : null);
+        if (type is "submit" or "reset")
+            result["type"] = type;
+        if ((link?.GetAttribute("title") ?? Text(attrs, "title")) is { } title)
+            result["title"] = title;
         var width = Text(attrs, "buttonWidth") ?? Text((attrs?["style"] as JsonObject)?["dimensions"] as JsonObject, "width");
         // WordPress 的旧数值宽比升级为百分数；仅成对的标准宽度标记可从纯 HTML 恢复。
         var tokens = (Text(source, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -132,7 +146,7 @@ internal static partial class TextBlockTransfer
         }
         if (result["align"] is { } align)
             result["textAlign"] = align.DeepClone();
-        foreach (var key in new[] { "align", "dropCap", "blockWidth", "anchor", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft" })
+        foreach (var key in new[] { "align", "dropCap", "blockWidth", "marginTop", "marginRight", "marginBottom", "marginLeft", "customMarginTop", "customMarginRight", "customMarginBottom", "customMarginLeft" })
             result.Remove(key);
         return result;
     }
@@ -296,6 +310,13 @@ internal static partial class TextBlockTransfer
         var normalized = group ? ImportGroup(attrs, null) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
+        if (button)
+        {
+            if (Text(normalized, "tagName") == "button")
+                wp["tagName"] = "button";
+            if (Text(normalized, "type") is { } buttonType)
+                wp["type"] = buttonType;
+        }
         var classes = new List<string>();
         var declarations = new List<string>();
         var style = new JsonObject();
@@ -396,6 +417,8 @@ internal static partial class TextBlockTransfer
             wp["className"] = custom;
             classes.Add(custom);
         }
+        if (button && Text(normalized, "anchor") is { } buttonAnchor)
+            wp["anchor"] = buttonAnchor;
         var border = ExportBorders(normalized, wp, classes, declarations);
         if (border.Count > 0)
             style["border"] = border;
@@ -532,27 +555,32 @@ internal static partial class TextBlockTransfer
                 style["dimensions"] = new JsonObject { ["width"] = buttonWidth };
                 wp["style"] = style;
             }
-            foreach (var attribute in buttonLink.Attributes.ToArray())
-            {
-                if (attribute.Name is not ("href" or "target" or "rel"))
-                    buttonLink.RemoveAttribute(attribute.Name);
-            }
-            var wrapperClasses = "wp-block-button" + (custom is null ? "" : " " + custom) + (Text(normalized, "customCss") is null ? "" : " has-custom-css");
-            if (string.IsNullOrEmpty(buttonLink.GetAttribute("href")))
-                buttonLink.RemoveAttribute("href");
-            buttonLink.SetAttribute("class", "wp-block-button__link " + string.Join(' ', classes.Where(value => value != custom && value != "has-custom-css").Append("wp-element-button")));
+            var nativeButton = Text(normalized, "tagName") == "button";
+            // 按 WordPress save 的属性顺序重建元素，避免带出前台运行时属性。
+            var saved = buttonLink.Owner!.CreateElement(nativeButton ? "button" : "a");
+            saved.InnerHtml = buttonLink.InnerHtml;
+            if (nativeButton)
+                saved.SetAttribute("type", Text(normalized, "type") ?? "button");
+            saved.SetAttribute("class", "wp-block-button__link " + string.Join(' ', classes.Where(value => value != custom && value != "has-custom-css").Append("wp-element-button")));
             if (declarations.Count > 0)
-                buttonLink.SetAttribute("style", string.Join(';', declarations));
-            // 前台另加的安全 rel 不属于作者的回退内容。
-            if (block.GetString("target") is { } target)
-                buttonLink.SetAttribute("target", target);
-            if (ImageTransfer.Relation(block.GetString("rel"), buttonLink.GetAttribute("target")) is { } rel)
-                buttonLink.SetAttribute("rel", rel);
-            else if (block.GetString("rel") == "")
-                buttonLink.SetAttribute("rel", "");
-            else
-                buttonLink.RemoveAttribute("rel");
-            return (wp.Count == 0 ? null : wp.ToJsonString(), "<div class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + buttonLink.OuterHtml + "</div>");
+                saved.SetAttribute("style", string.Join(';', declarations));
+            if (!nativeButton && buttonLink.GetAttribute("href") is { Length: > 0 } href)
+                saved.SetAttribute("href", href);
+            if (Text(normalized, "title") is { } title)
+                saved.SetAttribute("title", title);
+            if (!nativeButton)
+            {
+                if (block.GetString("target") is { } target)
+                    saved.SetAttribute("target", target);
+                if (ImageTransfer.Relation(block.GetString("rel"), saved.GetAttribute("target")) is { } rel)
+                    saved.SetAttribute("rel", rel);
+                else if (block.GetString("rel") == "")
+                    saved.SetAttribute("rel", "");
+            }
+            var savedHtml = "<" + saved.LocalName + string.Concat(saved.Attributes.Select(attribute => " " + attribute.Name + "=\"" + WebUtility.HtmlEncode(attribute.Value) + "\"")) + ">" + saved.InnerHtml + "</" + saved.LocalName + ">";
+            var wrapperClasses = "wp-block-button" + (custom is null ? "" : " " + custom) + (Text(normalized, "customCss") is null ? "" : " has-custom-css");
+            var wrapperAnchor = Text(normalized, "anchor") is { } id ? " id=\"" + WebUtility.HtmlEncode(id) + "\"" : "";
+            return (wp.Count == 0 ? null : wp.ToJsonString(), "<div" + wrapperAnchor + " class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + savedHtml + "</div>");
         }
         var tag = group ? Text(normalized, "tagName") ?? "div" : quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;

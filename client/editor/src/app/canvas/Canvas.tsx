@@ -132,6 +132,8 @@ export function Canvas({ canvasHost }: CanvasProps) {
     const previewButton = (event: MouseEvent) => {
       const button = selectedLinkBlock();
       if (
+        view.editable &&
+        button?.node.attrs.tagName !== "button" &&
         button?.node.attrs.url &&
         !bindingsOf(button.node).url &&
         event.target instanceof Element &&
@@ -161,7 +163,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
         event.preventDefault();
         event.stopPropagation();
         const button = selectedLinkBlock();
-        if (button ? !bindingsOf(button.node).url : canFormat(view.state) || linkAt(view.state))
+        if (
+          view.editable &&
+          (button
+            ? button.node.attrs.tagName !== "button" && !bindingsOf(button.node).url
+            : canFormat(view.state) || linkAt(view.state))
+        )
           setLinkRequested(true);
         return;
       }

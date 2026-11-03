@@ -29,7 +29,7 @@ import {
 } from "./canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 import { readVideoTrack } from "../canvas/video-tracks";
-import { supportAttributes, wrapperAttrs } from "./supports";
+import { isAnchor, supportAttributes, wrapperAttrs } from "./supports";
 import { buttonWidthStyle } from "./layout";
 import { imageAspectRatio } from "./dimensions";
 import { linkRel } from "./link-rel";
@@ -39,6 +39,7 @@ import {
   inlineImageAttrs,
   safeInlineImageSource,
   supportedInline,
+  safeAddress,
   inlineLiteralText,
 } from "../canvas/figure-html";
 import { inlineMathAttrs, inlineMathDOM, normalizeInlineMath } from "./inline-math";
@@ -158,7 +159,12 @@ export function canvasKind(type: NodeType): "default" | "caption" | "table" {
 }
 
 /** 把 supports 的包装类与锚点 id 合进最外层元素（画布与前台同一套类名，主题样式表才认得）。 */
-function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Node): DOMOutputSpec {
+function withWrapper(
+  spec: DOMOutputSpec,
+  definition: BlockDefinition,
+  node: Node,
+  omitAnchor = false,
+): DOMOutputSpec {
   if (!Array.isArray(spec)) return spec;
   const extra = wrapperAttrs(definition, node.attrs);
   if (!extra.class && !extra.id && !extra.style) return spec;
@@ -168,7 +174,7 @@ function withWrapper(spec: DOMOutputSpec, definition: BlockDefinition, node: Nod
   const attrs: Record<string, unknown> = hasAttrs ? { ...(second as Record<string, unknown>) } : {};
   if (extra.class)
     attrs.class = typeof attrs.class === "string" ? `${attrs.class} ${extra.class}` : extra.class;
-  if (extra.id) attrs.id = extra.id;
+  if (extra.id && !omitAnchor) attrs.id = extra.id;
   if (extra.style)
     attrs.style = typeof attrs.style === "string" ? `${attrs.style};${extra.style}` : extra.style;
   const tail = hasAttrs ? rest : second === undefined ? [] : [second, ...rest];
@@ -183,9 +189,10 @@ function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       "div",
       {
         class: "np-button-box np-block-button-box",
+        id: wrapperAttrs(definition, node.attrs).id,
         style: buttonWidthStyle(node.attrs.buttonWidth, undefined, true),
       },
-      withWrapper(base(node), definition, node),
+      withWrapper(base(node), definition, node, true),
     ];
   return (node) => withWrapper(base(node), definition, node);
 }
@@ -516,12 +523,19 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       ];
     case "core/button":
       return (node) => [
-        "span",
+        node.attrs.tagName === "button" ? "button" : "span",
         {
           class: ["npe-button np-button np-block-button", textAlignmentClass(node.attrs.textAlign)]
             .filter(Boolean)
             .join(" "),
-          "data-url": text(node.attrs.url) || null,
+          "data-url": node.attrs.tagName === "button" ? null : text(node.attrs.url) || null,
+          type:
+            node.attrs.tagName === "button"
+              ? ["submit", "reset"].includes(node.attrs.type)
+                ? node.attrs.type
+                : "button"
+              : null,
+          title: node.attrs.title,
         },
         0,
       ];
@@ -569,6 +583,40 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/buttons":
+      return [{ tag: "div:is(.wp-block-buttons,.np-block-buttons,.npe-buttons)" }];
+    case "core/button":
+      return [
+        {
+          tag: ":is(a,button,span):is(.wp-block-button__link,.np-block-button,.npe-button)",
+          priority: 70,
+          getAttrs: (element) => ({
+            tagName: element.localName === "button" ? "button" : "a",
+            type:
+              element.localName === "button" &&
+              ["submit", "reset"].includes(element.getAttribute("type") ?? "")
+                ? element.getAttribute("type")
+                : "button",
+            title: element.getAttribute("title"),
+            anchor: (() => {
+              const wrapper = element.parentElement;
+              const id = wrapper?.matches("div:is(.wp-block-button,.np-button-box,.np-block-button-box)")
+                ? wrapper.getAttribute("id") : null;
+              return id && isAnchor(id) ? id : null;
+            })(),
+            url:
+              element.localName !== "button" &&
+              safeAddress(
+                element.getAttribute("href") ?? element.getAttribute("data-url") ?? "",
+                true,
+              )
+                ? (element.getAttribute("href") ?? element.getAttribute("data-url") ?? "")
+                : "",
+            target: element.localName === "a" ? element.getAttribute("target") : null,
+            rel: element.localName === "a" ? element.getAttribute("rel") : null,
+          }),
+        },
+      ];
     case "core/footnotes":
       return [
         {

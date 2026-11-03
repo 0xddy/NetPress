@@ -90,8 +90,8 @@ public static partial class BlockSchema
                 continue;
             }
 
-            if (definition.Name is "core/navigation-link" or "core/navigation-submenu" && attribute.Name == "url" &&
-                actual.ValueKind == JsonValueKind.String && NavigationUrl(actual.GetString(), allowRelativePath: false) is not null)
+            if (definition.Name is "core/navigation-link" or "core/navigation-submenu" or "core/button" && attribute.Name == "url" &&
+                actual.ValueKind == JsonValueKind.String && NavigationUrl(actual.GetString(), allowRelativePath: definition.Name == "core/button") is not null)
             {
                 continue;
             }

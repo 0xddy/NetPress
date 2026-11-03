@@ -732,15 +732,17 @@ function SingleBlockTools(props: SingleProps) {
   );
   const quote = definition?.name === "core/quote";
   const linkEdit =
-    localLink ??
-    ((button || navigationItem) && props.linkRequested && !bindingsOf(target.node).url
+    (button && target.node.attrs.tagName === "button" ? null : localLink) ??
+    (((button && target.node.attrs.tagName !== "button") || navigationItem) &&
+    props.linkRequested &&
+    !bindingsOf(target.node).url
       ? navigationItem
         ? navigationLinkEdit(store, target, run)
         : buttonLinkEdit(store, target, run)
       : null);
   const linkHost = useRef<HTMLDivElement>(null);
   const targetId = String(target.node.attrs.id ?? target.pos);
-  useEffect(() => setLinkEdit(null), [targetId]);
+  useEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName]);
 
   // 「变换为 / 包进」
   const removable = canRemoveBlock(props.state.doc, target.pos);

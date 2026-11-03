@@ -612,7 +612,7 @@ public sealed class WxrExporter : IWxrExporter
                 // 链接与行内富文本沿用可信渲染器，仅换成 WordPress 的保存外壳。
                 var options = string.IsNullOrEmpty(block.GetString("text")) ? new BlockRenderOptions { Preview = true } : null;
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
-                var link = document.Body?.QuerySelector("a");
+                var link = document.Body?.QuerySelector("a,button");
                 if (link is not null)
                 {
                     wpBlock = TextBlockTransfer.Export(block, buttonLink: link);

@@ -163,6 +163,30 @@ describe("画布侧展开的内容往返", () => {
       // 外层只承担组内宽度，轮廓及其它外观留在可编辑的按钮上。
       '<div class="npe-buttons np-buttons np-block-buttons"><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去</span></div></div>',
     );
+    for (const type of ["a", "button", "submit", "reset"]) {
+      const tag = type === "a" ? "a" : "button";
+      const source = `<div class="wp-block-buttons"><div class="wp-block-button" id="outer-anchor"><${tag} type="${type}" class="wp-block-button__link wp-element-button" title="说明" id="inner-anchor" onclick="bad()">按<strong>钮</strong></${tag}></div></div>`;
+      for (const value of [source, cleanPastedHtml(source)]) {
+        const container = document.createElement("div");
+        container.innerHTML = value;
+        const parsed = docToTree(codec, DOMParser.fromSchema(schema).parse(container));
+        const button = parsed.blocks[0]!.children![0]!;
+        expect(button.type).toBe("core/button");
+        expect(button.attrs).toMatchObject({
+          ...(type === "a" ? {} : { tagName: "button" }),
+          anchor: "outer-anchor",
+          title: "说明",
+          text: "按<strong>钮</strong>",
+        });
+        expect(button.attrs?.type).toBe(type === "button" || type === "a" ? undefined : type);
+        expect(button.attrs).not.toHaveProperty("url");
+      }
+      expect(cleanPastedHtml(source)).not.toContain("onclick");
+      expect(cleanPastedHtml(source)).not.toContain('id="inner-anchor"');
+      const invalid = document.createElement("div");
+      invalid.innerHTML = cleanPastedHtml(source.replace('id="outer-anchor"', 'id="invalid id"'));
+      expect(docToTree(codec, DOMParser.fromSchema(schema).parse(invalid)).blocks[0]!.children![0]!.attrs).not.toHaveProperty("anchor");
+    }
     expect(
       html(
         '{"v":1,"blocks":[{"id":"c","type":"core/columns","attrs":{"verticalAlign":"center"},"children":[{"id":"c1","type":"core/column","attrs":{"width":"30%"},"children":[{"id":"p","type":"core/paragraph","attrs":{"text":"左"}}]}]}]}',

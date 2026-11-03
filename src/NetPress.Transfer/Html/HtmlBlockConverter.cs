@@ -339,7 +339,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "core/button":
             {
-                var a = body.QuerySelector("a");
+                var a = body.QuerySelector("a,button");
                 var text = (a?.InnerHtml ?? body.TextContent).Trim();
                 return [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
             }
@@ -651,7 +651,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                     var buttons = element.Children.Where(static child => child.ClassList.Contains("wp-block-button")).SelectMany(child => ConvertElement(child, options)).ToList();
                     return buttons.Count == 0 ? [] : [Make("core/buttons", Attrs(("align", AlignFromClasses(element) is "wide" or "full" ? AlignFromClasses(element) : null)), buttons)];
                 }
-                if (element.ClassList.Contains("wp-block-button") && element.QuerySelector("a") is { } button)
+                if (element.ClassList.Contains("wp-block-button") && element.QuerySelector("a,button") is { } button)
                     return [Button(null, element, button, button.InnerHtml.Trim(), options)];
                 if (element.LocalName == "div" && (element.ClassList.Contains("wp-block-separator") || element.ClassList.Contains("np-separator")) && element.Children.Length == 0 && string.IsNullOrWhiteSpace(element.TextContent))
                 {
@@ -675,6 +675,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     private Block Button(JsonObject? attrs, IElement? wrapper, IElement? link, string text, HtmlConvertOptions options)
     {
         var result = TextBlockTransfer.ImportButton(attrs, wrapper, link, RewriteInline(text, options));
+        if (result["tagName"]?.GetValue<string>() == "button")
+            return Make("core/button", result);
         var url = Rewrite(link?.GetAttribute("href"), options);
         if (SafeLink(url))
             result["url"] = url;

@@ -3505,7 +3505,7 @@ public sealed class TransferTests
         Assert.Equal("600", plain.Children[0].GetString("fontWeight"));
         blocks.Add(plain);
         var unsafeButton = Assert.Single(new HtmlBlockConverter().Convert("""
-            <!-- wp:button {"anchor":"bad","className":"safe bad< is-style-bad()","customCss":"background:url(javascript:x)","customGradient":"url(javascript:x)","style":{"color":{"text":"expression(x)"},"typography":{"fontSize":"bad;css"},"spacing":{"padding":{"top":"-3px"}},"border":{"width":"-2px","color":"url(javascript:x)"}}} --><div class="wp-block-button"><a class="wp-block-button__link" href="javascript:alert(1)" onclick="bad()">清理</a></div><!-- /wp:button -->
+            <!-- wp:button {"anchor":"bad()","className":"safe bad< is-style-bad()","customCss":"background:url(javascript:x)","customGradient":"url(javascript:x)","style":{"color":{"text":"expression(x)"},"typography":{"fontSize":"bad;css"},"spacing":{"padding":{"top":"-3px"}},"border":{"width":"-2px","color":"url(javascript:x)"}}} --><div class="wp-block-button"><a class="wp-block-button__link" href="javascript:alert(1)" onclick="bad()">清理</a></div><!-- /wp:button -->
             """).Blocks);
         foreach (var name in new[] { "url", "style", "anchor", "customCss", "customGradient", "customTextColor", "customFontSize", "customPaddingTop", "border" })
             Assert.Null(JsonNode.Parse(unsafeButton.Attrs!.Value.GetRawText())?[name]);
@@ -3554,6 +3554,45 @@ public sealed class TransferTests
             blocks.Add(legacy);
         }
 
+        // 原生结构取自 button-element-reference 的真实 WordPress 保存结果，并混入经典 HTML。
+        var elementIndex = blocks.Count;
+        var elements = new HtmlBlockConverter().Convert("""
+            <!-- wp:button {"tagName":"button","metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"native-text"}},"url":{"source":"core/post-meta","args":{"key":"native-url"}},"linkTarget":{"source":"core/post-meta","args":{"key":"native-target"}},"rel":{"source":"core/post-meta","args":{"key":"native-rel"}}}}} -->
+            <div class="wp-block-button"><button type="button" class="wp-block-button__link wp-element-button" title="Preserved title" href="/discard" target="_blank" rel="nofollow" onclick="alert(1)">Element <strong>probe</strong><script>alert(1)</script></button></div><!-- /wp:button -->
+            <!-- wp:button {"tagName":"button","type":"submit","className":"native-submit","anchor":"native-anchor"} --><div id="wrapper-fallback" class="wp-block-button native-submit"><button id="inner-discard" type="submit" class="wp-block-button__link wp-element-button" title="Type submit">submit probe</button></div><!-- /wp:button -->
+            <!-- wp:button {"tagName":"button","type":"reset"} --><div class="wp-block-button"><button type="reset" class="wp-block-button__link wp-element-button" title="Type reset">reset probe</button></div><!-- /wp:button -->
+            <!-- wp:button {"tagName":"button","anchor":"empty-anchor"} --><div id="empty-anchor" class="wp-block-button"><button type="button" class="wp-block-button__link wp-element-button"></button></div><!-- /wp:button -->
+            <div id="classic-native-anchor" class="wp-block-button"><button id="inner-classic-discard" type="reset" title="&quot;&lt;&amp;" href="javascript:bad" target="discard" rel="discard"><em>经典</em></button></div>
+            <div id="bad id" class="wp-block-button"><button id="inner-only" type="bad" title=""></button></div>
+            <!-- wp:button {"type":"submit","className":"dormant-submit","anchor":"dormant-anchor"} --><div id="wrapper-dormant-fallback" class="wp-block-button dormant-submit"><a id="inner-link-discard" href="/dormant" type="reset">休眠类型</a></div><!-- /wp:button -->
+            <div id="classic-link-anchor" class="wp-block-button"><a href="/mime" type="text/html">MIME 提示</a></div>
+            <div class="wp-block-button"><a href="/anchor-type" type="submit">普通链接类型</a></div>
+            <div class="wp-block-button"><a href="/search?a=1&amp;b=&quot;&lt;" title="&quot;&lt;&amp;" target="named-frame" rel="external">链接</a></div>
+            """);
+        blocks.AddRange(elements.Blocks);
+        Assert.Equal(10, elements.Blocks.Count);
+        Assert.Equal("button", elements.Blocks[0].GetString("tagName"));
+        Assert.Equal("Element <strong>probe</strong><script>alert(1)</script>", elements.Blocks[0].GetString("text"));
+        Assert.Equal("submit", elements.Blocks[1].GetString("type"));
+        Assert.Equal("reset", elements.Blocks[2].GetString("type"));
+        Assert.Equal("reset", elements.Blocks[4].GetString("type"));
+        Assert.Null(elements.Blocks[5].GetString("type"));
+        Assert.Equal("submit", elements.Blocks[6].GetString("type"));
+        Assert.Null(elements.Blocks[6].GetString("tagName"));
+        Assert.Null(elements.Blocks[7].GetString("type"));
+        Assert.Null(elements.Blocks[8].GetString("type"));
+        Assert.Equal("native-anchor", elements.Blocks[1].GetString("anchor"));
+        Assert.Equal("empty-anchor", elements.Blocks[3].GetString("anchor"));
+        Assert.Equal("classic-native-anchor", elements.Blocks[4].GetString("anchor"));
+        Assert.Null(elements.Blocks[5].GetString("anchor"));
+        Assert.Equal("dormant-anchor", elements.Blocks[6].GetString("anchor"));
+        Assert.Equal("classic-link-anchor", elements.Blocks[7].GetString("anchor"));
+        foreach (var native in elements.Blocks.Take(6))
+        {
+            foreach (var key in new[] { "url", "target", "rel" })
+                Assert.Null(native.GetString(key));
+        }
+
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
@@ -3594,6 +3633,35 @@ public sealed class TransferTests
             Assert.False(widthButton.HasAttribute("style"));
             Assert.Equal("padding-top:2px", widthButton.QuerySelector("a")!.GetAttribute("style"));
         }
+        Assert.Contains("<button type=\"button\" class=\"wp-block-button__link wp-element-button\" title=\"Preserved title\">Element <strong>probe</strong></button>", html, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"button\" class=\"wp-block-button__link wp-element-button\"></button>", html, StringComparison.Ordinal);
+        Assert.Contains("\"tagName\":\"button\",\"type\":\"submit\"", html, StringComparison.Ordinal);
+        Assert.Contains("\"tagName\":\"button\",\"type\":\"reset\"", html, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:button {\"tagName\":\"button\",\"type\":\"submit\",\"className\":\"native-submit\",\"anchor\":\"native-anchor\"} -->", html, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:button {\"type\":\"submit\",\"className\":\"dormant-submit\",\"anchor\":\"dormant-anchor\"} -->", html, StringComparison.Ordinal);
+        Assert.Contains("<div id=\"native-anchor\" class=\"wp-block-button native-submit\">", html, StringComparison.Ordinal);
+        Assert.Contains("<div id=\"dormant-anchor\" class=\"wp-block-button dormant-submit\">", html, StringComparison.Ordinal);
+        Assert.Contains("<div id=\"empty-anchor\" class=\"wp-block-button\"><button", html, StringComparison.Ordinal);
+        Assert.All(document.QuerySelectorAll(".wp-block-button > a,.wp-block-button > button"), element => Assert.False(element.HasAttribute("id")));
+        Assert.DoesNotContain("inner-discard", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("bad id", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("onclick", html, StringComparison.Ordinal);
+        Assert.Contains("title=\"&quot;&lt;&amp;\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/search?a=1&amp;b=&quot;&lt;\"", html, StringComparison.Ordinal);
+        var nativeElements = document.QuerySelectorAll(".wp-block-button > button");
+        Assert.Equal(6, nativeElements.Length);
+        foreach (var native in nativeElements)
+        {
+            foreach (var key in new[] { "href", "target", "rel" })
+                Assert.False(native.HasAttribute(key));
+        }
+        Assert.Equal("\"<&", nativeElements[4].GetAttribute("title"));
+        var anchors = document.QuerySelectorAll(".wp-block-button > a");
+        Assert.All(anchors, anchor => Assert.False(anchor.HasAttribute("type")));
+        var escapedLink = anchors[^1];
+        Assert.Equal("/search?a=1&b=\"<", escapedLink.GetAttribute("href"));
+        Assert.Equal("\"<&", escapedLink.GetAttribute("title"));
+        Assert.Equal(new[] { "class", "href", "title", "target", "rel" }, escapedLink.Attributes.Select(attribute => attribute.Name));
         var again = new HtmlBlockConverter().Convert(html);
         Assert.Equal(blocks.Count, again.Blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
@@ -3628,7 +3696,29 @@ public sealed class TransferTests
             Assert.Equal("left", restored.Body.Blocks[0].Children[0].GetString("textAlign"));
             if (localMetadata)
                 Assert.Equal("button-url", restored.Body.Blocks[boundWidthIndex].Bindings!["url"].Arg("key"));
+            foreach (var (key, field) in new[] { ("text", "native-text"), ("url", "native-url"), ("target", "native-target"), ("rel", "native-rel") })
+                Assert.Equal(field, restored.Body.Blocks[elementIndex].Bindings![key].Arg("key"));
         }
+
+        // 第二轮也只依赖公开注释和原生 HTML，不允许私有备份掩盖损失。
+        using var secondBuffer = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(secondBuffer, new WxrExportOptions(), Ct);
+        var secondExport = XDocument.Parse(Encoding.UTF8.GetString(secondBuffer.ToArray()));
+        secondExport.Descendants("item").Where(candidate => candidate.Element(wpNamespace + "post_name")?.Value != "buttons-wordpress").Remove();
+        var secondItem = secondExport.Descendants("item").Single();
+        secondItem.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        secondItem.Element(wpNamespace + "post_name")!.Value = "buttons-public-twice";
+        using var secondStream = new MemoryStream(Encoding.UTF8.GetBytes(secondExport.ToString()));
+        Assert.Equal(1, (await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(secondStream, new WxrImportOptions { AllowCustomCss = true }, Ct)).Contents);
+        var twice = await contents.FindAsync("post", "buttons-public-twice", Ct);
+        Assert.NotNull(twice);
+        Assert.Equal(blocks.Count, twice.Body.Blocks.Count);
+        for (var index = elementIndex; index < blocks.Count; index++)
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Content!.Body.Blocks[index].Attrs!.Value.GetRawText()), JsonNode.Parse(twice.Body.Blocks[index].Attrs!.Value.GetRawText())));
+        Assert.Equal("native-url", twice.Body.Blocks[elementIndex].Bindings!["url"].Arg("key"));
+        Assert.Equal("submit", twice.Body.Blocks[elementIndex + 6].GetString("type"));
+        Assert.Null(twice.Body.Blocks[elementIndex + 7].GetString("type"));
+        Assert.Null(twice.Body.Blocks[elementIndex + 8].GetString("type"));
 
         item.Element(wpNamespace + "post_name")!.Value = "buttons-without-css";
         using var withoutCssStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));

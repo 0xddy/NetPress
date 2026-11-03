@@ -376,6 +376,14 @@ public sealed class CoreBlockRendererHtmlTests
                 }
                 """)).Html.Value);
 
+        foreach (var (type, expected) in new[] { ("submit", "submit"), ("reset", "reset"), ("other", "button") })
+        {
+            var native = await RenderAsync($$$"""
+                {"type":"core/button","attrs":{"tagName":"button","type":"{{{type}}}","anchor":"action","title":"A&B","text":"<b>操作</b>","url":"/old","target":"_blank","rel":"external"}}
+                """);
+            Assert.Equal($"<div class=\"np-button-box\" id=\"action\"><button class=\"np-button\" type=\"{expected}\" title=\"A&amp;B\"><b>操作</b></button></div>\n", native.Html.Value);
+        }
+
         var gaps = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"var:preset|spacing|30","left":"12px"}}}""");
         Assert.Contains("style=\"row-gap:var(--np-spacing-30);column-gap:12px\"", gaps.Html.Value, StringComparison.Ordinal);
         var invalidGap = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"0","left":"12px;color:red"}}}""");

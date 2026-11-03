@@ -93,6 +93,7 @@ public static class BlockBaseCss
         .np-buttons>.np-button-box{width:var(--np-button-width,auto);flex-basis:var(--np-button-basis,auto)}
         .np-buttons.is-vertical>.np-button-box{width:var(--np-button-vertical,var(--np-button-width,auto))}
         .np-button-box>.np-button{box-sizing:border-box;width:100%}
+        :where(button.np-button){font:inherit;border-width:0}
         .np-button{display:inline-block;padding:.6em 1.25em;border-radius:.25em;background:var(--np-color-primary,#111);color:var(--np-color-surface,#fff);text-decoration:none;line-height:1.2}
         .np-button.has-text-align-left{text-align:left}
         .np-button.has-text-align-center{text-align:center}

@@ -578,7 +578,7 @@ function ButtonSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {url && (
+      {attrs.tagName !== "button" && url && (
         <IconButton
           label={__("Linktoolbar.RemoveLink")}
           icon="link-off"
@@ -586,14 +586,16 @@ function ButtonSegment(props: SegmentProps) {
           onClick={linkEdit.onRemove}
         />
       )}
-      <IconButton
-        label={url ? __("Segments.LinkSet") : __("Common.Link")}
-        icon={url ? "edit" : "link"}
-        disabled={!!bindingsOf(props.target.node).url}
-        pressed={url !== ""}
-        haspopup="dialog"
-        onClick={() => props.openLink(linkEdit)}
-      />
+      {attrs.tagName !== "button" && (
+        <IconButton
+          label={url ? __("Segments.LinkSet") : __("Common.Link")}
+          icon={url ? "edit" : "link"}
+          disabled={!!bindingsOf(props.target.node).url}
+          pressed={url !== ""}
+          haspopup="dialog"
+          onClick={() => props.openLink(linkEdit)}
+        />
+      )}
       <IconButton
         label={__("Segments.AddAButton")}
         icon="plus"
@@ -615,7 +617,13 @@ export function buttonLinkEdit(
     (state, dispatch) => {
       if (state.schema !== store.canvas.codec.schema) return false;
       const found = typeof id === "string" ? findById(state.doc, id) : null;
-      if (!found || found.node.type !== target.node.type || bindingsOf(found.node).url)
+      if (
+        !store.canvas.view.editable ||
+        !found ||
+        found.node.type !== target.node.type ||
+        found.node.attrs.tagName === "button" ||
+        bindingsOf(found.node).url
+      )
         return false;
       if (dispatch) {
         const attrs: Record<string, unknown> = { ...found.node.attrs, url };

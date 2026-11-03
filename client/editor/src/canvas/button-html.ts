@@ -35,7 +35,15 @@ export function buttonHtmlSource(codec: Codec, node: PmNode): string {
   );
   const wrapper = inert.createElement("div");
   wrapper.className = [WRAPPER_CLASS, ...outer].join(" ");
-  const anchor = inert.createElement("a");
+  if (appearance.hasAttribute("id")) wrapper.setAttribute("id", appearance.getAttribute("id")!);
+  const isButton = node.attrs.tagName === "button";
+  const anchor = inert.createElement(isButton ? "button" : "a");
+  if (isButton)
+    anchor.setAttribute(
+      "type",
+      ["submit", "reset"].includes(node.attrs.type) ? node.attrs.type : "button",
+    );
+  if (typeof node.attrs.title === "string") anchor.setAttribute("title", node.attrs.title);
   anchor.className = [
     "wp-block-button__link",
     ...[...appearance.classList].filter((name) => !outer.includes(name)),
@@ -47,10 +55,11 @@ export function buttonHtmlSource(codec: Codec, node: PmNode): string {
     anchor.setAttribute("style", appearance.getAttribute("style")!);
   const url = text(node.attrs.url);
   // 空按钮与 WP 一致省略 href，不把空地址变成额外的保存设置。
-  if (url) anchor.setAttribute("href", url);
+  if (!isButton && url) anchor.setAttribute("href", url);
   // 源码展示作者的回退值，前台为新窗口追加的安全关系不能写回正文。
-  if (typeof node.attrs.target === "string") anchor.setAttribute("target", node.attrs.target);
-  if (typeof node.attrs.rel === "string") anchor.setAttribute("rel", node.attrs.rel);
+  if (!isButton && typeof node.attrs.target === "string")
+    anchor.setAttribute("target", node.attrs.target);
+  if (!isButton && typeof node.attrs.rel === "string") anchor.setAttribute("rel", node.attrs.rel);
   anchor.innerHTML = appearance.innerHTML;
   wrapper.appendChild(anchor);
   return wrapper.outerHTML;
@@ -60,7 +69,7 @@ export function buttonHtmlSource(codec: Codec, node: PmNode): string {
 export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNode | null {
   if (
     root.localName !== "div" ||
-    !onlyAttributes(root, ["class"]) ||
+    !onlyAttributes(root, ["class", "id"]) ||
     !root.classList.contains(WRAPPER_CLASS)
   )
     return null;
@@ -68,13 +77,21 @@ export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNo
   if (!children || children.length !== 1) return null;
   const anchor = children[0]!;
   if (
-    anchor.localName !== "a" ||
-    !onlyAttributes(anchor, ["class", "href", "target", "rel", "style"]) ||
+    !["a", "button"].includes(anchor.localName) ||
+    !onlyAttributes(
+      anchor,
+      anchor.localName === "button"
+        ? ["class", "type", "title", "style"]
+        : ["class", "href", "target", "rel", "title", "style"],
+    ) ||
     !LINK_CLASS.split(" ").every((name) => anchor.classList.contains(name)) ||
     !Array.from(anchor.childNodes).every(buttonInline)
   )
     return null;
 
+  const isButton = anchor.localName === "button";
+  const buttonType = anchor.getAttribute("type") ?? "button";
+  if (isButton && !["button", "submit", "reset"].includes(buttonType)) return null;
   const url = anchor.getAttribute("href") ?? "";
   if (url !== "" && !safeAddress(url, true)) return null;
   const target = anchor.getAttribute("target");
@@ -88,6 +105,7 @@ export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNo
   }
 
   const projection = root.ownerDocument.createElement("p");
+  if (root.hasAttribute("id")) projection.setAttribute("id", root.getAttribute("id")!);
   const names = (element: Element) =>
     (element.getAttribute("class") ?? "").trim().split(/\s+/).filter(Boolean);
   const outer = names(root);
@@ -104,10 +122,15 @@ export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNo
   projection.innerHTML = anchor.innerHTML;
   const parsed = parseTextHtml(codec, node, projection, codec.definitions.get("core/button")!);
   if (!parsed) return null;
-  const attrs = { ...parsed.attrs };
-  if (url !== text(node.attrs.url)) attrs.url = url;
-  if (target !== node.attrs.target) attrs.target = target;
-  if (rel !== node.attrs.rel) attrs.rel = rel;
+  const attrs: Record<string, unknown> = {
+    ...parsed.attrs,
+    tagName: isButton ? "button" : "a",
+    type: isButton ? buttonType : node.attrs.type,
+    title: anchor.getAttribute("title"),
+  };
+  if (!isButton && url !== text(node.attrs.url)) attrs.url = url;
+  if (!isButton && target !== node.attrs.target) attrs.target = target;
+  if (!isButton && rel !== node.attrs.rel) attrs.rel = rel;
   try {
     return node.type.createChecked(attrs, parsed.content, node.marks);
   } catch {

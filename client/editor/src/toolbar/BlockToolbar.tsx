@@ -322,7 +322,7 @@ function SingleToolbar({
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
   const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
   const targetId = String(target.node.attrs.id ?? target.pos);
-  useEffect(() => setLinkEdit(null), [targetId]);
+  useEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName]);
 
   // 变换为 / 包进（与检查器头部共用）
   const typeItems = typeMenuItems(codec, target, run, can);
@@ -515,7 +515,7 @@ function SingleToolbar({
         align="end"
         onClose={focus}
       />
-      {linkEdit && (
+      {linkEdit && target.node.attrs.tagName !== "button" && (
         <LinkPopover
           store={store}
           top={40}

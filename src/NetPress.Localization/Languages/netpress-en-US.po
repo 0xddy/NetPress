@@ -21863,3 +21863,12 @@ msgstr "Learn more"
 
 msgid "BlockPatternRegistry.NavigationOverlayGetStartedToday"
 msgstr "Get started today!"
+
+msgid "Button.DefaultA"
+msgstr "Default (<a>)"
+
+msgid "Button.ElementHelpA"
+msgstr "The <a> element should be used to navigate to another page or a location on the current page."
+
+msgid "Button.ElementHelpButton"
+msgstr "The <button> element should be used for interactive controls that perform an action on the current page, such as opening a modal or toggling content visibility."

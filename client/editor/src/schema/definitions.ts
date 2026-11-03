@@ -905,6 +905,9 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: {
       ...TEXT_APPEARANCE,
       buttonWidth: { type: "string" },
+      tagName: { type: "enum", values: ["a", "button"], default: "a" },
+      type: { type: "enum", values: ["button", "submit", "reset"], default: "button" },
+      title: { type: "string", bindable: true },
       text: richtext(() => __("Catalog.Text"), true),
       url: {
         bindable: true,
@@ -938,7 +941,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
-    supports: { ...TYPOGRAPHY, margin: [] },
+    supports: { ...TYPOGRAPHY, margin: [], anchor: true },
     styles: [
       {
         name: "fill",

@@ -206,6 +206,13 @@ public sealed class BlockSanitizer : IBlockSanitizer
         List<Block>? upgraded = null;
         if (attrs is not null && definition is not null)
         {
+            if (block.Type == "core/button" && block.GetString("tagName") == "button")
+            {
+                // WordPress 从 <a> 读取链接字段，保存成 <button> 后重新载入时它们为空。
+                attrsChanged |= attrs.Remove("url");
+                attrsChanged |= attrs.Remove("target");
+                attrsChanged |= attrs.Remove("rel");
+            }
             if (block.Type == "core/image" && block.GetBoolean("isDecorative"))
             {
                 attrsChanged |= attrs.Remove("link");
