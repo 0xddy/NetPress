@@ -17,6 +17,10 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="offline-package-timestamp">2026-11-03 · 离线读取已签名包的时间戳</h2>
+<p>在禁网、只读的容器中用现有 Release 校验器读取本地 NuGet 缓存中的 Newtonsoft.Json 13.0.4。包有一份作者主签名和一个 RFC 3161 时间戳。严格和非严格模式均取得 <code>2025-09-16T08:04:26.418Z</code>，与从 CMS 时间戳令牌读取的 UTC 时间及 OpenSSL 输出一致。验证前后的包 SHA-256 相同。</p>
+<p>在该容器的现有信任条件下，校验器返回 <code>ChainValid=false</code>，严格模式报告错误，非严格模式报告警告。本轮未安装该包，在线吊销和外部时间戳服务现场签发仍需另行验收。原始报告见 <code>artifacts/package-timestamp-offline/evidence.txt</code>。</p>
+
 <h2 id="cover-video-poster">2026-11-03 · 原生视频封面的海报图</h2>
 <p>实际对照 WordPress 7.1.4 的检查器、媒体库标题、预览替换与移除操作。NetPress 已在独立站点完成选图 A、替换 B、移除、撤销恢复 B、保存重开和匿名访客解码验证。CLI 导出的 WXR 在原生 WordPress 解析后，海报 URL 从视频 HTML 属性还原，封面和所有嵌套区块均有效。上传与媒体窗口的迟到响应另由组件测试覆盖，真实浏览器本轮使用媒体库选择。操作说明见<a href="43-block-editor-wp.html#cover-video-poster">设置视频封面的海报图片</a>，实测文件在 <code>artifacts/cover-poster-live/run-0d8a974b5ce74e61ab6ef2e5960f4737/</code>。</p>
 
