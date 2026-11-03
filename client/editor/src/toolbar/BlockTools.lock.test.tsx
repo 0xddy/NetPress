@@ -1,4 +1,4 @@
-import type { BlockTree } from "@netpress/editor-sdk";
+import { __, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
@@ -289,7 +289,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
       );
     });
     expect(button(ui, "拖动")).not.toBeNull();
-    expect(button(ui, "组合")).toBeNull();
+    expect(button(ui, __("GroupLayout.Group"))).toBeNull();
     await click(button(ui, "选项"));
     expect(menuLabels()).toEqual([
       "复制",
@@ -306,8 +306,8 @@ describe("新外壳区块工具栏的锁定入口", () => {
     expect(button(ui, "拖动")).toBeNull();
     expect(button(ui, "上移")).toBeNull();
     expect(button(ui, "下移")).toBeNull();
-    expect(button(ui, "组合")).not.toBeNull();
-    await click(button(ui, "组合"));
+    expect(button(ui, __("GroupLayout.Group"))).not.toBeNull();
+    await click(button(ui, __("GroupLayout.Group")));
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.type).toBe("core/group");
     expect(button(ui, "拖动")).not.toBeNull();
     await click(button(ui, "选项"));

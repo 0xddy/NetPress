@@ -728,11 +728,12 @@ function contentExpression(
     case "blocks": {
       if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
+      const many = definition.name === "core/group" ? "*" : "+";
       return allowed
-        ? `(${allowed.map(nodeName).join(" | ")})+`
+        ? `(${allowed.map(nodeName).join(" | ")})${many}`
         : children.length > 0
-          ? `(${anyBlock})+`
-          : "block+";
+          ? `(${anyBlock})${many}`
+          : `block${many}`;
     }
     case "none":
       return undefined;

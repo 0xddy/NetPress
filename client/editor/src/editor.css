@@ -129,6 +129,11 @@
   pointer-events: none;
 }
 
+/* 让占位文字撑开空段落，行布局可点击，窄网格中可自然换行。 */
+.npe-doc :is(.is-layout-flex, .is-layout-grid) > p.npe-empty::before {
+  position: static;
+}
+
 .npe-editor .npe-doc .npe-selected {
   border-color: var(--npa-border-strong);
   box-shadow: var(--npa-shadow-2);

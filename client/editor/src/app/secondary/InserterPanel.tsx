@@ -3,7 +3,9 @@
  * 页签记在界面状态里（ui.inserterTab），插入点来自 ui.insertAt（区块之间的「+」、追加器），插完清掉插入点。
  * 分类面板滑出来时右侧栏自动收起（同 WP：插入器变宽到 630，设置栏让位）。
  */
-import { useCallback } from "preact/hooks";
+import { useCallback, useEffect } from "preact/hooks";
+import { groupInsertAt } from "../../canvas/group-appender";
+import { useEditorState } from "../../ui/store";
 import { InserterLibrary } from "../../inserter/InserterLibrary";
 import { useApp, usePost } from "../services";
 import { useUi, type InserterTab } from "../ui";
@@ -13,6 +15,14 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const ui = useUi(app.ui);
   const post = usePost(app.post);
+  useEditorState(app.store);
+  const anchoredAt = ui.insertParentId
+    ? groupInsertAt(app.store.canvas.view, ui.insertParentId)
+    : ui.insertAt;
+  const invalidAnchor = ui.insertParentId !== null && anchoredAt === null;
+  useEffect(() => {
+    if (invalidAnchor) app.ui.set({ secondary: null, insertAt: null });
+  }, [invalidAnchor, app]);
 
   const onPanel = useCallback(
     (mounted: boolean) => {
@@ -21,11 +31,12 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
     [app],
   );
 
+  if (invalidAnchor) return null;
   return (
     <div class="npe-secondary__fill npe-inserter-panel">
       <InserterLibrary
         store={app.store}
-        at={ui.insertAt ?? undefined}
+        at={anchoredAt ?? undefined}
         tab={ui.inserterTab}
         onTab={(tab: InserterTab) => app.ui.set({ inserterTab: tab })}
         onClose={onClose}

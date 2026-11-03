@@ -30,6 +30,7 @@ import { quoteCitationOpen, toggleQuoteCitation } from "./quote-citation";
 import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "./quote-format";
 import { applyBlockHtml, blockHtmlSource } from "./block-html";
 import { parseSeparatorHtml, separatorHtmlSource } from "./separator-html";
+import { groupLayout } from "../inspector/layout/group-layout";
 import { blockLocksPlugin } from "./locks";
 import { SiblingSelection } from "./block-selection";
 import {
@@ -2926,4 +2927,115 @@ describe("整块多选的扩展", () => {
     expect(blockRange(more)?.count).toBe(3);
     expect(run(extendBlockSelection(1), more)).toBeNull();
   });
+});
+
+it("同级多选组合为行后原位换堆叠和群组，保存子 ID、绑定和撤销约束", () => {
+  let state = stateOf(THREE, acrossAll).reconfigure({
+    plugins: [idsPlugin(), history(), blockLocksPlugin()],
+  });
+  const execute = (command: Command) => {
+    const accepted = command(state, (tr) => {
+      state = state.apply(tr);
+    });
+    return accepted;
+  };
+  expect(execute(wrapBlocks(codec, "core/group", groupLayout(null, "row")!))).toBe(true);
+  expect(state.selection).toBeInstanceOf(NodeSelection);
+  const group = () => docToTree(codec, state.doc).blocks[0]!;
+  const id = group().id;
+  expect(group().attrs?.layout).toEqual({ type: "flex", flexWrap: "nowrap" });
+  expect(group().children!.map((child) => child.id)).toEqual(["a", "b", "c"]);
+  expect(execute(setBlockAttr("className", "custom-group"))).toBe(true);
+  expect(
+    execute(
+      setBlockAttr("layout", {
+        ...state.doc.firstChild!.attrs.layout,
+        extension: "keep",
+        justifyContent: "space-between",
+        verticalAlignment: "stretch",
+      }),
+    ),
+  ).toBe(true);
+  state = state.apply(closeHistory(state.tr));
+  expect(
+    execute(setBlockAttr("layout", groupLayout(state.doc.firstChild!.attrs.layout, "stack"))),
+  ).toBe(true);
+  expect(group()).toMatchObject({
+    id,
+    attrs: {
+      className: "custom-group",
+      layout: {
+        type: "flex",
+        orientation: "vertical",
+        justifyContent: "left",
+        verticalAlignment: "top",
+        extension: "keep",
+      },
+    },
+  });
+  expect(execute(undo)).toBe(true);
+  expect(group().attrs?.layout).toMatchObject({
+    justifyContent: "space-between",
+    verticalAlignment: "stretch",
+  });
+  expect(execute(redo)).toBe(true);
+  expect(
+    execute(setBlockAttr("layout", groupLayout(state.doc.firstChild!.attrs.layout, "group"))),
+  ).toBe(true);
+  const saved = docToTree(codec, treeToDoc(codec, docToTree(codec, state.doc))).blocks[0]!;
+  expect(saved).toMatchObject({
+    id,
+    attrs: { className: "custom-group", layout: { type: "constrained", extension: "keep" } },
+  });
+  expect(saved.children!.map((child) => child.id)).toEqual(["a", "b", "c"]);
+  expect(
+    execute(setBlockAttr("layout", groupLayout(state.doc.firstChild!.attrs.layout, "grid"))),
+  ).toBe(true);
+  expect(group().attrs?.layout).toMatchObject({ type: "grid", extension: "keep" });
+  expect(
+    execute(
+      setBlockAttr("layout", {
+        ...state.doc.firstChild!.attrs.layout,
+        columnCount: 3,
+        minimumColumnWidth: "15rem",
+        rowCount: 4,
+        isManualPlacement: true,
+      }),
+    ),
+  ).toBe(true);
+  const gridBeforeReset = state.doc.firstChild!.attrs.layout;
+  state = state.apply(closeHistory(state.tr));
+  expect(
+    execute(
+      setBlockAttr("layout", {
+        type: "grid",
+        rowCount: 4,
+        isManualPlacement: true,
+        extension: "keep",
+      }),
+    ),
+  ).toBe(true);
+  expect(execute(undo)).toBe(true);
+  expect(group().attrs?.layout).toEqual(gridBeforeReset);
+  expect(group().id).toBe(id);
+  expect(group().children!.map((child) => child.id)).toEqual(["a", "b", "c"]);
+  expect(
+    execute(setBlockAttr("layout", groupLayout(state.doc.firstChild!.attrs.layout, "row"))),
+  ).toBe(true);
+  expect(group().attrs?.layout).toEqual({
+    type: "flex",
+    flexWrap: "nowrap",
+    extension: "keep",
+  });
+  const locked = stateOf(
+    JSON.stringify({
+      v: 1,
+      blocks: [
+        { id: "locked", type: "core/paragraph", attrs: { text: "锁", lock: { remove: true } } },
+        { id: "other", type: "core/paragraph", attrs: { text: "另" } },
+      ],
+    }),
+    (doc) => new SiblingSelection(doc.resolve(0), doc.resolve(doc.content.size)),
+  );
+  expect(wrapBlocks(codec, "core/group", groupLayout(null, "row")!)(locked)).toBe(false);
 });

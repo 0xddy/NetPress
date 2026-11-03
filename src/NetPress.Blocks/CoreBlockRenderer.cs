@@ -262,7 +262,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 var takeover = await _hooks.TakeoverAsync(BlockHooks.Takeover.For(definition.Name), args, _cancellationToken).ConfigureAwait(false);
                 if (takeover.Handled)
                 {
-                    RegisterStyles(BlockStyles(definition, attrs), parentStyles);
+                    RegisterStyles(BlockStyles(definition, attrs, ready.Children), parentStyles);
 
                     return Rendered(definition, takeover.Value, args);
                 }
@@ -290,10 +290,17 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             return Rendered(definition, rendered.Html, args);
         }
 
-        private static IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs)
+        private static IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs, IReadOnlyList<Block> children)
         {
             if (BlockLayout.Build(definition.Supports, attrs) is { } layout)
+            {
                 yield return layout.Css;
+                if (layout.Mode == "grid")
+                {
+                    foreach (var span in children.Select(child => BlockLayout.ReadSpan(child.Attrs ?? default)).OfType<BlockLayout.GridSpan>().Distinct())
+                        yield return BlockLayout.GridItemCss(layout.ClassName, attrs.GetProperty("layout"), span);
+                }
+            }
             if (definition.Attribute("elements") is not null && attrs.ValueKind == JsonValueKind.Object &&
                 attrs.TryGetProperty("elements", out var elements) && BlockElements.Scoped(elements) is { } scopedElements)
             {
@@ -361,7 +368,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         /// <summary>5. 渲染：先子后父，渲染器或模板，带上 supports 包装；返回 HTML 与这块的缓存标签。</summary>
         private async ValueTask<CachedBlock> RenderCoreAsync(BlockDefinition definition, Block ready, IReadOnlyDictionary<string, object?> childContext)
         {
-            var styles = new HashSet<string>(BlockStyles(definition, ready.Attrs ?? default), StringComparer.Ordinal);
+            var styles = new HashSet<string>(BlockStyles(definition, ready.Attrs ?? default, ready.Children), StringComparer.Ordinal);
             // 自己渲染子区块的（查询循环）：先不渲染，给渲染器一个可以换上下文、渲染多次的入口
             var children = definition.RendersChildren ? [] : new Html[ready.Children.Count];
             for (var i = 0; i < children.Length; i++)

@@ -22,6 +22,7 @@ import {
   buttonWidthValue,
   DEFAULT_BUTTON_WIDTHS,
   layoutBindingBlocked,
+  readGridSpan,
 } from "../../schema/layout";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
@@ -42,7 +43,8 @@ function sideLabel(side: RowSide) {
     horizontal: __("DimensionsPanel.Horizontal"),
   }[side];
 }
-type DimensionKind = SpacingKind | MinimumDimension | "blockGap" | "buttonGap" | "buttonWidth";
+type DimensionKind =
+  SpacingKind | MinimumDimension | "blockGap" | "buttonGap" | "buttonWidth" | "gridSpan";
 const minimumLabel = (kind: MinimumDimension) =>
   kind === "minHeight" ? __("DimensionsPanel.MinimumHeight") : __("DimensionsPanel.MinimumWidth");
 const KINDS = ["padding", "margin"] as const;
@@ -58,7 +60,7 @@ function SpacingRow({
   onChange,
 }: {
   readonly side?: RowSide;
-  readonly kind: DimensionKind;
+  readonly kind: Exclude<DimensionKind, "gridSpan">;
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
@@ -436,6 +438,7 @@ function DimensionsSession({
   onChange,
   announce,
   disabled = false,
+  grid,
 }: DimensionsPanelProps) {
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
@@ -447,6 +450,7 @@ function DimensionsSession({
     ...(buttonGap ? ["buttonGap"] : []),
     ...(buttonWidth ? ["buttonWidth"] : []),
     ...minimums,
+    ...(grid ? ["gridSpan"] : []),
   ];
   const bindings = bindingsOf(node);
   const defaultsVisible =
@@ -471,15 +475,19 @@ function DimensionsSession({
       ? [{ kind: "buttonWidth" as const, label: __("Common.Width"), sides: [] }]
       : []),
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
+    ...(grid
+      ? [{ kind: "gridSpan" as const, label: __("DimensionsPanel.GridSpan"), sides: [] }]
+      : []),
   ];
   const defaultVisible = (kind: DimensionKind) =>
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
     (buttonGap && kind === "buttonGap") ||
     (buttonWidth && kind === "buttonWidth") ||
+    (grid && kind === "gridSpan") ||
     (definition.name === "core/separator" && kind === "margin");
   const blocked = (name: string) =>
     disabled ||
-    (name === "buttonGap" || name === "buttonWidth"
+    (name === "buttonGap" || name === "buttonWidth" || name === "gridSpan"
       ? Object.hasOwn(bindings, name)
       : name === "blockGap" || name === "customBlockGap"
         ? layoutBindingBlocked(name, bindings)
@@ -594,7 +602,52 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "buttonWidth" ? (
+          kind === "gridSpan" ? (
+            <div key={kind} class="npe-grid-span">
+              {(["columnSpan", "rowSpan"] as const).map((axis) => {
+                const span = readGridSpan(node.attrs.gridSpan);
+                const maximum = axis === "columnSpan" ? grid?.columns : undefined;
+                return (
+                  <label class="npe-grid-span__control" for={`${prefix}-${axis}`} key={axis}>
+                    <span>
+                      {axis === "columnSpan"
+                        ? __("DimensionsPanel.ColumnSpan")
+                        : __("DimensionsPanel.RowSpan")}
+                    </span>
+                    <input
+                      id={`${prefix}-${axis}`}
+                      type="number"
+                      min="1"
+                      max={maximum}
+                      step="1"
+                      value={(axis === "columnSpan" ? span?.columns : span?.rows) || 1}
+                      disabled={blocked(kind)}
+                      onInput={(event) => {
+                        if (blocked(kind)) return;
+                        const raw = event.currentTarget.value;
+                        const value = raw === "" ? undefined : Number(raw);
+                        if (
+                          value !== undefined &&
+                          (!Number.isInteger(value) ||
+                            value < 1 ||
+                            value > 2147483647 ||
+                            (maximum !== undefined && value > maximum))
+                        )
+                          return;
+                        const next = {
+                          ...(span?.columns ? { columnSpan: span.columns } : {}),
+                          ...(span?.rows ? { rowSpan: span.rows } : {}),
+                        };
+                        if (value === undefined) delete next[axis];
+                        else next[axis] = value;
+                        onChange({ gridSpan: Object.keys(next).length ? next : null }, true);
+                      }}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          ) : kind === "buttonWidth" ? (
             <fieldset
               key={kind}
               class="npe-spacing-control npe-button-width-control"

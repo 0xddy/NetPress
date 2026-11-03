@@ -619,6 +619,14 @@
 <h2 id="gallery-link-target">七十二 · 图库新标签页和单图链接设置</h2>
 <p>为图库选择媒体文件或附件页面后，可以勾选「在新标签页中打开图像」。图库开关一次更新所有子图，单图工具栏的「链接设置」允许单独修改「在新窗口打开」、链接关系和链接 CSS 类。关系说明里的帮助链接可用鼠标或键盘打开。切换图库链接目的地会保留单图的目标差异，重新切换图库开关才会统一。</p>
 <p>切到「无」时保留目标但隐藏开关，访客点击不跳转。切到「点击放大」后，无论开关取值，访客都只看到灯箱。可重置单项，或通过另一项已修改的设置重置全部并清除隐藏目标。一次撤销可恢复修改前的父子设置。参考操作见 <code>artifacts/admin-wp-remaining/gallery-tabs-reference/steps.json</code>。</p>
+<h2 id="group-variants">七十三 · 群组、行列、堆叠与网格</h2>
+<p>第 22 节记录了普通流与受限布局的初版范围。WordPress 7.1.4 的多选工具栏显示「群组」「行列」「堆叠」「网格」。四项都创建 <code>core/group</code> 并保留所选子块。行列默认水平、不换行，堆叠默认垂直、可换行。网格有最大列数、最小列宽和填充可用空间；选中直接子块后，尺寸面板另有列跨度和行跨度。真实参考操作及宽窄画布测量见 <code>artifacts/admin-wp-remaining/group-layout-reference/</code> 与 <code>artifacts/admin-wp-remaining/group-grid-reference/</code>。</p>
+<p>NetPress 已从多选工具栏创建四种布局，从普通插入器插入行、堆叠和网格，并完成四种已有容器之间的逐项转换。保存重开后各段内容与身份保持一致。1440、800 和 360 px 三个视口均实际测量了编辑画布和匿名访客页面；在最窄视口，原本跨两列的子块占满一列，没有额外生成隐式列。父布局的方向、对齐、换行、列宽和填充，以及子块跨度的重置与撤销均有实测。正式 CLI 导出后，WordPress 7.1.4 原生解析和字段比对通过。见 <code>artifacts/group-variants-live/run-7e9f3f51b2e145b4bf7be900df7ac35b/</code>。</p>
+<p>旧文章中的手动网格显示行数与列数，隐藏最小列宽和填充控件，已保存的宽度和填充仍对访客生效。重置「列和行」恢复 3 列，行数至少为 1；当原子块从第二行起跨两行时，实际需要保留三行。「重置全部」会切回自动网格并清除子块起点，撤销可恢复原位置和跨度。带起始行列的文章已验证保存重开、访客计算样式及 WordPress 导入。参考见 <code>artifacts/admin-wp-remaining/group-grid-legacy-reference/</code>，本站验收见 <code>artifacts/group-variants-live/run-093a7040a9a349e19ff9044fd82a9c8b/</code>。</p>
+<p>插入普通空组会先显示布局选择，行、堆叠和网格则直接显示组内「添加区块」按钮。打开搜索后按 Escape 会回到原加号，选中段落后可直接输入。仅在组内网格和弹性布局中让占位文字参与宽度计算，避免空段落缩成 0 px 而无法点击。在正式样式下，行和堆叠中的空段落实测宽约 214 px，鼠标点击、连续键入和中文合成都保留在该段落。见 <code>artifacts/group-variants-live/run-0e0501ac3f9247819459a88487ae8591/</code> 和 <code>run-8bbb9d49a6a049bebeb0c5bd174f8957/</code>。</p>
+
+<h2 id="binding-write-reference">七十四 · 绑定值的编辑与保存</h2>
+<p>隔离的 WordPress 7.1.4 站点注册了两个向 REST 公开的元字段。绑定同一可写字段的段落和标题会同步显示键入内容，撤销也同步生效。保存后，字段保留新值，而区块序列化内容仍是绑定前的原文；解除绑定再保存，段落重新显示原文。原生来源允许有文章编辑权的用户键入，但受字段权限限制的保存返回 403，服务端值保持原样，编辑缓冲仍标记为未保存。NetPress 的动态预览和原文保护已有覆盖，画布写回字段尚待实现。参考证据在 <code>artifacts/admin-wp-remaining/binding-write-reference/native-steps.json</code>。</p>
 </article>
 </main>
 </body>

@@ -431,7 +431,10 @@ public sealed class WxrExporter : IWxrExporter
         {
             if (block.Type == "core/footnotes")
             {
-                html.Append("<!-- wp:footnotes /-->\n\n");
+                html.Append("<!-- wp:footnotes");
+                if (GridSpanTransfer.Export(block, null) is { } footnoteAttributes)
+                    html.Append(' ').Append(footnoteAttributes);
+                html.Append(" /-->\n\n");
                 continue;
             }
             // 同步样板的引用：照 WordPress 写成自闭合的 wp:block 注释，不展开样板内容
@@ -439,7 +442,8 @@ public sealed class WxrExporter : IWxrExporter
             {
                 if (block.GetInt32("ref") is var reference and > 0)
                 {
-                    html.Append("<!-- wp:block {\"ref\":").Append(reference.ToString(CultureInfo.InvariantCulture)).Append("} /-->\n\n");
+                    var referenceAttributes = GridSpanTransfer.Export(block, "{\"ref\":" + reference.ToString(CultureInfo.InvariantCulture) + "}");
+                    html.Append("<!-- wp:block ").Append(referenceAttributes).Append(" /-->\n\n");
                 }
 
                 continue;
@@ -603,7 +607,7 @@ public sealed class WxrExporter : IWxrExporter
             }
 
             html.Append("<!-- wp:").Append(delimiter.Value.Name);
-            if (delimiter.Value.Attributes is { Length: > 0 } attributes)
+            if (GridSpanTransfer.Export(block, delimiter.Value.Attributes) is { Length: > 0 } attributes)
             {
                 html.Append(' ').Append(attributes);
             }

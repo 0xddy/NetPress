@@ -332,6 +332,9 @@ internal static class CoreBlocks
         registry.Add("core/group", b => b
             .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("group")
             .Description(I18n.Mark("Common.GatherBlocksInALayoutContainer"))
+            .Variation("group-row", I18n.Mark("GroupLayout.Row"), new { layout = new { type = "flex", flexWrap = "nowrap" } }, "row", I18n.Mark("GroupLayout.RowDescription"))
+            .Variation("group-stack", I18n.Mark("GroupLayout.Stack"), new { layout = new { type = "flex", orientation = "vertical" } }, "stack", I18n.Mark("GroupLayout.StackDescription"))
+            .Variation("group-grid", I18n.Mark("GroupLayout.Grid"), new { layout = new { type = "grid" } }, "grid", I18n.Mark("GroupLayout.GridDescription"))
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "header", "main", "section", "article", "aside", "footer"], I18n.Mark("QueryPanel.Tag"), "div"))
             .Attribute(BlockAttributeDefinition.Enum("position", ["default", "sticky"], I18n.Mark("Group.Position"), "default"))
             .Content(BlockContent.Blocks())

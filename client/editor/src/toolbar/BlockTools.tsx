@@ -47,6 +47,7 @@ import { copyBlocks, copyBlocksHtml } from "./clipboard";
 import { BlockSegment, buttonLinkEdit, type LinkEdit } from "./segments";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
 import { WpLinkPopover } from "./WpLinkPopover";
+import { groupChoices, groupLayout, groupMode } from "../inspector/layout/group-layout";
 import { LayoutToolbar } from "./LayoutToolbar";
 import { ButtonGroupLayout, canvasWidthHint, canvasWidthOptions } from "./ButtonGroupLayout";
 import "./wp-block-tools.css";
@@ -624,11 +625,19 @@ export function BlockTools(props: BlockToolsProps) {
               </ToolbarGroup>
               {!hidden && can(wrapBlocks(codec, "core/group")) && (
                 <ToolbarGroup>
-                  <ToolbarButton
-                    label={__("BlockToolbar.Group")}
-                    icon="group"
-                    onClick={() => run(wrapBlocks(codec, "core/group"), __("BlockTools.Grouped"))}
-                  />
+                  {groupChoices("multiSelection").map((item) => (
+                    <ToolbarButton
+                      key={item.value}
+                      label={item.label}
+                      icon={item.icon}
+                      onClick={() =>
+                        run(
+                          wrapBlocks(codec, "core/group", groupLayout(null, item.value)!),
+                          __("BlockTools.Grouped"),
+                        )
+                      }
+                    />
+                  ))}
                 </ToolbarGroup>
               )}
               <ToolbarGroup>
@@ -704,8 +713,15 @@ function SingleBlockTools(props: SingleProps) {
   const { store, target, run, can, announce } = props;
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
-  const title = definition?.title ?? String(target.node.attrs.type ?? __("InserterLibrary.Blocks"));
-  const icon = definition?.icon ?? "block-default";
+  const variation =
+    definition?.name === "core/group"
+      ? groupChoices().find((item) => item.value === groupMode(target.node.attrs.layout))
+      : undefined;
+  const title =
+    variation?.label ??
+    definition?.title ??
+    String(target.node.attrs.type ?? __("InserterLibrary.Blocks"));
+  const icon = variation?.icon ?? definition?.icon ?? "block-default";
   const focus = () => view.focus();
 
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
@@ -735,19 +751,38 @@ function SingleBlockTools(props: SingleProps) {
   const switcherGroups: readonly MenuGroup[] = [
     {
       label: transforms.length > 0 ? __("BlockToolbar.TransformTo") : undefined,
-      items: transforms.map((option) => ({
-        id: option.name,
-        label: option.title,
-        icon: option.icon,
-        iconPosition: "leading" as const,
-        radio: true,
-        checked: option.name === definition?.name,
-        onSelect: () =>
-          run(
-            transformBlock(codec, option.name),
-            sprintf(__("BlockTools.TransformedTo"), option.title),
-          ),
-      })),
+      items: [
+        ...(definition?.name === "core/group"
+          ? groupChoices().map((item) => ({
+              id: `layout:${item.value}`,
+              label: item.label,
+              radio: true,
+              checked: groupMode(target.node.attrs.layout) === item.value,
+              icon: item.icon,
+              iconPosition: "leading" as const,
+              disabled: !can(
+                setBlockAttr("layout", groupLayout(target.node.attrs.layout, item.value)),
+              ),
+              onSelect: () =>
+                run(setBlockAttr("layout", groupLayout(target.node.attrs.layout, item.value))),
+            }))
+          : []),
+        ...transforms
+          .filter((option) => definition?.name !== "core/group" || option.name !== "core/group")
+          .map((option) => ({
+            id: option.name,
+            label: option.title,
+            icon: option.icon,
+            iconPosition: "leading" as const,
+            radio: true,
+            checked: option.name === definition?.name,
+            onSelect: () =>
+              run(
+                transformBlock(codec, option.name),
+                sprintf(__("BlockTools.TransformedTo"), option.title),
+              ),
+          })),
+      ],
     },
     {
       label: wraps.length > 0 ? __("BlockPanel.WrapIn") : undefined,

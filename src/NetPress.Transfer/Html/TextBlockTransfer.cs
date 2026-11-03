@@ -227,18 +227,48 @@ internal static partial class TextBlockTransfer
         if (minWidth is not null && BlockGapLength().IsMatch(minWidth))
             result["minWidth"] = minWidth;
         if (attrs?["layout"] is JsonObject layout &&
-            (layout["type"] is null || layout["type"] is JsonValue modeValue && modeValue.TryGetValue<string>(out var layoutMode) && layoutMode is "default" or "constrained"))
+            (layout["type"] is null || layout["type"] is JsonValue modeValue && modeValue.TryGetValue<string>(out var layoutMode) && layoutMode is "default" or "constrained" or "flex" or "grid"))
         {
             var saved = new JsonObject();
             if (Text(layout, "type") is { } mode)
                 saved["type"] = mode;
-            foreach (var key in new[] { "contentSize", "wideSize" })
+            if (Text(layout, "type") == "flex")
             {
-                if (Text(layout, key) is { } size && BlockGapLength().IsMatch(size))
-                    saved[key] = size;
+                // 原生保存结构只保留显式设置；方向、换行与对齐不从任意 HTML/CSS 推断。
+                if (Text(layout, "orientation") is ("horizontal" or "vertical") and var orientation)
+                    saved["orientation"] = orientation;
+                if (Text(layout, "flexWrap") is ("wrap" or "nowrap") and var wrap)
+                    saved["flexWrap"] = wrap;
+                if (Text(layout, "justifyContent") is ("left" or "center" or "right" or "space-between" or "stretch") and var justify)
+                    saved["justifyContent"] = justify;
+                if (Text(layout, "verticalAlignment") is ("top" or "center" or "bottom" or "stretch" or "space-between") and var vertical)
+                    saved["verticalAlignment"] = vertical;
             }
-            if (Text(layout, "justifyContent") is ("left" or "center" or "right") and var justify)
-                saved["justifyContent"] = justify;
+            else if (Text(layout, "type") == "grid")
+            {
+                foreach (var key in new[] { "columnCount", "rowCount" })
+                {
+                    if (layout[key] is JsonValue count && count.TryGetValue<int>(out var number) && number > 0)
+                        saved[key] = number;
+                }
+                if (Text(layout, "minimumColumnWidth") is { } minimum && BlockGapLength().IsMatch(minimum))
+                    saved["minimumColumnWidth"] = minimum;
+                foreach (var key in new[] { "autoFit", "isManualPlacement" })
+                {
+                    if (layout[key] is JsonValue boolean && boolean.TryGetValue<bool>(out var enabled))
+                        saved[key] = enabled;
+                }
+            }
+            else
+            {
+                foreach (var key in new[] { "contentSize", "wideSize" })
+                {
+                    if (Text(layout, key) is { } size && BlockGapLength().IsMatch(size))
+                        saved[key] = size;
+                }
+                if (Text(layout, "justifyContent") is ("left" or "center" or "right") and var justify)
+                    saved["justifyContent"] = justify;
+            }
             result["layout"] = saved;
         }
         if (Text(attrs, "templateLock") is ("all" or "insert" or "contentOnly") and var locked)

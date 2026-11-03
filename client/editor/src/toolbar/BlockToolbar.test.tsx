@@ -1,5 +1,5 @@
 import { render } from "preact";
-import type { BlockTree } from "@netpress/editor-sdk";
+import { __, type BlockTree } from "@netpress/editor-sdk";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setBlockLock } from "../canvas/locks";
@@ -269,14 +269,14 @@ describe("区块工具栏", () => {
       setBlockLock("b", { move: false, remove: true })(c.view.state, c.view.dispatch);
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 8)));
     });
-    expect(ui.querySelector('[aria-label="组合"]')).toBeNull();
+    expect(ui.querySelector(`[aria-label="${__("GroupLayout.Group")}"]`)).toBeNull();
     expect(ui.querySelector('[aria-label="删除"]')).toBeNull();
     expect(ui.querySelector('[aria-label="上移"]')).not.toBeNull();
     setBlockLock("b", { move: true, remove: false })(canvas.view.state, canvas.view.dispatch);
     await flush();
     expect(ui.querySelector('[aria-label="上移"]')).toBeNull();
     expect(ui.querySelector('[aria-label="下移"]')).toBeNull();
-    expect(ui.querySelector('[aria-label="组合"]')).not.toBeNull();
+    expect(ui.querySelector(`[aria-label="${__("GroupLayout.Group")}"]`)).not.toBeNull();
     expect(ui.querySelector('[aria-label="删除"]')).not.toBeNull();
   });
 
@@ -325,7 +325,7 @@ describe("区块工具栏", () => {
     const toolbar = ui.querySelector('[role="toolbar"]')!;
     expect(toolbar.getAttribute("aria-label")).toBe("已选 3 个区块");
     expect(toolbar.textContent).toContain("3 个区块");
-    click(ui, "组合");
+    click(ui, __("GroupLayout.Group"));
     await flush();
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks.map((b) => b.type)).toEqual([
       "core/group",

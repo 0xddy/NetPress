@@ -28,6 +28,8 @@ import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
 import { BlockLockDialog } from "./BlockLockDialog";
+import { groupChoices, groupLayout } from "../inspector/layout/group-layout";
+import { LayoutToolbar } from "./LayoutToolbar";
 import { LinkPopover } from "./LinkPopover";
 import { IconButton, Sep } from "./parts";
 import { BlockSegment, type LinkEdit } from "./segments";
@@ -222,14 +224,22 @@ export function BlockToolbar({
             </>
           )}
           {!removeLocked && (
-            <IconButton
-              label={__("BlockToolbar.Group")}
-              icon="package"
-              disabled={!can(wrapBlocks(codec, "core/group"))}
-              onClick={() =>
-                run(wrapBlocks(codec, "core/group"), __("BlockToolbar.WrappedInAGroup"))
-              }
-            />
+            <>
+              {groupChoices("multiSelection").map((item) => (
+                <IconButton
+                  key={item.value}
+                  label={item.label}
+                  icon={item.value === "group" ? "package" : "layout"}
+                  disabled={!can(wrapBlocks(codec, "core/group", groupLayout(null, item.value)!))}
+                  onClick={() =>
+                    run(
+                      wrapBlocks(codec, "core/group", groupLayout(null, item.value)!),
+                      __("BlockToolbar.WrappedInAGroup"),
+                    )
+                  }
+                />
+              ))}
+            </>
           )}
           {openCreate && (
             <IconButton
@@ -478,6 +488,14 @@ function SingleToolbar({
           {WIDTH_LABELS[current] ?? __("Common.Width")}
           <Icon name="chevron-down" size={14} />
         </DropMenu>
+      )}
+      {definition && (
+        <LayoutToolbar
+          definition={definition}
+          node={target.node}
+          onChange={(value) => run(setBlockAttr("layout", value))}
+          onClose={focus}
+        />
       )}
       {definition && (
         <BlockSegment

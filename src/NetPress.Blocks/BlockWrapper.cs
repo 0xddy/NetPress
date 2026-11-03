@@ -26,6 +26,8 @@ public static partial class BlockWrapper
         var supports = definition.Supports;
         var supportsCss = definition.Attribute("customCss") is not null;
         var classes = new List<string>();
+        if (BlockLayout.ReadSpan(attrs) is { } gridSpan)
+            classes.Add(gridSpan.ClassName);
         if (BlockLayout.Build(supports, attrs) is { } layout)
         {
             classes.Add("is-layout-" + layout.Mode);

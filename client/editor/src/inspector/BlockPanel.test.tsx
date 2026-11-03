@@ -43,12 +43,13 @@ function setup(
   select?: (canvas: Canvas) => void,
   media: MediaService = nullMediaService,
   context: MountContext | null = null,
+  editorDefinitions: BlockDefinition[] = definitions,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
-  const canvas = createCanvas(host, { definitions, tree });
+  const canvas = createCanvas(host, { definitions: editorDefinitions, tree });
   const store = createStore(canvas, context, media);
   canvas.view.setProps({
     dispatchTransaction(tr) {
@@ -90,6 +91,131 @@ const THREE: BlockTree = {
     },
   ],
 };
+
+it("网格直接子项按实际列数编辑两轴并单步撤销，组合重置保留身份、绑定和结构锁", async () => {
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "grid",
+          type: "core/group",
+          attrs: { layout: { type: "grid", columnCount: 3 } },
+          children: [
+            {
+              id: "child",
+              type: "core/paragraph",
+              attrs: { text: "原正文", className: "keep", lock: { move: true, remove: true } },
+            },
+            {
+              id: "nested",
+              type: "core/group",
+              children: [{ id: "deep", type: "core/paragraph", attrs: { text: "深层" } }],
+            },
+          ],
+        },
+      ],
+    },
+    (canvas) =>
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)),
+      ),
+    nullMediaService,
+    null,
+    definitions.map((definition) =>
+      definition.name === "core/group"
+        ? { ...definition, supports: { ...definition.supports, layout: true } }
+        : definition,
+    ),
+  );
+  const { view } = canvas;
+  render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+  await flush();
+  const child = () => view.state.doc.firstChild!.firstChild!;
+  const column = () => ui.querySelector<HTMLInputElement>('input[id$="-columnSpan"]')!;
+  const row = () => ui.querySelector<HTMLInputElement>('input[id$="-rowSpan"]')!;
+  const change = async (field: HTMLInputElement, value: string) => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+  };
+  expect(column().min).toBe("1");
+  expect(column().max).toBe("3");
+  expect(row().max).toBe("");
+  expect(column().value).toBe("1");
+  const original = child().attrs;
+  await change(column(), "2");
+  await change(row(), "4");
+  expect(child().attrs).toEqual({ ...original, gridSpan: { columnSpan: 2, rowSpan: 4 } });
+  expect(undoDepth(view.state)).toBe(2);
+  undo(view.state, view.dispatch);
+  await flush();
+  expect(child().attrs.gridSpan).toEqual({ columnSpan: 2 });
+  await change(row(), "4");
+  const gridElement = view.nodeDOM(0) as HTMLElement;
+  const getComputed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+    const computed = getComputed(element, pseudo);
+    return element === gridElement
+      ? new Proxy(computed, {
+          get: (target, key) =>
+            key === "gridTemplateColumns" ? "220px 220px" : Reflect.get(target, key),
+        })
+      : computed;
+  });
+  window.dispatchEvent(new Event("resize"));
+  await flush();
+  await vi.waitFor(() => expect(column().max).toBe("2"));
+  await change(column(), "3");
+  expect(child().attrs.gridSpan).toEqual({ columnSpan: 2, rowSpan: 4 });
+  const button = (label: string) =>
+    document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  button(__("DimensionsPanel.DimensionsOptions")).click();
+  await flush();
+  button(sprintf(__("DimensionsPanel.Reset"), __("DimensionsPanel.GridSpan"))).click();
+  await flush();
+  expect(child().attrs).toEqual({ ...original, gridSpan: null });
+  undo(view.state, view.dispatch);
+  await flush();
+  expect(child().attrs.gridSpan).toEqual({ columnSpan: 2, rowSpan: 4 });
+  button(__("DimensionsPanel.DimensionsOptions")).click();
+  await flush();
+  await change(column(), "");
+  expect(child().attrs.gridSpan).toEqual({ rowSpan: 4 });
+  await change(row(), "");
+  expect(child().attrs.gridSpan).toBeNull();
+  view.dispatch(
+    view.state.tr.setNodeMarkup(1, undefined, {
+      ...child().attrs,
+      [BINDINGS_ATTR]: { gridSpan: { source: "test/source", args: {} } },
+    }),
+  );
+  await flush();
+  expect(column().disabled).toBe(true);
+  await change(column(), "2");
+  expect(child().attrs.gridSpan).toBeNull();
+  view.setProps({ editable: () => false });
+  store.notify();
+  await flush();
+  expect(row().disabled).toBe(true);
+  view.setProps({ editable: () => true });
+  const parent = view.state.doc.firstChild!;
+  view.dispatch(
+    view.state.tr.setNodeMarkup(0, undefined, { ...parent.attrs, layout: { type: "flex" } }),
+  );
+  await flush();
+  expect(column()).toBeNull();
+  view.dispatch(
+    view.state.tr.setNodeMarkup(0, undefined, { ...parent.attrs, layout: { type: "grid" } }),
+  );
+  const nestedPos = 1 + child().nodeSize;
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nestedPos + 1)));
+  await flush();
+  expect(column()).toBeNull();
+  expect(view.state.doc.firstChild!.firstChild!.attrs.id).toBe("child");
+  expect(view.state.doc.firstChild!.firstChild!.attrs.lock).toEqual({ move: true, remove: true });
+  canvas.destroy();
+});
 
 describe("检查器 · 区块标签", () => {
   it("图库单图保留设置、空图隐藏面板，异步分辨率回包不覆盖已切换的区块", async () => {

@@ -46,6 +46,33 @@ public sealed class BlockLayoutTests
         foreach (var (key, _, layout, gap) in Capabilities)
             AssertCapabilities("tests/layout-" + key, layout, gap);
 
+        foreach (var (layout, declarations) in new (object, string)[]
+        {
+            (new { type = "flex", flexWrap = "nowrap", justifyContent = "space-between" }, "flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between"),
+            (new { type = "flex", orientation = "vertical", justifyContent = "stretch", verticalAlignment = "bottom" }, "flex-direction:column;flex-wrap:wrap;align-items:stretch;justify-content:flex-end"),
+        })
+        {
+            var preview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin,
+                new { block = new { type = "core/group", attrs = new { layout, customBlockGap = "9px" } } });
+            Assert.Contains("is-layout-flex", preview.GetProperty("html").GetString(), StringComparison.Ordinal);
+            Assert.Contains(Styles(preview), rule => rule.Contains(declarations + ";gap:9px", StringComparison.Ordinal));
+        }
+
+        var grid = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new
+        {
+            block = new
+            {
+                type = "core/group",
+                attrs = new { layout = new { type = "grid", columnCount = 4, minimumColumnWidth = "180px", autoFit = true }, customBlockGap = "9px" },
+                children = new[] { new { type = "core/paragraph", attrs = new { text = "第二列起跨两列与两行", gridSpan = new { columnSpan = 2, rowSpan = 2 }, gridPosition = new { columnStart = 2, rowStart = 1 } } } },
+            },
+        });
+        Assert.Contains("is-layout-grid", grid.GetProperty("html").GetString(), StringComparison.Ordinal);
+        Assert.Contains("np-grid-span-2-2-at-2-1", grid.GetProperty("html").GetString(), StringComparison.Ordinal);
+        Assert.Contains(Styles(grid), rule => rule.Contains("repeat(auto-fit,minmax(max(min(180px,100%),(100% - (9px * 3)) / 4),1fr))", StringComparison.Ordinal));
+        Assert.Contains(Styles(grid), rule => rule.Contains("grid-column:2 / span 2;grid-row:1 / span 2", StringComparison.Ordinal) &&
+            rule.Contains("@container (max-width:calc(3 * 180px + 2 * 24px))", StringComparison.Ordinal));
+
         void AssertCapabilities(string name, bool layout, bool gap)
         {
             var definition = registry.Find(name);

@@ -6,6 +6,16 @@ import { ToggleControl } from "../../app/sidebar/controls/controls";
 import { bindingsOf } from "../../bindings/service";
 import { layoutBindingBlocked, layoutPatch } from "../../schema/layout";
 import type { LayoutPanelProps } from "./types";
+import {
+  directionLayout,
+  groupChoices,
+  groupLayout,
+  groupMode,
+  horizontalOptions,
+  layoutRecord,
+  verticalOptions,
+} from "./group-layout";
+import { GridLayoutPanel } from "./GridLayoutPanel";
 import { UnitInput } from "./UnitInput";
 import "../../tokens/wp-spacing.css";
 import "../../tokens/wp-layout.css";
@@ -18,11 +28,40 @@ const positions = ["left", "center", "right"] as const;
 
 export function LayoutPanel(props: LayoutPanelProps) {
   if (!props.definition.supports?.layout) return null;
+  const layout = layoutRecord(props.node.attrs.layout);
+  const disabled = layoutBindingBlocked("layout", bindingsOf(props.node));
   return (
-    <LayoutSession
-      key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}`}
-      {...props}
-    />
+    <>
+      {props.definition.name === "core/group" && (
+        <div class="npe-layout__variations" role="group" aria-label={__("GroupLayout.Transform")}>
+          {groupChoices().map((item) => (
+            <button
+              type="button"
+              key={item.value}
+              aria-label={item.label}
+              aria-pressed={groupMode(layout) === item.value}
+              disabled={disabled}
+              onClick={() => {
+                if (!disabled && groupMode(layout) !== item.value)
+                  props.onChange({ layout: groupLayout(layout, item.value) }, true);
+              }}
+            >
+              <WpIcon name={item.icon} />
+            </button>
+          ))}
+        </div>
+      )}
+      {layout.type === "grid" ? (
+        <GridLayoutPanel key={`${props.prefix}-${props.node.attrs.id}-grid`} {...props} />
+      ) : layout.type === "flex" ? (
+        <FlexSession key={`${props.prefix}-${props.node.attrs.id}-flex`} {...props} />
+      ) : (
+        <LayoutSession
+          key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}`}
+          {...props}
+        />
+      )}
+    </>
   );
 }
 
@@ -185,6 +224,193 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
             ))}
           </div>
         </div>
+      )}
+    </section>
+  );
+}
+
+/** flex 可选字段的显隐状态不写入文档；隐藏和重置单独进入撤销历史。 */
+function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
+  const layout = layoutRecord(node.attrs.layout);
+  const vertical = layout.orientation === "vertical";
+  const disabled = layoutBindingBlocked("layout", bindingsOf(node));
+  const [visibility, setVisibility] = useState<Partial<Record<string, boolean>>>({});
+  const fields = [
+    { name: "justifyContent", label: __("Announce.Alignment"), initial: true },
+    { name: "orientation", label: __("GroupLayout.Orientation"), initial: true },
+    {
+      name: "verticalAlignment",
+      label: __("GroupLayout.Alignment"),
+      initial: layout.verticalAlignment != null,
+    },
+    { name: "flexWrap", label: __("GroupLayout.Wrap"), initial: layout.flexWrap === "wrap" },
+  ];
+  const visible = (name: string) =>
+    visibility[name] ?? fields.find((field) => field.name === name)!.initial;
+  const patch = (value: Parameters<typeof layoutPatch>[1], separate = false) => {
+    if (!disabled) onChange({ layout: layoutPatch(layout, value) }, separate);
+  };
+  const radios = (
+    label: string,
+    name: "justifyContent" | "verticalAlignment",
+    options: ReturnType<typeof horizontalOptions>,
+    fallback: string,
+  ) => (
+    <div class="npe-layout__field">
+      <span id={`${prefix}-${name}-label`}>{label}</span>
+      <div
+        class={`npe-layout__justify ${name === "verticalAlignment" ? "npe-layout__vertical" : ""}`}
+        role="radiogroup"
+        aria-labelledby={`${prefix}-${name}-label`}
+      >
+        {options.map((item, index) => (
+          <button
+            type="button"
+            role="radio"
+            aria-label={item.label}
+            aria-checked={(layout[name] ?? fallback) === item.value}
+            tabIndex={(layout[name] ?? fallback) === item.value ? 0 : -1}
+            disabled={disabled}
+            onClick={() => patch({ [name]: item.value === fallback ? null : item.value })}
+            onKeyDown={(event) => {
+              const step = ["ArrowRight", "ArrowDown"].includes(event.key)
+                ? 1
+                : ["ArrowLeft", "ArrowUp"].includes(event.key)
+                  ? -1
+                  : 0;
+              if (!step || disabled) return;
+              event.preventDefault();
+              const next = (index + step + options.length) % options.length;
+              patch({ [name]: options[next]!.value === fallback ? null : options[next]!.value });
+              (event.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
+            }}
+          >
+            <WpIcon name={item.icon} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <section class="npe-layout" aria-labelledby={`${prefix}-layout-heading`}>
+      <div class="npe-layout__heading">
+        <h2 id={`${prefix}-layout-heading`}>{__("LayoutPanel.Layout")}</h2>
+        <DropdownMenu
+          icon="more-vertical"
+          label={__("LayoutPanel.LayoutOptions")}
+          toggleProps={{ size: "small" }}
+          groups={[
+            {
+              label: __("LayoutPanel.Layout"),
+              items: fields.map((field) => ({
+                id: field.name,
+                label: field.label,
+                ariaLabel: sprintf(
+                  visible(field.name) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
+                  field.label,
+                ),
+                checked: visible(field.name),
+                disabled,
+                closeOnSelect: false,
+                onSelect: () => {
+                  if (disabled) return;
+                  const show = !visible(field.name);
+                  setVisibility((current) => ({ ...current, [field.name]: show }));
+                  if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), field.label));
+                  else if (field.name === "orientation")
+                    onChange({ layout: directionLayout(layout, false) }, true);
+                  else patch({ [field.name]: field.name === "flexWrap" ? "nowrap" : null }, true);
+                },
+              })),
+            },
+            {
+              items: [
+                {
+                  id: "reset",
+                  label: __("BindingsPanel.ResetAll"),
+                  disabled,
+                  closeOnSelect: false,
+                  onSelect: () => {
+                    if (disabled) return;
+                    onChange(
+                      {
+                        layout: layoutPatch(layout, {
+                          justifyContent: null,
+                          verticalAlignment: null,
+                          flexWrap: vertical ? null : "nowrap",
+                          orientation: vertical ? "vertical" : null,
+                        }),
+                      },
+                      true,
+                    );
+                    setVisibility({});
+                    announce(__("LayoutPanel.AllOptionsReset"));
+                  },
+                },
+              ],
+            },
+          ]}
+        />
+      </div>
+      <div class="npe-layout__axes">
+        {visible("justifyContent") &&
+          radios(__("Announce.Alignment"), "justifyContent", horizontalOptions(vertical), "left")}
+        {visible("orientation") && (
+          <div class="npe-layout__field">
+            <span id={`${prefix}-orientation-label`}>{__("GroupLayout.Orientation")}</span>
+            <div
+              class="npe-layout__justify"
+              role="radiogroup"
+              aria-labelledby={`${prefix}-orientation-label`}
+            >
+              {[false, true].map((column) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-label={column ? __("GroupLayout.Vertical") : __("GroupLayout.Horizontal")}
+                  aria-checked={vertical === column}
+                  tabIndex={vertical === column ? 0 : -1}
+                  disabled={disabled}
+                  onClick={() => {
+                    if (!disabled && vertical !== column)
+                      onChange({ layout: directionLayout(layout, column) }, true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      !disabled &&
+                      ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+                    ) {
+                      event.preventDefault();
+                      onChange({ layout: directionLayout(layout, !column) }, true);
+                      (
+                        event.currentTarget.parentElement?.children[
+                          column ? 0 : 1
+                        ] as HTMLButtonElement
+                      )?.focus();
+                    }
+                  }}
+                >
+                  <WpIcon name={column ? "arrow-down" : "arrow-right"} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {visible("verticalAlignment") &&
+        radios(
+          __("GroupLayout.Alignment"),
+          "verticalAlignment",
+          verticalOptions(vertical),
+          vertical ? "top" : "center",
+        )}
+      {visible("flexWrap") && (
+        <ToggleControl
+          label={__("GroupLayout.AllowWrap")}
+          checked={layout.flexWrap !== "nowrap"}
+          disabled={disabled}
+          onChange={(checked) => patch({ flexWrap: checked ? "wrap" : "nowrap" })}
+        />
       )}
     </section>
   );

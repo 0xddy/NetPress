@@ -987,6 +987,31 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     get description() {
       return __("Common.GatherBlocksInALayoutContainer");
     },
+    get variations() {
+      return [
+        {
+          name: "group-row",
+          title: __("GroupLayout.Row"),
+          description: __("GroupLayout.RowDescription"),
+          icon: "row",
+          attributes: { layout: { type: "flex", flexWrap: "nowrap" } },
+        },
+        {
+          name: "group-stack",
+          title: __("GroupLayout.Stack"),
+          description: __("GroupLayout.StackDescription"),
+          icon: "stack",
+          attributes: { layout: { type: "flex", orientation: "vertical" } },
+        },
+        {
+          name: "group-grid",
+          title: __("GroupLayout.Grid"),
+          description: __("GroupLayout.GridDescription"),
+          icon: "grid",
+          attributes: { layout: { type: "grid" } },
+        },
+      ];
+    },
     category: "design",
     icon: "group",
     attributes: {

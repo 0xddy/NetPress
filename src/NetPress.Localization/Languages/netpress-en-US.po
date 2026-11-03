@@ -4247,7 +4247,7 @@ msgstr "Embed inserted"
 #: client/editor/src/schema/definitions.ts:699
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:220
 msgid "Common.GatherBlocksInALayoutContainer"
-msgstr "Gather blocks in a layout container."
+msgstr "Gather blocks in a container."
 
 #. 给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔
 #: client/editor/src/schema/definitions.ts:290
@@ -21462,3 +21462,87 @@ msgstr "The <a>Link Relation</a> attribute defines the relationship between a li
 
 msgid "ImageLink.LinkClass"
 msgstr "Link CSS class"
+
+msgid "GroupLayout.Row"
+msgstr "Row"
+
+msgid "GroupLayout.Stack"
+msgstr "Stack"
+
+msgid "GroupLayout.Grid"
+msgstr "Grid"
+
+msgid "GroupLayout.Group"
+msgstr "Group"
+
+msgid "GroupLayout.Transform"
+msgstr "Transform to"
+
+msgid "GroupLayout.StretchItems"
+msgstr "Stretch items"
+
+msgid "GroupLayout.Orientation"
+msgstr "Orientation"
+
+msgid "GroupLayout.Alignment"
+msgstr "Alignment"
+
+msgid "GroupLayout.Wrap"
+msgstr "Wrapping"
+
+msgid "GroupLayout.Vertical"
+msgstr "Vertical"
+
+msgid "GroupLayout.Horizontal"
+msgstr "Horizontal"
+
+msgid "GroupLayout.AllowWrap"
+msgstr "Allow to wrap to multiple lines"
+
+msgid "GridLayout.ColumnsAndRows"
+msgstr "Columns & Rows"
+
+msgid "GridLayout.ResetOption"
+msgstr "Reset {0}"
+
+msgid "GridLayout.MinimumColumnWidth"
+msgstr "Minimum column width"
+
+msgid "GridLayout.MaximumColumns"
+msgstr "Maximum columns"
+
+msgid "GridLayout.Columns"
+msgstr "Columns"
+
+msgid "GridLayout.FillAvailableSpace"
+msgstr "Fill available space"
+
+msgid "GridLayout.MinimumWidthHelp"
+msgstr "When columns cannot maintain their minimum width, they will collapse to show fewer columns per row."
+
+msgid "GridLayout.FillAvailableSpaceHelp"
+msgstr "Stretch columns to fill available space instead of leaving gaps when there are too few items to fill a row."
+
+msgid "DimensionsPanel.GridSpan"
+msgstr "Grid span"
+
+msgid "DimensionsPanel.ColumnSpan"
+msgstr "Column span"
+
+msgid "DimensionsPanel.RowSpan"
+msgstr "Row span"
+
+msgid "GroupLayout.WrapAsRow"
+msgstr "Row"
+
+msgid "GroupLayout.RowDescription"
+msgstr "Arrange blocks horizontally."
+
+msgid "GroupLayout.StackDescription"
+msgstr "Arrange blocks vertically."
+
+msgid "GroupLayout.GridDescription"
+msgstr "Arrange blocks in a grid."
+
+msgid "GroupLayout.ChooseLayout"
+msgstr "Group blocks together. Select a layout:"

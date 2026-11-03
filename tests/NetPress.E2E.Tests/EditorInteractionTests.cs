@@ -2112,7 +2112,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var multi = page.Locator(".npe-wbt[role=toolbar]");
         await Assertions.Expect(multi).ToHaveAttributeAsync("aria-label", "已选 2 个区块");
         await Assertions.Expect(multi.Locator(".npe-wbt__count")).ToHaveTextAsync("2 个区块");
-        await multi.Locator("button[aria-label=组合]").ClickAsync();
+        foreach (var variant in new[] { "行列", "堆叠", "网格" })
+            await Assertions.Expect(multi.GetByRole(AriaRole.Button, new() { Name = variant, Exact = true })).ToBeVisibleAsync();
+        await multi.GetByRole(AriaRole.Button, new() { Name = "群组", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveCountAsync(2);
 

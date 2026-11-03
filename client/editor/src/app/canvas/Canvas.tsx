@@ -13,6 +13,7 @@ import { SlashMenu } from "../../inserter/SlashMenu";
 import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
 import { BlockTools } from "../../toolbar/BlockTools";
 import { QuoteFormatToolbar } from "../../toolbar/QuoteFormatToolbar";
+import { GroupAppender } from "../../inserter/GroupAppender";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
@@ -240,6 +241,13 @@ export function Canvas({ canvasHost }: CanvasProps) {
               container={body}
               announce={announce}
               onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
+            />
+            <GroupAppender
+              store={store}
+              announce={announce}
+              onBrowseAll={(at, parentId) =>
+                app.ui.set({ secondary: "inserter", insertAt: at, insertParentId: parentId })
+              }
             />
             <DefaultAppender
               store={store}

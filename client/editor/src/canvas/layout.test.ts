@@ -7,7 +7,9 @@ import { LAYOUT_ATTRIBUTES, layoutPatch, layoutStyle } from "../schema/layout";
 import { nodeName } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
-import { setBlockAttrs } from "./blocks";
+import { moveBlocks, setBlockAttrs } from "./blocks";
+import { groupLayout } from "../inspector/layout/group-layout";
+import { docToTree, treeToDoc } from "../serialize/json";
 import { createCanvas, type Canvas } from "./create";
 import { pasteBlockStyles } from "./styles";
 import { scopedBlockCss } from "../schema/block-css";
@@ -20,6 +22,232 @@ afterEach(() => {
   canvas?.destroy();
   vi.restoreAllMocks();
   document.body.replaceChildren();
+});
+
+it("旧手动网格在编辑载入、嵌套、插入移动、重置撤销和保存重开中同步位置，稀疏超大网格不逐格扫描", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const paragraph = (id: string, attrs: Record<string, unknown> = {}): Block => ({
+    id,
+    type: "core/paragraph",
+    attrs: { text: id, ...attrs },
+  });
+  const initial: BlockTree = {
+    v: 1,
+    blocks: [
+      {
+        id: "grid",
+        type: "core/group",
+        attrs: {
+          layout: {
+            type: "grid",
+            isManualPlacement: true,
+            columnCount: 3,
+            rowCount: 1,
+            extension: "keep",
+          },
+        },
+        children: [
+          paragraph("explicit", {
+            gridPosition: { columnStart: 1, rowStart: 1 },
+            gridSpan: { columnSpan: 2, rowSpan: 2 },
+            lock: { move: true, remove: true },
+          }),
+          paragraph("missing"),
+          paragraph("partial", {
+            gridPosition: { columnStart: 3, extension: "position" },
+            gridSpan: { columnSpan: 1, extension: "span" },
+          }),
+          {
+            id: "inner",
+            type: "core/group",
+            attrs: { layout: { type: "grid", isManualPlacement: true, columnCount: 2 } },
+            children: [paragraph("nested")],
+          },
+        ],
+      },
+      {
+        id: "normal",
+        type: "core/group",
+        attrs: { layout: { type: "constrained" } },
+        children: [paragraph("plain")],
+      },
+    ],
+  };
+  const onChange = vi.fn();
+  canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: initial, onChange });
+  const target = (id: string) => findById(canvas.view.state.doc, id)!;
+  const attrs = (id: string) => target(id).node.attrs;
+  const position = (id: string) => attrs(id).gridPosition;
+  const select = (id: string) =>
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(
+        NodeSelection.create(canvas.view.state.doc, target(id).pos),
+      ),
+    );
+  const execute = (command: Command) => command(canvas.view.state, canvas.view.dispatch);
+  const separate = () => canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+  const moveTo = (id: string, parentId?: string) => {
+    const old = target(id);
+    const tr = closeHistory(canvas.view.state.tr).delete(old.pos, old.pos + old.node.nodeSize);
+    const parent = parentId ? findById(tr.doc, parentId)! : null;
+    tr.insert(parent ? parent.pos + parent.node.nodeSize - 1 : tr.doc.content.size, old.node);
+    canvas.view.dispatch(tr);
+  };
+  expect(position("explicit")).toEqual({ columnStart: 1, rowStart: 1 });
+  expect(position("missing")).toEqual({ columnStart: 3, rowStart: 1 });
+  expect(position("partial")).toEqual({ columnStart: 3, rowStart: 2, extension: "position" });
+  expect(position("inner")).toEqual({ columnStart: 1, rowStart: 3 });
+  expect(position("nested")).toEqual({ columnStart: 1, rowStart: 1 });
+  expect(attrs("grid").layout.rowCount).toBe(3);
+  expect(attrs("inner").layout.rowCount).toBe(1);
+  expect(undoDepth(canvas.view.state)).toBe(0);
+  expect(onChange).not.toHaveBeenCalled();
+  // 锁不阻止补齐属性，仍阻止结构移动。
+  select("explicit");
+  expect(execute(moveBlocks(1))).toBe(false);
+  const normalized = canvas.getTree();
+  moveTo("explicit", "normal");
+  expect(canvas.getTree()).toEqual(normalized);
+  select("missing");
+  separate();
+  expect(execute(moveBlocks(1))).toBe(true);
+  expect(position("missing")).toEqual({ columnStart: 3, rowStart: 1 });
+  expect(execute(undo)).toBe(true);
+  expect(canvas.getTree()).toEqual(normalized);
+  separate();
+  select("grid");
+  const added = treeToDoc(canvas.codec, { v: 1, blocks: [paragraph("added")] }).firstChild!;
+  canvas.view.dispatch(
+    closeHistory(canvas.view.state.tr).insert(
+      target("grid").pos + target("grid").node.nodeSize - 1,
+      added,
+    ),
+  );
+  expect(position("added")).toEqual({ columnStart: 2, rowStart: 3 });
+  expect(execute(undo)).toBe(true);
+  expect(findById(canvas.view.state.doc, "added")).toBeNull();
+  expect(execute(redo)).toBe(true);
+  expect(position("added")).toEqual({ columnStart: 2, rowStart: 3 });
+  separate();
+  select("grid");
+  const beforeReset = canvas.getTree();
+  expect(execute(setBlockAttrs({ layout: { type: "grid", extension: "keep", rowCount: 7 } }))).toBe(
+    true,
+  );
+  expect(attrs("grid").layout).toEqual({ type: "grid", extension: "keep" });
+  expect(position("explicit")).toBeNull();
+  expect(attrs("explicit").gridSpan).toEqual({ columnSpan: 2, rowSpan: 2 });
+  expect(position("partial")).toEqual({ extension: "position" });
+  expect(attrs("partial").gridSpan).toEqual({ columnSpan: 1, extension: "span" });
+  expect(position("nested")).toEqual({ columnStart: 1, rowStart: 1 });
+  expect(execute(undo)).toBe(true);
+  expect(canvas.getTree()).toEqual(beforeReset);
+  expect(execute(redo)).toBe(true);
+  expect(attrs("grid").layout).toEqual({ type: "grid", extension: "keep" });
+  expect(execute(undo)).toBe(true);
+  separate();
+  select("grid");
+  expect(execute(setBlockAttrs({ layout: groupLayout(attrs("grid").layout, "row") }))).toBe(true);
+  expect(position("partial")).toMatchObject({ columnStart: 3, rowStart: 2 });
+  separate();
+  expect(execute(setBlockAttrs({ layout: groupLayout(attrs("grid").layout, "grid") }))).toBe(true);
+  expect(position("partial")).toMatchObject({ columnStart: 3, rowStart: 2 });
+  expect(attrs("grid").layout).toEqual({ type: "grid", extension: "keep" });
+  expect(execute(undo)).toBe(true);
+  expect(execute(undo)).toBe(true);
+  separate();
+  select("grid");
+  moveTo("partial", "normal");
+  expect(position("partial")).toEqual({ extension: "position" });
+  expect(attrs("partial").gridSpan).toEqual({ extension: "span" });
+  expect(execute(undo)).toBe(true);
+  expect(position("partial")).toMatchObject({ columnStart: 3, rowStart: 2 });
+  separate();
+  select("normal");
+  expect(execute(setBlockAttrs({ layout: { type: "grid" } }))).toBe(true);
+  separate();
+  moveTo("partial", "normal");
+  expect(position("partial")).toMatchObject({ columnStart: 3, rowStart: 2 });
+  expect(execute(undo)).toBe(true);
+  expect(execute(undo)).toBe(true);
+  separate();
+  moveTo("missing");
+  expect(position("missing")).toBeNull();
+  expect(execute(undo)).toBe(true);
+  const saved = JSON.stringify(canvas.getTree());
+  canvas.destroy();
+  canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: JSON.parse(saved) });
+  expect(JSON.stringify(canvas.getTree())).toBe(saved);
+  expect(undoDepth(canvas.view.state)).toBe(0);
+  const raw: BlockTree = {
+    v: 1,
+    blocks: [
+      {
+        id: "large",
+        type: "core/group",
+        attrs: { layout: { type: "grid", isManualPlacement: true, columnCount: 2147483647 } },
+        children: [
+          paragraph("occupied", {
+            gridPosition: { columnStart: 1, rowStart: 1 },
+            gridSpan: { columnSpan: 2147483647, rowSpan: 2147483646 },
+          }),
+          paragraph("last"),
+        ],
+      },
+    ],
+  };
+  // 纯 codec 不分配位置；编辑载入通过矩形边界直接跳到第 2147483647 行。
+  expect(
+    docToTree(canvas.codec, treeToDoc(canvas.codec, raw)).blocks[0]!.children![1]!.attrs
+      ?.gridPosition,
+  ).toBeUndefined();
+  canvas.setTree(raw);
+  expect(position("last")).toEqual({ columnStart: 1, rowStart: 2147483647 });
+  expect(attrs("large").layout.rowCount).toBe(2147483647);
+  canvas.setTree({
+    v: 1,
+    blocks: [
+      {
+        id: "anchor-grid",
+        type: "core/group",
+        attrs: { layout: { type: "grid", isManualPlacement: true, columnCount: 4 } },
+        children: [paragraph("anchor", { gridPosition: { columnStart: 3, rowStart: 2 } })],
+      },
+    ],
+  });
+  select("anchor");
+  const afterAnchor = treeToDoc(canvas.codec, {
+    v: 1,
+    blocks: [paragraph("after-anchor")],
+  }).firstChild!;
+  canvas.view.dispatch(
+    canvas.view.state.tr.insert(target("anchor").pos + target("anchor").node.nodeSize, afterAnchor),
+  );
+  expect(position("after-anchor")).toEqual({ columnStart: 4, rowStart: 2 });
+  canvas.setTree({
+    v: 1,
+    blocks: [
+      {
+        ...initial.blocks[0]!,
+        children: [paragraph("existing", { gridPosition: { columnStart: 1, rowStart: 1 } })],
+      },
+    ],
+  });
+  canvas.view.setProps({ editable: () => false });
+  const readOnlyChild = treeToDoc(canvas.codec, {
+    v: 1,
+    blocks: [paragraph("read-only")],
+  }).firstChild!;
+  canvas.view.dispatch(
+    canvas.view.state.tr.insert(target("grid").node.nodeSize - 1, readOnlyChild),
+  );
+  expect(position("read-only")).toBeNull();
+  canvas.setTree({
+    v: 1,
+    blocks: [{ ...initial.blocks[0]!, children: [paragraph("readonly-reopen")] }],
+  });
+  expect(position("readonly-reopen")).toBeNull();
 });
 
 it("元素样式带宿主nonce并去重，编辑撤销删除均同步动态表与生成类", () => {
@@ -162,6 +390,22 @@ it("原生组布局在嵌套画布去重、编辑撤销、复制绑定与保存�
   expect(supportAttributes({ ...group, supports: { layout: true } })).toContain("layout");
   expect(supportAttributes({ ...group, supports: { layout: true } })).not.toContain("blockGap");
   expect(layoutStyle(paragraph, { layout: { type: "constrained" } })).toBeNull();
+  expect(layoutStyle(group, { layout: { type: "flex", flexWrap: "nowrap" } })?.css).toContain(
+    "flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:normal",
+  );
+  expect(
+    layoutStyle(group, {
+      layout: {
+        type: "flex",
+        orientation: "vertical",
+        justifyContent: "stretch",
+        verticalAlignment: "bottom",
+      },
+      customBlockGap: "9px",
+    })?.css,
+  ).toContain(
+    "flex-direction:column;flex-wrap:wrap;align-items:stretch;justify-content:flex-end;gap:9px",
+  );
 
   const leaf = (id: string): Block => ({
     id,
@@ -235,7 +479,7 @@ it("原生组布局在嵌套画布去重、编辑撤销、复制绑定与保存�
     children: [leaf("twin-leaf")],
   };
   const invalid = [
-    { type: "flex", future: { orientation: "vertical" } },
+    { type: "future-layout", future: { orientation: "vertical" } },
     "constrained",
     ["default"],
     { type: 42 },

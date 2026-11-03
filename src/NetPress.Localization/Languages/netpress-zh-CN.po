@@ -4247,7 +4247,7 @@ msgstr "已插入嵌入"
 #: client/editor/src/schema/definitions.ts:699
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:220
 msgid "Common.GatherBlocksInALayoutContainer"
-msgstr "在布局容器里收集区块。"
+msgstr "聚集区块到一个容器里。"
 
 #. 给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔
 #: client/editor/src/schema/definitions.ts:290
@@ -21462,3 +21462,87 @@ msgstr "<a>链接关系</a>属性定义了链接资源与当前文档之间的�
 
 msgid "ImageLink.LinkClass"
 msgstr "链接 CSS 类"
+
+msgid "GroupLayout.Row"
+msgstr "行"
+
+msgid "GroupLayout.Stack"
+msgstr "堆叠"
+
+msgid "GroupLayout.Grid"
+msgstr "网格"
+
+msgid "GroupLayout.Group"
+msgstr "群组"
+
+msgid "GroupLayout.Transform"
+msgstr "转换为"
+
+msgid "GroupLayout.StretchItems"
+msgstr "拉伸项目"
+
+msgid "GroupLayout.Orientation"
+msgstr "方向"
+
+msgid "GroupLayout.Alignment"
+msgstr "对齐方式"
+
+msgid "GroupLayout.Wrap"
+msgstr "换行"
+
+msgid "GroupLayout.Vertical"
+msgstr "垂直"
+
+msgid "GroupLayout.Horizontal"
+msgstr "水平"
+
+msgid "GroupLayout.AllowWrap"
+msgstr "允许换行到多行"
+
+msgid "GridLayout.ColumnsAndRows"
+msgstr "列和行"
+
+msgid "GridLayout.ResetOption"
+msgstr "重置 {0}"
+
+msgid "GridLayout.MinimumColumnWidth"
+msgstr "最小列宽"
+
+msgid "GridLayout.MaximumColumns"
+msgstr "最大列数"
+
+msgid "GridLayout.Columns"
+msgstr "栏目"
+
+msgid "GridLayout.FillAvailableSpace"
+msgstr "填充可用空间"
+
+msgid "GridLayout.MinimumWidthHelp"
+msgstr "当列无法再维持最小宽度时，将折叠为每行显示较少的列。"
+
+msgid "GridLayout.FillAvailableSpaceHelp"
+msgstr "拉伸列以填充可用空间，而不是在项目太少而无法填充行时留下间隙。"
+
+msgid "DimensionsPanel.GridSpan"
+msgstr "网格跨度"
+
+msgid "DimensionsPanel.ColumnSpan"
+msgstr "列跨度"
+
+msgid "DimensionsPanel.RowSpan"
+msgstr "行跨度"
+
+msgid "GroupLayout.WrapAsRow"
+msgstr "行列"
+
+msgid "GroupLayout.RowDescription"
+msgstr "水平排列区块。"
+
+msgid "GroupLayout.StackDescription"
+msgstr "垂直排列区块。"
+
+msgid "GroupLayout.GridDescription"
+msgstr "在网格中排列区块。"
+
+msgid "GroupLayout.ChooseLayout"
+msgstr "将区块组合在一起。选择布局："

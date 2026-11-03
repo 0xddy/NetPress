@@ -112,3 +112,65 @@
   opacity: var(--npa-wp-spacing-icon-muted);
   cursor: default;
 }
+/* 群组变体与 flex 两组轴控件。 */
+.npe-layout__variations {
+  display: flex;
+  gap: var(--npa-wp-spacing-control-gap);
+  padding: var(--npa-wp-spacing-panel-padding);
+}
+.npe-layout__variations button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-text);
+  cursor: pointer;
+}
+.npe-layout__variations button[aria-pressed="true"] {
+  border-color: var(--npa-wp-text);
+}
+.npe-layout__variations button:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+.npe-layout__variations button:disabled {
+  cursor: default;
+  opacity: var(--npa-wp-spacing-icon-muted);
+}
+.npe-layout__axes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-wp-spacing-gap);
+}
+.npe-layout__axes .npe-layout__field:first-child {
+  flex: 1;
+}
+.npe-layout__axes .npe-layout__justify {
+  width: 100%;
+  min-width: 72px;
+}
+.npe-layout__vertical button svg,
+.npe-layout-toolbar--vertical .npe-wbt__btn > svg,
+.npe-layout-toolbar--vertical-menu [role^="menuitem"] svg {
+  transform: rotate(90deg);
+}
+.npe-layout__grid-row {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-wp-spacing-gap);
+}
+.npe-layout__grid-row > .npe-spacing-row__unit-input {
+  flex: 0 0 116px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.npe-layout__grid-help {
+  margin: var(--npa-wp-spacing-control-gap) 0 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-layout-help-size);
+  line-height: var(--npa-wp-layout-help-height);
+}

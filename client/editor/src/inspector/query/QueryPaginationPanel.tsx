@@ -159,6 +159,7 @@ export function QueryPaginationPanel({
           </>
         ) : (
           <SupportsPanels
+            store={store}
             announce={announce}
             sidebar
             definition={{

@@ -38,6 +38,7 @@ public static class BlockBaseCss
         :where(.is-layout-flow,.is-layout-constrained)>*{margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));margin-block-end:0}
         :where(.is-layout-flow,.is-layout-constrained)>:first-child{margin-block-start:0}
         :where(.is-layout-flow,.is-layout-constrained)>:last-child{margin-block-end:0}
+        :is(.is-layout-flex,.is-layout-grid) > :where(*){margin:0}
         .is-layout-constrained>:where(:not(.alignleft):not(.alignright):not(.alignfull)){max-width:var(--np-parent-content,var(--np-layout-content,none));margin-left:var(--np-parent-margin-left,auto)!important;margin-right:var(--np-parent-margin-right,auto)!important}
         .is-layout-constrained>.alignwide{max-width:var(--np-parent-wide,var(--np-layout-wide,none))}
         .is-layout-constrained>.alignfull{width:auto;max-width:none;margin-left:calc(var(--np-parent-padding-left,0px)*-1)!important;margin-right:calc(var(--np-parent-padding-right,0px)*-1)!important}

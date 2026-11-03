@@ -1,4 +1,9 @@
 import { __, type BlockTree } from "@netpress/editor-sdk";
+import { act } from "preact/test-utils";
+import { insertBlockWith } from "../canvas/blocks";
+import { setBlockLock } from "../canvas/locks";
+import { GroupAppender } from "./GroupAppender";
+import { groupInsertAt } from "../canvas/group-appender";
 import { render } from "preact";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -890,4 +895,175 @@ describe("区块库", () => {
     canvas.destroy();
     unsaved.canvas.destroy();
   });
+});
+
+it("普通插入器注册的行、堆叠、网格均写入对象布局并可序列化重载", async () => {
+  const { canvas, ui } = setup({ definitions: CORE_BLOCKS });
+  try {
+    for (const [label, layout] of [
+      [__("GroupLayout.Row"), { type: "flex", flexWrap: "nowrap" }],
+      [__("GroupLayout.Stack"), { type: "flex", orientation: "vertical" }],
+      [__("GroupLayout.Grid"), { type: "grid" }],
+    ] as const) {
+      canvas.setTree({ v: 1, blocks: [] });
+      type(searchBox(ui), label);
+      await flush();
+      const item = items(ui).find((button) => button.textContent === label)!;
+      expect(item).toBeDefined();
+      item.click();
+      await flush();
+      const saved = canvas.getTree();
+      expect(saved.blocks[0]).toMatchObject({ type: "core/group", attrs: { layout } });
+      canvas.setTree(JSON.parse(JSON.stringify(saved)));
+      expect(canvas.getTree().blocks[0]!.attrs!.layout).toEqual(layout);
+    }
+  } finally {
+    canvas.destroy();
+  }
+});
+
+it("空群组真实追加器在基础组和三变体内插入首段，保留父子保存结构、焦点和只读约束", async () => {
+  const { canvas, store, ui } = setup({ definitions: CORE_BLOCKS });
+  const popup = document.createElement("div");
+  document.body.append(popup);
+  mounts.push(popup);
+  canvas.view.setProps({
+    dispatchTransaction(tr) {
+      canvas.view.updateState(canvas.view.state.apply(tr));
+      store.notify(tr);
+    },
+  });
+  const browse = vi.fn();
+  await act(() =>
+    render(<GroupAppender store={store} onBrowseAll={browse} announce={() => {}} />, popup),
+  );
+  const definition = CORE_BLOCKS.find((item) => item.name === "core/group")!;
+  try {
+    for (const preset of [undefined, ...definition.variations!.map((item) => item.attributes)]) {
+      canvas.setTree({ v: 1, blocks: [] });
+      await act(() => {
+        insertBlockWith(canvas.codec, definition, preset)(canvas.view.state, canvas.view.dispatch);
+      });
+      const id = canvas.getTree().blocks[0]!.id;
+      expect(canvas.getTree().blocks[0]!.children ?? []).toEqual([]);
+      if (!preset) {
+        expect(canvas.getTree().blocks[0]!.attrs!.layout).toEqual({ type: "constrained" });
+        const chooser = canvas.view.dom.querySelector(".npe-group-chooser")!;
+        expect(chooser.querySelectorAll("button")).toHaveLength(4);
+        await act(() => chooser.querySelector<HTMLButtonElement>("button")!.click());
+      }
+      let add = canvas.view.dom.querySelector<HTMLButtonElement>(".npe-group-appender")!;
+      expect(add.contentEditable).toBe("false");
+      const before = JSON.stringify(canvas.getTree());
+      const character = new KeyboardEvent("keydown", {
+        key: "字",
+        bubbles: true,
+        cancelable: true,
+      });
+      canvas.view.dom.dispatchEvent(character);
+      expect(character.defaultPrevented).toBe(true);
+      const composition = new Event("compositionstart", { bubbles: true, cancelable: true });
+      canvas.view.dom.dispatchEvent(composition);
+      expect(composition.defaultPrevented).toBe(true);
+      expect(JSON.stringify(canvas.getTree())).toBe(before);
+      await act(() => add.click());
+      expect(document.activeElement?.classList.contains("npe-ins-search__input")).toBe(true);
+      await act(() => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      expect(document.activeElement).toBe(add);
+      await act(() => add.click());
+      const paragraph = [
+        ...document.querySelectorAll<HTMLButtonElement>(".npe-quick .npe-ins-item"),
+      ].find((item) => item.textContent === "段落")!;
+      await act(() => paragraph.click());
+      expect(canvas.view.state.selection.$from.parent.type.name).toBe("core_paragraph");
+      canvas.view.dispatch(canvas.view.state.tr.insertText("组内首段"));
+      const saved = JSON.parse(JSON.stringify(canvas.getTree()));
+      expect(saved.blocks[0]).toMatchObject({
+        id,
+        children: [{ type: "core/paragraph", attrs: { text: "组内首段" } }],
+      });
+      const childId = saved.blocks[0].children[0].id;
+      canvas.setTree(saved);
+      store.notify();
+      expect(canvas.getTree().blocks[0]!.children![0]!.id).toBe(childId);
+      expect(canvas.view.dom.querySelector(".npe-group-chooser")).toBeNull();
+    }
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "outer",
+          type: "core/group",
+          children: [{ id: "inner", type: "core/group", children: [] }],
+        },
+      ],
+    });
+    store.notify();
+    const nested = canvas.view.dom.querySelector<HTMLButtonElement>(".npe-group-appender")!;
+    await act(() => nested.click());
+    const all = [...document.querySelectorAll<HTMLButtonElement>(".npe-quick button")].find(
+      (item) => item.textContent === "浏览全部",
+    )!;
+    await act(() => all.click());
+    expect(browse).toHaveBeenCalledWith(2, "inner");
+    await act(() => nested.click());
+    await act(() =>
+      canvas.view.dispatch(
+        canvas.view.state.tr.insert(
+          0,
+          canvas.schema.nodes.core_paragraph!.create(null, canvas.schema.text("先")),
+        ),
+      ),
+    );
+    expect(groupInsertAt(canvas.view, "inner")).toBe(5);
+    expect(document.querySelector(".npe-quick")).not.toBeNull();
+    const nestedParagraph = [
+      ...document.querySelectorAll<HTMLButtonElement>(".npe-quick .npe-ins-item"),
+    ].find((item) => item.textContent === "段落")!;
+    await act(() => nestedParagraph.click());
+    expect(canvas.getTree().blocks[1]!.children![0]!.children![0]!.type).toBe("core/paragraph");
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "outer",
+          type: "core/group",
+          children: [{ id: "inner", type: "core/group", children: [] }],
+        },
+      ],
+    });
+    store.notify();
+    await act(() =>
+      canvas.view.dom.querySelector<HTMLButtonElement>(".npe-group-appender")!.click(),
+    );
+    await act(() => canvas.view.dispatch(canvas.view.state.tr.delete(1, 3)));
+    expect(document.querySelector(".npe-quick")).toBeNull();
+    canvas.setTree({ v: 1, blocks: [{ id: "inner", type: "core/group", children: [] }] });
+    store.notify();
+    expect(canvas.view.dom.querySelector(".npe-group-chooser")).toBeNull();
+    setBlockLock(
+      "inner",
+      { move: false, remove: false },
+      "all",
+    )(canvas.view.state, canvas.view.dispatch);
+    expect(groupInsertAt(canvas.view, "inner")).toBeNull();
+    expect(canvas.view.dom.querySelector(".npe-group-appender")).toBeNull();
+    setBlockLock(
+      "inner",
+      { move: false, remove: false },
+      false,
+    )(canvas.view.state, canvas.view.dispatch);
+    expect(canvas.view.dom.querySelector(".npe-group-appender")).not.toBeNull();
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    expect(canvas.view.dom.querySelector(".npe-group-appender")).toBeNull();
+  } finally {
+    await act(() => render(null, popup));
+    canvas.destroy();
+    render(null, ui);
+  }
 });

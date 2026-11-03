@@ -45,7 +45,20 @@ export function buttonWidthStyle(
   return `--np-button-width:${horizontal};--np-button-vertical:${global ? horizontal : width};--np-button-basis:${!global && width === "100%" ? "100%" : "auto"}`;
 }
 
-export const LAYOUT_FIELDS = ["type", "contentSize", "wideSize", "justifyContent"] as const;
+export const LAYOUT_FIELDS = [
+  "type",
+  "contentSize",
+  "wideSize",
+  "justifyContent",
+  "orientation",
+  "verticalAlignment",
+  "flexWrap",
+  "columnCount",
+  "rowCount",
+  "minimumColumnWidth",
+  "autoFit",
+  "isManualPlacement",
+] as const;
 export const LAYOUT_ATTRIBUTES = ["layout", "blockGap", "customBlockGap"] as const;
 
 export function layoutAttributes(definition: BlockDefinition): string[] {
@@ -120,7 +133,11 @@ export function copiedLayout(current: unknown, source: unknown): unknown {
   if (
     source != null &&
     (!object(source) ||
-      (source.type != null && source.type !== "default" && source.type !== "constrained"))
+      (source.type != null &&
+        source.type !== "default" &&
+        source.type !== "constrained" &&
+        source.type !== "flex" &&
+        source.type !== "grid"))
   )
     return current;
   return layoutPatch(
@@ -140,6 +157,82 @@ export function layoutBindingBlocked(
     : name === "layout" && Object.hasOwn(bindings, "layout");
 }
 
+const horizontalPositions = new Map([
+  ["left", "flex-start"],
+  ["right", "flex-end"],
+  ["center", "center"],
+]);
+const verticalPositions = new Map([
+  ["top", "flex-start"],
+  ["bottom", "flex-end"],
+  ["center", "center"],
+]);
+
+function positiveCount(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 2147483647
+    ? value
+    : 0;
+}
+
+export function readGridSpan(raw: unknown, position?: unknown) {
+  if (!object(raw) && !object(position)) return null;
+  const columns = object(raw) ? positiveCount(raw.columnSpan) : 0;
+  const rows = object(raw) ? positiveCount(raw.rowSpan) : 0;
+  const columnStart = object(position) ? positiveCount(position.columnStart) : 0;
+  const rowStart = object(position) ? positiveCount(position.rowStart) : 0;
+  if (!columns && !rows && !columnStart && !rowStart) return null;
+  const base = `np-grid-span-${columns}-${rows}`;
+  return {
+    columns,
+    rows,
+    columnStart,
+    rowStart,
+    className: columnStart || rowStart ? `${base}-at-${columnStart}-${rowStart}` : base,
+  };
+}
+
+/** 容器收窄时，跨度过大的子块占满现有列，不隐式新建列。 */
+export function gridItemCss(
+  parentClass: string,
+  layout: Readonly<Record<string, unknown>>,
+  span: NonNullable<ReturnType<typeof readGridSpan>>,
+) {
+  const selector = `.npe-canvas .${parentClass}>.${span.className}`;
+  const { columns, rows, columnStart, rowStart } = span;
+  let css = selector + "{";
+  const track = (start: number, size: number) =>
+    [start ? String(start) : "", size ? `span ${size}` : ""].filter(Boolean).join(" / ");
+  if (columns || columnStart) css += `grid-column:${track(columnStart, columns)};`;
+  if (rows || rowStart) css += `grid-row:${track(rowStart, rows)};`;
+  css += "}";
+  const minimum = length(layout.minimumColumnWidth);
+  if ((columns || columnStart) && (minimum != null || !positiveCount(layout.columnCount))) {
+    const lastColumn = Math.max(1, columnStart) + Math.max(1, columns) - 1;
+    const value = minimum ?? "12rem";
+    const unit = value.match(/(px|rem|em)$/)?.[1] ?? "rem";
+    const width = value.replace(/[a-z%]+$/, "") + unit;
+    const gap = unit === "px" ? "24px" : "1.5" + unit;
+    const threshold =
+      lastColumn === 1
+        ? `2 * ${width} + ${gap} - 1${unit}`
+        : `${lastColumn} * ${width} + ${lastColumn - 1} * ${gap}`;
+    css += `@container (max-width:calc(${threshold})){${selector}{grid-column:${columns > 1 ? "1/-1" : "auto"};grid-row:auto}}`;
+  }
+  return css;
+}
+
+/** 一条轴可分配剩余间距，另一条轴可拉伸子项；方向决定两者的角色。 */
+function flexPosition(
+  value: unknown,
+  positions: ReadonlyMap<string, string>,
+  mainAxis: boolean,
+  fallback: string,
+): string {
+  const distributed = mainAxis ? "space-between" : "stretch";
+  if (value === distributed) return distributed;
+  return typeof value === "string" ? (positions.get(value) ?? fallback) : fallback;
+}
+
 export function layoutStyle(
   definition: BlockDefinition,
   attrs: Readonly<Record<string, unknown>>,
@@ -149,6 +242,51 @@ export function layoutStyle(
   const layout = object(attrs.layout) ? attrs.layout : {};
   if (layout.type != null && typeof layout.type !== "string") return null;
   const mode = text(layout.type) ?? "default";
+  if (mode === "flex") {
+    const column = layout.orientation === "vertical";
+    const across = flexPosition(
+      layout.justifyContent,
+      horizontalPositions,
+      !column,
+      column ? "flex-start" : "normal",
+    );
+    const down = flexPosition(
+      layout.verticalAlignment,
+      verticalPositions,
+      column,
+      column ? "normal" : "center",
+    );
+    const wrap = layout.flexWrap === "nowrap" ? "nowrap" : "wrap";
+    const gap =
+      (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
+      "var(--np-style-block-gap,.5em)";
+    const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across};gap:${gap}`;
+    const className = layoutClassName(
+      ["flex", column ? "column" : "row", wrap, across, down, gap].join("|"),
+    );
+    return { className, mode, css: `.${className}{${rules}}` };
+  }
+  if (mode === "grid") {
+    const count = positiveCount(layout.columnCount);
+    const rows = count > 0 ? positiveCount(layout.rowCount) : 0;
+    const minimum = length(layout.minimumColumnWidth);
+    const placement = layout.autoFit === true ? "auto-fit" : "auto-fill";
+    const gap =
+      (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
+      "var(--np-style-block-gap,1.2rem)";
+    let track = `min(${minimum ?? "12rem"},100%)`;
+    if (count > 0 && minimum != null)
+      track = `max(${track},(100% - (${gap} * ${count - 1})) / ${count})`;
+    const columns =
+      count > 0 && minimum == null
+        ? `repeat(${count},minmax(0,1fr))`
+        : `repeat(${placement},minmax(${track},1fr))`;
+    const className = layoutClassName(["grid", count, rows, minimum, placement, gap].join("|"));
+    let css = `.${className}{display:grid;gap:${gap};grid-template-columns:${columns}`;
+    if (count === 0 || minimum != null) css += ";container-type:inline-size";
+    if (rows > 0) css += `;grid-template-rows:repeat(${rows},minmax(1rem,auto))`;
+    return { className, mode, css: css + "}" };
+  }
   if (mode !== "default" && mode !== "constrained") return null;
   const content = length(layout.contentSize);
   const wide = length(layout.wideSize);
@@ -169,7 +307,7 @@ export function layoutStyle(
     (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
     "var(--np-style-block-gap,1.2rem)";
   const signature = [mode, content ?? "", wide ?? "", justify, gap, left, right].join("|");
-  const className = `np-layout-${btoa(signature).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_")}`;
+  const className = layoutClassName(signature);
   let css = `.${className}>*{--np-parent-block-gap:${gap};`;
   if (mode === "constrained") {
     css += `--np-parent-content:${content ?? wide ?? "var(--np-layout-content,none)"};`;
@@ -179,4 +317,8 @@ export function layoutStyle(
     css += `--np-parent-padding-left:${left};--np-parent-padding-right:${right};`;
   }
   return { className, mode: mode === "default" ? "flow" : mode, css: css + "}" };
+}
+
+function layoutClassName(signature: string): string {
+  return `np-layout-${btoa(signature).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_")}`;
 }

@@ -24,6 +24,7 @@ export interface UiState {
   readonly secondary: SecondaryPanel;
   /** 插入器开着时：插到哪个文档位置（区块之间的「+」、追加器）；null 按当前区块算。 */
   readonly insertAt: number | null;
+  readonly insertParentId: string | null;
   readonly inserterTab: InserterTab;
   readonly sidebarOpen: boolean;
   readonly sidebarTab: SidebarTab;
@@ -93,6 +94,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
   let state: UiState = {
     secondary: null,
     insertAt: null,
+    insertParentId: null,
     inserterTab: "blocks",
     sidebarOpen: !compactViewport() && (prefs.sidebarOpen ?? true),
     sidebarTab: "post",
@@ -115,6 +117,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     get: () => state,
     set(patch) {
       const next = { ...state, ...patch };
+      if ("insertAt" in patch && !("insertParentId" in patch)) next.insertParentId = null;
       const compact = compactViewport();
       // 手机设置栏会覆盖已打开的概览，关闭设置后恢复先前的次栏。
       if (

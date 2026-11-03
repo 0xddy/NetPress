@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { __ } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { TextSelection } from "prosemirror-state";
@@ -317,8 +318,8 @@ describe("区块工具栏（WordPress 式）", () => {
     );
   });
 
-  it("多选：数量 + 把手 + 移动 ｜ 组合 ｜ 选项", async () => {
-    const { ui } = await setup((c) =>
+  it("多选时显示数量、把手、移动、四种分组方式和选项", async () => {
+    const { ui, canvas } = await setup((c) =>
       c.view.dispatch(
         c.view.state.tr.setSelection(
           TextSelection.create(c.view.state.doc, 1, c.view.state.doc.content.size - 4),
@@ -328,7 +329,19 @@ describe("区块工具栏（WordPress 式）", () => {
     const toolbar = ui.querySelector('[role="toolbar"]')!;
     expect(toolbar.getAttribute("aria-label")).toBe("已选 2 个区块");
     expect(ui.querySelector(".npe-wbt__count")!.textContent).toBe("2 个区块");
-    expect(ui.querySelector('[aria-label="组合"]')).not.toBeNull();
+    expect(button(ui, __("GroupLayout.Group"))).not.toBeNull();
     expect(ui.querySelector('[aria-label="粗体"]')).toBeNull();
+    expect(button(ui, __("GroupLayout.WrapAsRow"))).not.toBeNull();
+    expect(button(ui, __("GroupLayout.Stack"))).not.toBeNull();
+    expect(button(ui, __("GroupLayout.Grid"))).not.toBeNull();
+    await act(() => click(ui, __("GroupLayout.WrapAsRow")));
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.layout).toEqual({
+      type: "flex",
+      flexWrap: "nowrap",
+    });
+    expect(canvas.view.state.doc.firstChild!.childCount).toBe(2);
+    expect(button(ui, "更改项目对齐")).not.toBeNull();
+    expect(button(ui, "修改垂直对齐")).not.toBeNull();
   });
 });

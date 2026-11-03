@@ -546,6 +546,209 @@ public sealed class TransferTests
         var offsetHtml = (await Export(offset.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.Contains("\"position\":{\"type\":\"sticky\",\"top\":\"0px\"}", offsetHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("position:fixed", offsetHtml, StringComparison.Ordinal);
+
+        async Task<(IReadOnlyList<Block> Groups, string Html)> RoundTripSamples(string slug, IEnumerable<string> samples)
+        {
+            exported.Descendants("item").Single().Element(content + "encoded")!.Value = string.Join("\n\n", samples);
+            var imported = await Import(exported, slug);
+            var reexported = await Export(imported.Slug);
+            var resultHtml = reexported.Descendants("item").Single().Element(content + "encoded")!.Value;
+            var reimported = await Import(reexported, slug + "-again");
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(imported.Body.ToJson()), JsonNode.Parse(reimported.Body.ToJson())), reimported.Body.ToJson());
+            return (imported.Body.Blocks, resultHtml);
+        }
+
+        // WP 7.1.4 的真实 save 样本：群组、行列、堆叠及方向/对齐转换，省略的默认值不能凭空补回。
+        // 来源：artifacts/admin-wp-remaining/group-layout-reference/{steps,flex-steps}.json。
+        string[] nativeLayouts =
+        [
+            """{"type":"constrained"}""",
+            """{"type":"flex","flexWrap":"nowrap"}""",
+            """{"type":"flex","orientation":"vertical"}""",
+            """{"type":"flex","flexWrap":"nowrap","justifyContent":"center"}""",
+            """{"type":"flex","flexWrap":"nowrap","justifyContent":"right"}""",
+            """{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between"}""",
+            """{"type":"flex","flexWrap":"nowrap","justifyContent":"left","orientation":"vertical"}""",
+            """{"type":"flex","orientation":"vertical","justifyContent":"center"}""",
+            """{"type":"flex","orientation":"vertical","justifyContent":"right"}""",
+            """{"type":"flex","orientation":"vertical","justifyContent":"stretch"}""",
+            """{"type":"flex","orientation":"horizontal","justifyContent":"left"}""",
+            """{"type":"flex","orientation":"vertical","justifyContent":"left"}""",
+        ];
+        // 网格仅选父布局的去重原生样本；子跨度/单元格放置不属于本轮契约。
+        // 来源：artifacts/admin-wp-remaining/group-grid-reference/steps.json。
+        string[] nativeGridLayouts =
+        [
+            """{"type":"grid"}""",
+            """{"type":"grid","columnCount":4}""",
+            """{"type":"grid","columnCount":4,"minimumColumnWidth":"180px"}""",
+            """{"type":"grid","columnCount":4,"minimumColumnWidth":"11.25em"}""",
+            """{"type":"grid","columnCount":4,"minimumColumnWidth":"12rem"}""",
+            """{"type":"grid","columnCount":4,"minimumColumnWidth":"12rem","autoFit":true}""",
+            """{"type":"grid","minimumColumnWidth":"12rem","autoFit":true}""",
+            """{"type":"grid","autoFit":true}""",
+        ];
+        // 补齐受支持字段和旧文档；它们不是上述 UI 采集到的样本。
+        (string Layout, string Tag)[] supportedLayouts =
+        [
+            ("""{"type":"flex"}""", "section"),
+            ("""{"type":"flex","orientation":"horizontal","flexWrap":"wrap","verticalAlignment":"top"}""", "div"),
+            ("""{"type":"flex","verticalAlignment":"center"}""", "div"),
+            ("""{"type":"flex","verticalAlignment":"bottom"}""", "div"),
+            ("""{"type":"flex","verticalAlignment":"stretch"}""", "div"),
+            ("""{"type":"flex","orientation":"vertical","verticalAlignment":"space-between"}""", "div"),
+            ("""{"type":"default","contentSize":"640px","wideSize":"960px","justifyContent":"right"}""", "div"),
+            ("""{"contentSize":"640px"}""", "div"),
+            ("""{"type":"grid","columnCount":3,"rowCount":2,"minimumColumnWidth":"12rem","autoFit":false,"isManualPlacement":true}""", "section"),
+            ("""{"type":"grid","rowCount":2,"autoFit":true,"isManualPlacement":false}""", "div"),
+            ("""{"type":"grid","minimumColumnWidth":"0"}""", "div"),
+            ("""{"type":"grid","minimumColumnWidth":"25%"}""", "div"),
+        ];
+        var layouts = nativeLayouts.Concat(nativeGridLayouts).Select(layout => (Layout: layout, Tag: "div")).Concat(supportedLayouts).ToArray();
+        var layoutSamples = layouts.Select(sample =>
+        {
+            var (layout, tag) = sample;
+            var wpAttrs = "{" + (tag == "div" ? "" : "\"tagName\":\"section\",") + "\"layout\":" + layout + "}";
+            return $$"""
+                <!-- wp:group {{wpAttrs}} -->
+                <{{tag}} class="wp-block-group"><!-- wp:paragraph -->
+                <p>第一段</p>
+                <!-- /wp:paragraph -->
+
+                <!-- wp:paragraph -->
+                <p>第二段</p>
+                <!-- /wp:paragraph --></{{tag}}>
+                <!-- /wp:group -->
+                """;
+        }).ToArray();
+        var (layoutGroups, layoutHtml) = await RoundTripSamples("group-layout-samples", layoutSamples);
+        var comments = System.Text.RegularExpressions.Regex.Matches(layoutHtml, @"<!-- wp:group (?<attrs>.*?) -->");
+        Assert.Equal(layouts.Length, layoutGroups.Count);
+        Assert.Equal(layouts.Length, comments.Count);
+        for (var index = 0; index < layouts.Length; index++)
+        {
+            var (layout, tag) = layouts[index];
+            var group = layoutGroups[index];
+            Assert.Equal("core/group", group.Type);
+            Assert.Equal(tag == "div" ? null : tag, group.GetString("tagName"));
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(layout), JsonNode.Parse(group.Attrs!.Value.GetProperty("layout").GetRawText())), layout);
+            Assert.Equal(2, group.Children.Count);
+            Assert.All(group.Children, child => Assert.Equal("core/paragraph", child.Type));
+            Assert.Equal("第一段", group.Children[0].GetString("text"));
+            Assert.Equal("第二段", group.Children[1].GetString("text"));
+            var expectedAttrs = new JsonObject { ["layout"] = JsonNode.Parse(layout) };
+            if (tag != "div")
+                expectedAttrs["tagName"] = tag;
+            Assert.True(JsonNode.DeepEquals(expectedAttrs, JsonNode.Parse(comments[index].Groups["attrs"].Value)), layout);
+            if (nativeGridLayouts.Contains(layout, StringComparer.Ordinal))
+                Assert.Contains(layoutSamples[index], layoutHtml, StringComparison.Ordinal);
+        }
+        Assert.Equal(layouts.Length * 2, CountOf(layoutHtml, "<!-- wp:paragraph"));
+        Assert.DoesNotContain("style=", layoutHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-layout-", layoutHtml, StringComparison.Ordinal);
+
+        // steps 21–25：父网格保持原样，子跨度只进 style.layout；已有样式、变体和嵌套容器各自保留。
+        (string Source, string? Expected)[] spans =
+        [
+            ("""{"columnSpan":2}""", """{"columnSpan":2}"""),
+            ("""{"columnSpan":2,"rowSpan":2}""", """{"columnSpan":2,"rowSpan":2}"""),
+            ("{}", null),
+            ("""{"columnSpan":-1,"rowSpan":2,"columnStart":4,"rowStart":1}""", """{"rowSpan":2}"""),
+            ("""{"columnSpan":0,"rowSpan":-1}""", null),
+            ("""{"columnSpan":"2","rowSpan":1.5}""", null),
+            ("""{"columnSpan":2147483648,"rowSpan":"2;position:fixed"}""", null),
+            ("""{"columnSpan":{},"rowSpan":[]}""", null),
+        ];
+        var spanSamples = spans.Select(sample => """
+                <!-- wp:group {"layout":{"type":"grid","columnCount":3,"minimumColumnWidth":"15rem"}} -->
+                <div class="wp-block-group"><!-- wp:paragraph {"className":"is-style-custom","style":{"color":{"text":"#123456"},"spacing":{"padding":{"top":"2rem"}},"layout":SPAN}} -->
+                <p class="is-style-custom has-text-color" style="color:#123456;padding-top:2rem">第一段<strong>粗体</strong></p>
+                <!-- /wp:paragraph -->
+                <!-- wp:heading {"level":3,"style":{"typography":{"fontWeight":"700"},"layout":{"rowSpan":3}}} -->
+                <h3 class="wp-block-heading" style="font-weight:700">标题</h3>
+                <!-- /wp:heading -->
+                <!-- wp:group {"tagName":"section","layout":{"type":"constrained"},"style":{"layout":{"columnSpan":2}}} -->
+                <section class="wp-block-group"><!-- wp:paragraph -->
+                <p>独立的内层文字</p>
+                <!-- /wp:paragraph --></section>
+                <!-- /wp:group -->
+                <!-- wp:separator {"style":{"layout":{"columnSpan":3}}} -->
+                <hr class="wp-block-separator has-alpha-channel-opacity"/>
+                <!-- /wp:separator --></div>
+                <!-- /wp:group -->
+                """.Replace("SPAN", sample.Source, StringComparison.Ordinal));
+        var (spanGroups, spanHtml) = await RoundTripSamples("group-grid-span-samples", spanSamples);
+        Assert.Equal(spans.Length, spanGroups.Count);
+        for (var index = 0; index < spans.Length; index++)
+        {
+            var expectedSpan = spans[index].Expected;
+            var group = spanGroups[index];
+            Assert.Equal(4, group.Children.Count);
+            var paragraph = group.Children[0];
+            Assert.Equal("custom", paragraph.GetString("style"));
+            Assert.Equal("#123456", paragraph.GetString("customTextColor"));
+            Assert.Equal("2rem", paragraph.GetString("customPaddingTop"));
+            Assert.Equal("第一段<strong>粗体</strong>", paragraph.GetString("text"));
+            if (expectedSpan is null)
+                Assert.False(paragraph.Attrs!.Value.TryGetProperty("gridSpan", out _));
+            else
+                Assert.Equal(expectedSpan, paragraph.Attrs!.Value.GetProperty("gridSpan").GetRawText());
+            Assert.Equal("700", group.Children[1].GetString("fontWeight"));
+            Assert.Equal("{\"rowSpan\":3}", group.Children[1].Attrs!.Value.GetProperty("gridSpan").GetRawText());
+            Assert.Equal("section", group.Children[2].GetString("tagName"));
+            Assert.Equal("{\"columnSpan\":2}", group.Children[2].Attrs!.Value.GetProperty("gridSpan").GetRawText());
+            Assert.Equal("独立的内层文字", Assert.Single(group.Children[2].Children).GetString("text"));
+            Assert.Equal("{\"columnSpan\":3}", group.Children[3].Attrs!.Value.GetProperty("gridSpan").GetRawText());
+        }
+        Assert.Contains("\"layout\":{\"type\":\"grid\",\"columnCount\":3,\"minimumColumnWidth\":\"15rem\"}", spanHtml, StringComparison.Ordinal);
+        Assert.Contains("\"layout\":{\"rowSpan\":3}", spanHtml, StringComparison.Ordinal);
+        Assert.Contains("\"layout\":{\"columnSpan\":3}", spanHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("gridSpan", spanHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-grid-span-", spanHtml, StringComparison.Ordinal);
+        Assert.Contains("\"layout\":{\"rowSpan\":2,\"columnStart\":4,\"rowStart\":1}", spanHtml, StringComparison.Ordinal);
+        var placed = Assert.Single(spanGroups.Select(group => group.Children[0]), block => block.Attrs!.Value.TryGetProperty("gridPosition", out _));
+        Assert.Equal("""{"columnStart":4,"rowStart":1}""", placed.Attrs!.Value.GetProperty("gridPosition").GetRawText());
+        Assert.DoesNotContain("gridPosition", spanHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:fixed", spanHtml, StringComparison.Ordinal);
+
+        // 不支持的类型不退化为 flex；错误类型与 CSS 注入字段逐项丢弃，子块与语义标签仍保留。
+        (string Source, string? Expected)[] invalidLayouts =
+        [
+            ("""{"type":"flex","orientation":"vertical;position:fixed","flexWrap":"nowrap;background:red","justifyContent":"url(javascript:alert(1))","verticalAlignment":"top;display:none","contentSize":"640px","unknown":"position:fixed"}""", """{"type":"flex"}"""),
+            ("""{"type":"flex","orientation":7,"flexWrap":false,"justifyContent":{},"verticalAlignment":[]}""", """{"type":"flex"}"""),
+            ("""{"type":"grid","columnCount":0,"rowCount":-1,"minimumColumnWidth":"12rem;position:fixed","autoFit":"true","isManualPlacement":1,"orientation":"vertical","contentSize":"640px","unknown":"position:fixed"}""", """{"type":"grid"}"""),
+            ("""{"type":"grid","columnCount":1.5,"rowCount":2147483648,"minimumColumnWidth":"calc(100% - 1px)","autoFit":1,"isManualPlacement":"false"}""", """{"type":"grid"}"""),
+            ("""{"type":"grid","columnCount":"4","rowCount":false,"minimumColumnWidth":"-1rem","autoFit":{},"isManualPlacement":[]}""", """{"type":"grid"}"""),
+            ("""{"type":"grid","columnCount":{},"rowCount":[],"minimumColumnWidth":7,"autoFit":null,"isManualPlacement":null}""", """{"type":"grid"}"""),
+            ("""{"type":"future-grid"}""", null),
+            ("""{"type":"flex;display:none"}""", null),
+            ("""{"type":7}""", null),
+            ("\"flex\"", null),
+        ];
+        var invalidSamples = invalidLayouts.Select(sample => $$"""
+            <!-- wp:group {"tagName":"section","layout":{{sample.Source}}} -->
+            <section class="wp-block-group is-layout-flex wp-container-unsafe" style="display:flex;position:fixed"><!-- wp:paragraph -->
+            <p>安全子块</p>
+            <!-- /wp:paragraph --></section>
+            <!-- /wp:group -->
+            """);
+        var (safeGroups, invalidHtml) = await RoundTripSamples("group-layout-invalid-samples", invalidSamples);
+        Assert.Equal(invalidLayouts.Length, safeGroups.Count);
+        for (var index = 0; index < invalidLayouts.Length; index++)
+        {
+            var group = safeGroups[index];
+            Assert.Equal("section", group.GetString("tagName"));
+            Assert.Equal("安全子块", Assert.Single(group.Children).GetString("text"));
+            if (invalidLayouts[index].Expected is { } expected)
+                Assert.Equal(expected, group.Attrs!.Value.GetProperty("layout").GetRawText());
+            else
+                Assert.False(group.Attrs!.Value.TryGetProperty("layout", out _));
+        }
+        Assert.Equal(invalidLayouts.Length, CountOf(invalidHtml, "<section class=\"wp-block-group\">"));
+        Assert.DoesNotContain("style=", invalidHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:fixed", invalidHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("is-layout-", invalidHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp-container-", invalidHtml, StringComparison.Ordinal);
     }
 
     /// <summary>同一导入站点中，自定义双色、未知主题引用与清除状态经标准 WordPress 正文往返。</summary>

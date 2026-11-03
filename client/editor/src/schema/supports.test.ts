@@ -230,6 +230,8 @@ describe("supports 的隐含属性", () => {
       "style",
       "lock",
       "templateLock",
+      "gridSpan",
+      "gridPosition",
     ]);
     const paragraph = CORE_BLOCKS.find((d) => d.name === "core/paragraph")!;
     expect(supportAttributes(paragraph)).toEqual([
@@ -268,6 +270,8 @@ describe("supports 的隐含属性", () => {
       "style",
       "lock",
       "templateLock",
+      "gridSpan",
+      "gridPosition",
     ]);
     // 定义自己有 align 属性（图片）就不再当隐含属性
     const image = {
@@ -290,7 +294,7 @@ describe("supports 的隐含属性", () => {
     expect(supportAttributes(withoutSupports)).not.toContain("minHeight");
     expect(supportAttributes(withoutSupports)).not.toContain("minWidth");
     expect(supportAttributes({ ...group, supports: { minHeight: true, minWidth: false } })).toEqual(
-      ["minHeight", "className", "style", "lock", "templateLock"],
+      ["minHeight", "className", "style", "lock", "templateLock", "gridSpan", "gridPosition"],
     );
     const schema = buildSchema(CORE_BLOCKS);
     expect(schema.nodes[nodeName("core/group")]!.spec.attrs).toMatchObject({

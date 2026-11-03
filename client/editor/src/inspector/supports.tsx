@@ -14,6 +14,7 @@ import { enumOptions } from "./labels";
 import { TypographyPanel } from "./typography/TypographyPanel";
 import { BorderPanel } from "./BorderPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
+import { useGridContext } from "./spacing/grid-context";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
@@ -139,6 +140,7 @@ export function SupportsPanels({
   beforeAdvanced,
   section,
 }: SupportsPanelsProps) {
+  const grid = useGridContext(store, node);
   const zoomGroup = section === "zoom" && sidebar && definition.name === "core/group";
   const appearance = section !== "advanced" && !zoomGroup;
   const supports = definition.supports;
@@ -301,8 +303,9 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {appearance && (hasSpacing || hasDimensions) && sidebar && (
+      {appearance && (hasSpacing || hasDimensions || grid) && sidebar && (
         <DimensionsPanel
+          grid={grid}
           disabled={store ? !store.canvas.view.editable : false}
           announce={announce}
           definition={definition}

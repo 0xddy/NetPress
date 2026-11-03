@@ -185,12 +185,21 @@ public sealed partial class HtmlBlockConverter
     private void Emit(Frame frame, string outer, Stack<Frame> stack, List<Block> root, HtmlConvertOptions options)
     {
         var blocks = MapFrame(frame, outer, options);
+        // 统一入口覆盖叶子和嵌套容器；未知块的降级结果不继承外来布局属性。
+        foreach (var block in blocks)
+        {
+            if (block.Type == frame.Name || frame.Name == "core/block" && block.Type == PatternContent.RefBlock)
+                GridSpanTransfer.Import(block, frame.Attributes);
+        }
         if (stack.Count > 0)
         {
             var parent = stack.Peek();
             // 图片无图注转换为封面时，WordPress 仍保存一个空段落作为盖字编辑入口。
             if (parent.Name == "core/cover" && frame.Name == "core/paragraph" && blocks.Count == 0)
+            {
                 blocks.Add(Make("core/paragraph", TextBlockTransfer.Import(frame.Attributes, Body(frame.Inner.ToString()).QuerySelector("p"), "", heading: false)));
+                GridSpanTransfer.Import(blocks[0], frame.Attributes);
+            }
             parent.Children.AddRange(blocks);
             parent.ChildFrames.Add(frame);
         }

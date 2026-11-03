@@ -11,7 +11,13 @@ import { elementTextColor, scopedElements } from "./elements";
 import { borderDeclarations } from "./border";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
-import { blockGapValue, buttonGapStyle, layoutAttributes, layoutStyle } from "./layout";
+import {
+  blockGapValue,
+  buttonGapStyle,
+  layoutAttributes,
+  layoutStyle,
+  readGridSpan,
+} from "./layout";
 import { typographyAttributes, typographyStyle } from "./typography";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -53,7 +59,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   names.push(...layoutAttributes(definition));
   if (supports?.anchor) names.push("anchor");
   if (supportsClassName(definition)) names.push("className");
-  names.push("style", "lock", "templateLock");
+  names.push("style", "lock", "templateLock", "gridSpan", "gridPosition");
   return names;
 }
 
@@ -69,6 +75,8 @@ export function wrapperAttrs(
 ): { readonly class: string | null; readonly id: string | null; readonly style: string | null } {
   const supports = definition.supports;
   const classes: string[] = [];
+  const gridSpan = readGridSpan(attrs.gridSpan, attrs.gridPosition);
+  if (gridSpan) classes.push(gridSpan.className);
   const layout = layoutStyle(definition, attrs);
   const childGap = supports?.blockGap && !supports.layout ? blockGapValue(attrs) : null;
   if (layout) classes.push(`is-layout-${layout.mode}`, layout.className);

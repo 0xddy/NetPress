@@ -30,6 +30,7 @@ import {
 import { captionedNode, tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
+import { newId } from "../serialize/ids";
 import { SiblingSelection } from "./block-selection";
 import {
   allowsBlockNodes,
@@ -317,7 +318,11 @@ export function insertParagraph(where: "before" | "after"): Command {
 }
 
 /** 把选中的区块包进分组或多列（多列：第一栏放选中的，再给一个空栏）。 */
-export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): Command {
+export function wrapBlocks(
+  codec: Codec,
+  name: "core/group" | "core/columns",
+  layout?: Readonly<Record<string, unknown>>,
+): Command {
   return (state, dispatch) => {
     const span = blockSpan(state);
     const type = codec.schema.nodes[nodeName(name)];
@@ -337,7 +342,7 @@ export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): C
         if (!column || !second) return false;
         wrapper = type.createChecked(null, [column.createChecked(null, content), second]);
       } else {
-        wrapper = type.createChecked(null, content);
+        wrapper = type.createChecked(layout ? { id: newId(), layout } : null, content);
       }
     } catch {
       return false;
@@ -351,7 +356,11 @@ export function wrapBlocks(codec: Codec, name: "core/group" | "core/columns"): C
       const tr = state.tr.replaceWith(span.from, span.to, wrapper);
       // 包进新容器是变换；已按移除锁检查，不把它当作跨容器拖动。
       tr.setMeta("npe.block-wrap", { from: span.from, to: span.to });
-      tr.setSelection(Selection.near(tr.doc.resolve(span.from + 1), 1));
+      tr.setSelection(
+        layout
+          ? NodeSelection.create(tr.doc, span.from)
+          : Selection.near(tr.doc.resolve(span.from + 1), 1),
+      );
       dispatch(tr.scrollIntoView());
     }
     return true;
@@ -664,7 +673,15 @@ function pickAttrs(
   let any = false;
   for (const [name, value] of Object.entries(attrs)) {
     if (name === "id" || name === "v" || !(name in known)) continue;
-    if (!matchesType(definition.attributes[name]?.type ?? "string", value)) continue;
+    if (
+      !matchesType(
+        name === "layout" && definition.supports?.layout
+          ? "object"
+          : (definition.attributes[name]?.type ?? "string"),
+        value,
+      )
+    )
+      continue;
     out[name] = value;
     any = true;
   }
@@ -682,6 +699,8 @@ export function createBlockNode(
   let preset = attrs ? pickAttrs(definition, type, attrs) : null;
   // 新视频按 WP 默认关闭内联播放；已有文章缺少字段时仍使用历史播放设置。
   if (definition.name === "core/video") preset = { playsInline: false, ...preset };
+  if (definition.name === "core/group")
+    preset = { id: newId(), layout: { type: "constrained" }, ...preset };
   const model = canvasModel(definition);
   if (model.kind === "caption") {
     const caption = attrs?.[model.attribute];
@@ -732,7 +751,8 @@ function selectInserted(tr: Transaction, node: Node, pos: number): void {
     node.isAtom ||
     (!node.isTextblock && node.type.spec.content === undefined) ||
     canvasKind(node.type) === "caption" ||
-    node.type.name === nodeName("core/cover")
+    node.type.name === nodeName("core/cover") ||
+    (node.type.name === nodeName("core/group") && node.childCount === 0)
   )
     tr.setSelection(NodeSelection.create(tr.doc, pos));
   else tr.setSelection(Selection.near(tr.doc.resolve(pos + 1), 1));
@@ -868,6 +888,8 @@ export function insertBlockIn(
   const point = insertionPoint(tr, at);
   if (!canInsert(point, node.type)) return false;
   tr.replaceWith(point.from, point.to, node);
+  if (definition.name === "core/group" && attrs?.layout == null)
+    tr.setMeta("npe.group-new", node.attrs.id);
   selectInserted(tr, node, point.from);
   tr.scrollIntoView();
   return true;

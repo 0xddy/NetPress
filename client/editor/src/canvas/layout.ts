@@ -1,14 +1,201 @@
-import { Plugin } from "prosemirror-state";
-import { definitionOf } from "./blocks";
-import { layoutStyle } from "../schema/layout";
+import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
+import { isHistoryTransaction } from "prosemirror-history";
+import { blockTarget, definitionOf } from "./blocks";
+import { gridItemCss, layoutStyle, readGridSpan } from "../schema/layout";
 import { scopedBlockCss } from "../schema/block-css";
 import { scopedElements } from "../schema/elements";
 import type { Codec } from "../serialize/json";
 
+const MAX_TRACK = 2147483647;
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+const count = (value: unknown): number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0 && value <= MAX_TRACK
+    ? value
+    : 0;
+interface Rect {
+  column: number;
+  row: number;
+  right: number;
+  bottom: number;
+}
+function rect(node: Node): Rect | null {
+  const position = record(node.attrs.gridPosition);
+  const span = record(node.attrs.gridSpan);
+  const column = count(position.columnStart),
+    row = count(position.rowStart);
+  return column && row
+    ? {
+        column,
+        row,
+        right: column + (count(span.columnSpan) || 1) - 1,
+        bottom: row + (count(span.rowSpan) || 1) - 1,
+      }
+    : null;
+}
+
+/** 按矩形边界跳过已占区间，复杂度与子块数有关，不遍历用户声明的网格面积。 */
+function place(
+  occupied: readonly Rect[],
+  columns: number,
+  width: number,
+  height: number,
+  column = 1,
+  row = 1,
+): Rect | null {
+  while (row <= MAX_TRACK - height + 1) {
+    const firstColumn = column;
+    const active = occupied.filter((r) => r.row <= row + height - 1 && r.bottom >= row);
+    const intervals = active
+      .map((r) => [Math.max(1, r.column - width + 1), r.right] as const)
+      .sort((a, b) => a[0] - b[0]);
+    for (const [left, right] of intervals) {
+      if (right < column) continue;
+      if (left > column) break;
+      column = right + 1;
+    }
+    // WordPress 限定起始列；跨度可越过最后一列，保留原生行为。
+    if (column <= columns && column <= MAX_TRACK - width + 1)
+      return { column, row, right: column + width - 1, bottom: row + height - 1 };
+    if (firstColumn > 1) {
+      row++;
+      column = 1;
+      continue;
+    }
+    const next = active.reduce((minimum, r) => Math.min(minimum, r.bottom + 1), Infinity);
+    if (!Number.isFinite(next)) return null;
+    row = next;
+    column = 1;
+  }
+  return null;
+}
+
+// ProseMirror 复用未改的子树。普通段落输入时不必重建上一版本所有区块的索引。
+const gridSubtrees = new WeakMap<Node, boolean>();
+function hasGridData(node: Node): boolean {
+  const layout = node.attrs.layout;
+  if (
+    node.attrs.gridPosition ||
+    node.attrs.gridSpan ||
+    (layout?.type === "grid" && (layout.isManualPlacement === true || layout.rowCount != null))
+  )
+    return true;
+  if (node.isTextblock || !node.childCount) return false;
+  const cached = gridSubtrees.get(node);
+  if (cached !== undefined) return cached;
+  const found = node.content.content.some(hasGridData);
+  gridSubtrees.set(node, found);
+  return found;
+}
+
+/** 编辑态载入及事务后同步手动网格；纯序列化和访客渲染不调用此函数。 */
+export function syncGridLayout(
+  codec: Codec,
+  state: EditorState,
+  previous?: EditorState,
+): Transaction | null {
+  if (!hasGridData(state.doc)) return null;
+  const before = new Map<string, { node: Node; parent: Node }>();
+  previous?.doc.descendants((node, _pos, parent) => {
+    const manual =
+      node.attrs.layout?.type === "grid" && node.attrs.layout.isManualPlacement === true;
+    if (node.attrs.id && parent && (manual || parent.attrs.layout?.isManualPlacement === true))
+      before.set(node.attrs.id, { node, parent });
+    return hasGridData(node);
+  });
+  let tr: Transaction | null = null;
+  const patch = (pos: number, name: string, value: unknown) => {
+    tr ??= state.tr;
+    tr.setNodeAttribute(pos, name, value);
+  };
+  const clearPosition = (node: Node, pos: number) => {
+    const { columnStart: _column, rowStart: _row, ...extension } = record(node.attrs.gridPosition);
+    if (_column != null || _row != null)
+      patch(pos, "gridPosition", Object.keys(extension).length ? extension : null);
+  };
+  const selected = previous && blockTarget(previous);
+  const anchor = selected && rect(selected.node);
+  state.doc.descendants((node, pos, parent) => {
+    if (!hasGridData(node)) return false;
+    const old = before.get(node.attrs.id);
+    if (
+      old &&
+      old.parent.attrs.layout?.type === "grid" &&
+      old.parent.attrs.layout.isManualPlacement === true &&
+      parent &&
+      parent.attrs.id !== old.parent.attrs.id &&
+      parent.attrs.layout?.type !== "grid"
+    ) {
+      clearPosition(node, pos);
+      const { columnSpan, rowSpan, ...extension } = record(node.attrs.gridSpan);
+      if (columnSpan != null || rowSpan != null)
+        patch(pos, "gridSpan", Object.keys(extension).length ? extension : null);
+    }
+    const layout = record(node.attrs.layout);
+    if (layout.type !== "grid" || !definitionOf(codec, node.type)?.supports?.layout) return;
+    if (layout.isManualPlacement !== true) {
+      if (layout.rowCount != null) {
+        const rest = { ...layout };
+        delete rest.rowCount;
+        patch(pos, "layout", rest);
+      }
+      if (
+        old?.node.attrs.layout?.type === "grid" &&
+        old.node.attrs.layout.isManualPlacement === true
+      )
+        node.forEach((child, offset) => clearPosition(child, pos + 1 + offset));
+      return;
+    }
+    const occupied: Rect[] = [];
+    node.forEach((child) => {
+      const r = rect(child);
+      if (r) occupied.push(r);
+    });
+    node.forEach((child, offset) => {
+      if (!("gridPosition" in child.attrs) || rect(child)) return;
+      const span = record(child.attrs.gridSpan);
+      const sameGrid = selected?.parent.attrs.id === node.attrs.id;
+      const placed = place(
+        occupied,
+        count(layout.columnCount) || 3,
+        count(span.columnSpan) || 1,
+        count(span.rowSpan) || 1,
+        sameGrid && anchor ? anchor.right : 1,
+        sameGrid && anchor ? anchor.bottom : 1,
+      );
+      if (!placed) return;
+      occupied.push(placed);
+      patch(pos + 1 + offset, "gridPosition", {
+        ...record(child.attrs.gridPosition),
+        columnStart: placed.column,
+        rowStart: placed.row,
+      });
+    });
+    const bottom = occupied.reduce((maximum, r) => Math.max(maximum, r.bottom), 0);
+    if (bottom && bottom <= MAX_TRACK && count(layout.rowCount) < bottom)
+      patch(pos, "layout", { ...layout, rowCount: bottom });
+  });
+  return tr;
+}
+
 /** 原生画布中的布局 CSS 独立于正文，随文档更新并在画布卸载时移除。 */
 export function layoutPlugin(codec: Codec): Plugin {
+  let editable = () => true;
   return new Plugin({
+    appendTransaction(transactions, previous, state) {
+      if (
+        !editable() ||
+        !transactions.some((tr) => tr.docChanged) ||
+        transactions.some(isHistoryTransaction)
+      )
+        return null;
+      return syncGridLayout(codec, state, previous);
+    },
     view(view) {
+      editable = () => view.editable;
       const style = view.dom.ownerDocument.createElement("style");
       style.dataset.npLayout = "";
       style.dataset.npBlockCss = "";
@@ -26,6 +213,12 @@ export function layoutPlugin(codec: Codec): Plugin {
           const definition = definitionOf(codec, node.type);
           const layout = definition && layoutStyle(definition, node.attrs);
           if (layout) rules.add(`.npe-canvas ${layout.css}`);
+          if (layout?.mode === "grid") {
+            node.forEach((child) => {
+              const span = readGridSpan(child.attrs.gridSpan, child.attrs.gridPosition);
+              if (span) rules.add(gridItemCss(layout.className, node.attrs.layout, span));
+            });
+          }
           if (definition?.attributes.elements) {
             const raw = JSON.stringify(node.attrs.elements);
             if (!nextElements.has(raw))

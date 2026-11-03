@@ -32,6 +32,7 @@ import { nullMediaService, type MediaService } from "../media/service";
 import { nullPatternService, type PatternService } from "../patterns/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, canvasKind, nodeName } from "../schema/schema";
+import { emptyGroupAppenderPlugin } from "./group-appender";
 import { newId } from "../serialize/ids";
 import { createCodec, docToTree, treeToDoc, type Codec } from "../serialize/json";
 import {
@@ -49,7 +50,7 @@ import { imageCaptionPlugin, leaveHiddenImageCaption } from "./image-caption";
 import { quoteCitationPlugin } from "./quote-citation";
 import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
-import { layoutPlugin } from "./layout";
+import { layoutPlugin, syncGridLayout } from "./layout";
 import { queryPreviewPlugin } from "./query";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
@@ -145,13 +146,15 @@ export function idsPlugin(): Plugin {
 }
 
 /** 打开旧正文时先补齐 ID，使第一次编辑和锁定检查也有稳定的区块身份。 */
-function identifyInitialState(state: EditorState): EditorState {
+function identifyInitialState(state: EditorState, codec: Codec, editable = true): EditorState {
   const tr = identifyBlocks(state);
   const identified = tr ? EditorState.create({ doc: tr.doc, plugins: state.plugins }) : state;
-  const footnotes = syncFootnotes(identified);
+  const grid = editable ? syncGridLayout(codec, identified) : null;
+  const laidOut = grid ? EditorState.create({ doc: grid.doc, plugins: state.plugins }) : identified;
+  const footnotes = syncFootnotes(laidOut);
   const initial = footnotes
     ? EditorState.create({ doc: footnotes.doc, plugins: state.plugins })
-    : identified;
+    : laidOut;
   const selection = leaveHiddenImageCaption(initial);
   return selection ? initial.apply(selection) : initial;
 }
@@ -384,6 +387,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),
     // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块
+    emptyGroupAppenderPlugin(),
     navigationPlugin(),
     buildInputRules(schema),
     // 表格里的 Tab / Enter 先于通用键位
@@ -418,6 +422,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   ];
   const state = identifyInitialState(
     EditorState.create({ doc: treeToDoc(codec, options.tree), plugins: plugins() }),
+    codec,
   );
   element.classList.add("npe-canvas");
   const view = new EditorView(element, {
@@ -485,6 +490,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       view.updateState(
         identifyInitialState(
           EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }),
+          codec,
+          view.editable,
         ),
       );
     },

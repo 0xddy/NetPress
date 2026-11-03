@@ -672,6 +672,7 @@ export function QueryPanel({
           </>
         ) : (
           <SupportsPanels
+            store={store}
             announce={announce}
             sidebar
             definition={{

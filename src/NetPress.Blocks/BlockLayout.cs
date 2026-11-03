@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -9,6 +10,65 @@ internal static partial class BlockLayout
 {
     internal sealed record Style(string ClassName, string Mode, string Css);
 
+    internal readonly record struct GridSpan(int Columns, int Rows, int ColumnStart, int RowStart)
+    {
+        internal string ClassName => ColumnStart == 0 && RowStart == 0 ? $"np-grid-span-{Columns}-{Rows}" : $"np-grid-span-{Columns}-{Rows}-at-{ColumnStart}-{RowStart}";
+    }
+
+    internal static GridSpan? ReadSpan(JsonElement attrs)
+    {
+        if (attrs.ValueKind != JsonValueKind.Object)
+            return null;
+        attrs.TryGetProperty("gridSpan", out var span);
+        attrs.TryGetProperty("gridPosition", out var position);
+        var columns = Count(span, "columnSpan");
+        var rows = Count(span, "rowSpan");
+        var columnStart = Count(position, "columnStart");
+        var rowStart = Count(position, "rowStart");
+        return columns > 0 || rows > 0 || columnStart > 0 || rowStart > 0 ? new GridSpan(columns, rows, columnStart, rowStart) : null;
+    }
+
+    internal static string GridItemCss(string parentClass, JsonElement parentLayout, GridSpan span)
+    {
+        var selector = $".{parentClass}>.{span.ClassName}";
+        var css = new StringBuilder(selector).Append('{');
+        AppendTrack("grid-column", span.ColumnStart, span.Columns);
+        AppendTrack("grid-row", span.RowStart, span.Rows);
+        css.Append('}');
+        var minimum = Length(Text(parentLayout, "minimumColumnWidth"));
+        var lastColumn = (long)Math.Max(1, span.ColumnStart) + Math.Max(1, span.Columns) - 1;
+        if ((span.Columns > 0 || span.ColumnStart > 0) && (minimum is not null || Count(parentLayout, "columnCount") == 0))
+        {
+            // WordPress 在容器容不下指定跨度时让子项占满已有列，避免产生隐式列。
+            minimum ??= "12rem";
+            var number = minimum.AsSpan().TrimEnd("abcdefghijklmnopqrstuvwxyz%");
+            var sourceUnit = minimum[number.Length..];
+            var unit = sourceUnit is "px" or "em" ? sourceUnit : "rem";
+            var width = string.Concat(number, unit);
+            var gap = unit == "px" ? "24px" : "1.5" + unit;
+            var threshold = lastColumn == 1 ? $"2 * {width} + {gap} - 1{unit}" : $"{lastColumn} * {width} + {lastColumn - 1} * {gap}";
+            css.Append(CultureInfo.InvariantCulture, $"@container (max-width:calc({threshold})){{{selector}{{grid-column:{(span.Columns > 1 ? "1/-1" : "auto")};grid-row:auto}}}}");
+        }
+        return css.ToString();
+
+        void AppendTrack(string axis, int start, int size)
+        {
+            if (start == 0 && size == 0)
+                return;
+            css.Append(axis).Append(':');
+            if (start > 0)
+                css.Append(start.ToString(CultureInfo.InvariantCulture));
+            if (start > 0 && size > 0)
+                css.Append(" / ");
+            if (size > 0)
+                css.Append(CultureInfo.InvariantCulture, $"span {size}");
+            css.Append(';');
+        }
+    }
+
+    private static int Count(JsonElement obj, string key) => obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt32(out var n) && n > 0 ? n : 0;
+
     internal static Style? Build(BlockSupports supports, JsonElement attrs)
     {
         if (!supports.Layout)
@@ -19,8 +79,66 @@ internal static partial class BlockLayout
         if (layout.ValueKind == JsonValueKind.Object && layout.TryGetProperty("type", out var type) && type.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
             return null;
         var mode = Text(layout, "type") ?? "default";
+        if (mode == "flex")
+            return Flex(layout, supports.BlockGap ? Gap(attrs) : null);
+        if (mode == "grid")
+            return Grid(layout, supports.BlockGap ? Gap(attrs) : null);
         if (mode is not ("default" or "constrained"))
             return null;
+        return Flow(supports, attrs, layout, mode);
+    }
+
+    private static Style Grid(JsonElement layout, string? spacing)
+    {
+        var gap = spacing ?? "var(--np-style-block-gap,1.2rem)";
+        var count = Count(layout, "columnCount");
+        var rows = count > 0 ? Count(layout, "rowCount") : 0;
+        var minimum = Length(Text(layout, "minimumColumnWidth"));
+        var placement = layout.TryGetProperty("autoFit", out var autoFit) && autoFit.ValueKind == JsonValueKind.True ? "auto-fit" : "auto-fill";
+        var track = $"min({minimum ?? "12rem"},100%)";
+        if (count > 0 && minimum is not null)
+            track = $"max({track},(100% - ({gap} * {count - 1})) / {count})";
+        var columns = count > 0 && minimum is null ? $"repeat({count},minmax(0,1fr))" : $"repeat({placement},minmax({track},1fr))";
+        var key = ClassName($"grid|{count}|{rows}|{minimum}|{placement}|{gap}");
+        var css = new StringBuilder().Append('.').Append(key).Append("{display:grid;gap:").Append(gap)
+            .Append(";grid-template-columns:").Append(columns);
+        if (count == 0 || minimum is not null)
+            css.Append(";container-type:inline-size");
+        if (rows > 0)
+            css.Append(CultureInfo.InvariantCulture, $";grid-template-rows:repeat({rows},minmax(1rem,auto))");
+        return new Style(key, "grid", css.Append('}').ToString());
+    }
+
+    private static Style Flex(JsonElement layout, string? spacing)
+    {
+        var column = Text(layout, "orientation") == "vertical";
+        var across = Text(layout, "justifyContent") switch
+        {
+            "center" => "center",
+            "right" => "flex-end",
+            "left" => "flex-start",
+            "stretch" when column => "stretch",
+            "space-between" when !column => "space-between",
+            _ => column ? "flex-start" : "normal",
+        };
+        var down = Text(layout, "verticalAlignment") switch
+        {
+            "top" => "flex-start",
+            "bottom" => "flex-end",
+            "center" => "center",
+            "space-between" when column => "space-between",
+            "stretch" when !column => "stretch",
+            _ => column ? "normal" : "center",
+        };
+        var wrap = Text(layout, "flexWrap") == "nowrap" ? "nowrap" : "wrap";
+        var flexGap = spacing ?? "var(--np-style-block-gap,.5em)";
+        var rules = $"display:flex;flex-direction:{(column ? "column" : "row")};flex-wrap:{wrap};align-items:{(column ? across : down)};justify-content:{(column ? down : across)};gap:{flexGap}";
+        var flexKey = ClassName($"flex|{(column ? "column" : "row")}|{wrap}|{across}|{down}|{flexGap}");
+        return new Style(flexKey, "flex", $".{flexKey}{{{rules}}}");
+    }
+
+    private static Style Flow(BlockSupports supports, JsonElement attrs, JsonElement layout, string mode)
+    {
         var content = Length(Text(layout, "contentSize"));
         var wide = Length(Text(layout, "wideSize"));
         var justify = Text(layout, "justifyContent");
@@ -31,7 +149,7 @@ internal static partial class BlockLayout
 
         // 固定顺序、仅 ASCII 的已校验值；前端使用同一编码，不依赖区块 ID 或请求次序。
         var signature = string.Join('|', mode, content ?? "", wide ?? "", justify, gap, left, right);
-        var key = "np-layout-" + Convert.ToBase64String(Encoding.ASCII.GetBytes(signature)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var key = ClassName(signature);
         var css = new StringBuilder('.' + key + ">*{--np-parent-block-gap:" + gap + ";");
         if (mode == "constrained")
         {
@@ -45,6 +163,9 @@ internal static partial class BlockLayout
 
         return new Style(key, mode == "default" ? "flow" : mode, css.Append('}').ToString());
     }
+
+    private static string ClassName(string signature) =>
+        "np-layout-" + Convert.ToBase64String(Encoding.ASCII.GetBytes(signature)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     private static string? Text(JsonElement attrs, string name) =>
         attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
