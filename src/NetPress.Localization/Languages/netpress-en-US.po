@@ -5994,6 +5994,15 @@ msgstr "Your site has critical issues that should be addressed as soon as possib
 msgid "Dashboard.YourSiteSHealthLooksGoodButThereAreStill"
 msgstr "Your site's health looks good, but there are still some things you can do to improve its performance and security."
 
+msgid "DateToolbar.ChangeDate"
+msgstr "Change date"
+
+msgid "DateToolbar.Date"
+msgstr "Date"
+
+msgid "DateToolbar.PublishDate"
+msgstr "Publish date"
+
 #. 上午或下午
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:106
 msgid "DateTimePicker.AMOrPM"
@@ -13933,6 +13942,50 @@ msgstr "Plugins"
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:266
 msgid "PluginsPanel.Removed"
 msgstr "Removed {0}"
+
+msgid "PostDateSettings.ChooseFormat"
+msgstr "Choose a format"
+
+msgid "PostDateSettings.Custom"
+msgstr "Custom"
+
+msgid "PostDateSettings.CustomFormat"
+msgstr "Custom format"
+
+msgid "PostDateSettings.DefaultFormat"
+msgstr "Default format"
+
+msgid "PostDateSettings.Example"
+msgstr "Example: %s"
+
+msgid "PostDateSettings.FormatHelp"
+msgstr "Enter a date or time format string."
+
+msgid "PostDateSettings.FromNow"
+msgstr "{0} from now"
+
+msgid "PostDateSettings.Minutes"
+msgid_plural "PostDateSettings.Minutes"
+msgstr[0] "{0} minute"
+msgstr[1] "{0} minutes"
+
+msgid "PostDateSettings.ModifiedDate"
+msgstr "Modified Date"
+
+msgid "PostDateSettings.ModifiedDateDescription"
+msgstr "Displays the last updated date of a post."
+
+msgid "PostDateSettings.PostDate"
+msgstr "Post Date"
+
+msgid "PostDateSettings.PostDateDescription"
+msgstr "Displays the publishing date of a post."
+
+msgid "PostDateSettings.Title"
+msgstr "Settings"
+
+msgid "PostDateSettings.Transform"
+msgstr "Transform variation"
 
 #. 字段有误
 #: client/editor/src/app/post.ts:234

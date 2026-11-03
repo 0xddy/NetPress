@@ -702,6 +702,16 @@ export function createBlockNode(
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
   let preset = attrs ? pickAttrs(definition, type, attrs) : null;
+  if (definition.name === "core/post-date" && attrs?.datetime === undefined) {
+    const field = attrs?.displayType;
+    preset =
+      field === "date" || field === "modified"
+        ? {
+            ...preset,
+            [BINDINGS_ATTR]: { datetime: { source: "core/content", args: { key: field } } },
+          }
+        : { ...preset, datetime: new Date().toISOString() };
+  }
   // 新视频按 WP 默认关闭内联播放；已有文章缺少字段时仍使用历史播放设置。
   if (definition.name === "core/video") preset = { playsInline: false, ...preset };
   if (definition.name === "core/group")

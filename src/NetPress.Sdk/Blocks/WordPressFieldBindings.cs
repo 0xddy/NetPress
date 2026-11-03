@@ -12,7 +12,7 @@ internal static class WordPressFieldBindings
     private static readonly (string Type, string Native, string Local)[] Slots =
     [
         ("core/paragraph", "content", "text"), ("core/heading", "content", "text"),
-        ("core/list-item", "content", "text"),
+        ("core/list-item", "content", "text"), ("core/post-date", "datetime", "datetime"),
         ("core/image", "url", "src"), ("core/image", "alt", "alt"), ("core/image", "caption", "caption"),
         ("core/image", "id", "media"), ("core/image", "title", "title"),
         ("core/button", "text", "text"), ("core/button", "url", "url"),
@@ -45,14 +45,11 @@ internal static class WordPressFieldBindings
         foreach (var (name, value) in declarations)
         {
             var slot = Array.Find(Slots, slot => slot.Type == block.Type && slot.Native == name);
-            if (slot.Local is not null && value is JsonObject { Count: 2 } declaration &&
-                declaration["source"] is JsonValue source && source.TryGetValue<string>(out var id) && id == NativeSource &&
-                declaration["args"] is JsonObject args && args["key"] is JsonValue key &&
-                key.TryGetValue<string>(out var field) && IsPublicKey(field))
+            if (slot.Local is not null && Parse(slot.Type, value) is { } binding)
             {
                 bindings ??= block.Bindings is null ? new(StringComparer.Ordinal) : new(block.Bindings, StringComparer.Ordinal);
                 // 旧副本可能同时带显式绑定。保留作者最后的选择，同时消费过时的影子声明。
-                bindings.TryAdd(slot.Local, new BlockBinding { Source = BlockBindingSources.Field, Args = ToElement(args) });
+                bindings.TryAdd(slot.Local, binding);
             }
             else
             {
@@ -75,6 +72,23 @@ internal static class WordPressFieldBindings
             block.Bindings = bindings;
     }
 
+    private static BlockBinding? Parse(string type, JsonNode? value)
+    {
+        if (value is not JsonObject { Count: 2 } declaration || declaration["source"] is not JsonValue source ||
+            !source.TryGetValue<string>(out var id) || declaration["args"] is not JsonObject args)
+        {
+            return null;
+        }
+        if (id == NativeSource && args["key"] is JsonValue key && key.TryGetValue<string>(out var field) && IsPublicKey(field))
+            return new BlockBinding { Source = BlockBindingSources.Field, Args = ToElement(args) };
+        if (type == "core/post-date" && id == "core/post-data" && args.Count == 1 &&
+            args["field"] is JsonValue date && date.TryGetValue<string>(out var name) && name is "date" or "modified")
+        {
+            return new BlockBinding { Source = BlockBindingSources.Content, Args = ToElement(new JsonObject { ["key"] = name }) };
+        }
+        return null;
+    }
+
     internal static JsonObject? Write(Block block)
     {
         JsonObject? declarations = null;
@@ -88,13 +102,17 @@ internal static class WordPressFieldBindings
         {
             foreach (var (type, native, local) in Slots)
             {
-                if (type != block.Type || !bindings.TryGetValue(local, out var binding) || binding.Source != BlockBindingSources.Field ||
-                    !IsPublicKey(binding.Arg("key")) || binding.Args is not { } args)
-                {
+                if (type != block.Type || !bindings.TryGetValue(local, out var binding))
                     continue;
-                }
+                JsonObject declaration;
+                if (binding.Source == BlockBindingSources.Field && IsPublicKey(binding.Arg("key")) && binding.Args is { } args)
+                    declaration = new JsonObject { ["source"] = NativeSource, ["args"] = JsonNode.Parse(args.GetRawText()) };
+                else if (type == "core/post-date" && binding.Source == BlockBindingSources.Content && binding.Arg("key") is "date" or "modified")
+                    declaration = new JsonObject { ["source"] = "core/post-data", ["args"] = new JsonObject { ["field"] = binding.Arg("key") } };
+                else
+                    continue;
                 declarations ??= new JsonObject();
-                declarations[native] = new JsonObject { ["source"] = NativeSource, ["args"] = JsonNode.Parse(args.GetRawText()) };
+                declarations[native] = declaration;
             }
         }
         return declarations is { Count: > 0 } ? declarations : null;

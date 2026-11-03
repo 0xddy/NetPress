@@ -4,7 +4,7 @@
  * 选中的那天是主题色圆点。所有数值都按站点时区算（站点时区在页面数据里）。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
-import { useState } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import { Button } from "../../components/Button";
 import { SelectControl, ToggleGroupControl, VisuallyHidden } from "../controls/controls";
 import {
@@ -35,6 +35,7 @@ function clampDay(year: number, month: number, day: number): number {
 
 /** 日期时间选择。 */
 export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateTimePickerProps) {
+  const id = useId();
   // 月历翻页用自己的「正在看哪个月」，不动选中的日期
   const [view, setView] = useState({ year: value.year, month: value.month });
   const change = (patch: Partial<ZonedParts>) => {
@@ -65,18 +66,18 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
   return (
     <div class="npe-sb-datetime">
       <div class="npe-sb-datetime__group">
-        <span class="npe-sb-label" id="npe-sb-datetime-time">
+        <span class="npe-sb-label" id={`${id}-time`}>
           {__("DateTimePicker.Time")}
         </span>
-        <div class="npe-sb-datetime__row" aria-labelledby="npe-sb-datetime-time">
+        <div class="npe-sb-datetime__row" aria-labelledby={`${id}-time`}>
           <span class="npe-sb-datetime__time">
-            <VisuallyHidden as="label" id="npe-sb-datetime-hours">
+            <VisuallyHidden as="label" id={`${id}-hours`}>
               {__("DateTimePicker.Hour")}
             </VisuallyHidden>
             <input
               class="npe-sb-input npe-sb-datetime__number"
               type="number"
-              aria-labelledby="npe-sb-datetime-hours"
+              aria-labelledby={`${id}-hours`}
               min={twelveHour ? 1 : 0}
               max={twelveHour ? 12 : 23}
               value={twelveHour ? String(hours12) : pad(value.hours)}
@@ -85,13 +86,13 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
             <span class="npe-sb-datetime__colon" aria-hidden="true">
               :
             </span>
-            <VisuallyHidden as="label" id="npe-sb-datetime-minutes">
+            <VisuallyHidden as="label" id={`${id}-minutes`}>
               {__("DateTimePicker.Minute")}
             </VisuallyHidden>
             <input
               class="npe-sb-input npe-sb-datetime__number"
               type="number"
-              aria-labelledby="npe-sb-datetime-minutes"
+              aria-labelledby={`${id}-minutes`}
               min={0}
               max={59}
               value={pad(value.minutes)}
@@ -117,17 +118,17 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
         </div>
       </div>
       <div class="npe-sb-datetime__group">
-        <span class="npe-sb-label" id="npe-sb-datetime-date">
+        <span class="npe-sb-label" id={`${id}-date`}>
           {__("DateTimePicker.Date")}
         </span>
-        <div class="npe-sb-datetime__row" aria-labelledby="npe-sb-datetime-date">
-          <VisuallyHidden as="label" id="npe-sb-datetime-year">
+        <div class="npe-sb-datetime__row" aria-labelledby={`${id}-date`}>
+          <VisuallyHidden as="label" id={`${id}-year`}>
             {__("DateTimePicker.Year")}
           </VisuallyHidden>
           <input
             class="npe-sb-input npe-sb-datetime__year"
             type="number"
-            aria-labelledby="npe-sb-datetime-year"
+            aria-labelledby={`${id}-year`}
             min={1}
             max={9999}
             value={String(value.year)}
@@ -145,13 +146,13 @@ export function DateTimePicker({ value, onChange, weekStart, twelveHour }: DateT
               change({ month });
             }}
           />
-          <VisuallyHidden as="label" id="npe-sb-datetime-day">
+          <VisuallyHidden as="label" id={`${id}-day`}>
             {__("DateTimePicker.Day")}
           </VisuallyHidden>
           <input
             class="npe-sb-input npe-sb-datetime__day"
             type="number"
-            aria-labelledby="npe-sb-datetime-day"
+            aria-labelledby={`${id}-day`}
             min={1}
             max={31}
             value={String(value.day)}

@@ -79,7 +79,6 @@ public sealed class QueryLoopBindingTests
         Assert.True(home.IndexOf("新闻四", StringComparison.Ordinal) < home.IndexOf("新闻三", StringComparison.Ordinal) && home.IndexOf("新闻三", StringComparison.Ordinal) < home.IndexOf("新闻二", StringComparison.Ordinal));
         Assert.DoesNotContain("新闻一", home, StringComparison.Ordinal);   // 只要最新三篇
         Assert.DoesNotContain("杂谈", home, StringComparison.Ordinal);     // 别的分类
-        Assert.Contains("<time datetime=\"2025-10-04T02:00:00Z\">2025年10月4日</time>", home, StringComparison.Ordinal);
         Assert.Contains("新闻四的正文。", home, StringComparison.Ordinal);   // 没写摘要从正文截
         Assert.Contains("第三篇的摘要", home, StringComparison.Ordinal);
         Assert.Contains("无法提供摘要。这是一篇受保护的文章。", home, StringComparison.Ordinal);
@@ -88,6 +87,10 @@ public sealed class QueryLoopBindingTests
 
         // 同一模板里的封面读取每篇文章的特色图；无特色图的兄弟节点保留文字且不串用背景。
         var homeDocument = new HtmlParser().ParseDocument(home);
+        var homeDate = homeDocument.QuerySelector(".np-post-date time")!;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(site.Shell.Services.GetRequiredService<ISiteInfo>().Current.TimeZone);
+        Assert.Equal(TimeZoneInfo.ConvertTime(new DateTimeOffset(2025, 10, 4, 2, 0, 0, TimeSpan.Zero), zone).ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture), homeDate.GetAttribute("datetime"));
+        Assert.Equal("2025年10月4日", homeDate.TextContent);
         var covers = homeDocument.QuerySelectorAll(".np-cover");
         Assert.Equal(3, covers.Length);
         Assert.All(covers, static item => Assert.Equal("特色封面正文", item.QuerySelector(".np-cover__inner p")!.TextContent));
@@ -321,6 +324,7 @@ public sealed class QueryLoopBindingTests
 
         Assert.Equal(["重复"], WeatherBindingPlugin.Refused);
 
+        await VerifyDatesAsync(site, users.Admin, factory.Fixture.Clock, postId);
         await VerifyPaginationAsync(site, users.Admin);
 
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
@@ -342,6 +346,141 @@ public sealed class QueryLoopBindingTests
             var html = ApiClient.Json(response).GetProperty("html").GetString()!;
             return XDocument.Parse(html).Descendants("h2").Select(static heading => heading.Value).ToArray();
         }
+    }
+
+    /// <summary>同站点验证日期属性、绑定、秒级修改判断和嵌套查询上下文。</summary>
+    private static async Task VerifyDatesAsync(TestSite site, System.Security.Claims.ClaimsPrincipal admin, Microsoft.Extensions.Time.Testing.FakeTimeProvider clock, long postId)
+    {
+        var info = site.Shell.Services.GetRequiredService<ISiteInfo>().Current;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(info.TimeZone);
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(info.Locale);
+        const string format = "yyyy-MM-dd HH:mm:ss";
+        Content original;
+        Content fresh;
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            original = (await store.GetAsync(postId, Ct))!;
+            var saved = await store.SaveAsync(new ContentDraft("post") { Title = "DateRuntimeRegression", Slug = "date-runtime-regression", Status = ContentStatus.Published }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            fresh = saved.Content!;
+        }
+
+        // 显式机器值原样保存；无偏移输入按 UTC 解析后显示站点时间，与参考站一致。
+        foreach (var machine in new[] { "2024-03-11T12:13:14+08:00", "2023-11-12T01:02:03", "bad-input" })
+        {
+            foreach (var bound in new[] { false, true })
+            {
+                var block = Date(new { datetime = bound ? "占位" : machine, format, isLink = true });
+                if (bound)
+                    block.Bindings = Binding("tests/date", new { value = machine });
+                var document = await RenderAsync(block, postId);
+                var time = Assert.Single(document.QuerySelectorAll(".np-post-date a > time"));
+                Assert.Equal(machine, time.GetAttribute("datetime"));
+                Assert.Equal("/news-4", time.ParentElement!.GetAttribute("href"));
+                var expected = DateTimeOffset.TryParse(machine, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+                    ? TimeZoneInfo.ConvertTime(at, zone).ToString(format, culture) : "";
+                Assert.Equal(expected, time.TextContent);
+            }
+        }
+
+        foreach (var block in new[] { Date(new { datetime = "" }), Date(new { datetime = "占位" }, "tests/date", new { value = "" }) })
+            Assert.Empty((await RenderAsync(block, postId)).QuerySelectorAll(".np-post-date"));
+        // 数据源不提供值时保留显式日期；无需文章上下文也能展示自定义日期，且不产生文章链接。
+        var custom = Date(new { datetime = "2023-11-12T01:02:03", format, isLink = true }, "tests/date", new { value = (string?)null });
+        var customDocument = await RenderAsync(custom);
+        Assert.Equal(TimeZoneInfo.ConvertTime(new DateTimeOffset(2023, 11, 12, 1, 2, 3, TimeSpan.Zero), zone).ToString(format, culture), Assert.Single(customDocument.QuerySelectorAll("time")).TextContent);
+        Assert.Empty(customDocument.QuerySelectorAll("a"));
+        Assert.Empty((await RenderAsync(Date(new { }))).QuerySelectorAll("time"));
+
+        var relative = Date(new { datetime = clock.GetUtcNow().AddMinutes(2), wpDateFormat = "human-diff" });
+        Assert.Equal("2 分 后", Assert.Single((await RenderAsync(relative)).QuerySelectorAll("time")).TextContent);
+        relative = Date(new { datetime = clock.GetUtcNow().AddDays(-60), wpDateFormat = "human-diff" });
+        Assert.Equal("2 月 前", Assert.Single((await RenderAsync(relative)).QuerySelectorAll("time")).TextContent);
+
+        // 默认显示仍采用站点的 .NET 日期格式，日期绑定参数不能把机器值变成普通文本。
+        var dateBinding = Date(new { }, BlockBindingSources.Content, new { key = "date", format = "MM/dd/yyyy" });
+        var defaultTime = Assert.Single((await RenderAsync(dateBinding, postId)).QuerySelectorAll("time"));
+        Assert.Equal(Machine(original.PublishedAt!.Value), defaultTime.GetAttribute("datetime"));
+        Assert.Equal("2025年10月4日", defaultTime.TextContent);
+        // 工具栏编辑发布时间只影响本次预览；清空与旧客户端省略字段含义不同。
+        var draftDate = original.PublishedAt.Value.AddDays(2);
+        var changedDate = await RenderAsync(dateBinding, postId, new { publishedAt = draftDate });
+        Assert.Equal(Machine(draftDate), Assert.Single(changedDate.QuerySelectorAll("time")).GetAttribute("datetime"));
+        var clearedDate = await RenderAsync(dateBinding, postId, new { publishedAt = (DateTimeOffset?)null });
+        Assert.Equal(Machine(original.CreatedAt), Assert.Single(clearedDate.QuerySelectorAll("time")).GetAttribute("datetime"));
+        Assert.Equal(Machine(original.PublishedAt.Value), Assert.Single((await RenderAsync(dateBinding, postId)).QuerySelectorAll("time")).GetAttribute("datetime"));
+        var paragraph = new Block { Type = "core/paragraph", Bindings = new Dictionary<string, BlockBinding> { ["text"] = new() { Source = BlockBindingSources.Content, Args = JsonSerializer.SerializeToElement(new { key = "date", format = "MM/dd/yyyy" }) } } };
+        Assert.Equal("10/04/2025", Assert.Single((await RenderAsync(paragraph, postId)).QuerySelectorAll("p")).TextContent);
+
+        // 新文章发布与修改相等，以及同一秒内保存，均不显示修改日期；下一秒才显示。
+        var modified = Date(new { format, isLink = true }, BlockBindingSources.Content, new { key = "modified" });
+        var legacyModified = Date(new { displayType = "modified", format, isLink = true });
+        foreach (var block in new[] { modified, legacyModified })
+            await VerifyHiddenModifiedAsync(block);
+        clock.Advance(TimeSpan.FromMilliseconds(500));
+        await SaveFreshAsync();
+        Assert.True(fresh.UpdatedAt > fresh.PublishedAt!.Value);
+        Assert.Equal(fresh.PublishedAt!.Value.ToUnixTimeSeconds(), fresh.UpdatedAt.ToUnixTimeSeconds());
+        foreach (var block in new[] { modified, legacyModified })
+            await VerifyHiddenModifiedAsync(block);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await SaveFreshAsync();
+        foreach (var block in new[] { modified, legacyModified })
+        {
+            var time = Assert.Single((await RenderAsync(block, fresh.Id)).QuerySelectorAll("a > time"));
+            Assert.Equal(Machine(fresh.UpdatedAt), time.GetAttribute("datetime"));
+            Assert.Equal(TimeZoneInfo.ConvertTime(fresh.UpdatedAt, zone).ToString(format, culture), time.TextContent);
+            Assert.Equal("/date-runtime-regression", time.ParentElement!.GetAttribute("href"));
+        }
+
+        // 内层查询切换到另一篇文章，回到外层后日期绑定必须恢复外层文章。
+        var nested = Query("DateRuntimeRegression", [dateBinding]);
+        var outer = Query(original.Title, [dateBinding, nested, dateBinding]);
+        var dates = (await RenderAsync(outer, original.Id)).QuerySelectorAll("time");
+        Assert.Equal([Machine(original.PublishedAt!.Value), Machine(fresh.PublishedAt!.Value), Machine(original.PublishedAt!.Value)], dates.Select(static time => time.GetAttribute("datetime")));
+
+        // 发布晚于修改时也必须隐藏，不能只检查两个值是否相等。
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(fresh.ToDraft() with { PublishedAt = fresh.UpdatedAt.AddMinutes(1) }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        }
+        foreach (var block in new[] { modified, legacyModified })
+            await VerifyHiddenModifiedAsync(block);
+
+        string Machine(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
+
+        async Task VerifyHiddenModifiedAsync(Block block)
+        {
+            var preview = Assert.Single((await RenderAsync(block, fresh.Id)).QuerySelectorAll("time"));
+            Assert.Equal(Machine(fresh.UpdatedAt), preview.GetAttribute("datetime"));
+            await using var scope = site.CreateScope();
+            var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+            var options = new BlockRenderOptions { Context = new Dictionary<string, object?> { [BlockContextKeys.ContentId] = fresh.Id } };
+            Assert.Equal("", (await renderer.RenderBlockAsync(block, options, Ct)).Html.Value);
+        }
+
+        async Task SaveFreshAsync()
+        {
+            await using var scope = site.CreateScope();
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(fresh.ToDraft() with { Title = fresh.Title + "!" }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            fresh = saved.Content!;
+        }
+
+        async Task<AngleSharp.Dom.IDocument> RenderAsync(Block block, long? contentId = null, object? draft = null)
+        {
+            var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block, context = contentId.HasValue ? new { contentId, contentType = "post", draft } : null }, admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            return new HtmlParser().ParseDocument(ApiClient.Json(response).GetProperty("html").GetString()!);
+        }
+
+        static Block Query(string search, IReadOnlyList<Block> children) => new() { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { search, perPage = 1, sticky = "ignore" }), Children = [new Block { Type = "core/post-template", Children = children }] };
+
+        static Dictionary<string, BlockBinding> Binding(string source, object args) => new() { ["datetime"] = new() { Source = source, Args = JsonSerializer.SerializeToElement(args) } };
+
+        static Block Date(object attrs, string? source = null, object? args = null) => new() { Type = "core/post-date", Attrs = JsonSerializer.SerializeToElement(attrs), Bindings = source is null ? null : Binding(source, args!) };
     }
 
     /// <summary>在同一站点上走完存储分页、前台链接、嵌套与缓存失效。</summary>
@@ -733,6 +872,7 @@ public sealed class QueryLoopBindingTests
                 .Cache(new BlockCache { Vary = ["attrs"] })
                 .RenderWith<CachedQueryWrapper>());
             shell.Bindings.Add(new BlockBindingSource { Name = "tests/weather", Label = "天气", GetValue = static _ => ValueTask.FromResult<BlockBindingValue?>(BlockBindingValue.Text("晴")) });
+            shell.Bindings.Add(new BlockBindingSource { Name = "tests/date", Label = "日期探针", GetValue = static context => ValueTask.FromResult<BlockBindingValue?>(context.Binding.Arg("value") is { } value ? BlockBindingValue.Text(value) : null) });
             try
             {
                 shell.Bindings.Add(new BlockBindingSource { Name = "tests/weather", Label = "重复", GetValue = static _ => ValueTask.FromResult<BlockBindingValue?>(null) });

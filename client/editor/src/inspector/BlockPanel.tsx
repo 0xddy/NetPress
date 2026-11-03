@@ -37,6 +37,8 @@ import { ToggleControl } from "./controls";
 import { setImageDecorative } from "../canvas/image-decorative";
 import { CoverInspector } from "./CoverInspector";
 import { GallerySettingsPanel } from "./GallerySettingsPanel";
+import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
+import { postDateVariation, type PostDateSite } from "./post-date";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -48,6 +50,7 @@ export interface BlockPanelProps {
   readonly variant?: BlockPanelVariant | undefined;
   /** 缩小模式的分组仅保留可用样式与高级设置，其他区块不受影响。 */
   readonly section?: "zoom" | undefined;
+  readonly site?: PostDateSite | undefined;
   /** 跟在属性与 supports 后面的面板（设置栏的「插件」面板）。 */
   readonly footer?: ((target: BlockTarget) => ComponentChildren) | undefined;
 }
@@ -117,6 +120,7 @@ export function BlockPanel({
   announce,
   variant = "inspector",
   section,
+  site,
   footer,
 }: BlockPanelProps) {
   const state = useEditorState(store);
@@ -175,6 +179,19 @@ export function BlockPanel({
   const definition = definitionOf(codec, node.type);
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
+  const dateVariation = definition.name === "core/post-date" ? postDateVariation(node) : null;
+  const title =
+    dateVariation === "modified"
+      ? __("PostDateSettings.ModifiedDate")
+      : dateVariation === "date"
+        ? __("PostDateSettings.PostDate")
+        : definition.title;
+  const description =
+    dateVariation === "modified"
+      ? __("PostDateSettings.ModifiedDateDescription")
+      : dateVariation === "date"
+        ? __("PostDateSettings.PostDateDescription")
+        : definition.description;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const plugins = store.canvas.plugins;
@@ -217,6 +234,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(dateVariation ? ["datetime", "format", "wpDateFormat", "displayType", "isLink"] : []),
     ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position"] : []),
     ...(definition.name === "core/gallery"
@@ -331,9 +349,9 @@ export function BlockPanel({
         <>
           <BlockCard
             icon={definition.icon}
-            title={definition.title}
+            title={title}
             name={blockName(node)}
-            description={definition.description}
+            description={description}
           />
           {isBlockHidden(codec, node, currentViewport(state)) && (
             <span class="npe-block-visibility-info">
@@ -359,7 +377,7 @@ export function BlockPanel({
             <Icon name={definition.icon} size={18} />
           </span>
           <div class="npe-insp__title">
-            <strong>{blockName(node) || definition.title}</strong>
+            <strong>{blockName(node) || title}</strong>
             <span>{describeTarget(store, target)}</span>
           </div>
           <span class="np-spacer" />
@@ -389,6 +407,18 @@ export function BlockPanel({
           onChange={setAttrs}
           announce={announce}
           beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
+        />
+      )}
+      {dateVariation && autoInspector && (
+        <PostDateSettingsPanel
+          key={prefix}
+          store={store}
+          node={node}
+          definition={definition}
+          prefix={prefix}
+          sidebar={sidebar}
+          site={site}
+          onChange={setAttrs}
         />
       )}
       {definition.name === "core/cover" && autoInspector && (

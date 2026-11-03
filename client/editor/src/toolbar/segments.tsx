@@ -52,6 +52,7 @@ import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 import { imageToCover } from "../canvas/cover";
 import { CoverSegment } from "./CoverControls";
+import { PostDateControls } from "./PostDateControls";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
@@ -98,6 +99,8 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/post-date":
+      return <PostDateControls {...props} />;
     case "core/freeform": {
       const id = props.target.node.attrs.id;
       if (typeof id !== "string") return null;

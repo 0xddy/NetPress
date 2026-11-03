@@ -208,6 +208,9 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
             return null;
         }
 
+        if (binding.Block.Type == "core/post-date" && binding.Attribute == "datetime" && binding.Arg("key") is "date" or "modified")
+            return BlockBindingValue.Text(PostData.MachineDate(binding.Services, content, binding.Arg("key") == "modified"));
+
         return binding.Arg("key") switch
         {
             "title" => BlockBindingValue.Text(content.Title),

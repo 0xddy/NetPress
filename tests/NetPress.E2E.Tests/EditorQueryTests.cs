@@ -84,11 +84,11 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(list).Not.ToContainTextAsync(title);
         await Assertions.Expect(list).Not.ToContainTextAsync(draft);
         await Assertions.Expect(list.Locator("li .np-post-date time").Nth(0))
-            .ToHaveAttributeAsync("datetime", "2025-01-01T00:00:00Z");
+            .ToHaveAttributeAsync("datetime", "2025-01-01T08:00:00+08:00");
         await Assertions.Expect(list.Locator("li .np-post-date time").Nth(1))
-            .ToHaveAttributeAsync("datetime", "2025-03-01T00:00:00Z");
+            .ToHaveAttributeAsync("datetime", "2025-03-01T08:00:00+08:00");
         await Assertions.Expect(list.Locator("li .np-post-date time").Nth(2))
-            .ToHaveAttributeAsync("datetime", "2025-02-01T00:00:00Z");
+            .ToHaveAttributeAsync("datetime", "2025-02-01T08:00:00+08:00");
 
         var sort = panel.GetByRole(AriaRole.Combobox, new() { Name = "排序", Exact = true });
         var sticky = panel.GetByRole(AriaRole.Combobox, new() { Name = "置顶文章", Exact = true });

@@ -220,6 +220,11 @@ public sealed partial class HtmlBlockConverter
         var body = Body(inner);
         switch (frame.Name)
         {
+            case "core/post-date":
+                return [Make(frame.Name, Attrs(("datetime", QuoteTransfer.Text(attrs, "datetime")), ("textAlign", QuoteTransfer.Text(attrs, "textAlign")), ("wpDateFormat", QuoteTransfer.Text(attrs, "format")),
+                    ("isLink", Bool(attrs, "isLink") ? (bool?)true : null), ("displayType", QuoteTransfer.Text(attrs, "displayType")),
+                    ("className", QuoteTransfer.Text(attrs, "className")), ("anchor", QuoteTransfer.Text(attrs, "anchor"))))];
+
             case "core/footnotes":
                 return [Make("core/footnotes", new JsonObject { ["notes"] = new JsonArray() })];
             case "core/paragraph":

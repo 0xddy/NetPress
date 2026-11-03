@@ -5994,6 +5994,15 @@ msgstr "您的站点有应当立即处理的关键问题，这些问题影响站
 msgid "Dashboard.YourSiteSHealthLooksGoodButThereAreStill"
 msgstr "您的站点健康状况看起来不错，但仍有一些方法可以提高其性能和安全性。"
 
+msgid "DateToolbar.ChangeDate"
+msgstr "更改日期"
+
+msgid "DateToolbar.Date"
+msgstr "日期"
+
+msgid "DateToolbar.PublishDate"
+msgstr "发布日期"
+
 #. 上午或下午
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:106
 msgid "DateTimePicker.AMOrPM"
@@ -13933,6 +13942,50 @@ msgstr "插件"
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:266
 msgid "PluginsPanel.Removed"
 msgstr "已移除{0}"
+
+msgid "PostDateSettings.ChooseFormat"
+msgstr "选择一个格式"
+
+msgid "PostDateSettings.Custom"
+msgstr "自定义"
+
+msgid "PostDateSettings.CustomFormat"
+msgstr "自定义格式"
+
+msgid "PostDateSettings.DefaultFormat"
+msgstr "默认格式"
+
+msgid "PostDateSettings.Example"
+msgstr "例如：%s"
+
+msgid "PostDateSettings.FormatHelp"
+msgstr "输入一个日期或时间的格式字符串。"
+
+msgid "PostDateSettings.FromNow"
+msgstr "{0} 后"
+
+msgid "PostDateSettings.Minutes"
+msgid_plural "PostDateSettings.Minutes"
+msgstr[0] "{0} 分"
+msgstr[1] "{0} 分"
+
+msgid "PostDateSettings.ModifiedDate"
+msgstr "修改日期"
+
+msgid "PostDateSettings.ModifiedDateDescription"
+msgstr "显示文章的上次更新日期。"
+
+msgid "PostDateSettings.PostDate"
+msgstr "文章日期"
+
+msgid "PostDateSettings.PostDateDescription"
+msgstr "显示文章的发布日期。"
+
+msgid "PostDateSettings.Title"
+msgstr "设置"
+
+msgid "PostDateSettings.Transform"
+msgstr "转换变体"
 
 #. 字段有误
 #: client/editor/src/app/post.ts:234

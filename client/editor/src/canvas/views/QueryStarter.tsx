@@ -104,6 +104,11 @@ export function QueryStarter({
                         children: variation.types.map((type) => ({
                           id: newBlockId(),
                           type,
+                          ...(type === "core/post-date" && {
+                            bindings: {
+                              datetime: { source: "core/content", args: { key: "date" } },
+                            },
+                          }),
                         })),
                       },
                       {

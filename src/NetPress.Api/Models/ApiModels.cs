@@ -1146,6 +1146,15 @@ public sealed class BlockPreviewContentRequest
     /// <summary>当前摘要。</summary>
     public string? Excerpt { get; set; }
 
+    /// <summary>本次预览的发布时间；显式清空时使用文章创建日期，省略沿用存储值。</summary>
+    public DateTimeOffset? PublishedAt
+    {
+        get;
+        set { field = value; HasPublishedAt = true; }
+    }
+
+    internal bool HasPublishedAt { get; private set; }
+
     /// <summary>当前字段值。</summary>
     public Dictionary<string, JsonElement> Fields { get; set; } = [];
 

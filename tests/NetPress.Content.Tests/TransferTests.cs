@@ -73,6 +73,13 @@ public sealed class TransferTests
             </ul><!-- /wp:list --></li><!-- /wp:list-item -->
             <!-- wp:list-item --><li>邻项 <em>原文</em></li><!-- /wp:list-item -->
             </ul><!-- /wp:list -->
+            <!-- wp:post-date /-->
+            <!-- wp:post-date {"datetime":"2024-03-11T12:13:14+08:00","format":"Y-n-j H:i:s","isLink":true,"className":"date-author","anchor":"date-anchor"} /-->
+            <!-- wp:post-date {"datetime":"","format":"Y-n-j H:i:s"} /-->
+            <!-- wp:post-date {"format":"Y-n-j H:i:s","isLink":true,"metadata":{"bindings":{"datetime":{"source":"core/post-data","args":{"field":"date"}}}}} /-->
+            <!-- wp:post-date {"format":"Y-n-j H:i:s","isLink":true,"className":"wp-block-post-date__modified-date","metadata":{"bindings":{"datetime":{"source":"core/post-data","args":{"field":"modified"}}}}} /-->
+            <!-- wp:post-date {"datetime":"2023-11-12T01:02:03","format":"Y-n-j H:i:s","className":"date-unknown","metadata":{"bindings":{"datetime":{"source":"vendor/custom-date","args":{"value":"","nested":{"userId":17}}}}}} /-->
+            <!-- wp:post-date {"displayType":"modified","isLink":true} /-->
             """;
         var document = XDocument.Parse($$"""
             <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
@@ -110,8 +117,49 @@ public sealed class TransferTests
         }
         static JsonNode? Opaque(Block block) => JsonNode.Parse(block.Attrs!.Value.GetRawText())!["wpBindingDeclarations"];
         var imported = await Import(document, "binding-native");
-        Assert.Equal(10, imported.Body.Blocks.Count);
+        Assert.Equal(17, imported.Body.Blocks.Count);
         var blocks = imported.Body.Blocks;
+        // 日期为动态自闭合块；PHP 格式单独存放，不能混入旧的 .NET format 属性。
+        var dates = blocks.Skip(10).ToArray();
+        Assert.All(dates, static block => Assert.Equal("core/post-date", block.Type));
+        Assert.Null(dates[0].GetString("datetime"));
+        Assert.Null(dates[0].Bindings);
+        Assert.Equal("2024-03-11T12:13:14+08:00", dates[1].GetString("datetime"));
+        Assert.Equal("Y-n-j H:i:s", dates[1].GetString("wpDateFormat"));
+        Assert.Null(dates[1].GetString("format"));
+        Assert.True(dates[1].GetBoolean("isLink"));
+        Assert.Equal("date-author", dates[1].GetString("className"));
+        Assert.Equal("date-anchor", dates[1].GetString("anchor"));
+        Assert.Equal("", dates[2].GetString("datetime"));
+        foreach (var (index, key) in new[] { (3, "date"), (4, "modified") })
+        {
+            var binding = Assert.Single(dates[index].Bindings!);
+            Assert.Equal("datetime", binding.Key);
+            Assert.Equal(BlockBindingSources.Content, binding.Value.Source);
+            Assert.Equal(key, binding.Value.Arg("key"));
+            Assert.Null(Opaque(dates[index]));
+        }
+        Assert.Equal("wp-block-post-date__modified-date", dates[4].GetString("className"));
+        Assert.Null(dates[4].GetString("displayType"));
+        Assert.Null(dates[5].Bindings);
+        Assert.Equal("2023-11-12T01:02:03", dates[5].GetString("datetime"));
+        Assert.Equal("vendor/custom-date", Opaque(dates[5])!["datetime"]!["source"]!.GetValue<string>());
+        Assert.Equal(17, Opaque(dates[5])!["datetime"]!["args"]!["nested"]!["userId"]!.GetValue<int>());
+        Assert.Equal("modified", dates[6].GetString("displayType"));
+
+        // 在导入用的同一站点真实渲染 PHP 的 n/j/i：月份、日期不补零，i 表示分钟。
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var renderOptions = new BlockRenderOptions { Context = new Dictionary<string, object?> { ["contentId"] = imported.Id, ["contentType"] = "post" } };
+        var dateHtml = (await renderer.RenderBlockAsync(dates[1], renderOptions, Ct)).Html.Value;
+        var dateDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(dateHtml);
+        var time = Assert.Single(dateDocument.QuerySelectorAll("a > time"));
+        Assert.Equal("2024-3-11 12:13:14", time.TextContent);
+        Assert.Equal("2024-03-11T12:13:14+08:00", time.GetAttribute("datetime"));
+        Assert.Equal("/binding-native", time.ParentElement!.GetAttribute("href"));
+        Assert.Equal("date-anchor", dateDocument.QuerySelector(".date-author")!.Id);
+        Assert.Equal("", (await renderer.RenderBlockAsync(dates[2], renderOptions, Ct)).Html.Value);
+        var unknownHtml = (await renderer.RenderBlockAsync(dates[5], renderOptions, Ct)).Html.Value;
+        Assert.Equal("2023-11-12 09:02:03", Assert.Single(new AngleSharp.Html.Parser.HtmlParser().ParseDocument(unknownHtml).QuerySelectorAll("time")).TextContent);
         Binding(blocks[0], "text", "headline");
         Binding(blocks[1], "text", "heading");
         Binding(blocks[2], "src", "image-url");
@@ -175,6 +223,21 @@ public sealed class TransferTests
         Assert.Equal("_secret", Opaque(blocks[6])!["content"]!["args"]!["key"]!.GetValue<string>());
 
         var exported = await Export(imported.Slug);
+        // 公开正文只写 WP format 和原生绑定，自闭合块不固化 time 或私有属性备份。
+        Assert.Equal(7, exported.Html.Split("<!-- wp:post-date", StringSplitOptions.None).Length - 1);
+        Assert.All(exported.Html.Split('\n').Where(static line => line.StartsWith("<!-- wp:post-date", StringComparison.Ordinal)), static line => Assert.EndsWith(" /-->", line.TrimEnd(), StringComparison.Ordinal));
+        Assert.Contains("<!-- wp:post-date /-->", exported.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<!-- /wp:post-date", exported.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<time", exported.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("wpDateFormat", exported.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("wpBindingDeclarations", exported.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("core/content", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"format\":\"Y-n-j H:i:s\"", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"datetime\":\"\"", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"datetime\":{\"source\":\"core/post-data\",\"args\":{\"field\":\"date\"}}", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"datetime\":{\"source\":\"core/post-data\",\"args\":{\"field\":\"modified\"}}", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("vendor/custom-date", exported.Html, StringComparison.Ordinal);
+        Assert.All(exported.Document.Descendants(wp + "postmeta"), meta => Assert.False(meta.Element(wp + "meta_key")!.Value.StartsWith("_netpress", StringComparison.Ordinal)));
         Assert.Contains("\"content\":{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
         Assert.Contains("\"url\":{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
         foreach (var attribute in new[] { "id", "title", "linkTarget", "rel" })
@@ -192,6 +255,7 @@ public sealed class TransferTests
         Assert.Contains("np-reference/picker", exported.Html, StringComparison.Ordinal);
         var restored = await Import(exported.Document, "binding-public");
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(imported.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
+        Assert.Equal(dates.Select(static block => block.GetString("datetime")), restored.Body.Blocks.Skip(10).Select(static block => block.GetString("datetime")));
 
         // 解绑只移除可执行声明，普通原文及不支持的外来声明仍可恢复。
         foreach (var block in restored.Body.Flatten())
@@ -205,6 +269,14 @@ public sealed class TransferTests
         Assert.Contains("https://example.invalid/original.png", unbound.Html, StringComparison.Ordinal);
         Assert.Contains("vendor/custom-user-source", unbound.Html, StringComparison.Ordinal);
         var unboundAgain = await Import(unbound.Document, "binding-unbound");
+        var unboundDates = unboundAgain.Body.Blocks.Where(static block => block.Type == "core/post-date").ToArray();
+        Assert.Equal(7, unboundDates.Length);
+        Assert.All(unboundDates, static block => Assert.Null(block.Bindings));
+        Assert.Equal("2024-03-11T12:13:14+08:00", unboundDates[1].GetString("datetime"));
+        Assert.Equal("", unboundDates[2].GetString("datetime"));
+        Assert.Equal("Y-n-j H:i:s", unboundDates[1].GetString("wpDateFormat"));
+        Assert.Equal("wp-block-post-date__modified-date", unboundDates[4].GetString("className"));
+        Assert.True(JsonNode.DeepEquals(Opaque(dates[5]), Opaque(unboundDates[5])));
         Assert.Null(unboundAgain.Body.Blocks[0].Bindings);
         Assert.Equal("段落 <strong>原文</strong>", unboundAgain.Body.Blocks[0].GetString("text"));
         Assert.Equal("原标题 \"<&", unboundAgain.Body.Blocks[2].GetString("title"));

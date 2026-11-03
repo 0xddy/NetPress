@@ -924,12 +924,15 @@
 }
 
 /* 表头与数据格均显式保留列方向。 */
+.npe-doc .np-post-date.has-text-align-left,
 .npe-doc .npe-table td.has-text-align-left {
   text-align: left;
 }
+.npe-doc .np-post-date.has-text-align-center,
 .npe-doc .npe-table td.has-text-align-center {
   text-align: center;
 }
+.npe-doc .np-post-date.has-text-align-right,
 .npe-doc .npe-table td.has-text-align-right {
   text-align: right;
 }

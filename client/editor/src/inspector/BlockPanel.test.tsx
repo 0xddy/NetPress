@@ -9,12 +9,18 @@ import { createStore } from "../ui/store";
 import { Inspector } from "./Inspector";
 import { BlockPanel } from "./BlockPanel";
 import { nullMediaService, type MediaInfo, type MediaService } from "../media/service";
-import { BINDINGS_ATTR } from "../schema/schema";
+import { BINDINGS_ATTR, EXTRA_ATTRS } from "../schema/schema";
 import type { MountContext } from "../context";
 import * as separatorGlobal from "../app/block-global";
 import { closeHistory, undo, undoDepth } from "prosemirror-history";
 import { pasteBlockStyles } from "../canvas/styles";
 import { gallerySettingsCommand } from "./gallery-settings";
+import {
+  postDateExample,
+  postDatePresetLabel,
+  postDateVariation,
+  postDateWpFormat,
+} from "./post-date";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -91,6 +97,135 @@ const THREE: BlockTree = {
     },
   ],
 };
+
+it("日期面板保留旧格式，按来源转换三种变体并单步撤销，日期绑定不被格式和链接改写", async () => {
+  const dateDefinition: BlockDefinition = {
+    name: "core/post-date",
+    title: "日期",
+    category: "theme",
+    icon: "calendar",
+    attributes: {
+      datetime: { type: "string", default: null, bindable: true },
+      wpDateFormat: { type: "string", default: null },
+      format: { type: "string", default: null },
+      displayType: { type: "enum", values: ["date", "modified"], default: "date" },
+      isLink: { type: "boolean", default: false, bindable: true },
+    },
+    content: { kind: "none" },
+    supports: { className: true },
+  };
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "date",
+          type: "core/post-date",
+          attrs: { format: "yyyy/MM/dd", displayType: "modified", className: "keep" },
+          bindings: { other: { source: "test/keep" } },
+        },
+      ],
+    },
+    (c) => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    nullMediaService,
+    null,
+    [...definitions, dateDefinition],
+  );
+  render(
+    <BlockPanel
+      variant="sidebar"
+      store={store}
+      announce={() => {}}
+      site={{ dateFormat: "yyyy-MM-dd", timeZone: "Asia/Shanghai" }}
+    />,
+    ui,
+  );
+  const current = () => canvas.view.state.doc.firstChild!;
+  const input = (suffix: string) => ui.querySelector<HTMLInputElement>(`#npe-date-${suffix}`)!;
+  const click = async (element: HTMLElement) => {
+    element.click();
+    await flush();
+  };
+  const transform = async (index: number) => {
+    await click(ui.querySelector<HTMLButtonElement>(".npe-post-date-transform button")!);
+    await click(
+      ui.querySelectorAll<HTMLButtonElement>('.npe-post-date-transform [role="menuitemradio"]')[
+        index
+      ]!,
+    );
+  };
+  expect(postDateVariation(current())).toBe("modified");
+  expect(input("date-custom").value).toBe("yyyy/MM/dd");
+  expect(ui.querySelectorAll("#npe-date-displayType")).toHaveLength(0);
+  await click(input("date-link"));
+  expect(current().attrs.format).toBe("yyyy/MM/dd");
+  expect(current().attrs.wpDateFormat).toBeNull();
+  await transform(1);
+  expect(current().attrs[BINDINGS_ATTR]).toEqual({
+    other: { source: "test/keep" },
+    datetime: { source: "core/content", args: { key: "date" } },
+  });
+  const published = current().attrs;
+  await transform(2);
+  expect(postDateVariation(current())).toBe("modified");
+  expect(current().attrs.className).toBe("keep wp-block-post-date__modified-date");
+  undo(canvas.view.state, canvas.view.dispatch);
+  await flush();
+  expect(current().attrs).toEqual(published);
+  const formatSelect = ui.querySelector<HTMLSelectElement>("#npe-date-date-format")!;
+  formatSelect.value = "Y-n-j H:i";
+  formatSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  await flush();
+  expect(current().attrs.format).toBeNull();
+  expect(current().attrs.wpDateFormat).toBe("Y-n-j H:i");
+  expect(current().attrs.datetime).toBeNull();
+  expect(current().attrs[BINDINGS_ATTR]).toEqual(published[BINDINGS_ATTR]);
+  await click(input("date-default"));
+  expect(input("date-default").checked).toBe(true);
+  await click(input("date-default"));
+  expect(current().attrs.wpDateFormat).toBe("Y-m-d");
+  await transform(0);
+  expect(Number.isFinite(Date.parse(current().attrs.datetime))).toBe(true);
+  expect(current().attrs[BINDINGS_ATTR]).toEqual({ other: { source: "test/keep" } });
+  expect(current().attrs.className).toBe("keep");
+  const custom = current().attrs.datetime;
+  canvas.view.dispatch(
+    canvas.view.state.tr.setNodeMarkup(0, undefined, {
+      ...current().attrs,
+      [EXTRA_ATTRS]: {
+        wpBindingDeclarations: {
+          datetime: { source: "test/date" },
+          title: { source: "test/title" },
+        },
+      },
+    }),
+  );
+  await flush();
+  await transform(1);
+  expect(current().attrs[EXTRA_ATTRS]).toEqual({
+    wpBindingDeclarations: { title: { source: "test/title" } },
+  });
+  expect(custom).toBeTruthy();
+  canvas.view.setProps({ editable: () => false });
+  store.notify();
+  await flush();
+  expect(input("date-default").disabled).toBe(true);
+  expect(ui.querySelector<HTMLButtonElement>(".npe-post-date-transform button")!.disabled).toBe(
+    true,
+  );
+  const example = postDateExample(new Date("2026-08-03T00:00:00Z"));
+  expect(example.getMonth()).toBe(3);
+  expect(example.getDate()).toBe(20);
+  expect(
+    postDatePresetLabel(
+      "Y-n-j H:i",
+      new Date("2026-11-03T16:05:00Z"),
+      { dateFormat: "yyyy-MM-dd", timeZone: "Asia/Shanghai" },
+      "zh-CN",
+    ),
+  ).toBe("2026-11-4 00:05");
+  expect(postDateWpFormat("yyyy年MM月dd日")).toBe("Y年m月d日");
+});
 
 it("网格直接子项按实际列数编辑两轴并单步撤销，组合重置保留身份、绑定和结构锁", async () => {
   const { canvas, store, ui } = setup(

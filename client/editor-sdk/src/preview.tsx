@@ -44,6 +44,7 @@ export interface PreviewContext {
         readonly excerpt: string | null;
         readonly fields: Readonly<Record<string, unknown>>;
         readonly body?: BlockTree | undefined;
+        readonly publishedAt?: string | null | undefined;
       }
     | undefined;
 }

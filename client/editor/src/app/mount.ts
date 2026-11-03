@@ -74,6 +74,7 @@ export function startApp(
       draft: {
         title: current.title,
         excerpt: current.excerpt,
+        publishedAt: current.publishedAt,
         fields: current.fields,
         body: canvas.getTree(),
       },

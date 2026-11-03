@@ -72,7 +72,14 @@ internal static class BlockPreviewContext
         {
             if (request.Draft is { } draft)
             {
-                content = content with { Title = draft.Title, Excerpt = draft.Excerpt, Fields = draft.Fields, Body = draft.Body ?? content.Body };
+                content = content with
+                {
+                    Title = draft.Title,
+                    Excerpt = draft.Excerpt,
+                    Fields = draft.Fields,
+                    Body = draft.Body ?? content.Body,
+                    PublishedAt = draft.HasPublishedAt ? draft.PublishedAt : content.PublishedAt,
+                };
             }
 
             context[BlockContextKeys.ContentId] = content.Id;

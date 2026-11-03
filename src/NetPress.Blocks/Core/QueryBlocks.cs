@@ -256,19 +256,39 @@ public sealed class PostDateBlock : BlockRenderer<PostDateAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostDateAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
+        var content = await PostData.CurrentAsync(context.Inner).ConfigureAwait(false);
+        var machineDate = context.Block.GetString("datetime");
+        var legacyModified = false;
+        if (machineDate is null && context.Block.Bindings?.ContainsKey("datetime") != true &&
+            !(context.Attrs.TryGetProperty("wpBindingDeclarations", out var declarations) && declarations.ValueKind == System.Text.Json.JsonValueKind.Object && declarations.TryGetProperty("datetime", out _)))
         {
+            if (content is null)
+                return Html.Empty;
+            legacyModified = context.TypedAttrs?.DisplayType == "modified";
+            machineDate = PostData.MachineDate(context.Services, content, legacyModified);
+        }
+
+        // WordPress 编辑器仍显示修改时间，方便选中区块；访客只看到晚于发布的修改。
+        if (context.Options.Preview && content is not null && machineDate == "" &&
+            (legacyModified || context.Block.Bindings?.GetValueOrDefault("datetime") is { Source: BlockBindingSources.Content } binding && binding.Arg("key") == "modified"))
+        {
+            machineDate = PostData.MachineDate(context.Services, content.UpdatedAt);
+        }
+
+        if (machineDate is null or "" or "0")
             return Html.Empty;
-        }
 
-        var at = context.TypedAttrs?.DisplayType == "modified" ? content.UpdatedAt : content.PublishedAt ?? content.CreatedAt;
-        var text = Html.Escape(await PostData.FormatDateAsync(context, at, context.TypedAttrs?.Format).ConfigureAwait(false));
-        if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
-        {
-            text = $"<a href=\"{Html.Escape(url)}\">{text}</a>";
-        }
+        var text = DateTimeOffset.TryParse(machineDate, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+            ? await PostData.FormatDateAsync(context, at, context.TypedAttrs?.Format).ConfigureAwait(false) : "";
+        var time = $"<time datetime=\"{Html.Escape(machineDate)}\">{Html.Escape(text)}</time>";
+        if (context.TypedAttrs?.IsLink == true && content is not null && PostData.Permalink(context, content) is { } url)
+            time = $"<a href=\"{Html.Escape(url)}\">{time}</a>";
 
-        return new Html($"<div{context.Wrapper("np-post-date")}><time datetime=\"{at.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\">{text}</time></div>\n");
+        var classes = legacyModified ? "np-post-date wp-block-post-date__modified-date" : "np-post-date";
+        var alignment = context.Block.GetString("textAlign");
+        if (alignment is "left" or "center" or "right")
+            classes += " has-text-align-" + alignment;
+        return new Html($"<div{context.Wrapper(classes)}>{time}</div>\n");
     }
 }
 
@@ -447,15 +467,23 @@ internal static partial class PostData
     internal static string? Permalink(IServiceProvider services, Content content) =>
         content.Id > 0 && content.Slug.Length > 0 ? services.GetService<IPermalinkRouter>()?.PermalinkFor(content) : null;
 
-    /// <summary>按站点时区、区域性与日期格式（区块给的优先，没给用「常规」设置的）格式化。</summary>
-    internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) => FormatDateAsync(context.Services, at, format, context.CancellationToken);
-
-    /// <summary>按站点时区、区域性与日期格式格式化。</summary>
-    internal static async Task<string> FormatDateAsync(IServiceProvider services, DateTimeOffset at, string? format, CancellationToken cancellationToken)
+    /// <summary>日期区块的机器可读值。WordPress 以秒比较更新与发布的先后。</summary>
+    internal static string MachineDate(IServiceProvider services, Content content, bool modified)
     {
-        var site = services.GetService<ISiteInfo>()?.Current;
+        var published = content.PublishedAt ?? content.CreatedAt;
+        if (modified && content.UpdatedAt.ToUnixTimeSeconds() <= published.ToUnixTimeSeconds())
+            return "";
+        return MachineDate(services, modified ? content.UpdatedAt : published);
+    }
+
+    /// <summary>保留文章所在站点的时区偏移。</summary>
+    internal static string MachineDate(IServiceProvider services, DateTimeOffset date) =>
+        TimeZoneInfo.ConvertTime(date, SiteZone(services)).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+
+    private static TimeZoneInfo SiteZone(IServiceProvider services)
+    {
         var zone = TimeZoneInfo.Utc;
-        if (site?.TimeZone is { Length: > 0 } id)
+        if (services.GetService<ISiteInfo>()?.Current.TimeZone is { Length: > 0 } id)
         {
             try
             {
@@ -466,7 +494,18 @@ internal static partial class PostData
                 // 认不出的时区按 UTC
             }
         }
+        return zone;
+    }
 
+    /// <summary>按站点时区、区域性与日期格式（区块给的优先，没给用「常规」设置的）格式化。</summary>
+    internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) =>
+        FormatDateAsync(context.Services, at, format, context.CancellationToken, context.Block.GetString("wpDateFormat"));
+
+    /// <summary>按站点时区、区域性与日期格式格式化。</summary>
+    internal static async Task<string> FormatDateAsync(IServiceProvider services, DateTimeOffset at, string? format, CancellationToken cancellationToken, string? wordPressFormat = null)
+    {
+        var site = services.GetService<ISiteInfo>()?.Current;
+        var zone = SiteZone(services);
         var culture = CultureInfo.InvariantCulture;
         if (site?.Locale is { Length: > 0 } locale)
         {
@@ -479,6 +518,30 @@ internal static partial class PostData
                 // 认不出的区域性按固定区域性
             }
         }
+
+        if (wordPressFormat == "human-diff")
+        {
+            var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+            var seconds = Math.Abs(now.ToUnixTimeSeconds() - at.ToUnixTimeSeconds());
+            var (unit, key) = seconds switch
+            {
+                < 3600 => (60, ""),
+                < 86400 => (3600, I18n.Mark("Time.HourCount")),
+                < 604800 => (86400, I18n.Mark("Time.DayCount")),
+                < 2592000 => (604800, I18n.Mark("ContentDates.Week")),
+                < 31536000 => (2592000, I18n.Mark("Datepicker.Month")),
+                _ => (31536000, I18n.Mark("Time.YearCount")),
+            };
+            var count = Math.Max(1, (long)Math.Round((double)seconds / unit, MidpointRounding.AwayFromZero));
+            var translator = Translator(services);
+            var unitFormat = unit == 60 ? translator.TranslatePlural("PostDateSettings.Minutes", "PostDateSettings.Minutes", count)
+                : translator.TranslatePlural(key, key, count);
+            var duration = string.Format(culture, unitFormat, count);
+            return at.ToUnixTimeSeconds() > now.ToUnixTimeSeconds()
+                ? translator["PostDateSettings.FromNow", duration].Value : translator["ContentRevisions.Ago", duration].Value;
+        }
+        if (!string.IsNullOrEmpty(wordPressFormat))
+            return WordPressDateFormat.Format(at, zone, culture, wordPressFormat);
 
         if (string.IsNullOrWhiteSpace(format))
         {

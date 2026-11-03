@@ -21,6 +21,8 @@ import { BlockPanel } from "../inspector/BlockPanel";
 import { findById } from "../serialize/ids";
 import { addGalleryImages } from "../canvas/views/gallery";
 import { replaceImage } from "../canvas/image-replace";
+import { AppContext, type AppServices } from "../app/services";
+import { DateTimePicker } from "../app/sidebar/post/DateTimePicker";
 
 it.each(["zh-CN", "en-US"])(
   "图片链接设置的 %s 帮助可聚焦打开，输入标签关联并持续保留焦点",
@@ -945,6 +947,185 @@ it("特色图封面通过添加媒体回退：取消不写，选图后单次撤�
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
+
+it("日期工具栏按站点时区编辑自定义值和文章实体，查询、修改与只读来源不误写", async () => {
+  const definition: BlockDefinition = {
+    name: "core/post-date",
+    title: "日期",
+    category: "theme",
+    icon: "calendar",
+    attributes: {
+      datetime: { type: "string", default: null, bindable: true },
+      displayType: { type: "enum", values: ["date", "modified"], default: "date" },
+      textAlign: { type: "enum", values: ["left", "center", "right"], default: null },
+      isLink: { type: "boolean", default: false },
+    },
+    content: { kind: "none" },
+    supports: {},
+  };
+  const query: BlockDefinition = {
+    name: "core/query",
+    title: "查询",
+    category: "theme",
+    icon: "query",
+    attributes: {},
+    content: { kind: "blocks" },
+    supports: {},
+  };
+  const original = "2026-11-03T13:22:00.000Z";
+  const { canvas, store, ui, select } = await setupToolbar(
+    BlockTools,
+    undefined,
+    {
+      v: 1,
+      blocks: [
+        { id: "custom-date", type: "core/post-date", attrs: { datetime: original, isLink: true } },
+        {
+          id: "post-date",
+          type: "core/post-date",
+          bindings: { datetime: { source: "core/content", args: { key: "date" } } },
+        },
+        { id: "legacy-date", type: "core/post-date" },
+        {
+          id: "modified-date",
+          type: "core/post-date",
+          bindings: { datetime: { source: "core/content", args: { key: "modified" } } },
+        },
+        {
+          id: "plugin-date",
+          type: "core/post-date",
+          bindings: { datetime: { source: "test/date" } },
+        },
+        {
+          id: "query",
+          type: "core/query",
+          children: [{ id: "query-date", type: "core/post-date" }],
+        },
+        {
+          id: "template",
+          type: "core/post-template",
+          children: [{ id: "template-date", type: "core/post-date" }],
+        },
+      ],
+    },
+    [...CORE_BLOCKS, definition, query, { ...query, name: "core/post-template" }],
+  );
+  const listeners = new Set<() => void>();
+  let post = { id: 42, publishedAt: original, createdAt: original };
+  const edit = vi.fn((patch: { publishedAt: string | null }) => {
+    post = { ...post, ...patch } as typeof post;
+    for (const listener of listeners) listener();
+  });
+  const app = {
+    store,
+    ui: { get: () => ({ zoomedOut: false }) },
+    notices: { notify: vi.fn() },
+    data: { site: { timeZone: "Asia/Shanghai", timeFormat: "HH:mm", weekStart: 1 } },
+    post: {
+      current: () => post,
+      edit,
+      subscribe(listener: () => void) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+  } as unknown as AppServices;
+  render(
+    <AppContext.Provider value={app}>
+      <DateTimePicker
+        value={{ year: 2026, month: 11, day: 3, hours: 21, minutes: 22 }}
+        weekStart={1}
+        twelveHour={false}
+        onChange={() => {}}
+      />
+      <BlockTools store={store} container={canvas.view.dom.parentElement} announce={() => {}} />
+    </AppContext.Provider>,
+    ui,
+  );
+  const dateInput = (panel: ParentNode, key: string) =>
+    [...panel.querySelectorAll<HTMLInputElement>("input")].find(
+      (input) =>
+        document.getElementById(input.getAttribute("aria-labelledby") ?? "")?.textContent ===
+        __(key),
+    )!;
+  const changeNumber = async (input: HTMLInputElement, value: string) => {
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+  };
+  try {
+    await select("custom-date");
+    await press(ui, __("BlockTools.AlignText"));
+    await press(document.body.querySelector('[role="menu"]')!, __("BlockTools.AlignTextCenter"));
+    expect(findById(store.state.doc, "custom-date")!.node.attrs.textAlign).toBe("center");
+    expect(findById(store.state.doc, "custom-date")!.node.attrs.align).toBeUndefined();
+    await press(ui, __("DateToolbar.ChangeDate"));
+    let panel = dialog(__("DateToolbar.Date"));
+    const hours = dateInput(panel, "DateTimePicker.Hour");
+    expect(hours.value).toBe("21");
+    const ids = [...document.querySelectorAll("[id]")].map((element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    await changeNumber(hours, "20");
+    expect(document.activeElement).toBe(hours);
+    expect(findById(store.state.doc, "custom-date")!.node.attrs).toMatchObject({
+      datetime: "2026-11-03T12:22:00.000Z",
+      isLink: true,
+    });
+    expect(edit).not.toHaveBeenCalled();
+    await escape(panel);
+    expect(document.activeElement).toBe(namedButton(ui, __("DateToolbar.ChangeDate")));
+    await restore(canvas);
+    expect(findById(store.state.doc, "custom-date")!.node.attrs.datetime).toBe(original);
+    await press(ui, __("DateToolbar.ChangeDate"));
+    panel = dialog(__("DateToolbar.Date"));
+    const day = [...panel.querySelectorAll<HTMLButtonElement>('[role="gridcell"]')].find(
+      (button) => button.textContent === "4",
+    )!;
+    day.click();
+    await flush();
+    expect(findById(store.state.doc, "custom-date")!.node.attrs.datetime).toBe(
+      "2026-11-04T13:22:00.000Z",
+    );
+    const before = Date.now();
+    await press(panel, __("Rows.Now"));
+    expect(
+      Date.parse(findById(store.state.doc, "custom-date")!.node.attrs.datetime),
+    ).toBeGreaterThanOrEqual(before);
+    await escape(panel);
+    for (const id of ["post-date", "legacy-date"]) {
+      await select(id);
+      await press(ui, __("DateToolbar.ChangeDate"));
+      panel = dialog(__("DateToolbar.PublishDate"));
+      await changeNumber(
+        dateInput(panel, "DateTimePicker.Minute"),
+        id === "post-date" ? "30" : "40",
+      );
+      expect(edit).toHaveBeenLastCalledWith({
+        publishedAt: id === "post-date" ? "2026-11-03T13:30:00.000Z" : "2026-11-03T13:40:00.000Z",
+      });
+      expect(findById(store.state.doc, id)!.node.attrs.datetime).toBeNull();
+      await press(panel, __("Rows.Now"));
+      expect(edit).toHaveBeenLastCalledWith({ publishedAt: null });
+      // 下一次循环继续从原始实体日期编辑。
+      post = { ...post, publishedAt: original };
+      for (const listener of listeners) listener();
+      await escape(panel);
+    }
+    for (const id of ["modified-date", "plugin-date", "query-date", "template-date"]) {
+      await select(id);
+      expect(namedButton(ui, __("DateToolbar.ChangeDate"))).toBeUndefined();
+    }
+    await select("custom-date");
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(namedButton(ui, __("DateToolbar.ChangeDate"))).toBeUndefined();
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
 
 it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代文字", async () => {
   const replacement = mediaInfo(77, { url: "/new.png", alt: "媒体自身文案" });

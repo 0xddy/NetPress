@@ -495,10 +495,16 @@ internal static class CoreBlocks
         registry.Add("core/post-date", b => b
             .Title(I18n.Mark("DateTimePicker.Date")).Category(BlockCategories.Theme).Icon("calendar")
             .Description(I18n.Mark("CoreBlocks.DisplayACustomDate"))
+            .Attribute(BlockAttributeDefinition.Text("datetime", I18n.Mark("DateTimePicker.Date"), defaultValue: null) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.Text("format", I18n.Mark("CoreBlocks.DateFormatEmptyUsesTheSiteSetting")))
+            .Attribute(BlockAttributeDefinition.Text("wpDateFormat", I18n.Mark("SiteSettingsPage.DateFormat"), defaultValue: null))
+            .Variation("post-date", I18n.Mark("PostDateSettings.PostDate"), new { displayType = "date" }, "calendar", I18n.Mark("PostDateSettings.PostDateDescription"))
+            .Variation("post-date-modified", I18n.Mark("BlockBindingRegistry.ModifiedDate"), new { displayType = "modified", className = "wp-block-post-date__modified-date" }, "calendar", I18n.Mark("PostDateSettings.ModifiedDateDescription"))
             .Attribute(BlockAttributeDefinition.Enum("displayType", ["date", "modified"], I18n.Mark("QueryPanel.Show"), "date"))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("CoreBlocks.LinkToPost")))
             .Content(BlockContent.None)
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Supports(Typography with { Anchor = true })
             .UsesContext(PostContext)
             .RenderWith<PostDateBlock>());
 
