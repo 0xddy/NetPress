@@ -58,6 +58,12 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             {
                 // 必须扫描本场景刚发布文章后的真实动态，避免空仪表盘掩盖文字中的链接问题。
                 await Assertions.Expect(page.Locator("#np-dash-published .pg-dash__posts a").Filter(new() { HasTextString = title })).ToBeVisibleAsync();
+                // 同时覆盖日期旁的草稿链接，单跑也能扫到没有标题的草稿。
+                var draftText = title + " 草稿";
+                await page.Locator("#np-quick-content").FillAsync(draftText);
+                await page.Locator("#np-quick-press button[type=submit]").ClickAsync();
+                await Assertions.Expect(page.Locator("#np-quick-drafts li").Filter(new() { HasTextString = draftText }).Locator(".pg-dash__draft-title a"))
+                    .ToHaveCSSAsync("text-decoration-line", "underline");
             }
 
             await ScanAsync(page, $"{name}（{path}）");

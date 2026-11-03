@@ -93,7 +93,7 @@
 .pg-dash__posts { margin: 8px -12px 0; padding: 0; list-style: none; }
 .pg-dash__posts li { display: grid; grid-template-columns: clamp(160px, calc(2vw + 140px), 200px) auto; column-gap: 10px; margin-bottom: 6px; padding: 4px 12px; color: var(--npa-text-3); }
 .pg-dash__posts li:nth-child(odd) { background: var(--npa-surface-subtle); }
-.pg-dash__posts a { text-decoration: none; }
+.pg-dash__posts a { text-decoration: underline; }
 .pg-dash__no-activity { padding: 12px 0; text-align: center; }
 .pg-dash__no-activity p { color: var(--npa-text-3); font-size: var(--npa-fs-xl); }
 /* 近期评论：50 头像 + 正文，待审的黄底红竖条；行操作悬停才出现 */
@@ -104,7 +104,7 @@
 .pg-dash__avatar.np-avatar { position: absolute; top: 12px; width: 50px; height: 50px; }
 .pg-dash__comment-wrap { padding-left: 63px; overflow-wrap: break-word; }
 .pg-dash__comment-meta { color: var(--npa-text-3); }
-.pg-dash__comment-meta a { text-decoration: none; }
+.pg-dash__comment-meta a { text-decoration: underline; }
 .pg-dash__comment-meta cite { font-style: normal; }
 .pg-dash__comment-wrap blockquote, .pg-dash__comment-wrap blockquote p { display: inline; margin: 0; padding: 0; }
 .pg-dash__comment-wrap .np-row-actions { margin: 3px 0 0; padding: 0; }
@@ -142,7 +142,7 @@
 /* 快速草稿的提示（wp_admin_notice 进了表单顶上）：不带图标 */
 .pg-dash__quick-notice { margin: 0 0 12px; }
 .pg-dash__draft-title { overflow-wrap: break-word; }
-.pg-dash__draft-title a { margin-right: 5px; text-decoration: none; }
+.pg-dash__draft-title a { margin-right: 5px; text-decoration: underline; }
 .pg-dash__draft-title time { color: var(--npa-text-3); }
 .pg-dash__draft-content { overflow-wrap: break-word; }
 

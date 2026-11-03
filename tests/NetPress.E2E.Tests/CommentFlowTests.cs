@@ -1,3 +1,4 @@
+using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -44,6 +45,9 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         // 仪表盘：待审行使用方形头像和紧凑的正文，行操作能打开这条评论的回复框
         await page.GotoAsync("/admin");
         var recent = page.Locator(".pg-dash__comment.is-pending").Filter(new LocatorFilterOptions { HasTextString = title });
+        await Assertions.Expect(recent.Locator(".pg-dash__comment-meta").GetByRole(AriaRole.Link, new() { Name = title, Exact = true }))
+            .ToHaveCSSAsync("text-decoration-line", "underline");
+        Assert.DoesNotContain((await page.RunAxe()).Violations, rule => rule.Id == "link-in-text-block");
         await Assertions.Expect(recent.Locator(".np-avatar")).ToHaveCSSAsync("border-radius", "0px");
         await Assertions.Expect(recent.Locator("blockquote")).ToHaveCSSAsync("margin-top", "0px");
         await Assertions.Expect(recent.Locator(".pg-dash__pending svg")).ToBeVisibleAsync();
