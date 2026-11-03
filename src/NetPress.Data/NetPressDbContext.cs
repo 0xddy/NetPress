@@ -26,6 +26,24 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>内容。</summary>
     public DbSet<ContentRecord> Contents => Set<ContentRecord>();
 
+    /// <summary>在当前写事务内锁定内容，串行处理同一篇文章上可能尚不存在的自动保存。</summary>
+    /// <param name="id">内容 ID。</param>
+    /// <param name="type">内容类型。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否存在指定类型的内容。</returns>
+    public async Task<bool> LockContentForAutosaveAsync(long id, string type, CancellationToken cancellationToken)
+    {
+        if (Database.ProviderName == ModelConventions.PostgreSqlProvider)
+        {
+            // 锁父行，不改正文或版本；其他宿主的自动保存、正式更新和删除都与这把锁互斥。
+            var rows = await Database.SqlQuery<long>($"SELECT id AS \"Value\" FROM contents WHERE id = {id} AND type = {type} FOR NO KEY UPDATE").ToListAsync(cancellationToken);
+            return rows.Count != 0;
+        }
+
+        // SQLite 的 EF 写事务在 BEGIN IMMEDIATE 时已取得写锁。
+        return await Contents.AsNoTracking().AnyAsync(c => c.Id == id && c.Type == type, cancellationToken);
+    }
+
     /// <summary>可查询字段的索引行。</summary>
     public DbSet<ContentFieldIndexRecord> ContentFieldIndex => Set<ContentFieldIndexRecord>();
 

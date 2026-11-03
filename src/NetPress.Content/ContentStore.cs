@@ -784,14 +784,17 @@ public sealed class ContentStore : IContentStore
             throw new ContentException($"内容类型 {type.Name} 不支持修订，不能自动保存");
         }
 
-        if (!await _db.Contents.AsNoTracking().AnyAsync(c => c.Id == id && c.Type == type.Name, cancellationToken))
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        if (!await _db.LockContentForAutosaveAsync(id, type.Name, cancellationToken))
         {
             throw new ContentNotFoundException(id);
         }
 
         var autosave = RevisionKindName(RevisionKind.Autosave);
         var authorId = _currentUser?.Id ?? draft.AuthorId;
-        var row = await _db.ContentRevisions.SingleOrDefaultAsync(r => r.ContentId == id && r.Kind == autosave && r.AuthorId == authorId, cancellationToken);
+        // 历史版本可能已产生多条。更新最近的一条，让旧快照的链接仍可读取。
+        var row = await _db.ContentRevisions.Where(r => r.ContentId == id && r.Kind == autosave && r.AuthorId == authorId)
+            .OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).FirstOrDefaultAsync(cancellationToken);
         if (row is null)
         {
             row = new ContentRevisionRecord { ContentId = id, Kind = autosave, AuthorId = authorId, Title = "", Body = "{}", Fields = "{}" };
@@ -804,6 +807,10 @@ public sealed class ContentStore : IContentStore
         row.Fields = SerializeFields(draft.Fields);
         row.CreatedAt = _time.GetUtcNow().UtcDateTime;
         await _db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
         DetachSideRows();
         return MapRevision(row);
     }

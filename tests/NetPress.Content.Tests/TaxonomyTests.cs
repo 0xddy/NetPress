@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
@@ -375,6 +377,22 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal(5, withAutosaves.Count);
         Assert.Equal(["别人", "自动二"], withAutosaves.Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title).Order(StringComparer.Ordinal));
         Assert.Equal("二稿", (await contents.GetAsync(v3.Id, Ct))!.Title);
+        // 旧库可能已经有重复草稿。后续保存应沿用最新一条，旧链接仍可读取。
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var legacy = new ContentRevisionRecord
+        {
+            ContentId = v3.Id,
+            Kind = "autosave",
+            AuthorId = 7,
+            Title = "历史草稿",
+            Body = auto2.Body.ToJson(),
+            Fields = "{}",
+            CreatedAt = auto2.CreatedAt.AddMinutes(-1).UtcDateTime,
+        };
+        db.ContentRevisions.Add(legacy);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(auto2.Id, (await contents.AutosaveAsync(v3.ToDraft() with { AuthorId = 7, Title = "继续编辑" }, Ct)).Id);
+        Assert.Equal("历史草稿", (await contents.GetRevisionAsync(legacy.Id, Ct))!.Title);
         var v4 = (await contents.SaveAsync(v3.ToDraft() with { Title = "三稿", AuthorId = 7 }, Ct)).Content!;
         Assert.Equal(["别人"], (await contents.RevisionsAsync(v4.Id, includeAutosaves: true, cancellationToken: Ct)).Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title));
         await Assert.ThrowsAsync<ContentException>(() => contents.AutosaveAsync(new ContentDraft("post") { Title = "没 ID" }, Ct));
