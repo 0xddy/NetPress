@@ -461,6 +461,17 @@ export default defineConfig({
 <p>插件通过 <code>shell.Bindings.Add(new BlockBindingSource { ... })</code> 登记来源。必填 <code>Name</code>、<code>Label</code> 和 <code>GetValue</code>；返回 <code>null</code> 表示沿用原属性。纯文本用 <code>BlockBindingValue.Text</code>，富文本用 <code>Markup</code>，管线仍会按目标属性清洗。需要在编辑器供用户选择时，再实现可选的 <code>GetFields</code>：返回 <code>BlockBindingField</code> 列表，每项包含 <code>Name</code>、<code>Label</code>、<code>Type</code>，以及可选 <code>Args</code>、<code>Value</code>。用户选择后保存该项的 <code>Args</code>，运行时原样交给 <code>GetValue</code>。</p>
 <p>两种回调的 <code>Context[BlockContextKeys.Content]</code> 在内容上下文存在时是 <code>NetPress.Contents.Content</code>：编辑器可能提供尚未保存的标题、摘要、字段和正文；新文章 ID 为 0。需要显示当前草稿时优先使用这个快照，不要只按 ID 重新读数据库。查询循环会将其替换成当前结果文章。回调通过 <code>CancellationToken</code> 取消过期请求，且不应在列字段或渲染时写入内容。没有 <code>GetFields</code> 的已有来源继续生效；<code>Bindable</code> 只控制编辑入口，不禁用旧正文中的绑定。</p>
 
+<h3>让绑定文本随文章保存</h3>
+<p>在来源上设置 <code>Editor = "binding-text.js"</code>，把模块放入插件的 <code>wwwroot</code>。编辑器从当前插件版本加载模块。<code>getValues</code> 用暂存字段生成画布上的文本，<code>canUserEditValue</code> 决定该位置是否允许输入。<code>setValues</code> 返回要改的已声明纯文本字段和值，编辑器统一处理撤销和文章保存。服务端继续通过正常内容保存管线校验权限与字段值。访客读取 <code>GetValue</code> 的结果。</p>
+<pre><code>import { defineBindingEditor } from "@netpress/editor-sdk";
+
+export default defineBindingEditor({
+  getValues: ctx =&gt; ctx.getField("binding_text"),
+  canUserEditValue: ctx =&gt; ctx.contentType === "event" &amp;&amp; ctx.getField("binding_text") !== undefined,
+  setValues: (_ctx, value) =&gt; ({ binding_text: value }),
+});</code></pre>
+<p>两个区块读取同一字段时，一处键入或撤销会同时更新另一处。仅展示该值的来源可以只导出 <code>getValues</code>。完整的来源登记、字段和两个编辑模块可在 <code>samples/Events</code> 找到。</p>
+
 <h2>相关</h2>
 <ul>
   <li><a href="../design/18-blocks-editor.html">18 区块与编辑器</a>——存储格式、渲染管线七步与三个钩子、编辑器架构、自动生成的编辑界面。</li>

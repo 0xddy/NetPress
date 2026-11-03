@@ -7051,7 +7051,7 @@ msgstr ""
 msgid "Embed.Retry"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:572
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:580
 msgid "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo"
 msgstr ""
 
@@ -8090,7 +8090,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:106
-#: client/editor/src/app/mount.ts:240
+#: client/editor/src/app/mount.ts:242
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:136
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -11677,7 +11677,7 @@ msgstr ""
 msgid "MetaBoxes.CouldNotParseFieldsHTTP"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:237
+#: client/editor/src/app/canvas/MetaBoxes.tsx:229
 msgid "MetaBoxes.DragToResize"
 msgstr ""
 
@@ -11778,7 +11778,7 @@ msgstr ""
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:297
+#: client/editor/src/app/mount.ts:299
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -14014,11 +14014,11 @@ msgstr ""
 msgid "PluginsPanel.Removed"
 msgstr ""
 
-#: client/editor/src/app/post.ts:262
+#: client/editor/src/app/post.ts:283
 msgid "Post.InvalidField"
 msgstr ""
 
-#: client/editor/src/app/post.ts:333
+#: client/editor/src/app/post.ts:361
 #: client/editor/src/app/region.ts:107
 msgid "Post.SavingFailed"
 msgstr ""
@@ -14254,7 +14254,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:200
-#: client/editor/src/canvas/views/bindings.ts:339
+#: client/editor/src/canvas/views/bindings.ts:435
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/query.ts:112
 msgid "Preview.PreviewFailed"
@@ -14269,7 +14269,7 @@ msgid "Preview.RenderingPreview"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:247
-#: client/editor/src/canvas/views/bindings.ts:340
+#: client/editor/src/canvas/views/bindings.ts:436
 #: client/editor/src/canvas/views/query.ts:113
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
@@ -15045,7 +15045,7 @@ msgstr ""
 msgid "RefControl.Searching"
 msgstr ""
 
-#: client/editor/src/app/region.ts:125
+#: client/editor/src/app/region.ts:126
 msgid "Region.RegionsCannotBeMovedToTheTrash"
 msgstr ""
 
@@ -16139,7 +16139,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:237
+#: client/editor/src/app/mount.ts:239
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -16465,7 +16465,7 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:532
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:540
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
@@ -16533,7 +16533,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:583
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:591
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -16545,11 +16545,11 @@ msgstr ""
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:567
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:575
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:572
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:580
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 

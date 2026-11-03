@@ -139,7 +139,7 @@ function toggle() {
 
 describe("元框字段的预览与保存", () => {
   it("连续输入在停顿 300ms 后同步解析字段，失焦不重发，change 控件也能更新", async () => {
-    const changed = vi.spyOn(app.post, "markBodyChanged");
+    const changed = vi.spyOn(app.post, "markFieldsChanged");
     expect(form.hidden).toBe(false);
     expect(host.contains(form)).toBe(true);
     expect(requests).toHaveLength(0);
@@ -254,6 +254,16 @@ describe("元框字段的预览与保存", () => {
     expect(requests).toHaveLength(3);
     expect(app.post.current().fields).toEqual({ rating: 3 });
     expect(app.post.isDirty()).toBe(false);
+    enter("4");
+    expect(app.post.isDirty()).toBe(true);
+    enter("3");
+    expect(app.post.isDirty()).toBe(false);
+    expect(app.post.get().edits.fields).toBeUndefined();
+    app.post.markBodyChanged();
+    enter("4");
+    enter("3");
+    expect(app.post.isDirty()).toBe(true);
+
   });
 
   it("保存取消进行中的预览，校验失败展开并标错，修正后重新解析并保存", async () => {
@@ -315,7 +325,7 @@ describe("元框字段的预览与保存", () => {
   it.each(["防抖", "解析"])(
     "在%s期间卸载会清除事件、计时器和 provider，忽略迟到结果",
     async (stage) => {
-      const changed = vi.spyOn(app.post, "markBodyChanged");
+      const changed = vi.spyOn(app.post, "markFieldsChanged");
       const submit = new Event("submit", { bubbles: true, cancelable: true });
       form.dispatchEvent(submit);
       expect(submit.defaultPrevented).toBe(true);

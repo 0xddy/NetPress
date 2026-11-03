@@ -871,6 +871,10 @@ public sealed record SetupStepResponse(string Key, string Label, string? Detail,
 /// <summary>全部区块定义。</summary>
 public sealed class BlockDefinitionsResponse
 {
+    /// <summary>绑定来源名称与编辑模块的站内地址。未注册编辑模块时省略。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? BindingEditors { get; set; }
+
     /// <summary>定义，按登记顺序。</summary>
     public IReadOnlyList<BlockDefinitionResponse> Items { get; set; } = [];
 }

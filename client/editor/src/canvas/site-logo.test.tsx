@@ -14,7 +14,7 @@ import { SiteLogoSegment, SiteLogoMediaControl } from "../toolbar/SiteLogoContro
 import { BlockPanel } from "../inspector/BlockPanel";
 import { blockTarget, setBlockAttrs } from "./blocks";
 import type { MountContext } from "../context";
-import { isSiteIdentityOnly } from "../bindings/field-edits";
+import { isFieldEditOnly } from "../bindings/field-edits";
 
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
 function setup(iconId = 0, editable = true) {
@@ -31,7 +31,7 @@ function setup(iconId = 0, editable = true) {
   const changes: unknown[] = []; const siteOnly: boolean[] = [];
   const canvas = createCanvas(host, { definitions: CORE_BLOCKS, siteIdentity: identity, media,
     tree: { v: 1, blocks: [{ id: "one", type: "core/site-logo" }, { id: "two", type: "core/site-logo" }] },
-    onChange: (tree) => changes.push(tree), onTransaction: (tr) => { if (tr.docChanged) siteOnly.push(isSiteIdentityOnly(tr)); },
+    onChange: (tree) => changes.push(tree), onTransaction: (tr) => { if (tr.docChanged) siteOnly.push(isFieldEditOnly(tr)); },
   });
   const store = createStore(canvas, null, media);
   return { host, ui, canvas, identity, changes, siteOnly, store, media,

@@ -2152,6 +2152,8 @@ NetPress.Blocks.BlockBindingContext.Services.init -> void
 NetPress.Blocks.BlockBindingSource
 NetPress.Blocks.BlockBindingSource.<Clone>$() -> NetPress.Blocks.BlockBindingSource!
 NetPress.Blocks.BlockBindingSource.BlockBindingSource() -> void
+NetPress.Blocks.BlockBindingSource.Editor.get -> string?
+NetPress.Blocks.BlockBindingSource.Editor.init -> void
 NetPress.Blocks.BlockBindingSource.Equals(NetPress.Blocks.BlockBindingSource? other) -> bool
 NetPress.Blocks.BlockBindingSource.GetValue.get -> System.Func<NetPress.Blocks.BlockBindingContext!, System.Threading.Tasks.ValueTask<NetPress.Blocks.BlockBindingValue?>>!
 NetPress.Blocks.BlockBindingSource.GetValue.init -> void

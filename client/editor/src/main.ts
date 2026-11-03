@@ -8,7 +8,8 @@ import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
 import type { BlockDefinition } from "./schema/definitions";
-import { loadDefinitions } from "./schema/load";
+import { loadCatalog } from "./schema/load";
+import { createBindingModules } from "./plugins/binding-modules";
 import { loadPalette } from "./inspector/palette";
 import { createPreviewClient } from "@netpress/editor-sdk";
 import { createAutosave, interceptPreview, type Autosave } from "./autosave/autosave";
@@ -53,8 +54,10 @@ export interface EditorOptions {
 export function createPluginSupport(
   context: MountContext,
   content: { readonly id: number | null; readonly type: string | null } = { id: null, type: null },
+  bindingEditors: Readonly<Record<string, string>> = {},
 ): PluginSupport {
   return {
+    bindingModules: createBindingModules(bindingEditors),
     preview: createPreviewClient({
       apiBase: context.apiBase,
       csrf: context.csrf,
@@ -206,7 +209,7 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   if (page) {
     const canvasStyle = element.dataset.npCanvasStyle ?? "";
     const removeStylesheet = canvasStyle ? ensureStylesheet(canvasStyle) : () => {};
-    const unmount = mountApp(element, context, page, loadDefinitions);
+    const unmount = mountApp(element, context, page, loadCatalog);
     return () => {
       unmount();
       removeStylesheet();
@@ -228,9 +231,10 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   };
   let editor: Editor | null = null;
   let disposed = false;
-  void loadDefinitions(context.apiBase).then((definitions) => {
+  void loadCatalog(context.apiBase).then((catalog) => {
     if (disposed) return;
-    editor = createEditor(element, definitions, textarea, context, { inspectorHost, content });
+    const plugins = createPluginSupport(context, content, catalog.bindingEditors);
+    editor = createEditor(element, catalog.items, textarea, context, { inspectorHost, content, plugins });
   });
   return () => {
     disposed = true;

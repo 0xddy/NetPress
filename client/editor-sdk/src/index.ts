@@ -9,6 +9,7 @@
  * 拿到的是同一份；React（实为 preact/compat）、preact 等也由 import map 提供，插件包里不要再打包副本。
  */
 export type { Block, BlockAttributes, BlockBinding, BlockTree, BlockVisibility } from "./blocks.js";
+export { defineBindingEditor, type BindingEditor, type BindingEditorContext } from "./binding-editor.js";
 export { newBlockId } from "./blocks.js";
 export type {
   AttributeSchemaInfo,

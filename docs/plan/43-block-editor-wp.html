@@ -301,7 +301,7 @@
   <li>绑定区块的工具栏图标和选框采用参考站 <code>#7a00df</code>。连接动态文字后仅显示服务端结果，不能把预览或键盘输入写进原始属性；只绑定图片地址或按钮链接时，未绑定的说明与文字仍可编辑。图片来源绑定后隐藏替换入口，绑定链接不能由普通链接控件覆盖。</li>
   <li>段落、标题、图片与按钮声明可绑定属性，插件可按 SDK 或 block.json 声明。支持未知绑定保留与重置、独立撤销、复制和兼容类型转换；不兼容的转换不出现在菜单里。解除绑定恢复原始富文本，服务器失败保留正文并提供重试。</li>
   <li>标题、摘要、字段面板和正文修改后刷新预览；输入法组合期间延迟替换可编辑 DOM，两个相同区块分别取消请求。查询模板使用查询结果上下文，切换文章和嵌套查询不残留上一个结果；字段菜单按查询类型列候选，不显示编辑页的草稿值。</li>
-  <li>预览和字段发现共用内容权限检查；草稿只在请求内生效，已有版本、修订及保存字段不改变。没有字段发现回调的旧源继续渲染。本阶段的来源回调负责读取；后续已接入<a href="#binding-write-reference">当前文章文本字段的画布写回</a>，插件自定义来源尚无写入回调。</li>
+  <li>预览和字段发现共用内容权限检查；草稿只在请求内生效，已有版本、修订及保存字段不改变。没有字段发现回调的旧源继续渲染。本阶段的来源回调负责读取；后续已接入<a href="#binding-write-reference">当前文章文本字段的画布写回</a>，<a href="32-progress.html#custom-binding-write">插件来源的文本写入回调</a>也已接入。</li>
 </ul>
 <p>截图与浏览器验证记录位于 <code>artifacts/block-bindings/</code>，最终门禁见 <a href="32-progress.html">实施日志</a>。</p>
 
@@ -639,7 +639,7 @@
 <p>导航链接与子菜单的参考站实测见 <code>artifacts/admin-wp-remaining/binding-navigation-reference/</code>。「添加子菜单」把当前链接转为子菜单，保留其作者设置、相邻项及顺序，并插入一个空的子链接。两种区块仅 URL 支持原生绑定。空字符串会写入空地址，缺值则使用作者地址。本站内联导航已接入添加链接、转子菜单、标签编辑、地址绑定与撤销。共享导航使用独立内容保存，画布以只读预览显示引用的菜单。本站已支持访客子菜单点击、悬浮和键盘操作；父级可选禁用、移动端和总是显示覆盖层。弹层使用同一份菜单，支持焦点循环、关闭回焦，禁用脚本时直接显示链接。空菜单沿用共享菜单、经典菜单或页面列表。间隔的高度、横行宽度、四种伸缩模式与迁移见<a href="32-progress.html#spacer-overlay">间隔区块实测</a>。站点标题与副标题的全站草稿、分项保存和公开迁移见<a href="32-progress.html#site-identity-blocks">站点身份区块实测</a>。自定义覆盖层可在独立画布编辑，保存与迁移的验收进度见<a href="32-progress.html#navigation-overlay-template">实施日志</a>。第五款设计所用的 Logo、图标分项保存、裁剪与公开迁移见<a href="32-progress.html#site-logo-overlay">站点 Logo 和行动号召覆盖层验收</a>。显式页面列表的父页筛选与转链接见<a href="32-progress.html#page-list">页面列表实测</a>。<a href="32-progress.html#shared-navigation">共享导航菜单</a>支持侧栏切换、经典菜单导入与新建、单独保存菜单及站点编辑器管理。</p>
 <p>公开 WXR 已贯通两端共同支持的绑定。段落和标题的 <code>content</code> 对应本站 <code>text</code>，图片的 <code>url</code> 对应 <code>src</code>；图片的替代文本、说明及按钮的文字、网址沿用同名属性。原生来源 <code>core/post-meta</code> 对应本站 <code>core/field</code>。其它来源、不支持的属性以及受保护字段的声明作为扩展数据保留，回到 WordPress 后仍可恢复。原生图片标题和按钮链接关系的保存值也可往返。见<a href="32-progress.html#binding-wxr">独立站点与 WordPress 的互操作记录</a>。已注册多选与引用字段的公开元数据见<a href="32-progress.html#wxr-public-references">双站迁移实测</a>。</p>
 <p>隔离的 WordPress 7.1.4 站点注册了两个向 REST 公开的元字段。绑定同一可写字段的段落和标题会同步显示键入内容，撤销也同步生效。保存后，字段保留新值，而区块序列化内容仍是绑定前的原文；解除绑定再保存，段落重新显示原文。原生来源允许有文章编辑权的用户键入，但受字段权限限制的保存返回 403，服务端值保持原样，编辑缓冲仍标记为未保存。NetPress 的普通文本和多行纯文本字段现可从绑定区块直接写回当前文章元框，查询模板、禁用或只读字段保留预览。其它字段类型及插件自定义来源的画布写回尚待实现。参考证据在 <code>artifacts/admin-wp-remaining/binding-write-reference/native-steps.json</code>。</p>
-<p>自定义绑定来源的下一批基线见 <code>artifacts/admin-wp-remaining/custom-binding-reference/evidence.json</code>。在隔离 WordPress 7.1.4 中，两个段落及一个只读投影读取同一字段。真实键入、撤销和保存重开均已核对。插件使用 <code>setValues</code> 更新文章暂存值，保存前访客仍读取原值。<code>canUserEditValue</code> 控制画布能否输入；测试插件的服务端分别拒绝保存及模拟错误时，编辑器保留待保存输入。NetPress 的插件来源写回仍待实施。</p>
+<p>自定义绑定来源的下一批基线见 <code>artifacts/admin-wp-remaining/custom-binding-reference/evidence.json</code>。在隔离 WordPress 7.1.4 中，两个段落及一个只读投影读取同一字段。真实键入、撤销和保存重开均已核对。插件使用 <code>setValues</code> 更新文章暂存值，保存前访客仍读取原值。<code>canUserEditValue</code> 控制画布能否输入；测试插件的服务端分别拒绝保存及模拟错误时，编辑器保留待保存输入。NetPress 的对应文本来源已完成 <a href="32-progress.html#custom-binding-write">双视口、保存重试与撤销验收</a>。</p>
 </article>
 </main>
 </body>

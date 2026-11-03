@@ -72,7 +72,7 @@ import {
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
 import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
-import { FieldEdit, isSiteIdentityOnly } from "../bindings/field-edits";
+import { FieldEdit, isFieldEditOnly, writeFieldEdits } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
@@ -467,13 +467,17 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       view.updateState(next);
       if (before) animateMove(view, before);
       if (next === previous) return;
+      if (options.bindingForm)
+        writeFieldEdits(
+          options.bindingForm,
+          transaction.steps.filter((step): step is FieldEdit => step instanceof FieldEdit),
+        );
       for (const step of transaction.steps) {
         if (!(step instanceof FieldEdit)) continue;
         step.writeSite(options.siteIdentity);
-        if (options.bindingForm) step.write(options.bindingForm);
       }
       options.onTransaction?.(transaction);
-      if (transaction.docChanged && !isSiteIdentityOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
+      if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
     },
   });
   // 输入法合成期间 ProseMirror 把候选文字镜像进文档：这时不往外发，合成结束再发一次

@@ -81,7 +81,10 @@ public sealed partial class EventsPlugin : Plugin
                 .DateTime(StartsAtField, "开始时间", required: true, indexed: true)
                 .DateTime(EndsAtField, "结束时间")
                 .Text("venue", "地点", maxLength: 200)
+                .Text("binding_text", "绑定文本", maxLength: 200)
                 .Integer("capacity", "名额", indexed: true, min: 0)));
+
+        EventTextBindings.Register(shell);
 
         // 2. 分类法：扁平，归档 /event-category/{slug}，只挂在活动上
         shell.Taxonomies.Add(CategoryTaxonomy, t => t.Label("活动分类").Public(CategoryTaxonomy).For(EventType));

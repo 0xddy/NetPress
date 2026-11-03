@@ -76,6 +76,9 @@ public sealed record BlockBindingSource
     /// <summary>显示名。</summary>
     public required string Label { get; init; }
 
+    /// <summary>可选的画布编辑 ES 模块。插件相对路径从其 wwwroot 解析，前台取值仍由 GetValue 提供。</summary>
+    public string? Editor { get; init; }
+
     /// <summary>要用的上下文键（声明用，同 <see cref="BlockDefinition.UsesContext"/>）。</summary>
     public IReadOnlyList<string> UsesContext { get; init; } = [];
 

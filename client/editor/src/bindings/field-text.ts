@@ -3,6 +3,12 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { FieldEdit, textField } from "./field-edits";
 
+export interface BoundTextSource {
+  read(): string | undefined;
+  editable(): boolean;
+  edits(value: string): Readonly<Record<string, string>> | undefined;
+}
+
 /** 同一元框文本控件是所有绑定区块的值源；浏览器负责光标与 IME，正文不接收输入。 */
 export class BoundFieldText {
   readonly dom = document.createElement("span");
@@ -16,13 +22,17 @@ export class BoundFieldText {
     private readonly form: HTMLFormElement,
     readonly key: string,
     private readonly canEdit: () => boolean,
+    private readonly source?: BoundTextSource,
   ) {
-    const input = textField(form, key)!;
+    const input = textField(form, key);
     this.dom.contentEditable = "plaintext-only";
     this.dom.dataset.npBoundField = key;
     this.dom.setAttribute("role", "textbox");
-    this.dom.setAttribute("aria-label", input.labels?.[0]?.textContent?.trim() || key);
-    this.dom.setAttribute("aria-multiline", String(input instanceof HTMLTextAreaElement));
+    this.dom.setAttribute("aria-label", input?.labels?.[0]?.textContent?.trim() || key);
+    this.dom.setAttribute(
+      "aria-multiline",
+      String(!!source || input instanceof HTMLTextAreaElement),
+    );
     this.sync();
     this.dom.onfocus = () => {
       const pos = getPos();
@@ -38,7 +48,7 @@ export class BoundFieldText {
       if (!this.composing) this.commit();
     };
     this.dom.onbeforeinput = (event) => {
-      if (!this.canEdit()) event.preventDefault();
+      if (!this.editable()) event.preventDefault();
     };
     this.dom.addEventListener("compositionstart", () => {
       this.composing = true;
@@ -59,7 +69,7 @@ export class BoundFieldText {
       } else if (event.key === "Escape") {
         event.preventDefault();
         view.focus();
-      } else if (event.key === "Enter" && input instanceof HTMLInputElement) {
+      } else if (event.key === "Enter" && !source && input instanceof HTMLInputElement) {
         event.preventDefault();
       }
     };
@@ -72,11 +82,20 @@ export class BoundFieldText {
     this.form.removeEventListener("change", this.sync);
   }
 
-  private readonly sync = () => {
+  readonly sync = () => {
     const input = textField(this.form, this.key);
-    if (input && !this.composing && this.value !== input.value) this.dom.textContent = input.value;
+    const value = this.source ? this.source.read() : input?.value;
+    const editable = this.editable();
+    this.dom.contentEditable = editable ? "plaintext-only" : "false";
+    this.dom.setAttribute("aria-readonly", String(!editable));
+    if (value !== undefined && !this.composing && this.value !== value)
+      this.dom.textContent = value;
     this.dom.toggleAttribute("data-np-field-empty", !this.value);
   };
+
+  private editable() {
+    return this.canEdit() && (!this.source || this.source.editable());
+  }
 
   private get value() {
     if (this.dom.childNodes.length === 1 && this.dom.firstChild?.nodeName === "BR") return "";
@@ -85,12 +104,40 @@ export class BoundFieldText {
 
   private commit() {
     const input = textField(this.form, this.key);
-    if (!this.canEdit() || !input) {
+    if (!this.editable() || (!this.source && !input)) {
       this.sync();
       return;
     }
-    const next = input instanceof HTMLInputElement ? this.value.replace(/[\r\n]/g, "") : this.value;
-    if (input.value === next) return;
+    const next =
+      !this.source && input instanceof HTMLInputElement
+        ? this.value.replace(/[\r\n]/g, "")
+        : this.value;
+    const edits = this.source ? this.source.edits(next) : { [this.key]: next };
+    if (!edits || typeof edits !== "object" || Array.isArray(edits)) {
+      this.sync();
+      return;
+    }
+    // 先验证全部字段，再创建任何步骤；模块不能用混合合法/非法键做部分写入。
+    const changes: FieldEdit[] = [];
+    try {
+      for (const [key, value] of Object.entries(edits)) {
+        const target = textField(this.form, key);
+        if (!target || typeof value !== "string") {
+          this.sync();
+          return;
+        }
+        const normalized =
+          target instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value;
+        if (target.value !== normalized) changes.push(new FieldEdit(key, target.value, normalized));
+      }
+    } catch {
+      this.sync();
+      return;
+    }
+    if (!changes.length) {
+      this.sync();
+      return;
+    }
     const tr = this.view.state.tr;
     const now = Date.now();
     if (now - this.lastInput > 500) {
@@ -98,10 +145,7 @@ export class BoundFieldText {
       this.group++;
     }
     this.lastInput = now;
-    this.view.dispatch(
-      tr
-        .step(new FieldEdit(this.key, input.value, next))
-        .setMeta("composition", `npField:${this.key}:${this.group}`),
-    );
+    for (const change of changes) tr.step(change);
+    this.view.dispatch(tr.setMeta("composition", `npField:${this.key}:${this.group}`));
   }
 }

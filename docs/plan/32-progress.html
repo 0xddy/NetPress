@@ -14,6 +14,9 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="custom-binding-write">2026-11-04 · 插件来源编辑当前文章的绑定文本</h2>
+<p>活动样本提供可写及只读两种来源。段落、标题或列表项可用插件的 <code>getValues</code> 显示暂存字段，允许写入的位置由 <code>canUserEditValue</code> 与 <code>setValues</code> 配合处理。一次编辑涉及多个字段时，校验、写入和撤销以整组为单位。解除绑定或导出本站区块树时仍保留原文。SDK 本地包已核对运行时导出和类型声明。</p>
+<p>真实 Chrome 在同一活动中编辑两个段落与一个只读镜像。未保存访客看见旧值，保存重开后三处显示新值。整次撤销回基线会禁用「保存」，部分撤销、再次输入或另外修改正文仍可保存。真实撤权返回 403，隔离保存钩子返回 500，两种情况下暂存输入和访客已发布值都保留，恢复后保存成功。桌面、390 像素宽画布、CLI 导出及各文件哈希在 <code>artifacts/admin-wp-remaining/custom-binding-live/evidence.json</code>。WordPress 7.1.4 的对照在 <code>custom-binding-reference</code> 与 <code>custom-binding-undo-reference</code>。此批 Debug、Release 各通过 719 项，另有 57 项专项跳过；独立 Chrome 53 项、编辑器 848 项、界面组件 240 项通过。</p>
 <h2 id="wxr-public-references">2026-11-04 · 多值与跨内容引用字段的公开 WXR 迁移</h2>
 <p>WordPress 7.1.4 的原生导出可用同名多行元数据保存多个值，也可在一行存放 PHP 序列化数组。WXR 不携带字段的注册类型。NetPress 根据目标站的字段定义读取多选、内容关联或媒体引用；普通整数字段保留数值。多选按原顺序导出为同名行，保留重复项。序列化字符串按 UTF-8 字节计数，只解开一层包装，中文、表情及看起来像序列化数据的普通文本均已验证。</p>
 <p>两套独立 SQLite 站点经 CLI 走完 A→B→A。两轮输入都移除了 <code>_netpress_fields</code>，目标站预先放入与源 ID 相同的内容。单条与多条关联均只指向本次导入的目标，附件使用下载后的本地媒体 ID。可选关联跳过缺失或类型不符的项并报告；必填字段有缺失时跳过整条内容。站点测试额外验证必填前向引用、可选循环引用和重复导入保留用户编辑。同一 Release 在源站 SQLite、目标站 Docker PostgreSQL 的组合下也完成了两轮公开迁移。全部由新内容构成且互为必填的循环目前会报告无法解析，仍待支持整组导入。</p>

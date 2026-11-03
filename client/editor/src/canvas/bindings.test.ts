@@ -1,7 +1,12 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { splitListItem } from "prosemirror-schema-list";
-import { createPreviewClient, type Block, type PreviewClient } from "@netpress/editor-sdk";
+import {
+  createPreviewClient,
+  type BindingEditor,
+  type Block,
+  type PreviewClient,
+} from "@netpress/editor-sdk";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
@@ -27,6 +32,7 @@ function mount(
   preview: PreviewClient,
   definitions: readonly BlockDefinition[] = CORE_BLOCKS,
   bindingForm?: HTMLFormElement,
+  bindingModules?: { load(name: string): Promise<BindingEditor | null> | undefined },
 ): Canvas {
   const element = document.createElement("div");
   document.body.append(element);
@@ -35,6 +41,7 @@ function mount(
     bindingForm,
     tree: { v: 1, blocks },
     plugins: {
+      ...(bindingModules ? { bindingModules } : {}),
       preview,
       modules: createModuleRegistry(),
       host: {
@@ -727,4 +734,253 @@ it("绑定列表项只接管父首段，内层点击、文字和结构编辑可�
         block.children?.[0]?.type === "core/list" && block.children[0].children?.length === 1,
     ),
   ).toBe(true);
+});
+
+function customBindingFixture(value = "初值") {
+  const form = document.createElement("form");
+  form.innerHTML =
+    '<input name="field.note" data-np-binding-text="true" value="初值"><textarea name="field.extra" data-np-binding-text="true">副值</textarea><input name="field.locked" data-np-binding-text="true" readonly value="锁定">';
+  document.body.append(form);
+  const field = (name: string) => form.elements.namedItem("field." + name) as HTMLInputElement;
+  field("note").value = value;
+  const bound = (id: string, source = "events/text", type = "core/paragraph"): Block => ({
+    id,
+    type,
+    attrs: { text: "作者 <strong>原文</strong>" },
+    bindings: { text: { source } },
+  });
+  return { form, field, bound };
+}
+
+function writeBoundText(editor: HTMLElement, value: string) {
+  editor.textContent = value;
+  editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+}
+
+it("自定义文本绑定两段与只读镜像同步，批量校验、输入法和一次撤销不改原文且迟到模块不复活", async () => {
+  const { form, field, bound } = customBindingFixture();
+  const observed: string[][] = [];
+  form.addEventListener("input", () => observed.push([field("note").value, field("extra").value]));
+  let allowed = true;
+  let invalid: string | undefined;
+  let throws = false;
+  const setValues = vi.fn((_context, value: string) => {
+    if (throws) throw new Error("source failed");
+    return invalid ? { note: value, [invalid]: "不应改写" } : { note: value, extra: value + "副" };
+  });
+  const module: BindingEditor = {
+    getValues: (context) => context.getField("note"),
+    canUserEditValue: () => allowed,
+    setValues,
+  };
+  let late!: (value: BindingEditor) => void;
+  const modules = {
+    load: (name: string) =>
+      name === "events/late"
+        ? new Promise<BindingEditor>((resolve) => {
+            late = resolve;
+          })
+        : name === "events/fail"
+          ? Promise.reject(new Error("403"))
+          : Promise.resolve(name === "events/mirror" ? { getValues: module.getValues } : module),
+  };
+  const preview: PreviewClient = {
+    render: async (block) => ({
+      html: block.type === "core/list-item" ? "<li>服务端</li>" : "<p>服务端</p>",
+      cacheTags: [],
+    }),
+  };
+  const canvas = mount(
+    [
+      bound("first"),
+      bound("second", "events/text", "core/heading"),
+      bound("mirror", "events/mirror"),
+      bound("late", "events/late"),
+      bound("failed", "events/fail"),
+      { id: "list", type: "core/list", children: [bound("item", "events/text", "core/list-item")] },
+    ],
+    preview,
+    CORE_BLOCKS,
+    form,
+    modules,
+  );
+  const tree = canvas.getTree();
+  const editors = () => [
+    ...canvas.view.dom.querySelectorAll<HTMLElement>('[data-np-bound-source="events/text"]'),
+  ];
+  const mirror = () =>
+    canvas.view.dom.querySelector<HTMLElement>('[data-np-bound-source="events/mirror"]')!;
+  const write = writeBoundText;
+  await vi.waitFor(() => expect(editors()).toHaveLength(3));
+  expect(editors().map((editor) => editor.textContent)).toEqual(["初值", "初值", "初值"]);
+  expect(mirror().textContent).toBe("初值");
+  expect(mirror().getAttribute("aria-readonly")).toBe("true");
+  write(editors()[0]!, "批量新值");
+  expect(field("note").value).toBe("批量新值");
+  expect(field("extra").value).toBe("批量新值副");
+  expect(observed).toEqual([
+    ["批量新值", "批量新值副"],
+    ["批量新值", "批量新值副"],
+  ]);
+  expect(mirror().textContent).toBe("批量新值");
+  expect(editors().every((editor) => editor.textContent === "批量新值")).toBe(true);
+  expect(new FormData(form).get("field.note")).toBe("批量新值");
+  expect(canvas.getTree()).toEqual(tree);
+  run(canvas, undo);
+  expect([field("note").value, field("extra").value]).toEqual(["初值", "副值"]);
+  expect(mirror().textContent).toBe("初值");
+  run(canvas, redo);
+  expect([field("note").value, field("extra").value]).toEqual(["批量新值", "批量新值副"]);
+  // 外部改过其中一个键后，整组撤销都应跳过，不能只回滚另一字段。
+  field("note").value = "手动编辑";
+  field("note").dispatchEvent(new Event("input", { bubbles: true }));
+  run(canvas, undo);
+  expect([field("note").value, field("extra").value]).toEqual(["手动编辑", "批量新值副"]);
+  run(canvas, redo);
+  expect([field("note").value, field("extra").value]).toEqual(["手动编辑", "批量新值副"]);
+  field("note").value = "批量新值";
+  field("note").dispatchEvent(new Event("input", { bubbles: true }));
+  invalid = "locked";
+  write(editors()[1]!, "非法批次");
+  expect(field("note").value).toBe("批量新值");
+  expect(editors()[1]!.textContent).toBe("批量新值");
+  invalid = "missing";
+  write(editors()[1]!, "不存在的字段批次");
+  expect(field("note").value).toBe("批量新值");
+  invalid = undefined;
+  throws = true;
+  write(editors()[0]!, "异常批次");
+  expect(field("note").value).toBe("批量新值");
+  throws = false;
+  allowed = false;
+  form.dispatchEvent(new Event("change"));
+  expect(editors().every((editor) => editor.getAttribute("aria-readonly") === "true")).toBe(true);
+  write(editors()[0]!, "越权");
+  expect(field("note").value).toBe("批量新值");
+  allowed = true;
+  form.dispatchEvent(new Event("input"));
+  const composing = editors()[0]!;
+  composing.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  write(composing, "候选");
+  expect(field("note").value).toBe("批量新值");
+  expect(mirror().textContent).toBe("批量新值");
+  composing.textContent = "输入完成";
+  composing.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  expect(field("note").value).toBe("输入完成");
+  expect(mirror().textContent).toBe("输入完成");
+  field("note").value = "表单变更";
+  field("note").dispatchEvent(new Event("change", { bubbles: true }));
+  expect(mirror().textContent).toBe("表单变更");
+  run(canvas, setBinding("late", "text", null));
+  late(module);
+  await flush();
+  expect(canvas.view.dom.querySelector('[data-np-bound-source="events/late"]')).toBeNull();
+  expect(canvas.view.dom.querySelector('[data-np-bound-source="events/fail"]')).toBeNull();
+  expect(canvas.getTree().blocks[0]).toEqual(tree.blocks[0]);
+  expect(canvas.getTree().blocks[3]?.bindings).toBeUndefined();
+});
+
+it("自定义模块在查询或其它文章上下文不读暂存字段，只读画布不调用写入且销毁后忽略异步结果", async () => {
+  const { form, bound } = customBindingFixture("本文私有暂存");
+  const definitions: BlockDefinition[] = [
+    ...CORE_BLOCKS,
+    {
+      name: "core/query",
+      title: "查询",
+      category: "theme",
+      icon: "list",
+      attributes: {},
+      content: { kind: "blocks" },
+    },
+    {
+      name: "core/post-template",
+      title: "模板",
+      category: "theme",
+      icon: "posts",
+      attributes: {},
+      content: { kind: "blocks" },
+      parent: ["core/query"],
+    },
+  ];
+  const read = vi.fn((context: Parameters<BindingEditor["getValues"]>[0]) =>
+    context.getField("note"),
+  );
+  const write = vi.fn(() => ({ note: "禁止" }));
+  const module: BindingEditor = { getValues: read, canUserEditValue: () => true, setValues: write };
+  const load = vi.fn(() => Promise.resolve(module));
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X", token: "t" },
+    contentId: 2,
+    contentType: "post",
+    fetcher: async () =>
+      new Response(
+        JSON.stringify({
+          html: '<ul class="np-post-template"><li><p>其它文章</p></li></ul>',
+          cacheTags: [],
+        }),
+      ),
+  });
+  const foreign = mount([bound("foreign")], preview, definitions, form, { load });
+  let contentId = 1;
+  const queryPreview: PreviewClient = {
+    getContext: () => ({ contentId, contentType: "post" }),
+    render: async () => ({
+      html: '<ul class="np-post-template"><li><p>查询结果</p></li></ul>',
+      cacheTags: [],
+    }),
+  };
+  const query = mount(
+    [
+      {
+        id: "query",
+        type: "core/query",
+        children: [
+          { id: "template", type: "core/post-template", children: [bound("query-child")] },
+        ],
+      },
+    ],
+    queryPreview,
+    definitions,
+    form,
+    { load },
+  );
+  await flush();
+  expect(load).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(foreign.view.dom.textContent).not.toContain("本文私有暂存");
+  expect(query.view.dom.textContent).not.toContain("本文私有暂存");
+  const readonly = mount([bound("readonly")], queryPreview, definitions, form, { load });
+  readonly.view.setProps({ editable: () => false });
+  await vi.waitFor(() =>
+    expect(readonly.view.dom.querySelector("[data-np-bound-source]")).not.toBeNull(),
+  );
+  const mirror = readonly.view.dom.querySelector<HTMLElement>("[data-np-bound-source]")!;
+  expect(mirror.getAttribute("aria-readonly")).toBe("true");
+  writeBoundText(mirror, "越权");
+  expect(write).not.toHaveBeenCalled();
+  expect(mirror.textContent).toBe("本文私有暂存");
+  const savedContext = read.mock.calls.at(-1)![0];
+  contentId = 2;
+  expect(savedContext.getField("note")).toBeUndefined();
+  contentId = 1;
+  expect(savedContext.getField("note")).toBe("本文私有暂存");
+  readonly.destroy();
+  mounted.splice(mounted.indexOf(readonly), 1);
+  expect(savedContext.getField("note")).toBeUndefined();
+  let resolve!: (editor: BindingEditor) => void;
+  const pending = mount([bound("removed")], queryPreview, definitions, form, {
+    load: () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  });
+  const dom = pending.view.dom;
+  const tree = pending.getTree();
+  pending.destroy();
+  mounted.splice(mounted.indexOf(pending), 1);
+  resolve(module);
+  await flush();
+  expect(dom.querySelector("[data-np-bound-source]")).toBeNull();
+  expect(tree.blocks[0]?.attrs?.text).toBe("作者 <strong>原文</strong>");
 });

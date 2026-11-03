@@ -13,7 +13,7 @@ import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
 import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly } from "../navigation-menus";
-import { isSiteIdentityOnly } from "../bindings/field-edits";
+import { isFieldEditOnly } from "../bindings/field-edits";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
@@ -24,6 +24,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { createAnnouncer } from "../ui/announce";
 import { createStore, type EditorStore } from "../ui/store";
 import { createPluginSupport } from "../main";
+import type { BlockCatalog } from "../schema/load";
 import { blockGlobals } from "./block-global";
 import { App } from "./App";
 import { createNotices } from "./components/Snackbars";
@@ -47,6 +48,7 @@ export function startApp(
   data: EditorPageData,
   definitions: readonly BlockDefinition[],
   record: PostRecord,
+  bindingEditors?: Readonly<Record<string, string>>,
 ): MountedApp {
   // 钩子区块实体化进内容（同 WP 编辑器拿到的内容已插好钩子区块）；正文的根是 core/post-content，区域的根不是锚点
   const known = new Map(definitions.map((definition) => [definition.name, definition]));
@@ -59,7 +61,7 @@ export function startApp(
   const announcer = createAnnouncer(element);
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
   const media = createMediaService(context, undefined, record.id);
-  const plugins = createPluginSupport(context, content);
+  const plugins = createPluginSupport(context, content, bindingEditors);
   const patterns = createPatternService(context, {
     contentId: record.id,
     contentType: data.type.name,
@@ -110,7 +112,7 @@ export function startApp(
       if (pendingHtml && !nextPendingHtml && autosave.current?.pending)
         autosave.current.markChanged();
       pendingHtml = nextPendingHtml;
-      if (transaction.docChanged && !isSiteIdentityOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
+      if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
         post?.markBodyChanged();
         autosave.current?.markChanged();
         schedulePreview();
@@ -271,14 +273,14 @@ export function mountApp(
   element: HTMLElement,
   context: MountContext,
   data: EditorPageData,
-  loadDefinitions: (apiBase: string) => Promise<readonly BlockDefinition[]>,
+  loadCatalog: (apiBase: string) => Promise<BlockCatalog>,
 ): () => void {
   let app: MountedApp | null = null;
   let disposed = false;
   void (async () => {
     try {
-      const [definitions, record] = await Promise.all([
-        loadDefinitions(context.apiBase),
+      const [catalog, record] = await Promise.all([
+        loadCatalog(context.apiBase),
         data.region
           ? loadRegion(context, data.region)
           : data.contentId === null
@@ -286,7 +288,7 @@ export function mountApp(
             : loadPost(context, data.type.name, data.contentId, data),
       ]);
       if (disposed) return;
-      app = startApp(element, context, data, definitions, record);
+      app = startApp(element, context, data, catalog.items, record, catalog.bindingEditors);
     } catch (error) {
       if (disposed) return;
       console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。

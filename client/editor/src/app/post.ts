@@ -92,6 +92,21 @@ export interface SaveOutcome {
 export interface FieldsResult {
   readonly fields?: Readonly<Record<string, unknown>>;
   readonly errors?: Readonly<Record<string, string>>;
+  /** 请求期间表单又有修改时，用最新表单重新解析预览。 */
+  readonly refreshPreview?: () => void;
+}
+
+export type FieldFormValues = readonly (readonly [string, FormDataEntryValue])[];
+
+export function sameFieldFormValues(a: FieldFormValues, b: FieldFormValues): boolean {
+  if (a.length !== b.length) return false;
+  return a.every(([name, value], index) => {
+    const [otherName, other] = b[index]!;
+    // 每次读取未选择文件的控件都会产生一个新的空 File。
+    return name === otherName && (
+      value === other || (value instanceof File && other instanceof File && !value.name && !other.name)
+    );
+  });
 }
 
 /** 文章存取。 */
@@ -101,13 +116,14 @@ export interface PostStore {
   current(): PostRecord;
   edit(edits: PostEdits): void;
   markBodyChanged(): void;
+  markFieldsChanged(values: FieldFormValues): boolean;
   isDirty(): boolean;
   /** 保存：status 不给就保持当前状态（草稿仍是草稿）。 */
   save(kind: Exclude<SavingKind, "trash" | null>, status?: string): Promise<SaveOutcome>;
   /** 移到回收站。 */
   trash(): Promise<SaveOutcome>;
   /** 元框字段的来源（插件字段）。 */
-  setFieldsProvider(provider: (() => Promise<FieldsResult>) | null): void;
+  setFieldsProvider(provider: (() => Promise<FieldsResult>) | null, readForm?: () => FieldFormValues): void;
   /** 把冲突状态清掉（用户选了「取消」之后）。 */
   clearConflict(): void;
   /** 覆盖别人的改动：换成服务端现在的版本号，下次保存就盖过去。 */
@@ -215,6 +231,9 @@ export function createPostStore(options: PostStoreOptions): PostStore {
   const { context, data } = options;
   const listeners = new Set<() => void>();
   let fieldsProvider: (() => Promise<FieldsResult>) | null = null;
+  let readFormValues: (() => FieldFormValues) | undefined;
+  let savedFormValues: FieldFormValues | undefined;
+  let fieldsDirty = false;
   let bodyGeneration = 0;
   // 撰写默认值是新文章的基线，不应使空白编辑页变脏；已有文章保留自己的形式。
   const initial =
@@ -255,6 +274,8 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     try {
       // 元框发出解析请求时已经截取表单值；等待期间的画布字段输入属于下一次保存。
       const generation = bodyGeneration;
+      const sentFormValues = readFormValues?.();
+      let refreshPreview: (() => void) | undefined;
       let fields = current().fields;
       if (fieldsProvider && kind !== "trash") {
         const parsed = await fieldsProvider();
@@ -264,6 +285,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
           return { ok: false, message };
         }
         if (parsed.fields) fields = parsed.fields;
+        refreshPreview = parsed.refreshPreview;
       }
       const post = current();
       const sentEdits = state.edits;
@@ -308,9 +330,14 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       // 请求在途时作者还能继续编辑，包括把刚发送的形式改回原值。
       const latest = current();
       const keys = Object.keys({ ...sentEdits, ...state.edits }) as (keyof PostEdits)[];
-      const unsaved = keys.filter(
-        (key) => latest[key] !== post[key] && latest[key] !== record[key],
-      );
+      if (sentFormValues && kind !== "trash") {
+        savedFormValues = sentFormValues;
+        fieldsDirty = !sameFieldFormValues(readFormValues?.() ?? sentFormValues, sentFormValues);
+      }
+      const unsaved = keys.filter((key) => {
+        if (key === "fields" && sentFormValues && !fieldsDirty) return false;
+        return latest[key] !== post[key] && latest[key] !== record[key];
+      });
       set({
         record,
         edits: Object.fromEntries(unsaved.map((key) => [key, latest[key]])),
@@ -320,6 +347,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         error: null,
         conflict: false,
       });
+      if (fieldsDirty) refreshPreview?.();
       if (isNew && record.id !== null) {
         (
           options.replaceUrl ??
@@ -348,11 +376,23 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       bodyGeneration++;
       if (!state.bodyDirty) set({ bodyDirty: true });
     },
-    isDirty: () => state.bodyDirty || Object.keys(state.edits).length > 0,
+    markFieldsChanged(values) {
+      const dirty = !savedFormValues || !sameFieldFormValues(values, savedFormValues);
+      if (dirty !== fieldsDirty || (!dirty && state.edits.fields)) {
+        fieldsDirty = dirty;
+        const edits = { ...state.edits };
+        if (!dirty) delete edits.fields;
+        set({ edits });
+      }
+      return dirty;
+    },
+    isDirty: () => fieldsDirty || state.bodyDirty || Object.keys(state.edits).length > 0,
     save: (kind, status) => send(kind, status),
     trash: () => send("trash", "trashed"),
-    setFieldsProvider(provider) {
+    setFieldsProvider(provider, readForm) {
       fieldsProvider = provider;
+      readFormValues = readForm;
+      if (!savedFormValues) savedFormValues = readForm?.();
     },
     clearConflict() {
       if (state.conflict) set({ conflict: false });

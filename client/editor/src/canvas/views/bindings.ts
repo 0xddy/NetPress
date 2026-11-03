@@ -1,5 +1,5 @@
 /** 绑定区块的只读渲染；未绑定的行内内容仍交给 ProseMirror，服务端结果不写回正文。 */
-import { __, PREVIEW_DEBOUNCE, previewKey } from "@netpress/editor-sdk";
+import { __, PREVIEW_DEBOUNCE, previewKey, type BindingEditorContext } from "@netpress/editor-sdk";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type {
@@ -10,7 +10,8 @@ import type {
 } from "prosemirror-view";
 import { bindingsOf, boundContent, hasBindings } from "../../bindings/service";
 import { BoundFieldText } from "../../bindings/field-text";
-import { textField } from "../../bindings/field-edits";
+import { readableTextField, textField } from "../../bindings/field-edits";
+import { customTextSource } from "../../bindings/custom-text";
 import { consumedAttribute } from "../../schema/canvas";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
@@ -66,7 +67,9 @@ class BoundBlockView implements NodeView {
   private readonly styles = document.createElement("style");
   private pendingPaint: { fragment: DocumentFragment; styles: readonly string[] } | null = null;
   private readonly unsubscribe: (() => void) | undefined;
-  private readonly field?: BoundFieldText;
+  private field: BoundFieldText | undefined;
+  private destroyed = false;
+  private readonly bindingKey: string;
 
   constructor(
     node: Node,
@@ -77,6 +80,7 @@ class BoundBlockView implements NodeView {
     private readonly definition: BlockDefinition,
   ) {
     this.node = node;
+    this.bindingKey = JSON.stringify(bindingsOf(node));
     this.styles.dataset.npPreviewStyles = "";
     this.dom = el(definition.name === "core/list-item" ? "li" : "div", "npe-bound-block");
     this.dom.dataset.block = definition.name;
@@ -149,6 +153,7 @@ class BoundBlockView implements NodeView {
       this.refresh();
     });
     this.refresh();
+    this.loadCustomText();
   }
 
   update(node: Node): boolean {
@@ -156,10 +161,13 @@ class BoundBlockView implements NodeView {
       node.type !== this.node.type ||
       !hasBindings(node) ||
       boundContent(node, this.definition) !== boundContent(this.node, this.definition) ||
-      this.field?.key !== this.writableKey(node)
+      JSON.stringify(bindingsOf(node)) !== this.bindingKey ||
+      (!this.field?.dom.dataset.npBoundSource && this.field?.key !== this.writableKey(node)) ||
+      (this.field?.dom.dataset.npBoundSource && !this.isCurrentArticle())
     )
       return false;
     this.node = node;
+    this.field?.sync();
     this.refresh();
     return true;
   }
@@ -176,6 +184,7 @@ class BoundBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.pendingPaint = null;
     this.field?.destroy();
     this.styles.remove();
@@ -276,11 +285,91 @@ class BoundBlockView implements NodeView {
 
   private readonly afterComposition = () => {
     queueMicrotask(() => {
+      if (this.destroyed) return;
       const pending = this.pendingPaint;
       this.pendingPaint = null;
       if (pending) this.paint(pending.fragment, pending.styles);
     });
   };
+
+  private isCurrentArticle(): boolean {
+    const plugins = this.context.plugins;
+    const pos = this.getPos();
+    if (
+      this.destroyed ||
+      !plugins ||
+      !this.context.bindingForm ||
+      pos === undefined ||
+      pos < 0 ||
+      pos > this.view.state.doc.content.size ||
+      queryContext(this.view.state, pos)
+    )
+      return false;
+    const host = plugins.host;
+    const preview = plugins.preview.getContext?.();
+    // 模板、其它文章的预览不可读取当前表单的字段。
+    return (
+      !!host.contentType &&
+      (preview?.contentId == null || preview.contentId === host.contentId) &&
+      (preview?.contentType == null || preview.contentType === host.contentType)
+    );
+  }
+
+  private customContext(): BindingEditorContext | undefined {
+    if (!this.isCurrentArticle()) return;
+    const host = this.context.plugins!.host;
+    const form = this.context.bindingForm!;
+    const attribute = consumedAttribute(this.definition) ?? this.definition.content.attribute;
+    const binding = attribute && bindingsOf(this.node)[attribute];
+    if (!attribute || !binding) return;
+    return {
+      block: blockOf(this.codec, this.node),
+      attribute,
+      binding,
+      contentId: host.contentId ?? null,
+      contentType: host.contentType!,
+      getField: (key) =>
+        typeof key === "string" && this.isCurrentArticle()
+          ? readableTextField(form, key)?.value
+          : undefined,
+    };
+  }
+
+  private loadCustomText(): void {
+    if (!["core/paragraph", "core/heading", "core/list-item"].includes(this.definition.name))
+      return;
+    const current = this.customContext();
+    if (!current || current.binding.source.startsWith("core/")) return;
+    let pending;
+    try {
+      pending = this.context.plugins?.bindingModules?.load(current.binding.source);
+    } catch {
+      return;
+    }
+    void pending
+      ?.then((editor) => {
+        if (!editor || !this.isCurrentArticle()) return;
+        const source = customTextSource(editor, () =>
+          this.destroyed ? undefined : this.customContext(),
+        );
+        if (source.read() === undefined) return;
+        this.field = new BoundFieldText(
+          this.view,
+          this.getPos,
+          this.context.bindingForm!,
+          current.binding.source,
+          () => this.view.editable && this.isCurrentArticle(),
+          source,
+        );
+        this.field.dom.dataset.npBoundSource = current.binding.source;
+        this.paintFallback();
+        this.key = "";
+        this.refresh();
+      })
+      .catch(() => {
+        /* 加载失败保留服务端只读预览。 */
+      });
+  }
 
   private writableKey(node: Node): string | undefined {
     if (
@@ -296,6 +385,13 @@ class BoundBlockView implements NodeView {
   }
 
   private refresh(): void {
+    if (this.destroyed) return;
+    if (this.field?.dom.dataset.npBoundSource && !this.isCurrentArticle()) {
+      this.field.destroy();
+      this.field = undefined;
+      this.paintFallback();
+    }
+    this.field?.sync();
     const client = this.context.plugins!.preview;
     const query = queryContext(this.view.state, this.getPos());
     const previewNode =

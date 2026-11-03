@@ -2,6 +2,7 @@ import { defineBlockEditor } from "@netpress/editor-sdk";
 import { describe, expect, it } from "vitest";
 import type { BlockDefinition } from "../schema/definitions";
 import { createModuleRegistry } from "./modules";
+import { createBindingModules } from "./binding-modules";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -20,6 +21,23 @@ function definition(partial: Partial<BlockDefinition> = {}): BlockDefinition {
 }
 
 describe("编辑模块注册表", () => {
+  it("绑定来源按站内地址共享一次加载；未知、跨域及损坏的模块继续使用预览", async () => {
+    const calls: string[] = [];
+    const editor = { getValues: () => "text" };
+    const modules = createBindingModules(
+      { first: "/plugin.js", alias: "/plugin.js", broken: "/broken.js", external: "//external.invalid/a.js", invalid: "//[" },
+      async (url) => {
+        calls.push(url);
+        if (url.endsWith("broken.js")) throw new Error();
+        return { default: editor };
+      },
+    );
+    expect(calls).toHaveLength(0);
+    expect(await Promise.all([modules.load("first"), modules.load("alias")])).toEqual([editor, editor]);
+    expect(await modules.load("broken")).toBeNull();
+    for (const source of ["external", "invalid", "toString"]) expect(modules.load(source)).toBeUndefined();
+    expect(calls).toHaveLength(2);
+  });
   it("默认导出 defineBlockEditor 的结果就登记；同一区块只取一次；取回来通知订阅者", async () => {
     const calls: string[] = [];
     const editor = defineBlockEditor({ edit: () => null });

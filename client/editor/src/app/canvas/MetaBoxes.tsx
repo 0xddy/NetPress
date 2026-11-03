@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useApp } from "../services";
-import type { FieldsResult } from "../post";
+import { sameFieldFormValues, type FieldsResult } from "../post";
 
 const PREFS_KEY = "npe.metaBoxes";
 const MIN = 80;
@@ -126,29 +126,20 @@ export function MetaBoxes() {
         // 输入时的网络或解析失败保持当前预览，保存时再报告错误。
       }
     };
-    const changed = () => {
-      app.post.markBodyChanged();
-      const values = [...new FormData(form).entries()];
-      // 文本框失焦的 change 可能晚于预览请求，只按表单值去重。
-      if (
-        lastValues?.length === values.length &&
-        values.every(([name, value], index) => {
-          const [lastName, lastValue] = lastValues![index]!;
-          return (
-            name === lastName &&
-            (value === lastValue ||
-              // 未选择文件时，FormData 每次都会生成一个新的空 File。
-              (value instanceof File &&
-                lastValue instanceof File &&
-                !value.name &&
-                !lastValue.name))
-          );
-        })
-      )
-        return;
-      lastValues = values;
+    const valuesOf = () => [...new FormData(form).entries()];
+    let mounted = true;
+    const schedulePreview = () => {
+      if (!mounted) return;
       cancelPreview();
       timer = setTimeout(() => void preview(), 300);
+    };
+    const changed = () => {
+      const values = valuesOf();
+      const dirty = app.post.markFieldsChanged(values);
+      if (lastValues && sameFieldFormValues(values, lastValues)) return;
+      lastValues = values;
+      if (dirty) schedulePreview();
+      else cancelPreview();
     };
     const submit = (event: Event) => event.preventDefault();
     form.addEventListener("input", changed);
@@ -164,9 +155,10 @@ export function MetaBoxes() {
       controller.signal.throwIfAborted();
       markErrors(form, result.errors);
       if (result.errors && Object.keys(result.errors).length > 0) update({ open: true });
-      return result;
-    });
+      return { ...result, refreshPreview: schedulePreview };
+    }, valuesOf);
     return () => {
+      mounted = false;
       cancelPreview();
       saveController?.abort();
       form.removeEventListener("input", changed);

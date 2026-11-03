@@ -4,16 +4,19 @@ import { Step, StepResult } from "prosemirror-transform";
 import type { Transaction } from "prosemirror-state";
 import type { SiteIdentityStore } from "../site-identity";
 
-export function textField(form: HTMLFormElement | null | undefined, key: string) {
+export function readableTextField(form: HTMLFormElement | null | undefined, key: string) {
   const input = form?.elements.namedItem("field." + key);
   if (
     (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) &&
-    input.dataset.npBindingText === "true" &&
-    !input.matches(":disabled") &&
-    !input.readOnly
+    input.dataset.npBindingText === "true"
   )
     return input;
   return null;
+}
+
+export function textField(form: HTMLFormElement | null | undefined, key: string) {
+  const input = readableTextField(form, key);
+  return input && !input.matches(":disabled") && !input.readOnly ? input : null;
 }
 
 export class FieldEdit extends Step {
@@ -74,9 +77,33 @@ export class FieldEdit extends Step {
   }
 }
 
-/** 站点草稿步骤共用正文历史，但不需要正文保存、自动保存或预览。 */
-export function isSiteIdentityOnly(transaction: Transaction): boolean {
-  return transaction.steps.length > 0 && transaction.steps.every((step) => step instanceof FieldEdit && step.target === "site");
+/** 同一事务整批校验、整批写入后才通知表单，历史冲突也不能只回滚半组。 */
+export function writeFieldEdits(form: HTMLFormElement, steps: readonly FieldEdit[]): boolean {
+  const fields = steps.filter((step) => step.target === "field");
+  if (new Set(fields.map((step) => step.key)).size < 2) {
+    for (const step of fields) step.write(form);
+    return true;
+  }
+  const changes = new Map<
+    string,
+    { input: HTMLInputElement | HTMLTextAreaElement; value: string }
+  >();
+  for (const step of fields) {
+    const input = textField(form, step.key);
+    const previous = changes.get(step.key);
+    // 同一个历史组可能连续修改同一键，先在暂存值上验证完整步骤链。
+    if (!input || (previous ? previous.value : input.value) !== step.before) return false;
+    changes.set(step.key, { input, value: step.after });
+  }
+  for (const { input, value } of changes.values()) input.value = value;
+  for (const { input } of changes.values())
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
+}
+
+/** 字段和站点资料共用撤销历史，修改这些值不改变文章正文。 */
+export function isFieldEditOnly(transaction: Transaction): boolean {
+  return transaction.steps.length > 0 && transaction.steps.every((step) => step instanceof FieldEdit);
 }
 
 Step.jsonID("npFieldEdit", FieldEdit);

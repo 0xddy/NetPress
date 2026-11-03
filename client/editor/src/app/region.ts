@@ -119,6 +119,7 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
       generation++;
       if (!state.bodyDirty) set({ bodyDirty: true });
     },
+    markFieldsChanged: () => false,
     isDirty: () => state.bodyDirty,
     save: () => save(),
     trash: () =>

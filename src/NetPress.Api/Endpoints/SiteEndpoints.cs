@@ -423,7 +423,7 @@ public static class SiteEndpoints
     /// 全部区块定义（要登录）。响应带内容哈希的强 ETag：注册表随 Shell 冻结，所以同一个 Shell 下这份 JSON 不会变，
     /// 编辑器带 <c>If-None-Match</c> 回来就是 304。重建 Shell（装插件、换主题）后哈希自然变，所以不让中间层缓存。
     /// </summary>
-    private static IResult Definitions(HttpContext http, IBlockRegistry blocks, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins, IStringLocalizer translator)
+    private static IResult Definitions(HttpContext http, IBlockRegistry blocks, IBlockStyleRegistry styles, IBlockBindingRegistry bindings, IReadOnlyList<PluginContext> plugins, IStringLocalizer translator)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
@@ -431,6 +431,14 @@ public static class SiteEndpoints
         }
 
         var payload = new BlockDefinitionsResponse { Items = [.. blocks.All.Select(d => BlockMappers.ToResponse(d, styles, plugins, translator, http.RequestServices.GetRequiredService<IStringLocalizerFactory>()))] };
+        foreach (var source in bindings.All)
+        {
+            if (PluginAssetUrls.Resolve(source.Editor, source.PluginId, plugins) is { } module)
+            {
+                payload.BindingEditors ??= new(StringComparer.Ordinal);
+                payload.BindingEditors.Add(source.Name, module);
+            }
+        }
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockDefinitionsResponse);
         var etag = Etags.OfContent(json);
         http.Response.Headers.CacheControl = "private, no-cache";

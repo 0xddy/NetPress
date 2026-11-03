@@ -1,0 +1,42 @@
+/** 自定义来源只读当前文章的暂存字段，返回值仍经通用字段事务整体校验。 */
+import type { BindingEditor, BindingEditorContext } from "@netpress/editor-sdk";
+import type { BoundTextSource } from "./field-text";
+
+export function customTextSource(
+  editor: BindingEditor,
+  context: () => BindingEditorContext | undefined,
+): BoundTextSource {
+  return {
+    read() {
+      try {
+        const current = context();
+        const value = current && editor.getValues(current);
+        return typeof value === "string" ? value : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    editable() {
+      try {
+        const current = context();
+        return (
+          !!current &&
+          typeof editor.getValues(current) === "string" &&
+          typeof editor.setValues === "function" &&
+          editor.canUserEditValue?.(current) === true
+        );
+      } catch {
+        return false;
+      }
+    },
+    edits(value) {
+      try {
+        const current = context();
+        if (current && this.editable()) return editor.setValues!(current, value);
+      } catch {
+        // 模块异常不得留下半次写入。
+      }
+      return undefined;
+    },
+  };
+}

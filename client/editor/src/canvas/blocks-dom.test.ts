@@ -10,7 +10,7 @@ import { createCodec, treeToDoc } from "../serialize/json";
 import { createCanvas } from "./create";
 import type { SiteIdentityStore } from "../site-identity";
 import { closeHistory, redo, undo } from "prosemirror-history";
-import { FieldEdit, isSiteIdentityOnly } from "../bindings/field-edits";
+import { FieldEdit, isFieldEditOnly } from "../bindings/field-edits";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -34,7 +34,7 @@ it("站点文案共享、文字撤销、中文合成及只读都不把文案写�
   const siteOnly: boolean[] = [];
   const canvas = createCanvas(host, { definitions: CORE_BLOCKS, siteIdentity: service,
     onChange: (tree) => changes.push(tree),
-    onTransaction: (transaction) => { if (transaction.docChanged) siteOnly.push(isSiteIdentityOnly(transaction)); },
+    onTransaction: (transaction) => { if (transaction.docChanged) siteOnly.push(isFieldEditOnly(transaction)); },
     tree: { v: 1, blocks: [
       { id: "one", type: "core/site-title" },
       { id: "two", type: "core/site-title" },
