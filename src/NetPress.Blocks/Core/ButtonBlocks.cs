@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using NetPress.Themes;
 
 namespace NetPress.Blocks;
@@ -14,41 +13,7 @@ public sealed class ButtonsBlock : ContainerBlockRenderer
     protected override string? ExtraClass(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Attrs.ValueKind != JsonValueKind.Object || !context.Attrs.TryGetProperty("layout", out var layout) || layout.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        string? Field(string key) => layout.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
-        if (layout.TryGetProperty("type", out var type) && (type.ValueKind != JsonValueKind.String || type.GetString() != "flex"))
-        {
-            return null;
-        }
-
-        var classes = new List<string>();
-        var justify = Field("justifyContent");
-        if (justify is "left" or "center" or "right" or "space-between")
-        {
-            classes.Add($"is-content-justification-{justify}");
-        }
-
-        var vertical = Field("verticalAlignment");
-        if (vertical is "top" or "center" or "bottom" or "stretch")
-        {
-            classes.Add($"are-vertically-aligned-{vertical}");
-        }
-
-        if (Field("orientation") == "vertical")
-        {
-            classes.Add("is-vertical");
-        }
-
-        if (Field("flexWrap") == "nowrap")
-        {
-            classes.Add("is-nowrap");
-        }
-
-        return classes.Count > 0 ? string.Join(' ', classes) : null;
+        return BlockLayout.FlexClasses(context.Attrs);
     }
 }
 

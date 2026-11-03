@@ -6,22 +6,27 @@ import { useBlockGlobals } from "../components/useBlockGlobals";
 import { useApp, usePost } from "../services";
 import { CheckboxControl } from "./controls/controls";
 import "./site-changes.css";
+import { useNavigationOverlays } from "../navigation-overlays";
 
 /** 分别保存站点样式与文章；站点写入失败时不继续写文章。 */
 export function SiteChangesPanel() {
   const app = useApp();
-  const post = usePost(app.post);
-  const globals = useBlockGlobals(app.store);
-  const postDirty = app.post.isDirty();
+  const overlays = useNavigationOverlays(app);
+  const root = overlays.root;
+  const post = usePost(root.post);
+  const globals = useBlockGlobals(root.store);
+  const postDirty = root.post.isDirty();
+  const templates = overlays.pending;
+  const [excludedTemplates, setExcludedTemplates] = useState<ReadonlySet<string>>(new Set());
   const [stylesSelected, setStylesSelected] = useState(true);
   const [postSelected, setPostSelected] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
-  const busy = saving || globals.busy || post.saving !== null;
-  const count = Number(globals.pending) + Number(postDirty);
-  const selected = (globals.pending && stylesSelected) || (postDirty && postSelected);
+  const busy = saving || overlays.busy || globals.busy || post.saving !== null;
+  const count = Number(globals.pending) + Number(postDirty) + templates.length;
+  const selected = (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
 
   useLayoutEffect(() => {
     const previous = document.activeElement;
@@ -34,12 +39,17 @@ export function SiteChangesPanel() {
   const save = async () => {
     if (inFlight.current || busy || !selected) return;
     inFlight.current = true;
+    overlays.busy = true;
+    overlays.notify();
     setSaving(true);
     setError(null);
     try {
       if (stylesSelected && globals.pending) await globals.save();
-      if (postSelected && app.post.isDirty()) {
-        const ok = await (isPublished(app.post.get().record.status) ? update(app) : saveDraft(app));
+      for (const template of templates) {
+        if (!excludedTemplates.has(`${template.record.theme}//${template.record.slug}`)) await overlays.save(template);
+      }
+      if (postSelected && root.post.isDirty()) {
+        const ok = await (isPublished(root.post.get().record.status) ? update(root) : saveDraft(root));
         if (!ok) {
           setError(__("Actions.SavingFailed"));
           return;
@@ -50,6 +60,8 @@ export function SiteChangesPanel() {
       setError(reason instanceof Error ? reason.message : __("Actions.SavingFailed"));
     } finally {
       inFlight.current = false;
+      overlays.busy = false;
+      overlays.notify();
       setSaving(false);
     }
   };
@@ -132,18 +144,30 @@ export function SiteChangesPanel() {
         {postDirty && (
           <section class="npe-site-changes__entity">
             <CheckboxControl
-              label={app.data.type.label}
+              label={root.data.type.label}
               checked={postSelected}
               disabled={busy}
               onChange={setPostSelected}
             />
             <div class="npe-site-changes__details">
               <p>{__("SiteChanges.ModifiedContent")}</p>
-              <strong>{app.post.current().title.trim() || __("PublishPanel.NoTitle")}</strong>
-              <p>{app.data.type.label}</p>
+              <strong>{root.post.current().title.trim() || __("PublishPanel.NoTitle")}</strong>
+              <p>{root.data.type.label}</p>
             </div>
           </section>
         )}
+        {templates.map((template) => {
+          const key = `${template.record.theme}//${template.record.slug}`;
+          return <section class="npe-site-changes__entity" key={key}>
+            <CheckboxControl label={__("Navigation.TemplatePart")} checked={!excludedTemplates.has(key)} disabled={busy}
+              onChange={(checked) => setExcludedTemplates((previous) => {
+                const next = new Set(previous);
+                if (checked) next.delete(key); else next.add(key);
+                return next;
+              })} />
+            <div class="npe-site-changes__details"><strong>{template.record.title}</strong></div>
+          </section>;
+        })}
       </div>
     </div>
   );

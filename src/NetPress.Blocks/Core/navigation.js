@@ -38,7 +38,7 @@
       else { menu.click = true; render(menu); }
     });
     item.addEventListener("pointerenter", (event) => {
-      if (menu.modal || event.pointerType === "touch") return;
+      if (menu.modal || event.pointerType === "touch" || button.dataset.trigger === "click") return;
       menu.hover = true;
       render(menu);
     });
@@ -80,8 +80,9 @@
   const mobile = window.matchMedia("(max-width: 599px)");
   const visible = (element) => !!element && !element.hidden && element.getClientRects().length > 0
     && getComputedStyle(element).visibility !== "hidden";
-  const focusable = (container) => [...container.querySelectorAll("a[href],button:not([disabled]),[tabindex]:not([tabindex='-1'])")]
-    .filter((element) => element.tabIndex >= 0 && visible(element));
+  const focusable = (container) => [...container.querySelectorAll("a[href],input:not([disabled]):not([type='hidden']),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),[contenteditable],[tabindex]:not([tabindex^='-'])")]
+    .filter((element) => (element.tabIndex >= 0 || (element.isContentEditable && !element.hasAttribute("tabindex")))
+      && !element.matches(":disabled") && !element.closest("[inert],[aria-hidden='true']") && visible(element));
   const scrollLocks = new Set();
   let savedOverflow;
   const lockScroll = (dialog) => {
@@ -107,8 +108,9 @@
     const opener = nav.querySelector(":scope > .np-navigation__open[hidden]");
     const dialog = nav.querySelector(":scope > .np-navigation__dialog");
     const list = nav.querySelector(":scope > .np-navigation__list");
-    const closer = dialog?.querySelector(":scope > .np-navigation__close");
-    if (!opener || !dialog || !list || !closer || typeof dialog.showModal !== "function") continue;
+    const content = dialog?.querySelector(":scope > .np-navigation__overlay-content");
+    const closers = dialog ? [...dialog.querySelectorAll("button.np-navigation__close,button.np-navigation__custom-close")] : [];
+    if (!opener || !dialog || !list || !closers.length || typeof dialog.showModal !== "function") continue;
     let active = false;
     let available = true;
     let previousMenus = [];
@@ -125,13 +127,13 @@
     const update = () => {
       const overlay = available && (nav.dataset.npOverlay === "always" || mobile.matches);
       opener.hidden = !overlay;
-      // 打开后跨越桌面断点也不关闭，列表始终留在模态框中。
-      if (!active) list.hidden = overlay;
+      // 打开后跨越桌面断点也不关闭；自定义模板的背景列表始终隐藏。
+      list.hidden = active ? !!content : overlay;
     };
     const restore = (returnFocus) => {
       if (!active) return;
       active = false;
-      home.after(list);
+      if (!content) home.after(list);
       for (const { menu, click, hover, focus } of previousMenus) {
         Object.assign(menu, { modal: false, click, hover, focus });
       }
@@ -149,12 +151,13 @@
     };
     opener.addEventListener("click", () => {
       if (active) return;
-      previousMenus = [...menus.values()].filter((menu) => list.contains(menu.item))
+      // 自定义模板保留自己的子菜单交互；默认覆盖层才将原列表全部展开。
+      previousMenus = content ? [] : [...menus.values()].filter((menu) => list.contains(menu.item))
         .map((menu) => ({ menu, click: menu.click, hover: menu.hover, focus: menu.focus }));
       active = true;
       for (const { menu } of previousMenus) { menu.modal = true; render(menu); }
-      list.hidden = false;
-      dialog.append(list);
+      if (!content) dialog.append(list);
+      update();
       try {
         dialog.showModal();
       } catch {
@@ -165,9 +168,10 @@
       }
       opener.setAttribute("aria-expanded", "true");
       lockScroll(dialog);
-      (focusable(list).find((element) => element.matches("a[href]")) || closer).focus({ preventScroll: true });
+      const first = content ? focusable(content)[0] : focusable(list).find((element) => element.matches("a[href]"));
+      (first || focusable(dialog)[0] || dialog).focus({ preventScroll: true });
     });
-    closer.addEventListener("click", dismiss);
+    for (const closer of closers) closer.addEventListener("click", dismiss);
     dialog.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
     dialog.addEventListener("close", () => {
       // 原生 close 事件异步触发；忽略上一次关闭后已重新打开的事件。
@@ -180,7 +184,7 @@
         dismiss();
       } else if (event.key === "Tab") {
         const elements = focusable(dialog);
-        if (!elements.length) { event.preventDefault(); closer.focus(); return; }
+        if (!elements.length) { event.preventDefault(); dialog.focus(); return; }
         const index = elements.indexOf(document.activeElement);
         if (event.shiftKey && index <= 0) {
           event.preventDefault();

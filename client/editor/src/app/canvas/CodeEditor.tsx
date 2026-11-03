@@ -7,6 +7,7 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { useState } from "preact/hooks";
 import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
+import { navigationOverlays } from "../navigation-overlays";
 
 /** 代码编辑器。 */
 export function CodeEditor() {
@@ -33,10 +34,15 @@ export function CodeEditor() {
       return;
     }
     setError(null);
-    canvas.setTree(tree);
-    app.store.notify();
-    app.post.markBodyChanged();
-    app.autosave.current?.markChanged();
+    if (app.overlayRoot) {
+      const overlays = navigationOverlays(app);
+      if (!overlays.active || !overlays.replaceBody(overlays.active, tree)) return;
+    } else {
+      canvas.setTree(tree);
+      app.store.notify();
+      app.post.markBodyChanged();
+      app.autosave.current?.markChanged();
+    }
   };
 
   return (

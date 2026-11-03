@@ -7,6 +7,7 @@ import { Modal } from "../components/Modal";
 import { useApp } from "../services";
 import { useUi } from "../ui";
 import "./commands.css";
+import { navigationOverlays } from "../navigation-overlays";
 
 interface Command {
   readonly id: string;
@@ -35,6 +36,10 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
   useEffect(() => input.current?.focus(), []);
 
   const commands: Command[] = [
+    ...(app.overlayRoot ? [
+      { id: "save-template", label: __("Common.Save"), category: __("Navigation.TemplatePart"), run: () => app.ui.set({ publishPanel: "save" }) },
+      { id: "back-to-post", label: __("Navigation.Back"), category: __("Navigation.TemplatePart"), run: () => navigationOverlays(app).close() },
+    ] : []),
     {
       id: "fixed-toolbar",
       label: __("CommandPalette.TopToolbar"),

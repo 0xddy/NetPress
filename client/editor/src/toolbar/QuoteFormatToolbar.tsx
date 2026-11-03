@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-format";
 import type { EditorStore } from "../ui/store";
 import { BlockFormats } from "./BlockFormats";
+import { popoverSlot } from "../app/components/popover-slot";
 import { useToolbarRoving } from "./ToolbarParts";
 import "./quote-format-toolbar.css";
 
@@ -109,6 +110,6 @@ export function QuoteFormatToolbar({
         announce={announce}
       />
     </div>,
-    owner.dom.ownerDocument.querySelector(".npe-app__popovers") ?? owner.dom.ownerDocument.body,
+    popoverSlot(owner.dom),
   );
 }

@@ -16,11 +16,13 @@ import { MoreMenu } from "./MoreMenu";
 import { PreviewDropdown } from "./PreviewDropdown";
 import { PublishButton } from "./PublishButton";
 import { SavedState } from "./SavedState";
+import { useNavigationOverlays } from "../navigation-overlays";
 
 const keep = (event: MouseEvent) => event.preventDefault();
 
 function ZoomToggle() {
   const app = useApp();
+  const overlays = useNavigationOverlays(app);
   const ui = useUi(app.ui);
   const wide = useViewportMatch("(min-width: 960px)");
   const { doc } = useEditorState(app.store);
@@ -34,7 +36,7 @@ function ZoomToggle() {
     if (!available && ui.zoomedOut) app.ui.set({ zoomedOut: false });
   }, [app, available, ui.zoomedOut]);
   useLayoutEffect(() => {
-    if (!available || ui.distractionFree) return;
+    if (!available || ui.distractionFree || (!app.overlayRoot && overlays.active)) return;
     const apple = /Mac|iPhone|iPad/.test(navigator.platform);
     const shortcut = (event: KeyboardEvent) => {
       if (
@@ -53,7 +55,7 @@ function ZoomToggle() {
     };
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
-  }, [app, available, ui.distractionFree]);
+  }, [app, available, ui.distractionFree, overlays.active]);
   return available ? (
     <Button
       size="compact"
@@ -139,7 +141,8 @@ function DocumentTools() {
 function DocumentBar() {
   const app = useApp();
   usePost(app.post);
-  const title = app.post.current().title.trim();
+  const overlays = useNavigationOverlays(app);
+  const title = app.overlayRoot ? overlays.active?.record.title ?? "" : app.post.current().title.trim();
   return (
     <div class="npe-header__center">
       <div class="npe-document-bar">
@@ -166,6 +169,7 @@ function DocumentBar() {
 /** 顶栏。 */
 export function Header({ covered = false }: { readonly covered?: boolean } = {}) {
   const app = useApp();
+  const overlays = useNavigationOverlays(app);
   const ui = useUi(app.ui);
   return (
     <div
@@ -179,8 +183,9 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
         <Button
           size="compact"
           icon="chevron-left"
-          label={sprintf(__("Actions.View"), app.data.type.label)}
-          href={app.data.urls.list}
+          label={app.overlayRoot ? __("Navigation.Back") : sprintf(__("Actions.View"), app.data.type.label)}
+          href={app.overlayRoot ? undefined : app.data.urls.list}
+          onClick={app.overlayRoot ? () => overlays.close() : undefined}
           showTooltip
         />
       </div>
@@ -191,8 +196,8 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
         <DocumentBar />
       )}
       <div class="npe-header__settings">
-        <SavedState />
-        <PreviewDropdown />
+        {!app.overlayRoot && <SavedState />}
+        {!app.overlayRoot && <PreviewDropdown />}
         <ZoomToggle />
         <Button
           class="npe-header__sidebar-toggle"
@@ -206,7 +211,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
           onClick={() => app.ui.set({ sidebarOpen: !ui.sidebarOpen })}
         />
         <PublishButton />
-        <MoreMenu />
+        {!app.overlayRoot && <MoreMenu />}
       </div>
     </div>
   );

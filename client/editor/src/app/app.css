@@ -676,6 +676,11 @@ html:has(.npe-app) {
   padding: 0;
 }
 
+/* 模板没有文章标题区：为首段上方的浮动工具栏留出高度，避免贴顶时遮挡输入。 */
+.npe-app--navigation-overlay .npe-app__frame > .npe-canvas {
+  padding-top: calc(var(--npa-wp-bt-height) + 16px);
+}
+
 .npe-app .npe-doc > * + * {
   margin-top: var(--npa-wp-canvas-block-gap);
 }

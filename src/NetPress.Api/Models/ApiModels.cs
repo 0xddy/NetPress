@@ -1256,6 +1256,9 @@ public sealed class BlockPaletteResponse
 /// <summary>插入器里的一个样板。</summary>
 public sealed class PatternResponse
 {
+    /// <summary>样板适配的区块或模板区域。</summary>
+    public IReadOnlyList<string> BlockTypes { get; set; } = [];
+
     /// <summary>名字：<c>命名空间/名字</c>；用户样板是 <c>user/{id}</c>。</summary>
     public string Name { get; set; } = "";
 
@@ -1575,6 +1578,26 @@ public sealed class TemplateWriteRequest
 {
     /// <summary>模板内容。</summary>
     public string Content { get; set; } = "";
+}
+
+/// <summary>当前主题可选的覆盖层模板。</summary>
+public sealed record NavigationOverlayIndex(string Theme, NavigationOverlaySummary[] Items);
+
+/// <summary>模板列表项的公开别名与标题。</summary>
+public sealed record NavigationOverlaySummary(string Slug, string Title);
+
+/// <summary>编辑中的模板组件。</summary>
+public sealed record NavigationOverlayRecord(string Theme, string Slug, string Title, BlockTree Body, int Version, DateTimeOffset? UpdatedAt = null);
+
+/// <summary>提交覆盖层模板的内容与原版本。</summary>
+public sealed class NavigationOverlayWriteRequest
+{
+    /// <summary>原版本，拒绝覆盖并发更新。</summary>
+    public int Version { get; set; }
+    /// <summary>标题；省略沿用原值。</summary>
+    public string? Title { get; set; }
+    /// <summary>编辑后的完整区块树。</summary>
+    public BlockTree? Body { get; set; }
 }
 
 /// <summary>区域内容。</summary>
@@ -2198,6 +2221,9 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(TemplateOverrideResponse[]))]
 [JsonSerializable(typeof(TemplateWriteRequest))]
 [JsonSerializable(typeof(ThemeFileResponse[]))]
+[JsonSerializable(typeof(NavigationOverlayIndex))]
+[JsonSerializable(typeof(NavigationOverlayRecord))]
+[JsonSerializable(typeof(NavigationOverlayWriteRequest))]
 [JsonSerializable(typeof(RegionResponse))]
 [JsonSerializable(typeof(RegionResponse[]))]
 [JsonSerializable(typeof(RegionWriteRequest))]

@@ -9,6 +9,7 @@ import type { ComponentChildren, RefObject } from "preact";
 import { createContext, createPortal } from "preact";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "./Button";
+import { popoverSlot } from "./popover-slot";
 
 export type Placement =
   | "bottom"
@@ -122,10 +123,6 @@ export function place(
     top: Math.max(MARGIN, Math.min(position.top, viewport.height - size.height - MARGIN)),
     left: Math.max(MARGIN, Math.min(position.left, viewport.width - size.width - MARGIN)),
   };
-}
-
-function slot(): HTMLElement {
-  return document.querySelector<HTMLElement>(".npe-app__popovers") ?? document.body;
 }
 
 /** 弹出层。 */
@@ -263,6 +260,6 @@ export function Popover(props: PopoverProps) {
         <ParentPopover.Provider value={scope}>{children}</ParentPopover.Provider>
       </div>
     </div>,
-    slot(),
+    popoverSlot(anchor),
   );
 }

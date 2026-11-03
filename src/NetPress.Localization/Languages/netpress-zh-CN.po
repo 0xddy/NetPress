@@ -2247,6 +2247,15 @@ msgstr "文章列表：标题、日期与摘要"
 #. 查询循环
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:178
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:195
+msgid "BlockPatternRegistry.NavigationOverlay"
+msgstr "导航覆盖层"
+
+msgid "BlockPatternRegistry.NavigationOverlayBlackBackground"
+msgstr "黑色背景覆盖层"
+
+msgid "BlockPatternRegistry.NavigationOverlayCentered"
+msgstr "覆盖层导航居中"
+
 msgid "BlockPatternRegistry.QueryLoop"
 msgstr "查询循环"
 
@@ -13981,6 +13990,69 @@ msgstr "禁用"
 
 msgid "Navigation.OverlayVisibility"
 msgstr "覆盖层可见性"
+
+msgid "Navigation.Back"
+msgstr "返回"
+
+msgid "Navigation.CreateOverlay"
+msgstr "创建覆盖层"
+
+msgid "Navigation.DetachOverlay"
+msgstr "解除选择"
+
+msgid "Navigation.EditOverlay"
+msgstr "编辑"
+
+msgid "Navigation.InvalidTemplateIdentity"
+msgstr "主题与模板别名不匹配，或此模板已存在。"
+
+msgid "Navigation.OverlayCloseBlock"
+msgstr "关闭导航浮层"
+
+msgid "Navigation.DuplicateAction"
+msgstr "重复"
+
+msgid "Navigation.DuplicateTemplatePart"
+msgstr "模版组件重复"
+
+msgid "Navigation.ConfirmDelete"
+msgstr "删除「{0}」?"
+
+msgid "Navigation.Duplicated"
+msgstr "「{0}」复制完成。"
+
+msgid "Navigation.Deleted"
+msgstr "「{0}」已删除。"
+
+msgid "Navigation.NoDesigns"
+msgstr "没有可用的覆盖层设计。"
+
+msgid "Navigation.OverlayCloseDescription"
+msgstr "用于关闭浮层的自定义按钮。"
+
+msgid "Navigation.OverlayCopyTitle"
+msgstr "{0}（副本）"
+
+msgid "Navigation.OverlayCloseDisplay"
+msgstr "显示模式"
+
+msgid "Navigation.OverlayConflict"
+msgstr "覆盖层模板已被其他人修改。请保留当前改动并重新载入后重试。"
+
+msgid "Navigation.OverlayTemplate"
+msgstr "覆盖层模板"
+
+msgid "Navigation.OverlayTemplateHelp"
+msgstr "覆盖层模板允许您自定义按下菜单按钮时打开的对话框的外观。"
+
+msgid "Navigation.OverlayTemplateTitle"
+msgstr "导航覆盖层"
+
+msgid "Navigation.SelectOverlay"
+msgstr "选择覆盖层"
+
+msgid "Navigation.TemplatePart"
+msgstr "模板组件"
 
 msgid "Navigation.Relation"
 msgstr "REL 属性"

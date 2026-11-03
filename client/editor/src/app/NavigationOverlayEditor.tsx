@@ -1,0 +1,50 @@
+import { __ } from "@netpress/editor-sdk";
+import { useLayoutEffect } from "preact/hooks";
+import { Canvas } from "./canvas/Canvas";
+import { Breadcrumb } from "./footer/Breadcrumb";
+import { Header } from "./header/Header";
+import { SecondarySidebar } from "./secondary/SecondarySidebar";
+import { AppContext } from "./services";
+import { Sidebar } from "./sidebar/Sidebar";
+import { SiteChangesPanel } from "./sidebar/SiteChangesPanel";
+import { useUi } from "./ui";
+import type { OverlaySession } from "./navigation-overlays";
+import { BlockLockDialog } from "../toolbar/BlockLockDialog";
+import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
+import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
+import { Snackbars } from "./components/Snackbars";
+import { useShortcuts } from "./useShortcuts";
+import { CommandPalette } from "./header/CommandPalette";
+import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
+
+/** 同路由的模板组件视图；关闭时仅卸载外壳，画布与历史由会话持有。 */
+export function NavigationOverlayEditor({ session }: { readonly session: OverlaySession }) {
+  const app = session.app;
+  const ui = useUi(app.ui);
+  useShortcuts(app, true);
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => session.store.canvas.view.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [session, app]);
+  return <AppContext.Provider value={app}>
+    <div class={`npe-app npe-app--navigation-overlay ${ui.fullscreen ? "is-fullscreen" : ""} ${ui.sidebarOpen ? "is-sidebar-opened" : ""} ${ui.fixedToolbar ? "has-fixed-toolbar" : ""} ${ui.distractionFree ? "is-distraction-free" : ""} ${ui.spotlight ? "is-spotlight" : ""} is-mode-${ui.mode}`}>
+      <Header />
+      <div class="npe-app__body">
+        <SecondarySidebar />
+        <div class="npe-app__content" role="region" aria-label={__("App.EditorContent")} tabIndex={-1}>
+          <Canvas canvasHost={session.host} />
+          <Snackbars notices={app.notices} />
+        </div>
+        <Sidebar />
+      </div>
+      <div class="npe-app__footer"><Breadcrumb /></div>
+      {ui.publishPanel === "save" && <div class="npe-app__actions"><SiteChangesPanel /></div>}
+      <div class="npe-app__popovers" />
+      {ui.modal === "commands" && <CommandPalette onClose={() => app.ui.set({ modal: null })} />}
+      {ui.modal === "keyboard-shortcuts" && <KeyboardShortcuts onClose={() => app.ui.set({ modal: null })} />}
+      {ui.lockBlockId && <BlockLockDialog store={app.store} blockId={ui.lockBlockId} onClose={() => app.ui.set({ lockBlockId: null })} />}
+      {ui.renameBlockId && <BlockRenameDialog store={app.store} blockId={ui.renameBlockId} onClose={() => app.ui.set({ renameBlockId: null })} />}
+      {ui.visibilityBlockIds && <BlockVisibilityDialog store={app.store} blockIds={ui.visibilityBlockIds} onClose={() => app.ui.set({ visibilityBlockIds: null })} />}
+    </div>
+  </AppContext.Provider>;
+}

@@ -188,7 +188,7 @@ public sealed class WxrExporter : IWxrExporter
         List<string> types;
         if (options.IsAll)
         {
-            types = [.. _types.All.Where(static t => t.IsPublic || t.ShowInAdmin || t.Name is MediaContentType.Name or NavigationContent.Type).Select(static t => t.Name)];
+            types = [.. _types.All.Where(static t => t.IsPublic || t.ShowInAdmin || t.Name is MediaContentType.Name or NavigationContent.Type or NavigationOverlayTemplate.Type).Select(static t => t.Name)];
             if (_types.Find(MediaContentType.Name) is not null && !types.Contains(MediaContentType.Name, StringComparer.Ordinal))
             {
                 types.Add(MediaContentType.Name);
@@ -312,13 +312,27 @@ public sealed class WxrExporter : IWxrExporter
         await WpCData(writer, "post_modified_gmt", Utc(content.UpdatedAt));
         await WpCData(writer, "comment_status", content.CommentsOpen && !isMedia ? "open" : "closed");
         await WpCData(writer, "ping_status", "closed");
-        await WpCData(writer, "post_name", content.Slug);
+        var overlay = content.Type == NavigationOverlayTemplate.Type;
+        await WpCData(writer, "post_name", overlay && content.Fields.TryGetValue(NavigationOverlayTemplate.SlugField, out var partSlug) &&
+            partSlug.ValueKind == JsonValueKind.String ? partSlug.GetString()! : content.Slug);
         await WpCData(writer, "status", isMedia ? "inherit" : StatusToWordPress(content.Status));
         await Wp(writer, "post_parent", (isMedia ? media?.AttachedTo : content.ParentId)?.ToString(CultureInfo.InvariantCulture) ?? "0");
         await Wp(writer, "menu_order", content.SortOrder.ToString(CultureInfo.InvariantCulture));
         await WpCData(writer, "post_type", TypeToWordPress(content.Type));
         await WpCData(writer, "post_password", content.Password ?? "");
         await Wp(writer, "is_sticky", content.Sticky ? "1" : "0");
+        if (overlay && content.Fields.TryGetValue(NavigationOverlayTemplate.ThemeField, out var theme) && theme.ValueKind == JsonValueKind.String)
+        {
+            foreach (var (domain, name) in new[] { ("wp_theme", theme.GetString()!), ("wp_template_part_area", "navigation-overlay") })
+            {
+                await writer.WriteStartElementAsync(null, "category", null);
+                await writer.WriteAttributeStringAsync(null, "domain", null, domain);
+                await writer.WriteAttributeStringAsync(null, "nicename", null, name);
+                await WriteCDataAsync(writer, name);
+                await writer.WriteEndElementAsync();
+            }
+        }
+
         if (isMedia && media is not null)
         {
             await WpCData(writer, "attachment_url", site.Absolute(media.Url));
@@ -364,7 +378,7 @@ public sealed class WxrExporter : IWxrExporter
             if (content.Fields.Count > 0)
             {
                 await MetaAsync(writer, WxrNamespaces.FieldsMeta, JsonSerializer.Serialize(new Dictionary<string, JsonElement>(content.Fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement));
-                if (_types.Find(content.Type) is { } definition)
+                if (!overlay && _types.Find(content.Type) is { } definition)
                 {
                     foreach (var field in definition.Fields)
                     {
@@ -437,6 +451,16 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (block.Type == "core/navigation-overlay-close")
+            {
+                html.Append("<!-- wp:navigation-overlay-close");
+                var closeAttrs = HtmlBlockConverter.Attrs(("displayMode", block.GetString("displayMode")), ("text", block.GetString("text")),
+                    ("className", block.GetString("className")), ("anchor", block.GetString("anchor")));
+                if (SavedAttributes(block, closeAttrs?.ToJsonString()) is { } attrs)
+                    html.Append(' ').Append(attrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" /-->\n\n");
+                continue;
+            }
             if (block.Type is "core/navigation" or "core/navigation-link" or "core/navigation-submenu")
             {
                 var name = block.Type["core/".Length..];
@@ -671,6 +695,7 @@ public sealed class WxrExporter : IWxrExporter
         MediaContentType.Name => "attachment",
         PatternContent.Type => TaxonomyNames.WordPressPattern,
         NavigationContent.Type => "wp_navigation",
+        NavigationOverlayTemplate.Type => "wp_template_part",
         _ => type,
     };
 

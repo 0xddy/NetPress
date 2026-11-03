@@ -190,7 +190,7 @@ function toDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 }
 
 /** 未识别的布局对象原样保留，不生成任意 CSS。 */
-function buttonLayoutClasses(value: unknown): string[] {
+export function flexLayoutClasses(value: unknown): string[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return [];
   const layout = value as Record<string, unknown>;
   if (layout.type !== undefined && layout.type !== "flex") return [];
@@ -500,7 +500,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         {
           class: [
             "npe-buttons np-buttons np-block-buttons",
-            ...buttonLayoutClasses(node.attrs.layout),
+            ...flexLayoutClasses(node.attrs.layout),
           ].join(" "),
         },
         0,

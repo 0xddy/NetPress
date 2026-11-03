@@ -14,7 +14,7 @@ it("添加样板解析已有分类和新名称，创建失败重试时复用已�
   const fetcher = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(
-      json({ items: [], categories: [{ name: "text", label: "文字", termId: 1 }] }),
+      json({ items: [{ name: "core/navigation-overlay", blockTypes: ["core/template-part/navigation-overlay"] }], categories: [{ name: "text", label: "文字", termId: 1 }] }),
     )
     .mockResolvedValueOnce(json({ id: 2, slug: "news", name: "新闻" }))
     .mockResolvedValueOnce(json({ detail: "暂时无法保存" }, 503))
@@ -39,5 +39,6 @@ it("添加样板解析已有分类和新名称，创建失败重试时复用已�
     "pattern-category": [1, 2],
   });
   expect(created.categories).toEqual(["text", "news"]);
+  expect(service.loaded()!.items.find((item) => item.name === "core/navigation-overlay")?.blockTypes).toEqual(["core/template-part/navigation-overlay"]);
   expect(service.loaded()!.categories).toContainEqual({ name: "news", label: "新闻", termId: 2 });
 });

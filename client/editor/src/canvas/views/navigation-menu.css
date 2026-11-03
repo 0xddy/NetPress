@@ -10,6 +10,18 @@
   gap: 24px;
 }
 
+/* 导航画布采用作者指定的主轴与排列方向。 */
+.npe-doc .npe-navigation-items.is-vertical { flex-direction: column; }
+.npe-doc .npe-navigation-items.is-nowrap { flex-wrap: nowrap; }
+.npe-doc .npe-navigation-items.is-content-justification-left { justify-content: flex-start; }
+.npe-doc .npe-navigation-items.is-content-justification-center { justify-content: center; }
+.npe-doc .npe-navigation-items.is-content-justification-right { justify-content: flex-end; }
+.npe-doc .npe-navigation-items.is-content-justification-space-between { justify-content: space-between; }
+.npe-doc .npe-navigation-items.are-vertically-aligned-top { align-items: flex-start; }
+.npe-doc .npe-navigation-items.are-vertically-aligned-center { align-items: center; }
+.npe-doc .npe-navigation-items.are-vertically-aligned-bottom { align-items: flex-end; }
+.npe-doc .npe-navigation-items.are-vertically-aligned-stretch { align-items: stretch; }
+
 .npe-doc .npe-navigation-link {
   display: inline-block;
   min-width: 20px;

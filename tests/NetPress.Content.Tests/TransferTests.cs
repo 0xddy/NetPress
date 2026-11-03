@@ -509,6 +509,8 @@ public sealed class TransferTests
         Binding(publicShared.Body.Blocks[3], "url", "nav_url");
         Binding(publicShared.Body.Blocks[3].Children[1], "url", "nav_empty");
 
+        await VerifyNavigationOverlaysWxrAsync(services, site);
+
         // 共享菜单状态与递归引用都必须在匿名渲染边界内处理，不能退回内联占位内容泄漏。
         var unpublishedShared = await contents.SaveAsync(shared.ToDraft() with { Status = ContentStatus.Draft }, Ct);
         Assert.False(unpublishedShared.Vetoed);
@@ -664,6 +666,165 @@ public sealed class TransferTests
         var afterGuest = await db.Contents.AsNoTracking().Where(static item => item.Type == NavigationContent.Type).OrderBy(static item => item.Id)
             .Select(static item => new { item.Id, item.Version, item.Body, item.Status }).ToArrayAsync(Ct);
         Assert.Equal(beforeGuest, afterGuest);
+    }
+
+    private static async Task VerifyNavigationOverlaysWxrAsync(IServiceProvider services, NetPress.Testing.TestSite site)
+    {
+        var contents = services.GetRequiredService<IContentStore>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var theme = services.GetRequiredService<NetPress.Shells.ShellDescriptor>().Theme;
+        Assert.False(string.IsNullOrEmpty(theme));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        // scratch-wxr.json 的真实模板结构：公开 slug、area 和主题共同标识组件。
+        const string plainBody = "<!-- wp:paragraph --><p>覆盖层验收文字</p><!-- /wp:paragraph -->";
+        const string customBody = """
+            <!-- wp:paragraph --><p>自定义覆盖层正文</p><!-- /wp:paragraph -->
+            <!-- wp:image --><figure class="wp-block-image"><img src="https://example.org/overlay.png" alt="覆盖层图片"/></figure><!-- /wp:image -->
+            <!-- wp:navigation {"overlayMenu":"always","overlay":"overlay-custom","showSubmenuIcon":false,"submenuVisibility":"always","layout":{"type":"flex","orientation":"vertical"}} -->
+            <!-- wp:navigation-submenu {"label":"覆盖层内部导航","url":"/inside"} -->
+            <!-- wp:navigation-link {"label":"始终可见子项","url":"/child"} /-->
+            <!-- /wp:navigation-submenu -->
+            <!-- /wp:navigation -->
+            <!-- wp:navigation-overlay-close {"displayMode":"icon","text":"<strong>图标关闭</strong>"} /-->
+            <!-- wp:navigation-overlay-close {"displayMode":"text","text":"文字关闭"} /-->
+            <!-- wp:navigation-overlay-close {"displayMode":"both","text":"<strong>组合关闭</strong>"} /-->
+            """;
+        const string postBody = """
+            <!-- wp:navigation {"overlayMenu":"always","overlay":"overlay-custom"} -->
+            <!-- wp:navigation-link {"label":"桌面作者项","url":"/desktop"} /-->
+            <!-- /wp:navigation -->
+            """;
+        XElement Item(long id, string slug, string body, string? owner, string? area = "navigation-overlay", string status = "publish") => new("item",
+            new XElement("title", slug), new XElement(wp + "post_id", id), new XElement(wp + "post_type", "wp_template_part"),
+            new XElement(wp + "post_name", slug), new XElement(wp + "status", status), new XElement(content + "encoded", new XCData(body)),
+            owner is null ? null : new XElement("category", new XAttribute("domain", "wp_theme"), new XAttribute("nicename", owner), owner),
+            area is null ? null : new XElement("category", new XAttribute("domain", "wp_template_part_area"), new XAttribute("nicename", area), area));
+        var passwordItem = Item(9_000_006, "overlay-password", "<!-- wp:paragraph --><p>密码正文不得泄漏</p><!-- /wp:paragraph -->", theme);
+        passwordItem.Add(new XElement(wp + "post_password", "secret"));
+        var input = new XDocument(new XElement("rss", new XAttribute("version", "2.0"),
+            new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement("title", "覆盖层迁移"), new XElement("link", "https://overlay.example.invalid"), new XElement(wp + "wxr_version", "1.2"),
+                Item(9_000_001, "wp-custom-part", plainBody, theme),
+                Item(9_000_002, "wp-custom-part", "<!-- wp:paragraph --><p>其他主题不得泄漏</p><!-- /wp:paragraph -->", "other-theme"),
+                Item(9_000_003, "overlay-custom", customBody, theme),
+                Item(9_000_004, "overlay-draft", plainBody, theme, status: "draft"),
+                Item(9_000_005, "overlay-private", plainBody, theme, status: "private"), passwordItem,
+                Item(9_000_007, "overlay-no-theme", plainBody, null),
+                Item(9_000_008, "overlay-no-area", plainBody, theme, area: null),
+                Item(9_000_009, "overlay-header", plainBody, theme, area: "header"),
+                new XElement("item", new XElement("title", "覆盖层文章"), new XElement(wp + "post_id", 9_000_010),
+                    new XElement(wp + "post_type", "post"), new XElement(wp + "post_name", "overlay-article"),
+                    new XElement(wp + "status", "publish"), new XElement(content + "encoded", new XCData(postBody))))));
+        async Task Import(XDocument document)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+            Assert.Equal(7, report.Contents);
+            Assert.Empty(report.Problems);
+        }
+        await Import(input);
+        async Task<Content> Template(string slug, string? owner = null) =>
+            Assert.IsType<Content>(await contents.FindAsync(NavigationOverlayTemplate.Type, NavigationOverlayTemplate.StorageSlug(owner ?? theme!, slug), Ct));
+        var plain = await Template("wp-custom-part");
+        Assert.NotEqual(plain.Id, (await Template("wp-custom-part", "other-theme")).Id);
+        Assert.Equal(theme, plain.Fields[NavigationOverlayTemplate.ThemeField].GetString());
+        Assert.Equal("wp-custom-part", plain.Fields[NavigationOverlayTemplate.SlugField].GetString());
+        foreach (var slug in new[] { "overlay-no-theme", "overlay-no-area", "overlay-header" })
+            Assert.Null(await contents.FindAsync(NavigationOverlayTemplate.Type, NavigationOverlayTemplate.StorageSlug(theme!, slug), Ct));
+        async Task<AngleSharp.Dom.IDocument> Render(string reference) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(
+            (await renderer.RenderBlockAsync(new Block
+            {
+                Type = "core/navigation",
+                Attrs = JsonSerializer.SerializeToElement(new { overlay = reference, overlayMenu = "always" }),
+                Children = [new Block { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label = "桌面作者项", url = "/desktop" }) }],
+            }, cancellationToken: Ct)).Html.Value);
+        foreach (var reference in new[] { "wp-custom-part", theme + "//wp-custom-part" })
+        {
+            var html = await Render(reference);
+            Assert.Equal("覆盖层验收文字", html.QuerySelector("dialog p")!.TextContent);
+            Assert.Equal("桌面作者项", html.QuerySelector("nav > ul .np-navigation-item__label")!.TextContent);
+            Assert.Single(html.QuerySelectorAll("dialog > .np-navigation__close"));
+        }
+        foreach (var reference in new[] { "other-theme//wp-custom-part", "../wp-custom-part", "missing", "overlay-draft", "overlay-private", "overlay-password" })
+        {
+            var html = await Render(reference);
+            Assert.Empty(html.QuerySelectorAll("dialog .np-navigation__overlay-content"));
+            Assert.Single(html.QuerySelectorAll("dialog > .np-navigation__close"));
+            Assert.Equal("桌面作者项", html.QuerySelector("nav > ul .np-navigation-item__label")!.TextContent);
+        }
+        async Task VerifyCustom(string slug)
+        {
+            var html = await Render(slug);
+            Assert.Equal("自定义覆盖层正文", html.QuerySelector("dialog p")!.TextContent);
+            Assert.Empty(html.QuerySelectorAll("dialog .np-navigation__close"));
+            Assert.Single(html.QuerySelectorAll("dialog"));
+            Assert.Equal("never", html.QuerySelector("dialog nav")!.GetAttribute("data-np-overlay"));
+            Assert.Equal("覆盖层内部导航", html.QuerySelector("dialog nav .np-navigation-item__label")!.TextContent);
+            Assert.NotNull(html.QuerySelector("dialog nav > ul.is-vertical"));
+            Assert.Null(html.QuerySelector("dialog nav .np-navigation__toggle"));
+            Assert.Equal("始终可见子项", html.QuerySelector("dialog nav .np-navigation__submenu-list a")!.TextContent);
+            Assert.Equal("low", html.QuerySelector("dialog img")!.GetAttribute("fetchpriority"));
+            var closes = html.QuerySelectorAll("dialog .np-navigation__custom-close");
+            Assert.Equal(3, closes.Length);
+            Assert.NotNull(closes[0].QuerySelector("svg"));
+            Assert.Equal("", closes[0].TextContent);
+            Assert.Equal("图标关闭", closes[0].GetAttribute("aria-label"));
+            Assert.Null(closes[1].QuerySelector("svg"));
+            Assert.Equal("文字关闭", closes[1].TextContent);
+            Assert.False(closes[1].HasAttribute("aria-label"));
+            Assert.NotNull(closes[2].QuerySelector("svg"));
+            Assert.Equal("组合关闭", closes[2].QuerySelector("strong")!.TextContent);
+        }
+        await VerifyCustom("overlay-custom");
+
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var output = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var channel = output.Root!.Element("channel")!;
+        channel.Elements("item").Where(item => item.Element(wp + "post_type")?.Value != "wp_template_part" &&
+            item.Element(wp + "post_name")?.Value != "overlay-article").Remove();
+        var templates = channel.Elements("item").Where(item => item.Element(wp + "post_type")?.Value == "wp_template_part").ToArray();
+        Assert.Equal(6, templates.Length);
+        Assert.Equal(2, templates.Count(item => item.Element(wp + "post_name")!.Value == "wp-custom-part"));
+        Assert.All(templates, item => Assert.Single(item.Elements("category"), category => category.Attribute("domain")?.Value == "wp_template_part_area" && category.Attribute("nicename")?.Value == "navigation-overlay"));
+        Assert.Equal(2, templates.SelectMany(item => item.Elements("category")).Where(category => category.Attribute("domain")?.Value == "wp_theme").Select(category => category.Attribute("nicename")!.Value).Distinct().Count());
+        var customExport = templates.Single(item => item.Element(wp + "post_name")!.Value == "overlay-custom").Element(content + "encoded")!.Value;
+        var restoredCloses = new HtmlBlockConverter().Convert(customExport).Flatten().Where(block => block.Type == "core/navigation-overlay-close").ToArray();
+        Assert.Equal(["icon", "text", "both"], restoredCloses.Select(block => block.GetString("displayMode")));
+        Assert.Equal(["<strong>图标关闭</strong>", "文字关闭", "<strong>组合关闭</strong>"], restoredCloses.Select(block => block.GetString("text")));
+        var article = channel.Elements("item").Single(item => item.Element(wp + "post_name")!.Value == "overlay-article");
+        Assert.Contains("\"overlay\":\"overlay-custom\"", article.Element(content + "encoded")!.Value, StringComparison.Ordinal);
+        foreach (var item in channel.Elements("item"))
+        {
+            item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            item.Element(wp + "post_name")!.Value += "-public";
+            item.Element("title")!.Value += "-public";
+            item.Element(content + "encoded")!.Value = item.Element(content + "encoded")!.Value.Replace("overlay-custom", "overlay-custom-public", StringComparison.Ordinal);
+        }
+        await Import(output);
+        await VerifyCustom("overlay-custom-public");
+        var restoredArticle = (await contents.FindAsync("post", "overlay-article-public", Ct))!;
+        Assert.Equal("overlay-custom-public", Assert.Single(restoredArticle.Body.Blocks).GetString("overlay"));
+        Assert.Equal(theme, (await Template("wp-custom-part-public")).Fields[NavigationOverlayTemplate.ThemeField].GetString());
+        Assert.NotEqual((await Template("wp-custom-part-public")).Id, (await Template("wp-custom-part-public", "other-theme")).Id);
+
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var custom = await Template("overlay-custom");
+        var collection = $"/api/v1/content/{NavigationOverlayTemplate.Type}";
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, collection, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, collection, users.Admin, cancellationToken: Ct)).StatusCode);
+        foreach (var user in new[] { users.Editor, users.Author })
+        {
+            var route = $"/api/v1/admin/themes/{theme}/navigation-overlays/overlay-custom";
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, route, user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", route, new { body = custom.Body, version = custom.Version }, user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, collection, user, cancellationToken: Ct)).StatusCode);
+            var contentRoute = $"/api/v1/content/{NavigationOverlayTemplate.Type}/{custom.Id}";
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, contentRoute, user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", contentRoute, new { title = "越权修改", version = custom.Version }, user, cancellationToken: Ct)).StatusCode);
+        }
+        Assert.Equal(custom.Version, (await contents.GetAsync(custom.Id, Ct))!.Version);
     }
 
     /// <summary>为同一迁移站点登记可读取非空、空及缺失值的公开字段。</summary>

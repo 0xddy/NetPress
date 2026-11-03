@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Shells;
 
 namespace NetPress.Blocks;
 
@@ -17,6 +18,9 @@ public sealed class NavigationBlock : BlockRenderer
         if (context.Context.ContainsKey(nested))
             return Html.Empty;
         var childContext = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal) { [nested] = true };
+        childContext[SubmenuVisibility] = context.Attrs.TryGetProperty("openSubmenusOnClick", out var legacy) && legacy.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? (legacy.GetBoolean() ? "click" : "hover") : context.Block.GetString("submenuVisibility") ?? "hover";
+        childContext[SubmenuIcons] = context.Block.GetBoolean("showSubmenuIcon", fallback: true);
         Html items;
         if (context.Attrs.TryGetProperty("ref", out var reference) && reference.ValueKind == JsonValueKind.Number)
         {
@@ -40,11 +44,13 @@ public sealed class NavigationBlock : BlockRenderer
         {
             items = await context.RenderChildrenAsync(childContext).ConfigureAwait(false);
         }
-        if (items.Value.Length == 0 && !context.Options.Preview)
-            return Html.Empty;
         var label = context.Block.GetString("ariaLabel");
         var aria = string.IsNullOrWhiteSpace(label) ? "" : $" aria-label=\"{Html.Escape(label)}\"";
-        var mode = context.Block.GetString("overlayMenu") switch { "never" => "never", "always" => "always", _ => "mobile" };
+        var mode = context.Context.ContainsKey(OverlayContext) ? "never" :
+            context.Block.GetString("overlayMenu") switch { "never" => "never", "always" => "always", _ => "mobile" };
+        var overlay = mode != "never" && !context.Options.Preview ? await RenderOverlayAsync(context).ConfigureAwait(false) : "";
+        if (items.Value.Length == 0 && overlay.Length == 0 && !context.Options.Preview)
+            return Html.Empty;
         var controls = "";
         if (!context.Options.Preview && mode != "never")
         {
@@ -53,11 +59,60 @@ public sealed class NavigationBlock : BlockRenderer
             var open = Html.Escape(translator["NpText.OpenMenu"].Value);
             var close = Html.Escape(translator["Navigation.CloseMenu"].Value);
             var dialog = string.IsNullOrWhiteSpace(label) ? Html.Escape(translator["MenusPlugin.Menus"].Value) : Html.Escape(label);
+            var customClose = false;
+            if (overlay.Length > 0)
+            {
+                using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(overlay);
+                customClose = document.QuerySelector("button.np-navigation__custom-close") is not null;
+                foreach (var image in document.QuerySelectorAll("img"))
+                    image.SetAttribute("fetchpriority", "low");
+                overlay = $"<div class=\"np-navigation__overlay-content\">{document.Body?.InnerHtml}</div>";
+            }
+            var closeButton = customClose ? "" : $"<button type=\"button\" class=\"np-navigation__close\" aria-label=\"{close}\">{NavigationOverlayCloseBlock.Icon}</button>";
             controls = $"<button type=\"button\" class=\"np-navigation__open\" hidden aria-label=\"{open}\" aria-haspopup=\"dialog\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M3 7h18v1.5H3zm0 8h18v1.5H3z\" fill=\"currentColor\"/></svg></button>"
-                + $"<dialog class=\"np-navigation__dialog\" aria-label=\"{dialog}\" aria-modal=\"true\"><button type=\"button\" class=\"np-navigation__close\" aria-label=\"{close}\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"m5 5 14 14m0-14L5 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg></button></dialog>";
+                + $"<dialog class=\"np-navigation__dialog\" aria-label=\"{dialog}\" aria-modal=\"true\">{closeButton}{overlay}</dialog>";
         }
-        return new Html($"<nav{context.Wrapper("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"np-navigation__list\">{items.Value}</ul></nav>\n");
+        var listClass = BlockLayout.FlexClasses(context.Attrs) is { } layout ? "np-navigation__list " + layout : "np-navigation__list";
+        return new Html($"<nav{context.Wrapper("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
     }
+
+    private const string OverlayContext = "netpress.insideNavigationOverlay";
+    internal const string SubmenuVisibility = "netpress.navigation.submenuVisibility";
+    internal const string SubmenuIcons = "netpress.navigation.submenuIcons";
+
+    private static async Task<string> RenderOverlayAsync(BlockRenderContext context)
+    {
+        var theme = context.Services.GetService<ShellDescriptor>()?.Theme;
+        if (theme is null || NavigationOverlayTemplate.ResolveSlug(context.Block.GetString("overlay"), theme) is not { } slug ||
+            context.Services.GetService<IContentStore>() is not { } store || context.Services.GetService<IBlockRenderer>() is not { } renderer)
+        {
+            return "";
+        }
+        var template = await store.FindAsync(NavigationOverlayTemplate.Type, NavigationOverlayTemplate.StorageSlug(theme, slug), context.CancellationToken).ConfigureAwait(false);
+        BlockTree? body;
+        if (template is not null)
+            context.AddCacheTag("content:" + template.Id.ToString(CultureInfo.InvariantCulture));
+        if (template is not { Status: ContentStatus.Published, Password: null or "" })
+        {
+            body = context.Services.GetService<INavigationOverlayFiles>() is { } files
+                ? await files.ReadAsync(theme, slug, context.CancellationToken).ConfigureAwait(false) : null;
+        }
+        else
+        {
+            if (!template.Fields.TryGetValue(NavigationOverlayTemplate.ThemeField, out var owner) || owner.ValueKind != JsonValueKind.String || owner.GetString() != theme ||
+                !template.Fields.TryGetValue(NavigationOverlayTemplate.SlugField, out var name) || name.ValueKind != JsonValueKind.String || name.GetString() != slug)
+            {
+                return "";
+            }
+            body = template.Body;
+        }
+        if (body is null || body.IsEmpty)
+            return "";
+        var overlayContext = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal) { [OverlayContext] = true };
+        var result = await renderer.RenderAsync(body, context.Options with { Context = overlayContext }, context.CancellationToken).ConfigureAwait(false);
+        return result.Value.Trim();
+    }
+
 }
 
 /// <summary>导航链接和子菜单共用作者属性、地址清洗和内容可见性检查。</summary>
@@ -108,22 +163,62 @@ public sealed class NavigationItemBlock : BlockRenderer
         if (block.GetString("title") is { } title)
             html.Append(" title=\"").Append(Html.Escape(title)).Append('"');
         var sanitizer = context.Services.GetService<IRichTextSanitizer>();
-        html.Append("><span class=\"np-navigation-item__label\">").Append(sanitizer?.SanitizeBlockInline(label) ?? Html.Escape(label)).Append("</span>");
+        var safeLabel = sanitizer?.SanitizeBlockInline(label) ?? Html.Escape(label);
+        html.Append("><span class=\"np-navigation-item__label\">").Append(safeLabel).Append("</span>");
         if (!string.IsNullOrEmpty(description))
             html.Append("<span class=\"np-navigation-item__description\">").Append(sanitizer?.SanitizeBlockInline(description) ?? Html.Escape(description)).Append("</span>");
         html.Append("</a>");
         if (submenu && context.ChildrenHtml.Value.Length > 0)
         {
-            if (!context.Options.Preview)
-                context.Services.GetService<NavigationAssets>()?.Enqueue();
-            using var labelDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(label);
-            var plain = labelDocument.Body?.TextContent ?? "";
-            var translator = PostData.Translator(context.Services);
-            var toggle = translator["Navigation.ToggleSubmenu", plain].Value;
-            html.Append("<button type=\"button\" class=\"np-navigation__toggle\" hidden aria-expanded=\"false\" aria-label=\"")
-                .Append(Html.Escape(toggle)).Append("\"><span aria-hidden=\"true\">⌄</span></button><ul class=\"np-navigation__submenu-list\">")
-                .Append(context.ChildrenHtml.Value).Append("</ul>");
+            var visibility = context.Context.GetValueOrDefault(NavigationBlock.SubmenuVisibility) as string;
+            if (visibility != "always")
+            {
+                if (!context.Options.Preview)
+                    context.Services.GetService<NavigationAssets>()?.Enqueue();
+                using var labelDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(safeLabel);
+                var plain = labelDocument.Body?.TextContent ?? "";
+                var translator = PostData.Translator(context.Services);
+                var toggle = translator["Navigation.ToggleSubmenu", plain].Value;
+                html.Append("<button type=\"button\" class=\"np-navigation__toggle\" hidden aria-expanded=\"false\" aria-label=\"").Append(Html.Escape(toggle)).Append('"');
+                if (visibility == "click")
+                    html.Append(" data-trigger=\"click\"");
+                if (context.Context.GetValueOrDefault(NavigationBlock.SubmenuIcons) is false)
+                    html.Append(" data-indicator=\"none\"");
+                html.Append('>');
+                if (visibility == "click")
+                    html.Append("<span class=\"np-navigation-item__label\">").Append(safeLabel).Append("</span>");
+                html.Append("<span class=\"np-navigation__indicator\" aria-hidden=\"true\">⌄</span></button>");
+            }
+            html.Append("<ul class=\"np-navigation__submenu-list\">").Append(context.ChildrenHtml.Value).Append("</ul>");
         }
         return new Html(html.Append("</li>\n").ToString());
+    }
+}
+
+/// <summary>覆盖层模板可自行放置关闭按钮，支持图标、文字及两者组合。</summary>
+public sealed class NavigationOverlayCloseBlock : BlockRenderer
+{
+    internal const string Icon = "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"m5 5 14 14m0-14L5 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>";
+
+    /// <inheritdoc />
+    public override ValueTask<Html> RenderAsync(BlockRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var translator = PostData.Translator(context.Services);
+        var text = context.Block.GetString("text") is { Length: > 0 } label ? label : translator["Common.Close"].Value;
+        var mode = context.Block.GetString("displayMode");
+        var markup = context.Services.GetService<IRichTextSanitizer>()?.SanitizeBlockInline(text) ?? Html.Escape(text);
+        var aria = "";
+        var content = mode == "text" ? "" : Icon;
+        if (mode is "text" or "both")
+        {
+            content += $"<span>{markup}</span>";
+        }
+        else
+        {
+            var name = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup).Body?.TextContent;
+            aria = $" aria-label=\"{Html.Escape(string.IsNullOrWhiteSpace(name) ? translator["Common.Close"].Value : name)}\"";
+        }
+        return ValueTask.FromResult(new Html($"<button type=\"button\"{context.Wrapper("np-navigation__custom-close")}{aria}>{content}</button>\n"));
     }
 }

@@ -6,6 +6,7 @@ using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Localization;
+using NetPress.Users;
 
 namespace NetPress.Modules.Posts;
 
@@ -83,6 +84,30 @@ public sealed class PostsPlugin : Plugin
         shell.ContentTypes.Add(NavigationContent.Type, t => t
             .Label(I18n.Mark("CommandPalette.Navigation"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
+            .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
+        shell.Hooks.Filter(AuthHooks.RequiredCapabilities, static (required, args) =>
+            args.ContentType == NavigationOverlayTemplate.Type ? [Capabilities.SiteThemes] : required, id: "navigation-overlay-theme-access");
+        shell.Hooks.On(ContentHooks.Saving.For(NavigationOverlayTemplate.Type), static (saving, context) =>
+        {
+            var draft = saving.Draft;
+            if (!draft.Fields.TryGetValue(NavigationOverlayTemplate.ThemeField, out var theme) || theme.ValueKind != JsonValueKind.String ||
+                !draft.Fields.TryGetValue(NavigationOverlayTemplate.SlugField, out var slug) || slug.ValueKind != JsonValueKind.String ||
+                NavigationOverlayTemplate.ResolveSlug(slug.GetString(), theme.GetString()) is not { } name || name != slug.GetString() ||
+                draft.Slug != NavigationOverlayTemplate.StorageSlug(theme.GetString()!, name))
+            {
+                var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                saving.Veto(translator["Navigation.InvalidTemplateIdentity"].Value);
+            }
+            return ValueTask.CompletedTask;
+        }, id: "navigation-overlay-identity");
+        shell.ContentTypes.Add(NavigationOverlayTemplate.Type, t => t
+            .Label(I18n.Mark("Navigation.OverlayTemplateTitle"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
+            .Fields(fields =>
+            {
+                foreach (var name in new[] { NavigationOverlayTemplate.ThemeField, NavigationOverlayTemplate.SlugField })
+                    fields.Add(new FieldDefinition { Name = name, Label = name, Type = FieldTypes.Text, Required = true, Indexed = true });
+            })
             .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
         shell.ContentTypes.Add(PatternContent.Type, t => t
             .Label(I18n.Mark("PostsPlugin.Pattern"))

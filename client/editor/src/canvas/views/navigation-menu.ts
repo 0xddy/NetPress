@@ -5,7 +5,7 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
-import { nodeName } from "../../schema/schema";
+import { flexLayoutClasses, nodeName } from "../../schema/schema";
 import { addNavigationLink, isSharedNavigation } from "../navigation-menu";
 import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
@@ -82,6 +82,8 @@ export class NavigationMenuView implements NodeView {
         ? this.node.childCount === 1
         : this.node.content.size === 0,
     );
+    if (this.definition.name === "core/navigation")
+      this.contentDOM.className = ["npe-navigation-items", ...flexLayoutClasses(this.node.attrs.layout)].join(" ");
     this.contentDOM.dataset.empty = String(this.node.content.size === 0);
     if (this.dom.tagName === "NAV")
       this.dom.setAttribute(

@@ -2247,6 +2247,15 @@ msgstr "Post List: Title, Date and Excerpt"
 #. 查询循环
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:178
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:195
+msgid "BlockPatternRegistry.NavigationOverlay"
+msgstr "Navigation Overlay"
+
+msgid "BlockPatternRegistry.NavigationOverlayBlackBackground"
+msgstr "Overlay with black background"
+
+msgid "BlockPatternRegistry.NavigationOverlayCentered"
+msgstr "Overlay with centered navigation"
+
 msgid "BlockPatternRegistry.QueryLoop"
 msgstr "Query Loop"
 
@@ -13981,6 +13990,69 @@ msgstr "Off"
 
 msgid "Navigation.OverlayVisibility"
 msgstr "Overlay visibility"
+
+msgid "Navigation.Back"
+msgstr "Back"
+
+msgid "Navigation.CreateOverlay"
+msgstr "Create overlay"
+
+msgid "Navigation.DetachOverlay"
+msgstr "Clear selection"
+
+msgid "Navigation.EditOverlay"
+msgstr "Edit"
+
+msgid "Navigation.InvalidTemplateIdentity"
+msgstr "The theme and template slug do not match, or this template already exists."
+
+msgid "Navigation.OverlayCloseBlock"
+msgstr "Navigation Overlay Close"
+
+msgid "Navigation.DuplicateAction"
+msgstr "Duplicate"
+
+msgid "Navigation.DuplicateTemplatePart"
+msgstr "Duplicate template part"
+
+msgid "Navigation.ConfirmDelete"
+msgstr "Delete “{0}”?"
+
+msgid "Navigation.Duplicated"
+msgstr "“{0}” duplicated."
+
+msgid "Navigation.Deleted"
+msgstr "“{0}” deleted."
+
+msgid "Navigation.NoDesigns"
+msgstr "No overlay designs available."
+
+msgid "Navigation.OverlayCloseDescription"
+msgstr "A customizable button to close overlays."
+
+msgid "Navigation.OverlayCopyTitle"
+msgstr "{0} (Copy)"
+
+msgid "Navigation.OverlayCloseDisplay"
+msgstr "Display mode"
+
+msgid "Navigation.OverlayConflict"
+msgstr "This overlay template has changed. Keep a copy of your edits and reload before retrying."
+
+msgid "Navigation.OverlayTemplate"
+msgstr "Overlay template"
+
+msgid "Navigation.OverlayTemplateHelp"
+msgstr "Overlay templates let you customize the appearance of the dialog that opens when the menu button is pressed."
+
+msgid "Navigation.OverlayTemplateTitle"
+msgstr "Navigation Overlay"
+
+msgid "Navigation.SelectOverlay"
+msgstr "Select overlay"
+
+msgid "Navigation.TemplatePart"
+msgstr "Template part"
 
 msgid "Navigation.Relation"
 msgstr "Link rel"

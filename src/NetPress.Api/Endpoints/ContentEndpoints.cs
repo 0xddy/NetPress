@@ -122,6 +122,10 @@ public static class ContentEndpoints
             Day = Long(q["day"]) is { } day ? (int)day : null,
         };
 
+        // 模板管理集合可列出所有主题，访问权限与管理模板的端点保持一致。
+        if (definition.Name == NavigationOverlayTemplate.Type && !await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
+            return (query, RequestIdentity.IsAuthenticated(user) ? CapabilityEndpointExtensions.Forbidden([Capabilities.SiteThemes]) : CapabilityEndpointExtensions.Unauthenticated());
+
         // 非公开状态（状态不限时也算）：要能编辑；只能编辑自己的就只看自己的
         if (requested.Count == 0 || requested.Any(s => statuses.Find(s)?.IsPublic != true))
         {

@@ -30,7 +30,7 @@ namespace NetPress.Contents;
 /// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
 /// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
-public sealed class ContentStore : IContentStore
+public sealed class ContentStore : IContentStore, IVersionedContentDeletion
 {
     private const string FallbackSlug = "untitled";
     private const string DefaultLocale = "zh-CN";
@@ -700,7 +700,14 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) =>
+        DeleteAsync(id, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> DeleteVersionAsync(long id, int expectedVersion, CancellationToken cancellationToken = default) =>
+        DeleteAsync(id, expectedVersion, cancellationToken);
+
+    private async Task<bool> DeleteAsync(long id, int? expectedVersion, CancellationToken cancellationToken)
     {
         var row = await _db.Contents.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (row is null)
@@ -708,9 +715,18 @@ public sealed class ContentStore : IContentStore
             return false;
         }
 
+        if (expectedVersion is { } version && row.Version != version)
+            throw new ContentConflictException(id, version);
         var termIds = await _db.ContentTerms.AsNoTracking().Where(l => l.ContentId == id).Select(static l => l.TermId).ToListAsync(cancellationToken);
         _db.Contents.Remove(row);
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException) when (expectedVersion.HasValue)
+        {
+            throw new ContentConflictException(id, expectedVersion.Value);
+        }
         await RecountTermsAsync(termIds, cancellationToken);
         InvalidateQueries(row.Type);
         await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), cancellationToken);

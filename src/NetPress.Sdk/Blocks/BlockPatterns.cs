@@ -40,6 +40,9 @@ public sealed record BlockPattern
     /// <summary>只在这些内容类型的编辑器里出现（相当于 WordPress 的 <c>postTypes</c>）；空为不限。</summary>
     public IReadOnlyList<string> ContentTypes { get; init; } = [];
 
+    /// <summary>适配的区块或模板区域，例如 core/template-part/navigation-overlay。</summary>
+    public IReadOnlyList<string> BlockTypes { get; init; } = [];
+
     /// <summary>是否出现在插入器里；<see langword="false"/> 的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。</summary>
     public bool Inserter { get; init; } = true;
 
@@ -200,6 +203,7 @@ public static class BlockPatternFiles
             Description = root.TryGetProperty("description", out var description) && description.ValueKind == JsonValueKind.String ? description.GetString() : null,
             Categories = Strings(root, "categories"),
             Keywords = Strings(root, "keywords"),
+            BlockTypes = Strings(root, "blockTypes"),
             ContentTypes = Strings(root, "contentTypes"),
             Inserter = !root.TryGetProperty("inserter", out var inserter) || inserter.ValueKind != JsonValueKind.False,
             Content = tree,

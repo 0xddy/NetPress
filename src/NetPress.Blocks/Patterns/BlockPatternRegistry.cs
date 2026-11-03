@@ -161,6 +161,7 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
         new("about", I18n.Mark("BlockPatternRegistry.About")),
         new("contact", I18n.Mark("BlockPatternRegistry.Contact")),
         new("posts", I18n.Mark("Linkoptions.Posts")),
+        new("navigation", I18n.Mark("CommandPalette.Navigation")),
     ];
 
     /// <summary>
@@ -202,6 +203,7 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
                 ] } ] }
                 """),
         },
+        .. NavigationOverlayPatterns.All,
     ];
 
     public void AddRegistries(RegistrySet registries, ShellBuildContext context)

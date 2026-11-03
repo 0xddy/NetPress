@@ -21,6 +21,7 @@ import { QuoteCitationView } from "../quote-citation";
 import { FootnotesView } from "../footnotes";
 import { ButtonView } from "./button";
 import { NavigationMenuView, SharedNavigationView } from "./navigation-menu";
+import { NavigationOverlayCloseView } from "./navigation-overlay-close";
 import { isSharedNavigation } from "../navigation-menu";
 import {
   QueryContainerView,
@@ -57,7 +58,10 @@ export function createNodeViews(
   for (const definition of definitions) {
     const name = nodeName(definition.name);
     if (name in views) continue;
-    if (
+    if (definition.name === "core/navigation-overlay-close")
+      views[name] = (node, view, getPos) =>
+        new NavigationOverlayCloseView(node, view, getPos, definition);
+    else if (
       ["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
         definition.name,
       )

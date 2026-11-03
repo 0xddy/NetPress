@@ -21,6 +21,151 @@ public sealed class ThemingTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 导航覆盖层主题文件按子父继承且隔离越界路径与危险正文()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "netpress-tests", $"overlay-themes-{Guid.NewGuid():N}");
+        var parent = Path.Combine(root, "parent");
+        var child = Path.Combine(root, "child");
+        Directory.CreateDirectory(Path.Combine(parent, "parts"));
+        Directory.CreateDirectory(Path.Combine(child, "parts"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(parent, "theme.json"), """
+                {"id":"parent","name":"Parent","version":"1.0.0","templateParts":[
+                  {"name":"main","title":"父级主菜单","area":"navigation-overlay"},
+                  {"name":"inherited","title":"继承菜单","area":"navigation-overlay"},
+                  {"name":"header","title":"父级覆盖层","area":"navigation-overlay"}]}
+                """, Ct);
+            await File.WriteAllTextAsync(Path.Combine(child, "theme.json"), """
+                {"id":"child","name":"Child","version":"1.0.0","parent":"parent","templateParts":[
+                  {"name":"main","title":"子级主菜单","area":"navigation-overlay"},
+                  {"name":"header","title":"页头","area":"header"},
+                  {"name":"missing","title":"没有文件","area":"navigation-overlay"},
+                  {"name":"../escape","title":"非法路径","area":"navigation-overlay"},
+                  {"name":"linked","title":"链接文件","area":"navigation-overlay"}]}
+                """, Ct);
+            foreach (var slug in new[] { "main", "inherited", "header" })
+            {
+                await File.WriteAllTextAsync(Path.Combine(parent, "parts", slug + ".html"), "<!-- wp:paragraph --><p>父级正文</p><!-- /wp:paragraph -->", Ct);
+            }
+            await File.WriteAllTextAsync(Path.Combine(child, "parts", "main.html"), """
+                <!-- wp:group --><div class="wp-block-group">
+                <!-- wp:paragraph --><p>子级正文<strong>加粗</strong><script>alert(1)</script></p><!-- /wp:paragraph -->
+                <!-- wp:navigation-overlay-close {"displayMode":"text","text":"关闭"} /-->
+                </div><!-- /wp:group -->
+                """, Ct);
+            await File.WriteAllTextAsync(Path.Combine(child, "parts", "unlisted.html"), "<!-- wp:paragraph --><p>原生别名正文</p><!-- /wp:paragraph -->", Ct);
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "child", root, Ct);
+            await using var scope = site.CreateScope();
+            var files = scope.ServiceProvider.GetRequiredService<INavigationOverlayFiles>();
+
+            var declared = await files.ListAsync("child", Ct);
+            Assert.Equal(["inherited", "main"], declared.Keys);
+            Assert.Equal("子级主菜单", declared["main"]);
+            Assert.Equal("继承菜单", declared["inherited"]);
+            var main = Assert.Single((await files.ReadAsync("child", "main", Ct))!.Blocks);
+            Assert.Equal("core/group", main.Type);
+            Assert.Equal("core/navigation-overlay-close", main.Children[1].Type);
+            Assert.Equal("关闭", main.Children[1].GetString("text"));
+            Assert.Contains("子级正文", main.Children[0].GetString("text"), StringComparison.Ordinal);
+            Assert.Contains("<strong>加粗</strong>", main.Children[0].GetString("text"), StringComparison.Ordinal);
+            Assert.DoesNotContain("<script", main.Children[0].GetString("text"), StringComparison.Ordinal);
+            Assert.Contains("父级正文", Assert.Single((await files.ReadAsync("child", "inherited", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+            Assert.Contains("原生别名正文", Assert.Single((await files.ReadAsync("child", "unlisted", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+            foreach (var slug in new[] { "../theme", "..", "parts/main", "parts\\main", "/main", "C:main", "%2e%2e%2fmain", "other//main", "main.html/.." })
+            {
+                Assert.Null(await files.ReadAsync("child", slug, Ct));
+            }
+            Assert.Null(await files.ReadAsync("missing-theme", "main", Ct));
+            Assert.Null(await files.ReadAsync("child", "missing", Ct));
+
+            // 不缓存不存在或旧正文，编辑后下一次读取立即得到新文件。
+            await File.WriteAllTextAsync(Path.Combine(child, "parts", "unlisted.html"), "<!-- wp:paragraph --><p>已更新</p><!-- /wp:paragraph -->", Ct);
+            Assert.Contains("已更新", Assert.Single((await files.ReadAsync("child", "unlisted", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+
+            // 主题文件初次保存时建立覆盖记录。持旧版本的客户端无法覆盖已经保存的修改。
+            var admin = (await TestUsers.CreateAsync(site, Ct)).Admin;
+            const string route = "/api/v1/admin/themes/child/navigation-overlays/main";
+            var fileResponse = await ApiClient.GetAsync(site, route, admin, cancellationToken: Ct);
+            Assert.Equal(200, fileResponse.StatusCode);
+            Assert.Equal(0, ApiClient.Json(fileResponse).GetProperty("version").GetInt32());
+            var edit = new { title = "新菜单", body = new BlockTree { Blocks = [main] }, version = 0 };
+            var saved = await ApiClient.SendAsync(site, "PUT", route, edit, admin, cancellationToken: Ct);
+            Assert.Equal(200, saved.StatusCode);
+            Assert.True(ApiClient.Json(saved).GetProperty("version").GetInt32() > 0);
+            Assert.Equal(409, (await ApiClient.SendAsync(site, "PUT", route, edit, admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(404, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/parent/navigation-overlays/main", admin, cancellationToken: Ct)).StatusCode);
+            var index = await ApiClient.GetAsync(site, "/api/v1/admin/themes/active/navigation-overlays", admin, cancellationToken: Ct);
+            Assert.Equal(200, index.StatusCode);
+            var catalog = ApiClient.Json(index).GetProperty("items").EnumerateArray().ToDictionary(
+                static entry => entry.GetProperty("slug").GetString()!, static entry => entry.GetProperty("title").GetString());
+            Assert.Equal("新菜单", catalog["main"]);
+            Assert.Equal("继承菜单", catalog["inherited"]);
+            var duplicate = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/child/navigation-overlays/inherited/duplicate",
+                new { version = 0, title = "继承菜单副本" }, admin, cancellationToken: Ct);
+            Assert.Equal(201, duplicate.StatusCode);
+            var copy = ApiClient.Json(duplicate);
+            var copyRoute = "/api/v1/admin/themes/child/navigation-overlays/" + copy.GetProperty("slug").GetString();
+            var copyVersion = copy.GetProperty("version").GetInt32();
+            var renamed = await ApiClient.SendAsync(site, "PUT", copyRoute, new { version = copyVersion, title = "新标题", body = edit.body }, admin, cancellationToken: Ct);
+            Assert.Equal(200, renamed.StatusCode);
+            Assert.Equal(409, (await ApiClient.SendAsync(site, "DELETE", copyRoute + "?version=" + copyVersion, user: admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(204, (await ApiClient.SendAsync(site, "DELETE", copyRoute + "?version=" + ApiClient.Json(renamed).GetProperty("version").GetInt32(), user: admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(404, (await ApiClient.GetAsync(site, copyRoute, admin, cancellationToken: Ct)).StatusCode);
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var stored = await contents.FindAsync(NavigationOverlayTemplate.Type, NavigationOverlayTemplate.StorageSlug("child", "main"), Ct);
+            Assert.NotNull(stored);
+            var privateBody = new BlockTree { Blocks = [new Block { Type = "core/paragraph", Attrs = JsonSerializer.SerializeToElement(new { text = "未发布的正文" }) }] };
+            Assert.False((await contents.SaveAsync(stored.ToDraft() with { Status = ContentStatus.Draft, Body = privateBody }, Ct)).Vetoed);
+            var fallback = await scope.ServiceProvider.GetRequiredService<IBlockRenderer>().RenderBlockAsync(new Block
+            {
+                Type = "core/navigation",
+                Attrs = JsonSerializer.SerializeToElement(new { overlay = "main", overlayMenu = "always" }),
+            }, cancellationToken: Ct);
+            Assert.Contains("子级正文", fallback.Html.Value, StringComparison.Ordinal);
+            Assert.DoesNotContain("未发布的正文", fallback.Html.Value, StringComparison.Ordinal);
+
+            // 没有 Transfer 时依然能通过 DI 验证并列出目录，正文不会绕过解析和清洗。
+            var services = new ServiceCollection();
+            services.AddSingleton(site.Shell.Services.GetRequiredService<ThemeDirectory>());
+            services.AddScoped<INavigationOverlayFiles, NavigationOverlayFiles>();
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+            await using var noTransfer = provider.CreateAsyncScope();
+            var optional = noTransfer.ServiceProvider.GetRequiredService<INavigationOverlayFiles>();
+            Assert.Equal(declared, await optional.ListAsync("child", Ct));
+            Assert.Null(await optional.ReadAsync("child", "main", Ct));
+
+            // 支持无特权符号链接的平台同时验证文件和 parts 目录都不会跳出主题。
+            var linked = Path.Combine(child, "parts", "linked.html");
+            try
+            {
+                File.CreateSymbolicLink(linked, Path.Combine(parent, "parts", "main.html"));
+            }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && ex is UnauthorizedAccessException or IOException)
+            {
+                return; // Windows 未授予创建符号链接权限，保留上面完整站点场景的验证。
+            }
+            Assert.Null(await files.ReadAsync("child", "linked", Ct));
+            Assert.DoesNotContain("linked", (await files.ListAsync("child", Ct)).Keys);
+            File.Delete(linked);
+            Directory.CreateSymbolicLink(Path.Combine(child, "parts-link"), Path.Combine(parent, "parts"));
+            Directory.Move(Path.Combine(child, "parts"), Path.Combine(child, "parts-original"));
+            Directory.Move(Path.Combine(child, "parts-link"), Path.Combine(child, "parts"));
+            Assert.Null(await files.ReadAsync("child", "unlisted", Ct));
+            Assert.Contains("父级正文", Assert.Single((await files.ReadAsync("child", "main", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+            Directory.Delete(Path.Combine(child, "parts"));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void 主题目录层叠文件提供者模板候选与令牌编译()
     {
         // —— 步骤：主题目录解析主题链 ——

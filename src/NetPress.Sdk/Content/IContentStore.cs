@@ -1,5 +1,12 @@
 namespace NetPress.Contents;
 
+/// <summary>支持以作者所见版本为前提的原子删除。</summary>
+public interface IVersionedContentDeletion
+{
+    /// <summary>删除指定版本，不存在返回 false，已被他人修改时抛出 ContentConflictException。</summary>
+    Task<bool> DeleteVersionAsync(long id, int expectedVersion, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// 内容的读写入口。插件不直接操作核心数据库：每次写入都经过 slug 生成、<c>Content.Normalize</c>、<c>Content.Saving</c>（可否决）、
 /// 并发检查、<c>Content.Saved</c> / <c>StatusChanged</c> / <c>Published</c>。请求作用域服务。

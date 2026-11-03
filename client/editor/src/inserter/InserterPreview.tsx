@@ -12,17 +12,13 @@ import type { Codec } from "../serialize/json";
 import { blockIcon, type CatalogItem } from "./catalog";
 import { blockExample } from "./examples";
 import { localHtml, PreviewFrame } from "./PreviewFrame";
+import { popoverSlot } from "../app/components/popover-slot";
 
 /** 卡片宽 280、内边距 16：预览区 248 宽。 */
 const PREVIEW_WIDTH = 248;
 const PREVIEW_HEIGHT = 144;
 const PREVIEW_VIEWPORT = 500;
 const PREVIEW_PADDING = 24;
-
-/** 弹出层落点（外壳的 .npe-app__popovers，没有就 body）。 */
-export function popoverSlot(): HTMLElement {
-  return document.querySelector<HTMLElement>(".npe-app__popovers") ?? document.body;
-}
 
 export interface InserterPreviewProps {
   readonly item: CatalogItem;

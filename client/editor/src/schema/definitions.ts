@@ -1025,6 +1025,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         values: ["div", "header", "main", "section", "article", "aside", "footer"],
         default: "div",
       },
+      elements: { type: "object" },
       position: {
         type: "enum",
         get title() {
@@ -1058,11 +1059,41 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "menu",
     attributes: {
       ariaLabel: { type: "string" },
+      layout: { type: "object", get title() { return __("LayoutPanel.Layout"); } },
       ref: { type: "integer", min: 1 },
       overlayMenu: { type: "enum", values: ["never", "mobile", "always"], default: "mobile" },
+      showSubmenuIcon: { type: "boolean", default: true },
+      submenuVisibility: { type: "enum", values: ["hover", "click", "always"], default: "hover" },
+      openSubmenusOnClick: { type: "boolean" },
+      overlay: { type: "string" },
     },
     content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu"] },
     supports: { ...TYPOGRAPHY, anchor: true },
+  },
+  {
+    name: "core/navigation-overlay-close",
+    get title() {
+      return __("Navigation.OverlayCloseBlock");
+    },
+    get description() {
+      return __("Navigation.OverlayCloseDescription");
+    },
+    category: "design",
+    icon: "close",
+    attributes: {
+      elements: { type: "object" },
+      displayMode: {
+        type: "enum",
+        values: ["icon", "text", "both"],
+        default: "icon",
+        get title() {
+          return __("Navigation.OverlayCloseDisplay");
+        },
+      },
+      text: richtext(() => __("Elements.Text")),
+    },
+    content: { kind: "inline", attribute: "text" },
+    supports: { ...TYPOGRAPHY },
   },
   ...[false, true].map((submenu): BlockDefinition => ({
     name: submenu ? "core/navigation-submenu" : "core/navigation-link",

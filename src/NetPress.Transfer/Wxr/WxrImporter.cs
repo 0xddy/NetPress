@@ -221,7 +221,7 @@ public sealed partial class WxrImporter : IWxrImporter
     private async Task ImportTermsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
     {
         // 父术语可能排在子术语后面：多跑几轮，直到一轮里没有新建成的
-        var pending = document.Terms.Where(static t => t.Slug.Length > 0 || t.Name.Length > 0).ToList();
+        var pending = document.Terms.Where(static t => t.Taxonomy is not ("wp_theme" or "wp_template_part_area") && (t.Slug.Length > 0 || t.Name.Length > 0)).ToList();
         for (var round = 0; pending.Count > 0 && round < 8; round++)
         {
             var next = new List<WxrTermRecord>();
@@ -265,6 +265,8 @@ public sealed partial class WxrImporter : IWxrImporter
         {
             foreach (var term in item.Terms)
             {
+                if (term.Domain is "wp_theme" or "wp_template_part_area")
+                    continue;
                 var taxonomy = TaxonomyFor(term.Domain);
                 if (_taxonomies.Find(taxonomy) is null)
                 {
@@ -444,21 +446,23 @@ public sealed partial class WxrImporter : IWxrImporter
         foreach (var item in document.Items.Where(static i => i.Type != "attachment").OrderBy(static i => i.Type == TaxonomyNames.WordPressPattern ? 0 : 1))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (InternalTypes.Contains(item.Type) || item.Status == "auto-draft")
+            var overlay = OverlayIdentity(item);
+            if (InternalTypes.Contains(item.Type) && overlay is null || item.Status == "auto-draft")
             {
                 state.SkipType(item.Type, internalType: true);
                 continue;
             }
 
-            if (_types.Find(TypeFor(item.Type)) is not { } type)
+            if (_types.Find(overlay is null ? TypeFor(item.Type) : NavigationOverlayTemplate.Type) is not { } type)
             {
                 state.SkipType(item.Type, internalType: item.Type == TaxonomyNames.WordPressPattern);   // 没启用样板类型时 wp_block 当内部类型跳过
                 continue;
             }
 
             var origin = $"{document.BaseSiteUrl}|{item.Id.ToString(CultureInfo.InvariantCulture)}";
-            var slug = SlugOf(item);
-            if (slug is not null && await _contents.FindAsync(type.Name, slug, cancellationToken) is { } existing && string.Equals(existing.Title, item.Title, StringComparison.Ordinal))
+            var slug = overlay is { } key ? NavigationOverlayTemplate.StorageSlug(key.Theme, key.Slug) : SlugOf(item);
+            if (slug is not null && await _contents.FindAsync(type.Name, slug, cancellationToken) is { } existing &&
+                (overlay.HasValue || string.Equals(existing.Title, item.Title, StringComparison.Ordinal)))
             {
                 state.Skipped++;
                 state.ContentIds[item.Id] = existing.Id;
@@ -739,6 +743,11 @@ public sealed partial class WxrImporter : IWxrImporter
             fields[PatternContent.SyncStatusField] = JsonSerializer.SerializeToElement(unsynced ? PatternContent.Unsynced : PatternContent.Synced, BlockTreeJsonContext.Default.String);
         }
 
+        if (OverlayIdentity(item) is { } overlay)
+        {
+            fields[NavigationOverlayTemplate.ThemeField] = JsonSerializer.SerializeToElement(overlay.Theme);
+            fields[NavigationOverlayTemplate.SlugField] = JsonSerializer.SerializeToElement(overlay.Slug);
+        }
         return fields;
     }
 
@@ -773,6 +782,14 @@ public sealed partial class WxrImporter : IWxrImporter
         }
 
         return fields;
+    }
+
+    private static (string Theme, string Slug)? OverlayIdentity(WxrItem item)
+    {
+        if (item.Type != "wp_template_part" || !item.Terms.Any(static t => t.Domain == "wp_template_part_area" && t.Slug == "navigation-overlay"))
+            return null;
+        var themes = item.Terms.Where(static t => t.Domain == "wp_theme").Select(static t => t.Slug).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+        return themes is [var theme] && NavigationOverlayTemplate.ResolveSlug(SlugOf(item), theme) is { } slug ? (theme, slug) : null;
     }
 
     private static string? SlugOf(WxrItem item)

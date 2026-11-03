@@ -48,6 +48,8 @@ export function createAutosaveHub(): AutosaveHub {
 
 /** 外壳的服务。 */
 export interface AppServices {
+  /** 嵌套模板保留文章服务作为独立保存实体。 */
+  readonly overlayRoot?: AppServices;
   /** 画布（区块）状态源。 */
   readonly store: EditorStore;
   readonly ui: UiStore;

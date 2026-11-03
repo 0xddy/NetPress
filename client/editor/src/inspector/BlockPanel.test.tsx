@@ -98,6 +98,101 @@ const THREE: BlockTree = {
   ],
 };
 
+it("关闭导航浮层在画布编辑富文本，三模式往返保留标签并逐步撤销，图标使用无格式的可访问名称", async () => {
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "close",
+          type: "core/navigation-overlay-close",
+          attrs: {
+            displayMode: "both",
+            text: "<strong>自定</strong>关闭",
+          },
+        },
+      ],
+    },
+    (c) => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+  );
+  render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+  const button = () =>
+    canvas.view.dom.querySelector<HTMLButtonElement>("button.np-navigation__custom-close")!;
+  const label = () => button().querySelector<HTMLElement>(".np-navigation__custom-close-text")!;
+  const radio = (mode: string) =>
+    ui.querySelector<HTMLButtonElement>(`[role="radio"][data-value="${mode}"]`)!;
+  const change = async (mode: string) => {
+    radio(mode).click();
+    await flush();
+  };
+  const treeText = () => canvas.getTree().blocks[0]!.attrs!.text;
+  expect(button().type).toBe("button");
+  expect(label().querySelector("strong")?.textContent).toBe("自定");
+  expect(button().hasAttribute("aria-label")).toBe(false);
+  expect(label().hidden).toBe(false);
+  expect(ui.textContent).toContain(__("Navigation.OverlayCloseDisplay"));
+  expect([...ui.querySelectorAll("[role='radio']")].map((element) => element.textContent)).toEqual([
+    __("GalleryLink.Icon"),
+    __("Elements.Text"),
+    __("GalleryLink.Both"),
+  ]);
+  expect(ui.querySelector("select")).toBeNull();
+  expect(ui.querySelector("#npe-close-text")).toBeNull();
+  await change("text");
+  expect(button().querySelector("svg")!.style.display).toBe("none");
+  await change("icon");
+  expect(label().hidden).toBe(true);
+  expect(button().getAttribute("aria-label")).toBe("自定关闭");
+  expect(treeText()).toBe("<strong>自定</strong>关闭");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  await flush();
+  expect(label().hidden).toBe(false);
+  expect(canvas.view.state.doc.firstChild!.attrs.displayMode).toBe("text");
+  await change("both");
+  expect(label().querySelector("strong")?.textContent).toBe("自定");
+  expect(button().querySelector("svg")!.style.display).toBe("");
+  // PM 内容就是原生文字编辑区，浏览器输入触发的 DOM 变化会写回区块树。
+  label().textContent = "保留文字";
+  await flush();
+  expect(treeText()).toContain("保留文字");
+  const edited = treeText();
+  await change("icon");
+  expect(button().getAttribute("aria-label")).toBe("保留文字");
+  await change("text");
+  expect(label().textContent).toBe("保留文字");
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  await flush();
+  expect(canvas.view.state.doc.firstChild!.attrs.displayMode).toBe("icon");
+  expect(treeText()).toBe(edited);
+  canvas.view.setProps({ editable: () => false });
+  store.notify();
+  await flush();
+  expect(radio("text").closest("fieldset")!.disabled).toBe(true);
+  await change("text");
+  expect(canvas.view.state.doc.firstChild!.attrs.displayMode).toBe("icon");
+  canvas.destroy();
+});
+
+it("关闭浮层未输入文字时显示关闭占位，切换模式不写入默认标签", async () => {
+  const { canvas, store, ui } = setup(
+    { v: 1, blocks: [{ id: "close", type: "core/navigation-overlay-close" }] },
+    (c) => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+  );
+  render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+  const button = canvas.view.dom.querySelector<HTMLButtonElement>(
+    "button.np-navigation__custom-close",
+  )!;
+  expect(button.getAttribute("aria-label")).toBe(__("Common.Close"));
+  ui.querySelector<HTMLButtonElement>("[role='radio'][data-value='text']")!.click();
+  await flush();
+  expect(button.hasAttribute("aria-label")).toBe(false);
+  expect(button.querySelector<HTMLElement>("[data-placeholder]")!.dataset.placeholder).toBe(
+    __("Common.Close"),
+  );
+  expect(canvas.getTree().blocks[0]!.attrs?.text || "").toBe("");
+  canvas.destroy();
+});
+
 it("日期面板保留旧格式，按来源转换三种变体并单步撤销，日期绑定不被格式和链接改写", async () => {
   const dateDefinition: BlockDefinition = {
     name: "core/post-date",

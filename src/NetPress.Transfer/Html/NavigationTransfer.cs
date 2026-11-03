@@ -8,7 +8,7 @@ namespace NetPress.Transfer.Html;
 internal static class NavigationTransfer
 {
     private static readonly string[] ItemAttributes = ["label", "url", "opensInNewTab", "description", "title", "rel", "kind", "anchor", "className"];
-    private static readonly string[] ParentAttributes = ["ref", "ariaLabel", "overlayMenu", "openSubmenusOnClick", "showSubmenuIcon", "anchor", "className", "layout"];
+    private static readonly string[] ParentAttributes = ["ref", "ariaLabel", "overlay", "overlayMenu", "openSubmenusOnClick", "showSubmenuIcon", "submenuVisibility", "anchor", "className", "layout"];
 
     internal static JsonObject? Import(string type, JsonObject? attributes, HtmlConvertOptions options)
     {

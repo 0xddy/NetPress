@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Data;
 using NetPress.Modules.Posts;
 
 namespace NetPress.Contents.Tests;
@@ -24,7 +25,8 @@ public sealed class PatternTests
 
         // —— 步骤：注册表 ——
         var registry = site.Shell.Services.GetRequiredService<IBlockPatternRegistry>();
-        Assert.Equal(["core/query-posts", "core/query-grid", "samples/pricing"], registry.All.Select(static p => p.Name));   // 核心的两个查询循环样板在前
+        string[] overlayNames = ["core/navigation-overlay", "core/navigation-overlay-black-bg", "core/navigation-overlay-centered"];
+        Assert.Equal(["core/query-posts", "core/query-grid", .. overlayNames, "samples/pricing"], registry.All.Select(static p => p.Name));
         var pricing = registry.Find("samples/pricing")!;
         Assert.Equal(("samples/pricing", "netpress.tests.pattern-sample-plugin", BlockPatternSource.Plugin), (pricing.Name, pricing.Owner, pricing.Source));
         Assert.Equal(["重复", "冒充"], PatternSamplePlugin.Refused);
@@ -57,7 +59,7 @@ public sealed class PatternTests
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/patterns", cancellationToken: Ct)).StatusCode);
         var listed = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns?type=post", users.Author, cancellationToken: Ct));
         var items = listed.GetProperty("items").EnumerateArray().ToDictionary(static i => i.GetProperty("name").GetString()!);
-        Assert.Equal(["core/query-posts", "core/query-grid", "samples/pricing", "aurora/hero", $"user/{tip}", $"user/{footer}"], items.Keys);   // 核心与插件 → 主题 → 用户（按标题）
+        Assert.Equal(["core/query-posts", "core/query-grid", .. overlayNames, "samples/pricing", "aurora/hero", $"user/{tip}", $"user/{footer}"], items.Keys);   // 核心与插件 → 主题 → 用户（按标题）
         Assert.Equal(("theme", "欢迎横幅", "banner,featured"), (items["aurora/hero"].GetProperty("source").GetString(), items["aurora/hero"].GetProperty("title").GetString(), string.Join(',', items["aurora/hero"].GetProperty("categories").EnumerateArray().Select(static c => c.GetString()))));
         Assert.Equal(("user", true, footer, "contact"), (items[$"user/{footer}"].GetProperty("source").GetString(), items[$"user/{footer}"].GetProperty("synced").GetBoolean(), items[$"user/{footer}"].GetProperty("id").GetInt64(), items[$"user/{footer}"].GetProperty("categories")[0].GetString()));
         Assert.False(items[$"user/{tip}"].GetProperty("synced").GetBoolean());
@@ -68,6 +70,52 @@ public sealed class PatternTests
         Assert.Equal(JsonValueKind.Null, categories["pricing"].GetProperty("termId").ValueKind);
         var forPages = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns?type=page", users.Author, cancellationToken: Ct));
         Assert.DoesNotContain(forPages.GetProperty("items").EnumerateArray(), static i => i.GetProperty("name").GetString() == "samples/pricing");   // 只给文章用
+
+        // —— 步骤：核心覆盖层设计可列出、预览、保存应用；中英文只改变标题 ——
+        var siteStore = site.Services.GetRequiredService<SiteStore>();
+        var currentSite = (await siteStore.LoadAsync(Ct))!;
+        foreach (var locale in new[] { "zh-CN", "en-US" })
+        {
+            await siteStore.SaveAsync(currentSite.Name, currentSite.PrimaryUrl, locale, currentSite.TimeZone, currentSite.Description, Ct);
+            site.Services.GetRequiredService<SiteSnapshotProvider>().Refresh();
+            var localized = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns", users.Editor, cancellationToken: Ct));
+            var overlays = localized.GetProperty("items").EnumerateArray().Where(item => overlayNames.Contains(item.GetProperty("name").GetString())).ToArray();
+            Assert.Equal(3, overlays.Length);
+            Assert.Contains(localized.GetProperty("categories").EnumerateArray(), category => category.GetProperty("name").GetString() == "navigation" && category.GetProperty("label").GetString() == (locale == "zh-CN" ? "导航" : "Navigation"));
+            string[] titles = locale == "zh-CN" ? ["导航覆盖层", "黑色背景覆盖层", "覆盖层导航居中"] : ["Navigation Overlay", "Overlay with black background", "Overlay with centered navigation"];
+            Assert.Equal(titles, overlays.Select(static item => item.GetProperty("title").GetString()));
+            foreach (var item in overlays)
+            {
+                Assert.Equal("navigation", Assert.Single(item.GetProperty("categories").EnumerateArray()).GetString());
+                Assert.Equal("core/template-part/navigation-overlay", Assert.Single(item.GetProperty("blockTypes").EnumerateArray()).GetString());
+                if (locale != "zh-CN")
+                    continue;
+                var content = item.GetProperty("content");
+                var root = content.GetProperty("blocks")[0];
+                var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = root }, users.Editor, cancellationToken: Ct);
+                Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+                var previewHtml = ApiClient.Json(preview).GetProperty("html").GetString()!;
+                Assert.Contains("np-navigation__custom-close", previewHtml, StringComparison.Ordinal);
+                Assert.Contains("min-height:100vh", previewHtml, StringComparison.Ordinal);
+                Assert.Contains("np-navigation__list", previewHtml, StringComparison.Ordinal);
+                Assert.Contains("is-vertical", previewHtml, StringComparison.Ordinal);
+                var design = item.GetProperty("name").GetString();
+                Assert.Contains(design switch
+                {
+                    "core/navigation-overlay-black-bg" => "background-color:#000000",
+                    "core/navigation-overlay-centered" => "background-color:#eeeeee",
+                    _ => "has-white-background-color",
+                }, previewHtml, StringComparison.Ordinal);
+                await using var applyScope = site.CreateScope();
+                var contents = applyScope.ServiceProvider.GetRequiredService<IContentStore>();
+                var applied = await contents.SaveAsync(new ContentDraft("page") { Title = "覆盖层设计", Body = BlockTree.Parse(content.GetRawText()) }, Ct);
+                Assert.False(applied.Vetoed, string.Join("；", applied.Messages));
+                Assert.Equal(content.GetProperty("blocks")[0].GetProperty("children").GetArrayLength(), applied.Content!.Body.Blocks[0].Children.Count);
+                Assert.DoesNotContain(applied.Content.Body.Flatten(), static block => block.NeedsReview || block.Type == "core/navigation-link");
+            }
+        }
+        await siteStore.SaveAsync(currentSite.Name, currentSite.PrimaryUrl, currentSite.Locale, currentSite.TimeZone, currentSite.Description, Ct);
+        site.Services.GetRequiredService<SiteSnapshotProvider>().Refresh();
 
         // —— 步骤：引用区块不进插入器 ——
         var definitions = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", users.Author, cancellationToken: Ct)).GetProperty("items").EnumerateArray();

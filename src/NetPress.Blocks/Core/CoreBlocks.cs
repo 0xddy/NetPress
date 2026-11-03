@@ -52,7 +52,7 @@ internal static class CoreBlocks
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
-        "core/navigation", "core/navigation-link", "core/navigation-submenu",
+        "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -335,6 +335,7 @@ internal static class CoreBlocks
         registry.Add("core/group", b => b
             .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("group")
             .Description(I18n.Mark("Common.GatherBlocksInALayoutContainer"))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
             .Variation("group-row", I18n.Mark("GroupLayout.Row"), new { layout = new { type = "flex", flexWrap = "nowrap" } }, "row", I18n.Mark("GroupLayout.RowDescription"))
             .Variation("group-stack", I18n.Mark("GroupLayout.Stack"), new { layout = new { type = "flex", orientation = "vertical" } }, "stack", I18n.Mark("GroupLayout.StackDescription"))
             .Variation("group-grid", I18n.Mark("GroupLayout.Grid"), new { layout = new { type = "grid" } }, "grid", I18n.Mark("GroupLayout.GridDescription"))
@@ -538,7 +539,12 @@ internal static class CoreBlocks
 
         registry.Add("core/navigation", b => b
             .Title(I18n.Mark("CommandPalette.Navigation")).Category(BlockCategories.Theme).Icon("menu")
+            .Attribute(BlockAttributeDefinition.Record("layout", I18n.Mark("LayoutPanel.Layout")))
             .Attribute(BlockAttributeDefinition.Text("ariaLabel", I18n.Mark("MenuItemRows.NavigationLabel"), defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Boolean("showSubmenuIcon", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("submenuVisibility", ["hover", "click", "always"], defaultValue: "hover"))
+            .Attribute(BlockAttributeDefinition.Boolean("openSubmenusOnClick") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("overlay", I18n.Mark("Navigation.OverlayTemplate"), defaultValue: null))
             .Attribute(BlockAttributeDefinition.Enum("overlayMenu", ["never", "mobile", "always"], I18n.Mark("Navigation.OverlayVisibility"), "mobile"))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
             .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu"))
@@ -547,6 +553,13 @@ internal static class CoreBlocks
             .RenderWith<NavigationBlock>());
         registry.Add("core/navigation-link", b => NavigationItem(b, submenu: false));
         registry.Add("core/navigation-submenu", b => NavigationItem(b, submenu: true));
+        registry.Add("core/navigation-overlay-close", b => b
+            .Title(I18n.Mark("Navigation.OverlayCloseBlock")).Category(BlockCategories.Design).Icon("close")
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Description(I18n.Mark("Navigation.OverlayCloseDescription"))
+            .Attribute(BlockAttributeDefinition.Enum("displayMode", ["icon", "text", "both"], I18n.Mark("Navigation.OverlayCloseDisplay"), "icon"))
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Elements.Text")))
+            .Content(BlockContent.Inline("text")).Supports(Typography).RenderWith<NavigationOverlayCloseBlock>());
     }
 
     private static void NavigationItem(BlockDefinitionBuilder builder, bool submenu)

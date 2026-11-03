@@ -58,6 +58,7 @@ public static class AdminEndpoints
         themes.MapPost("/{id}/activate", ActivateThemeAsync)
             .WithName("ActivateTheme")
             .WithSummary("启用主题（重建 Shell）：核对 requires.*，父主题缺失、NetPress 版本不够、必需插件没装或版本不符时 409（extensions.missing），站点描述不动；必需插件装着而没启用的一并启用（autoEnabled；要 site:plugins，没有时 409、码 plugin-inactive）");  // i18n: ignore
+        NavigationOverlayEndpoints.Map(themes);
         ThemePackageEndpoints.Map(themes);
         themes.MapDelete("/preview", StopPreview).WithName("StopThemePreview").WithSummary("结束预览：删 cookie，前台回到当前主题");  // i18n: ignore
         themes.MapPost("/{id}/preview", StartPreviewAsync).WithName("StartThemePreview").WithSummary("开始预览：主题能构建就签发 cookie，此后只有自己的前台请求用候选主题渲染；站点不变");  // i18n: ignore

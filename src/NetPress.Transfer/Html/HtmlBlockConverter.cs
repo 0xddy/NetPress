@@ -33,8 +33,10 @@ public sealed record HtmlConvertOptions
 /// <c>[caption]</c> / <c>[gallery]</c> / <c>[embed]</c> 三个常见短代码也认。富文本属性不在这里清洗——内容存储保存时按白名单清洗。
 /// 任何一步出错都不抛：整段退成一个经典区块（<c>core/freeform</c>），内容不丢。
 /// </summary>
-public sealed partial class HtmlBlockConverter
+public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 {
+    BlockTree IWordPressBlockReader.Read(string markup) => Convert(markup);
+
     /// <summary>按钮组仅保存两个轴的安全间距；旧版 WordPress 标量同时作用于两轴。</summary>
     internal static JsonObject? ButtonGap(JsonNode? source)
     {
@@ -220,6 +222,10 @@ public sealed partial class HtmlBlockConverter
         var body = Body(inner);
         switch (frame.Name)
         {
+            case "core/navigation-overlay-close":
+                return [Make(frame.Name, Attrs(("displayMode", QuoteTransfer.Text(attrs, "displayMode")), ("text", QuoteTransfer.Text(attrs, "text")),
+                    ("className", QuoteTransfer.Text(attrs, "className")), ("anchor", QuoteTransfer.Text(attrs, "anchor"))))];
+
             case "core/navigation":
             case "core/navigation-link":
             case "core/navigation-submenu":

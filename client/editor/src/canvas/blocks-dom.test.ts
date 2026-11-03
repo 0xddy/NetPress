@@ -170,6 +170,11 @@ const SAMPLES: Record<string, object> = {
       { id: "nav-link", type: "core/navigation-link", attrs: { label: "栏目", url: "/column" } },
     ],
   },
+  "core/navigation-overlay-close": {
+    id: "nav-close",
+    type: "core/navigation-overlay-close",
+    attrs: { displayMode: "both", text: "<strong>关闭</strong>" },
+  },
   "core/navigation-link": {
     id: "nav-link",
     type: "core/navigation-link",

@@ -1,3 +1,4 @@
+import { useShortcuts } from "./useShortcuts";
 /**
  * 区块编辑器外壳（照 WordPress 的 EditorInterface / InterfaceSkeleton）：
  * 顶栏 | 左侧次栏（插入器 / 文档概览）+ 内容（画布 + 元框 + 提示条）+ 右侧设置栏 | 贴底面包屑；
@@ -9,15 +10,9 @@ import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
 import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
-import { blockRange, blockTarget } from "../canvas/blocks";
-import { canRenameBlock } from "../canvas/names";
-import { visibilityTargets } from "../canvas/visibility";
-import { styleTargets } from "../canvas/styles";
-import { pasteStyles } from "../toolbar/styles";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { OpenVisualRevisions, useRevisionNavigation } from "../revisions/visual-navigation";
 import { VisualRevisionView } from "../revisions/VisualRevisionView";
-import { isPublished, saveDraft, switchEditorMode, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
 import { MetaBoxes } from "./canvas/MetaBoxes";
@@ -36,6 +31,8 @@ import { useUi } from "./ui";
 import "../tokens/wp.css";
 import "./components/components.css";
 import "./app.css";
+import { useNavigationOverlays } from "./navigation-overlays";
+import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 
 export interface AppProps {
   readonly services: AppServices;
@@ -43,127 +40,9 @@ export interface AppProps {
   readonly canvasHost: HTMLElement;
 }
 
-/** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
-function useShortcuts(app: AppServices, active: boolean) {
-  useLayoutEffect(() => {
-    if (!active) return;
-    const onKey = (event: KeyboardEvent) => {
-      const mod = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
-      const ui = app.ui.get();
-      const rename = mod && event.altKey && !event.shiftKey && event.code === "KeyR";
-      const visibility = mod && !event.altKey && event.shiftKey && event.code === "KeyH";
-      const styles = mod && event.altKey && !event.shiftKey && event.code === "KeyV";
-      if (rename || visibility || styles) {
-        if (
-          ui.modal ||
-          ui.lockBlockId ||
-          ui.renameBlockId ||
-          ui.visibilityBlockIds ||
-          ui.mode !== "visual"
-        )
-          return;
-        const element = event.target instanceof Element ? event.target : null;
-        // 列表视图按键盘光标所在行处理，可能不同于画布当前选区。
-        if (element?.closest(".npe-lv")) return;
-        if (!element?.closest('.npe-doc, .npe-wbt, .npe-lv, .npe-breadcrumb, [role="menu"]'))
-          return;
-        const { view, codec } = app.store.canvas;
-        if (styles) {
-          const selected = styleTargets(view.state);
-          if (!selected.length) return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          void pasteStyles(app.store, selected, (text) => {
-            app.notices.notify(text);
-            app.announce(text);
-          });
-          return;
-        }
-        const target = blockRange(view.state) ? null : blockTarget(view.state);
-        const targets = visibilityTargets(codec, view.state);
-        if (rename ? !target || !canRenameBlock(codec, target.node) : targets.length === 0) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        app.ui.set(
-          rename
-            ? { renameBlockId: String(target!.node.attrs.id) }
-            : { visibilityBlockIds: targets.map((item) => item.id) },
-        );
-        return;
-      }
-      if (
-        mod &&
-        !event.shiftKey &&
-        !event.altKey &&
-        key === "k" &&
-        !app.store.canvas.view.dom.contains(event.target as Node)
-      ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        app.ui.set({ modal: ui.modal === "commands" ? null : "commands" });
-        return;
-      }
-      if (mod && event.shiftKey && !event.altKey && event.code === "Backslash") {
-        event.preventDefault();
-        app.ui.set({ distractionFree: !ui.distractionFree });
-        return;
-      }
-      if (mod && !event.shiftKey && !event.altKey && key === "s") {
-        event.preventDefault();
-        if (app.post.get().saving || blockGlobals(app.store).busy) return;
-        if (blockGlobals(app.store).pending || ui.publishPanel === "save") {
-          app.ui.set({ publishPanel: "save" });
-          return;
-        }
-        if (isPublished(app.post.get().record.status)) {
-          if (app.post.isDirty()) void update(app);
-        } else void saveDraft(app);
-        return;
-      }
-      if (mod && event.shiftKey && !event.altKey && (event.code === "Comma" || key === ",")) {
-        event.preventDefault();
-        app.ui.set({ sidebarOpen: !ui.sidebarOpen });
-        return;
-      }
-      if (mod && event.shiftKey && event.altKey && event.code === "KeyM") {
-        event.preventDefault();
-        switchEditorMode(app, ui.mode === "visual" ? "code" : "visual");
-        return;
-      }
-      if (mod && event.shiftKey && event.altKey && event.code === "KeyF") {
-        event.preventDefault();
-        app.ui.set({ fullscreen: !ui.fullscreen });
-        return;
-      }
-      if (!mod && event.shiftKey && event.altKey && event.code === "KeyO") {
-        event.preventDefault();
-        app.ui.toggleSecondary("listView");
-        return;
-      }
-      if (!mod && event.shiftKey && event.altKey && event.code === "KeyH") {
-        event.preventDefault();
-        app.ui.set({ modal: "keyboard-shortcuts" });
-      }
-    };
-    const openCommands = (event: MouseEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest("[data-np-cmdk-open]"))
-        return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      app.ui.set({ modal: "commands" });
-    };
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("click", openCommands, true);
-    return () => {
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("click", openCommands, true);
-    };
-  }, [app, active]);
-}
-
 /** 外壳。 */
 export function App({ services, canvasHost }: AppProps) {
+  const overlays = useNavigationOverlays(services);
   const ui = useUi(services.ui);
   const compact = useViewportMatch("(max-width: 782px)");
   const coverAll = compact && ui.publishPanel !== null;
@@ -178,7 +57,7 @@ export function App({ services, canvasHost }: AppProps) {
   const browsing = revisions.selection !== null;
   const restored = useRef(false);
   const wasBrowsing = useRef(false);
-  useShortcuts(services, !browsing);
+  useShortcuts(services, !browsing && !overlays.active);
   useLayoutEffect(() => {
     const returning = !browsing && wasBrowsing.current;
     wasBrowsing.current = browsing;
@@ -196,7 +75,7 @@ export function App({ services, canvasHost }: AppProps) {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (restored.current) return;
-      if (!services.post.isDirty() && !blockGlobals(services.store).pending) return;
+      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -226,7 +105,7 @@ export function App({ services, canvasHost }: AppProps) {
   return (
     <AppContext.Provider value={services}>
       <OpenVisualRevisions.Provider value={revisions.open}>
-        <div class={classes} style={browsing ? { display: "none" } : undefined} inert={browsing}>
+        <div class={classes} style={browsing || overlays.active ? { display: "none" } : undefined} inert={browsing || !!overlays.active}>
           <Header covered={coverAll} />
           <div class="npe-app__body">
             <SecondarySidebar covered={coverAll || (compact && ui.sidebarOpen)} />
@@ -296,6 +175,7 @@ export function App({ services, canvasHost }: AppProps) {
           )}
         </div>
       </OpenVisualRevisions.Provider>
+      {overlays.active && <NavigationOverlayEditor key={`${overlays.active.record.theme}//${overlays.active.record.slug}`} session={overlays.active} />}
       {revisions.selection !== null && (
         <VisualRevisionView
           app={services}

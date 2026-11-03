@@ -2032,6 +2032,10 @@ NetPress.Blocks.BlockPattern.Content.get -> NetPress.Blocks.BlockTree!
 NetPress.Blocks.BlockPattern.Content.init -> void
 NetPress.Blocks.BlockPattern.ContentId.get -> long?
 NetPress.Blocks.BlockPattern.ContentId.init -> void
+NetPress.Blocks.BlockPattern.BlockTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Contents.IVersionedContentDeletion
+NetPress.Contents.IVersionedContentDeletion.DeleteVersionAsync(long id, int expectedVersion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Blocks.BlockPattern.BlockTypes.init -> void
 NetPress.Blocks.BlockPattern.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockPattern.ContentTypes.init -> void
 NetPress.Blocks.BlockPattern.Description.get -> string?
@@ -2735,3 +2739,14 @@ static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.C
 NetPress.Blocks.NavigationContent
 const NetPress.Blocks.NavigationContent.Type = "navigation" -> string!
 NetPress.Menus.IMenuStore.ResolveFallbackAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>!>!
+NetPress.Blocks.NavigationOverlayTemplate
+const NetPress.Blocks.NavigationOverlayTemplate.Type = "navigation-overlay" -> string!
+const NetPress.Blocks.NavigationOverlayTemplate.ThemeField = "overlay_theme" -> string!
+const NetPress.Blocks.NavigationOverlayTemplate.SlugField = "overlay_slug" -> string!
+static NetPress.Blocks.NavigationOverlayTemplate.ResolveSlug(string? reference, string? activeTheme) -> string?
+static NetPress.Blocks.NavigationOverlayTemplate.StorageSlug(string! theme, string! slug) -> string!
+NetPress.Blocks.INavigationOverlayFiles
+NetPress.Blocks.INavigationOverlayFiles.ListAsync(string! theme, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
+NetPress.Blocks.INavigationOverlayFiles.ReadAsync(string! theme, string! slug, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Blocks.BlockTree?>!
+NetPress.Blocks.IWordPressBlockReader
+NetPress.Blocks.IWordPressBlockReader.Read(string! markup) -> NetPress.Blocks.BlockTree!

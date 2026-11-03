@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
             var options = host.GetRequiredService<TransferOptions>();
             shell.AddSingleton(options);
             shell.AddSingleton<HtmlBlockConverter>();
+            shell.AddSingleton<NetPress.Blocks.IWordPressBlockReader>(static services => services.GetRequiredService<HtmlBlockConverter>());
             shell.AddSingleton<IAttachmentFetcher, HttpAttachmentFetcher>();
             shell.AddScoped<IWxrExporter, WxrExporter>();
             shell.AddScoped<IWxrImporter, WxrImporter>();

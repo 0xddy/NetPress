@@ -25,6 +25,7 @@ import { createPostStore, emptyPost, loadPost, type PostRecord } from "./post";
 import { createRegionStore, loadRegion } from "./region";
 import { createAutosaveHub, type AppServices } from "./services";
 import { createUiStore } from "./ui";
+import { navigationOverlays } from "./navigation-overlays";
 
 /** 起好的外壳（测试用）。 */
 export interface MountedApp {
@@ -211,6 +212,7 @@ export function startApp(
   return {
     services,
     destroy() {
+      navigationOverlays(services).destroy();
       globals.destroy();
       unsubscribePreview();
       if (previewTimer !== null) clearTimeout(previewTimer);

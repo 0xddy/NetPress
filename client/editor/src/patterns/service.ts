@@ -21,6 +21,8 @@ export interface PatternInfo {
   /** 分类名（slug）。 */
   readonly categories: readonly string[];
   readonly keywords: readonly string[];
+  /** 注册样板适配的区块或模板区域；旧版宿主可能省略。 */
+  readonly blockTypes?: readonly string[];
   readonly source: PatternSource;
   /** 同步样板（只有用户样板可能是）：插进来的是一个 core/pattern-ref，不是区块副本。 */
   readonly synced: boolean;
@@ -129,6 +131,7 @@ export function readList(body: unknown): PatternList {
       description: typeof item.description === "string" ? item.description : null,
       categories: strings(item.categories),
       keywords: strings(item.keywords),
+      blockTypes: strings(item.blockTypes),
       source,
       synced: item.synced === true && source === "user" && id !== null,
       id,

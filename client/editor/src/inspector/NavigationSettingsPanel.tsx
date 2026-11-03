@@ -13,6 +13,7 @@ import { FieldFrame, TextControl, ToggleControl } from "./controls";
 import { Box } from "./supports";
 import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
 import "./NavigationSettingsPanel.css";
+import { NavigationOverlayControl } from "./NavigationOverlayControl";
 
 export function NavigationSettingsPanel({
   store,
@@ -274,6 +275,8 @@ export function NavigationSettingsPanel({
             />
             <p class="np-help">{__("Navigation.OverlayHelp")}</p>
           </fieldset>
+          {node.attrs.overlayMenu !== "never" && <NavigationOverlayControl value={node.attrs.overlay}
+            disabled={disabled || !!bindings.overlay} onChange={(overlay) => change({ overlay })} />}
         </Box>
       )}
       {settings}

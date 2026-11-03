@@ -40,6 +40,7 @@ import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
 import { postDateVariation, type PostDateSite } from "./post-date";
 import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
+import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -235,6 +236,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
       definition.name,
     )
@@ -424,6 +426,14 @@ export function BlockPanel({
           prefix={prefix}
           sidebar={sidebar}
           site={site}
+          onChange={setAttrs}
+        />
+      )}
+      {definition.name === "core/navigation-overlay-close" && autoInspector && (
+        <NavigationOverlayClosePanel
+          node={node}
+          sidebar={sidebar}
+          disabled={!view.editable}
           onChange={setAttrs}
         />
       )}

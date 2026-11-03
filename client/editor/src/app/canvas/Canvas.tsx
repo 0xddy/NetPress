@@ -48,7 +48,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     null,
   );
   const hasTitle = app.data.type.supports.includes("title");
-  const toolbarDock = ui.fixedToolbar ? document.getElementById("npe-toolbar-dock") : null;
+  const toolbarDock = ui.fixedToolbar ? canvasHost.closest(".npe-app")?.querySelector<HTMLElement>("#npe-toolbar-dock") ?? null : null;
   useLayoutEffect(() => {
     if (!ui.zoomedOut) setSectionId(null);
   }, [ui.zoomedOut]);

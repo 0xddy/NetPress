@@ -40,6 +40,8 @@ exports[`核心区块的画布 DOM > core/navigation 1`] = `"<nav class="npe-nav
 
 exports[`核心区块的画布 DOM > core/navigation-link 1`] = `"<span class="npe-navigation-link" data-url="/link">链接</span>"`;
 
+exports[`核心区块的画布 DOM > core/navigation-overlay-close 1`] = `"<div class="npe-block" data-block="core/navigation-overlay-close"><strong>关闭</strong></div>"`;
+
 exports[`核心区块的画布 DOM > core/navigation-submenu 1`] = `"<div class="npe-navigation-submenu"><p class="npe-p np-block-paragraph">子菜单</p><span class="npe-navigation-link">子链接</span></div>"`;
 
 exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p np-block-paragraph has-drop-cap has-text-align-center" data-align="center">段 <em>落</em></p>"`;

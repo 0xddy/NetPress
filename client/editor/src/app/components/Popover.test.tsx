@@ -19,7 +19,16 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
   const host = document.createElement("div");
   const anchor = document.createElement("button");
   const modalHost = document.createElement("div");
-  document.body.append(host, anchor, modalHost);
+  const article = document.createElement("div");
+  article.className = "npe-app";
+  article.setAttribute("inert", "");
+  article.innerHTML = '<div class="npe-app__popovers"></div>';
+  const template = document.createElement("div");
+  template.className = "npe-app";
+  const slot = document.createElement("div");
+  slot.className = "npe-app__popovers";
+  template.append(host, anchor, slot);
+  document.body.append(article, template, modalHost);
   const firstClose = vi.fn();
   const nextClose = vi.fn();
   const show = (onClose: () => void) =>
@@ -44,6 +53,8 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
     expect(document.activeElement).toBe(anchor);
 
     show(nextClose);
+    expect(slot.querySelector(".npe-c-popover")).not.toBeNull();
+    expect(article.querySelector(".npe-c-popover")).toBeNull();
     const trigger = document.querySelector<HTMLButtonElement>(
       ".npe-c-popover button:not(:disabled)",
     )!;
@@ -77,6 +88,8 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
     render(null, host);
     host.remove();
     anchor.remove();
+    template.remove();
+    article.remove();
   }
 });
 
