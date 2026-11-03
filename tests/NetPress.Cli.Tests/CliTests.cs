@@ -478,8 +478,8 @@ public sealed class CliTests : IDisposable
         const string DependentId = "netpress.tests.dep-user";
         Assert.Equal(0, (await RunAsync("install", "--name", "依赖站")).ExitCode);
         var packages = Path.Combine(DataDirectory, "packages");
-        var (basePackage, version) = await PackVariantAsync(packages, BaseId, null);
-        var (dependentPackage, _) = await PackVariantAsync(packages, DependentId, BaseId);
+        var (basePackage, baseVersion) = await PackVariantAsync(packages, BaseId, null);
+        var (dependentPackage, dependentVersion) = await PackVariantAsync(packages, DependentId, BaseId);
 
         // 依赖者的包要在被依赖者装好之后才通过审计（dependency-missing）
         var tooEarly = await RunAsync("plugin", "install", dependentPackage);
@@ -489,22 +489,22 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, (await RunAsync("plugin", "install", basePackage, "--enable")).ExitCode);
         Assert.Equal(0, (await RunAsync("plugin", "install", dependentPackage, "--enable")).ExitCode);
         var list = await RunAsync("plugin", "list");
-        Assert.Contains($"[启用] {BaseId} {version}", list.Output, StringComparison.Ordinal);
-        Assert.Contains($"[启用] {DependentId} {version}", list.Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {BaseId} {baseVersion}", list.Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {DependentId} {dependentVersion}", list.Output, StringComparison.Ordinal);
 
         // 只停被依赖者：拒绝，站点描述不动
         var refused = await RunAsync("plugin", "disable", BaseId);
         Assert.Equal(1, refused.ExitCode);
         Assert.Contains($"停用 {BaseId} 会让依赖它的插件启动失败：{DependentId}；加 --with-dependents 一并停用", refused.Error, StringComparison.Ordinal);
-        Assert.Contains($"[启用] {BaseId} {version}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {BaseId} {baseVersion}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         // 带 --with-dependents：两个都从描述里去掉，输出里列出一并停用的 ID
         var disabled = await RunAsync("plugin", "disable", BaseId, "--with-dependents");
         Assert.Equal(0, disabled.ExitCode);
         Assert.Contains($"已停用 {BaseId}，一并停用 {DependentId}", disabled.Output, StringComparison.Ordinal);
         var after = await RunAsync("plugin", "list");
-        Assert.Contains($"[停用] {BaseId} {version}", after.Output, StringComparison.Ordinal);
-        Assert.Contains($"[停用] {DependentId} {version}", after.Output, StringComparison.Ordinal);
+        Assert.Contains($"[停用] {BaseId} {baseVersion}", after.Output, StringComparison.Ordinal);
+        Assert.Contains($"[停用] {DependentId} {dependentVersion}", after.Output, StringComparison.Ordinal);
     }
 
     [Fact]
