@@ -28,6 +28,15 @@ public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? A
 
     /// <summary>编辑器或图库设置中选出的显示比例。</summary>
     public string? AspectRatio { get; init; }
+
+    /// <summary>链接的浏览上下文，图库开新标签页时为 _blank。</summary>
+    public string? LinkTarget { get; init; }
+
+    /// <summary>作者为图片链接指定的关系。</summary>
+    public string? Rel { get; init; }
+
+    /// <summary>作者指定给链接元素的 CSS 类。</summary>
+    public string? LinkClass { get; init; }
 }
 
 /// <summary>
@@ -79,7 +88,23 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var filterId = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         if (link is not null)
         {
-            html.Append("<a href=\"").Append(Html.Escape(link)).Append("\">");
+            html.Append("<a href=\"").Append(Html.Escape(link)).Append('"');
+            var newTab = attrs?.LinkTarget == "_blank";
+            if (newTab)
+            {
+                html.Append(" target=\"_blank\"");
+                var tokens = (attrs?.Rel ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                var safe = tokens.Where(t => !t.Equals("opener", StringComparison.OrdinalIgnoreCase))
+                    .Append("noopener").Distinct(StringComparer.OrdinalIgnoreCase);
+                html.Append(" rel=\"").Append(Html.Escape(string.Join(' ', safe))).Append('"');
+            }
+            else if (!string.IsNullOrWhiteSpace(attrs?.Rel))
+            {
+                html.Append(" rel=\"").Append(Html.Escape(attrs.Rel)).Append('"');
+            }
+            if (!string.IsNullOrWhiteSpace(attrs?.LinkClass))
+                html.Append(" class=\"").Append(Html.Escape(attrs.LinkClass)).Append('"');
+            html.Append('>');
         }
 
         html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(decorative ? "" : Html.Escape(alt)).Append('"');

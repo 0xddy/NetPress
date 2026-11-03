@@ -65,6 +65,21 @@ describe("画布侧展开的内容往返", () => {
     ).toBe(
       '<figure class="npe-image np-image alignwide" data-align="wide"><img src="/a.png" alt="图" draggable="false"><figcaption class="npe-caption">说</figcaption></figure>',
     );
+    const container = document.createElement("div");
+    const attrs = {
+      src: "/a.png",
+      alt: "图",
+      link: "/read",
+      linkTarget: "_blank",
+      rel: "ugc OpEnEr",
+      linkClass: "from-archive",
+    };
+    container.innerHTML = cleanPastedHtml(
+      html(JSON.stringify({ v: 1, blocks: [{ type: "core/image", attrs }] })),
+    );
+    expect(
+      docToTree(codec, DOMParser.fromSchema(schema).parse(container)).blocks[0]?.attrs,
+    ).toMatchObject({ ...attrs, rel: "ugc" });
   });
 
   it("图集的说明同样是内容；items 留在属性里", () => {

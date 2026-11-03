@@ -10,12 +10,14 @@ import { findById } from "../serialize/ids";
 export interface GalleryImageSettings {
   readonly sizeSlug?: string;
   readonly aspectRatio?: string;
+  readonly linkTarget?: string | null;
 }
 
 /** 新图继承父设置也用此补丁；不存在的档保留旧地址、尺寸与档名。 */
 export function galleryImageSettingsAttrs(
   settings: GalleryImageSettings,
   media?: MediaInfo | null,
+  attrs: Readonly<Record<string, unknown>> = {},
 ): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
   if (settings.sizeSlug !== undefined && media) {
@@ -25,6 +27,13 @@ export function galleryImageSettingsAttrs(
   }
   if (settings.aspectRatio !== undefined)
     patch.aspectRatio = settings.aspectRatio === "auto" ? null : settings.aspectRatio;
+  if (settings.linkTarget !== undefined) {
+    patch.linkTarget = settings.linkTarget === "_blank" ? "_blank" : null;
+    // WP 图库只去除 noopener；作者其他关系和中间空白原样保留。
+    const rel = typeof attrs.rel === "string" ? attrs.rel : null;
+    const stripped = rel?.replace(/\bnoopener\b/gi, "");
+    patch.rel = stripped !== rel ? stripped?.trim() || null : rel;
+  }
   return patch;
 }
 
@@ -56,6 +65,9 @@ export function gallerySettingsCommand(
     const settings: GalleryImageSettings = {
       ...(typeof patch.sizeSlug === "string" ? { sizeSlug: patch.sizeSlug } : {}),
       ...(typeof patch.aspectRatio === "string" ? { aspectRatio: patch.aspectRatio } : {}),
+      ...("linkTarget" in patch
+        ? { linkTarget: patch.linkTarget === "_blank" ? "_blank" : null }
+        : {}),
     };
     const children = galleryImages(found.node);
     const keys = [
@@ -63,6 +75,7 @@ export function gallerySettingsCommand(
         ? ["size", "src", "url", "media", "width", "height"]
         : []),
       ...(settings.aspectRatio !== undefined ? ["aspectRatio"] : []),
+      ...(settings.linkTarget !== undefined ? ["linkTarget", "rel"] : []),
     ];
     if (children.some(({ node }) => keys.some((key) => bindingsOf(node)[key]))) return false;
     if (dispatch) {
@@ -71,6 +84,7 @@ export function gallerySettingsCommand(
         const childPatch = galleryImageSettingsAttrs(
           settings,
           media.get(node.attrs.media as number),
+          node.attrs,
         );
         if (Object.keys(childPatch).length)
           setBlockMarkup(tr, found.pos + 1 + offset, { ...node.attrs, ...childPatch });

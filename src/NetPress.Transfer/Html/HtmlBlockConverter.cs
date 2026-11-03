@@ -774,7 +774,7 @@ public sealed partial class HtmlBlockConverter
         var attrs = Attrs(("items", ids.Count > 0 ? ids : null), ("columns", columns),
             ("caption", shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim()),
             ("align", source?["align"]?.GetValue<string>() ?? (shell is null ? null : AlignFromClasses(shell)))) ?? new JsonObject();
-        foreach (var key in new[] { "linkTo", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio" })
+        foreach (var key in new[] { "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio" })
         {
             if (source?[key] is { } value)
                 attrs[key] = value.DeepClone();
@@ -803,7 +803,7 @@ public sealed partial class HtmlBlockConverter
             ("align", align is "left" or "center" or "right" or "wide" or "full" ? align : null),
             ("link", decorative || string.IsNullOrEmpty(href) ? null : Rewrite(href, options)),
             ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null));
-        ImageTransfer.Import(attributes ??= new JsonObject(), wpAttrs, img);
+        ImageTransfer.Import(attributes ??= new JsonObject(), wpAttrs, img, decorative ? null : anchor);
         return Make("core/image", attributes);
     }
 

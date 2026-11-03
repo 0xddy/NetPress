@@ -492,9 +492,13 @@ public sealed class WxrExporter : IWxrExporter
                     var attachments = await _media.ForIdsAsync(ids, cancellationToken);
                     foreach (var id in ids)
                     {
-                        if (attachments.ContainsKey(id))
+                        if (attachments.TryGetValue(id, out var attachment))
                         {
-                            children.Add(HtmlBlockConverter.Make("core/image", HtmlBlockConverter.Attrs(("media", id), ("linkDestination", "none"),
+                            var destination = block.GetString("linkTo") is ("media" or "attachment") and var linkTo ? linkTo : "none";
+                            var link = destination == "media" ? attachment.Url : destination == "attachment" && attachment.Slug.Length > 0 ? "/attachment/" + Uri.EscapeDataString(attachment.Slug) : null;
+                            children.Add(HtmlBlockConverter.Make("core/image", HtmlBlockConverter.Attrs(("media", id), ("linkDestination", destination),
+                                ("link", link), ("linkTarget", block.GetString("linkTarget")),
+                                ("lightbox", block.GetString("linkTo") == "lightbox" ? new { enabled = true } : null),
                                 ("size", block.GetString("sizeSlug") is ("thumbnail" or "medium" or "large" or "full") and var size ? size : null),
                                 ("aspectRatio", ImageTransfer.Ratio(block.GetString("aspectRatio"))))));
                         }

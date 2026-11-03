@@ -2453,12 +2453,13 @@ describe("区块 HTML 编辑", () => {
       });
       expect(saved().blocks[0]!.attrs).not.toHaveProperty("src");
       const figure =
-        '<figure><a href="/detail?x=1&amp;y=2"><img src="/new.png" alt="新图" width="90" height="60"></a><figcaption>新<strong>说明</strong></figcaption></figure>';
+        '<figure><a href="/detail?x=1&amp;y=2" target="_blank" rel="ugc" class="source-link"><img src="/new.png" alt="新图" width="90" height="60"></a><figcaption>新<strong>说明</strong></figcaption></figure>';
       expect(applyBlockHtml(view, codec, "image", image, figure)).toBe("conflict");
       const imageNow = source("image")!;
       for (const bad of [
         figure.replace("/detail?x=1&amp;y=2", "javascript:alert(1)"),
         figure.replace("/detail?x=1&amp;y=2", ""),
+        figure.replace('target="_blank"', 'target="external-frame"'),
         figure.replace('width="90"', 'width="-1"'),
         figure.replace('width="90"', 'width="2147483648"'),
         figure.replace("<img ", "<img onerror=x "),
@@ -2478,9 +2479,13 @@ describe("区块 HTML 编辑", () => {
         height: 60,
         alt: "新图",
         link: "/detail?x=1&y=2",
+        linkTarget: "_blank",
+        rel: "ugc",
+        linkClass: "source-link",
         pluginKey: { v: 2 },
       });
       expect(changed.attrs).not.toHaveProperty("url");
+      expect(source("image")).toBe(figure);
       const originalTable = source("table")!;
       const edited =
         '<figure><table><thead><tr><th colspan="2">表头</th></tr></thead><tbody><tr><td rowspan="2" data-align="right" class="has-text-align-right">甲<strong>中</strong></td><td>乙</td></tr><tr><td>丙</td></tr></tbody></table><figcaption>新<em>说明</em></figcaption></figure>';

@@ -6,6 +6,7 @@
 import { cellSpanFromDOM, tableCellAlignmentFromDOM } from "../schema/canvas";
 import { listDomAttrs } from "../schema/list";
 import { linkRel } from "../schema/link-rel";
+import { readImageAnchor } from "../schema/image-link";
 import { inlineImageAttrs } from "../canvas/figure-html";
 import { inlineMathAttrs, inlineMathDOM } from "../schema/inline-math";
 import { footnoteAttrs, footnoteDOM, footnoteId } from "../schema/footnote";
@@ -291,17 +292,24 @@ function stripAttributes(root: Element): void {
             .find((name) => name.startsWith("language-"))
             ?.slice(9))
         : null;
+    const imageLink =
+      element.matches("figure > a") &&
+      element.childElementCount === 1 &&
+      element.firstElementChild?.localName === "img"
+        ? readImageAnchor(element)
+        : null;
     const keep = KEEP_ATTRIBUTES[element.tagName.toLowerCase()] ?? [];
     for (const attribute of [...element.attributes]) {
       const name = attribute.name.toLowerCase();
-      if (!keep.includes(name)) element.removeAttribute(attribute.name);
+      if (!keep.includes(name) && !(imageLink && name === "class"))
+        element.removeAttribute(attribute.name);
       else if ((name === "href" || name === "src") && !safeUrl(attribute.value))
         element.removeAttribute(attribute.name);
     }
     if (element.localName === "a") {
       const newTab = element.getAttribute("target") === "_blank";
       if (!newTab) element.removeAttribute("target");
-      const rel = linkRel(element.getAttribute("rel"), newTab);
+      const rel = imageLink ? imageLink.rel : linkRel(element.getAttribute("rel"), newTab);
       if (rel) element.setAttribute("rel", rel);
       else element.removeAttribute("rel");
     }

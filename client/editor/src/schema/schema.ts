@@ -32,6 +32,7 @@ import { supportAttributes, wrapperAttrs } from "./supports";
 import { buttonWidthStyle } from "./layout";
 import { imageAspectRatio } from "./dimensions";
 import { linkRel } from "./link-rel";
+import { imageAnchor, readImageAnchor } from "./image-link";
 import { listDomAttrs, listNumberStyle } from "./list";
 import {
   inlineImageAttrs,
@@ -360,6 +361,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => {
         const src = imageSource(node.attrs);
         const ratio = imageAspectRatio(node.attrs.aspectRatio);
+        const anchor = imageAnchor(node.attrs);
         const img: DOMOutputSpec = [
           "img",
           {
@@ -377,7 +379,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
             "data-align": alignAttr(node.attrs.align),
             "data-empty": src ? null : "",
           },
-          img,
+          anchor ? ["a", anchor, img] : img,
           ...(node.attrs.isDecorative === true
             ? []
             : [["figcaption", { class: "npe-caption" }, 0] as DOMOutputSpec]),
@@ -668,8 +670,12 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
 
 function imageAttrs(img: Element): Record<string, unknown> {
   const ratio = imageAspectRatio((img as HTMLElement).style.aspectRatio);
+  const anchor = img.parentElement;
   return {
     src: img.getAttribute("src") ?? "",
+    ...(img.getAttribute("role") !== "none" && anchor?.localName === "a"
+      ? readImageAnchor(anchor)
+      : {}),
     ...(ratio ? { aspectRatio: ratio } : {}),
     alt: img.getAttribute("role") === "none" ? "" : (img.getAttribute("alt") ?? ""),
     ...(img.getAttribute("role") === "none" ? { isDecorative: true } : {}),

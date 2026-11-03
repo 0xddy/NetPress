@@ -78,6 +78,7 @@ export function GallerySettingsPanel({
     randomOrder: false,
     aspectRatio: "auto",
     navigationButtonType: "icon",
+    linkTarget: null,
   };
   const resetAll: Record<string, unknown> = { ...defaults };
   if ((attrs.sizeSlug || "large") === "large") delete resetAll.sizeSlug;
@@ -115,6 +116,15 @@ export function GallerySettingsPanel({
       label: __("GallerySettings.AspectRatio"),
       modified: !!attrs.aspectRatio && attrs.aspectRatio !== "auto",
     },
+    ...(attrs.linkTo && attrs.linkTo !== "none"
+      ? [
+          {
+            key: "linkTarget",
+            label: __("GallerySettings.OpenInNewTab"),
+            modified: attrs.linkTarget === "_blank",
+          },
+        ]
+      : []),
     ...(hasLightbox
       ? [
           {
@@ -167,7 +177,7 @@ export function GallerySettingsPanel({
                 {
                   id: "reset-all",
                   label: __("GallerySettings.ResetAll"),
-                  disabled: !can(resetAll),
+                  disabled: !fields.some((field) => field.modified) || !can(resetAll),
                   onSelect: () => void apply(resetAll),
                 },
               ],
@@ -246,6 +256,14 @@ export function GallerySettingsPanel({
           />
         </fieldset>
         <GalleryNavigationControl store={store} node={node} prefix={prefix} onChange={onChange} />
+        {attrs.linkTo && attrs.linkTo !== "none" && (
+          <ToggleControl
+            label={__("GallerySettings.OpenInNewTab")}
+            checked={attrs.linkTarget === "_blank"}
+            disabled={!can({ linkTarget: null })}
+            onChange={(value) => void apply({ linkTarget: value ? "_blank" : null })}
+          />
+        )}
       </div>
     </section>
   );

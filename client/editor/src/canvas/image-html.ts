@@ -1,5 +1,6 @@
 import { Fragment, type Node as PmNode } from "prosemirror-model";
 import { EXTRA_ATTRS, imageSource } from "../schema/schema";
+import { imageAnchor, readImageAnchor } from "../schema/image-link";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
 import { onlyAttributes, safeAddress, structuralChildren, supportedInline } from "./figure-html";
@@ -35,10 +36,10 @@ export function imageHtmlSource(codec: Codec, node: PmNode): string {
     const value = dimensionSource(node.attrs[name]);
     if (value !== null) img.setAttribute(name, value);
   }
-  const link = decorative ? "" : text(node.attrs.link);
+  const link = imageAnchor(node.attrs);
   if (link) {
     const anchor = inert.createElement("a");
-    anchor.setAttribute("href", link);
+    for (const [key, value] of Object.entries(link)) anchor.setAttribute(key, value);
     anchor.appendChild(img);
     figure.appendChild(anchor);
   } else figure.appendChild(img);
@@ -57,10 +58,16 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   if (!children || children.length < 1 || children.length > 2) return null;
   let img = children[0]!;
   let link = "";
+  let linkAttrs: ReturnType<typeof readImageAnchor> = null;
   if (img.localName === "a") {
-    if (!onlyAttributes(img, ["href"]) || !img.hasAttribute("href")) return null;
-    link = img.getAttribute("href")!;
-    if (!safeAddress(link, true)) return null;
+    if (
+      !onlyAttributes(img, ["href", "target", "rel", "class"]) ||
+      (img.hasAttribute("target") && img.getAttribute("target") !== "_blank")
+    )
+      return null;
+    linkAttrs = readImageAnchor(img);
+    if (!linkAttrs?.link) return null;
+    link = linkAttrs.link;
     const linked = structuralChildren(img);
     if (!linked || linked.length !== 1) return null;
     img = linked[0]!;
@@ -104,6 +111,7 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   const alt = img.getAttribute("alt") ?? "";
   if (alt !== text(node.attrs.alt)) attrs.alt = alt;
   if (link !== text(node.attrs.link)) attrs.link = link;
+  if (linkAttrs) Object.assign(attrs, linkAttrs);
   for (const name of ["width", "height"] as const) {
     const value = img.getAttribute(name);
     if (value === dimensionSource(node.attrs[name])) continue;

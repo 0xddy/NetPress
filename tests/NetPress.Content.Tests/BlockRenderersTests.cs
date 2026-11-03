@@ -99,6 +99,15 @@ public sealed class CoreBlockRendererHtmlTests
             image.Html.Value);
         Assert.Equal(["media:1"], image.CacheTags);
 
+        var linked = await RenderAsync("""{"type":"core/image","attrs":{"src":"/a.png","link":"/go","linkTarget":"_blank","rel":"ugc OPENER external","linkClass":"author-link"}}""");
+        var anchor = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(linked.Html.Value).QuerySelector("figure > a")!;
+        Assert.Equal("_blank", anchor.GetAttribute("target"));
+        Assert.Equal("ugc external noopener", anchor.GetAttribute("rel"));
+        Assert.Equal("author-link", anchor.ClassName);
+        var dormant = await RenderAsync("""{"type":"core/image","attrs":{"src":"/a.png","linkTarget":"_blank","rel":"ugc","lightbox":{"enabled":true}}}""");
+        Assert.DoesNotContain("<a ", dormant.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("np-image__enlarge", dormant.Html.Value, StringComparison.Ordinal);
+
         var enlarged = await RenderAsync("""{"type":"core/image","attrs":{"media":1,"lightbox":{"enabled":true}}}""");
         var trigger = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(enlarged.Html.Value).QuerySelector("figure > button")!;
         Assert.Equal("/media/a.webp", trigger.GetAttribute("data-full-src"));

@@ -652,11 +652,11 @@ public sealed class TransferTests
         }, Ct)).Item!;
         var converter = new HtmlBlockConverter();
         var source = $$$$"""
-            <!-- wp:gallery {"columns":2,"linkTo":"lightbox","navigationButtonType":"both","imageCrop":false,"randomOrder":true,"fixedHeight":false,"sizeSlug":"medium","aspectRatio":"4/3","align":"wide"} -->
+            <!-- wp:gallery {"columns":2,"linkTo":"lightbox","linkTarget":"_blank","navigationButtonType":"both","imageCrop":false,"randomOrder":true,"fixedHeight":false,"sizeSlug":"medium","aspectRatio":"4/3","align":"wide"} -->
             <figure class="wp-block-gallery alignwide has-nested-images columns-2">
             <!-- wp:image {"id":71,"sizeSlug":"medium","aspectRatio":"4/3","linkDestination":"none","lightbox":{"enabled":true}} --><figure class="wp-block-image size-medium"><img src="https://old.example/one-medium.png" alt="第一张" class="wp-image-71"/><figcaption class="wp-element-caption">子图<strong>一</strong></figcaption></figure><!-- /wp:image -->
-            <!-- wp:image {"id":71,"sizeSlug":"large","linkDestination":"custom","lightbox":{"enabled":false}} --><figure class="wp-block-image size-large"><a href="https://old.example/destination"><img src="https://old.example/two.png" alt="重复附件" class="wp-image-71"/></a><figcaption class="wp-element-caption">子图二</figcaption></figure><!-- /wp:image -->
-            <!-- wp:image {"linkDestination":"media"} --><figure class="wp-block-image"><a href="https://old.example/external-full.png"><img src="https://old.example/external.png" alt="外部图片"/></a></figure><!-- /wp:image -->
+            <!-- wp:image {"id":71,"sizeSlug":"large","linkDestination":"custom","lightbox":{"enabled":false}} --><figure class="wp-block-image size-large"><a href="https://old.example/destination" rel="nofollow  noreferrer sponsored custom-token" class="image-destination"><img src="https://old.example/two.png" alt="重复附件" class="wp-image-71"/></a><figcaption class="wp-element-caption">子图二</figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"linkDestination":"media"} --><figure class="wp-block-image"><a href="https://old.example/external-full.png" target="_blank"><img src="https://old.example/external.png" alt="外部图片"/></a></figure><!-- /wp:image -->
             <figcaption class="blocks-gallery-caption wp-element-caption">图库<strong>总说明</strong></figcaption></figure><!-- /wp:gallery -->
             """;
         var mappedIds = new List<long>();
@@ -670,6 +670,10 @@ public sealed class TransferTests
         Assert.Equal("core/gallery", gallery.Type);
         Assert.Equal(3, gallery.Children.Count);
         Assert.Equal(2, gallery.Attrs!.Value.GetProperty("items").GetArrayLength());
+        Assert.Equal("_blank", gallery.GetString("linkTarget"));
+        Assert.Null(gallery.Children[0].GetString("linkTarget"));
+        Assert.Null(gallery.Children[1].GetString("linkTarget"));
+        Assert.Equal("_blank", gallery.Children[2].GetString("linkTarget"));
         Assert.Equal("图库<strong>总说明</strong>", gallery.GetString("caption"));
         Assert.Equal("子图<strong>一</strong>", gallery.Children[0].GetString("caption"));
         Assert.Equal("https://new.example/destination", gallery.Children[1].GetString("link"));
@@ -689,7 +693,7 @@ public sealed class TransferTests
             Title = "旧图库",
             Slug = "gallery-legacy",
             AuthorId = authorId,
-            Body = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/gallery","attrs":{"items":[{{{secondAsset.Id}}},{{{asset.Id}}},{{{secondAsset.Id}}}],"randomOrder":true,"sizeSlug":"thumbnail","aspectRatio":"16/9","caption":"旧图库总说明"}},{"type":"core/gallery"}]}"""),
+            Body = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/gallery","attrs":{"items":[{{{secondAsset.Id}}},{{{asset.Id}}},{{{secondAsset.Id}}}],"randomOrder":true,"linkTo":"media","linkTarget":"_blank","sizeSlug":"thumbnail","aspectRatio":"16/9","caption":"旧图库总说明"}},{"type":"core/gallery"}]}"""),
         }, Ct)).Content!;
         XNamespace wp = "http://wordpress.org/export/1.2/";
         XNamespace content = "http://purl.org/rss/1.0/modules/content/";
@@ -707,6 +711,13 @@ public sealed class TransferTests
         using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
         {
             Assert.Equal(3, document.QuerySelectorAll("figure.wp-block-image").Length);
+            var links = document.QuerySelectorAll("a");
+            Assert.Equal(2, links.Length);
+            Assert.Null(links[0].GetAttribute("target"));
+            Assert.Equal("nofollow  noreferrer sponsored custom-token", links[0].GetAttribute("rel"));
+            Assert.Equal("image-destination", links[0].GetAttribute("class"));
+            Assert.Equal("_blank", links[1].GetAttribute("target"));
+            Assert.False(links[1].HasAttribute("rel"));
             Assert.Equal("图库<strong>总说明</strong>", Assert.Single(document.QuerySelectorAll("figcaption.blocks-gallery-caption")).InnerHtml);
         }
         var restoredGalleries = converter.Convert(legacyHtml).Blocks;
@@ -720,9 +731,14 @@ public sealed class TransferTests
         {
             Assert.Equal("thumbnail", child.GetString("size"));
             Assert.Equal("16/9", child.GetString("aspectRatio"));
+            Assert.Equal("media", child.GetString("linkDestination"));
+            Assert.Equal("_blank", child.GetString("linkTarget"));
+            Assert.Null(child.GetString("rel"));
         });
         Assert.Equal(services.GetRequiredService<IMediaLibrary>().UrlFor(secondAsset, "thumbnail"), legacyGallery.Children[0].GetString("src"));
         Assert.Equal(services.GetRequiredService<IMediaLibrary>().UrlFor(asset, "thumbnail"), legacyGallery.Children[1].GetString("src"));
+        Assert.Equal(secondAsset.Url, legacyGallery.Children[0].GetString("link"));
+        Assert.Equal("_blank", legacyGallery.GetString("linkTarget"));
         Assert.Equal("旧图库总说明", legacyGallery.GetString("caption"));
         export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item && entry.Element(wp + "post_id")?.Value != asset.Id.ToString(CultureInfo.InvariantCulture)).Remove();
         item.Element(wp + "post_id")!.Value = "0";
@@ -742,6 +758,13 @@ public sealed class TransferTests
         Assert.Equal(3, restored.Children.Count);
         Assert.Equal("both", restored.GetString("navigationButtonType"));
         Assert.Equal("lightbox", restored.GetString("linkTo"));
+        Assert.Equal("_blank", restored.GetString("linkTarget"));
+        Assert.Null(restored.Children[0].GetString("link"));
+        Assert.Null(restored.Children[1].GetString("linkTarget"));
+        Assert.Equal("nofollow  noreferrer sponsored custom-token", restored.Children[1].GetString("rel"));
+        Assert.Equal("image-destination", restored.Children[1].GetString("linkClass"));
+        Assert.Equal("_blank", restored.Children[2].GetString("linkTarget"));
+        Assert.Null(restored.Children[2].GetString("rel"));
         Assert.True(restored.GetBoolean("randomOrder"));
         Assert.False(restored.GetBoolean("imageCrop"));
         Assert.False(restored.GetBoolean("fixedHeight"));
@@ -806,7 +829,7 @@ public sealed class TransferTests
             <!-- wp:image {"id":{{{{asset.Id}}}},"sizeSlug":"large","lightbox":{"enabled":true},"style":{"color":{"duotone":["#123456","#abcdef"]}}} --><figure class="wp-block-image size-large"><img src="https://old.example/lightbox.png" alt="山湖" class="wp-image-{{{{asset.Id}}}}"/><figcaption class="wp-element-caption">灯箱<strong>说明</strong></figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"lightbox":{"enabled":false}} --><figure class="wp-block-image"><img src="/disabled.png" alt="关闭"/></figure><!-- /wp:image -->
             <!-- wp:image --><figure class="wp-block-image"><img src="/default.png" alt="沿用主题"/></figure><!-- /wp:image -->
-            <!-- wp:image {"lightbox":{"enabled":true},"linkDestination":"custom"} --><figure class="wp-block-image"><a href="https://old.example/link"><img src="/linked.png" alt="普通链接"/></a></figure><!-- /wp:image -->
+            <!-- wp:image {"lightbox":{"enabled":true},"linkDestination":"custom"} --><figure class="wp-block-image"><a href="https://old.example/link" target="_blank" rel="nofollow opener custom-token" class="linked-image"><img src="/linked.png" alt="普通链接"/></a></figure><!-- /wp:image -->
             <!-- wp:image {"lightbox":{"enabled":true},"isDecorative":true} --><figure class="wp-block-image"><img src="/decorative.png" alt="" role="none"/></figure><!-- /wp:image -->
             """;
         var tree = converter.Convert(source, new HtmlConvertOptions
@@ -862,6 +885,10 @@ public sealed class TransferTests
         Assert.Equal("https://new.example/lightbox.png", restored.Blocks[0].GetString("src"));
         Assert.Equal("#123456", restored.Blocks[0].Attrs!.Value.GetProperty("duotone")[0].GetString());
         Assert.Equal("https://new.example/link", restored.Blocks[3].GetString("link"));
+        Assert.Equal("_blank", restored.Blocks[3].GetString("linkTarget"));
+        Assert.Equal("nofollow custom-token", restored.Blocks[3].GetString("rel"));
+        Assert.Equal("linked-image", restored.Blocks[3].GetString("linkClass"));
+        Assert.Contains("href=\"https://new.example/link\" target=\"_blank\" rel=\"nofollow custom-token\" class=\"linked-image\"", html, StringComparison.Ordinal);
         Assert.True(restored.Blocks[4].GetBoolean("isDecorative"));
         foreach (var value in new[] { "null", "true", "[]", "{}", "{\"enabled\":\"true\"}", "{\"enabled\":1}" })
         {

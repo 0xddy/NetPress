@@ -9,8 +9,16 @@ namespace NetPress.Transfer.Html;
 /// <summary>图片双色与灯箱设置只写入 WordPress 注释，不把运行时控件与滤镜地址存进静态内容。</summary>
 internal static partial class ImageTransfer
 {
-    internal static void Import(JsonObject target, JsonObject? source, IElement? image = null)
+    internal static void Import(JsonObject target, JsonObject? source, IElement? image = null, IElement? anchor = null)
     {
+        // 这些属性由 WordPress 从实际链接读取；父图库和注释均不能覆盖单图链接。
+        var linkTarget = anchor?.GetAttribute("target") == "_blank" ? "_blank" : null;
+        if (linkTarget is not null)
+            target["linkTarget"] = linkTarget;
+        if (Relation(anchor?.GetAttribute("rel"), linkTarget) is { } relation)
+            target["rel"] = relation;
+        if (anchor?.GetAttribute("class") is { Length: > 0 } linkClass)
+            target["linkClass"] = linkClass;
         if (Text(source?["linkDestination"]) is ("none" or "media" or "attachment" or "custom") and var destination)
             target["linkDestination"] = destination;
         if (Lightbox(source?["lightbox"]) is { } lightbox)
@@ -126,10 +134,35 @@ internal static partial class ImageTransfer
             image.SetAttribute("class", "wp-image-" + id);
         if (figure.QuerySelector("figcaption") is { } caption)
             caption.SetAttribute("class", "wp-element-caption");
+        if (image.ParentElement is { LocalName: "a" } anchor)
+        {
+            // 前台会补安全 rel；保存只采用作者属性，并按 image.save 的属性顺序重建。
+            anchor.RemoveAttribute("target");
+            anchor.RemoveAttribute("rel");
+            anchor.RemoveAttribute("class");
+            var target = block.GetString("linkTarget") == "_blank" ? "_blank" : null;
+            if (target is not null)
+                anchor.SetAttribute("target", target);
+            if (Relation(block.GetString("rel"), target) is { } relation)
+                anchor.SetAttribute("rel", relation);
+            if (block.GetString("linkClass") is { Length: > 0 } linkClass)
+                anchor.SetAttribute("class", linkClass);
+        }
         return (attributes.Count == 0 ? null : attributes.ToJsonString(), figure.OuterHtml.Replace(image.OuterHtml, image.OuterHtml[..^1] + "/>", StringComparison.Ordinal));
     }
 
     internal static string? Ratio(string? value) => value is "1" or "4/3" or "3/4" or "3/2" or "2/3" or "16/9" or "9/16" ? value : null;
+
+    private static string? Relation(string? value, string? target)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var tokens = value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (target != "_blank" || !tokens.Contains("opener", StringComparer.OrdinalIgnoreCase))
+            return value;
+        var safe = string.Join(' ', tokens.Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase)));
+        return safe.Length == 0 ? null : safe;
+    }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
     private static JsonObject? Lightbox(JsonNode? node) => node is JsonObject settings &&

@@ -21444,3 +21444,21 @@ msgstr "Reset all"
 
 msgid "Common.Reset"
 msgstr "Reset"
+
+msgid "GallerySettings.OpenInNewTab"
+msgstr "Open images in new tab"
+
+msgid "ImageLink.Settings"
+msgstr "Link settings"
+
+msgid "ImageLink.OpenInNewWindow"
+msgstr "Open in new window"
+
+msgid "ImageLink.Relation"
+msgstr "Link relation"
+
+msgid "ImageLink.RelationHelp"
+msgstr "The <a>Link Relation</a> attribute defines the relationship between a linked resource and the current document."
+
+msgid "ImageLink.LinkClass"
+msgstr "Link CSS class"

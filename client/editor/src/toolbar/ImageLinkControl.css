@@ -33,6 +33,20 @@
   padding: 8px;
   border-top: 1px solid var(--npa-wp-separator);
 }
+.npe-image-link__settings {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.npe-image-link__settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.npe-image-link__settings .npe-sb-help svg {
+  vertical-align: middle;
+}
 .npe-image-link__option {
   display: flex;
   align-items: center;

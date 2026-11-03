@@ -21444,3 +21444,21 @@ msgstr "重置全部"
 
 msgid "Common.Reset"
 msgstr "重置"
+
+msgid "GallerySettings.OpenInNewTab"
+msgstr "在新标签页中打开图像"
+
+msgid "ImageLink.Settings"
+msgstr "链接设置"
+
+msgid "ImageLink.OpenInNewWindow"
+msgstr "在新窗口打开"
+
+msgid "ImageLink.Relation"
+msgstr "链接关系"
+
+msgid "ImageLink.RelationHelp"
+msgstr "<a>链接关系</a>属性定义了链接资源与当前文档之间的关系。"
+
+msgid "ImageLink.LinkClass"
+msgstr "链接 CSS 类"

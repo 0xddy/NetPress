@@ -5,6 +5,7 @@ import { closeHistory } from "prosemirror-history";
 import type { Command } from "prosemirror-state";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
+import { TextControl, ToggleControl } from "../app/sidebar/controls/controls";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockMarkup } from "../canvas/blocks";
 import { normalizeHref } from "../canvas/marks";
@@ -26,10 +27,14 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [bad, setBad] = useState(false);
   const [active, setActive] = useState(-1);
   const listId = useId();
+  const relationId = useId();
+  const relationHelpId = `${relationId}-help`;
+  const relationHelp = __("ImageLink.RelationHelp").split(/<a>(.*?)<\/a>/);
   const link = typeof attrs.link === "string" ? attrs.link : "";
   const setting = store.palette.imageLightboxEnabled === true;
   const allow = store.palette.canEditImageLightbox !== false;
@@ -45,6 +50,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
   useLayoutEffect(() => {
     setOpen(false);
     setEditing(false);
+    setSettingsOpen(false);
     setDraft("");
   }, [id]);
   useLayoutEffect(() => {
@@ -107,6 +113,11 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
     setBad(false);
     setActive(-1);
   };
+  // 设置输入持续编辑时保留原控件焦点；工具栏通用 run 会把焦点交回画布。
+  const changeSettings = (values: Record<string, unknown>) => {
+    const update = command(values);
+    if (props.can(update)) update(store.canvas.view.state, store.canvas.view.dispatch);
+  };
   const apply = (url = draft, preset: "media" | "attachment" | false = false) => {
     const href = normalizeHref(url);
     if (!href) {
@@ -145,6 +156,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
         onClick={() => {
           setDraft("");
           setEditing(false);
+          setSettingsOpen(false);
           setOpen(!open);
         }}
       />
@@ -329,6 +341,70 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                     })
                   }
                 />
+                <Button
+                  icon="chevron-down"
+                  label={__("ImageLink.Settings")}
+                  size="compact"
+                  aria-expanded={settingsOpen}
+                  onClick={() => setSettingsOpen(!settingsOpen)}
+                />
+              </div>
+            )}
+            {!!link && !editor && settingsOpen && (
+              <div class="npe-image-link__options npe-image-link__settings">
+                <ToggleControl
+                  label={__("ImageLink.OpenInNewWindow")}
+                  checked={attrs.linkTarget === "_blank"}
+                  disabled={!props.can(command({ linkTarget: null, rel: null }))}
+                  onChange={(value) =>
+                    changeSettings({
+                      linkTarget: value ? "_blank" : null,
+                      rel:
+                        typeof attrs.rel === "string"
+                          ? attrs.rel
+                              .split(/\s+/)
+                              .filter((token) => token && token.toLowerCase() !== "noopener")
+                              .join(" ") || null
+                          : null,
+                    })
+                  }
+                />
+                <fieldset disabled={!props.can(command({ rel: null }))}>
+                  <div class="npe-sb-field">
+                    <label class="npe-sb-label" for={relationId}>
+                      {__("ImageLink.Relation")}
+                    </label>
+                    <input
+                      id={relationId}
+                      class="npe-sb-input"
+                      type="text"
+                      aria-describedby={relationHelpId}
+                      value={typeof attrs.rel === "string" ? attrs.rel : ""}
+                      onInput={(event) =>
+                        changeSettings({ rel: event.currentTarget.value || null })
+                      }
+                    />
+                    <p class="npe-sb-help" id={relationHelpId}>
+                      {relationHelp[0]}
+                      <a
+                        href="https://developer.mozilla.org/docs/Web/HTML/Attributes/rel"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {relationHelp[1] ?? __("ImageLink.Relation")}
+                        <WpIcon name="external" size={12} />
+                      </a>
+                      {relationHelp[2]}
+                    </p>
+                  </div>
+                </fieldset>
+                <fieldset disabled={!props.can(command({ linkClass: null }))}>
+                  <TextControl
+                    label={__("ImageLink.LinkClass")}
+                    value={typeof attrs.linkClass === "string" ? attrs.linkClass : ""}
+                    onChange={(value) => changeSettings({ linkClass: value || null })}
+                  />
+                </fieldset>
               </div>
             )}
           </div>

@@ -196,6 +196,9 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, I18n.Mark("DimensionsPanel.Size"), "full"))
             .Attribute(BlockAttributeDefinition.Enum("linkDestination", ["none", "media", "attachment", "custom"]))
             .Attribute(BlockAttributeDefinition.Enum("aspectRatio", ImageBlock.Ratios) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("linkClass", defaultValue: null))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
             .RenderWith<ImageBlock>());
@@ -236,6 +239,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("imageCrop", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Boolean("fixedHeight", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Boolean("randomOrder"))
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Text("sizeSlug", defaultValue: "large"))
             .Attribute(BlockAttributeDefinition.Text("aspectRatio", defaultValue: "auto"))
             .Content(BlockContent.Blocks("core/image"))

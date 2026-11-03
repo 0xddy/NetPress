@@ -55,7 +55,11 @@ export function addGalleryImages(
           ...base,
           ...galleryImageLinkAttrs(live.node.attrs.linkTo, base, info, themeLightboxEnabled),
           ...galleryImageSettingsAttrs(
-            { sizeSlug: live.node.attrs.sizeSlug, aspectRatio: live.node.attrs.aspectRatio },
+            {
+              sizeSlug: live.node.attrs.sizeSlug,
+              aspectRatio: live.node.attrs.aspectRatio,
+              linkTarget: live.node.attrs.linkTarget,
+            },
             info,
           ),
         };

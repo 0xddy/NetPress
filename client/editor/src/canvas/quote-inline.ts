@@ -99,8 +99,17 @@ export class QuoteInlineEditor {
         },
         handleDOMEvents: {
           keydown: (_view, event) => {
+            this.readSelection();
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")
               event.stopPropagation();
+            return false;
+          },
+          keyup: () => {
+            this.readSelection();
+            return false;
+          },
+          mouseup: () => {
+            this.readSelection();
             return false;
           },
           focus: () => {
@@ -180,6 +189,26 @@ export class QuoteInlineEditor {
     if (action === "close" && !this.shown) return;
     this.shown = action !== "close";
     notifyQuoteFormat(this.owner, { blockId: this.node.attrs.id, view: this.view, action });
+  }
+
+  /** 原生扩选先于 selectionchange；命令和工具栏接管焦点前同步最后一次浏览器选区。 */
+  private readSelection(): void {
+    const view = this.view;
+    const selection = this.dom.ownerDocument.getSelection();
+    if (
+      view.composing ||
+      !view.hasFocus() ||
+      !(view.state.selection instanceof TextSelection) ||
+      !selection?.anchorNode ||
+      !selection.focusNode ||
+      !this.dom.contains(selection.anchorNode) ||
+      !this.dom.contains(selection.focusNode)
+    )
+      return;
+    const anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+    const head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+    if (anchor !== view.state.selection.anchor || head !== view.state.selection.head)
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, head)));
   }
 
   private related(target: EventTarget | null): boolean {

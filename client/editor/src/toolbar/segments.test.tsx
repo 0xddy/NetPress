@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { __, type Block, type BlockTree } from "@netpress/editor-sdk";
+import { __, setTranslations, type Block, type BlockTree } from "@netpress/editor-sdk";
 import { closeHistory, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
@@ -19,6 +19,233 @@ import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-form
 import type { EditorView } from "prosemirror-view";
 import { BlockPanel } from "../inspector/BlockPanel";
 import { findById } from "../serialize/ids";
+import { addGalleryImages } from "../canvas/views/gallery";
+
+it.each(["zh-CN", "en-US"])(
+  "图片链接设置的 %s 帮助可聚焦打开，输入标签关联并持续保留焦点",
+  async (locale) => {
+    setTranslations(
+      locale === "en-US"
+        ? {
+            locale,
+            domains: {
+              netpress: {
+                messages: {
+                  "ImageLink.Relation": "Link relation",
+                  "ImageLink.RelationHelp":
+                    "The <a>Link Relation</a> attribute defines the relationship between a linked resource and the current document.",
+                  "ImageLink.LinkClass": "Link CSS class",
+                  "ImageLink.OpenInNewWindow": "Open in new window",
+                  "ImageLink.Settings": "Link settings",
+                },
+              },
+            },
+          }
+        : null,
+    );
+    const { canvas, ui, select } = await setupToolbar(BlockTools, fakeMediaService(), {
+      v: 1,
+      blocks: [
+        { id: "image", type: "core/image", attrs: { src: "/image.png", link: "/image.png" } },
+      ],
+    });
+    const panel = () => dialog(__("Segments.ImageLink"));
+    const input = (key: string) => {
+      const label = [...panel().querySelectorAll<HTMLLabelElement>("label")].find(
+        (element) => element.textContent === __(key),
+      )!;
+      const control = document.getElementById(label.htmlFor) as HTMLInputElement;
+      expect(control).toBeInstanceOf(HTMLInputElement);
+      expect(control.labels).toContain(label);
+      return control;
+    };
+    try {
+      await select("image");
+      await press(ui, __("Common.Link"));
+      await press(panel(), __("ImageLink.Settings"));
+      const relation = input("ImageLink.Relation");
+      const help = document.getElementById(relation.getAttribute("aria-describedby")!)!;
+      const link = help.querySelector<HTMLAnchorElement>("a")!;
+      expect(link.href).toBe("https://developer.mozilla.org/docs/Web/HTML/Attributes/rel");
+      expect(link.target).toBe("_blank");
+      expect(link.rel).toContain("noopener");
+      expect(link.tabIndex).toBe(0);
+      expect(link.querySelector("svg")).not.toBeNull();
+      expect(help.textContent).toBe(
+        locale === "en-US"
+          ? "The Link Relation attribute defines the relationship between a linked resource and the current document."
+          : "链接关系属性定义了链接资源与当前文档之间的关系。",
+      );
+      relation.focus();
+      await fill(relation, "nofollow");
+      expect(document.activeElement).toBe(relation);
+      await fill(relation, "nofollow sponsored");
+      expect(document.activeElement).toBe(relation);
+      const css = input("ImageLink.LinkClass");
+      css.focus();
+      await fill(css, "custom");
+      expect(document.activeElement).toBe(css);
+      const target = input("ImageLink.OpenInNewWindow");
+      target.focus();
+      target.click();
+      await flush();
+      expect(document.activeElement).toBe(target);
+      expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+        rel: "nofollow sponsored",
+        linkClass: "custom",
+        linkTarget: "_blank",
+      });
+      link.focus();
+      expect(document.activeElement).toBe(link);
+    } finally {
+      setTranslations(undefined);
+      render(null, ui);
+      canvas.destroy();
+    }
+  },
+);
+
+it("图库新标签页批量同步、单图链接设置覆盖、隐藏重置和新增继承保持一次撤销", async () => {
+  const { canvas, store, ui } = await setupToolbar(BlockTools, fakeMediaService(), {
+    v: 1,
+    blocks: [
+      {
+        id: "gallery",
+        type: "core/gallery",
+        attrs: { linkTo: "media" },
+        children: [
+          {
+            id: "a",
+            type: "core/image",
+            attrs: { src: "/a.png", link: "/a.png", rel: "nofollow noopener noreferrer sponsored" },
+          },
+          {
+            id: "b",
+            type: "core/image",
+            attrs: { src: "/b.png", link: "/b.png", rel: "external ugc" },
+          },
+        ],
+      },
+    ],
+  });
+  const inspector = document.createElement("div");
+  mounts.push(inspector);
+  document.body.append(inspector);
+  render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, inspector);
+  const select = async (id: string) => {
+    const found = findById(canvas.view.state.doc, id)!;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, found.pos)),
+    );
+    await flush();
+  };
+  const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
+  const input = (root: ParentNode, label: string) => {
+    const element = [...root.querySelectorAll<HTMLLabelElement>("label")].find(
+      (item) => item.textContent === label,
+    )!;
+    return document.getElementById(element.htmlFor) as HTMLInputElement;
+  };
+  const toggle = async (root: ParentNode, label: string) => {
+    input(root, label).click();
+    await flush();
+  };
+  const panel = () => dialog(__("Segments.ImageLink"));
+  const batch = async (label: string) => {
+    await select("gallery");
+    await press(ui, __("Common.Link"));
+    [...document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button')]
+      .find((button) => button.textContent?.startsWith(label))!
+      .click();
+    await flush();
+  };
+  const menu = async () => {
+    inspector.querySelector<HTMLButtonElement>(".npe-gallery-settings__heading button")!.click();
+    await flush();
+    return document.body.querySelector<HTMLElement>('[role="menu"]')!;
+  };
+  try {
+    await select("gallery");
+    await toggle(inspector, __("GallerySettings.OpenInNewTab"));
+    expect(attrs("gallery").linkTarget).toBe("_blank");
+    expect(attrs("a")).toMatchObject({
+      linkTarget: "_blank",
+      rel: "nofollow  noreferrer sponsored",
+    });
+    expect(attrs("b")).toMatchObject({ linkTarget: "_blank", rel: "external ugc" });
+    await select("a");
+    expect(inspector.textContent).not.toContain(__("ImageLink.Relation"));
+    await press(ui, __("Common.Link"));
+    await press(panel(), __("ImageLink.Settings"));
+    await fill(input(panel(), __("ImageLink.Relation")), "nofollow noopener noreferrer sponsored");
+    await fill(input(panel(), __("ImageLink.LinkClass")), "image-link custom");
+    expect(attrs("a").linkClass).toBe("image-link custom");
+    await toggle(panel(), __("ImageLink.OpenInNewWindow"));
+    expect(attrs("a")).toMatchObject({ linkTarget: null, rel: "nofollow noreferrer sponsored" });
+    expect(attrs("b").linkTarget).toBe("_blank");
+    expect(attrs("gallery").linkTarget).toBe("_blank");
+    await fill(input(panel(), __("ImageLink.Relation")), "");
+    await fill(input(panel(), __("ImageLink.LinkClass")), "");
+    expect(attrs("a")).toMatchObject({ rel: null, linkClass: null });
+    await escape(panel());
+    await batch(__("ColorControl.None"));
+    expect(inspector.textContent).not.toContain(__("GallerySettings.OpenInNewTab"));
+    let reset = await menu();
+    expect(
+      [...reset.querySelectorAll("button")]
+        .find((b) => b.textContent === __("GallerySettings.ResetAll"))!
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    await escape(reset);
+    await batch(__("ImageLink.Enlarge"));
+    expect(input(inspector, __("GallerySettings.OpenInNewTab")).checked).toBe(true);
+    expect(attrs("a").linkTarget).toBeNull();
+    expect(attrs("b").linkTarget).toBe("_blank");
+    await toggle(inspector, __("GallerySettings.OpenInNewTab"));
+    await toggle(inspector, __("GallerySettings.OpenInNewTab"));
+    expect(attrs("a").linkTarget).toBe("_blank");
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    expect(
+      addGalleryImages("gallery", [mediaInfo(99)])(canvas.view.state, canvas.view.dispatch),
+    ).toBe(true);
+    expect(canvas.view.state.doc.firstChild!.child(2).attrs.linkTarget).toBe("_blank");
+    await batch(__("ColorControl.None"));
+    await toggle(inspector, __("GallerySettings.RandomOrder"));
+    const before = canvas.view.state.doc;
+    reset = await menu();
+    clickText(reset, __("GallerySettings.ResetAll"));
+    await flush();
+    expect(attrs("gallery").linkTarget).toBeNull();
+    expect(attrs("b").linkTarget).toBeNull();
+    expect(canvas.view.state.doc.firstChild!.child(2).attrs.linkTarget).toBeNull();
+    await restore(canvas);
+    expect(canvas.view.state.doc.eq(before)).toBe(true);
+    await batch(__("GalleryLink.ToMedia"));
+    const beforeSingleReset = canvas.view.state.doc;
+    reset = await menu();
+    [...reset.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes(__("GallerySettings.OpenInNewTab")))!
+      .click();
+    await flush();
+    expect(attrs("gallery").linkTarget).toBeNull();
+    expect(attrs("a").link).toBe("/a.png");
+    await restore(canvas);
+    expect(canvas.view.state.doc.eq(beforeSingleReset)).toBe(true);
+    const bound = findById(canvas.view.state.doc, "a")!;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(bound.pos, undefined, {
+        ...bound.node.attrs,
+        [BINDINGS_ATTR]: { rel: { source: "test/rel" } },
+      }),
+    );
+    await flush();
+    expect(input(inspector, __("GallerySettings.OpenInNewTab")).disabled).toBe(true);
+  } finally {
+    render(null, inspector);
+    render(null, ui);
+    canvas.destroy();
+  }
+});
 
 it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳定区块身份", async () => {
   const media = fakeMediaService({
@@ -971,6 +1198,73 @@ it("出处脚注沿用内部选区，注释格式栏编辑对应note并返回原
     expect(document.activeElement).toBe(cite);
     expect(citationView.state.selection.from).toBe(3);
     expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("正文不变");
+  } finally {
+    canvas.view.dom.removeEventListener(QUOTE_FORMAT_EVENT, capture);
+    render(null, host);
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("引文扩选尚未通知PM时，工具栏接收最后一个字并恢复原生选区", async () => {
+  const { canvas, store, ui } = await setupToolbar(BlockTools, undefined, {
+    v: 1,
+    blocks: [{ id: "quote", type: "core/quote", attrs: { text: "正文", citation: "示例作者" } }],
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  mounts.push(host);
+  act(() => render(<QuoteFormatToolbar store={store} enabled announce={() => {}} />, host));
+  await flush();
+  let inner: EditorView | undefined;
+  const capture = (event: Event) => {
+    inner = (event as CustomEvent<QuoteFormatDetail>).detail.view;
+  };
+  canvas.view.dom.addEventListener(QUOTE_FORMAT_EVENT, capture);
+  try {
+    const cite = canvas.view.dom.querySelector<HTMLElement>("cite")!;
+    cite.focus();
+    await flush();
+    inner!.dispatch(inner!.state.tr.setSelection(TextSelection.create(inner!.state.doc, 0, 3)));
+    await flush();
+    // 原生选区已扩到第四字，但 selectionchange 尚未交给内层 PM。
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(cite.firstChild!, 0, cite.firstChild!, 4);
+    expect(selection.toString()).toBe("示例作者");
+    expect(inner!.state.selection.to).toBe(3);
+    const bar = document.querySelector<HTMLElement>(".npe-quote-format")!;
+    const bold = namedButton(bar, __("Main.Bold"));
+    act(() => {
+      bold.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      bold.click();
+    });
+    await flush();
+    expect(cite.querySelector("strong")?.textContent).toBe("示例作者");
+    expect(inner!.state.selection.to).toBe(4);
+    expect(selection.toString()).toBe("示例作者");
+    expect(document.activeElement).toBe(cite);
+    inner!.dispatch(inner!.state.tr.setSelection(TextSelection.create(inner!.state.doc, 0, 3)));
+    await flush();
+    const text = cite.querySelector("strong")!.firstChild!;
+    selection.setBaseAndExtent(text, 0, text, 4);
+    cite.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }));
+    expect(inner!.state.selection.to).toBe(4);
+    inner!.dispatch(inner!.state.tr.setSelection(TextSelection.create(inner!.state.doc, 0, 3)));
+    await flush();
+    selection.setBaseAndExtent(text, 4, text, 0);
+    expect(inner!.state.selection.to).toBe(3);
+    // 反向扩选后直接按格式快捷键，也不能使用上一次 selectionchange 的旧范围。
+    cite.dispatchEvent(new KeyboardEvent("keydown", { key: "i", ctrlKey: true, bubbles: true }));
+    await flush();
+    expect(cite.querySelector("em")?.textContent).toBe("示例作者");
+    expect(selection.toString()).toBe("示例作者");
+    expect(inner!.state.selection.anchor).toBe(4);
+    expect(inner!.state.selection.head).toBe(0);
+    const italic = cite.querySelector("em")!.firstChild!;
+    selection.setBaseAndExtent(italic, 0, italic, 2);
+    cite.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(inner!.state.selection.to).toBe(2);
+    expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("正文");
   } finally {
     canvas.view.dom.removeEventListener(QUOTE_FORMAT_EVENT, capture);
     render(null, host);

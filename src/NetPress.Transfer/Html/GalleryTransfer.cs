@@ -12,7 +12,7 @@ internal static class GalleryTransfer
     {
         var attrs = new JsonObject();
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        foreach (var key in new[] { "columns", "linkTo", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "align" })
+        foreach (var key in new[] { "columns", "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "align" })
         {
             if (source?[key] is { } value)
                 attrs[key] = value.DeepClone();
