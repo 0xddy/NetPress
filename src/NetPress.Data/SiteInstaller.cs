@@ -571,9 +571,10 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         try
         {
             Directory.CreateDirectory(path);
-            var probe = Path.Combine(path, ".netpress-write-probe");
-            File.WriteAllText(probe, "np");
-            File.Delete(probe);
+            // 同一目录可以同时被多个宿主检查；每个请求只创建和清理自己的探测文件。
+            var probe = Path.Combine(path, $".netpress-write-probe-{Guid.NewGuid():N}");
+            using var file = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            file.WriteByte(1);
             return new SiteCheckItem(key, label, path, true, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)

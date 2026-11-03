@@ -14,6 +14,9 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
+<p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
+
 <h2 id="image-editor">2026-11-03 · 区块媒体编辑器</h2>
 <p>工具栏增加「裁剪」。真实 Chromium 验证编辑媒体的焦点、详情保存、另存裁剪附件、撤销和重开。取消不写入；同一文章里的第二处引用仍使用原附件。屏幕截图和 Windows/Chromium 验收范围见<a href="43-block-editor-wp.html#image-editor">编辑器第六十二节</a>。</p>
 
