@@ -53,6 +53,15 @@ public interface IContentStore
     /// <returns>修订。</returns>
     Task<IReadOnlyList<Revision>> RevisionsAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default);
 
+    /// <summary>只读取时间线所需的元数据，最新的在前，同一时间按修订 ID 降序。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="includeAutosaves">是否包括自动保存。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>不含正文的修订列表。</returns>
+    async Task<IReadOnlyList<RevisionHeader>> RevisionHeadersAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default) =>
+        [.. (await RevisionsAsync(contentId, includeAutosaves, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id)
+            .Select(static r => new RevisionHeader(r.Id, r.Kind, r.AuthorId, r.Title, r.CreatedAt))];
+
     /// <summary>读取内容的正式修订数量，不含自动保存。数据库实现只需计数。</summary>
     /// <param name="contentId">内容 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -65,6 +74,15 @@ public interface IContentStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>修订；不存在为 <see langword="null"/>。</returns>
     Task<Revision?> GetRevisionAsync(long revisionId, CancellationToken cancellationToken = default);
+
+    /// <summary>读取指定编辑者在这篇内容上的最近一次自动保存。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="authorId">实际执行自动保存的用户 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>该编辑者的自动保存；没有则返回 <see langword="null"/>。</returns>
+    async Task<Revision?> GetAutosaveAsync(long contentId, long authorId, CancellationToken cancellationToken = default) =>
+        (await RevisionsAsync(contentId, includeAutosaves: true, cancellationToken))
+            .Where(r => r.Kind == RevisionKind.Autosave && r.AuthorId == authorId).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).FirstOrDefault();
 
     /// <summary>把内容恢复到某条修订（标题、摘要、正文、字段），走完整的保存路径，并触发 <c>Content.Restored</c>。</summary>
     /// <param name="contentId">内容 ID。</param>

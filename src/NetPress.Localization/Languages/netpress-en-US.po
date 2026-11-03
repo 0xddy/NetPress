@@ -20809,3 +20809,117 @@ msgstr "The settings for this view could not be read."
 
 msgid "SavedViews.ApplyFailed"
 msgstr "The view could not be applied. Reopen the list and try again."
+
+msgid "VisualRevision.DiscardEdits"
+msgstr "Restore this revision and discard your unsaved changes?"
+
+msgid "VisualRevision.VersionConflict"
+msgstr "Someone else has updated this post. Exit revisions and reload the editor before restoring."
+
+msgid "VisualRevision.RestoreFailed"
+msgstr "This revision could not be restored."
+
+msgid "VisualRevision.Missing"
+msgstr "This revision is unavailable."
+
+msgid "VisualRevision.Added"
+msgstr "Added"
+
+msgid "VisualRevision.Removed"
+msgstr "Removed"
+
+msgid "VisualRevision.Moved"
+msgstr "Moved"
+
+msgid "VisualRevision.Changed"
+msgstr "Changed"
+
+msgid "VisualRevision.Unchanged"
+msgstr "Unchanged"
+
+msgid "VisualRevision.Revisions"
+msgstr "Revisions"
+
+msgid "VisualRevision.Exit"
+msgstr "Exit"
+
+msgid "VisualRevision.ShowChanges"
+msgstr "Show changes"
+
+msgid "VisualRevision.Settings"
+msgstr "Settings"
+
+msgid "VisualRevision.NoRevisions"
+msgstr "No revisions available."
+
+msgid "VisualRevision.Restoring"
+msgstr "Restoring…"
+
+msgid "VisualRevision.Restore"
+msgstr "Restore"
+
+msgid "VisualRevision.Options"
+msgstr "Options"
+
+msgid "VisualRevision.Retry"
+msgstr "Retry"
+
+msgid "VisualRevision.Loading"
+msgstr "Loading revision…"
+
+msgid "VisualRevision.NextChangedBlock"
+msgstr "Go to modified block"
+
+msgid "VisualRevision.Block"
+msgstr "Block"
+
+msgid "VisualRevision.CloseSettings"
+msgstr "Close settings"
+
+msgid "VisualRevision.Untitled"
+msgstr "(no title)"
+
+msgid "VisualRevision.Classic"
+msgstr "Open the classic revisions interface"
+
+msgid "VisualRevision.Autosave"
+msgstr "Autosave"
+
+msgid "VisualRevision.Author"
+msgstr "Author"
+
+msgid "VisualRevision.NoBlock"
+msgstr "No block selected."
+
+msgid "VisualRevision.JumpSelected"
+msgstr "Jump to selected block"
+
+msgid "VisualRevision.MovedPosition"
+msgstr "Moved from position {0} to {1}"
+
+msgid "VisualRevision.Content"
+msgstr "Content"
+
+msgid "VisualRevision.ChangedAttributes"
+msgstr "Changed attributes"
+
+msgid "VisualRevision.ChangedBlocks"
+msgstr "Modified blocks"
+
+msgid "VisualRevision.ReadingTime"
+msgstr "{0} words, {1} minute read."
+
+msgid "VisualCanvas.Title"
+msgstr "Revision content"
+
+msgid "VisualCanvas.Unavailable"
+msgstr "A safe visual preview is unavailable for this block."
+
+msgid "VisualRevision.BackToEditor"
+msgstr "Back to editor"
+
+msgid "VisualCanvas.Changes"
+msgstr "Revision changes"
+
+msgid "VisualCanvas.GoToBlock"
+msgstr "Go to modified block: {0}"

@@ -187,10 +187,9 @@ describe("设置栏的「文章」标签", () => {
       app.post.edit({ title: "第二稿" });
       expect((await app.post.save("draft")).ok).toBe(true);
     });
-    const link = ui.querySelector<HTMLAnchorElement>(".npe-post-revisions a")!;
-    expect(link.textContent).toBe("2");
-    expect(link.getAttribute("href")).toBe("/admin/content/posts/7/revisions");
-    expect(link.getAttribute("aria-label")).toBe("打开修订版本界面：2 个修订版本");
+    const button = ui.querySelector<HTMLButtonElement>(".npe-post-revisions button")!;
+    expect(button.textContent).toBe("2");
+    expect(button.getAttribute("aria-label")).toBe("打开修订版本界面：2 个修订版本");
     const labels = texts(ui, ".npe-post-row__label");
     expect(labels.indexOf("修订版本")).toBe(labels.indexOf("讨论") + 1);
     expect(fetcher.mock.calls).toHaveLength(2);

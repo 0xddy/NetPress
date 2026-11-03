@@ -44,6 +44,8 @@ export async function apiFetch<T = unknown>(
   init: {
     readonly method?: string | undefined;
     readonly body?: unknown;
+    /** 条件写入时要求服务端内容仍处于这个 ETag。 */
+    readonly ifMatch?: string | undefined;
     readonly signal?: AbortSignal | undefined;
     readonly fetcher?: typeof fetch | undefined;
   } = {},
@@ -55,6 +57,7 @@ export async function apiFetch<T = unknown>(
     [context.csrf.header]: context.csrf.token,
   };
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (init.ifMatch !== undefined) headers["If-Match"] = init.ifMatch;
   const response = await fetcher(url, {
     method,
     credentials: "same-origin",

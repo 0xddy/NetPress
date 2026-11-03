@@ -173,6 +173,21 @@ public sealed class ContentApiTests
         var history = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions?autosaves=true", users.Editor, cancellationToken: Ct)).GetProperty("items").EnumerateArray().ToArray();
         Assert.Equal(authorAuto.GetProperty("id").GetInt64(), Assert.Single(history, r => r.GetProperty("kind").GetString() == "autosave").GetProperty("id").GetInt64());
         Assert.Equal(users.Editor.GetUserId(), Assert.Single(history, r => r.GetProperty("title").GetString() == "Hello API 2").GetProperty("authorId").GetInt64());
+        var summaryPath = $"/api/v1/content/post/{postId}/revisions?summary=1";
+        var summaries = await ApiClient.GetAsync(site, summaryPath, users.Editor, cancellationToken: Ct);
+        Assert.Equal("private, no-store", summaries.Headers.CacheControl.ToString());
+        var timeline = ApiClient.Json(summaries).GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(history.Where(r => r.GetProperty("kind").GetString() != "autosave").Select(r => r.GetProperty("id").GetInt64()), timeline.Select(r => r.GetProperty("id").GetInt64()));
+        Assert.All(timeline, r =>
+        {
+            Assert.False(r.TryGetProperty("body", out _));
+            Assert.False(r.TryGetProperty("fields", out _));
+            Assert.False(r.TryGetProperty("excerpt", out _));
+            Assert.False(string.IsNullOrWhiteSpace(r.GetProperty("authorName").GetString()));
+        });
+        Assert.True(history[0].TryGetProperty("body", out _));
+        Assert.Equal(3, ApiClient.Json(await ApiClient.GetAsync(site, summaryPath + "&autosaves=true", users.Editor, cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, summaryPath, users.Subscriber, cancellationToken: Ct)).StatusCode);
 
         // 投稿者：不能改别人的，也不能发布自己的（403 带所缺能力）
         var forbidden = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "偷改" }, users.Contributor, cancellationToken: Ct);
@@ -237,6 +252,11 @@ public sealed class ContentApiTests
         var afterRestore = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions?autosaves=true", users.Editor, cancellationToken: Ct)).GetProperty("items").EnumerateArray().ToArray();
         Assert.Equal(3, afterRestore.Length);
         Assert.Equal(authorId, afterRestore[0].GetProperty("authorId").GetInt64());
+        var editorVersion = timeline[0].GetProperty("id").GetInt64();
+        var restoredByOwner = await ApiClient.SendAsync(site, "POST", $"/api/v1/content/post/{postId}/revisions/{editorVersion}/restore", null, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, restoredByOwner.StatusCode);
+        Assert.Equal("Hello API 2", ApiClient.Json(restoredByOwner).GetProperty("title").GetString());
+        Assert.Equal(authorId, ApiClient.Json(restoredByOwner).GetProperty("authorId").GetInt64());
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Contributor, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Editor, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", cancellationToken: Ct)).StatusCode);

@@ -725,7 +725,21 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<RevisionHeader>> RevisionHeadersAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default)
+    {
+        var rows = await OrderedRevisions(contentId, includeAutosaves)
+            .Select(static r => new { r.Id, r.Kind, r.AuthorId, r.Title, r.CreatedAt }).ToListAsync(cancellationToken);
+        return [.. rows.Select(static r => new RevisionHeader(r.Id, ParseRevisionKind(r.Kind), r.AuthorId, r.Title, new DateTimeOffset(DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc))))];
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Revision>> RevisionsAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default)
+    {
+        var rows = await OrderedRevisions(contentId, includeAutosaves).ToListAsync(cancellationToken);
+        return [.. rows.Select(MapRevision)];
+    }
+
+    private IQueryable<ContentRevisionRecord> OrderedRevisions(long contentId, bool includeAutosaves)
     {
         var source = _db.ContentRevisions.AsNoTracking().Where(r => r.ContentId == contentId);
         if (!includeAutosaves)
@@ -734,8 +748,16 @@ public sealed class ContentStore : IContentStore
             source = source.Where(r => r.Kind != autosave);
         }
 
-        var rows = await source.OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToListAsync(cancellationToken);
-        return [.. rows.Select(MapRevision)];
+        return source.OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<Revision?> GetAutosaveAsync(long contentId, long authorId, CancellationToken cancellationToken = default)
+    {
+        var autosave = RevisionKindName(RevisionKind.Autosave);
+        var row = await _db.ContentRevisions.AsNoTracking().Where(r => r.ContentId == contentId && r.AuthorId == authorId && r.Kind == autosave)
+            .OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : MapRevision(row);
     }
 
     /// <inheritdoc />
@@ -762,7 +784,6 @@ public sealed class ContentStore : IContentStore
             Excerpt = revision.Excerpt,
             Body = revision.Body,
             Fields = revision.Fields,
-            AuthorId = revision.AuthorId ?? content.AuthorId,
         };
         var result = await SaveAsync(draft, cancellationToken);
         if (result.Content is { } restored)
@@ -886,12 +907,7 @@ public sealed class ContentStore : IContentStore
         {
             Id = row.Id,
             ContentId = row.ContentId,
-            Kind = row.Kind switch
-            {
-                "publish" => RevisionKind.Publish,
-                "autosave" => RevisionKind.Autosave,
-                _ => RevisionKind.Manual,
-            },
+            Kind = ParseRevisionKind(row.Kind),
             AuthorId = row.AuthorId,
             Title = row.Title,
             Excerpt = row.Excerpt,
@@ -900,6 +916,13 @@ public sealed class ContentStore : IContentStore
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
         };
     }
+
+    private static RevisionKind ParseRevisionKind(string kind) => kind switch
+    {
+        "publish" => RevisionKind.Publish,
+        "autosave" => RevisionKind.Autosave,
+        _ => RevisionKind.Manual,
+    };
 
     private static string RevisionKindName(RevisionKind kind) => kind switch
     {

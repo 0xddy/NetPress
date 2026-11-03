@@ -1,0 +1,538 @@
+import { __, sprintf, type Block } from "@netpress/editor-sdk";
+import { DOMSerializer, type DOMOutputSpec } from "prosemirror-model";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { treeToDoc } from "../serialize/json";
+import type { BlockRow, TextSegment } from "./diff";
+import type { VisualRevisionCanvasProps } from "./visual-model";
+
+const POLICY =
+  "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src http: https: data: blob:; media-src http: https: blob:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const SHELL = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${POLICY}"></head><body></body></html>`;
+const STYLE = `
+html,body{margin:0;min-height:100%;background:#fff;color:#1e1e1e}
+body{overflow-wrap:anywhere}.npe-canvas{padding:56px 32px 100px;box-sizing:border-box;min-height:100vh;color:var(--npa-wp-canvas-text,#111);font-family:var(--npa-wp-canvas-font,Manrope,sans-serif);font-weight:var(--npa-wp-canvas-font-weight,300);letter-spacing:var(--npa-wp-canvas-letter-spacing,-.1px)}
+.npe-doc,.npe-revision-title{max-width:var(--npa-wp-canvas-content-width,645px);margin-left:auto;margin-right:auto}
+.npe-canvas > h1.npe-revision-title{font-family:inherit;font-size:var(--npa-wp-canvas-title-size,48px);font-weight:var(--npa-wp-canvas-font-weight,300);line-height:var(--npa-wp-canvas-title-line-height,1.125);margin-top:0;margin-bottom:42px}
+.npe-doc{font-family:inherit;font-size:var(--npa-wp-canvas-font-size,22px);line-height:var(--npa-wp-canvas-line-height,1.4)}.npe-doc p{margin:0 0 var(--npa-wp-canvas-block-gap,19.2px)}
+img,video{max-width:100%;height:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px}
+.npe-columns{display:flex;gap:24px}.npe-column{flex:1;min-width:0}.npe-gallery__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+[data-revision-block]{position:relative;cursor:pointer;scroll-margin:40px;outline-offset:5px}
+[data-revision-block]:focus-visible,[data-revision-block].is-selected{outline:2px solid #3858e9}
+body.show-changes [data-revision-change=changed],body.show-changes [data-revision-change=moved]{outline:2px dotted #a07800}
+body.show-changes [data-revision-change=added]{background:#e6ffed;box-shadow:-4px 0 #008a20}
+body.show-changes [data-revision-change=removed]{background:#ffebe9;box-shadow:-4px 0 #cc1818}
+body.show-changes [data-revision-block].is-selected{outline:2px solid #3858e9}
+ins{background:#b8e6bf;text-decoration:none}del{background:#ffc9c9;text-decoration:line-through}
+.npe-revision-unavailable{font:14px/1.5 system-ui;padding:16px;border:1px dashed #757575;background:#f6f7f7}
+.npe-revision-rail{position:fixed;inset:0 0 0 auto;width:16px;z-index:10;pointer-events:none}
+.npe-revision-rail > button{position:absolute;inset-inline:0;display:block;width:16px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;pointer-events:auto;cursor:pointer;background:var(--npa-wp-revision-changed,#9e7700);background-image:repeating-linear-gradient(135deg,transparent 0 5px,#ffffff80 5px 7px)}
+.npe-revision-rail > button[data-revision-change=added]{background-color:var(--npa-wp-revision-added-text,#008a20);background-image:none}
+.npe-revision-rail > button[data-revision-change=removed]{background-color:var(--npa-wp-danger,#cc1818)}
+.npe-revision-rail > button:focus-visible,.npe-revision-rail > button[aria-current=true]{outline:2px solid var(--npa-wp-accent,#3858e9);outline-offset:-2px}
+@media(max-width:600px){.npe-canvas{padding:32px 24px}.npe-canvas > h1.npe-revision-title{font-size:32px}.npe-columns{display:block}}
+`;
+
+/** 按真实区块坐标绘制修订导轨；长文缩到整篇文档比例，短文与正文逐块对齐。 */
+function createChangeRail(doc: Document, rows: readonly BlockRow[]): () => void {
+  const view = doc.defaultView;
+  if (!view) return () => {};
+  const blocks = new Map(
+    Array.from(doc.querySelectorAll<HTMLElement>("[data-revision-block]")).map((block) => [
+      block.dataset.revisionBlock,
+      block,
+    ]),
+  );
+  const rail = doc.createElement("nav");
+  rail.className = "npe-revision-rail";
+  rail.setAttribute("aria-label", __("VisualCanvas.Changes"));
+  const markers: { block: HTMLElement; marker: HTMLButtonElement }[] = [];
+  for (const row of rows) {
+    const block = blocks.get(row.id);
+    if (row.kind === "same" || !block) continue;
+    const marker = doc.createElement("button");
+    marker.type = "button";
+    marker.dataset.revisionRailBlock = row.id;
+    marker.dataset.revisionChange = row.kind;
+    marker.setAttribute("aria-label", sprintf(__("VisualCanvas.GoToBlock"), row.title));
+    marker.title = marker.getAttribute("aria-label")!;
+    rail.append(marker);
+    markers.push({ block, marker });
+  }
+  doc.body.append(rail);
+  let active = true;
+  let pending: number | null = null;
+  const measure = () => {
+    pending = null;
+    if (!active) return;
+    const height = doc.documentElement.clientHeight || view.innerHeight;
+    const total = Math.max(height, doc.documentElement.scrollHeight, doc.body.scrollHeight);
+    const scrollTop = view.scrollY || doc.documentElement.scrollTop;
+    for (const { block, marker } of markers) {
+      const rect = block.getBoundingClientRect();
+      const top = Math.max(0, Math.min(height - 8, ((rect.top + scrollTop) * height) / total));
+      marker.style.top = `${top}px`;
+      marker.style.height = `${Math.max(8, Math.min(height - top, (rect.height * height) / total))}px`;
+    }
+  };
+  const schedule = () => {
+    if (!active || pending !== null) return;
+    if (typeof view.requestAnimationFrame === "function")
+      pending = view.requestAnimationFrame(measure);
+    else measure();
+  };
+  const Observer = view.ResizeObserver ?? globalThis.ResizeObserver;
+  const observer = typeof Observer === "function" ? new Observer(schedule) : null;
+  observer?.observe(doc.documentElement);
+  for (const { block } of markers) observer?.observe(block);
+  view.addEventListener("resize", schedule);
+  view.addEventListener("scroll", schedule, { passive: true });
+  doc.addEventListener("load", schedule, true);
+  doc.addEventListener("loadedmetadata", schedule, true);
+  void doc.fonts?.ready.then(schedule);
+  measure();
+  return () => {
+    active = false;
+    if (pending !== null) view.cancelAnimationFrame(pending);
+    observer?.disconnect();
+    view.removeEventListener("resize", schedule);
+    view.removeEventListener("scroll", schedule);
+    doc.removeEventListener("load", schedule, true);
+    doc.removeEventListener("loadedmetadata", schedule, true);
+    rail.remove();
+  };
+}
+
+/** 把删除的区块放回原来的同级位置，删除的容器只恢复一次。 */
+function withRemoved(
+  current: readonly Block[],
+  previous: readonly Block[],
+  removed: ReadonlySet<string>,
+  currentIds?: ReadonlySet<string>,
+): Block[] {
+  if (!currentIds) {
+    const ids = new Set<string>();
+    const collect = (blocks: readonly Block[]) => {
+      for (const block of blocks) {
+        ids.add(block.id);
+        collect(block.children ?? []);
+      }
+    };
+    collect(current);
+    currentIds = ids;
+  }
+  // 从已删除容器移到别处的子块只显示当前位置，不能随旧容器复制一份。
+  const restore = (block: Block): Block => ({
+    ...block,
+    children: (block.children ?? []).filter((child) => !currentIds.has(child.id)).map(restore),
+  });
+  const old = new Map(previous.map((block) => [block.id, block]));
+  const result: Block[] = current.map((block) => ({
+    ...block,
+    children: withRemoved(
+      block.children ?? [],
+      old.get(block.id)?.children ?? [],
+      removed,
+      currentIds,
+    ),
+  }));
+  let anchor = 0;
+  for (const block of previous) {
+    const index = result.findIndex((candidate) => candidate.id === block.id);
+    if (index >= 0) anchor = index + 1;
+    else if (removed.has(block.id)) result.splice(anchor++, 0, restore(block));
+  }
+  return result;
+}
+
+/** 历史内容先在惰性文档中清洗，再进入沙箱；链接仅保留显示语义。 */
+function sanitize(root: HTMLElement): void {
+  const forbidden = new Set([
+    "SCRIPT",
+    "STYLE",
+    "LINK",
+    "META",
+    "BASE",
+    "IFRAME",
+    "FRAME",
+    "FRAMESET",
+    "OBJECT",
+    "EMBED",
+    "PORTAL",
+    "TEMPLATE",
+    "SVG",
+    "MATH",
+  ]);
+  for (const element of Array.from(root.querySelectorAll("*"))) {
+    if (forbidden.has(element.tagName)) {
+      element.remove();
+      continue;
+    }
+    for (const attribute of Array.from(element.attributes)) {
+      const name = attribute.name.toLowerCase();
+      if (
+        name.startsWith("on") ||
+        [
+          "href",
+          "xlink:href",
+          "target",
+          "download",
+          "ping",
+          "action",
+          "formaction",
+          "form",
+          "srcdoc",
+          "srcset",
+          "autofocus",
+          "contenteditable",
+          "autoplay",
+          "controls",
+          "name",
+        ].includes(name)
+      )
+        element.removeAttribute(attribute.name);
+      if (["src", "poster", "background"].includes(name)) {
+        // 媒体地址只接受明确的网络地址、同源相对地址和位图数据。
+        const value = attribute.value.trim();
+        let safe = false;
+        try {
+          const url = new URL(value, document.baseURI);
+          safe =
+            !!value &&
+            (["http:", "https:", "blob:"].includes(url.protocol) ||
+              /^data:image\/(?:png|gif|jpe?g|webp);base64,/i.test(value));
+        } catch {
+          /* 无效媒体地址留空。 */
+        }
+        if (!safe) element.removeAttribute(attribute.name);
+      }
+      if (name === "style") {
+        for (const property of Array.from((element as HTMLElement).style ?? [])) {
+          const value = (element as HTMLElement).style.getPropertyValue(property);
+          if (
+            /url\s*\(|expression|@import|javascript:|position|behavior|-moz-binding|user-modify/i.test(
+              `${property}:${value}`,
+            )
+          )
+            (element as HTMLElement).style.removeProperty(property);
+        }
+      }
+    }
+    if (["INPUT", "BUTTON", "SELECT", "TEXTAREA"].includes(element.tagName))
+      element.setAttribute("disabled", "");
+    if (element.tagName === "VIDEO" || element.tagName === "AUDIO")
+      element.setAttribute("preload", "none");
+    element.removeAttribute("tabindex");
+  }
+}
+
+/** 用新文字的位置插入差异标记，保留原来的链接、强调等可信内联结构。 */
+function markText(element: HTMLElement, segments: readonly TextSegment[]): void {
+  if (segments.length > 0 && segments.every((segment) => segment.kind === "del")) {
+    const walker = element.ownerDocument.createTreeWalker(element, 4);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    for (const node of nodes) {
+      const mark = element.ownerDocument.createElement("del");
+      mark.textContent = node.textContent;
+      node.replaceWith(mark);
+    }
+    return;
+  }
+  const after = segments
+    .filter((segment) => segment.kind !== "del")
+    .map((segment) => segment.text)
+    .join("");
+  if (element.textContent !== after) return;
+  const doc = element.ownerDocument;
+  const walker = doc.createTreeWalker(element, 4);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  if (nodes.length === 0) {
+    element.append(doc.createTextNode(""));
+    nodes.push(element.lastChild as Text);
+  }
+  let offset = 0;
+  const edits = segments.map((segment) => {
+    const start = offset;
+    if (segment.kind !== "del") offset += segment.text.length;
+    return { ...segment, start, end: offset };
+  });
+  let base = 0;
+  for (let index = 0; index < nodes.length; index++) {
+    const node = nodes[index]!;
+    const end = base + node.length;
+    const fragment = doc.createDocumentFragment();
+    for (const edit of edits) {
+      if (edit.kind === "del") {
+        if (
+          edit.start >= base &&
+          (edit.start < end || (index === nodes.length - 1 && edit.start === end))
+        ) {
+          const mark = doc.createElement("del");
+          mark.textContent = edit.text;
+          fragment.append(mark);
+        }
+      } else {
+        const start = Math.max(base, edit.start),
+          finish = Math.min(end, edit.end);
+        if (finish <= start) continue;
+        const text = edit.text.slice(start - edit.start, finish - edit.start);
+        if (edit.kind === "ins") {
+          const mark = doc.createElement("ins");
+          mark.textContent = text;
+          fragment.append(mark);
+        } else fragment.append(doc.createTextNode(text));
+      }
+    }
+    node.replaceWith(fragment);
+    base = end;
+  }
+}
+
+/** 真实区块的只读修订画布；父页只控制选择，不创建可编辑视图或执行插件。 */
+export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const latest = useRef(props);
+  latest.current = props;
+  const cleanup = useRef<(() => void) | null>(null);
+
+  const select = () => {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    for (const block of doc.querySelectorAll<HTMLElement>("[data-revision-block]")) {
+      const selected = block.dataset.revisionBlock === latest.current.selectedBlockId;
+      block.classList.toggle("is-selected", selected);
+      if (selected) {
+        block.scrollIntoView?.({ block: "center", behavior: "instant" });
+        block.focus({ preventScroll: true });
+      }
+    }
+    for (const marker of doc.querySelectorAll<HTMLElement>("[data-revision-rail-block]")) {
+      if (marker.dataset.revisionRailBlock === latest.current.selectedBlockId)
+        marker.setAttribute("aria-current", "true");
+      else marker.removeAttribute("aria-current");
+    }
+  };
+
+  const populate = () => {
+    cleanup.current?.();
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    const { app, snapshot, previous, rows, showChanges } = latest.current;
+    const codec = app.store.canvas.codec;
+    const source = document.implementation.createHTMLDocument("");
+    const canvas = source.createElement("main");
+    canvas.className = "npe-canvas";
+    const title = source.createElement("h1");
+    title.className = "npe-revision-title";
+    title.textContent = snapshot.title;
+    canvas.append(title);
+    const body = source.createElement("div");
+    body.className = "npe-doc";
+    canvas.append(body);
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+    const blocks = showChanges
+      ? withRemoved(
+          snapshot.body.blocks,
+          previous?.body.blocks ?? [],
+          new Set(rows.filter((row) => row.kind === "removed").map((row) => row.id)),
+        )
+      : snapshot.body.blocks;
+    const serializer = DOMSerializer.fromSchema(codec.schema);
+    const nodes = Object.fromEntries(
+      Object.entries(serializer.nodes).map(([name, render]) => [
+        name,
+        (node: Parameters<typeof render>[0]): DOMOutputSpec => {
+          const rendered = DOMSerializer.renderSpec(source, render(node));
+          const element =
+            rendered.dom.nodeType === 1
+              ? (rendered.dom as HTMLElement)
+              : source.createElement("div");
+          if (node.attrs.id) {
+            element.dataset.revisionBlock = String(node.attrs.id);
+            element.dataset.revisionBlockId = String(node.attrs.id);
+          }
+          return rendered.contentDOM ? { dom: element, contentDOM: rendered.contentDOM } : element;
+        },
+      ]),
+    );
+    try {
+      body.append(
+        new DOMSerializer(nodes, serializer.marks).serializeFragment(
+          treeToDoc(codec, { ...snapshot.body, blocks }).content,
+          { document: source },
+        ),
+      );
+    } catch {
+      const fallback = source.createElement("p");
+      fallback.className = "npe-revision-unavailable";
+      fallback.textContent = __("VisualCanvas.Unavailable");
+      body.append(fallback);
+    }
+    const all = new Map<string, Block>();
+    const collect = (items: readonly Block[]) => {
+      for (const block of items) {
+        all.set(block.id, block);
+        collect(block.children ?? []);
+      }
+    };
+    collect(blocks);
+    for (const element of body.querySelectorAll<HTMLElement>("[data-revision-block]")) {
+      const id = element.dataset.revisionBlock!;
+      const block = all.get(id),
+        row = rowById.get(id);
+      element.dataset.revisionChange = row?.kind ?? "same";
+      element.setAttribute("aria-label", row?.title ?? block?.type ?? "");
+      if (block && ["core/html", "core/freeform"].includes(block.type)) {
+        const template = source.createElement("template");
+        template.innerHTML = String(block.attrs?.html ?? "");
+        // 历史 HTML 不能伪装为修订界面自己生成的区块入口。
+        for (const child of template.content.querySelectorAll("*")) {
+          for (const attr of Array.from(child.attributes)) {
+            if (attr.name.startsWith("data-revision-")) child.removeAttribute(attr.name);
+          }
+        }
+        element.replaceChildren(template.content);
+      }
+      if (block?.type === "core/gallery") {
+        const grid = element.querySelector(".npe-gallery__grid");
+        for (const item of Array.isArray(block.attrs?.items) ? block.attrs.items : []) {
+          if (!item || typeof item !== "object") continue;
+          const media = item as Record<string, unknown>;
+          const img = source.createElement("img");
+          img.src = String(media.url ?? media.src ?? "");
+          img.alt = String(media.alt ?? "");
+          grid?.append(img);
+        }
+      }
+      if (
+        block &&
+        (!codec.definitions.has(block.type) ||
+          !block.type.startsWith("core/") ||
+          ["core/embed"].includes(block.type))
+      ) {
+        const notice = source.createElement("p");
+        notice.className = "npe-revision-unavailable";
+        notice.textContent = __("VisualCanvas.Unavailable");
+        element.append(notice);
+      }
+      if (showChanges && row?.text && !element.querySelector("[data-revision-block]")) {
+        const caption = element.querySelector<HTMLElement>("figcaption");
+        markText(caption ?? element, row.text);
+      }
+    }
+    sanitize(canvas);
+    // 清洗后才给区块加可访问选择入口，避免历史 tabindex 进入键盘顺序。
+    for (const element of canvas.querySelectorAll<HTMLElement>("[data-revision-block]"))
+      element.tabIndex = 0;
+    doc.head.replaceChildren();
+    const csp = doc.createElement("meta");
+    csp.httpEquiv = "Content-Security-Policy";
+    csp.content = POLICY;
+    doc.head.append(csp);
+    doc.documentElement.lang = app.context.locale;
+    doc.documentElement.dir = document.documentElement.dir || "ltr";
+    // 外壳上定义的令牌不会跨 iframe 继承，复制当前可信主题的实际值。
+    const inherited = frame.current ? getComputedStyle(frame.current) : null;
+    for (const token of [
+      "--npa-wp-canvas-text",
+      "--npa-wp-canvas-font",
+      "--npa-wp-canvas-font-weight",
+      "--npa-wp-canvas-letter-spacing",
+      "--npa-wp-canvas-content-width",
+      "--npa-wp-canvas-title-size",
+      "--npa-wp-canvas-title-line-height",
+      "--npa-wp-canvas-font-size",
+      "--npa-wp-canvas-line-height",
+      "--npa-wp-canvas-block-gap",
+      "--npa-wp-revision-changed",
+      "--npa-wp-revision-added-text",
+      "--npa-wp-danger",
+      "--npa-wp-accent",
+    ]) {
+      const value = inherited?.getPropertyValue(token).trim();
+      if (value) doc.documentElement.style.setProperty(token, value);
+    }
+    for (const sheet of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
+      if (new URL(sheet.href, document.baseURI).origin !== location.origin) continue;
+      const link = doc.createElement("link");
+      link.rel = "stylesheet";
+      link.href = sheet.href;
+      doc.head.append(link);
+    }
+    for (const sheet of document.querySelectorAll("style")) {
+      const style = doc.createElement("style");
+      style.textContent = sheet.textContent;
+      doc.head.append(style);
+    }
+    const style = doc.createElement("style");
+    style.textContent = STYLE;
+    doc.head.append(style);
+    doc.body.className = showChanges ? "show-changes" : "";
+    doc.body.replaceChildren(doc.importNode(canvas, true));
+    const disposeRail = showChanges ? createChangeRail(doc, rows) : () => {};
+    const handle = (event: Event) => {
+      const target = event.target as Element | null;
+      if (event.type === "keydown" && !["Enter", " "].includes((event as KeyboardEvent).key))
+        return;
+      event.preventDefault();
+      const marker = target?.closest<HTMLElement>("[data-revision-rail-block]");
+      if (marker) {
+        const block = Array.from(doc.querySelectorAll<HTMLElement>("[data-revision-block]")).find(
+          (block) => block.dataset.revisionBlock === marker.dataset.revisionRailBlock,
+        );
+        if (block?.dataset.revisionBlock) {
+          block.scrollIntoView?.({ block: "center", behavior: "instant" });
+          block.focus({ preventScroll: true });
+          latest.current.onSelectBlock(block.dataset.revisionBlock);
+        }
+        return;
+      }
+      const block = target?.closest<HTMLElement>("[data-revision-block]");
+      if (block?.dataset.revisionBlock) latest.current.onSelectBlock(block.dataset.revisionBlock);
+    };
+    const prevent = (event: Event) => event.preventDefault();
+    doc.addEventListener("click", handle, true);
+    doc.addEventListener("keydown", handle, true);
+    doc.addEventListener("submit", prevent, true);
+    doc.addEventListener("auxclick", prevent, true);
+    doc.addEventListener("dragstart", prevent, true);
+    cleanup.current = () => {
+      disposeRail();
+      doc.removeEventListener("click", handle, true);
+      doc.removeEventListener("keydown", handle, true);
+      doc.removeEventListener("submit", prevent, true);
+      doc.removeEventListener("auxclick", prevent, true);
+      doc.removeEventListener("dragstart", prevent, true);
+    };
+    select();
+  };
+
+  useLayoutEffect(() => {
+    populate();
+    return () => cleanup.current?.();
+  }, [props.app, props.snapshot, props.previous, props.rows, props.showChanges]);
+  useLayoutEffect(select, [props.selectedBlockId]);
+  return (
+    <iframe
+      ref={frame}
+      class="npe-visual-revision-canvas"
+      title={__("VisualCanvas.Title")}
+      sandbox="allow-same-origin"
+      referrerPolicy="no-referrer"
+      srcDoc={SHELL}
+      onLoad={populate}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        minHeight: "400px",
+        border: "0",
+        borderRadius: "0",
+        boxShadow: "none",
+        outline: "none",
+        background: "#fff",
+      }}
+    />
+  );
+}

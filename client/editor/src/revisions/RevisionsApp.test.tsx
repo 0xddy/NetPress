@@ -96,10 +96,14 @@ const CURRENT: BlockTree = {
 const OLD: BlockTree = { v: 1, blocks: [paragraph("a", "你好"), paragraph("b", "第二段不变")] };
 
 function fakeFetch() {
-  const calls: { url: string; method: string }[] = [];
+  const calls: { url: string; method: string; ifMatch: string | null }[] = [];
   const fetcher: typeof fetch = (input, init) => {
     const url = String(input);
-    calls.push({ url, method: init?.method ?? "GET" });
+    calls.push({
+      url,
+      method: init?.method ?? "GET",
+      ifMatch: new Headers(init?.headers).get("If-Match"),
+    });
     const json = (body: unknown) =>
       new Response(JSON.stringify(body), {
         status: 200,
@@ -314,9 +318,14 @@ describe("对比页", () => {
     await settle();
     host.querySelector<HTMLButtonElement>(".npe-revs__restore")!.click();
     await settle();
-    expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/revisions/10/restore"))).toBe(
-      true,
-    );
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.url.endsWith("/revisions/10/restore") &&
+          c.ifMatch === `W/"${PAYLOAD.current.version}"`,
+      ),
+    ).toBe(true);
     expect(navigate).toHaveBeenCalledWith("/admin/content/post/7");
   });
 });

@@ -19,6 +19,9 @@
 <p>现在先在事务内锁定目标内容，再读取或创建该账号的自动草稿。PostgreSQL 锁住文章行，SQLite 在写事务开始时取得写锁。相同负载下，两库各 132 个请求全部成功，其中各 96 个并发自动保存均沿用同篇的唯一草稿 ID。此前已产生重复行的站点会继续写最近一条，已有草稿链接仍可读取。</p>
 <p>测试记录在 <code>artifacts/autosave-concurrency/</code>。PG 修复前后分别为 <code>run-dd4720c977ca46dd865bc968a508b94e</code>、<code>run-8e1d2e6d89fa4581b7838a7585b66862</code>，SQLite 修复前后分别为 <code>run-9c7ef53a6bb74d2c87fab3400d6f105f</code>、<code>run-bd98576b4ed6403ca288bac85e8d6dc9</code>。单查询延迟和并发读取吞吐另见<a href="#query-100k">十万条数据对照</a>。</p>
 
+<h2 id="visual-revision-browser">2026-11-03 · 可视修订、自动保存提示和版本冲突</h2>
+<p>真实 Chromium 从文章侧栏打开修订时间线，检查了只读历史快照、显示更改、退出后未保存的正文和标题、经典比较、恢复第二稿及双会话恢复冲突。编辑页不再为自己的草稿提示读取所有历史正文，时间线仅为选中的两个相邻版本请求快照。截图位于 <code>artifacts/editor-revisions</code>，详见<a href="43-block-editor-wp.html#visual-revision-browser">编辑器实测</a>。</p>
+
 <h2 id="ci-pack-contract">2026-11-03 · CI 打包与独立模板消费</h2>
 <p>复跑工作流的 <code>dotnet pack -c Release --no-build</code> 时，插件的引用项目仍被要求执行 Build；排除这个问题后，Events 包又使用了程序集的大小写，而清单与插件源使用小写 ID。SDK 和插件构建目标现在只解析已构建的引用，生成 nuspec 前从清单读取插件 ID。</p>
 <p>工作流命令在本机打出 40 个包。每个含 <code>plugin.json</code> 的包均核对了 nuspec ID，SDK 包包含生成器 DLL。用独立版本号打包后，把插件模板生成到仓库以外的临时目录；生成插件的构建、测试以及跳过构建的打包均通过，依赖示例只能引用 Events 导出的契约程序集。主题模板也成功生成。原始输出在 <code>artifacts/ci-template/run-5e800d4004d746169531c5a5a9cbf2b1/fresh-consumer.log</code>。这是本地工作流复验，未触发远程 CI。</p>

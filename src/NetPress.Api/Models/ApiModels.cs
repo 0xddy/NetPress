@@ -86,6 +86,9 @@ public sealed record SettingsPageResponse(string Key, string Title, string? Desc
 /// <summary>修订。</summary>
 public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt);
 
+/// <summary>时间线项，仅含版本标识和保存者的显示名称。</summary>
+public sealed record RevisionHeaderResponse(long Id, string Kind, long? AuthorId, string? AuthorName, string Title, DateTimeOffset CreatedAt);
+
 /// <summary>术语。</summary>
 public sealed record TermResponse(long Id, Guid Uid, string Taxonomy, string Name, string Slug, string? Description, long? ParentId, JsonObject Fields, int Count, string? Url, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version);
 
@@ -2043,6 +2046,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(SettingsPageResponse))]
 [JsonSerializable(typeof(RevisionResponse))]
 [JsonSerializable(typeof(PageResponse<RevisionResponse>))]
+[JsonSerializable(typeof(PageResponse<RevisionHeaderResponse>))]
 [JsonSerializable(typeof(TermResponse))]
 [JsonSerializable(typeof(PageResponse<TermResponse>))]
 [JsonSerializable(typeof(TermWriteRequest))]

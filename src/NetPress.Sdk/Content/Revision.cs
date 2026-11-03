@@ -58,6 +58,14 @@ public sealed record Revision
     public override int GetHashCode() => HashCode.Combine(Id, ContentId, Kind, Title, Body, ContentFields.Hash(Fields));
 }
 
+/// <summary>修订时间线的一项，不含正文、摘要和字段快照。</summary>
+/// <param name="Id">修订 ID。</param>
+/// <param name="Kind">保存种类。</param>
+/// <param name="AuthorId">保存者。</param>
+/// <param name="Title">此版本标题。</param>
+/// <param name="CreatedAt">保存时间。</param>
+public sealed record RevisionHeader(long Id, RevisionKind Kind, long? AuthorId, string Title, DateTimeOffset CreatedAt);
+
 /// <summary>生成了一条修订（手动或发布；自动保存不触发）。</summary>
 /// <param name="Revision">修订。</param>
 /// <param name="Content">所属内容。</param>

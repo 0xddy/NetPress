@@ -328,10 +328,12 @@ public sealed partial class ContentEditTests
         var (autosave, autosaveHeaders) = await FormAsync(site, revisedPath, site.Admin, ("type", "post"), ("id", revised.ToString(CultureInfo.InvariantCulture)), ("title", "自动保存的标题"), ("mode", "text"), ("text", "自动保存的正文"));
         var response = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, autosaveHeaders, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        long autosaveId;
         using (var json = JsonDocument.Parse(response.Body))
         {
             Assert.Matches("^[0-9]{2}:[0-9]{2}$", json.RootElement.GetProperty("savedAt").GetString());
-            Assert.True(json.RootElement.GetProperty("revisionId").GetInt64() > 0);
+            autosaveId = json.RootElement.GetProperty("revisionId").GetInt64();
+            Assert.True(autosaveId > 0);
             // 状态栏那句照 WordPress：「草稿保存于 下午5:30:12。」
             Assert.Matches("^草稿保存于 (上午|下午)[0-9]{1,2}:[0-9]{2}:[0-9]{2}。$", json.RootElement.GetProperty("message").GetString());
         }
@@ -342,6 +344,10 @@ public sealed partial class ContentEditTests
         Assert.Contains(" [自动保存]", page.Body, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/content/post/{revised}/revisions?revision=", page.Body, StringComparison.Ordinal);
         Assert.Contains("此文章存在比以下修订版本更新的自动保存。", page.Body, StringComparison.Ordinal);
+        var blockPath = revisedPath + "?editor=block";
+        var ownAutosave = EditorData((await site.GetAsync(blockPath, site.Admin, Ct)).Body).GetProperty("newerAutosave");
+        Assert.Equal(autosaveId, ownAutosave.GetProperty("revisionId").GetInt64());
+        Assert.Equal(JsonValueKind.Null, EditorData((await site.GetAsync(blockPath, site.Editor, Ct)).Body).GetProperty("newerAutosave").ValueKind);
 
         // 正式保存第二版，第一版成为修订；恢复回第一版
         var (second, secondHeaders) = await FormAsync(site, revisedPath, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));

@@ -14,7 +14,9 @@ import { canRenameBlock } from "../canvas/names";
 import { visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { pasteStyles } from "../toolbar/styles";
-import { useEffect, useLayoutEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { OpenVisualRevisions, useRevisionNavigation } from "../revisions/visual-navigation";
+import { VisualRevisionView } from "../revisions/VisualRevisionView";
 import { isPublished, saveDraft, switchEditorMode, update } from "./actions";
 import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
@@ -42,8 +44,9 @@ export interface AppProps {
 }
 
 /** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
-function useShortcuts(app: AppServices) {
+function useShortcuts(app: AppServices, active: boolean) {
   useLayoutEffect(() => {
+    if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -156,7 +159,7 @@ function useShortcuts(app: AppServices) {
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("click", openCommands, true);
     };
-  }, [app]);
+  }, [app, active]);
 }
 
 /** 外壳。 */
@@ -165,11 +168,34 @@ export function App({ services, canvasHost }: AppProps) {
   const compact = useViewportMatch("(max-width: 782px)");
   const coverAll = compact && ui.publishPanel !== null;
   const post = usePost(services.post);
-  useShortcuts(services);
+  const revisions = useRevisionNavigation(
+    Boolean(
+      services.data.urls.revisions &&
+      services.data.type.supports.includes("revisions") &&
+      post.record.id,
+    ),
+  );
+  const browsing = revisions.selection !== null;
+  const restored = useRef(false);
+  const wasBrowsing = useRef(false);
+  useShortcuts(services, !browsing);
+  useLayoutEffect(() => {
+    const returning = !browsing && wasBrowsing.current;
+    wasBrowsing.current = browsing;
+    if (!returning) return;
+    // 等浏览器完成历史遍历和 iframe 的卸载，再把焦点交还给入口。
+    const frame = requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLButtonElement>(".npe-post-revisions button")
+        ?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [browsing]);
 
   // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
+      if (restored.current) return;
       if (!services.post.isDirty() && !blockGlobals(services.store).pending) return;
       event.preventDefault();
       event.returnValue = "";
@@ -188,7 +214,7 @@ export function App({ services, canvasHost }: AppProps) {
   const classes = [
     "npe-app",
     ui.fullscreen ? "is-fullscreen" : "",
-    ui.distractionFree ? "is-distraction-free" : "",
+    ui.distractionFree && !browsing ? "is-distraction-free" : "",
     ui.spotlight ? "is-spotlight" : "",
     ui.fixedToolbar ? "has-fixed-toolbar" : "",
     `is-mode-${ui.mode}`,
@@ -199,73 +225,89 @@ export function App({ services, canvasHost }: AppProps) {
     .join(" ");
   return (
     <AppContext.Provider value={services}>
-      <div class={classes}>
-        <Header covered={coverAll} />
-        <div class="npe-app__body">
-          <SecondarySidebar covered={coverAll || (compact && ui.sidebarOpen)} />
+      <OpenVisualRevisions.Provider value={revisions.open}>
+        <div class={classes} style={browsing ? { display: "none" } : undefined} inert={browsing}>
+          <Header covered={coverAll} />
+          <div class="npe-app__body">
+            <SecondarySidebar covered={coverAll || (compact && ui.sidebarOpen)} />
+            <div
+              class="npe-app__content"
+              inert={
+                compact && (ui.secondary !== null || ui.sidebarOpen || ui.publishPanel !== null)
+              }
+              role="region"
+              aria-label={__("App.EditorContent")}
+              tabIndex={-1}
+            >
+              <ReviewNotice />
+              <Canvas canvasHost={canvasHost} />
+              <MetaBoxes />
+              <Snackbars notices={services.notices} />
+            </div>
+            <Sidebar covered={coverAll} />
+          </div>
           <div
-            class="npe-app__content"
-            inert={compact && (ui.secondary !== null || ui.sidebarOpen || ui.publishPanel !== null)}
+            class="npe-app__footer"
+            inert={coverAll}
             role="region"
-            aria-label={__("App.EditorContent")}
+            aria-label={__("App.EditorFooter")}
             tabIndex={-1}
           >
-            <ReviewNotice />
-            <Canvas canvasHost={canvasHost} />
-            <MetaBoxes />
-            <Snackbars notices={services.notices} />
+            <Breadcrumb />
           </div>
-          <Sidebar covered={coverAll} />
+          {ui.publishPanel !== null && (
+            <div
+              class="npe-app__actions"
+              role="region"
+              aria-label={ui.publishPanel === "save" ? __("Common.Save") : __("Content.Publish")}
+              tabIndex={-1}
+            >
+              <PublishPanel />
+            </div>
+          )}
+          <div class="npe-app__popovers" />
+          {ui.modal === "keyboard-shortcuts" && (
+            <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
+          )}
+          {ui.modal === "commands" && (
+            <CommandPalette onClose={() => services.ui.set({ modal: null })} />
+          )}
+          <ConflictDialog />
+          {ui.visibilityBlockIds && (
+            <BlockVisibilityDialog
+              store={services.store}
+              blockIds={ui.visibilityBlockIds}
+              onClose={() => services.ui.set({ visibilityBlockIds: null })}
+            />
+          )}
+          {ui.renameBlockId && (
+            <BlockRenameDialog
+              store={services.store}
+              blockId={ui.renameBlockId}
+              onClose={() => services.ui.set({ renameBlockId: null })}
+            />
+          )}
+          {ui.lockBlockId && (
+            <BlockLockDialog
+              store={services.store}
+              blockId={ui.lockBlockId}
+              onClose={() => services.ui.set({ lockBlockId: null })}
+            />
+          )}
         </div>
-        <div
-          class="npe-app__footer"
-          inert={coverAll}
-          role="region"
-          aria-label={__("App.EditorFooter")}
-          tabIndex={-1}
-        >
-          <Breadcrumb />
-        </div>
-        {ui.publishPanel !== null && (
-          <div
-            class="npe-app__actions"
-            role="region"
-            aria-label={ui.publishPanel === "save" ? __("Common.Save") : __("Content.Publish")}
-            tabIndex={-1}
-          >
-            <PublishPanel />
-          </div>
-        )}
-        <div class="npe-app__popovers" />
-        {ui.modal === "keyboard-shortcuts" && (
-          <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
-        )}
-        {ui.modal === "commands" && (
-          <CommandPalette onClose={() => services.ui.set({ modal: null })} />
-        )}
-        <ConflictDialog />
-        {ui.visibilityBlockIds && (
-          <BlockVisibilityDialog
-            store={services.store}
-            blockIds={ui.visibilityBlockIds}
-            onClose={() => services.ui.set({ visibilityBlockIds: null })}
-          />
-        )}
-        {ui.renameBlockId && (
-          <BlockRenameDialog
-            store={services.store}
-            blockId={ui.renameBlockId}
-            onClose={() => services.ui.set({ renameBlockId: null })}
-          />
-        )}
-        {ui.lockBlockId && (
-          <BlockLockDialog
-            store={services.store}
-            blockId={ui.lockBlockId}
-            onClose={() => services.ui.set({ lockBlockId: null })}
-          />
-        )}
-      </div>
+      </OpenVisualRevisions.Provider>
+      {revisions.selection !== null && (
+        <VisualRevisionView
+          app={services}
+          selection={revisions.selection}
+          select={revisions.select}
+          exit={revisions.exit}
+          restored={() => {
+            restored.current = true;
+            window.location.replace(revisions.restoredUrl());
+          }}
+        />
+      )}
     </AppContext.Provider>
   );
 }

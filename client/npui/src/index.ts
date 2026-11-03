@@ -57,6 +57,16 @@ import * as tree from "./behaviors/tree";
 import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
 
+// 在启动 Blazor 前登记。当前 JS 应用接管自己的历史项时，框架不应再取一份 SSR 页面来替换它。
+window.addEventListener(
+  "popstate",
+  (event) => {
+    const routed = new CustomEvent("np:app-popstate", { detail: event, cancelable: true });
+    if (!window.dispatchEvent(routed)) event.stopImmediatePropagation();
+  },
+  true,
+);
+
 /** 页面脚本能用的东西。 */
 export interface NpUi {
   /** 弹一条轻提示。 */

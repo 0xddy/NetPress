@@ -146,8 +146,7 @@
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
         _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
         var editor = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
-        // 经典编辑器的「修订版本」框列全部修订（同 WordPress）；区块编辑器的「修订」组只列最近 5 条，除非地址带 revisions=1
-        var model = await Edit.LoadAsync(_definition, Id, Admin.Principal, allRevisions: true, editor, cancellationToken);
+        var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, editor, cancellationToken);
         if (model is null)
         {
             _definition = null;

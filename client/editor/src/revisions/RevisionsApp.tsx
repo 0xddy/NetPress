@@ -591,7 +591,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
       await apiFetch(
         context,
         `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
-        { method: "POST", body: {}, fetcher },
+        { method: "POST", body: {}, ifMatch: `W/"${payload.current.version}"`, fetcher },
       );
       announce?.(__("RevisionsApp.Restored"));
       // 编辑页打开时弹一句（同静态页表单的闪存 cookie，toast.ts 读完就删）

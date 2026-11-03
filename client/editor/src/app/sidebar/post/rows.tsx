@@ -4,7 +4,8 @@
  * 状态与可见性、发布时间、别名、作者、模板、讨论、父级、排序。改动都走 `app.post.edit(...)`，不立刻保存。
  */
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { OpenVisualRevisions } from "../../../revisions/visual-navigation";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { Popover } from "../../components/Popover";
@@ -560,6 +561,7 @@ export function OrderRow() {
 /** 同 WP PrivatePostLastRevision：至少两条正式修订才显示计数入口。 */
 function RevisionsRow() {
   const app = useApp();
+  const open = useContext(OpenVisualRevisions);
   usePost(app.post);
   const post = app.post.current();
   const url = app.data.urls.revisions;
@@ -577,7 +579,8 @@ function RevisionsRow() {
         <Button
           variant="tertiary"
           size="compact"
-          href={url.replace("{id}", String(post.id))}
+          onClick={open}
+          disabled={Boolean(app.post.get().saving)}
           aria-label={sprintf(__("Rows.OpenRevisionsScreenCountRevisions"), post.revisionCount)}
         >
           {String(post.revisionCount)}

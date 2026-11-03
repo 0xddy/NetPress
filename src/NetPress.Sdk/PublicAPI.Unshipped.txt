@@ -2657,3 +2657,25 @@ NetPress.Contents.ContentDraft.Format.get -> string?
 NetPress.Contents.ContentDraft.Format.init -> void
 NetPress.Settings.ISettingBatch
 NetPress.Settings.ISettingBatch.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! write, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Contents.IContentStore.RevisionHeadersAsync(long contentId, bool includeAutosaves = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Contents.RevisionHeader!>!>!
+NetPress.Contents.IContentStore.GetAutosaveAsync(long contentId, long authorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Revision?>!
+NetPress.Contents.RevisionHeader
+NetPress.Contents.RevisionHeader.<Clone>$() -> NetPress.Contents.RevisionHeader!
+NetPress.Contents.RevisionHeader.AuthorId.get -> long?
+NetPress.Contents.RevisionHeader.AuthorId.init -> void
+NetPress.Contents.RevisionHeader.CreatedAt.get -> System.DateTimeOffset
+NetPress.Contents.RevisionHeader.CreatedAt.init -> void
+NetPress.Contents.RevisionHeader.Deconstruct(out long Id, out NetPress.Contents.RevisionKind Kind, out long? AuthorId, out string! Title, out System.DateTimeOffset CreatedAt) -> void
+NetPress.Contents.RevisionHeader.Equals(NetPress.Contents.RevisionHeader? other) -> bool
+NetPress.Contents.RevisionHeader.Id.get -> long
+NetPress.Contents.RevisionHeader.Id.init -> void
+NetPress.Contents.RevisionHeader.Kind.get -> NetPress.Contents.RevisionKind
+NetPress.Contents.RevisionHeader.Kind.init -> void
+NetPress.Contents.RevisionHeader.RevisionHeader(long Id, NetPress.Contents.RevisionKind Kind, long? AuthorId, string! Title, System.DateTimeOffset CreatedAt) -> void
+NetPress.Contents.RevisionHeader.Title.get -> string!
+NetPress.Contents.RevisionHeader.Title.init -> void
+override NetPress.Contents.RevisionHeader.Equals(object? obj) -> bool
+override NetPress.Contents.RevisionHeader.GetHashCode() -> int
+override NetPress.Contents.RevisionHeader.ToString() -> string!
+static NetPress.Contents.RevisionHeader.operator !=(NetPress.Contents.RevisionHeader? left, NetPress.Contents.RevisionHeader? right) -> bool
+static NetPress.Contents.RevisionHeader.operator ==(NetPress.Contents.RevisionHeader? left, NetPress.Contents.RevisionHeader? right) -> bool

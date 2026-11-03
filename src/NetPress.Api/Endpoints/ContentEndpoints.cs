@@ -319,7 +319,7 @@ public static class ContentEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> RevisionsAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> RevisionsAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -338,6 +338,16 @@ public static class ContentEndpoints
         }
 
         var includeAutosaves = string.Equals(Value(http.Request.Query["autosaves"]), "true", StringComparison.OrdinalIgnoreCase);
+        http.Response.Headers.CacheControl = "private, no-store";
+        if (http.Request.Query["summary"] == "1")
+        {
+            var headers = await contents.RevisionHeadersAsync(id, includeAutosaves, cancellationToken);
+            var authorIds = headers.Where(static r => r.AuthorId.HasValue).Select(static r => r.AuthorId.GetValueOrDefault()).Distinct().ToArray();
+            var authors = await users.ForIdsAsync(authorIds, cancellationToken);
+            var items = headers.Select(r => new RevisionHeaderResponse(r.Id, r.Kind.ToString().ToLowerInvariant(), r.AuthorId,
+                r.AuthorId is long authorId ? authors.GetValueOrDefault(authorId)?.DisplayName : null, r.Title, r.CreatedAt)).ToArray();
+            return Results.Ok(new PageResponse<RevisionHeaderResponse>(items, 1, Math.Max(items.Length, 1), items.Length));
+        }
         var revisions = await contents.RevisionsAsync(id, includeAutosaves, cancellationToken);
         return Results.Ok(new PageResponse<RevisionResponse>([.. revisions.Select(Mappers.ToResponse)], 1, Math.Max(revisions.Count, 1), revisions.Count));
     }
@@ -389,6 +399,7 @@ public static class ContentEndpoints
             return Problems.NotFound("Content.ContentHasNoRevisionNumbered", id, revisionId);
         }
 
+        http.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(Mappers.ToResponse(revision));
     }
 

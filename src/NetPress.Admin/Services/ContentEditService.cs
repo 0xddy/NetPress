@@ -333,7 +333,14 @@ public sealed class ContentEditService(
     /// <param name="editor">地址参数要的编辑器：<c>classic</c> / <c>block</c>；<see langword="null"/> 按内容自己定（同 WordPress 经典编辑器插件：新建与经典内容用经典编辑器，用区块写的内容用区块编辑器）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>页面数据；内容不存在或类型不符为 <see langword="null"/>。</returns>
-    public async Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, string? editor = null, CancellationToken cancellationToken = default)
+    public Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, string? editor = null, CancellationToken cancellationToken = default) =>
+        LoadCoreAsync(type, id, user, allRevisions, editor, editorPage: false, cancellationToken);
+
+    // 区块编辑页只显示当前用户的自动保存提示；经典编辑页仍显示全部修订。
+    internal Task<ContentEditModel?> LoadEditorPageAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, string? editor, CancellationToken cancellationToken) =>
+        LoadCoreAsync(type, id, user, allRevisions: true, editor, editorPage: true, cancellationToken);
+
+    private async Task<ContentEditModel?> LoadCoreAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions, string? editor, bool editorPage, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(user);
@@ -357,7 +364,7 @@ public sealed class ContentEditService(
             : await FromContentAsync(existing, cancellationToken);
         // 只用区块编辑器的类型（样板）：不管地址参数，总是区块编辑器
         input = await ChooseEditorAsync(input, existing, type.BlockEditorOnly ? "block" : editor, cancellationToken);
-        return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions);
+        return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions, onlyAutosave: editorPage && input.Mode == Modes.Blocks);
     }
 
     /// <summary>保存失败后：用用户填的值重新组装页面。</summary>
@@ -1270,7 +1277,8 @@ public sealed class ContentEditService(
         ContentEditConflict? conflict,
         IReadOnlyList<string>? denied,
         CancellationToken cancellationToken,
-        bool allRevisions = false)
+        bool allRevisions = false,
+        bool onlyAutosave = false)
     {
         var capabilityType = type.CapabilityType ?? type.Name;
         var canPublish = await capabilities.HasAsync(user, Capabilities.Content(capabilityType, Capabilities.Publish), cancellationToken);
@@ -1412,11 +1420,19 @@ public sealed class ContentEditService(
 
         var revisions = new List<ContentEditRevision>();
         var revisionCount = 0;
-        if (existing is not null && type.Supports.HasFlag(ContentFeature.Revisions))
+        if (existing is not null && denied is null && type.Supports.HasFlag(ContentFeature.Revisions))
         {
-            var all = (await contents.RevisionsAsync(existing.Id, includeAutosaves: true, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToList();
-            revisionCount = all.Count;
-            IReadOnlyList<Revision> visible = allRevisions ? all : [.. all.Take(RecentRevisions)];
+            IReadOnlyList<Revision> visible;
+            if (onlyAutosave)
+            {
+                visible = user.GetUserId() is long viewer && await contents.GetAutosaveAsync(existing.Id, viewer, cancellationToken) is { } own ? [own] : [];
+            }
+            else
+            {
+                var all = (await contents.RevisionsAsync(existing.Id, includeAutosaves: true, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToList();
+                revisionCount = all.Count;
+                visible = allRevisions ? all : [.. all.Take(RecentRevisions)];
+            }
             var authorIds = visible.Where(static r => r.AuthorId.HasValue).Select(static r => r.AuthorId.GetValueOrDefault()).Distinct().ToArray();
             var authorsById = await users.ForIdsAsync(authorIds, cancellationToken);
             foreach (var revision in visible)
