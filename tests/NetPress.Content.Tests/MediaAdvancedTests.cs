@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Media;
 using NetPress.Modules.Posts;
@@ -55,9 +56,27 @@ public sealed class MediaAdvancedTests
         Assert.False(item.CanRestore);
         Assert.Equal("2026/01/photo.png", item.Path);
 
+        // 固定时钟下预占全部随机候选：保证撞名，原件必须递增 -e 数字，已有字节不能覆盖。
+        var editSecond = factory.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() * 1000;
+        var occupied = Png(2, 2);
+        for (var suffix = 100; suffix < 1000; suffix++)
+        {
+            using var stream = new MemoryStream(occupied, writable: false);
+            await store.SaveAsync(string.Create(CultureInfo.InvariantCulture, $"2026/01/photo-e{editSecond + suffix}.png"), stream, Ct);
+        }
+
         // 水平翻转：另存成 {主干}-e{13 位}.png，原件记下、派生重做（名字带 -e）；左上角从红变白
         var flipped = await library.EditImageAsync(item.Id, new ImageEdit([new ImageOperation { Flip = ImageFlip.Horizontal }]), Ct);
         Assert.Matches(@"^2026/01/photo-e\d{13}\.png$", flipped.Path);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"2026/01/photo-e{editSecond + 1000}.png"), flipped.Path);
+        for (var suffix = 100; suffix < 1000; suffix++)
+        {
+            await using var stream = (await store.OpenReadAsync(string.Create(CultureInfo.InvariantCulture, $"2026/01/photo-e{editSecond + suffix}.png"), Ct))!;
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, Ct);
+            Assert.Equal(occupied, buffer.ToArray());
+        }
+
         Assert.Equal("2026/01/photo.png", flipped.OriginalPath);
         Assert.True(flipped.CanRestore);
         Assert.Equal((400, 200), (flipped.Width, flipped.Height));
@@ -69,6 +88,7 @@ public sealed class MediaAdvancedTests
         // 再向左转 90°：宽高对调，另存的名字不会叠成 -e…-e…，原件仍是最初那个
         var rotated = await library.EditImageAsync(flipped.Id, new ImageEdit([new ImageOperation { Rotate = 90 }]), Ct);
         Assert.Matches(@"^2026/01/photo-e\d{13}\.png$", rotated.Path);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"2026/01/photo-e{editSecond + 1001}.png"), rotated.Path);
         Assert.NotEqual(flipped.Path, rotated.Path);
         Assert.Equal("2026/01/photo.png", rotated.OriginalPath);
         Assert.Equal((200, 400), (rotated.Width, rotated.Height));
@@ -91,6 +111,13 @@ public sealed class MediaAdvancedTests
         Assert.All(restored.Variants.Values, static v => Assert.DoesNotContain("-e", v.Path, StringComparison.Ordinal));
         Assert.True(await store.ExistsAsync(cropped.Path, Ct));
         Assert.Equal(restored.Path, (await library.RestoreOriginalAsync(item.Id, Ct)).Path);   // 没编辑过：原样返回
+
+        // 旧版本撞名留下的 -e数字-N 也要清掉，继续编辑不能叠加旧后缀。
+        var legacy = (await library.UploadAsync(new MediaUpload { FileName = "legacy-e1234567890123-2.png", Content = new MemoryStream(Png(40, 30)) }, Ct)).Item!;
+        var legacyEdited = await library.EditImageAsync(legacy.Id, new ImageEdit([new ImageOperation { Flip = ImageFlip.Horizontal }]), Ct);
+        Assert.Matches(@"^2026/01/legacy-e\d{13}\.png$", legacyEdited.Path);
+        Assert.Equal(legacy.Path, legacyEdited.OriginalPath);
+        Assert.Equal(SKColors.Red, await PixelAsync(store, legacy.Path, 0, 0));
 
         // —— 步骤：只换缩略图时原件不动 ——
         var banner = (await library.UploadAsync(new MediaUpload { FileName = "banner.png", Content = new MemoryStream(Png(600, 300)) }, Ct)).Item!;

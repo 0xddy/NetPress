@@ -591,7 +591,7 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
                 var newPath = EditedPath(item.Path, result.MimeType);
                 using (var stream = new MemoryStream(result.Content.ToArray(), writable: false))
                 {
-                    newPath = await WriteNewAsync(store, newPath, stream, cancellationToken);
+                    newPath = await WriteNewAsync(store, newPath, stream, cancellationToken, incrementEditSuffix: true);
                 }
 
                 var derived = await DeriveAsync(store, result.Content, result.MimeType, newPath, cancellationToken);
@@ -701,7 +701,12 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         var folder = slash < 0 ? "" : path[..(slash + 1)];
         var stem = Path.GetFileNameWithoutExtension(path.AsSpan(folder.Length)).ToString();
         var marker = stem.LastIndexOf("-e", StringComparison.Ordinal);
-        if (marker > 0 && stem.AsSpan(marker + 2).Length > 0 && stem.AsSpan(marker + 2).ToArray().All(char.IsAsciiDigit))
+        var oldSuffix = marker > 0 ? stem.AsSpan(marker + 2) : [];
+        var collisionMarker = oldSuffix.IndexOf('-');
+        var timestamp = collisionMarker < 0 ? oldSuffix : oldSuffix[..collisionMarker];
+        var collision = collisionMarker < 0 ? default : oldSuffix[(collisionMarker + 1)..];
+        if (!timestamp.IsEmpty && timestamp.IndexOfAnyExceptInRange('0', '9') < 0 &&
+            (collisionMarker < 0 || (!collision.IsEmpty && collision.IndexOfAnyExceptInRange('0', '9') < 0)))
         {
             stem = stem[..marker];
         }
@@ -777,13 +782,18 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         return await WriteNewAsync(_store, folder + stem + "." + extension, content, cancellationToken);
     }
 
-    private async Task<string> WriteNewAsync(IFileStore store, string requested, Stream content, CancellationToken cancellationToken)
+    private async Task<string> WriteNewAsync(IFileStore store, string requested, Stream content, CancellationToken cancellationToken, bool incrementEditSuffix = false)
     {
         var extension = Path.GetExtension(requested);
         var stem = requested[..^extension.Length];
+        // 编辑原件只递增 -e 后的数字；普通上传与派生仍使用 -2、-3，原子创建重试共用。
+        var editMarker = incrementEditSuffix ? stem.LastIndexOf("-e", StringComparison.Ordinal) : -1;
+        var editSuffix = incrementEditSuffix ? long.Parse(stem.AsSpan(editMarker + 2), CultureInfo.InvariantCulture) : 0;
         for (var i = 1; ; i++)
         {
-            var candidate = i == 1 ? requested : stem + "-" + i.ToString(CultureInfo.InvariantCulture) + extension;
+            var candidate = incrementEditSuffix
+                ? string.Create(CultureInfo.InvariantCulture, $"{stem[..(editMarker + 2)]}{editSuffix + i - 1}{extension}")
+                : i == 1 ? requested : stem + "-" + i.ToString(CultureInfo.InvariantCulture) + extension;
             if (await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.Path == candidate || f.OriginalPath == candidate, cancellationToken))
                 continue;
             content.Position = 0;
