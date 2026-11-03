@@ -93,15 +93,20 @@ public static partial class CatalogCompiler
     public static string RenderSdk(PoCatalog chinese) => RenderCSharp(chinese.Entries, "NetPress.Localization", "SourceMessages", true);
 
     /// <summary>UI 无需引用 SDK，只保留 NpText 的中文默认文案。</summary>
-    public static string RenderUi(PoCatalog chinese) => RenderCSharp(
-        chinese.Entries.Where(static e => e.References.Any(static r => ReferenceFile(r) == "src/NetPress.UI/NpText.cs")),
-        "NetPress.UI", "NpTextDefaults", false);
+    public static string RenderUi(PoCatalog chinese) => RenderUi(chinese, chinese);
+
+    /// <summary>按当前 POT 的源码位置选取 UI 文案，译文来自中文 PO。</summary>
+    public static string RenderUi(PoCatalog chinese, PoCatalog template) => RenderCSharp(
+        FromSources(chinese, template, static file => file == "src/NetPress.UI/NpText.cs"), "NetPress.UI", "NpTextDefaults", false);
 
     /// <summary>浏览器只携带 TS / TSX 出处的资源，保留上下文、复数形与 PO 规则。</summary>
-    public static string RenderScript(PoCatalog chinese)
+    public static string RenderScript(PoCatalog chinese) => RenderScript(chinese, chinese);
+
+    /// <summary>按当前 POT 的源码位置选取浏览器文案，保留中文 PO 的译文和复数规则。</summary>
+    public static string RenderScript(PoCatalog chinese, PoCatalog template)
     {
-        var entries = chinese.Entries.Where(static e => e.References.Any(static r =>
-            ReferenceFile(r).EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || ReferenceFile(r).EndsWith(".tsx", StringComparison.OrdinalIgnoreCase)))
+        var entries = FromSources(chinese, template, static file =>
+                file.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase))
             .OrderBy(static e => e.Key, StringComparer.Ordinal).ToArray();
         var builder = new StringBuilder("/** 自动生成：中文 PO 为唯一维护源，请运行 i18n compile。 */\nexport const sourceMessages: Record<string, string> = {\n");
         foreach (var entry in entries)
@@ -143,6 +148,9 @@ public static partial class CatalogCompiler
 
         return builder.Append("    };\n}\n").ToString();
     }
+
+    private static IEnumerable<PoEntry> FromSources(PoCatalog chinese, PoCatalog template, Func<string, bool> include) =>
+        chinese.Entries.Where(e => template.TryGet(e.Context, e.Id, out var source) && source.References.Any(r => include(ReferenceFile(r))));
 
     private static string ReferenceFile(string reference)
     {

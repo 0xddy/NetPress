@@ -56,8 +56,8 @@ public sealed class I18nExtractTests : IDisposable
         var expected = new[]
         {
             ("SourceMessages.g.cs", "src/NetPress.Sdk/Localization/SourceMessages.g.cs", CatalogCompiler.RenderSdk(chinese)),
-            ("source.ts", "client/i18n/src/source.ts", CatalogCompiler.RenderScript(chinese)),
-            ("NpTextDefaults.g.cs", "src/NetPress.UI/NpTextDefaults.g.cs", CatalogCompiler.RenderUi(chinese)),
+            ("source.ts", "client/i18n/src/source.ts", CatalogCompiler.RenderScript(chinese, pot)),
+            ("NpTextDefaults.g.cs", "src/NetPress.UI/NpTextDefaults.g.cs", CatalogCompiler.RenderUi(chinese, pot)),
         };
         foreach (var (name, committed, content) in expected)
         {

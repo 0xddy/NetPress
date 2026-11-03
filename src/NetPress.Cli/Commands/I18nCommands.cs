@@ -53,8 +53,8 @@ internal static class I18nCommands
                 var outputs = new[]
                 {
                     (Resolve(sdk, "src/NetPress.Sdk/Localization/SourceMessages.g.cs"), CatalogCompiler.RenderSdk(zh)),
-                    (Resolve(client, "client/i18n/src/source.ts"), CatalogCompiler.RenderScript(zh)),
-                    (Resolve(ui, "src/NetPress.UI/NpTextDefaults.g.cs"), CatalogCompiler.RenderUi(zh)),
+                    (Resolve(client, "client/i18n/src/source.ts"), CatalogCompiler.RenderScript(zh, template)),
+                    (Resolve(ui, "src/NetPress.UI/NpTextDefaults.g.cs"), CatalogCompiler.RenderUi(zh, template)),
                 };
                 foreach (var (file, content) in outputs)
                 {

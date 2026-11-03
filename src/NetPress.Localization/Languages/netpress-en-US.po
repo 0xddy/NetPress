@@ -20779,3 +20779,33 @@ msgstr "Compact view"
 
 msgid "ListScreenOptions.ExtendedView"
 msgstr "Extended view"
+
+msgid "SavedViews.Title"
+msgstr "Saved views"
+
+msgid "SavedViews.Name"
+msgstr "View name"
+
+msgid "SavedViews.SaveCurrent"
+msgstr "Save current view"
+
+msgid "SavedViews.Empty"
+msgstr "No saved views yet"
+
+msgid "SavedViews.InvalidName"
+msgstr "Enter a view name of 1 to 80 characters."
+
+msgid "SavedViews.Saved"
+msgstr "View saved."
+
+msgid "SavedViews.Deleted"
+msgstr "View deleted."
+
+msgid "SavedViews.StorageUnavailable"
+msgstr "The browser cannot access local view storage."
+
+msgid "SavedViews.InvalidData"
+msgstr "The settings for this view could not be read."
+
+msgid "SavedViews.ApplyFailed"
+msgstr "The view could not be applied. Reopen the list and try again."

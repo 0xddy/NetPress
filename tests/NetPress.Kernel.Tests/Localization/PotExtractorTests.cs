@@ -108,6 +108,17 @@ public sealed class PotExtractorTests
         Assert.Equal(script, CatalogCompiler.RenderScript(reversed));
         Assert.Equal(ui, CatalogCompiler.RenderUi(reversed));
 
+        // 翻译保留旧出处或未同步出处时，浏览器与 UI 都按当前源码提取的 POT 选键。
+        var currentSources = PotExtractor.ToCatalog(messages.Concat([
+            new ExtractedMessage(null, "Common.Save", null, "src/NetPress.UI/NpText.cs", 8, null),
+            new ExtractedMessage("计数", "List.Items", "List.Items", "client/demo.ts", 5, null),
+        ]), "netpress");
+        var noReferences = PoParser.Parse(string.Join('\n', PoWriter.Write(chinese).Split('\n').Where(static line => !line.StartsWith("#:", StringComparison.Ordinal))));
+        Assert.Equal(ui, CatalogCompiler.RenderUi(noReferences, currentSources));
+        var currentScript = CatalogCompiler.RenderScript(noReferences, currentSources);
+        Assert.Contains("\\u0004List.Items", currentScript, StringComparison.Ordinal);
+        Assert.DoesNotContain("Common.Save", CatalogCompiler.RenderScript(chinese, currentSources), StringComparison.Ordinal);
+
         // 同一资源集经历损坏：重复 POT、缺项、未知项、空译文与占位符损坏都必须报错。
         var duplicate = new PoCatalog(template.Headers, template.Entries.Concat([template.Entries[0]]).ToArray());
         Assert.Contains(CatalogCompiler.Validate(duplicate, chinese, english), static e => e.Contains("POT 重复键", StringComparison.Ordinal));

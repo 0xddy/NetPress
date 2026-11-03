@@ -500,7 +500,7 @@ function onClick(event: MouseEvent): void {
     const dialog = closestFrom(close, "dialog") as HTMLDialogElement | null;
     if (dialog !== null) {
       event.preventDefault();
-      dialog.open = false;
+      dialog.close();
       (dialog.parentElement?.matches("[data-np-scrim]")
         ? dialog.parentElement
         : null

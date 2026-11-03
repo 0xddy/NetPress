@@ -106,6 +106,25 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(drawer).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         Assert.DoesNotContain("media=", page.Url, StringComparison.Ordinal);
         Assert.Equal(name + " 改", await page.EvaluateAsync<string>("() => document.activeElement.getAttribute('aria-label')"));
+        // 媒体列表没有内容屏幕选项表单，命名视图从网格回到保存的列表、图片筛选和搜索结果。
+        var listUrl = "/admin/media?mode=list&mime=image&q=" + name;
+        await page.GotoAsync(listUrl + "&page=1");
+        var views = await OpenSavedViewsAsync(page);
+        await views.Locator("[data-view-name]").FillAsync("图片清单");
+        await views.Locator("[data-view-name]").PressAsync("Enter");
+        await Assertions.Expect(views.Locator("[data-view-status]")).ToHaveTextAsync("视图已保存。");
+        await page.Keyboard.PressAsync("Escape");
+        await page.GotoAsync("/admin/media");
+        await Assertions.Expect(page.Locator("[data-np-media-tiles]")).ToBeVisibleAsync();
+        views = await OpenSavedViewsAsync(page);
+        await views.Locator("[data-view-choice]").SelectOptionAsync("图片清单");
+        await views.Locator("[data-view-apply]").ClickAsync();
+        await Assertions.Expect(page.Locator(".pg-media__table")).ToContainTextAsync(name + " 改");
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(page.Url).Query);
+        Assert.Equal("list", query["mode"]);
+        Assert.Equal("image", query["mime"]);
+        Assert.Equal(name, query["q"]);
+        Assert.Null(query["page"]);
         await CheckUserAvatarAsync(page, name, mediaId);
         await CheckSvgAsync(page, name);
     }

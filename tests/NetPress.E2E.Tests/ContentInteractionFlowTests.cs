@@ -139,6 +139,65 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         Assert.DoesNotContain("trashed=", page.Url, StringComparison.Ordinal);
         await notice.Locator("button[form=np-undo]").ClickAsync();
         await Assertions.Expect(page.Locator("[data-np-clean-url]")).ToContainTextAsync("1 篇文章已从回收站中恢复。");
+
+        // —— 步骤：命名视图保存已应用的查询与扩展布局；改查询、改布局后，用键盘命令恢复 ——
+        var savedName = "E2E 文章视图 " + Guid.NewGuid().ToString("N")[..6];
+        var savedQuery = "/admin/content/post?q=" + Uri.EscapeDataString(title)
+            + "&status=draft&order=title&term.category=uncategorized&page=1&updated=1";
+        await page.GotoAsync(savedQuery);
+        await ApplyListModeAsync(page, "excerpt", "扩展视图");
+        await Assertions.Expect(updated).ToBeVisibleAsync();
+        Assert.Equal(title, System.Web.HttpUtility.ParseQueryString(new Uri(page.Url).Query)["q"]);
+        await OpenSavedViewsAsync(page);
+        var views = page.Locator("[data-np-saved-list-views]");
+        var choices = views.Locator("[data-view-choice]");
+        var savedOption = choices.Locator("option", new LocatorLocatorOptions { HasText = savedName });
+        await views.Locator("[data-view-name]").FillAsync(savedName);
+        await views.Locator("[data-view-save]").ClickAsync();
+        await Assertions.Expect(savedOption).ToHaveCountAsync(1);
+        await Assertions.Expect(views.Locator("[data-view-status]")).ToHaveTextAsync(new Regex(@"\S"));
+        await CaptureViewportAsync(page, "saved-list-views-netpress", "01-saved.png");
+        await views.Locator("[data-np-dialog-close]").ClickAsync();
+        await ApplyListModeAsync(page, "list", "紧凑视图");
+        await page.GotoAsync("/admin/content/post?status=draft&q=另一个查询&order=-title&page=2");
+        await OpenSavedViewsAsync(page);
+        await choices.SelectOptionAsync(new SelectOptionValue { Label = savedName });
+        await views.Locator("[data-view-apply]").ClickAsync();
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-excerpt\b"));
+        await Assertions.Expect(updated.Locator("[data-np-col-primary]")).ToContainTextAsync("快速编辑用的正文。");
+        var restoredQuery = System.Web.HttpUtility.ParseQueryString(new Uri(page.Url).Query);
+        Assert.True(restoredQuery.Count == 4, $"恢复后的地址为 {page.Url}");
+        Assert.Equal(title, restoredQuery["q"]);
+        Assert.Equal("draft", restoredQuery["status"]);
+        Assert.Equal("title", restoredQuery["order"]);
+        Assert.Equal("uncategorized", restoredQuery["term.category"]);
+        await CaptureViewportAsync(page, "saved-list-views-netpress", "02-restored.png");
+
+        // —— 步骤：刷新仍能使用；切到页面与用户列表时，同名视图不跨列表出现；回文章列表删除测试视图 ——
+        var restoredUrl = page.Url;
+        await page.ReloadAsync();
+        await OpenSavedViewsAsync(page);
+        await Assertions.Expect(savedOption).ToHaveCountAsync(1);
+        await views.Locator("[data-np-dialog-close]").ClickAsync();
+        foreach (var otherList in new[] { "/admin/content/page", "/admin/users" })
+        {
+            await page.GotoAsync(otherList);
+            await OpenSavedViewsAsync(page);
+            await Assertions.Expect(savedOption).ToHaveCountAsync(0);
+            await views.Locator("[data-np-dialog-close]").ClickAsync();
+        }
+        await page.GotoAsync(restoredUrl);
+        await OpenSavedViewsAsync(page);
+        await choices.SelectOptionAsync(new SelectOptionValue { Label = savedName });
+        await views.Locator("[data-view-delete]").ClickAsync();
+        await Assertions.Expect(savedOption).ToHaveCountAsync(0);
+        await CaptureViewportAsync(page, "saved-list-views-netpress", "03-deleted.png");
+        await views.Locator("[data-np-dialog-close]").ClickAsync();
+        await page.ReloadAsync();
+        await OpenSavedViewsAsync(page);
+        await Assertions.Expect(savedOption).ToHaveCountAsync(0);
+        await views.Locator("[data-np-dialog-close]").ClickAsync();
+        await ApplyListModeAsync(page, "list", "紧凑视图");
     }
 
     [Fact]

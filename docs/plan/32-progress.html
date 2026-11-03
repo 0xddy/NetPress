@@ -18,6 +18,12 @@
 <p>复跑工作流的 <code>dotnet pack -c Release --no-build</code> 时，插件的引用项目仍被要求执行 Build；排除这个问题后，Events 包又使用了程序集的大小写，而清单与插件源使用小写 ID。SDK 和插件构建目标现在只解析已构建的引用，生成 nuspec 前从清单读取插件 ID。</p>
 <p>工作流命令在本机打出 40 个包。每个含 <code>plugin.json</code> 的包均核对了 nuspec ID，SDK 包包含生成器 DLL。用独立版本号打包后，把插件模板生成到仓库以外的临时目录；生成插件的构建、测试以及跳过构建的打包均通过，依赖示例只能引用 Events 导出的契约程序集。主题模板也成功生成。原始输出在 <code>artifacts/ci-template/run-5e800d4004d746169531c5a5a9cbf2b1/fresh-consumer.log</code>。这是本地工作流复验，未触发远程 CI。</p>
 
+<h2 id="saved-list-views">2026-11-03 · 从后台命令面板保存命名视图</h2>
+<p>在文章、页面、分类法、媒体、用户、评论、插件、审计日志或任务队列列表按 Ctrl+K，搜索「已保存的视图」。可以保存当前视图，以同一名称更新，应用或删除。记录保存在当前浏览器，按站点、账号、列表和路径分开。每个列表只保存它支持的查询条件；内容列表还保存每页数量、列显隐和查看模式，媒体库可恢复表格或网格。翻页位置、操作通知和防伪令牌不进入记录。</p>
+<p>同一真实 Chromium 流程保存了文章搜索、状态、排序、分类和扩展模式。改动这些条件后，用命令恢复，刷新仍能取到记录；切换到页面或用户列表不会显示文章视图，删除后也能验证它已经消失。媒体流程从网格恢复到带图片筛选和搜索词的列表。截图在 <code>artifacts/saved-list-views-netpress</code>，两个用例的完整日志在 <code>artifacts/wp-block-controls/saved-views-final-focus.log</code>。</p>
+<p>首次联测查出两个用户可见问题。浏览器翻译包用 PO 的旧源码注释筛选键，漏掉命令名称；现按当前 POT 决定浏览器与 UI 各取哪些资源。原有对话框关闭按钮只改 open 属性，导致模态框消失后页面仍不可点击；现调用原生 close() 释放模态层，关闭后可立即修改列表显示选项。</p>
+<p>NP/UI 的 239 项测试通过，编辑器 SDK 和翻译运行时的独立打包消费者通过。Release 构建零警告；常规 Debug、Release 各 710 项通过、57 项需单独启用。完整 Chromium 运行 53 项通过，零跳过，随后在最终界面复验了文章、媒体两个入口及回车保存。记录见 <code>artifacts/wp-block-controls/saved-views-full-chrome-final.log</code>、<code>saved-views-release-confirmed.log</code> 和 <code>saved-views-keyboard-chrome.log</code>。</p>
+
 <h2 id="template-crypto-audit">2026-11-03 · 仓库外插件模板的传递依赖</h2>
 <p>仓库内构建使用 ASP.NET 共享框架，独立模板测试项目却从 NetPress.Testing、NetPress.Identity 和 OpenIddict 的两个数据保护包解析到 System.Security.Cryptography.Xml 10.0.11。NuGet 在仓库外报出三个高严重性公告。Identity 发布包现在声明最低版本 10.0.13；针对这项依赖保留 nuspec 条目，避免宿主的框架裁剪改变外部项目得到的版本。修补范围见微软的<a href="https://github.com/advisories/GHSA-7hqp-7c5m-4vq6">安全公告</a>。</p>
 <p>用本地候选包生成全新插件，NuGet 还原对中、高、严重级别公告执行失败检查。测试项目的所有 XML 加密依赖路径都解析为 10.0.13，包含传递依赖的漏洞查询没有报告已知漏洞。生成的四项测试、插件打包、依赖契约正反例和主题生成通过。原始依赖链在 <code>artifacts/wp-block-controls/template-xml-dependency.log</code>，修复后的图、还原和实测见 <code>artifacts/template-crypto-audit/patched-graph.log</code>、<code>consumer-vulnerabilities.log</code> 与 <code>fresh-consumer.log</code>。</p>

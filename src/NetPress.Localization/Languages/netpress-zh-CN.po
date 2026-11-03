@@ -20779,3 +20779,33 @@ msgstr "紧凑视图"
 
 msgid "ListScreenOptions.ExtendedView"
 msgstr "扩展视图"
+
+msgid "SavedViews.Title"
+msgstr "已保存的视图"
+
+msgid "SavedViews.Name"
+msgstr "视图名称"
+
+msgid "SavedViews.SaveCurrent"
+msgstr "保存当前视图"
+
+msgid "SavedViews.Empty"
+msgstr "还没有保存的视图"
+
+msgid "SavedViews.InvalidName"
+msgstr "请输入 1 至 80 个字符的视图名称。"
+
+msgid "SavedViews.Saved"
+msgstr "视图已保存。"
+
+msgid "SavedViews.Deleted"
+msgstr "视图已删除。"
+
+msgid "SavedViews.StorageUnavailable"
+msgstr "浏览器无法访问本地视图存储。"
+
+msgid "SavedViews.InvalidData"
+msgstr "无法读取此视图的设置。"
+
+msgid "SavedViews.ApplyFailed"
+msgstr "未能应用视图。请重新打开列表后重试。"

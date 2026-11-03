@@ -77,6 +77,18 @@ public abstract partial class E2EFlow(HostFixture host)
         await page.ScreenshotAsync(new() { Path = Path.Combine(directory, fileName), Animations = ScreenshotAnimations.Disabled });
     }
 
+    /// <summary>用键盘打开命令面板并执行「已保存的视图」，返回当前列表的真实对话框。</summary>
+    protected static async Task<ILocator> OpenSavedViewsAsync(IPage page)
+    {
+        await page.Keyboard.PressAsync("Control+k");
+        await page.Locator("[data-np-cmdk-input]").FillAsync("已保存的视图");
+        await Assertions.Expect(page.Locator("[data-np-cmdk-list] [data-np-cmdk-id='netpress:saved-list-views']")).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        var dialog = page.Locator("[data-np-saved-list-views]");
+        await Assertions.Expect(dialog).ToBeVisibleAsync();
+        return dialog;
+    }
+
     /// <summary>编辑页地址的匹配式（末尾是内容 ID）。</summary>
     /// <returns>匹配式。</returns>
     [GeneratedRegex(@"/admin/content/[a-z0-9-]+/(\d+)(?:$|[?#])")]
