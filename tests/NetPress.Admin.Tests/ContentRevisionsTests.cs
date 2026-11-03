@@ -20,8 +20,8 @@ public sealed partial class ContentRevisionsTests
 
         // —— 步骤：修订页给脚本修订列表与挂载点并留兜底列表 ——
         var id = await SeedPostAsync(site, "第一版", site.Admin);
-        await SaveAgainAsync(site, id, "第二版");
-        await SaveAgainAsync(site, id, "第三版");
+        await SaveAgainAsync(site, id, "第二版", site.Editor.GetUserId());
+        await SaveAgainAsync(site, id, "第三版", site.Admin.GetUserId());
 
         var page = await site.GetAsync($"/admin/content/post/{id}/revisions", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
@@ -59,7 +59,8 @@ public sealed partial class ContentRevisionsTests
             Assert.False(revisions[^1].GetProperty("isCurrent").GetBoolean());
             Assert.Equal("修订", revisions[0].GetProperty("kindLabel").GetString());
             Assert.True(revisions[0].GetProperty("id").GetInt64() > 0);
-            Assert.False(string.IsNullOrEmpty(revisions[0].GetProperty("author").GetString()));
+            Assert.Equal("admin显示名", revisions[0].GetProperty("author").GetString());
+            Assert.Equal("editor显示名", revisions.Single(r => r.GetProperty("title").GetString() == "第二版").GetProperty("author").GetString());
             Assert.False(string.IsNullOrEmpty(revisions[0].GetProperty("at").GetString()));
             // 作者卡片上的「N 分 前」与「2026年10月25日 @ 17:20」，恢复提示里的「2026年10月25日 17:20:36」
             Assert.EndsWith(" 前", revisions[0].GetProperty("ago").GetString(), StringComparison.Ordinal);
@@ -129,12 +130,12 @@ public sealed partial class ContentRevisionsTests
     }
 
     /// <summary>再存一版（上一版成为修订）。</summary>
-    private static async Task SaveAgainAsync(AdminSite site, long id, string title)
+    private static async Task SaveAgainAsync(AdminSite site, long id, string title, long? authorId = null)
     {
         await using var scope = site.Site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var current = (await contents.GetAsync(id, Ct))!;
-        var result = await contents.SaveAsync(current.ToDraft() with { Title = title, Version = current.Version }, Ct);
+        var result = await contents.SaveAsync(current.ToDraft() with { Title = title, Version = current.Version, AuthorId = authorId ?? current.AuthorId }, Ct);
         Assert.False(result.Vetoed, string.Join("；", result.Messages));
     }
 

@@ -4271,7 +4271,7 @@ msgstr ""
 msgid "Connection.TheNetworkIsOfflineYourChangesAreKeptOnThis"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ContentEditService.cs:1432
+#: src/NetPress.Admin/Services/ContentEditService.cs:1425
 msgid "Content.Autosave"
 msgstr ""
 
@@ -4293,7 +4293,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:421
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:312
 #: src/NetPress.Admin/Services/AuditListService.cs:130
-#: src/NetPress.Admin/Services/ContentEditService.cs:1432
+#: src/NetPress.Admin/Services/ContentEditService.cs:1425
 #: src/NetPress.Admin/Services/ContentListService.cs:413
 msgid "Content.Publish"
 msgstr ""
@@ -12641,7 +12641,7 @@ msgid "PostSummary.Replace"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:103
-#: src/NetPress.Admin/Services/ContentEditService.cs:1432
+#: src/NetPress.Admin/Services/ContentEditService.cs:1425
 msgid "PostSummary.Revisions"
 msgstr ""
 

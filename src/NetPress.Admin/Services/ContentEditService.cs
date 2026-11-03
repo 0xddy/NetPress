@@ -1416,20 +1416,13 @@ public sealed class ContentEditService(
         {
             var all = (await contents.RevisionsAsync(existing.Id, includeAutosaves: true, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToList();
             revisionCount = all.Count;
-            var names = new Dictionary<long, string>();
-            foreach (var revision in all.Take(allRevisions ? all.Count : RecentRevisions))
+            IReadOnlyList<Revision> visible = allRevisions ? all : [.. all.Take(RecentRevisions)];
+            var authorIds = visible.Where(static r => r.AuthorId.HasValue).Select(static r => r.AuthorId.GetValueOrDefault()).Distinct().ToArray();
+            var authorsById = await users.ForIdsAsync(authorIds, cancellationToken);
+            foreach (var revision in visible)
             {
-                var revisionAuthor = "—";
-                if (revision.AuthorId is { } authorId)
-                {
-                    if (!names.TryGetValue(authorId, out revisionAuthor))
-                    {
-                        revisionAuthor = (await users.GetAsync(authorId, cancellationToken))?.DisplayName ?? "—";
-                        names[authorId] = revisionAuthor;
-                    }
-                }
-
-                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => translator["Content.Autosave"].Value, RevisionKind.Publish => translator["Content.Publish"].Value, _ => translator["PostSummary.Revisions"].Value }, revisionAuthor!));
+                var revisionAuthor = revision.AuthorId is { } authorId && authorsById.TryGetValue(authorId, out var revisionUser) ? revisionUser.DisplayName : "—";
+                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => translator["Content.Autosave"].Value, RevisionKind.Publish => translator["Content.Publish"].Value, _ => translator["PostSummary.Revisions"].Value }, revisionAuthor));
             }
         }
 

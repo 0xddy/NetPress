@@ -157,13 +157,22 @@ public sealed class ContentApiTests
         Assert.Equal(StatusCodes.Status304NotModified, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", headers: ApiClient.Headers(("If-None-Match", "W/\"0\"")), cancellationToken: Ct)).StatusCode);
 
         // —— 步骤：改 ——
-        // 作者改自己的已发布（作者有 edit_published）；错的 If-Match 412；版本从 0 涨到 1
+        // 两个执笔人的自动草稿相互独立；编辑代作者正式保存，仅清除编辑自己的自动草稿。
         Assert.Equal(StatusCodes.Status412PreconditionFailed, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "改" }, users.Author, ApiClient.Headers(("If-Match", "W/\"9\"")), Ct)).StatusCode);
-        var updated = await ApiClient.SendAsync(site, "PUT", countPath, new { title = "Hello API 2" }, users.Author, ApiClient.Headers(("If-Match", "W/\"0\"")), Ct);
+        var autosavePath = $"/api/v1/content/post/{postId}/autosave";
+        var authorAuto = ApiClient.Json(await ApiClient.SendAsync(site, "POST", autosavePath, new { title = "作者草稿" }, users.Author, cancellationToken: Ct));
+        var editorAuto = ApiClient.Json(await ApiClient.SendAsync(site, "POST", autosavePath, new { title = "编辑草稿" }, users.Editor, cancellationToken: Ct));
+        Assert.NotEqual(authorAuto.GetProperty("id").GetInt64(), editorAuto.GetProperty("id").GetInt64());
+        Assert.Equal(users.Editor.GetUserId(), editorAuto.GetProperty("authorId").GetInt64());
+        var updated = await ApiClient.SendAsync(site, "PUT", countPath, new { title = "Hello API 2" }, users.Editor, ApiClient.Headers(("If-Match", "W/\"0\"")), Ct);
         Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
         Assert.Equal(1, ApiClient.Json(updated).GetProperty("version").GetInt32());
         Assert.Equal("Hello API 2", ApiClient.Json(updated).GetProperty("title").GetString());
         Assert.Equal(2, ApiClient.Json(updated).GetProperty("revisionCount").GetInt32());
+        Assert.Equal(authorId, ApiClient.Json(updated).GetProperty("authorId").GetInt64());
+        var history = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions?autosaves=true", users.Editor, cancellationToken: Ct)).GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(authorAuto.GetProperty("id").GetInt64(), Assert.Single(history, r => r.GetProperty("kind").GetString() == "autosave").GetProperty("id").GetInt64());
+        Assert.Equal(users.Editor.GetUserId(), Assert.Single(history, r => r.GetProperty("title").GetString() == "Hello API 2").GetProperty("authorId").GetInt64());
 
         // 投稿者：不能改别人的，也不能发布自己的（403 带所缺能力）
         var forbidden = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "偷改" }, users.Contributor, cancellationToken: Ct);
@@ -225,6 +234,9 @@ public sealed class ContentApiTests
         var restored = await ApiClient.SendAsync(site, "POST", $"/api/v1/content/post/{postId}/revisions/{first}/restore", null, users.Author, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, restored.StatusCode);
         Assert.Equal("Hello API", ApiClient.Json(restored).GetProperty("title").GetString());
+        var afterRestore = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions?autosaves=true", users.Editor, cancellationToken: Ct)).GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(3, afterRestore.Length);
+        Assert.Equal(authorId, afterRestore[0].GetProperty("authorId").GetInt64());
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Contributor, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{postId}", null, users.Editor, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", cancellationToken: Ct)).StatusCode);

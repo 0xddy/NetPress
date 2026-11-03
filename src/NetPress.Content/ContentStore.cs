@@ -304,6 +304,8 @@ public sealed class ContentStore : IContentStore
             // 修订：支持修订的类型，内容有变化或这次是发布时记一条；同一作者的自动保存作废；超出保留数的最旧的删掉
             if (type.Supports.HasFlag(ContentFeature.Revisions))
             {
+                // 作者属文章；修订和自动保存属实际执笔人。无请求身份的导入与后台任务沿用草稿作者。
+                var revisionAuthorId = _currentUser?.Id ?? draft.AuthorId;
                 var publishing = row.Status == ContentStatus.Published && (before is null || !before.IsPublished);
                 var changed = before is null || before.Title != row.Title || before.Excerpt != row.Excerpt || !before.Body.Equals(draft.Body) || !ContentFields.Equal(before.Fields, draft.Fields);
                 if (changed || publishing)
@@ -312,7 +314,7 @@ public sealed class ContentStore : IContentStore
                     {
                         ContentId = contentId,
                         Kind = RevisionKindName(publishing ? RevisionKind.Publish : RevisionKind.Manual),
-                        AuthorId = draft.AuthorId,
+                        AuthorId = revisionAuthorId,
                         Title = row.Title,
                         Excerpt = row.Excerpt,
                         Body = row.Body,
@@ -322,9 +324,8 @@ public sealed class ContentStore : IContentStore
                     _db.ContentRevisions.Add(revisionRow);
                 }
 
-                var authorId = draft.AuthorId;
                 var autosave = RevisionKindName(RevisionKind.Autosave);
-                await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind == autosave && r.AuthorId == authorId).ExecuteDeleteAsync(cancellationToken);
+                await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind == autosave && r.AuthorId == revisionAuthorId).ExecuteDeleteAsync(cancellationToken);
             }
 
             await _db.SaveChangesAsync(cancellationToken);
@@ -789,7 +790,7 @@ public sealed class ContentStore : IContentStore
         }
 
         var autosave = RevisionKindName(RevisionKind.Autosave);
-        var authorId = draft.AuthorId;
+        var authorId = _currentUser?.Id ?? draft.AuthorId;
         var row = await _db.ContentRevisions.SingleOrDefaultAsync(r => r.ContentId == id && r.Kind == autosave && r.AuthorId == authorId, cancellationToken);
         if (row is null)
         {
