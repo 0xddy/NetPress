@@ -4,8 +4,9 @@
   let nextId = 0;
   const isOpen = (menu) => menu.click || menu.hover || menu.focus;
   const render = (menu) => {
-    const open = isOpen(menu);
+    const open = menu.modal || isOpen(menu);
     menu.button.setAttribute("aria-expanded", String(open));
+    menu.button.hidden = !!menu.modal;
     menu.list.hidden = !open;
     if (!open) {
       for (const child of menus.values()) {
@@ -30,32 +31,35 @@
     }
     button.setAttribute("aria-controls", list.id);
     button.addEventListener("click", () => {
+      if (menu.modal) return;
       // 与 WP 一致：悬浮打开后首次点击固定展开，再次点击清除全部展开原因。
       button.focus({ preventScroll: true });
       if (menu.click || menu.focus) close(menu);
       else { menu.click = true; render(menu); }
     });
     item.addEventListener("pointerenter", (event) => {
-      if (event.pointerType === "touch") return;
+      if (menu.modal || event.pointerType === "touch") return;
       menu.hover = true;
       render(menu);
     });
     item.addEventListener("pointerleave", (event) => {
-      if (event.pointerType === "touch") return;
+      if (menu.modal || event.pointerType === "touch") return;
       menu.hover = false;
       render(menu);
     });
     item.addEventListener("focusin", (event) => {
+      if (menu.modal) return;
       // 触发器只由点击（包括键盘原生激活）展开，子项中的焦点保持所在层展开。
       if (list.contains(event.target)) { menu.focus = true; render(menu); }
     });
     item.addEventListener("focusout", (event) => {
+      if (menu.modal) return;
       if (event.relatedTarget instanceof Node && item.contains(event.relatedTarget)) return;
       menu.click = menu.focus = false;
       render(menu);
     });
     item.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !isOpen(menu)) return;
+      if (menu.modal || event.key !== "Escape" || !isOpen(menu)) return;
       event.preventDefault();
       event.stopPropagation();
       // WP 仅处理点击展开且保留 hover；这里也允许键盘关闭悬浮展开的当前层。
@@ -69,7 +73,125 @@
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Node)) return;
     for (const menu of menus.values()) {
-      if (!menu.item.contains(event.target)) close(menu);
+      if (!menu.modal && !menu.item.contains(event.target)) close(menu);
     }
   });
+  // 仅支持原生模态对话框时增强；否则保留原位置的完整可导航列表。
+  const mobile = window.matchMedia("(max-width: 599px)");
+  const visible = (element) => !!element && !element.hidden && element.getClientRects().length > 0
+    && getComputedStyle(element).visibility !== "hidden";
+  const focusable = (container) => [...container.querySelectorAll("a[href],button:not([disabled]),[tabindex]:not([tabindex='-1'])")]
+    .filter((element) => element.tabIndex >= 0 && visible(element));
+  const scrollLocks = new Set();
+  let savedOverflow;
+  const lockScroll = (dialog) => {
+    if (scrollLocks.size === 0) {
+      savedOverflow = [document.documentElement, document.body].map((element) => ({
+        element, value: element.style.getPropertyValue("overflow"), priority: element.style.getPropertyPriority("overflow")
+      }));
+      for (const { element } of savedOverflow) element.style.setProperty("overflow", "hidden");
+    }
+    scrollLocks.add(dialog);
+  };
+  const unlockScroll = (dialog) => {
+    scrollLocks.delete(dialog);
+    if (scrollLocks.size || !savedOverflow) return;
+    for (const { element, value, priority } of savedOverflow) {
+      if (value) element.style.setProperty("overflow", value, priority);
+      else element.style.removeProperty("overflow");
+    }
+    savedOverflow = undefined;
+  };
+  for (const nav of document.querySelectorAll(".np-navigation[data-np-overlay]")) {
+    if (!["mobile", "always"].includes(nav.dataset.npOverlay)) continue;
+    const opener = nav.querySelector(":scope > .np-navigation__open[hidden]");
+    const dialog = nav.querySelector(":scope > .np-navigation__dialog");
+    const list = nav.querySelector(":scope > .np-navigation__list");
+    const closer = dialog?.querySelector(":scope > .np-navigation__close");
+    if (!opener || !dialog || !list || !closer || typeof dialog.showModal !== "function") continue;
+    let active = false;
+    let available = true;
+    let previousMenus = [];
+    // 标记原位置，关闭时移回同一个列表，保留作者顺序与链接状态。
+    const home = document.createComment("导航列表原位置");
+    list.before(home);
+    if (!dialog.id) {
+      let id;
+      do { id = `np-navigation-dialog-${++nextId}`; } while (document.getElementById(id));
+      dialog.id = id;
+    }
+    opener.setAttribute("aria-controls", dialog.id);
+    opener.setAttribute("aria-expanded", "false");
+    const update = () => {
+      const overlay = available && (nav.dataset.npOverlay === "always" || mobile.matches);
+      opener.hidden = !overlay;
+      // 打开后跨越桌面断点也不关闭，列表始终留在模态框中。
+      if (!active) list.hidden = overlay;
+    };
+    const restore = (returnFocus) => {
+      if (!active) return;
+      active = false;
+      home.after(list);
+      for (const { menu, click, hover, focus } of previousMenus) {
+        Object.assign(menu, { modal: false, click, hover, focus });
+      }
+      for (const { menu } of previousMenus) render(menu);
+      previousMenus = [];
+      opener.setAttribute("aria-expanded", "false");
+      unlockScroll(dialog);
+      update();
+      if (returnFocus) (visible(opener) ? opener : focusable(list)[0])?.focus({ preventScroll: true });
+    };
+    const dismiss = () => {
+      if (!active) return;
+      dialog.close();
+      restore(true);
+    };
+    opener.addEventListener("click", () => {
+      if (active) return;
+      previousMenus = [...menus.values()].filter((menu) => list.contains(menu.item))
+        .map((menu) => ({ menu, click: menu.click, hover: menu.hover, focus: menu.focus }));
+      active = true;
+      for (const { menu } of previousMenus) { menu.modal = true; render(menu); }
+      list.hidden = false;
+      dialog.append(list);
+      try {
+        dialog.showModal();
+      } catch {
+        // 浏览器拒绝增强时还原内联菜单，避免菜单不可达。
+        available = false;
+        restore(false);
+        return;
+      }
+      opener.setAttribute("aria-expanded", "true");
+      lockScroll(dialog);
+      (focusable(list).find((element) => element.matches("a[href]")) || closer).focus({ preventScroll: true });
+    });
+    closer.addEventListener("click", dismiss);
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
+    dialog.addEventListener("close", () => {
+      // 原生 close 事件异步触发；忽略上一次关闭后已重新打开的事件。
+      if (!dialog.open) restore(true);
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      } else if (event.key === "Tab") {
+        const elements = focusable(dialog);
+        if (!elements.length) { event.preventDefault(); closer.focus(); return; }
+        const index = elements.indexOf(document.activeElement);
+        if (event.shiftKey && index <= 0) {
+          event.preventDefault();
+          elements.at(-1).focus();
+        } else if (!event.shiftKey && (index === elements.length - 1 || index < 0)) {
+          event.preventDefault();
+          elements[0].focus();
+        }
+      }
+    });
+    mobile.addEventListener("change", update);
+    update();
+  }
 })();

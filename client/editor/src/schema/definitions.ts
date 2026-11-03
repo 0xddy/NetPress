@@ -1056,7 +1056,11 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "theme",
     icon: "menu",
-    attributes: { ariaLabel: { type: "string" }, ref: { type: "integer", min: 1 } },
+    attributes: {
+      ariaLabel: { type: "string" },
+      ref: { type: "integer", min: 1 },
+      overlayMenu: { type: "enum", values: ["never", "mobile", "always"], default: "mobile" },
+    },
     content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu"] },
     supports: { ...TYPOGRAPHY, anchor: true },
   },

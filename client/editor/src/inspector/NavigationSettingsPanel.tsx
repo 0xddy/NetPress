@@ -4,6 +4,7 @@ import type { Node } from "prosemirror-model";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Popover } from "../app/components/Popover";
 import { Button } from "../app/components/Button";
+import { ToggleGroupControl } from "../app/sidebar/controls/controls";
 import { bindingsOf } from "../bindings/service";
 import { normalizeHref } from "../canvas/marks";
 import { useContentSearch } from "../content-search";
@@ -67,7 +68,7 @@ export function NavigationSettingsPanel({
     });
     close();
   };
-  return (
+  const settings = (
     <Box title={__("Navigation.Settings")} sidebar={sidebar}>
       {isParent ? (
         <TextControl
@@ -250,5 +251,32 @@ export function NavigationSettingsPanel({
         </>
       )}
     </Box>
+  );
+  return (
+    <>
+      {isParent && (
+        <Box title={__("Navigation.Overlay")} sidebar={sidebar}>
+          <fieldset class="npe-navigation-overlay" disabled={disabled || !!bindings.overlayMenu}>
+            <ToggleGroupControl
+              label={__("Navigation.OverlayVisibility")}
+              hideLabel={false}
+              isBlock
+              value={String(node.attrs.overlayMenu ?? "mobile")}
+              options={[
+                { value: "never", label: __("Navigation.OverlayNever") },
+                { value: "mobile", label: __("Navigation.OverlayMobile") },
+                { value: "always", label: __("Navigation.OverlayAlways") },
+              ]}
+              onChange={(overlayMenu) => {
+                if (!disabled && !bindings.overlayMenu && overlayMenu !== node.attrs.overlayMenu)
+                  change({ overlayMenu });
+              }}
+            />
+            <p class="np-help">{__("Navigation.OverlayHelp")}</p>
+          </fieldset>
+        </Box>
+      )}
+      {settings}
+    </>
   );
 }

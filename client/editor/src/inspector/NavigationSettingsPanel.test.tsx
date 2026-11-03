@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
-import { undo } from "prosemirror-history";
+import { redo, undo } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
 import type { BlockTree } from "@netpress/editor-sdk";
 import { createCanvas, type Canvas } from "../canvas/create";
@@ -120,7 +120,7 @@ it("子菜单侧栏更新真实首段富文本并保留子树、链接元数据�
   expect(tree().blocks[0]!.children![0]!.attrs?.url).toBe("/old");
 });
 
-it("绑定 URL 只提供属性绑定面板，保留原 URL 和富文本；导航父级可编辑无障碍名称", () => {
+it("绑定 URL 保留回退；父导航的名称与覆盖设置支持键盘、撤销及保存重载", async () => {
   const { canvas, ui, input, tree, select } = setup(
     {
       v: 1,
@@ -160,6 +160,52 @@ it("绑定 URL 只提供属性绑定面板，保留原 URL 和富文本；导航
   });
   expect(tree().blocks[0]!.attrs?.ariaLabel).toBe("页脚导航");
   expect(ui.querySelector("#npe-nav-label")).toBeNull();
+  const overlay = () => ui.querySelector<HTMLElement>(".npe-navigation-overlay [role=radiogroup]")!;
+  const option = (value: string) =>
+    overlay().querySelector<HTMLButtonElement>(`[data-value="${value}"]`)!;
+  expect(option("mobile").getAttribute("aria-checked")).toBe("true");
+  expect(option("mobile").tabIndex).toBe(0);
+  expect(option("never").tabIndex).toBe(-1);
+  const beforeOverlay = tree();
+  await act(async () => {
+    option("mobile").focus();
+    option("mobile").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    await Promise.resolve();
+  });
+  expect(tree().blocks[0]!.attrs?.overlayMenu).toBe("always");
+  expect(option("always").getAttribute("aria-checked")).toBe("true");
+  expect(document.activeElement).toBe(option("always"));
+  act(() => option("never").click());
+  expect(tree().blocks[0]!.attrs?.overlayMenu).toBe("never");
+  expect(tree().blocks[0]!.children).toEqual(beforeOverlay.blocks[0]!.children);
+  act(() => {
+    undo(canvas.view.state, canvas.view.dispatch);
+  });
+  expect(tree().blocks[0]!.attrs?.overlayMenu).toBe("always");
+  expect(tree().blocks[0]!.attrs?.ariaLabel).toBe("页脚导航");
+  act(() => {
+    redo(canvas.view.state, canvas.view.dispatch);
+  });
+  expect(option("never").getAttribute("aria-checked")).toBe("true");
+  const saved = tree();
+  const reloaded = setup(saved, "nav");
+  expect(reloaded.tree()).toEqual(saved);
+  expect(reloaded.ui.querySelector('[data-value="never"]')!.getAttribute("aria-checked")).toBe(
+    "true",
+  );
+  act(() => {
+    canvas.view.setProps({ editable: () => false });
+    select("nav");
+  });
+  expect(ui.querySelector<HTMLFieldSetElement>(".npe-navigation-overlay")!.disabled).toBe(true);
+  act(() => {
+    option("never").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+  });
+  expect(tree()).toEqual(saved);
 });
 
 it("正常链接验证 URL，支持站内搜索选择实体及切换新窗口，修改链接不改标签", async () => {

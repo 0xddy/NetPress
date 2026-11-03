@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,6 +21,7 @@ using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
+using NetPress.Menus;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
@@ -525,6 +527,143 @@ public sealed class TransferTests
         var indirectHtml = (await renderer.RenderAsync(navigationArticle.Body, navigationOptions, Ct)).Value;
         Assert.Contains("间接旁项", indirectHtml, StringComparison.Ordinal);
         Assert.Single(new AngleSharp.Html.Parser.HtmlParser().ParseDocument(indirectHtml).QuerySelectorAll("nav"));
+
+        // 对照真实 WP fallback.json：只有无 ref 且没有子项的导航启用三级回退。
+        // 沿用迁移站点，把先前的循环菜单退回草稿，使各级候选可以独立验证。
+        foreach (var id in new[] { shared.Id, publicShared.Id })
+            Assert.False((await contents.SaveAsync((await contents.GetAsync(id, Ct))!.ToDraft() with { Status = ContentStatus.Draft }, Ct)).Vetoed);
+        var emptyNavigation = new Block { Type = "core/navigation" };
+        static Block Link(string label) => new() { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label, url = "/fallback-link" }) };
+        async Task<AngleSharp.Dom.IDocument> RenderFallback(Block? block = null) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(
+            (await renderer.RenderBlockAsync(block ?? emptyNavigation, navigationOptions, Ct)).Html.Value);
+        static string[] Labels(AngleSharp.Dom.IDocument html) => [.. html.QuerySelectorAll(".np-navigation-item__label").Select(static item => item.TextContent)];
+        async Task<Content> SaveFallbackMenu(string slug, string label, int year, string status = ContentStatus.Published, string? password = null)
+        {
+            var result = await contents.SaveAsync(new ContentDraft(NavigationContent.Type)
+            {
+                Title = slug,
+                Slug = slug,
+                Status = status,
+                Password = password,
+                PublishedAt = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                Body = new BlockTree { Blocks = [Link(label)] },
+            }, Ct);
+            Assert.False(result.Vetoed);
+            return result.Content!;
+        }
+
+        // 一次批量写入跨越查询上限的页面，避免 200 余次完整编辑保存掩盖分页回归。
+        var db = services.GetRequiredService<NetPress.Data.NetPressDbContext>();
+        var publishedAt = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fallbackPages = Enumerable.Range(0, ContentQuery.MaxPageSize + 5).Select(index => new NetPress.Data.Entities.ContentRecord
+        {
+            Uid = Guid.NewGuid(),
+            Type = "page",
+            Status = ContentStatus.Published,
+            Slug = $"fallback-page-{index:D3}",
+            Title = $"回退页面 {index:D3}",
+            Body = BlockTree.Empty.ToJson(),
+            Fields = "{}",
+            Locale = "zh-CN",
+            SortOrder = 1000 + index,
+            PublishedAt = publishedAt,
+        }).ToArray();
+        db.Contents.AddRange(fallbackPages);
+        await db.SaveChangesAsync(Ct);
+        // 让后插入的子项排在首个父项之下，同时与相反的标题顺序区分。
+        fallbackPages[0].SortOrder = -20;
+        fallbackPages[1].SortOrder = -10;
+        fallbackPages[^1].ParentId = fallbackPages[0].Id;
+        fallbackPages[^1].SortOrder = -30;
+        fallbackPages[^2].Status = ContentStatus.Draft;
+        fallbackPages[^3].Status = ContentStatus.Private;
+        await db.SaveChangesAsync(Ct);
+
+        var menus = services.GetRequiredService<IMenuStore>();
+        async Task<Menu> Classic(string name, string slug, IReadOnlyList<MenuItemDraft> items, params string[] locations)
+        {
+            var result = await menus.SaveAsync(new MenuDraft { Name = name, Slug = slug, Items = items, Locations = locations }, Ct);
+            Assert.False(result.Vetoed);
+            return result.Menu!;
+        }
+        MenuItemDraft UrlItem(string label) => new(MenuItemKinds.Url) { Label = label, Url = "/classic-link" };
+        var locationMenu = await Classic("按位置", "fallback-location",
+        [
+            UrlItem("位置首项 <原文> &") with
+            {
+                Children = [UrlItem("位置子项") with { Children = [UrlItem("位置孙项")] }],
+                Description = "描述 <原文>", TitleAttribute = "标题 <原文>", OpenInNewTab = true, Rel = "external", CssClasses = "fallback-class",
+            },
+            UrlItem("位置末项"),
+            new(MenuItemKinds.Content) { TargetId = navigationDraft.Id, Label = "草稿正文不得泄漏" },
+        ], "primary");
+        var slugMenu = await Classic("按 slug", "primary", [UrlItem("slug 主菜单")]);
+        var olderMenu = await Classic("较旧普通菜单", "fallback-older", [UrlItem("较旧普通项")]);
+        var newestMenu = await Classic("最新普通菜单", "fallback-newest", [UrlItem("最新普通项")]);
+        var oldShared = await SaveFallbackMenu("fallback-shared-old", "较旧共享项", 2020);
+        var newestShared = await SaveFallbackMenu("fallback-shared-new", "最新共享项", 2021);
+        var draftShared = await SaveFallbackMenu("fallback-shared-draft", "草稿共享正文不得泄漏", 2022, ContentStatus.Draft);
+        var privateShared = await SaveFallbackMenu("fallback-shared-private", "私有共享正文不得泄漏", 2023, ContentStatus.Private);
+        Assert.Equal(["最新共享项"], Labels(await RenderFallback()));
+        Assert.Equal(["内联作者项"], Labels(await RenderFallback(new Block { Type = "core/navigation", Children = [Link("内联作者项")] })));
+        foreach (var id in new[] { long.MaxValue, draftShared.Id, privateShared.Id })
+        {
+            var referenced = new Block { Type = "core/navigation", Attrs = JsonSerializer.SerializeToElement(new { @ref = id }), Children = [Link("内联正文不得泄漏")] };
+            Assert.Equal("", (await renderer.RenderBlockAsync(referenced, navigationOptions, Ct)).Html.Value);
+        }
+        var protectedShared = await SaveFallbackMenu("fallback-shared-password", "密码共享正文不得泄漏", 2019, password: "secret");
+        Assert.Equal("", (await renderer.RenderBlockAsync(new Block
+        {
+            Type = "core/navigation",
+            Attrs = JsonSerializer.SerializeToElement(new { @ref = protectedShared.Id }),
+            Children = [Link("内联正文不得泄漏")],
+        }, navigationOptions, Ct)).Html.Value);
+        Assert.Equal(["最新共享项"], Labels(await RenderFallback(new Block { Type = "core/navigation", Attrs = JsonSerializer.SerializeToElement(new { @ref = newestShared.Id }) })));
+        Assert.False((await contents.SaveAsync(newestShared.ToDraft() with { Status = ContentStatus.Draft }, Ct)).Vetoed);
+        Assert.Equal(["较旧共享项"], Labels(await RenderFallback()));
+        Assert.False((await contents.SaveAsync(oldShared.ToDraft() with { Status = ContentStatus.Draft }, Ct)).Vetoed);
+
+        var classicDocument = await RenderFallback();
+        Assert.Equal(["位置首项 <原文> &", "位置子项", "位置孙项", "位置末项"], Labels(classicDocument));
+        Assert.Single(classicDocument.QuerySelectorAll(".np-navigation__list > li > ul > li > ul > li"));
+        var classicAnchor = classicDocument.QuerySelector(".fallback-class > a")!;
+        Assert.Equal("标题 <原文>", classicAnchor.GetAttribute("title"));
+        Assert.Equal("_blank", classicAnchor.GetAttribute("target"));
+        Assert.Contains("noopener", classicAnchor.GetAttribute("rel")!, StringComparison.Ordinal);
+        Assert.Equal("描述 <原文>", classicAnchor.QuerySelector(".np-navigation-item__description")!.TextContent);
+        await menus.AssignLocationsAsync(new Dictionary<string, long?> { ["primary"] = null }, Ct);
+        Assert.Equal(["slug 主菜单"], Labels(await RenderFallback()));
+        Assert.True(await menus.DeleteAsync(slugMenu.Id, Ct));
+        Assert.Equal(["最新普通项"], Labels(await RenderFallback()));
+
+        // 经典菜单解析目标也要跨 200 条；不仅页面回退要完整。
+        var largeMenu = await Classic("跨页内容目标", "fallback-large", fallbackPages.Select(page =>
+            new MenuItemDraft(MenuItemKinds.Content) { TargetId = page.Id }).ToArray(), "primary");
+        var resolvedLabels = Labels(await RenderFallback());
+        Assert.Equal(fallbackPages.Where(static page => page.Status == ContentStatus.Published).Select(static page => page.Title), resolvedLabels);
+        foreach (var menu in new[] { locationMenu, olderMenu, newestMenu, largeMenu })
+            Assert.True(await menus.DeleteAsync(menu.Id, Ct));
+
+        var pageDocument = await RenderFallback();
+        var pageLabels = Labels(pageDocument);
+        Assert.Equal(fallbackPages.Length - 2, pageLabels.Count(static label => label.StartsWith("回退页面 ", StringComparison.Ordinal)));
+        Assert.Equal([fallbackPages[0].Title, fallbackPages[^1].Title, fallbackPages[1].Title], pageLabels.Take(3));
+        Assert.DoesNotContain(fallbackPages[^2].Title, pageLabels);
+        Assert.DoesNotContain(fallbackPages[^3].Title, pageLabels);
+        Assert.Equal(fallbackPages[^1].Title, pageDocument.QuerySelector(".np-navigation__list > li:first-child > ul .np-navigation-item__label")!.TextContent);
+
+        // 真正的匿名页面请求走主题中的空导航；查询前后所有共享记录一致，访客不会创建或改写菜单。
+        var guestPage = await contents.SaveAsync(new ContentDraft("page") { Title = "回退访客请求", Slug = "fallback-guest", Status = ContentStatus.Published, Body = new BlockTree { Blocks = [emptyNavigation] } }, Ct);
+        Assert.False(guestPage.Vetoed);
+        var beforeGuest = await db.Contents.AsNoTracking().Where(static item => item.Type == NavigationContent.Type).OrderBy(static item => item.Id)
+            .Select(static item => new { item.Id, item.Version, item.Body, item.Status }).ToArrayAsync(Ct);
+        var guestResponse = await site.SendAsync("/fallback-guest", Ct);
+        Assert.Equal(StatusCodes.Status200OK, guestResponse.StatusCode);
+        Assert.Contains(fallbackPages[0].Title, guestResponse.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("正文不得泄漏", guestResponse.Body, StringComparison.Ordinal);
+        var afterGuest = await db.Contents.AsNoTracking().Where(static item => item.Type == NavigationContent.Type).OrderBy(static item => item.Id)
+            .Select(static item => new { item.Id, item.Version, item.Body, item.Status }).ToArrayAsync(Ct);
+        Assert.Equal(beforeGuest, afterGuest);
     }
 
     /// <summary>为同一迁移站点登记可读取非空、空及缺失值的公开字段。</summary>

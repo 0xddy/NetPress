@@ -65,7 +65,7 @@ export function createNodeViews(
       views[name] = (node, view, getPos) =>
         isSharedNavigation(node)
           ? new SharedNavigationView(node, context, codec)
-          : new NavigationMenuView(node, view, getPos, definition);
+          : new NavigationMenuView(node, view, getPos, definition, context, codec);
     else if (
       definition.name === "core/query-pagination" ||
       definition.name === "core/query-no-results"

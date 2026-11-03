@@ -2734,3 +2734,4 @@ NetPress.Blocks.BlockDuotone
 static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.Color color) -> bool
 NetPress.Blocks.NavigationContent
 const NetPress.Blocks.NavigationContent.Type = "navigation" -> string!
+NetPress.Menus.IMenuStore.ResolveFallbackAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>!>!

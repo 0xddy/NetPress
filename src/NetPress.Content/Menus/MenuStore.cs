@@ -285,7 +285,20 @@ public sealed class MenuStore : IMenuStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<ResolvedMenuItem>> ResolveAsync(string location, CancellationToken cancellationToken = default)
     {
-        var menu = await ForLocationAsync(location, cancellationToken);
+        return await ResolveItemsAsync(await ForLocationAsync(location, cancellationToken), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ResolvedMenuItem>> ResolveFallbackAsync(CancellationToken cancellationToken = default)
+    {
+        var rows = await _db.Menus.AsNoTracking().OrderByDescending(static row => row.Id).ToListAsync(cancellationToken);
+        var selected = rows.Find(static row => DeserializeLocations(row.Locations).Contains("primary", StringComparer.Ordinal))
+            ?? rows.Find(static row => row.Slug == "primary") ?? rows.FirstOrDefault();
+        return selected is null ? [] : await ResolveItemsAsync(await MapAsync(selected, cancellationToken), cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<ResolvedMenuItem>> ResolveItemsAsync(Menu? menu, CancellationToken cancellationToken)
+    {
         if (menu is null || menu.Items.Count == 0)
         {
             return [];
@@ -293,12 +306,20 @@ public sealed class MenuStore : IMenuStore
 
         var contentIds = menu.Items.Where(static i => i.Kind == MenuItemKinds.Content && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
         var termIds = menu.Items.Where(static i => i.Kind == MenuItemKinds.Term && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
-        var contents = contentIds.Count == 0
-            ? new Dictionary<long, Content>()
-            : (await _contents.QueryAsync(new ContentQuery { Ids = contentIds, Statuses = [ContentStatus.Published], PageSize = Math.Min(contentIds.Count, ContentQuery.MaxPageSize) }, cancellationToken)).Items.ToDictionary(static c => c.Id);
-        var terms = termIds.Count == 0
-            ? new Dictionary<long, Term>()
-            : (await _terms.QueryAsync(new TermQuery { Ids = termIds, PageSize = Math.Min(termIds.Count, TermQuery.MaxPageSize) }, cancellationToken)).Items.ToDictionary(static t => t.Id);
+        var contents = new Dictionary<long, Content>();
+        foreach (var batch in contentIds.Chunk(ContentQuery.MaxPageSize))
+        {
+            var page = await _contents.QueryAsync(new ContentQuery { Ids = batch, Statuses = [ContentStatus.Published], PageSize = batch.Length }, cancellationToken);
+            foreach (var content in page.Items)
+                contents[content.Id] = content;
+        }
+        var terms = new Dictionary<long, Term>();
+        foreach (var batch in termIds.Chunk(TermQuery.MaxPageSize))
+        {
+            var page = await _terms.QueryAsync(new TermQuery { Ids = batch, PageSize = batch.Length }, cancellationToken);
+            foreach (var term in page.Items)
+                terms[term.Id] = term;
+        }
         var byParent = menu.Items.ToLookup(static i => i.ParentId);
         return Build(null);
 

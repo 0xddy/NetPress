@@ -163,23 +163,31 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
         await NavigationUrlRow(page).ClickAsync();
         await sidebar.GetByRole(AriaRole.Textbox, new() { Name = "文本", Exact = true }).FillAsync("当前<em>页面</em>");
         await Assertions.Expect(bound.Locator("a em")).ToHaveTextAsync("页面");
+        var visibility = await OpenNavigationOverlaySettingsAsync(page);
+        await visibility.GetByRole(AriaRole.Radio, new() { Name = "移动端", Exact = true }).ClickAsync();
+        await Assertions.Expect(visibility.GetByRole(AriaRole.Radio, new() { Name = "移动端", Exact = true })).ToBeCheckedAsync();
         await SaveDraftAsync(page);
         AssertNavigationBody(await FetchBodyAsync(page, id, "page"), fallbackUrl);
         await page.ReloadAsync();
         await Assertions.Expect(bound.Locator("a")).ToHaveAttributeAsync("href", permalink);
         await Assertions.Expect(submenu.Locator(":scope > .npe-navigation-items > p > strong")).ToHaveTextAsync("栏目");
         AssertNavigationBody(await FetchBodyAsync(page, id, "page"), fallbackUrl);
+        visibility = await OpenNavigationOverlaySettingsAsync(page);
+        await Assertions.Expect(visibility.GetByRole(AriaRole.Radio, new() { Name = "移动端", Exact = true })).ToBeCheckedAsync();
         await ScreenshotAsync(page, "10-reopened-bound-navigation.png");
         await PublishAsync(page);
+        await page.Locator(".npe-publish-panel.is-post").GetByRole(AriaRole.Button, new() { Name = "关闭面板", Exact = true }).ClickAsync();
 
         await using var guest = await VisitAsync();
         guest.Page.SetDefaultTimeout(Timeout);
+        await guest.Page.SetViewportSizeAsync(1000, 800);
         await guest.Page.GotoAsync(permalink + "#before-navigation");
         var menu = guest.Page.Locator("main .np-navigation");
         var toggle = menu.Locator(".np-navigation__toggle");
         var children = menu.Locator(".np-navigation__submenu-list");
         var publicChild = children.GetByRole(AriaRole.Link, new() { Name = "当前页面", Exact = true });
         var publicParent = menu.Locator(".np-navigation-submenu > .np-navigation-item__content");
+        await Assertions.Expect(menu.Locator(".np-navigation__open")).ToBeHiddenAsync();
         await Assertions.Expect(publicParent).ToHaveAttributeAsync("target", "_blank");
         await Assertions.Expect(publicParent).ToHaveAttributeAsync("rel", "external noopener noreferrer");
         await Assertions.Expect(toggle).ToBeVisibleAsync();
@@ -209,20 +217,132 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
         await ScreenshotAsync(guest.Page, "11-published-navigation.png");
         await ScanAccessibilityAsync(guest.Page, "11-published-navigation");
 
+        // 同一已发布页面跨越真实移动端断点；模态中仍使用原来的链接和子列表。
+        await guest.Page.SetViewportSizeAsync(599, 800);
+        await Assertions.Expect(menu).ToHaveAttributeAsync("data-np-overlay", "mobile");
+        await VerifyNavigationDialogAsync(guest.Page, "菜单");
+        await guest.Page.SetViewportSizeAsync(600, 800);
+        await Assertions.Expect(menu.Locator(".np-navigation__open")).ToBeHiddenAsync();
+        await Assertions.Expect(publicParent).ToBeVisibleAsync();
+
         // 不运行脚本时子列表直接呈现，按钮保持隐藏，链接仍能真实导航。
         await using var noScript = await Host.NewContextAsync(new() { JavaScriptEnabled = false });
         var plainPage = await noScript.NewPageAsync();
         plainPage.SetDefaultTimeout(Timeout);
+        await plainPage.SetViewportSizeAsync(599, 800);
         await plainPage.GotoAsync(permalink + "#before-navigation");
         var plainMenu = plainPage.Locator("main .np-navigation");
         await Assertions.Expect(plainMenu.Locator(".np-navigation__toggle")).ToBeHiddenAsync();
+        await Assertions.Expect(plainMenu.Locator(".np-navigation__open")).ToBeHiddenAsync();
+        await Assertions.Expect(plainMenu.GetByRole(AriaRole.Link)).ToHaveCountAsync(2);
+        await Assertions.Expect(plainMenu.Locator(".np-navigation-submenu > .np-navigation-item__content")).ToBeVisibleAsync();
         var plainChild = plainMenu.GetByRole(AriaRole.Link, new() { Name = "当前页面", Exact = true });
         await Assertions.Expect(plainChild).ToBeVisibleAsync();
         await Assertions.Expect(plainChild).ToHaveAttributeAsync("href", permalink);
         await plainChild.ClickAsync();
         await plainPage.WaitForFunctionAsync("() => location.hash === ''");
         Assert.Equal(permalink, new Uri(plainPage.Url).PathAndQuery);
+
+        // 切换总是在桌面打开，并让对话框使用作者的导航名称；保存重开仍保留原绑定和子树。
+        visibility = await OpenNavigationOverlaySettingsAsync(page);
+        await visibility.GetByRole(AriaRole.Radio, new() { Name = "总是", Exact = true }).ClickAsync();
+        await sidebar.GetByRole(AriaRole.Textbox, new() { Name = "导航标签", Exact = true }).FillAsync("验收导航");
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        visibility = await OpenNavigationOverlaySettingsAsync(page);
+        await Assertions.Expect(visibility.GetByRole(AriaRole.Radio, new() { Name = "总是", Exact = true })).ToBeCheckedAsync();
+        await Assertions.Expect(sidebar.GetByRole(AriaRole.Textbox, new() { Name = "导航标签", Exact = true })).ToHaveValueAsync("验收导航");
+        AssertNavigationBody(await FetchBodyAsync(page, id, "page"), fallbackUrl);
+        await guest.Page.SetViewportSizeAsync(1000, 800);
+        await guest.Page.ReloadAsync();
+        await Assertions.Expect(menu).ToHaveAttributeAsync("data-np-overlay", "always");
+        await VerifyNavigationDialogAsync(guest.Page, "验收导航");
+        await plainPage.ReloadAsync();
+        await Assertions.Expect(plainMenu.Locator(".np-navigation__open")).ToBeHiddenAsync();
+        await Assertions.Expect(plainMenu.GetByRole(AriaRole.Link)).ToHaveCountAsync(2);
+        await Assertions.Expect(plainChild).ToBeVisibleAsync();
+
+        visibility = await OpenNavigationOverlaySettingsAsync(page);
+        await visibility.GetByRole(AriaRole.Radio, new() { Name = "禁用", Exact = true }).ClickAsync();
+        await UpdateAsync(page);
+        await page.ReloadAsync();
+        visibility = await OpenNavigationOverlaySettingsAsync(page);
+        await Assertions.Expect(visibility.GetByRole(AriaRole.Radio, new() { Name = "禁用", Exact = true })).ToBeCheckedAsync();
+        AssertNavigationBody(await FetchBodyAsync(page, id, "page"), fallbackUrl);
+        await guest.Page.SetViewportSizeAsync(599, 800);
+        await guest.Page.ReloadAsync();
+        await Assertions.Expect(menu).ToHaveAttributeAsync("data-np-overlay", "never");
+        await Assertions.Expect(menu.Locator(".np-navigation__open")).ToHaveCountAsync(0);
+        await Assertions.Expect(menu.Locator(".np-navigation__dialog")).ToHaveCountAsync(0);
+        await Assertions.Expect(publicParent).ToBeVisibleAsync();
     }
+
+    /// <summary>在文档列表中选中顶层导航，打开覆盖层可见性控件。</summary>
+    private static async Task<ILocator> OpenNavigationOverlaySettingsAsync(IPage page)
+    {
+        await page.BringToFrontAsync();
+        var group = page.Locator(".npe-app__sidebar").GetByRole(AriaRole.Radiogroup, new() { Name = "覆盖层可见性", Exact = true });
+        if (await group.IsVisibleAsync())
+            return group;
+        var outline = page.Locator(".npe-header__overview-toggle");
+        if (!await page.Locator(".npe-lv").IsVisibleAsync())
+            await outline.ClickAsync();
+        await SelectTopLevelBlockAsync(page, 1);
+        await outline.ClickAsync();
+        var settings = page.Locator(".npe-header__sidebar-toggle");
+        if (await settings.GetAttributeAsync("aria-expanded") != "true")
+            await settings.ClickAsync();
+        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
+        await Assertions.Expect(group).ToBeVisibleAsync();
+        return group;
+    }
+
+    /// <summary>匿名访客真实打开、绕行与关闭对话框，检查原菜单、焦点回归及滚动状态恢复。</summary>
+    private static async Task VerifyNavigationDialogAsync(IPage page, string name)
+    {
+        var menu = page.Locator("main .np-navigation");
+        var opener = menu.Locator(".np-navigation__open");
+        var dialog = menu.GetByRole(AriaRole.Dialog, new() { Name = name, Exact = true });
+        var overflow = await NavigationOverflowAsync(page);
+        await Assertions.Expect(opener).ToBeVisibleAsync();
+        await Assertions.Expect(opener).ToHaveAttributeAsync("aria-label", "打开菜单");
+        await opener.ClickAsync();
+        await Assertions.Expect(dialog).ToBeVisibleAsync();
+        await Assertions.Expect(dialog).ToHaveAttributeAsync("aria-modal", "true");
+        await Assertions.Expect(opener).ToHaveAttributeAsync("aria-expanded", "true");
+        await Assertions.Expect(page.Locator("html")).ToHaveCSSAsync("overflow", "hidden");
+        await Assertions.Expect(page.Locator("body")).ToHaveCSSAsync("overflow", "hidden");
+        var links = dialog.GetByRole(AriaRole.Link);
+        await Assertions.Expect(links).ToHaveCountAsync(2);
+        await Assertions.Expect(links.First).ToBeFocusedAsync();
+        await Assertions.Expect(links.Last).ToBeVisibleAsync();
+        await Assertions.Expect(links.Last).ToHaveTextAsync("当前页面");
+        var closer = dialog.GetByRole(AriaRole.Button, new() { Name = "关闭菜单", Exact = true });
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(closer).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(links.Last).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Tab");
+        await Assertions.Expect(closer).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Tab");
+        await Assertions.Expect(links.First).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(dialog).ToBeHiddenAsync();
+        await Assertions.Expect(opener).ToBeFocusedAsync();
+        await Assertions.Expect(opener).ToHaveAttributeAsync("aria-expanded", "false");
+        Assert.Equal(overflow, await NavigationOverflowAsync(page));
+        await opener.ClickAsync();
+        await Assertions.Expect(links.First).ToBeFocusedAsync();
+        await closer.ClickAsync();
+        await Assertions.Expect(dialog).ToBeHiddenAsync();
+        await Assertions.Expect(opener).ToBeFocusedAsync();
+        Assert.Equal(overflow, await NavigationOverflowAsync(page));
+        await Assertions.Expect(menu.Locator(":scope > .np-navigation__list")).ToHaveCountAsync(1);
+    }
+
+    /// <summary>记录页面原有的内联滚动属性、优先级及实际样式，避免把恢复值假定为空。</summary>
+    private static Task<string> NavigationOverflowAsync(IPage page) => page.EvaluateAsync<string>(
+        "() => JSON.stringify([document.documentElement, document.body].map(el => [el.style.getPropertyValue('overflow'), el.style.getPropertyPriority('overflow'), getComputedStyle(el).overflow]))");
 
     /// <summary>只通过侧栏的真实链接编辑对话框设置作者地址。</summary>
     private static async Task EditNavigationUrlAsync(IPage page, string url)

@@ -17,12 +17,15 @@ export class NavigationMenuView implements NodeView {
   readonly contentDOM: HTMLElement;
   private readonly appendButton: HTMLButtonElement | null;
   private classes: string[] = [];
+  private preview: NavigationPreview | null = null;
 
   constructor(
     private node: Node,
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly definition: BlockDefinition,
+    private readonly context: ViewContext,
+    private readonly codec: Codec,
   ) {
     const menu = definition.name === "core/navigation";
     const link = definition.name === "core/navigation-link";
@@ -85,12 +88,27 @@ export class NavigationMenuView implements NodeView {
         "aria-label",
         this.node.attrs.ariaLabel || __("CommandPalette.Navigation"),
       );
+    const fallback =
+      this.dom.tagName === "NAV" && this.node.content.size === 0 && !!this.context.plugins?.preview;
+    if (fallback) {
+      if (!this.preview) {
+        this.preview = new NavigationPreview(this.node, this.context, this.codec);
+        this.dom.insertBefore(this.preview.dom, this.contentDOM);
+      } else this.preview.update(this.node);
+    } else if (this.preview) {
+      this.preview.destroy();
+      this.preview.dom.remove();
+      this.preview = null;
+    }
+    this.contentDOM.hidden = fallback;
+    this.contentDOM.style.display = fallback ? "none" : "";
     if (this.appendButton)
       this.appendButton.disabled =
         !this.view.editable || !addNavigationLink(this.node.attrs.id ?? undefined)(this.view.state);
   }
 
   stopEvent(event: Event): boolean {
+    if (this.preview?.dom.contains(event.target as globalThis.Node)) this.preview.stopEvent(event);
     return !!this.appendButton?.contains(event.target as globalThis.Node);
   }
 
@@ -102,12 +120,15 @@ export class NavigationMenuView implements NodeView {
         !this.contentDOM.contains(record.target))
     );
   }
+  destroy(): void {
+    this.preview?.destroy();
+  }
 }
 
-/** 共享导航只展示服务器渲染结果，隐藏本地 children，保留原文以供往返。 */
-export class SharedNavigationView implements NodeView {
-  readonly dom = el("nav", "npe-navigation npe-navigation-shared");
-  private readonly body = el("div", "npe-navigation-preview");
+/** 服务端导航预览供共享菜单与空内联菜单复用，不写入作者文档。 */
+class NavigationPreview {
+  readonly dom = el("div", "npe-navigation-preview");
+  private readonly body = el("div");
   private readonly styles = el("style");
   private key = "";
   private controller: AbortController | null = null;
@@ -118,8 +139,10 @@ export class SharedNavigationView implements NodeView {
     private readonly context: ViewContext,
     private readonly codec: Codec,
   ) {
-    this.dom.dataset.block = "core/navigation";
     this.dom.contentEditable = "false";
+    // ProseMirror 不会把所有 click 交给 stopEvent，直接阻止预览链接的默认跳转。
+    this.dom.addEventListener("click", (event) => event.preventDefault());
+    this.dom.addEventListener("auxclick", (event) => event.preventDefault());
     this.dom.append(this.body);
     this.unsubscribe = context.plugins?.preview.subscribe?.(() => {
       this.key = "";
@@ -128,11 +151,9 @@ export class SharedNavigationView implements NodeView {
     this.refresh();
   }
 
-  update(node: Node): boolean {
-    if (node.type !== this.node.type || !isSharedNavigation(node)) return false;
+  update(node: Node): void {
     this.node = node;
     this.refresh();
-    return true;
   }
 
   private refresh(): void {
@@ -164,9 +185,6 @@ export class SharedNavigationView implements NodeView {
     );
   }
 
-  ignoreMutation(): boolean {
-    return true;
-  }
   stopEvent(event: Event): boolean {
     if (event.type === "click") event.preventDefault();
     return false;
@@ -174,5 +192,41 @@ export class SharedNavigationView implements NodeView {
   destroy(): void {
     this.controller?.abort();
     this.unsubscribe?.();
+  }
+}
+
+/** 共享导航只展示服务器渲染结果，隐藏本地 children，保留原文以供往返。 */
+export class SharedNavigationView implements NodeView {
+  readonly dom = el("nav", "npe-navigation npe-navigation-shared");
+  private readonly preview: NavigationPreview;
+
+  constructor(
+    private node: Node,
+    context: ViewContext,
+    codec: Codec,
+  ) {
+    this.dom.dataset.block = "core/navigation";
+    this.dom.contentEditable = "false";
+    this.preview = new NavigationPreview(node, context, codec);
+    this.dom.append(this.preview.dom);
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.node.type || !isSharedNavigation(node)) return false;
+    this.node = node;
+    this.preview.update(node);
+    return true;
+  }
+
+  ignoreMutation(): boolean {
+    return true;
+  }
+
+  stopEvent(event: Event): boolean {
+    return this.preview.stopEvent(event);
+  }
+
+  destroy(): void {
+    this.preview.destroy();
   }
 }

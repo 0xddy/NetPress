@@ -539,6 +539,7 @@ internal static class CoreBlocks
         registry.Add("core/navigation", b => b
             .Title(I18n.Mark("CommandPalette.Navigation")).Category(BlockCategories.Theme).Icon("menu")
             .Attribute(BlockAttributeDefinition.Text("ariaLabel", I18n.Mark("MenuItemRows.NavigationLabel"), defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Enum("overlayMenu", ["never", "mobile", "always"], I18n.Mark("Navigation.OverlayVisibility"), "mobile"))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
             .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu"))
             .RendersChildren()

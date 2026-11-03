@@ -1,8 +1,8 @@
-import { __ } from "@netpress/editor-sdk";
+import { __, type PreviewResult } from "@netpress/editor-sdk";
 import { toggleMark } from "prosemirror-commands";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { BINDINGS_ATTR, nodeName } from "../schema/schema";
 import { findById } from "../serialize/ids";
@@ -215,4 +215,86 @@ it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不
     canvas.destroy();
     host.remove();
   }
+});
+
+it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览，迟到响应不覆盖作者内容", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const signals: AbortSignal[] = [];
+  const requests: ((result: PreviewResult) => void)[] = [];
+  const listeners = new Set<() => void>();
+  const render = vi.fn((_block, signal: AbortSignal) => {
+    signals.push(signal);
+    return new Promise<PreviewResult>((resolve) => requests.push(resolve));
+  });
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{ id: "inline", type: "core/navigation", attrs: {} }] },
+    plugins: {
+      preview: {
+        render,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+      modules: createModuleRegistry(),
+      host: {
+        apiBase: "/api/v1",
+        csrf: { header: "X", token: "t" },
+        locale: "zh-CN",
+        user: { id: 1, name: "a", capabilities: [] },
+        contentId: 7,
+        contentType: "post",
+      },
+    },
+  });
+  const result = (label: string): PreviewResult => ({
+    html: `<nav><a href="/fallback">${label}</a></nav>`,
+    cacheTags: [],
+  });
+  const appender = () => host.querySelector<HTMLButtonElement>(".npe-navigation-appender")!;
+  try {
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(appender().disabled).toBe(false);
+    expect(canvas.getTree().blocks[0]!.children).toBeUndefined();
+    requests[0]!(result("共享菜单回退"));
+    await Promise.resolve();
+    expect(host.textContent).toContain("共享菜单回退");
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    host.querySelector(".npe-navigation-preview a")!.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+
+    // 服务端数据变更会刷新回退，但不改变作者文档；添加后取消仍在进行的预览。
+    for (const listener of listeners) listener();
+    expect(render).toHaveBeenCalledTimes(2);
+    appender().click();
+    expect(signals[1]!.aborted).toBe(true);
+    expect(listeners.size).toBe(0);
+    expect(host.querySelector(".npe-navigation-preview")).toBeNull();
+    expect(canvas.view.state.selection.$from.parent.type.name).toBe(
+      nodeName("core/navigation-link"),
+    );
+    requests[1]!(result("迟到的经典菜单"));
+    await Promise.resolve();
+    expect(host.textContent).not.toContain("迟到的经典菜单");
+    canvas.view.dispatch(canvas.view.state.tr.insertText("作者链接"));
+    expect(canvas.getTree().blocks[0]!.children![0]!.attrs!.label).toBe("作者链接");
+    expect(host.querySelector<HTMLElement>(".npe-navigation-items")!.hidden).toBe(false);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.getTree().blocks[0]!.children).toBeUndefined();
+    expect(render).toHaveBeenCalledTimes(3);
+    requests[2]!(result("页面列表回退"));
+    await Promise.resolve();
+    expect(host.textContent).toContain("页面列表回退");
+    expect(appender().disabled).toBe(false);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(host.querySelector(".npe-navigation-preview")).toBeNull();
+    expect(listeners.size).toBe(0);
+    expect(canvas.getTree().blocks[0]!.children).toHaveLength(1);
+  } finally {
+    canvas.destroy();
+    host.remove();
+  }
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
 });

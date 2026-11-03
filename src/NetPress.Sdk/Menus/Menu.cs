@@ -297,6 +297,10 @@ public interface IMenuStore
     /// <returns>顶层项；没挂菜单为空。</returns>
     Task<IReadOnlyList<ResolvedMenuItem>> ResolveAsync(string location, CancellationToken cancellationToken = default);
 
+    /// <summary>供空导航区块使用的经典菜单，优先主菜单；第三方存储默认使用 primary 位置。</summary>
+    Task<IReadOnlyList<ResolvedMenuItem>> ResolveFallbackAsync(CancellationToken cancellationToken = default) =>
+        ResolveAsync("primary", cancellationToken);
+
     /// <summary>删除菜单（菜单项一并删除）。</summary>
     /// <param name="id">菜单 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>

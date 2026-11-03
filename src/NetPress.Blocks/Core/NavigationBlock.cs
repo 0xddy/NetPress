@@ -32,6 +32,10 @@ public sealed class NavigationBlock : BlockRenderer
             }
             items = await renderer.RenderAsync(menu.Body, context.Options with { Context = childContext }, context.CancellationToken).ConfigureAwait(false);
         }
+        else if (context.Block.Children.Count == 0)
+        {
+            items = await NavigationFallback.RenderAsync(context, childContext).ConfigureAwait(false);
+        }
         else
         {
             items = await context.RenderChildrenAsync(childContext).ConfigureAwait(false);
@@ -40,7 +44,19 @@ public sealed class NavigationBlock : BlockRenderer
             return Html.Empty;
         var label = context.Block.GetString("ariaLabel");
         var aria = string.IsNullOrWhiteSpace(label) ? "" : $" aria-label=\"{Html.Escape(label)}\"";
-        return new Html($"<nav{context.Wrapper("np-navigation")}{aria}><ul class=\"np-navigation__list\">{items.Value}</ul></nav>\n");
+        var mode = context.Block.GetString("overlayMenu") switch { "never" => "never", "always" => "always", _ => "mobile" };
+        var controls = "";
+        if (!context.Options.Preview && mode != "never")
+        {
+            context.Services.GetService<NavigationAssets>()?.Enqueue();
+            var translator = PostData.Translator(context.Services);
+            var open = Html.Escape(translator["NpText.OpenMenu"].Value);
+            var close = Html.Escape(translator["Navigation.CloseMenu"].Value);
+            var dialog = string.IsNullOrWhiteSpace(label) ? Html.Escape(translator["MenusPlugin.Menus"].Value) : Html.Escape(label);
+            controls = $"<button type=\"button\" class=\"np-navigation__open\" hidden aria-label=\"{open}\" aria-haspopup=\"dialog\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M3 7h18v1.5H3zm0 8h18v1.5H3z\" fill=\"currentColor\"/></svg></button>"
+                + $"<dialog class=\"np-navigation__dialog\" aria-label=\"{dialog}\" aria-modal=\"true\"><button type=\"button\" class=\"np-navigation__close\" aria-label=\"{close}\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"m5 5 14 14m0-14L5 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg></button></dialog>";
+        }
+        return new Html($"<nav{context.Wrapper("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"np-navigation__list\">{items.Value}</ul></nav>\n");
     }
 }
 
@@ -61,9 +77,12 @@ public sealed class NavigationItemBlock : BlockRenderer
         if (postLink && context.Attrs.TryGetProperty("targetId", out var target) && target.ValueKind == JsonValueKind.Number && target.TryGetInt64(out var id))
         {
             context.AddCacheTag("content:" + id.ToString(CultureInfo.InvariantCulture));
-            var store = context.Services.GetService<IContentStore>();
-            if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published })
-                return Html.Empty;
+            if (!context.Context.TryGetValue(NavigationFallback.PublishedTargets, out var targets) || targets is not HashSet<long> known || !known.Contains(id))
+            {
+                var store = context.Services.GetService<IContentStore>();
+                if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published })
+                    return Html.Empty;
+            }
             current = PostData.ContentId(context.Context) == id;
         }
 

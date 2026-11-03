@@ -14,6 +14,11 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="navigation-overlay">2026-11-04 · 导航覆盖层与空菜单回退</h2>
+<p>父导航的「覆盖层可见性」可以选择「禁用」「移动端」或「总是」。移动端设置在 599px 显示打开按钮，600px 转为内联导航。打开后同一组链接移入对话框，焦点落到首个链接，Tab 和 Shift+Tab 在其中循环。按 Esc 或点击关闭后恢复页面原有滚动状态。打开时从窄屏拉宽仍保持展开；没有脚本的浏览器可以直接访问菜单。桌面 Chromium 模拟 390、599、600、1000px 的结果和 390px 对照截图见 <code>artifacts/admin-wp-remaining/navigation-overlay-live/evidence.json</code>；尚待物理触屏复核。</p>
+<p>无引用且没有作者子项时，访客按顺序读取最近发布的共享菜单、经典菜单或已发布页面；明确给出的无效或非公开引用保持隐藏。编辑器显示同一份回退，添加第一个作者子项后即可编辑，撤销回空时恢复预览。经典菜单优先选 primary 位置，其次选 primary 别名，最后选最近创建的菜单。读取 205 个目标的实测覆盖了数据查询的分页边界，访客请求前后的共享菜单记录一致。</p>
+<p>在与参考站隔离的临时 WordPress 数据库中，实际点击「创建覆盖层」会创建作用域为当前主题的模板组件，并打开组件编辑。保存面板同时列出文章与模板组件。原生创建、修改及 WXR 导出记录见 <code>artifacts/admin-wp-remaining/binding-navigation-reference/scratch-overlay.json</code> 和 <code>scratch-wxr.json</code>。本站的模板组件管理仍待实施。Debug 与 Release 各通过 714 项，另有 57 项由专项开关控制。单独启用 Chrome 后 53 项全部通过，前端 813 项及格式校验通过。</p>
+
 <h2 id="binding-navigation">2026-11-03 · 导航链接、子菜单与共享导航的公开迁移</h2>
 <p>WordPress 的导航链接和子菜单仅 <code>url</code> 属性可绑。编辑器从空导航添加链接，可编辑富文本标签、地址、新窗口、描述、REL，并用「添加子菜单」保留原项与同级顺序。绑定来源给空字符串时清空地址，缺值时沿用作者回退地址。子菜单保留子项，访客能用鼠标与键盘展开；禁用脚本时子链接直接可见。</p>
 <p>共享菜单的 <code>wp_navigation</code> 与内容目标分别映射到本站 ID。外站 ID 在目标尚未导入时保持不可解析，后续同源重试可补齐。未发布或不存在的目标不会暴露；共享菜单自引用及间接嵌套均有回归。公开导出的菜单、子项、相邻链接和绑定声明经真实 WordPress 原生解析，实际导出文件、WordPress 解析树与宿主哈希见 <code>artifacts/admin-wp-remaining/binding-navigation-live/evidence.json</code>。Debug 与 Release 各通过 714 项，另有 57 项由专项开关控制。单独启用 Chrome 后 53 项全部通过，前端 812 项及格式校验通过。</p>

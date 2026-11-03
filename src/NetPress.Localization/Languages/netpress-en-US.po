@@ -13961,6 +13961,27 @@ msgstr "Add link…"
 msgid "Navigation.LinkTo"
 msgstr "Link to"
 
+msgid "Navigation.CloseMenu"
+msgstr "Close menu"
+
+msgid "Navigation.Overlay"
+msgstr "Overlay"
+
+msgid "Navigation.OverlayAlways"
+msgstr "Always"
+
+msgid "Navigation.OverlayHelp"
+msgstr "Collapse navigation options behind a menu icon and open an overlay."
+
+msgid "Navigation.OverlayMobile"
+msgstr "Mobile"
+
+msgid "Navigation.OverlayNever"
+msgstr "Off"
+
+msgid "Navigation.OverlayVisibility"
+msgstr "Overlay visibility"
+
 msgid "Navigation.Relation"
 msgstr "Link rel"
 

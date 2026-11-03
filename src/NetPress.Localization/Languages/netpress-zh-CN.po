@@ -13961,6 +13961,27 @@ msgstr "添加链接…"
 msgid "Navigation.LinkTo"
 msgstr "链接至"
 
+msgid "Navigation.CloseMenu"
+msgstr "关闭菜单"
+
+msgid "Navigation.Overlay"
+msgstr "覆盖"
+
+msgid "Navigation.OverlayAlways"
+msgstr "总是"
+
+msgid "Navigation.OverlayHelp"
+msgstr "折叠菜单图标中的导航选项并打开覆盖层。"
+
+msgid "Navigation.OverlayMobile"
+msgstr "移动端"
+
+msgid "Navigation.OverlayNever"
+msgstr "禁用"
+
+msgid "Navigation.OverlayVisibility"
+msgstr "覆盖层可见性"
+
 msgid "Navigation.Relation"
 msgstr "REL 属性"
 
