@@ -231,18 +231,18 @@ export function createMediaService(
       let pending = items.get(id);
       if (!pending) {
         pending = (async () => {
-          try {
-            const response = await fetcher(`${context.apiBase}/media/${id}`, {
-              credentials: "same-origin",
-              headers: headers(),
-            });
-            if (!response.ok) return null;
-            return fromResponse((await response.json()) as MediaResponse);
-          } catch {
-            // 网络错了也当查不到：界面给「找不到」态，用户可以更换
-            return null;
-          }
-        })();
+          const response = await fetcher(`${context.apiBase}/media/${id}`, {
+            credentials: "same-origin",
+            headers: headers(),
+          });
+          if ([401, 403, 404].includes(response.status)) return null;
+          if (!response.ok) throw new Error(String(response.status));
+          return fromResponse((await response.json()) as MediaResponse);
+        })().catch(() => {
+          // 重试网络错误时重新请求；若期间已选到同 ID 的附件，保留更新后的缓存。
+          if (items.get(id) === pending) items.delete(id);
+          return null;
+        });
         items.set(id, pending);
       }
       return pending;

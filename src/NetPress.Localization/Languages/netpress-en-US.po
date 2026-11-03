@@ -20923,3 +20923,54 @@ msgstr "Revision changes"
 
 msgid "VisualCanvas.GoToBlock"
 msgstr "Go to modified block: {0}"
+
+msgid "ImageReplace.Replace"
+msgstr "Replace"
+
+msgid "ImageReplace.OpenLibrary"
+msgstr "Open Media Library"
+
+msgid "ImageReplace.Upload"
+msgstr "Upload"
+
+msgid "ImageReplace.Reset"
+msgstr "Reset"
+
+msgid "ImageReplace.CurrentURL"
+msgstr "Current media URL:"
+
+msgid "ImageReplace.EditURL"
+msgstr "Edit link"
+
+msgid "ImageReplace.CopyURL"
+msgstr "Copy link"
+
+msgid "ImageReplace.Copied"
+msgstr "Link copied."
+
+msgid "ImageReplace.CopyFailed"
+msgstr "Unable to copy link. Try again."
+
+msgid "ImageReplace.Cancel"
+msgstr "Cancel"
+
+msgid "ImageReplace.Apply"
+msgstr "Apply"
+
+msgid "ImageReplace.InvalidURL"
+msgstr "Enter a valid image URL."
+
+msgid "ImageReplace.Loading"
+msgstr "Loading media URL…"
+
+msgid "ImageReplace.NoURL"
+msgstr "Media URL unavailable"
+
+msgid "ImageReplace.Retry"
+msgstr "Retry"
+
+msgid "ImageReplace.Unavailable"
+msgstr "This image can no longer be replaced."
+
+msgid "ImageReplace.Failed"
+msgstr "Unable to replace image. Try again."

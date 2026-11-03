@@ -40,6 +40,7 @@ import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
+import { ImageReplaceMenu } from "./ImageReplaceMenu";
 import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 
@@ -183,32 +184,13 @@ function patch(props: SegmentProps, values: Record<string, unknown>, said?: stri
 }
 
 function ImageSegment(props: SegmentProps) {
-  const { media } = props.store;
   const attrs = props.target.node.attrs;
   const bindings = bindingsOf(props.target.node);
-  const replace = async () => {
-    const chosen = await media.pick({ mime: "image/" });
-    const info = chosen?.[0];
-    if (!info) return;
-    patch(
-      props,
-      {
-        media: info.id,
-        src: info.url,
-        alt: attrs.isDecorative === true ? "" : attrs.alt || info.alt,
-        width: info.width ?? null,
-        height: info.height ?? null,
-      },
-      sprintf(__("Segments.ChangedTo"), info.title || info.fileName),
-    );
-  };
   const link = typeof attrs.link === "string" ? attrs.link : "";
   return (
     <>
       <Sep />
-      {media.canPick && !bindings.src && !bindings.media && (
-        <TextButton label={__("MediaControl.Replace")} onClick={() => void replace()} />
-      )}
+      {!bindings.src && !bindings.media && <ImageReplaceMenu props={props} />}
       {attrs.isDecorative !== true && (
         <IconButton
           label={link ? __("Segments.LinkSet") : __("Common.Link")}

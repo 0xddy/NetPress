@@ -22,9 +22,10 @@ let mounts: HTMLElement[] = [];
 
 it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代文字", async () => {
   const replacement = mediaInfo(77, { url: "/new.png", alt: "媒体自身文案" });
+  const media = fakeMediaService({ picks: [[replacement]], items: { 77: replacement } });
   const { canvas, ui, select } = await setupToolbar(
     BlockTools,
-    fakeMediaService({ picks: [[replacement]], items: { 77: replacement } }),
+    media,
     {
       v: 1,
       blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png", isDecorative: true } }],
@@ -33,8 +34,10 @@ it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代�
   try {
     await select("image");
     expect(namedButton(ui, __("Common.Link"))).toBeUndefined();
-    expect(namedButton(ui, __("MediaControl.Replace"))).toBeDefined();
-    await press(ui, __("MediaControl.Replace"));
+    expect(namedButton(ui, "替换")).toBeDefined();
+    await press(ui, "替换");
+    expect(media.calls).not.toContain("pick:image/");
+    await press(imageReplacePanel(), "打开媒体库");
     expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
       src: "/new.png",
       media: 77,
@@ -43,6 +46,104 @@ it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代�
     expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("alt");
     expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("link");
     expect(canvas.view.dom.querySelector("img")!.getAttribute("role")).toBe("none");
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+const imageReplacePanel = () => document.body.querySelector<HTMLElement>(".npe-image-replace")!;
+
+it("图片替换菜单：URL取消和应用、上传、重置撤销保留说明并清除旧地址回退", async () => {
+  const media = fakeMediaService();
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [{ id: "image", type: "core/image", attrs: {
+      src: "/old.png", url: "/legacy.png", media: 7, caption: "保留说明", alt: "作者文案",
+    } }],
+  });
+  try {
+    const open = () => press(ui, "替换");
+    const attrs = () => canvas.getTree().blocks[0]!.attrs ?? {};
+    await select("image");
+    await open();
+    expect(imageReplacePanel().querySelector('a[href="/old.png"]')).not.toBeNull();
+    expect(namedButton(imageReplacePanel(), "复制链接")).toBeDefined();
+    await press(imageReplacePanel(), "编辑链接");
+    await fill(field(imageReplacePanel()), "/cancelled.png");
+    await press(imageReplacePanel(), "取消");
+    expect(attrs().src).toBe("/old.png");
+    if (!imageReplacePanel()) await open();
+    await press(imageReplacePanel(), "编辑链接");
+    await fill(field(imageReplacePanel()), "javascript:alert(1)");
+    await press(imageReplacePanel(), "应用");
+    expect(attrs().src).toBe("/old.png");
+    await fill(field(imageReplacePanel()), " /changed.png ");
+    await press(imageReplacePanel(), "应用");
+    expect(attrs()).toMatchObject({ src: "/changed.png", caption: "保留说明", alt: "作者文案" });
+    expect(attrs().media).toBeUndefined();
+    expect(attrs()).not.toHaveProperty("url");
+    await open();
+    const uploadClick = vi.spyOn(ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!, "click");
+    await press(imageReplacePanel(), "上传");
+    expect(uploadClick).toHaveBeenCalledOnce();
+    const input = ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!;
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["PNG"], "new.png", { type: "image/png" })] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(media.calls).toContain("upload:new.png");
+    expect(attrs()).toMatchObject({ src: "/media/new.png", caption: "保留说明" });
+    const beforeReset = canvas.getTree();
+    await open();
+    await press(imageReplacePanel(), "重置");
+    expect(canvas.view.dom.querySelector("figure")?.getAttribute("data-state")).toBe("empty");
+    expect(attrs()).not.toHaveProperty("src");
+    expect(attrs()).not.toHaveProperty("url");
+    expect(attrs()).not.toHaveProperty("caption");
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(beforeReset);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("图片异步替换按稳定ID保存，切块不误写且后加绑定阻止上传覆盖", async () => {
+  const picked = deferred<readonly ReturnType<typeof mediaInfo>[] | null>();
+  const uploaded = deferred<ReturnType<typeof mediaInfo>>();
+  const media = fakeMediaService({ upload: () => uploaded.promise });
+  vi.spyOn(media, "pick").mockReturnValue(picked.promise);
+  const neighbor: Block = { id: "neighbor", type: "core/image", attrs: { src: "/neighbor.png" } };
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1, blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png" } }, neighbor],
+  });
+  try {
+    await select("image");
+    await press(ui, "替换");
+    await press(imageReplacePanel(), "打开媒体库");
+    await select("neighbor");
+    picked.resolve([mediaInfo(9, { url: "/late.png" })]);
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({ src: "/late.png", media: 9 });
+    expect(canvas.getTree().blocks[1]).toEqual(neighbor);
+    await select("image");
+    await press(ui, "替换");
+    await press(imageReplacePanel(), "上传");
+    const input = ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!;
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["PNG"], "late.png", { type: "image/png" })] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    await patchBlock(canvas, { [BINDINGS_ATTR]: { src: { source: "plugin/image" } } });
+    uploaded.resolve(mediaInfo(10, { url: "/bound-upload.png" }));
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs!.src).toBe("/late.png");
+    expect(canvas.getTree().blocks[1]).toEqual(neighbor);
+    const replace = namedButton(ui, "替换");
+    if (replace && !replace.disabled) {
+      await press(ui, "替换");
+      for (const action of ["打开媒体库", "上传", "重置", "编辑链接"])
+        expect(namedButton(imageReplacePanel(), action).disabled).toBe(true);
+    }
   } finally {
     render(null, ui);
     canvas.destroy();
@@ -1087,10 +1188,10 @@ it("按钮组：父子共享菜单，只改组布局，可逐次撤销并保护�
 describe("工具栏共用区块控件", () => {
   const setup = (media = fakeMediaService()) => setupToolbar(BlockTools, media);
 
-  it("图片：更换、链接；链接浮层写进 link 属性", async () => {
+  it("图片：替换、链接；链接浮层写进 link 属性", async () => {
     const { ui, canvas, select } = await setup();
     await select("img");
-    expect(labels(ui)).toEqual(expect.arrayContaining(["更换", "链接"]));
+    expect(labels(ui)).toEqual(expect.arrayContaining(["替换", "链接"]));
     ui.querySelector<HTMLElement>('[aria-label="链接"]')!.click();
     await flush();
     const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -1107,12 +1208,12 @@ describe("工具栏共用区块控件", () => {
     expect(ui.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it("图片：「更换」走选择器并换图", async () => {
+  it("图片：「替换」菜单打开媒体库并换图", async () => {
     const media = fakeMediaService({ picks: [[mediaInfo(42, { alt: "新" })]] });
     const { ui, canvas, select } = await setup(media);
     await select("img");
-    clickText(ui, "更换");
-    await flush();
+    await press(ui, "替换");
+    await press(imageReplacePanel(), "打开媒体库");
     expect(canvas.view.state.doc.child(0).attrs.media).toBe(42);
     expect(canvas.view.state.doc.child(0).attrs.src).toBe("/media/42.png");
   });

@@ -845,9 +845,10 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         }
     }
 
-    /// <summary>复用落地页的真实上传图片，验证装饰标记与作者撤销、重开及前台。</summary>
+    /// <summary>复用落地页图片，验证替换菜单、真实上传、URL、重置撤销及装饰图保存与前台。</summary>
     private static async Task CheckDecorativeImageAsync(IPage page, string permalink)
     {
+        var libraryReplacement = await UploadEditorImageAsync(page, $"replacement-library-{Guid.NewGuid():N}");
         await OpenBlockPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 1);
         var image = page.Locator("figure.npe-image");
@@ -897,15 +898,45 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         // 设置栏正在持有焦点时画布浮栏会隐藏；回到图片再验证它自己的操作入口。
         await image.Locator(".npe-image__body").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-wbt button[aria-label='链接'], .npe-wbt button[aria-label='链接（已设置）']")).ToHaveCountAsync(0);
-        var replace = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "更换", Exact = true });
+        var replace = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "替换", Exact = true });
         await Assertions.Expect(replace).ToBeEnabledAsync();
         await replace.ClickAsync();
+        var replacement = page.Locator(".npe-image-replace");
         var picker = page.Locator("dialog.np-picker[open]");
+        await Assertions.Expect(picker).ToHaveCountAsync(0);
+        await Assertions.Expect(replacement.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", await img.GetAttributeAsync("src") ?? "");
+        await Assertions.Expect(replacement.GetByRole(AriaRole.Button, new() { Name = "复制链接", Exact = true })).ToBeVisibleAsync();
+        await CaptureViewportAsync(page, "image-replace-netpress", "replace.png");
+        await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "打开媒体库", Exact = true }).ClickAsync();
         await Assertions.Expect(picker).ToBeVisibleAsync();
         await picker.Locator(".np-picker__close").ClickAsync();
         await Assertions.Expect(picker).ToHaveCountAsync(0);
         await Assertions.Expect(decorative).ToBeCheckedAsync();
         await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
+
+        // 实际选择媒体后仍为装饰图；撤销替换后再走浏览器文件选择入口。
+        await image.Locator(".npe-image__body").ClickAsync();
+        await replace.ClickAsync();
+        await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "打开媒体库", Exact = true }).ClickAsync();
+        await picker.GetByRole(AriaRole.Option, new() { Name = libraryReplacement.GetProperty("title").GetString(), Exact = true }).ClickAsync();
+        await picker.Locator("button.np-btn--primary").ClickAsync();
+        await Assertions.Expect(picker).ToHaveCountAsync(0);
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", libraryReplacement.GetProperty("url").GetString() ?? "");
+        await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
+        await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
+        await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
+        await UndoEditorAsync(page);
+        await image.Locator(".npe-image__body").ClickAsync();
+        await replace.ClickAsync();
+        var beforeUpload = await img.GetAttributeAsync("src") ?? "";
+        var chooser = await page.RunAndWaitForFileChooserAsync(() => replacement.GetByRole(AriaRole.Menuitem, new() { Name = "上传", Exact = true }).ClickAsync());
+        await chooser.SetFilesAsync(Png("replacement.png", (120, 70, 30)));
+        await Assertions.Expect(img).Not.ToHaveAttributeAsync("src", beforeUpload);
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", new Regex("^/media/"));
+        await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
+        await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
+        await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
+        await UndoEditorAsync(page);
 
         await UndoEditorAsync(page);
         await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
@@ -914,6 +945,40 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(caption).ToBeVisibleAsync();
         await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
         await Assertions.Expect(img).Not.ToHaveAttributeAsync("role", "none");
+
+        // URL 编辑取消不改变图片；应用解除媒体 ID，保留作者文案和说明，保存后可撤销。
+        var source = await img.GetAttributeAsync("src") ?? throw new InvalidOperationException("图片缺少地址。");
+        await image.Locator(".npe-image__body").ClickAsync();
+        await replace.ClickAsync();
+        await replacement.GetByRole(AriaRole.Button, new() { Name = "编辑链接", Exact = true }).ClickAsync();
+        await replacement.Locator("input[type=text]").FillAsync(source + "?cancelled=1");
+        await replacement.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", source);
+        if (await replacement.CountAsync() == 0)
+            await replace.ClickAsync();
+        await replacement.GetByRole(AriaRole.Button, new() { Name = "编辑链接", Exact = true }).ClickAsync();
+        await replacement.Locator("input[type=text]").FillAsync(source + "?replacement=1");
+        await replacement.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", source + "?replacement=1");
+        await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
+        await UpdateAsync(page);
+        using (var saved = JsonDocument.Parse(await FetchBodyAsync(page, ContentIdOf(page.Url))))
+        {
+            var attrs = Descendants(saved.RootElement.GetProperty("blocks")).Single(block => block.GetProperty("type").GetString() == "core/image").GetProperty("attrs");
+            Assert.Equal(source + "?replacement=1", attrs.GetProperty("src").GetString());
+            Assert.False(attrs.TryGetProperty("media", out _));
+            Assert.False(attrs.TryGetProperty("url", out _));
+            Assert.Equal("封面说明", attrs.GetProperty("caption").GetString());
+        }
+        await image.Locator(".npe-image__body").ClickAsync();
+        await replace.ClickAsync();
+        await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "重置", Exact = true }).ClickAsync();
+        await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "empty");
+        await UndoEditorAsync(page);
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", source + "?replacement=1");
+        await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
+        await UndoEditorAsync(page);
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", source);
 
         await SetDecorativeAsync(true);
         await SetDecorativeAsync(false);
