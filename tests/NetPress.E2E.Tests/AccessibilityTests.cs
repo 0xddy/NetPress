@@ -16,9 +16,6 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
 {
     private static readonly string[] Severe = ["critical", "serious"];
 
-    /// <summary>照 WordPress 后台本身就不满足、不当严重违例的规则。</summary>
-    private static readonly HashSet<string> Waived = new(StringComparer.Ordinal) { "link-in-text-block" };
-
     /// <summary>每个状态一段的报告。</summary>
     private readonly StringBuilder _report = new();
 
@@ -57,6 +54,12 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         {
             await page.GotoAsync(path);
             await ExpectVisibleAsync(page.Locator("h1.np-h1"));
+            if (path == "/admin")
+            {
+                // 必须扫描本场景刚发布文章后的真实动态，避免空仪表盘掩盖文字中的链接问题。
+                await Assertions.Expect(page.Locator("#np-dash-published .pg-dash__posts a").Filter(new() { HasTextString = title })).ToBeVisibleAsync();
+            }
+
             await ScanAsync(page, $"{name}（{path}）");
         }
 
@@ -193,10 +196,8 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
     {
         var result = await page.RunAxe();
         var violations = result.Violations;
-        // 后台链接照 WordPress 只靠颜色区分（仪表盘「动态」里「日期 + 标题链接」那种行），axe 的 link-in-text-block 对 WordPress 后台同样会报：
-        // 记进报告但不算严重违例，否则这条只在前面的用例发过文章之后才红
-        var severe = violations.Where(static v => Severe.Contains(v.Impact, StringComparer.OrdinalIgnoreCase) && !Waived.Contains(v.Id)).ToList();
-        var mild = violations.Where(static v => !Severe.Contains(v.Impact, StringComparer.OrdinalIgnoreCase) || Waived.Contains(v.Id)).ToList();
+        var severe = violations.Where(static v => Severe.Contains(v.Impact, StringComparer.OrdinalIgnoreCase)).ToList();
+        var mild = violations.Where(static v => !Severe.Contains(v.Impact, StringComparer.OrdinalIgnoreCase)).ToList();
 
         _report.Append(CultureInfo.InvariantCulture, $"{name}：违例 {violations.Length} 条，严重（critical / serious）{severe.Count} 条，一般（moderate / minor）{mild.Count} 条");
         _report.AppendLine();
