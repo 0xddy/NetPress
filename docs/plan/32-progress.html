@@ -34,6 +34,8 @@
 <p>已从普通及缩小视图启用分组置顶，实测重置、保存重开和匿名访客滚动。主题设置通过继承与覆盖生效，关闭后输出恢复为普通分组。WordPress 交换格式不依赖本站私有元数据。坐标和入口见<a href="43-block-editor-wp.html#group-position">编辑器 §五十六</a>。</p>
 
 <h2 id="production-cache">2026-11-03 · 真实宿主的缓存命中与双库权限复验</h2>
+<p id="configure-failure">在安装 Forms、Membership 和 SEO 的宿主上，又安装了一份只引用候选 SDK 的测试插件，让它在 Configure 阶段抛出带标记的异常。管理员从宿主的正常启用操作触发错误，期间四组真实文章与 Forms 请求均返回 200；宿主结构日志事件 202 记录了插件 ID、Configure 步骤与异常原因。独立 CLI 启用同一插件返回 1，并在错误输出中指出该插件。操作前后描述版本均为 4，14 个插件的启停清单相同。证据在 <code>artifacts/ecosystem-samples/smoke-d1e1bfcbc96b43fb86331b222c487152</code>，同轮缓存、冷备恢复和数据隔离检查均通过。</p>
+<p>首次运行时，缓存检查的第二个匿名请求重新渲染了文章，未达到原门禁。该次结果留在 <code>artifacts/ecosystem-samples/smoke-15d7805df1604425bf61e07ea2d0e404</code>；后续三次验收保留了同样的命中断言。首次未命中的确切原因尚未定位。</p>
 <p>在已安装 Forms、Membership 和 SEO 的站点上，首次复测发现热请求重新渲染了公开页。原因是实际宿主没有把配置传给数据层，因而没有注册数据库变更代数服务。修复宿主接线后，公开页第二次访问保留第一次渲染的标记，同时使用新的 CSP nonce。携带 Cookie 或 Authorization 头的请求重新渲染，带防伪表单和 Set-Cookie 的页面不进入共享缓存，匿名会员接口重复返回 401。源站与冷备恢复站的验收均通过，证据见 <code>artifacts/ecosystem-samples/smoke-9f6f67d88587404481434574f89dd2dc</code>。</p>
 <p>同一站点场景在 SQLite 和独立 Docker PostgreSQL 17 上分别完成。外部连接绕过应用钩子改正文、保留 Version 后，下一次请求读到新内容。文章改为私密或设密码后，旧正文没有泄露给匿名请求。PG 专项实测与真实 S3 对象的 SVG 清洗回读见<a href="44-beta-operations.html#threat-controls">公测威胁核对 T5、T10、T11</a>。</p>
 

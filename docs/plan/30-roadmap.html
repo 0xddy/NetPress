@@ -73,7 +73,7 @@
 <ol>
   <li><code>netpress install</code> 后访问 <code>/hello-world</code>，由默认主题的 <code>single.liquid</code> 渲染；</li>
   <li>示例插件 HelloHooks 用 Filter 改标题、用 Action 记日志；执行 <code>netpress plugin disable hello</code> 后<strong>不重启进程</strong>，标题恢复原样；</li>
-  <li>让一个插件在 <code>Configure</code> 里抛异常：旧 Shell 继续服务，日志和命令行输出指出该插件；</li>
+  <li>让一个插件在 <code>Configure</code> 里抛异常：旧 Shell 继续服务，日志和命令行输出指出该插件。已在<a href="32-progress.html#configure-failure">真实宿主与独立 CLI</a>复验；</li>
   <li>钩子基准达到 <a href="../design/14-hooks.html">14</a> 的目标（无处理器 &lt; 2 ns，无分配）；</li>
   <li>同一组集成测试在 PostgreSQL 和 SQLite 上都通过。</li>
 </ol>

@@ -4,7 +4,7 @@
   从回环 HTTP 包地址安装三个生态示例，再用真实宿主验证公开端点。
 .DESCRIPTION
   依赖 PowerShell 7、Python 3、dotnet，以及已构建的 Release CLI/Host、三个 nupkg。
-  不执行构建或打包。每次运行创建独立目录，保留全部日志和响应证据。
+  仅在本次运行目录离线编译 Configure 失败夹具；不重建产品或示例包。保留全部证据。
 .EXAMPLE
   pwsh -File eng/smoke-ecosystem-samples.ps1 -PackagesDirectory artifacts/ecosystem-samples/packages -VerifyRestore
 #>
@@ -64,10 +64,14 @@ $childEnvironment = @{
     Caching__Pages__Enabled = 'true'
     Caching__Pages__Paths__0 = '/ecosystem-smoke'
     Caching__Pages__Paths__1 = '/ecosystem-smoke-form'
+    Logging__Console__FormatterName = 'json'
     Themes__ContentSecurityPolicy = "script-src 'nonce-{nonce}'"
 }
 $ownedProcesses = [Collections.Generic.List[object]]::new()
 $script:cliStep = 0
+$failureId = 'netpress.smoke.configurefailure'
+$failureMarker = 'NETPRESS-SMOKE-CONFIGURE-FAILURE'
+$adminPassword = 'Smoke-' + [Guid]::NewGuid().ToString('N') + '!'
 
 function Start-OwnedProcess([string]$Executable, [string[]]$Arguments, [string]$LogName) {
     $info = [Diagnostics.ProcessStartInfo]::new()
@@ -125,12 +129,142 @@ function Close-OwnedProcess($Entry) {
 function Invoke-Cli([string[]]$Arguments) {
     $script:cliStep++
     $name = 'cli-{0:D2}' -f $script:cliStep
-    ($Arguments -join ' ') | Set-Content -LiteralPath (Join-Path $runPath "$name.command.log") -Encoding utf8
+    (($Arguments -join ' ').Replace($adminPassword, '[REDACTED]')) | Set-Content -LiteralPath (Join-Path $runPath "$name.command.log") -Encoding utf8
     $entry = Start-OwnedProcess $dotnet (@($cli, '--data-directory', $sitePath) + $Arguments) $name
     try {
         if (-not $entry.Process.WaitForExit($TimeoutSeconds * 1000)) { throw "$name 超时；见 $runPath 下的日志。" }
         if ($entry.Process.ExitCode -ne 0) { throw "$name 失败（退出码 $($entry.Process.ExitCode)）；见 $runPath 下的日志。" }
     } finally { Close-OwnedProcess $entry }
+    $script:lastCliName = $name
+}
+
+function New-ConfigureFailurePackage {
+    # 手工 PluginEntry，只引用当前候选 SDK；空 NuGet 源保证夹具构建不访问外网。
+    $fixture = Join-Path $runPath 'configure-failure'
+    $emptySource = Join-Path $fixture 'empty-source'
+    $packageRoot = Join-Path $fixture 'package'
+    $lib = Join-Path $packageRoot 'lib/net10.0'
+    foreach ($directory in @($emptySource, $lib)) { [void][IO.Directory]::CreateDirectory($directory) }
+    $manifest = @{ id=$failureId; name='Configure 失败烟测夹具'; version='1.0.0'; assembly='ConfigureFailure.dll'; requires=@{netpress='>=0.1.0'} } | ConvertTo-Json
+    $manifest | Set-Content (Join-Path $fixture 'plugin.json') -Encoding utf8
+    $manifest | Set-Content (Join-Path $packageRoot 'plugin.json') -Encoding utf8
+    @'
+using NetPress;
+using NetPress.Plugins;
+[assembly: PluginEntry(typeof(ConfigureFailurePlugin))]
+/// <summary>仅供隔离烟测，验证候选 Shell 配置失败。</summary>
+public sealed class ConfigureFailurePlugin : Plugin
+{
+    /// <inheritdoc />
+    public override void Configure(IShellBuilder shell) => throw new System.InvalidOperationException("NETPRESS-SMOKE-CONFIGURE-FAILURE");
+}
+'@ | Set-Content (Join-Path $fixture 'ConfigureFailure.cs') -Encoding utf8
+    @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors><EnableDynamicLoading>true</EnableDynamicLoading>
+    <AssemblyName>ConfigureFailure</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="NetPress.Sdk" HintPath="$(SmokeSdkDirectory)/NetPress.Sdk.dll" Private="false" />
+    <EmbeddedResource Include="plugin.json" LogicalName="plugin.json" />
+  </ItemGroup>
+</Project>
+'@ | Set-Content (Join-Path $fixture 'ConfigureFailure.csproj') -Encoding utf8
+    $project = Join-Path $fixture 'ConfigureFailure.csproj'
+    $properties = @('-p:ImportDirectoryBuildProps=false', '-p:ImportDirectoryBuildTargets=false', '-p:NuGetAudit=false', '-p:UseSharedCompilation=false', "-p:SmokeSdkDirectory=$([IO.Path]::GetDirectoryName($hostDll))")
+    foreach ($step in @('restore', 'build')) {
+        $arguments = if ($step -eq 'restore') { @('restore', $project, '--source', $emptySource) } else { @('build', $project, '-c', 'Release', '--no-restore', '-o', $lib) }
+        $entry = Start-OwnedProcess $dotnet ($arguments + $properties) "fixture-$step"
+        try {
+            if (-not $entry.Process.WaitForExit($TimeoutSeconds * 1000) -or $entry.Process.ExitCode -ne 0) { throw "失败夹具 $step 失败，见 fixture-$step 日志。" }
+        } finally { Close-OwnedProcess $entry }
+    }
+    $package = Join-Path $fixture "$failureId.1.0.0.nupkg"
+    [IO.Compression.ZipFile]::CreateFromDirectory($packageRoot, $package)
+    return $package
+}
+
+function Get-SmokeHiddenFields([string]$Html) {
+    $fields = @{}
+    foreach ($input in [regex]::Matches($Html, '<input\b[^>]*>', 'IgnoreCase')) {
+        $attributes = @{}
+        foreach ($attribute in [regex]::Matches($input.Value, '([\w-]+)="([^"]*)"')) {
+            $attributes[$attribute.Groups[1].Value] = [Net.WebUtility]::HtmlDecode($attribute.Groups[2].Value)
+        }
+        if ($attributes['type'] -eq 'hidden' -and $attributes.ContainsKey('name')) { $fields[$attributes['name']] = $attributes['value'] }
+    }
+    if (-not $fields['__RequestVerificationToken']) { throw '烟测管理员表单缺少防伪令牌。' }
+    return $fields
+}
+
+function Test-ConfigureFailure {
+    Invoke-Cli @('plugin', 'list')
+    $before = [IO.File]::ReadAllText((Join-Path $runPath "$lastCliName.stdout.log"))
+    $before | Set-Content (Join-Path $runPath 'configure-before-list.log')
+    # 普通管理员登录与带防伪令牌的动作入口，令在线宿主自身构建失败候选。
+    $session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
+    $login = Invoke-WebRequest ($baseUrl + '/admin/login') -WebSession $session -NoProxy -TimeoutSec 10
+    $fields = Get-SmokeHiddenFields $login.Content
+    $fields['userName'] = 'configure-smoke'; $fields['password'] = $adminPassword
+    $signedIn = Invoke-WebRequest ($baseUrl + '/account/login') -Method Post -Body $fields -WebSession $session -NoProxy -TimeoutSec 10
+    $plugins = Invoke-WebRequest ($baseUrl + '/admin/plugins') -WebSession $session -NoProxy -TimeoutSec 10
+    if ($plugins.BaseResponse.RequestMessage.RequestUri.AbsolutePath -ne '/admin/plugins') { throw '烟测管理员未登录插件管理页。' }
+    $fields = Get-SmokeHiddenFields $plugins.Content
+    $fields['action'] = "enable:$failureId"; $fields['returnUrl'] = '/admin/plugins'
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.UseProxy = $false; $handler.AllowAutoRedirect = $false; $handler.CookieContainer = $session.Cookies
+    $client = [Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds($TimeoutSeconds)
+    $pairs = [Collections.Generic.Dictionary[string,string]]::new()
+    foreach ($key in $fields.Keys) { $pairs[$key] = $fields[$key] }
+    $content = [Net.Http.FormUrlEncodedContent]::new($pairs)
+    try {
+        $action = $client.PostAsync(($baseUrl + '/admin/_actions/plugins'), $content)
+        $count = 0; $concurrentCount = 0
+        do {
+            if (-not $action.IsCompleted) { $concurrentCount++ }
+            Test-ConfigureContinuity "configure-host-during-$count"
+            $count++
+        } while (-not $action.IsCompleted)
+        $response = $action.GetAwaiter().GetResult()
+        try {
+            "POST /admin/_actions/plugins`nStatus: $([int]$response.StatusCode)`nLocation: $($response.Headers.Location)`nProbe pairs started before action completion: $concurrentCount`nTotal probe pairs: $count" | Set-Content (Join-Path $runPath 'configure-host-action.response.log')
+            if ([int]$response.StatusCode -ne 302 -or $response.Headers.Location.OriginalString -ne '/admin/plugins') { throw '插件启用动作没有返回预期管理页。' }
+            if ($concurrentCount -eq 0) { throw '在线失败动作结束过快，未获得期间 HTTP 请求证据。' }
+        } finally { $response.Dispose() }
+    } finally { $content.Dispose(); $client.Dispose() }
+    Test-ConfigureContinuity 'configure-host-after'
+    # CLI 的用户错误输出单独核对，不把结构化宿主日志冒充 CLI 输出。
+    "netpress --data-directory $sitePath plugin enable $failureId" | Set-Content (Join-Path $runPath 'configure-cli.command.log')
+    $entry = Start-OwnedProcess $dotnet @($cli, '--data-directory', $sitePath, 'plugin', 'enable', $failureId) 'configure-cli'
+    try {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Test-ConfigureContinuity ('configure-cli-during-' + $timer.ElapsedMilliseconds)
+            if ($timer.Elapsed.TotalSeconds -ge $TimeoutSeconds) { throw '失败候选 CLI 超时。' }
+        } while (-not $entry.Process.HasExited)
+        "ExitCode: $($entry.Process.ExitCode)" | Set-Content (Join-Path $runPath 'configure-cli.exit.log')
+        if ($entry.Process.ExitCode -eq 0) { throw 'Configure 失败插件被 CLI 错误启用。' }
+    } finally { Close-OwnedProcess $entry }
+    $errorText = [IO.File]::ReadAllText((Join-Path $runPath 'configure-cli.stderr.log'))
+    if ($errorText -notmatch [regex]::Escape($failureId) -or $errorText -notmatch $failureMarker -or $errorText -notmatch 'Configure') { throw 'CLI 用户输出没有指出 Configure 失败插件及原因。' }
+    Invoke-Cli @('plugin', 'list')
+    $after = [IO.File]::ReadAllText((Join-Path $runPath "$lastCliName.stdout.log"))
+    $after | Set-Content (Join-Path $runPath 'configure-after-list.log')
+    # 描述版本、主题和完整启用列表必须逐行一致；候选仍保持停用。
+    $pattern = '(?m)^.*(?:描述版本|\[启用\]|\[停用\].*netpress\.smoke\.configurefailure).*$'
+    if (([regex]::Matches($before, $pattern).Value -join "`n") -cne ([regex]::Matches($after, $pattern).Value -join "`n") -or $after -notmatch ('\[停用\] ' + [regex]::Escape($failureId))) { throw '失败候选替换了描述版本或启用列表。' }
+    Test-ConfigureContinuity 'configure-cli-after'
+}
+
+function Test-ConfigureContinuity([string]$Name) {
+    $page = Get-LocalResponse '/ecosystem-smoke' ($Name + '-page') @{ Cookie = 'configure-bypass=1' }
+    $forms = Get-LocalResponse '/api/netpress.samples.forms/v1/contact' ($Name + '-forms')
+    if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'ECOSYSTEM-SMOKE-PUBLIC' -or
+        $forms.StatusCode -ne 200 -or $forms.Content -notmatch '__RequestVerificationToken') { throw 'Configure 失败期间旧页面或已启用插件端点不可用。' }
 }
 
 function Get-LocalResponse([string]$Path, [string]$EvidenceName, [hashtable]$Headers = @{}) {
@@ -212,6 +346,11 @@ function Test-SampleHost([string]$HostLog) {
     }
     if (-not $ready) { throw '宿主未能就绪。' }
 
+    if ($HostLog -eq 'host') {
+        Test-ConfigureContinuity 'configure-before'
+        Test-ConfigureFailure
+    }
+
     if ($HostLog -eq 'restored') {
         $absent = Get-LocalResponse '/source-after-backup' 'restored-isolation'
         if ($absent.StatusCode -ne 404) { throw '恢复库不应包含备份后写入源站的页面。' }
@@ -250,6 +389,14 @@ function Test-SampleHost([string]$HostLog) {
     if ($map.StatusCode -ne 200 -or $mapXml.DocumentElement.LocalName -ne 'urlset' -or
         $locations -notcontains ($baseUrl + '/ecosystem-smoke') -or $map.Content -match 'member-smoke|ECOSYSTEM-SMOKE-PRIVATE') { throw '公开页面站点地图无效或泄露会员内容。' }
     Close-OwnedProcess $hostProcess
+    if ($HostLog -eq 'host') {
+        $events = @([IO.File]::ReadAllLines((Join-Path $runPath "$HostLog.stdout.log")) | ForEach-Object {
+            if ($_.StartsWith('{')) { $_ | ConvertFrom-Json -Depth 30 }
+        } | Where-Object { $_.EventId -eq 202 -and $_.Category -eq 'NetPress.Kernel.Shells.ShellHost' })
+        $failure = @($events | Where-Object { $_.State.PluginId -eq $failureId -and $_.State.Step -eq 'Configure' -and $_.Message -match $failureMarker })
+        if ($failure.Count -eq 0) { throw '在线宿主没有产生含插件 ID、Configure 步骤及原因的结构化失败日志。' }
+        $failure | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $runPath 'configure-host-failure.json')
+    }
 }
 
 try {
@@ -283,13 +430,15 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
     $reservation = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     try { $reservation.Start(); $hostPort = $reservation.LocalEndpoint.Port } finally { $reservation.Stop() }
     $script:baseUrl = "http://127.0.0.1:$hostPort"
-    Invoke-Cli @('install', '--name', 'Ecosystem sample smoke', '--url', $baseUrl)
+    Invoke-Cli @('install', '--name', 'Ecosystem sample smoke', '--url', $baseUrl, '--admin-user', 'configure-smoke', '--admin-email', 'configure-smoke@example.invalid', '--admin-password', $adminPassword)
     foreach ($id in $ids) {
         $url = $packageBase + '/' + [Uri]::EscapeDataString($packages[$id].Name)
         $sha = (Get-FileHash -LiteralPath $packages[$id].FullName -Algorithm SHA256).Hash
         Invoke-Cli @('plugin', 'install', $url, '--sha256', $sha, '--no-audit', '--enable')
     }
     Invoke-Cli @('plugin', 'installed')
+    $failurePackage = New-ConfigureFailurePackage
+    Invoke-Cli @('plugin', 'install', $failurePackage, '--sha256', (Get-FileHash -LiteralPath $failurePackage -Algorithm SHA256).Hash, '--no-audit')
     Invoke-Cli @('content', 'create', '--type', 'page', '--title', 'Ecosystem smoke page', '--slug', 'ecosystem-smoke', '--status', 'published', '--body', 'ECOSYSTEM-SMOKE-PUBLIC')
     Invoke-Cli @('content', 'create', '--type', 'member-article', '--title', 'Ecosystem member page', '--slug', 'member-smoke', '--status', 'private', '--body', 'ECOSYSTEM-SMOKE-PRIVATE')
 
@@ -338,6 +487,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
     $summary = "PASS：三个包通过回环 HTTP URL 安装并启用；Forms GET 200；Membership 重复匿名 401；公开页面 BreadcrumbList 与 sitemap XML 通过；路径级整页缓存真实命中、独立 nonce、Cookie/Authorization 头绕过、Forms CSRF/Set-Cookie 页面不复用通过（未验证真实登录身份）。`nSite: $baseUrl`nPackages: $packageBase`nEvidence: $runPath"
     if ($VerifyRestore) { $summary += "
 冷备恢复通过：源站离线、包服务关闭，三个插件均能在恢复站运行，恢复站不含源站后续写入。" }
+    $summary += "`nConfigure 失败通过：临时 SDK-only 插件离线编译零警告；管理员防伪动作触发在线宿主候选失败，结构日志 Event 202 指出插件/步骤/原因；独立 CLI 非零且用户错误输出指出插件/原因；期间文章及 Forms 端点持续 200，前后描述版本/启用列表一致。"
     $summary | Set-Content -LiteralPath (Join-Path $runPath 'result.log') -Encoding utf8
     Write-Host $summary
 } catch {
