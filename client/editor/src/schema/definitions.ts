@@ -455,6 +455,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
         default: false,
       },
+      lightbox: { type: "object" },
       caption: {
         bindable: true,
         type: "richtext",

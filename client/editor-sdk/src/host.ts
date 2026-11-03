@@ -24,6 +24,8 @@ export interface MediaDisplay {
 
 /** 选择器交回来的一项（npui 的 MediaChoice，只声明用得到的字段）。 */
 export interface MediaChoice {
+  /** 附件页的站点固定链接，与本次选择的链接目标分开。 */
+  readonly attachmentUrl?: string | undefined;
   readonly id: number;
   readonly url?: string | undefined;
   readonly thumbUrl?: string | undefined;

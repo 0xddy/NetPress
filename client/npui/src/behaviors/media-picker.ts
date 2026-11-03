@@ -82,6 +82,7 @@ export interface MediaDefaults {
 
 /** 调用方拿到的一项。 */
 export interface MediaChoice {
+  attachmentUrl?: string | undefined;
   /** 媒体 ID。 */
   id: number;
 
@@ -1934,6 +1935,7 @@ function toChoice(item: Item): MediaChoice {
     title: displayName(item),
     caption: item.caption,
     mimeType: item.mimeType,
+    ...(item.link ? { attachmentUrl: item.link } : {}),
     variants: item.variants,
     // 「附件显示设置」是整窗口一份，多选时每一项都按它插入（同 WordPress）
     align: display.align,

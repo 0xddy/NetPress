@@ -19,6 +19,7 @@ export type { MediaChoice, MediaDisplay, MediaVariant, PickOptions } from "@netp
 
 /** 媒体库里的一项（`GET /media/{id}` 的子集）。 */
 export interface MediaInfo {
+  readonly attachmentUrl?: string | undefined;
   readonly id: number;
   readonly url: string;
   readonly mimeType: string;
@@ -93,6 +94,7 @@ function fromChoice(choice: MediaChoice): MediaInfo {
   return {
     id: choice.id,
     url: choice.url ?? "",
+    ...(choice.attachmentUrl ? { attachmentUrl: choice.attachmentUrl } : {}),
     mimeType: choice.mimeType ?? "",
     title: choice.title ?? "",
     alt: choice.alt ?? "",
@@ -170,6 +172,7 @@ export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
 
 /** `GET /media/{id}` / `POST /media` 的回应。 */
 interface MediaResponse {
+  readonly link?: string | null;
   readonly id: number;
   readonly url: string;
   readonly mimeType: string;
@@ -187,6 +190,7 @@ function fromResponse(body: MediaResponse): MediaInfo {
     id: body.id,
     url: body.url,
     mimeType: body.mimeType,
+    ...(body.link ? { attachmentUrl: body.link } : {}),
     title: body.title,
     alt: body.alt,
     fileName: body.fileName,

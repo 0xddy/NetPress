@@ -81,6 +81,16 @@ public sealed class CoreBlockRendererHtmlTests
             image.Html.Value);
         Assert.Equal(["media:1"], image.CacheTags);
 
+        var enlarged = await RenderAsync("""{"type":"core/image","attrs":{"media":1,"lightbox":{"enabled":true}}}""");
+        var trigger = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(enlarged.Html.Value).QuerySelector("figure > button")!;
+        Assert.Equal("/media/a.webp", trigger.GetAttribute("data-full-src"));
+        Assert.Equal("dialog", trigger.GetAttribute("aria-haspopup"));
+        foreach (var options in new[] { """{"src":"/a.png","lightbox":{"enabled":false}}""", """{"src":"/a.png","link":"/go","lightbox":{"enabled":true}}""", """{"src":"/a.png","isDecorative":true,"lightbox":{"enabled":true}}""", """{"src":"javascript:alert(1)","lightbox":{"enabled":true}}""" })
+        {
+            var ordinary = await RenderAsync("{\"type\":\"core/image\",\"attrs\":" + options + "}");
+            Assert.DoesNotContain("np-image__enlarge", ordinary.Html.Value, StringComparison.Ordinal);
+        }
+
         // —— 步骤：双色只作用于图片，sRGB 亮度、通道与透明度重蒙版对齐 WordPress 实测 ——
         // steps.json 的自定义色对为 #FFEE58 → #503AA8；URL、链接和说明仍保持原值。
         const string duotoneJson = """{"type":"core/image","attrs":{"media":1,"link":"/go","caption":"说明","align":"wide","anchor":"pic","duotone":["#FFEE58","#503AA8"]}}""";

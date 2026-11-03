@@ -187,6 +187,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
             .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("isDecorative", I18n.Mark("Image.Decorative")))
+            .Attribute(BlockAttributeDefinition.Record("lightbox"))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.WholeNumber("width", I18n.Mark("Labels.Width")))
             .Attribute(BlockAttributeDefinition.WholeNumber("height", I18n.Mark("Common.Height")))

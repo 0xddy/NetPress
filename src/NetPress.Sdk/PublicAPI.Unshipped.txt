@@ -2728,5 +2728,7 @@ NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.get -> string?
 NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.init -> void
 NetPress.Media.MediaQuery.MimePrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
 NetPress.Media.MediaQuery.MimePrefixes.init -> void
+NetPress.Themes.IThemePalette.ImageLightboxEnabled.get -> bool
+NetPress.Themes.IThemePalette.CanEditImageLightbox.get -> bool
 NetPress.Blocks.BlockDuotone
 static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.Color color) -> bool

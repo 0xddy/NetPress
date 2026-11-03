@@ -14,6 +14,8 @@ interface PaletteResponse {
   readonly spacing?: readonly ThemePreset[];
   readonly buttonWidths?: readonly ThemePreset[];
   readonly supportsStickyPosition?: boolean;
+  readonly imageLightboxEnabled?: boolean;
+  readonly canEditImageLightbox?: boolean;
 }
 
 function presets(list: readonly ThemePreset[] | undefined): readonly ThemePreset[] {
@@ -46,6 +48,8 @@ export async function loadPalette(
         : {}),
       ...(body.supportsCustomDuotone === false ? { supportsCustomDuotone: false } : {}),
       ...(body.supportsStickyPosition === true ? { supportsStickyPosition: true } : {}),
+      ...(body.imageLightboxEnabled === true ? { imageLightboxEnabled: true } : {}),
+      ...(body.canEditImageLightbox === false ? { canEditImageLightbox: false } : {}),
       ...(body.gradients ? { gradients: presets(body.gradients) } : {}),
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),

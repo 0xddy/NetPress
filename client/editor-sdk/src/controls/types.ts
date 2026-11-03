@@ -29,6 +29,8 @@ export interface ThemePalette {
   readonly buttonWidths?: readonly ThemePreset[];
   /** 主题 settings.position.sticky。 */
   readonly supportsStickyPosition?: boolean;
+  readonly imageLightboxEnabled?: boolean;
+  readonly canEditImageLightbox?: boolean;
 }
 
 /** 空调色板（没有宿主、取不到时）。 */

@@ -45,4 +45,10 @@ public interface IThemePalette
 
     /// <summary>当前主题是否启用分组置顶位置控件。未声明时关闭。</summary>
     bool SupportsStickyPosition => false;
+
+    /// <summary>独立图片默认是否在访客页提供放大查看。</summary>
+    bool ImageLightboxEnabled => false;
+
+    /// <summary>是否允许作者为单张图片覆盖放大设置。</summary>
+    bool CanEditImageLightbox => true;
 }

@@ -291,6 +291,7 @@ public sealed class TransferTests
             await VerifyFootnotesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyDecorativeImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyDuotoneImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifyLightboxImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyGroupsWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyCoversWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
@@ -629,6 +630,86 @@ public sealed class TransferTests
         Assert.False(fallback.Attrs!.Value.TryGetProperty("duotone", out _));
         var conflict = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/image","attrs":{"duotonePreset":"unknown-theme-preset","duotone":["#000","#fff"]}}]}""").Blocks[0];
         Assert.Equal("var:preset|duotone|unknown-theme-preset", ImageTransfer.Attributes(conflict)["style"]!["color"]!["duotone"]!.GetValue<string>());
+    }
+
+    /// <summary>同一站点中，图片灯箱三态经标准 WordPress 注释往返，运行时按钮不进入保存 HTML。</summary>
+    private static async Task VerifyLightboxImagesWxrAsync(IServiceProvider services, long? authorId)
+    {
+        var asset = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "lightbox.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            AuthorId = authorId,
+        }, Ct)).Item!;
+        var converter = new HtmlBlockConverter();
+        var source = $$$$"""
+            <!-- wp:image {"id":{{{{asset.Id}}}},"sizeSlug":"large","lightbox":{"enabled":true},"style":{"color":{"duotone":["#123456","#abcdef"]}}} --><figure class="wp-block-image size-large"><img src="https://old.example/lightbox.png" alt="山湖" class="wp-image-{{{{asset.Id}}}}"/><figcaption class="wp-element-caption">灯箱<strong>说明</strong></figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"lightbox":{"enabled":false}} --><figure class="wp-block-image"><img src="/disabled.png" alt="关闭"/></figure><!-- /wp:image -->
+            <!-- wp:image --><figure class="wp-block-image"><img src="/default.png" alt="沿用主题"/></figure><!-- /wp:image -->
+            <!-- wp:image {"lightbox":{"enabled":true},"linkDestination":"custom"} --><figure class="wp-block-image"><a href="https://old.example/link"><img src="/linked.png" alt="普通链接"/></a></figure><!-- /wp:image -->
+            <!-- wp:image {"lightbox":{"enabled":true},"isDecorative":true} --><figure class="wp-block-image"><img src="/decorative.png" alt="" role="none"/></figure><!-- /wp:image -->
+            """;
+        var tree = converter.Convert(source, new HtmlConvertOptions
+        {
+            MapMediaId = static id => id,
+            RewriteUrl = static url => url.Replace("https://old.example", "https://new.example", StringComparison.Ordinal),
+        });
+        Assert.Equal(5, tree.Blocks.Count);
+        Assert.True(tree.Blocks[0].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        Assert.False(tree.Blocks[1].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        Assert.False(tree.Blocks[2].Attrs!.Value.TryGetProperty("lightbox", out _));
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "图片灯箱往返",
+            Slug = "lightbox-original",
+            AuthorId = authorId,
+            Body = tree,
+        }, Ct)).Content!;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "lightbox-original");
+        export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item && entry.Element(wp + "post_id")?.Value != asset.Id.ToString(CultureInfo.InvariantCulture)).Remove();
+        var html = item.Element(content + "encoded")!.Value;
+        Assert.Contains("\"lightbox\":{\"enabled\":true}", html, StringComparison.Ordinal);
+        Assert.Contains("\"lightbox\":{\"enabled\":false}", html, StringComparison.Ordinal);
+        foreach (var runtime in new[] { "<button", "<svg", "np-image__enlarge", "data-full-src", "data-dialog-label", "wp-lightbox-overlay", "data-wp-", "nonce", "filter:" })
+            Assert.DoesNotContain(runtime, html, StringComparison.Ordinal);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
+        {
+            Assert.Equal(5, document.QuerySelectorAll("figure.wp-block-image").Length);
+            Assert.Equal("https://new.example/link", Assert.Single(document.QuerySelectorAll("a")).GetAttribute("href"));
+            Assert.Equal("灯箱<strong>说明</strong>", Assert.Single(document.QuerySelectorAll("figcaption.wp-element-caption")).InnerHtml);
+        }
+        async Task<Content> Import(string slug)
+        {
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            Assert.Equal(1, (await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId, FetchAttachments = true }, Ct)).Contents);
+            return (await contents.FindAsync("post", slug, Ct))!;
+        }
+        Assert.Equal(saved.Body.ToJson(), (await Import("lightbox-private")).Body.ToJson());
+        item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        var restored = (await Import("lightbox-public")).Body;
+        Assert.True(restored.Blocks[0].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        Assert.False(restored.Blocks[1].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        Assert.False(restored.Blocks[2].Attrs!.Value.TryGetProperty("lightbox", out _));
+        Assert.Equal(asset.Id, restored.Blocks[0].GetInt32("media"));
+        Assert.Equal("https://new.example/lightbox.png", restored.Blocks[0].GetString("src"));
+        Assert.Equal("#123456", restored.Blocks[0].Attrs!.Value.GetProperty("duotone")[0].GetString());
+        Assert.Equal("https://new.example/link", restored.Blocks[3].GetString("link"));
+        Assert.True(restored.Blocks[4].GetBoolean("isDecorative"));
+        foreach (var value in new[] { "null", "true", "[]", "{}", "{\"enabled\":\"true\"}", "{\"enabled\":1}" })
+        {
+            var malformed = Assert.Single(converter.Convert("<!-- wp:image {\"lightbox\":" + value + "} --><figure><img src=\"/safe.png\"/></figure><!-- /wp:image -->").Blocks);
+            Assert.Equal("core/image", malformed.Type);
+            Assert.False(malformed.Attrs!.Value.TryGetProperty("lightbox", out _));
+            Assert.Null(ImageTransfer.Attributes(BlockTree.Parse("{\"v\":1,\"blocks\":[{\"type\":\"core/image\",\"attrs\":{\"lightbox\":" + value + "}}]}").Blocks[0])["lightbox"]);
+        }
     }
 
     private static async Task VerifyDecorativeImagesWxrAsync(IServiceProvider services, long? authorId)

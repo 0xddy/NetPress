@@ -1236,6 +1236,12 @@ public sealed class BlockPaletteResponse
 
     /// <summary>当前主题允许为分组设置置顶位置。</summary>
     public bool SupportsStickyPosition { get; set; }
+
+    /// <summary>主题的图片放大默认值。</summary>
+    public bool ImageLightboxEnabled { get; set; }
+
+    /// <summary>编辑器是否显示单张图片的放大设置。</summary>
+    public bool CanEditImageLightbox { get; set; }
 }
 
 /// <summary>插入器里的一个样板。</summary>

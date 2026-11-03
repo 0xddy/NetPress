@@ -21335,3 +21335,33 @@ msgstr "当前未选择封面图片。"
 
 msgid "Cover.SelectPosterImage"
 msgstr "选择海报图片"
+
+msgid "Image.Enlarge"
+msgstr "放大"
+
+msgid "Image.Enlarged"
+msgstr "放大图片"
+
+msgid "Image.EnlargedWithAlt"
+msgstr "放大图片：{0}"
+
+msgid "ImageLink.Enlarge"
+msgstr "点击放大"
+
+msgid "ImageLink.Description"
+msgstr "以灯箱效果缩放图片"
+
+msgid "ImageLink.DescriptionHelp"
+msgstr "以灯箱效果缩放图片。"
+
+msgid "ImageLink.DisableEnlarge"
+msgstr "禁用点击展开"
+
+msgid "ImageLink.ToImage"
+msgstr "链接到图像文件"
+
+msgid "ImageLink.ToAttachment"
+msgstr "链接到附件页面"
+
+msgid "ImageLink.Placeholder"
+msgstr "粘贴 URL 或键入来搜索"

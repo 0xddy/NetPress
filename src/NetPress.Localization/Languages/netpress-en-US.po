@@ -21335,3 +21335,33 @@ msgstr "There is no poster image currently selected."
 
 msgid "Cover.SelectPosterImage"
 msgstr "Select poster image"
+
+msgid "Image.Enlarge"
+msgstr "Enlarge"
+
+msgid "Image.Enlarged"
+msgstr "Enlarged image"
+
+msgid "Image.EnlargedWithAlt"
+msgstr "Enlarged image: {0}"
+
+msgid "ImageLink.Enlarge"
+msgstr "Enlarge on click"
+
+msgid "ImageLink.Description"
+msgstr "Scales the image with a lightbox effect"
+
+msgid "ImageLink.DescriptionHelp"
+msgstr "Scales the image with a lightbox effect."
+
+msgid "ImageLink.DisableEnlarge"
+msgstr "Disable expand on click"
+
+msgid "ImageLink.ToImage"
+msgstr "Link to image file"
+
+msgid "ImageLink.ToAttachment"
+msgstr "Link to attachment page"
+
+msgid "ImageLink.Placeholder"
+msgstr "Paste URL or type to search"

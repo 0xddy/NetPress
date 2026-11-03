@@ -6,11 +6,13 @@ using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
 
-/// <summary>图片双色只写入 WordPress 注释，不把运行时 SVG 与滤镜地址存进静态内容。</summary>
+/// <summary>图片双色与灯箱设置只写入 WordPress 注释，不把运行时控件与滤镜地址存进静态内容。</summary>
 internal static partial class ImageTransfer
 {
     internal static void Import(JsonObject target, JsonObject? source)
     {
+        if (Lightbox(source?["lightbox"]) is { } lightbox)
+            target["lightbox"] = lightbox;
         foreach (var dimension in new[] { "width", "height" })
         {
             if (Text(source?[dimension]) is { } css && css.EndsWith("px", StringComparison.OrdinalIgnoreCase) &&
@@ -49,6 +51,8 @@ internal static partial class ImageTransfer
                 result[dimension] = pixels.ToString(CultureInfo.InvariantCulture) + "px";
         }
         var native = block.Attrs is { } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
+        if (Lightbox(native?["lightbox"]) is { } lightbox)
+            result["lightbox"] = lightbox;
         JsonNode? duotone = Slug(Text(native?["duotonePreset"])) is { } preset ?
             JsonValue.Create("var:preset|duotone|" + preset) : Pair(native?["duotone"]);
         if (duotone is not null)
@@ -70,7 +74,9 @@ internal static partial class ImageTransfer
             (Text(attributes["sizeSlug"]) is { } size ? " size-" + size : "") +
             (width is not null || height is not null ? " is-resized" : ""));
         figure.RemoveAttribute("style");
-        // SVG 仅属于本站视图；外部保存 HTML 始终保持 WordPress 的 image.save 结构。
+        // SVG 和放大按钮仅属于本站视图；外部保存 HTML 始终保持 WordPress 的 image.save 结构。
+        foreach (var trigger in figure.QuerySelectorAll("button.np-image__enlarge"))
+            trigger.Remove();
         foreach (var svg in figure.QuerySelectorAll("svg"))
             svg.Remove();
         image.RemoveAttribute("style");
@@ -90,6 +96,9 @@ internal static partial class ImageTransfer
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    private static JsonObject? Lightbox(JsonNode? node) => node is JsonObject settings &&
+        settings["enabled"] is JsonValue value && value.TryGetValue<bool>(out var enabled) ?
+        new JsonObject { ["enabled"] = enabled } : null;
     private static string? Slug(string? value) => value is { Length: > 0 and <= 128 } && SlugPattern().IsMatch(value) ? value : null;
     private static JsonArray? Pair(JsonNode? value)
     {

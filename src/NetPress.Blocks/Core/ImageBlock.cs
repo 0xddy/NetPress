@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Localization;
 using NetPress.Media;
+using NetPress.Themes;
 
 namespace NetPress.Blocks;
 
@@ -19,6 +22,9 @@ public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? A
 {
     /// <summary>作为装饰图时不向辅助技术提供图片、说明或链接。</summary>
     public bool IsDecorative { get; init; }
+
+    /// <summary>图片级放大设置；没有显式布尔值时沿用主题。</summary>
+    public JsonElement? Lightbox { get; init; }
 }
 
 /// <summary>
@@ -39,6 +45,10 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var alt = attrs?.Alt ?? "";
         var width = attrs?.Width;
         var height = attrs?.Height;
+        var fullSource = source;
+        var decorative = attrs?.IsDecorative == true;
+        var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
+        var enlarge = !decorative && link is null && LightboxEnabled(attrs?.Lightbox, context.Services);
         if (attrs?.Media is { } id && id > 0)
         {
             context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
@@ -48,6 +58,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
                 // 「附件显示设置」选的尺寸：有那一档派生文件就用它的地址与宽高，没有（没生成、full）就是原件
                 var variant = attrs.Size is { Length: > 0 } size && size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
                 source = source.Length > 0 ? source : variant is null ? item.Url : library.UrlFor(item, attrs.Size);
+                if (enlarge)
+                    fullSource = source == item.Url || item.Variants.Keys.Any(key => library.UrlFor(item, key) == source) ? item.Url : source;
                 alt = attrs.Alt ?? item.Alt;
                 width ??= variant?.Width ?? item.Width;
                 height ??= variant?.Height ?? item.Height;
@@ -57,8 +69,6 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper("np-image")).Append('>');
         var filterId = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
-        var decorative = attrs?.IsDecorative == true;
-        var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
         if (link is not null)
         {
             html.Append("<a href=\"").Append(Html.Escape(link)).Append("\">");
@@ -85,6 +95,16 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
             html.Append("</a>");
         }
 
+        if (enlarge && InlineImage.IsSafeSource(fullSource))
+        {
+            var text = PostData.Translator(context.Services);
+            context.Services.GetService<ImageLightboxAssets>()?.Enqueue();
+            html.Append("<button type=\"button\" class=\"np-image__enlarge\" aria-haspopup=\"dialog\" aria-label=\"")
+                .Append(Html.Escape(text[I18n.Mark("Image.Enlarge")].Value)).Append("\" data-full-src=\"").Append(Html.Escape(fullSource))
+                .Append("\" data-dialog-label=\"").Append(Html.Escape(alt.Length == 0 ? text[I18n.Mark("Image.Enlarged")].Value : text[I18n.Mark("Image.EnlargedWithAlt"), alt].Value))
+                .Append("\" data-close-label=\"").Append(Html.Escape(text["Common.Close"].Value)).Append("\">")
+                .Append("<svg aria-hidden=\"true\" viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\"><path d=\"M1 4V1h3m4 0h3v3m0 4v3H8m-4 0H1V8\"/></svg></button>");
+        }
         if (!decorative && attrs?.Caption is { Length: > 0 } caption)
         {
             html.Append("<figcaption>").Append(caption).Append("</figcaption>");
@@ -92,5 +112,15 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
 
         html.Append("</figure>\n");
         return new Html(html.ToString());
+    }
+
+    private static bool LightboxEnabled(JsonElement? lightbox, IServiceProvider services)
+    {
+        if (lightbox is { ValueKind: JsonValueKind.Object } setting && setting.TryGetProperty("enabled", out var enabled) &&
+            enabled.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return enabled.GetBoolean();
+        }
+        return services.GetService<IThemePalette>()?.ImageLightboxEnabled == true;
     }
 }

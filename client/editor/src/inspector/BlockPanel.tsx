@@ -278,6 +278,7 @@ export function BlockPanel({
     ...(definition.name === "core/freeform" ? ["html"] : []),
     ...(definition.name === "core/button" ? ["textAlign", "buttonWidth"] : []),
     ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
+    ...(definition.name === "core/image" ? ["lightbox", "duotone", "duotonePreset"] : []),
     ...(definition.name === "core/video"
       ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
       : []),

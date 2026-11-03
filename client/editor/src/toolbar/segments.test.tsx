@@ -19,6 +19,121 @@ import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-form
 import type { EditorView } from "prosemirror-view";
 import { BlockPanel } from "../inspector/BlockPanel";
 
+it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳定区块身份", async () => {
+  const media = fakeMediaService({
+    items: { 7: mediaInfo(7, { attachmentUrl: "/attachment/7" }) },
+    picks: [[mediaInfo(8, { url: "/replacement.png" })]],
+  });
+  const { canvas, store, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      { id: "image", type: "core/image", attrs: { src: "/image.png", media: 7 } },
+      { id: "other", type: "core/image", attrs: { src: "/other.png" } },
+    ],
+  });
+  const panel = () => dialog(__("Segments.ImageLink"));
+  const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+  const option = (key: string) =>
+    [...panel().querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      b.textContent?.startsWith(__(key)),
+    )!;
+  const open = async () => press(ui, __("Common.Link"));
+  try {
+    await select("image");
+    await open();
+    expect(document.activeElement).toBe(field(panel()));
+    option("ImageLink.Enlarge").focus();
+    option("ImageLink.Enlarge").click();
+    await flush();
+    expect(attrs().lightbox).toEqual({ enabled: true });
+    expect(attrs().link).toBe("");
+    expect(document.activeElement).toBe(namedButton(panel(), __("ImageLink.DisableEnlarge")));
+    expect(namedButton(ui, __("Common.Link")).getAttribute("aria-pressed")).toBe("true");
+    await escape(panel());
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(namedButton(ui, __("Common.Link")));
+    await open();
+    await press(panel(), __("ImageLink.DisableEnlarge"));
+    expect(attrs().lightbox).toBeNull();
+    expect(document.activeElement).toBe(field(panel()));
+    await press(panel(), __("ImageLink.ToAttachment"));
+    expect(attrs().link).toBe("/attachment/7");
+    expect(attrs().lightbox).toBeNull();
+    await press(panel(), __("Common.Edit"));
+    await fill(field(panel()), "");
+    option("ImageLink.Enlarge").click();
+    await flush();
+    expect(attrs().link).toBe("");
+    await restore(canvas);
+    expect(attrs().link).toBe("/attachment/7");
+    await press(panel(), __("Common.Edit"));
+    expect(field(panel()).value).toBe("");
+    await fill(field(panel()), "javascript:alert(1)");
+    await press(panel(), __("Linktoolbar.Apply"));
+    expect(panel().querySelector('[role="alert"]')).not.toBeNull();
+    await fill(field(panel()), "/custom");
+    field(panel()).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+    expect(attrs().link).toBe("/custom");
+    expect(attrs().lightbox).toEqual({ enabled: false });
+    await press(panel(), __("Common.Edit"));
+    await fill(field(panel()), "");
+    await press(panel(), __("ImageLink.ToImage"));
+    expect(attrs().link).toBe("/image.png");
+    await press(panel(), __("Common.Edit"));
+    option("ImageLink.Enlarge").click();
+    await flush();
+    await escape(panel());
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    expect(attrs().id).toBe("image");
+    expect(attrs().src).toBe("/replacement.png");
+    expect(attrs().lightbox).toEqual({ enabled: true });
+    expect(canvas.view.dom.querySelector('[role="dialog"]')).toBeNull();
+    store.setPalette({ ...store.palette, imageLightboxEnabled: true });
+    await patchBlock(canvas, { link: "", lightbox: null });
+    await select("image");
+    await open();
+    await press(panel(), __("ImageLink.DisableEnlarge"));
+    expect(attrs().lightbox).toEqual({ enabled: false });
+    option("ImageLink.Enlarge").click();
+    await flush();
+    expect(attrs().lightbox).toBeNull();
+    await escape(panel());
+    store.setPalette({ ...store.palette, canEditImageLightbox: false });
+    await flush();
+    expect(namedButton(ui, __("Common.Link")).getAttribute("aria-pressed")).toBe("false");
+    await open();
+    expect(option("ImageLink.Enlarge")).toBeUndefined();
+    await escape(panel());
+    await patchBlock(canvas, { lightbox: { enabled: false } });
+    await select("image");
+    await open();
+    const stale = option("ImageLink.Enlarge");
+    await select("other");
+    stale.click();
+    await flush();
+    expect(attrs().lightbox).toEqual({ enabled: false });
+    expect(canvas.view.state.doc.child(1).attrs.lightbox).toBeNull();
+    await select("image");
+    await patchBlock(canvas, { [BINDINGS_ATTR]: { link: { source: "test/link" } } });
+    await select("image");
+    expect(namedButton(ui, __("Common.Link")).disabled).toBe(true);
+    await patchBlock(canvas, { [BINDINGS_ATTR]: null, isDecorative: true });
+    await select("image");
+    expect(namedButton(ui, __("Common.Link"))).toBeUndefined();
+    await patchBlock(canvas, { isDecorative: false });
+    await select("image");
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(namedButton(ui, __("Common.Link")).disabled).toBe(true);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
 it("图片转封面保留说明，位置、全高恢复与替换重置均可撤销", async () => {
   const replacement = mediaInfo(83, { url: "/cover-new.png" });
   const media = fakeMediaService({ picks: [[replacement]] });

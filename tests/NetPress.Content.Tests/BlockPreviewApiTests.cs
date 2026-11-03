@@ -144,6 +144,8 @@ public sealed class BlockPreviewApiTests
         Assert.Equal("private, no-cache", response.Headers.CacheControl.ToString());
         var palette = ApiClient.Json(response);
         Assert.True(palette.GetProperty("supportsStickyPosition").GetBoolean());
+        Assert.False(palette.GetProperty("imageLightboxEnabled").GetBoolean());
+        Assert.True(palette.GetProperty("canEditImageLightbox").GetBoolean());
         Assert.True(palette.GetProperty("supportsCustomDuotone").GetBoolean());
         Assert.Equal(JsonValueKind.Array, palette.GetProperty("duotones").ValueKind);
         foreach (var name in new[] { "colors", "fontSizes", "spacing", "gradients" })
@@ -182,6 +184,7 @@ public sealed class BlockPreviewApiTests
                         settings = new
                         {
                             position = new { sticky = false },
+                            blocks = new Dictionary<string, object> { ["core/image"] = new { lightbox = new { enabled = true, allowEditing = false } } },
                             color = new
                             {
                                 customDuotone = false,
@@ -195,6 +198,12 @@ public sealed class BlockPreviewApiTests
         }
         var changed = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, ApiClient.Headers(("If-None-Match", etag)), Ct);
         Assert.False(ApiClient.Json(changed).GetProperty("supportsStickyPosition").GetBoolean());
+        Assert.True(ApiClient.Json(changed).GetProperty("imageLightboxEnabled").GetBoolean());
+        Assert.False(ApiClient.Json(changed).GetProperty("canEditImageLightbox").GetBoolean());
+        async Task<string> RenderImageAsync(object attrs) => ApiClient.Json(await ApiClient.SendAsync(site, "POST",
+            "/api/v1/blocks/render", new { block = new { type = "core/image", attrs } }, users.Subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.Contains("np-image__enlarge", await RenderImageAsync(new { src = "/pic.png" }), StringComparison.Ordinal);
+        Assert.DoesNotContain("np-image__enlarge", await RenderImageAsync(new { src = "/pic.png", lightbox = new { enabled = false } }), StringComparison.Ordinal);
         Assert.DoesNotContain("position:sticky", await RenderStickyAsync(), StringComparison.Ordinal);
 
         // —— 步骤：活动主题的 WP colors 色对透出双色 DTO，关闭自定义选项仍可渲染已存预设 ——

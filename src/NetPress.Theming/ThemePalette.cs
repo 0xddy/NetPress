@@ -16,6 +16,15 @@ public sealed class ThemePalette : IThemePalette
     /// <inheritdoc />
     public bool SupportsStickyPosition => StyleMerge.Get(_runtime.Settings, "position.sticky")?.ValueKind == JsonValueKind.True;
 
+    /// <inheritdoc />
+    public bool ImageLightboxEnabled => ImageLightboxSetting("enabled") == JsonValueKind.True;
+
+    /// <inheritdoc />
+    public bool CanEditImageLightbox => ImageLightboxSetting("allowEditing") != JsonValueKind.False;
+
+    private JsonValueKind? ImageLightboxSetting(string name) =>
+        (StyleMerge.Get(_runtime.Settings, "blocks.core/image.lightbox." + name) ?? StyleMerge.Get(_runtime.Settings, "lightbox." + name))?.ValueKind;
+
     /// <summary><c>color.palette</c> 在 <c>settings</c> 里的路径。</summary>
     public const string ColorsPath = "color.palette";
 

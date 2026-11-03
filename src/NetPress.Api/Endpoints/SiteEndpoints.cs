@@ -440,6 +440,8 @@ public static class SiteEndpoints
             Spacing = Presets(palette?.Spacing, translator),
             ButtonWidths = Presets(palette?.ButtonWidths ?? BlockButtonWidth.Defaults, translator),
             SupportsStickyPosition = palette?.SupportsStickyPosition ?? false,
+            ImageLightboxEnabled = palette?.ImageLightboxEnabled ?? false,
+            CanEditImageLightbox = palette?.CanEditImageLightbox ?? true,
         };
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockPaletteResponse);
         var etag = Etags.OfContent(json);
