@@ -35,6 +35,8 @@
 </tbody></table>
 <p>默认配置的五处理器路径仍超出目标。另一次独立默认配置测量为 189.77 ns。开启统计时每个处理器取前后时间戳并累加调用次数和时间；关掉统计后，异常隔离与熔断仍由原调度实现负责。基准可用 <code>dotnet run -c Release --project benchmarks/NetPress.Benchmarks -- --filter "*HookBenchmarks*"</code> 复跑，完整两组十项结果在 <code>artifacts/hooks-diagnostics-comparison/results/</code>。</p>
 
+<p>为区分时钟读取消耗与计数器竞争，在同机 .NET 10.0.11 的两个独立进程里拆开测量。每组预热后轮换九轮，每轮两百万次，以每次完成五个处理器对应操作的耗时取中位数。五对时间戳读取分别为 165.48 / 163.69 ns，五对原子计数更新为 17.67 / 17.36 ns，完整计时加计数为 203.16 / 200.15 ns。这是单线程原语测量，不含实际调度。该机上单是逐处理器读取起止时间已超出 50 ns，默认配置的调度目标仍未达到。可在 <code>artifacts/hooks-diagnostics-comparison/</code> 复跑 <code>counter-probe.ps1</code>，两次原始记录为 <code>counter-run.json</code> 与 <code>counter-repeat.json</code>。</p>
+
 <h2 id="gallery-link-target">2026-11-03 · 图库和单张图片的链接目标</h2>
 <p>WordPress 7.1.4 参考站的 38 次编辑操作与 11 次访客点击显示，图库切到「无」时隐藏新标签页开关，切到「点击放大」时仍显示。单张图片可以覆盖父设置。NetPress 在独立站点操作相同控件，验证媒体与附件的跳转地址、灯箱、重置与撤销、混合目标保存重开，以及链接设置中逐字输入和帮助链接的键盘操作。CLI 导出的两张图片经 WordPress 原生解析，各自保留链接目标、关系、CSS 类和说明。见<a href="43-block-editor-wp.html#gallery-link-target">控件行为</a>和 <code>artifacts/gallery-tabs-live/run-30176795bc1d4da08ddadb07ef2cf00a/</code>。</p>
 <p>引文回归另发现浏览器已选中四字，内部编辑器仍可能只记录前三字。现于键盘命令前和扩选结束时同步原生选区。真实 Chromium 的鼠标拖选、键盘正反向扩选与格式操作均保留四字；原整站中失败的严格场景也单独复跑通过。初次整站鼠标点击失败的时序未能单独重现。见 <code>artifacts/wp-block-controls/citation-native-range-chrome.log</code>。</p>
