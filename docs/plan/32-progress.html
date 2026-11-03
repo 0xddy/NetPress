@@ -41,7 +41,8 @@
 <p>普通文章可以从区块侧栏将组设为 main，再进入缩小视图操作各个区段。在真实 Chromium 中修复了无单位的点击区域尺寸、移动动画后控件位置偏移，并复验了上下两个方向的原生拖动及撤销、样板插入、保存重开。真实界面和条件见<a href="43-block-editor-wp.html#section-zoom">编辑器 §五十五</a>。</p>
 
 <h2 id="aspire-smoke">2026-11-03 · Aspire 开发宿主</h2>
-<p>在本机 Docker 使用项目默认镜像 PostgreSQL 18.3、Redis 8.6 和 Mailpit，运行独立的 Release AppHost。真实宿主使用该次唯一的数据目录，安装页与健康检查均返回 200。PostgreSQL 中查到 22 条已应用的迁移，Redis 返回 PONG，Mailpit 收件箱 API 返回 200。Redis 与 Mailpit 的结果仅覆盖服务可用性，宿主的缓存消费和邮件投递另计。</p>
+<p>在本机 Docker 使用项目默认镜像 PostgreSQL 18.3、Redis 8.6 和 Mailpit，运行独立的 Release AppHost。首次实测中宿主的安装页与健康检查均返回 200，PostgreSQL 有 22 条已应用的迁移，Redis 返回 PONG，Mailpit 收件箱 API 返回 200。</p>
+<p>后续实测在独立站点通过三步安装向导创建唯一的本地管理员，再从找回密码表单发起请求。后台任务通过 SMTP 将一封重置邮件送到本次专属 Mailpit。收件人、重置地址的宿主和用户 ID 都与该次安装匹配，实际打开重置表单返回 200。脚本未在证据文件保存密码或重置令牌，已回收专属容器、卷与会话网络。记录在 <code>artifacts/apphost/run-40ce1e08f3854cefa4dee0d5b4d90ebd/result.json</code>。Redis 实测覆盖服务连通性。</p>
 <p>复验入口为 <code>eng/smoke-apphost.ps1</code>。每次使用独立编译目录、新卷及动态回环端口，结束时按资源标识回收临时容器、会话网络和卷。记录见 <code>artifacts/apphost/run-21a9820f48054624ab2a21fbac4bd790/result.json</code>。前述内容查询基准独立使用 PG 17.11。</p>
 
 <h2 id="openverse">2026-11-03 · 插入 Openverse 图片</h2>

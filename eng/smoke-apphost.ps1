@@ -5,7 +5,7 @@
 .DESCRIPTION
 仅支持 Windows；需要 Docker 已缓存 postgres:18.3、redis:8.6、axllent/mailpit:latest。
 结束时停止本次宿主并回收该次创建的容器、临时卷和会话网络。原始记录保存在 artifacts/apphost。
-只验证 Redis、Mailpit 可用性，不声称宿主已消费缓存或发送邮件。
+通过普通安装和找回密码表单验证后台任务经 SMTP 投递到本次 Mailpit；Redis 仅验证 PONG。
 .EXAMPLE
 pwsh -File eng/smoke-apphost.ps1 -Configuration Release
 #>
@@ -23,6 +23,9 @@ $buildArtifacts = Join-Path $run 'build'
 $volume = $suffix + '-postgres-data'
 $postgresPassword = [Guid]::NewGuid().ToString('N')
 $redisPassword = [Guid]::NewGuid().ToString('N')
+$adminPassword = 'Np!' + [Guid]::NewGuid().ToString('N') + 'a9'
+$adminName = 'smoke' + [Guid]::NewGuid().ToString('N')
+$adminEmail = "$adminName@netpress.invalid"
 $app = $null
 $stdout = $null
 $stderr = $null
@@ -30,11 +33,27 @@ $containers = @()
 $ownedHost = $null
 $result = [ordered]@{ Passed = $false; Configuration = $Configuration; ResourceSuffix = $suffix;
     PostgresVolume = $volume; DataDirectory = $data; EvidenceDirectory = $run;
-    NotVerified = @('宿主发送邮件', '宿主消费 Redis 缓存'); Containers = @() }
+    NotVerified = @('宿主消费 Redis 缓存'); Containers = @() }
 
 function Protect-Text([string]$Value) {
-    $Value = $Value.Replace($postgresPassword, '[REDACTED]').Replace($redisPassword, '[REDACTED]')
+    $Value = $Value.Replace($postgresPassword, '[REDACTED]').Replace($redisPassword, '[REDACTED]').Replace($adminPassword, '[REDACTED]')
     return [regex]::Replace($Value, '(?i)([?&]t=|token[=: ]+|password[=: ]+)[^\s;"&]+', '$1[REDACTED]')
+}
+
+# 仅取普通表单的隐藏字段，保留 Blazor 的表单处理器和防伪令牌；不落盘令牌。
+function Get-HiddenFields([string]$Html) {
+    $fields = @{}
+    foreach ($input in [regex]::Matches($Html, '<input\b[^>]*>', 'IgnoreCase')) {
+        $attributes = @{}
+        foreach ($attribute in [regex]::Matches($input.Value, '([\w-]+)="([^"]*)"')) {
+            $attributes[$attribute.Groups[1].Value] = [Net.WebUtility]::HtmlDecode($attribute.Groups[2].Value)
+        }
+        if ($attributes['type'] -eq 'hidden' -and $attributes.ContainsKey('name')) {
+            $fields[$attributes['name']] = $attributes['value']
+        }
+    }
+    if (-not $fields['__RequestVerificationToken']) { throw '普通表单缺少防伪令牌' }
+    return $fields
 }
 
 function New-OwnedProcess([string]$Executable, [string[]]$Arguments, [hashtable]$Variables = @{}) {
@@ -187,9 +206,8 @@ try {
     }
     if (-not $hostUrl) { throw '180 秒内未发现本次独立数据目录的 HTTP 宿主' }
     $result.HostUrl = $hostUrl
-    $setup = Invoke-WebRequest "$hostUrl/setup" -TimeoutSec 20 -SkipHttpErrorCheck
+    $setup = Invoke-WebRequest "$hostUrl/setup" -SessionVariable browserSession -TimeoutSec 20 -SkipHttpErrorCheck
     if ([int]$setup.StatusCode -ne 200 -or $setup.Content -notmatch 'NetPress' -or $setup.Content -notmatch '<form') { throw '安装页没有返回预期表单' }
-    [IO.File]::WriteAllText((Join-Path $run 'setup.html'), $setup.Content)
     $health = Invoke-WebRequest "$hostUrl/health" -TimeoutSec 10
     $result.Http = @{ SetupStatus = [int]$setup.StatusCode; HealthStatus = [int]$health.StatusCode }
     foreach ($container in $containers) {
@@ -216,15 +234,80 @@ try {
             $mail = Invoke-RestMethod "http://127.0.0.1:$port/api/v1/messages" -TimeoutSec 10
             if ($null -eq $mail.total) { throw 'Mailpit API 返回值缺少 total' }
             $result.Mailpit = @{ ApiStatus = 200; MessageCount = $mail.total }
+            $mailpitUrl = "http://127.0.0.1:$port"
+            if ([int]$mail.total -ne 0) { throw '本次专属 Mailpit 初始邮件不为空' }
         }
     }
     if (-not $result.Contains('PostgresMigrations') -or -not $result.Contains('RedisPing') -or -not $result.Contains('Mailpit')) { throw '资源验证不完整' }
+    # 完整走三步安装向导，不调用管理 API 或直接写入数据库。
+    foreach ($step in 1..3) {
+        $fields = Get-HiddenFields $setup.Content
+        if ($fields['step'] -ne "$step") { throw "安装向导没有进入预期第 $step 步" }
+        $fields['go'] = 'next'
+        if ($step -eq 2) {
+            $fields['name'] = $suffix; $fields['url'] = $hostUrl
+            $fields['locale'] = 'zh-CN'; $fields['timeZone'] = 'Asia/Shanghai'
+        } elseif ($step -eq 3) {
+            $fields['userName'] = $adminName; $fields['email'] = $adminEmail
+            $fields['password'] = $adminPassword; $fields['passwordConfirm'] = $adminPassword
+        }
+        $setup = Invoke-WebRequest "$hostUrl/setup" -Method Post -Body $fields -WebSession $browserSession -TimeoutSec 60 -SkipHttpErrorCheck
+        if ([int]$setup.StatusCode -ne 200) { throw "安装向导第 $step 步 HTTP $($setup.StatusCode)" }
+    }
+    $postgres = @($containers | Where-Object { $_ -like 'postgres-*' })[0]
+    # 只读核对本次管理员 ID；SQL 只包含脚本生成的十六进制用户名和 .invalid 地址。
+    $sql = "SELECT id FROM users WHERE user_name = '$adminName' AND email = '$adminEmail';"
+    $adminId = Invoke-Owned docker @('exec', '--env', 'PGPASSWORD', $postgres, 'psql', '-U', 'postgres', '-d', 'netpress', '-At', '-c', $sql) @{ PGPASSWORD = $postgresPassword }
+    if ($adminId -notmatch '^\d+$') { throw '安装向导没有创建本次唯一管理员' }
+    $result.Installation = @{ AdminId = $adminId; Email = $adminEmail; WizardSteps = 3 }
+    $lost = Invoke-WebRequest "$hostUrl/admin/lost-password" -WebSession $browserSession -TimeoutSec 20
+    $fields = Get-HiddenFields $lost.Content
+    if ($fields['resetUrl'] -ne '/admin/reset-password' -or $fields['doneUrl'] -ne '/admin/lost-password' -or
+        $lost.Content -notmatch 'action="/account/lost-password"') { throw '找回密码表单不符合预期' }
+    $fields['userName'] = $adminEmail
+    $sent = Invoke-WebRequest "$hostUrl/account/lost-password" -Method Post -Body $fields -WebSession $browserSession -TimeoutSec 20
+    if ($sent.BaseResponse.RequestMessage.RequestUri.AbsolutePath -ne '/admin/lost-password' -or
+        $sent.BaseResponse.RequestMessage.RequestUri.Query -notmatch 'sent=1') { throw '找回密码提交没有返回成功标记' }
+    # 由真实后台任务投递；只读 Mailpit API，邮件正文与重置令牌始终只在内存里。
+    $deliveryTimer = [Diagnostics.Stopwatch]::StartNew()
+    $delivered = $false
+    while ($deliveryTimer.Elapsed.TotalSeconds -lt 90) {
+        $mail = Invoke-RestMethod "$mailpitUrl/api/v1/messages" -TimeoutSec 10
+        foreach ($summary in $mail.messages) {
+            $message = Invoke-RestMethod "$mailpitUrl/api/v1/message/$($summary.ID)" -TimeoutSec 10
+            $recipients = @($message.To | ForEach-Object Address)
+            if ($recipients.Count -ne 1 -or $recipients[0] -cne $adminEmail) { throw 'Mailpit 收到非本次唯一测试收件人的邮件' }
+            $body = [Net.WebUtility]::HtmlDecode($message.Text + "`n" + $message.HTML)
+            $links = [regex]::Matches($body, 'https?://[^\s<>"'']+/admin/reset-password\?[^\s<>"'']+')
+            foreach ($link in $links) {
+                $uri = [Uri]$link.Value
+                if ($uri.GetLeftPart([UriPartial]::Authority) -cne $hostUrl) { throw '重置链接不属于本次宿主' }
+                $query = @{}
+                foreach ($pair in $uri.Query.TrimStart('?').Split('&')) {
+                    $parts = $pair.Split('=', 2)
+                    if ($parts.Count -eq 2) { $query[$parts[0]] = [Uri]::UnescapeDataString($parts[1]) }
+                }
+                if ($query['uid'] -ne $adminId -or -not $query['token']) { throw '重置链接用户 ID 或令牌不符合预期' }
+                $reset = Invoke-WebRequest $uri.AbsoluteUri -WebSession $browserSession -TimeoutSec 20 -SkipHttpErrorCheck
+                if ([int]$reset.StatusCode -ne 200 -or $reset.Content -notmatch 'id="np-rp-pass"') { throw '本次重置链接没有显示密码表单' }
+                $result.MailDelivery = @{ Transport = 'smtp'; Recipient = $adminEmail; UserId = $adminId;
+                    ResetOrigin = $hostUrl; ResetPath = $uri.AbsolutePath; ResetFormStatus = [int]$reset.StatusCode;
+                    MessageId = $summary.ID; MessageCount = $mail.total; BackgroundDelivery = $true }
+                $delivered = $true
+                break
+            }
+            if ($delivered) { break }
+        }
+        if ($delivered) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $delivered) { throw '90 秒内本次 Mailpit 未收到符合收件人、宿主和用户 ID 的重置邮件' }
     $result.Passed = $true
-    Write-Host "烟测通过：$hostUrl；PostgreSQL 迁移、Redis PONG、Mailpit API 均通过。"
+    Write-Host "烟测通过：$hostUrl；安装向导、后台任务 SMTP 投递、Mailpit 收件人与重置表单均通过；Redis 仅验证 PONG。"
 }
 catch {
     $result.Error = Protect-Text $_.Exception.Message
-    throw
+    throw $result.Error
 }
 finally {
     if ($app) {
