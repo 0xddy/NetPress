@@ -52,6 +52,7 @@ internal static class CoreBlocks
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
+        "core/navigation", "core/navigation-link", "core/navigation-submenu",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -534,6 +535,36 @@ internal static class CoreBlocks
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostAuthorBlock>());
+
+        registry.Add("core/navigation", b => b
+            .Title(I18n.Mark("CommandPalette.Navigation")).Category(BlockCategories.Theme).Icon("menu")
+            .Attribute(BlockAttributeDefinition.Text("ariaLabel", I18n.Mark("MenuItemRows.NavigationLabel"), defaultValue: null))
+            .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
+            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu"))
+            .RendersChildren()
+            .Supports(Typography with { Anchor = true })
+            .RenderWith<NavigationBlock>());
+        registry.Add("core/navigation-link", b => NavigationItem(b, submenu: false));
+        registry.Add("core/navigation-submenu", b => NavigationItem(b, submenu: true));
+    }
+
+    private static void NavigationItem(BlockDefinitionBuilder builder, bool submenu)
+    {
+        builder.Title(submenu ? I18n.Mark("Navigation.Submenu") : I18n.Mark("MenuEditor.CustomLinks"))
+            .Category(BlockCategories.Design).Icon("link")
+            .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("Catalog.Text")))
+            .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("Linkoptions.URL"), defaultValue: null) with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Text("kind", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("entityType", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.WholeNumber("targetId", min: 0))
+            .Attribute(BlockAttributeDefinition.RichText("description", I18n.Mark("MenuEditor.Description")))
+            .Attribute(BlockAttributeDefinition.Text("title", I18n.Mark("Decorations.Title"), defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Boolean("opensInNewTab", I18n.Mark("ImageLink.OpenInNewWindow")))
+            .Parent("core/navigation", "core/navigation-submenu")
+            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu") : BlockContent.Inline("label"))
+            .Supports(Typography with { Anchor = true })
+            .RenderWith<NavigationItemBlock>();
     }
 
     private static BlockRegistry CreateDefault()

@@ -1,0 +1,239 @@
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { NodeSelection } from "prosemirror-state";
+import { undo } from "prosemirror-history";
+import { afterEach, expect, it, vi } from "vitest";
+import type { BlockTree } from "@netpress/editor-sdk";
+import { createCanvas, type Canvas } from "../canvas/create";
+import { CORE_BLOCKS } from "../schema/definitions";
+import { docToTree } from "../serialize/json";
+import { findById } from "../serialize/ids";
+import { createStore } from "../ui/store";
+import { BlockPanel } from "./BlockPanel";
+import { navigationSettingsCommand } from "./navigation-settings";
+import type { MountContext } from "../context";
+
+const mounts: HTMLElement[] = [];
+const canvases: Canvas[] = [];
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const host of mounts) render(null, host);
+  for (const canvas of canvases) canvas.view.destroy();
+  for (const host of mounts) host.remove();
+  mounts.length = 0;
+  canvases.length = 0;
+});
+
+function setup(tree: BlockTree, id: string, context: MountContext | null = null) {
+  const host = document.createElement("div"),
+    ui = document.createElement("div");
+  document.body.append(host, ui);
+  mounts.push(host, ui);
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree });
+  canvases.push(canvas);
+  const store = createStore(canvas, context);
+  canvas.view.setProps({
+    dispatchTransaction(tr) {
+      canvas.view.updateState(canvas.view.state.apply(tr));
+      store.notify(tr);
+    },
+  });
+  const select = (selected: string) => {
+    const found = findById(canvas.view.state.doc, selected)!;
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, found.pos)),
+    );
+  };
+  select(id);
+  act(() => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui));
+  const input = (name: string, value: string) =>
+    act(() => {
+      const field = ui.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#npe-${id}-${name}`)!;
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  return {
+    canvas,
+    store,
+    ui,
+    select,
+    input,
+    tree: () => docToTree(canvas.codec, canvas.view.state.doc),
+  };
+}
+
+it("子菜单侧栏更新真实首段富文本并保留子树、链接元数据和撤销", () => {
+  const { canvas, input, tree, select } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "nav",
+          type: "core/navigation",
+          children: [
+            {
+              id: "sub",
+              type: "core/navigation-submenu",
+              attrs: {
+                label: "<strong>栏目</strong>",
+                url: "/old",
+                title: "保留标题",
+                targetId: 12,
+                entityType: "page",
+                kind: "post-type",
+              },
+              children: [
+                {
+                  id: "child",
+                  type: "core/navigation-link",
+                  attrs: { label: "子项", url: "/child" },
+                },
+              ],
+            },
+            { id: "next", type: "core/navigation-link", attrs: { label: "邻项", url: "/next" } },
+          ],
+        },
+      ],
+    },
+    "sub",
+  );
+  const before = tree();
+  input("label", "新<strong>栏目</strong>");
+  const updated = tree().blocks[0]!.children![0]!;
+  expect(updated.attrs?.label).toBe("新<strong>栏目</strong>");
+  expect(updated.attrs?.url).toBe("/old");
+  expect(updated.attrs?.title).toBe("保留标题");
+  expect(updated.children).toEqual(before.blocks[0]!.children![0]!.children);
+  expect(canvas.view.state.selection instanceof NodeSelection).toBe(true);
+  act(() => {
+    undo(canvas.view.state, canvas.view.dispatch);
+  });
+  expect(tree()).toEqual(before);
+  input("description", "栏目描述");
+  input("rel", "external nofollow");
+  expect(tree().blocks[0]!.children![0]!.attrs?.description).toBe("栏目描述");
+  expect(tree().blocks[0]!.children![0]!.attrs?.rel).toBe("external nofollow");
+  select("next");
+  expect(
+    navigationSettingsCommand("sub", { url: "/wrong" })(canvas.view.state, canvas.view.dispatch),
+  ).toBe(false);
+  expect(tree().blocks[0]!.children![0]!.attrs?.url).toBe("/old");
+});
+
+it("绑定 URL 只提供属性绑定面板，保留原 URL 和富文本；导航父级可编辑无障碍名称", () => {
+  const { canvas, ui, input, tree, select } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "nav",
+          type: "core/navigation",
+          attrs: { ariaLabel: "主菜单" },
+          children: [
+            {
+              id: "link",
+              type: "core/navigation-link",
+              attrs: { label: "<em>栏目</em>", url: "/fallback" },
+              bindings: { url: { source: "core/content", args: { key: "url" } } },
+            },
+          ],
+        },
+      ],
+    },
+    "link",
+  );
+  expect((ui.querySelector("#npe-link-label") as HTMLInputElement).value).toBe("<em>栏目</em>");
+  expect(ui.querySelector(".npe-navigation-link")).toBeNull();
+  expect(ui.querySelector(".npe-bindings")).not.toBeNull();
+  expect(
+    navigationSettingsCommand("link", { url: "/wrong" })(canvas.view.state, canvas.view.dispatch),
+  ).toBe(false);
+  input("label", "新项目");
+  expect(tree().blocks[0]!.children![0]!.attrs?.label).toBe("新项目");
+  expect(tree().blocks[0]!.children![0]!.attrs?.url).toBe("/fallback");
+  expect(tree().blocks[0]!.children![0]!.bindings?.url?.source).toBe("core/content");
+  act(() => select("nav"));
+  const name = ui.querySelector<HTMLInputElement>("#npe-nav-ariaLabel")!;
+  act(() => {
+    name.value = "页脚导航";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(tree().blocks[0]!.attrs?.ariaLabel).toBe("页脚导航");
+  expect(ui.querySelector("#npe-nav-label")).toBeNull();
+});
+
+it("正常链接验证 URL，支持站内搜索选择实体及切换新窗口，修改链接不改标签", async () => {
+  const fetcher = vi.fn(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          url.includes("/search?")
+            ? {
+                items: [{ id: 42, title: "关于本站", type: "page", url: "/about" }],
+              }
+            : { items: [] },
+        ),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const context: MountContext = {
+    apiBase: "/api/v1",
+    csrf: { header: "X-CSRF", token: "test" },
+    user: { id: 1, name: "admin", capabilities: [] },
+    locale: "zh-CN",
+    page: { url: "/edit", title: "编辑", pluginId: "test" },
+  };
+  const { ui, tree } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "nav",
+          type: "core/navigation",
+          children: [
+            {
+              id: "link",
+              type: "core/navigation-link",
+              attrs: { label: "原<strong>栏目</strong>", url: "/old" },
+            },
+          ],
+        },
+      ],
+    },
+    "link",
+    context,
+  );
+  act(() => ui.querySelector<HTMLButtonElement>(".npe-navigation-link")!.click());
+  const edit = (value: string) =>
+    act(() => {
+      const field = document.querySelector<HTMLInputElement>("#npe-link-url")!;
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  edit("javascript:alert(1)");
+  act(() =>
+    document.querySelector<HTMLButtonElement>(".npe-navigation-search .is-primary")!.click(),
+  );
+  expect(document.querySelector(".npe-navigation-search [role=alert]")).not.toBeNull();
+  expect(tree().blocks[0]!.children![0]!.attrs?.url).toBe("/old");
+  edit("关于");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+  });
+  expect(fetcher.mock.calls.some(([url]) => url.includes("/search?q="))).toBe(true);
+  const option = document.querySelector<HTMLButtonElement>(".npe-navigation-search [role=option]")!;
+  expect(option.textContent).toContain("关于本站");
+  act(() => option.click());
+  expect(document.querySelector(".npe-navigation-search")).toBeNull();
+  act(() => ui.querySelector<HTMLInputElement>("#npe-link-opensInNewTab")!.click());
+  const attrs = tree().blocks[0]!.children![0]!.attrs;
+  expect(attrs).toMatchObject({
+    url: "/about",
+    entityType: "page",
+    targetId: 42,
+    kind: "post-type",
+    opensInNewTab: true,
+    label: "原<strong>栏目</strong>",
+  });
+});

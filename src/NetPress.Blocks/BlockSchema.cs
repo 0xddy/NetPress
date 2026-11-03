@@ -90,6 +90,11 @@ public static partial class BlockSchema
                 continue;
             }
 
+            if (definition.Name is "core/navigation-link" or "core/navigation-submenu" && attribute.Name == "url" &&
+                actual.ValueKind == JsonValueKind.String && NavigationUrl(actual.GetString(), allowRelativePath: false) is not null)
+            {
+                continue;
+            }
             Check(errors, attribute, attribute.Name, attribute.Type, actual, translator);
         }
 
@@ -350,6 +355,12 @@ public static partial class BlockSchema
 
         return allowRelativePath || url[0] is '/' or '#' or '?' || Uri.TryCreate(url, UriKind.Absolute, out _) ? url : null;
     }
+
+    /// <summary>在新窗口打开时去掉 opener，保留作者关系并补齐防护标记。</summary>
+    internal static string BlankTargetRel(string? rel) => string.Join(' ', (rel ?? "")
+        .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        .Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase))
+        .Append("noopener").Append("noreferrer").Distinct(StringComparer.OrdinalIgnoreCase));
 
     private static bool IsAllowedUrl(string url)
     {

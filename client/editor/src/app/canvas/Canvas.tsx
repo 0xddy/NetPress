@@ -120,14 +120,17 @@ export function Canvas({ canvasHost }: CanvasProps) {
   // 画布里的 Ctrl K 是链接（不让后台的命令面板也打开）；导航键和 Esc 退出打字状态
   useEffect(() => {
     if (!body) return;
-    const selectedButton = () => {
+    const selectedLinkBlock = () => {
       const target = blockTarget(view.state);
-      return target && definitionOf(store.canvas.codec, target.node.type)?.name === "core/button"
+      const type = target && definitionOf(store.canvas.codec, target.node.type)?.name;
+      return type === "core/button" ||
+        type === "core/navigation-link" ||
+        type === "core/navigation-submenu"
         ? target
         : null;
     };
     const previewButton = (event: MouseEvent) => {
-      const button = selectedButton();
+      const button = selectedLinkBlock();
       if (
         button?.node.attrs.url &&
         !bindingsOf(button.node).url &&
@@ -157,7 +160,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       ) {
         event.preventDefault();
         event.stopPropagation();
-        const button = selectedButton();
+        const button = selectedLinkBlock();
         if (button ? !bindingsOf(button.node).url : canFormat(view.state) || linkAt(view.state))
           setLinkRequested(true);
         return;

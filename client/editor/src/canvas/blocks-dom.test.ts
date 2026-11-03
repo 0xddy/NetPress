@@ -163,6 +163,24 @@ const SAMPLES: Record<string, object> = {
       caption: "表",
     },
   },
+  "core/navigation": {
+    id: "navigation",
+    type: "core/navigation",
+    children: [
+      { id: "nav-link", type: "core/navigation-link", attrs: { label: "栏目", url: "/column" } },
+    ],
+  },
+  "core/navigation-link": {
+    id: "nav-link",
+    type: "core/navigation-link",
+    attrs: { label: "链接", url: "/link" },
+  },
+  "core/navigation-submenu": {
+    id: "nav-submenu",
+    type: "core/navigation-submenu",
+    attrs: { label: "子菜单" },
+    children: [{ id: "nav-child", type: "core/navigation-link", attrs: { label: "子链接" } }],
+  },
   "core/freeform": { id: "f", type: "core/freeform", attrs: { html: "<p>经典</p>" } },
   "core/html": { id: "a", type: "core/html", attrs: { html: "<b>raw</b>" } },
 };

@@ -13943,6 +13943,42 @@ msgstr "插件"
 msgid "PluginsPanel.Removed"
 msgstr "已移除{0}"
 
+msgid "Navigation.AddLink"
+msgstr "添加链接"
+
+msgid "Navigation.AddSubmenu"
+msgstr "添加子菜单"
+
+msgid "Navigation.DescriptionHelp"
+msgstr "如果当前主题支持，此描述将在菜单中显示。"
+
+msgid "Navigation.ExternalLink"
+msgstr "外部链接"
+
+msgid "Navigation.LinkPlaceholder"
+msgstr "添加链接…"
+
+msgid "Navigation.LinkTo"
+msgstr "链接至"
+
+msgid "Navigation.Relation"
+msgstr "REL 属性"
+
+msgid "Navigation.RelationHelp"
+msgstr "链接的 URL 作为空格分隔的链接类型的关系。"
+
+msgid "Navigation.Settings"
+msgstr "设置"
+
+msgid "Navigation.Submenu"
+msgstr "子菜单"
+
+msgid "Navigation.ToggleSubmenu"
+msgstr "{0} 子菜单"
+
+msgid "Navigation.View"
+msgstr "查看"
+
 msgid "PostDateSettings.ChooseFormat"
 msgstr "选择一个格式"
 

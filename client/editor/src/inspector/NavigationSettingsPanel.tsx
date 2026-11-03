@@ -1,0 +1,254 @@
+/** 导航项目的 WordPress 设置：文本、链接选择、新窗口、描述和链接关系。 */
+import { __, WpIcon } from "@netpress/editor-sdk";
+import type { Node } from "prosemirror-model";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Popover } from "../app/components/Popover";
+import { Button } from "../app/components/Button";
+import { bindingsOf } from "../bindings/service";
+import { normalizeHref } from "../canvas/marks";
+import { useContentSearch } from "../content-search";
+import type { EditorStore } from "../ui/store";
+import { FieldFrame, TextControl, ToggleControl } from "./controls";
+import { Box } from "./supports";
+import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
+import "./NavigationSettingsPanel.css";
+
+export function NavigationSettingsPanel({
+  store,
+  node,
+  prefix,
+  sidebar,
+}: {
+  readonly store: EditorStore;
+  readonly node: Node;
+  readonly prefix: string;
+  readonly sidebar: boolean;
+}) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [bad, setBad] = useState(false);
+  const [active, setActive] = useState(-1);
+  const hits = useContentSearch(store.context, editing ? draft.trim() : "");
+  const bindings = bindingsOf(node);
+  const disabled = !store.canvas.view.editable;
+  const urlBound = !!bindings.url;
+  useLayoutEffect(() => {
+    if (urlBound || disabled) setEditing(false);
+  }, [urlBound, disabled]);
+  const url = typeof node.attrs.url === "string" ? node.attrs.url : "";
+  const safeURL = normalizeHref(url);
+  const isParent = node.type.name === "core_navigation";
+  const change = (patch: Readonly<Record<string, unknown>>, label?: string) => {
+    const { view } = store.canvas;
+    if (view.editable)
+      navigationSettingsCommand(String(node.attrs.id), patch, label)(view.state, view.dispatch);
+  };
+  const close = () => {
+    setEditing(false);
+    anchor.current?.focus();
+  };
+  const apply = (hit?: (typeof hits)[number]) => {
+    const href = normalizeHref(hit?.url ?? draft);
+    if (!href) {
+      setBad(true);
+      return;
+    }
+    // 公共搜索接口包含 id；旧搜索提供者没有 id 时仍可作为自定义链接使用。
+    const id =
+      hit && "id" in hit && typeof hit.id === "number" && Number.isSafeInteger(hit.id) && hit.id > 0
+        ? hit.id
+        : null;
+    change({
+      url: href,
+      kind: id ? "post-type" : "custom",
+      entityType: id ? hit?.type : null,
+      targetId: id,
+    });
+    close();
+  };
+  return (
+    <Box title={__("Navigation.Settings")} sidebar={sidebar}>
+      {isParent ? (
+        <TextControl
+          id={`${prefix}-ariaLabel`}
+          label={__("MenuItemRows.NavigationLabel")}
+          value={String(node.attrs.ariaLabel ?? "")}
+          disabled={disabled || !!bindings.ariaLabel}
+          onChange={(ariaLabel) => change({ ariaLabel })}
+        />
+      ) : (
+        <>
+          <TextControl
+            id={`${prefix}-label`}
+            label={__("Elements.Text")}
+            value={navigationLabel(store.canvas.view.state.schema, node)}
+            disabled={disabled || !!bindings.label}
+            onChange={(label) => change({}, label)}
+          />
+          {!urlBound && (
+            <FieldFrame id={`${prefix}-link`} label={__("Navigation.LinkTo")}>
+              <button
+                ref={anchor}
+                id={`${prefix}-link`}
+                type="button"
+                class="npe-navigation-link"
+                disabled={disabled}
+                aria-haspopup="dialog"
+                aria-expanded={editing}
+                onClick={() => {
+                  setDraft(url);
+                  setBad(false);
+                  setActive(-1);
+                  setEditing(true);
+                }}
+              >
+                <span class="npe-navigation-link__content">
+                  <strong>{url || __("WpLinkPopover.SearchOrTypeURL")}</strong>
+                  {url && (
+                    <>
+                      <span>{url}</span>
+                      <small>
+                        {node.attrs.kind === "post-type"
+                          ? String(node.attrs.entityType ?? "")
+                          : __("Navigation.ExternalLink")}
+                      </small>
+                    </>
+                  )}
+                </span>
+                <WpIcon name="chevron-down" size={24} />
+              </button>
+            </FieldFrame>
+          )}
+          {editing && !urlBound && !disabled && (
+            <Popover
+              anchor={anchor.current}
+              onClose={close}
+              placement="bottom-start"
+              label={__("Navigation.LinkTo")}
+              role="dialog"
+              class="npe-navigation-search"
+            >
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  apply(hits[active]);
+                }}
+              >
+                <FieldFrame id={`${prefix}-url`} label={__("Linkoptions.URL")}>
+                  <input
+                    id={`${prefix}-url`}
+                    class="np-input np-input--sm"
+                    type="text"
+                    autoFocus
+                    placeholder={__("WpLinkPopover.SearchOrTypeURL")}
+                    value={draft}
+                    autoComplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={hits.length > 0}
+                    aria-controls={hits.length > 0 ? `${prefix}-suggestions` : undefined}
+                    aria-activedescendant={
+                      hits[active] ? `${prefix}-suggestion-${active}` : undefined
+                    }
+                    aria-invalid={bad ? "true" : undefined}
+                    onInput={(event) => {
+                      setDraft(event.currentTarget.value);
+                      setBad(false);
+                      setActive(-1);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.isComposing) return;
+                      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && hits.length) {
+                        event.preventDefault();
+                        const next = active + (event.key === "ArrowDown" ? 1 : -1);
+                        setActive(next < 0 ? hits.length - 1 : next % hits.length);
+                      } else if (event.key === "Enter") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        apply(hits[active]);
+                      }
+                    }}
+                  />
+                </FieldFrame>
+                {bad && (
+                  <p role="alert" class="np-help">
+                    {__("WpLinkPopover.ThisIsNotAValidURL")}
+                  </p>
+                )}
+                {hits.length > 0 && (
+                  <div
+                    id={`${prefix}-suggestions`}
+                    role="listbox"
+                    aria-label={__("WpLinkPopover.SiteContent")}
+                  >
+                    {hits.map((hit, index) => (
+                      <button
+                        type="button"
+                        key={hit.url}
+                        role="option"
+                        id={`${prefix}-suggestion-${index}`}
+                        aria-selected={active === index}
+                        class="npe-navigation-search__hit"
+                        tabIndex={-1}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => setActive(index)}
+                        onClick={() => apply(hit)}
+                      >
+                        <strong>{hit.title}</strong>
+                        <span>{hit.url}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Button variant="primary" onClick={() => apply(hits[active])}>
+                  {__("Linktoolbar.Apply")}
+                </Button>
+                {url && (
+                  <Button
+                    onClick={() => {
+                      change({ url: "", kind: "custom", targetId: null, entityType: null });
+                      close();
+                    }}
+                  >
+                    {__("WpLinkPopover.Unlink")}
+                  </Button>
+                )}
+              </form>
+            </Popover>
+          )}
+          <ToggleControl
+            id={`${prefix}-opensInNewTab`}
+            label={__("ImageLink.OpenInNewWindow")}
+            value={node.attrs.opensInNewTab === true}
+            disabled={disabled || !!bindings.opensInNewTab}
+            onChange={(opensInNewTab) => change({ opensInNewTab })}
+          />
+          {!urlBound && safeURL && (
+            <Button variant="secondary" class="npe-navigation-view" href={safeURL} target="_blank">
+              {__("Navigation.View")}
+              <WpIcon name="external" size={16} />
+            </Button>
+          )}
+          <TextControl
+            id={`${prefix}-description`}
+            label={__("MenuEditor.Description")}
+            value={String(node.attrs.description ?? "")}
+            multiline
+            help={__("Navigation.DescriptionHelp")}
+            disabled={disabled || !!bindings.description}
+            onChange={(description) => change({ description })}
+          />
+          <TextControl
+            id={`${prefix}-rel`}
+            label={__("Navigation.Relation")}
+            value={String(node.attrs.rel ?? "")}
+            help={__("Navigation.RelationHelp")}
+            disabled={disabled || !!bindings.rel}
+            onChange={(rel) => change({ rel })}
+          />
+        </>
+      )}
+    </Box>
+  );
+}

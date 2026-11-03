@@ -80,6 +80,10 @@ public sealed class PostsPlugin : Plugin
 
         // 样板：正文就是区块树，只用区块编辑器；不上前台。同步状态照 WordPress 的 wp_pattern_sync_status，缺省同步；
         // 投稿者不能建（同步样板一改处处变），作者能建自己的
+        shell.ContentTypes.Add(NavigationContent.Type, t => t
+            .Label(I18n.Mark("CommandPalette.Navigation"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
+            .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
         shell.ContentTypes.Add(PatternContent.Type, t => t
             .Label(I18n.Mark("PostsPlugin.Pattern"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions | ContentFeature.Author)

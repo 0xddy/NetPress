@@ -39,6 +39,7 @@ import { CoverInspector } from "./CoverInspector";
 import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
 import { postDateVariation, type PostDateSite } from "./post-date";
+import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -234,6 +235,11 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
+      definition.name,
+    )
+      ? Object.keys(definition.attributes)
+      : []),
     ...(dateVariation ? ["datetime", "format", "wpDateFormat", "displayType", "isLink"] : []),
     ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position"] : []),
@@ -421,6 +427,18 @@ export function BlockPanel({
           onChange={setAttrs}
         />
       )}
+      {["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
+        definition.name,
+      ) &&
+        autoInspector && (
+          <NavigationSettingsPanel
+            key={prefix}
+            store={store}
+            node={node}
+            prefix={prefix}
+            sidebar={sidebar}
+          />
+        )}
       {definition.name === "core/cover" && autoInspector && (
         <CoverInspector
           key={prefix}

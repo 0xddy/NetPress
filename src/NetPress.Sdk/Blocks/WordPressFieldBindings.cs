@@ -15,6 +15,7 @@ internal static class WordPressFieldBindings
         ("core/list-item", "content", "text"), ("core/post-date", "datetime", "datetime"),
         ("core/image", "url", "src"), ("core/image", "alt", "alt"), ("core/image", "caption", "caption"),
         ("core/image", "id", "media"), ("core/image", "title", "title"),
+        ("core/navigation-link", "url", "url"), ("core/navigation-submenu", "url", "url"),
         ("core/button", "text", "text"), ("core/button", "url", "url"),
         ("core/button", "linkTarget", "target"), ("core/button", "rel", "rel"),
     ];

@@ -74,7 +74,7 @@ public sealed partial class WxrImporter : IWxrImporter
     /// <summary>WordPress 自己的内部类型：不是内容，跳过不报。</summary>
     private static readonly HashSet<string> InternalTypes = new(StringComparer.Ordinal)
     {
-        "revision", "nav_menu_item", "wp_navigation", "wp_template", "wp_template_part", "wp_global_styles", "wp_font_family", "wp_font_face", "customize_changeset", "custom_css", "oembed_cache", "user_request", "wp_pattern",
+        "revision", "nav_menu_item", "wp_template", "wp_template_part", "wp_global_styles", "wp_font_family", "wp_font_face", "customize_changeset", "custom_css", "oembed_cache", "user_request", "wp_pattern",
     };
 
     /// <inheritdoc />
@@ -252,7 +252,9 @@ public sealed partial class WxrImporter : IWxrImporter
                     }
                 }
 
-                await EnsureTermAsync(taxonomy, term.Slug, term.Name, parentId, term.Description, state, cancellationToken);
+                var mapped = await EnsureTermAsync(taxonomy, term.Slug, term.Name, parentId, term.Description, state, cancellationToken);
+                if (term.SourceId > 0 && mapped.HasValue)
+                    state.NavigationTerms[(term.Taxonomy, term.SourceId)] = mapped.Value;
             }
 
             pending = next;
@@ -344,7 +346,7 @@ public sealed partial class WxrImporter : IWxrImporter
     };
 
     /// <summary>WordPress 的内容类型名 → NetPress 的：<c>wp_block</c>（样板）是 <see cref="PatternContent.Type"/>，其余同名。</summary>
-    private static string TypeFor(string type) => type == TaxonomyNames.WordPressPattern ? PatternContent.Type : type;
+    private static string TypeFor(string type) => type switch { TaxonomyNames.WordPressPattern => PatternContent.Type, "wp_navigation" => NavigationContent.Type, _ => type };
 
     // ---------- 附件 ----------
 
@@ -454,22 +456,27 @@ public sealed partial class WxrImporter : IWxrImporter
                 continue;
             }
 
+            var origin = $"{document.BaseSiteUrl}|{item.Id.ToString(CultureInfo.InvariantCulture)}";
             var slug = SlugOf(item);
             if (slug is not null && await _contents.FindAsync(type.Name, slug, cancellationToken) is { } existing && string.Equals(existing.Title, item.Title, StringComparison.Ordinal))
             {
                 state.Skipped++;
                 state.ContentIds[item.Id] = existing.Id;
+                if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
+                    state.PendingNavigation.Add((existing.Id, origin));
                 continue;
             }
 
             var status = StatusOf(item.Status);
+            var body = BodyOf(item, convertOptions, state);
+            var hasForwardLinks = RemapNavigation(body, state, origin);
             var draft = new ContentDraft(type.Name)
             {
                 Title = item.Title.Length > 0 ? item.Title : "（无标题）",
                 Slug = slug,
                 Status = status,
                 Excerpt = item.Excerpt,
-                Body = BodyOf(item, convertOptions, state),
+                Body = body,
                 AllowCustomCss = state.Options.AllowCustomCss,
                 Terms = TermsOf(item, type, state),
                 FeaturedMediaId = long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail) && state.MediaIds.TryGetValue(thumbnail, out var featured) ? featured : null,
@@ -494,6 +501,8 @@ public sealed partial class WxrImporter : IWxrImporter
 
                 state.Contents++;
                 state.ContentIds[item.Id] = result.Content!.Id;
+                if (hasForwardLinks)
+                    state.PendingNavigation.Add((result.Content.Id, origin));
                 if (item.Parent > 0)
                 {
                     state.PendingParents.Add((result.Content.Id, item.Parent));
@@ -560,6 +569,54 @@ public sealed partial class WxrImporter : IWxrImporter
             return string.IsNullOrWhiteSpace(item.Content) ? BlockTree.Empty : new BlockTree { Blocks = [HtmlBlockConverter.Make("core/freeform", HtmlBlockConverter.Attrs(("html", item.Content)))] };
         }
     }
+
+    // 未解析的引用保持为零，公共渲染不会读到同号内容。持久保留来源可在导入中断后重试。
+    private const string PendingNavigationAttribute = "wpPendingNavigationTarget";
+
+    private static bool RemapNavigation(BlockTree tree, ImportState state, string origin)
+    {
+        var pending = false;
+        foreach (var block in tree.Flatten())
+        {
+            if (NavigationIdAttribute(block) is not { } attribute || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
+                continue;
+            var values = JsonNode.Parse(attrs.GetRawText())!.AsObject();
+            // 私有备份中的旧标记属于导出站，不作为本次导入的授权映射。
+            var changed = values.Remove(PendingNavigationAttribute);
+            if (attrs.TryGetProperty(attribute, out var raw) && raw.ValueKind == JsonValueKind.Number && raw.TryGetInt64(out var oldId) && oldId > 0)
+            {
+                var mapped = MapNavigationId(block, oldId, state);
+                values[attribute] = mapped;
+                if (mapped == 0)
+                {
+                    values[PendingNavigationAttribute] = new JsonObject { ["origin"] = origin, ["id"] = oldId };
+                    pending = true;
+                }
+                changed = true;
+            }
+            if (changed)
+                block.Attrs = JsonSerializer.SerializeToElement(values);
+        }
+        return pending;
+    }
+
+    private static string? NavigationIdAttribute(Block block) => block.Type switch
+    {
+        "core/navigation" => "ref",
+        "core/navigation-link" or "core/navigation-submenu" => "targetId",
+        _ => null,
+    };
+
+    private static long MapNavigationId(Block block, long sourceId, ImportState state) =>
+        block.GetString("kind") == "taxonomy" ? state.NavigationTerms.GetValueOrDefault((block.GetString("entityType") ?? "", sourceId))
+            : state.ContentIds.GetValueOrDefault(sourceId);
+
+    private static long? PendingNavigationId(Block block, string origin) =>
+        NavigationIdAttribute(block) is { } attribute && block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
+        attrs.TryGetProperty(attribute, out var current) && current.ValueKind == JsonValueKind.Number && current.TryGetInt64(out var zero) && zero == 0 &&
+        attrs.TryGetProperty(PendingNavigationAttribute, out var marker) && marker.ValueKind == JsonValueKind.Object &&
+        marker.TryGetProperty("origin", out var source) && source.ValueKind == JsonValueKind.String && source.GetString() == origin &&
+        marker.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var value) && value > 0 ? value : null;
 
     /// <summary>NetPress 之间往返的区块树：同步样板引用的 <c>ref</c> 是原站的内容 ID，换成本站的；换不出来（样板没导进来）的成 0（前台不输出）。</summary>
     private static void RemapPatternRefs(BlockTree tree, ImportState state)
@@ -744,6 +801,28 @@ public sealed partial class WxrImporter : IWxrImporter
     private async Task BackfillAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
     {
         _ = document;
+        foreach (var (contentId, origin) in state.PendingNavigation)
+        {
+            if (await _contents.GetAsync(contentId, cancellationToken) is not { } content)
+                continue;
+            var changed = false;
+            foreach (var block in content.Body.Flatten())
+            {
+                if (PendingNavigationId(block, origin) is not { } sourceId || MapNavigationId(block, sourceId, state) is not (> 0 and var mapped))
+                    continue;
+                var attrs = JsonNode.Parse(block.Attrs!.Value.GetRawText())!.AsObject();
+                attrs[NavigationIdAttribute(block)!] = mapped;
+                attrs.Remove(PendingNavigationAttribute);
+                block.Attrs = JsonSerializer.SerializeToElement(attrs);
+                changed = true;
+            }
+            if (changed)
+            {
+                var result = await _contents.SaveAsync(content.ToDraft() with { AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                if (result.Vetoed)
+                    state.Problem($"「{content.Title}」导航引用回填失败：{string.Join("；", result.Messages)}");
+            }
+        }
         foreach (var (contentId, oldParent) in state.PendingParents)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -884,6 +963,9 @@ public sealed partial class WxrImporter : IWxrImporter
         public Dictionary<long, long> UsersByWordPressId { get; } = [];
 
         public Dictionary<(string Taxonomy, string Slug), long> TermIds { get; } = [];
+
+        public Dictionary<(string Taxonomy, long SourceId), long> NavigationTerms { get; } = [];
+        public List<(long ContentId, string Origin)> PendingNavigation { get; } = [];
 
         public Dictionary<long, long> ContentIds { get; } = [];
 

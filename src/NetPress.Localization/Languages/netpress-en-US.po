@@ -13943,6 +13943,42 @@ msgstr "Plugins"
 msgid "PluginsPanel.Removed"
 msgstr "Removed {0}"
 
+msgid "Navigation.AddLink"
+msgstr "Add link"
+
+msgid "Navigation.AddSubmenu"
+msgstr "Add submenu"
+
+msgid "Navigation.DescriptionHelp"
+msgstr "The description will be displayed in the menu if the current theme supports it."
+
+msgid "Navigation.ExternalLink"
+msgstr "External link"
+
+msgid "Navigation.LinkPlaceholder"
+msgstr "Add link…"
+
+msgid "Navigation.LinkTo"
+msgstr "Link to"
+
+msgid "Navigation.Relation"
+msgstr "Link rel"
+
+msgid "Navigation.RelationHelp"
+msgstr "The relationship of the linked URL as space-separated link types."
+
+msgid "Navigation.Settings"
+msgstr "Settings"
+
+msgid "Navigation.Submenu"
+msgstr "Submenu"
+
+msgid "Navigation.ToggleSubmenu"
+msgstr "{0} submenu"
+
+msgid "Navigation.View"
+msgstr "View"
+
 msgid "PostDateSettings.ChooseFormat"
 msgstr "Choose a format"
 

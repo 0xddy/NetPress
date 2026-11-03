@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IEmbedResolver, EmbedResolver>();
             shell.AddScoped<IBlockPatterns, Patterns.BlockPatternCatalog>();
             shell.AddScoped<ImageLightboxAssets>();
+            shell.AddScoped<NavigationAssets>();
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();

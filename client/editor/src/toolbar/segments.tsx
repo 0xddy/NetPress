@@ -16,6 +16,11 @@ import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
 import { convertClassic } from "../canvas/classic-convert";
 import { addButton } from "../canvas/buttons";
+import {
+  addNavigationLink,
+  addNavigationSubmenu,
+  setNavigationLink,
+} from "../canvas/navigation-menu";
 import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
 import {
@@ -141,6 +146,10 @@ export function BlockSegment(props: SegmentProps) {
     case "core/list":
     case "core/list-item":
       return <ListSegment {...props} />;
+    case "core/navigation":
+    case "core/navigation-submenu":
+    case "core/navigation-link":
+      return <NavigationSegment {...props} />;
     case "core/button":
       return <ButtonSegment {...props} />;
     case "core/buttons":
@@ -478,6 +487,57 @@ function ListSegment(props: SegmentProps) {
           icon="format-indent"
           disabled={!props.can(indentListItem(codec))}
           onClick={() => props.run(indentListItem(codec), __("Segments.Indented"))}
+        />
+      )}
+    </>
+  );
+}
+
+export function navigationLinkEdit(
+  _store: EditorStore,
+  target: BlockTarget,
+  run: SegmentProps["run"],
+): LinkEdit {
+  const attrs = target.node.attrs;
+  return {
+    label: __("Common.Link"),
+    value: typeof attrs.url === "string" ? attrs.url : "",
+    newTab: attrs.opensInNewTab === true,
+    onApply: (url, newTab) => run(setNavigationLink(String(attrs.id), url, newTab)),
+    onRemove: () => run(setNavigationLink(String(attrs.id), "", false)),
+  };
+}
+
+function NavigationSegment(props: SegmentProps) {
+  const menu = props.definition.name === "core/navigation";
+  const link = props.definition.name === "core/navigation-link";
+  const edit = navigationLinkEdit(props.store, props.target, props.run);
+  return (
+    <>
+      <Sep />
+      {!menu && (
+        <IconButton
+          label={__("Common.Link")}
+          icon="link"
+          haspopup="dialog"
+          pressed={!!props.target.node.attrs.url}
+          disabled={!!bindingsOf(props.target.node).url}
+          onClick={() => props.openLink(edit)}
+        />
+      )}
+      {link ? (
+        <IconButton
+          label={__("Navigation.AddSubmenu")}
+          icon="format-indent"
+          disabled={!props.can(addNavigationSubmenu)}
+          onClick={() => props.run(addNavigationSubmenu)}
+        />
+      ) : (
+        <IconButton
+          label={__("Navigation.AddLink")}
+          icon="plus"
+          disabled={!props.can(addNavigationLink())}
+          onClick={() => props.run(addNavigationLink())}
         />
       )}
     </>

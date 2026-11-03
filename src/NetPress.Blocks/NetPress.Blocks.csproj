@@ -9,6 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="NetPress.Content.Tests" />
     <EmbeddedResource Include="Core/image-lightbox.js" LogicalName="NetPress.Blocks.ImageLightbox.js" />
+    <EmbeddedResource Include="Core/navigation.js" LogicalName="NetPress.Blocks.Navigation.js" />
   </ItemGroup>
 
   <ItemGroup>

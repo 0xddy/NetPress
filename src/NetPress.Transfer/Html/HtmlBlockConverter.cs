@@ -220,6 +220,11 @@ public sealed partial class HtmlBlockConverter
         var body = Body(inner);
         switch (frame.Name)
         {
+            case "core/navigation":
+            case "core/navigation-link":
+            case "core/navigation-submenu":
+                return [Make(frame.Name, NavigationTransfer.Import(frame.Name, attrs, options), frame.Children)];
+
             case "core/post-date":
                 return [Make(frame.Name, Attrs(("datetime", QuoteTransfer.Text(attrs, "datetime")), ("textAlign", QuoteTransfer.Text(attrs, "textAlign")), ("wpDateFormat", QuoteTransfer.Text(attrs, "format")),
                     ("isLink", Bool(attrs, "isLink") ? (bool?)true : null), ("displayType", QuoteTransfer.Text(attrs, "displayType")),

@@ -5,6 +5,8 @@ import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import { nodeName, UNKNOWN } from "../schema/schema";
 
 function allowedTypes(parent: Node): Set<string> | null {
+  if (parent.type.name === nodeName("core/navigation") && parent.attrs.ref != null)
+    return new Set();
   return parent.type.name === nodeName("core/quote") && Array.isArray(parent.attrs.allowedBlocks)
     ? new Set(
         parent.attrs.allowedBlocks

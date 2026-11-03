@@ -1050,6 +1050,45 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
   },
   {
+    name: "core/navigation",
+    get title() {
+      return __("CommandPalette.Navigation");
+    },
+    category: "theme",
+    icon: "menu",
+    attributes: { ariaLabel: { type: "string" }, ref: { type: "integer", min: 1 } },
+    content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu"] },
+    supports: { ...TYPOGRAPHY, anchor: true },
+  },
+  ...[false, true].map((submenu): BlockDefinition => ({
+    name: submenu ? "core/navigation-submenu" : "core/navigation-link",
+    get title() {
+      return submenu ? __("Navigation.Submenu") : __("MenuEditor.CustomLinks");
+    },
+    category: "design",
+    icon: "link",
+    attributes: {
+      label: richtext(() => __("Catalog.Text")),
+      url: { type: "url", bindable: true },
+      kind: { type: "string" },
+      entityType: { type: "string" },
+      targetId: { type: "integer", min: 1 },
+      description: richtext(() => __("MenuEditor.Description")),
+      title: { type: "string" },
+      rel: { type: "string" },
+      opensInNewTab: { type: "boolean", default: false },
+    },
+    parent: ["core/navigation", "core/navigation-submenu"],
+    content: submenu
+      ? {
+          kind: "textblocks",
+          attribute: "label",
+          allowed: ["core/navigation-link", "core/navigation-submenu"],
+        }
+      : { kind: "inline", attribute: "label" },
+    supports: { ...TYPOGRAPHY, anchor: true },
+  })),
+  {
     name: "core/footnotes",
     get title() {
       return __("Footnotes.Title");

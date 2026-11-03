@@ -2904,3 +2904,50 @@ describe.each([
     }
   });
 });
+
+it("导航工具栏编辑属性链接并转换子菜单，标签富文本、邻项与绑定保持", async () => {
+  const { canvas, ui, select } = await setupToolbar(BlockTools, fakeMediaService(), {
+    v: 1,
+    blocks: [
+      {
+        id: "menu",
+        type: "core/navigation",
+        children: [
+          {
+            id: "navitem",
+            type: "core/navigation-link",
+            attrs: { label: "<strong>栏目</strong>", url: "/first", rel: "external", targetId: 42 },
+          },
+          { id: "next", type: "core/navigation-link", attrs: { label: "邻项", url: "/next" } },
+        ],
+      },
+    ],
+  });
+  const item = () => canvas.getTree().blocks[0]!.children![0]!;
+  await select("navitem");
+  await press(ui, __("Common.Link"));
+  const popup = () => document.body.querySelector<HTMLElement>(".npe-wlink")!;
+  if (!popup().querySelector("input")) await press(popup(), __("Common.Edit"));
+  await fill(field(popup()), "https://example.org/nav");
+  popup().querySelector<HTMLInputElement>('[type="checkbox"]')!.click();
+  await flush();
+  popup().querySelector<HTMLButtonElement>(".npe-wlink__submit")!.click();
+  await flush();
+  expect(item().attrs).toMatchObject({
+    url: "https://example.org/nav",
+    opensInNewTab: true,
+    label: "<strong>栏目</strong>",
+    rel: "external",
+    targetId: 42,
+  });
+  await press(ui, __("Navigation.AddSubmenu"));
+  expect(item().type).toBe("core/navigation-submenu");
+  expect(item().id).toBe("navitem");
+  expect(item().children).toHaveLength(1);
+  expect(canvas.getTree().blocks[0]!.children![1]!.id).toBe("next");
+  expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(canvas.view.state.selection.$from.nodeAfter!.attrs.id).toBe("navitem");
+  await restore(canvas);
+  expect(item().type).toBe("core/navigation-link");
+  canvas.destroy();
+});

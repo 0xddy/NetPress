@@ -1,0 +1,46 @@
+.npe-doc .npe-navigation {
+  position: relative;
+  min-height: 40px;
+}
+
+.npe-doc .npe-navigation > .npe-navigation-items {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.npe-doc .npe-navigation-link {
+  display: inline-block;
+  min-width: 20px;
+}
+
+.npe-doc .npe-navigation-label {
+  display: inline-block;
+  min-width: 20px;
+}
+
+.npe-doc .npe-navigation-label[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  color: var(--npa-wp-canvas-text);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.npe-doc .npe-navigation-submenu > .npe-navigation-items > p:first-child {
+  margin: 0;
+}
+
+.npe-doc .npe-navigation-submenu > .npe-navigation-items > p:first-child::after {
+  content: "⌄";
+  margin-inline-start: 8px;
+}
+
+.npe-doc .npe-navigation-submenu > .npe-navigation-items > :not(:first-child) {
+  display: block;
+  margin: 12px 0 0 16px;
+}
+
+.npe-doc .npe-navigation-appender {
+  margin-top: 12px;
+}

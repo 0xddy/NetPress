@@ -2732,3 +2732,5 @@ NetPress.Themes.IThemePalette.ImageLightboxEnabled.get -> bool
 NetPress.Themes.IThemePalette.CanEditImageLightbox.get -> bool
 NetPress.Blocks.BlockDuotone
 static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.Color color) -> bool
+NetPress.Blocks.NavigationContent
+const NetPress.Blocks.NavigationContent.Type = "navigation" -> string!

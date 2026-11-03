@@ -353,6 +353,8 @@ public sealed class BlockBindingEditorTests
             ["core/heading"] = ["text"],
             ["core/list-item"] = ["text"],
             ["core/post-date"] = ["datetime"],
+            ["core/navigation-link"] = ["url"],
+            ["core/navigation-submenu"] = ["url"],
             ["core/image"] = ["media", "src", "title", "alt", "caption", "link"],
             ["core/button"] = ["text", "url", "target", "rel"],
             ["tests/manifest"] = ["text"],

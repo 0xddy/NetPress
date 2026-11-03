@@ -20,6 +20,8 @@ import { bindingView } from "./bindings";
 import { QuoteCitationView } from "../quote-citation";
 import { FootnotesView } from "../footnotes";
 import { ButtonView } from "./button";
+import { NavigationMenuView, SharedNavigationView } from "./navigation-menu";
+import { isSharedNavigation } from "../navigation-menu";
 import {
   QueryContainerView,
   QueryPaginationLinkView,
@@ -55,7 +57,19 @@ export function createNodeViews(
   for (const definition of definitions) {
     const name = nodeName(definition.name);
     if (name in views) continue;
-    if (definition.name === "core/query-pagination" || definition.name === "core/query-no-results")
+    if (
+      ["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
+        definition.name,
+      )
+    )
+      views[name] = (node, view, getPos) =>
+        isSharedNavigation(node)
+          ? new SharedNavigationView(node, context, codec)
+          : new NavigationMenuView(node, view, getPos, definition);
+    else if (
+      definition.name === "core/query-pagination" ||
+      definition.name === "core/query-no-results"
+    )
       views[name] = (node) => new QueryContainerView(node, definition);
     else if (
       definition.name === "core/query-pagination-previous" ||

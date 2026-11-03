@@ -230,7 +230,9 @@ class BoundBlockView implements NodeView {
           ? fragment.querySelector("figcaption")
           : this.definition.name === "core/button"
             ? fragment.querySelector("a")
-            : fragment.firstElementChild;
+            : this.definition.name === "core/navigation-link"
+              ? fragment.querySelector(".np-navigation-item__label")
+              : fragment.firstElementChild;
       if (!slot && this.definition.name === "core/image" && fragment.querySelector("figure"))
         slot = fragment.querySelector("figure")!.appendChild(document.createElement("figcaption"));
       (slot ?? fragment).replaceChildren(field);
@@ -259,7 +261,9 @@ class BoundBlockView implements NodeView {
           ? fragment.querySelector("figcaption")
           : this.definition.name === "core/button"
             ? fragment.querySelector("a")
-            : fragment.firstElementChild;
+            : this.definition.name === "core/navigation-link"
+              ? fragment.querySelector(".np-navigation-item__label")
+              : fragment.firstElementChild;
       if (slot && this.definition.name !== "core/image") slot.replaceChildren(this.contentDOM);
       else if (slot) slot.replaceWith(this.contentDOM);
       else (fragment.querySelector("figure") ?? fragment).append(this.contentDOM);

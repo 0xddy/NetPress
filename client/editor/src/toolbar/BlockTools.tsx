@@ -44,7 +44,7 @@ import { useEditorState, type EditorStore } from "../ui/store";
 import { BlockFormats } from "./BlockFormats";
 import { bindingsOf, boundContent, hasBindings } from "../bindings/service";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
-import { BlockSegment, buttonLinkEdit, type LinkEdit } from "./segments";
+import { BlockSegment, buttonLinkEdit, navigationLinkEdit, type LinkEdit } from "./segments";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu, useToolbarRoving } from "./ToolbarParts";
 import { WpLinkPopover } from "./WpLinkPopover";
 import { groupChoices, groupLayout, groupMode } from "../inspector/layout/group-layout";
@@ -727,11 +727,16 @@ function SingleBlockTools(props: SingleProps) {
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
   const [localLink, setLinkEdit] = useState<LinkEdit | null>(null);
   const button = definition?.name === "core/button";
+  const navigationItem = ["core/navigation-link", "core/navigation-submenu"].includes(
+    definition?.name ?? "",
+  );
   const quote = definition?.name === "core/quote";
   const linkEdit =
     localLink ??
-    (button && props.linkRequested && !bindingsOf(target.node).url
-      ? buttonLinkEdit(store, target, run)
+    ((button || navigationItem) && props.linkRequested && !bindingsOf(target.node).url
+      ? navigationItem
+        ? navigationLinkEdit(store, target, run)
+        : buttonLinkEdit(store, target, run)
       : null);
   const linkHost = useRef<HTMLDivElement>(null);
   const targetId = String(target.node.attrs.id ?? target.pos);
@@ -1041,7 +1046,8 @@ function SingleBlockTools(props: SingleProps) {
               />
             )}
           </ToolbarGroup>
-          {target.node.inlineContent &&
+          {(target.node.inlineContent ||
+            (navigationItem && props.state.selection.$from.parent.inlineContent)) &&
             !(
               definition?.name === "core/image" &&
               (target.node.attrs.isDecorative === true ||
@@ -1054,8 +1060,8 @@ function SingleBlockTools(props: SingleProps) {
               <BlockFormats
                 store={store}
                 state={props.state}
-                hideLink={button}
-                linkRequested={!button && props.linkRequested}
+                hideLink={button || navigationItem}
+                linkRequested={!button && !navigationItem && props.linkRequested}
                 onLinkClose={props.onLinkClose}
                 announce={announce}
               />

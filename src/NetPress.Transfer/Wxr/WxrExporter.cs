@@ -188,7 +188,7 @@ public sealed class WxrExporter : IWxrExporter
         List<string> types;
         if (options.IsAll)
         {
-            types = [.. _types.All.Where(static t => t.IsPublic || t.ShowInAdmin || t.Name == MediaContentType.Name).Select(static t => t.Name)];
+            types = [.. _types.All.Where(static t => t.IsPublic || t.ShowInAdmin || t.Name is MediaContentType.Name or NavigationContent.Type).Select(static t => t.Name)];
             if (_types.Find(MediaContentType.Name) is not null && !types.Contains(MediaContentType.Name, StringComparer.Ordinal))
             {
                 types.Add(MediaContentType.Name);
@@ -437,6 +437,23 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (block.Type is "core/navigation" or "core/navigation-link" or "core/navigation-submenu")
+            {
+                var name = block.Type["core/".Length..];
+                html.Append("<!-- wp:").Append(name);
+                if (SavedAttributes(block, NavigationTransfer.Export(block)) is { } navAttrs)
+                    html.Append(' ').Append(navAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                if (block.Children.Count == 0)
+                {
+                    html.Append(" /-->\n\n");
+                }
+                else
+                {
+                    html.Append(" -->\n").Append(await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken))
+                        .Append("\n<!-- /wp:").Append(name).Append(" -->\n\n");
+                }
+                continue;
+            }
             if (block.Type is "core/footnotes" or "core/post-date")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
@@ -653,6 +670,7 @@ public sealed class WxrExporter : IWxrExporter
     {
         MediaContentType.Name => "attachment",
         PatternContent.Type => TaxonomyNames.WordPressPattern,
+        NavigationContent.Type => "wp_navigation",
         _ => type,
     };
 

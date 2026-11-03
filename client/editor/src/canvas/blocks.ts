@@ -82,6 +82,8 @@ function isTargetBoundary(parent: NodeType): boolean {
   return (
     isFreeContainer(parent) ||
     parent.name === nodeName("core/buttons") ||
+    parent.name === nodeName("core/navigation") ||
+    parent.name === nodeName("core/navigation-submenu") ||
     parent.name === nodeName("core/list")
   );
 }
@@ -98,7 +100,9 @@ export function blockTarget(state: DocState): BlockTarget | null {
       $pos.index() === 0 &&
       ((sel.node.attrs.quoteLead === true && $pos.parent.type.name === nodeName("core/quote")) ||
         (sel.node.type.name === nodeName("core/paragraph") &&
-          $pos.parent.type.name === nodeName("core/list-item")))
+          [nodeName("core/list-item"), nodeName("core/navigation-submenu")].includes(
+            $pos.parent.type.name,
+          )))
     )
       return {
         node: $pos.parent,
@@ -133,6 +137,13 @@ export function blockTarget(state: DocState): BlockTarget | null {
   }
   let depth = 1;
   for (let d = 1; d <= $from.depth; d++) if (isTargetBoundary($from.node(d - 1).type)) depth = d;
+  if (
+    depth > 1 &&
+    $from.node(depth).type.name === nodeName("core/paragraph") &&
+    $from.node(depth - 1).type.name === nodeName("core/navigation-submenu") &&
+    $from.index(depth - 1) === 0
+  )
+    depth--;
   if (
     depth > 1 &&
     $from.node(depth).attrs.quoteLead === true &&
@@ -713,6 +724,7 @@ export function createBlockNode(
         : { ...preset, datetime: new Date().toISOString() };
   }
   // 新视频按 WP 默认关闭内联播放；已有文章缺少字段时仍使用历史播放设置。
+  if (definition.name.startsWith("core/navigation")) preset = { ...preset, id: newId() };
   if (definition.name === "core/video") preset = { playsInline: false, ...preset };
   if (definition.name === "core/group")
     preset = { id: newId(), layout: { type: "constrained" }, ...preset };
@@ -767,7 +779,8 @@ function selectInserted(tr: Transaction, node: Node, pos: number): void {
     (!node.isTextblock && node.type.spec.content === undefined) ||
     canvasKind(node.type) === "caption" ||
     node.type.name === nodeName("core/cover") ||
-    (node.type.name === nodeName("core/group") && node.childCount === 0)
+    ([nodeName("core/group"), nodeName("core/navigation")].includes(node.type.name) &&
+      node.childCount === 0)
   )
     tr.setSelection(NodeSelection.create(tr.doc, pos));
   else tr.setSelection(Selection.near(tr.doc.resolve(pos + 1), 1));

@@ -101,9 +101,7 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
             var rel = context.Block.GetString("rel");
             if (string.Equals(target, "_blank", StringComparison.OrdinalIgnoreCase))
             {
-                var tokens = (rel ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                rel = string.Join(' ', tokens.Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase))
-                    .Append("noopener").Append("noreferrer").Distinct(StringComparer.OrdinalIgnoreCase));
+                rel = BlockSchema.BlankTargetRel(rel);
             }
             if (rel is not null)
                 html.Append(" rel=\"").Append(Html.Escape(rel)).Append('"');

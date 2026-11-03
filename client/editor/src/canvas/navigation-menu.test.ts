@@ -1,0 +1,218 @@
+import { __ } from "@netpress/editor-sdk";
+import { toggleMark } from "prosemirror-commands";
+import { closeHistory, redo, undo } from "prosemirror-history";
+import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
+import { expect, it } from "vitest";
+import { CORE_BLOCKS } from "../schema/definitions";
+import { BINDINGS_ATTR, nodeName } from "../schema/schema";
+import { findById } from "../serialize/ids";
+import { buildTree } from "../list-view/tree";
+import { dragSource, insertPos, moveTransaction } from "../list-view/drag";
+import { blockTarget, insertBlock, moveBlocks } from "./blocks";
+import { createCanvas } from "./create";
+import { enterNavigationMode, selectFirstChildBlock, selectParentBlock } from "./navigation";
+import { addNavigationSubmenu, setNavigationLink } from "./navigation-menu";
+import { addNavigationLink } from "./navigation-menu";
+import { createModuleRegistry } from "../plugins/modules";
+import { canInsertAt } from "./blocks";
+
+it("空导航插入真实链接、富文本和地址编辑、子菜单转换与嵌套移动保留身份并支持撤销", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS });
+  const { view, codec } = canvas;
+  const run = (command: Command) => expect(command(view.state, view.dispatch)).toBe(true);
+  const find = (id: string) => findById(view.state.doc, id)!;
+  try {
+    run(insertBlock(codec, codec.definitions.get("core/navigation")!));
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(canvas.getTree().blocks[0]!.children).toBeUndefined();
+    const add = host.querySelector<HTMLButtonElement>(".npe-navigation-appender")!;
+    expect(add.textContent).toContain(__("Navigation.AddLink"));
+    expect(add.disabled).toBe(false);
+    add.click();
+    expect(view.state.selection.$from.parent.type.name).toBe(nodeName("core/navigation-link"));
+    const id = String(view.state.selection.$from.parent.attrs.id);
+    view.dispatch(view.state.tr.insertText("栏目"));
+    let found = find(id);
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.create(view.state.doc, found.pos + 1, found.pos + 3),
+      ),
+    );
+    run(toggleMark(view.state.schema.marks.strong!));
+    run(setNavigationLink(id, "https://example.org/nav", true));
+    expect(canvas.getTree().blocks[0]!.children![0]!.attrs).toMatchObject({
+      label: "<strong>栏目</strong>",
+      url: "https://example.org/nav",
+      opensInNewTab: true,
+    });
+    run(setNavigationLink(id, "/updated", false));
+    expect(find(id).node.attrs.opensInNewTab).toBe(false);
+    found = find(id);
+    view.dispatch(
+      closeHistory(view.state.tr).setNodeMarkup(found.pos, undefined, {
+        ...found.node.attrs,
+        targetId: 42,
+        entityType: "page",
+        kind: "custom",
+        title: "标题",
+        description: "描述",
+        rel: "external",
+        customAuthor: "ignored",
+        [BINDINGS_ATTR]: { url: { source: "core/content", args: { key: "url" } } },
+      }),
+    );
+    // 未登记的作者属性经编解码器的额外属性槽保留。
+    const initial = canvas.getTree();
+    const menu = initial.blocks[0]!;
+    const first = menu.children![0]!;
+    canvas.setTree({
+      ...initial,
+      blocks: [
+        {
+          ...menu,
+          children: [
+            { ...first, attrs: { ...first.attrs, authorData: { preserve: true } } },
+            {
+              id: "neighbor",
+              type: "core/navigation-link",
+              attrs: { label: "邻项", url: "/next" },
+            },
+          ],
+        },
+      ],
+    });
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, find(id).pos + 1)),
+    );
+    expect(setNavigationLink(id, "/blocked", false)(view.state)).toBe(false);
+    const before = canvas.getTree();
+    run(addNavigationSubmenu);
+    const submenu = canvas.getTree().blocks[0]!.children![0]!;
+    expect(submenu.type).toBe("core/navigation-submenu");
+    expect(submenu.id).toBe(id);
+    expect(submenu.attrs).toEqual(before.blocks[0]!.children![0]!.attrs);
+    expect(submenu.bindings).toEqual(before.blocks[0]!.children![0]!.bindings);
+    expect(submenu.children).toHaveLength(1);
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(id);
+    run(undo);
+    expect(canvas.getTree()).toEqual(before);
+    run(redo);
+    const childId = canvas.getTree().blocks[0]!.children![0]!.children![0]!.id!;
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, find(id).pos + 2)),
+    );
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(id);
+    run(enterNavigationMode);
+    run(selectFirstChildBlock);
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(childId);
+    run(selectParentBlock);
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(id);
+    run(moveBlocks(1));
+    expect(canvas.getTree().blocks[0]!.children!.map((block) => block.id)).toEqual([
+      "neighbor",
+      id,
+    ]);
+    const rows = buildTree(
+      codec,
+      view.state.doc,
+      new Set([String(view.state.doc.firstChild!.attrs.id), id]),
+    );
+    const index = rows.findIndex((row) => row.id === "neighbor");
+    const source = dragSource(rows, index, [index]);
+    const parentPos = find(id).pos;
+    const tr = moveTransaction(view.state, source, {
+      parentPos,
+      index: 2,
+      at: insertPos(view.state.doc, parentPos, 2),
+      depth: 2,
+      nestIn: -1,
+      gapBefore: rows.length,
+    });
+    expect(tr).not.toBeNull();
+    view.dispatch(closeHistory(tr!));
+    expect(canvas.getTree().blocks[0]!.children![0]!.children!.map((block) => block.id)).toEqual([
+      childId,
+      "neighbor",
+    ]);
+    run(undo);
+    expect(canvas.getTree().blocks[0]!.children!.map((block) => block.id)).toEqual([
+      "neighbor",
+      id,
+    ]);
+  } finally {
+    canvas.destroy();
+    host.remove();
+  }
+});
+
+it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不允许插入", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "shared",
+          type: "core/navigation",
+          attrs: { ref: 42 },
+          children: [{ id: "shadow", type: "core/navigation-link", attrs: { label: "影子" } }],
+        },
+      ],
+    },
+    plugins: {
+      preview: {
+        render: async () => ({
+          html: '<nav aria-label="真实菜单"><a href="/real">真实子项</a></nav>',
+          cacheTags: [],
+        }),
+      },
+      modules: createModuleRegistry(),
+      host: {
+        apiBase: "/api/v1",
+        csrf: { header: "X", token: "t" },
+        locale: "zh-CN",
+        user: { id: 1, name: "a", capabilities: [] },
+        contentId: 7,
+        contentType: "post",
+      },
+    },
+  });
+  try {
+    await Promise.resolve();
+    expect(host.textContent).toContain("真实子项");
+    expect(host.textContent).not.toContain("影子");
+    expect(host.querySelector(".npe-navigation-appender")).toBeNull();
+    expect(buildTree(canvas.codec, canvas.view.state.doc, new Set(["shared"]))).toHaveLength(1);
+    expect(addNavigationLink("shared")(canvas.view.state)).toBe(false);
+    expect(
+      canInsertAt(
+        canvas.view.state.doc,
+        1,
+        canvas.codec.schema.nodes[nodeName("core/navigation-link")]!,
+      ),
+    ).toBe(false);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, 2)),
+    );
+    expect(addNavigationSubmenu(canvas.view.state)).toBe(false);
+    expect(setNavigationLink("shadow", "/change", true)(canvas.view.state)).toBe(false);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(0, undefined, {
+        ...canvas.view.state.doc.firstChild!.attrs,
+        ref: 0,
+      }),
+    );
+    await Promise.resolve();
+    expect(host.querySelector(".npe-navigation-appender")).toBeNull();
+    expect(addNavigationLink("shared")(canvas.view.state)).toBe(false);
+    expect(canvas.getTree().blocks[0]!.children![0]!.attrs!.label).toBe("影子");
+  } finally {
+    canvas.destroy();
+    host.remove();
+  }
+});

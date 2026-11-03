@@ -70,6 +70,8 @@ const TEXT_LABELS: Readonly<Record<string, string>> = {
   "core/heading": "text",
   "core/list-item": "text",
   "core/button": "text",
+  "core/navigation-link": "text",
+  "core/navigation-submenu": "text",
   "core/details": "summary",
 };
 

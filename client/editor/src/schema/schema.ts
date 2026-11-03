@@ -488,6 +488,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => ["div", { class: "npe-classic" }, text(node.attrs.html)];
     case "core/html":
       return () => ["div", { class: "npe-atom npe-html" }, "HTML"];
+    case "core/navigation":
+      return (node) => ["nav", { class: "npe-navigation", "aria-label": node.attrs.ariaLabel }, 0];
+    case "core/navigation-link":
+      return (node) => ["span", { class: "npe-navigation-link", "data-url": node.attrs.url }, 0];
+    case "core/navigation-submenu":
+      return () => ["div", { class: "npe-navigation-submenu" }, 0];
     case "core/buttons":
       return (node) => [
         "div",
@@ -730,7 +736,7 @@ function contentExpression(
     case "blocks": {
       if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
-      const many = definition.name === "core/group" ? "*" : "+";
+      const many = ["core/group", "core/navigation"].includes(definition.name) ? "*" : "+";
       return allowed
         ? `(${allowed.map(nodeName).join(" | ")})${many}`
         : children.length > 0

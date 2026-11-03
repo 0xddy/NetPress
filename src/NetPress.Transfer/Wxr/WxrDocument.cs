@@ -53,7 +53,7 @@ internal static class WxrNamespaces
 internal sealed record WxrAuthorRecord(long Id, string Login, string? Email, string DisplayName);
 
 /// <summary><c>wp:category</c> / <c>wp:tag</c> / <c>wp:term</c>：一个术语。</summary>
-internal sealed record WxrTermRecord(string Taxonomy, string Slug, string Name, string? ParentSlug, string? Description);
+internal sealed record WxrTermRecord(long SourceId, string Taxonomy, string Slug, string Name, string? ParentSlug, string? Description);
 
 /// <summary><c>item</c> 上挂的一个术语（<c>category domain="…" nicename="…"</c>）。</summary>
 internal sealed record WxrItemTerm(string Domain, string Slug, string Name);
@@ -205,17 +205,17 @@ internal sealed record WxrDocument
         var terms = new List<WxrTermRecord>();
         foreach (var category in channel.Elements(wp + "category"))
         {
-            terms.Add(new WxrTermRecord("category", Text(category.Element(wp + "category_nicename")?.Value) ?? "", Text(category.Element(wp + "cat_name")?.Value) ?? "", Text(category.Element(wp + "category_parent")?.Value), Text(category.Element(wp + "category_description")?.Value)));
+            terms.Add(new WxrTermRecord(Long(category.Element(wp + "term_id")?.Value), "category", Text(category.Element(wp + "category_nicename")?.Value) ?? "", Text(category.Element(wp + "cat_name")?.Value) ?? "", Text(category.Element(wp + "category_parent")?.Value), Text(category.Element(wp + "category_description")?.Value)));
         }
 
         foreach (var tag in channel.Elements(wp + "tag"))
         {
-            terms.Add(new WxrTermRecord("post_tag", Text(tag.Element(wp + "tag_slug")?.Value) ?? "", Text(tag.Element(wp + "tag_name")?.Value) ?? "", null, Text(tag.Element(wp + "tag_description")?.Value)));
+            terms.Add(new WxrTermRecord(Long(tag.Element(wp + "term_id")?.Value), "post_tag", Text(tag.Element(wp + "tag_slug")?.Value) ?? "", Text(tag.Element(wp + "tag_name")?.Value) ?? "", null, Text(tag.Element(wp + "tag_description")?.Value)));
         }
 
         foreach (var term in channel.Elements(wp + "term"))
         {
-            terms.Add(new WxrTermRecord(Text(term.Element(wp + "term_taxonomy")?.Value) ?? "", Text(term.Element(wp + "term_slug")?.Value) ?? "", Text(term.Element(wp + "term_name")?.Value) ?? "", Text(term.Element(wp + "term_parent")?.Value), Text(term.Element(wp + "term_description")?.Value)));
+            terms.Add(new WxrTermRecord(Long(term.Element(wp + "term_id")?.Value), Text(term.Element(wp + "term_taxonomy")?.Value) ?? "", Text(term.Element(wp + "term_slug")?.Value) ?? "", Text(term.Element(wp + "term_name")?.Value) ?? "", Text(term.Element(wp + "term_parent")?.Value), Text(term.Element(wp + "term_description")?.Value)));
         }
 
         var items = new List<WxrItem>();

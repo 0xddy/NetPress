@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
 using NetPress.Comments;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
@@ -43,7 +44,7 @@ public sealed class TransferTests
     public async Task WordPress绑定经公开正文映射并惰性保留声明且解绑恢复原文()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(NavigationFieldsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var services = scope.ServiceProvider;
         var contents = services.GetRequiredService<IContentStore>();
@@ -370,6 +371,175 @@ public sealed class TransferTests
             """).Blocks);
         Assert.Equal(3_000_000_000L, largeId.Attrs!.Value.GetProperty("media").GetInt64());
         Assert.Equal(3_000_000_000L, ImageTransfer.Attributes(largeId)["id"]!.GetValue<long>());
+
+        // 同一站点导入前向导航引用：外站高 ID 不能偶然命中本站内容；文章先于菜单，菜单先于目标文章。
+        const string navigationMarkup = """
+            <!-- wp:navigation-link {"label":"公开目标","kind":"post-type","type":"post","id":8000003,"url":"/nav-target"} /-->
+            <!-- wp:navigation-link {"label":"草稿目标不得泄漏","kind":"post-type","type":"post","id":8000004,"url":"/nav-draft"} /-->
+            <!-- wp:navigation-link {"label":"丢失目标不得泄漏","kind":"post-type","type":"post","id":8000099,"url":"/missing"} /-->
+            <!-- wp:navigation-submenu {"label":"栏目 <em>原文</em>","url":"/author-parent","description":"描述 <strong>原文</strong>","title":"标题 \"<&","rel":"opener external","opensInNewTab":true,"kind":"custom","metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"nav_url"}}}}} -->
+            <!-- wp:navigation-link {"label":"非空绑定","url":"/author-bound","kind":"custom","metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"nav_url"}}}}} /-->
+            <!-- wp:navigation-link {"label":"空值绑定","url":"/author-empty","kind":"custom","metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"nav_empty"}}}}} /-->
+            <!-- wp:navigation-link {"label":"无值绑定","url":"/author-missing","kind":"custom","metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"nav_missing"}}}}} /-->
+            <!-- /wp:navigation-submenu -->
+            <!-- wp:navigation-link {"label":"相邻项","url":"/neighbor","kind":"custom"} /-->
+            """;
+        XElement NavigationItem(long id, string type, string slug, string status, string body) => new("item",
+            new XElement("title", slug), new XElement(wp + "post_id", id), new XElement(wp + "post_type", type),
+            new XElement(wp + "post_name", slug), new XElement(wp + "status", status), new XElement(content + "encoded", new XCData(body)));
+        var navigationInput = new XDocument(new XElement("rss", new XAttribute("version", "2.0"),
+            new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement("title", "导航迁移"), new XElement("link", "https://example.invalid"), new XElement(wp + "wxr_version", "1.2"),
+                NavigationItem(8_000_001, "post", "nav-article", "publish", "<!-- wp:navigation {\"ref\":8000002,\"ariaLabel\":\"共享导航\"} /-->"),
+                NavigationItem(8_000_002, "wp_navigation", "nav-shared", "publish", navigationMarkup),
+                NavigationItem(8_000_003, "post", "nav-target", "publish", "<!-- wp:paragraph --><p>公开目标正文</p><!-- /wp:paragraph -->"),
+                NavigationItem(8_000_004, "post", "nav-draft", "draft", "<!-- wp:paragraph --><p>草稿正文</p><!-- /wp:paragraph -->"))));
+        async Task ImportNavigation(XDocument input, int expectedContents = 4)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(input.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+            Assert.Equal(expectedContents, report.Contents);
+            Assert.Empty(report.Problems);
+        }
+        // 第一份 WXR 缺共享菜单。第二次导入时现有文章按原规则跳过，仅恢复此前未解析的引用。
+        var partialNavigation = new XDocument(navigationInput);
+        partialNavigation.Descendants("item").Skip(1).Remove();
+        await ImportNavigation(partialNavigation, 1);
+        var unresolved = (await contents.FindAsync("post", "nav-article", Ct))!;
+        Assert.Equal(0, Assert.Single(unresolved.Body.Blocks).GetInt32("ref"));
+        await ImportNavigation(navigationInput, 3);
+        var navigationArticle = (await contents.FindAsync("post", "nav-article", Ct))!;
+        var shared = (await contents.FindAsync("navigation", "nav-shared", Ct))!;
+        var navigationTarget = (await contents.FindAsync("post", "nav-target", Ct))!;
+        var navigationDraft = (await contents.FindAsync("post", "nav-draft", Ct))!;
+        Assert.NotEqual(8_000_002, shared.Id);
+        Assert.NotEqual(8_000_003, navigationTarget.Id);
+        Assert.Equal(shared.Id, Assert.Single(navigationArticle.Body.Blocks).Attrs!.Value.GetProperty("ref").GetInt64());
+        Assert.Equal(navigationTarget.Id, shared.Body.Blocks[0].Attrs!.Value.GetProperty("targetId").GetInt64());
+        Assert.Equal(navigationDraft.Id, shared.Body.Blocks[1].Attrs!.Value.GetProperty("targetId").GetInt64());
+        Assert.Equal(0, shared.Body.Blocks[2].GetInt32("targetId"));
+        Assert.Equal("post", shared.Body.Blocks[0].GetString("entityType"));
+        var submenu = shared.Body.Blocks[3];
+        Assert.Equal("core/navigation-submenu", submenu.Type);
+        Binding(submenu, "url", "nav_url");
+        Binding(submenu.Children[0], "url", "nav_url");
+        Binding(submenu.Children[1], "url", "nav_empty");
+        Binding(submenu.Children[2], "url", "nav_missing");
+        var withFields = await contents.SaveAsync(navigationArticle.ToDraft() with
+        {
+            Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+            {
+                ["nav_url"] = JsonSerializer.SerializeToElement("https://example.org/bound?x=1&y=2"),
+                ["nav_empty"] = JsonSerializer.SerializeToElement(""),
+            },
+        }, Ct);
+        Assert.False(withFields.Vetoed);
+        navigationArticle = withFields.Content!;
+        var navigationOptions = new BlockRenderOptions { Context = new Dictionary<string, object?> { ["contentId"] = navigationArticle.Id, ["contentType"] = "post" } };
+        var navigationHtml = (await renderer.RenderAsync(navigationArticle.Body, navigationOptions, Ct)).Value;
+        var navigationDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(navigationHtml);
+        Assert.Equal("共享导航", Assert.Single(navigationDocument.QuerySelectorAll("nav")).GetAttribute("aria-label"));
+        var emptySubmenu = new Block { Type = "core/navigation-submenu", Children = [new Block { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label = "不应泄露子项" }) }] };
+        Assert.Equal("", (await renderer.RenderBlockAsync(emptySubmenu, navigationOptions, Ct)).Html.Value);
+        var navigationAnchors = navigationDocument.QuerySelectorAll("a.np-navigation-item__content");
+        Assert.Equal(["公开目标", "栏目 原文描述 原文", "非空绑定", "空值绑定", "无值绑定", "相邻项"], navigationAnchors.Select(static a => a.TextContent));
+        Assert.Equal("https://example.org/bound?x=1&y=2", navigationAnchors[1].GetAttribute("href"));
+        Assert.Equal("https://example.org/bound?x=1&y=2", navigationAnchors[2].GetAttribute("href"));
+        Assert.Equal("", navigationAnchors[3].GetAttribute("href"));
+        Assert.Equal("/author-missing", navigationAnchors[4].GetAttribute("href"));
+        Assert.Equal("_blank", navigationAnchors[1].GetAttribute("target"));
+        Assert.Equal("标题 \"<&", navigationAnchors[1].GetAttribute("title"));
+        Assert.Equal(["external", "noopener", "noreferrer"], navigationAnchors[1].GetAttribute("rel")!.Split(' '));
+        Assert.Equal("原文", Assert.Single(navigationDocument.QuerySelectorAll(".np-navigation-item__label em")).TextContent);
+        Assert.Equal("原文", Assert.Single(navigationDocument.QuerySelectorAll(".np-navigation-item__description strong")).TextContent);
+        var hiddenToggle = Assert.Single(navigationDocument.QuerySelectorAll(".np-navigation__toggle"));
+        Assert.True(hiddenToggle.HasAttribute("hidden"));
+        Assert.Equal("false", hiddenToggle.GetAttribute("aria-expanded"));
+        Assert.Equal(3, hiddenToggle.NextElementSibling!.Children.Length);
+        Assert.DoesNotContain("不得泄漏", navigationHtml, StringComparison.Ordinal);
+
+        // 公开导出保留作者值及绑定声明，不固化当前绑定结果；移除私有备份再走公开解析和 ID 回填。
+        using var navigationBuffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(navigationBuffer, new WxrExportOptions(), Ct);
+        var navigationOutput = XDocument.Parse(Encoding.UTF8.GetString(navigationBuffer.ToArray()));
+        var navigationChannel = navigationOutput.Root!.Element("channel")!;
+        var selectedItems = new[] { "nav-article", "nav-shared", "nav-target", "nav-draft" }
+            .Select(slug => navigationChannel.Elements("item").Single(entry => entry.Element(wp + "post_name")?.Value == slug)).ToArray();
+        navigationChannel.Elements("item").Remove();
+        navigationChannel.Add(selectedItems);
+        Assert.Equal("wp_navigation", selectedItems[1].Element(wp + "post_type")!.Value);
+        var publicNavigation = selectedItems[1].Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("wpBindingDeclarations", publicNavigation, StringComparison.Ordinal);
+        Assert.DoesNotContain("targetId", publicNavigation, StringComparison.Ordinal);
+        Assert.DoesNotContain("entityType", publicNavigation, StringComparison.Ordinal);
+        Assert.Contains("\"type\":\"post\"", publicNavigation, StringComparison.Ordinal);
+        Assert.Contains($"\"id\":{navigationTarget.Id}", publicNavigation, StringComparison.Ordinal);
+        Assert.Contains("/author-parent", publicNavigation, StringComparison.Ordinal);
+        Assert.Contains("/author-empty", publicNavigation, StringComparison.Ordinal);
+        Assert.DoesNotContain("https://example.org/bound", publicNavigation, StringComparison.Ordinal);
+        Assert.Contains("\"url\":{\"source\":\"core/post-meta\"", publicNavigation, StringComparison.Ordinal);
+        Assert.Equal(7, publicNavigation.Split("<!-- wp:navigation-link", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("<!-- /wp:navigation-link", publicNavigation, StringComparison.Ordinal);
+        var publicNavigationTree = new HtmlBlockConverter().Convert(publicNavigation);
+        Assert.Equal("core/navigation-submenu", publicNavigationTree.Blocks[3].Type);
+        Assert.Equal("相邻项", publicNavigationTree.Blocks[4].GetString("label"));
+        Assert.Equal(3, publicNavigationTree.Blocks[3].Children.Count);
+        foreach (var item in selectedItems)
+        {
+            item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            item.Element(wp + "post_name")!.Value += "-public";
+            item.Element("title")!.Value += "-public";
+        }
+        await ImportNavigation(navigationOutput);
+        var publicArticle = (await contents.FindAsync("post", "nav-article-public", Ct))!;
+        var publicShared = (await contents.FindAsync("navigation", "nav-shared-public", Ct))!;
+        var publicTarget = (await contents.FindAsync("post", "nav-target-public", Ct))!;
+        Assert.NotEqual(shared.Id, publicShared.Id);
+        Assert.Equal(publicShared.Id, Assert.Single(publicArticle.Body.Blocks).Attrs!.Value.GetProperty("ref").GetInt64());
+        Assert.Equal(publicTarget.Id, publicShared.Body.Blocks[0].Attrs!.Value.GetProperty("targetId").GetInt64());
+        Assert.Equal("post", publicShared.Body.Blocks[0].GetString("entityType"));
+        Assert.Equal("/author-parent", publicShared.Body.Blocks[3].GetString("url"));
+        Assert.Equal("标题 \"<&", publicShared.Body.Blocks[3].GetString("title"));
+        Assert.Equal("opener external", publicShared.Body.Blocks[3].GetString("rel"));
+        Assert.True(publicShared.Body.Blocks[3].GetBoolean("opensInNewTab"));
+        Assert.Equal("描述 <strong>原文</strong>", publicShared.Body.Blocks[3].GetString("description"));
+        Assert.Equal(["非空绑定", "空值绑定", "无值绑定"], publicShared.Body.Blocks[3].Children.Select(static block => block.GetString("label")));
+        Binding(publicShared.Body.Blocks[3], "url", "nav_url");
+        Binding(publicShared.Body.Blocks[3].Children[1], "url", "nav_empty");
+
+        // 共享菜单状态与递归引用都必须在匿名渲染边界内处理，不能退回内联占位内容泄漏。
+        var unpublishedShared = await contents.SaveAsync(shared.ToDraft() with { Status = ContentStatus.Draft }, Ct);
+        Assert.False(unpublishedShared.Vetoed);
+        shared = unpublishedShared.Content!;
+        Assert.Equal("", (await renderer.RenderAsync(navigationArticle.Body, navigationOptions, Ct)).Value);
+        var directLoop = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/navigation","attrs":{"ref":{{{shared.Id}}}}},{"type":"core/navigation-link","attrs":{"label":"循环旁项","url":"/loop-neighbor"}}]}""");
+        var directSaved = await contents.SaveAsync(shared.ToDraft() with { Body = directLoop, Status = ContentStatus.Published }, Ct);
+        Assert.False(directSaved.Vetoed);
+        shared = directSaved.Content!;
+        var directHtml = (await renderer.RenderAsync(navigationArticle.Body, navigationOptions, Ct)).Value;
+        Assert.Contains("循环旁项", directHtml, StringComparison.Ordinal);
+        Assert.Single(new AngleSharp.Html.Parser.HtmlParser().ParseDocument(directHtml).QuerySelectorAll("nav"));
+        var indirectLoop = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/navigation","attrs":{"ref":{{{publicShared.Id}}}}},{"type":"core/navigation-link","attrs":{"label":"间接旁项","url":"/indirect"}}]}""");
+        Assert.False((await contents.SaveAsync(shared.ToDraft() with { Body = indirectLoop }, Ct)).Vetoed);
+        Assert.False((await contents.SaveAsync(publicShared.ToDraft() with { Body = directLoop }, Ct)).Vetoed);
+        var indirectHtml = (await renderer.RenderAsync(navigationArticle.Body, navigationOptions, Ct)).Value;
+        Assert.Contains("间接旁项", indirectHtml, StringComparison.Ordinal);
+        Assert.Single(new AngleSharp.Html.Parser.HtmlParser().ParseDocument(indirectHtml).QuerySelectorAll("nav"));
+    }
+
+    /// <summary>为同一迁移站点登记可读取非空、空及缺失值的公开字段。</summary>
+    public sealed class NavigationFieldsPlugin : Plugin
+    {
+        /// <inheritdoc />
+        public override void Configure(IShellBuilder shell)
+        {
+            ArgumentNullException.ThrowIfNull(shell);
+            shell.ContentTypes.Modify("post", type => type.Fields(fields =>
+            {
+                foreach (var name in new[] { "nav_url", "nav_empty", "nav_missing" })
+                    fields.Add(new FieldDefinition { Name = name, Label = name, Type = FieldTypes.Text });
+            }));
+        }
     }
 
     [Fact]

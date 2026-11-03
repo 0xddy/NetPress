@@ -36,6 +36,12 @@ exports[`核心区块的画布 DOM > core/markdown 1`] = `
   源码</code></pre>"
 `;
 
+exports[`核心区块的画布 DOM > core/navigation 1`] = `"<nav class="npe-navigation"><span class="npe-navigation-link" data-url="/column">栏目</span></nav>"`;
+
+exports[`核心区块的画布 DOM > core/navigation-link 1`] = `"<span class="npe-navigation-link" data-url="/link">链接</span>"`;
+
+exports[`核心区块的画布 DOM > core/navigation-submenu 1`] = `"<div class="npe-navigation-submenu"><p class="npe-p np-block-paragraph">子菜单</p><span class="npe-navigation-link">子链接</span></div>"`;
+
 exports[`核心区块的画布 DOM > core/paragraph 1`] = `"<p class="npe-p np-block-paragraph has-drop-cap has-text-align-center" data-align="center">段 <em>落</em></p>"`;
 
 exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="np-block-quote alignwide"><div><p class="npe-p np-block-paragraph">引</p><p class="npe-p np-block-paragraph">第二段</p></div><cite>出处</cite></blockquote>"`;

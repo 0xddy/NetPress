@@ -486,7 +486,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                     continue;
                 }
 
-                if (value is not null && Coerce(attribute, value) is { } coerced)
+                if (value is not null && Coerce(block.Type, attribute, value) is { } coerced)
                 {
                     node ??= JsonNode.Parse(attrs.ValueKind == JsonValueKind.Object ? attrs.GetRawText() : "{}") as JsonObject ?? [];
                     node[name] = coerced;
@@ -497,7 +497,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         }
 
         /// <summary>数据源的值 → 属性值：文字类要字符串（数字也行，转成文字），整数、布尔、媒体照类型；地址只认 http / https、站内路径、mailto、tel。</summary>
-        private JsonNode? Coerce(BlockAttributeDefinition attribute, BlockBindingValue value)
+        private JsonNode? Coerce(string blockType, BlockAttributeDefinition attribute, BlockBindingValue value)
         {
             var raw = value.Value;
             string? text = raw.ValueKind switch
@@ -517,6 +517,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                     return JsonValue.Create(value.IsHtml ? _richText?.SanitizeBlockInline(text) ?? Html.Escape(text) : Html.Escape(text));
                 case BlockAttributeType.Text or BlockAttributeType.Enum or BlockAttributeType.Color when text is not null:
                     return JsonValue.Create(text);
+                case BlockAttributeType.Url when text == "" && blockType is "core/navigation-link" or "core/navigation-submenu":
+                    return JsonValue.Create("");
                 case BlockAttributeType.Url when text is not null:
                     return JsonValue.Create(BlockSchema.NavigationUrl(text, allowRelativePath: false));
                 case BlockAttributeType.Number:

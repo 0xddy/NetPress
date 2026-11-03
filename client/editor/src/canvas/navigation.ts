@@ -17,6 +17,7 @@ import {
 } from "prosemirror-state";
 import { nodeName } from "../schema/schema";
 import { blockRange, blockTarget, isFreeContainer, removeBlocks } from "./blocks";
+import { isSharedNavigation } from "./navigation-menu";
 
 export const navigationKey = new PluginKey<boolean>("npe-navigation");
 
@@ -31,6 +32,8 @@ function isBlockParent(node: Node): boolean {
     isFreeContainer(node.type) ||
     node.type.name === nodeName("core/columns") ||
     node.type.name === nodeName("core/buttons") ||
+    node.type.name === nodeName("core/navigation") ||
+    node.type.name === nodeName("core/navigation-submenu") ||
     node.type.name === nodeName("core/list") ||
     node.type.name === nodeName("core/list-item")
   );
@@ -88,7 +91,11 @@ export function selectSiblingBlock(dir: -1 | 1): Command {
       const index = $pos.index();
       const parent = $pos.parent;
       const next = index + dir;
-      const first = parent.type.name === nodeName("core/list-item") ? 1 : 0;
+      const first = [nodeName("core/list-item"), nodeName("core/navigation-submenu")].includes(
+        parent.type.name,
+      )
+        ? 1
+        : 0;
       if (next >= first && next < parent.childCount) {
         let pos = $pos.start();
         for (let i = 0; i < next; i++) pos += parent.child(i).nodeSize;
@@ -121,8 +128,13 @@ export const selectFirstChildBlock: Command = (state, dispatch) => {
   const current = selected(state);
   if (!current) return false;
   const { node } = current;
+  if (isSharedNavigation(node)) return true;
   if (node.isTextblock || node.isAtom || node.childCount === 0 || !isBlockParent(node)) return true;
-  const first = node.type.name === nodeName("core/list-item") ? 1 : 0;
+  const first = [nodeName("core/list-item"), nodeName("core/navigation-submenu")].includes(
+    node.type.name,
+  )
+    ? 1
+    : 0;
   const child = node.maybeChild(first);
   if (!child) return true;
   if (!NodeSelection.isSelectable(child)) return true;
