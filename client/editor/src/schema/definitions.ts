@@ -919,6 +919,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         values: ["div", "header", "main", "section", "article", "aside", "footer"],
         default: "div",
       },
+      position: {
+        type: "enum",
+        get title() {
+          return __("Group.Position");
+        },
+        values: ["default", "sticky"],
+        default: "default",
+      },
     },
     content: { kind: "blocks" },
     supports: {

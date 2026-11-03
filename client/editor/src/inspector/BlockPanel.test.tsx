@@ -1,4 +1,4 @@
-import { __, type BlockTree } from "@netpress/editor-sdk";
+import { __, sprintf, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -2086,6 +2086,137 @@ describe("检查器 · 区块标签", () => {
     await changeTag("aside");
     expect(current().attrs.tagName).toBe("aside");
     expect(canvas.getTree().blocks[2]!.children).toEqual(group.children);
+    // 主题未开启位置能力时不泄漏动态属性入口；开启后复用相同的可选控件流程。
+    expect(ui.querySelector(".npe-position")).toBeNull();
+    expect(ui.querySelector("[id$='-position']")).toBeNull();
+    store.setPalette({ ...store.palette, supportsStickyPosition: true });
+    await flush();
+    const position = () => ui.querySelector<HTMLElement>(".npe-position")!;
+    const positionCombo = () => position().querySelector<HTMLButtonElement>('[role="combobox"]');
+    const positionMenu = () =>
+      position().querySelector<HTMLButtonElement>(".npe-position__heading button")!;
+    const menuItems = () => [...document.querySelectorAll<HTMLButtonElement>(".npe-c-menu__item")];
+    const click = async (button: HTMLElement) => {
+      button.click();
+      await flush();
+    };
+    const escape = async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await flush();
+    };
+    expect(positionCombo()).toBeNull();
+    const beforeReveal = canvas.getTree();
+    await click(positionMenu());
+    expect(menuItems()[0]!.getAttribute("aria-checked")).toBe("false");
+    expect(menuItems()[1]!.disabled).toBe(true);
+    await click(menuItems()[0]!);
+    expect(positionCombo()!.textContent).toBe(__("MediaControl.Select"));
+    expect(canvas.getTree()).toEqual(beforeReveal);
+    await escape();
+    await click(positionCombo()!);
+    const options = () => [
+      ...document.querySelectorAll<HTMLButtonElement>('.npe-position__popover [role="option"]'),
+    ];
+    expect(options()).toHaveLength(2);
+    expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(options()[0]);
+    expect(options()[0]!.firstElementChild?.className).toBe("npe-position__check");
+    // 尚未设置时选择默认仍保留占位，并且不制造属性或撤销步骤。
+    const beforeDefaultDepth = undoDepth(canvas.view.state);
+    await click(options()[0]!);
+    expect(positionCombo()!.textContent).toBe(__("MediaControl.Select"));
+    expect(canvas.getTree()).toEqual(beforeReveal);
+    expect(undoDepth(canvas.view.state)).toBe(beforeDefaultDepth);
+    await click(positionCombo()!);
+    expect(options()[1]!.getAttribute("aria-describedby")).toBeTruthy();
+    expect(options()[1]!.textContent).toContain(__("Group.PositionStickyHint"));
+    options()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect(document.activeElement).toBe(options()[1]);
+    await click(options()[1]!);
+    expect(current().attrs.position).toBe("sticky");
+    expect(document.activeElement).toBe(positionCombo());
+    expect(position().querySelector(".npe-position__help")).toBeNull();
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(current().attrs.position).toBe("default");
+    expect(positionCombo()).toBeNull();
+    await click(positionMenu());
+    await click(menuItems()[0]!);
+    await escape();
+    await click(positionCombo()!);
+    await click(options()[1]!);
+    const savedPosition = canvas.getTree();
+    // 重挂检查器从持久化值恢复已开启的位置项，普通模式同样支持重置与选择。
+    render(null, ui);
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    await flush();
+    expect(positionCombo()!.textContent).toBe(__("Group.PositionSticky"));
+    // 置顶改回默认会隐藏控件，焦点落回仍然存在的面板选项按钮。
+    await click(positionCombo()!);
+    options()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    expect(document.activeElement).toBe(options()[0]);
+    await click(options()[0]!);
+    expect(positionCombo()).toBeNull();
+    expect(current().attrs.position).toBe("default");
+    expect(document.activeElement).toBe(positionMenu());
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(positionCombo()!.textContent).toBe(__("Group.PositionSticky"));
+    await click(positionMenu());
+    await click(menuItems()[1]!);
+    expect(positionCombo()).toBeNull();
+    expect(current().attrs.position).toBe("default");
+    await escape();
+    patchGroup({ position: "sticky", [BINDINGS_ATTR]: { position: { source: "test" } } });
+    await flush();
+    expect(positionCombo()!.disabled).toBe(true);
+    await click(positionMenu());
+    expect(menuItems().every((item) => item.disabled)).toBe(true);
+    await escape();
+    patchGroup({ [BINDINGS_ATTR]: null });
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(positionCombo()!.disabled).toBe(true);
+    canvas.view.setProps({ editable: () => true });
+    canvas.setTree(savedPosition);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 6)),
+    );
+    store.setPalette({ ...store.palette, supportsStickyPosition: false });
+    await flush();
+    expect(ui.querySelector(".npe-position")).toBeNull();
+    expect(current().attrs.position).toBe("sticky");
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "outer",
+          type: "core/group",
+          children: [
+            {
+              id: "inner",
+              type: "core/group",
+              attrs: { position: "sticky" },
+              children: group.children!,
+            },
+          ],
+        },
+      ],
+    });
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)),
+    );
+    store.setPalette({ ...store.palette, supportsStickyPosition: true });
+    await flush();
+    expect(position().querySelector(".npe-position__help")!.textContent).toBe(
+      sprintf(__("Group.PositionParentHelp"), "组"),
+    );
+    expect(positionCombo()!.getAttribute("aria-describedby")).toBe(
+      position().querySelector(".npe-position__help")!.id,
+    );
   });
 
   it("没选中、多选、未知区块各有说法", async () => {

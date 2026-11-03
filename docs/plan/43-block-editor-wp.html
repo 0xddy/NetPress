@@ -552,6 +552,11 @@
 <p>NetPress 文章和页面在 960px 及以上的视口提供同一入口。分组的「高级 → HTML 元素」按参考站顺序提供 div、header、main、section、article、aside、footer；已存在 main 时，其他区块的 main 选项会标记为已使用。旧内容含重复 main 时会显示说明。画布、访客页和 WXR 保留语义标签与子区块，普通 WordPress 导入可保留空的 main，非法标签回落到 div。</p>
 <p>在 1440 × 900 的 Chromium 中，画布可用宽 1160px，缩放比例约 0.5776，区段宽约 373px。缩小时正文不能误输入。真实操作覆盖从高级控件设置 main、上下移动和拖动、逐次撤销、将主题样板插在选中区段后，以及保存重开后的标签和顺序。内容区段会随移动动画重新定位；选区段本身不会造成未保存修改。截图与实测数值在 <code>artifacts/zoom-netpress</code>。</p>
 
+<h2 id="group-position">五十六 · 分组置顶</h2>
+<p>WordPress 参考站启用分组的「位置」控件后，选择框最初显示「选择」，打开时默认项前有勾。选「置顶（跟随滚动）」会显示父容器说明。改回默认或从菜单使用「重置全部」会收起控件。NetPress 的普通视图和缩小视图都通过该侧栏操作，主题未开启置顶时隐藏位置面板。</p>
+<p>分组只接受默认或置顶。WordPress 导出在 <code>wp:group</code> 注释中写入 <code>style.position</code>；导入忽略不受支持的固定定位和任意偏移。子主题继承父主题的置顶设置；关闭支持后，同一分组保留已存属性，渲染时停止应用置顶样式。</p>
+<p>在隔离站点发布文章后，匿名 Chromium 用鼠标滚轮访问了实际永久链接。分组顶部最初距窗口顶部 1102.69px，在两次继续滚动时均保持 0px；越过父组末端后，置顶组底部与父组底部同为 −26.28px。截图和坐标记录在 <code>artifacts/group-position-netpress</code>，参考站菜单及重置记录在 <code>artifacts/admin-wp-remaining/zoom-audit</code>。</p>
+
 </article></main>
 </body>
 </html>

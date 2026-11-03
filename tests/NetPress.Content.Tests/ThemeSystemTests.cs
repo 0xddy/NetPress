@@ -212,6 +212,7 @@ public sealed class ThemeSystemTests
             await SeedAsync(site);
             var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
             Assert.Equal(["child", "aurora"], runtime.Chain.Select(static t => t.Id));
+            Assert.True(site.Shell.Services.GetRequiredService<IThemePalette>().SupportsStickyPosition);
             Assert.Equal(["footer-widgets", "hero", "sidebar"], runtime.CreateThemeView().Regions.Keys.Order(StringComparer.Ordinal));
 
             var single = await site.SendAsync("/hello-world", Ct);

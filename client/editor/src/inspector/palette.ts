@@ -11,6 +11,7 @@ interface PaletteResponse {
   readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing?: readonly ThemePreset[];
   readonly buttonWidths?: readonly ThemePreset[];
+  readonly supportsStickyPosition?: boolean;
 }
 
 function presets(list: readonly ThemePreset[] | undefined): readonly ThemePreset[] {
@@ -33,6 +34,7 @@ export async function loadPalette(
     const body = (await response.json()) as PaletteResponse;
     return {
       colors: presets(body.colors),
+      ...(body.supportsStickyPosition === true ? { supportsStickyPosition: true } : {}),
       ...(body.gradients ? { gradients: presets(body.gradients) } : {}),
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),

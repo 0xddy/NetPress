@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -12,7 +12,7 @@ namespace NetPress.E2E.Tests;
 public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 {
     /// <summary>同站点文章缩小视图：入口、只读区段选择、移动、样板入口与保存重开。</summary>
-    private static async Task CheckSectionOverviewAsync(IPage page)
+    private async Task CheckSectionOverviewAsync(IPage page)
     {
         await page.SetViewportSizeAsync(1440, 900);
         var directory = Path.Combine(RepoPaths.Artifacts, "zoom-netpress");
@@ -166,11 +166,147 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             Assert.Equal(new[] { "zoomsect2", "zoomsect1" }, main.GetProperty("children").EnumerateArray().Where(b => b.GetProperty("id").GetString()!.StartsWith("zoomsect", StringComparison.Ordinal)).Select(b => b.GetProperty("id").GetString()));
             Assert.All(main.GetProperty("children").EnumerateArray().Where(b => b.GetProperty("id").GetString()!.StartsWith("zoomsect", StringComparison.Ordinal)), b => Assert.Equal("section", b.GetProperty("attrs").GetProperty("tagName").GetString()));
             await CaptureViewportAsync(page, "zoom-netpress", "reopened.png");
+            await CheckGroupPositionAsync(page, id);
             await File.WriteAllTextAsync(Path.Combine(directory, "success.log"), $"{TimeProvider.System.GetUtcNow():O} Chromium {page.Context.Browser!.Version}：UI设置main及重复main禁用、无 main/窄视口隐藏、缩小、只读、初始/选中工具栏、无脏变、Escape 保持、下移、无样式隐藏、样板插在选中区段后、双击/快捷键退出、保存重开语义顺序、两次工具栏原生拖放及逐次撤销通过。", TestContext.Current.CancellationToken);
         }
         catch
         {
             await CaptureViewportAsync(page, "zoom-netpress", "failure.png");
+            throw;
+        }
+    }
+
+    /// <summary>复用缩小文章验证位置控件、持久化及匿名访客在长文中的真实粘滞边界。</summary>
+    private async Task CheckGroupPositionAsync(IPage page, long id)
+    {
+        const string artifacts = "group-position-netpress";
+        var directory = Path.Combine(RepoPaths.Artifacts, artifacts);
+        Directory.CreateDirectory(directory);
+        try
+        {
+            // 只准备滚动所需正文与定位锚点；位置属性全部由下面的真实作者界面写入。
+            await page.EvaluateAsync("""
+                async id => {
+                  const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+                  const url=ctx.apiBase+'/content/post/'+id;
+                  const read=await fetch(url);
+                  if(!read.ok) throw new Error(await read.text());
+                  const post=await read.json(), main=post.body.blocks[0];
+                  main.attrs.anchor='position-parent';
+                  main.children.find(b=>b.id==='zoomsect2').attrs.anchor='position-target';
+                  const paragraphs=(prefix,count)=>Array.from({length:count},(_,i)=>({
+                    id:prefix+i,type:'core/paragraph',attrs:{text:prefix+' '+i+' '+
+                      '长文滚动验证：分组从正文位置到达顶部，在父容器末端释放。'.repeat(5)}}));
+                  main.children.find(b=>b.id==='zoomsect1').children.push(...paragraphs('父容器正文',35));
+                  post.body.blocks=[...paragraphs('前导正文',8),main,...paragraphs('后续正文',18)];
+                  const response=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json',
+                    [ctx.csrf.header]:ctx.csrf.token},body:JSON.stringify({title:post.title,status:'draft',body:post.body})});
+                  if(!response.ok) throw new Error(await response.text());
+                }
+                """, id);
+            await page.ReloadAsync();
+            await OpenBlockPanelsAsync(page);
+            var target = page.Locator(".npe-doc #position-target");
+            await target.Locator("p").First.ClickAsync();
+            await page.Locator(".npe-breadcrumb__button").Filter(new() { HasText = "组" }).Last.ClickAsync();
+            var position = page.Locator(".npe-position");
+            var combo = position.GetByRole(AriaRole.Combobox, new() { Name = "位置", Exact = true });
+            await Assertions.Expect(combo).ToHaveCountAsync(0);
+            await position.GetByRole(AriaRole.Button).ClickAsync();
+            var menuItem = page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 位置", Exact = true });
+            await Assertions.Expect(menuItem).ToHaveAttributeAsync("aria-checked", "false");
+            await menuItem.ClickAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(combo).ToHaveTextAsync("选择");
+            await combo.ClickAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Option, new() { Name = "默认", Exact = true })).ToHaveAttributeAsync("aria-selected", "true");
+            await page.GetByRole(AriaRole.Option, new() { Name = "置顶（跟随滚动）", Exact = true }).ClickAsync();
+            await Assertions.Expect(target).ToHaveCSSAsync("position", "sticky");
+            await Assertions.Expect(position.Locator(".npe-position__help")).ToContainTextAsync("组");
+            await CaptureViewportAsync(page, artifacts, "regular-sticky.png");
+            await position.GetByRole(AriaRole.Button).First.ClickAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "隐藏并重置 位置", Exact = true }))
+                .ToHaveAttributeAsync("aria-checked", "true");
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(combo).ToHaveCountAsync(0);
+            await Assertions.Expect(target).Not.ToHaveClassAsync(new Regex("is-position-sticky"));
+            await SaveDraftAsync(page);
+            using (var reset = JsonDocument.Parse(await FetchBodyAsync(page, id)))
+            {
+                var attrs = Descendants(reset.RootElement.GetProperty("blocks")).Single(b => b.GetProperty("id").GetString() == "zoomsect2").GetProperty("attrs");
+                Assert.True(!attrs.TryGetProperty("position", out var value) || value.GetString() == "default");
+            }
+
+            await page.Locator(".npe-list-view-panel button[aria-label=关闭]").ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "缩小", Exact = true }).ClickAsync();
+            await page.Locator(".npe-overview-section").First.ClickAsync(new() { Position = new() { X = 300, Y = 10 } });
+            await position.GetByRole(AriaRole.Button).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 位置", Exact = true }).ClickAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await combo.ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "置顶（跟随滚动）", Exact = true }).ClickAsync();
+            await Assertions.Expect(target).ToHaveClassAsync(new Regex("is-position-sticky"));
+            await Assertions.Expect(target).ToHaveCSSAsync("position", "static");
+            await CaptureViewportAsync(page, artifacts, "zoom-sticky.png");
+            await page.GetByRole(AriaRole.Button, new() { Name = "缩小", Exact = true }).ClickAsync();
+            await SaveDraftAsync(page);
+            await page.ReloadAsync();
+            await OpenBlockPanelsAsync(page);
+            await target.Locator("p").First.ClickAsync();
+            await page.Locator(".npe-breadcrumb__button").Filter(new() { HasText = "组" }).Last.ClickAsync();
+            await Assertions.Expect(combo).ToHaveTextAsync("置顶（跟随滚动）");
+            await Assertions.Expect(target).ToHaveCSSAsync("position", "sticky");
+            using (var saved = JsonDocument.Parse(await FetchBodyAsync(page, id)))
+                Assert.Equal("sticky", Descendants(saved.RootElement.GetProperty("blocks")).Single(b => b.GetProperty("id").GetString() == "zoomsect2").GetProperty("attrs").GetProperty("position").GetString());
+            await CaptureViewportAsync(page, artifacts, "reopened.png");
+            await PublishAsync(page);
+            var permalink = await PermalinkAsync(page, id);
+            await using var guest = await VisitAsync();
+            var front = guest.Page;
+            front.SetDefaultTimeout(Timeout);
+            await front.GotoAsync(permalink);
+            var sticky = front.Locator("#position-target");
+            await Assertions.Expect(sticky).ToHaveCSSAsync("position", "sticky");
+            await Assertions.Expect(sticky).ToHaveCSSAsync("top", "0px");
+            var measurements = new List<JsonElement>();
+            async Task<JsonElement> MeasureAsync(string stage)
+            {
+                var metrics = await sticky.EvaluateAsync<JsonElement>("""
+                    (el,stage)=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect(),s=getComputedStyle(el);
+                      return {stage,scrollY,scrollHeight:document.documentElement.scrollHeight,viewport:innerHeight,
+                        top:r.top,bottom:r.bottom,height:r.height,parentTop:p.top,parentBottom:p.bottom,
+                        position:s.position,inset:s.top,overflow:getComputedStyle(el.parentElement).overflow};}
+                    """, stage);
+                measurements.Add(metrics);
+                return metrics;
+            }
+            // 鼠标滚轮驱动浏览器正常滚动，只有读取 DOM 几何值，没有改样式或滚动位置。
+            await front.Mouse.MoveAsync(1100, 500);
+            var normal = await MeasureAsync("normal");
+            Assert.True(normal.GetProperty("top").GetDouble() > 100);
+            await CaptureViewportAsync(front, artifacts, "visitor-normal.png");
+            await front.Mouse.WheelAsync(0, (float)normal.GetProperty("top").GetDouble() + 200);
+            await front.WaitForFunctionAsync("() => Math.abs(document.querySelector('#position-target').getBoundingClientRect().top) < 2");
+            var pinned = await MeasureAsync("pinned");
+            Assert.True(pinned.GetProperty("scrollY").GetDouble() > normal.GetProperty("scrollY").GetDouble());
+            Assert.True(pinned.GetProperty("parentBottom").GetDouble() > pinned.GetProperty("height").GetDouble() + 100);
+            await CaptureViewportAsync(front, artifacts, "visitor-pinned.png");
+            await front.Mouse.WheelAsync(0, 250);
+            await front.WaitForFunctionAsync("y => scrollY > y + 200", pinned.GetProperty("scrollY").GetDouble());
+            var held = await MeasureAsync("held");
+            Assert.InRange(held.GetProperty("top").GetDouble(), -2, 2);
+            await front.Mouse.WheelAsync(0, (float)(held.GetProperty("parentBottom").GetDouble() - held.GetProperty("height").GetDouble() + 100));
+            await front.WaitForFunctionAsync("() => document.querySelector('#position-target').getBoundingClientRect().top < -50");
+            var released = await MeasureAsync("released");
+            Assert.InRange(Math.Abs(released.GetProperty("bottom").GetDouble() - released.GetProperty("parentBottom").GetDouble()), 0, 3);
+            await CaptureViewportAsync(front, artifacts, "visitor-released.png");
+            await File.WriteAllTextAsync(Path.Combine(directory, "metrics.json"), JsonSerializer.Serialize(measurements), TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(directory, "success.log"), $"{TimeProvider.System.GetUtcNow():O} Chromium {front.Context.Browser!.Version}：普通/缩小位置控件、勾选与重置、保存重开、匿名访客长文滚轮置顶和父容器边缘释放通过。", TestContext.Current.CancellationToken);
+        }
+        catch
+        {
+            await CaptureViewportAsync(page, artifacts, "failure.png");
             throw;
         }
     }

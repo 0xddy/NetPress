@@ -27,6 +27,7 @@
       "fontSizes": [ { "slug": "md", "value": "1rem" }, { "slug": "xl", "value": "1.75rem" } ]
     },
     "layout": { "contentSize": "720px", "wideSize": "1200px" },
+    "position": { "sticky": true },
     "spacing": { "scale": [ "0.25rem", "0.5rem", "1rem", "2rem", "4rem" ] }
   },
   "styles": {

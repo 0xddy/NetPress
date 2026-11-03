@@ -335,7 +335,7 @@ public sealed class TransferTests
             Title = "分组公开格式往返",
             Slug = "group-original",
             AuthorId = authorId,
-            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"article","align":"wide","anchor":"group-anchor","className":"group-custom","textColor":"accent","customBackgroundColor":"#123456","paddingTop":"40","customMarginBottom":"2rem","minHeight":"20vh","minWidth":"10rem","blockGap":"30","layout":{"type":"constrained","contentSize":"640px","wideSize":"960px","justifyContent":"left"}},"children":[{"type":"core/paragraph","attrs":{"text":"分组里的文字"}},{"type":"core/group","attrs":{"tagName":"section"},"children":[{"type":"core/paragraph","attrs":{"text":"嵌套内容"}}]}]},{"type":"core/group","attrs":{"tagName":"main"}}]}"""),
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"article","align":"wide","anchor":"group-anchor","position":"sticky","className":"group-custom","textColor":"accent","customBackgroundColor":"#123456","paddingTop":"40","customMarginBottom":"2rem","minHeight":"20vh","minWidth":"10rem","blockGap":"30","layout":{"type":"constrained","contentSize":"640px","wideSize":"960px","justifyContent":"left"}},"children":[{"type":"core/paragraph","attrs":{"text":"分组里的文字"}},{"type":"core/group","attrs":{"tagName":"section"},"children":[{"type":"core/paragraph","attrs":{"text":"嵌套内容"}}]}]},{"type":"core/group","attrs":{"tagName":"main"}}]}"""),
         }, Ct)).Content!;
         XNamespace wp = "http://wordpress.org/export/1.2/";
         XNamespace content = "http://purl.org/rss/1.0/modules/content/";
@@ -367,6 +367,10 @@ public sealed class TransferTests
         Assert.Contains("wp-block-group", html, StringComparison.Ordinal);
         Assert.Contains("<main class=\"wp-block-group\"></main>", html, StringComparison.Ordinal);
         Assert.Contains("<!-- wp:paragraph -->", html, StringComparison.Ordinal);
+        Assert.Contains("\"position\":{\"type\":\"sticky\",\"top\":\"0px\"}", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("is-position-", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp-container-", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:sticky", html, StringComparison.Ordinal);
         var restored = await Import(exported, "group-public");
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
         var second = await Export(restored.Slug);
@@ -380,6 +384,22 @@ public sealed class TransferTests
         var safeHtml = (await Export(downgraded.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.DoesNotContain("<script", safeHtml, StringComparison.Ordinal);
         Assert.Contains("<div class=\"wp-block-group alignwide", safeHtml, StringComparison.Ordinal);
+
+        // 旧内部属性与原生 WordPress 属性都能识别；默认和不支持的类型不启用定位。
+        var legacy = new HtmlBlockConverter().Convert("""<!-- wp:group {"position":"sticky"} --><div class="wp-block-group"></div><!-- /wp:group -->""");
+        Assert.Equal("sticky", legacy.Blocks[0].GetString("position"));
+        foreach (var position in new[] { "{\"type\":\"\"}", "{\"type\":\"fixed\"}", "{\"type\":7}", "{\"type\":\"sticky;position:fixed\"}", "\"sticky\"" })
+        {
+            var converted = new HtmlBlockConverter().Convert("<!-- wp:group {\"style\":{\"position\":" + position + "}} --><div class=\"wp-block-group\" style=\"position:sticky;top:99px\"></div><!-- /wp:group -->");
+            Assert.Null(converted.Blocks[0].GetString("position"));
+        }
+        // 不信任外来的 CSS 偏移；保留 sticky 身份，重导时恢复固定安全的零偏移。
+        exported.Descendants("item").Single().Element(content + "encoded")!.Value = html.Replace("\"top\":\"0px\"", "\"top\":\"0px;position:fixed\"", StringComparison.Ordinal);
+        var offset = await Import(exported, "group-untrusted-offset");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(restored.Body.ToJson()), JsonNode.Parse(offset.Body.ToJson())));
+        var offsetHtml = (await Export(offset.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.Contains("\"position\":{\"type\":\"sticky\",\"top\":\"0px\"}", offsetHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("position:fixed", offsetHtml, StringComparison.Ordinal);
     }
 
     private static async Task VerifyDecorativeImagesWxrAsync(IServiceProvider services, long? authorId)

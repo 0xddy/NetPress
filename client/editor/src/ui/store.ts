@@ -49,6 +49,10 @@ export function createStore(
     },
     setPalette(next) {
       palette = next;
+      canvas.view.dom.classList.toggle(
+        "supports-sticky-position",
+        next.supportsStickyPosition === true,
+      );
       setButtonWidths(canvas.view, next.buttonWidths);
       for (const listener of listeners) listener();
     },

@@ -21,6 +21,7 @@ import { AdditionalBlockCss, BlockStyleReview, GroupHTMLElementControl } from ".
 import { bindingsOf } from "../bindings/service";
 import { AllowedBlocksControl } from "./AllowedBlocksDialog";
 import { ElementsPanel } from "./ElementsPanel";
+import { GroupPositionPanel } from "./GroupPositionPanel";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
@@ -381,6 +382,17 @@ export function SupportsPanels({
             />
           )}
         </Box>
+      )}
+      {sidebar && section !== "styles" && definition.name === "core/group" && (
+        <GroupPositionPanel
+          key={String(node.attrs.id)}
+          store={store}
+          definition={definition}
+          node={node}
+          palette={palette}
+          prefix={prefix}
+          onChange={onChangeMany}
+        />
       )}
       {section !== "styles" && !zoomGroup && beforeAdvanced}
       {section !== "styles" && hasAdvanced && (

@@ -20730,3 +20730,26 @@ msgstr "添加区块样板"
 #: client/editor/src/toolbar/BlockTools.tsx:562
 msgid "Zoom.ShuffleStyles"
 msgstr "随机排列样式"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:48
+#: client/editor/src/schema/definitions.ts:925
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:293
+msgid "Group.Position"
+msgstr "位置"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:87
+msgid "Group.PositionOptions"
+msgstr "位置 选项"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:55
+msgid "Group.PositionParentHelp"
+msgstr "此区块将紧贴父区块 {0} 的可滚动区域。"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:58
+#: client/editor/src/inspector/GroupPositionPanel.tsx:149
+msgid "Group.PositionSticky"
+msgstr "置顶（跟随滚动）"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:58
+msgid "Group.PositionStickyHint"
+msgstr "该区块将粘在窗口顶部而不是滚动。"

@@ -437,6 +437,7 @@ public static class SiteEndpoints
             Gradients = Presets(palette?.Gradients, translator),
             Spacing = Presets(palette?.Spacing, translator),
             ButtonWidths = Presets(palette?.ButtonWidths ?? BlockButtonWidth.Defaults, translator),
+            SupportsStickyPosition = palette?.SupportsStickyPosition ?? false,
         };
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, ApiJsonContext.Default.BlockPaletteResponse);
         var etag = Etags.OfContent(json);

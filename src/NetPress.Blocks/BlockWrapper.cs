@@ -18,6 +18,9 @@ public static partial class BlockWrapper
     /// <param name="styles">区块样式注册表；没有时任何合法的变体名都放行。</param>
     /// <returns>包装属性。</returns>
     public static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs, IBlockStyleRegistry? styles)
+        => Build(definition, attrs, styles, stickyPosition: false);
+
+    internal static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs, IBlockStyleRegistry? styles, bool stickyPosition)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var supports = definition.Supports;
@@ -66,6 +69,12 @@ public static partial class BlockWrapper
 
         var id = supports.Anchor && Text(attrs, "anchor") is { } anchor && Anchor().IsMatch(anchor) ? anchor : null;
         var inlineStyle = BlockTypography.Build(supports, attrs);
+        if (stickyPosition && Text(attrs, "position") == "sticky")
+        {
+            classes.Add("is-position-sticky");
+            const string sticky = "position:sticky;top:0;z-index:10";
+            inlineStyle = inlineStyle is null ? sticky : inlineStyle + ";" + sticky;
+        }
         if (colors is not null)
         {
             inlineStyle = inlineStyle is null ? colors : inlineStyle + ";" + colors;

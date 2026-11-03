@@ -369,7 +369,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 children[i] = await RenderAsync(ready.Children[i], childContext, i, styles).ConfigureAwait(false);
             }
 
-            var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles);
+            var stickyPosition = definition.Name == "core/group" &&
+                _services.GetService<NetPress.Themes.IThemePalette>()?.SupportsStickyPosition == true;
+            var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles, stickyPosition);
             if (_scopeClasses?.TryGetValue(definition.Name, out var scopeClass) == true && !wrapper.Classes.Contains(scopeClass, StringComparer.Ordinal))
                 wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)

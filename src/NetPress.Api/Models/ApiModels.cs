@@ -1190,6 +1190,9 @@ public sealed class BlockPaletteResponse
 
     /// <summary>按钮的尺寸预设。</summary>
     public IReadOnlyList<ThemePresetResponse> ButtonWidths { get; set; } = [];
+
+    /// <summary>当前主题允许为分组设置置顶位置。</summary>
+    public bool SupportsStickyPosition { get; set; }
 }
 
 /// <summary>插入器里的一个样板。</summary>

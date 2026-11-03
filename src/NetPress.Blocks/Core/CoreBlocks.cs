@@ -290,6 +290,7 @@ internal static class CoreBlocks
             .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("group")
             .Description(I18n.Mark("Common.GatherBlocksInALayoutContainer"))
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "header", "main", "section", "article", "aside", "footer"], I18n.Mark("QueryPanel.Tag"), "div"))
+            .Attribute(BlockAttributeDefinition.Enum("position", ["default", "sticky"], I18n.Mark("Group.Position"), "default"))
             .Content(BlockContent.Blocks())
             .Supports(new BlockSupports
             {

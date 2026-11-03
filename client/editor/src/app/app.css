@@ -616,6 +616,16 @@ html:has(.npe-app) {
   transform: translate(-50%, -50%);
 }
 
+.npe-canvas .supports-sticky-position .npe-group.is-position-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.is-zoomed-out .npe-canvas .supports-sticky-position .npe-group.is-position-sticky {
+  position: static;
+}
+
 .npe-header__zoom-toggle .npe-c-tooltip {
   top: auto;
   bottom: calc(100% + 4px);

@@ -29,4 +29,7 @@ public interface IThemePalette
 
     /// <summary>按钮使用的宽度预设；既有主题服务沿用四档百分比。</summary>
     IReadOnlyList<ThemePreset> ButtonWidths => NetPress.Blocks.BlockButtonWidth.Defaults;
+
+    /// <summary>当前主题是否启用分组置顶位置控件。未声明时关闭。</summary>
+    bool SupportsStickyPosition => false;
 }

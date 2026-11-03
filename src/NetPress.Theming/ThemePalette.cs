@@ -13,6 +13,9 @@ namespace NetPress.Theming;
 /// </summary>
 public sealed class ThemePalette : IThemePalette
 {
+    /// <inheritdoc />
+    public bool SupportsStickyPosition => StyleMerge.Get(_runtime.Settings, "position.sticky")?.ValueKind == JsonValueKind.True;
+
     /// <summary><c>color.palette</c> 在 <c>settings</c> 里的路径。</summary>
     public const string ColorsPath = "color.palette";
 

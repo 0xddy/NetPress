@@ -209,12 +209,17 @@ internal static partial class TextBlockTransfer
         if (Text(result, "className") is { } custom)
         {
             var classes = string.Join(' ', custom.Split(' ').Where(static token => token is not ("wp-block-group" or "np-group" or "np-block-group") &&
-                !token.StartsWith("np-layout-", StringComparison.Ordinal) && !token.StartsWith("is-layout-", StringComparison.Ordinal)));
+                !token.StartsWith("np-layout-", StringComparison.Ordinal) && !token.StartsWith("is-layout-", StringComparison.Ordinal) &&
+                token is not ("is-position-sticky" or "is-position-fixed") && !token.StartsWith("wp-container-", StringComparison.Ordinal)));
             if (classes.Length == 0)
                 result.Remove("className");
             else
                 result["className"] = classes;
         }
+        // 只接受已支持的定位类型；外来偏移和保存 HTML 的任意 CSS 不进入本站执行路径。
+        var position = Text(attrs, "position") ?? Text((attrs?["style"] as JsonObject)?["position"] as JsonObject, "type");
+        if (position == "sticky")
+            result["position"] = position;
         var tag = Text(attrs, "tagName") ?? element?.LocalName;
         if (tag is "header" or "main" or "section" or "article" or "aside" or "footer")
             result["tagName"] = tag;
@@ -263,6 +268,9 @@ internal static partial class TextBlockTransfer
         if (group)
         {
             classes.Add("wp-block-group");
+            // WordPress 在服务端注入定位类和样式；save 结构只保留标准注释属性。
+            if (Text(normalized, "position") == "sticky")
+                style["position"] = new JsonObject { ["type"] = "sticky", ["top"] = "0px" };
             foreach (var key in new[] { "tagName", "layout", "templateLock" })
             {
                 if (normalized[key] is { } value)

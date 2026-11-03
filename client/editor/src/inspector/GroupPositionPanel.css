@@ -1,0 +1,94 @@
+/* 位置面板与 WordPress ToolsPanel 的空态、选择器和选项提示保持同样尺寸。 */
+.npe-position {
+  padding: 16px;
+  border-top: 1px solid var(--npa-wp-separator);
+  color: var(--npa-wp-text);
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-position__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.npe-position__heading.has-control {
+  margin-bottom: 16px;
+}
+.npe-position__heading h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.npe-position__heading > .npe-c-dropdown {
+  margin-block: -8px;
+}
+.npe-position__select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.npe-position__select:focus-visible,
+.npe-position__option:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: -2px;
+}
+.npe-position__select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.npe-position__placeholder {
+  color: var(--npa-wp-text-disabled);
+}
+.npe-position__help,
+.npe-position__hint {
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  line-height: 1.5;
+}
+.npe-position__help {
+  margin: 8px 0 0;
+}
+.npe-position__popover > .npe-c-popover__content {
+  padding: 4px;
+}
+.npe-position__option {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.npe-position__option:hover,
+.npe-position__option:focus {
+  background: var(--npa-wp-accent-tint);
+}
+.npe-position__check {
+  grid-column: 1;
+  grid-row: 1;
+}
+.npe-position__option-label {
+  grid-column: 2;
+  grid-row: 1;
+}
+.npe-position__hint {
+  grid-column: 2;
+}

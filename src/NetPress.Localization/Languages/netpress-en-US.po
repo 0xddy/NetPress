@@ -20730,3 +20730,26 @@ msgstr "Add pattern"
 #: client/editor/src/toolbar/BlockTools.tsx:562
 msgid "Zoom.ShuffleStyles"
 msgstr "Shuffle styles"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:48
+#: client/editor/src/schema/definitions.ts:925
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:293
+msgid "Group.Position"
+msgstr "Position"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:87
+msgid "Group.PositionOptions"
+msgstr "Position options"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:55
+msgid "Group.PositionParentHelp"
+msgstr "The block will stick to the scrollable area of the parent {0} block."
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:58
+#: client/editor/src/inspector/GroupPositionPanel.tsx:149
+msgid "Group.PositionSticky"
+msgstr "Sticky"
+
+#: client/editor/src/inspector/GroupPositionPanel.tsx:58
+msgid "Group.PositionStickyHint"
+msgstr "The block will stick to the top of the window instead of scrolling."

@@ -20,6 +20,8 @@ export interface ThemePalette {
   readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing: readonly ThemePreset[];
   readonly buttonWidths?: readonly ThemePreset[];
+  /** 主题 settings.position.sticky。 */
+  readonly supportsStickyPosition?: boolean;
 }
 
 /** 空调色板（没有宿主、取不到时）。 */

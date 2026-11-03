@@ -215,7 +215,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
-    ...(definition.name === "core/group" ? ["tagName"] : []),
+    ...(definition.name === "core/group" ? ["tagName", "position"] : []),
     ...(definition.name === "core/image"
       ? ["isDecorative", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
       : []),

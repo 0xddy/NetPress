@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
+using NetPress.Themes;
 using EventsSample = NetPress.Samples.Events.EventsPlugin;
 
 namespace NetPress.Contents.Tests;
@@ -142,6 +143,7 @@ public sealed class BlockPreviewApiTests
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         Assert.Equal("private, no-cache", response.Headers.CacheControl.ToString());
         var palette = ApiClient.Json(response);
+        Assert.True(palette.GetProperty("supportsStickyPosition").GetBoolean());
         foreach (var name in new[] { "colors", "fontSizes", "spacing", "gradients" })
         {
             Assert.Equal(JsonValueKind.Array, palette.GetProperty(name).ValueKind);
@@ -162,6 +164,21 @@ public sealed class BlockPreviewApiTests
         Assert.DoesNotContain("W/", etag, StringComparison.Ordinal);
         var again = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, ApiClient.Headers(("If-None-Match", etag)), Ct);
         Assert.Equal(StatusCodes.Status304NotModified, again.StatusCode);
+
+        // 关闭主题能力后，同一份已保存的置顶属性仍能读回，但访客预览不再应用置顶 CSS。
+        var group = new { block = new { type = "core/group", attrs = new { position = "sticky" } } };
+        async Task<string> RenderStickyAsync() => ApiClient.Json(await ApiClient.SendAsync(site, "POST",
+            "/api/v1/blocks/render", group, users.Subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.Contains("position:sticky", await RenderStickyAsync(), StringComparison.Ordinal);
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().SaveAsync("aurora",
+                new ThemeSettings { Styles = JsonSerializer.SerializeToElement(new { settings = new { position = new { sticky = false } } }) }, Ct);
+            Assert.False(saved.Vetoed);
+        }
+        var changed = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, ApiClient.Headers(("If-None-Match", etag)), Ct);
+        Assert.False(ApiClient.Json(changed).GetProperty("supportsStickyPosition").GetBoolean());
+        Assert.DoesNotContain("position:sticky", await RenderStickyAsync(), StringComparison.Ordinal);
 
         // —— 步骤：嵌入接口按白名单解析，要 media 上传能力 ——
         var youtube = new { url = "https://youtu.be/dQw4w9WgXcQ" };

@@ -518,7 +518,10 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         definition.attributes.tagName?.values?.includes(node.attrs.tagName)
           ? node.attrs.tagName
           : "div",
-        { class: "npe-group np-group" },
+        {
+          class:
+            "npe-group np-group" + (node.attrs.position === "sticky" ? " is-position-sticky" : ""),
+        },
         0,
       ];
     default:
