@@ -364,6 +364,14 @@ public sealed class WxrExporter : IWxrExporter
             if (content.Fields.Count > 0)
             {
                 await MetaAsync(writer, WxrNamespaces.FieldsMeta, JsonSerializer.Serialize(new Dictionary<string, JsonElement>(content.Fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement));
+                if (_types.Find(content.Type) is { } definition)
+                {
+                    foreach (var field in definition.Fields)
+                    {
+                        if (WxrScalarFields.Supports(field) && content.Fields.TryGetValue(field.Name, out var value) && WxrScalarFields.Export(value) is { } text)
+                            await MetaAsync(writer, field.Name, text);
+                    }
+                }
             }
 
             if (content.Template is { Length: > 0 } template)
@@ -432,7 +440,7 @@ public sealed class WxrExporter : IWxrExporter
             if (block.Type == "core/footnotes")
             {
                 html.Append("<!-- wp:footnotes");
-                if (GridSpanTransfer.Export(block, null) is { } footnoteAttributes)
+                if (SavedAttributes(block, null) is { } footnoteAttributes)
                     html.Append(' ').Append(footnoteAttributes);
                 html.Append(" /-->\n\n");
                 continue;
@@ -442,7 +450,7 @@ public sealed class WxrExporter : IWxrExporter
             {
                 if (block.GetInt32("ref") is var reference and > 0)
                 {
-                    var referenceAttributes = GridSpanTransfer.Export(block, "{\"ref\":" + reference.ToString(CultureInfo.InvariantCulture) + "}");
+                    var referenceAttributes = SavedAttributes(block, "{\"ref\":" + reference.ToString(CultureInfo.InvariantCulture) + "}");
                     html.Append("<!-- wp:block ").Append(referenceAttributes).Append(" /-->\n\n");
                 }
 
@@ -468,7 +476,7 @@ public sealed class WxrExporter : IWxrExporter
             if (block.Type == "core/image")
             {
                 // 解析可信渲染器给出的媒体地址与图注，保存时去掉本站运行时滤镜及灯箱按钮。
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), null, cancellationToken)).Html.Value);
                 wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
             }
             else if (block.Type == "core/gallery")
@@ -545,7 +553,8 @@ public sealed class WxrExporter : IWxrExporter
             else if (block.Type == "core/button")
             {
                 // 链接与行内富文本沿用可信渲染器，仅换成 WordPress 的保存外壳。
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                var options = string.IsNullOrEmpty(block.GetString("text")) && BindingTransfer.HasDeclarations(block) ? new BlockRenderOptions { Preview = true } : null;
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
                 var link = document.Body?.QuerySelector("a");
                 if (link is not null)
                 {
@@ -607,7 +616,7 @@ public sealed class WxrExporter : IWxrExporter
             }
 
             html.Append("<!-- wp:").Append(delimiter.Value.Name);
-            if (GridSpanTransfer.Export(block, delimiter.Value.Attributes) is { Length: > 0 } attributes)
+            if (SavedAttributes(block, delimiter.Value.Attributes) is { Length: > 0 } attributes)
             {
                 html.Append(' ').Append(attributes);
             }
@@ -617,6 +626,13 @@ public sealed class WxrExporter : IWxrExporter
 
         return html.ToString().TrimEnd();
     }
+
+    private static string? SavedAttributes(Block block, string? attributes) =>
+        BindingTransfer.Export(block, GridSpanTransfer.Export(block, attributes));
+
+    // WordPress 将绑定声明写入注释，保存 HTML 只由原始属性生成。
+    private static Block SavedLeaf(Block block) => block.Bindings is not { Count: > 0 } ? block :
+        new Block { Type = block.Type, Attrs = block.Attrs, Id = block.Id, Version = block.Version, Name = block.Name, Visibility = block.Visibility };
 
     /// <summary>NetPress 的文章类型名。</summary>
     private const string PostTypeName = "post";

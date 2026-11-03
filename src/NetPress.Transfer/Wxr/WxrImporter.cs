@@ -669,6 +669,11 @@ public sealed partial class WxrImporter : IWxrImporter
     private static Dictionary<string, JsonElement> FieldsOf(WxrItem item, ContentTypeDefinition type)
     {
         var fields = NetPressFieldsOf(item, type);
+        foreach (var field in type.Fields)
+        {
+            if (!fields.ContainsKey(field.Name) && WxrScalarFields.Supports(field) && item.MetaValue(field.Name) is { } value)
+                fields[field.Name] = WxrScalarFields.Import(field, value);
+        }
 
         // WordPress 的样板：同步状态在 wp_pattern_sync_status（只有不同步的写 unsynced）
         if (type.Name == PatternContent.Type && type.Field(PatternContent.SyncStatusField) is not null && !fields.ContainsKey(PatternContent.SyncStatusField))

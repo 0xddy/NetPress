@@ -112,6 +112,8 @@ internal static partial class ImageTransfer
         foreach (var svg in figure.QuerySelectorAll("svg"))
             svg.Remove();
         image.RemoveAttribute("style");
+        if (string.IsNullOrEmpty(image.GetAttribute("src")))
+            image.RemoveAttribute("src");
         image.RemoveAttribute("width");
         image.RemoveAttribute("height");
         var styles = new List<string>();
@@ -132,6 +134,8 @@ internal static partial class ImageTransfer
         image.RemoveAttribute("decoding");
         if (block.GetInt32("media") is > 0 and var id)
             image.SetAttribute("class", "wp-image-" + id);
+        if (block.GetString("title") is { } title)
+            image.SetAttribute("title", title);
         if (figure.QuerySelector("figcaption") is { } caption)
             caption.SetAttribute("class", "wp-element-caption");
         if (image.ParentElement is { LocalName: "a" } anchor)
@@ -153,7 +157,7 @@ internal static partial class ImageTransfer
 
     internal static string? Ratio(string? value) => value is "1" or "4/3" or "3/4" or "3/2" or "2/3" or "16/9" or "9/16" ? value : null;
 
-    private static string? Relation(string? value, string? target)
+    internal static string? Relation(string? value, string? target)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;

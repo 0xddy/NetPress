@@ -626,6 +626,7 @@
 <p>插入普通空组会先显示布局选择，行、堆叠和网格则直接显示组内「添加区块」按钮。打开搜索后按 Escape 会回到原加号，选中段落后可直接输入。仅在组内网格和弹性布局中让占位文字参与宽度计算，避免空段落缩成 0 px 而无法点击。在正式样式下，行和堆叠中的空段落实测宽约 214 px，鼠标点击、连续键入和中文合成都保留在该段落。见 <code>artifacts/group-variants-live/run-0e0501ac3f9247819459a88487ae8591/</code> 和 <code>run-8bbb9d49a6a049bebeb0c5bd174f8957/</code>。</p>
 
 <h2 id="binding-write-reference">七十四 · 绑定值的编辑与保存</h2>
+<p>公开 WXR 已贯通两端共同支持的绑定。段落和标题的 <code>content</code> 对应本站 <code>text</code>，图片的 <code>url</code> 对应 <code>src</code>；图片的替代文本、说明及按钮的文字、网址沿用同名属性。原生来源 <code>core/post-meta</code> 对应本站 <code>core/field</code>。其它来源、不支持的属性以及受保护字段的声明作为扩展数据保留，回到 WordPress 后仍可恢复。原生图片标题和按钮链接关系的保存值也可往返。见<a href="32-progress.html#binding-wxr">独立站点与 WordPress 的互操作记录</a>。</p>
 <p>隔离的 WordPress 7.1.4 站点注册了两个向 REST 公开的元字段。绑定同一可写字段的段落和标题会同步显示键入内容，撤销也同步生效。保存后，字段保留新值，而区块序列化内容仍是绑定前的原文；解除绑定再保存，段落重新显示原文。原生来源允许有文章编辑权的用户键入，但受字段权限限制的保存返回 403，服务端值保持原样，编辑缓冲仍标记为未保存。NetPress 的动态预览和原文保护已有覆盖，画布写回字段尚待实现。参考证据在 <code>artifacts/admin-wp-remaining/binding-write-reference/native-steps.json</code>。</p>
 </article>
 </main>

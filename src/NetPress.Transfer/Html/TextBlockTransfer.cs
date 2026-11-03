@@ -528,9 +528,16 @@ internal static partial class TextBlockTransfer
                     buttonLink.RemoveAttribute(attribute.Name);
             }
             var wrapperClasses = "wp-block-button" + (custom is null ? "" : " " + custom) + (Text(normalized, "customCss") is null ? "" : " has-custom-css");
+            if (string.IsNullOrEmpty(buttonLink.GetAttribute("href")))
+                buttonLink.RemoveAttribute("href");
             buttonLink.SetAttribute("class", "wp-block-button__link " + string.Join(' ', classes.Where(value => value != custom && value != "has-custom-css").Append("wp-element-button")));
             if (declarations.Count > 0)
                 buttonLink.SetAttribute("style", string.Join(';', declarations));
+            // 前台另加的安全 rel 不属于作者的回退内容。
+            if (ImageTransfer.Relation(block.GetString("rel"), buttonLink.GetAttribute("target")) is { } rel)
+                buttonLink.SetAttribute("rel", rel);
+            else
+                buttonLink.RemoveAttribute("rel");
             return (wp.Count == 0 ? null : wp.ToJsonString(), "<div class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + buttonLink.OuterHtml + "</div>");
         }
         var tag = group ? Text(normalized, "tagName") ?? "div" : quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";

@@ -189,7 +189,10 @@ public sealed partial class HtmlBlockConverter
         foreach (var block in blocks)
         {
             if (block.Type == frame.Name || frame.Name == "core/block" && block.Type == PatternContent.RefBlock)
+            {
                 GridSpanTransfer.Import(block, frame.Attributes);
+                BindingTransfer.Import(block, frame.Attributes);
+            }
         }
         if (stack.Count > 0)
         {
@@ -223,7 +226,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var p = body.QuerySelector("p");
                 var text = (p?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, RewriteInline(text, options), heading: false))];
+                return text.Length == 0 && BindingTransfer.Declarations(attrs) is not { Count: > 0 } ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, RewriteInline(text, options), heading: false))];
             }
 
             case "core/heading":
@@ -231,7 +234,7 @@ public sealed partial class HtmlBlockConverter
                 var h = body.QuerySelector("h1,h2,h3,h4,h5,h6");
                 var level = Int(attrs, "level") ?? (h is not null && h.LocalName.Length == 2 ? h.LocalName[1] - '0' : 2);
                 var text = (h?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/heading", TextBlockTransfer.Import(attrs, h, RewriteInline(text, options), heading: true, level))];
+                return text.Length == 0 && BindingTransfer.Declarations(attrs) is not { Count: > 0 } ? [] : [Make("core/heading", TextBlockTransfer.Import(attrs, h, RewriteInline(text, options), heading: true, level))];
             }
 
             case "core/list":
@@ -314,7 +317,7 @@ public sealed partial class HtmlBlockConverter
             {
                 var a = body.QuerySelector("a");
                 var text = (a?.InnerHtml ?? body.TextContent).Trim();
-                return text.Length == 0 ? [] : [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
+                return text.Length == 0 && BindingTransfer.Declarations(attrs) is not { Count: > 0 } ? [] : [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
             }
 
             case "core/columns":
@@ -653,6 +656,8 @@ public sealed partial class HtmlBlockConverter
             result["url"] = url;
         if (link?.GetAttribute("target") == "_blank")
             result["target"] = "_blank";
+        if (link?.GetAttribute("rel") is { Length: > 0 } rel)
+            result["rel"] = rel;
         return Make("core/button", result);
     }
 
@@ -805,6 +810,7 @@ public sealed partial class HtmlBlockConverter
             ("media", media),
             ("src", Rewrite(img.GetAttribute("src"), options)),
             ("alt", decorative ? "" : img.GetAttribute("alt") ?? ""),
+            ("title", img.GetAttribute("title")),
             ("isDecorative", decorative ? true : null),
             ("caption", decorative || string.IsNullOrWhiteSpace(caption) ? null : caption),
             ("width", int.TryParse(img.GetAttribute("width"), NumberStyles.None, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null),

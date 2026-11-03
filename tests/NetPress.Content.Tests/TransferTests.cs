@@ -40,6 +40,142 @@ public sealed class TransferTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task WordPress绑定经公开正文映射并惰性保留声明且解绑恢复原文()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        // 原始 WP 文件没有本站区块备份；绑定、普通值和网格样式必须通过公开正文独立恢复。
+        const string markup = """
+            <!-- wp:paragraph {"style":{"layout":{"columnSpan":2,"rowStart":3}},"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"headline","custom":{"userId":17,"values":["原文",true,2]}}}}}} -->
+            <p>段落 <strong>原文</strong></p><!-- /wp:paragraph -->
+            <!-- wp:heading {"level":3,"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"heading"}},"level":{"source":"core/post-meta","args":{"key":"unsupported-level"}}}}} -->
+            <h3 class="wp-block-heading">标题原文</h3><!-- /wp:heading -->
+            <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"image-url"}},"alt":{"source":"core/post-meta","args":{"key":"image-alt"}},"caption":{"source":"core/post-meta","args":{"key":"image-caption"}},"title":{"source":"core/post-meta","args":{"key":"unsupported-title"}},"href":{"source":"vendor/custom-user-source","args":{"userId":17,"custom":{"key":"_private","items":[1,null]}}}}}} -->
+            <figure class="wp-block-image"><img src="https://example.invalid/original.png" alt="替代原文"/><figcaption class="wp-element-caption">图注 <em>原文</em></figcaption></figure><!-- /wp:image -->
+            <!-- wp:buttons --><div class="wp-block-buttons">
+            <!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"button-text"}},"url":{"source":"core/post-meta","args":{"key":"button-url"}},"linkTarget":{"source":"core/post-meta","args":{"key":"unsupported-target"}},"rel":{"source":"missing/unregistered-source","args":{"key":"relation","nested":{"userId":17}}}}}} -->
+            <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://example.invalid/original">按钮原文</a></div><!-- /wp:button -->
+            </div><!-- /wp:buttons -->
+            <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"empty"}}}}} --><p></p><!-- /wp:paragraph -->
+            <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"vendor/custom-user-source","args":{"key":"custom","nested":{"source":"core/post-meta","userId":17}}}}}} --><p>未知源原文</p><!-- /wp:paragraph -->
+            <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"_secret","nested":{"key":"public"}}}}}} --><p>私有字段原文</p><!-- /wp:paragraph -->
+            <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"empty-image-url"}},"alt":{"source":"core/post-meta","args":{"key":"empty-image-alt"}}}}} --><figure class="wp-block-image"><img alt=""/></figure><!-- /wp:image -->
+            <!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"empty-button-text"}},"url":{"source":"core/post-meta","args":{"key":"empty-button-url"}}}}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button"></a></div><!-- /wp:button --></div><!-- /wp:buttons -->
+            """;
+        var document = XDocument.Parse($$"""
+            <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+            <channel><title>绑定站点</title><link>https://example.invalid</link><wp:wxr_version>1.2</wp:wxr_version><item>
+            <title>绑定公开往返</title><wp:post_id>0</wp:post_id><wp:post_name>binding-native</wp:post_name><wp:post_type>post</wp:post_type><wp:status>draft</wp:status>
+            <content:encoded><![CDATA[{{markup}}]]></content:encoded></item></channel></rss>
+            """);
+        async Task<Content> Import(XDocument input, string slug)
+        {
+            var item = input.Descendants("item").Single();
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(input.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            return (await contents.FindAsync("post", slug, Ct))!;
+        }
+        async Task<(XDocument Document, string Html)> Export(string slug)
+        {
+            using var buffer = new MemoryStream();
+            await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            var output = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+            var item = output.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == slug);
+            output.Root!.Element("channel")!.Elements("item").Where(entry => entry != item).Remove();
+            // 去掉所有本站私有备份，确保下一次导入只能解析 WP 注释和保存 HTML。
+            item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            return (output, item.Element(content + "encoded")!.Value);
+        }
+        static void Binding(Block block, string name, string key)
+        {
+            Assert.NotNull(block.Bindings);
+            Assert.Equal(BlockBindingSources.Field, block.Bindings[name].Source);
+            Assert.Equal(key, block.Bindings[name].Arg("key"));
+        }
+        static JsonNode? Opaque(Block block) => JsonNode.Parse(block.Attrs!.Value.GetRawText())!["wpBindingDeclarations"];
+        var imported = await Import(document, "binding-native");
+        Assert.Equal(9, imported.Body.Blocks.Count);
+        var blocks = imported.Body.Blocks;
+        Binding(blocks[0], "text", "headline");
+        Binding(blocks[1], "text", "heading");
+        Binding(blocks[2], "src", "image-url");
+        Binding(blocks[2], "alt", "image-alt");
+        Binding(blocks[2], "caption", "image-caption");
+        var button = Assert.Single(blocks[3].Children);
+        Binding(button, "text", "button-text");
+        Binding(button, "url", "button-url");
+        Binding(blocks[4], "text", "empty");
+        Binding(blocks[7], "src", "empty-image-url");
+        Binding(blocks[7], "alt", "empty-image-alt");
+        var emptyButton = Assert.Single(blocks[8].Children);
+        Binding(emptyButton, "text", "empty-button-text");
+        Binding(emptyButton, "url", "empty-button-url");
+        Assert.True(string.IsNullOrEmpty(blocks[7].GetString("src")));
+        Assert.True(string.IsNullOrEmpty(blocks[7].GetString("alt")));
+        Assert.True(string.IsNullOrEmpty(emptyButton.GetString("text")));
+        Assert.True(string.IsNullOrEmpty(emptyButton.GetString("url")));
+        Assert.Equal("段落 <strong>原文</strong>", blocks[0].GetString("text"));
+        Assert.Equal("标题原文", blocks[1].GetString("text"));
+        Assert.Equal("https://example.invalid/original.png", blocks[2].GetString("src"));
+        Assert.Equal("替代原文", blocks[2].GetString("alt"));
+        Assert.Equal("图注 <em>原文</em>", blocks[2].GetString("caption"));
+        Assert.Equal("按钮原文", button.GetString("text"));
+        Assert.Equal("https://example.invalid/original", button.GetString("url"));
+        Assert.True(string.IsNullOrEmpty(blocks[4].GetString("text")));
+        Assert.Equal(2, blocks[0].Attrs!.Value.GetProperty("gridSpan").GetProperty("columnSpan").GetInt32());
+        Assert.Equal(3, blocks[0].Attrs!.Value.GetProperty("gridPosition").GetProperty("rowStart").GetInt32());
+        Assert.Equal(17, blocks[0].Bindings!["text"].Args!.Value.GetProperty("custom").GetProperty("userId").GetInt32());
+        Assert.Single(blocks[1].Bindings!);
+        Assert.Equal(3, blocks[2].Bindings!.Count);
+        Assert.Equal(2, button.Bindings!.Count);
+        Assert.Null(blocks[5].Bindings);
+        Assert.Null(blocks[6].Bindings);
+        Assert.Equal("unsupported-level", Opaque(blocks[1])!["level"]!["args"]!["key"]!.GetValue<string>());
+        Assert.Equal("unsupported-title", Opaque(blocks[2])!["title"]!["args"]!["key"]!.GetValue<string>());
+        Assert.Equal(17, Opaque(blocks[2])!["href"]!["args"]!["userId"]!.GetValue<int>());
+        Assert.Equal("missing/unregistered-source", Opaque(button)!["rel"]!["source"]!.GetValue<string>());
+        Assert.Equal("_secret", Opaque(blocks[6])!["content"]!["args"]!["key"]!.GetValue<string>());
+
+        var exported = await Export(imported.Slug);
+        Assert.Contains("\"content\":{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"url\":{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("core/field", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"columnSpan\":2", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"rowStart\":3", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("<p></p>", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("<img alt=\"\"", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("<a class=\"wp-block-button__link wp-element-button\"></a>", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("段落 <strong>原文</strong>", exported.Html, StringComparison.Ordinal);
+        var restored = await Import(exported.Document, "binding-public");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(imported.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
+
+        // 解绑只移除可执行声明，普通原文及不支持的外来声明仍可恢复。
+        foreach (var block in restored.Body.Blocks.Concat(restored.Body.Blocks.SelectMany(block => block.Children)))
+            block.Bindings = null;
+        Assert.False((await contents.SaveAsync(restored.ToDraft(), Ct)).Vetoed);
+        var unbound = await Export(restored.Slug);
+        Assert.DoesNotContain("\"key\":\"headline\"", unbound.Html, StringComparison.Ordinal);
+        Assert.Contains("段落 <strong>原文</strong>", unbound.Html, StringComparison.Ordinal);
+        Assert.Contains("按钮原文", unbound.Html, StringComparison.Ordinal);
+        Assert.Contains("https://example.invalid/original.png", unbound.Html, StringComparison.Ordinal);
+        Assert.Contains("vendor/custom-user-source", unbound.Html, StringComparison.Ordinal);
+        var unboundAgain = await Import(unbound.Document, "binding-unbound");
+        Assert.Null(unboundAgain.Body.Blocks[0].Bindings);
+        Assert.Equal("段落 <strong>原文</strong>", unboundAgain.Body.Blocks[0].GetString("text"));
+        Assert.True(JsonNode.DeepEquals(Opaque(blocks[5]), Opaque(unboundAgain.Body.Blocks.Single(block => block.GetString("text") == "未知源原文"))));
+        Assert.True(JsonNode.DeepEquals(Opaque(blocks[6]), Opaque(unboundAgain.Body.Blocks.Single(block => block.GetString("text") == "私有字段原文"))));
+    }
+
+    [Fact]
     public async Task 导出的WXR导回来一字不差再导一份WordPress文件也能转()
     {
         // —— 步骤：站点 A 准备内容 ——
