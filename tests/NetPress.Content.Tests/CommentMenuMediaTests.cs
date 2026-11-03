@@ -511,6 +511,17 @@ public sealed class MediaSnifferTests
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>")));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("  <svg/>")));
 
+        // 真实 WebM 的 EBML 头。DocType 之外出现 webm，或长度被截断，都不能按视频放行。
+        var webm = Convert.FromHexString("1A45DFA39F4286810142F7810142F2810442F381084282847765626D4287810242858102");
+        Assert.Equal(("video/webm", "webm"), MediaSniffer.Detect(webm));
+        Assert.Null(MediaSniffer.Detect(webm.AsSpan(0, 24)));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA38B4282886D6174726F736B61")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA386EC847765626D")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA38A428201FFFFFFFFFFFFFF")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA3004282847765626D")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA38E4282847765626D4282847765626D")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA3894282847765626DECFF")));
+
         // —— 步骤：从图片头读宽高 ——
         Assert.Equal((1, 1), MediaSniffer.ReadDimensions(Convert.FromBase64String(OnePixelPng), "image/png"));
         Assert.Equal((1, 1), MediaSniffer.ReadDimensions(Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), "image/gif"));

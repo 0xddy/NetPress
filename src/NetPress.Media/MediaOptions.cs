@@ -18,7 +18,7 @@ public sealed class MediaOptions
     /// <summary>允许的类型（按魔数识别出来的）。</summary>
     public ISet<string> AllowedTypes { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "text/vtt", "application/zip",
+        "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "video/webm", "text/vtt", "application/zip",
     };
 
     /// <summary>是否允许 SVG（默认禁止；开启后只存储清洗过的静态矢量图）。</summary>

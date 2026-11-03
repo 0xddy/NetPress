@@ -7,7 +7,7 @@ namespace NetPress.Media;
 public static class MediaSniffer
 {
     /// <summary>识别需要的字节数。</summary>
-    public const int HeaderLength = 64;
+    public const int HeaderLength = 1445;
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -19,6 +19,11 @@ public static class MediaSniffer
         if (head.Length >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF)
         {
             return ("image/jpeg", "jpg");
+        }
+
+        if (head.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(head) == 0x1A45DFA3)
+        {
+            return IsWebM(head[4..]) ? ("video/webm", "webm") : null;
         }
 
         if (head.Length >= 8 && head[..8].SequenceEqual(PngSignature))
@@ -86,6 +91,53 @@ public static class MediaSniffer
         }
 
         return null;
+    }
+
+    // EBML 文件由带长度的元素组成。Matroska 和 WebM 的开头相同，只有 DocType 元素才决定格式。
+    private static bool IsWebM(ReadOnlySpan<byte> header)
+    {
+        if (!ReadVint(ref header, identifier: false, out var headerSize) || headerSize > (ulong)header.Length)
+            return false;
+        var children = header[..(int)headerSize];
+        var foundType = false;
+        while (!children.IsEmpty)
+        {
+            if (!ReadVint(ref children, identifier: true, out var id) ||
+                !ReadVint(ref children, identifier: false, out var length) || length > (ulong)children.Length)
+            {
+                return false;
+            }
+            var value = children[..(int)length];
+            if (id == 0x4282)
+            {
+                if (foundType || !value.TrimEnd((byte)0).SequenceEqual("webm"u8))
+                    return false;
+                foundType = true;
+            }
+            children = children[(int)length..];
+        }
+        return foundType;
+    }
+
+    private static bool ReadVint(ref ReadOnlySpan<byte> data, bool identifier, out ulong value)
+    {
+        value = 0;
+        if (data.IsEmpty || data[0] == 0)
+            return false;
+        var width = 1;
+        var marker = 0x80;
+        while ((data[0] & marker) == 0)
+        {
+            width++;
+            marker >>= 1;
+        }
+        if (width > data.Length || (identifier && width > 4))
+            return false;
+        value = identifier ? data[0] : (uint)(data[0] & (marker - 1));
+        for (var i = 1; i < width; i++)
+            value = (value << 8) | data[i];
+        data = data[width..];
+        return identifier || value != (1UL << (7 * width)) - 1;
     }
 
     /// <summary>从图片头里读宽高。</summary>
