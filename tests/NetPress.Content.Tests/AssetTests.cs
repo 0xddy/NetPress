@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Assets;
 using NetPress.Blocks;
 using NetPress.Data;
+using NetPress.Data.PostgreSql;
 using NetPress.Modules.Posts;
 using NetPress.Rendering;
 using NetPress.Routing;
@@ -16,6 +17,7 @@ using NetPress.Testing;
 using NetPress.Themes;
 using NetPress.Theming.Assets;
 using NuGet.Versioning;
+using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -227,7 +229,12 @@ public sealed class AssetTests(ITestOutputHelper output)
             ["Caching:Pages:Paths:0"] = "/hello-world",
             ["Themes:ContentSecurityPolicy"] = "script-src 'nonce-{nonce}'",
         }).Build();
-        await using var factory = new SiteFactory();
+        await using var postgres = Environment.GetEnvironmentVariable("NETPRESS_PAGE_CACHE_POSTGRES") == "1"
+            ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
+        if (postgres is not null)
+            await postgres.StartAsync(Ct);
+        await using var factory = postgres is null ? new SiteFactory() :
+            new SiteFactory(new PostgreSqlDatabaseProvider(), postgres.GetConnectionString());
         await using var site = await factory.CreateAsync(
             [typeof(PostsPlugin), typeof(RecorderPlugin), typeof(PageCacheProbePlugin)],
             null, null, null, true, Ct, configuration: configuration);
@@ -304,13 +311,12 @@ public sealed class AssetTests(ITestOutputHelper output)
         urlOptions.UrlFromRequest = false;
 
         // 外部连接直接提交正文且不修改 Version，不通过站内失效钩子。
-        await using (var connection = new SqliteConnection($"Data Source={site.DatabasePath}"))
+        await using (var scope = site.CreateScope())
         {
-            await connection.OpenAsync(Ct);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "UPDATE contents SET Body = @body WHERE Slug = 'hello-world'";
-            command.Parameters.AddWithValue("@body", BlockTree.FromText("外部提交新正文").ToJson());
-            Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+            var writer = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var body = BlockTree.FromText("外部提交新正文").ToJson();
+            Assert.Equal(1, await writer.Contents.Where(row => row.Slug == "hello-world")
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Body, body), Ct));
         }
         var changed = await site.SendAsync("/hello-world", Ct);
         Assert.Contains("外部提交新正文", changed.Body, StringComparison.Ordinal);

@@ -45,7 +45,7 @@ var connectionString = builder.Configuration.GetConnectionString("netpress")
 
 builder.Services
     // 数据层先注册：它的启动迁移要在 Shell 引导之前跑
-    .AddNetPressData(database, connectionString)
+    .AddNetPressData(database, connectionString, builder.Configuration)
     .AddNetPressKernel(builder.Configuration, kernel => kernel
         // 编译期引用的内置模块：清单嵌在程序集里，与第三方插件走同一套入口
         .AddBuiltInPlugins(

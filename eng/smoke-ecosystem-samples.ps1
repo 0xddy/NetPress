@@ -61,6 +61,10 @@ $childEnvironment = @{
     Plugins__ShadowCopyDirectory = (Join-Path $sitePath 'shadow')
     Identity__AllowInsecureOAuth = 'true'
     Identity__KeysDirectory = (Join-Path $sitePath 'keys')
+    Caching__Pages__Enabled = 'true'
+    Caching__Pages__Paths__0 = '/ecosystem-smoke'
+    Caching__Pages__Paths__1 = '/ecosystem-smoke-form'
+    Themes__ContentSecurityPolicy = "script-src 'nonce-{nonce}'"
 }
 $ownedProcesses = [Collections.Generic.List[object]]::new()
 $script:cliStep = 0
@@ -77,7 +81,7 @@ function Start-OwnedProcess([string]$Executable, [string[]]$Arguments, [string]$
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
     # 排除继承的源、开发插件、连接串配置，避免装入工作区插件或访问远端数据库/包源。
     foreach ($key in @($info.Environment.Keys)) {
-        if ($key -match '^(Plugins__|ConnectionStrings__|Database__|DataDirectory$|Theming__|Media__|Localization__)') {
+        if ($key -match '^(Plugins__|ConnectionStrings__|Database__|DataDirectory$|Theming__|Themes__|Caching__|Media__|Localization__)') {
             [void]$info.Environment.Remove($key)
         }
     }
@@ -129,13 +133,68 @@ function Invoke-Cli([string[]]$Arguments) {
     } finally { Close-OwnedProcess $entry }
 }
 
-function Get-LocalResponse([string]$Path, [string]$EvidenceName) {
+function Get-LocalResponse([string]$Path, [string]$EvidenceName, [hashtable]$Headers = @{}) {
     # 禁用系统代理和重定向，只允许发到本次宿主地址。
-    $response = Invoke-WebRequest -Uri ($script:baseUrl + $Path) -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 10
+    $response = Invoke-WebRequest -Uri ($script:baseUrl + $Path) -Headers $Headers -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 10
     [IO.File]::WriteAllText((Join-Path $runPath "$EvidenceName.body"), [string]$response.Content)
-    "GET $Path`nStatus: $($response.StatusCode)`nContent-Type: $($response.Headers['Content-Type'])" |
+    "GET $Path`nStatus: $($response.StatusCode)`nContent-Type: $($response.Headers['Content-Type'])`nCache-Control: $($response.Headers['Cache-Control'])`nSet-Cookie present: $($response.Headers.ContainsKey('Set-Cookie'))`nCSP: $($response.Headers['Content-Security-Policy'])`nRequest header names: $($Headers.Keys -join ',')" |
         Set-Content -LiteralPath (Join-Path $runPath "$EvidenceName.response.log") -Encoding utf8
     return $response
+}
+
+function Get-PageProbe($Response) {
+    $nonce = [regex]::Match(($Response.Headers['Content-Security-Policy'] -join ' '), "^script-src 'nonce-([^']{32})'$")
+    $marker = [regex]::Match($Response.Content, 'data-smoke-render="([^"]{16})"')
+    if ($Response.StatusCode -ne 200 -or -not $nonce.Success -or -not $marker.Success -or
+        $Response.Content -notmatch ('nonce="' + [regex]::Escape($nonce.Groups[1].Value) + '"')) {
+        throw '页面缺少与 CSP 一致的完整 nonce 或渲染标记。'
+    }
+    return [pscustomobject]@{ Nonce = $nonce.Groups[1].Value; Marker = $marker.Groups[1].Value }
+}
+
+function Test-PageCache($Cold, [string]$Prefix) {
+    $coldProbe = Get-PageProbe $Cold
+    if ($coldProbe.Marker -cne $coldProbe.Nonce.Substring(0, 16) -or $Cold.Headers.ContainsKey('Set-Cookie')) {
+        throw '公开页冷请求应实际渲染，且不产生 Cookie。'
+    }
+    $hit = Get-LocalResponse '/ecosystem-smoke' ($Prefix + 'page-cache-hit')
+    $hitProbe = Get-PageProbe $hit
+    # 缓存只替换完整 nonce；截取前缀的标记只在模板真正执行时生成。
+    if ($hitProbe.Nonce -ceq $coldProbe.Nonce -or $hitProbe.Marker -cne $coldProbe.Marker -or
+        $hitProbe.Marker -ceq $hitProbe.Nonce.Substring(0, 16) -or $hit.Headers.ContainsKey('Set-Cookie') -or
+        $hit.Content.Replace($hitProbe.Nonce, 'NONCE') -cne $Cold.Content.Replace($coldProbe.Nonce, 'NONCE')) {
+        throw '匿名页面未真正命中，或命中时复用了旧 nonce / 改变了公开表示。'
+    }
+    # 这里只验证带凭据头的请求绕过，不把无效凭据声称为真实登录身份。
+    foreach ($probe in @(
+        @{ Name = 'cookie'; Headers = @{ Cookie = 'sample-cache-probe=1' } },
+        @{ Name = 'authorization'; Headers = @{ Authorization = 'Bearer sample-cache-probe' } }
+    )) {
+        $response = Get-LocalResponse '/ecosystem-smoke' ($Prefix + 'page-' + $probe.Name) $probe.Headers
+        $rendered = Get-PageProbe $response
+        if ($rendered.Marker -cne $rendered.Nonce.Substring(0, 16) -or $rendered.Marker -ceq $coldProbe.Marker -or
+            $response.Content -notmatch 'ECOSYSTEM-SMOKE-PUBLIC' -or $response.Content -match 'ECOSYSTEM-SMOKE-PRIVATE') {
+            throw '带凭据头的请求错误复用了匿名缓存。'
+        }
+    }
+    $after = Get-LocalResponse '/ecosystem-smoke' ($Prefix + 'page-cache-after-credentials')
+    $afterProbe = Get-PageProbe $after
+    if ($afterProbe.Marker -cne $coldProbe.Marker -or $afterProbe.Nonce -in @($coldProbe.Nonce, $hitProbe.Nonce)) {
+        throw '带凭据头的请求覆盖了匿名缓存，或独立请求复用 nonce。'
+    }
+    # 同一站点的 Forms 注册表在主题内产生真实 CSRF / Set-Cookie，不能成为整页缓存。
+    $previousToken = ''; $previousNonce = ''
+    foreach ($attempt in 1..2) {
+        $form = Get-LocalResponse '/ecosystem-smoke-form' ($Prefix + "page-csrf-$attempt")
+        $rendered = Get-PageProbe $form
+        $token = [regex]::Match($form.Content, 'name="__RequestVerificationToken" value="([^"]+)"')
+        if (-not $form.Headers.ContainsKey('Set-Cookie') -or -not $token.Success -or
+            $rendered.Marker -cne $rendered.Nonce.Substring(0, 16) -or $rendered.Nonce -ceq $previousNonce -or
+            $token.Groups[1].Value -ceq $previousToken) {
+            throw '含 Forms 防伪字段与 Cookie 的页面被复用，或独立请求未生成新令牌。'
+        }
+        $previousNonce = $rendered.Nonce; $previousToken = $token.Groups[1].Value
+    }
 }
 
 function Test-SampleHost([string]$HostLog) {
@@ -172,6 +231,15 @@ function Test-SampleHost([string]$HostLog) {
             $json.itemListElement[1].item -eq ($baseUrl + '/ecosystem-smoke')) { $hasBreadcrumb = $true }
     }
     if (-not $hasBreadcrumb) { throw '公开页面缺少有效的 BreadcrumbList JSON-LD。' }
+    Test-PageCache $page $prefix
+    $formsAgain = Get-LocalResponse '/api/netpress.samples.forms/v1/contact' ($prefix + 'forms-independent')
+    if ($formsAgain.StatusCode -ne 200 -or -not $forms.Headers.ContainsKey('Set-Cookie') -or
+        -not $formsAgain.Headers.ContainsKey('Set-Cookie') -or ($formsAgain.Headers['Cache-Control'] -join ',') -notmatch 'no-store' -or
+        $formsAgain.Content -ceq $forms.Content) { throw 'Forms 独立请求缺少防伪隔离或禁止缓存策略。' }
+    $memberAgain = Get-LocalResponse '/api/netpress.samples.membership/v1/articles/member-smoke' ($prefix + 'membership-anonymous-repeat')
+    $cacheDirectives = ($memberAgain.Headers['Cache-Control'] -join ',') -split '\s*,\s*'
+    if ($memberAgain.StatusCode -ne 401 -or $memberAgain.Content -match 'ECOSYSTEM-SMOKE-PRIVATE' -or
+        'private' -notin $cacheDirectives -or 'no-store' -notin $cacheDirectives) { throw 'Membership 重复匿名请求未保持私有且禁止缓存。' }
     $index = Get-LocalResponse '/sitemap.xml' ($prefix + 'sitemap-index')
     [xml]$indexXml = $index.Content
     if ($index.StatusCode -ne 200 -or $indexXml.DocumentElement.LocalName -ne 'sitemapindex' -or
@@ -225,6 +293,13 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
     Invoke-Cli @('content', 'create', '--type', 'page', '--title', 'Ecosystem smoke page', '--slug', 'ecosystem-smoke', '--status', 'published', '--body', 'ECOSYSTEM-SMOKE-PUBLIC')
     Invoke-Cli @('content', 'create', '--type', 'member-article', '--title', 'Ecosystem member page', '--slug', 'member-smoke', '--status', 'private', '--body', 'ECOSYSTEM-SMOKE-PRIVATE')
 
+    # 仅本次站点的数据库覆盖：保留真实主题布局/SEO 钩子，用 nonce 前缀区分执行与命中。
+    $template = [IO.File]::ReadAllText((Join-Path $repo 'themes/aurora/templates/single.liquid')) +
+        "`n" + '<span data-smoke-render="{{ csp_nonce | slice: 0, 16 }}"></span>'
+    Invoke-Cli @('theme', 'template', 'set', '--theme', 'aurora', '--path', 'templates/single-page-ecosystem-smoke.liquid', '--content', $template)
+    Invoke-Cli @('content', 'create', '--type', 'page', '--title', 'Ecosystem form cache smoke', '--slug', 'ecosystem-smoke-form', '--status', 'published', '--body', 'ECOSYSTEM-SMOKE-FORM')
+    Invoke-Cli @('theme', 'template', 'set', '--theme', 'aurora', '--path', 'templates/single-page-ecosystem-smoke-form.liquid', '--content', ($template + "`n{% form 'sample-contact' %}{% endform %}"))
+
     Test-SampleHost 'host'
     if ($VerifyRestore) {
         # 源站和包服务器都已停止；可恢复的内容只取数据库、密钥与已安装包。
@@ -260,7 +335,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         Invoke-Cli @('plugin','installed')
         Test-SampleHost 'restored'
     }
-    $summary = "PASS：三个包通过回环 HTTP URL 安装并启用；Forms GET 200；Membership 匿名 401；公开页面 BreadcrumbList 与 sitemap XML 通过。`nSite: $baseUrl`nPackages: $packageBase`nEvidence: $runPath"
+    $summary = "PASS：三个包通过回环 HTTP URL 安装并启用；Forms GET 200；Membership 重复匿名 401；公开页面 BreadcrumbList 与 sitemap XML 通过；路径级整页缓存真实命中、独立 nonce、Cookie/Authorization 头绕过、Forms CSRF/Set-Cookie 页面不复用通过（未验证真实登录身份）。`nSite: $baseUrl`nPackages: $packageBase`nEvidence: $runPath"
     if ($VerifyRestore) { $summary += "
 冷备恢复通过：源站离线、包服务关闭，三个插件均能在恢复站运行，恢复站不含源站后续写入。" }
     $summary | Set-Content -LiteralPath (Join-Path $runPath 'result.log') -Encoding utf8

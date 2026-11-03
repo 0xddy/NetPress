@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.AspNetCore.DataProtection;
@@ -122,6 +124,44 @@ public sealed class S3MediaTests
                 Assert.Equal(store.PublicUrl(remote.Path), library.UrlFor(remote));
                 foreach (var variant in remote.Variants.Values)
                     Assert.Equal((variant.Width, variant.Height), MediaSniffer.ReadDimensions(await ReadAsync(store, variant.Path), "image/png"));
+
+                // 同站显式开启 SVG，直接读取隔离桶原件，确保对象与数据库均只表示清洗后的字节。
+                options.AllowSvg = true;
+                const string unsafeSvg = """
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" onload="alert('svg-load')">
+                      <rect width="30" height="20" fill="#123456"/>
+                      <script>alert('svg-script')</script><use href="https://svg.invalid/remote.svg#shape"/>
+                      <rect width="2" height="2" style="filter:url(https://svg.invalid/filter)"/>
+                    </svg>
+                    """;
+                var vector = await UploadAsync(library, "static.svg", Encoding.UTF8.GetBytes(unsafeSvg));
+                using (var response = await client.GetObjectAsync(bucket, "site assets/中文/" + vector.Path, Ct))
+                {
+                    using var buffer = new MemoryStream();
+                    await response.ResponseStream.CopyToAsync(buffer, Ct);
+                    var safeBytes = buffer.ToArray();
+                    var safeSvg = Encoding.UTF8.GetString(safeBytes);
+                    var document = XDocument.Parse(safeSvg);
+                    XNamespace svg = "http://www.w3.org/2000/svg";
+                    Assert.Equal(svg + "svg", document.Root!.Name);
+                    Assert.Equal("0 0 100 60", document.Root.Attribute("viewBox")!.Value);
+                    Assert.Contains(document.Descendants(svg + "rect"), element => element.Attribute("fill")?.Value == "#123456" && element.Attribute("width")?.Value == "30");
+                    Assert.Empty(document.Descendants(svg + "script"));
+                    Assert.DoesNotContain(document.Root.DescendantsAndSelf().Attributes(), attribute => attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+                    Assert.DoesNotContain("svg.invalid", safeSvg, StringComparison.Ordinal);
+                    Assert.NotEqual(unsafeSvg, safeSvg);
+                    Assert.Equal(safeBytes, await ReadAsync(store, vector.Path));
+                    Assert.Equal(safeBytes.LongLength, vector.Size);
+                    Assert.Equal(safeBytes.LongLength, response.Headers.ContentLength);
+                    Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(safeBytes)), vector.Sha256);
+                    Assert.Equal("image/svg+xml", response.Headers.ContentType);
+                }
+                Assert.Equal("s3", vector.Storage);
+                Assert.Equal("image/svg+xml", vector.MimeType);
+                Assert.Empty(vector.Variants);
+                Assert.Null(vector.OriginalPath);
+                Assert.Equal(store.PublicUrl(vector.Path), vector.Url);
+                Assert.Equal(vector, await library.GetAsync(vector.Id, Ct));
                 await EditRestoreAsync(library, local);
                 Assert.True(File.Exists(Path.Combine(factory.Uploads, local.Path)));
                 Assert.False(await store.ExistsAsync(local.Path, Ct));

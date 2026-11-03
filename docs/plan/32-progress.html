@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="production-cache">2026-11-03 · 真实宿主的缓存命中与双库权限复验</h2>
+<p>在已安装 Forms、Membership 和 SEO 的站点上，首次复测发现热请求重新渲染了公开页。原因是实际宿主没有把配置传给数据层，因而没有注册数据库变更代数服务。修复宿主接线后，公开页第二次访问保留第一次渲染的标记，同时使用新的 CSP nonce。携带 Cookie 或 Authorization 头的请求重新渲染，带防伪表单和 Set-Cookie 的页面不进入共享缓存，匿名会员接口重复返回 401。源站与冷备恢复站的验收均通过，证据见 <code>artifacts/ecosystem-samples/smoke-9f6f67d88587404481434574f89dd2dc</code>。</p>
+<p>同一站点场景在 SQLite 和独立 Docker PostgreSQL 17 上分别完成。外部连接绕过应用钩子改正文、保留 Version 后，下一次请求读到新内容。文章改为私密或设密码后，旧正文没有泄露给匿名请求。PG 专项实测与真实 S3 对象的 SVG 清洗回读见<a href="44-beta-operations.html#threat-controls">公测威胁核对 T5、T10、T11</a>。</p>
+
 <h2 id="section-zoom">2026-11-03 · 分组 HTML 元素与缩小视图</h2>
 <p>普通文章可以从区块侧栏将组设为 main，再进入缩小视图操作各个区段。在真实 Chromium 中修复了无单位的点击区域尺寸、移动动画后控件位置偏移，并复验了上下两个方向的原生拖动及撤销、样板插入、保存重开。真实界面和条件见<a href="43-block-editor-wp.html#section-zoom">编辑器 §五十五</a>。</p>
 
