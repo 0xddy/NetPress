@@ -1,9 +1,13 @@
+using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Modules.Posts;
+using NetPress.Transfer;
+using NetPress.Transfer.Html;
 
 namespace NetPress.Contents.Tests;
 
@@ -25,7 +29,7 @@ public sealed class PatternTests
 
         // —— 步骤：注册表 ——
         var registry = site.Shell.Services.GetRequiredService<IBlockPatternRegistry>();
-        string[] overlayNames = ["core/navigation-overlay", "core/navigation-overlay-black-bg", "core/navigation-overlay-accent-bg", "core/navigation-overlay-centered"];
+        string[] overlayNames = ["core/navigation-overlay", "core/navigation-overlay-black-bg", "core/navigation-overlay-accent-bg", "core/navigation-overlay-centered", "core/navigation-overlay-centered-with-extras"];
         Assert.Equal(["core/query-posts", "core/query-grid", .. overlayNames, "samples/pricing"], registry.All.Select(static p => p.Name));
         var pricing = registry.Find("samples/pricing")!;
         Assert.Equal(("samples/pricing", "netpress.tests.pattern-sample-plugin", BlockPatternSource.Plugin), (pricing.Name, pricing.Owner, pricing.Source));
@@ -71,24 +75,32 @@ public sealed class PatternTests
         var forPages = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns?type=page", users.Author, cancellationToken: Ct));
         Assert.DoesNotContain(forPages.GetProperty("items").EnumerateArray(), static i => i.GetProperty("name").GetString() == "samples/pricing");   // 只给文章用
 
-        // —— 步骤：核心覆盖层设计可列出、预览、保存应用；中英文只改变标题 ——
+        // —— 步骤：核心覆盖层设计可列出、预览、保存应用；行动号召随站点语言生成 ——
         var siteStore = site.Services.GetRequiredService<SiteStore>();
         var currentSite = (await siteStore.LoadAsync(Ct))!;
+        var insertedOverlays = new List<(long Id, string Body)>();
         foreach (var locale in new[] { "zh-CN", "en-US" })
         {
             await siteStore.SaveAsync(currentSite.Name, currentSite.PrimaryUrl, locale, currentSite.TimeZone, currentSite.Description, Ct);
             site.Services.GetRequiredService<SiteSnapshotProvider>().Refresh();
+            await using (var readScope = site.CreateScope())
+            {
+                var contents = readScope.ServiceProvider.GetRequiredService<IContentStore>();
+                foreach (var (id, body) in insertedOverlays)
+                    Assert.Equal(body, (await contents.GetAsync(id, Ct))!.Body.ToJson());
+            }
             var localized = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns", users.Editor, cancellationToken: Ct));
             var overlays = localized.GetProperty("items").EnumerateArray().Where(item => overlayNames.Contains(item.GetProperty("name").GetString())).ToArray();
             Assert.Equal(overlayNames.Length, overlays.Length);
             Assert.Contains(localized.GetProperty("categories").EnumerateArray(), category => category.GetProperty("name").GetString() == "navigation" && category.GetProperty("label").GetString() == (locale == "zh-CN" ? "导航" : "Navigation"));
-            string[] titles = locale == "zh-CN" ? ["导航覆盖层", "黑色背景覆盖层", "橙色背景覆盖层", "覆盖层导航居中"] : ["Navigation Overlay", "Overlay with black background", "Overlay with orange background", "Overlay with centered navigation"];
+            string[] titles = locale == "zh-CN" ? ["导航覆盖层", "黑色背景覆盖层", "橙色背景覆盖层", "覆盖层导航居中", "带有站点信息和行动号召的覆盖层"] : ["Navigation Overlay", "Overlay with black background", "Overlay with orange background", "Overlay with centered navigation", "Overlay with site info and CTA"];
             Assert.Equal(titles, overlays.Select(static item => item.GetProperty("title").GetString()));
             foreach (var item in overlays)
             {
                 Assert.Equal("navigation", Assert.Single(item.GetProperty("categories").EnumerateArray()).GetString());
                 Assert.Equal("core/template-part/navigation-overlay", Assert.Single(item.GetProperty("blockTypes").EnumerateArray()).GetString());
-                if (locale != "zh-CN")
+                var design = item.GetProperty("name").GetString();
+                if (locale != "zh-CN" && design != "core/navigation-overlay-centered-with-extras")
                     continue;
                 var content = item.GetProperty("content");
                 var root = content.GetProperty("blocks")[0];
@@ -99,7 +111,6 @@ public sealed class PatternTests
                 Assert.Contains("min-height:100vh", previewHtml, StringComparison.Ordinal);
                 Assert.Contains("np-navigation__list", previewHtml, StringComparison.Ordinal);
                 Assert.Contains("is-vertical", previewHtml, StringComparison.Ordinal);
-                var design = item.GetProperty("name").GetString();
                 Assert.Contains(design switch
                 {
                     "core/navigation-overlay-black-bg" => "background-color:#000000",
@@ -114,16 +125,54 @@ public sealed class PatternTests
                     Assert.Contains("line-height:0.8", previewHtml, StringComparison.Ordinal);
                     Assert.Contains("np-grid-span-0-0-at-2-2", previewHtml, StringComparison.Ordinal);
                 }
+                if (design == "core/navigation-overlay-centered-with-extras")
+                {
+                    var blocks = BlockTree.Parse(content.GetRawText()).Flatten().ToArray();
+                    var logo = Assert.Single(blocks, static block => block.Type == "core/site-logo");
+                    Assert.Equal(80, logo.Attrs!.Value.GetProperty("width").GetInt32());
+                    Assert.False(logo.Attrs.Value.GetProperty("isLink").GetBoolean());
+                    Assert.Equal("center", logo.GetString("align"));
+                    Assert.Equal("is-style-rounded", logo.GetString("className"));
+                    var menu = Assert.Single(blocks, static block => block.Type == "core/navigation");
+                    Assert.Equal("uppercase", menu.GetString("textTransform"));
+                    Assert.Equal("never", menu.GetString("overlayMenu"));
+                    var buttons = blocks.Where(static block => block.Type == "core/button").ToArray();
+                    Assert.Equal(2, buttons.Length);
+                    Assert.All(buttons, static button => Assert.Null(button.GetString("url")));
+                    Assert.Null(buttons[1].GetString("text"));
+                    Assert.Contains(locale == "zh-CN" ? "了解我们如何帮助您的业务。" : "Find out how we can help your business.", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains(locale == "zh-CN" ? "<a href=\"#\">了解更多</a>" : "<a href=\"#\">Learn more</a>", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains(locale == "zh-CN" ? "立即开始！" : "Get started today!", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("border-top-color:#eeeeee;border-top-width:1px", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("has-padding-top-50", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("has-padding-bottom-60", previewHtml, StringComparison.Ordinal);
+                    Assert.Contains("text-transform:uppercase", previewHtml, StringComparison.Ordinal);
+                }
                 await using var applyScope = site.CreateScope();
                 var contents = applyScope.ServiceProvider.GetRequiredService<IContentStore>();
                 var applied = await contents.SaveAsync(new ContentDraft("page") { Title = "覆盖层设计", Body = BlockTree.Parse(content.GetRawText()) }, Ct);
                 Assert.False(applied.Vetoed, string.Join("；", applied.Messages));
                 Assert.Equal(content.GetProperty("blocks")[0].GetProperty("children").GetArrayLength(), applied.Content!.Body.Blocks[0].Children.Count);
                 Assert.DoesNotContain(applied.Content.Body.Flatten(), static block => block.NeedsReview || block.Type == "core/navigation-link");
+                if (design == "core/navigation-overlay-centered-with-extras")
+                {
+                    var blocks = applied.Content.Body.Flatten().ToArray();
+                    var cta = Assert.Single(blocks, static block => block.Attrs is { } attrs && attrs.TryGetProperty("borderTop", out _));
+                    Assert.Equal("#eeeeee", cta.Attrs!.Value.GetProperty("borderTop").GetProperty("color").GetString());
+                    Assert.Equal(2, blocks.Count(static block => block.Type == "core/button"));
+                    Assert.Equal("is-style-rounded", Assert.Single(blocks, static block => block.Type == "core/site-logo").GetString("className"));
+                    insertedOverlays.Add((applied.Content.Id, applied.Content.Body.ToJson()));
+                }
             }
         }
         await siteStore.SaveAsync(currentSite.Name, currentSite.PrimaryUrl, currentSite.Locale, currentSite.TimeZone, currentSite.Description, Ct);
         site.Services.GetRequiredService<SiteSnapshotProvider>().Refresh();
+        await using (var readScope = site.CreateScope())
+        {
+            var contents = readScope.ServiceProvider.GetRequiredService<IContentStore>();
+            foreach (var (id, body) in insertedOverlays)
+                Assert.Equal(body, (await contents.GetAsync(id, Ct))!.Body.ToJson());
+        }
 
         // —— 步骤：引用区块不进插入器 ——
         var definitions = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", users.Author, cancellationToken: Ct)).GetProperty("items").EnumerateArray();
@@ -166,12 +215,55 @@ public sealed class PatternTests
         var missing = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = PatternContent.RefBlock, attrs = new { @ref = footer } } }, users.Author, cancellationToken: Ct);
         Assert.Contains("样板已删除或未发布", ApiClient.Json(missing).GetProperty("html").GetString(), StringComparison.Ordinal);
 
+        // —— 步骤：参考站原生设计经公开 WXR 导入，不依赖 NetPress 私有元数据 ——
+        await using (var importScope = site.CreateScope())
+        {
+            var native = $$"""
+                <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+                <title>WordPress</title><link>https://reference.invalid</link><wp:wxr_version>1.2</wp:wxr_version><item>
+                <title>原生居中覆盖层</title><wp:post_id>0</wp:post_id><wp:post_name>native-centered-overlay</wp:post_name><wp:post_type>page</wp:post_type><wp:status>draft</wp:status>
+                <content:encoded><![CDATA[{{NativeCenteredOverlay}}]]></content:encoded></item></channel></rss>
+                """;
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(native));
+            var imported = await importScope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions(), Ct);
+            Assert.Equal(1, imported.Contents);
+            Assert.Empty(imported.Problems);
+            var importedPage = (await importScope.ServiceProvider.GetRequiredService<IContentStore>().FindAsync("page", "native-centered-overlay", Ct))!;
+            AssertNativeOverlay(importedPage.Body);
+        }
+
         // —— 步骤：WXR 导出照 WordPress：样板是 wp_block，引用是自闭合的 wp:block，不同步的写 wp_pattern_sync_status ——
         var wxr = (await ApiClient.GetAsync(site, "/api/v1/admin/export", users.Admin, cancellationToken: Ct)).Body;
         Assert.Contains("<wp:post_type><![CDATA[wp_block]]></wp:post_type>", wxr, StringComparison.Ordinal);
         Assert.Contains($"<!-- wp:block {{\"ref\":{footer}}} /-->", wxr, StringComparison.Ordinal);
         Assert.Contains("<category domain=\"wp_pattern_category\" nicename=\"faq\"><![CDATA[常见问题]]></category>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:meta_key><![CDATA[wp_pattern_sync_status]]></wp:meta_key>", wxr, StringComparison.Ordinal);
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
+        var exportedNative = XDocument.Parse(wxr).Descendants("item").Single(item => item.Element(wp + "post_name")?.Value == "native-centered-overlay").Element(contentNamespace + "encoded")!.Value;
+        Assert.Contains("<!-- wp:site-logo", exportedNative, StringComparison.Ordinal);
+        Assert.Contains("\"border\":{\"top\":", exportedNative, StringComparison.Ordinal);
+        AssertNativeOverlay(new HtmlBlockConverter().Convert(exportedNative));
+
+        static void AssertNativeOverlay(BlockTree tree)
+        {
+            var blocks = tree.Flatten().ToArray();
+            Assert.DoesNotContain(blocks, static block => block.Type is "core/html" or "core/freeform" || block.NeedsReview);
+            var logo = Assert.Single(blocks, static block => block.Type == "core/site-logo");
+            Assert.Equal(80, logo.GetInt32("width"));
+            Assert.False(logo.GetBoolean("isLink", true));
+            Assert.Equal("center", logo.GetString("align"));
+            Assert.True(logo.GetString("style") == "rounded" || logo.GetString("className") == "is-style-rounded");
+            var cta = Assert.Single(blocks, static block => block.Attrs is { } attrs && attrs.TryGetProperty("borderTop", out _));
+            Assert.Equal("1px", cta.Attrs!.Value.GetProperty("borderTop").GetProperty("width").GetString());
+            Assert.Equal("#eeeeee", cta.Attrs.Value.GetProperty("borderTop").GetProperty("color").GetString());
+            Assert.Equal("60", cta.GetString("paddingTop"));
+            var buttons = blocks.Where(static block => block.Type == "core/button").ToArray();
+            Assert.Equal(2, buttons.Length);
+            Assert.All(buttons, static button => Assert.True(string.IsNullOrEmpty(button.GetString("url"))));
+            Assert.True(string.IsNullOrEmpty(buttons[1].GetString("text")));
+            Assert.Contains("<a href=\"#\">了解更多</a>", Assert.Single(blocks, static block => block.Type == "core/paragraph").GetString("text"), StringComparison.Ordinal);
+        }
 
         async Task UpdateAsync(long id, Func<Content, ContentDraft> change)
         {
@@ -181,6 +273,43 @@ public sealed class PatternTests
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
         }
     }
+
+    /// <summary>本机 WordPress 参考站 zh_CN 原生 navigation-overlay-centered-with-extras.php 的返回内容。</summary>
+    private const string NativeCenteredOverlay = """
+        <!-- wp:group {"metadata":{"name":"导航覆盖层"},"style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40","top":"var:preset|spacing|40","bottom":"var:preset|spacing|40"}},"dimensions":{"minHeight":"100vh"},"elements":{"link":{"color":{"text":"var:preset|color|black"}}}},"backgroundColor":"white","textColor":"black","layout":{"type":"default"}} -->
+        <div class="wp-block-group has-black-color has-white-background-color has-text-color has-background has-link-color" style="min-height:100vh;padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)"><!-- wp:group {"align":"wide","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"right"}} -->
+        <div class="wp-block-group alignwide"><!-- wp:navigation-overlay-close /--></div>
+        <!-- /wp:group -->
+
+        <!-- wp:group {"align":"wide","layout":{"type":"constrained"}} -->
+        <div class="wp-block-group alignwide"><!-- wp:site-logo {"width":80,"isLink":false,"align":"center","className":"is-style-rounded"} /-->
+
+        <!-- wp:site-title {"textAlign":"center","fontSize":"large"} /-->
+
+        <!-- wp:site-tagline {"textAlign":"center","fontSize":"medium"} /-->
+
+        <!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained"}} -->
+        <div class="wp-block-group" style="padding-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50)"><!-- wp:navigation {"overlayMenu":"never","style":{"typography":{"textTransform":"uppercase"}},"fontSize":"x-large","layout":{"type":"flex","orientation":"vertical","justifyContent":"center"}} /--></div>
+        <!-- /wp:group -->
+
+        <!-- wp:group {"align":"full","style":{"border":{"top":{"color":"#eeeeee","width":"1px"}},"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|60"}}},"layout":{"type":"constrained"}} -->
+        <div class="wp-block-group alignfull" style="border-top-color:#eeeeee;border-top-width:1px;padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--60)"><!-- wp:paragraph {"style":{"typography":{"textAlign":"center"}}} -->
+        <p class="has-text-align-center">了解我们如何帮助您的业务。 <a href="#">了解更多</a></p>
+        <!-- /wp:paragraph -->
+
+        <!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center"}} -->
+        <div class="wp-block-buttons"><!-- wp:button {"style":{"typography":{"textTransform":"uppercase"}}} -->
+        <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" style="text-transform:uppercase">立即开始！</a></div>
+        <!-- /wp:button -->
+
+        <!-- wp:button -->
+        <div class="wp-block-button"><a class="wp-block-button__link wp-element-button"></a></div>
+        <!-- /wp:button --></div>
+        <!-- /wp:buttons --></div>
+        <!-- /wp:group --></div>
+        <!-- /wp:group --></div>
+        <!-- /wp:group -->
+        """;
 
     private static BlockTree Tree(string blocks) => BlockTree.Parse($$"""{"v":1,"blocks":{{blocks}}}""");
 

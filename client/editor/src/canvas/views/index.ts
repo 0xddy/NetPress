@@ -21,6 +21,7 @@ import { bindingView } from "./bindings";
 import { QuoteCitationView } from "../quote-citation";
 import { FootnotesView } from "../footnotes";
 import { ButtonView } from "./button";
+import { SiteLogoView } from "./site-logo";
 import { SiteIdentityView } from "./site-identity";
 import { NavigationMenuView, SharedNavigationView } from "./navigation-menu";
 import { NavigationOverlayCloseView } from "./navigation-overlay-close";
@@ -43,6 +44,7 @@ export function createNodeViews(
     [nodeName("core/button")]: (node, view) => new ButtonView(node, view),
     [nodeName("core/footnotes")]: (node, view, getPos) => new FootnotesView(node, view, getPos),
     [nodeName("core/quote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
+    [nodeName("core/site-logo")]: (node, view, getPos) => new SiteLogoView(node, view, getPos, context),
     [nodeName("core/image")]: galleryAwareImageView(context),
     [nodeName("core/gallery")]: galleryView(context),
     [nodeName("core/video")]: videoView(context),

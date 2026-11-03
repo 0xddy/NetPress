@@ -27,8 +27,11 @@ public sealed class SiteView
     /// <summary>时区。</summary>
     public required string TimeZone { get; init; }
 
-    /// <summary>Logo（媒体随阶段 3 加入）。</summary>
+    /// <summary>站点在媒体库中选定的 Logo。</summary>
     public ImageView? Logo { get; init; }
+
+    /// <summary>浏览器标签页和主屏幕快捷方式使用的站点图标。</summary>
+    public ImageView? Icon { get; init; }
 
     /// <summary>隐私政策页的地址（「隐私」设置里选了并已发布才有）。</summary>
     public string? PrivacyPolicyUrl { get; init; }

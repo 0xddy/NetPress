@@ -81,17 +81,24 @@ public static class SiteEndpoints
     private static IResult GetSite(SiteSnapshotProvider site)
     {
         var current = site.Current;
-        return Results.Ok(new SiteSettingsResponse(current.Name, current.Description, current.PrimaryUrl, current.Locale, current.TimeZone, current.IsInstalled));
+        return Results.Ok(new SiteSettingsResponse(current.Name, current.Description, current.PrimaryUrl, current.Locale, current.TimeZone, current.IsInstalled, current.LogoId ?? 0, current.IconId ?? 0));
     }
 
     private static async Task<IResult> UpdateIdentityAsync(SiteIdentityRequest body, SiteStore store, SiteSnapshotProvider site, IObjectCache cache, CancellationToken cancellationToken)
     {
-        if ((body.Name is null && body.Description is null) || (body.Name is null) != (body.PreviousName is null) ||
+        if ((body.Name is null && body.Description is null && body.LogoId is null && body.IconId is null) ||
+            (body.LogoId is null) != (body.PreviousLogoId is null) || (body.IconId is null) != (body.PreviousIconId is null) ||
+            body.LogoId < 0 || body.PreviousLogoId < 0 || body.IconId < 0 || body.PreviousIconId < 0 ||
+            (body.Name is null) != (body.PreviousName is null) ||
             (body.Description is null) != (body.PreviousDescription is null) || body.Name?.Length > 200 || body.Description?.Length > 1000)
         {
             return Results.BadRequest();
         }
-        if (!await store.UpdateIdentityAsync(body.Name, body.PreviousName, body.Description, body.PreviousDescription, cancellationToken))
+        var result = await store.UpdateIdentityAsync(body.Name, body.PreviousName, body.Description, body.PreviousDescription,
+            body.LogoId, body.PreviousLogoId, body.IconId, body.PreviousIconId, cancellationToken);
+        if (result == SiteIdentityWrite.InvalidImage)
+            return Results.BadRequest();
+        if (result == SiteIdentityWrite.Conflict)
             return Results.Conflict();
         site.Refresh();
         cache.RemoveByTag(CacheTags.Shell);
@@ -115,7 +122,7 @@ public static class SiteEndpoints
 
         var saved = await store.SaveAsync(body.Name ?? current.Name, url, body.Locale ?? current.Locale, timeZone, body.Description ?? current.Description, cancellationToken);
         site.Refresh();
-        return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled));
+        return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled, saved.LogoId ?? 0, saved.IconId ?? 0));
     }
 
     private static async Task<IResult> GetGeneralAsync(IGeneralSettings general, CancellationToken cancellationToken) =>

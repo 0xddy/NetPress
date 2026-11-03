@@ -6,6 +6,7 @@ import { createContext } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
 import type { Autosave } from "../autosave/autosave";
 import type { MountContext } from "../context";
+import type { SiteIdentityStore } from "../site-identity";
 import type { EditorStore } from "../ui/store";
 import type { Notices } from "./components/Snackbars";
 import type { EditorPageData } from "./data";
@@ -48,7 +49,7 @@ export function createAutosaveHub(): AutosaveHub {
 
 /** 外壳的服务。 */
 export interface AppServices {
-  readonly siteIdentity?: import("../site-identity").SiteIdentityStore;
+  readonly siteIdentity?: SiteIdentityStore;
   /** 嵌套模板保留文章服务作为独立保存实体。 */
   readonly overlayRoot?: AppServices;
   /** 画布（区块）状态源。 */

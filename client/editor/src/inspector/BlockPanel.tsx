@@ -40,6 +40,7 @@ import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
 import { postDateVariation, type PostDateSite } from "./post-date";
 import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
+import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
 
 /** 头部与空态的样子。 */
@@ -237,7 +238,7 @@ export function BlockPanel({
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
     ...(definition.name === "core/spacer" ? ["height", "width"] : []),
-    ...(["core/site-title", "core/site-tagline"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/site-title", "core/site-tagline", "core/site-logo"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
       definition.name,
@@ -306,6 +307,7 @@ export function BlockPanel({
       "core/quote",
       "core/footnotes",
       "core/button",
+      "core/group",
     ].includes(definition.name)
       ? [
           "gradient",
@@ -407,6 +409,7 @@ export function BlockPanel({
           )}
         </div>
       )}
+      {definition.name === "core/site-logo" && autoInspector && <SiteLogoSettingsPanel store={store} node={node} prefix={prefix} sidebar={sidebar} onChange={setAttrs} />}
       {definition.name === "core/site-title" && autoInspector && (
         <Box title={__("Navigation.Settings")} sidebar={sidebar}>
           <ToggleControl id={`${prefix}-isLink`} label={__("SiteIdentity.LinkToHome")}

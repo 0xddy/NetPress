@@ -21815,3 +21815,51 @@ msgstr "标记为 nofollow"
 
 msgid "Image.TitleAttributeHelp"
 msgstr "描述此图片在页面上的作用。<a>（注意：许多设备和浏览器不会显示此文本。）</a>"
+
+msgid "SiteLogo.Title"
+msgstr "站点 Logo"
+
+msgid "SiteLogo.Description"
+msgstr "显示代表该站点的图像。更新此区块后，更改将应用到所有地方。"
+
+msgid "SiteLogo.HomeNewTab"
+msgstr "（首页链接，在新标签页中打开）"
+
+msgid "SiteLogo.Choose"
+msgstr "选择 logo"
+
+msgid "SiteLogo.Rounded"
+msgstr "圆形"
+
+msgid "SiteLogo.Media"
+msgstr "媒体"
+
+msgid "SiteLogo.Settings"
+msgstr "Logo"
+
+msgid "SiteLogo.Width"
+msgstr "图像宽度"
+
+msgid "SiteLogo.UseAsIcon"
+msgstr "用作站点图标"
+
+msgid "SiteLogo.IconHelp"
+msgstr "站点图标显示在浏览器标签页、书签和移动设备应用图标中。"
+
+msgid "SiteIdentity.Logo"
+msgstr "Logo"
+
+msgid "SiteIdentity.Icon"
+msgstr "图标"
+
+msgid "BlockPatternRegistry.NavigationOverlayCenteredWithExtras"
+msgstr "带有站点信息和行动号召的覆盖层"
+
+msgid "BlockPatternRegistry.NavigationOverlayBusinessHelp"
+msgstr "了解我们如何帮助您的业务。"
+
+msgid "BlockPatternRegistry.NavigationOverlayLearnMore"
+msgstr "了解更多"
+
+msgid "BlockPatternRegistry.NavigationOverlayGetStartedToday"
+msgstr "立即开始！"

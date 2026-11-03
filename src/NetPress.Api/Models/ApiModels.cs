@@ -506,7 +506,7 @@ public sealed class MenuItemWriteRequest
 }
 
 /// <summary>站点设置。</summary>
-public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled);
+public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled, long LogoId, long IconId);
 
 /// <summary>编辑器只提交被修改的站点字段及其原值。空串表示清空，未提交的字段不改。</summary>
 public sealed class SiteIdentityRequest
@@ -519,6 +519,14 @@ public sealed class SiteIdentityRequest
     public string? Description { get; set; }
     /// <summary>修改前的副标题，无副标题时传空串。</summary>
     public string? PreviousDescription { get; set; }
+    /// <summary>站点 Logo 附件。0 表示清除。</summary>
+    public long? LogoId { get; set; }
+    /// <summary>修改前的 Logo，无 Logo 时为 0。</summary>
+    public long? PreviousLogoId { get; set; }
+    /// <summary>站点图标附件。0 表示清除。</summary>
+    public long? IconId { get; set; }
+    /// <summary>修改前的图标，无图标时为 0。</summary>
+    public long? PreviousIconId { get; set; }
 }
 
 /// <summary>改站点设置。</summary>

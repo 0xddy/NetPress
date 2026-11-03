@@ -50,6 +50,14 @@
   border-radius: var(--npa-r-sm);
 }
 
+:where(:root) {
+  --np-font-size-small: .875rem;
+  --np-font-size-medium: clamp(1rem, 1rem + ((1vw - .2rem) * .196), 1.125rem);
+  --np-font-size-large: clamp(1.125rem, 1.125rem + ((1vw - .2rem) * .392), 1.375rem);
+  --np-font-size-x-large: clamp(1.75rem, 1.75rem + ((1vw - .2rem) * .392), 2rem);
+  --np-font-size-xx-large: clamp(2.15rem, 2.15rem + ((1vw - .2rem) * 1.333), 3rem);
+}
+
 .npe-editor .npe-group {
   padding: var(--npa-sp-3);
   border: 1px dashed var(--npa-border);

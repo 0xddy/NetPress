@@ -198,6 +198,7 @@ internal static partial class TextBlockTransfer
             "anchor", "className", "style", "customCss", "blockWidth", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor",
             "padding", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft",
             "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap", "lineHeight", "elements",
+            "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius",
         };
         foreach (var key in result.Select(static pair => pair.Key).Where(key => !allowed.Contains(key)).ToArray())
             result.Remove(key);

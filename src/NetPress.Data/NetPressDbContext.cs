@@ -140,6 +140,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             site.Property(static s => s.Locale).HasMaxLength(20).IsRequired();
             site.Property(static s => s.TimeZone).HasMaxLength(100).IsRequired();
             site.Property(static s => s.Version).IsConcurrencyToken();
+            site.HasOne<MediaFileRecord>().WithMany().HasForeignKey(static s => s.LogoId).OnDelete(DeleteBehavior.SetNull);
+            site.HasOne<MediaFileRecord>().WithMany().HasForeignKey(static s => s.IconId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<SettingRecord>(setting =>

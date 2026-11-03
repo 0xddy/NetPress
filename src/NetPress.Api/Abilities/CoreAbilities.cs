@@ -38,8 +38,12 @@ internal static class CoreAbilities
                   "url":{"type":"string"},"locale":{"type":"string"},"timeZone":{"type":"string"}
                 },"required":["name","description","url","locale","timeZone"],"additionalProperties":false}
                 """),
-            Execute = static context => ValueTask.FromResult(JsonSerializer.SerializeToElement(
-                context.Services.GetRequiredService<ISiteInfo>().Current, CoreAbilityJsonContext.Default.SiteInfo)),
+            Execute = static context =>
+            {
+                var site = context.Services.GetRequiredService<ISiteInfo>().Current;
+                var result = new CoreSiteResult(site.Name, site.Description, site.Url, site.Locale, site.TimeZone);
+                return ValueTask.FromResult(JsonSerializer.SerializeToElement(result, CoreAbilityJsonContext.Default.CoreSiteResult));
+            },
         });
         registry.Add(new AbilityDefinition
         {
@@ -172,7 +176,9 @@ internal static class CoreAbilities
 
 internal sealed record CorePostResult(long Id, string Title, string Status, string Slug, string? Excerpt, int Version, long? AuthorId, JsonElement Body);
 
+internal sealed record CoreSiteResult(string Name, string? Description, string Url, string Locale, string TimeZone);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(CorePostResult))]
-[JsonSerializable(typeof(SiteInfo))]
+[JsonSerializable(typeof(CoreSiteResult))]
 internal sealed partial class CoreAbilityJsonContext : JsonSerializerContext;

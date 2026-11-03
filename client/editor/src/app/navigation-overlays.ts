@@ -50,7 +50,6 @@ export class NavigationOverlays {
     let session = this.sessions.get(key);
     if (!session) {
       const host = document.createElement("div");
-      let store: EditorStore | undefined;
       const context = this.root.context;
       const media = createMediaService(context);
       const preview = createPreviewClient({ apiBase: context.apiBase, csrf: context.csrf, contentId: null, contentType: "navigation-overlay" });
@@ -58,7 +57,7 @@ export class NavigationOverlays {
         contentId: null, contentType: "navigation-overlay",
         draft: { title: this.sessions.get(key)?.record.title ?? record.title, excerpt: null,
           fields: { overlay_theme: record.theme, overlay_slug: record.slug },
-          body: store?.canvas.getTree() ?? record.body },
+          body: this.sessions.get(key)?.store.canvas.getTree() ?? record.body },
       });
       updatePreview();
       const canvas = createCanvas(host, {
@@ -73,12 +72,12 @@ export class NavigationOverlays {
         } },
         announce: this.root.announce,
         onTransaction: (transaction) => {
-          store?.notify(transaction);
+          this.sessions.get(key)?.store.notify(transaction);
           if (transaction.docChanged) updatePreview();
           this.notify();
         },
       });
-      store = createStore(canvas, context, media);
+      const store = createStore(canvas, context, media);
       store.setPalette(this.root.store.palette);
       const app: AppServices = {
         ...this.root, store, overlayRoot: this.root,

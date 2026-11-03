@@ -10,7 +10,7 @@ internal sealed class SiteInfoAdapter(SiteSnapshotProvider snapshots) : ISiteInf
         get
         {
             var site = snapshots.Current;
-            return new SiteInfo(site.Name, site.Description, site.PrimaryUrl, site.Locale, site.TimeZone);
+            return new SiteInfo(site.Name, site.Description, site.PrimaryUrl, site.Locale, site.TimeZone) { LogoId = site.LogoId, IconId = site.IconId };
         }
     }
 }

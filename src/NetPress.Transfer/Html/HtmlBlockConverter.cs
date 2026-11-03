@@ -233,6 +233,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "core/site-title":
             case "core/site-tagline":
+            case "core/site-logo":
                 return [Make(frame.Name, SiteIdentityTransfer.Import(frame.Name, attrs, body.QuerySelector("h1,h2,h3,h4,h5,h6,p")))];
 
             case "core/post-date":
@@ -340,7 +341,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             {
                 var a = body.QuerySelector("a");
                 var text = (a?.InnerHtml ?? body.TextContent).Trim();
-                return text.Length == 0 && BindingTransfer.Declarations(attrs) is not { Count: > 0 } ? [] : [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
+                return [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
             }
 
             case "core/columns":

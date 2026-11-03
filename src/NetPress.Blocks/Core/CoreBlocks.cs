@@ -55,7 +55,7 @@ internal static class CoreBlocks
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
-        "core/site-title", "core/site-tagline", "core/spacer",
+        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -64,16 +64,19 @@ internal static class CoreBlocks
         builder.Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192));
         if (widths is not null)
             builder.Attribute(BlockAttributeDefinition.Enum("blockWidth", widths) with { Default = null });
-        return builder
+        return builder.Borders()
+            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null));
+    }
+
+    private static BlockDefinitionBuilder Borders(this BlockDefinitionBuilder builder) =>
+        builder
             .Attribute(BlockAttributeDefinition.Record("border"))
             .Attribute(BlockAttributeDefinition.Record("borderTop"))
             .Attribute(BlockAttributeDefinition.Record("borderRight"))
             .Attribute(BlockAttributeDefinition.Record("borderBottom"))
             .Attribute(BlockAttributeDefinition.Record("borderLeft"))
-            .Attribute(BlockAttributeDefinition.Record("borderRadius"))
-            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
-            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null));
-    }
+            .Attribute(BlockAttributeDefinition.Record("borderRadius"));
 
     /// <summary>查询循环里可选的排序。</summary>
     private static readonly string[] QueryOrderBy = ["date", "title", "modified", "menu_order"];
@@ -338,6 +341,7 @@ internal static class CoreBlocks
         registry.Add("core/group", b => b
             .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("group")
             .Description(I18n.Mark("Common.GatherBlocksInALayoutContainer"))
+            .Borders()
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .Variation("group-row", I18n.Mark("GroupLayout.Row"), new { layout = new { type = "flex", flexWrap = "nowrap" } }, "row", I18n.Mark("GroupLayout.RowDescription"))
             .Variation("group-stack", I18n.Mark("GroupLayout.Stack"), new { layout = new { type = "flex", orientation = "vertical" } }, "stack", I18n.Mark("GroupLayout.StackDescription"))
@@ -572,6 +576,18 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("width", I18n.Mark("Common.Width"), defaultValue: null))
             .Supports(new BlockSupports { Anchor = true, Margin = ["top", "bottom"] })
             .Content(BlockContent.None).RenderWith<SpacerBlock>());
+
+        registry.Add("core/site-logo", b => b
+            .Title(I18n.Mark("SiteLogo.Title")).Category(BlockCategories.Theme).Icon("site-logo")
+            .Description(I18n.Mark("SiteLogo.Description"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("width", I18n.Mark("Labels.Width"), min: 1))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("SiteIdentity.LinkToHome"), true))
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"))
+            .Attribute(BlockAttributeDefinition.Boolean("shouldSyncIcon") with { Default = null })
+            .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
+            .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Padding = true, Margin = ["top", "right", "bottom", "left"] })
+            .Content(BlockContent.None).RenderWith<SiteLogoBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

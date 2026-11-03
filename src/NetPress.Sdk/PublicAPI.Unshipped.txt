@@ -1,4 +1,8 @@
 #nullable enable
+NetPress.Sites.SiteInfo.IconId.get -> long?
+NetPress.Sites.SiteInfo.IconId.init -> void
+NetPress.Sites.SiteInfo.LogoId.get -> long?
+NetPress.Sites.SiteInfo.LogoId.init -> void
 NetPress.Contents.IContentStore.CountRevisionsAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 NetPress.Documents.DocumentEntry<T>
 NetPress.Documents.DocumentEntry<T>.Collection.get -> string!

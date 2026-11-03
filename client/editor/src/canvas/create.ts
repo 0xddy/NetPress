@@ -101,6 +101,7 @@ export interface CanvasOptions {
 
 /** 画布句柄。 */
 export interface Canvas {
+  readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly view: EditorView;
   readonly schema: Schema;
@@ -487,6 +488,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     if (changePending) queueMicrotask(emitChange);
   });
   return {
+    siteIdentity: options.siteIdentity,
     view,
     featuredMediaId: options.featuredMediaId,
     schema,

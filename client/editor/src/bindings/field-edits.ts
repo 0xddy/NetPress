@@ -64,9 +64,13 @@ export class FieldEdit extends Step {
   }
 
   writeSite(store: SiteIdentityStore | undefined) {
-    if (this.target !== "site" || (this.key !== "name" && this.key !== "description") ||
-      !store?.get().editable || store.get()[this.key] !== this.before) return;
-    store.edit(this.key, this.after);
+    if (this.target !== "site" || !store?.get().editable) return;
+    if (this.key === "logoId" || this.key === "iconId") {
+      if (String(store.get()[this.key]) !== this.before || !/^\d+$/.test(this.after)) return;
+      store.edit(this.key, Number(this.after));
+    } else if ((this.key === "name" || this.key === "description") && store.get()[this.key] === this.before) {
+      store.edit(this.key, this.after);
+    }
   }
 }
 

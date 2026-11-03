@@ -52,14 +52,10 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
             html.Append('>');
         }
         html.Append("<a").Append(context.Wrapper(classes));
-        var url = string.IsNullOrEmpty(attrs?.Url) ? "" : BlockSchema.NavigationUrl(attrs.Url);
+        var url = BlockSchema.NavigationUrl(attrs?.Url);
         if (url is not null)
         {
             html.Append(" href=\"").Append(Html.Escape(url)).Append('"');
-        }
-
-        if (url is not null)
-        {
             var target = attrs?.Target;
             if (target is not null)
                 html.Append(" target=\"").Append(Html.Escape(target)).Append('"');

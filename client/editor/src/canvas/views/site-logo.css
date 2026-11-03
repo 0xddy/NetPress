@@ -1,0 +1,9 @@
+.npe-site-logo { position: relative; }
+.npe-site-logo img { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; }
+.npe-site-logo[data-align="center"] { text-align: center; }
+.npe-site-logo[data-align="right"] { text-align: right; }
+.npe-site-logo.is-style-rounded img { border-radius: var(--npa-wp-r-full); }
+.npe-site-logo__image { display: inline-block; position: relative; max-width: 100%; }
+.npe-site-logo__resize { display: none; position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; padding: 0; border: 1px solid var(--npa-wp-surface); border-radius: var(--npa-wp-r-full); background: var(--npa-wp-accent); cursor: nwse-resize; touch-action: none; }
+.npe-site-logo.ProseMirror-selectednode .npe-site-logo__resize { display: block; }
+.npe-site-logo .npe-ph { min-height: 120px; }

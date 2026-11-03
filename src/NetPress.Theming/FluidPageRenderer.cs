@@ -234,6 +234,26 @@ public sealed class FluidPageRenderer : IPageRenderer
         return router.PermalinkFor(page);
     }
 
+    /// <summary>为各设备选最小的足尺寸派生文件，附件较小时回退到原件。</summary>
+    private static Html SiteIconLinks(IMediaLibrary library, MediaItem image)
+    {
+        string Url(int size)
+        {
+            foreach (var variant in image.Variants.Where(v => v.Value.Width >= size && v.Value.Height >= size)
+                .OrderBy(v => (long)v.Value.Width * v.Value.Height))
+            {
+                var candidate = library.UrlFor(image, variant.Key);
+                if (Blocks.InlineImage.IsSafeSource(candidate))
+                    return Html.Escape(candidate);
+            }
+            return Html.Escape(image.Url);
+        }
+        return new Html($"<link rel=\"icon\" href=\"{Url(32)}\" sizes=\"32x32\">\n" +
+            $"<link rel=\"icon\" href=\"{Url(192)}\" sizes=\"192x192\">\n" +
+            $"<link rel=\"apple-touch-icon\" href=\"{Url(180)}\">\n" +
+            $"<meta name=\"msapplication-TileImage\" content=\"{Url(270)}\">\n");
+    }
+
     private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
     {
         var site = _site.Current;
@@ -241,7 +261,32 @@ public sealed class FluidPageRenderer : IPageRenderer
             ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
             : site.PrimaryUrl;
 
-        var siteView = new SiteView { Name = site.Name, Description = site.Description, Url = baseUrl, Locale = site.Locale, TimeZone = site.TimeZone, PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, cancellationToken) };
+        ImageView? logo = null;
+        ImageView? icon = null;
+        var iconLinks = Html.Empty;
+        if ((site.LogoId.HasValue || site.IconId.HasValue) && http.RequestServices.GetService<IMediaLibrary>() is { } media)
+        {
+            var ids = new[] { site.LogoId, site.IconId }.OfType<long>().Distinct().ToArray();
+            var images = await media.ForIdsAsync(ids, cancellationToken);
+            if (images.GetValueOrDefault(site.LogoId ?? 0) is { IsImage: true } logoImage && Blocks.InlineImage.IsSafeSource(logoImage.Url))
+                logo = _views.ImageViewOf(logoImage);
+            if (images.GetValueOrDefault(site.IconId ?? 0) is { IsImage: true } iconImage && Blocks.InlineImage.IsSafeSource(iconImage.Url))
+            {
+                icon = _views.ImageViewOf(iconImage);
+                iconLinks = SiteIconLinks(media, iconImage);
+            }
+        }
+        var siteView = new SiteView
+        {
+            Name = site.Name,
+            Description = site.Description,
+            Url = baseUrl,
+            Locale = site.Locale,
+            TimeZone = site.TimeZone,
+            Logo = logo,
+            Icon = icon,
+            PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, cancellationToken),
+        };
         var route = request.Route;
         var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request), request);
         var requestView = new RequestView
@@ -302,7 +347,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         // 资源排队：插件按页面类型决定排哪些（相当于 wp_enqueue_scripts）；模板里还能 {% asset %}
         var pageAssets = new PageAssets(_assets, _queue);
         await _hooks.DoAsync(AssetHooks.Enqueue, new AssetEnqueueArgs(_queue, request), cancellationToken);
-        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, Html.Empty, request, cancellationToken);
+        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, iconLinks, request, cancellationToken);
         var footerHtml = await _hooks.ApplyAsync(RenderHooks.Footer, Html.Empty, request, cancellationToken);
         var page = new PageContext
         {

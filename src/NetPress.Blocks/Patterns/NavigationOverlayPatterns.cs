@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Localization;
 using NetPress.Localization;
 
 namespace NetPress.Blocks.Patterns;
@@ -47,7 +48,43 @@ internal static class NavigationOverlayPatterns
               ] }
             ]
             """),
+        CenteredWithExtras(I18n.Source),
     ];
+
+    /// <summary>按当前请求语言生成带行动号召的覆盖层副本，不改动注册表中的树。</summary>
+    internal static BlockPattern Localize(BlockPattern pattern, IStringLocalizer translator)
+        => pattern.Name == "core/navigation-overlay-centered-with-extras"
+            ? pattern with { Content = CenteredWithExtras(translator).Content }
+            : pattern;
+
+    private static BlockPattern CenteredWithExtras(IStringLocalizer translator)
+    {
+        var paragraph = Html.Escape(translator[I18n.Mark("BlockPatternRegistry.NavigationOverlayBusinessHelp")].Value)
+            + " <a href=\"#\">" + Html.Escape(translator[I18n.Mark("BlockPatternRegistry.NavigationOverlayLearnMore")].Value) + "</a>";
+        var button = Html.Escape(translator[I18n.Mark("BlockPatternRegistry.NavigationOverlayGetStartedToday")].Value);
+        return Create("navigation-overlay-centered-with-extras", I18n.Mark("BlockPatternRegistry.NavigationOverlayCenteredWithExtras"), "white", "black", $$"""
+            [
+              { "type": "core/group", "attrs": { "align": "wide", "layout": { "type": "flex", "flexWrap": "nowrap", "justifyContent": "right" } }, "children": [
+                { "type": "core/navigation-overlay-close" }
+              ] },
+              { "type": "core/group", "attrs": { "align": "wide", "layout": { "type": "constrained" } }, "children": [
+                { "type": "core/site-logo", "attrs": { "width": 80, "isLink": false, "align": "center", "className": "is-style-rounded" } },
+                { "type": "core/site-title", "attrs": { "textAlign": "center", "fontSize": "large" } },
+                { "type": "core/site-tagline", "attrs": { "textAlign": "center", "fontSize": "medium" } },
+                { "type": "core/group", "attrs": { "paddingTop": "50", "paddingBottom": "50", "layout": { "type": "constrained" } }, "children": [
+                  { "type": "core/navigation", "attrs": { "overlayMenu": "never", "textTransform": "uppercase", "fontSize": "x-large", "layout": { "type": "flex", "orientation": "vertical", "justifyContent": "center" } } }
+                ] },
+                { "type": "core/group", "attrs": { "align": "full", "borderTop": { "color": "#eeeeee", "width": "1px" }, "paddingTop": "60", "paddingBottom": "60", "layout": { "type": "constrained" } }, "children": [
+                  { "type": "core/paragraph", "attrs": { "align": "center", "text": {{JsonSerializer.Serialize(paragraph)}} } },
+                  { "type": "core/buttons", "attrs": { "layout": { "type": "flex", "justifyContent": "center" } }, "children": [
+                    { "type": "core/button", "attrs": { "textTransform": "uppercase", "text": {{JsonSerializer.Serialize(button)}} } },
+                    { "type": "core/button" }
+                  ] }
+                ] }
+              ] }
+            ]
+            """);
+    }
 
     private static BlockPattern Create(string name, string title, string background, string foreground, string children, string padding = "40", object? layout = null)
     {

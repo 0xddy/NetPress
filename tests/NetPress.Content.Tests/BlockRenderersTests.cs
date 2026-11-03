@@ -364,7 +364,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal(
             "<div class=\"np-buttons\">\n"
             + "<a class=\"np-button\" href=\"/go\" target=\"_blank\" rel=\"noopener noreferrer\">按<b>我</b></a>\n"
-            + "<a class=\"np-button\" href=\"\">空</a>\n"
+            + "<a class=\"np-button\">空</a>\n"
             + "</div>\n",
             (await RenderAsync("""
                 {
@@ -380,7 +380,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("style=\"row-gap:var(--np-spacing-30);column-gap:12px\"", gaps.Html.Value, StringComparison.Ordinal);
         var invalidGap = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"0","left":"12px;color:red"}}}""");
         Assert.Contains("style=\"row-gap:0\"", invalidGap.Html.Value, StringComparison.Ordinal);
-        Assert.Equal("<a class=\"np-button has-text-align-right\" href=\"\">右</a>\n",
+        Assert.Equal("<a class=\"np-button has-text-align-right\">右</a>\n",
             (await RenderAsync("""{ "type": "core/button", "attrs": { "text": "右", "textAlign": "right" } }""")).Html.Value);
         var outline = await RenderAsync("""{"type":"core/button","attrs":{"text":"<b>详情</b>","url":"/detail","style":"outline","customTextColor":"#123456","customFontSize":"21px","customPaddingTop":"12px","border":{"width":"2px","style":"dashed","color":"#334455"}}}""");
         Assert.Contains("is-style-outline", outline.Html.Value, StringComparison.Ordinal);

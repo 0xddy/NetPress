@@ -63,6 +63,8 @@ public sealed class TransferTests
             <!-- wp:site-tagline --><!-- /wp:site-tagline -->
             <!-- wp:site-title {"level":2,"linkTarget":"_blank","style":{"typography":{"textAlign":"center"}}} /-->
             <!-- wp:site-tagline {"textAlign":"left","style":{"typography":{"textAlign":"right"}}} /-->
+            <!-- wp:site-logo /-->
+            <!-- wp:site-logo {"width":80,"isLink":false,"align":"center","className":"is-style-rounded brand","shouldSyncIcon":false,"logoId":987,"style":{"color":{"duotone":["#112233","#ffffff"]},"spacing":{"padding":{"top":"var:preset|spacing|50"}}}} /-->
             """;
         XDocument Native(string body) => XDocument.Parse($$"""
             <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
@@ -92,7 +94,7 @@ public sealed class TransferTests
         }
         var imported = await Import(services, Native(markup), "identity-native");
         var blocks = imported.Body.Blocks;
-        Assert.Equal(9, blocks.Count);
+        Assert.Equal(11, blocks.Count);
         Assert.Equal(0, blocks[2].GetInt32("level", -1));
         Assert.False(blocks[2].GetBoolean("isLink", true));
         Assert.Equal("center", blocks[2].GetString("textAlign"));
@@ -149,6 +151,9 @@ public sealed class TransferTests
         var savedIdentity = System.Text.RegularExpressions.Regex.Matches(saved, @"<!-- wp:site-(?:title|tagline)(?: (\{.*?\}))? /-->")
             .Select(static match => match.Groups[1].Success ? JsonNode.Parse(match.Groups[1].Value)!.AsObject() : new JsonObject()).ToArray();
         Assert.Equal(9, savedIdentity.Length);
+        Assert.Contains("<!-- wp:site-logo /-->", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("logoId", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("<img", saved, StringComparison.Ordinal);
         Assert.All(savedIdentity, static attrs => Assert.Null(attrs["textAlign"]));
         Assert.Equal("wide", savedIdentity[2]["align"]!.GetValue<string>());
         Assert.Equal("center", savedIdentity[2]["style"]!["typography"]!["textAlign"]!.GetValue<string>());
@@ -156,6 +161,15 @@ public sealed class TransferTests
         Assert.Equal("right", savedIdentity[8]["style"]!["typography"]!["textAlign"]!.GetValue<string>());
         var roundtrip = await Import(services, new XDocument(exported), "identity-roundtrip");
         Assert.Equal(blocks.Select(static block => block.Type), roundtrip.Body.Blocks.Select(static block => block.Type));
+        var logo = roundtrip.Body.Blocks[10];
+        Assert.Equal(80, logo.GetInt32("width"));
+        Assert.False(logo.GetBoolean("isLink", true));
+        Assert.False(logo.GetBoolean("shouldSyncIcon", true));
+        Assert.Equal("center", logo.GetString("align"));
+        Assert.Equal("rounded", logo.GetString("style"));
+        Assert.Equal("brand", logo.GetString("className"));
+        Assert.Equal("50", logo.GetString("paddingTop"));
+        Assert.Equal("#112233", logo.Attrs!.Value.GetProperty("duotone")[0].GetString());
         var attrs = JsonNode.Parse(roundtrip.Body.Blocks[2].Attrs!.Value.GetRawText())!;
         Assert.Equal("页眉站点名", attrs["metadata"]!["name"]!.GetValue<string>());
         Assert.Equal("theme/header", attrs["metadata"]!["patternName"]!.GetValue<string>());

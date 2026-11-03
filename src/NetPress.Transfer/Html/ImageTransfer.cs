@@ -48,6 +48,11 @@ internal static partial class ImageTransfer
         }
         if (ratio is not null)
             target["aspectRatio"] = ratio;
+        ImportDuotone(target, source);
+    }
+
+    internal static void ImportDuotone(JsonObject target, JsonObject? source)
+    {
         var color = (source?["style"] as JsonObject)?["color"] as JsonObject;
         var value = color?["duotone"];
         if (Text(value) is { } reference && reference.StartsWith("var:preset|duotone|", StringComparison.Ordinal) &&
@@ -84,14 +89,16 @@ internal static partial class ImageTransfer
         var native = block.Attrs is { } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
         if (Lightbox(native?["lightbox"]) is { } lightbox)
             result["lightbox"] = lightbox;
-        JsonNode? duotone = Slug(Text(native?["duotonePreset"])) is { } preset ?
-            JsonValue.Create("var:preset|duotone|" + preset) : Pair(native?["duotone"]);
+        var duotone = ExportDuotone(native);
         if (duotone is not null)
         {
             result["style"] = new JsonObject { ["color"] = new JsonObject { ["duotone"] = duotone } };
         }
         return result;
     }
+
+    internal static JsonNode? ExportDuotone(JsonObject? native) =>
+        Slug(Text(native?["duotonePreset"])) is { } preset ? JsonValue.Create("var:preset|duotone|" + preset) : Pair(native?["duotone"]);
 
     internal static (string? Attributes, string Html)? Export(Block block, IElement? figure)
     {

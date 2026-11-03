@@ -952,7 +952,7 @@ it("空群组真实追加器在基础组和三变体内插入首段，保留父�
         expect(chooser.querySelectorAll("button")).toHaveLength(4);
         await act(() => chooser.querySelector<HTMLButtonElement>("button")!.click());
       }
-      let add = canvas.view.dom.querySelector<HTMLButtonElement>(".npe-group-appender")!;
+      const add = canvas.view.dom.querySelector<HTMLButtonElement>(".npe-group-appender")!;
       expect(add.contentEditable).toBe("false");
       const before = JSON.stringify(canvas.getTree());
       const character = new KeyboardEvent("keydown", {

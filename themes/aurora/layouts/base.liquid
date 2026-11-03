@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="{{ 'favicon.svg' | asset_url }}" type="image/svg+xml">
+  {% unless site.icon %}<link rel="icon" href="{{ 'favicon.svg' | asset_url }}" type="image/svg+xml">{% endunless %}
   {% head %}
 </head>
 <body class="{{ request.body_class }}">

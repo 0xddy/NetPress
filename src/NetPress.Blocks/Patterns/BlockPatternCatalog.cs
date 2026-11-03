@@ -27,7 +27,7 @@ internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnume
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<BlockPattern>> ListAsync(string? contentType = null, CancellationToken cancellationToken = default)
     {
-        var result = new List<BlockPattern>(registry.All.Where(static p => p.Inserter));
+        var result = registry.All.Where(static p => p.Inserter).Select(p => NavigationOverlayPatterns.Localize(p, _translator)).ToList();
         foreach (var source in sources)
         {
             result.AddRange((await source.GetPatternsAsync(cancellationToken).ConfigureAwait(false)).Where(static p => p.Inserter));

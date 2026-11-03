@@ -50,6 +50,8 @@ exports[`核心区块的画布 DOM > core/quote 1`] = `"<blockquote class="np-bl
 
 exports[`核心区块的画布 DOM > core/separator 1`] = `"<hr class="np-block-separator is-style-wide">"`;
 
+exports[`核心区块的画布 DOM > core/site-logo 1`] = `"<div class="npe-atom" data-block="core/site-logo">站点 Logo</div>"`;
+
 exports[`核心区块的画布 DOM > core/site-tagline 1`] = `"<p class="np-site-tagline" data-block="core/site-tagline"></p>"`;
 
 exports[`核心区块的画布 DOM > core/site-title 1`] = `"<h2 class="np-site-title" data-block="core/site-title" style="text-align: center;"></h2>"`;

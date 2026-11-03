@@ -1,14 +1,20 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Data;
+using NetPress.Data.PostgreSql;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Sites;
 using NetPress.Testing;
 using NetPress.Users;
 using SkiaSharp;
+using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -179,7 +185,14 @@ public sealed class MediaApiTests
     [Fact]
     public async Task 上传至月份显示设置与编辑图片还原()
     {
-        await using var factory = new SiteFactory();
+        await using var postgres = Environment.GetEnvironmentVariable("NETPRESS_SITE_LOGO_POSTGRES") == "1"
+            ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
+        if (postgres is not null)
+        {
+            await postgres.StartAsync(Ct);
+        }
+        await using var factory = postgres is null ? new SiteFactory() :
+            new SiteFactory(new PostgreSqlDatabaseProvider(), postgres.GetConnectionString());
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         long postId;
@@ -390,6 +403,106 @@ public sealed class MediaApiTests
         Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Author, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
         var remaining = ApiClient.Json(await ApiClient.GetAsync(site, usagesUrl, users.Admin, cancellationToken: Ct));
         Assert.Equal(new[] { otherDraft.Id, fieldUsage.Id }, remaining.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("id").GetInt64()));
+
+        // 真实旧库升级：站点、用户、正文和附件先存在，再应用新增图片外键的迁移。
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var before = await db.Sites.AsNoTracking().SingleAsync(Ct);
+            var contentCount = await db.Contents.CountAsync(Ct);
+            var mediaCount = await db.MediaFiles.CountAsync(Ct);
+            var userCount = await db.Users.CountAsync(Ct);
+            var migrations = db.Database.GetMigrations().ToArray();
+            Assert.EndsWith("_SiteIdentityImages", migrations[^1], StringComparison.Ordinal);
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(migrations[^2], Ct);
+            Assert.DoesNotContain(migrations[^1], await db.Database.GetAppliedMigrationsAsync(Ct));
+            Assert.Equal(before.Name, await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM sites").SingleAsync(Ct));
+            await migrator.MigrateAsync(migrations[^1], Ct);
+            var after = await db.Sites.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal((before.Id, before.Uid, before.Name, before.Description, before.PrimaryUrl, before.Locale, before.TimeZone, before.Version, before.CreatedAt, before.UpdatedAt),
+                (after.Id, after.Uid, after.Name, after.Description, after.PrimaryUrl, after.Locale, after.TimeZone, after.Version, after.CreatedAt, after.UpdatedAt));
+            Assert.Null(after.LogoId);
+            Assert.Null(after.IconId);
+            Assert.Equal(contentCount, await db.Contents.CountAsync(Ct));
+            Assert.Equal(mediaCount, await db.MediaFiles.CountAsync(Ct));
+            Assert.Equal(userCount, await db.Users.CountAsync(Ct));
+        }
+
+        const string identityUrl = "/api/v1/settings/site/identity";
+        async Task<JsonElement> SiteIdentity() => ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/site", cancellationToken: Ct));
+        async Task PatchIdentity(object body, int status, ClaimsPrincipal? user) => Assert.Equal(status,
+            (await ApiClient.SendAsync(site, "PATCH", identityUrl, body, user, cancellationToken: Ct)).StatusCode);
+        async Task AssertImages(long logo, long icon)
+        {
+            var current = await SiteIdentity();
+            Assert.Equal(logo, current.GetProperty("logoId").GetInt64());
+            Assert.Equal(icon, current.GetProperty("iconId").GetInt64());
+        }
+        await AssertImages(0, 0);
+        var selectLogo = new { logoId = photoId, previousLogoId = 0 };
+        await PatchIdentity(selectLogo, StatusCodes.Status401Unauthorized, null);
+        foreach (var user in new[] { users.Editor, users.Author, users.Contributor, users.Subscriber })
+        {
+            await PatchIdentity(selectLogo, StatusCodes.Status403Forbidden, user);
+        }
+        foreach (var invalid in new object[]
+        {
+            new { logoId = photoId }, new { previousLogoId = 0 }, new { iconId = mediaId }, new { previousIconId = 0 },
+            new { logoId = -1, previousLogoId = 0 }, new { iconId = mediaId, previousIconId = -1 },
+            new { logoId = 999999, previousLogoId = 0 }, new { iconId = postId, previousIconId = 0 },
+        })
+        {
+            await PatchIdentity(invalid, StatusCodes.Status400BadRequest, users.Admin);
+        }
+        // 测试宿主启用 ThrowOnBadRequest，类型错误以带 400 状态的异常回传。
+        var malformed = await Assert.ThrowsAsync<BadHttpRequestException>(() => ApiClient.SendAsync(site, "PATCH", identityUrl,
+            new { logoId = "0; DROP TABLE sites;--", previousLogoId = 0 }, users.Admin, cancellationToken: Ct));
+        Assert.Equal(StatusCodes.Status400BadRequest, malformed.StatusCode);
+        await AssertImages(0, 0);
+
+        // 非图片附件不能被选作标识；验证失败也不能落库同一请求里的标题和另一张图。
+        var (documentBody, documentType) = ApiClient.Multipart("file", "document.pdf", "%PDF-1.4\n%%EOF"u8.ToArray(), "application/pdf");
+        var documentResponse = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = documentBody, ContentType = documentType, User = users.Admin }, Ct);
+        Assert.Equal(StatusCodes.Status201Created, documentResponse.StatusCode);
+        var documentId = ApiClient.Json(documentResponse).GetProperty("id").GetInt64();
+        var initialIdentity = await SiteIdentity();
+        var initialName = initialIdentity.GetProperty("name").GetString()!;
+        await PatchIdentity(new { name = "不应写入", previousName = initialName, logoId = photoId, previousLogoId = 0, iconId = documentId, previousIconId = 0 }, StatusCodes.Status400BadRequest, users.Admin);
+        await AssertImages(0, 0);
+        Assert.Equal(initialName, (await SiteIdentity()).GetProperty("name").GetString());
+
+        const string quotedName = "站点' ; DROP TABLE sites;--";
+        await PatchIdentity(new { name = quotedName, previousName = initialName, logoId = photoId, previousLogoId = 0, iconId = mediaId, previousIconId = 0 }, StatusCodes.Status200OK, users.Admin);
+        await AssertImages(photoId, mediaId);
+        Assert.Equal(quotedName, (await SiteIdentity()).GetProperty("name").GetString());
+        await PatchIdentity(new { name = "冲突不能部分写入", previousName = quotedName, logoId = mediaId, previousLogoId = 0, iconId = 0, previousIconId = mediaId }, StatusCodes.Status409Conflict, users.Admin);
+        await AssertImages(photoId, mediaId);
+        Assert.Equal(quotedName, (await SiteIdentity()).GetProperty("name").GetString());
+        await PatchIdentity(new { logoId = 0, previousLogoId = photoId }, StatusCodes.Status200OK, users.Admin);
+        await AssertImages(0, mediaId);
+        await PatchIdentity(new { logoId = photoId, previousLogoId = 0 }, StatusCodes.Status200OK, users.Admin);
+        await PatchIdentity(new { iconId = photoId, previousIconId = 0 }, StatusCodes.Status409Conflict, users.Admin);
+        await PatchIdentity(new { iconId = 0, previousIconId = mediaId }, StatusCodes.Status200OK, users.Admin);
+        await AssertImages(photoId, 0);
+        await PatchIdentity(new { iconId = mediaId, previousIconId = 0 }, StatusCodes.Status200OK, users.Admin);
+
+        // 数据库直接删附件验证迁移 SET NULL；随后 REST 删除验证站点快照立即刷新。
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            Assert.Equal(1, await db.MediaFiles.Where(m => m.ContentId == mediaId).ExecuteDeleteAsync(Ct));
+            var current = await db.Sites.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal(photoId, current.LogoId);
+            Assert.Null(current.IconId);
+            await transaction.RollbackAsync(Ct);
+        }
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{photoId}", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        await AssertImages(0, mediaId);
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{mediaId}", null, users.Admin, cancellationToken: Ct)).StatusCode);
+        await AssertImages(0, 0);
+        await PatchIdentity(new { logoId = photoId, previousLogoId = 0 }, StatusCodes.Status400BadRequest, users.Admin);
     }
 
     private static byte[] Png(int width, int height)

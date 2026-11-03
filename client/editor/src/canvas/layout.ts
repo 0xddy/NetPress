@@ -114,7 +114,9 @@ export function syncGridLayout(
       }
     } else if (flex.selfStretch) {
       patch[axis] = flex.flexSize ?? null;
-      const { selfStretch: _mode, flexSize: _size, ...extension } = flex;
+      const extension = { ...flex };
+      delete extension.selfStretch;
+      delete extension.flexSize;
       patch.flexItem = Object.keys(extension).length ? extension : null;
     }
     for (const [key, value] of Object.entries(patch)) {

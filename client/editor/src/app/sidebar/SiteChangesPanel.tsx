@@ -137,7 +137,7 @@ export function SiteChangesPanel() {
         {siteFields.length > 0 && <PanelBody title={__("AccountPage.Site")}>
           <p>{siteFields.length === 1 ? __("SiteIdentity.AffectsSite") : __("SiteIdentity.ChangesAffectSite")}</p>
           {siteFields.map((field) => <CheckboxControl key={field}
-            label={field === "name" ? __("Decorations.Title") : __("SetupPage.Tagline")}
+            label={field === "name" ? __("Decorations.Title") : field === "description" ? __("SetupPage.Tagline") : field === "logoId" ? __("SiteIdentity.Logo") : __("SiteIdentity.Icon")}
             checked={!excludedFields.includes(field)} disabled={busy}
             onChange={(checked) => setExcludedFields((previous) => checked ? previous.filter((key) => key !== field) : [...previous, field])}
           />)}

@@ -105,13 +105,12 @@ export function StylePicker(props: {
 }) {
   const styles = props.definition.styles ?? [];
   if (styles.length === 0) return null;
-  const quoteDefault =
-    props.definition.name === "core/quote" && styles.some((style) => style.name === "default");
+  const explicitDefault = styles.some((style) => style.name === "default");
   const buttonDefault =
     props.definition.name === "core/button" && styles.some((style) => style.name === "fill");
   const options =
-    quoteDefault || buttonDefault ? styles : [{ name: "", label: __("Common.Default") }, ...styles];
-  const selected = props.value || (quoteDefault ? "default" : buttonDefault ? "fill" : "");
+    explicitDefault || buttonDefault ? styles : [{ name: "", label: __("Common.Default") }, ...styles];
+  const selected = props.value || (explicitDefault ? "default" : buttonDefault ? "fill" : "");
   const group = `${props.prefix}-style`;
   return (
     <div class="npe-styles" role="radiogroup" aria-label={__("Announce.Style")}>
@@ -184,7 +183,7 @@ export function SupportsPanels({
     registered.some((style) => token === `is-style-${style.name}`);
   const selectedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
   const quote = definition.name === "core/quote";
-  const managedStyle = quote || definition.name === "core/button";
+  const managedStyle = quote || definition.name === "core/button" || definition.name === "core/site-logo";
   const variationBlocked =
     managedStyle &&
     (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className));

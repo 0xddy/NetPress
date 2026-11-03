@@ -173,14 +173,18 @@ const TYPOGRAPHY: BlockSupportsModel = {
   margin: ["top", "bottom", "left", "right"],
 };
 
-const TEXT_APPEARANCE = {
-  customCss: { type: "string", maxLength: 8192 },
+const BORDER_ATTRIBUTES = {
   border: { type: "object" },
   borderTop: { type: "object" },
   borderRight: { type: "object" },
   borderBottom: { type: "object" },
   borderLeft: { type: "object" },
   borderRadius: { type: "object" },
+} satisfies Record<string, AttributeSchema>;
+
+const TEXT_APPEARANCE = {
+  customCss: { type: "string", maxLength: 8192 },
+  ...BORDER_ATTRIBUTES,
   gradient: { type: "string" },
   customGradient: { type: "string" },
 } satisfies Record<string, AttributeSchema>;
@@ -1017,6 +1021,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "group",
     attributes: {
+      ...BORDER_ATTRIBUTES,
       tagName: {
         type: "enum",
         get title() {
@@ -1157,6 +1162,27 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
     render: "renderer",
   })),
+  {
+    name: "core/site-logo",
+    get title() { return __("SiteLogo.Title"); },
+    get description() { return __("SiteLogo.Description"); },
+    category: "theme", icon: "site-logo",
+    attributes: {
+      width: { type: "integer", min: 1 },
+      isLink: { type: "boolean", default: true },
+      linkTarget: { type: "string", default: "_self" },
+      shouldSyncIcon: { type: "boolean" },
+      duotone: { type: "array", items: "string", default: null },
+      duotonePreset: { type: "string" },
+    },
+    content: { kind: "none" },
+    supports: { anchor: true, align: ["left", "center", "right"], padding: true, margin: ["top", "right", "bottom", "left"] },
+    styles: [
+      { name: "default", get label() { return __("Common.Default"); } },
+      { name: "rounded", get label() { return __("SiteLogo.Rounded"); } },
+    ],
+    render: "renderer",
+  },
   {
     name: "core/spacer",
     get title() { return __("Spacer.Title"); },

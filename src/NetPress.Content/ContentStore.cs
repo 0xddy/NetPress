@@ -50,6 +50,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
     private readonly TimeProvider _time;
     private readonly ISiteOptions? _siteOptions;
     private readonly ISiteInfo? _site;
+    private readonly SiteSnapshotProvider? _siteSnapshots;
     private readonly IObjectCache _cache;
     private readonly ICurrentUser? _currentUser;
     private readonly ITermStore? _terms;
@@ -72,6 +73,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
     /// <param name="terms">术语存储（保存时一个术语都没选的分类法挂上它的默认术语）；没有时不补。</param>
     /// <param name="siteOptions">站点选项（新内容「允许评论」的缺省来自「讨论」设置）；没有就当允许。</param>
     /// <param name="site">站点信息（按年月日查询时把站点时区的日子换成 UTC 区间）；没有按 UTC。</param>
+    /// <param name="siteSnapshots">删除媒体后刷新站点标识。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -87,7 +89,8 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
         ICurrentUser? currentUser = null,
         ITermStore? terms = null,
         ISiteOptions? siteOptions = null,
-        ISiteInfo? site = null)
+        ISiteInfo? site = null,
+        SiteSnapshotProvider? siteSnapshots = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -111,6 +114,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
         _time = timeProvider;
         _siteOptions = siteOptions;
         _site = site;
+        _siteSnapshots = siteSnapshots;
         _cache = cache;
         _currentUser = currentUser;
         _terms = terms;
@@ -727,6 +731,8 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
         {
             throw new ContentConflictException(id, expectedVersion.Value);
         }
+        if (row.Type == "media")
+            _siteSnapshots?.Refresh();
         await RecountTermsAsync(termIds, cancellationToken);
         InvalidateQueries(row.Type);
         await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), cancellationToken);

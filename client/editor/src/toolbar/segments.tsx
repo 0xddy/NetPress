@@ -57,6 +57,7 @@ import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 import { imageToCover } from "../canvas/cover";
 import { CoverSegment } from "./CoverControls";
+import { SiteLogoSegment } from "./SiteLogoControls";
 import { PostDateControls } from "./PostDateControls";
 
 /** 打开属性模式的链接浮层。 */
@@ -104,6 +105,8 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/site-logo":
+      return <SiteLogoSegment {...props} />;
     case "core/site-title":
     case "core/site-tagline":
       return <SiteIdentitySegment {...props} />;

@@ -27,6 +27,12 @@ public sealed record SiteSnapshot
     /// <summary>描述（副标题）。</summary>
     public required string? Description { get; init; }
 
+    /// <summary>站点 Logo 的图片附件 ID。</summary>
+    public long? LogoId { get; init; }
+
+    /// <summary>站点图标的图片附件 ID。</summary>
+    public long? IconId { get; init; }
+
     /// <summary>主域名的完整基址，不带尾斜杠。</summary>
     public required string PrimaryUrl { get; init; }
 
@@ -46,6 +52,8 @@ public sealed record SiteSnapshot
         {
             IsInstalled = true,
             Name = site.Name,
+            LogoId = site.LogoId,
+            IconId = site.IconId,
             Description = site.Description,
             PrimaryUrl = site.PrimaryUrl.TrimEnd('/'),
             Locale = site.Locale,
@@ -87,6 +95,17 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
             return SiteSnapshot.Default;
         }
     }
+}
+
+/// <summary>按原值提交站点标识后的结果。</summary>
+public enum SiteIdentityWrite
+{
+    /// <summary>所有选中的字段已保存。</summary>
+    Saved,
+    /// <summary>所选字段的原值已变化。</summary>
+    Conflict,
+    /// <summary>指定的附件不存在或不是图片。</summary>
+    InvalidImage,
 }
 
 /// <summary>站点设置的读写，安装命令与安装向导用。</summary>
@@ -139,18 +158,30 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
         return SiteSnapshot.From(site);
     }
 
-    /// <summary>按字段原值一次性更新站点标题和副标题，保留其它客户端同时修改的独立设置。</summary>
-    public async Task<bool> UpdateIdentityAsync(string? name, string? previousName, string? description, string? previousDescription, CancellationToken cancellationToken)
+    /// <summary>按字段原值一次性更新站点文字、Logo 和图标，保留其它客户端同时修改的独立设置。</summary>
+    public async Task<SiteIdentityWrite> UpdateIdentityAsync(string? name, string? previousName, string? description, string? previousDescription,
+        long? logoId, long? previousLogoId, long? iconId, long? previousIconId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var updated = await db.Sites
+        var imageIds = new[] { logoId, iconId }.OfType<long>().Where(id => id > 0).Distinct().ToArray();
+        var images = db.MediaFiles.Where(f => imageIds.Contains(f.ContentId) && f.MimeType.StartsWith("image/"));
+        var sites = db.Sites.AsQueryable();
+        if (imageIds.Length > 0)
+            sites = sites.Where(s => images.Count() == imageIds.Length);
+        var updated = await sites
             .Where(s => s.Id == db.Sites.Min(row => row.Id) && (name == null || s.Name == previousName) &&
-                (description == null || (s.Description ?? "") == previousDescription))
+                (description == null || (s.Description ?? "") == previousDescription) &&
+                (logoId == null || (s.LogoId ?? 0) == previousLogoId) && (iconId == null || (s.IconId ?? 0) == previousIconId))
             .ExecuteUpdateAsync(update => update.SetProperty(s => s.Name, s => name ?? s.Name)
                 .SetProperty(s => s.Description, s => description ?? s.Description)
+                .SetProperty(s => s.LogoId, s => logoId == 0 ? null : logoId ?? s.LogoId)
+                .SetProperty(s => s.IconId, s => iconId == 0 ? null : iconId ?? s.IconId)
                 .SetProperty(s => s.Version, s => s.Version + 1).SetProperty(s => s.UpdatedAt, now), cancellationToken);
-        return updated == 1;
+        if (updated == 1)
+            return SiteIdentityWrite.Saved;
+        return imageIds.Length > 0 && await images.CountAsync(cancellationToken) != imageIds.Length
+            ? SiteIdentityWrite.InvalidImage : SiteIdentityWrite.Conflict;
     }
 }

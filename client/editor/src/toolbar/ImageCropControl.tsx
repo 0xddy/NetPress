@@ -28,16 +28,22 @@ export function ImageCropControl({
   props,
   sync = syncEditedImage,
   label = __("ImageCrop.Crop"),
+  source: sourceOverride,
+  onSaved,
 }: {
   readonly props: SegmentProps;
   readonly sync?: (id: string, source: CropAsset, saved: CropAsset) => Command;
   readonly label?: string;
+  /** 共享实体（如站点 Logo）提供媒体，不伪造文章区块属性。 */
+  readonly source?: { readonly id: number; readonly url?: string; readonly editable: boolean };
+  readonly onSaved?: (saved: CropAsset) => void;
 }) {
   const { node } = props.target;
   const context = props.store.context;
   const bindings = bindingsOf(node);
-  const id = node.attrs.media;
+  const id = sourceOverride?.id ?? node.attrs.media;
   const eligible =
+    sourceOverride?.editable !== false &&
     props.store.media.canUpload &&
     props.store.canvas.view.editable &&
     !bindings.src &&
@@ -68,7 +74,7 @@ export function ImageCropControl({
     return () => controller.abort();
   }, [eligible, context, id]);
   if (!eligible || !context || asset?.id !== id || !asset) return null;
-  const src = imageSource(node.attrs);
+  const src = sourceOverride?.url ?? imageSource(node.attrs);
   if (
     src &&
     !sameImageUrl(src, asset.url) &&
@@ -77,7 +83,7 @@ export function ImageCropControl({
     return null;
 
   const save = async (state: CropState, details: ImageDetails) => {
-    if (!editing) return;
+    if (!editing || !props.store.canvas.view.editable || sourceOverride?.editable === false) return;
     const source = editing.asset;
     const operations = cropOperations(source, state);
     const previous = imageDetails(source);
@@ -97,6 +103,7 @@ export function ImageCropControl({
     const applied =
       view.editable && sync(editing.blockId, source, saved)(view.state, view.dispatch);
     if (saved.id === source.id) setAsset({ ...source, ...saved, canCreateEditedCopy: true });
+    onSaved?.(saved);
     setEditing(null);
     props.announce(applied ? __("ImageCrop.Saved") : __("ImageCrop.SavedToLibrary"));
   };

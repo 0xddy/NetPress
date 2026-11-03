@@ -21815,3 +21815,51 @@ msgstr "Mark as nofollow"
 
 msgid "Image.TitleAttributeHelp"
 msgstr "Describe the role of this image on the page. <a>(Note: many devices and browsers do not display this text.)</a>"
+
+msgid "SiteLogo.Title"
+msgstr "Site Logo"
+
+msgid "SiteLogo.Description"
+msgstr "Display an image to represent this site. Update this block and the changes apply everywhere."
+
+msgid "SiteLogo.HomeNewTab"
+msgstr "(Home link, opens in a new tab)"
+
+msgid "SiteLogo.Choose"
+msgstr "Choose logo"
+
+msgid "SiteLogo.Rounded"
+msgstr "Rounded"
+
+msgid "SiteLogo.Media"
+msgstr "Media"
+
+msgid "SiteLogo.Settings"
+msgstr "Logo"
+
+msgid "SiteLogo.Width"
+msgstr "Image width"
+
+msgid "SiteLogo.UseAsIcon"
+msgstr "Use as Site Icon"
+
+msgid "SiteLogo.IconHelp"
+msgstr "Site Icons are what you see in browser tabs, bookmark bars, and within mobile apps."
+
+msgid "SiteIdentity.Logo"
+msgstr "Logo"
+
+msgid "SiteIdentity.Icon"
+msgstr "Icon"
+
+msgid "BlockPatternRegistry.NavigationOverlayCenteredWithExtras"
+msgstr "Overlay with site info and CTA"
+
+msgid "BlockPatternRegistry.NavigationOverlayBusinessHelp"
+msgstr "Find out how we can help your business."
+
+msgid "BlockPatternRegistry.NavigationOverlayLearnMore"
+msgstr "Learn more"
+
+msgid "BlockPatternRegistry.NavigationOverlayGetStartedToday"
+msgstr "Get started today!"

@@ -1375,11 +1375,19 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("description");
 
+                    b.Property<long?>("IconId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("icon_id");
+
                     b.Property<string>("Locale")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("locale");
+
+                    b.Property<long?>("LogoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("logo_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1414,6 +1422,12 @@ namespace NetPress.Data.PostgreSql.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_sites");
+
+                    b.HasIndex("IconId")
+                        .HasDatabaseName("ix_sites_icon_id");
+
+                    b.HasIndex("LogoId")
+                        .HasDatabaseName("ix_sites_logo_id");
 
                     b.HasIndex("Uid")
                         .IsUnique()
@@ -2205,6 +2219,21 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_menu_items_menu_items_parent_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.SiteRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.MediaFileRecord", null)
+                        .WithMany()
+                        .HasForeignKey("IconId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_sites_media_files_icon_id");
+
+                    b.HasOne("NetPress.Data.Entities.MediaFileRecord", null)
+                        .WithMany()
+                        .HasForeignKey("LogoId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_sites_media_files_logo_id");
                 });
 
             modelBuilder.Entity("NetPress.Data.Entities.TermRecord", b =>

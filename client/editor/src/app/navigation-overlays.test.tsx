@@ -15,6 +15,10 @@ import { navigationOverlays, overlaySlug, type OverlayRecord } from "./navigatio
 import { App } from "./App";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 import { __ } from "@netpress/editor-sdk";
+import { SiteIdentityStore } from "../site-identity";
+import { FieldEdit } from "../bindings/field-edits";
+import { PublishButton } from "./header/PublishButton";
+import { useShortcuts } from "./useShortcuts";
 
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.unstubAllGlobals(); });
@@ -40,6 +44,55 @@ function setup() {
 }
 const record: OverlayRecord = { theme: "theme-a", slug: "dialog", title: "导航覆盖层", version: 0,
   body: { v: 1, blocks: [{ id: "overlay", type: "core/paragraph", attrs: { text: "模板正文" } }] } };
+
+it("Logo与图标共享模板和文章草稿，撤销不改正文，按钮与快捷键打开独立复核保存", async () => {
+  const { app: original, canvas } = setup();
+  const context = { ...original.context, user: { ...original.context.user, capabilities: ["site:settings"] } };
+  const siteIdentity = new SiteIdentityStore(context);
+  const app = { ...original, context, siteIdentity };
+  const row = { name: "站点", description: "", url: "/", logoId: 0, iconId: 0 };
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) => Response.json(init?.method === "PATCH"
+    ? { ...row, logoId: 8 } : row));
+  vi.stubGlobal("fetch", fetcher);
+  await siteIdentity.load();
+  const manager = navigationOverlays(app);
+  cleanup.push(() => manager.destroy());
+  await manager.open(record);
+  const session = manager.active!;
+  expect(session.app.siteIdentity).toBe(siteIdentity);
+  const before = session.store.canvas.getTree();
+  session.store.canvas.view.dispatch(session.store.state.tr.step(new FieldEdit("logoId", "0", "8", "site")));
+  expect(siteIdentity.get().logoId).toBe(8);
+  expect(session.store.canvas.getTree()).toEqual(before);
+  expect(manager.pending).toHaveLength(0);
+  expect(app.post.isDirty()).toBe(false);
+  expect(undo(session.store.state, session.store.canvas.view.dispatch)).toBe(true);
+  expect(siteIdentity.get().logoId).toBe(0);
+  siteIdentity.edit("logoId", 8); siteIdentity.edit("iconId", 8);
+  // 外部已修改同一字段时，陈旧历史步骤不能覆盖共享草稿。
+  new FieldEdit("logoId", "0", "12", "site").writeSite(siteIdentity);
+  expect(siteIdentity.get().logoId).toBe(8);
+  function Shell() { useShortcuts(app, true); return <><PublishButton /><SiteChangesPanel /></>; }
+  const host = document.createElement("div"); document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); });
+  await act(() => render(<AppContext.Provider value={app}><Shell /></AppContext.Provider>, host));
+  await act(() => host.querySelector<HTMLButtonElement>(".npe-header__publish")!.click());
+  expect(app.ui.get().publishPanel).toBe("save");
+  app.ui.set({ publishPanel: null });
+  await act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true })); });
+  expect(app.ui.get().publishPanel).toBe("save");
+  const checks = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  expect(checks).toHaveLength(2);
+  expect(host.textContent).toContain(__("SiteIdentity.Logo"));
+  expect(host.textContent).toContain(__("SiteIdentity.Icon"));
+  await act(() => checks[1]!.click());
+  await act(async () => { host.querySelector<HTMLButtonElement>(".npe-publish-panel__header-publish button")!.click(); await new Promise((resolve) => setTimeout(resolve, 30)); });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(fetcher.mock.calls[1]![1]!.body))).toEqual({ logoId: 8, previousLogoId: 0 });
+  expect(siteIdentity.pending).toEqual(["iconId"]);
+  expect(app.post.isDirty()).toBe(false);
+  expect(canvas.getTree().blocks[0]!.attrs?.text).toBe("文章正文");
+});
 
 it("主题模板与原文章各自保留草稿、撤销历史和版本；冲突不会覆盖模板", async () => {
   const { app, manager, canvas } = setup();

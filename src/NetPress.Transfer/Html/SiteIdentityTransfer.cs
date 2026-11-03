@@ -10,6 +10,8 @@ internal static class SiteIdentityTransfer
 {
     internal static JsonObject Import(string type, JsonObject? attrs, IElement? element)
     {
+        if (type == "core/site-logo")
+            return ImportLogo(attrs);
         var title = type == "core/site-title";
         var result = TextBlockTransfer.Import(attrs, element, "", heading: false, quote: true);
         if (result["align"] is { } textAlign)
@@ -55,6 +57,8 @@ internal static class SiteIdentityTransfer
     internal static string? Export(Block block)
     {
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
+        if (block.Type == "core/site-logo")
+            return ExportLogo(source);
         var normalized = Import(block.Type, source, null);
         var text = normalized.DeepClone().AsObject();
         if (text["align"] is { } width)
@@ -79,6 +83,58 @@ internal static class SiteIdentityTransfer
                 wp["style"] = style = new JsonObject();
             style["elements"] = elements.DeepClone();
         }
+        return wp.Count == 0 ? null : wp.ToJsonString();
+    }
+
+    private static JsonObject ImportLogo(JsonObject? attrs)
+    {
+        var common = TextBlockTransfer.Import(attrs, null, "", heading: false);
+        var result = new JsonObject();
+        foreach (var (key, value) in common)
+        {
+            if (key is "anchor" or "className" || key.StartsWith("margin", StringComparison.Ordinal) || key.StartsWith("padding", StringComparison.Ordinal) ||
+                key.StartsWith("customMargin", StringComparison.Ordinal) || key.StartsWith("customPadding", StringComparison.Ordinal))
+            {
+                result[key] = value?.DeepClone();
+            }
+        }
+        if (QuoteTransfer.Text(attrs, "align") is ("left" or "center" or "right") and var align)
+            result["align"] = align;
+        if (QuoteTransfer.Text(common, "style") == "rounded")
+            result["style"] = "rounded";
+        if (attrs?["width"] is JsonValue width && width.TryGetValue<int>(out var pixels) && pixels > 0)
+            result["width"] = pixels;
+        if (attrs?["isLink"] is JsonValue link && link.TryGetValue<bool>(out var enabled) && !enabled)
+            result["isLink"] = false;
+        if (QuoteTransfer.Text(attrs, "linkTarget") == "_blank")
+            result["linkTarget"] = "_blank";
+        if (attrs?["shouldSyncIcon"] is JsonValue sync && sync.TryGetValue<bool>(out var flag))
+            result["shouldSyncIcon"] = flag;
+        if (attrs?["metadata"] is JsonObject metadata)
+            result["metadata"] = metadata.DeepClone();
+        ImageTransfer.ImportDuotone(result, attrs);
+        return result;
+    }
+
+    private static string? ExportLogo(JsonObject? source)
+    {
+        var result = ImportLogo(source);
+        var spacing = TextBlockTransfer.Export(HtmlBlockConverter.Make("core/paragraph", result)).Attributes;
+        var style = new JsonObject();
+        if (spacing is not null && JsonNode.Parse(spacing)?["style"]?["spacing"] is JsonObject margins)
+            style["spacing"] = margins.DeepClone();
+        if (ImageTransfer.ExportDuotone(source) is { } filter)
+            style["color"] = new JsonObject { ["duotone"] = filter };
+        var wp = new JsonObject();
+        foreach (var key in new[] { "width", "align", "isLink", "linkTarget", "shouldSyncIcon", "anchor", "className", "metadata" })
+        {
+            if (result[key] is { } value)
+                wp[key] = value.DeepClone();
+        }
+        if (style.Count > 0)
+            wp["style"] = style;
+        if (QuoteTransfer.Text(result, "style") == "rounded")
+            wp["className"] = ("is-style-rounded " + QuoteTransfer.Text(result, "className")).TrimEnd();
         return wp.Count == 0 ? null : wp.ToJsonString();
     }
 }
