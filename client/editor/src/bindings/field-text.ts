@@ -1,0 +1,107 @@
+import { closeHistory, redo, undo } from "prosemirror-history";
+import { NodeSelection } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
+import { FieldEdit, textField } from "./field-edits";
+
+/** 同一元框文本控件是所有绑定区块的值源；浏览器负责光标与 IME，正文不接收输入。 */
+export class BoundFieldText {
+  readonly dom = document.createElement("span");
+  private composing = false;
+  private group = 0;
+  private lastInput = 0;
+
+  constructor(
+    private readonly view: EditorView,
+    getPos: () => number | undefined,
+    private readonly form: HTMLFormElement,
+    readonly key: string,
+    private readonly canEdit: () => boolean,
+  ) {
+    const input = textField(form, key)!;
+    this.dom.contentEditable = "plaintext-only";
+    this.dom.dataset.npBoundField = key;
+    this.dom.setAttribute("role", "textbox");
+    this.dom.setAttribute("aria-label", input.labels?.[0]?.textContent?.trim() || key);
+    this.dom.setAttribute("aria-multiline", String(input instanceof HTMLTextAreaElement));
+    this.sync();
+    this.dom.onfocus = () => {
+      const pos = getPos();
+      if (
+        pos !== undefined &&
+        !(view.state.selection instanceof NodeSelection && view.state.selection.from === pos)
+      )
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+      this.lastInput = 0;
+    };
+    this.dom.oninput = () => {
+      this.dom.toggleAttribute("data-np-field-empty", !this.value);
+      if (!this.composing) this.commit();
+    };
+    this.dom.onbeforeinput = (event) => {
+      if (!this.canEdit()) event.preventDefault();
+    };
+    this.dom.addEventListener("compositionstart", () => {
+      this.composing = true;
+    });
+    this.dom.addEventListener("compositionend", () => {
+      this.composing = false;
+      this.commit();
+    });
+    this.dom.onkeydown = (event) => {
+      if (event.isComposing) return;
+      const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
+      const keyName = event.key.toLowerCase();
+      if (mod && (keyName === "z" || keyName === "y")) {
+        event.preventDefault();
+        event.stopPropagation();
+        (keyName === "y" || event.shiftKey ? redo : undo)(view.state, view.dispatch);
+        this.lastInput = 0;
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        view.focus();
+      } else if (event.key === "Enter" && input instanceof HTMLInputElement) {
+        event.preventDefault();
+      }
+    };
+    form.addEventListener("input", this.sync);
+    form.addEventListener("change", this.sync);
+  }
+
+  destroy() {
+    this.form.removeEventListener("input", this.sync);
+    this.form.removeEventListener("change", this.sync);
+  }
+
+  private readonly sync = () => {
+    const input = textField(this.form, this.key);
+    if (input && !this.composing && this.value !== input.value) this.dom.textContent = input.value;
+    this.dom.toggleAttribute("data-np-field-empty", !this.value);
+  };
+
+  private get value() {
+    if (this.dom.childNodes.length === 1 && this.dom.firstChild?.nodeName === "BR") return "";
+    return this.dom.innerText ?? this.dom.textContent ?? "";
+  }
+
+  private commit() {
+    const input = textField(this.form, this.key);
+    if (!this.canEdit() || !input) {
+      this.sync();
+      return;
+    }
+    const next = input instanceof HTMLInputElement ? this.value.replace(/[\r\n]/g, "") : this.value;
+    if (input.value === next) return;
+    const tr = this.view.state.tr;
+    const now = Date.now();
+    if (now - this.lastInput > 500) {
+      closeHistory(tr);
+      this.group++;
+    }
+    this.lastInput = now;
+    this.view.dispatch(
+      tr
+        .step(new FieldEdit(this.key, input.value, next))
+        .setMeta("composition", `npField:${this.key}:${this.group}`),
+    );
+  }
+}

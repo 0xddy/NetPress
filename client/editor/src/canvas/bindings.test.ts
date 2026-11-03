@@ -21,11 +21,13 @@ function mount(
   blocks: readonly Block[],
   preview: PreviewClient,
   definitions: readonly BlockDefinition[] = CORE_BLOCKS,
+  bindingForm?: HTMLFormElement,
 ): Canvas {
   const element = document.createElement("div");
   document.body.append(element);
   const canvas = createCanvas(element, {
     definitions,
+    bindingForm,
     tree: { v: 1, blocks },
     plugins: {
       preview,
@@ -48,6 +50,175 @@ function run(canvas: Canvas, command: Command): void {
   expect(command(canvas.view.state, canvas.view.dispatch, canvas.view)).toBe(true);
   canvas.view.dispatch(closeHistory(canvas.view.state.tr));
 }
+
+it("同一字段的两块原文经输入与输入法同步，工具栏和快捷键共享撤销，解绑和只读不污染表单或正文", async () => {
+  const form = document.createElement("form");
+  form.innerHTML = `
+    <label>备注<input name="field.note" data-np-binding-text="true" value="字段初值"></label>
+    <input name="field.locked" data-np-binding-text="true" value="禁用字段" disabled>
+    <input name="field.readonly" data-np-binding-text="true" value="只读字段" readonly>`;
+  document.body.append(form);
+  const input = form.elements.namedItem("field.note") as HTMLInputElement;
+  const events = vi.fn();
+  form.addEventListener("input", events);
+  const definitions: BlockDefinition[] = [
+    ...CORE_BLOCKS,
+    {
+      name: "core/query",
+      title: "查询",
+      category: "theme",
+      icon: "list",
+      attributes: {},
+      content: { kind: "blocks" },
+    },
+    {
+      name: "core/post-template",
+      title: "模板",
+      category: "theme",
+      icon: "posts",
+      attributes: {},
+      content: { kind: "blocks" },
+      parent: ["core/query"],
+    },
+  ];
+  const bound = (id: string, text: string, key = "note"): Block => ({
+    id,
+    type: "core/paragraph",
+    attrs: { text },
+    bindings: { text: { source: "core/field", args: { key } } },
+  });
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X", token: "t" },
+    fetcher: async (_url, init) => {
+      const { block } = JSON.parse(String(init?.body)) as { block: Block };
+      return new Response(
+        JSON.stringify({
+          html:
+            block.type === "core/query"
+              ? '<ul class="np-post-template"><li><p>查询结果字段</p></li></ul>'
+              : `<p>${block.bindings?.text?.args?.key === "locked" ? "禁用预览" : "字段预览"}</p>`,
+          cacheTags: [],
+          styles: [],
+        }),
+      );
+    },
+  });
+  const canvas = mount(
+    [
+      bound("first", "第一块 <strong>原文</strong>"),
+      bound("second", "第二块原文"),
+      bound("disabled", "禁用原文", "locked"),
+      bound("readonly", "只读原文", "readonly"),
+      {
+        id: "query",
+        type: "core/query",
+        children: [
+          {
+            id: "template",
+            type: "core/post-template",
+            children: [bound("query-note", "查询原文")],
+          },
+        ],
+      },
+    ],
+    preview,
+    definitions,
+    form,
+  );
+  const { view } = canvas;
+  const tree = canvas.getTree();
+  const editors = () => [...view.dom.querySelectorAll<HTMLElement>('[data-np-bound-field="note"]')];
+  const values = () => editors().map((editor) => editor.textContent);
+  const write = (editor: HTMLElement, value: string) => {
+    editor.textContent = value;
+    editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+  };
+  const shortcut = (editor: HTMLElement, key: string, shiftKey = false) => {
+    const event = new KeyboardEvent("keydown", {
+      key,
+      ctrlKey: true,
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    editor.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  await flush();
+  expect(editors()).toHaveLength(2);
+  expect(values()).toEqual(["字段初值", "字段初值"]);
+  expect(view.dom.querySelector('[data-np-bound-field="locked"]')).toBeNull();
+  expect(view.dom.querySelector('[data-np-bound-field="readonly"]')).toBeNull();
+  expect(view.dom.querySelector(".npe-query-template [data-np-bound-field]")).toBeNull();
+  await vi.waitFor(() =>
+    expect(view.dom.querySelector(".npe-query-template__active")?.textContent).toBe("查询结果字段"),
+  );
+  let disabledPosition = 0;
+  view.state.doc.descendants((node, position) => {
+    if (node.attrs.id === "disabled") disabledPosition = position;
+  });
+  view.dispatch(
+    view.state.tr.setSelection(TextSelection.create(view.state.doc, disabledPosition + 1)),
+  );
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  view.dispatch(view.state.tr.insertText("不能写入", disabledPosition + 1, disabledPosition + 2));
+  expect(canvas.getTree()).toEqual(tree);
+  editors()[0]!.dispatchEvent(new FocusEvent("focus"));
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  write(editors()[0]!, "第一次编辑");
+  expect(input.value).toBe("第一次编辑");
+  expect(values()).toEqual(["第一次编辑", "第一次编辑"]);
+  expect(new FormData(form).get("field.note")).toBe("第一次编辑");
+  expect(events).toHaveBeenCalledTimes(1);
+  expect(canvas.getTree()).toEqual(tree);
+
+  // Header 工具栏实际调用同一 undo/redo 命令，字段步骤必须进入正文共用历史。
+  run(canvas, undo);
+  expect(input.value).toBe("字段初值");
+  expect(values()).toEqual(["字段初值", "字段初值"]);
+  run(canvas, redo);
+  expect(values()).toEqual(["第一次编辑", "第一次编辑"]);
+  shortcut(editors()[0]!, "z");
+  expect(input.value).toBe("字段初值");
+  shortcut(editors()[0]!, "z", true);
+  expect(input.value).toBe("第一次编辑");
+
+  const composing = editors()[1]!;
+  composing.dispatchEvent(new FocusEvent("focus"));
+  composing.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  write(composing, "拼音候选");
+  expect(input.value).toBe("第一次编辑");
+  expect(editors()[0]!.textContent).toBe("第一次编辑");
+  expect(composing.textContent).toBe("拼音候选");
+  composing.textContent = "输入法完成";
+  composing.dispatchEvent(
+    new CompositionEvent("compositionend", { bubbles: true, data: "输入法完成" }),
+  );
+  expect(input.value).toBe("输入法完成");
+  expect(values()).toEqual(["输入法完成", "输入法完成"]);
+  shortcut(composing, "z");
+  expect(input.value).toBe("第一次编辑");
+  shortcut(editors()[1]!, "y");
+  expect(values()).toEqual(["输入法完成", "输入法完成"]);
+  expect(canvas.getTree()).toEqual(tree);
+
+  // 元框里的外部改动也同步显示，不会把陈旧历史值重新覆盖回去。
+  input.value = "元框外部编辑";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(values()).toEqual(["元框外部编辑", "元框外部编辑"]);
+  run(canvas, undo);
+  expect(input.value).toBe("元框外部编辑");
+  expect(canvas.getTree()).toEqual(tree);
+  run(canvas, setBinding("first", "text", null));
+  expect(editors()).toHaveLength(1);
+  expect(view.dom.querySelector("strong")?.textContent).toBe("原文");
+  expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("第一块 <strong>原文</strong>");
+  expect(canvas.getTree().blocks[1]).toEqual(tree.blocks[1]);
+  expect(new FormData(form).get("field.note")).toBe("元框外部编辑");
+  expect(form.querySelector<HTMLInputElement>('[name="field.locked"]')!.value).toBe("禁用字段");
+  expect(form.querySelector<HTMLInputElement>('[name="field.readonly"]')!.value).toBe("只读字段");
+});
 
 it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、复制、撤销、解除后保存都不丢数据", async () => {
   const requests: { block: Block; context: { draft?: { title: string } } }[] = [];

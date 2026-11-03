@@ -82,6 +82,10 @@ export function startApp(
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: record.body,
+    bindingForm:
+      !data.region && data.metaBoxes
+        ? document.querySelector<HTMLFormElement>(data.metaBoxes.selector)
+        : null,
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
     media,
     plugins,

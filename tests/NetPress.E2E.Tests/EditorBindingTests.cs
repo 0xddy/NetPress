@@ -226,10 +226,10 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(page.Locator(".npe-bindings"));
     }
 
-    /// <summary>按属性原名定位行，避免把动态来源或字段标签当作属性名。</summary>
+    /// <summary>按 WordPress 段落的公开属性标签定位，区块树中仍使用 text。</summary>
     private static ILocator TextRow(IPage page) =>
         page.Locator(".npe-bindings .npe-bindings__row")
-            .Filter(new() { Has = page.GetByText("text", new() { Exact = true }) });
+            .Filter(new() { Has = page.GetByText("content", new() { Exact = true }) });
 
     /// <summary>通过属性行、来源菜单和字段复选菜单打开文章标题，字段名称旁允许显示当前值。</summary>
     private static Task<ILocator> OpenTitleFieldAsync(IPage page) =>

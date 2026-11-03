@@ -253,6 +253,8 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       return { ok: false };
     set({ saving: kind, error: null });
     try {
+      // 元框发出解析请求时已经截取表单值；等待期间的画布字段输入属于下一次保存。
+      const generation = bodyGeneration;
       let fields = current().fields;
       if (fieldsProvider && kind !== "trash") {
         const parsed = await fieldsProvider();
@@ -265,7 +267,6 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       }
       const post = current();
       const sentEdits = state.edits;
-      const generation = bodyGeneration;
       const isNew = post.id === null;
       const payload: Record<string, unknown> = { status: status ?? post.status };
       if (kind !== "trash") {

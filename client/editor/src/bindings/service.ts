@@ -4,7 +4,7 @@ import { closeHistory } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { NodeSelection, type Command } from "prosemirror-state";
 import type { AttributeSchema, AttributeType, BlockDefinition } from "../schema/definitions";
-import { BINDINGS_ATTR } from "../schema/schema";
+import { BINDINGS_ATTR, EXTRA_ATTRS } from "../schema/schema";
 import { consumedAttribute } from "../schema/canvas";
 import { blockOf } from "../serialize/json";
 import type { BlockTarget } from "../canvas/blocks";
@@ -31,6 +31,14 @@ export function bindingsOf(node: Node): NonNullable<Block["bindings"]> {
 
 export function hasBindings(node: Node): boolean {
   return Object.keys(bindingsOf(node)).length > 0;
+}
+
+/** WordPress 属性面板和保存注释使用同一个键，编辑器命令仍使用本站 schema。 */
+export function bindingAttributeLabel(block: string, attribute: string): string {
+  if ((block === "core/paragraph" || block === "core/heading") && attribute === "text")
+    return "content";
+  if (block === "core/image" && attribute === "src") return "url";
+  return attribute;
 }
 
 /** 标量只和同类属性匹配；URL / 富文本 / 颜色都是字符串，媒体引用保留专用类型。 */
@@ -84,6 +92,7 @@ export function setBinding(
   id: string,
   attribute: string | null,
   binding: BlockBinding | null,
+  nativeSlot?: string,
 ): Command {
   return (state, dispatch) => {
     let pos: number | null = null;
@@ -105,8 +114,22 @@ export function setBinding(
       else delete bindings[attribute];
     }
     if (dispatch) {
+      // 显式替换或清除绑定后，导出时不能再次还原被替换的第三方声明。
+      const extra = { ...found.attrs[EXTRA_ATTRS] };
+      if (
+        extra.wpBindingDeclarations &&
+        (attribute === null ||
+          (nativeSlot && Object.hasOwn(extra.wpBindingDeclarations, nativeSlot)))
+      ) {
+        const remaining = { ...extra.wpBindingDeclarations };
+        if (nativeSlot) delete remaining[nativeSlot];
+        if (attribute === null || !Object.keys(remaining).length)
+          delete extra.wpBindingDeclarations;
+        else extra.wpBindingDeclarations = remaining;
+      }
       const tr = state.tr.setNodeMarkup(pos, undefined, {
         ...found.attrs,
+        [EXTRA_ATTRS]: Object.keys(extra).length ? extra : null,
         [BINDINGS_ATTR]: Object.keys(bindings).length > 0 ? bindings : null,
       });
       tr.setSelection(NodeSelection.create(tr.doc, pos));

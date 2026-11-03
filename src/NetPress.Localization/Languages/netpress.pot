@@ -1762,22 +1762,22 @@ msgstr ""
 msgid "Bar.WordsBlocks"
 msgstr ""
 
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:317
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:324
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:334
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:341
 msgid "BindingsPanel.Attributes"
 msgstr ""
 
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:371
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:391
 msgid "BindingsPanel.AttributesConnectedToCustomFieldsOrOtherDynamicData"
 msgstr ""
 
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:320
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:337
 msgid "BindingsPanel.AttributesOptions"
 msgstr ""
 
 #: client/editor/src/inspector/ElementsPanel.tsx:222
 #: client/editor/src/inspector/GroupPositionPanel.tsx:100
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:329
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:347
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:116
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:128
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:309
@@ -1788,18 +1788,18 @@ msgstr ""
 msgid "BindingsPanel.HideAndReset"
 msgstr ""
 
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:164
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:170
 msgid "BindingsPanel.NoSourcesAvailable"
 msgstr ""
 
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:163
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:169
 msgid "BindingsPanel.NotConnected"
 msgstr ""
 
 #: client/editor/src/inspector/BorderPanel.tsx:267
 #: client/editor/src/inspector/ElementsPanel.tsx:239
 #: client/editor/src/inspector/GroupPositionPanel.tsx:116
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:345
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:365
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:143
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:148
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:330
@@ -1816,7 +1816,7 @@ msgstr ""
 
 #: client/editor/src/inspector/ElementsPanel.tsx:222
 #: client/editor/src/inspector/GroupPositionPanel.tsx:100
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:330
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:350
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:116
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:128
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:309
@@ -1827,7 +1827,7 @@ msgstr ""
 msgid "BindingsPanel.Show"
 msgstr ""
 
-#: client/editor/src/inspector/bindings/BindingsPanel.tsx:166
+#: client/editor/src/inspector/bindings/BindingsPanel.tsx:172
 msgid "BindingsPanel.SourceNotRegistered"
 msgstr ""
 
@@ -5266,18 +5266,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:240
+#: client/editor/src/canvas/create.ts:242
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:182
+#: client/editor/src/canvas/create.ts:184
 #: client/editor/src/inspector/BlockPanel.tsx:129
 #: client/editor/src/toolbar/BlockToolbar.tsx:197
 #: client/editor/src/toolbar/BlockTools.tsx:500
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:447
+#: client/editor/src/canvas/create.ts:450
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:338
@@ -5285,23 +5285,23 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:171
+#: client/editor/src/canvas/create.ts:173
 #: client/editor/src/list-view/ListView.tsx:397
 #: client/editor/src/list-view/ListView.tsx:494
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:237
+#: client/editor/src/canvas/create.ts:239
 #: client/editor/src/toolbar/BlockTools.tsx:351
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:171
+#: client/editor/src/canvas/create.ts:173
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:234
 #: client/editor/src/canvas/create.ts:236
+#: client/editor/src/canvas/create.ts:238
 #: client/editor/src/list-view/ListView.tsx:380
 #: client/editor/src/list-view/ListView.tsx:389
 #: client/editor/src/list-view/ListView.tsx:599
@@ -5311,8 +5311,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:233
 #: client/editor/src/canvas/create.ts:235
+#: client/editor/src/canvas/create.ts:237
 #: client/editor/src/list-view/ListView.tsx:380
 #: client/editor/src/list-view/ListView.tsx:389
 #: client/editor/src/list-view/ListView.tsx:593
@@ -5322,8 +5322,8 @@ msgstr ""
 msgid "Create.MovedUp"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:238
-#: client/editor/src/canvas/create.ts:239
+#: client/editor/src/canvas/create.ts:240
+#: client/editor/src/canvas/create.ts:241
 #: client/editor/src/list-view/ListView.tsx:317
 msgid "Create.ParagraphInserted"
 msgstr ""
@@ -7893,14 +7893,14 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:120
-#: client/editor/src/canvas/create.ts:206
-#: client/editor/src/canvas/create.ts:207
+#: client/editor/src/canvas/create.ts:208
+#: client/editor/src/canvas/create.ts:209
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:104
-#: client/editor/src/app/mount.ts:193
+#: client/editor/src/app/mount.ts:197
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:113
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -7915,7 +7915,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:109
-#: client/editor/src/canvas/create.ts:205
+#: client/editor/src/canvas/create.ts:207
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
@@ -11535,7 +11535,7 @@ msgstr ""
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:249
+#: client/editor/src/app/mount.ts:253
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -13485,11 +13485,11 @@ msgstr ""
 msgid "PluginsPanel.Removed"
 msgstr ""
 
-#: client/editor/src/app/post.ts:260
+#: client/editor/src/app/post.ts:262
 msgid "Post.InvalidField"
 msgstr ""
 
-#: client/editor/src/app/post.ts:332
+#: client/editor/src/app/post.ts:333
 #: client/editor/src/app/region.ts:107
 msgid "Post.SavingFailed"
 msgstr ""
@@ -13659,7 +13659,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:199
-#: client/editor/src/canvas/views/bindings.ts:220
+#: client/editor/src/canvas/views/bindings.ts:278
 #: client/editor/src/canvas/views/query.ts:112
 msgid "Preview.PreviewFailed"
 msgstr ""
@@ -13673,7 +13673,7 @@ msgid "Preview.RenderingPreview"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:246
-#: client/editor/src/canvas/views/bindings.ts:221
+#: client/editor/src/canvas/views/bindings.ts:279
 #: client/editor/src/canvas/views/query.ts:113
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
@@ -15539,7 +15539,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:190
+#: client/editor/src/app/mount.ts:194
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 

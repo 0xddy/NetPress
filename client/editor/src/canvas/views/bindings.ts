@@ -8,7 +8,10 @@ import type {
   NodeViewConstructor,
   ViewMutationRecord,
 } from "prosemirror-view";
-import { boundContent, hasBindings } from "../../bindings/service";
+import { bindingsOf, boundContent, hasBindings } from "../../bindings/service";
+import { BoundFieldText } from "../../bindings/field-text";
+import { textField } from "../../bindings/field-edits";
+import { consumedAttribute } from "../../schema/canvas";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
@@ -60,6 +63,7 @@ class BoundBlockView implements NodeView {
   private readonly styles = document.createElement("style");
   private pendingPaint: { fragment: DocumentFragment; styles: readonly string[] } | null = null;
   private readonly unsubscribe: (() => void) | undefined;
+  private readonly field?: BoundFieldText;
 
   constructor(
     node: Node,
@@ -73,6 +77,15 @@ class BoundBlockView implements NodeView {
     this.styles.dataset.npPreviewStyles = "";
     this.dom.dataset.block = definition.name;
     this.dom.contentEditable = "false";
+    const fieldKey = this.writableKey(node);
+    if (fieldKey && context.bindingForm)
+      this.field = new BoundFieldText(
+        view,
+        getPos,
+        context.bindingForm,
+        fieldKey,
+        () => this.writableKey(this.node) === fieldKey,
+      );
     if (boundContent(node, definition)) this.dom.dataset.bindingContent = "true";
     // 图片的说明、仅绑定链接的按钮文字仍可编辑；其他部分仅显示服务端结果。
     if (!boundContent(node, definition) && node.inlineContent) {
@@ -81,10 +94,19 @@ class BoundBlockView implements NodeView {
       if (definition.name === "core/image") this.contentDOM.className = "npe-caption";
     }
     this.dom.addEventListener("mousedown", (event) => {
-      if (event.button !== 0 || this.contentDOM?.contains(event.target as globalThis.Node)) return;
+      if (
+        event.button !== 0 ||
+        this.contentDOM?.contains(event.target as globalThis.Node) ||
+        this.field?.dom.contains(event.target as globalThis.Node)
+      )
+        return;
       const pos = getPos();
       if (pos === undefined) return;
       event.preventDefault();
+      if (this.field && event.target === this.field.dom.parentElement) {
+        this.field.dom.focus();
+        return;
+      }
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
       view.focus();
     });
@@ -104,7 +126,8 @@ class BoundBlockView implements NodeView {
     if (
       node.type !== this.node.type ||
       !hasBindings(node) ||
-      boundContent(node, this.definition) !== boundContent(this.node, this.definition)
+      boundContent(node, this.definition) !== boundContent(this.node, this.definition) ||
+      this.field?.key !== this.writableKey(node)
     )
       return false;
     this.node = node;
@@ -113,15 +136,19 @@ class BoundBlockView implements NodeView {
   }
 
   ignoreMutation(record: ViewMutationRecord): boolean {
+    if (this.field?.dom.contains(record.target)) return true;
     return record.type !== "selection" && !this.contentDOM?.contains(record.target);
   }
 
   stopEvent(event: Event): boolean {
+    if (event.target instanceof globalThis.Node && this.field?.dom.contains(event.target))
+      return true;
     return event.target instanceof Element && !!event.target.closest(".npe-bound-block__error");
   }
 
   destroy(): void {
     this.pendingPaint = null;
+    this.field?.destroy();
     this.styles.remove();
     this.view.dom.removeEventListener("compositionend", this.afterComposition);
     this.unsubscribe?.();
@@ -137,6 +164,24 @@ class BoundBlockView implements NodeView {
   }
 
   private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
+    if (this.field) {
+      const field = this.field.dom;
+      if (field === field.ownerDocument.activeElement) {
+        // 挂载到新外壳会使浏览器丢失输入焦点与 IME；离开后再换最新预览。
+        this.pendingPaint = { fragment, styles };
+        field.onblur = this.afterComposition;
+        return;
+      }
+      let slot =
+        this.definition.name === "core/image"
+          ? fragment.querySelector("figcaption")
+          : this.definition.name === "core/button"
+            ? fragment.querySelector("a")
+            : fragment.firstElementChild;
+      if (!slot && this.definition.name === "core/image" && fragment.querySelector("figure"))
+        slot = fragment.querySelector("figure")!.appendChild(document.createElement("figcaption"));
+      (slot ?? fragment).replaceChildren(field);
+    }
     if (this.contentDOM && this.view.composing) {
       this.pendingPaint = { fragment, styles };
       return;
@@ -179,6 +224,19 @@ class BoundBlockView implements NodeView {
       if (pending) this.paint(pending.fragment, pending.styles);
     });
   };
+
+  private writableKey(node: Node): string | undefined {
+    if (
+      !this.context.bindingForm ||
+      !this.view.editable ||
+      queryContext(this.view.state, this.getPos())
+    )
+      return;
+    const attribute = consumedAttribute(this.definition) ?? this.definition.content.attribute;
+    const binding = attribute && bindingsOf(node)[attribute];
+    const key = binding && binding.source === "core/field" && binding.args?.key;
+    return typeof key === "string" && textField(this.context.bindingForm, key) ? key : undefined;
+  }
 
   private refresh(): void {
     const client = this.context.plugins!.preview;

@@ -5,6 +5,7 @@ import { closeHistory } from "prosemirror-history";
 import { DropdownMenu, MenuContent } from "../../app/components/DropdownMenu";
 import { place, Popover } from "../../app/components/Popover";
 import {
+  bindingAttributeLabel as attributeLabel,
   bindingMatches,
   bindingsOf,
   loadBindingSources,
@@ -70,12 +71,14 @@ function FieldsMenu({
   binding,
   onChange,
   onClose,
+  onDismiss,
 }: {
   readonly source: BindingSource;
   readonly anchor: HTMLButtonElement;
   readonly binding: BlockBinding | undefined;
   readonly onChange: (binding: BlockBinding | null) => void;
   readonly onClose: () => void;
+  readonly onDismiss: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -105,8 +108,11 @@ function FieldsMenu({
       class="npe-bindings__submenu"
       ref={box}
       onKeyDown={(event) => {
-        // Esc 只退一层，阻止父 Popover 的原生监听一并关闭整个菜单。
-        if (event.key === "Escape" || event.key === "ArrowLeft") {
+        // Esc 关闭整层并回到属性行；左方向键仍保留返回来源的可访问路径。
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onDismiss();
+        } else if (event.key === "ArrowLeft") {
           event.preventDefault();
           onClose();
           anchor.focus();
@@ -239,6 +245,10 @@ function AttributeRow({
                 binding={binding}
                 onChange={onChange}
                 onClose={() => setSubmenu(null)}
+                onDismiss={() => {
+                  close();
+                  trigger.current?.focus();
+                }}
               />
             )}
           </div>
@@ -308,7 +318,14 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
   const visible = (attribute: string) => !!bindings[attribute] || !hidden.includes(attribute);
   const change = (attribute: string | null, binding: BlockBinding | null) => {
     const { view } = store.canvas;
-    if (setBinding(id, attribute, binding)(view.state, view.dispatch))
+    if (
+      setBinding(
+        id,
+        attribute,
+        binding,
+        attribute === null ? undefined : attributeLabel(definition.name, attribute),
+      )(view.state, view.dispatch)
+    )
       view.dispatch(closeHistory(view.state.tr));
   };
   return (
@@ -324,10 +341,13 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
               label: __("BindingsPanel.Attributes"),
               items: attributes.map((attribute) => ({
                 id: attribute,
-                label: attribute,
+                label: attributeLabel(definition.name, attribute),
                 ariaLabel: visible(attribute)
-                  ? sprintf(__("BindingsPanel.HideAndReset"), attribute)
-                  : sprintf(__("BindingsPanel.Show"), attribute),
+                  ? sprintf(
+                      __("BindingsPanel.HideAndReset"),
+                      attributeLabel(definition.name, attribute),
+                    )
+                  : sprintf(__("BindingsPanel.Show"), attributeLabel(definition.name, attribute)),
                 checked: visible(attribute),
                 closeOnSelect: false,
                 onSelect: () => {
@@ -358,7 +378,7 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
           {attributes.filter(visible).map((attribute) => (
             <AttributeRow
               key={attribute}
-              attribute={attribute}
+              attribute={attributeLabel(definition.name, attribute)}
               binding={bindings[attribute]}
               sources={sources}
               compatible={compatible(attribute)}

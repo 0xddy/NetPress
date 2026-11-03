@@ -70,12 +70,14 @@ import {
 } from "./navigation";
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
+import { FieldEdit } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
   readonly definitions: readonly BlockDefinition[];
@@ -436,6 +438,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         plugins: options.plugins,
         patterns,
         featuredMediaId: options.featuredMediaId,
+        bindingForm: options.bindingForm,
       },
       codec,
       options.definitions,
@@ -457,6 +460,11 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       view.updateState(next);
       if (before) animateMove(view, before);
       if (next === previous) return;
+      if (options.bindingForm) {
+        for (const step of transaction.steps) {
+          if (step instanceof FieldEdit) step.write(options.bindingForm);
+        }
+      }
       options.onTransaction?.(transaction);
       if (transaction.docChanged) emitChange();
     },

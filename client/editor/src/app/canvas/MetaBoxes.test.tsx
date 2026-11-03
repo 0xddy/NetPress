@@ -292,6 +292,26 @@ describe("元框字段的预览与保存", () => {
     expect(requests).toHaveLength(4);
   });
 
+  it("字段解析在途时继续键入，已发送的版本保存后仍保留后续输入", async () => {
+    enter("2");
+    const saving = app.post.save("save");
+    enter("3");
+    requests[0]!.reply({ fields: { rating: 2 } });
+    await tick();
+    expect(JSON.parse(requests[1]!.init?.body as string).fields).toEqual({ rating: 2 });
+    requests[1]!.reply({ id: 7, version: 1, fields: { rating: 2 } });
+    expect(await saving).toMatchObject({ ok: true });
+    expect(app.post.isDirty()).toBe(true);
+    expect(rating.value).toBe("3");
+    const latest = app.post.save("save");
+    expect((requests[2]!.init?.body as FormData).get("field.rating")).toBe("3");
+    requests[2]!.reply({ fields: { rating: 3 } });
+    await tick();
+    requests[3]!.reply({ id: 7, version: 2, fields: { rating: 3 } });
+    expect(await latest).toMatchObject({ ok: true });
+    expect(app.post.isDirty()).toBe(false);
+  });
+
   it.each(["防抖", "解析"])(
     "在%s期间卸载会清除事件、计时器和 provider，忽略迟到结果",
     async (stage) => {

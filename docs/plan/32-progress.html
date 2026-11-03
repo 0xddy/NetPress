@@ -14,6 +14,11 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="binding-field-edit">2026-11-03 · 在画布编辑同一文章的绑定字段</h2>
+<p>追加的空字段指针测试发现，清空后可编辑区域曾缩为 0 × 0，导致空草稿重开后无法继续点击。修复后，字段标签按参考站透明度 0.62 显示，不写入字段值。桌面和 360px 宽度下，段落与标题均能通过真实点击再次键入。另核对了按 Esc 从字段选择返回 <code>content</code> 属性行。14 项浏览器检查见 <code>artifacts/admin-wp-remaining/binding-field-live/run-acdd7dac074445889e1fb847742324ef/summary.json</code>，参照见<a href="43-block-editor-wp.html#binding-picker">属性菜单与空字段</a>。</p>
+<p>最终构建在独立活动站点完成 16 项 Chrome 回归，与前述 14 项空值边界检查共 30 项。段落和标题各自保留原文，同时绑定活动地点；在段落逐字输入，标题和元框立即同步，撤销与重做作用于同一字段。中文组合提交、立即保存草稿、重开、从元框反向修改及解除绑定后保存均已验证。浏览器实际加载的 JavaScript、CSS 均与本地最终构建哈希一致。两轮证据见 <code>artifacts/admin-wp-remaining/binding-field-live/final-evidence.json</code>。中文输入验证使用 Chrome 的组合协议，物理输入法候选窗仍待真机验收。</p>
+<p>编辑范围限于当前文章中由元框提供的普通文本和多行纯文本。查询循环里的文章、只读控件和自定义数据源仍沿用预览。回归测试也覆盖字段解析请求在途时继续键入，旧请求保存成功后，新输入仍可再次保存。</p>
+
 <h2 id="binding-wxr">2026-11-03 · WordPress 字段绑定的公开 WXR 往返</h2>
 <p>在隔离的 SQLite 站点用 CLI 导入并导出两篇文章，WordPress 7.1.4 的编辑器重新解析了其中七个区块。段落、标题、图片和按钮的绑定声明与保存原文分别保留。未知来源的嵌套参数仍在；空图片和按钮与原生保存结果一致，分别省略空的 <code>src</code> 和 <code>href</code>。一张实际 PNG 从源附件 123 映射到目标附件 2，区块注释与图片类名同步更新。原始 WXR、导出文件、解析结果及构建哈希见 <code>artifacts/admin-wp-remaining/binding-transfer-live/</code>。</p>
 <p>已注册的单值标量字段可直接经 <code>wp:postmeta</code> 迁移，正常保存仍执行类型、范围与富文本校验。两项站点测试分别从导出文件剥除本站区块或字段备份后再次导入。多选、媒体引用及关联字段仍走本站专用字段备份，公开字段迁移尚未覆盖这些类型。</p>
