@@ -116,6 +116,7 @@
 
   /* 层级 */
   --npa-wp-z-raised: 1;
+  --npa-wp-z-sticky: 10;
   --npa-wp-z-sidebar: 20;
   --npa-wp-z-header: 30;
   --npa-wp-z-footer: 90;
