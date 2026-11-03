@@ -48,16 +48,28 @@ internal static class DatabaseAssertions
             var database = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             await database.Database.MigrateAsync(cancellationToken);
             var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            // 同一组封面筛选和分页条件在 SQLite 与 PostgreSQL 上运行。
-            foreach (var mime in new[] { "image/png", "audio/mpeg", "video/mp4" })
+            // 同一批附件同时验证封面分页和超过内容查询单页上限的图库。
+            var attachments = Enumerable.Range(0, ContentQuery.MaxPageSize + 1).Select(index => new ContentRecord
             {
-                var attachment = await store.SaveAsync(new ContentDraft("media") { Title = slug + mime }, cancellationToken);
+                Uid = Guid.NewGuid(),
+                Type = "media",
+                Status = ContentStatus.Published,
+                Locale = "zh-CN",
+                Slug = $"{slug}-{index}",
+                Title = $"{slug}-{index}",
+                Body = """{"v":1,"blocks":[]}""",
+                Fields = "{}",
+            }).ToArray();
+            database.Contents.AddRange(attachments);
+            await database.SaveChangesAsync(cancellationToken);
+            foreach (var (index, attachment) in attachments.Index())
+            {
                 database.MediaFiles.Add(new MediaFileRecord
                 {
-                    ContentId = attachment.Content!.Id,
-                    FileName = slug,
-                    MimeType = mime,
-                    Path = slug + "/" + mime,
+                    ContentId = attachment.Id,
+                    FileName = attachment.Slug,
+                    MimeType = index switch { 0 => "image/png", 1 => "video/mp4", _ => "audio/mpeg" },
+                    Path = attachment.Slug,
                     Storage = "local",
                     Variants = "{}",
                     Sha256 = new string('0', 64),
@@ -65,6 +77,9 @@ internal static class DatabaseAssertions
             }
             await database.SaveChangesAsync(cancellationToken);
             var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var ids = attachments.Select(static item => item.Id).ToArray();
+            var all = await library.ForIdsAsync([.. ids, ids[0], long.MaxValue], cancellationToken);
+            Assert.Equal(ids.Order(), all.Keys.Order());
             var filter = new MediaQuery { MimePrefixes = ["video/", "image/"], Search = slug, PageSize = 1 };
             var first = await library.QueryAsync(filter, cancellationToken);
             var second = await library.QueryAsync(filter with { Page = 2 }, cancellationToken);

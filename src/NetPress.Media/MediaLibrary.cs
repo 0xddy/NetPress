@@ -238,10 +238,11 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
             return result;
         }
 
-        var contents = await _contents.QueryAsync(new ContentQuery { Ids = [.. files.Keys], Types = [MediaContentType.Name], PageSize = Math.Min(files.Count, ContentQuery.MaxPageSize) }, cancellationToken);
-        foreach (var content in contents.Items)
+        foreach (var batch in files.Keys.Chunk(ContentQuery.MaxPageSize))
         {
-            result[content.Id] = Map(content, files[content.Id]);
+            var contents = await _contents.QueryAsync(new ContentQuery { Ids = batch, Types = [MediaContentType.Name], PageSize = batch.Length }, cancellationToken);
+            foreach (var content in contents.Items)
+                result[content.Id] = Map(content, files[content.Id]);
         }
 
         return result;

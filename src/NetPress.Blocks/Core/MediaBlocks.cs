@@ -29,10 +29,11 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
         }
 
         var found = new List<MediaItem>(items.Count);
+        var media = await library.ForIdsAsync(items, context.CancellationToken).ConfigureAwait(false);
         foreach (var id in items)
         {
             context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
-            if (await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is { } item)
+            if (media.TryGetValue(id, out var item))
             {
                 found.Add(item);
             }

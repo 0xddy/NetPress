@@ -681,7 +681,8 @@ public sealed class CoreBlockRendererHtmlTests
 
         public Task<MediaSaveResult> UploadAsync(MediaUpload upload, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyDictionary<long, MediaItem>> ForIdsAsync(IReadOnlyList<long> ids, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<long, MediaItem>> ForIdsAsync(IReadOnlyList<long> ids, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<long, MediaItem>>(new[] { A, B }.Where(item => ids.Contains(item.Id)).ToDictionary(item => item.Id));
 
         public Task<MediaPage> QueryAsync(MediaQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
