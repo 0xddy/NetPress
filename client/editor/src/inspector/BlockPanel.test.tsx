@@ -460,7 +460,11 @@ describe("检查器 · 区块标签", () => {
             id: "buttons",
             type: "core/buttons",
             children: [
-              { id: "button", type: "core/button", attrs: { text: "按钮", url: "/detail" } },
+              {
+                id: "button",
+                type: "core/button",
+                attrs: { text: "按钮", url: "/detail", target: "named-frame", rel: "external" },
+              },
             ],
           },
         ],
@@ -500,6 +504,26 @@ describe("检查器 · 区块标签", () => {
       expect(ui.querySelectorAll('.npe-border input[type="number"]')).toHaveLength(2);
       expect(ui.querySelector('textarea[id$="-custom-css"]')).not.toBeNull();
       expect(ui.querySelector(".npe-block-global")).not.toBeNull();
+      const relation = () => ui.querySelector<HTMLInputElement>("input#npe-button-rel")!;
+      expect(relation().value).toBe("external");
+      expect(relation().closest("details")!.querySelector("summary")!.textContent).toContain(
+        __("QueryPanel.Advanced"),
+      );
+      expect(ui.querySelector('label[for="npe-button-rel"]')!.textContent).toBe(
+        __("ImageLink.Relation"),
+      );
+      expect(ui.querySelector("#npe-button-rel-help a")!.getAttribute("href")).toBe(
+        "https://developer.mozilla.org/docs/Web/HTML/Attributes/rel",
+      );
+      expect(relation().getAttribute("aria-describedby")).toBe("npe-button-rel-help");
+      expect(ui.querySelector("input#npe-button-target")).toBeNull();
+      for (const value of ["nofollow sponsored", ""]) {
+        relation().value = value;
+        relation().dispatchEvent(new Event("input", { bubbles: true }));
+        await flush();
+        expect(attrs().rel).toBe(value);
+        expect(attrs().target).toBe("named-frame");
+      }
       for (const name of ["gradient", "customGradient", "customCss", "textAlign"])
         expect(ui.querySelector(`:is(input,textarea,select)[id="npe-button-${name}"]`)).toBeNull();
       expect(
@@ -532,6 +556,16 @@ describe("检查器 · 区块标签", () => {
       expect(ui.querySelector<HTMLTextAreaElement>('textarea[id$="-custom-css"]')!.disabled).toBe(
         true,
       );
+      await patch({ rel: "作者关系", [BINDINGS_ATTR]: { rel: { source: "test/rel" } } });
+      expect(relation().disabled).toBe(true);
+      relation().value = "越权写入";
+      relation().dispatchEvent(new Event("input", { bubbles: true }));
+      expect(attrs().rel).toBe("作者关系");
+      await patch({ [BINDINGS_ATTR]: null });
+      canvas.view.setProps({ editable: () => false });
+      store.notify();
+      await flush();
+      expect(relation().disabled).toBe(true);
     } finally {
       canvas.destroy();
     }
@@ -555,6 +589,28 @@ describe("检查器 · 区块标签", () => {
     try {
       await flush();
       expect(checkbox().checked).toBe(false);
+      const title = () => ui.querySelector<HTMLInputElement>("input#npe-image-title")!;
+      expect(title().value).toBe("");
+      expect(title().closest("details")!.querySelector("summary")!.textContent).toContain(
+        __("QueryPanel.Advanced"),
+      );
+      expect(ui.querySelector('label[for="npe-image-title"]')!.textContent).toBe(
+        __("MenuEditor.TitleAttribute"),
+      );
+      const help = ui.querySelector("#npe-image-title-help")!;
+      expect(help.textContent).not.toContain("<a>");
+      expect(help.querySelector("a")!.getAttribute("href")).toBe(
+        "https://www.w3.org/TR/html52/dom.html#the-title-attribute",
+      );
+      expect(title().getAttribute("aria-describedby")).toBe(help.id);
+      for (const value of ['作者标题 "<&', ""]) {
+        title().value = value;
+        title().dispatchEvent(new Event("input", { bubbles: true }));
+        await flush();
+        expect(canvas.getTree().blocks[0]!.attrs!.title).toBe(value);
+      }
+      canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, "title", null));
+      await flush();
       const depth = undoDepth(canvas.view.state);
       checkbox().click();
       await flush();
@@ -587,6 +643,18 @@ describe("检查器 · 区块标签", () => {
       store.notify();
       await flush();
       expect(checkbox().disabled).toBe(true);
+      expect(title().disabled).toBe(true);
+      canvas.view.setProps({ editable: () => true });
+      canvas.view.dispatch(
+        canvas.view.state.tr
+          .setNodeAttribute(0, "title", "原始标题")
+          .setNodeAttribute(0, BINDINGS_ATTR, { title: { source: "test/title" } }),
+      );
+      await flush();
+      expect(title().disabled).toBe(true);
+      title().value = "绑定时不可覆盖";
+      title().dispatchEvent(new Event("input", { bubbles: true }));
+      expect(canvas.getTree().blocks[0]!.attrs!.title).toBe("原始标题");
     } finally {
       render(null, ui);
       canvas.destroy();

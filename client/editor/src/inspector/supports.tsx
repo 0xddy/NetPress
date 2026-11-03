@@ -18,7 +18,12 @@ import { useGridContext } from "./spacing/grid-context";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
-import { AdditionalBlockCss, BlockStyleReview, GroupHTMLElementControl } from "./BlockAdvanced";
+import {
+  AdditionalBlockCss,
+  BlockLinkAttribute,
+  BlockStyleReview,
+  GroupHTMLElementControl,
+} from "./BlockAdvanced";
 import { bindingsOf } from "../bindings/service";
 import { AllowedBlocksControl } from "./AllowedBlocksDialog";
 import { ElementsPanel } from "./ElementsPanel";
@@ -452,6 +457,15 @@ export function SupportsPanels({
             "core/button",
           ].includes(definition.name) && (
             <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
+          )}
+          {["core/image", "core/button"].includes(definition.name) && (
+            <BlockLinkAttribute
+              store={store}
+              definition={definition}
+              node={node}
+              prefix={prefix}
+              onChange={onChange}
+            />
           )}
           {definition.name === "core/separator" && (
             <SelectControl

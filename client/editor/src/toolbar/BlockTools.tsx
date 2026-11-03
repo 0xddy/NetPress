@@ -1028,6 +1028,9 @@ function SingleBlockTools(props: SingleProps) {
                 label={linkEdit.label}
                 value={linkEdit.value}
                 newTab={linkEdit.newTab}
+                newTabDisabled={linkEdit.newTabDisabled}
+                nofollow={linkEdit.nofollow}
+                nofollowDisabled={linkEdit.nofollowDisabled}
                 onApply={linkEdit.onApply}
                 onRemove={linkEdit.onRemove}
                 announce={announce}

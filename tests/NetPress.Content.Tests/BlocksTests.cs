@@ -109,6 +109,7 @@ public sealed class CoreBlockDefinitionTests
         ("core/markdown", "source", "richtext", "\"\""),
         ("core/image", "media", "media", null),
         ("core/image", "src", "url", "\"\""),
+        ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),
         ("core/image", "caption", "richtext", "\"\""),
         ("core/image", "width", "integer", null),
@@ -130,6 +131,8 @@ public sealed class CoreBlockDefinitionTests
         ("core/columns", "verticalAlign", "enum", "\"top\""),
         ("core/column", "width", "string", "\"\""),
         ("core/group", "tagName", "enum", "\"div\""),
+        ("core/button", "target", "string", null),
+        ("core/button", "rel", "string", null),
     ];
 
     private static readonly Dictionary<string, BlockAttributeType> JsonTypes = new(StringComparer.Ordinal)
@@ -179,7 +182,7 @@ public sealed class CoreBlockDefinitionTests
 
         // 服务端在镜像之外多声明的属性
         Assert.Equal(["text", "customCss", "blockWidth", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "gradient", "customGradient", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
-        Assert.Equal(["media", "src", "alt", "duotone", "duotonePreset", "isDecorative", "lightbox", "caption", "width", "height", "align", "link", "size", "linkDestination", "aspectRatio", "linkTarget", "rel", "linkClass"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["media", "src", "title", "alt", "duotone", "duotonePreset", "isDecorative", "lightbox", "caption", "width", "height", "align", "link", "size", "linkDestination", "aspectRatio", "linkTarget", "rel", "linkClass"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
         var level = registry.Find("core/heading")!.Attribute("level")!;

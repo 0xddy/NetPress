@@ -38,8 +38,11 @@ export interface WpLinkPopoverProps {
   /** 属性模式：当前值与写回的办法（不碰行内标记）。 */
   readonly value?: string | undefined;
   readonly newTab?: boolean | undefined;
+  readonly newTabDisabled?: boolean | undefined;
+  readonly nofollow?: boolean | undefined;
+  readonly nofollowDisabled?: boolean | undefined;
   readonly label?: string | undefined;
-  readonly onApply?: ((href: string, newTab: boolean) => void) | undefined;
+  readonly onApply?: ((href: string, newTab: boolean, nofollow?: boolean) => void) | undefined;
   readonly onRemove?: (() => void) | undefined;
 }
 
@@ -54,6 +57,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const [editing, setEditing] = useState(!hasLink);
   const [href, setHref] = useState(current);
   const [newTab, setNewTab] = useState(props.newTab ?? link?.newTab ?? false);
+  const [nofollow, setNofollow] = useState(props.nofollow ?? false);
   const [bad, setBad] = useState(false);
   const hits = useContentSearch(props.store.context, editing ? href.trim() : "");
   const [active, setActive] = useState(-1);
@@ -85,8 +89,10 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       input.current?.focus();
       return;
     }
-    if (props.onApply) props.onApply(value, newTab);
-    else setLink(value, newTab, props.insertAtCaret)(view.state, view.dispatch);
+    if (props.onApply) {
+      if (props.nofollow === undefined) props.onApply(value, newTab);
+      else props.onApply(value, newTab, nofollow);
+    } else setLink(value, newTab, props.insertAtCaret)(view.state, view.dispatch);
     props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
@@ -197,11 +203,24 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               <input
                 type="checkbox"
                 checked={newTab}
+                disabled={props.newTabDisabled}
                 onChange={(event) => setNewTab(event.currentTarget.checked)}
               />
               <span class="npe-wlink__track" aria-hidden="true"></span>
               <span class="npe-wlink__toggle-text">{__("WpLinkPopover.OpenInNewTab")}</span>
             </label>
+            {props.nofollow !== undefined && (
+              <label class="npe-wlink__toggle">
+                <input
+                  type="checkbox"
+                  checked={nofollow}
+                  disabled={props.nofollowDisabled}
+                  onChange={(event) => setNofollow(event.currentTarget.checked)}
+                />
+                <span class="npe-wlink__track" aria-hidden="true"></span>
+                <span class="npe-wlink__toggle-text">{__("Link.MarkAsNofollow")}</span>
+              </label>
+            )}
           </>
         ) : (
           <div class="npe-wlink__preview">

@@ -534,8 +534,12 @@ internal static partial class TextBlockTransfer
             if (declarations.Count > 0)
                 buttonLink.SetAttribute("style", string.Join(';', declarations));
             // 前台另加的安全 rel 不属于作者的回退内容。
+            if (block.GetString("target") is { } target)
+                buttonLink.SetAttribute("target", target);
             if (ImageTransfer.Relation(block.GetString("rel"), buttonLink.GetAttribute("target")) is { } rel)
                 buttonLink.SetAttribute("rel", rel);
+            else if (block.GetString("rel") == "")
+                buttonLink.SetAttribute("rel", "");
             else
                 buttonLink.RemoveAttribute("rel");
             return (wp.Count == 0 ? null : wp.ToJsonString(), "<div class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + buttonLink.OuterHtml + "</div>");

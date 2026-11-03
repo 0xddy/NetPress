@@ -1484,6 +1484,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         buttonAttrs["text"] = "修改<strong>按钮</strong>";
         buttonAttrs["url"] = "/detail";
         buttonAttrs["target"] = "_blank";
+        buttonAttrs["rel"] = "noopener";
 
         var button = page.Locator(".npe-buttons .npe-button");
         await button.ClickAsync();

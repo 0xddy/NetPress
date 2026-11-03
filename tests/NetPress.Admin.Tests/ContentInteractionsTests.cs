@@ -36,7 +36,7 @@ public sealed partial class ContentInteractionsTests
         Assert.Contains("id=\"np-inline-form\"", html, StringComparison.Ordinal);
         Assert.Contains("<option value=\"edit\">批量编辑</option>", html, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"快速编辑「苹果之歌」\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"移动「苹果之歌」到回收站\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"将「苹果之歌」移至回收站\"", html, StringComparison.Ordinal);
         // 每行藏着快速编辑的值（WordPress 的 div#inline_{id}）：标签用顿号连起来
         Assert.Contains($"id=\"post-{seeded.Apple}\"", html, StringComparison.Ordinal);
         using (var json = JsonDocument.Parse(InlineOf(html, seeded.Apple)))

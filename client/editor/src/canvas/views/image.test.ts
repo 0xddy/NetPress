@@ -62,11 +62,19 @@ describe("图片节点视图", () => {
   });
 
   it("正常态：图 + 说明；有链接时右上角有角标", () => {
-    const { figure } = setup({ src: "/a.png", alt: "山", caption: "秦岭", link: "https://x" });
+    const { figure } = setup({
+      src: "/a.png",
+      alt: "山",
+      title: "山的标题",
+      caption: "秦岭",
+      link: "https://x",
+    });
     expect(figure.dataset.state).toBe("ready");
     const img = figure.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("/a.png");
     expect(img.alt).toBe("山");
+    expect(img.title).toBe("山的标题");
+    expect(figure.querySelector("img")!.getAttribute("title")).toBe("山的标题");
     expect(figure.querySelector("figcaption")!.textContent).toBe("秦岭");
     expect(figure.querySelector(".npe-image__link")!.getAttribute("title")).toBe("https://x");
     const old = { url: "/legacy.png", alt: "旧图", caption: "旧说明", pluginHint: "保留" };

@@ -150,6 +150,7 @@ describe("链接浮层的站内建议", () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(response()));
     const onApply = vi.fn();
     const { view, canvas } = open({ onApply });
+    expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
     type("研究");
     await search();
     click(find('input[type="checkbox"]'));

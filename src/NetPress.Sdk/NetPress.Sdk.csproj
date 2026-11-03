@@ -11,6 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- WXR 与历史区块树共用字段声明的内部存储格式。 -->
+    <InternalsVisibleTo Include="NetPress.Transfer" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NuGet.Versioning" />
   </ItemGroup>

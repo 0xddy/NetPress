@@ -2409,13 +2409,14 @@ describe("区块 HTML 编辑", () => {
     }
   });
 
-  it("图片和表格源码往返，保留历史地址和元数据，非法草稿不改文档", () => {
+  it("图片、按钮和表格源码往返，保留历史地址和元数据，非法草稿不改文档", () => {
     const legacy = {
       url: "/old.png",
       media: 17,
       size: "large",
       width: 120,
       alt: "旧图",
+      title: '作者标题 "<&',
       caption: "旧说明",
       pluginKey: { v: 2 },
       lock: { remove: true },
@@ -2434,6 +2435,29 @@ describe("区块 HTML 编辑", () => {
               attrs: { src: "/safe.png" },
               bindings: { src: { source: "core/content", args: { key: "title" } } },
             },
+            {
+              id: "buttons",
+              type: "core/buttons",
+              children: [
+                {
+                  id: "button",
+                  type: "core/button",
+                  attrs: {
+                    text: "作者按钮",
+                    url: "/old",
+                    target: "named-frame",
+                    rel: "opener external",
+                    pluginKey: 9,
+                  },
+                },
+                {
+                  id: "bound-button",
+                  type: "core/button",
+                  attrs: { text: "回退按钮", target: "named-frame", rel: "nofollow" },
+                  bindings: { target: { source: "core/field", args: { key: "frame" } } },
+                },
+              ],
+            },
           ],
         }),
         plugins: [history(), blockLocksPlugin()],
@@ -2443,8 +2467,58 @@ describe("区块 HTML 编辑", () => {
       const source = (id: string) => blockHtmlSource(codec, findById(view.state.doc, id)!.node);
       const saved = () => docToTree(codec, view.state.doc);
       expect(source("bound")).toBeNull();
+      expect(source("bound-button")).toBeNull();
+      const buttonSaved = () =>
+        saved().blocks[3]!.children!.find((block) => block.id === "button")!;
+      const authored = source("button")!;
+      expect(authored).toContain('target="named-frame" rel="opener external"');
+      for (const [target, rel] of [
+        ["_self", "nofollow"],
+        ["", ""],
+        [null, null],
+        ["命名框", "external ugc"],
+        ["_blank", null],
+        ["_blank", ""],
+        ["_BLANK", "nofollow NOOPENER"],
+      ] as const) {
+        const template = document.createElement("template");
+        template.innerHTML = source("button")!;
+        const anchor = template.content.querySelector("a")!;
+        for (const [name, value] of [
+          ["target", target],
+          ["rel", rel],
+        ] as const) {
+          if (value === null) anchor.removeAttribute(name);
+          else anchor.setAttribute(name, value);
+        }
+        expect(applyBlockHtml(view, codec, "button", source("button")!, template.innerHTML)).toBe(
+          "ok",
+        );
+        const attrs = buttonSaved().attrs!;
+        if (target === null) expect(attrs).not.toHaveProperty("target");
+        else expect(attrs.target).toBe(target);
+        if (rel === null) expect(attrs).not.toHaveProperty("rel");
+        else expect(attrs.rel).toBe(rel);
+        expect(attrs.pluginKey).toBe(9);
+        const reopened = treeToDoc(codec, saved());
+        expect(blockHtmlSource(codec, findById(reopened, "button")!.node)).toBe(source("button"));
+      }
+      const buttonSource = source("button")!;
+      for (const invalid of [
+        buttonSource.replace('rel="nofollow NOOPENER"', 'rel="opener"'),
+        buttonSource.replace('rel="nofollow NOOPENER"', 'rel="OpEnEr external"'),
+        buttonSource.replace('rel="nofollow NOOPENER"', 'rel="noopener NOOPENER"'),
+        buttonSource.replace('rel="nofollow NOOPENER"', 'rel="bad/token"'),
+        buttonSource.replace('href="/old"', 'href="javascript:alert(1)"'),
+        buttonSource.replace("<a ", "<a onclick=bad "),
+      ]) {
+        const before = view.state.doc;
+        expect(applyBlockHtml(view, codec, "button", buttonSource, invalid)).toBe("invalid");
+        expect(view.state.doc).toBe(before);
+      }
       const image = source("image")!;
       expect(image).toContain("/old.png");
+      expect(image).toContain('title="作者标题 &quot;<&amp;"');
       const captionOnly = image.replace("旧说明", "改<em>说明</em>");
       expect(applyBlockHtml(view, codec, "image", image, captionOnly)).toBe("ok");
       expect(saved().blocks[0]).toMatchObject({
@@ -2454,7 +2528,7 @@ describe("区块 HTML 编辑", () => {
       });
       expect(saved().blocks[0]!.attrs).not.toHaveProperty("src");
       const figure =
-        '<figure><a href="/detail?x=1&amp;y=2" target="_blank" rel="ugc" class="source-link"><img src="/new.png" alt="新图" width="90" height="60"></a><figcaption>新<strong>说明</strong></figcaption></figure>';
+        '<figure><a href="/detail?x=1&amp;y=2" target="_blank" rel="ugc" class="source-link"><img src="/new.png" alt="新图" title="新标题 &quot;<&amp;" width="90" height="60"></a><figcaption>新<strong>说明</strong></figcaption></figure>';
       expect(applyBlockHtml(view, codec, "image", image, figure)).toBe("conflict");
       const imageNow = source("image")!;
       for (const bad of [
@@ -2479,6 +2553,7 @@ describe("区块 HTML 编辑", () => {
         width: 90,
         height: 60,
         alt: "新图",
+        title: '新标题 "<&',
         link: "/detail?x=1&y=2",
         linkTarget: "_blank",
         rel: "ugc",
@@ -2487,6 +2562,13 @@ describe("区块 HTML 编辑", () => {
       });
       expect(changed.attrs).not.toHaveProperty("url");
       expect(source("image")).toBe(figure);
+      const emptyTitle = figure.replace('title="新标题 &quot;<&amp;"', 'title=""');
+      expect(applyBlockHtml(view, codec, "image", figure, emptyTitle)).toBe("ok");
+      expect(saved().blocks[0]!.attrs!.title).toBe("");
+      const removedTitle = emptyTitle.replace(' title=""', "");
+      expect(applyBlockHtml(view, codec, "image", source("image")!, removedTitle)).toBe("ok");
+      expect(saved().blocks[0]!.attrs).not.toHaveProperty("title");
+      expect(source("image")).toBe(removedTitle);
       const originalTable = source("table")!;
       const edited =
         '<figure><table><thead><tr><th colspan="2">表头</th></tr></thead><tbody><tr><td rowspan="2" data-align="right" class="has-text-align-right">甲<strong>中</strong></td><td>乙</td></tr><tr><td>丙</td></tr></tbody></table><figcaption>新<em>说明</em></figcaption></figure>';

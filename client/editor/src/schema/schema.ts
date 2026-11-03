@@ -367,6 +367,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           {
             src: src || null,
             alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
+            title: typeof node.attrs.title === "string" ? node.attrs.title : null,
             role: node.attrs.isDecorative === true ? "none" : null,
             style: ratio ? "aspect-ratio:" + ratio : null,
             draggable: "false",
@@ -673,6 +674,7 @@ function imageAttrs(img: Element): Record<string, unknown> {
   const anchor = img.parentElement;
   return {
     src: img.getAttribute("src") ?? "",
+    ...(img.hasAttribute("title") ? { title: img.getAttribute("title") } : {}),
     ...(img.getAttribute("role") !== "none" && anchor?.localName === "a"
       ? readImageAnchor(anchor)
       : {}),

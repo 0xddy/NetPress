@@ -277,7 +277,8 @@ public sealed partial class HtmlBlockConverter
                 }
 
                 var figure = body.QuerySelector("figure");
-                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), Int(attrs, "id"), attrs?["sizeSlug"]?.GetValue<string>(), options, Bool(attrs, "isDecorative"), attrs)];
+                long? media = attrs?["id"] is JsonValue value && long.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
+                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), media, attrs?["sizeSlug"]?.GetValue<string>(), options, Bool(attrs, "isDecorative"), attrs)];
             }
 
             case "core/gallery":
@@ -654,9 +655,9 @@ public sealed partial class HtmlBlockConverter
         var url = Rewrite(link?.GetAttribute("href"), options);
         if (SafeLink(url))
             result["url"] = url;
-        if (link?.GetAttribute("target") == "_blank")
-            result["target"] = "_blank";
-        if (link?.GetAttribute("rel") is { Length: > 0 } rel)
+        if (link?.GetAttribute("target") is { } target)
+            result["target"] = target;
+        if (link?.GetAttribute("rel") is { } rel)
             result["rel"] = rel;
         return Make("core/button", result);
     }
@@ -766,7 +767,7 @@ public sealed partial class HtmlBlockConverter
                     source?["sizeSlug"]?.GetValue<string>(), options));
             }
         }
-        var ids = children.Select(static child => child.GetInt32("media")).Where(static id => id > 0).Select(static id => (long)id).ToList();
+        var ids = children.Select(ImageTransfer.MediaId).Where(static id => id > 0).ToList();
         if (children.Count == 0 && source?["ids"] is JsonArray oldIds)
         {
             foreach (var node in oldIds)

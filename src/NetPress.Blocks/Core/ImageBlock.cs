@@ -108,6 +108,10 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         }
 
         html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(decorative ? "" : Html.Escape(alt)).Append('"');
+        if (context.Block.Bindings?.ContainsKey("media") == true && attrs?.Media is > 0 and var boundId)
+            html.Append(" class=\"wp-image-").Append(boundId.ToString(CultureInfo.InvariantCulture)).Append('"');
+        if (context.Block.GetString("title") is { } title)
+            html.Append(" title=\"").Append(Html.Escape(title)).Append('"');
         var ratio = Ratios.Contains(attrs?.AspectRatio, StringComparer.Ordinal) ? attrs!.AspectRatio : null;
         if (filterId is not null || ratio is not null)
         {

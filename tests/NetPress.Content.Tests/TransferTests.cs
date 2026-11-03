@@ -55,17 +55,17 @@ public sealed class TransferTests
             <p>段落 <strong>原文</strong></p><!-- /wp:paragraph -->
             <!-- wp:heading {"level":3,"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"heading"}},"level":{"source":"core/post-meta","args":{"key":"unsupported-level"}}}}} -->
             <h3 class="wp-block-heading">标题原文</h3><!-- /wp:heading -->
-            <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"image-url"}},"alt":{"source":"core/post-meta","args":{"key":"image-alt"}},"caption":{"source":"core/post-meta","args":{"key":"image-caption"}},"title":{"source":"core/post-meta","args":{"key":"unsupported-title"}},"href":{"source":"vendor/custom-user-source","args":{"userId":17,"custom":{"key":"_private","items":[1,null]}}}}}} -->
-            <figure class="wp-block-image"><img src="https://example.invalid/original.png" alt="替代原文"/><figcaption class="wp-element-caption">图注 <em>原文</em></figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"image-url"}},"alt":{"source":"core/post-meta","args":{"key":"image-alt"}},"caption":{"source":"core/post-meta","args":{"key":"image-caption"}},"id":{"source":"core/post-meta","args":{"key":"image-id"}},"title":{"source":"core/post-meta","args":{"key":"image-title"}},"href":{"source":"vendor/custom-user-source","args":{"userId":17,"custom":{"key":"_private","items":[1,null]}}}}}} -->
+            <figure class="wp-block-image"><img src="https://example.invalid/original.png" alt="替代原文" title="原标题 &quot;&lt;&amp;" width="41" height="43"/><figcaption class="wp-element-caption">图注 <em>原文</em></figcaption></figure><!-- /wp:image -->
             <!-- wp:buttons --><div class="wp-block-buttons">
-            <!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"button-text"}},"url":{"source":"core/post-meta","args":{"key":"button-url"}},"linkTarget":{"source":"core/post-meta","args":{"key":"unsupported-target"}},"rel":{"source":"missing/unregistered-source","args":{"key":"relation","nested":{"userId":17}}}}}} -->
-            <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://example.invalid/original">按钮原文</a></div><!-- /wp:button -->
+            <!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"button-text"}},"url":{"source":"core/post-meta","args":{"key":"button-url"}},"linkTarget":{"source":"core/post-meta","args":{"key":"button-target"}},"rel":{"source":"core/post-meta","args":{"key":"button-rel"}},"width":{"source":"missing/unregistered-source","args":{"key":"relation","nested":{"userId":17}}}}}} -->
+            <div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="https://example.invalid/original" target="named-frame" rel="opener external &quot;&lt;&amp;">按钮原文</a></div><!-- /wp:button -->
             </div><!-- /wp:buttons -->
             <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"empty"}}}}} --><p></p><!-- /wp:paragraph -->
             <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"vendor/custom-user-source","args":{"key":"custom","nested":{"source":"core/post-meta","userId":17}}}}}} --><p>未知源原文</p><!-- /wp:paragraph -->
             <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"_secret","nested":{"key":"public"}}}}}} --><p>私有字段原文</p><!-- /wp:paragraph -->
-            <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"empty-image-url"}},"alt":{"source":"core/post-meta","args":{"key":"empty-image-alt"}}}}} --><figure class="wp-block-image"><img alt=""/></figure><!-- /wp:image -->
-            <!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"empty-button-text"}},"url":{"source":"core/post-meta","args":{"key":"empty-button-url"}}}}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button"></a></div><!-- /wp:button --></div><!-- /wp:buttons -->
+            <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"empty-image-url"}},"alt":{"source":"core/post-meta","args":{"key":"empty-image-alt"}},"title":{"source":"core/post-meta","args":{"key":"empty-image-title"}}}}} --><figure class="wp-block-image"><img alt="" title=""/></figure><!-- /wp:image -->
+            <!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"empty-button-text"}},"url":{"source":"core/post-meta","args":{"key":"empty-button-url"}},"rel":{"source":"missing/unregistered-source","args":{"key":"opaque-rel"}}}}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button"></a></div><!-- /wp:button --></div><!-- /wp:buttons -->
             """;
         var document = XDocument.Parse($$"""
             <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
@@ -110,12 +110,18 @@ public sealed class TransferTests
         Binding(blocks[2], "src", "image-url");
         Binding(blocks[2], "alt", "image-alt");
         Binding(blocks[2], "caption", "image-caption");
+        Binding(blocks[2], "media", "image-id");
+        Binding(blocks[2], "title", "image-title");
         var button = Assert.Single(blocks[3].Children);
         Binding(button, "text", "button-text");
         Binding(button, "url", "button-url");
+        Binding(button, "target", "button-target");
+        Binding(button, "rel", "button-rel");
         Binding(blocks[4], "text", "empty");
         Binding(blocks[7], "src", "empty-image-url");
         Binding(blocks[7], "alt", "empty-image-alt");
+        Binding(blocks[7], "title", "empty-image-title");
+        Assert.Equal("", blocks[7].GetString("title"));
         var emptyButton = Assert.Single(blocks[8].Children);
         Binding(emptyButton, "text", "empty-button-text");
         Binding(emptyButton, "url", "empty-button-url");
@@ -127,27 +133,34 @@ public sealed class TransferTests
         Assert.Equal("标题原文", blocks[1].GetString("text"));
         Assert.Equal("https://example.invalid/original.png", blocks[2].GetString("src"));
         Assert.Equal("替代原文", blocks[2].GetString("alt"));
+        Assert.Equal("原标题 \"<&", blocks[2].GetString("title"));
+        Assert.Equal(41, blocks[2].GetInt32("width"));
+        Assert.Equal(43, blocks[2].GetInt32("height"));
         Assert.Equal("图注 <em>原文</em>", blocks[2].GetString("caption"));
         Assert.Equal("按钮原文", button.GetString("text"));
         Assert.Equal("https://example.invalid/original", button.GetString("url"));
+        Assert.Equal("named-frame", button.GetString("target"));
+        Assert.Equal("opener external \"<&", button.GetString("rel"));
         Assert.True(string.IsNullOrEmpty(blocks[4].GetString("text")));
         Assert.Equal(2, blocks[0].Attrs!.Value.GetProperty("gridSpan").GetProperty("columnSpan").GetInt32());
         Assert.Equal(3, blocks[0].Attrs!.Value.GetProperty("gridPosition").GetProperty("rowStart").GetInt32());
         Assert.Equal(17, blocks[0].Bindings!["text"].Args!.Value.GetProperty("custom").GetProperty("userId").GetInt32());
         Assert.Single(blocks[1].Bindings!);
-        Assert.Equal(3, blocks[2].Bindings!.Count);
-        Assert.Equal(2, button.Bindings!.Count);
+        Assert.Equal(5, blocks[2].Bindings!.Count);
+        Assert.Equal(4, button.Bindings!.Count);
         Assert.Null(blocks[5].Bindings);
         Assert.Null(blocks[6].Bindings);
         Assert.Equal("unsupported-level", Opaque(blocks[1])!["level"]!["args"]!["key"]!.GetValue<string>());
-        Assert.Equal("unsupported-title", Opaque(blocks[2])!["title"]!["args"]!["key"]!.GetValue<string>());
         Assert.Equal(17, Opaque(blocks[2])!["href"]!["args"]!["userId"]!.GetValue<int>());
-        Assert.Equal("missing/unregistered-source", Opaque(button)!["rel"]!["source"]!.GetValue<string>());
+        Assert.Equal("missing/unregistered-source", Opaque(button)!["width"]!["source"]!.GetValue<string>());
+        Assert.Equal("missing/unregistered-source", Opaque(emptyButton)!["rel"]!["source"]!.GetValue<string>());
         Assert.Equal("_secret", Opaque(blocks[6])!["content"]!["args"]!["key"]!.GetValue<string>());
 
         var exported = await Export(imported.Slug);
         Assert.Contains("\"content\":{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
         Assert.Contains("\"url\":{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
+        foreach (var attribute in new[] { "id", "title", "linkTarget", "rel" })
+            Assert.Contains($"\"{attribute}\":{{\"source\":\"core/post-meta\"", exported.Html, StringComparison.Ordinal);
         Assert.DoesNotContain("core/field", exported.Html, StringComparison.Ordinal);
         Assert.Contains("\"columnSpan\":2", exported.Html, StringComparison.Ordinal);
         Assert.Contains("\"rowStart\":3", exported.Html, StringComparison.Ordinal);
@@ -171,8 +184,67 @@ public sealed class TransferTests
         var unboundAgain = await Import(unbound.Document, "binding-unbound");
         Assert.Null(unboundAgain.Body.Blocks[0].Bindings);
         Assert.Equal("段落 <strong>原文</strong>", unboundAgain.Body.Blocks[0].GetString("text"));
+        Assert.Equal("原标题 \"<&", unboundAgain.Body.Blocks[2].GetString("title"));
+        Assert.Equal("named-frame", Assert.Single(unboundAgain.Body.Blocks[3].Children).GetString("target"));
+        Assert.Equal("opener external \"<&", Assert.Single(unboundAgain.Body.Blocks[3].Children).GetString("rel"));
+        Assert.True(JsonNode.DeepEquals(Opaque(blocks[1]), Opaque(unboundAgain.Body.Blocks[1])));
+        Assert.True(JsonNode.DeepEquals(Opaque(blocks[2]), Opaque(unboundAgain.Body.Blocks[2])));
+        Assert.True(JsonNode.DeepEquals(Opaque(button), Opaque(Assert.Single(unboundAgain.Body.Blocks[3].Children))));
+        var opaqueButton = unboundAgain.Body.Flatten().Single(block => block.Type == "core/button" &&
+            Opaque(block)?["rel"]?["args"]?["key"]?.GetValue<string>() == "opaque-rel");
+        Assert.True(JsonNode.DeepEquals(Opaque(emptyButton), Opaque(opaqueButton)));
         Assert.True(JsonNode.DeepEquals(Opaque(blocks[5]), Opaque(unboundAgain.Body.Blocks.Single(block => block.GetString("text") == "未知源原文"))));
         Assert.True(JsonNode.DeepEquals(Opaque(blocks[6]), Opaque(unboundAgain.Body.Blocks.Single(block => block.GetString("text") == "私有字段原文"))));
+
+        // 历史私有树读取时提升后来支持的槽；未知源、受保护字段和不支持的属性仍惰性保留。
+        var historical = BlockTree.Parse("""
+            {"v":1,"blocks":[
+              {"type":"core/image","attrs":{"src":"/old.png","title":"旧标题","wpBindingDeclarations":{
+                "id":{"source":"core/post-meta","args":{"key":"image-id","nested":{"userId":17}}},
+                "title":{"source":"core/post-meta","args":{"key":"image-title"}},
+                "alt":{"source":"vendor/custom","args":{"key":"image-alt"}},
+                "caption":{"source":"core/post-meta","args":{"key":"_secret"}},
+                "href":{"source":"core/post-meta","args":{"key":"unsupported-href"}}
+              }}},
+              {"type":"core/button","attrs":{"text":"旧按钮","wpBindingDeclarations":{
+                "linkTarget":{"source":"core/post-meta","args":{"key":"outdated-target"}},
+                "rel":{"source":"core/post-meta","args":{"key":"button-rel"}}
+              }},"bindings":{"target":{"source":"core/field","args":{"key":"explicit-target"}}}}
+            ]}
+            """);
+        var historicalImage = historical.Blocks[0];
+        var historicalButton = historical.Blocks[1];
+        Binding(historicalImage, "media", "image-id");
+        Binding(historicalImage, "title", "image-title");
+        Assert.Equal(17, historicalImage.Bindings!["media"].Args!.Value.GetProperty("nested").GetProperty("userId").GetInt32());
+        Binding(historicalButton, "target", "explicit-target");
+        Binding(historicalButton, "rel", "button-rel");
+        Assert.Equal(["alt", "caption", "href"], Opaque(historicalImage)!.AsObject().Select(static property => property.Key));
+        Assert.Equal("vendor/custom", Opaque(historicalImage)!["alt"]!["source"]!.GetValue<string>());
+        Assert.Equal("_secret", Opaque(historicalImage)!["caption"]!["args"]!["key"]!.GetValue<string>());
+        Assert.Null(Opaque(historicalButton));
+        Assert.Equal(historical.ToJson(), BlockTree.Parse(historical.ToJson()).ToJson());
+        historicalImage.Bindings = null;
+        historicalButton.Bindings = null;
+        var historicalUnbound = BlockTree.Parse(historical.ToJson());
+        Assert.All(historicalUnbound.Blocks, static block => Assert.Null(block.Bindings));
+        Assert.True(JsonNode.DeepEquals(Opaque(historicalImage), Opaque(historicalUnbound.Blocks[0])));
+        Assert.Null(Opaque(historicalUnbound.Blocks[1]));
+        var ambiguous = BlockTree.Parse("""
+            {"v":1,"blocks":[{"type":"core/image","attrs":{"wpBindingDeclarations":{
+              "id":{"source":"core/post-meta","args":{"key":"one"}},
+              "id":{"source":"core/post-meta","args":{"key":"two"}}
+            }}}]}
+            """);
+        Assert.Null(ambiguous.Blocks[0].Bindings);
+        Assert.Equal(2, ambiguous.Blocks[0].Attrs!.Value.GetProperty("wpBindingDeclarations").EnumerateObject().Count());
+
+        // WP 的附件号按 64 位保存；尚未分配本站附件时，转换器保留原注释 ID。
+        var largeId = Assert.Single(new HtmlBlockConverter().Convert("""
+            <!-- wp:image {"id":3000000000} --><figure class="wp-block-image"><img src="/old.png" alt=""/></figure><!-- /wp:image -->
+            """).Blocks);
+        Assert.Equal(3_000_000_000L, largeId.Attrs!.Value.GetProperty("media").GetInt64());
+        Assert.Equal(3_000_000_000L, ImageTransfer.Attributes(largeId)["id"]!.GetValue<long>());
     }
 
     [Fact]

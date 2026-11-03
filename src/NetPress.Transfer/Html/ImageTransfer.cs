@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
@@ -9,6 +10,9 @@ namespace NetPress.Transfer.Html;
 /// <summary>图片双色与灯箱设置只写入 WordPress 注释，不把运行时控件与滤镜地址存进静态内容。</summary>
 internal static partial class ImageTransfer
 {
+    internal static long MediaId(Block block) => block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
+        attrs.TryGetProperty("media", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) ? id : 0;
+
     internal static void Import(JsonObject target, JsonObject? source, IElement? image = null, IElement? anchor = null)
     {
         // 这些属性由 WordPress 从实际链接读取；父图库和注释均不能覆盖单图链接。
@@ -62,7 +66,7 @@ internal static partial class ImageTransfer
         var result = new JsonObject();
         if (block.GetString("linkDestination") is ("none" or "media" or "attachment" or "custom") and var destination)
             result["linkDestination"] = destination;
-        if (block.GetInt32("media") is > 0 and var id)
+        if (MediaId(block) is > 0 and var id)
             result["id"] = id;
         if (block.GetString("size") is { } size)
             result["sizeSlug"] = size;
@@ -132,8 +136,8 @@ internal static partial class ImageTransfer
             image.SetAttribute("style", string.Join(';', styles));
         image.RemoveAttribute("loading");
         image.RemoveAttribute("decoding");
-        if (block.GetInt32("media") is > 0 and var id)
-            image.SetAttribute("class", "wp-image-" + id);
+        if (MediaId(block) is > 0 and var id)
+            image.SetAttribute("class", "wp-image-" + id.ToString(CultureInfo.InvariantCulture));
         if (block.GetString("title") is { } title)
             image.SetAttribute("title", title);
         if (figure.QuerySelector("figcaption") is { } caption)
@@ -162,7 +166,7 @@ internal static partial class ImageTransfer
         if (string.IsNullOrWhiteSpace(value))
             return null;
         var tokens = value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (target != "_blank" || !tokens.Contains("opener", StringComparer.OrdinalIgnoreCase))
+        if (!string.Equals(target, "_blank", StringComparison.OrdinalIgnoreCase) || !tokens.Contains("opener", StringComparer.OrdinalIgnoreCase))
             return value;
         var safe = string.Join(' ', tokens.Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase)));
         return safe.Length == 0 ? null : safe;

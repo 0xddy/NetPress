@@ -166,3 +166,7 @@
 .npe-bindings__submenu .npe-c-menu__info {
   font-size: var(--npa-wp-fs-md);
 }
+
+.npe-bindings__empty {
+  color: var(--npa-wp-text-muted);
+}

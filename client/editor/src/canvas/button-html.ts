@@ -48,12 +48,9 @@ export function buttonHtmlSource(codec: Codec, node: PmNode): string {
   const url = text(node.attrs.url);
   // 空按钮与 WP 一致省略 href，不把空地址变成额外的保存设置。
   if (url) anchor.setAttribute("href", url);
-  const target = text(node.attrs.target);
-  if (target && target !== "_self") {
-    anchor.setAttribute("target", target);
-    // rel 没有独立模型字段，与前台 ButtonBlock 的安全输出策略一致。
-    if (target === "_blank") anchor.setAttribute("rel", "noopener");
-  }
+  // 源码展示作者的回退值，前台为新窗口追加的安全关系不能写回正文。
+  if (typeof node.attrs.target === "string") anchor.setAttribute("target", node.attrs.target);
+  if (typeof node.attrs.rel === "string") anchor.setAttribute("rel", node.attrs.rel);
   anchor.innerHTML = appearance.innerHTML;
   wrapper.appendChild(anchor);
   return wrapper.outerHTML;
@@ -80,19 +77,15 @@ export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNo
 
   const url = anchor.getAttribute("href") ?? "";
   if (url !== "" && !safeAddress(url, true)) return null;
-  const target = anchor.getAttribute("target") ?? "_self";
-  if (target !== "_self" && target !== "_blank") return null;
+  const target = anchor.getAttribute("target");
   const rel = anchor.getAttribute("rel");
-  if (target === "_blank") {
-    // WP 的 noopener 与前台固定的 noopener noreferrer 都不开放 opener。
-    const tokens = rel?.trim().split(/[\t\n\f\r ]+/) ?? [];
-    if (
-      !tokens.includes("noopener") ||
-      tokens.some((token) => token !== "noopener" && token !== "noreferrer") ||
-      new Set(tokens).size !== tokens.length
-    )
-      return null;
-  } else if (rel !== null) return null;
+  const tokens = (rel?.trim().split(/[\t\n\f\r ]+/) ?? []).filter(Boolean);
+  if (tokens.some((token) => !/^[a-z][a-z0-9-]*$/i.test(token))) return null;
+  if (target?.toLowerCase() === "_blank") {
+    // 与行内链接共用令牌语法；新窗口不允许作者显式授予 opener。
+    const lowered = tokens.map((token) => token.toLowerCase());
+    if (lowered.includes("opener") || new Set(lowered).size !== lowered.length) return null;
+  }
 
   const projection = root.ownerDocument.createElement("p");
   const names = (element: Element) =>
@@ -113,7 +106,8 @@ export function parseButtonHtml(codec: Codec, node: PmNode, root: Element): PmNo
   if (!parsed) return null;
   const attrs = { ...parsed.attrs };
   if (url !== text(node.attrs.url)) attrs.url = url;
-  if (target !== (text(node.attrs.target) || "_self")) attrs.target = target;
+  if (target !== node.attrs.target) attrs.target = target;
+  if (rel !== node.attrs.rel) attrs.rel = rel;
   try {
     return node.type.createChecked(attrs, parsed.content, node.marks);
   } catch {

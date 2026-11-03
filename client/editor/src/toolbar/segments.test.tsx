@@ -20,6 +20,7 @@ import type { EditorView } from "prosemirror-view";
 import { BlockPanel } from "../inspector/BlockPanel";
 import { findById } from "../serialize/ids";
 import { addGalleryImages } from "../canvas/views/gallery";
+import { replaceImage } from "../canvas/image-replace";
 
 it.each(["zh-CN", "en-US"])(
   "图片链接设置的 %s 帮助可聚焦打开，输入标签关联并持续保留焦点",
@@ -1083,6 +1084,19 @@ it("图片异步替换按稳定ID保存，切块不误写且后加绑定阻止�
     await flush();
     expect(canvas.getTree().blocks[0]!.attrs!.src).toBe("/late.png");
     expect(canvas.getTree().blocks[1]).toEqual(neighbor);
+    // ID 单独绑定也要阻止地址/媒体/重置替换，保留普通原文和绑定声明。
+    await patchBlock(canvas, { [BINDINGS_ATTR]: { media: { source: "plugin/media" } } });
+    const before = canvas.getTree();
+    for (const replacement of [
+      { kind: "url", url: "/manual.png" },
+      { kind: "media", item: mediaInfo(11) },
+      { kind: "reset" },
+    ] as const) {
+      expect(replaceImage("image", replacement)(canvas.view.state, canvas.view.dispatch)).toBe(
+        false,
+      );
+    }
+    expect(canvas.getTree()).toEqual(before);
     const replace = namedButton(ui, "替换");
     if (replace && !replace.disabled) {
       await press(ui, "替换");
@@ -1953,6 +1967,10 @@ it("视频：替换、危险URL拦截、上传、重置和说明撤销都保留�
 it("按钮：解除单个链接可撤销，保留正文、扩展属性与相邻按钮", async () => {
   const { ui, canvas, select } = await setupToolbar(BlockTools, undefined, buttonTree());
   await select("bs", true);
+  const first = canvas.view.state.doc.child(0).child(0);
+  canvas.view.dispatch(
+    canvas.view.state.tr.setNodeMarkup(1, undefined, { ...first.attrs, rel: "external nofollow" }),
+  );
   const before = canvas.getTree();
   await press(ui, "移除链接");
   const after = canvas.getTree();
@@ -1965,6 +1983,27 @@ it("按钮：解除单个链接可撤销，保留正文、扩展属性与相邻�
   expect(canvas.view.hasFocus()).toBe(true);
   await restore(canvas);
   expect(canvas.getTree()).toEqual(before);
+  for (const binding of ["target", "rel", "both"]) {
+    const node = canvas.view.state.doc.child(0).child(0);
+    const bindings = {
+      ...(binding !== "rel" ? { target: { source: "test/target" } } : {}),
+      ...(binding !== "target" ? { rel: { source: "test/rel" } } : {}),
+    };
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(1, undefined, {
+        ...node.attrs,
+        [BINDINGS_ATTR]: bindings,
+      }),
+    );
+    await flush();
+    await press(ui, "移除链接");
+    const attrs = canvas.view.state.doc.child(0).child(0).attrs;
+    expect(attrs.url).toBe("");
+    expect(attrs.target).toBe(binding === "rel" ? null : "_blank");
+    expect(attrs.rel).toBe(binding === "target" ? null : "external nofollow");
+    expect(canvas.getTree().blocks[0]!.children![0]!.bindings).toEqual(bindings);
+    await restore(canvas);
+  }
   await press(ui, "加一个按钮");
   expect(canvas.view.state.doc.child(0).childCount).toBe(3);
 });
@@ -2557,6 +2596,95 @@ describe.each([
     expect(canvas.view.state.doc.child(0).child(0).attrs.url).toBe("/updated");
     expect(canvas.getTree().blocks[0]!.children![0]!.attrs!.text).toBe("<strong>去</strong>");
     expect(canvas.view.hasFocus()).toBe(true);
+    // 普通 URL 编辑保留命名窗口，绑定后开关不可用但地址仍能编辑。
+    for (const bound of [false, true]) {
+      const pos = 1;
+      const node = canvas.view.state.doc.child(0).child(0);
+      canvas.view.dispatch(
+        canvas.view.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          target: "named-frame",
+          rel: "opener external",
+          [BINDINGS_ATTR]: bound ? { target: { source: "test/target" } } : null,
+        }),
+      );
+      await select("bs", true);
+      const before = canvas.getTree().blocks[0]!.children![0]!;
+      await press(ui, "链接（已设置）");
+      const edit = dialog("按钮链接");
+      if (mode === "WP") await press(edit, "编辑");
+      expect(edit.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled).toBe(bound);
+      await fill(field(edit), bound ? "/bound-url" : "/named-url");
+      await press(edit, "应用");
+      const after = canvas.getTree().blocks[0]!.children![0]!;
+      expect(after.attrs).toMatchObject({ target: "named-frame", rel: "opener external" });
+      expect(after.bindings).toEqual(before.bindings);
+      expect(after.attrs!.url).toBe(bound ? "/bound-url" : "/named-url");
+    }
+    // nofollow 仅属于按钮，绑定 rel 时仍能独立编辑 URL；不重写作者的其它令牌或 target。
+    for (const target of [null, "_self", "named-frame"]) {
+      for (const bound of [false, true]) {
+        const node = canvas.view.state.doc.child(0).child(0);
+        canvas.view.dispatch(
+          canvas.view.state.tr.setNodeMarkup(1, undefined, {
+            ...node.attrs,
+            target,
+            rel: "external nofollow ugc",
+            [BINDINGS_ATTR]: bound ? { rel: { source: "test/rel" } } : null,
+          }),
+        );
+        await select("bs", true);
+        await press(ui, "链接（已设置）");
+        const edit = dialog("按钮链接");
+        if (mode === "WP") await press(edit, "编辑");
+        const toggle = [...edit.querySelectorAll("label")]
+          .find((label) => label.textContent === __("Link.MarkAsNofollow"))!
+          .querySelector<HTMLInputElement>("input")!;
+        expect(toggle.checked).toBe(true);
+        expect(toggle.disabled).toBe(bound);
+        if (!bound) {
+          toggle.click();
+          await flush();
+        }
+        await fill(field(edit), "/nofollow-url");
+        await press(edit, "应用");
+        const after = canvas.view.state.doc.child(0).child(0).attrs;
+        expect(after.url).toBe("/nofollow-url");
+        expect(after.target).toBe(target);
+        expect(after.rel).toBe(bound ? "external nofollow ugc" : "external ugc");
+        await restore(canvas);
+        expect(canvas.view.state.doc.child(0).child(0).attrs.rel).toBe("external nofollow ugc");
+      }
+    }
+    const node = canvas.view.state.doc.child(0).child(0);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeMarkup(1, undefined, {
+        ...node.attrs,
+        target: null,
+        rel: "external ugc",
+        [BINDINGS_ATTR]: null,
+      }),
+    );
+    await select("bs", true);
+    await press(ui, "链接（已设置）");
+    const edit = dialog("按钮链接");
+    if (mode === "WP") await press(edit, "编辑");
+    for (const toggle of edit.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+      toggle.click();
+    await flush();
+    await press(edit, "应用");
+    expect(canvas.view.state.doc.child(0).child(0).attrs.target).toBe("_blank");
+    expect(canvas.view.state.doc.child(0).child(0).attrs.rel).toBe(
+      "external ugc noopener nofollow",
+    );
+    await press(ui, "链接（已设置）");
+    const reopen = dialog("按钮链接");
+    if (mode === "WP") await press(reopen, "编辑");
+    reopen.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    await flush();
+    await press(reopen, "应用");
+    expect(canvas.view.state.doc.child(0).child(0).attrs.target).toBeNull();
+    expect(canvas.view.state.doc.child(0).child(0).attrs.rel).toBe("external ugc nofollow");
   });
 
   it("图片的版式宽度沿用 align，专属按钮使用统一零件", async () => {

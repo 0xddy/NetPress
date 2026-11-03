@@ -427,6 +427,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     icon: "media",
     attributes: {
       media: {
+        bindable: true,
         type: "media",
         get title() {
           return __("InserterLibrary.Media");
@@ -447,6 +448,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
           return __("Common.AlternativeText");
         },
       },
+      title: { type: "string", bindable: true },
       duotone: { type: "array", items: "string", default: null },
       duotonePreset: { type: "string" },
       isDecorative: {
@@ -908,13 +910,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         },
         default: "",
       },
+      rel: { type: "string", bindable: true },
       target: {
-        type: "enum",
+        bindable: true,
+        type: "string",
         get title() {
           return __("Common.LinkTarget");
         },
-        values: ["_self", "_blank"],
-        default: "_self",
       },
       textAlign: {
         type: "enum",

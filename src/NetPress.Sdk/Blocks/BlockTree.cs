@@ -5,8 +5,10 @@ namespace NetPress.Blocks;
 
 /// <summary>区块树里的一个区块：稳定 ID、类型、按区块 schema 校验的属性、子区块。</summary>
 /// <remarks>反序列化 DTO，属性用 <c>set</c>（源生成器对 <c>init</c> 走参数化构造路径，缺省集合会变成 <see langword="null"/>）。</remarks>
-public sealed class Block
+public sealed class Block : IJsonOnDeserialized
 {
+    void IJsonOnDeserialized.OnDeserialized() => WordPressFieldBindings.Restore(this);
+
     /// <summary>稳定 ID，用于修订对比、协作、锚点；可为空。</summary>
     public string? Id { get; set; }
 

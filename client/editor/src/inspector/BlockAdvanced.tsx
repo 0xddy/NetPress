@@ -1,5 +1,5 @@
 /** 文字与区块的额外 CSS 和全局样式确认；应用只交给暂存服务。 */
-import { __, sprintf } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Modal } from "../app/components/Modal";
@@ -16,6 +16,64 @@ import type { EditorStore } from "../ui/store";
 import type { BlockDefinition } from "../schema/definitions";
 import { describedBy, FieldFrame } from "./controls";
 import "./BlockAdvanced.css";
+
+/** 图片标题和按钮关系放在高级组，只编辑作者回退值，绑定和只读状态均禁止写入。 */
+export function BlockLinkAttribute({
+  store,
+  definition,
+  node,
+  prefix,
+  onChange,
+}: {
+  readonly store: EditorStore | undefined;
+  readonly definition: BlockDefinition;
+  readonly node: Node;
+  readonly prefix: string;
+  readonly onChange: (name: string, value: unknown) => void;
+}) {
+  const image = definition.name === "core/image";
+  const name = image ? "title" : "rel";
+  if (!definition.attributes[name]) return null;
+  const id = `${prefix}-${name}`;
+  const label = image ? __("MenuEditor.TitleAttribute") : __("ImageLink.Relation");
+  const help = image ? __("Image.TitleAttributeHelp") : __("ImageLink.RelationHelp");
+  const parts = help.split(/<a>(.*?)<\/a>/);
+  const value = typeof node.attrs[name] === "string" ? node.attrs[name] : "";
+  const disabled = !!bindingsOf(node)[name] || store?.canvas.view.editable === false;
+  return (
+    <FieldFrame id={id} label={label}>
+      <input
+        id={id}
+        class="np-input np-input--sm"
+        type="text"
+        value={value}
+        disabled={disabled}
+        aria-describedby={`${id}-help`}
+        onInput={(event) => {
+          if (!disabled) onChange(name, event.currentTarget.value);
+        }}
+      />
+      <span class="np-help" id={`${id}-help`}>
+        {parts[0]}
+        {parts[1] !== undefined && (
+          <a
+            href={
+              image
+                ? "https://www.w3.org/TR/html52/dom.html#the-title-attribute"
+                : "https://developer.mozilla.org/docs/Web/HTML/Attributes/rel"
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {parts[1]}
+            <WpIcon name="external" size={12} />
+          </a>
+        )}
+        {parts[2]}
+      </span>
+    </FieldFrame>
+  );
+}
 
 /** 分组的语义标签沿用 schema 白名单，并提示文档中重复的主要内容区域。 */
 export function GroupHTMLElementControl({

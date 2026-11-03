@@ -3,11 +3,11 @@ import { __, sprintf, WpIcon, type BlockBinding } from "@netpress/editor-sdk";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
 import { DropdownMenu, MenuContent } from "../../app/components/DropdownMenu";
-import { place, Popover } from "../../app/components/Popover";
+import { place, Popover, type Placement } from "../../app/components/Popover";
 import {
   bindingAttributeLabel as attributeLabel,
   bindingMatches,
-  bindingsOf,
+  panelBindingsOf,
   loadBindingSources,
   setBinding,
   type BindingField,
@@ -72,7 +72,9 @@ function FieldsMenu({
   onChange,
   onClose,
   onDismiss,
+  placement,
 }: {
+  readonly placement: Placement;
   readonly source: BindingSource;
   readonly anchor: HTMLButtonElement;
   readonly binding: BlockBinding | undefined;
@@ -87,7 +89,7 @@ function FieldsMenu({
       const bounds = element.getBoundingClientRect();
       const parent = element.offsetParent as HTMLElement | null;
       const origin = parent?.getBoundingClientRect();
-      const position = place(anchor.getBoundingClientRect(), bounds, "left-start", 4);
+      const position = place(anchor.getBoundingClientRect(), bounds, placement, 8);
       element.style.left = `${position.left - (origin?.left ?? 0)}px`;
       element.style.top = `${position.top - (origin?.top ?? 0)}px`;
     };
@@ -102,7 +104,7 @@ function FieldsMenu({
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [anchor]);
+  }, [anchor, placement]);
   return (
     <div
       class="npe-bindings__submenu"
@@ -156,6 +158,13 @@ function AttributeRow({
   readonly compatible: readonly BindingSource[];
   readonly onChange: (binding: BlockBinding | null) => void;
 }) {
+  const [mobile, setMobile] = useState(window.innerWidth < 782);
+  useLayoutEffect(() => {
+    const resize = () => setMobile(window.innerWidth < 782);
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+  const placement = mobile ? "bottom-start" : "left-start";
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<{ name: string; anchor: HTMLButtonElement } | null>(null);
@@ -191,8 +200,8 @@ function AttributeRow({
       {open && compatible.length > 0 && (
         <Popover
           anchor={trigger.current}
-          placement="left-start"
-          offset={36}
+          placement={placement}
+          offset={mobile ? 8 : 36}
           width={160}
           class="npe-bindings__popover"
           onClose={close}
@@ -240,6 +249,7 @@ function AttributeRow({
             {activeSource && submenu && (
               <FieldsMenu
                 key={submenu.name}
+                placement={placement}
                 source={activeSource}
                 anchor={submenu.anchor}
                 binding={binding}
@@ -267,11 +277,11 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
   const id = String(target.node.attrs.id);
   const heading = useId();
   const [sources, setSources] = useState<readonly BindingSource[]>([]);
-  const [hidden, setHidden] = useState<readonly string[]>([]);
+  const [shown, setShown] = useState<readonly string[]>([]);
   const latestTarget = useRef(target);
   latestTarget.current = target;
   const preview = store.canvas.plugins?.preview;
-  const bindings = bindingsOf(target.node);
+  const bindings = panelBindingsOf(target.node, definition);
   const bindable = Object.keys(definition.attributes).filter(
     (name) => definition.attributes[name]?.bindable,
   );
@@ -281,7 +291,6 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
   useLayoutEffect(() => {
     if (!eligible) return;
     let controller: AbortController | undefined;
-    setHidden([]);
     const refresh = () => {
       controller?.abort();
       const request = new AbortController();
@@ -315,7 +324,7 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
   };
   if (!Object.keys(bindings).length && !bindable.some((name) => compatible(name).length > 0))
     return null;
-  const visible = (attribute: string) => !!bindings[attribute] || !hidden.includes(attribute);
+  const visible = (attribute: string) => !!bindings[attribute] || shown.includes(attribute);
   const change = (attribute: string | null, binding: BlockBinding | null) => {
     const { view } = store.canvas;
     if (
@@ -352,9 +361,9 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
                 closeOnSelect: false,
                 onSelect: () => {
                   if (visible(attribute)) {
-                    setHidden((items) => [...items, attribute]);
+                    setShown((items) => items.filter((name) => name !== attribute));
                     if (bindings[attribute]) change(attribute, null);
-                  } else setHidden((items) => items.filter((name) => name !== attribute));
+                  } else setShown((items) => [...items, attribute]);
                 },
               })),
             },
@@ -364,7 +373,7 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
                   id: "reset",
                   label: __("BindingsPanel.ResetAll"),
                   onSelect: () => {
-                    setHidden([]);
+                    setShown([]);
                     if (Object.keys(bindings).length > 0) change(null, null);
                   },
                 },
@@ -382,14 +391,22 @@ function BindingsSession({ store, target, definition }: BindingsPanelProps) {
               binding={bindings[attribute]}
               sources={sources}
               compatible={compatible(attribute)}
-              onChange={(binding) => change(attribute, binding)}
+              onChange={(binding) => {
+                // 字段菜单内反选后仍可立即改选；只有选项菜单的隐藏/重置操作会收起属性行。
+                setShown((items) => (items.includes(attribute) ? items : [...items, attribute]));
+                change(attribute, binding);
+              }}
             />
           ))}
         </div>
       )}
-      <p class="npe-bindings__help">
-        {__("BindingsPanel.AttributesConnectedToCustomFieldsOrOtherDynamicData")}
-      </p>
+      {attributes.some(visible) ? (
+        <p class="npe-bindings__help">
+          {__("BindingsPanel.AttributesConnectedToCustomFieldsOrOtherDynamicData")}
+        </p>
+      ) : (
+        <div class="npe-bindings__empty">{__("QueryPanel.AllOptionsAreCurrentlyHidden")}</div>
+      )}
     </section>
   );
 }

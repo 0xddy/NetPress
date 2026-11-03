@@ -172,6 +172,66 @@ public sealed class BlockBindingEditorTests
         var safeButton = await RenderAsync(site, new { block = unsafeUrl, context = editing }, users.Admin);
         Assert.Contains("href=\"/safe-fallback\"", safeButton, StringComparison.Ordinal);
         Assert.DoesNotContain("javascript", safeButton, StringComparison.OrdinalIgnoreCase);
+
+        // WP 图片标识和标题只替换绑定槽，原地址、尺寸与内存中的备用值始终保留。
+        var image = new Block
+        {
+            Type = "core/image",
+            Attrs = JsonSerializer.SerializeToElement(new { media = 123, src = "/old.png", alt = "原替代", title = "原标题", width = 41, height = 43 }),
+            Bindings = new Dictionary<string, BlockBinding>(StringComparer.Ordinal)
+            {
+                ["media"] = new() { Source = BlockBindingSources.Field, Args = JsonSerializer.SerializeToElement(new { key = "capacity" }) },
+                ["title"] = new() { Source = BlockBindingSources.Field, Args = JsonSerializer.SerializeToElement(new { key = "venue" }) },
+            },
+        };
+        var button = new Block
+        {
+            Type = "core/button",
+            Attrs = JsonSerializer.SerializeToElement(new { text = "原按钮", url = "/old", target = "_self", rel = "nofollow" }),
+            Bindings = new Dictionary<string, BlockBinding>(StringComparer.Ordinal)
+            {
+                ["target"] = new() { Source = BlockBindingSources.Field, Args = JsonSerializer.SerializeToElement(new { key = "venue" }) },
+                ["rel"] = new() { Source = BlockBindingSources.Field, Args = JsonSerializer.SerializeToElement(new { key = "empty" }) },
+            },
+        };
+        foreach (var (value, relation) in new (string? Value, string? Relation)[]
+        {
+            ("named-frame", "opener external"), ("_blank", "opener external NOOPENER"),
+            ("", ""), (null, null), ("命名\"<&框", "external\"<&"),
+        })
+        {
+            var snapshot = new { contentId = id, draft = new { fields = new { venue = value, empty = relation, capacity = 42 } } };
+            var imageHtml = await RenderAsync(site, new { block = image, context = snapshot }, users.Author);
+            Assert.Contains("class=\"wp-image-42\"", imageHtml, StringComparison.Ordinal);
+            Assert.Contains("src=\"/old.png\"", imageHtml, StringComparison.Ordinal);
+            Assert.Contains("width=\"41\" height=\"43\"", imageHtml, StringComparison.Ordinal);
+            Assert.Contains($"title=\"{Html.Escape(value ?? "原标题")}\"", imageHtml, StringComparison.Ordinal);
+            var buttonHtml = await RenderAsync(site, new { block = button, context = snapshot }, users.Author);
+            Assert.Contains("href=\"/old\"", buttonHtml, StringComparison.Ordinal);
+            Assert.Contains($"target=\"{Html.Escape(value ?? "_self")}\"", buttonHtml, StringComparison.Ordinal);
+            var expectedRelation = value == "_blank" ? "external NOOPENER noreferrer" : relation ?? "nofollow";
+            Assert.Contains($"rel=\"{Html.Escape(expectedRelation)}\"", buttonHtml, StringComparison.Ordinal);
+        }
+        Assert.Equal("原标题", image.GetString("title"));
+        Assert.Equal(123, image.GetInt32("media"));
+        Assert.Equal("_self", button.GetString("target"));
+        Assert.Equal("nofollow", button.GetString("rel"));
+        image.Bindings = null;
+        button.Bindings = null;
+        Assert.Contains("title=\"原标题\"", await RenderAsync(site, new { block = image }, users.Author), StringComparison.Ordinal);
+        var originalButton = await RenderAsync(site, new { block = button }, users.Author);
+        Assert.Contains("rel=\"nofollow\"", originalButton, StringComparison.Ordinal);
+        Assert.Contains("target=\"_self\"", originalButton, StringComparison.Ordinal);
+        button.Attrs = JsonSerializer.SerializeToElement(new { text = "原按钮", url = "/old" });
+        Assert.DoesNotContain("target=", await RenderAsync(site, new { block = button }, users.Author), StringComparison.Ordinal);
+
+        // 不在区块契约中的属性不能触发源回调，声明仍留在调用方对象中。
+        factory.Recorder.Clear();
+        var unsupported = Bound("core/image", "unsupported", "保留原值", "tests/legacy", null);
+        await RenderAsync(site, new { block = unsupported }, users.Author);
+        Assert.Empty(factory.Recorder.Events);
+        Assert.Equal("保留原值", unsupported.GetString("unsupported"));
+        Assert.Equal("tests/legacy", unsupported.Bindings!["unsupported"].Source);
         foreach (var (source, key) in new[] { ("missing/source", "venue"), (BlockBindingSources.Field, "missing"), ("tests/legacy", "null") })
         {
             var fallback = Bound("core/paragraph", "text", "原始备用文本", source, JsonSerializer.SerializeToElement(new { key }));
@@ -259,8 +319,8 @@ public sealed class BlockBindingEditorTests
         {
             ["core/paragraph"] = ["text"],
             ["core/heading"] = ["text"],
-            ["core/image"] = ["src", "alt", "caption", "link"],
-            ["core/button"] = ["text", "url"],
+            ["core/image"] = ["media", "src", "title", "alt", "caption", "link"],
+            ["core/button"] = ["text", "url", "target", "rel"],
             ["tests/manifest"] = ["text"],
         };
         Assert.False(BlockAttributeDefinition.Text("default").Bindable);

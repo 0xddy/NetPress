@@ -38,7 +38,31 @@ export function bindingAttributeLabel(block: string, attribute: string): string 
   if ((block === "core/paragraph" || block === "core/heading") && attribute === "text")
     return "content";
   if (block === "core/image" && attribute === "src") return "url";
+  if (block === "core/image" && attribute === "media") return "id";
+  if (block === "core/button" && attribute === "target") return "linkTarget";
   return attribute;
+}
+
+/** 仅面板读取 WXR 的惰性声明；不把第三方来源注册成可执行绑定。 */
+export function panelBindingsOf(
+  node: Node,
+  definition: BlockDefinition,
+): NonNullable<Block["bindings"]> {
+  const declarations: unknown = node.attrs[EXTRA_ATTRS]?.wpBindingDeclarations;
+  const bindings = { ...bindingsOf(node) };
+  if (!declarations || typeof declarations !== "object" || Array.isArray(declarations))
+    return bindings;
+  for (const [attribute, schema] of Object.entries(definition.attributes)) {
+    if (!schema.bindable || bindings[attribute]) continue;
+    const declaration: unknown = (declarations as Record<string, unknown>)[
+      bindingAttributeLabel(definition.name, attribute)
+    ];
+    if (!declaration || typeof declaration !== "object" || Array.isArray(declaration)) continue;
+    const value = declaration as Record<string, unknown>;
+    if (typeof value.source !== "string" || !value.source) continue;
+    bindings[attribute] = value as unknown as BlockBinding;
+  }
+  return bindings;
 }
 
 /** 标量只和同类属性匹配；URL / 富文本 / 颜色都是字符串，媒体引用保留专用类型。 */
@@ -48,6 +72,8 @@ export function bindingMatches(attribute: AttributeSchema, field: BindingField):
     if (type === "integer") return "number";
     return type;
   };
+  // 媒体 ID 允许连接整数来源，也接受媒体引用字段。
+  if (attribute.type === "media") return field.type === "media" || field.type === "integer";
   return attribute.type !== "enum" && kind(attribute.type) === kind(field.type);
 }
 

@@ -292,10 +292,11 @@ export function BlockPanel({
         ]
       : []),
     ...(definition.name === "core/freeform" ? ["html"] : []),
-    ...(definition.name === "core/button" ? ["textAlign", "buttonWidth"] : []),
+    ...(definition.name === "core/button" ? ["textAlign", "buttonWidth", "rel", "target"] : []),
     ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
     ...(definition.name === "core/image"
       ? [
+          "title",
           "lightbox",
           "linkDestination",
           "linkTarget",

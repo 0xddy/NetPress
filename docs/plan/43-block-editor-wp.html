@@ -626,10 +626,14 @@
 <p>插入普通空组会先显示布局选择，行、堆叠和网格则直接显示组内「添加区块」按钮。打开搜索后按 Escape 会回到原加号，选中段落后可直接输入。仅在组内网格和弹性布局中让占位文字参与宽度计算，避免空段落缩成 0 px 而无法点击。在正式样式下，行和堆叠中的空段落实测宽约 214 px，鼠标点击、连续键入和中文合成都保留在该段落。见 <code>artifacts/group-variants-live/run-0e0501ac3f9247819459a88487ae8591/</code> 和 <code>run-8bbb9d49a6a049bebeb0c5bd174f8957/</code>。</p>
 
 <h2 id="binding-picker">绑定属性菜单与空字段</h2>
+<p>未绑定的段落与图片初次选中时，属性面板只显示「当前全部选项已隐藏」。通过「属性 选项」勾选一项才显示对应的字段行。已有绑定直接显示；段落的 <code>content</code> 指向未知来源时显示「来源未注册」。桌面从左侧展开来源菜单，窄于 782px 时从下方展开。原生的初始状态和每项的无障碍标签记录在 <code>artifacts/admin-wp-remaining/binding-picker-reference/initial-tools-options.json</code> 和 <code>unknown-source.json</code>。</p>
 <p>WordPress 的段落和标题在行与选项菜单中显示 <code>content</code>，图片设置页签显示 <code>url</code>，按钮文字显示 <code>text</code>。字段子菜单中再次点选已勾选的字段会解除绑定，按 Esc 会关闭整组菜单并把焦点还给属性行。读取临时来源列表时，真实参考站只在页面内存注册样例。操作记录见 <code>artifacts/admin-wp-remaining/binding-picker-reference/</code>。</p>
 <p>空段落和空标题仍各占一行，显示字段标签，占位文字透明度为 0.62。在真实 WordPress 中，桌面 1440px 时段落宽 645px、高约 30px；360px 时宽 300px、高约 25px。后续图片和按钮属性的访客端参照 <code>artifacts/admin-wp-remaining/binding-extra-reference/attributes.json</code>。其中仅绑定图片 ID 会更新图片类名并保留已有地址与显式尺寸，按钮链接目标和链接关系可分别修改。</p>
 
 <h2 id="binding-write-reference">七十四 · 绑定值的编辑与保存</h2>
+<p>图片还支持 <code>id</code> 和 <code>title</code>，按钮还支持 <code>linkTarget</code> 和 <code>rel</code>。本站分别存为 <code>media/title</code> 和 <code>target/rel</code>。读取历史区块树时，可识别的公开元字段声明会恢复成绑定；已明确设置的本站绑定优先，未知来源、私有键及不支持的属性继续单独保留。解除绑定后再保存重开，不会恢复已解除的声明。</p>
+<p>绑定图片 ID 时，作者已有的地址与显式尺寸继续使用。真实 WordPress 对两个确实存在的附件分别输出 <code>wp-image-40</code> 和 <code>wp-image-17</code>。绑定按钮的命名目标和链接关系可分别改变；在本站以新窗口打开时，访客输出会去掉 <code>opener</code> 并补 <code>noopener noreferrer</code>。两端保存的声明和作者回退值与访客渲染分开。参照见 <code>artifacts/admin-wp-remaining/binding-extra-reference/image-id.json</code> 和 <code>attributes.json</code>。</p>
+<p>列表项已取得单独的 WordPress 参照。原生属性面板中的 <code>content</code> 可以连接字段，再点勾选项解除。保存注释中的绑定和作者内联原文分别保留，嵌套子列表的位置不变。在访客端，来源返回空字符串会清空父项文字，返回 null 会恢复原文；两种情况都保留子列表。见 <code>artifacts/admin-wp-remaining/binding-list-reference/native-list.json</code> 和 <code>native-list-render.json</code>。本站列表项仍待接入。</p>
 <p>公开 WXR 已贯通两端共同支持的绑定。段落和标题的 <code>content</code> 对应本站 <code>text</code>，图片的 <code>url</code> 对应 <code>src</code>；图片的替代文本、说明及按钮的文字、网址沿用同名属性。原生来源 <code>core/post-meta</code> 对应本站 <code>core/field</code>。其它来源、不支持的属性以及受保护字段的声明作为扩展数据保留，回到 WordPress 后仍可恢复。原生图片标题和按钮链接关系的保存值也可往返。见<a href="32-progress.html#binding-wxr">独立站点与 WordPress 的互操作记录</a>。</p>
 <p>隔离的 WordPress 7.1.4 站点注册了两个向 REST 公开的元字段。绑定同一可写字段的段落和标题会同步显示键入内容，撤销也同步生效。保存后，字段保留新值，而区块序列化内容仍是绑定前的原文；解除绑定再保存，段落重新显示原文。原生来源允许有文章编辑权的用户键入，但受字段权限限制的保存返回 403，服务端值保持原样，编辑缓冲仍标记为未保存。NetPress 的普通文本和多行纯文本字段现可从绑定区块直接写回当前文章元框，查询模板、禁用或只读字段保留预览。其它字段类型及插件自定义来源的画布写回尚待实现。参考证据在 <code>artifacts/admin-wp-remaining/binding-write-reference/native-steps.json</code>。</p>
 </article>

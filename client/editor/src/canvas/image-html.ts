@@ -31,6 +31,7 @@ export function imageHtmlSource(codec: Codec, node: PmNode): string {
   img.setAttribute("src", imageSource(node.attrs));
   const decorative = node.attrs.isDecorative === true;
   img.setAttribute("alt", decorative ? "" : text(node.attrs.alt));
+  if (typeof node.attrs.title === "string") img.setAttribute("title", node.attrs.title);
   if (decorative) img.setAttribute("role", "none");
   for (const name of ["width", "height"] as const) {
     const value = dimensionSource(node.attrs[name]);
@@ -75,7 +76,7 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   if (
     img.localName !== "img" ||
     img.childNodes.length ||
-    !onlyAttributes(img, ["src", "alt", "width", "height", "role"])
+    !onlyAttributes(img, ["src", "alt", "title", "width", "height", "role"])
   )
     return null;
   const caption = children[1];
@@ -110,6 +111,8 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   }
   const alt = img.getAttribute("alt") ?? "";
   if (alt !== text(node.attrs.alt)) attrs.alt = alt;
+  const title = img.getAttribute("title");
+  if (title !== node.attrs.title) attrs.title = title;
   if (link !== text(node.attrs.link)) attrs.link = link;
   if (linkAttrs) Object.assign(attrs, linkAttrs);
   for (const name of ["width", "height"] as const) {

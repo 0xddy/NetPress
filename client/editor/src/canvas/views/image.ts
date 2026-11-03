@@ -57,7 +57,8 @@ export class ImageView implements NodeView {
     this.input = fileInput("image/*", false, (files) => {
       const pos = this.getPos();
       const file = files[0];
-      if (pos !== undefined && file) uploadInto(this.view, pos, file, this.context);
+      if (pos !== undefined && file && this.canReplace())
+        uploadInto(this.view, pos, file, this.context);
     });
     this.dom.appendChild(this.chrome);
     this.dom.appendChild(this.contentDOM);
@@ -190,6 +191,7 @@ export class ImageView implements NodeView {
     if (ratio) img.style.aspectRatio = ratio;
     img.alt = this.node.attrs.isDecorative === true ? "" : typeof alt === "string" ? alt : "";
     if (this.node.attrs.isDecorative === true) img.setAttribute("role", "none");
+    if (typeof this.node.attrs.title === "string") img.title = this.node.attrs.title;
     img.draggable = false;
     this.applyDuotone(img);
     // 地址失效（媒体文件被删、外链挂了）：按找不到处理
@@ -236,10 +238,17 @@ export class ImageView implements NodeView {
     });
   }
 
+  /** 选择器返回时再次检查绑定，避免异步替换覆盖绑定原文。 */
+  private canReplace(): boolean {
+    const bindings = bindingsOf(this.node);
+    return this.view.editable && !bindings.src && !bindings.media;
+  }
+
   private async pick(): Promise<void> {
+    if (!this.canReplace()) return;
     const chosen = await this.context.media.pick({ mime: "image/" });
     const info = chosen?.[0];
-    if (!info || this.destroyed) return;
+    if (!info || this.destroyed || !this.canReplace()) return;
     this.checked = { id: info.id, found: true };
     // 媒体窗口「附件显示设置」选的尺寸 / 对齐 / 链接到一起写进属性
     this.setAttrs({

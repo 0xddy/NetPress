@@ -5241,7 +5241,7 @@ msgstr "「{0}」（编辑）"
 #. 移动「{0}」到回收站
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:52
 msgid "ContentRowView.MoveToTrash"
-msgstr "移动「{0}」到回收站"
+msgstr "将「{0}」移至回收站"
 
 #. 没有已批准的评论
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:111
@@ -21546,3 +21546,9 @@ msgstr "在网格中排列区块。"
 
 msgid "GroupLayout.ChooseLayout"
 msgstr "将区块组合在一起。选择布局："
+
+msgid "Link.MarkAsNofollow"
+msgstr "标记为 nofollow"
+
+msgid "Image.TitleAttributeHelp"
+msgstr "描述此图片在页面上的作用。<a>（注意：许多设备和浏览器不会显示此文本。）</a>"

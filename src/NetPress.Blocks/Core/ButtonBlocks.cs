@@ -55,7 +55,7 @@ public sealed class ButtonsBlock : ContainerBlockRenderer
 /// <summary>按钮的属性。</summary>
 /// <param name="Text">文字（行内富文本，原样输出）。</param>
 /// <param name="Url">地址。</param>
-/// <param name="Target"><c>_self</c> 或 <c>_blank</c>。</param>
+/// <param name="Target">链接目标，可使用保留名或命名浏览上下文。</param>
 public sealed record ButtonAttrs(string? Text, string? Url, string? Target);
 
 /// <summary>
@@ -93,9 +93,20 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
             html.Append(" href=\"").Append(Html.Escape(url)).Append('"');
         }
 
-        if (url is not null && string.Equals(attrs?.Target, "_blank", StringComparison.Ordinal))
+        if (url is not null)
         {
-            html.Append(" target=\"_blank\" rel=\"noopener noreferrer\"");
+            var target = attrs?.Target;
+            if (target is not null)
+                html.Append(" target=\"").Append(Html.Escape(target)).Append('"');
+            var rel = context.Block.GetString("rel");
+            if (string.Equals(target, "_blank", StringComparison.OrdinalIgnoreCase))
+            {
+                var tokens = (rel ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                rel = string.Join(' ', tokens.Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase))
+                    .Append("noopener").Append("noreferrer").Distinct(StringComparer.OrdinalIgnoreCase));
+            }
+            if (rel is not null)
+                html.Append(" rel=\"").Append(Html.Escape(rel)).Append('"');
         }
 
         html.Append('>').Append(text).Append(boxed ? "</a></div>\n" : "</a>\n");

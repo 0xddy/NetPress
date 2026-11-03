@@ -80,6 +80,8 @@ public abstract partial class E2EFlow(HostFixture host)
     /// <summary>用键盘打开命令面板并执行「已保存的视图」，返回当前列表的真实对话框。</summary>
     protected static async Task<ILocator> OpenSavedViewsAsync(IPage page)
     {
+        // 表单导航后，服务器输出的列表已可见，快捷键要等本页行为层注册完成。
+        await page.Locator("html.np-js").WaitForAsync();
         await page.Keyboard.PressAsync("Control+k");
         await page.Locator("[data-np-cmdk-input]").FillAsync("已保存的视图");
         await Assertions.Expect(page.Locator("[data-np-cmdk-list] [data-np-cmdk-id='netpress:saved-list-views']")).ToBeVisibleAsync();

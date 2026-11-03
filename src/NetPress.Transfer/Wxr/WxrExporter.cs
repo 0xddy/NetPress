@@ -553,7 +553,7 @@ public sealed class WxrExporter : IWxrExporter
             else if (block.Type == "core/button")
             {
                 // 链接与行内富文本沿用可信渲染器，仅换成 WordPress 的保存外壳。
-                var options = string.IsNullOrEmpty(block.GetString("text")) && BindingTransfer.HasDeclarations(block) ? new BlockRenderOptions { Preview = true } : null;
+                var options = string.IsNullOrEmpty(block.GetString("text")) && WordPressFieldBindings.HasDeclarations(block) ? new BlockRenderOptions { Preview = true } : null;
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
                 var link = document.Body?.QuerySelector("a");
                 if (link is not null)

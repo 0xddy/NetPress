@@ -4,7 +4,7 @@ import { act } from "preact/test-utils";
 import { redo, undo, undoDepth } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
-import type { BindingSource } from "../../bindings/service";
+import { bindingMatches, type BindingSource } from "../../bindings/service";
 import { setBlockAttrs } from "../../canvas/blocks";
 import { createCanvas, type Canvas } from "../../canvas/create";
 import type { MountContext } from "../../context";
@@ -46,6 +46,7 @@ const sources: readonly BindingSource[] = [
         value: "<strong>摘要 &amp; 预览</strong><img src=x onerror=alert(1)>",
       },
       { name: "visits", label: "阅读量", type: "number", args: { path: "visits" }, value: 0 },
+      { name: "media", label: "媒体编号", type: "integer", args, value: 42 },
     ],
   },
   {
@@ -229,7 +230,14 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
     act(() => {
       expect(redo(view.state, view.dispatch)).toBe(true);
     });
+  const showAttribute = (attribute: string) => {
+    if (row(attribute)) return;
+    click(button("属性 选项"));
+    click(button(`显示 ${attribute}`));
+    press("Escape");
+  };
   const openField = (attribute = "content", source = "文章元数据") => {
+    showAttribute(attribute);
     click(row(attribute)!);
     click(button(source));
   };
@@ -257,14 +265,50 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   expect(requests[1]!.context?.draft?.title).toBe("草稿标题");
   await resolve(1);
   expect(ui.querySelector(".npe-bindings__heading h2")?.textContent).toBe("属性");
-  expect(ui.querySelector(".npe-bindings__help")?.textContent).toBe(
-    "与自定义字段或其他动态数据相关的属性。",
-  );
+  expect(ui.querySelector(".npe-bindings__empty")?.textContent).toBe("当前全部选项已隐藏");
+  expect(ui.querySelectorAll(".npe-bindings__row")).toHaveLength(0);
+  expect(ui.querySelector(".npe-bindings__help")).toBeNull();
+  click(button("属性 选项"));
+  expect(button("显示 content").getAttribute("aria-checked")).toBe("false");
+  press("Escape");
+  for (const attribute of ["content", "subtitle", "unavailable"]) showAttribute(attribute);
   expect(row("content")?.textContent).toBe("content未连接");
   expect(row("readonly")).toBeUndefined();
   expect(row("unavailable")?.textContent).toBe("unavailable无可用来源");
   expect(row("unavailable")?.disabled).toBe(true);
   expect(row("subtitle")?.firstElementChild?.textContent).toBe("subtitle");
+
+  // 与真实 WP 源码一致：窄屏向下，两级间距 8；桌面主菜单向左 36、字段向左 8。
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+  for (const mobile of [false, true]) {
+    vi.stubGlobal("innerWidth", mobile ? 360 : 1024);
+    vi.stubGlobal("innerHeight", 768);
+    rect.mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("npe-bindings__row"))
+        return new DOMRect(mobile ? 20 : 600, 100, mobile ? 250 : 150, 54);
+      if (this.classList.contains("npe-bindings__source"))
+        return new DOMRect(mobile ? 24 : 420, mobile ? 166 : 120, 140, 32);
+      return new DOMRect(0, 0, 160, 100);
+    });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    openField();
+    const menu = document.querySelector<HTMLElement>(".npe-bindings__popover")!;
+    const submenu = document.querySelector<HTMLElement>(".npe-bindings__submenu")!;
+    expect(menu.style.left).toBe(mobile ? "20px" : "404px");
+    expect(menu.style.top).toBe(mobile ? "162px" : "100px");
+    expect(submenu.style.left).toBe(mobile ? "24px" : "252px");
+    expect(submenu.style.top).toBe(mobile ? "206px" : "120px");
+    closeMenus();
+  }
+  rect.mockRestore();
+  vi.unstubAllGlobals();
+  // 恢复 fetch 桩；视口桩不影响后续来源请求。
+  vi.stubGlobal("fetch", fetcher);
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
 
   click(row("content")!);
   expect(document.activeElement?.textContent).toBe("文章元数据");
@@ -321,6 +365,8 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   click(button("属性 选项"));
   expect(button("隐藏并重置 content").getAttribute("role")).toBe("menuitemcheckbox");
   click(button("重置全部"));
+  expect(ui.querySelectorAll(".npe-bindings__row")).toHaveLength(0);
+  expect(ui.querySelector(".npe-bindings__empty")?.textContent).toBe("当前全部选项已隐藏");
   expect(first().bindings).toBeUndefined();
   expect([...ui.querySelectorAll("input")].some((input) => input.value === original.subtitle)).toBe(
     true,
@@ -376,6 +422,8 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   // 来源刷新使用最新目标，通用参数的对象键顺序不改变选中态。
   select(0);
   await resolve(requests.length - 1);
+  expect(row("unavailable")).toBeUndefined();
+  showAttribute("unavailable");
   openField();
   click(field("文章摘要"));
   closeMenus();
@@ -399,6 +447,7 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   openField();
   expect(field("文章摘要").getAttribute("aria-checked")).toBe("true");
   expect(field("文章摘要").textContent).toContain("最新草稿");
+  expect(row("unavailable")?.textContent).toBe("unavailable无可用来源");
 
   act(() => preview.setContext!({ contentId: 5 }));
   expect(document.querySelector(".npe-bindings__submenu")).not.toBeNull();
@@ -424,7 +473,11 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   for (const [index, label, key] of [
     [3, "content", "text"],
     [4, "url", "src"],
+    [4, "title", "title"],
+    [4, "id", "media"],
     [5, "text", "text"],
+    [5, "linkTarget", "target"],
+    [5, "rel", "rel"],
   ] as const) {
     select(index);
     if (index === 5)
@@ -436,18 +489,24 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
         );
       });
     await resolve(requests.length - 1);
+    if (key === "media") {
+      const schema = CORE_BLOCKS.find((item) => item.name === "core/image")!.attributes.media!;
+      expect(bindingMatches(schema, { name: "asset", label: "媒体", type: "media" })).toBe(true);
+      expect(bindingMatches(schema, { name: "text", label: "文本", type: "string" })).toBe(false);
+    }
     const selected = () =>
       index === 5 ? editor.getTree().blocks[index]!.children![0]! : editor.getTree().blocks[index]!;
     const originalAttrs = selected().attrs;
+    showAttribute(label);
     expect(row(label)).toBeDefined();
     if (label !== key) expect(row(key)).toBeUndefined();
     openField(label);
     expect(document.querySelector(".npe-bindings__sources")?.getAttribute("aria-label")).toBe(
       label,
     );
-    click(field("文章摘要"));
+    click(field(key === "media" ? "媒体编号" : "文章摘要"));
     expect(selected().bindings?.[key]).toEqual({ source: "core/field", args });
-    click(field("文章摘要"));
+    click(field(key === "media" ? "媒体编号" : "文章摘要"));
     expect(selected().bindings).toBeUndefined();
     expect(selected().attrs).toEqual(originalAttrs);
     closeMenus();
@@ -462,12 +521,25 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   await resolve(requests.length - 1);
   const imported = () => editor.getTree().blocks[6]!;
   expect(imported().attrs?.wpBindingDeclarations).toEqual(opaque);
+  expect(row("content")?.textContent).toBe("content来源未注册");
+  expect(row("unsupported")).toBeUndefined();
+  expect(imported().bindings).toBeUndefined();
+  click(button("属性 选项"));
+  expect(button("隐藏并重置 content").getAttribute("aria-checked")).toBe("true");
+  click(button("隐藏并重置 content"));
+  expect(row("content")).toBeUndefined();
+  expect(imported().attrs?.wpBindingDeclarations).toEqual({ unsupported: opaque.unsupported });
+  undoOnce();
+  expect(row("content")?.textContent).toBe("content来源未注册");
+  press("Escape");
   openField();
   click(field("文章摘要"));
   expect(imported().bindings?.text).toEqual({ source: "core/field", args });
   expect(imported().attrs?.wpBindingDeclarations).toEqual({ unsupported: opaque.unsupported });
   click(field("文章摘要"));
   expect(imported().bindings).toBeUndefined();
+  expect(field("文章摘要").getAttribute("aria-checked")).toBe("false");
+  expect(row("content")?.textContent).toBe("content未连接");
   expect(imported().attrs?.wpBindingDeclarations).toEqual({ unsupported: opaque.unsupported });
   undoOnce();
   expect(imported().bindings?.text).toEqual({ source: "core/field", args });
@@ -476,6 +548,12 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
   expect(imported().attrs?.wpBindingDeclarations).toEqual(opaque);
   expect(imported().attrs?.text).toBe("导入原文");
   closeMenus();
+  click(button("属性 选项"));
+  click(button("重置全部"));
+  expect(imported().attrs?.wpBindingDeclarations).toBeUndefined();
+  expect(row("content")).toBeUndefined();
+  undoOnce();
+  expect(row("content")?.textContent).toBe("content来源未注册");
   select(0);
   const unmountRequest = requests.at(-1)!;
   act(() => render(null, ui!));

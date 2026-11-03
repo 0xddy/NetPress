@@ -238,7 +238,14 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
     /// <summary>按来源和字段的可见标签选择两级菜单，保留字段当前值的附加说明。</summary>
     private static async Task<ILocator> OpenFieldAsync(IPage page, string sourceLabel, string fieldLabel)
     {
-        await TextRow(page).ClickAsync();
+        var row = TextRow(page);
+        if (!await row.IsVisibleAsync())
+        {
+            await page.Locator(".npe-bindings").GetByRole(AriaRole.Button, new() { Name = "属性 选项", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 content", Exact = true }).ClickAsync();
+            await page.Keyboard.PressAsync("Escape");
+        }
+        await row.ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = sourceLabel, Exact = true }).ClickAsync();
         var field = page.Locator(".npe-bindings__submenu").GetByRole(AriaRole.Menuitemcheckbox)
             .Filter(new() { Has = page.GetByText(fieldLabel, new() { Exact = true }) });

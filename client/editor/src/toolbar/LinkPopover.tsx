@@ -23,8 +23,11 @@ export interface LinkPopoverProps {
    */
   readonly value?: string | undefined;
   readonly newTab?: boolean | undefined;
+  readonly newTabDisabled?: boolean | undefined;
+  readonly nofollow?: boolean | undefined;
+  readonly nofollowDisabled?: boolean | undefined;
   readonly label?: string | undefined;
-  readonly onApply?: ((href: string, newTab: boolean) => void) | undefined;
+  readonly onApply?: ((href: string, newTab: boolean, nofollow?: boolean) => void) | undefined;
   readonly onRemove?: (() => void) | undefined;
 }
 
@@ -37,6 +40,7 @@ export function LinkPopover(props: LinkPopoverProps) {
   const input = useRef<HTMLInputElement>(null);
   const [href, setHref] = useState(attrMode ? (props.value ?? "") : (link?.href ?? ""));
   const [newTab, setNewTab] = useState(props.newTab ?? false);
+  const [nofollow, setNofollow] = useState(props.nofollow ?? false);
   const [bad, setBad] = useState(false);
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
@@ -60,8 +64,10 @@ export function LinkPopover(props: LinkPopoverProps) {
       input.current?.focus();
       return;
     }
-    if (props.onApply) props.onApply(value, newTab);
-    else setLink(value, newTab)(view.state, view.dispatch);
+    if (props.onApply) {
+      if (props.nofollow === undefined) props.onApply(value, newTab);
+      else props.onApply(value, newTab, nofollow);
+    } else setLink(value, newTab)(view.state, view.dispatch);
     props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
@@ -119,6 +125,7 @@ export function LinkPopover(props: LinkPopoverProps) {
           <input
             type="checkbox"
             checked={newTab}
+            disabled={props.newTabDisabled}
             onChange={(event) => {
               const on = event.currentTarget.checked;
               setNewTab(on);
@@ -128,6 +135,18 @@ export function LinkPopover(props: LinkPopoverProps) {
           <span class="np-switch__track"></span>
           <span class="np-switch__text">{__("LinkPopover.OpenInANewWindow")}</span>
         </label>
+        {props.nofollow !== undefined && (
+          <label class="np-switch">
+            <input
+              type="checkbox"
+              checked={nofollow}
+              disabled={props.nofollowDisabled}
+              onChange={(event) => setNofollow(event.currentTarget.checked)}
+            />
+            <span class="np-switch__track"></span>
+            <span class="np-switch__text">{__("Link.MarkAsNofollow")}</span>
+          </label>
+        )}
         <div class="np-row npe-link__actions">
           {hasLink && (
             <button

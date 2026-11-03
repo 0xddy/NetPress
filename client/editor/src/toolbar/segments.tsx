@@ -58,7 +58,10 @@ export interface LinkEdit {
   readonly label: string;
   readonly value: string;
   readonly newTab?: boolean | undefined;
-  readonly onApply: (href: string, newTab: boolean) => void;
+  readonly newTabDisabled?: boolean | undefined;
+  readonly nofollow?: boolean | undefined;
+  readonly nofollowDisabled?: boolean | undefined;
+  readonly onApply: (href: string, newTab: boolean, nofollow?: boolean) => void;
   readonly onRemove: () => void;
 }
 
@@ -519,7 +522,7 @@ export function buttonLinkEdit(
 ): LinkEdit {
   const id: unknown = target.node.attrs.id;
   const update =
-    (url: string, newTab: boolean): Command =>
+    (url: string, newTab: boolean, nofollow?: boolean, remove = false): Command =>
     (state, dispatch) => {
       if (state.schema !== store.canvas.codec.schema) return false;
       const found = typeof id === "string" ? findById(state.doc, id) : null;
@@ -527,7 +530,35 @@ export function buttonLinkEdit(
         return false;
       if (dispatch) {
         const attrs: Record<string, unknown> = { ...found.node.attrs, url };
-        if (!bindingsOf(found.node).target) attrs.target = newTab ? "_blank" : "_self";
+        const bindings = bindingsOf(found.node);
+        const opensChanged = newTab !== (found.node.attrs.target === "_blank");
+        if (remove) {
+          // 解除链接只清空可编辑槽，保留绑定原文供解除绑定后恢复。
+          if (!bindings.target) attrs.target = null;
+          if (!bindings.rel) attrs.rel = null;
+        } else {
+          // 普通地址编辑保留命名窗口及原始空值，仅实际切换时更新关联令牌。
+          if (!bindings.target && opensChanged) attrs.target = newTab ? "_blank" : null;
+          if (!bindings.rel) {
+            const rel = typeof attrs.rel === "string" ? attrs.rel : "";
+            const tokens = rel.split(/\s+/).filter(Boolean);
+            const changeToken = (token: string, enabled: boolean) => {
+              const existing = tokens.findIndex((item) => item.toLowerCase() === token);
+              if (enabled && existing < 0) tokens.push(token);
+              else if (!enabled) {
+                for (let index = tokens.length - 1; index >= 0; index--)
+                  if (tokens[index]!.toLowerCase() === token) tokens.splice(index, 1);
+              }
+            };
+            const nofollowChanged =
+              nofollow !== undefined &&
+              nofollow !== tokens.some((token) => token.toLowerCase() === "nofollow");
+            if (!bindings.target && opensChanged) changeToken("noopener", newTab);
+            if (nofollowChanged) changeToken("nofollow", nofollow!);
+            if ((!bindings.target && opensChanged) || nofollowChanged)
+              attrs.rel = tokens.join(" ") || null;
+          }
+        }
         const tr = closeHistory(state.tr).setNodeMarkup(found.pos, undefined, attrs);
         if (state.selection instanceof NodeSelection && state.selection.from === found.pos)
           tr.setSelection(NodeSelection.create(tr.doc, found.pos));
@@ -539,8 +570,15 @@ export function buttonLinkEdit(
     label: __("Segments.ButtonLink"),
     value: typeof target.node.attrs.url === "string" ? target.node.attrs.url : "",
     newTab: target.node.attrs.target === "_blank",
-    onApply: (url, newTab) => run(update(url, newTab)),
-    onRemove: () => run(update("", false)),
+    newTabDisabled: !!bindingsOf(target.node).target,
+    nofollow:
+      typeof target.node.attrs.rel === "string" &&
+      target.node.attrs.rel
+        .split(/\s+/)
+        .some((token: string) => token.toLowerCase() === "nofollow"),
+    nofollowDisabled: !!bindingsOf(target.node).rel,
+    onApply: (url, newTab, nofollow) => run(update(url, newTab, nofollow)),
+    onRemove: () => run(update("", false, undefined, true)),
   };
 }
 
