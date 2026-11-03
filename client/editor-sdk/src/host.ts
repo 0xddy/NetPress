@@ -46,6 +46,8 @@ export interface MediaChoice {
 export interface PickOptions {
   /** MIME 前缀（`image/`、`video/`）。 */
   readonly mime?: string | undefined;
+  /** 允许的 MIME 前缀列表，选择器按任一前缀查询和上传，如封面的图片与视频。 */
+  readonly mimePrefixes?: readonly string[] | undefined;
   readonly multiple?: boolean | undefined;
   /** 窗口标题（缺省「选择或上传媒体」，WordPress 的「添加媒体」「特色图片」由调用方给）。 */
   readonly title?: string | undefined;

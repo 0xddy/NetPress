@@ -130,6 +130,9 @@ export interface PickOptions {
   /** 只给某类：MIME 前缀（如 `image/`）；给了就锁定类型筛选。 */
   mime?: string | undefined;
 
+  /** 允许的 MIME 前缀列表；按任一前缀查询并限制选择和上传。 */
+  mimePrefixes?: readonly string[] | undefined;
+
   /** 多选；缺省单选。 */
   multiple?: boolean | undefined;
 
@@ -311,6 +314,7 @@ let resolver: ((value: MediaChoice[] | null) => void) | null = null;
 let opener: HTMLElement | null = null;
 let multiple = false;
 let lockedMime: string | null = null;
+let lockedMimes: readonly string[] = [];
 let page = 0;
 let totalPages = 0;
 let items: Item[] = [];
@@ -346,6 +350,11 @@ export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | nu
   const ui = parts ?? (parts = build());
   multiple = options.multiple === true;
   lockedMime = options.mime !== undefined && options.mime.length > 0 ? options.mime : null;
+  lockedMimes = [...new Set(options.mimePrefixes?.filter((mime) => mime.length > 0) ?? [])];
+  if (lockedMimes.length === 0 && lockedMime !== null) {
+    lockedMimes = [lockedMime];
+  }
+  lockedMime = lockedMimes.length === 1 ? (lockedMimes[0] ?? null) : null;
   attachedTo =
     options.attachedTo !== undefined && options.attachedTo > 0 ? options.attachedTo : null;
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -888,15 +897,29 @@ export function hasFiles(event: DragEvent): boolean {
 
 function fillKinds(ui: Parts): void {
   ui.kind.textContent = "";
-  const entries =
-    lockedMime === null
-      ? KINDS
-      : [
-          {
-            value: lockedMime,
-            label: KINDS.find((k) => k.value === lockedMime)?.label ?? kindName(lockedMime),
-          },
-        ];
+  const types =
+    lockedMimes.length > 1
+      ? KINDS.filter((kind) => kind.value === "")
+      : lockedMime === null
+        ? KINDS
+        : [
+            {
+              value: lockedMime,
+              label: KINDS.find((k) => k.value === lockedMime)?.label ?? kindName(lockedMime),
+            },
+          ];
+  const entries = [
+    ...types,
+    ...(lockedMimes.length > 0
+      ? [
+          ...(attachedTo !== null
+            ? [{ value: "uploaded", label: __("Mediapicker.UploadedToThisPost") }]
+            : []),
+          { value: "unattached", label: __("MediaList.Orphaned") },
+          { value: "mine", label: __("MediaList.Mine") },
+        ]
+      : []),
+  ];
   for (const entry of entries) {
     const option = document.createElement("option");
     option.value = entry.value;
@@ -905,7 +928,12 @@ function fillKinds(ui: Parts): void {
   }
 
   ui.kind.value = lockedMime ?? "";
-  ui.file.accept = lockedMime?.endsWith("/") ? `${lockedMime}*` : (lockedMime ?? "");
+  ui.file.accept = lockedMimes.map((mime) => (mime.endsWith("/") ? `${mime}*` : mime)).join(",");
+}
+
+/** 类型限制独立于可见下拉框，拖放上传和服务端回包也必须满足它。 */
+function allowsMime(mime: string, prefixes: readonly string[] = lockedMimes): boolean {
+  return prefixes.length === 0 || prefixes.some((prefix) => mime.startsWith(prefix));
 }
 
 /** 搜索词：2 个字起才算（Search 视图：searchTerm.length > 1）。 */
@@ -954,9 +982,21 @@ function query(): string {
     params.set("search", search);
   }
 
-  const mime = lockedMime ?? parts?.kind.value ?? "";
-  if (mime.length > 0) {
-    params.set("mime", mime);
+  const mimes = lockedMimes.length > 0 ? lockedMimes : [parts?.kind.value ?? ""];
+  for (const mime of mimes) {
+    if (mime.length > 0) {
+      params.append("mime", mime);
+    }
+  }
+  if (lockedMimes.length > 0) {
+    const scope = parts?.kind.value;
+    if (scope === "uploaded" && attachedTo !== null) {
+      params.set("attachedTo", String(attachedTo));
+    } else if (scope === "unattached") {
+      params.set("unattached", "1");
+    } else if (scope === "mine") {
+      params.set("mine", "1");
+    }
   }
   const month = parts?.month.value;
   if (month) {
@@ -999,7 +1039,7 @@ async function load(more: boolean): Promise<void> {
       return;
     }
 
-    const fresh = readItems(payload);
+    const fresh = readItems(payload).filter((item) => allowsMime(item.mimeType));
     items = more
       ? [...items, ...fresh.filter((item) => !items.some((known) => known.id === item.id))]
       : fresh;
@@ -1664,8 +1704,9 @@ async function removeActive(): Promise<void> {
 }
 
 function confirmSelection(): void {
-  if (selected.size > 0) {
-    finish([...selected.values()].map(toChoice));
+  const choices = [...selected.values()].filter((item) => allowsMime(item.mimeType));
+  if (choices.length > 0) {
+    finish(choices.map(toChoice));
   }
 }
 
@@ -1674,6 +1715,27 @@ function confirmSelection(): void {
 async function send(files: readonly File[]): Promise<void> {
   const ui = parts;
   if (ui === null || files.length === 0) {
+    return;
+  }
+
+  const allowed = lockedMimes;
+  const session = resolver;
+  // 浏览器可能不给 MIME；此时交给服务端识别，再检查返回的实际类型。
+  files = files.filter((file) => {
+    if (file.type.length === 0 || allowsMime(file.type, allowed)) {
+      return true;
+    }
+    toast({
+      tone: "error",
+      text: sprintf(
+        __("Mediapicker.FailedToUpload"),
+        file.name,
+        __("Mediapicker.FileTypeNotAllowed"),
+      ),
+    });
+    return false;
+  });
+  if (files.length === 0) {
     return;
   }
 
@@ -1704,6 +1766,13 @@ async function send(files: readonly File[]): Promise<void> {
         undefined,
         attachedTo,
       );
+      if (session !== resolver) {
+        slot.tile.parentElement?.remove();
+        return;
+      }
+      if (!allowsMime(item.mimeType, allowed)) {
+        throw new Error(__("Mediapicker.FileTypeNotAllowed"));
+      }
       uploaded = true;
       if (!multiple) {
         selected.clear();

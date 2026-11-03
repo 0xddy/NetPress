@@ -45,11 +45,17 @@ public static class MediaEndpoints
             ? (yyyymm / 100, yyyymm % 100)
             : ((int?)null, (int?)null);
         var unattached = ContentEndpoints.Value(q["unattached"]) is "1" or "true";
+        var mine = ContentEndpoints.Value(q["mine"]) is "1" or "true";
+        var authorId = mine ? http.User.GetUserId() : ContentEndpoints.Long(q["author"]);
+        if (mine && authorId is null)
+            return CapabilityEndpointExtensions.Unauthenticated();
+        var mime = q["mime"];
         var result = await media.QueryAsync(new MediaQuery
         {
             Search = ContentEndpoints.Value(q["search"]) ?? ContentEndpoints.Value(q["q"]),
-            MimePrefix = ContentEndpoints.Value(q["mime"]),
-            AuthorId = ContentEndpoints.Long(q["author"]),
+            MimePrefix = mime.Count == 1 ? ContentEndpoints.Value(mime) : null,
+            MimePrefixes = mime.Count > 1 ? [.. mime.OfType<string>()] : null,
+            AuthorId = authorId,
             AttachedTo = ContentEndpoints.Long(q["attachedTo"]),
             Unattached = unattached,
             Year = year,

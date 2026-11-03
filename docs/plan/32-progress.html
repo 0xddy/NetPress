@@ -17,6 +17,10 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="cover-media-library">2026-11-03 · 封面媒体库联合筛选与替换</h2>
+<p>实际操作 WordPress 的空封面、添加、替换和普通图片区块后，将封面的图片与视频筛选接入媒体库、文件上传与替换工具栏。「上传到本文章的」「孤立」「我的」可与 MIME、月份、搜索和分页并用。SQLite、Docker PostgreSQL 均执行同一组含图片、音频和视频的查询，页大小为 1 时，两页各返回一条不同的匹配记录，总数同为 2。</p>
+<p>真实 Chromium 已验证图片、视频、PDF 在各筛选下的可见范围及普通图片的单类型行为。从封面图片换成视频后，重开文章和访客页保留正文，匿名浏览器实际解码了 MP4。记录见 <code>artifacts/cover-picker-live/run-49fec6762dc1404797c7044e0a8220af/</code> 和<a href="43-block-editor-wp.html#cover-media-library">封面媒体库操作</a>。编辑器 774 项、媒体选择器所在的 npui 包 240 项均通过。SDK 独立消费者使用本地包完成离线安装、类型检查和 Vite 构建。</p>
+
 <h2 id="cover-video-url">2026-11-03 · 封面背景的视频网址</h2>
 <p>在独立站点的同一封面中，真实浏览器已验证取消、拒绝无效协议和不支持的提供方、添加 YouTube、更换为 Vimeo、保存重开并保留内层文字与组。编辑画布和访客页均使用提供方的静音循环播放器地址。浏览器拦截了外部播放器请求，验收范围为站点接线与播放器参数。正式 CLI 导出的 WXR 在 WordPress 7.1.4 解析后，封面和全部内部区块均有效。步骤见<a href="43-block-editor-wp.html#cover-video-url">从视频网址设置封面背景</a>，报告在 <code>artifacts/cover-embed-live/run-917af303f41d4858a3e99f7dbc3a7d2b/</code>。</p>
 

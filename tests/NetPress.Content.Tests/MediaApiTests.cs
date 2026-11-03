@@ -211,6 +211,12 @@ public sealed class MediaApiTests
         Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?unattached=1", cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media?attachedTo={postId}", cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?month=202601", cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=video%2F&mime=image%2F", cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=video%2F&mime=audio%2F", cancellationToken: Ct)).GetProperty("total").GetInt32());
+        const string mine = "/api/v1/media?mime=video%2F&mime=image%2F&mine=1";
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, mine, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, mine, users.Author, cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, mine, users.Editor, cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?month=202512", cancellationToken: Ct)).GetProperty("total").GetInt32());
         var months = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media/months", cancellationToken: Ct));
         Assert.Equal(1, months.GetArrayLength());

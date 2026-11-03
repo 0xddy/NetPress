@@ -16,6 +16,7 @@ export function ImageReplaceMenu({
   props,
   replacement = replaceImage,
   mime = "image/",
+  mimePrefixes,
   label = __("ImageReplace.Replace"),
   showCurrentURL = true,
   showReset = true,
@@ -24,6 +25,8 @@ export function ImageReplaceMenu({
   readonly props: SegmentProps;
   readonly replacement?: (id: string, value: ImageReplacement) => Command;
   readonly mime?: string;
+  /** 封面允许在图片和视频间替换；普通图片沿用单一 MIME。 */
+  readonly mimePrefixes?: readonly string[];
   readonly label?: string;
   readonly showCurrentURL?: boolean;
   readonly showReset?: boolean;
@@ -130,7 +133,15 @@ export function ImageReplaceMenu({
     setError("");
     close();
     try {
-      const item = file ? await media.upload(file) : (await media.pick({ mime }))?.[0];
+      const allowed = mimePrefixes ?? [mime];
+      const accepts = (type: string) => allowed.some((prefix) => type.startsWith(prefix));
+      if (file?.type && !accepts(file.type))
+        throw new Error(__(mimePrefixes ? "Cover.UnsupportedMedia" : "ImageReplace.Unavailable"));
+      const item = file
+        ? await media.upload(file)
+        : (await media.pick(mimePrefixes ? { mimePrefixes } : { mime }))?.[0];
+      if (item && !accepts(item.mimeType))
+        throw new Error(__(mimePrefixes ? "Cover.UnsupportedMedia" : "ImageReplace.Unavailable"));
       // 选择器打开后可切换选区；命令仍只写打开时捕获的区块。
       const applied = !item || apply(targetId, { kind: "media", item });
       if (!applied && mounted.current && currentId.current === targetId) {
@@ -383,7 +394,7 @@ export function ImageReplaceMenu({
       <input
         ref={fileInput}
         type="file"
-        accept={`${mime}*`}
+        accept={(mimePrefixes ?? [mime]).map((prefix) => `${prefix}*`).join(",")}
         hidden
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];

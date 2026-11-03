@@ -21314,3 +21314,9 @@ msgstr "This URL is not supported as a Cover background video."
 
 msgid "Cover.VideoURLFailed"
 msgstr "Unable to load the video. Please try again."
+
+msgid "Mediapicker.FileTypeNotAllowed"
+msgstr "This file type is not allowed for this media selection."
+
+msgid "Mediapicker.UploadedToThisPost"
+msgstr "Uploaded to this post"

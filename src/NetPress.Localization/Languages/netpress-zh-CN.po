@@ -21314,3 +21314,9 @@ msgstr "此地址不支持用作封面背景视频。"
 
 msgid "Cover.VideoURLFailed"
 msgstr "无法加载视频，请稍后重试。"
+
+msgid "Mediapicker.FileTypeNotAllowed"
+msgstr "此文件类型不适用于当前媒体选择。"
+
+msgid "Mediapicker.UploadedToThisPost"
+msgstr "上传到本文章的"

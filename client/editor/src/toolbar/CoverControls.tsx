@@ -352,7 +352,7 @@ export function CoverSegment(props: SegmentProps) {
         <ImageReplaceMenu
           props={props}
           replacement={replaceCover}
-          mime={attrs.backgroundType === "video" ? "video/" : "image/"}
+          mimePrefixes={["image/", "video/"]}
           label={
             (attrs.useFeaturedImage ? !props.store.canvas.featuredMediaId?.() : !hasMedia)
               ? __("Cover.AddMedia")

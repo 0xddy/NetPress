@@ -268,6 +268,13 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
             source = source.Where(x => x.File.MimeType.StartsWith(prefix));
         }
 
+        if (query.MimePrefixes is { Count: > 0 } allowed)
+        {
+            var patterns = allowed.Where(static value => !string.IsNullOrWhiteSpace(value)).Distinct()
+                .Select(static prefix => EscapeLike(prefix) + "%").ToArray();
+            source = source.Where(x => patterns.Any(pattern => EF.Functions.Like(x.File.MimeType, pattern, "\\")));
+        }
+
         if (query.AuthorId is { } authorId)
         {
             source = source.Where(x => x.Content.AuthorId == authorId);

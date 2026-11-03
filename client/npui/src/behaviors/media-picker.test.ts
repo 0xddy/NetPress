@@ -189,6 +189,108 @@ describe("媒体库日期筛选", () => {
   });
 });
 
+describe("封面图片与视频选择", () => {
+  it("锁定允许类型贯穿查询、分页、选择与两种上传入口，空浏览器 MIME 按服务端类型判断", async () => {
+    vi.useFakeTimers();
+    const video = { ...DOC, id: 11, fileName: "cover.mp4", mimeType: "video/mp4" };
+    listed = [IMAGE, video, DOC];
+    stubFetch(2);
+    const queries = () => vi.mocked(fetch).mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith("/api/v1/media?"))
+      .map((url) => new URL(url, window.location.href).searchParams);
+    const pending = pickMedia({ mimePrefixes: ["image/", "video/"], multiple: true, attachedTo: 42 });
+    await settle();
+    expect(select("np-picker-kind").options[0]?.textContent).toBe("所有多媒体项目");
+    expect([...select("np-picker-kind").options].map((option) => option.value))
+      .toEqual(["", "uploaded", "unattached", "mine"]);
+    const file = dialog().querySelector<HTMLInputElement>("input[type='file']")!;
+    expect(file.accept).toBe("image/*,video/*");
+    expect(dialog().querySelectorAll(".np-media-tile")).toHaveLength(2);
+
+    const search = dialog().querySelector<HTMLInputElement>("#np-picker-q")!;
+    search.value = "封面";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.runAllTimersAsync();
+    const grid = dialog().querySelector<HTMLElement>(".np-picker__grid")!;
+    Object.defineProperty(grid, "clientHeight", { value: 500 });
+    Object.defineProperty(grid, "scrollHeight", { value: 2000 });
+    grid.scrollTop = 1500;
+    grid.dispatchEvent(new Event("scroll"));
+    await vi.runAllTimersAsync();
+    expect(queries().map((query) => query.getAll("mime")))
+      .toEqual([["image/", "video/"], ["image/", "video/"], ["image/", "video/"]]);
+    expect(queries().at(-1)?.get("page")).toBe("2");
+    expect(queries().at(-1)?.get("search")).toBe("封面");
+    grid.scrollTop = 0;
+    change(select("np-picker-kind"), "uploaded");
+    await settle();
+    expect(queries().at(-1)?.get("attachedTo")).toBe("42");
+    change(select("np-mp-date"), "202603");
+    await settle();
+    change(select("np-picker-kind"), "unattached");
+    await settle();
+    expect(queries().at(-1)?.get("unattached")).toBe("1");
+    expect(queries().at(-1)?.has("attachedTo")).toBe(false);
+    change(select("np-picker-kind"), "mine");
+    await settle();
+    expect(queries().at(-1)?.get("mine")).toBe("1");
+    expect(queries().at(-1)?.getAll("mime")).toEqual(["image/", "video/"]);
+    expect(queries().at(-1)?.get("search")).toBe("封面");
+    expect(queries().at(-1)?.get("month")).toBe("202603");
+    expect(queries().at(-1)?.get("page")).toBe("1");
+    dialog().querySelector<HTMLElement>('[data-np-picker-id="11"]')!.click();
+
+    const sent: string[] = [];
+    class FakeXhr {
+      status = 201;
+      responseText = "";
+      readonly upload = { addEventListener: (): void => {} };
+      private readonly handlers = new Map<string, () => void>();
+      open(): void {}
+      setRequestHeader(): void {}
+      addEventListener(type: string, handler: () => void): void { this.handlers.set(type, handler); }
+      send(body: FormData): void {
+        const name = (body.get("file") as File).name;
+        sent.push(name);
+        this.responseText = JSON.stringify(name === "unknown.webp" ? { ...IMAGE, id: 17 }
+          : name === "upload.mp4" ? { ...video, id: 18 } : DOC);
+        this.handlers.get("load")?.();
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    Object.defineProperty(file, "files", {
+      value: [new File(["x"], "blocked.pdf", { type: "application/pdf" }),
+        new File(["x"], "unknown.webp"), new File(["x"], "upload.mp4", { type: "video/mp4" }),
+        new File(["x"], "unknown.pdf"),
+        new File(["x"], "disguised.webp", { type: "image/webp" })], configurable: true,
+    });
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: { types: ["Files"], files: [new File(["x"], "dropped.pdf", { type: "application/pdf" })] },
+    });
+    dialog().dispatchEvent(drop);
+    await settle();
+    expect(sent).toEqual(["unknown.webp", "upload.mp4", "unknown.pdf", "disguised.webp"]);
+    expect(dialog().querySelector('[data-np-picker-id="9"]')).toBeNull();
+    dialog().querySelector<HTMLButtonElement>(".np-btn--primary")!.click();
+    expect((await pending)?.map((choice) => choice.id)).toEqual([11, 17, 18]);
+
+    const imageOnly = pickMedia({ mime: "image/" });
+    await settle();
+    expect(file.accept).toBe("image/*");
+    expect([...select("np-picker-kind").options].map((option) => option.value))
+      .toEqual(["image/", "unattached", "mine"]);
+    expect(queries().at(-1)?.getAll("mime")).toEqual(["image/"]);
+    expect(dialog().querySelectorAll(".np-media-tile")).toHaveLength(1);
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await imageOnly;
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("附件显示设置", () => {
   it("缺省来自站点设置，没选中时整块不出", async () => {
     const pending = pickMedia({ mime: "image/" });

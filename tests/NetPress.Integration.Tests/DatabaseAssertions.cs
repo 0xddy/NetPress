@@ -45,8 +45,32 @@ internal static class DatabaseAssertions
         var slug = $"roundtrip-{Guid.NewGuid():N}";
         await using (var scope = site.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+            var database = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            await database.Database.MigrateAsync(cancellationToken);
             var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            // 同一组封面筛选和分页条件在 SQLite 与 PostgreSQL 上运行。
+            foreach (var mime in new[] { "image/png", "audio/mpeg", "video/mp4" })
+            {
+                var attachment = await store.SaveAsync(new ContentDraft("media") { Title = slug + mime }, cancellationToken);
+                database.MediaFiles.Add(new MediaFileRecord
+                {
+                    ContentId = attachment.Content!.Id,
+                    FileName = slug,
+                    MimeType = mime,
+                    Path = slug + "/" + mime,
+                    Storage = "local",
+                    Variants = "{}",
+                    Sha256 = new string('0', 64),
+                });
+            }
+            await database.SaveChangesAsync(cancellationToken);
+            var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var filter = new MediaQuery { MimePrefixes = ["video/", "image/"], Search = slug, PageSize = 1 };
+            var first = await library.QueryAsync(filter, cancellationToken);
+            var second = await library.QueryAsync(filter with { Page = 2 }, cancellationToken);
+            Assert.Equal(2, first.Total);
+            Assert.Equal(2, second.Total);
+            Assert.Equal(new[] { "image/png", "video/mp4" }, new[] { first.Items.Single().MimeType, second.Items.Single().MimeType }.Order());
             var saved = await store.SaveAsync(new ContentDraft("post") { Title = "往返", Slug = slug, Status = ContentStatus.Published, Body = BlockTree.FromText("正文 <b>"), Excerpt = "摘要" }, cancellationToken);
             Assert.False(saved.Vetoed);
             var content = saved.Content!;

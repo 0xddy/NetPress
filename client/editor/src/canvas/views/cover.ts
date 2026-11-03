@@ -251,12 +251,17 @@ export class CoverView implements NodeView {
     if (command(this.view.state, this.view.dispatch, this.view)) this.view.focus();
   }
   private async choose(file?: File): Promise<void> {
-    if (!this.view.editable || (file && !/^(image|video)\//.test(file.type))) return;
+    if (!this.view.editable || (file ? !this.context.media.canUpload : !this.context.media.canPick))
+      return;
+    if (file?.type && !/^(image|video)\//.test(file.type)) {
+      this.context.announce(__("Cover.UnsupportedMedia"));
+      return;
+    }
     const request = ++this.generation;
     try {
       const item = file
         ? await this.context.media.upload(file)
-        : (await this.context.media.pick())?.[0];
+        : (await this.context.media.pick({ mimePrefixes: ["image/", "video/"] }))?.[0];
       if (!item || this.destroyed || request !== this.generation || !this.empty) return;
       if (!/^(image|video)\//.test(item.mimeType)) {
         this.context.announce(__("Cover.UnsupportedMedia"));

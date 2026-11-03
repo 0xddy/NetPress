@@ -7,6 +7,7 @@ import { CellSelection } from "prosemirror-tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { fakeMediaService, mediaInfo } from "../media/testing";
+import { createMediaService, type MediaService } from "../media/service";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { pasteBlockStyles } from "../canvas/styles";
 import { BINDINGS_ATTR } from "../schema/schema";
@@ -60,9 +61,117 @@ it("图片转封面保留说明，位置、全高恢复与替换重置均可撤�
   }
 });
 
+it("封面空态与替换共用图片视频媒体库，上传拦截错误类型并保留内容选区", async () => {
+  const image = mediaInfo(81);
+  const video = mediaInfo(82, { url: "/background.mp4", mimeType: "video/mp4" });
+  const invalid = mediaInfo(83, { mimeType: "application/pdf" });
+  const pick = vi
+    .fn()
+    .mockResolvedValueOnce([invalid])
+    .mockResolvedValueOnce([video])
+    .mockResolvedValueOnce([image])
+    .mockResolvedValueOnce([video])
+    .mockResolvedValueOnce([invalid]);
+  const original = window.npui;
+  window.npui = { pickMedia: pick };
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, options?: RequestInit) => {
+    const file = (options?.body as FormData).get("file") as File;
+    return new Response(
+      JSON.stringify(mediaInfo(84, { url: `/media/${file.name}`, mimeType: file.type })),
+      {
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  });
+  const media = createMediaService(
+    {
+      apiBase: "/api/v1",
+      csrf: { header: "X-CSRF", token: "test" },
+      user: { id: 1, name: "编辑", capabilities: ["media:upload"] },
+      locale: "zh-CN",
+      page: { url: "/edit", title: "编辑", pluginId: "netpress" },
+    },
+    fetcher,
+    7,
+  );
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [{ id: "cover", type: "core/cover", attrs: {} }],
+  });
+  try {
+    const before = canvas.getTree();
+    const placeholderInput = canvas.view.dom.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(placeholderInput.accept).toBe("image/*,video/*");
+    await press(canvas.view.dom, __("Cover.Library"));
+    expect(canvas.getTree()).toEqual(before);
+    await press(canvas.view.dom, __("Cover.Library"));
+    expect(canvas.view.state.doc.firstChild!.attrs.backgroundType).toBe("video");
+    expect(canvas.view.state.doc.firstChild!.childCount).toBe(1);
+    await select("cover");
+    const selection = canvas.view.state.selection.toJSON();
+    const content = canvas.view.state.doc.firstChild!.content;
+    for (const item of [image, video]) {
+      await press(ui, __("ImageReplace.Replace"));
+      await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+      expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+        media: item.id,
+        src: item.url,
+        backgroundType: item.mimeType.startsWith("video/") ? "video" : "image",
+      });
+      expect(canvas.view.state.selection.toJSON()).toEqual(selection);
+    }
+    const valid = canvas.getTree();
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    expect(canvas.getTree()).toEqual(valid);
+    expect(imageReplacePanel().querySelector('[role="alert"]')!.textContent).toBe(
+      __("Cover.UnsupportedMedia"),
+    );
+    for (const [name, type] of [
+      ["bad.pdf", "application/pdf"],
+      ["new.png", "image/png"],
+      ["new.mp4", "video/mp4"],
+    ] as const) {
+      if (!imageReplacePanel()) await press(ui, __("ImageReplace.Replace"));
+      await press(imageReplacePanel(), __("ImageReplace.Upload"));
+      const input = ui.querySelector<HTMLInputElement>('input[type="file"]')!;
+      expect(input.accept).toBe("image/*,video/*");
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [new File(["data"], name, { type })],
+      });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+      if (type === "application/pdf") {
+        expect(fetcher).not.toHaveBeenCalled();
+        expect(canvas.getTree()).toEqual(valid);
+      } else {
+        expect(canvas.view.state.doc.firstChild!.attrs.backgroundType).toBe(
+          type.startsWith("video/") ? "video" : "image",
+        );
+        expect(canvas.view.state.doc.firstChild!.content.eq(content)).toBe(true);
+        expect(canvas.view.state.selection.toJSON()).toEqual(selection);
+        expect((fetcher.mock.lastCall![1]!.body as FormData).get("attachedTo")).toBe("7");
+      }
+    }
+    expect(pick).toHaveBeenCalledTimes(5);
+    for (const [options] of pick.mock.calls)
+      expect(options).toEqual({ mimePrefixes: ["image/", "video/"], attachedTo: 7 });
+  } finally {
+    window.npui = original;
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
 it("封面视频网址经过受信任解析，保留文字并支持重开、替换及清除", async () => {
   const url = "https://www.youtube.com/watch?v=abcdefghijk";
+  const replacements = [
+    mediaInfo(85, { url: "/replacement.mp4", mimeType: "video/mp4" }),
+    mediaInfo(86),
+  ];
   const media = fakeMediaService({
+    picks: [null, ...replacements.map((item) => [item])],
     embeds: {
       [url]: {
         provider: "youtube",
@@ -147,6 +256,20 @@ it("封面视频网址经过受信任解析，保留文字并支持重开、替�
     });
     expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留文字");
     await restore(canvas);
+    expect(canvas.view.state.doc.firstChild!.attrs.backgroundType).toBe("embed-video");
+    for (const item of replacements) {
+      await press(ui, __("ImageReplace.Replace"));
+      await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+      expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+        media: item.id,
+        src: item.url,
+        backgroundType: item.mimeType.startsWith("video/") ? "video" : "image",
+      });
+      expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留文字");
+    }
+    panel = await open();
+    await fill(field(panel), url);
+    await press(panel, __("Cover.AddVideo"));
     expect(canvas.view.state.doc.firstChild!.attrs.backgroundType).toBe("embed-video");
   } finally {
     render(null, ui);
@@ -323,6 +446,7 @@ let mounts: HTMLElement[] = [];
 it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代文字", async () => {
   const replacement = mediaInfo(77, { url: "/new.png", alt: "媒体自身文案" });
   const media = fakeMediaService({ picks: [[replacement]], items: { 77: replacement } });
+  const pick = vi.spyOn(media, "pick");
   const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
     v: 1,
     blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png", isDecorative: true } }],
@@ -336,6 +460,7 @@ it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代�
     await press(ui, "替换");
     expect(media.calls).not.toContain("pick:image/");
     await press(imageReplacePanel(), "打开媒体库");
+    expect(pick).toHaveBeenCalledWith({ mime: "image/" });
     expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
       src: "/new.png",
       media: 77,
@@ -811,7 +936,7 @@ function posOf(canvas: Canvas, id: string): number {
 
 async function setupToolbar(
   Toolbar: typeof BlockTools,
-  media = fakeMediaService(),
+  media: MediaService = fakeMediaService(),
   tree: BlockTree = DOC,
   definitions: readonly BlockDefinition[] = CORE_BLOCKS,
 ) {

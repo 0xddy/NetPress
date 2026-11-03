@@ -189,6 +189,9 @@ public sealed record MediaQuery
     /// <summary>类型前缀，如 <c>image/</c>。</summary>
     public string? MimePrefix { get; init; }
 
+    /// <summary>允许的 MIME 前缀，匹配其中任一项。未指定时不增加筛选条件。</summary>
+    public IReadOnlyList<string>? MimePrefixes { get; init; }
+
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }
 
