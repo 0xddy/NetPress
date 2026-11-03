@@ -104,6 +104,19 @@
 <h2 id="production-cache">2026-11-03 · 真实宿主的缓存命中与双库权限复验</h2>
 <p id="configure-failure">在安装 Forms、Membership 和 SEO 的宿主上，又安装了一份只引用候选 SDK 的测试插件，让它在 Configure 阶段抛出带标记的异常。管理员从宿主的正常启用操作触发错误，期间四组真实文章与 Forms 请求均返回 200；宿主结构日志事件 202 记录了插件 ID、Configure 步骤与异常原因。独立 CLI 启用同一插件返回 1，并在错误输出中指出该插件。操作前后描述版本均为 4，14 个插件的启停清单相同。证据在 <code>artifacts/ecosystem-samples/smoke-d1e1bfcbc96b43fb86331b222c487152</code>，同轮缓存、冷备恢复和数据隔离检查均通过。</p>
 <p>首次运行时，缓存检查的第二个匿名请求重新渲染了文章，未达到原门禁。该次结果留在 <code>artifacts/ecosystem-samples/smoke-15d7805df1604425bf61e07ea2d0e404</code>；后续三次验收保留了同样的命中断言。首次未命中的确切原因尚未定位。</p>
+<h3 id="cache-revision-concurrency">并发读取匿名页时的数据库版本检查</h3>
+<p>旧实现把每次版本查询排到同一个观察连接上。现在，若请求在排队期间已有一次查询开始并成功完成，可使用那次观察。请求进入前已开始的查询仍可能看不到新提交，因此不能用于这次检查。SQLite 并发回归将首次观察暂停，在另一连接提交写入后让 16 个调用排队；16 个调用均得到新代数，合计只需两次物理查询，随后的独立调用再次查询。</p>
+<p>本机 PostgreSQL 17 用同一个数据库和站点按旧、新、新、旧顺序启动 Release 宿主，宿主和其他依赖相同，只切换数据层 DLL。关闭后台工人和该实验容器的自动清理，每个计时窗口均核对数据库快照未变、全部响应显示同一热缓存渲染标记。每次换版后的计时结束，再从外部连接改文章标题：下一次请求看到新标题，再次读取恢复命中。</p>
+<table><thead><tr><th>客户端</th><th>每种版本的 HTTP 请求数</th><th>旧版 → 新版观察查询数</th><th>旧版各窗口 p95</th><th>新版各窗口 p95</th></tr></thead><tbody>
+<tr><td>1</td><td>1,536</td><td>3,072 → 3,072</td><td>25.9–27.9 ms</td><td>26.3–27.9 ms</td></tr>
+<tr><td>8</td><td>4,096</td><td>8,192 → 4,938</td><td>29.6–31.2 ms</td><td>25.3–26.4 ms</td></tr>
+<tr><td>32</td><td>4,096</td><td>8,192 → 1,544</td><td>48.9–51.2 ms</td><td>12.4–13.7 ms</td></tr>
+</tbody></table>
+<p>查询数来自 <code>pg_stat_statements</code>，每档包含四个窗口。结果只适用于本机已命中的匿名页面。原始值与每次外部写入对照在 <code>artifacts/cache-worker-pg/smoke-7c93302964c44da9b7e86227a9dabd8c/</code>。早先一次未关闭自动清理的交错实验在旧版末轮遇到渲染标记变化，未纳入表中；那一轮没有同步记录异常前后的数据库版本，无法判断原因。</p>
+<p>Windows SQLite 单独用同一站点、同一两套宿主交错运行，每个并发档按旧、新、新、旧各发 1,024 次 HTTP 请求。12,288 次热页读取均命中。32 客户端下，旧版两个窗口 p95 为 10.22 和 10.46 ms，新版为 10.23 和 9.61 ms；旧版吞吐为每秒 5,340 和 6,226 次，新版为 5,628 和 5,646 次。该短程测试未显示 SQLite 有稳定的吞吐收益。另做 88 轮外部提交及恢复检查，2,816 个在提交之后开始的请求均取得新标题。SQLite 这一组未采集 SQL 次数，客户端与 PostgreSQL 实验的连接方式也不同，两组数值只用于各自数据库内的新旧对照。证据在 <code>artifacts/cache-worker-sqlite-ab/run-e826c1d92de64dc8baad7066f8d765fd/</code>。</p>
+<h3 id="cache-worker-poll">后台工人轮询、成功任务与匿名页</h3>
+<p>在 Windows SQLite 的 Release 站点关闭后台工人时，12 秒内 24 次读取都命中。开启工人后，17 秒内 34 次读取都命中，EF 日志确认期间进行了三次真实轮询。提前放入未来到期的回收站清理任务并预热后，工人实际领取并成功完成任务，下一次请求重新渲染，此后 6 秒的 12 次请求又都命中。入队和执行期间分别观察到数据版本变化。证据在 <code>artifacts/cache-worker-live/run-c98e12bb451a4128badd4805a119293e/</code>。</p>
+<p>本地 Docker PostgreSQL 17 的同类实验记录了 21 次涉及任务表的 SQL 调用，空闲期 10 次读取均命中。媒体派生任务实际完成时，下一请求重新渲染。另在同一 PostgreSQL 实例的独立数据库提交一次插入，在后台工人开启或关闭的两组里，本站下一次请求都重新渲染，随后均恢复命中。本站使用的 <code>pg_current_snapshot()</code> 标记也随之变化。该实验显示失效范围可以超出本站数据库，无法由此追溯历史上的首次未命中。原始对照见 <code>artifacts/cache-worker-pg/smoke-d610f6f1e32e47258d9d685e48682ea3/</code>。</p>
 <h3 id="cache-generation-probe">已缓存的匿名页遇到任务表写入</h3>
 <p>在 Windows SQLite 和 Docker PostgreSQL 17 上分别运行 Release 宿主，关闭后台工人以控制写入来源。预热同一公开页面后，从独立数据库连接提交任务操作，通过模板只在实际渲染时生成的标记检查每次请求。空闲对照、零行 UPDATE 均沿用缓存。向 jobs 插入一条未来任务、或修改这条任务的尝试次数，紧随的匿名请求都重新渲染，之后没有写入的请求又命中缓存。两库均复现。</p>
 <p>同一个观察连接在三组请求中记录的 SQLite <code>main.data_version</code> 为 2、3、4；PG <code>pg_current_snapshot()</code> 为 <code>844:844:</code>、<code>845:845:</code>、<code>846:846:</code>。当前整页缓存以数据库整体变化判断有效性，所以一条与页面无关的已提交任务也会影响命中。最初的失败记录没有对应事务和版本读数，无法将其归因于这一次的触发条件。两次原始对照见 <code>artifacts/cache-generation-probe/smoke-8e1662c1ab514fa0a2b03dbd7f73d72a/controlled-generation.json</code> 和 <code>smoke-96114884fdf04d2da15c32880b6e9b31/controlled-generation.json</code>。</p>

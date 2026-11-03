@@ -23,6 +23,52 @@ public sealed class SqliteTests : IAsyncDisposable
     private string ConnectionString => $"Data Source={_path}";
 
     [Fact]
+    public async Task 并发缓存检查合并排队查询但仍观察入场前的提交()
+    {
+        var cancellation = Ct;
+        await using var writer = new SqliteConnection(ConnectionString);
+        await writer.OpenAsync(cancellation);
+        await using var write = writer.CreateCommand();
+        write.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE revision_probe (value INTEGER);";
+        await write.ExecuteNonQueryAsync(cancellation);
+
+        var reader = new SqliteConnection(ConnectionString);
+        using var observation = new DatabaseCacheRevision(reader, "SELECT capture(data_version) FROM pragma_data_version");
+        using var release = new ManualResetEventSlim();
+        var captured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        reader.CreateFunction("capture", (long version) =>
+        {
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                captured.SetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(10), cancellation))
+                    throw new TimeoutException();
+            }
+            return version;
+        });
+        var first = Task.Run(async () => await observation.ReadAsync(cancellation), cancellation);
+        Task<long>[] queued;
+        long oldGeneration;
+        try
+        {
+            await captured.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+            write.CommandText = "INSERT INTO revision_probe VALUES (1)";
+            await write.ExecuteNonQueryAsync(cancellation);
+            queued = Enumerable.Range(0, 16).Select(_ => observation.ReadAsync(cancellation).AsTask()).ToArray();
+        }
+        finally
+        {
+            release.Set();
+            oldGeneration = await first;
+        }
+        Assert.All(await Task.WhenAll(queued), current => Assert.Equal(oldGeneration + 1, current));
+        Assert.Equal(2, reads);
+        Assert.Equal(oldGeneration + 1, await observation.ReadAsync(cancellation));
+        Assert.Equal(3, reads);
+    }
+
+    [Fact]
     public async Task 能力描述_迁移与设置站点描述_存储往返_内容与前台_插件自建表()
     {
         // —— 步骤：能力描述 ——

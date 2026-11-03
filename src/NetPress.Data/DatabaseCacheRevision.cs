@@ -18,14 +18,22 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
     private readonly SemaphoreSlim _reader = new(1, 1);
     private string? _previous;
     private long _generation;
+    private long _startedRead;
+    private long _completedRead;
 
     /// <summary>读取已提交视图。连接重开后即使底层标记相同，也从新代开始。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     public async ValueTask<long> ReadAsync(CancellationToken cancellationToken = default)
     {
+        var startedAtEntry = Volatile.Read(ref _startedRead);
         await _reader.WaitAsync(cancellationToken);
         try
         {
+            // 只有在本次调用进入后才开始的成功查询，才能覆盖本次观察。
+            // 已经开始的查询可能看不到调用进入前刚提交的写入。
+            if (_completedRead > startedAtEntry)
+                return _generation;
+            var read = Interlocked.Increment(ref _startedRead);
             if (connection.State != ConnectionState.Open)
             {
                 _previous = null;
@@ -42,6 +50,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
                 _previous = marker;
                 _generation++;
             }
+            _completedRead = read;
             return _generation;
         }
         catch (DbException)
