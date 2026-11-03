@@ -463,11 +463,52 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status201Created, term.StatusCode);
         var termId = ApiClient.Json(term).GetProperty("id").GetInt64();
         Assert.Equal("/category/tech", ApiClient.Json(term).GetProperty("url").GetString());
-        Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = ".NET", parentId = termId }, users.Editor, cancellationToken: Ct)).StatusCode);
+        var childTerm = await ApiClient.SendAsync(site, "POST", "/api/v1/terms/category", new { name = ".NET", parentId = termId }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, childTerm.StatusCode);
         // 顶层：技术 + 默认分类「未分类」
         Assert.Equal(2, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/terms/category?topLevel=true", cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/terms/category/{termId}", new { description = "技术文章" }, users.Editor, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/terms/nope", cancellationToken: Ct)).StatusCode);
+
+        var tag = await ApiClient.SendAsync(site, "POST", "/api/v1/terms/tag", new { name = "开发", slug = "development" }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, tag.StatusCode);
+        foreach (var (taxonomy, created) in new[] { ("category", childTerm), ("tag", tag) })
+        {
+            var collectionPath = $"/api/v1/terms/{taxonomy}";
+            var id = ApiClient.Json(created).GetProperty("id").GetInt64();
+            var path = $"{collectionPath}/{id}";
+            var before = await ApiClient.GetAsync(site, path, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, before.StatusCode);
+            var listBefore = await ApiClient.GetAsync(site, collectionPath, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, listBefore.StatusCode);
+            Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", collectionPath, new { name = "匿名创建" }, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(listBefore.Body, (await ApiClient.GetAsync(site, collectionPath, cancellationToken: Ct)).Body);
+
+            // 作者能分配术语但不能管理；匿名与无管理能力的已登录用户均不能修改或删除。
+            foreach (var (user, deniedStatus) in new[] { ((ClaimsPrincipal?)null, StatusCodes.Status401Unauthorized), (users.Author, StatusCodes.Status403Forbidden), (users.Subscriber, StatusCodes.Status403Forbidden) })
+            {
+                Assert.Equal(deniedStatus, (await ApiClient.SendAsync(site, "PUT", path, new { name = "偷改", description = "不应保存" }, user, cancellationToken: Ct)).StatusCode);
+                var afterUpdateDenied = await ApiClient.GetAsync(site, path, cancellationToken: Ct);
+                Assert.Equal(StatusCodes.Status200OK, afterUpdateDenied.StatusCode);
+                Assert.Equal(before.Body, afterUpdateDenied.Body);
+                Assert.Equal(deniedStatus, (await ApiClient.SendAsync(site, "DELETE", path, user: user, cancellationToken: Ct)).StatusCode);
+                var afterDeleteDenied = await ApiClient.GetAsync(site, path, cancellationToken: Ct);
+                Assert.Equal(StatusCodes.Status200OK, afterDeleteDenied.StatusCode);
+                Assert.Equal(before.Body, afterDeleteDenied.Body);
+            }
+
+            var updated = await ApiClient.SendAsync(site, "PUT", path, new { description = "编辑已更新" }, users.Editor, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+            Assert.Equal("编辑已更新", ApiClient.Json(updated).GetProperty("description").GetString());
+            var readBack = await ApiClient.GetAsync(site, path, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, readBack.StatusCode);
+            Assert.Equal(updated.Body, readBack.Body);
+            Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", path, user: users.Editor, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, path, cancellationToken: Ct)).StatusCode);
+            var listAfter = await ApiClient.GetAsync(site, collectionPath, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, listAfter.StatusCode);
+            Assert.DoesNotContain(ApiClient.Json(listAfter).GetProperty("items").EnumerateArray(), item => item.GetProperty("id").GetInt64() == id);
+        }
 
         // —— 步骤：媒体 ——
         // 上传要 media:upload（作者有、订阅者没有、匿名 401）；改元数据与删除按资源授权
