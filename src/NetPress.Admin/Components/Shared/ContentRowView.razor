@@ -3,17 +3,38 @@
    每个单元格带 data-np-col，「显示选项」里关掉的列也照样输出、只是 hidden，脚本当场开关（common.js 的 columns）。 *@
 @using System.Globalization
 @inject AdminClock Clock
+@{
+  var titleExcerpt = Row.ShowTitleExcerpt && !Row.ProtectedExcerpt ? ContentListExcerpt.Text(Content, compact: true) : "";
+  var accessibleTitle = titleExcerpt.Length == 0 ? Title : $"{Title} {titleExcerpt}";
+}
 <tr id="@("post-" + Content.Id.ToString(CultureInfo.InvariantCulture))" data-np-row="@Content.Id">
-  <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Content.Id" form="np-actions" aria-label="@T["BlockTools.Select", Title].Value" /></th>
+  <th scope="row" class="np-col-check">
+    @if (Row.CanEdit)
+    {
+      <input type="checkbox" name="ids" value="@Content.Id" form="np-actions" aria-label="@T["BlockTools.Select", accessibleTitle].Value" />
+    }
+  </th>
   <td class="pg-list__col-title" data-np-col-primary>
     <strong>
       @if (Row.CanEdit && !InTrash)
       {
-        <a class="np-cell-title" href="@EditUrl" aria-label="@T["ContentRowView.Edit", Title].Value">@Dashes@Title</a>
+        <a class="np-cell-title" href="@EditUrl" aria-label="@T["ContentRowView.Edit", accessibleTitle].Value">
+          @Dashes@Title
+          @if (titleExcerpt.Length > 0)
+          {
+            <text> </text><span class="trimmed-post-excerpt">@titleExcerpt</span>
+          }
+        </a>
       }
       else
       {
-        <span class="np-cell-title">@Dashes@Title</span>
+        <span class="np-cell-title">
+          @Dashes@Title
+          @if (titleExcerpt.Length > 0)
+          {
+            <text> </text><span class="trimmed-post-excerpt">@titleExcerpt</span>
+          }
+        </span>
       }
       @* 照 WordPress _post_states()：「标题 — 密码保护, 置顶」（密码保护 → 状态 → 置顶，逗号分隔） *@
       @if (Row.States.Count > 0)
@@ -21,6 +42,17 @@
         <span class="np-cell-state"> — @string.Join(", ", Row.States)</span>
       }
     </strong>
+    @if (Row.ShowExpandedExcerpt)
+    {
+      if (Row.ProtectedExcerpt)
+      {
+        <span class="protected-post-excerpt">@T["QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"].Value</span>
+      }
+      else
+      {
+        @ContentListExcerpt.Text(Content, compact: false)
+      }
+    }
     @if (Row.Inline is not null)
     {
       <div hidden data-np-inline="@Row.Inline"></div>

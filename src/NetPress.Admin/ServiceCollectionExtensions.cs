@@ -48,6 +48,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddSingleton(host.GetRequiredService<IPluginStateStore>());
             shell.AddSingleton(host.GetRequiredService<IPluginUpdater>());
+            shell.AddSingleton(host.GetRequiredService<NetPress.Plugins.IDistributedLock>());
             shell.AddSingleton(host.GetRequiredService<IOptions<PluginOptions>>());
             if (host.GetService<IDatabaseProvider>() is { } database)
             {
@@ -80,6 +81,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AdminCommandService>();
             shell.AddScoped<DashboardService>();
             shell.AddScoped<ContentListService>();
+            shell.AddScoped<PostListMode>();
             shell.AddScoped<ContentEditService>();
             shell.AddScoped<AdminSettingsService>();
             shell.AddScoped<PluginListService>();

@@ -7,7 +7,7 @@ namespace NetPress.E2E.Tests;
 /// 内容列表与经典编辑页照 WordPress 的交互（docs/plan/40-admin-wp-interactions-content.html）：
 /// 快速编辑（行内展开、回车保存、新行淡入、焦点回「快速编辑」）、批量编辑（顶上展开、Esc 收起、焦点回「应用」）、
 /// 显示选项里关列当场生效、移至回收站后标题下的提示与「撤销」；另一条连着走经典编辑页的「可见性」设密码保护 + 快速编辑置顶后
-/// 列表的标注与前台的密码表单，以及固定链接「确定」经服务端变干净。
+/// 列表的标注与前台的密码表单，以及固定链接「确定」经服务端变干净。查看模式覆盖文章摘要、页面共用偏好、重载与快速编辑返回行。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host)
@@ -26,9 +26,41 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         var row = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title });
         await Assertions.Expect(row).ToHaveCountAsync(1);
         var table = page.Locator("[data-np-list-table]");
+        await ApplyListModeAsync(page, "list", "紧凑视图");
+        await page.Mouse.MoveAsync(0, 0);
+        Assert.True(await row.Locator(".np-row-actions").EvaluateAsync<bool>("el => el.getBoundingClientRect().right < 0"));
+        await Assertions.Expect(row.Locator("[data-np-col-primary]")).Not.ToContainTextAsync("快速编辑用的正文。");
+        await CaptureViewportAsync(page, "post-list-mode-netpress", "01-compact.png");
         var innerWidth = await table.EvaluateAsync<int>("t => t.clientWidth");
         var categoryWidth = await table.Locator("thead [data-np-col=category]").EvaluateAsync<double>("c => c.getBoundingClientRect().width");
         Assert.InRange(categoryWidth, (innerWidth * 0.15) + 19, (innerWidth * 0.15) + 21);
+
+        // —— 步骤：显示选项应用扩展视图后，正文摘要在标题下；重载与页面列表共用这个偏好，页面不展示摘要 ——
+        await ApplyListModeAsync(page, "excerpt", "扩展视图");
+        await page.Mouse.MoveAsync(0, 0);
+        Assert.True(await row.Locator(".np-row-actions").EvaluateAsync<bool>("el => el.getBoundingClientRect().left >= 0"));
+        await Assertions.Expect(row.Locator("[data-np-col-primary]")).ToContainTextAsync("快速编辑用的正文。");
+        await CaptureViewportAsync(page, "post-list-mode-netpress", "02-expanded.png");
+        await page.ReloadAsync();
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-excerpt\b"));
+        await Assertions.Expect(row.Locator("[data-np-col-primary]")).ToContainTextAsync("快速编辑用的正文。");
+
+        var pageTitle = title + "页面";
+        const string pageBody = "层级页面的正文不应成为列表摘要。";
+        await page.GotoAsync("/admin/content/page/new");
+        await page.FillAsync("#np-edit-title", pageTitle);
+        await page.ClickAsync("[data-np-classic-mode=html]");
+        await page.FillAsync("#np-edit-content", pageBody);
+        await page.ClickAsync("[data-np-publish-primary]");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/page/\d+$"));
+        await page.GotoAsync("/admin/content/page?q=" + Uri.EscapeDataString(pageTitle));
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-excerpt\b"));
+        var pageRow = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = pageTitle });
+        await Assertions.Expect(pageRow).ToHaveCountAsync(1);
+        await Assertions.Expect(pageRow.Locator("[data-np-col-primary]")).Not.ToContainTextAsync(pageBody);
+        await CaptureViewportAsync(page, "post-list-mode-netpress", "03-pages-expanded.png");
+        await page.GotoAsync("/admin/content/post?q=" + Uri.EscapeDataString(title));
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-excerpt\b"));
 
         // —— 步骤：快速编辑：行藏起来、编辑行出现、焦点在标题框；回车保存，新的一行淡入，焦点回到它的「快速编辑」 ——
         await row.HoverAsync();
@@ -44,6 +76,9 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await Assertions.Expect(updated).ToBeVisibleAsync();
         await Assertions.Expect(updated.Locator("[data-np-quick-edit]")).ToBeFocusedAsync();
         await Assertions.Expect(page.Locator("#np-a11y-speak-polite")).ToHaveTextAsync("更改已保存。");
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-excerpt\b"));
+        await Assertions.Expect(updated.Locator("[data-np-col-primary]")).ToContainTextAsync("快速编辑用的正文。");
+        await CaptureViewportAsync(page, "post-list-mode-netpress", "04-quick-edit-expanded.png");
 
         // —— 步骤：Esc 收起不保存，焦点回「快速编辑」 ——
         await updated.Locator("[data-np-quick-edit]").ClickAsync();
@@ -81,6 +116,17 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await author.CheckAsync();
         await Assertions.Expect(page.Locator("thead [data-np-col=author]")).ToBeVisibleAsync();
         await page.ClickAsync(".np-screen-meta-toggle");
+
+        // —— 步骤：恢复紧凑视图，刷新后文章摘要消失，页面也同步恢复紧凑 ——
+        await ApplyListModeAsync(page, "list", "紧凑视图");
+        await page.ReloadAsync();
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-list\b"));
+        await Assertions.Expect(updated.Locator("[data-np-col-primary]")).Not.ToContainTextAsync("快速编辑用的正文。");
+        await CaptureViewportAsync(page, "post-list-mode-netpress", "05-compact-restored.png");
+        await page.GotoAsync("/admin/content/page?q=" + Uri.EscapeDataString(pageTitle));
+        await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-list\b"));
+        await Assertions.Expect(pageRow.Locator("[data-np-col-primary]")).Not.ToContainTextAsync(pageBody);
+        await page.GotoAsync("/admin/content/post?q=" + Uri.EscapeDataString(title));
 
         // —— 步骤：移至回收站：标题下「已移动 1 篇文章到回收站。」带「撤销」，地址栏去掉结果参数；撤销后「1 篇文章已从回收站中恢复。」 ——
         await updated.HoverAsync();
@@ -168,5 +214,19 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await Assertions.Expect(page.Locator("[data-np-slug-text]")).ToHaveTextAsync("my-slug-test");
         await Assertions.Expect(page.Locator("#np-edit-slug")).ToHaveValueAsync("my-slug-test");
         await Assertions.Expect(page.Locator("[data-np-slug-edit]")).ToBeFocusedAsync();
+    }
+
+    /// <summary>通过真实显示选项表单应用文章与页面共用的查看模式。</summary>
+    private static async Task ApplyListModeAsync(IPage page, string mode, string label)
+    {
+        await page.ClickAsync(".np-screen-meta-toggle");
+        var form = page.Locator(".np-screen-meta__form");
+        await Assertions.Expect(form.Locator("legend").Filter(new LocatorFilterOptions { HasText = "查看模式" })).ToBeVisibleAsync();
+        var radio = form.GetByRole(AriaRole.Radio, new LocatorGetByRoleOptions { Name = label, Exact = true });
+        await Assertions.Expect(radio).ToHaveAttributeAsync("name", "mode");
+        await Assertions.Expect(radio).ToHaveValueAsync(mode);
+        await radio.CheckAsync();
+        await form.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "应用", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator("[data-np-list-table]")).ToHaveClassAsync(new Regex(@"\btable-view-" + mode + @"\b"));
     }
 }

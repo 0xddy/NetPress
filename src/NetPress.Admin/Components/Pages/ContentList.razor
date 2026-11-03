@@ -61,7 +61,7 @@
   }
 }
 
-<ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" ReturnUrl="@_model.Query.ToString()" />
+<ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" Expanded="@_model.Expanded" ReturnUrl="@_model.Query.ToString()" />
 
 @* 行操作与批量操作共用的 POST 表单：按钮与复选框用 form="np-actions" 挂上来 *@
 <form method="post" action="@Endpoints.AdminActionEndpoints.ContentPath" id="np-actions" class="np-sr">
@@ -173,7 +173,7 @@
       </div>
     }
 
-    <NpTable Caption="@ListLabel" class="np-table--fixed pg-list__table" data-np-list-table>
+    <NpTable Caption="@ListLabel" class="@("np-table--fixed pg-list__table table-view-" + (_model.Expanded ? "excerpt" : "list"))" data-np-list-table>
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)

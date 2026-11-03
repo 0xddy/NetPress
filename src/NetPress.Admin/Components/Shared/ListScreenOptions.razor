@@ -28,6 +28,16 @@
           <input class="np-input np-input--sm np-screen-meta__number" type="number" id="np-screen-per-page" name="perPage" min="1" max="@AdminScreenOptions.MaxPerPage" step="1" value="@PerPage" />
         </div>
       </fieldset>
+      @if (Expanded is { } expanded)
+      {
+        <fieldset class="np-fieldset">
+          <legend class="np-screen-meta__legend">@T["ListScreenOptions.ViewMode"].Value</legend>
+          <div class="np-screen-meta__row">
+            <label class="np-check"><input type="radio" name="mode" value="list" checked="@(!expanded)" />@T["ListScreenOptions.CompactView"].Value</label>
+            <label class="np-check"><input type="radio" name="mode" value="excerpt" checked="@expanded" />@T["ListScreenOptions.ExtendedView"].Value</label>
+          </div>
+        </fieldset>
+      }
       <p class="np-screen-meta__submit"><NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">@T["Linktoolbar.Apply"].Value</NpButton></p>
     </form>
   </NpScreenMeta>
@@ -49,6 +59,10 @@
     /// <summary>当前每页条数。</summary>
     [Parameter]
     public int PerPage { get; set; } = 20;
+
+    /// <summary>内容列表是否使用扩展视图；为空时不显示查看模式选项。</summary>
+    [Parameter]
+    public bool? Expanded { get; set; }
 
     /// <summary>保存后回到的地址。</summary>
     [Parameter, EditorRequired]

@@ -20770,3 +20770,12 @@ msgstr "Open revisions screen: {0} revisions"
 #: client/editor/src/app/sidebar/post/rows.tsx:575
 msgid "Rows.Revisions"
 msgstr "Revisions"
+
+msgid "ListScreenOptions.ViewMode"
+msgstr "View mode"
+
+msgid "ListScreenOptions.CompactView"
+msgstr "Compact view"
+
+msgid "ListScreenOptions.ExtendedView"
+msgstr "Extended view"

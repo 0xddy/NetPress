@@ -20770,3 +20770,12 @@ msgstr "打开修订版本界面：{0} 个修订版本"
 #: client/editor/src/app/sidebar/post/rows.tsx:575
 msgid "Rows.Revisions"
 msgstr "修订版本"
+
+msgid "ListScreenOptions.ViewMode"
+msgstr "查看模式"
+
+msgid "ListScreenOptions.CompactView"
+msgstr "紧凑视图"
+
+msgid "ListScreenOptions.ExtendedView"
+msgstr "扩展视图"

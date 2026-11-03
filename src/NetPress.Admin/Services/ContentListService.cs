@@ -98,6 +98,15 @@ public sealed record ContentListRow
     /// <summary>能否编辑。</summary>
     public bool CanEdit { get; init; }
 
+    /// <summary>紧凑视图在可读、无标题且无密码限制的行标题中显示短摘要。</summary>
+    public bool ShowTitleExcerpt { get; init; }
+
+    /// <summary>扩展视图在可读的非层级内容标题下显示摘要。</summary>
+    public bool ShowExpandedExcerpt { get; init; }
+
+    /// <summary>摘要需要密码时只显示提示。</summary>
+    public bool ProtectedExcerpt { get; init; }
+
     /// <summary>能否删除（进回收站 / 彻底删除）。</summary>
     public bool CanDelete { get; init; }
 
@@ -166,6 +175,9 @@ public sealed record ContentQuickEditTaxonomy(TaxonomyDefinition Taxonomy, bool 
 /// <summary>内容列表页（35 P04）的数据。</summary>
 public sealed record ContentListModel
 {
+    /// <summary>当前账号选择了扩展视图。</summary>
+    public bool Expanded { get; init; }
+
     /// <summary>内容类型。</summary>
     public required ContentTypeDefinition Type { get; init; }
 
@@ -338,7 +350,8 @@ public sealed class ContentListService(
 
         // 行：术语、作者、地址、能力、单元格
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
-        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), cancellationToken);
+        var expanded = await services.GetRequiredService<PostListMode>().ExpandedAsync(cancellationToken);
+        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, cancellationToken);
 
         // 芯片与分类法下拉
         var chips = new List<ContentListChip>();
@@ -416,6 +429,7 @@ public sealed class ContentListService(
 
         return new ContentListModel
         {
+            Expanded = expanded,
             Type = type,
             Query = query,
             Tabs = tabs,
@@ -458,11 +472,12 @@ public sealed class ContentListService(
         var attached = taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type)).ToList();
         var (_, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
-        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), cancellationToken);
+        var expanded = await services.GetRequiredService<PostListMode>().ExpandedAsync(cancellationToken);
+        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, cancellationToken);
         return (columns, rows[0]);
     }
 
-    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, bool canModerateComments, CancellationToken cancellationToken)
+    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, bool canModerateComments, bool expanded, CancellationToken cancellationToken)
     {
         var ids = items.Select(static c => c.Id).ToList();
         var commentCounts = comments is not null && ids.Count > 0 && columns.Any(static c => c.Kind == ContentColumnKind.Comments)
@@ -490,6 +505,10 @@ public sealed class ContentListService(
             var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user : null;
             var rowTerms = termsByContent.GetValueOrDefault(content.Id) ?? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
             var canEdit = await authorizer.CanAsync(admin.Principal, ContentOperation.Edit, content, cancellationToken);
+            var locked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
+            var showExpanded = expanded && !type.Has(ContentFeature.Hierarchy);
+            var showTitle = !expanded && content.Title.Length == 0 && !locked;
+            var canReadExcerpt = (showExpanded || showTitle) && await authorizer.CanAsync(admin.Principal, ContentOperation.Read, content, cancellationToken);
             rows.Add(new ContentListRow
             {
                 Content = content,
@@ -503,6 +522,9 @@ public sealed class ContentListService(
                 States = DescribeStates(content, translator),
                 Date = DescribeDate(content, translator),
                 CanEdit = canEdit,
+                ShowExpandedExcerpt = showExpanded && canReadExcerpt,
+                ShowTitleExcerpt = showTitle && canReadExcerpt,
+                ProtectedExcerpt = locked,
                 CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
                 Cells = cells,
                 Inline = canEdit && content.Status != ContentStatus.Trashed ? InlineData(content, rowTerms) : null,

@@ -97,6 +97,9 @@
   <li>建议（没做）：编辑页保存后的结果仍是右下角轻提示；WordPress 是标题下的「文章已更新。 查看文章」——要改就影响区块编辑器与几条 E2E，主管定。窄屏列表的「显示详情」应在 NpTable 统一做。</li>
 </ul>
 
+<h2 id="list-mode">文章列表的紧凑与扩展视图</h2>
+<p>在本机 WordPress 参考站从「显示选项 → 查看模式」选择并应用，再重开列表。紧凑视图的行操作在鼠标移出时位于屏幕外，扩展视图的行操作始终可见。两种视图的操作项相同。参考站中无标题文章 400 在紧凑视图把正文开头的 15 个字符放进标题链接，在扩展视图把较长摘要放在标题下方。文章和页面共享同一账号的偏好，层级页面不在标题下方输出摘要。记录见 <code>artifacts/admin-wp-remaining/list-mode-reference/detail.json</code> 与 <code>checkpoint-apply.json</code>。</p>
+<p>NetPress 的「查看模式」随账号保存，换浏览器重开仍生效。快速编辑保存后返回的新行也使用当前模式。读取摘要遵守对象读取权限与密码限制，未解锁的文章只显示保护提示。真实 Chromium 先后经过紧凑模式、扩展模式、页面列表、快速编辑和恢复紧凑模式，截图见 <code>artifacts/post-list-mode-netpress</code>。移开鼠标后还分别核对了两个模式中行操作的实际屏幕位置。</p>
 </article></main>
 </body>
 </html>

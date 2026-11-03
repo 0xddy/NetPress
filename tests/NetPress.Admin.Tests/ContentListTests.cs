@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -169,10 +170,11 @@ public sealed partial class ContentListTests
                 var result = await comments.SaveAsync(new CommentDraft(published) { UserId = admin, Body = "读者留言", Status = status }, Ct);
                 Assert.False(result.Vetoed, string.Join("；", result.Messages));
             }
-            await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天" });
+            await Save(contents, new ContentDraft("post") { Title = "带密码的稿", Status = ContentStatus.Published, AuthorId = admin, Password = "秋天", Excerpt = "只有解锁后才出现的摘要" });
             await Save(contents, new ContentDraft("post") { Title = "密码又置顶的草稿", Status = ContentStatus.Draft, AuthorId = admin, Password = "秋天", Sticky = true });
             await Save(contents, new ContentDraft("post") { Title = "只给自己看", Status = ContentStatus.Private, AuthorId = admin });
-            await Save(contents, new ContentDraft("page") { Title = "关于", Status = ContentStatus.Published, AuthorId = admin });
+            await Save(contents, new ContentDraft("page") { Title = "关于", Status = ContentStatus.Published, AuthorId = admin, Excerpt = "层级页面摘要" });
+            await Save(contents, new ContentDraft("post") { AuthorId = admin, Body = new BlockTree { Blocks = [BlockTree.Paragraph("一二三四五六七八九十一二三四五<strong>六</strong>正文")] } });
         }
 
         // 页面不支持评论与置顶：快速 / 批量编辑里不出这些控件
@@ -194,6 +196,25 @@ public sealed partial class ContentListTests
         Assert.Contains("带密码的稿</a><span class=\"np-cell-state\"> — 密码保护</span>", html, StringComparison.Ordinal);
         Assert.Contains("密码又置顶的草稿</a><span class=\"np-cell-state\"> — 密码保护, 草稿, 置顶</span>", html, StringComparison.Ordinal);
         Assert.Contains("只给自己看</a><span class=\"np-cell-state\"> — 私密</span>", html, StringComparison.Ordinal);
+        Assert.Contains("一二三四五六七八九十一二三四五…", html, StringComparison.Ordinal);
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        Task<Testing.TestResponse> ApplyMode(string mode) => site.FormAsync(Endpoints.ScreenOptionsEndpoints.Path,
+            Fields(("list", "content.post"), ("returnUrl", "/admin/content/post"), ("mode", mode), ("__RequestVerificationToken", token)), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status302Found, (await ApplyMode("excerpt")).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApplyMode("invalid")).StatusCode);
+        // 不传上次浏览器的 Cookie，以同一账号和另一个账号分别打开另一种内容列表。
+        var expanded = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;
+        Assert.Contains("table-view-excerpt", expanded, StringComparison.Ordinal);
+        Assert.Contains("一二三四五六七八九十一二三四五六正文", expanded, StringComparison.Ordinal);
+        Assert.Contains("无法提供摘要。这是一篇受保护的文章。", expanded, StringComparison.Ordinal);
+        Assert.DoesNotContain("只有解锁后才出现的摘要", expanded, StringComparison.Ordinal);
+        var expandedPages = (await site.GetAsync("/admin/content/page", site.Admin, Ct)).Body;
+        Assert.Contains("table-view-excerpt", expandedPages, StringComparison.Ordinal);
+        Assert.DoesNotContain("层级页面摘要", expandedPages, StringComparison.Ordinal);
+        Assert.Contains("table-view-list", (await site.GetAsync("/admin/content/page", site.Editor, Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, (await ApplyMode("list")).StatusCode);
+        Assert.Contains("table-view-list", (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body, StringComparison.Ordinal);
     }
 
     private sealed record Seeded(long Published, long Scheduled, long Draft, long Pending, long Trashed);

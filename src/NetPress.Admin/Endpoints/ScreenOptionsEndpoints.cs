@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
+using NetPress.Contents;
 
 namespace NetPress.Admin.Endpoints;
 
@@ -26,7 +27,7 @@ public static class ScreenOptionsEndpoints
         endpoints.MapPost(Path, SaveAsync).DisableAntiforgery().ExcludeFromDescription();
     }
 
-    private static async Task SaveAsync(HttpContext http, IAntiforgery antiforgery, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task SaveAsync(HttpContext http, IAntiforgery antiforgery, IStringLocalizer translator, PostListMode postMode, IContentTypeRegistry types, CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
         {
@@ -52,6 +53,17 @@ public static class ScreenOptionsEndpoints
         {
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
+        }
+
+        if (form.ContainsKey("mode") && list.StartsWith("content.", StringComparison.Ordinal) && types.Find(list["content.".Length..]) is { ShowInAdmin: true })
+        {
+            var mode = form["mode"].ToString();
+            if (mode is not ("list" or "excerpt"))
+            {
+                http.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+            await postMode.SaveAsync(mode == "excerpt", cancellationToken);
         }
 
         int? per = int.TryParse(form["perPage"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0 ? Math.Min(n, AdminScreenOptions.MaxPerPage) : null;
