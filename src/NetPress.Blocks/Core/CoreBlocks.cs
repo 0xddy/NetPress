@@ -125,7 +125,7 @@ internal static class CoreBlocks
         registry.Add("core/list-item", b => b
             .Title(I18n.Mark("Main.ListItem")).Category(BlockCategories.Text).Icon("list")
             .Description(I18n.Mark("Common.AnIndividualItemWithinAList"))
-            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")))
+            .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
             .Content(BlockContent.TextBlocks("text", "core/list"))
             .Parent("core/list")
             .Supports(Typography)

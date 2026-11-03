@@ -29,3 +29,10 @@
   pointer-events: none;
   user-select: none;
 }
+
+.npe-bound-list-children {
+  display: contents;
+}
+.npe-bound-list-children > p:first-child {
+  display: none;
+}

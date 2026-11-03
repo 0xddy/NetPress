@@ -302,7 +302,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "text",
     icon: "list",
-    attributes: { text: richtext(() => __("Catalog.Text")) },
+    attributes: { text: richtext(() => __("Catalog.Text"), true) },
     content: { kind: "textblocks", attribute: "text", allowed: ["core/list"] },
     parent: ["core/list"],
     supports: TYPOGRAPHY,

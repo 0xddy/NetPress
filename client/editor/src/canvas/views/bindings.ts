@@ -1,7 +1,7 @@
 /** 绑定区块的只读渲染；未绑定的行内内容仍交给 ProseMirror，服务端结果不写回正文。 */
 import { __, PREVIEW_DEBOUNCE, previewKey } from "@netpress/editor-sdk";
 import { DOMSerializer, type Node } from "prosemirror-model";
-import { NodeSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import type {
   EditorView,
   NodeView,
@@ -26,8 +26,10 @@ export function bindingView(
   codec: Codec,
   definition: BlockDefinition,
 ): NodeViewConstructor {
+  const needsPreview = (node: Node) =>
+    definition.name === "core/list-item" ? boundContent(node, definition) : hasBindings(node);
   return (node, view, getPos, decorations, innerDecorations) => {
-    if (hasBindings(node) && context.plugins) {
+    if (needsPreview(node) && context.plugins) {
       return new BoundBlockView(node, view, getPos, context, codec, definition);
     }
     let current = node;
@@ -46,7 +48,7 @@ export function bindingView(
     const base = original?.(node, view, getPos, decorations, innerDecorations) ?? native();
     const update = base.update?.bind(base);
     base.update = (next, outer, inner) => {
-      if (hasBindings(next) && context.plugins) return false;
+      if (needsPreview(next) && context.plugins) return false;
       return update?.(next, outer, inner) ?? false;
     };
     return base;
@@ -54,8 +56,9 @@ export function bindingView(
 }
 
 class BoundBlockView implements NodeView {
-  readonly dom = el("div", "npe-bound-block");
+  readonly dom: HTMLElement;
   readonly contentDOM?: HTMLElement;
+  private readonly listText?: HTMLElement;
   private node: Node;
   private key = "";
   private controller: AbortController | null = null;
@@ -75,8 +78,17 @@ class BoundBlockView implements NodeView {
   ) {
     this.node = node;
     this.styles.dataset.npPreviewStyles = "";
+    this.dom = el(definition.name === "core/list-item" ? "li" : "div", "npe-bound-block");
     this.dom.dataset.block = definition.name;
-    this.dom.contentEditable = "false";
+    if (definition.name === "core/list-item") {
+      this.listText = el("span", "npe-bound-list-text");
+      this.listText.contentEditable = "false";
+      // 首段只是持久化原文。内层列表留在 PM 的 contentDOM，预览刷新不会替换它。
+      this.contentDOM = el("div", "npe-bound-list-children");
+      this.dom.append(this.listText, this.contentDOM);
+    } else {
+      this.dom.contentEditable = "false";
+    }
     const fieldKey = this.writableKey(node);
     if (fieldKey && context.bindingForm)
       this.field = new BoundFieldText(
@@ -94,6 +106,23 @@ class BoundBlockView implements NodeView {
       if (definition.name === "core/image") this.contentDOM.className = "npe-caption";
     }
     this.dom.addEventListener("mousedown", (event) => {
+      // 选中的父项带有 draggable。Chrome 可能在首个 beforeinput 时仍保留整项选区。
+      // 点击内层文字时先定位实际光标，再由浏览器继续处理拖选与双击。
+      if (
+        this.listText &&
+        event.button === 0 &&
+        !event.shiftKey &&
+        this.view.state.selection instanceof NodeSelection &&
+        this.view.state.selection.from === getPos() &&
+        event.target instanceof Element &&
+        event.target.closest("p") &&
+        this.contentDOM?.contains(event.target)
+      ) {
+        const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (hit && view.state.doc.resolve(hit.pos).parent.inlineContent)
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, hit.pos)));
+        return;
+      }
       if (
         event.button !== 0 ||
         this.contentDOM?.contains(event.target as globalThis.Node) ||
@@ -157,13 +186,37 @@ class BoundBlockView implements NodeView {
   }
 
   private paintFallback(): void {
-    const rendered = DOMSerializer.fromSchema(this.codec.schema).serializeNode(this.node);
+    const serializer = DOMSerializer.fromSchema(this.codec.schema);
     const fragment = document.createDocumentFragment();
-    fragment.append(rendered);
+    if (this.listText) {
+      const item = el("li");
+      if (this.node.firstChild)
+        item.append(serializer.serializeFragment(this.node.firstChild.content));
+      fragment.append(item);
+    } else {
+      fragment.append(serializer.serializeNode(this.node));
+    }
     this.paint(fragment);
   }
 
   private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
+    if (this.listText) {
+      this.dom.querySelector(":scope > .npe-bound-block__error")?.remove();
+      const item = fragment.querySelector("li");
+      this.styles.textContent = styles.join("\n");
+      if (this.field) {
+        if (!this.listText.contains(this.field.dom)) this.listText.replaceChildren(this.field.dom);
+      } else {
+        // 查询预览也可能返回完整列表项，内层列表仅由下面的 PM 视图呈现。
+        item?.querySelectorAll(":scope > ul, :scope > ol").forEach((list) => list.remove());
+        this.listText.replaceChildren(...(item?.childNodes ?? fragment.childNodes));
+      }
+      if (styles.length) this.listText.prepend(this.styles);
+      else this.styles.remove();
+      this.listText.className = ["npe-bound-list-text", item?.className].filter(Boolean).join(" ");
+      this.listText.style.cssText = item?.style.cssText ?? "";
+      return;
+    }
     if (this.field) {
       const field = this.field.dom;
       if (field === field.ownerDocument.activeElement) {
@@ -241,7 +294,11 @@ class BoundBlockView implements NodeView {
   private refresh(): void {
     const client = this.context.plugins!.preview;
     const query = queryContext(this.view.state, this.getPos());
-    const raw = blockOf(this.codec, this.node);
+    const previewNode =
+      this.listText && this.node.firstChild
+        ? this.node.cut(0, this.node.firstChild.nodeSize)
+        : this.node;
+    const raw = blockOf(this.codec, previewNode);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
     const indexes: number[] = [];
     for (let current = query; current; current = current.parent) indexes.push(current.index);
@@ -272,7 +329,7 @@ class BoundBlockView implements NodeView {
         () => {
           if (controller.signal.aborted) return;
           this.dom.removeAttribute("aria-busy");
-          this.dom.querySelector(".npe-bound-block__error")?.remove();
+          this.dom.querySelector(":scope > .npe-bound-block__error")?.remove();
           const error = el("div", "npe-preview npe-preview--error npe-bound-block__error");
           error.setAttribute("role", "alert");
           error.append(document.createTextNode(__("Preview.PreviewFailed")));

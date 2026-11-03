@@ -13671,7 +13671,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:199
-#: client/editor/src/canvas/views/bindings.ts:278
+#: client/editor/src/canvas/views/bindings.ts:335
 #: client/editor/src/canvas/views/query.ts:112
 msgid "Preview.PreviewFailed"
 msgstr ""
@@ -13685,7 +13685,7 @@ msgid "Preview.RenderingPreview"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:246
-#: client/editor/src/canvas/views/bindings.ts:279
+#: client/editor/src/canvas/views/bindings.ts:336
 #: client/editor/src/canvas/views/query.ts:113
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161

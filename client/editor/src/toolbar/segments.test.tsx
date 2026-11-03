@@ -1508,13 +1508,9 @@ const DOC = {
   ],
 };
 
-/** 顶层各块的位置。 */
+/** 按稳定 ID 定位区块，包括实际选中的嵌套列表项。 */
 function posOf(canvas: Canvas, id: string): number {
-  let found = -1;
-  canvas.view.state.doc.forEach((node, offset) => {
-    if (node.attrs.id === id) found = offset;
-  });
-  return found;
+  return findById(canvas.view.state.doc, id)!.pos;
 }
 
 async function setupToolbar(
@@ -2383,7 +2379,14 @@ describe("工具栏共用区块控件", () => {
 
   it("列表：有序 / 无序与缩进", async () => {
     const { ui, canvas, select, said } = await setup();
-    await select("l", true);
+    await select("i2", true);
+    expect(labels(ui)).toEqual(expect.arrayContaining(["列表项", "增加缩进量", "减少缩进量"]));
+    expect(ui.querySelector('[aria-label="无序"], [aria-label="顺序"]')).toBeNull();
+    // 与 WP 相同，点击父级选择器后才显示整个列表的编号控制。
+    ui.querySelector<HTMLButtonElement>(".npe-wbt__parent button")!.click();
+    await flush();
+    expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(canvas.view.state.selection.from).toBe(posOf(canvas, "l"));
     expect(labels(ui)).toEqual(expect.arrayContaining(["无序", "顺序", "减少缩进量"]));
     expect(ui.querySelector('[aria-label="增加缩进量"]')).toBeNull();
     expect(ui.querySelector('[aria-label="无序"]')!.getAttribute("aria-pressed")).toBe("true");
@@ -2391,6 +2394,21 @@ describe("工具栏共用区块控件", () => {
     await flush();
     expect(canvas.view.state.doc.child(1).attrs.ordered).toBe(true);
     expect(said).toContain("已变成有序列表");
+    await select("i2", true);
+    const original = canvas.getTree();
+    // 连续模拟点击不经过真实等待，为两个独立用户动作明确划分撤销边界。
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    await press(ui, "增加缩进量");
+    const nested = canvas.getTree();
+    expect(nested.blocks[1]!.children).toHaveLength(1);
+    expect(nested.blocks[1]!.children![0]!.children![0]!.children![0]!.id).toBe("i2");
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    await press(ui, "减少缩进量");
+    expect(canvas.getTree()).toEqual(original);
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(nested);
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(original);
   });
 
   it("多列：布局菜单显示当前预设并能换", async () => {

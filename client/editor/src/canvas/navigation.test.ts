@@ -66,6 +66,43 @@ describe("导航模式", () => {
     expect(view.state.selection.from).toBe(groupPos);
     key(canvas, { key: "ArrowUp" });
     expect(view.state.selection.from).toBe(view.state.doc.child(0).nodeSize);
+
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "outer",
+          type: "core/list",
+          children: [
+            {
+              id: "parent",
+              type: "core/list-item",
+              attrs: { text: "父项" },
+              children: [
+                {
+                  id: "inner",
+                  type: "core/list",
+                  children: [{ id: "child", type: "core/list-item", attrs: { text: "子项" } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+    // 左右键按实际列表层级导航，不选中列表项内部用来保存文字的首段。
+    for (const [pressed, id] of [
+      ["Escape", "parent"],
+      ["ArrowRight", "inner"],
+      ["ArrowRight", "child"],
+      ["ArrowLeft", "inner"],
+      ["ArrowLeft", "parent"],
+      ["ArrowLeft", "outer"],
+    ] as const) {
+      key(canvas, { key: pressed });
+      expect((view.state.selection as NodeSelection).node.attrs.id).toBe(id);
+    }
   });
 
   it("导航模式里打字不会把整块替换掉", () => {

@@ -76,24 +76,29 @@ export function isFreeContainer(type: NodeType): boolean {
 
 /**
  * 当前区块的边界：父级是自由容器的节点算一个区块；按钮组里的每个按钮也各算一个
- * （按钮有自己的地址 / 打开方式，工具栏与检查器要能单独改它），列表项与栏则归它们的容器。
+ * 按钮与列表项都有自己的属性和工具栏，栏仍归其容器。
  */
 function isTargetBoundary(parent: NodeType): boolean {
-  return isFreeContainer(parent) || parent.name === nodeName("core/buttons");
+  return (
+    isFreeContainer(parent) ||
+    parent.name === nodeName("core/buttons") ||
+    parent.name === nodeName("core/list")
+  );
 }
 
 /**
  * 当前区块。节点选区就是选中的那个节点（列表视图点一行、Esc 选中整块）；
- * 光标在文字里时，取最深的、父级是自由容器的祖先：列表里的光标算整个列表，栏里的段落算那个段落。
+ * 光标在文字里时，取最深的可独立选择区块；嵌套列表定位实际正在编辑的列表项。
  */
 export function blockTarget(state: DocState): BlockTarget | null {
   const sel = state.selection;
   if (sel instanceof NodeSelection && sel.node.isBlock) {
     const $pos = sel.$from;
     if (
-      sel.node.attrs.quoteLead === true &&
-      $pos.parent.type.name === nodeName("core/quote") &&
-      $pos.index() === 0
+      $pos.index() === 0 &&
+      ((sel.node.attrs.quoteLead === true && $pos.parent.type.name === nodeName("core/quote")) ||
+        (sel.node.type.name === nodeName("core/paragraph") &&
+          $pos.parent.type.name === nodeName("core/list-item")))
     )
       return {
         node: $pos.parent,

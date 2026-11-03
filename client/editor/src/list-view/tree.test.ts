@@ -1,4 +1,4 @@
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
@@ -140,9 +140,12 @@ describe("选中的行", () => {
     expect(at(rows[paragraph]!.pos + 2)!.rows).toEqual([paragraph]);
   });
 
-  it("列表里的光标算整个列表（与 blockTarget 一致）", () => {
+  it("列表里的光标选中实际项，显式父选区才选中列表（与 blockTarget 一致）", () => {
     const item = rows.find((row) => row.id === "l2")!;
-    expect(at(item.pos + 2)!.rows).toEqual([rows.findIndex((row) => row.id === "l")]);
+    expect(at(item.pos + 2)!.rows).toEqual([rows.findIndex((row) => row.id === "l2")]);
+    const parent = rows.find((row) => row.id === "l")!;
+    const selected = state.apply(state.tr.setSelection(NodeSelection.create(doc, parent.pos)));
+    expect(selectedRows(rows, selected)!.rows).toEqual([rows.findIndex((row) => row.id === "l")]);
   });
 
   it("跨顶层的选区选中那一段顶层行", () => {

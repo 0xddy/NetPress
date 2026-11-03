@@ -547,7 +547,7 @@ describe("区块 HTML 编辑", () => {
     }
   });
 
-  it("公式经HTML和出处独立PM保留源码，选中原子仍定位父引用/列表，删除可撤销重开", () => {
+  it("公式经HTML和出处独立PM保留源码，选中原子定位所属引用或列表项，删除可撤销重开", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const math =
@@ -584,7 +584,7 @@ describe("区块 HTML 编辑", () => {
         if (node.type.name === "inlineMath") {
           atom++;
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
-          expect(["code", "q", "l"]).toContain(blockTarget(view.state)!.node.attrs.id);
+          expect(["code", "q", "li"]).toContain(blockTarget(view.state)!.node.attrs.id);
         }
       });
       expect(atom).toBe(3);
@@ -2618,12 +2618,16 @@ describe("当前区块", () => {
     expect([target.pos, target.end, target.index, target.depth]).toEqual([3, 6, 1, 1]);
   });
 
-  it("列表里的光标算整个列表，栏里的段落算那个段落", () => {
+  it("列表里的光标选中实际列表项，显式父选区选中列表，栏里的段落算那个段落", () => {
     const list = stateOf(
       `{"v":1,"blocks":[{"id":"l","type":"core/list","children":[{"id":"i","type":"core/list-item","attrs":{"text":"项"}}]}]}`,
       (doc) => TextSelection.create(doc, 3),
     );
-    expect(blockTarget(list)!.node.type.name).toBe(nodeName("core/list"));
+    expect(blockTarget(list)!.node.type.name).toBe(nodeName("core/list-item"));
+    expect(blockTarget(list)!.node.attrs.id).toBe("i");
+    const parent = list.apply(list.tr.setSelection(NodeSelection.create(list.doc, 0)));
+    expect(blockTarget(parent)!.node.type.name).toBe(nodeName("core/list"));
+    expect(blockTarget(parent)!.node.attrs.id).toBe("l");
     const columns = stateOf(
       `{"v":1,"blocks":[{"id":"cs","type":"core/columns","children":[{"id":"c1","type":"core/column","children":[{"id":"p","type":"core/paragraph","attrs":{"text":"栏里"}}]}]}]}`,
       (doc) => TextSelection.create(doc, 3),
@@ -2844,7 +2848,9 @@ describe("变换", () => {
       `{"v":1,"blocks":[{"id":"l","type":"core/list","children":[{"id":"i1","type":"core/list-item","attrs":{"text":"甲"}},{"id":"i2","type":"core/list-item","attrs":{"text":"乙"}}]}]}`,
       (doc) => TextSelection.create(doc, 3),
     );
-    const paragraphs = run(transformBlock(codec, "core/paragraph"), two)!;
+    expect(blockTarget(two)!.node.attrs.id).toBe("i1");
+    const parent = two.apply(two.tr.setSelection(NodeSelection.create(two.doc, 0)));
+    const paragraphs = run(transformBlock(codec, "core/paragraph"), parent)!;
     expect(texts(paragraphs)).toEqual(["甲", "乙"]);
     expect(docToTree(codec, paragraphs.doc).blocks[0]!.id).toBe("l");
   });
@@ -2886,10 +2892,12 @@ describe("变换", () => {
     expect(run(transformBlock(codec, "core/code"), paragraph)!.doc.eq(code.doc)).toBe(true);
     const reopened = treeToDoc(codec, docToTree(codec, code.doc));
     expect(reopened.eq(code.doc)).toBe(true);
-    const ordered = run(
-      transformBlock(codec, "core/list", { ordered: true }),
-      run(transformBlock(codec, "core/list"), stateOf(THREE, inHeading))!,
-    )!;
+    const list = run(transformBlock(codec, "core/list"), stateOf(THREE, inHeading))!;
+    expect(blockTarget(list)!.node.type.name).toBe(nodeName("core/list-item"));
+    const parent = list.apply(
+      list.tr.setSelection(NodeSelection.create(list.doc, findById(list.doc, "b")!.pos)),
+    );
+    const ordered = run(transformBlock(codec, "core/list", { ordered: true }), parent)!;
     expect(docToTree(codec, ordered.doc).blocks[1]!.attrs?.ordered).toBe(true);
   });
 

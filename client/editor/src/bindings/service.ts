@@ -35,7 +35,10 @@ export function hasBindings(node: Node): boolean {
 
 /** WordPress 属性面板和保存注释使用同一个键，编辑器命令仍使用本站 schema。 */
 export function bindingAttributeLabel(block: string, attribute: string): string {
-  if ((block === "core/paragraph" || block === "core/heading") && attribute === "text")
+  if (
+    (block === "core/paragraph" || block === "core/heading" || block === "core/list-item") &&
+    attribute === "text"
+  )
     return "content";
   if (block === "core/image" && attribute === "src") return "url";
   if (block === "core/image" && attribute === "media") return "id";

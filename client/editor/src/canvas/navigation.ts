@@ -25,12 +25,14 @@ export function isNavigationMode(state: EditorState): boolean {
   return navigationKey.getState(state) === true;
 }
 
-/** 区块边界：父级是自由容器（文档、分组、栏）或多列 / 按钮组的节点才算一个区块。 */
+/** 可进入的区块容器。列表项首段只是文字载体，不占一个导航层级。 */
 function isBlockParent(node: Node): boolean {
   return (
     isFreeContainer(node.type) ||
     node.type.name === nodeName("core/columns") ||
-    node.type.name === nodeName("core/buttons")
+    node.type.name === nodeName("core/buttons") ||
+    node.type.name === nodeName("core/list") ||
+    node.type.name === nodeName("core/list-item")
   );
 }
 
@@ -86,7 +88,8 @@ export function selectSiblingBlock(dir: -1 | 1): Command {
       const index = $pos.index();
       const parent = $pos.parent;
       const next = index + dir;
-      if (next >= 0 && next < parent.childCount) {
+      const first = parent.type.name === nodeName("core/list-item") ? 1 : 0;
+      if (next >= first && next < parent.childCount) {
         let pos = $pos.start();
         for (let i = 0; i < next; i++) pos += parent.child(i).nodeSize;
         if (!NodeSelection.isSelectable(parent.child(next))) return true;
@@ -105,7 +108,7 @@ export const selectParentBlock: Command = (state, dispatch) => {
   const current = selected(state);
   if (!current || current.$pos.depth === 0) return true;
   let depth = current.$pos.depth;
-  // 跳过不算区块的中间层（列表的项）：找最近的、本身是区块的祖先
+  // 找到最近可独立选择的父区块。
   while (depth > 0 && !isBlockParent(current.$pos.node(depth - 1))) depth--;
   if (depth === 0) return true;
   dispatch?.(select(state.tr, current.$pos.before(depth)).scrollIntoView());
@@ -119,9 +122,12 @@ export const selectFirstChildBlock: Command = (state, dispatch) => {
   if (!current) return false;
   const { node } = current;
   if (node.isTextblock || node.isAtom || node.childCount === 0 || !isBlockParent(node)) return true;
-  const child = node.firstChild!;
+  const first = node.type.name === nodeName("core/list-item") ? 1 : 0;
+  const child = node.maybeChild(first);
+  if (!child) return true;
   if (!NodeSelection.isSelectable(child)) return true;
-  dispatch?.(select(state.tr, current.$pos.pos + 1).scrollIntoView());
+  const offset = first ? node.firstChild!.nodeSize : 0;
+  dispatch?.(select(state.tr, current.$pos.pos + 1 + offset).scrollIntoView());
   return true;
 };
 

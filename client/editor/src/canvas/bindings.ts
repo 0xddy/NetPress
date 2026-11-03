@@ -15,6 +15,20 @@ export function bindingsPlugin(codec: Codec): Plugin {
         : null;
     },
     props: {
+      handleDOMEvents: {
+        beforeinput(view, event) {
+          const selection = view.state.selection;
+          if (!(selection instanceof NodeSelection) || !event.inputType?.startsWith("insert"))
+            return false;
+          if (event.target instanceof Element && event.target.closest("[data-np-bound-field]"))
+            return false;
+          const definition = definitionOf(codec, selection.node.type);
+          if (!definition || !boundContent(selection.node, definition)) return false;
+          // 浏览器不得用键入的文字覆盖整个绑定节点；删除、移动仍走正常区块命令。
+          event.preventDefault();
+          return true;
+        },
+      },
       handleTextInput(view) {
         const target = blockTarget(view.state);
         const definition = target && definitionOf(codec, target.node.type);
@@ -33,10 +47,13 @@ export function bindingsPlugin(codec: Codec): Plugin {
           next?.type === node.type &&
           next.attrs.id === node.attrs.id &&
           boundContent(next, definition) &&
-          !next.content.eq(node.content)
+          !(definition.name === "core/list-item"
+            ? next.firstChild?.content.eq(node.firstChild!.content)
+            : next.content.eq(node.content))
         )
           allowed = false;
-        return false;
+        // 列表项只绑定首段的文字，内层列表独立编辑并继续执行各自的绑定检查。
+        return definition.name === "core/list-item";
       });
       return allowed;
     },

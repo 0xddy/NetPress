@@ -69,7 +69,11 @@ export function createNodeViews(
     else if (usesPluginView(definition)) views[name] = pluginView(context, codec, definition);
   }
   for (const definition of definitions) {
-    if (definition.content.kind === "blocks" || definition.content.kind === "textblocks") continue;
+    if (
+      definition.content.kind === "blocks" ||
+      (definition.content.kind === "textblocks" && definition.name !== "core/list-item")
+    )
+      continue;
     const name = nodeName(definition.name);
     views[name] = bindingView(views[name], context, codec, definition);
   }

@@ -66,6 +66,13 @@ public sealed class TransferTests
             <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"_secret","nested":{"key":"public"}}}}}} --><p>私有字段原文</p><!-- /wp:paragraph -->
             <!-- wp:image {"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"empty-image-url"}},"alt":{"source":"core/post-meta","args":{"key":"empty-image-alt"}},"title":{"source":"core/post-meta","args":{"key":"empty-image-title"}}}}} --><figure class="wp-block-image"><img alt="" title=""/></figure><!-- /wp:image -->
             <!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"metadata":{"bindings":{"text":{"source":"core/post-meta","args":{"key":"empty-button-text"}},"url":{"source":"core/post-meta","args":{"key":"empty-button-url"}},"rel":{"source":"missing/unregistered-source","args":{"key":"opaque-rel"}}}}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button"></a></div><!-- /wp:button --></div><!-- /wp:buttons -->
+            <!-- wp:list --><ul class="wp-block-list">
+            <!-- wp:list-item {"metadata":{"bindings":{"content":{"source":"core/post-meta","args":{"key":"list-parent","nested":{"userId":17}}}}}} -->
+            <li>作者 <em>原文</em><!-- wp:list --><ul class="wp-block-list">
+            <!-- wp:list-item {"metadata":{"bindings":{"content":{"source":"np-reference/picker","args":{"key":"sample"}}}}} --><li>内层 <strong>子项</strong></li><!-- /wp:list-item -->
+            </ul><!-- /wp:list --></li><!-- /wp:list-item -->
+            <!-- wp:list-item --><li>邻项 <em>原文</em></li><!-- /wp:list-item -->
+            </ul><!-- /wp:list -->
             """;
         var document = XDocument.Parse($$"""
             <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
@@ -103,7 +110,7 @@ public sealed class TransferTests
         }
         static JsonNode? Opaque(Block block) => JsonNode.Parse(block.Attrs!.Value.GetRawText())!["wpBindingDeclarations"];
         var imported = await Import(document, "binding-native");
-        Assert.Equal(9, imported.Body.Blocks.Count);
+        Assert.Equal(10, imported.Body.Blocks.Count);
         var blocks = imported.Body.Blocks;
         Binding(blocks[0], "text", "headline");
         Binding(blocks[1], "text", "heading");
@@ -125,6 +132,17 @@ public sealed class TransferTests
         var emptyButton = Assert.Single(blocks[8].Children);
         Binding(emptyButton, "text", "empty-button-text");
         Binding(emptyButton, "url", "empty-button-url");
+        var parentItem = blocks[9].Children[0];
+        Binding(parentItem, "text", "list-parent");
+        Assert.Equal("作者 <em>原文</em>", parentItem.GetString("text"));
+        Assert.Equal(17, parentItem.Bindings!["text"].Args!.Value.GetProperty("nested").GetProperty("userId").GetInt32());
+        var nestedList = Assert.Single(parentItem.Children);
+        Assert.Equal("core/list", nestedList.Type);
+        var nestedItem = Assert.Single(nestedList.Children);
+        Assert.Equal("内层 <strong>子项</strong>", nestedItem.GetString("text"));
+        Assert.Null(nestedItem.Bindings);
+        Assert.Equal("np-reference/picker", Opaque(nestedItem)!["content"]!["source"]!.GetValue<string>());
+        Assert.Equal("邻项 <em>原文</em>", blocks[9].Children[1].GetString("text"));
         Assert.True(string.IsNullOrEmpty(blocks[7].GetString("src")));
         Assert.True(string.IsNullOrEmpty(blocks[7].GetString("alt")));
         Assert.True(string.IsNullOrEmpty(emptyButton.GetString("text")));
@@ -168,15 +186,20 @@ public sealed class TransferTests
         Assert.Contains("<img alt=\"\"", exported.Html, StringComparison.Ordinal);
         Assert.Contains("<a class=\"wp-block-button__link wp-element-button\"></a>", exported.Html, StringComparison.Ordinal);
         Assert.Contains("段落 <strong>原文</strong>", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("作者 <em>原文</em>", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("内层 <strong>子项</strong>", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("\"key\":\"list-parent\"", exported.Html, StringComparison.Ordinal);
+        Assert.Contains("np-reference/picker", exported.Html, StringComparison.Ordinal);
         var restored = await Import(exported.Document, "binding-public");
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(imported.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
 
         // 解绑只移除可执行声明，普通原文及不支持的外来声明仍可恢复。
-        foreach (var block in restored.Body.Blocks.Concat(restored.Body.Blocks.SelectMany(block => block.Children)))
+        foreach (var block in restored.Body.Flatten())
             block.Bindings = null;
         Assert.False((await contents.SaveAsync(restored.ToDraft(), Ct)).Vetoed);
         var unbound = await Export(restored.Slug);
         Assert.DoesNotContain("\"key\":\"headline\"", unbound.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"key\":\"list-parent\"", unbound.Html, StringComparison.Ordinal);
         Assert.Contains("段落 <strong>原文</strong>", unbound.Html, StringComparison.Ordinal);
         Assert.Contains("按钮原文", unbound.Html, StringComparison.Ordinal);
         Assert.Contains("https://example.invalid/original.png", unbound.Html, StringComparison.Ordinal);
@@ -193,6 +216,13 @@ public sealed class TransferTests
         var opaqueButton = unboundAgain.Body.Flatten().Single(block => block.Type == "core/button" &&
             Opaque(block)?["rel"]?["args"]?["key"]?.GetValue<string>() == "opaque-rel");
         Assert.True(JsonNode.DeepEquals(Opaque(emptyButton), Opaque(opaqueButton)));
+        var unboundList = unboundAgain.Body.Blocks.Single(block => block.Type == "core/list");
+        Assert.Null(unboundList.Children[0].Bindings);
+        Assert.Equal("作者 <em>原文</em>", unboundList.Children[0].GetString("text"));
+        Assert.Equal("邻项 <em>原文</em>", unboundList.Children[1].GetString("text"));
+        var unboundNested = Assert.Single(Assert.Single(unboundList.Children[0].Children).Children);
+        Assert.Equal("内层 <strong>子项</strong>", unboundNested.GetString("text"));
+        Assert.True(JsonNode.DeepEquals(Opaque(nestedItem), Opaque(unboundNested)));
         Assert.True(JsonNode.DeepEquals(Opaque(blocks[5]), Opaque(unboundAgain.Body.Blocks.Single(block => block.GetString("text") == "未知源原文"))));
         Assert.True(JsonNode.DeepEquals(Opaque(blocks[6]), Opaque(unboundAgain.Body.Blocks.Single(block => block.GetString("text") == "私有字段原文"))));
 
@@ -209,7 +239,18 @@ public sealed class TransferTests
               {"type":"core/button","attrs":{"text":"旧按钮","wpBindingDeclarations":{
                 "linkTarget":{"source":"core/post-meta","args":{"key":"outdated-target"}},
                 "rel":{"source":"core/post-meta","args":{"key":"button-rel"}}
-              }},"bindings":{"target":{"source":"core/field","args":{"key":"explicit-target"}}}}
+              }},"bindings":{"target":{"source":"core/field","args":{"key":"explicit-target"}}}},
+              {"type":"core/list","children":[
+                {"type":"core/list-item","attrs":{"text":"作者 <em>原文</em>","wpBindingDeclarations":{
+                  "content":{"source":"core/post-meta","args":{"key":"list-parent"}},
+                  "ordered":{"source":"core/post-meta","args":{"key":"unsupported-list-order"}}
+                }},"children":[{"type":"core/list","children":[
+                  {"type":"core/list-item","attrs":{"text":"内层 <strong>子项</strong>","wpBindingDeclarations":{
+                    "content":{"source":"np-reference/picker","args":{"key":"sample"}}
+                  }}}
+                ]}]},
+                {"type":"core/list-item","attrs":{"text":"邻项 <em>原文</em>"}}
+              ]}
             ]}
             """);
         var historicalImage = historical.Blocks[0];
@@ -219,15 +260,27 @@ public sealed class TransferTests
         Assert.Equal(17, historicalImage.Bindings!["media"].Args!.Value.GetProperty("nested").GetProperty("userId").GetInt32());
         Binding(historicalButton, "target", "explicit-target");
         Binding(historicalButton, "rel", "button-rel");
+        var historicalParent = historical.Blocks[2].Children[0];
+        Binding(historicalParent, "text", "list-parent");
+        Assert.Equal("作者 <em>原文</em>", historicalParent.GetString("text"));
+        Assert.Null(Opaque(historicalParent)!["content"]);
+        Assert.Equal("unsupported-list-order", Opaque(historicalParent)!["ordered"]!["args"]!["key"]!.GetValue<string>());
+        var historicalNested = Assert.Single(Assert.Single(historicalParent.Children).Children);
+        Assert.Null(historicalNested.Bindings);
+        Assert.Equal("内层 <strong>子项</strong>", historicalNested.GetString("text"));
+        Assert.True(JsonNode.DeepEquals(Opaque(nestedItem), Opaque(historicalNested)));
+        Assert.Equal("邻项 <em>原文</em>", historical.Blocks[2].Children[1].GetString("text"));
         Assert.Equal(["alt", "caption", "href"], Opaque(historicalImage)!.AsObject().Select(static property => property.Key));
         Assert.Equal("vendor/custom", Opaque(historicalImage)!["alt"]!["source"]!.GetValue<string>());
         Assert.Equal("_secret", Opaque(historicalImage)!["caption"]!["args"]!["key"]!.GetValue<string>());
         Assert.Null(Opaque(historicalButton));
         Assert.Equal(historical.ToJson(), BlockTree.Parse(historical.ToJson()).ToJson());
-        historicalImage.Bindings = null;
-        historicalButton.Bindings = null;
+        foreach (var block in historical.Flatten())
+            block.Bindings = null;
         var historicalUnbound = BlockTree.Parse(historical.ToJson());
-        Assert.All(historicalUnbound.Blocks, static block => Assert.Null(block.Bindings));
+        Assert.All(historicalUnbound.Flatten(), static block => Assert.Null(block.Bindings));
+        Assert.Equal("作者 <em>原文</em>", historicalUnbound.Blocks[2].Children[0].GetString("text"));
+        Assert.True(JsonNode.DeepEquals(Opaque(historicalParent), Opaque(historicalUnbound.Blocks[2].Children[0])));
         Assert.True(JsonNode.DeepEquals(Opaque(historicalImage), Opaque(historicalUnbound.Blocks[0])));
         Assert.Null(Opaque(historicalUnbound.Blocks[1]));
         var ambiguous = BlockTree.Parse("""

@@ -5,7 +5,8 @@ import { NodeSelection, type Command } from "prosemirror-state";
 import { liftListItem, sinkListItem } from "prosemirror-schema-list";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
-import { blockTarget, setBlockAttrs } from "./blocks";
+import { bindingsOf } from "../bindings/service";
+import { blockTarget, setBlockMarkup } from "./blocks";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 
 /** 当前列表切成有序 / 无序（同类型只改属性，内容不动）。 */
@@ -13,9 +14,18 @@ export function setListOrdered(codec: Codec, ordered: boolean): Command {
   return (state, dispatch) => {
     const target = blockTarget(state);
     const list = codec.schema.nodes[nodeName("core/list")];
-    if (!target || !list || target.node.type !== list) return false;
-    if (target.node.attrs.ordered === ordered) return false;
-    return setBlockAttrs({ ordered })(state, dispatch);
+    if (!target || !list) return false;
+    const pos =
+      target.node.type === list
+        ? target.pos
+        : target.parent.type === list
+          ? state.doc.resolve(target.pos).before()
+          : null;
+    const node = pos === null ? null : state.doc.nodeAt(pos);
+    if (!node || pos === null || node.attrs.ordered === ordered || bindingsOf(node).ordered)
+      return false;
+    dispatch?.(setBlockMarkup(state.tr, pos, { ...node.attrs, ordered }));
+    return true;
   };
 }
 

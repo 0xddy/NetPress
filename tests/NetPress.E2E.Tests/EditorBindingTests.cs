@@ -161,11 +161,108 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
             await CloseBindingMenuAsync(page);
             await ScreenshotAsync(page, "08-reopened-metadata.png");
             await ScanAccessibilityAsync(page, "08-reopened-metadata");
+            await VerifyNestedListInputAsync(page);
         }
         finally
         {
             await UninstallEventsAsync(page);
         }
+    }
+
+    /// <summary>同一 Events 站点中，从绑定父项直接点击子项输入，核验嵌套结构和原文不会被节点选区吞掉。</summary>
+    private static async Task VerifyNestedListInputAsync(IPage page)
+    {
+        const string venue = "动态父项";
+        var id = await page.EvaluateAsync<long>(
+            """
+            async ({ title, startsAt, venue }) => {
+              const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const response = await fetch(ctx.apiBase + '/content/event', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                  'Content-Type': 'application/json', Accept: 'application/json',
+                  [ctx.csrf.header]: ctx.csrf.token,
+                },
+                body: JSON.stringify({
+                  title, status: 'draft', fields: { starts_at: startsAt, venue },
+                  body: { v: 1, blocks: [{ id: 'list', type: 'core/list', children: [
+                    { id: 'parent', type: 'core/list-item', attrs: { text: '作者 <em>原文</em>' }, children: [
+                      { id: 'nested', type: 'core/list', children: [
+                        { id: 'child', type: 'core/list-item', attrs: { text: '内层子项' } },
+                      ] },
+                    ] },
+                    { id: 'neighbor', type: 'core/list-item', attrs: { text: '邻项' } },
+                  ] }] },
+                }),
+              });
+              const text = await response.text();
+              if (!response.ok) throw new Error('POST event ' + response.status + ' ' + text);
+              return JSON.parse(text).id;
+            }
+            """,
+            new
+            {
+                title = "嵌套列表绑定输入验收 " + Guid.NewGuid().ToString("N")[..8],
+                startsAt = TimeProvider.System.GetUtcNow().AddDays(7).ToString("O", CultureInfo.InvariantCulture),
+                venue,
+            });
+        await page.GotoAsync($"/admin/content/event/{id.ToString(CultureInfo.InvariantCulture)}?editor=block");
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        await OpenBindingsAsync(page, page.Locator(".npe-doc > ul > li:first-child > p"));
+        var field = await OpenFieldAsync(page, "文章元数据", "地点");
+        await field.ClickAsync();
+        await Assertions.Expect(field).ToBeCheckedAsync();
+        await CloseBindingMenuAsync(page);
+
+        var parent = page.Locator(".npe-doc > ul > li[data-block='core/list-item']");
+        await Assertions.Expect(parent.Locator(".npe-bound-list-text")).ToHaveTextAsync(venue);
+        await Assertions.Expect(parent).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("ProseMirror-selectednode"));
+        var child = parent.Locator(".npe-bound-list-children > ul > li > p");
+
+        // 点击后的第一笔输入就是回归触发条件，不能先移光标、等待选区或插入延时。
+        await child.ClickAsync();
+        await page.Keyboard.TypeAsync("追加");
+
+        await ExpectNestedListAsync(page, venue);
+        await SaveDraftAsync(page);
+        using var saved = JsonDocument.Parse(await FetchContentAsync(page, id, "event"));
+        Assert.Equal(venue, saved.RootElement.GetProperty("fields").GetProperty("venue").GetString());
+        var list = Assert.Single(saved.RootElement.GetProperty("body").GetProperty("blocks").EnumerateArray());
+        Assert.Equal("core/list", list.GetProperty("type").GetString());
+        var items = list.GetProperty("children").EnumerateArray().ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.Equal("core/list-item", items[0].GetProperty("type").GetString());
+        Assert.Equal("作者 <em>原文</em>", items[0].GetProperty("attrs").GetProperty("text").GetString());
+        var binding = items[0].GetProperty("bindings").GetProperty("text");
+        Assert.Equal("core/field", binding.GetProperty("source").GetString());
+        Assert.Equal("venue", binding.GetProperty("args").GetProperty("key").GetString());
+        var nested = Assert.Single(items[0].GetProperty("children").EnumerateArray());
+        Assert.Equal("core/list", nested.GetProperty("type").GetString());
+        var nestedItem = Assert.Single(nested.GetProperty("children").EnumerateArray());
+        Assert.Equal("core/list-item", nestedItem.GetProperty("type").GetString());
+        Assert.Equal("内层子项追加", nestedItem.GetProperty("attrs").GetProperty("text").GetString());
+        Assert.Empty(nestedItem.GetProperty("children").EnumerateArray());
+        Assert.Equal("core/list-item", items[1].GetProperty("type").GetString());
+        Assert.Equal("邻项", items[1].GetProperty("attrs").GetProperty("text").GetString());
+        Assert.Empty(items[1].GetProperty("children").EnumerateArray());
+        await page.ReloadAsync();
+        await ExpectNestedListAsync(page, venue);
+        await ScreenshotAsync(page, "09-reopened-nested-list-input.png");
+    }
+
+    /// <summary>分别核对绑定预览、作者富文本、完整子项与同级邻项，避免整段文本掩盖结构丢失。</summary>
+    private static async Task ExpectNestedListAsync(IPage page, string venue)
+    {
+        var items = page.Locator(".npe-doc > ul > li");
+        await Assertions.Expect(items).ToHaveCountAsync(2);
+        var parent = items.First;
+        await Assertions.Expect(parent.Locator(".npe-bound-list-text")).ToHaveTextAsync(venue);
+        await Assertions.Expect(parent.Locator(".npe-bound-list-children > p")).ToHaveTextAsync("作者 原文");
+        await Assertions.Expect(parent.Locator(".npe-bound-list-children > p > em")).ToHaveTextAsync("原文");
+        await Assertions.Expect(parent.Locator(".npe-bound-list-children > ul > li")).ToHaveCountAsync(1);
+        await Assertions.Expect(parent.Locator(".npe-bound-list-children > ul > li > p")).ToHaveTextAsync("内层子项追加");
+        await Assertions.Expect(items.Nth(1).Locator(":scope > p")).ToHaveTextAsync("邻项");
     }
 
     /// <summary>沿用插件区块场景的上传安装流程；现有 helper 为另一测试类的私有方法。</summary>

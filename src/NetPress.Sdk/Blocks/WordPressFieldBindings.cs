@@ -12,6 +12,7 @@ internal static class WordPressFieldBindings
     private static readonly (string Type, string Native, string Local)[] Slots =
     [
         ("core/paragraph", "content", "text"), ("core/heading", "content", "text"),
+        ("core/list-item", "content", "text"),
         ("core/image", "url", "src"), ("core/image", "alt", "alt"), ("core/image", "caption", "caption"),
         ("core/image", "id", "media"), ("core/image", "title", "title"),
         ("core/button", "text", "text"), ("core/button", "url", "url"),

@@ -1372,9 +1372,9 @@ describe("检查器 · 区块标签", () => {
     }
     const patch = async (values: Record<string, unknown>) => {
       const node = canvas.view.state.doc.firstChild!;
-      canvas.view.dispatch(
-        canvas.view.state.tr.setNodeMarkup(0, undefined, { ...node.attrs, ...values }),
-      );
+      // 模拟外部更新后明确重新选择父列表，普通文字光标现在会选中列表项。
+      const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, { ...node.attrs, ...values });
+      canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
       await flush();
     };
     await patch({ ordered: false, start: -3 });

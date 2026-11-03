@@ -1,3 +1,6 @@
+import { h, render } from "preact";
+import { act } from "preact/test-utils";
+import { splitListItem } from "prosemirror-schema-list";
 import { createPreviewClient, type Block, type PreviewClient } from "@netpress/editor-sdk";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
@@ -8,6 +11,8 @@ import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createCanvas, type Canvas } from "./create";
 import { blockTarget, duplicateBlocks, removeBlocks, transformBlock } from "./blocks";
 import { createStore } from "../ui/store";
+import { findById } from "../serialize/ids";
+import { BindingsPanel } from "../inspector/bindings/BindingsPanel";
 
 const mounted: Canvas[] = [];
 afterEach(() => {
@@ -482,4 +487,244 @@ it("仅绑定图片属性时说明仍可编辑，只有绑定说明后才只读�
   run(canvas, setBinding("picture", null, null));
   expect(view.dom.querySelector("figcaption")?.textContent).toBe("原新说明");
   expect(view.dom.querySelector("img")?.getAttribute("src")).toBe("/fallback.png");
+});
+
+it("绑定列表项只接管父首段，内层点击、文字和结构编辑可撤销，字段读写与查询不改 fallback", async () => {
+  const form = document.createElement("form");
+  form.innerHTML =
+    '<label>备注<input name="field.note" data-np-binding-text="true" value="字段父项"></label><input name="field.locked" data-np-binding-text="true" value="禁用字段" disabled>';
+  document.body.append(form);
+  const definitions: BlockDefinition[] = [
+    ...CORE_BLOCKS,
+    {
+      name: "core/query",
+      title: "查询",
+      category: "theme",
+      icon: "list",
+      attributes: {},
+      content: { kind: "blocks" },
+    },
+    {
+      name: "core/post-template",
+      title: "模板",
+      category: "theme",
+      icon: "posts",
+      attributes: {},
+      content: { kind: "blocks" },
+      parent: ["core/query"],
+    },
+  ];
+  const item = (id: string, source: string, key: string): Block => ({
+    id,
+    type: "core/list-item",
+    attrs: { text: "作者 <em>原文</em>" },
+    bindings: { text: { source, args: { key } } },
+    children: [
+      {
+        id: `${id}-nested`,
+        type: "core/list",
+        children: [{ id: `${id}-child`, type: "core/list-item", attrs: { text: "内层子项" } }],
+      },
+    ],
+  });
+  const blocks: Block[] = [
+    {
+      id: "list",
+      type: "core/list",
+      children: [
+        item("read", "core/content", "title"),
+        item("write", "core/field", "note"),
+        item("disabled", "core/field", "locked"),
+      ],
+    },
+    {
+      id: "query",
+      type: "core/query",
+      children: [
+        {
+          id: "template",
+          type: "core/post-template",
+          children: [
+            {
+              id: "query-list",
+              type: "core/list",
+              children: [item("query-item", "core/field", "note")],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const requests: Block[] = [];
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X", token: "t" },
+    fetcher: async (_url, init) => {
+      const { block } = JSON.parse(String(init?.body)) as { block: Block };
+      requests.push(block);
+      return new Response(
+        JSON.stringify({
+          html:
+            block.type === "core/query"
+              ? '<ul class="np-post-template"><li><ul><li>查询字段父项<ul><li>内层子项</li></ul></li></ul></li></ul>'
+              : "<li>动态父项</li>",
+          cacheTags: [],
+          styles: [],
+        }),
+      );
+    },
+  });
+  const canvas = mount(blocks, preview, definitions, form);
+  const { view } = canvas;
+  const original = canvas.getTree();
+  const position = (id: string) => findById(view.state.doc, id)!;
+  const parentDom = (id: string) => view.nodeDOM(position(id).pos) as HTMLElement;
+  const selectText = (id: string) =>
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, position(id).pos + 2)),
+    );
+  await vi.waitFor(() =>
+    expect(parentDom("read").querySelector(".npe-bound-list-text")?.textContent).toBe("动态父项"),
+  );
+  await vi.waitFor(() =>
+    expect(
+      view.dom.querySelector(".npe-query-template__active .npe-bound-list-text")?.textContent,
+    ).toBe("查询字段父项"),
+  );
+  expect(parentDom("read").tagName).toBe("LI");
+  expect(parentDom("read").querySelector(".npe-bound-list-children ul")?.textContent).toBe(
+    "内层子项",
+  );
+  expect(parentDom("write").querySelector('[data-np-bound-field="note"]')?.textContent).toBe(
+    "字段父项",
+  );
+  expect(parentDom("disabled").querySelector("[data-np-bound-field]")).toBeNull();
+  expect(view.dom.querySelector(".npe-query-template [data-np-bound-field]")).toBeNull();
+  expect(
+    requests
+      .filter((block) => block.type === "core/list-item")
+      .every((block) => block.attrs?.text === "作者 <em>原文</em>" && !block.children?.length),
+  ).toBe(true);
+
+  const input = form.elements.namedItem("field.note") as HTMLInputElement;
+  const editor = parentDom("write").querySelector<HTMLElement>('[data-np-bound-field="note"]')!;
+  editor.dispatchEvent(new FocusEvent("focus"));
+  editor.textContent = "父字段新值";
+  editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+  expect(input.value).toBe("父字段新值");
+  expect(canvas.getTree()).toEqual(original);
+  run(canvas, undo);
+  expect(input.value).toBe("字段父项");
+
+  // 原生父预览可以整项选择，内层事件不能被父项的绑定视图截走。
+  for (const id of ["read", "write", "disabled", "query-item"]) {
+    const dom = parentDom(id);
+    const stop = (event: Event) => event.stopPropagation();
+    dom.addEventListener("mousedown", stop);
+    const parentClick = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+    dom.querySelector(".npe-bound-list-text")!.dispatchEvent(parentClick);
+    expect(parentClick.defaultPrevented).toBe(true);
+    // jsdom 不实现 plaintext-only 的原生聚焦，补发浏览器应产生的 focus 事件。
+    dom.querySelector("[data-np-bound-field]")?.dispatchEvent(new FocusEvent("focus"));
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(id);
+    const childDom = view.nodeDOM(position(`${id}-child`).pos) as HTMLElement;
+    const childClick = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+    childDom.querySelector("p")!.dispatchEvent(childClick);
+    expect(childClick.defaultPrevented).toBe(false);
+    dom.removeEventListener("mousedown", stop);
+    selectText(`${id}-child`);
+    expect(view.state.selection).toBeInstanceOf(TextSelection);
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(`${id}-child`);
+    const before = canvas.getTree();
+    view.dispatch(closeHistory(view.state.tr).insertText("新"));
+    view.dispatch(closeHistory(view.state.tr));
+    expect(position(`${id}-child`).node.firstChild?.textContent).toBe("新内层子项");
+    expect(position(id).node.firstChild?.textContent).toBe("作者 原文");
+    run(canvas, undo);
+    expect(canvas.getTree()).toEqual(before);
+    selectText(`${id}-child`);
+    run(canvas, splitListItem(position(`${id}-child`).node.type));
+    expect(position(`${id}-nested`).node.childCount).toBe(2);
+    run(canvas, removeBlocks);
+    expect(position(`${id}-nested`).node.childCount).toBe(1);
+    run(canvas, undo);
+    expect(position(`${id}-nested`).node.childCount).toBe(2);
+    run(canvas, undo);
+    expect(canvas.getTree()).toEqual(before);
+    selectText(id);
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(blockTarget(view.state)?.node.attrs.id).toBe(id);
+    view.dispatch(view.state.tr.insertText("禁止", position(id).pos + 2, position(id).pos + 3));
+    expect(canvas.getTree()).toEqual(before);
+  }
+
+  // 来源发现读完整原文，面板展示 WP 的 content 名称和读/写来源标签。
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(
+    async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              name: "core/content",
+              label: "文章数据",
+              fields: [
+                { name: "title", label: "只读标题", type: "string", args: { key: "title" } },
+              ],
+            },
+            {
+              name: "core/field",
+              label: "文章元数据",
+              fields: [{ name: "note", label: "可写备注", type: "string", args: { key: "note" } }],
+            },
+          ],
+        }),
+      ),
+  );
+  const store = createStore(canvas, {
+    apiBase: "/api/v1",
+    csrf: { header: "X", token: "t" },
+    locale: "zh-CN",
+    user: { id: 1, name: "作者", capabilities: [] },
+    page: { url: "/admin/content/post/1", title: "编辑", pluginId: "netpress" },
+  });
+  const selected = position("read");
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, selected.pos)));
+  const panel = document.createElement("div");
+  document.body.append(panel);
+  const definition = definitions.find((entry) => entry.name === "core/list-item")!;
+  await act(async () => {
+    render(h(BindingsPanel, { store, target: blockTarget(view.state)!, definition }), panel);
+    await flush();
+  });
+  expect(panel.querySelector(".npe-bindings__row")?.textContent).toBe("content只读标题");
+  const discovery = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)) as { block: Block };
+  expect(discovery.block).toEqual(original.blocks[0]!.children![0]);
+  const click = (element: HTMLElement) =>
+    act(() => {
+      element.click();
+    });
+  click(panel.querySelector<HTMLButtonElement>(".npe-bindings__row")!);
+  expect(document.querySelector(".npe-bindings__sources")?.textContent).toContain("文章数据");
+  const source = [...document.querySelectorAll<HTMLButtonElement>(".npe-bindings__source")].find(
+    (button) => button.textContent === "文章元数据",
+  )!;
+  click(source);
+  expect(document.querySelector(".npe-bindings__submenu")?.textContent).toContain("可写备注");
+  act(() => render(null, panel));
+
+  const children = canvas.getTree().blocks[0]!.children!;
+  for (const id of ["read", "write", "disabled"]) run(canvas, setBinding(id, "text", null));
+  const after = canvas.getTree();
+  expect(after.blocks[0]!.children).toEqual(
+    children.map(({ bindings: _bindings, ...block }) => block),
+  );
+  expect(after.blocks[1]).toEqual(original.blocks[1]);
+  expect(parentDom("read").querySelector("em")?.textContent).toBe("原文");
+  expect(parentDom("read").querySelectorAll("p")).toHaveLength(2);
+  expect(
+    after.blocks[0]!.children!.every(
+      (block) =>
+        block.children?.[0]?.type === "core/list" && block.children[0].children?.length === 1,
+    ),
+  ).toBe(true);
 });

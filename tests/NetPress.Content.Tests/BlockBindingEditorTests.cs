@@ -173,6 +173,38 @@ public sealed class BlockBindingEditorTests
         Assert.Contains("href=\"/safe-fallback\"", safeButton, StringComparison.Ordinal);
         Assert.DoesNotContain("javascript", safeButton, StringComparison.OrdinalIgnoreCase);
 
+        // 列表项只绑定自己的文字；动态父项为空或缺值时都保留内层列表与相邻项目。
+        var parentItem = Bound("core/list-item", "text", "作者 <em>原文</em>", BlockBindingSources.Field, JsonSerializer.SerializeToElement(new { key = "venue" }));
+        parentItem.Children =
+        [
+            new Block
+            {
+                Type = "core/list",
+                Children = [new Block { Type = "core/list-item", Attrs = JsonSerializer.SerializeToElement(new { text = "内层子项" }) }],
+            },
+        ];
+        var boundList = new BlockTree
+        {
+            Blocks =
+            [
+                new Block
+                {
+                    Type = "core/list",
+                    Children = [parentItem, new Block { Type = "core/list-item", Attrs = JsonSerializer.SerializeToElement(new { text = "邻项 <strong>原文</strong>" }) }],
+                },
+            ],
+        };
+        var authorList = boundList.ToJson();
+        foreach (var value in new string?[] { "动态父项", "", null })
+        {
+            var snapshot = new { contentId = id, draft = new { fields = new { venue = value } } };
+            var listHtml = await RenderAsync(site, new { tree = boundList, context = snapshot }, users.Author);
+            Assert.Equal($"<ul>\n<li>{value ?? "作者 <em>原文</em>"}\n<ul>\n<li>内层子项</li>\n</ul>\n</li>\n<li>邻项 <strong>原文</strong></li>\n</ul>\n", listHtml);
+            Assert.Equal(authorList, boundList.ToJson());
+        }
+        parentItem.Bindings = null;
+        Assert.Contains("<li>作者 <em>原文</em>\n<ul>", await RenderAsync(site, new { tree = boundList, context = editing }, users.Author), StringComparison.Ordinal);
+
         // WP 图片标识和标题只替换绑定槽，原地址、尺寸与内存中的备用值始终保留。
         var image = new Block
         {
@@ -319,6 +351,7 @@ public sealed class BlockBindingEditorTests
         {
             ["core/paragraph"] = ["text"],
             ["core/heading"] = ["text"],
+            ["core/list-item"] = ["text"],
             ["core/image"] = ["media", "src", "title", "alt", "caption", "link"],
             ["core/button"] = ["text", "url", "target", "rel"],
             ["tests/manifest"] = ["text"],
