@@ -61,7 +61,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
     /// <summary>零 JS 的「活动卡片」：插件视图 + 服务端预览的空态 + 自动生成的 ref / 开关控件。</summary>
     private static async Task InsertEventCardAsync(IPage page, ILocator inspector)
     {
-        await InsertAsync(page, "活动卡片");
+        await VerifyInputDuringEventCardPreviewAsync(page);
 
         // 没有编辑模块 → 直接是服务端预览态；左上角有「名字 · 插件」的小标（核心区块没有）
         var card = page.Locator($".npe-plugin[data-block='{EventsPluginPackage.EventCardBlock}']");
@@ -93,6 +93,65 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await showMap.Locator(".np-switch__track").ClickAsync();
         await Assertions.Expect(showMap.Locator("input")).ToBeCheckedAsync();
         await ExpectBodyAsync(page, "\"showMap\":true");
+    }
+
+    /// <summary>真实活动卡片预览尚未返回时，作者仍可在原段落逐字键入；释放后继续使用后端渲染结果。</summary>
+    private static async Task VerifyInputDuringEventCardPreviewAsync(IPage page)
+    {
+        const string seed = "Author text";
+        const string typed = " while preview is pending";
+        var paragraph = page.Locator(".npe-doc > p").First;
+        await paragraph.ClickAsync();
+        await page.Keyboard.TypeAsync(seed);
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("Event details");
+
+        // 真实请求照常送达宿主。仅推迟把成功响应交给编辑器，换块和输入仍经过正常事件处理。
+        await page.EvaluateAsync("""
+            blockType => {
+              const original = window.fetch;
+              let release;
+              const gate = new Promise(resolve => { release = resolve; });
+              window.__previewProbe = { waiting: 0, finish() { window.fetch = original; release(); } };
+              window.fetch = async (input, init) => {
+                const response = await original(input, init);
+                if (response.ok && init?.method === 'POST' && new URL(response.url).pathname === '/api/v1/blocks/render'
+                    && JSON.parse(init.body).block?.type === blockType) {
+                  window.__previewProbe.waiting++;
+                  await gate;
+                  window.__previewProbe.waiting--;
+                }
+                return response;
+              };
+            }
+            """, EventsPluginPackage.EventCardBlock);
+        try
+        {
+            await InsertAsync(page, "活动卡片");
+            await page.WaitForFunctionAsync("() => window.__previewProbe.waiting > 0");
+            // 点击最后一个字形的右半边。段落铺满画布，点击盒子中心可能落在文字以外。
+            await paragraph.ScrollIntoViewIfNeededAsync();
+            var end = await paragraph.EvaluateAsync<float[]>("""
+                p => {
+                  const range = document.createRange();
+                  range.selectNodeContents(p);
+                  const box = range.getBoundingClientRect();
+                  return [box.right - 1, box.top + box.height / 2];
+                }
+                """);
+            await page.Mouse.ClickAsync(end[0], end[1]);
+            await Assertions.Expect(paragraph).ToHaveClassAsync(new Regex(@"\bnpe-selected\b"));
+            await page.Keyboard.TypeAsync(typed);
+            await Assertions.Expect(paragraph).ToHaveTextAsync(seed + typed);
+            Assert.True(await page.EvaluateAsync<bool>("() => window.__previewProbe.waiting > 0"));
+        }
+        finally
+        {
+            await page.EvaluateAsync("() => window.__previewProbe.finish()");
+        }
+
+        // 回到活动卡片，真实空态与检查器仍由原场景继续验收。
+        await page.Locator($".npe-plugin[data-block='{EventsPluginPackage.EventCardBlock}'] .npe-plugin__body").ClickAsync();
     }
 
     /// <summary>带 JS 编辑模块的「近期活动」：loading → module、模块自己画的 edit / toolbar / inspector。</summary>

@@ -17,9 +17,20 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="scheduled-access">2026-11-03 · 排期投稿的修改、删除与角色矩阵</h2>
+<p>投稿者创建草稿并由编辑批准排期后，真实 REST 场景复现了投稿者仍能修改和删除该文章（200 和 204）。现在已排期的内容与已发布内容使用相同的修改和删除门槛；公开读取仍只限已发布状态。同一场景复测两项均返回 403，投稿者能读取自己的排期，编辑读回的标题和状态未变。日志见 <code>artifacts/wp-block-controls/scheduled-access-{before,after}.log</code>。</p>
+<p>同站点的对象授权矩阵覆盖文章和页面，包含五个核心角色与匿名用户、自己及他人、草稿到回收站六种状态，并逐项核对读取、编辑、发布与删除。匿名用户没有归属自己的内容。528 个对象组合，加上 12 个新建权限检查，共 540 项；插件附加能力和系统身份另有断言。此矩阵直接调用正式资源授权服务，HTTP 状态由上述 REST 场景另验。</p>
+
+<h2 id="image-caption">2026-11-03 · 上传图片与说明文字</h2>
+<p>上传完成后空说明保持隐藏。添加、换块、输入、移除和撤销已经由真实浏览器在同一篇文章中验收。操作步骤和参考站记录见<a href="43-block-editor-wp.html#image-caption">图片说明文字</a>。本轮编辑器 767 项、完整 Chromium 53 项均通过，Debug / Release 各通过 711 项，另有 57 项按条件跳过。两种配置均零构建警告，格式和 CSS 检查通过。</p>
+
 <h2 id="editor-presentation">2026-11-03 · 200 区块按键呈现与插入器打开时间</h2>
 <p>Release 宿主创建含 200 个段落的文章。在最后一段预热后，用 Playwright 在无头 Chromium 153 中连续输入 96 个字符，再核对正文。CDP 追踪中，96 个 KEY_PRESSED 都能以同一进程和局部事件 ID 对应到本次 EventLatency 内的 SwapEndToPresentationCompositorFrame 结束点。按键至合成帧呈现的 p50 为 6.151 ms，p95 为 17.977 ms，最大 19.837 ms。此项达到 50 ms 目标，测量终点为浏览器合成器，真机显示和输入法需另测。</p>
 <p>同页用真实点击打开和关闭插入器 21 次。首次从点击到段落按钮进入 DOM 为 32.2 ms，到按钮中心能命中为 213.4 ms，到侧栏完全展开为 298.3 ms。其后 20 次的 p95 分别为 34.7、216.5 和 300.0 ms。按作者可点击衡量，尚未达到 100 ms。WordPress 参考站既有逐帧数据中，展开动画本身约 240 ms。保留原动效，并单列交互门槛。原始追踪、逐键样本和 21 次侧栏采样见 <code>artifacts/editor-cdp/run-5240418b59ce4f48a059466c99523777/</code>，参考站曲线见 <code>artifacts/wp-motion-compare/sidebar-fit.json</code>。</p>
+
+<p>把同样的点击、区块数、浏览器视口和按钮命中检查用于 WordPress 7.1.4，每种动效设置独立测 21 次。正常动画首次可点击为 184.3 ms，随后 20 次的 p95 为 200.4 ms，完全展开 p95 为 282.8 ms。系统启用「减少动态效果」后，首次可点击为 37.9 ms，后续 p95 为 37.3 ms。NetPress 在「减少动态效果」下首次可点击为 33.0 ms，随后 20 次 p95 为 35.2 ms；同轮 96 次按键全部匹配至合成帧呈现，p95 为 17.3 ms。参考站与 NetPress 记录分别在 <code>artifacts/editor-cdp/wordpress-inserter-{normal,reduce}/rounds.json</code> 和 <code>artifacts/editor-cdp/run-fffcbf799f3847c1a5750f12d0f5453c/metrics.json</code>。</p>
+
+<p>安装 Events 插件后，在真实 Chromium 中暂扣活动卡片渲染端点成功返回的响应，再从已写好的段落末尾逐字输入。全文在编辑器收到预览前已经可见；放行原始响应后，卡片预览、检查器、发布和修订场景继续通过。见 <code>artifacts/wp-block-controls/preview-input-chrome5.log</code>。</p>
 
 <h2 id="image-editor">2026-11-03 · 区块媒体编辑器</h2>
 <p>工具栏增加「裁剪」。真实 Chromium 验证编辑媒体的焦点、详情保存、另存裁剪附件、撤销和重开。取消不写入；同一文章里的第二处引用仍使用原附件。屏幕截图和 Windows/Chromium 验收范围见<a href="43-block-editor-wp.html#image-editor">编辑器第六十二节</a>。</p>

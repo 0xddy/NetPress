@@ -181,7 +181,7 @@ public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;Ev
   <li><strong>序列化契约</strong>：文档 → JSON 是确定性的（属性按定义顺序、省略等于默认值的属性），同一棵树往返后字节相同；这是自动保存去重和修订对比的前提。</li>
   <li><strong>id</strong>：插入时生成 8 位 base32，复制 / 粘贴重新生成；服务端保存时 <code>EnsureIds</code> 给缺的补上（旧内容第一次保存后有 id）。</li>
   <li><strong>行内 HTML</strong>：标记 → HTML 用固定顺序嵌套（<code>a</code> 在最外），HTML → 标记用与服务端一致的白名单；不认识的标签剥壳留文字。</li>
-  <li><strong>性能预算</strong>：200 个区块的文档，按键到画面更新 &lt; 50 ms（p95，Playwright 用 CDP 追踪量）；插入器打开 &lt; 100 ms；服务端预览不阻塞输入。手段：文本区块不用 NodeView；预览请求防抖与取消；列表视图虚拟滚动（&gt; 300 项时）。<a href="32-progress.html#editor-presentation">200 区块实测</a>按键至合成帧呈现 p95 为 18.0 ms；插入器首项可点击 p95 为 216.5 ms，此项尚未达标。</li>
+  <li><strong>性能预算</strong>：200 个区块的文档，按键到画面更新 &lt; 50 ms（p95，Playwright 用 CDP 追踪量）；插入器打开 &lt; 100 ms；服务端预览不阻塞输入。手段：文本区块不用 NodeView；预览请求防抖与取消；列表视图虚拟滚动（&gt; 300 项时）。<a href="32-progress.html#editor-presentation">200 区块实测</a>按键至合成帧呈现 p95 为 18.0 ms；暂扣真实服务端区块预览响应时仍可逐字输入。插入器首项可点击 p95 为 216.5 ms，正常动效尚未达标，减少动效时为 35.2 ms。</li>
   <li><strong>无障碍</strong>：画布是 <code>role="textbox"</code> 的多行编辑区，区块工具栏 <code>role="toolbar"</code>，插入器与列表视图可全键盘操作，选中 / 移动 / 删除有 live region 播报；快捷键面板列全。</li>
   <li><strong>浏览器</strong>：Chromium、Firefox、Safari 各最近两个大版本；平板可用；手机能打字、不保证全部工具（决定 5 的 E9 画）。</li>
 </ul>
