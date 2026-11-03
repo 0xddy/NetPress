@@ -14,6 +14,7 @@ import type { MountContext } from "../context";
 import * as separatorGlobal from "../app/block-global";
 import { closeHistory, undo, undoDepth } from "prosemirror-history";
 import { pasteBlockStyles } from "../canvas/styles";
+import { gallerySettingsCommand } from "./gallery-settings";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
@@ -91,6 +92,239 @@ const THREE: BlockTree = {
 };
 
 describe("检查器 · 区块标签", () => {
+  it("图库单图保留设置、空图隐藏面板，异步分辨率回包不覆盖已切换的区块", async () => {
+    let finish!: (value: MediaInfo | null) => void;
+    const media = {
+      ...nullMediaService,
+      get: vi.fn(
+        () =>
+          new Promise<MediaInfo | null>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    };
+    const { canvas, ui } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "single",
+            type: "core/gallery",
+            children: [{ id: "img", type: "core/image", attrs: { media: 7, src: "/old.jpg" } }],
+          },
+          { id: "empty", type: "core/gallery" },
+        ],
+      },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+        ),
+      media,
+    );
+    const { view } = canvas;
+    expect(ui.querySelectorAll(".npe-gallery-settings")).toHaveLength(1);
+    expect(ui.querySelector(".npe-gallery-settings input[type=range]")).toBeNull();
+    const resolution = ui.querySelector<HTMLSelectElement>(".npe-gallery-settings select")!;
+    expect([...resolution.options].map((option) => option.value)).toEqual([
+      "thumbnail",
+      "medium",
+      "large",
+      "full",
+    ]);
+    resolution.value = "thumbnail";
+    resolution.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(media.get).toHaveBeenCalledWith(7);
+    view.dispatch(
+      view.state.tr.setSelection(
+        NodeSelection.create(view.state.doc, view.state.doc.firstChild!.nodeSize),
+      ),
+    );
+    await flush();
+    expect(ui.querySelector(".npe-gallery-settings")).toBeNull();
+    finish({
+      id: 7,
+      url: "/full.jpg",
+      title: "",
+      alt: "",
+      mimeType: "image/jpeg",
+      fileName: "full.jpg",
+      variants: { thumbnail: { url: "/thumb.jpg", width: 150, height: 150 } },
+    });
+    await flush();
+    expect(view.state.doc.firstChild!.attrs.sizeSlug).toBe("large");
+    expect(view.state.doc.firstChild!.child(0).attrs.src).toBe("/old.jpg");
+    expect(view.state.doc.child(1).attrs.sizeSlug).toBe("large");
+    canvas.destroy();
+  });
+
+  it("图库工具菜单重置单项和全部设置保留内容，并可一次撤销全部重置", async () => {
+    const { canvas, ui } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "gallery",
+            type: "core/gallery",
+            attrs: {
+              columns: 1,
+              imageCrop: false,
+              randomOrder: true,
+              aspectRatio: "1",
+              sizeSlug: "thumbnail",
+            },
+            children: [
+              { id: "one", type: "core/image", attrs: { src: "/one.jpg", aspectRatio: "1" } },
+              { id: "two", type: "core/image", attrs: { src: "/two.jpg", aspectRatio: "1" } },
+            ],
+          },
+        ],
+      },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+        ),
+    );
+    const { view } = canvas;
+    const open = async () => {
+      ui.querySelector<HTMLButtonElement>(".npe-gallery-settings__heading button")!.click();
+      await flush();
+    };
+    await open();
+    const crop = [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find(
+      (button) => button.textContent?.includes(__("GallerySettings.CropImages")),
+    )!;
+    crop.click();
+    await flush();
+    expect(view.state.doc.firstChild!.attrs.imageCrop).toBe(true);
+    expect(view.state.doc.firstChild!.attrs.randomOrder).toBe(true);
+    const beforeReset = view.state.doc;
+    const depth = undoDepth(view.state);
+    await open();
+    [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
+      .find((button) => button.textContent === __("GallerySettings.ResetAll"))!
+      .click();
+    await flush();
+    expect(view.state.doc.firstChild!.attrs).toMatchObject({
+      columns: null,
+      sizeSlug: "large",
+      imageCrop: true,
+      randomOrder: false,
+      aspectRatio: "auto",
+    });
+    expect(view.state.doc.firstChild!.child(0).attrs).toMatchObject({
+      src: "/one.jpg",
+      aspectRatio: null,
+    });
+    expect(view.state.doc.firstChild!.child(1).attrs.id).toBe("two");
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(beforeReset)).toBe(true);
+    canvas.destroy();
+  });
+
+  it("图库设置批量同步真实分辨率、清除比例覆盖、一次撤销并保护缺档和绑定", async () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        {
+          id: "gallery",
+          type: "core/gallery",
+          children: [
+            {
+              id: "one",
+              type: "core/image",
+              attrs: {
+                media: 1,
+                src: "/one.jpg",
+                width: 600,
+                height: 400,
+                size: "full",
+                caption: "保留说明",
+              },
+            },
+            {
+              id: "two",
+              type: "core/image",
+              attrs: { media: 2, src: "/two.jpg", width: 400, height: 600, size: "full" },
+            },
+          ],
+        },
+      ],
+    };
+    const { canvas, ui } = setup(tree, (canvas) =>
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+      ),
+    );
+    const { view } = canvas;
+    const info: MediaInfo = {
+      id: 1,
+      url: "/one.jpg",
+      mimeType: "image/jpeg",
+      title: "",
+      alt: "",
+      fileName: "one.jpg",
+      variants: { thumbnail: { url: "/one-small.jpg", width: 150, height: 150 } },
+    };
+    const media = new Map([[1, info]]);
+    const before = view.state.doc;
+    const depth = undoDepth(view.state);
+    expect(
+      gallerySettingsCommand(
+        "gallery",
+        { sizeSlug: "thumbnail", aspectRatio: "4/3", columns: 1 },
+        media,
+      )(view.state, view.dispatch),
+    ).toBe(true);
+    view.dispatch(closeHistory(view.state.tr));
+    const gallery = view.state.doc.firstChild!;
+    expect(gallery.attrs).toMatchObject({ sizeSlug: "thumbnail", columns: 1 });
+    expect(gallery.child(0).attrs).toMatchObject({
+      src: "/one-small.jpg",
+      size: "thumbnail",
+      width: null,
+      height: null,
+      aspectRatio: "4/3",
+    });
+    expect(gallery.child(1).attrs).toMatchObject({
+      src: "/two.jpg",
+      size: "full",
+      width: 400,
+      height: 600,
+      aspectRatio: "4/3",
+    });
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(before)).toBe(true);
+    expect(
+      gallerySettingsCommand("gallery", {
+        aspectRatio: "auto",
+        imageCrop: false,
+        randomOrder: true,
+      })(view.state, view.dispatch),
+    ).toBe(true);
+    expect(view.state.doc.firstChild!.child(0).attrs.aspectRatio).toBeNull();
+    expect(view.state.doc.firstChild!.child(1).attrs.id).toBe("two");
+    expect(view.state.doc.firstChild!.attrs.fixedHeight).toBe(true);
+    const snapshot = view.state.doc.firstChild!;
+    view.dispatch(
+      view.state.tr.setNodeMarkup(1, undefined, {
+        ...snapshot.child(0).attrs,
+        [BINDINGS_ATTR]: { src: { source: "test/value" } },
+      }),
+    );
+    expect(gallerySettingsCommand("gallery", { sizeSlug: "full" }, media)(view.state)).toBe(false);
+    expect(gallerySettingsCommand("gallery", { columns: 2 }, media, snapshot)(view.state)).toBe(
+      false,
+    );
+    await flush();
+    expect(ui.querySelectorAll(".npe-gallery-settings")).toHaveLength(1);
+    expect(ui.querySelector<HTMLInputElement>(".npe-gallery-settings input[type=range]")?.max).toBe(
+      "2",
+    );
+    canvas.destroy();
+  });
+
   it("子按钮仅有填充和轮廓，默认不写变体，外观复用面板且旧类与绑定受保护", async () => {
     const { canvas, store, ui } = setup(
       {

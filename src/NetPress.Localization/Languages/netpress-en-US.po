@@ -21396,3 +21396,51 @@ msgstr "Text"
 
 msgid "GalleryLink.Both"
 msgstr "Both"
+
+msgid "GallerySettings.Settings"
+msgstr "Settings"
+
+msgid "GallerySettings.Options"
+msgstr "Settings options"
+
+msgid "GallerySettings.Columns"
+msgstr "Columns"
+
+msgid "GallerySettings.Resolution"
+msgstr "Resolution"
+
+msgid "GallerySettings.ResolutionHelp"
+msgstr "Select the size of the source images."
+
+msgid "GallerySettings.CropImages"
+msgstr "Crop images to fit"
+
+msgid "GallerySettings.RandomOrder"
+msgstr "Randomize order"
+
+msgid "GallerySettings.AspectRatio"
+msgstr "Aspect ratio"
+
+msgid "GallerySettings.AspectRatioHelp"
+msgstr "Set a consistent aspect ratio for all images in the gallery."
+
+msgid "GallerySettings.Original"
+msgstr "Original"
+
+msgid "GallerySettings.Thumbnail"
+msgstr "Thumbnail"
+
+msgid "GallerySettings.Medium"
+msgstr "Medium"
+
+msgid "GallerySettings.Large"
+msgstr "Large"
+
+msgid "GallerySettings.Full"
+msgstr "Full Size"
+
+msgid "GallerySettings.ResetAll"
+msgstr "Reset all"
+
+msgid "Common.Reset"
+msgstr "Reset"

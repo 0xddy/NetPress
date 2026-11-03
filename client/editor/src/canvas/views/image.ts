@@ -25,6 +25,7 @@ import {
   uploadingOverlay,
 } from "./chrome";
 import { imageSource } from "../../schema/schema";
+import { imageAspectRatio } from "../../schema/dimensions";
 import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 
@@ -185,6 +186,8 @@ export class ImageView implements NodeView {
     const { alt } = this.node.attrs;
     const src = imageSource(this.node.attrs);
     if (src) img.src = src;
+    const ratio = imageAspectRatio(this.node.attrs.aspectRatio);
+    if (ratio) img.style.aspectRatio = ratio;
     img.alt = this.node.attrs.isDecorative === true ? "" : typeof alt === "string" ? alt : "";
     if (this.node.attrs.isDecorative === true) img.setAttribute("role", "none");
     img.draggable = false;

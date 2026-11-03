@@ -22,3 +22,18 @@ export function dimensionStyle(
   }
   return declarations.join(";") || null;
 }
+/** 图片区块接受的 WordPress 比例；不把未知样式值交给浏览器。 */
+export const IMAGE_ASPECT_RATIOS: readonly string[] = [
+  "1",
+  "4/3",
+  "3/4",
+  "3/2",
+  "2/3",
+  "16/9",
+  "9/16",
+];
+
+export function imageAspectRatio(value: unknown): string | null {
+  const ratio = typeof value === "string" ? value.replace(/\s+/g, "") : "";
+  return IMAGE_ASPECT_RATIOS.includes(ratio) ? ratio : null;
+}

@@ -21396,3 +21396,51 @@ msgstr "文本"
 
 msgid "GalleryLink.Both"
 msgstr "两者"
+
+msgid "GallerySettings.Settings"
+msgstr "设置"
+
+msgid "GallerySettings.Options"
+msgstr "设置 选项"
+
+msgid "GallerySettings.Columns"
+msgstr "栏目"
+
+msgid "GallerySettings.Resolution"
+msgstr "分辨率"
+
+msgid "GallerySettings.ResolutionHelp"
+msgstr "选择来源图片尺寸。"
+
+msgid "GallerySettings.CropImages"
+msgstr "裁剪图片"
+
+msgid "GallerySettings.RandomOrder"
+msgstr "随机排序"
+
+msgid "GallerySettings.AspectRatio"
+msgstr "纵横比"
+
+msgid "GallerySettings.AspectRatioHelp"
+msgstr "为画廊中的所有图片设置一致的纵横比。"
+
+msgid "GallerySettings.Original"
+msgstr "原始"
+
+msgid "GallerySettings.Thumbnail"
+msgstr "缩略图"
+
+msgid "GallerySettings.Medium"
+msgstr "中等"
+
+msgid "GallerySettings.Large"
+msgstr "大"
+
+msgid "GallerySettings.Full"
+msgstr "全尺寸"
+
+msgid "GallerySettings.ResetAll"
+msgstr "重置全部"
+
+msgid "Common.Reset"
+msgstr "重置"

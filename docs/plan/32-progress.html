@@ -17,6 +17,10 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="gallery-settings">2026-11-03 · 图库的裁剪、分辨率、纵横比与随机顺序</h2>
+<p>按真实 WordPress 检查器的 31 个状态对照实现，随后在独立站点完成 41 项浏览器验收。三种原始尺寸为 1200×800、800×1200、80×50。关闭裁剪时，访客页三张图片宽度同为 232 px，高度分别为 154.66、348、145 px；启用裁剪后同一行等高。使用 16:9 后为 232×130.5 px，1:1 后为 232×232 px。另验收实际缩略图 URL、缺档保留原件、两图自动列数、单项重置、全部重置与一次撤销。12 次访客请求出现六种排列，保存重开及 WXR 均保留原顺序。</p>
+<p>首轮发现未设置的比例会被补成 1:1，另发现 WXR 丢掉空图库。修复后，正式 CLI 导出的四个图库在 WordPress 7.1.4 原生解析均有效，空图库保留在第四个位置，随机、比例、尺寸档和 URL 均另作属性比对。见<a href="43-block-editor-wp.html#gallery-settings">图库设置与重置</a>和 <code>artifacts/gallery-settings-live/run-3d42f88271aa413e9401c5ae90af9d04/</code>。</p>
+
 <h2 id="gallery-image-links">2026-11-03 · 图库子图片区块与组内导航</h2>
 <p>WordPress 7.1.4 编辑器与真实前台的 14 个编辑状态和 19 个前台状态已在参考站核对。NetPress 的同篇文章包含新建图库和旧版附件 ID 图库，真实 Chromium 完成了 41 项检查，覆盖父工具栏四种链接、单图覆盖、总说明与子说明、排序/撤销、重复和缺失附件、三种导航外观、首尾循环、跨图库隔离、关闭回焦和 CSP。390×844 为模拟视口，物理触屏与 RTL 单列。整站 Chromium 首轮 52/53，引用出处的连续扩选少选一字。相同断言随后两次定点复验通过，完整重跑 53/53 通过，未定位首次失败的原因。正式 CLI 导出的 WXR 在 WordPress 7.1.4 递归解析有效，父级链接目标和导航样式、子图顺序、重复 ID、说明及放大状态均另作精确比对。见<a href="43-block-editor-wp.html#gallery-image-links">图库操作说明</a>与 <code>artifacts/gallery-native-live/run-aaf81b9768dd46c69b5639bafb7d4758/</code>。</p>
 

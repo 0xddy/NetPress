@@ -9,7 +9,7 @@ namespace NetPress.Transfer.Html;
 /// <summary>图片双色与灯箱设置只写入 WordPress 注释，不把运行时控件与滤镜地址存进静态内容。</summary>
 internal static partial class ImageTransfer
 {
-    internal static void Import(JsonObject target, JsonObject? source)
+    internal static void Import(JsonObject target, JsonObject? source, IElement? image = null)
     {
         if (Text(source?["linkDestination"]) is ("none" or "media" or "attachment" or "custom") and var destination)
             target["linkDestination"] = destination;
@@ -23,6 +23,19 @@ internal static partial class ImageTransfer
                 target[dimension] = pixels;
             }
         }
+        var ratio = Ratio(Text(source?["aspectRatio"]));
+        if (source?["aspectRatio"] is null && image?.GetAttribute("style") is { } styles)
+        {
+            // 仅接受预设比例，不把 CSS 中的 URL、表达式或其它声明带入属性。
+            foreach (var declaration in styles.Split(';'))
+            {
+                var parts = declaration.Split(':', 2);
+                if (parts.Length == 2 && parts[0].Trim().Equals("aspect-ratio", StringComparison.OrdinalIgnoreCase))
+                    ratio = Ratio(parts[1].Trim());
+            }
+        }
+        if (ratio is not null)
+            target["aspectRatio"] = ratio;
         var color = (source?["style"] as JsonObject)?["color"] as JsonObject;
         var value = color?["duotone"];
         if (Text(value) is { } reference && reference.StartsWith("var:preset|duotone|", StringComparison.Ordinal) &&
@@ -47,6 +60,8 @@ internal static partial class ImageTransfer
             result["sizeSlug"] = size;
         if (block.GetString("align") is { } align && align is "left" or "center" or "right" or "wide" or "full")
             result["align"] = align;
+        if (Ratio(block.GetString("aspectRatio")) is { } ratio)
+            result["aspectRatio"] = ratio;
         if (block.GetBoolean("isDecorative"))
             result["isDecorative"] = true;
         foreach (var dimension in new[] { "width", "height" })
@@ -91,10 +106,20 @@ internal static partial class ImageTransfer
         image.RemoveAttribute("style");
         image.RemoveAttribute("width");
         image.RemoveAttribute("height");
+        var styles = new List<string>();
+        if (Text(attributes["aspectRatio"]) is { } ratio)
+            styles.Add("aspect-ratio:" + ratio);
         if (width is not null)
-            image.SetAttribute("style", "width:" + width + ";height:" + (height ?? "auto"));
+        {
+            styles.Add("width:" + width);
+            styles.Add("height:" + (height ?? "auto"));
+        }
         else if (height is not null)
-            image.SetAttribute("style", "height:" + height);
+        {
+            styles.Add("height:" + height);
+        }
+        if (styles.Count > 0)
+            image.SetAttribute("style", string.Join(';', styles));
         image.RemoveAttribute("loading");
         image.RemoveAttribute("decoding");
         if (block.GetInt32("media") is > 0 and var id)
@@ -103,6 +128,8 @@ internal static partial class ImageTransfer
             caption.SetAttribute("class", "wp-element-caption");
         return (attributes.Count == 0 ? null : attributes.ToJsonString(), figure.OuterHtml.Replace(image.OuterHtml, image.OuterHtml[..^1] + "/>", StringComparison.Ordinal));
     }
+
+    internal static string? Ratio(string? value) => value is "1" or "4/3" or "3/4" or "3/2" or "2/3" or "16/9" or "9/16" ? value : null;
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
     private static JsonObject? Lightbox(JsonNode? node) => node is JsonObject settings &&

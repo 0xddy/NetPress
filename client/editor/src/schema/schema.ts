@@ -30,6 +30,7 @@ import { allowedChildren, contentAttribute, type BlockDefinition } from "./defin
 import { readVideoTrack } from "../canvas/video-tracks";
 import { supportAttributes, wrapperAttrs } from "./supports";
 import { buttonWidthStyle } from "./layout";
+import { imageAspectRatio } from "./dimensions";
 import { linkRel } from "./link-rel";
 import { listDomAttrs, listNumberStyle } from "./list";
 import {
@@ -358,12 +359,14 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/image":
       return (node) => {
         const src = imageSource(node.attrs);
+        const ratio = imageAspectRatio(node.attrs.aspectRatio);
         const img: DOMOutputSpec = [
           "img",
           {
             src: src || null,
             alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
             role: node.attrs.isDecorative === true ? "none" : null,
+            style: ratio ? "aspect-ratio:" + ratio : null,
             draggable: "false",
           },
         ];
@@ -386,7 +389,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           "figure",
           {
             class: "npe-gallery np-gallery",
-            "data-columns": String(clampColumns(node.attrs.columns)),
+            "data-columns": String(clampColumns(node.attrs.columns, node.childCount - 1)),
+            "data-auto-columns": node.attrs.columns == null ? "" : null,
           },
           0,
         ];
@@ -626,6 +630,7 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
           tag: "figure:is(.npe-gallery,.np-gallery,.wp-block-gallery)",
           priority: 65,
           getAttrs: (element) => {
+            if (element.hasAttribute("data-auto-columns")) return {};
             const value =
               element.getAttribute("data-columns") ??
               element.className.match(/\bcolumns-(\d+)\b/)?.[1];
@@ -662,8 +667,10 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
 }
 
 function imageAttrs(img: Element): Record<string, unknown> {
+  const ratio = imageAspectRatio((img as HTMLElement).style.aspectRatio);
   return {
     src: img.getAttribute("src") ?? "",
+    ...(ratio ? { aspectRatio: ratio } : {}),
     alt: img.getAttribute("role") === "none" ? "" : (img.getAttribute("alt") ?? ""),
     ...(img.getAttribute("role") === "none" ? { isDecorative: true } : {}),
   };
@@ -679,8 +686,9 @@ function clampLevel(value: unknown): number {
 }
 
 /** 图集列数 1–8，缺省 3。 */
-export function clampColumns(value: unknown): number {
-  const columns = typeof value === "number" ? Math.round(value) : 3;
+export function clampColumns(value: unknown, images = 0): number {
+  const columns =
+    typeof value === "number" ? Math.round(value) : images > 0 ? Math.min(3, images) : 3;
   return Math.min(8, Math.max(1, columns));
 }
 

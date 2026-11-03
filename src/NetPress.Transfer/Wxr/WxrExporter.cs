@@ -469,19 +469,38 @@ public sealed class WxrExporter : IWxrExporter
             }
             else if (block.Type == "core/gallery")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                string? caption = null;
+                if (block.GetString("caption") is { Length: > 0 } markup)
+                {
+                    if (_richText is not null)
+                    {
+                        caption = _richText.SanitizeBlockInline(markup);
+                    }
+                    else
+                    {
+                        using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                        caption = document.Body?.FirstElementChild?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml ?? WebUtility.HtmlEncode(markup);
+                    }
+                }
                 var children = block.Children.Where(static child => child.Type == "core/image").ToList();
                 if (block.Children.Count == 0 && block.Attrs is { ValueKind: JsonValueKind.Object } gallery &&
                     gallery.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array && _media is not null)
                 {
                     // 旧宿主只存附件 ID；逐项恢复真实图片区块，顺序与重复均有意义。
-                    foreach (var entry in items.EnumerateArray())
+                    var ids = items.EnumerateArray().Select(static entry => entry.ValueKind == JsonValueKind.Number && entry.TryGetInt64(out var id) ? id : 0)
+                        .Where(static id => id > 0).ToArray();
+                    var attachments = await _media.ForIdsAsync(ids, cancellationToken);
+                    foreach (var id in ids)
                     {
-                        if (entry.TryGetInt64(out var id) && id > 0 && await _media.GetAsync(id, cancellationToken) is not null)
-                            children.Add(HtmlBlockConverter.Make("core/image", HtmlBlockConverter.Attrs(("media", id), ("linkDestination", "none"))));
+                        if (attachments.ContainsKey(id))
+                        {
+                            children.Add(HtmlBlockConverter.Make("core/image", HtmlBlockConverter.Attrs(("media", id), ("linkDestination", "none"),
+                                ("size", block.GetString("sizeSlug") is ("thumbnail" or "medium" or "large" or "full") and var size ? size : null),
+                                ("aspectRatio", ImageTransfer.Ratio(block.GetString("aspectRatio"))))));
+                        }
                     }
                 }
-                wpBlock = GalleryTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken), document.Body?.FirstElementChild);
+                wpBlock = GalleryTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken), caption);
             }
             else if (block.Type == "core/cover")
             {

@@ -1,0 +1,44 @@
+/* 图库设置沿用 WordPress 的常开工具面板与 40px 控件。 */
+.npe-gallery-settings {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  font-family: var(--npa-wp-font-components);
+  color: var(--npa-wp-text);
+}
+
+.npe-gallery-settings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.npe-gallery-settings__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+
+.npe-gallery-settings__fields > * + * {
+  margin-top: 16px;
+}
+
+.npe-gallery-settings__select {
+  min-width: 0;
+  padding: 0;
+  margin-inline: 0;
+  border: 0;
+}
+
+.npe-gallery-settings__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.npe-gallery-settings__columns input[type="range"] {
+  width: 100%;
+  accent-color: var(--npa-wp-admin-theme-color);
+}

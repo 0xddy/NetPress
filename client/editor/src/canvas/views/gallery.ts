@@ -7,6 +7,7 @@ import { imageAttrsFrom, type MediaInfo } from "../../media/service";
 import { nodeName, clampColumns } from "../../schema/schema";
 import { findById, newId } from "../../serialize/ids";
 import { galleryImageLinkAttrs } from "../../toolbar/gallery-links";
+import { galleryImageSettingsAttrs } from "../../inspector/gallery-settings";
 import { parseInline } from "../../serialize/inline";
 import { canInsertChildren, canMoveBlock, canRemoveBlock } from "../locks";
 import { ImageView } from "./image";
@@ -53,6 +54,10 @@ export function addGalleryImages(
         const attrs = {
           ...base,
           ...galleryImageLinkAttrs(live.node.attrs.linkTo, base, info, themeLightboxEnabled),
+          ...galleryImageSettingsAttrs(
+            { sizeSlug: live.node.attrs.sizeSlug, aspectRatio: live.node.attrs.aspectRatio },
+            info,
+          ),
         };
         const shell = type.create(attrs);
         return type.create(attrs, parseInline(type.schema, info.caption ?? "", shell));
@@ -138,7 +143,10 @@ export class GalleryView implements NodeView {
   private render(): void {
     const empty = this.node.childCount <= 1 && this.pending.length === 0;
     this.dom.dataset.state = empty ? "empty" : "ready";
-    this.dom.dataset.columns = String(clampColumns(this.node.attrs.columns));
+    this.dom.dataset.columns = String(
+      clampColumns(this.node.attrs.columns, this.node.childCount - 1),
+    );
+    this.dom.classList.toggle("is-cropped", this.node.attrs.imageCrop !== false);
     this.chrome.replaceChildren();
     if (empty) this.chrome.appendChild(this.emptyBox());
     else {

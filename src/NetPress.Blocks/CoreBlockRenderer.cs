@@ -376,7 +376,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
             {
-                ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra, styles) : null,
+                ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra, styles,
+                    ready.Type == "core/gallery" && ready.GetBoolean("randomOrder") && !Options.Preview) : null,
             };
             var html = Html.Empty;
             // 主题的 blocks/{命名空间}/{名字}.liquid 覆盖优先于定义里的渲染方式（C# 渲染器也让位）
@@ -415,7 +416,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>
-        private async ValueTask<Html> RenderChildrenAsync(IReadOnlyList<Block> children, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra, HashSet<string> styles)
+        private async ValueTask<Html> RenderChildrenAsync(IReadOnlyList<Block> children, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra, HashSet<string> styles, bool randomOrder)
         {
             if (children.Count == 0)
             {
@@ -434,6 +435,17 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             }
 
             var builder = new StringBuilder(256);
+            // 先按文档顺序执行钩子、绑定和缓存，再改变图库访客页的展示顺序。
+            if (randomOrder && children.Count > 1)
+            {
+                var rendered = new Html[children.Count];
+                for (var i = 0; i < children.Count; i++)
+                    rendered[i] = await RenderAsync(children[i], context, i, styles).ConfigureAwait(false);
+                Random.Shared.Shuffle(rendered);
+                foreach (var child in rendered)
+                    builder.Append(child.Value);
+                return new Html(builder.ToString());
+            }
             for (var i = 0; i < children.Count; i++)
             {
                 builder.Append((await RenderAsync(children[i], context, i, styles).ConfigureAwait(false)).Value);

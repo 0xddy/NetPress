@@ -25,6 +25,9 @@ public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? A
 
     /// <summary>图片级放大设置；没有显式布尔值时沿用主题。</summary>
     public JsonElement? Lightbox { get; init; }
+
+    /// <summary>编辑器或图库设置中选出的显示比例。</summary>
+    public string? AspectRatio { get; init; }
 }
 
 /// <summary>
@@ -36,6 +39,7 @@ public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? A
 /// </summary>
 public sealed class ImageBlock : BlockRenderer<ImageAttrs>
 {
+    internal static readonly string[] Ratios = ["1", "4/3", "3/4", "3/2", "2/3", "16/9", "9/16"];
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<ImageAttrs> context)
     {
@@ -79,8 +83,16 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         }
 
         html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(decorative ? "" : Html.Escape(alt)).Append('"');
-        if (filterId is not null)
-            html.Append(" style=\"filter:url(#").Append(filterId).Append(")\"");
+        var ratio = Ratios.Contains(attrs?.AspectRatio, StringComparer.Ordinal) ? attrs!.AspectRatio : null;
+        if (filterId is not null || ratio is not null)
+        {
+            html.Append(" style=\"");
+            if (filterId is not null)
+                html.Append("filter:url(#").Append(filterId).Append(')');
+            if (ratio is not null)
+                html.Append(filterId is null ? "aspect-ratio:" : ";aspect-ratio:").Append(ratio);
+            html.Append('"');
+        }
         if (decorative)
             html.Append(" role=\"none\"");
         if (width is { } w && w > 0)

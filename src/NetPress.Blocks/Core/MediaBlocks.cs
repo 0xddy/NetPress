@@ -57,7 +57,7 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
             var mode = context.TypedAttrs?.NavigationButtonType;
             var text = PostData.Translator(context.Services);
             var native = new StringBuilder("<figure").Append(context.Wrapper(context.Block.GetBoolean("imageCrop", true) ? "np-gallery is-cropped" : "np-gallery")).Append(" data-columns=\"")
-                .Append(Math.Clamp(context.TypedAttrs?.Columns ?? 3, 1, 8).ToString(CultureInfo.InvariantCulture))
+                .Append(Math.Clamp(context.TypedAttrs?.Columns ?? Math.Min(3, context.Block.Children.Count), 1, 8).ToString(CultureInfo.InvariantCulture))
                 .Append("\" data-np-gallery-nav=\"").Append(mode is "text" or "both" ? mode : "icon")
                 .Append("\" data-previous-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.PreviousImage")].Value))
                 .Append("\" data-next-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.NextImage")].Value))
@@ -88,6 +88,8 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
         {
             return Html.Empty;
         }
+        if (context.Block.GetBoolean("randomOrder") && !context.Options.Preview)
+            Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(found));
 
         var columns = Math.Clamp(context.TypedAttrs.Columns ?? 3, 1, 8);
         var html = new StringBuilder(128 + (found.Count * 96));

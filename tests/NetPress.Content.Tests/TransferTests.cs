@@ -633,7 +633,7 @@ public sealed class TransferTests
         Assert.Equal("var:preset|duotone|unknown-theme-preset", ImageTransfer.Attributes(conflict)["style"]!["color"]!["duotone"]!.GetValue<string>());
     }
 
-    /// <summary>同一站点中，图片灯箱三态经标准 WordPress 注释往返，运行时按钮不进入保存 HTML。</summary>
+    /// <summary>同一站点中，图库设置与新旧图片顺序经标准 WordPress 注释往返，运行时控件不进入保存 HTML。</summary>
     private static async Task VerifyGalleriesWxrAsync(IServiceProvider services, long? authorId)
     {
         var asset = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
@@ -643,11 +643,18 @@ public sealed class TransferTests
             AuthorId = authorId,
             Alt = "媒体替代文本",
         }, Ct)).Item!;
+        var secondAsset = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "gallery-second.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            AuthorId = authorId,
+            Alt = "第二个附件",
+        }, Ct)).Item!;
         var converter = new HtmlBlockConverter();
         var source = $$$$"""
-            <!-- wp:gallery {"columns":2,"linkTo":"lightbox","navigationButtonType":"both","imageCrop":false,"fixedHeight":false,"sizeSlug":"medium","aspectRatio":"4/3","align":"wide"} -->
+            <!-- wp:gallery {"columns":2,"linkTo":"lightbox","navigationButtonType":"both","imageCrop":false,"randomOrder":true,"fixedHeight":false,"sizeSlug":"medium","aspectRatio":"4/3","align":"wide"} -->
             <figure class="wp-block-gallery alignwide has-nested-images columns-2">
-            <!-- wp:image {"id":71,"sizeSlug":"large","linkDestination":"none","lightbox":{"enabled":true}} --><figure class="wp-block-image size-large"><img src="https://old.example/one.png" alt="第一张" class="wp-image-71"/><figcaption class="wp-element-caption">子图<strong>一</strong></figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"id":71,"sizeSlug":"medium","aspectRatio":"4/3","linkDestination":"none","lightbox":{"enabled":true}} --><figure class="wp-block-image size-medium"><img src="https://old.example/one-medium.png" alt="第一张" class="wp-image-71"/><figcaption class="wp-element-caption">子图<strong>一</strong></figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"id":71,"sizeSlug":"large","linkDestination":"custom","lightbox":{"enabled":false}} --><figure class="wp-block-image size-large"><a href="https://old.example/destination"><img src="https://old.example/two.png" alt="重复附件" class="wp-image-71"/></a><figcaption class="wp-element-caption">子图二</figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"linkDestination":"media"} --><figure class="wp-block-image"><a href="https://old.example/external-full.png"><img src="https://old.example/external.png" alt="外部图片"/></a></figure><!-- /wp:image -->
             <figcaption class="blocks-gallery-caption wp-element-caption">图库<strong>总说明</strong></figcaption></figure><!-- /wp:gallery -->
@@ -682,7 +689,7 @@ public sealed class TransferTests
             Title = "旧图库",
             Slug = "gallery-legacy",
             AuthorId = authorId,
-            Body = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/gallery","attrs":{"items":[{{{asset.Id}}},{{{asset.Id}}}],"caption":"旧图库总说明"}}]}"""),
+            Body = BlockTree.Parse($$$"""{"v":1,"blocks":[{"type":"core/gallery","attrs":{"items":[{{{secondAsset.Id}}},{{{asset.Id}}},{{{secondAsset.Id}}}],"randomOrder":true,"sizeSlug":"thumbnail","aspectRatio":"16/9","caption":"旧图库总说明"}},{"type":"core/gallery"}]}"""),
         }, Ct)).Content!;
         XNamespace wp = "http://wordpress.org/export/1.2/";
         XNamespace content = "http://purl.org/rss/1.0/modules/content/";
@@ -702,10 +709,20 @@ public sealed class TransferTests
             Assert.Equal(3, document.QuerySelectorAll("figure.wp-block-image").Length);
             Assert.Equal("图库<strong>总说明</strong>", Assert.Single(document.QuerySelectorAll("figcaption.blocks-gallery-caption")).InnerHtml);
         }
-        var legacyGallery = Assert.Single(converter.Convert(legacyHtml).Blocks);
-        Assert.Equal(2, legacyGallery.Children.Count);
-        Assert.Equal(asset.Id, legacyGallery.Children[0].GetInt32("media"));
-        Assert.Equal(asset.Id, legacyGallery.Children[1].GetInt32("media"));
+        var restoredGalleries = converter.Convert(legacyHtml).Blocks;
+        Assert.Equal(2, restoredGalleries.Count);
+        Assert.Equal("core/gallery", restoredGalleries[1].Type);
+        Assert.Empty(restoredGalleries[1].Children);
+        var legacyGallery = restoredGalleries[0];
+        Assert.Equal(new[] { secondAsset.Id, asset.Id, secondAsset.Id }, legacyGallery.Children.Select(child => (long)child.GetInt32("media")));
+        Assert.True(legacyGallery.GetBoolean("randomOrder"));
+        Assert.All(legacyGallery.Children, child =>
+        {
+            Assert.Equal("thumbnail", child.GetString("size"));
+            Assert.Equal("16/9", child.GetString("aspectRatio"));
+        });
+        Assert.Equal(services.GetRequiredService<IMediaLibrary>().UrlFor(secondAsset, "thumbnail"), legacyGallery.Children[0].GetString("src"));
+        Assert.Equal(services.GetRequiredService<IMediaLibrary>().UrlFor(asset, "thumbnail"), legacyGallery.Children[1].GetString("src"));
         Assert.Equal("旧图库总说明", legacyGallery.GetString("caption"));
         export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item && entry.Element(wp + "post_id")?.Value != asset.Id.ToString(CultureInfo.InvariantCulture)).Remove();
         item.Element(wp + "post_id")!.Value = "0";
@@ -725,6 +742,7 @@ public sealed class TransferTests
         Assert.Equal(3, restored.Children.Count);
         Assert.Equal("both", restored.GetString("navigationButtonType"));
         Assert.Equal("lightbox", restored.GetString("linkTo"));
+        Assert.True(restored.GetBoolean("randomOrder"));
         Assert.False(restored.GetBoolean("imageCrop"));
         Assert.False(restored.GetBoolean("fixedHeight"));
         Assert.Equal("4/3", restored.GetString("aspectRatio"));
@@ -732,12 +750,39 @@ public sealed class TransferTests
         Assert.Equal("wide", restored.GetString("align"));
         Assert.Equal("图库<strong>总说明</strong>", restored.GetString("caption"));
         Assert.Equal("子图<strong>一</strong>", restored.Children[0].GetString("caption"));
+        Assert.Equal("4/3", restored.Children[0].GetString("aspectRatio"));
+        Assert.Equal("medium", restored.Children[0].GetString("size"));
+        Assert.Equal("https://new.example/one-medium.png", restored.Children[0].GetString("src"));
+        Assert.Null(restored.Children[1].GetString("aspectRatio"));
         Assert.Equal("custom", restored.Children[1].GetString("linkDestination"));
         Assert.Equal("media", restored.Children[2].GetString("linkDestination"));
         Assert.Equal("https://new.example/external.png", restored.Children[2].GetString("src"));
         Assert.Equal("https://new.example/external-full.png", restored.Children[2].GetString("link"));
         Assert.Equal(asset.Id, restored.Children[0].GetInt32("media"));
         Assert.Equal(asset.Id, restored.Children[1].GetInt32("media"));
+        // 七种预设同时保留显式尺寸；不受恶意 CSS 声明或父级比例污染。
+        foreach (var ratio in new[] { "1", "4/3", "3/4", "3/2", "2/3", "16/9", "9/16" })
+        {
+            var image = Assert.Single(converter.Convert("<!-- wp:image {\"aspectRatio\":\"" + ratio + "\",\"width\":\"320px\",\"height\":\"180px\"} --><figure><img src=\"/ratio.png\" style=\"aspect-ratio:" + ratio + ";filter:url(https://bad.test);width:expression(alert(1))\"></figure><!-- /wp:image -->").Blocks);
+            Assert.Equal(ratio, image.GetString("aspectRatio"));
+            using var imageDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument("<figure><img src=\"/ratio.png\" style=\"filter:url(https://bad.test);aspect-ratio:1\"></figure>");
+            var encoded = ImageTransfer.Export(image, imageDocument.Body!.FirstElementChild)!.Value;
+            Assert.Contains("style=\"aspect-ratio:" + ratio + ";width:320px;height:180px\"", encoded.Html, StringComparison.Ordinal);
+            Assert.DoesNotContain("bad.test", encoded.Html, StringComparison.Ordinal);
+            Assert.Equal(ratio, Assert.Single(converter.Convert("<!-- wp:image " + encoded.Attributes + " -->" + encoded.Html + "<!-- /wp:image -->").Blocks).GetString("aspectRatio"));
+        }
+        foreach (var ratio in new[] { "auto", "16/9;filter:url(x)", "expression(alert(1))", "url(https://bad.test)", "1/0" })
+        {
+            var invalid = Assert.Single(converter.Convert("<!-- wp:image {\"aspectRatio\":\"" + ratio + "\"} --><figure><img src=\"/safe.png\" style=\"aspect-ratio:4/3\"></figure><!-- /wp:image -->").Blocks);
+            Assert.Null(invalid.GetString("aspectRatio"));
+        }
+        Assert.Equal("16/9", Assert.Single(converter.Convert("<figure class=\"wp-block-image\"><img src=\"/plain.png\" style=\"color:red;aspect-ratio:16/9;filter:url(https://bad.test)\"></figure>").Blocks).GetString("aspectRatio"));
+        var automatic = Assert.Single(converter.Convert("<!-- wp:gallery {\"aspectRatio\":\"auto\",\"randomOrder\":false} --><figure class=\"wp-block-gallery has-nested-images columns-default is-cropped\"><!-- wp:image {\"sizeSlug\":\"full\"} --><figure class=\"wp-block-image size-full\"><img src=\"/original.png\"/></figure><!-- /wp:image --></figure><!-- /wp:gallery -->").Blocks);
+        Assert.False(automatic.Attrs!.Value.TryGetProperty("columns", out _));
+        Assert.Equal("auto", automatic.GetString("aspectRatio"));
+        Assert.False(automatic.GetBoolean("randomOrder"));
+        Assert.Null(automatic.Children[0].GetString("aspectRatio"));
+        Assert.Equal("full", automatic.Children[0].GetString("size"));
         var oldMarkup = Assert.Single(converter.Convert("<ul class=\"wp-block-gallery columns-2 is-cropped\"><li class=\"blocks-gallery-item\"><figure><img src=\"/old.png\" data-id=\"71\"/><figcaption>子图旧说明</figcaption></figure></li><li class=\"blocks-gallery-item\"><figure><img src=\"/external.png\"/></figure></li></ul>").Blocks);
         Assert.Equal(2, oldMarkup.Children.Count);
         Assert.Null(oldMarkup.GetString("caption"));

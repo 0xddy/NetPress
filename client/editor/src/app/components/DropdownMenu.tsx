@@ -147,6 +147,7 @@ function MenuItemView({
       role={role}
       aria-label={item.ariaLabel}
       aria-checked={item.checked === undefined ? undefined : item.checked}
+      aria-disabled={item.disabled || undefined}
       disabled={item.disabled}
       tabIndex={-1}
       onClick={() => {

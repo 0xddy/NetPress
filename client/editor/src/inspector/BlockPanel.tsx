@@ -36,7 +36,7 @@ import { ListInspector } from "./ListInspector";
 import { ToggleControl } from "./controls";
 import { setImageDecorative } from "../canvas/image-decorative";
 import { CoverInspector } from "./CoverInspector";
-import { GalleryNavigationControl } from "./GalleryNavigationControl";
+import { GallerySettingsPanel } from "./GallerySettingsPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -222,6 +222,9 @@ export function BlockPanel({
     ...(definition.name === "core/gallery"
       ? [
           "linkTo",
+          "columns",
+          "randomOrder",
+          "caption",
           "navigationButtonType",
           "imageCrop",
           "fixedHeight",
@@ -291,7 +294,7 @@ export function BlockPanel({
     ...(definition.name === "core/button" ? ["textAlign", "buttonWidth"] : []),
     ...(definition.name === "core/buttons" ? ["layout", "buttonGap"] : []),
     ...(definition.name === "core/image"
-      ? ["lightbox", "linkDestination", "duotone", "duotonePreset"]
+      ? ["lightbox", "linkDestination", "duotone", "duotonePreset", "aspectRatio"]
       : []),
     ...(definition.name === "core/video"
       ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
@@ -421,6 +424,15 @@ export function BlockPanel({
           onChange={setAttrs}
         />
       )}
+      {definition.name === "core/gallery" && autoInspector && (
+        <GallerySettingsPanel
+          key={prefix}
+          store={store}
+          node={node}
+          prefix={prefix}
+          onChange={setAttrs}
+        />
+      )}
       {!listPanel && !queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
         <Box
           title={
@@ -460,14 +472,6 @@ export function BlockPanel({
             onChangeMany={setAttrs}
             exclude={dedicatedAttributes}
           />
-          {definition.name === "core/gallery" && (
-            <GalleryNavigationControl
-              store={store}
-              node={node}
-              prefix={prefix}
-              onChange={setAttrs}
-            />
-          )}
         </Box>
       )}
       {!zoomGroup && module?.inspector && plugins && (

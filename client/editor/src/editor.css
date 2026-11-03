@@ -488,18 +488,28 @@
 }
 
 .npe-gallery__grid > .npe-image.npe-gallery__item {
-  display: block;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   aspect-ratio: auto;
   overflow: visible;
 }
 
 .npe-gallery__grid > .npe-image .npe-image__body {
-  aspect-ratio: 1 / 1;
+  display: flex;
+  width: 100%;
   overflow: hidden;
 }
 
 .npe-gallery__grid > .npe-image .npe-image__body img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: fill;
+}
+.npe-gallery.is-cropped .npe-gallery__grid > .npe-image .npe-image__body,
+.npe-gallery.is-cropped .npe-gallery__grid > .npe-image .npe-image__body img {
+  flex: 1 0 0%;
   height: 100%;
   object-fit: cover;
 }
