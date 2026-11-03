@@ -21182,3 +21182,45 @@ msgstr "Media saved."
 
 msgid "ImageCrop.SavedToLibrary"
 msgstr "Saved to the media library."
+
+msgid "Duotone.DarkGrayscale"
+msgstr "Dark grayscale"
+
+msgid "Duotone.Grayscale"
+msgstr "Grayscale"
+
+msgid "Duotone.PurpleYellow"
+msgstr "Purple and yellow"
+
+msgid "Duotone.BlueRed"
+msgstr "Blue and red"
+
+msgid "Duotone.Midnight"
+msgstr "Midnight"
+
+msgid "Duotone.MagentaYellow"
+msgstr "Magenta and yellow"
+
+msgid "Duotone.PurpleGreen"
+msgstr "Purple and green"
+
+msgid "Duotone.BlueOrange"
+msgstr "Blue and orange"
+
+msgid "ImageDuotone.Apply"
+msgstr "Apply duotone filter"
+
+msgid "ImageDuotone.Title"
+msgstr "Duotone"
+
+msgid "ImageDuotone.Description"
+msgstr "Create a two-tone effect without losing your original image."
+
+msgid "ImageDuotone.Unset"
+msgstr "Unset"
+
+msgid "ImageDuotone.Shadow"
+msgstr "Shadows"
+
+msgid "ImageDuotone.Highlight"
+msgstr "Highlights"

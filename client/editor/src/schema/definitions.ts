@@ -446,6 +446,8 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
           return __("Common.AlternativeText");
         },
       },
+      duotone: { type: "array", items: "string", default: null },
+      duotonePreset: { type: "string" },
       isDecorative: {
         type: "boolean",
         get title() {

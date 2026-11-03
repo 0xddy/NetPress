@@ -17,9 +17,13 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="image-duotone">2026-11-03 · 双色图片从编辑器到标准 WXR</h2>
+<p>活动主题可控制自定义双色与两色预设。编辑器与访客页的四点像素比对通过，同附件的另一处引用保留原色；标准 WXR 的两张图片通过真实 WordPress 区块校验。完整 Chromium 53 项、编辑器 767 项均通过，Debug 和 Release 各通过 711 项并按条件跳过 57 项；独立插件通过本地 SDK 包安装和 Vite 构建。复验位置见<a href="43-block-editor-wp.html#image-duotone">图片的双色过滤器</a>。</p>
+
 <h2 id="mixed-rolling-writes">2026-11-03 · 持续输入草稿时的在线迁移、重建与逐节点换版</h2>
 <p>旧版 e3d7268 的两个宿主共用本机 Docker PostgreSQL。新 CLI 在线迁移数据库，随后摘除并替换 A、B 两个节点。新旧节点并存期间，停用 Feed 后两端都返回 404，重新启用后两端都恢复 RSS。两个独立写入流反复读版本、修改各自草稿，并从另一活跃节点核对标题和版本；仅有一个节点在线时从该节点确认。</p>
 <p>短程演练持续 120.4 秒，共发出 1,498 次公开读取和 713 次带身份的草稿创建、读取、修改或核对请求，全部成功。新旧节点并存阶段完成 30 次跨节点写后读。请求记录、迁移历史和清理断言见 <code>artifacts/phase9-mixed-soak/run-d8dc160fe3b142e3b7e9064c33f5c86f/</code>。一小时混合读写验收另行核算。</p>
+<p>首次长测在第 15 分钟的新旧版本并存阶段中止。两条独立草稿分别在 A、B 宿主上更新时超过 6 秒；5,214 条草稿请求记录中有两次超时，当时公开读取仍然成功。失败证据保留在 <code>artifacts/phase9-mixed-soak/run-76eaf430440546409d27b5271d1db2a1/</code>。本轮未保留超时当刻的数据库等待信息，不能据此确定原因。随后以相同请求、阶段和超时门槛复测，遇到停顿时同步采集 PostgreSQL 等待事件、阻塞进程和草稿版本。</p>
 
 <h2 id="scheduled-access">2026-11-03 · 排期投稿的修改、删除与角色矩阵</h2>
 <p>投稿者创建草稿并由编辑批准排期后，真实 REST 场景复现了投稿者仍能修改和删除该文章（200 和 204）。现在已排期的内容与已发布内容使用相同的修改和删除门槛；公开读取仍只限已发布状态。同一场景复测两项均返回 403，投稿者能读取自己的排期，编辑读回的标题和状态未变。日志见 <code>artifacts/wp-block-controls/scheduled-access-{before,after}.log</code>。</p>

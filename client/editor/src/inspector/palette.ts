@@ -5,6 +5,8 @@ import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/t
 import { buttonWidthValue } from "../schema/layout";
 
 interface PaletteResponse {
+  readonly duotones?: ThemePalette["duotones"];
+  readonly supportsCustomDuotone?: boolean;
   readonly gradients?: readonly ThemePreset[];
   readonly colors?: readonly ThemePreset[];
   readonly fontSizes?: readonly ThemePreset[];
@@ -34,6 +36,15 @@ export async function loadPalette(
     const body = (await response.json()) as PaletteResponse;
     return {
       colors: presets(body.colors),
+      ...(body.duotones
+        ? {
+            duotones: body.duotones.filter(
+              (p) =>
+                p && [p.slug, p.name, p.shadow, p.highlight].every((v) => typeof v === "string"),
+            ),
+          }
+        : {}),
+      ...(body.supportsCustomDuotone === false ? { supportsCustomDuotone: false } : {}),
       ...(body.supportsStickyPosition === true ? { supportsStickyPosition: true } : {}),
       ...(body.gradients ? { gradients: presets(body.gradients) } : {}),
       fontSizes: presets(body.fontSizes),

@@ -1004,7 +1004,11 @@ function SingleBlockTools(props: SingleProps) {
             )}
           </ToolbarGroup>
           {target.node.inlineContent &&
-            !(definition?.name === "core/image" && target.node.attrs.isDecorative === true) &&
+            !(
+              definition?.name === "core/image" &&
+              (target.node.attrs.isDecorative === true ||
+                props.state.selection.$from.parent !== target.node)
+            ) &&
             !(
               definition?.name === "core/video" && !props.state.selection.$from.parent.inlineContent
             ) &&

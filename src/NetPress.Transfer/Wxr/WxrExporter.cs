@@ -461,7 +461,13 @@ public sealed class WxrExporter : IWxrExporter
             }
             var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
                 block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block, renderedCode) : ((string? Attributes, string Html)?)null;
-            if (block.Type == "core/group")
+            if (block.Type == "core/image")
+            {
+                // 解析可信渲染器给出的媒体地址与图注，保存时去掉本站运行时滤镜。
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
+            }
+            else if (block.Type == "core/group")
             {
                 wpBlock = TextBlockTransfer.Export(block, groupContent: await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken));
             }
@@ -686,7 +692,7 @@ internal static class BlockDelimiters
             case "core/code":
                 return ("code", null);
             case "core/image":
-                return ("image", Attrs(("id", block.GetInt32("media") is var id && id > 0 ? id : null), ("sizeSlug", block.GetString("size")), ("align", block.GetString("align") is { } align && align != "none" ? align : null), ("isDecorative", block.GetBoolean("isDecorative") ? true : null)));
+                return ("image", ImageTransfer.Attributes(block) is { Count: > 0 } image ? image.ToJsonString() : null);
             case "core/video":
                 return ("video", Attrs(("id", block.GetInt32("media") is var media && media > 0 ? media : null)));
             case "core/embed":

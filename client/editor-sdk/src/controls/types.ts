@@ -14,6 +14,13 @@ export interface ThemePreset {
 
 /** 当前主题的预设。 */
 export interface ThemePalette {
+  readonly duotones?: readonly {
+    readonly slug: string;
+    readonly name: string;
+    readonly shadow: string;
+    readonly highlight: string;
+  }[];
+  readonly supportsCustomDuotone?: boolean;
   readonly gradients?: readonly ThemePreset[];
   readonly colors: readonly ThemePreset[];
   readonly fontSizes: readonly ThemePreset[];

@@ -1210,6 +1210,12 @@ public sealed record ThemePresetResponse(string Slug, string Name, string Value)
 /// <summary>当前主题合并后的设计预设：编辑器的颜色、字号、间距控件按它出选项。</summary>
 public sealed class BlockPaletteResponse
 {
+    /// <summary>活动主题的双色过滤器。</summary>
+    public IReadOnlyList<NetPress.Themes.ThemeDuotonePreset> Duotones { get; set; } = [];
+
+    /// <summary>是否允许为图片自定义双色过滤器。</summary>
+    public bool SupportsCustomDuotone { get; set; } = true;
+
     /// <summary>调色板。</summary>
     public IReadOnlyList<ThemePresetResponse> Colors { get; set; } = [];
 

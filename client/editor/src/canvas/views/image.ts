@@ -11,6 +11,7 @@ import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
 import { imageAttrsFrom } from "../../media/service";
+import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
 import { setBlockMarkup } from "../blocks";
 import { isUploading, uploadInto } from "../files";
 import {
@@ -60,6 +61,7 @@ export class ImageView implements NodeView {
     this.dom.appendChild(this.chrome);
     this.dom.appendChild(this.contentDOM);
     this.dom.appendChild(this.input);
+    this.context.events.addEventListener(duotonePaletteChanged, this.refreshDuotone);
     this.updateCaption();
     this.render();
   }
@@ -91,6 +93,7 @@ export class ImageView implements NodeView {
 
   destroy(): void {
     this.destroyed = true;
+    this.context.events.removeEventListener(duotonePaletteChanged, this.refreshDuotone);
   }
 
   private state(): ImageState {
@@ -159,6 +162,24 @@ export class ImageView implements NodeView {
     }
   }
 
+  private readonly refreshDuotone = () => {
+    if (!this.node.attrs.duotonePreset) return;
+    const img = this.chrome.querySelector("img");
+    if (img) {
+      this.chrome.querySelector("svg.npe-image__duotone")?.remove();
+      img.style.removeProperty("filter");
+      this.applyDuotone(img);
+    }
+  };
+
+  private applyDuotone(img: HTMLImageElement): void {
+    const svg = imageDuotone(img, this.node.attrs, this.context.events);
+    if (svg) {
+      svg.classList.add("npe-image__duotone");
+      this.chrome.appendChild(svg);
+    }
+  }
+
   private image(): HTMLImageElement {
     const img = el("img");
     const { alt } = this.node.attrs;
@@ -167,6 +188,7 @@ export class ImageView implements NodeView {
     img.alt = this.node.attrs.isDecorative === true ? "" : typeof alt === "string" ? alt : "";
     if (this.node.attrs.isDecorative === true) img.setAttribute("role", "none");
     img.draggable = false;
+    this.applyDuotone(img);
     // 地址失效（媒体文件被删、外链挂了）：按找不到处理
     img.addEventListener("error", () => {
       if (this.destroyed || isUploading(this.node)) return;

@@ -79,6 +79,49 @@ public sealed class CoreBlockRendererHtmlTests
             + "</a><figcaption>说明</figcaption></figure>\n",
             image.Html.Value);
         Assert.Equal(["media:1"], image.CacheTags);
+
+        // —— 步骤：双色只作用于图片，sRGB 亮度、通道与透明度重蒙版对齐 WordPress 实测 ——
+        // steps.json 的自定义色对为 #FFEE58 → #503AA8；URL、链接和说明仍保持原值。
+        const string duotoneJson = """{"type":"core/image","attrs":{"media":1,"link":"/go","caption":"说明","align":"wide","anchor":"pic","duotone":["#FFEE58","#503AA8"]}}""";
+        var toned = await RenderAsync(duotoneJson);
+        var tonedHtml = toned.Html.Value;
+        var svgStart = tonedHtml.IndexOf("<svg", StringComparison.Ordinal);
+        var svgEnd = tonedHtml.IndexOf("</svg>", StringComparison.Ordinal) + "</svg>".Length;
+        var svg = System.Xml.Linq.XElement.Parse(tonedHtml[svgStart..svgEnd]);
+        var ns = svg.Name.Namespace;
+        var filter = Assert.Single(svg.Descendants(ns + "filter"));
+        var filterId = filter.Attribute("id")!.Value;
+        Assert.Equal("true", svg.Attribute("aria-hidden")!.Value);
+        Assert.Equal("false", svg.Attribute("focusable")!.Value);
+        Assert.Equal("sRGB", filter.Element(ns + "feColorMatrix")!.Attribute("color-interpolation-filters")!.Value);
+        Assert.Equal(".299 .587 .114 0 0 .299 .587 .114 0 0 .299 .587 .114 0 0 .299 .587 .114 0 0",
+            filter.Element(ns + "feColorMatrix")!.Attribute("values")!.Value);
+        var transfer = filter.Element(ns + "feComponentTransfer")!;
+        Assert.Equal("sRGB", transfer.Attribute("color-interpolation-filters")!.Value);
+        Assert.Equal(["feFuncR", "feFuncG", "feFuncB", "feFuncA"], transfer.Elements().Select(static channel => channel.Name.LocalName));
+        Assert.Equal(["1 0.3137254901960784", "0.9333333333333333 0.22745098039215686", "0.34509803921568627 0.6588235294117647", "1 1"],
+            transfer.Elements().Select(static channel => channel.Attribute("tableValues")!.Value));
+        Assert.All(transfer.Elements(), static channel => Assert.Equal("table", channel.Attribute("type")!.Value));
+        Assert.Equal("SourceGraphic", filter.Element(ns + "feComposite")!.Attribute("in2")!.Value);
+        Assert.Equal("in", filter.Element(ns + "feComposite")!.Attribute("operator")!.Value);
+        Assert.Equal(image.Html.Value, tonedHtml.Remove(svgStart, svgEnd - svgStart).Replace($" style=\"filter:url(#{filterId})\"", "", StringComparison.Ordinal));
+        Assert.Contains($"<img src=\"/media/a.webp\" alt=\"甲图\" style=\"filter:url(#{filterId})\"", tonedHtml, StringComparison.Ordinal);
+        Assert.Equal(image.CacheTags, toned.CacheTags);
+
+        // 同页两张图的定义不能互相串色；透明色仍交给最后的原图 alpha 蒙版。
+        var anotherTone = (await RenderAsync(duotoneJson)).Html.Value;
+        Assert.DoesNotContain($"id=\"{filterId}\"", anotherTone, StringComparison.Ordinal);
+        var translucent = (await RenderAsync("""{"type":"core/image","attrs":{"src":"/a.png","duotone":["rgba(0,0,0,0)","#fff8"]}}""")).Html.Value;
+        Assert.Contains("<feFuncA type=\"table\" tableValues=\"0 0.5333333333333333\"", translucent, StringComparison.Ordinal);
+        Assert.Contains("<feComposite in2=\"SourceGraphic\" operator=\"in\"", translucent, StringComparison.Ordinal);
+
+        // 清除、畸形值、未知预设都必须完全回到原图，不残留 SVG 或滤镜样式。
+        foreach (var extra in new[] { "", ",\"duotone\":null", ",\"duotone\":[]", ",\"duotone\":[\"#000\"]", ",\"duotone\":[\"#000\",\"#fff\",\"#123\"]", ",\"duotone\":[17,\"#fff\"]", ",\"duotone\":[\"url(javascript:x)\",\"#fff\"]", ",\"duotonePreset\":\"missing\"" })
+        {
+            var fallback = await RenderAsync("{\"type\":\"core/image\",\"attrs\":{\"media\":1,\"link\":\"/go\",\"caption\":\"说明\",\"align\":\"wide\",\"anchor\":\"pic\"" + extra + "}}");
+            Assert.Equal(image.Html.Value, fallback.Html.Value);
+        }
+
         // 装饰身份优先于作者旧值和媒体库回退；地址、尺寸与缓存依赖仍保留。
         const string decorativeJson = """{"type":"core/image","attrs":{"media":1,"isDecorative":true,"alt":"作者旧描述","link":"/old-link","caption":"作者旧说明"}}""";
         var decorative = await RenderAsync(decorativeJson);

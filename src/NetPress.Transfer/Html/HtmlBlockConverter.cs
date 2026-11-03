@@ -262,7 +262,7 @@ public sealed partial class HtmlBlockConverter
                 }
 
                 var figure = body.QuerySelector("figure");
-                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), Int(attrs, "id"), attrs?["sizeSlug"]?.GetValue<string>(), options, Bool(attrs, "isDecorative"))];
+                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), Int(attrs, "id"), attrs?["sizeSlug"]?.GetValue<string>(), options, Bool(attrs, "isDecorative"), attrs)];
             }
 
             case "core/gallery":
@@ -753,14 +753,14 @@ public sealed partial class HtmlBlockConverter
         return [Make("core/quote", result, children.Count == 0 ? null : children)];
     }
 
-    private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options, bool decorative = false)
+    private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options, bool decorative = false, JsonObject? wpAttrs = null)
     {
         decorative |= img.GetAttribute("role") is "none" or "presentation";
         var id = wpId ?? WpImageId(img);
         long? media = id is { } raw ? options.MapMediaId?.Invoke(raw) : null;
         var size = sizeSlug ?? img.ClassList.FirstOrDefault(static c => c.StartsWith("size-", StringComparison.Ordinal))?["size-".Length..];
         var href = anchor?.GetAttribute("href");
-        return Make("core/image", Attrs(
+        var attributes = Attrs(
             ("media", media),
             ("src", Rewrite(img.GetAttribute("src"), options)),
             ("alt", decorative ? "" : img.GetAttribute("alt") ?? ""),
@@ -770,7 +770,9 @@ public sealed partial class HtmlBlockConverter
             ("height", int.TryParse(img.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out var height) && height > 0 ? height : null),
             ("align", align is "left" or "center" or "right" or "wide" or "full" ? align : null),
             ("link", decorative || string.IsNullOrEmpty(href) ? null : Rewrite(href, options)),
-            ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null)));
+            ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null));
+        ImageTransfer.Import(attributes ??= new JsonObject(), wpAttrs);
+        return Make("core/image", attributes);
     }
 
     private static Block Video(IElement video, HtmlConvertOptions options, long? wpId = null)

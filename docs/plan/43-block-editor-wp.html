@@ -588,6 +588,10 @@
 <p>在 WordPress 7.1.4 的图片工具栏点击「移除说明文字」会删掉原说明。再点「添加说明文字」，光标进入空说明；此时区块序列化仍没有 figcaption。输入文字后才保存说明。参考站操作和截图见 <code>artifacts/admin-wp-remaining/image-caption-reference/</code>。</p>
 <p>NetPress 的空图片说明默认隐藏。上传或选图时保留整块选区；单击工具栏添加说明只改变编辑状态，切到其他区块会收起空说明。真实 Chromium 验证了上传、添加后仍为「已保存」、从列表切换到首段、返回图片输入说明、点击图片后移除以及撤销恢复。装饰图片隐藏此按钮，绑定说明时禁用修改。现有落地页场景同时覆盖访客页输出，结果见 <code>artifacts/admin-wp-remaining/image-caption-local/caption-acceptance.trx</code>。</p>
 
+<h2 id="image-duotone">六十四 · 图片的双色过滤器</h2>
+<p>在 WordPress 7.1.4 的图片工具栏打开「应用双色过滤器」后，可以选预设，或分别更改阴影和高亮。首次只选阴影时，高亮采用白色；清除会移除过滤器。真实参考站的弹层、颜色、区块注释和渲染出的 SVG 已记录在 <code>artifacts/admin-wp-remaining/image-duotone-reference/</code>。</p>
+<p>NetPress 从活动主题读取双色预设和自定义选色开关。控件可操作两端色点、主题色、自定义颜色和透明度；一次选色可以撤销，绑定和只读状态限制修改。编辑画布与访客页用 sRGB 亮度映射 RGB 和透明通道，再以原图透明度作蒙版。用一张含黑、灰、白和半透明黑色的 PNG 创建两处附件引用，在一处选色、清除、撤销、保存再重开。两个页面上四处取样逐一相等，第二处仍显示未滤色的原件。截图与读回值见 <code>artifacts/image-duotone-live/run-5650cc5c1d3b44ecacbd976f5500901c/</code>。</p>
+<p>标准 WXR 的图片注释使用 <code>style.color.duotone</code> 保存颜色对或主题引用；尺寸使用 WordPress 的像素字符串。首次实测发现原生解析器拒绝带数值 width、height HTML 属性的图片。改成其保存格式后，真实 WordPress 对导出的带滤镜图片及同附件原图均返回 <code>isValid=true</code>。结果见 <code>artifacts/image-duotone-live/run-f5a3f207d7c14aefa5ce546f0f12c9dc/wp-validation.json</code>。跨站媒体下载与 ID 映射沿用 WXR 传输流程。</p>
 </article>
 </main>
 </body>

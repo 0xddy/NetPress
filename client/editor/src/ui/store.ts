@@ -6,6 +6,7 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
+import { setImageDuotones } from "../canvas/views/image-duotone";
 import { setButtonWidths } from "../canvas/views/button";
 import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
 import { nullMediaService, type MediaService } from "../media/service";
@@ -54,6 +55,7 @@ export function createStore(
         next.supportsStickyPosition === true,
       );
       setButtonWidths(canvas.view, next.buttonWidths);
+      setImageDuotones(canvas.events, next.duotones);
       for (const listener of listeners) listener();
     },
     subscribe(listener) {

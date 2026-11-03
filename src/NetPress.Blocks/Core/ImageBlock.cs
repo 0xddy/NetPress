@@ -56,6 +56,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
 
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper("np-image")).Append('>');
+        var filterId = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         var decorative = attrs?.IsDecorative == true;
         var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
         if (link is not null)
@@ -64,6 +65,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         }
 
         html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(decorative ? "" : Html.Escape(alt)).Append('"');
+        if (filterId is not null)
+            html.Append(" style=\"filter:url(#").Append(filterId).Append(")\"");
         if (decorative)
             html.Append(" role=\"none\"");
         if (width is { } w && w > 0)

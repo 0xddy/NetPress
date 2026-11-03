@@ -288,6 +288,7 @@ public sealed class TransferTests
             await VerifyAttachmentDescriptionAsync(scope.ServiceProvider, fetcher, targetUsers.Admin.GetUserId());
             await VerifyFootnotesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyDecorativeImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifyDuotoneImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyGroupsWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
 
@@ -400,6 +401,91 @@ public sealed class TransferTests
         var offsetHtml = (await Export(offset.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.Contains("\"position\":{\"type\":\"sticky\",\"top\":\"0px\"}", offsetHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("position:fixed", offsetHtml, StringComparison.Ordinal);
+    }
+
+    /// <summary>同一导入站点中，自定义双色、未知主题引用与清除状态经标准 WordPress 正文往返。</summary>
+    private static async Task VerifyDuotoneImagesWxrAsync(IServiceProvider services, long? authorId)
+    {
+        var asset = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "duotone.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            AuthorId = authorId,
+        }, Ct)).Item!;
+        var converter = new HtmlBlockConverter();
+        var source = $$$$"""
+            <!-- wp:image {"id":{{{{asset.Id}}}},"sizeSlug":"full","align":"center","style":{"color":{"duotone":["#FFEE58","#503AA8"]}}} -->
+            <figure class="wp-block-image aligncenter size-full"><a href="/original"><img src="/original.png" alt="山湖" width="120" height="80" class="wp-image-{{{{asset.Id}}}}"/></a><figcaption class="wp-element-caption">示例<strong>说明</strong></figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"style":{"color":{"duotone":"var:preset|duotone|unknown-theme-preset"}}} --><figure class="wp-block-image"><img src="/preset.png" alt="主题"/></figure><!-- /wp:image -->
+            <!-- wp:image --><figure class="wp-block-image"><img src="/cleared.png" alt="清除"/></figure><!-- /wp:image -->
+            """;
+        var tree = converter.Convert(source, new HtmlConvertOptions { MapMediaId = static id => id });
+        Assert.Equal(3, tree.Blocks.Count);
+        Assert.Equal("#FFEE58", tree.Blocks[0].Attrs!.Value.GetProperty("duotone")[0].GetString());
+        Assert.Equal("unknown-theme-preset", tree.Blocks[1].GetString("duotonePreset"));
+        Assert.False(tree.Blocks[1].Attrs!.Value.TryGetProperty("duotone", out _));
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "图片双色往返",
+            Slug = "duotone-original",
+            AuthorId = authorId,
+            Body = tree,
+        }, Ct)).Content!;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var export = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var item = export.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "duotone-original");
+        export.Root!.Element("channel")!.Elements("item").Where(entry => entry != item && entry.Element(wp + "post_id")?.Value != asset.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)).Remove();
+        var html = item.Element(content + "encoded")!.Value;
+        Assert.Contains("\"style\":{\"color\":{\"duotone\":[\"#FFEE58\",\"#503AA8\"]}}", html, StringComparison.Ordinal);
+        Assert.Contains("var:preset|duotone|unknown-theme-preset", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("filter:", html, StringComparison.Ordinal);
+        Assert.Contains("\"width\":\"120px\",\"height\":\"80px\"", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"width:120px;height:80px\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(" width=\"120\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-duotone-", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"wp-block-image aligncenter size-full is-resized\"", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"wp-image-" + asset.Id + "\"", html, StringComparison.Ordinal);
+        async Task<Content> Import(string slug)
+        {
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
+            Assert.Equal(1, (await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId, FetchAttachments = true }, Ct)).Contents);
+            return (await contents.FindAsync("post", slug, Ct))!;
+        }
+        Assert.Equal(saved.Body.ToJson(), (await Import("duotone-private")).Body.ToJson());
+        item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        var restored = await Import("duotone-public");
+        var image = restored.Body.Blocks[0];
+        Assert.Equal("#503AA8", image.Attrs!.Value.GetProperty("duotone")[1].GetString());
+        Assert.Equal(asset.Id, image.GetInt32("media"));
+        Assert.Equal("/original.png", image.GetString("src"));
+        Assert.Equal("/original", image.GetString("link"));
+        Assert.Equal("示例<strong>说明</strong>", image.GetString("caption"));
+        Assert.Equal("center", image.GetString("align"));
+        Assert.Equal("full", image.GetString("size"));
+        Assert.Equal(120, image.GetInt32("width"));
+        Assert.Equal(80, image.GetInt32("height"));
+        Assert.Equal("unknown-theme-preset", restored.Body.Blocks[1].GetString("duotonePreset"));
+        Assert.False(restored.Body.Blocks[2].Attrs!.Value.TryGetProperty("duotone", out _));
+
+        // 不从任意滤镜 URL 或 SVG 推导双色；畸形属性只忽略双色，图片本身仍可导入。
+        foreach (var value in new[] { "null", "42", "[]", "[42,\"#fff\"]", "[null,\"#fff\"]", "[\"rgb(999,0,0)\",\"#fff\"]", "[\"#000\"]", "[\"#000\",\"#fff\",\"red\"]", "[\"url(https://bad.test/filter)\",\"#fff\"]", "[\"<svg/onload=alert(1)>\",\"#fff\"]", "\"var:preset|duotone|bad/slug\"", "{}" })
+        {
+            var malformed = Assert.Single(converter.Convert("<!-- wp:image {\"style\":{\"color\":{\"duotone\":" + value + "}}} --><figure><img src=\"/safe.png\" alt=\"保留\"></figure><!-- /wp:image -->").Blocks);
+            Assert.Equal("core/image", malformed.Type);
+            Assert.False(malformed.Attrs!.Value.TryGetProperty("duotone", out _));
+            Assert.Null(malformed.GetString("duotonePreset"));
+        }
+        var fallback = Assert.Single(converter.Convert("<figure><img src=\"/safe.png\" style=\"filter:url(https://bad.test/filter)\"></figure>").Blocks);
+        Assert.False(fallback.Attrs!.Value.TryGetProperty("duotone", out _));
+        var conflict = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/image","attrs":{"duotonePreset":"unknown-theme-preset","duotone":["#000","#fff"]}}]}""").Blocks[0];
+        Assert.Equal("var:preset|duotone|unknown-theme-preset", ImageTransfer.Attributes(conflict)["style"]!["color"]!["duotone"]!.GetValue<string>());
     }
 
     private static async Task VerifyDecorativeImagesWxrAsync(IServiceProvider services, long? authorId)

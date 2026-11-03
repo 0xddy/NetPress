@@ -184,6 +184,8 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.Text("alt", I18n.Mark("Common.AlternativeText"), defaultValue: null) with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("isDecorative", I18n.Mark("Image.Decorative")))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")) with { Bindable = true })
             .Attribute(BlockAttributeDefinition.WholeNumber("width", I18n.Mark("Labels.Width")))

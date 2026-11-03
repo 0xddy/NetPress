@@ -42,6 +42,7 @@ import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
 import { ImageReplaceMenu } from "./ImageReplaceMenu";
 import { ImageCropControl } from "./ImageCropControl";
+import { ImageDuotoneControl } from "./ImageDuotoneControl";
 import { CaptionButton } from "./CaptionButton";
 import { editingImageCaption, toggleImageCaption } from "../canvas/image-caption";
 import { findById } from "../serialize/ids";
@@ -193,6 +194,7 @@ function ImageSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
+      <ImageDuotoneControl props={props} />
       {attrs.isDecorative !== true && (
         <IconButton
           label={link ? __("Segments.LinkSet") : __("Common.Link")}

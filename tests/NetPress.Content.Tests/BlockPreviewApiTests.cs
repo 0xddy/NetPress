@@ -144,6 +144,8 @@ public sealed class BlockPreviewApiTests
         Assert.Equal("private, no-cache", response.Headers.CacheControl.ToString());
         var palette = ApiClient.Json(response);
         Assert.True(palette.GetProperty("supportsStickyPosition").GetBoolean());
+        Assert.True(palette.GetProperty("supportsCustomDuotone").GetBoolean());
+        Assert.Equal(JsonValueKind.Array, palette.GetProperty("duotones").ValueKind);
         foreach (var name in new[] { "colors", "fontSizes", "spacing", "gradients" })
         {
             Assert.Equal(JsonValueKind.Array, palette.GetProperty(name).ValueKind);
@@ -173,12 +175,44 @@ public sealed class BlockPreviewApiTests
         await using (var scope = site.CreateScope())
         {
             var saved = await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().SaveAsync("aurora",
-                new ThemeSettings { Styles = JsonSerializer.SerializeToElement(new { settings = new { position = new { sticky = false } } }) }, Ct);
+                new ThemeSettings
+                {
+                    Styles = JsonSerializer.SerializeToElement(new
+                    {
+                        settings = new
+                        {
+                            position = new { sticky = false },
+                            color = new
+                            {
+                                customDuotone = false,
+                                defaultDuotone = false,
+                                duotone = new[] { new { slug = "sunset", name = "落日双色", colors = new[] { "#FFEE58", "#503AA8" } } },
+                            },
+                        },
+                    }),
+                }, Ct);
             Assert.False(saved.Vetoed);
         }
         var changed = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, ApiClient.Headers(("If-None-Match", etag)), Ct);
         Assert.False(ApiClient.Json(changed).GetProperty("supportsStickyPosition").GetBoolean());
         Assert.DoesNotContain("position:sticky", await RenderStickyAsync(), StringComparison.Ordinal);
+
+        // —— 步骤：活动主题的 WP colors 色对透出双色 DTO，关闭自定义选项仍可渲染已存预设 ——
+        Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
+        Assert.NotEqual(etag, changed.Headers.ETag.ToString());
+        var changedPalette = ApiClient.Json(changed);
+        Assert.False(changedPalette.GetProperty("supportsCustomDuotone").GetBoolean());
+        var duotone = Assert.Single(changedPalette.GetProperty("duotones").EnumerateArray());
+        Assert.Equal("sunset", duotone.GetProperty("slug").GetString());
+        Assert.Equal("落日双色", duotone.GetProperty("name").GetString());
+        Assert.Equal("#FFEE58", duotone.GetProperty("shadow").GetString());
+        Assert.Equal("#503AA8", duotone.GetProperty("highlight").GetString());
+        var toned = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render",
+            new { block = new { type = "core/image", attrs = new { src = "/lake.png?x=1&y=2", alt = "山湖", caption = "示例说明", link = "/full", duotonePreset = "sunset" } } },
+            users.Subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.Contains("<feFuncR type=\"table\" tableValues=\"1 0.3137254901960784\"", toned, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/full\"><img src=\"/lake.png?x=1&amp;y=2\" alt=\"山湖\" style=\"filter:url(#", toned, StringComparison.Ordinal);
+        Assert.Contains("</a><figcaption>示例说明</figcaption>", toned, StringComparison.Ordinal);
 
         // —— 步骤：嵌入接口按白名单解析，要 media 上传能力 ——
         var youtube = new { url = "https://youtu.be/dQw4w9WgXcQ" };

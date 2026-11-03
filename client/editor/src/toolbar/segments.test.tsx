@@ -23,14 +23,10 @@ let mounts: HTMLElement[] = [];
 it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代文字", async () => {
   const replacement = mediaInfo(77, { url: "/new.png", alt: "媒体自身文案" });
   const media = fakeMediaService({ picks: [[replacement]], items: { 77: replacement } });
-  const { canvas, ui, select } = await setupToolbar(
-    BlockTools,
-    media,
-    {
-      v: 1,
-      blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png", isDecorative: true } }],
-    },
-  );
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png", isDecorative: true } }],
+  });
   try {
     await select("image");
     expect(namedButton(ui, __("Common.Link"))).toBeUndefined();
@@ -60,9 +56,19 @@ it("图片替换菜单：URL取消和应用、上传、重置撤销保留说明�
   const media = fakeMediaService();
   const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
     v: 1,
-    blocks: [{ id: "image", type: "core/image", attrs: {
-      src: "/old.png", url: "/legacy.png", media: 7, caption: "保留说明", alt: "作者文案",
-    } }],
+    blocks: [
+      {
+        id: "image",
+        type: "core/image",
+        attrs: {
+          src: "/old.png",
+          url: "/legacy.png",
+          media: 7,
+          caption: "保留说明",
+          alt: "作者文案",
+        },
+      },
+    ],
   });
   try {
     const open = () => press(ui, "替换");
@@ -86,11 +92,17 @@ it("图片替换菜单：URL取消和应用、上传、重置撤销保留说明�
     expect(attrs().media).toBeUndefined();
     expect(attrs()).not.toHaveProperty("url");
     await open();
-    const uploadClick = vi.spyOn(ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!, "click");
+    const uploadClick = vi.spyOn(
+      ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!,
+      "click",
+    );
     await press(imageReplacePanel(), "上传");
     expect(uploadClick).toHaveBeenCalledOnce();
     const input = ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!;
-    Object.defineProperty(input, "files", { configurable: true, value: [new File(["PNG"], "new.png", { type: "image/png" })] });
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [new File(["PNG"], "new.png", { type: "image/png" })],
+    });
     input.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
     expect(media.calls).toContain("upload:new.png");
@@ -117,7 +129,8 @@ it("图片异步替换按稳定ID保存，切块不误写且后加绑定阻止�
   vi.spyOn(media, "pick").mockReturnValue(picked.promise);
   const neighbor: Block = { id: "neighbor", type: "core/image", attrs: { src: "/neighbor.png" } };
   const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
-    v: 1, blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png" } }, neighbor],
+    v: 1,
+    blocks: [{ id: "image", type: "core/image", attrs: { src: "/old.png" } }, neighbor],
   });
   try {
     await select("image");
@@ -132,7 +145,10 @@ it("图片异步替换按稳定ID保存，切块不误写且后加绑定阻止�
     await press(ui, "替换");
     await press(imageReplacePanel(), "上传");
     const input = ui.querySelector<HTMLInputElement>('input[accept="image/*"]')!;
-    Object.defineProperty(input, "files", { configurable: true, value: [new File(["PNG"], "late.png", { type: "image/png" })] });
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [new File(["PNG"], "late.png", { type: "image/png" })],
+    });
     input.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
     await patchBlock(canvas, { [BINDINGS_ATTR]: { src: { source: "plugin/image" } } });
@@ -1190,9 +1206,98 @@ it("按钮组：父子共享菜单，只改组布局，可逐次撤销并保护�
 describe("工具栏共用区块控件", () => {
   const setup = (media = fakeMediaService()) => setupToolbar(BlockTools, media);
 
-  it("图片：替换、链接和说明切换；链接与本地说明往返且保护绑定", async () => {
-    const { ui, canvas, select } = await setup();
+  it("图片：替换、双色、链接和说明切换；属性往返且保护绑定", async () => {
+    const { ui, canvas, store, select } = await setup();
     await select("img");
+    store.setPalette({
+      ...store.palette,
+      colors: [
+        { slug: "yellow", name: "黄色", value: "#ffee58" },
+        { slug: "purple", name: "紫色", value: "#503aa8" },
+      ],
+      duotones: [{ slug: "yellow-purple", name: "黄紫", shadow: "#ffee58", highlight: "#503aa8" }],
+    });
+    await flush();
+    const duotone = () => document.body.querySelector<HTMLElement>(".npe-image-duotone")!;
+    const attrs = () => canvas.view.state.doc.child(0).attrs;
+    const original = canvas.getTree();
+    const toolbarLabels = labels(ui);
+    expect(toolbarLabels.indexOf(__("ImageDuotone.Apply"))).toBeLessThan(
+      toolbarLabels.indexOf("链接"),
+    );
+    await press(ui, __("ImageDuotone.Apply"));
+    expect(duotone().contains(document.activeElement)).toBe(true);
+    expect(canvas.getTree()).toEqual(original);
+    await press(duotone(), __("ImageDuotone.Shadow"));
+    await press(duotone(), "黄色");
+    expect(attrs()).toMatchObject({ duotone: ["#ffee58", "#FFFFFF"], duotonePreset: null });
+    await press(duotone(), __("ImageDuotone.Highlight"));
+    const highlight = duotone().querySelector<HTMLElement>(
+      '[role="group"][aria-label="' + __("ImageDuotone.Highlight") + '"]',
+    )!;
+    await press(highlight, "紫色");
+    expect(attrs().duotone).toEqual(["#ffee58", "#503aa8"]);
+    // 子取色器保留 alpha；Escape 只先关闭子层，再回到双色工具栏入口。
+    highlight.querySelector<HTMLButtonElement>(".npe-color-palette__preview")!.click();
+    await flush();
+    const picker = document.body.querySelector<HTMLElement>(".npe-color-palette__picker")!;
+    await fill(
+      picker.querySelector<HTMLInputElement>(`[aria-label="${__("ColorPicker.HexColor")}"]`)!,
+      "12345680",
+    );
+    expect(attrs().duotone).toEqual(["#ffee58", "#12345680"]);
+    await escape(picker);
+    expect(duotone()).not.toBeNull();
+    await press(duotone(), "黄紫");
+    expect(attrs()).toMatchObject({ duotone: null, duotonePreset: "yellow-purple" });
+    await restore(canvas);
+    expect(attrs()).toMatchObject({ duotone: ["#ffee58", "#12345680"], duotonePreset: null });
+    await press(duotone(), __("RefControl.Clear"));
+    expect(attrs()).toMatchObject({ duotone: null, duotonePreset: null });
+    await restore(canvas);
+    expect(attrs().duotone).toEqual(["#ffee58", "#12345680"]);
+    await press(duotone(), __("ImageDuotone.Unset"));
+    await press(highlight, "紫色");
+    expect(attrs().duotone).toEqual(["#000000", "#503aa8"]);
+    await press(duotone(), __("ImageDuotone.Unset"));
+    await escape(duotone());
+    expect(document.activeElement).toBe(namedButton(ui, __("ImageDuotone.Apply")));
+    await press(ui, __("ImageDuotone.Apply"));
+    const stalePreset = namedButton(duotone(), "黄紫");
+    await select("l");
+    expect(duotone()).toBeNull();
+    stalePreset.click();
+    expect(attrs().duotonePreset).toBeNull();
+    await select("img");
+    await patchBlock(canvas, { [BINDINGS_ATTR]: { duotone: { source: "plugin/color" } } });
+    expect(namedButton(ui, __("ImageDuotone.Apply")).disabled).toBe(true);
+    await patchBlock(canvas, { [BINDINGS_ATTR]: null });
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(namedButton(ui, __("ImageDuotone.Apply")).disabled).toBe(true);
+    canvas.view.setProps({ editable: () => true });
+    store.notify();
+    await flush();
+    store.setPalette({ ...store.palette, supportsCustomDuotone: false });
+    await flush();
+    await press(ui, __("ImageDuotone.Apply"));
+    expect(namedButton(duotone(), __("ImageDuotone.Shadow"))).toBeUndefined();
+    await press(duotone(), "黄紫");
+    expect(attrs().duotonePreset).toBe("yellow-purple");
+    await escape(duotone());
+    store.setPalette({ ...store.palette, duotones: [] });
+    await flush();
+    await press(ui, __("ImageDuotone.Apply"));
+    await press(duotone(), __("RefControl.Clear"));
+    await flush();
+    expect(namedButton(ui, __("ImageDuotone.Apply"))).toBeUndefined();
+    store.setPalette({ ...store.palette, supportsCustomDuotone: true });
+    await flush();
+    const source = attrs().src;
+    await patchBlock(canvas, { src: "", media: null });
+    expect(namedButton(ui, __("ImageDuotone.Apply"))).toBeUndefined();
+    await patchBlock(canvas, { src: source });
     expect(labels(ui)).toEqual(expect.arrayContaining(["替换", "链接"]));
     ui.querySelector<HTMLElement>('[aria-label="链接"]')!.click();
     await flush();
@@ -1214,9 +1319,9 @@ describe("工具栏共用区块控件", () => {
     await press(ui, __("VideoControls.AddCaption"));
     expect(canvas.view.state.selection).toBeInstanceOf(TextSelection);
     expect(canvas.getTree()).toEqual(beforeCaption);
-    expect(
-      namedButton(ui, __("VideoControls.RemoveCaption")).getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(namedButton(ui, __("VideoControls.RemoveCaption")).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
     await select("l");
     await select("img");
     expect(namedButton(ui, __("VideoControls.AddCaption"))).toBeDefined();

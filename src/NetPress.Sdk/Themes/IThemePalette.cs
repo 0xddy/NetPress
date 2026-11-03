@@ -6,6 +6,13 @@ namespace NetPress.Themes;
 /// <param name="Value">值（颜色值、字号、间距）。</param>
 public sealed record ThemePreset(string Slug, string Name, string Value);
 
+/// <summary>主题声明的双色过滤器，在阴影与高亮之间按亮度着色。</summary>
+/// <param name="Slug">主题预设名。</param>
+/// <param name="Name">界面显示名。</param>
+/// <param name="Shadow">阴影颜色。</param>
+/// <param name="Highlight">高亮颜色。</param>
+public sealed record ThemeDuotonePreset(string Slug, string Name, string Shadow, string Highlight);
+
 /// <summary>
 /// 当前主题合并后（核心默认 → 父 → 子 → 变体 → 用户）的设计预设：编辑器的颜色、字号、间距控件按它出选项，
 /// 区块的 supports 包装输出 <c>has-{slug}-color</c> 这类 class，主题样式表给这些 class 定义样式。
@@ -17,6 +24,12 @@ public interface IThemePalette
 
     /// <summary>主题声明的渐变，旧主题默认没有渐变预设。</summary>
     IReadOnlyList<ThemePreset> Gradients => [];
+
+    /// <summary>主题允许选择的双色过滤器。</summary>
+    IReadOnlyList<ThemeDuotonePreset> Duotones => [];
+
+    /// <summary>是否允许为图片自定义阴影与高亮。</summary>
+    bool SupportsCustomDuotone => true;
 
     /// <summary>字号。</summary>
     IReadOnlyList<ThemePreset> FontSizes { get; }

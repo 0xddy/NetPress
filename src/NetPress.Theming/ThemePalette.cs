@@ -74,6 +74,54 @@ public sealed class ThemePalette : IThemePalette
         return [.. slots.Values];
     }
 
+    private static readonly ThemeDuotonePreset[] DefaultDuotones =
+    [
+        new("dark-grayscale", I18n.Mark("Duotone.DarkGrayscale"), "#000000", "#7f7f7f"),
+        new("grayscale", I18n.Mark("Duotone.Grayscale"), "#000000", "#ffffff"),
+        new("purple-yellow", I18n.Mark("Duotone.PurpleYellow"), "#8c00b7", "#fcff41"),
+        new("blue-red", I18n.Mark("Duotone.BlueRed"), "#000097", "#ff4747"),
+        new("midnight", I18n.Mark("Duotone.Midnight"), "#000000", "#00a5ff"),
+        new("magenta-yellow", I18n.Mark("Duotone.MagentaYellow"), "#c7005a", "#fff278"),
+        new("purple-green", I18n.Mark("Duotone.PurpleGreen"), "#a60072", "#67ff66"),
+        new("blue-orange", I18n.Mark("Duotone.BlueOrange"), "#1900d8", "#ffa96b"),
+    ];
+
+    /// <inheritdoc />
+    public bool SupportsCustomDuotone => ImageColorSetting("customDuotone")?.ValueKind != JsonValueKind.False;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ThemeDuotonePreset> Duotones
+    {
+        get
+        {
+            var result = new Dictionary<string, ThemeDuotonePreset>(StringComparer.Ordinal);
+            if (ImageColorSetting("defaultDuotone")?.ValueKind == JsonValueKind.True)
+            {
+                foreach (var preset in DefaultDuotones)
+                    result[preset.Slug] = preset;
+            }
+            foreach (var path in new[] { "color.duotone", "blocks.core/image.color.duotone" })
+            {
+                if (StyleMerge.Get(_runtime.Settings, path) is not { ValueKind: JsonValueKind.Array } array)
+                    continue;
+                foreach (var item in array.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object && Text(item, "slug") is { } slug && TokenCss.IsSlug(slug) &&
+                        item.TryGetProperty("colors", out var colors) && colors.ValueKind == JsonValueKind.Array && colors.GetArrayLength() == 2 &&
+                        colors[0].ValueKind == JsonValueKind.String && colors[1].ValueKind == JsonValueKind.String &&
+                        NetPress.Blocks.BlockDuotone.TryColor(colors[0].GetString(), out _) && NetPress.Blocks.BlockDuotone.TryColor(colors[1].GetString(), out _))
+                    {
+                        result[slug] = new ThemeDuotonePreset(slug, Text(item, "name") ?? slug, colors[0].GetString()!, colors[1].GetString()!);
+                    }
+                }
+            }
+            return [.. result.Values];
+        }
+    }
+
+    private JsonElement? ImageColorSetting(string name) =>
+        StyleMerge.Get(_runtime.Settings, "blocks.core/image.color." + name) ?? StyleMerge.Get(_runtime.Settings, "color." + name);
+
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> FontSizes => Read(_runtime.Settings, FontSizesPath, "size");
 

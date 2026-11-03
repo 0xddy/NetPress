@@ -2703,3 +2703,26 @@ override NetPress.Media.ImageCopyMetadata.GetHashCode() -> int
 override NetPress.Media.ImageCopyMetadata.ToString() -> string!
 static NetPress.Media.ImageCopyMetadata.operator !=(NetPress.Media.ImageCopyMetadata? left, NetPress.Media.ImageCopyMetadata? right) -> bool
 static NetPress.Media.ImageCopyMetadata.operator ==(NetPress.Media.ImageCopyMetadata? left, NetPress.Media.ImageCopyMetadata? right) -> bool
+NetPress.Themes.ThemeDuotonePreset
+NetPress.Themes.ThemeDuotonePreset.<Clone>$() -> NetPress.Themes.ThemeDuotonePreset!
+NetPress.Themes.ThemeDuotonePreset.Deconstruct(out string! Slug, out string! Name, out string! Shadow, out string! Highlight) -> void
+NetPress.Themes.ThemeDuotonePreset.Equals(NetPress.Themes.ThemeDuotonePreset? other) -> bool
+NetPress.Themes.ThemeDuotonePreset.Name.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Name.init -> void
+NetPress.Themes.ThemeDuotonePreset.Slug.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Slug.init -> void
+NetPress.Themes.ThemeDuotonePreset.ThemeDuotonePreset(string! Slug, string! Name, string! Shadow, string! Highlight) -> void
+NetPress.Themes.ThemeDuotonePreset.Shadow.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Shadow.init -> void
+static NetPress.Themes.ThemeDuotonePreset.operator !=(NetPress.Themes.ThemeDuotonePreset? left, NetPress.Themes.ThemeDuotonePreset? right) -> bool
+static NetPress.Themes.ThemeDuotonePreset.operator ==(NetPress.Themes.ThemeDuotonePreset? left, NetPress.Themes.ThemeDuotonePreset? right) -> bool
+NetPress.Themes.ThemeDuotonePreset.Highlight.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Highlight.init -> void
+NetPress.Themes.IThemePalette.Duotones.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>!
+NetPress.Themes.IThemePalette.SupportsCustomDuotone.get -> bool
+
+override NetPress.Themes.ThemeDuotonePreset.ToString() -> string!
+override NetPress.Themes.ThemeDuotonePreset.GetHashCode() -> int
+override NetPress.Themes.ThemeDuotonePreset.Equals(object? obj) -> bool
+NetPress.Blocks.BlockDuotone
+static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.Color color) -> bool
