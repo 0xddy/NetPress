@@ -584,6 +584,43 @@ html:has(.npe-app) {
   background: var(--npa-wp-separator);
 }
 
+.npe-app__canvas.is-zoomed-out > .npe-app__frame {
+  padding: 40px 0;
+  width: 100%;
+  background: var(--npa-wp-canvas-backdrop);
+}
+
+.is-zoomed-out > .npe-app__frame > .npe-canvas {
+  width: var(--npe-overview-width);
+  max-width: none;
+  margin-inline: auto;
+  background: var(--npa-wp-surface);
+  zoom: var(--npe-overview-scale);
+}
+
+.npe-overview-section {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.npe-overview-section:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  outline: 2px solid var(--npa-wp-accent);
+}
+
+.npe-overview-pattern {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.npe-header__zoom-toggle .npe-c-tooltip {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
 .npe-app__frame {
   position: relative;
   flex: 1 0 auto;

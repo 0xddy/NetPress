@@ -20678,3 +20678,55 @@ msgstr "外部图片可在没有警告的情况下被外部提供者删除，甚
 #: client/editor/src/inserter/OpenversePanel.tsx:122
 msgid "Openverse.UploadedAndInserted"
 msgstr "图片已上传并插入。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:80
+msgid "Group.DefaultDiv"
+msgstr "默认（<div>）"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:83
+msgid "Group.ElementAlreadyInUse"
+msgstr "{0}（已在使用中）"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:42
+msgid "Group.ElementHelpArticle"
+msgstr "<article>元素应该代表文档的一个自包含的、可联合的部分。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:43
+msgid "Group.ElementHelpAside"
+msgstr "<aside>元素应代表文档的一部分，其内容仅与文档的主要内容间接相关。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:38
+msgid "Group.ElementHelpDiv"
+msgstr "仅当区块是没有语义的辅助设计元素时，才应使用 <div> 元素。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:44
+msgid "Group.ElementHelpFooter"
+msgstr "<footer>元素应表示其最近的分段元素的页脚（例如：<section>、<article>、<main>等）。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:39
+msgid "Group.ElementHelpHeader"
+msgstr "<header>元素应表示介绍性内容，通常是一组介绍性或导航辅助工具。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:40
+msgid "Group.ElementHelpMain"
+msgstr "<main> 元素只能用于文档的主要内容。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:41
+msgid "Group.ElementHelpSection"
+msgstr "<section>元素应该代表文档的一个独立部分，不能用另一个元素更好地表示。"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:91
+msgid "Group.MultipleMainWarning"
+msgstr "检测到多个 <main> 元素。重复项可能位于您的内容或模板中。这不是有效的 HTML，可能会导致无障碍问题。请更改此 HTML 元素。"
+
+#: client/editor/src/app/header/Header.tsx:62
+msgid "Header.ZoomOut"
+msgstr "缩小"
+
+#: client/editor/src/app/canvas/SectionOverview.tsx:175
+msgid "Zoom.AddPattern"
+msgstr "添加区块样板"
+
+#: client/editor/src/toolbar/BlockTools.tsx:562
+msgid "Zoom.ShuffleStyles"
+msgstr "随机排列样式"

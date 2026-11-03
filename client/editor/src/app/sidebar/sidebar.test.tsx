@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
+import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTranslations } from "@netpress/editor-sdk";
 import { createCanvas } from "../../canvas/create";
@@ -748,6 +749,50 @@ describe("设置栏的「文章」标签", () => {
     await flush();
     expect(ui.querySelector(".npe-block-card__title")?.textContent).toBe("段落");
     expect(ui.querySelector(".npe-block-card__where")).toBeNull();
+    // 仅验证侧栏订阅：缩小开关的可用性由顶栏场景单独覆盖。
+    render(
+      <AppContext.Provider value={app}>
+        <Sidebar />
+      </AppContext.Provider>,
+      ui,
+    );
+    const { canvas } = app.store;
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "overview-group",
+          type: "core/group",
+          attrs: { tagName: "main" },
+          children: [{ id: "child", type: "core/paragraph", attrs: { text: "保留正文" } }],
+        },
+      ],
+    });
+    const select = (pos: number) => {
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, pos)),
+      );
+      app.store.notify();
+    };
+    select(0);
+    app.ui.set({ zoomedOut: true });
+    await flush();
+    expect(ui.querySelector(".npe-block-card__title")?.textContent).toBe("组");
+    expect(texts(ui, "details > summary")).toEqual(["高级"]);
+    expect(ui.querySelector(".npe-styles")).toBeNull();
+    expect(ui.querySelector(".npe-typography")).toBeNull();
+    expect(ui.querySelector("select[id$='-tag']")).not.toBeNull();
+    const before = canvas.getTree();
+    // 同在缩小模式下，其他区块保留原检查器。
+    select(1);
+    await flush();
+    expect(ui.querySelector(".npe-block-card__title")?.textContent).toBe("段落");
+    expect(ui.querySelector(".npe-typography")).not.toBeNull();
+    select(0);
+    app.ui.set({ zoomedOut: false });
+    await flush();
+    expect(ui.querySelector(".npe-typography")).not.toBeNull();
+    expect(canvas.getTree()).toEqual(before);
   });
 
   it("「发布前检查」的偏好决定顶栏按钮是开面板还是直接发", async () => {

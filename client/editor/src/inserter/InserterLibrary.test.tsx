@@ -44,7 +44,8 @@ const CONTEXT: MountContext = {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** 等进出场动画（usePresence 要等一两帧）。 */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+const waitForPanel = (ui: HTMLElement) =>
+  vi.waitFor(() => expect(ui.querySelector(".npe-ins-panel.is-open")).not.toBeNull());
 let mounts: HTMLElement[] = [];
 
 interface SetupOptions {
@@ -522,7 +523,7 @@ describe("区块库", () => {
     expect(cats.map((c) => c.textContent)).toEqual(["全部", "我的样板", "精选"]);
 
     cats[0]!.click();
-    await settle();
+    await waitForPanel(ui);
     const panel = ui.querySelector(".npe-ins-panel")!;
     expect(panel.textContent).toContain("全部");
     expect(panel.textContent).toContain("2 项");
@@ -592,7 +593,7 @@ describe("区块库", () => {
     expect(cats.map((c) => c.textContent)).toEqual(["附加的图片", "图片", "视频"]);
 
     cats[1]!.click();
-    await settle();
+    await waitForPanel(ui);
     expect(fetched.some((url) => url.includes("mime=image%2F"))).toBe(true);
     const thumb = ui.querySelector<HTMLButtonElement>(".npe-ins-media__item")!;
     expect(thumb.querySelector("img")!.getAttribute("alt")).toBe("一张封面");
@@ -664,7 +665,7 @@ describe("区块库", () => {
     image.click();
     await flush();
     complete(reads.slice(3), false);
-    await settle();
+    await waitForPanel(ui);
     expect(image.getAttribute("aria-selected")).toBe("true");
     expect(ui.querySelector(".npe-ins-panel.is-open")).not.toBeNull();
     expect(document.activeElement).toBe(image);
@@ -762,7 +763,7 @@ describe("区块库", () => {
       return document.querySelector<HTMLElement>('[role="dialog"]')!;
     };
     category("attached").click();
-    await settle();
+    await waitForPanel(ui);
     expect(ui.textContent).toContain(__("MediaPanel.NoAttachedImages"));
     expect(attachButton()).toBeDefined();
     expect(reads.at(-1)).toContain("attachedTo=7");
@@ -832,14 +833,14 @@ describe("区块库", () => {
     );
     const withImage = canvas.getTree();
     category("video").click();
-    await settle();
+    await waitForPanel(ui);
     expect(attachButton()).toBeUndefined();
     expect(ui.querySelector(".npe-ins-media__options")).toBeNull();
     for (let id = 9; id <= 30; id++) attached.add(id);
     failRead = true;
     category("attached").click();
-    await settle();
-    expect(ui.textContent).toContain("暂时无法查询");
+    await waitForPanel(ui);
+    await vi.waitFor(() => expect(ui.textContent).toContain("暂时无法查询"));
     failRead = false;
     textButton(ui, __("Preview.Retry")).click();
     await flush();
@@ -872,12 +873,12 @@ describe("区块库", () => {
     await flush();
     const beforeLate = writes.length;
     category("image").click();
-    await settle();
+    await waitForPanel(ui);
     resolvePick!([mediaInfo(31)]);
     await flush();
     expect(writes).toHaveLength(beforeLate);
     category("attached").click();
-    await settle();
+    await waitForPanel(ui);
     canvas.view.setProps({ editable: () => false });
     draw();
     await flush();

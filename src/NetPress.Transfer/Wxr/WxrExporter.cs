@@ -417,7 +417,7 @@ public sealed class WxrExporter : IWxrExporter
 
     /// <summary>
     /// 正文 HTML：每个顶层区块渲染出来，有 WordPress 对应物的叶子区块包上 <c>&lt;!-- wp:xxx --&gt;</c> 注释（WordPress 导入后就是区块，不是一整块经典内容）；
-    /// 按钮组递归输出保存结构，其余容器（多列、分组）与经典块只输出 HTML。
+    /// 按钮组与分组递归输出保存结构，其余容器（多列）与经典块只输出 HTML。
     /// </summary>
     private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken)
     {
@@ -461,7 +461,11 @@ public sealed class WxrExporter : IWxrExporter
             }
             var wpBlock = block.Type == "core/separator" ? SeparatorTransfer.Export(block) :
                 block.Type is "core/paragraph" or "core/heading" or "core/code" ? TextBlockTransfer.Export(block, renderedCode) : ((string? Attributes, string Html)?)null;
-            if (block.Type == "core/buttons")
+            if (block.Type == "core/group")
+            {
+                wpBlock = TextBlockTransfer.Export(block, groupContent: await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken));
+            }
+            else if (block.Type == "core/buttons")
             {
                 var buttonAttributes = new JsonObject();
                 var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;

@@ -288,6 +288,7 @@ public sealed class TransferTests
             await VerifyAttachmentDescriptionAsync(scope.ServiceProvider, fetcher, targetUsers.Admin.GetUserId());
             await VerifyFootnotesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyDecorativeImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifyGroupsWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
 
         await 验证附件下载的连接边界与正文超时Async();
@@ -324,6 +325,61 @@ public sealed class TransferTests
         Assert.Equal("/type/quote", router.TermArchiveFor(PostFormats.Taxonomy, quote.Slug));
         Assert.Equal("/type/quote/page/2", router.TermArchiveFor(PostFormats.Taxonomy, quote.Slug, 2));
         await services.GetRequiredService<ISiteOptions>().SaveReadingAsync(new ReadingSettings { PostsPerPage = 1 }, Ct);
+    }
+
+    private static async Task VerifyGroupsWxrAsync(IServiceProvider services, long? authorId)
+    {
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "分组公开格式往返",
+            Slug = "group-original",
+            AuthorId = authorId,
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"article","align":"wide","anchor":"group-anchor","className":"group-custom","textColor":"accent","customBackgroundColor":"#123456","paddingTop":"40","customMarginBottom":"2rem","minHeight":"20vh","minWidth":"10rem","blockGap":"30","layout":{"type":"constrained","contentSize":"640px","wideSize":"960px","justifyContent":"left"}},"children":[{"type":"core/paragraph","attrs":{"text":"分组里的文字"}},{"type":"core/group","attrs":{"tagName":"section"},"children":[{"type":"core/paragraph","attrs":{"text":"嵌套内容"}}]}]},{"type":"core/group","attrs":{"tagName":"main"}}]}"""),
+        }, Ct)).Content!;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        async Task<XDocument> Export(string slug)
+        {
+            using var buffer = new MemoryStream();
+            await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+            var selected = document.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == slug);
+            document.Root!.Element("channel")!.Elements("item").Where(entry => entry != selected).Remove();
+            selected.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            return document;
+        }
+        async Task<Content> Import(XDocument document, string slug)
+        {
+            var item = document.Descendants("item").Single();
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId }, Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            return (await contents.FindAsync("post", slug, Ct))!;
+        }
+        var exported = await Export(saved.Slug);
+        var html = exported.Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.Equal(3, CountOf(html, "<!-- wp:group"));
+        Assert.Contains("<article", html, StringComparison.Ordinal);
+        Assert.Contains("wp-block-group", html, StringComparison.Ordinal);
+        Assert.Contains("<main class=\"wp-block-group\"></main>", html, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:paragraph -->", html, StringComparison.Ordinal);
+        var restored = await Import(exported, "group-public");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
+        var second = await Export(restored.Slug);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(restored.Body.ToJson()), JsonNode.Parse((await Import(second, "group-public-again")).Body.ToJson())));
+        var invalid = new HtmlBlockConverter().Convert("""<!-- wp:group {"tagName":"script"} --><div class="wp-block-group"><!-- wp:paragraph --><p>安全文字</p><!-- /wp:paragraph --></div><!-- /wp:group -->""");
+        Assert.Null(invalid.Blocks[0].GetString("tagName"));
+        Assert.Equal("安全文字", Assert.Single(invalid.Blocks[0].Children).GetString("text"));
+        exported.Descendants("item").Single().Element(content + "encoded")!.Value = html.Replace("\"tagName\":\"article\"", "\"tagName\":\"script\"", StringComparison.Ordinal);
+        var downgraded = await Import(exported, "group-invalid-tag");
+        Assert.Null(downgraded.Body.Blocks[0].GetString("tagName"));
+        var safeHtml = (await Export(downgraded.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("<script", safeHtml, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-group alignwide", safeHtml, StringComparison.Ordinal);
     }
 
     private static async Task VerifyDecorativeImagesWxrAsync(IServiceProvider services, long? authorId)

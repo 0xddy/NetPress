@@ -5,18 +5,21 @@
  */
 import { BlockPanel } from "../../inspector/BlockPanel";
 import { useApp } from "../services";
+import { useUi } from "../ui";
 import { PluginsPanel } from "./block/PluginsPanel";
 import "./block/block.css";
 
 /** 区块标签。 */
 export function BlockTab() {
   const app = useApp();
+  const ui = useUi(app.ui);
   return (
     <div class="npe-block-tab">
       <BlockPanel
         store={app.store}
         announce={app.announce}
         variant="sidebar"
+        section={ui.zoomedOut ? "zoom" : undefined}
         footer={(target) => (
           <PluginsPanel store={app.store} target={target} announce={app.announce} />
         )}

@@ -341,7 +341,10 @@ public sealed partial class HtmlBlockConverter
                 return [Make("core/column", Attrs(("width", attrs?["width"]?.GetValue<string>())), frame.Children)];
 
             case "core/group":
-                return frame.Children.Count == 0 ? [] : [Make("core/group", Attrs(("tagName", attrs?["tagName"]?.GetValue<string>() is { } tag && tag is "section" or "aside" or "header" or "footer" ? tag : null)), frame.Children)];
+            {
+                var children = frame.ChildFrames.Count > 0 ? frame.Children : ConvertClassic(inner, options);
+                return [Make("core/group", TextBlockTransfer.ImportGroup(attrs, body.FirstElementChild), children)];
+            }
 
             case "core/table":
             {

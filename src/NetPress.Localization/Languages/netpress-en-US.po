@@ -20678,3 +20678,55 @@ msgstr "External images can be removed by their provider without warning and may
 #: client/editor/src/inserter/OpenversePanel.tsx:122
 msgid "Openverse.UploadedAndInserted"
 msgstr "Image uploaded and inserted."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:80
+msgid "Group.DefaultDiv"
+msgstr "Default (<div>)"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:83
+msgid "Group.ElementAlreadyInUse"
+msgstr "{0} (Already in use)"
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:42
+msgid "Group.ElementHelpArticle"
+msgstr "The <article> element should represent a self-contained, syndicatable portion of the document."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:43
+msgid "Group.ElementHelpAside"
+msgstr "The <aside> element should represent a portion of a document whose content is only indirectly related to the document's main content."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:38
+msgid "Group.ElementHelpDiv"
+msgstr "The <div> element should only be used if the block is a design element with no semantic meaning."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:44
+msgid "Group.ElementHelpFooter"
+msgstr "The <footer> element should represent a footer for its nearest sectioning element (e.g.: <section>, <article>, <main> etc.)."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:39
+msgid "Group.ElementHelpHeader"
+msgstr "The <header> element should represent introductory content, typically a group of introductory or navigational aids."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:40
+msgid "Group.ElementHelpMain"
+msgstr "The <main> element should be used for the primary content of your document only."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:41
+msgid "Group.ElementHelpSection"
+msgstr "The <section> element should represent a standalone portion of the document that can't be better represented by another element."
+
+#: client/editor/src/inspector/BlockAdvanced.tsx:91
+msgid "Group.MultipleMainWarning"
+msgstr "Multiple <main> elements detected. The duplicate may be in your content or template. This is not valid HTML and may cause accessibility issues. Please change this HTML element."
+
+#: client/editor/src/app/header/Header.tsx:62
+msgid "Header.ZoomOut"
+msgstr "Zoom Out"
+
+#: client/editor/src/app/canvas/SectionOverview.tsx:175
+msgid "Zoom.AddPattern"
+msgstr "Add pattern"
+
+#: client/editor/src/toolbar/BlockTools.tsx:562
+msgid "Zoom.ShuffleStyles"
+msgstr "Shuffle styles"

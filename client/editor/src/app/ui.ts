@@ -32,6 +32,8 @@ export interface UiState {
   readonly fixedToolbar: boolean;
   readonly distractionFree: boolean;
   readonly spotlight: boolean;
+  /** 当前文档的区段缩小视图，不写入用户偏好。 */
+  readonly zoomedOut: boolean;
   readonly device: DeviceType;
   readonly mode: "visual" | "code";
   /** 打开的对话框（「keyboard-shortcuts」等）。 */
@@ -99,6 +101,7 @@ export function createUiStore(initial: Partial<UiState> = {}): UiStore {
     fixedToolbar: prefs.fixedToolbar ?? false,
     distractionFree: prefs.distractionFree ?? false,
     spotlight: prefs.spotlight ?? false,
+    zoomedOut: false,
     device: "desktop",
     mode: "visual",
     modal: null,

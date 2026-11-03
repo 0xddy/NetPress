@@ -909,14 +909,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       return __("Common.GatherBlocksInALayoutContainer");
     },
     category: "design",
-    icon: "package",
+    icon: "group",
     attributes: {
       tagName: {
         type: "enum",
         get title() {
           return __("QueryPanel.Tag");
         },
-        values: ["div", "section", "aside", "header", "footer"],
+        values: ["div", "header", "main", "section", "article", "aside", "footer"],
         default: "div",
       },
     },

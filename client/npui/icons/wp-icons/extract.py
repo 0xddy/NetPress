@@ -12,6 +12,7 @@ import re
 import sys
 
 KEEP = {
+    "square",
     # 头部与外壳
     "plus", "close", "close-small", "undo", "redo", "list-view", "chevron-left", "chevron-right", "chevron-up", "chevron-down",
     "chevron-left-small", "chevron-right-small", "drawer-left", "drawer-right", "desktop", "tablet", "mobile", "more-vertical",

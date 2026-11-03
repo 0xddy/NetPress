@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -11,6 +11,170 @@ namespace NetPress.E2E.Tests;
 /// </summary>
 public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 {
+    /// <summary>同站点文章缩小视图：入口、只读区段选择、移动、样板入口与保存重开。</summary>
+    private static async Task CheckSectionOverviewAsync(IPage page)
+    {
+        await page.SetViewportSizeAsync(1440, 900);
+        var directory = Path.Combine(RepoPaths.Artifacts, "zoom-netpress");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            await OpenBlockEditorAsync(page);
+            var zoom = page.GetByRole(AriaRole.Button, new() { Name = "缩小", Exact = true });
+            await Assertions.Expect(zoom).ToHaveCountAsync(0);
+            // 数据准备通过当前真实宿主 API；后续编辑只经产品界面和键盘。
+            var id = await page.EvaluateAsync<long>("""
+                async () => {
+                  const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+                  const response = await fetch(ctx.apiBase + '/content/post', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', [ctx.csrf.header]: ctx.csrf.token },
+                    body: JSON.stringify({title:'文章缩小验收',status:'draft',body:{v:1,blocks:[
+                      {id:'zoommain',type:'core/group',attrs:{tagName:'div'},children:[
+                        {id:'zoomsect1',type:'core/group',attrs:{tagName:'section',padding:'40'},children:[
+                          {id:'zoompara1',type:'core/paragraph',attrs:{text:'第一节正文'}}]},
+                        {id:'zoomsect2',type:'core/group',attrs:{tagName:'section',padding:'40'},children:[
+                          {id:'zoompara2',type:'core/paragraph',attrs:{text:'第二节正文'}}]}
+                      ]}
+                    ]}})
+                  });
+                  if (!response.ok) throw new Error(await response.text());
+                  return (await response.json()).id;
+                }
+                """);
+            await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+            await Assertions.Expect(zoom).ToHaveCountAsync(0);
+            // 作者从普通分组的高级设置建立 main；入口不能仅依赖 API 预置数据。
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 0);
+            var advanced = page.Locator(".npe-block-tab summary").GetByText("高级", new() { Exact = true });
+            await advanced.ClickAsync();
+            var element = page.GetByRole(AriaRole.Combobox, new() { Name = "HTML 元素", Exact = true });
+            await Assertions.Expect(element).ToHaveValueAsync("div");
+            await element.SelectOptionAsync("main");
+            await element.ScrollIntoViewIfNeededAsync();
+            await CaptureViewportAsync(page, "zoom-netpress", "html-element-main.png");
+            await Assertions.Expect(page.Locator(".npe-doc > main")).ToHaveCountAsync(1);
+            await Assertions.Expect(zoom).ToBeVisibleAsync();
+            await page.Locator(".npe-doc main > section p").First.ClickAsync();
+            await page.Locator(".npe-breadcrumb__button").Filter(new() { HasText = "组" }).Last.ClickAsync();
+            if (await element.CountAsync() == 0)
+                await advanced.ClickAsync();
+            await Assertions.Expect(element).ToHaveValueAsync("section");
+            await Assertions.Expect(element.Locator("option[value=main]")).ToBeDisabledAsync();
+            await element.ScrollIntoViewIfNeededAsync();
+            await CaptureViewportAsync(page, "zoom-netpress", "html-element.png");
+            await page.Locator(".npe-list-view-panel button[aria-label=关闭]").ClickAsync();
+            await SaveDraftAsync(page);
+            var original = await FetchBodyAsync(page, id);
+            await page.SetViewportSizeAsync(959, 900);
+            await Assertions.Expect(zoom).ToHaveCountAsync(0);
+            await page.SetViewportSizeAsync(960, 900);
+            await Assertions.Expect(zoom).ToBeVisibleAsync();
+            await page.SetViewportSizeAsync(1440, 900);
+            await Assertions.Expect(zoom).ToBeVisibleAsync();
+            await CaptureViewportAsync(page, "zoom-netpress", "before.png");
+            await zoom.ClickAsync();
+            var canvas = page.Locator(".npe-app__canvas");
+            var sections = page.Locator(".npe-overview-section");
+            await Assertions.Expect(canvas).ToHaveClassAsync(new Regex("is-zoomed-out"));
+            await Assertions.Expect(sections).ToHaveCountAsync(2);
+            await Assertions.Expect(page.Locator(".npe-wbt")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
+            Assert.True(await page.Locator(".npe-doc").EvaluateAsync<bool>("el => !!el.closest('[inert]')"));
+            await CaptureViewportAsync(page, "zoom-netpress", "active.png");
+            // 真正的视口缩放触发 ResizeObserver，记录量测和包装元素，便于定位零尺寸控制层。
+            await page.SetViewportSizeAsync(1439, 900);
+            await page.SetViewportSizeAsync(1440, 900);
+            var metrics = await page.Locator(".npe-app__frame").EvaluateAsync<JsonElement>("""
+                el => {
+                  const box=n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n);return {
+                    tag:n.tagName,class:n.className,display:s.display,inline:n.getAttribute('style'),
+                    width:n.offsetWidth,height:n.offsetHeight,rect:{x:r.x,y:r.y,width:r.width,height:r.height}}};
+                  const s=getComputedStyle(el),doc=el.querySelector('.npe-doc'),r=doc.getBoundingClientRect();
+                  return {viewport:{width:innerWidth,height:innerHeight},scale:s.getPropertyValue('--npe-overview-scale'),
+                    frameWidth:el.clientWidth,documentWidth:doc.offsetWidth,renderedWidth:r.width,
+                    body:box(document.body),frame:box(el),host:box(el.querySelector('.npe-canvas')),
+                    groups:[...doc.querySelectorAll('main,main > *,section,section p')].map(box),
+                    sections:[...el.querySelectorAll('.npe-overview-section')].map(box)};
+                }
+                """);
+            await File.WriteAllTextAsync(Path.Combine(directory, "metrics.json"), metrics.GetRawText(), TestContext.Current.CancellationToken);
+            Assert.True(metrics.GetProperty("renderedWidth").GetDouble() < metrics.GetProperty("documentWidth").GetDouble());
+            await sections.First.ClickAsync(new() { Position = new() { X = 300, Y = 10 } });
+            await Assertions.Expect(sections.First).ToHaveAttributeAsync("aria-pressed", "true");
+            await Assertions.Expect(page.Locator(".npe-wbt")).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "随机排列样式", Exact = true })).ToHaveCountAsync(0);
+            await CaptureViewportAsync(page, "zoom-netpress", "selected.png");
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(canvas).ToHaveClassAsync(new Regex("is-zoomed-out"));
+            Assert.Equal(original, await FetchBodyAsync(page, id));
+            await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
+            // 两次由真实工具栏把手发起 HTML5 拖放，分别落在兄弟区段底部和顶部；逐次撤销恢复。
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                await sections.Nth(attempt).ClickAsync(new() { Position = new() { X = 300, Y = 10 } });
+                var target = sections.Nth(1 - attempt);
+                var targetBox = await target.BoundingBoxAsync();
+                Assert.NotNull(targetBox);
+                await page.Locator(".npe-wbt__drag").DragToAsync(target, new()
+                {
+                    TargetPosition = new() { X = 300, Y = attempt == 0 ? targetBox.Height - 2 : 2 },
+                });
+                await Assertions.Expect(page.Locator(".npe-doc main > section p")).ToHaveTextAsync(["第二节正文", "第一节正文"]);
+                await Assertions.Expect(sections).ToHaveCountAsync(2);
+                await page.WaitForFunctionAsync("() => document.querySelector('.npe-doc').getAnimations({ subtree: true }).length === 0");
+                await CaptureViewportAsync(page, "zoom-netpress", $"drag-{attempt + 1}.png");
+                await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+                await Assertions.Expect(page.Locator(".npe-doc main > section p")).ToHaveTextAsync(["第一节正文", "第二节正文"]);
+            }
+            await sections.First.ClickAsync(new() { Position = new() { X = 300, Y = 10 } });
+            await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "下移", Exact = true }).ClickAsync();
+            await Assertions.Expect(page.Locator(".npe-doc main > section p")).ToHaveTextAsync(["第二节正文", "第一节正文"]);
+            await page.WaitForFunctionAsync("() => document.querySelector('.npe-doc').getAnimations({ subtree: true }).length === 0");
+            await CaptureViewportAsync(page, "zoom-netpress", "moved.png");
+            await File.WriteAllTextAsync(Path.Combine(directory, "moved-metrics.json"),
+                await page.EvaluateAsync<string>("""
+                    () => JSON.stringify([...document.querySelectorAll('.npe-overview-section,.npe-doc main > *')].map(n=>{
+                      const r=n.getBoundingClientRect();return {tag:n.tagName,text:n.textContent,style:n.getAttribute('style'),
+                        rect:{x:r.x,y:r.y,width:r.width,height:r.height},animations:n.getAnimations().map(a=>a.playState)};
+                    }))
+                    """), TestContext.Current.CancellationToken);
+            await sections.First.ClickAsync(new() { Position = new() { X = 300, Y = 10 } });
+            await page.Locator(".npe-overview-pattern").ClickAsync();
+            var panel = page.Locator(".npe-ins");
+            await Assertions.Expect(panel.GetByRole(AriaRole.Tab, new() { Name = "区块样板", Exact = true })).ToHaveAttributeAsync("aria-selected", "true");
+            await panel.Locator(".npe-ins-search__input").FillAsync("欢迎横幅");
+            await panel.GetByRole(AriaRole.Option, new() { Name = "欢迎横幅", Exact = true }).ClickAsync();
+            await Assertions.Expect(page.Locator(".npe-doc main > :nth-child(2)")).ToContainTextAsync("欢迎来到 NetPress");
+            await Assertions.Expect(page.Locator(".npe-doc main > :first-child p")).ToHaveTextAsync("第二节正文");
+            await Assertions.Expect(page.Locator(".npe-doc main > :last-child p")).ToHaveTextAsync("第一节正文");
+            await CaptureViewportAsync(page, "zoom-netpress", "patterns.png");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器" }).ClickAsync();
+            await sections.Last.DblClickAsync(new() { Position = new() { X = 300, Y = 10 } });
+            await Assertions.Expect(canvas).Not.ToHaveClassAsync(new Regex("is-zoomed-out"));
+            await page.Keyboard.PressAsync("Control+Alt+Shift+Digit0");
+            await Assertions.Expect(canvas).ToHaveClassAsync(new Regex("is-zoomed-out"));
+            await page.Keyboard.PressAsync("Control+Alt+Shift+Digit0");
+            await Assertions.Expect(canvas).Not.ToHaveClassAsync(new Regex("is-zoomed-out"));
+            await SaveDraftAsync(page);
+            await page.ReloadAsync();
+            await Assertions.Expect(page.Locator(".npe-doc main > :nth-child(2)")).ToContainTextAsync("欢迎来到 NetPress");
+            await Assertions.Expect(page.Locator(".npe-doc main > section p")).ToHaveTextAsync(["第二节正文", "第一节正文"]);
+            using var saved = JsonDocument.Parse(await FetchBodyAsync(page, id));
+            var main = saved.RootElement.GetProperty("blocks")[0];
+            Assert.Equal("main", main.GetProperty("attrs").GetProperty("tagName").GetString());
+            Assert.Equal(new[] { "zoomsect2", "zoomsect1" }, main.GetProperty("children").EnumerateArray().Where(b => b.GetProperty("id").GetString()!.StartsWith("zoomsect", StringComparison.Ordinal)).Select(b => b.GetProperty("id").GetString()));
+            Assert.All(main.GetProperty("children").EnumerateArray().Where(b => b.GetProperty("id").GetString()!.StartsWith("zoomsect", StringComparison.Ordinal)), b => Assert.Equal("section", b.GetProperty("attrs").GetProperty("tagName").GetString()));
+            await CaptureViewportAsync(page, "zoom-netpress", "reopened.png");
+            await File.WriteAllTextAsync(Path.Combine(directory, "success.log"), $"{TimeProvider.System.GetUtcNow():O} Chromium {page.Context.Browser!.Version}：UI设置main及重复main禁用、无 main/窄视口隐藏、缩小、只读、初始/选中工具栏、无脏变、Escape 保持、下移、无样式隐藏、样板插在选中区段后、双击/快捷键退出、保存重开语义顺序、两次工具栏原生拖放及逐次撤销通过。", TestContext.Current.CancellationToken);
+        }
+        catch
+        {
+            await CaptureViewportAsync(page, "zoom-netpress", "failure.png");
+            throw;
+        }
+    }
+
     private static async Task<IPage> OpenEditorAsync(AdminSession session)
     {
         var page = session.Page;
@@ -98,6 +262,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(rendered).ToContainTextAsync("<script>alert('markdown-e2e')</script>");
         await Assertions.Expect(rendered.Locator("script, tag, [onclick], a[href^='javascript:' i]")).ToHaveCountAsync(0);
         await preview.CloseAsync();
+        await CheckSectionOverviewAsync(page);
     }
 
     [Fact]

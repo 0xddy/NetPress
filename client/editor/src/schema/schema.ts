@@ -514,7 +514,13 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         0,
       ];
     case "core/group":
-      return () => ["div", { class: "npe-group np-group" }, 0];
+      return (node) => [
+        definition.attributes.tagName?.values?.includes(node.attrs.tagName)
+          ? node.attrs.tagName
+          : "div",
+        { class: "npe-group np-group" },
+        0,
+      ];
     default:
       return definition.content.kind === "none"
         ? () => ["div", { class: "npe-atom", "data-block": definition.name }, definition.title]

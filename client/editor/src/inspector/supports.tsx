@@ -17,14 +17,14 @@ import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
-import { AdditionalBlockCss, BlockStyleReview } from "./BlockAdvanced";
+import { AdditionalBlockCss, BlockStyleReview, GroupHTMLElementControl } from "./BlockAdvanced";
 import { bindingsOf } from "../bindings/service";
 import { AllowedBlocksControl } from "./AllowedBlocksDialog";
 import { ElementsPanel } from "./ElementsPanel";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
-  readonly section?: "styles" | "advanced" | undefined;
+  readonly section?: "styles" | "advanced" | "zoom" | undefined;
   readonly sidebar?: boolean | undefined;
   readonly definition: BlockDefinition;
   readonly node: Node;
@@ -138,7 +138,8 @@ export function SupportsPanels({
   beforeAdvanced,
   section,
 }: SupportsPanelsProps) {
-  const appearance = section !== "advanced";
+  const zoomGroup = section === "zoom" && sidebar && definition.name === "core/group";
+  const appearance = section !== "advanced" && !zoomGroup;
   const supports = definition.supports;
   const aligns = sidebar ? null : alignOptions(definition);
   const hasStyles = (definition.styles?.length ?? 0) > 0;
@@ -153,7 +154,10 @@ export function SupportsPanels({
     supports?.blockGap === true ||
     (definition.name === "core/buttons" && !!definition.attributes.buttonGap) ||
     (definition.name === "core/button" && !!definition.attributes.buttonWidth);
-  const hasAdvanced = supports?.anchor === true || supportsClassName(definition);
+  const hasAdvanced =
+    supports?.anchor === true ||
+    supportsClassName(definition) ||
+    (definition.name === "core/group" && !!definition.attributes.tagName?.values?.length);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
   const dedicatedStyles =
@@ -227,7 +231,7 @@ export function SupportsPanels({
           />
         </section>
       )}
-      {appearance && !dedicatedStyles && (hasStyles || aligns) && (
+      {(appearance || zoomGroup) && !dedicatedStyles && (hasStyles || aligns) && (
         <Box title={__("Announce.Style")} sidebar={sidebar}>
           {hasStyles && (
             <StylePicker
@@ -378,9 +382,18 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {section !== "styles" && beforeAdvanced}
+      {section !== "styles" && !zoomGroup && beforeAdvanced}
       {section !== "styles" && hasAdvanced && (
         <Box title={__("QueryPanel.Advanced")} open={false} sidebar={sidebar}>
+          {definition.name === "core/group" && (
+            <GroupHTMLElementControl
+              store={store}
+              definition={definition}
+              node={node}
+              prefix={prefix}
+              onChange={onChange}
+            />
+          )}
           {supports?.anchor && (
             <TextControl
               id={`${prefix}-anchor`}

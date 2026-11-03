@@ -47,8 +47,9 @@
 <p>选项：自研外壳 + TipTap / ProseMirror（建议）｜自研外壳 + Lexical｜嵌入 Gutenberg（需 D1 选 GPL）。由原型 S4 的工作量数据决定。</p>
 <p>2026-10-24：S4 没有单独做。<a href="38-block-editor-phase7.html">38</a> 给出方案——自研外壳 + ProseMirror 直用（一棵 ProseMirror 文档就是一棵区块树），阶段 7 第 1 周在仓库里做技术验证后 go / no-go；2026-10-24 用户确认，<strong>D2 关闭</strong>：自研外壳 + ProseMirror 直用；界面运行时 Preact（以 <code>react</code> 名义进 import map）。</p>
 
-<h3 data-toc="1">D3 · 后台组件库（原型定）</h3>
+<h3 data-toc="1">D3 · 后台组件库（已采用自研组件层）</h3>
 <p>选项：MudBlazor｜Fluent UI Blazor｜自研薄组件层。由原型 S5 决定。倾向于“现成组件库 + 自己的设计令牌”，后台视觉统一由令牌控制。</p>
+<p>后续后台页面实际采用自研薄组件层。<code>src/NetPress.UI</code> 提供 Blazor 控件，<code>client/npui</code> 维护样式、图标和设计令牌。区块编辑器另用 Preact 组件。当前组件库的 234 项前端测试已通过。</p>
 
 <h3 data-toc="1">D4 · 是否支持 MySQL（你定）</h3>
 <div class="tbl-wrap"><table>
@@ -92,13 +93,13 @@
 <p>建议：核心不提供，保留 <code>ITemplateEngine</code> 接口，需要时由插件实现。避免主题生态分裂成两种写法。</p>
 
 <h2>阶段 0 原型结论</h2>
-<p>2026-10-22 完成 S1–S3（纯技术验证），三个都通过；S4、S5 涉及产品判断，待你定时间。原型代码在主仓库之外的 <code>G:\Development\Project\NetPress-prototypes\</code>，每个原型目录有一份 <code>RESULT.md</code>（环境、数据、建议、复现命令）；完整数据表见 <a href="32-progress.html">32 · 实施日志</a>。</p>
+<p>2026-10-22 完成 S1–S3（纯技术验证），三个都通过。S4、S5 在当时未排期，其技术选择见下表与 D2、D3 的后续记录。原型代码在主仓库之外的 <code>G:\Development\Project\NetPress-prototypes\</code>，每个原型目录有一份 <code>RESULT.md</code>（环境、数据、建议、复现命令）；完整数据表见 <a href="32-progress.html">32 · 实施日志</a>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>原型</th><th>通过标准</th><th>结果</th><th>关键数据</th><th>决定 / 对设计的修正</th></tr>
   <tr><td>S1 插件加载</td><td>共存成功；页面可路由；列出泄漏点清单及规避方法</td><td><strong>通过</strong></td><td>Newtonsoft.Json 12.0.3 / 13.0.3 / 13.0.4 三份同时在进程里，各在自己的上下文；插件里的 <code>@page</code> 经 <code>MapRazorComponents().AddAdditionalAssemblies()</code> 路由，200；纯逻辑插件 20/20 卸载成功（1–2 轮 GC），带 Razor 组件只加载不渲染也 20/20；经 Blazor 渲染、<code>Validator</code>、<code>TypeDescriptor</code>、EF 默认缓存、<code>JsonSerializerOptions.Default</code> 处理过的类型 0/N 卸不掉</td><td>关闭 D6；15 的白名单补 EF 提供者与原生绑定；15「卸载程序集与重启」的泄漏点换成实测清单；卸载判定延迟 ≥ 15 s（STJ 访问器缓存滑动过期）；SDK 规则：<code>AddPluginDbContext</code> 用 Shell 容器做 EF 内部服务容器、Shell 自己的 JSON 选项、不对插件类型走 <code>Validator</code> / <code>TypeDescriptor</code></td></tr>
   <tr><td>S2 Shell 切换</td><td>2000 rps 下零失败请求，切换 &lt; 1 s</td><td><strong>通过</strong></td><td>五个场景 1,300 次切换、520 万请求，失败 0；2000 rps 下切换（构建 + 交换）p50 0.27 ms、p99 0.42 ms，交换本身 0.1–0.6 µs；构建拉到 500 ms 时切换 513 ms 且构建期间请求延迟无变化；16 万 rps 下 281 次切换零失败；每请求 20 ms 的慢请求场景每次下线约 40 个在途请求，排空 20–34 ms；486 个旧 Shell 回收 485 个</td><td>13 的 <code>ShellContext</code>：请求计数与下线标记合并为一个原子量（<code>TryEnter</code> / <code>Exit</code> / <code>RetireAsync</code>）；切换耗时等于构建耗时，阶段 2 把构建各步计时做进 <code>ShellReloadResult</code>；排空与停后台服务加超时；<code>ReloadAsync</code> 不暴露旧 Shell</td></tr>
   <tr><td>S3 Liquid 渲染</td><td>单核渲染 &gt; 2000 页 / 秒（不含数据库）</td><td><strong>通过</strong></td><td>典型文章页（子主题 + 布局 + 5 个片段 + <code>head</code> / <code>footer</code> 标签 + 懒加载正文）31.4 µs ≈ 31,800 页 / 秒，66 KB 分配，输出 9.6 KB；不访问正文 25.4 µs；<code>{% render %}</code> 裸接 <code>PhysicalFileProvider</code> 慢 8.5 倍；默认编码器把中文编成实体后输出 +21%、慢 13%</td><td>16：布局标签来自 <code>Fluid.ViewEngine</code> 2.40（包版本表要加）；层叠文件提供者缓存查找与内容快照、按层版本失效；编码器用 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>；视图模型只暴露视图类型 / 基元 / 字典 / 列表，<code>AllowModelMembers=false</code>，兜底转换器把未放行类型变 nil；模板超过 <code>MaxSteps</code> 抛异常，按模板错误处理；通过标准改成工程基线「文章页 &lt; 50 µs、&lt; 100 KB」</td></tr>
-  <tr><td>S4 编辑器、S5 后台组件库</td><td>见 <a href="30-roadmap.html">30</a></td><td>待做</td><td>—</td><td>关闭 D2、D3</td></tr>
+  <tr><td>S4 编辑器、S5 后台组件库</td><td>见 <a href="30-roadmap.html">30</a></td><td>后续阶段已采用正式实现</td><td>编辑器采用 Preact 与 ProseMirror；后台使用 NetPress.UI 和 NPUI。两项均未单独运行最初提议的对比原型。</td><td>见 D2、D3 及<a href="43-block-editor-wp.html">编辑器实测记录</a></td></tr>
 </table></div>
 
 <h2>风险</h2>
@@ -113,10 +114,11 @@
   <tr><td>范围蔓延</td><td>迟迟不能发布</td><td>三个里程碑各自可发布；新需求先进待定项，不直接进当前阶段</td></tr>
 </table></div>
 
-<h2>下一步</h2>
+<h2>阶段 0 当时的安排</h2>
+<p>以下保留最初的任务分配。当前进度以<a href="30-roadmap.html">总路线图</a>和<a href="32-progress.html">实施日志</a>为准。</p>
 <ol>
   <li>你确认 ADR-001 到 ADR-012，回答 D1、D4、D5、D7、D8、D9（D10、D11 无异议就按建议执行）；</li>
-  <li>阶段 0：S1–S3 已完成，D6 已关闭；S4 编辑器与 S5 后台组件库待你定时间，用结果关闭 D2、D3；</li>
+  <li>阶段 0：S1–S3 已完成，D6 已关闭；S4、S5 的原型安排已由后续正式编辑器与后台组件实现接续，见 D2、D3；</li>
   <li>原型发现的设计修正（13 的原子计数、15 的白名单与泄漏清单、16 的 Fluid 细节、11 的包版本）在阶段 2 实现对应部分时同步更新设计文档。</li>
 </ol>
 

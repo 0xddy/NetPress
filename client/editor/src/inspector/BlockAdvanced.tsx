@@ -13,8 +13,87 @@ import { definitionOf } from "../canvas/blocks";
 import { bindingsOf } from "../bindings/service";
 import { isSupportedBlockCss } from "../schema/block-css";
 import type { EditorStore } from "../ui/store";
+import type { BlockDefinition } from "../schema/definitions";
 import { describedBy, FieldFrame } from "./controls";
 import "./BlockAdvanced.css";
+
+/** 分组的语义标签沿用 schema 白名单，并提示文档中重复的主要内容区域。 */
+export function GroupHTMLElementControl({
+  store,
+  definition,
+  node,
+  prefix,
+  onChange,
+}: {
+  readonly store: EditorStore | undefined;
+  readonly definition: BlockDefinition;
+  readonly node: Node;
+  readonly prefix: string;
+  readonly onChange: (name: string, value: unknown) => void;
+}) {
+  const values = definition.attributes.tagName?.values ?? [];
+  if (!values.length) return null;
+  const tag = typeof node.attrs.tagName === "string" ? node.attrs.tagName : "div";
+  const messages: Record<string, string> = {
+    div: __("Group.ElementHelpDiv"),
+    header: __("Group.ElementHelpHeader"),
+    main: __("Group.ElementHelpMain"),
+    section: __("Group.ElementHelpSection"),
+    article: __("Group.ElementHelpArticle"),
+    aside: __("Group.ElementHelpAside"),
+    footer: __("Group.ElementHelpFooter"),
+  };
+  let otherMain = false;
+  store?.canvas.view.state.doc.descendants((candidate) => {
+    if (candidate.attrs.id !== node.attrs.id && candidate.attrs.tagName === "main")
+      otherMain = true;
+  });
+  const disabled = !!bindingsOf(node).tagName || (store ? !store.canvas.view.editable : false);
+  const id = `${prefix}-tag`;
+  const help = messages[tag];
+  const warning = tag === "main" && otherMain;
+  return (
+    <>
+      <FieldFrame id={id} label={__("QueryPanel.HTMLElement")} help={help}>
+        <select
+          id={id}
+          class="np-select np-select--sm"
+          value={tag}
+          disabled={disabled}
+          aria-describedby={
+            [describedBy(id, help), warning ? `${id}-warning` : undefined]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (
+              !disabled &&
+              values.includes(value) &&
+              !(value === "main" && otherMain && tag !== "main")
+            )
+              onChange("tagName", value);
+          }}
+        >
+          {values.map((value) => {
+            const unavailable = value === "main" && otherMain && tag !== "main";
+            const label = value === "div" ? __("Group.DefaultDiv") : `<${value}>`;
+            return (
+              <option key={value} value={value} disabled={unavailable}>
+                {unavailable ? sprintf(__("Group.ElementAlreadyInUse"), label) : label}
+              </option>
+            );
+          })}
+        </select>
+      </FieldFrame>
+      {warning && (
+        <p id={`${id}-warning`} class="np-help" role="alert">
+          {__("Group.MultipleMainWarning")}
+        </p>
+      )}
+    </>
+  );
+}
 
 /** 无权限时不呈现可编辑 CSS，但说明已有内容的保存行为。 */
 export function AdditionalBlockCss({

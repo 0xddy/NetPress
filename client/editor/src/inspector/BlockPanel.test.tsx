@@ -1923,7 +1923,7 @@ describe("检查器 · 区块标签", () => {
   });
 
   it("supports：样式变体、对齐、颜色、间距、锚点都落到属性上，画布带同样的类", async () => {
-    const { ui, canvas, said } = setup(THREE, (c) =>
+    const { ui, canvas, store, said } = setup(THREE, (c) =>
       c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 6))),
     );
     expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("组");
@@ -1969,6 +1969,123 @@ describe("检查器 · 区块标签", () => {
     expect(dom.id).toBe("intro");
     // 画布上看不出变化的播一句；颜色与锚点眼睛看得见，不播
     expect(said).toEqual(["样式：带框", "对齐：宽", "内边距：小"]);
+    // HTML 元素只在高级组出现，标签与动态帮助通过原生表单语义关联。
+    const tag = () => ui.querySelector<HTMLSelectElement>("select[id$='-tag']")!;
+    const advanced = tag().closest("details")!;
+    expect(advanced.open).toBe(false);
+    advanced.querySelector("summary")!.click();
+    expect(advanced.open).toBe(true);
+    expect(ui.querySelectorAll("select[id$='-tag']")).toHaveLength(1);
+    expect(ui.querySelector("[id$='-tagName']")).toBeNull();
+    expect([...tag().options].map((option) => [option.value, option.textContent])).toEqual([
+      ["div", __("Group.DefaultDiv")],
+      ["header", "<header>"],
+      ["main", "<main>"],
+      ["section", "<section>"],
+      ["article", "<article>"],
+      ["aside", "<aside>"],
+      ["footer", "<footer>"],
+    ]);
+    expect(ui.querySelector(`label[for='${tag().id}']`)!.textContent).toBe(
+      __("QueryPanel.HTMLElement"),
+    );
+    const changeTag = async (value: string) => {
+      tag().value = value;
+      tag().dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+    };
+    for (const [value, message] of [
+      ["header", "Header"],
+      ["main", "Main"],
+      ["section", "Section"],
+      ["article", "Article"],
+      ["aside", "Aside"],
+      ["footer", "Footer"],
+      ["div", "Div"],
+    ]) {
+      await changeTag(value!);
+      expect(canvas.view.state.doc.nodeAt(6)!.attrs.tagName).toBe(value);
+      expect(document.getElementById(tag().getAttribute("aria-describedby")!)!.textContent).toBe(
+        __(`Group.ElementHelp${message}`),
+      );
+    }
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[2]!.children).toEqual(
+      group.children,
+    );
+    // 从侧栏的正常入口同样可改，撤销保持选区和原有分组属性。
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+    await flush();
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    await changeTag("main");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(tag().value).toBe("div");
+    const current = () => canvas.view.state.doc.nodeAt(6)!;
+    const patchGroup = (patch: Record<string, unknown>) => {
+      const tr = canvas.view.state.tr.setNodeMarkup(6, undefined, { ...current().attrs, ...patch });
+      canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 6)));
+    };
+    canvas.view.dispatch(
+      canvas.view.state.tr.insert(
+        canvas.view.state.doc.content.size,
+        current().type.create({ id: "other-main", tagName: "main" }, current().content),
+      ),
+    );
+    await flush();
+    expect(tag().options[2]!.disabled).toBe(true);
+    expect(tag().options[2]!.textContent).toBe(
+      __("Group.ElementAlreadyInUse").replace("{0}", "<main>"),
+    );
+    await changeTag("main");
+    expect(current().attrs.tagName).toBe("div");
+    // 导入的重复 main 可显示警告并允许改回其他语义标签。
+    patchGroup({ tagName: "main" });
+    await flush();
+    expect(ui.querySelector("[role=alert]")!.textContent).toBe(__("Group.MultipleMainWarning"));
+    expect(tag().getAttribute("aria-describedby")).toContain(`${tag().id}-warning`);
+    await changeTag("article");
+    expect(ui.querySelector("[role=alert]")).toBeNull();
+    patchGroup({ [BINDINGS_ATTR]: { tagName: { source: "test" } } });
+    await flush();
+    expect(tag().disabled).toBe(true);
+    await changeTag("aside");
+    expect(current().attrs.tagName).toBe("article");
+    patchGroup({ [BINDINGS_ATTR]: null });
+    canvas.view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(tag().disabled).toBe(true);
+    await changeTag("footer");
+    expect(current().attrs.tagName).toBe("article");
+    // 缩小模式只保留已有样式变体及高级；模式切换本身不改文档。
+    canvas.view.setProps({ editable: () => true });
+    const beforeZoom = canvas.getTree();
+    render(
+      <BlockPanel
+        variant="sidebar"
+        section="zoom"
+        store={store}
+        announce={() => {}}
+        footer={() => <p data-testid="plugin-footer">插件</p>}
+      />,
+      ui,
+    );
+    await flush();
+    expect(
+      [...ui.querySelectorAll("details > summary")].map((summary) => summary.textContent?.trim()),
+    ).toEqual([__("Announce.Style"), __("QueryPanel.Advanced")]);
+    expect(ui.querySelector(".npe-block-card__title")?.textContent).toBe("组");
+    expect(ui.querySelector(".npe-typography")).toBeNull();
+    expect(ui.querySelector(".npe-dimensions")).toBeNull();
+    expect(ui.querySelector("[data-testid='plugin-footer']")).toBeNull();
+    expect(tag().value).toBe("article");
+    expect(canvas.getTree()).toEqual(beforeZoom);
+    ui.querySelector<HTMLInputElement>('.npe-style input[value=""]')!.click();
+    await flush();
+    expect(current().attrs.style).toBeNull();
+    await changeTag("aside");
+    expect(current().attrs.tagName).toBe("aside");
+    expect(canvas.getTree().blocks[2]!.children).toEqual(group.children);
   });
 
   it("没选中、多选、未知区块各有说法", async () => {

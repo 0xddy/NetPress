@@ -138,7 +138,7 @@
   <li><strong>编辑内核不动</strong>：ProseMirror 文档 = 区块树、编解码、命令、粘贴、上传、插件区块、样板、绑定原样保留；重做的是外壳、面板、工具栏、样式与动画。</li>
   <li><strong>图标</strong>：照 Dashicons 的做法，从参考站的脚本里提取 @wordpress/icons 用到的图标路径，放在 <code>client/npui/icons/wp-icons/</code>（GPL-2.0-or-later，附许可说明，隔离在这个目录与生成的表里）。</li>
   <li><strong>画布采用作用域容器</strong>，<code>.npe-canvas</code> 承载区块样式。2026-11-01 按用户截图更正，编辑器的基础字体、标题与内容宽度采用参考站 Twenty Twenty-Five 的实测值，见 §七。</li>
-  <li><strong>能力范围</strong>由 NetPress 已实现的功能决定。文章形式已在<a href="#post-formats">五十三</a>完成；Openverse 图片来源已在<a href="#openverse">五十四</a>完成，区块目录、缩放视图和样式书另列。专注模式与焦点模式已在 §六完成。</li>
+  <li><strong>能力范围</strong>由 NetPress 已实现的功能决定。文章形式已在<a href="#post-formats">五十三</a>完成；Openverse 图片来源已在<a href="#openverse">五十四</a>完成，文章缩小视图见<a href="#section-zoom">五十五</a>；区块目录和样式书另列。专注模式与焦点模式已在 §六完成。</li>
 </ul>
 
 <h3>2. 42 第 4 周：区块钩子与区域编辑</h3>
@@ -546,6 +546,11 @@
 <p>对照 WordPress 参考站的文章编辑器，打开插入器的「媒体 → Openverse」才向来源请求图片。检索使用 PDM 与 CC0 许可，最多显示 20 张。结果支持键盘选择，图片的选项菜单可打开对应作品的报告页。离开面板会取消当前检索或下载。</p>
 <p>点击图片会先下载并按站点上传上限校验，再将原图和署名存入本站媒体库，附加到当前文章。下载失败或没有上传权限时显示「插入外部图片」。取消会留在原处，确认才插入外链。本站上传被拒时保留错误并允许重试。</p>
 <p>真实 Chromium 验证了检索重试、报告链接、上传拒绝和成功、文件字节、父文章、可点击署名以及更新后重开。参考截图在 <code>artifacts/admin-wp-remaining/openverse-list.png</code>，本站截图与日志在 <code>artifacts/openverse-netpress</code>。在 1440 × 900 截图中，两站外链确认框的白色主体均从 x=480 到 959、y=333 到 567。本机与 Docker 均未能连通公共搜索端点，验收使用受控的搜索结果和原图响应，附件存储和编辑宿主均为实物。</p>
+
+<h2 id="section-zoom">五十五 · 分组 HTML 元素与文章缩小视图</h2>
+<p>在 WordPress 参考站第 506 篇普通文章里，加入使用 <code>main</code> 元素的组后，「缩小」才出现。点击单个子组会选中整个区段、显示移动工具栏并切换到区块侧栏；Escape 保持缩小，双击区段退出。区段后的加号直接打开样板分类。参考截图在 <code>artifacts/admin-wp-remaining/zoom-audit</code>。</p>
+<p>NetPress 文章和页面在 960px 及以上的视口提供同一入口。分组的「高级 → HTML 元素」按参考站顺序提供 div、header、main、section、article、aside、footer；已存在 main 时，其他区块的 main 选项会标记为已使用。旧内容含重复 main 时会显示说明。画布、访客页和 WXR 保留语义标签与子区块，普通 WordPress 导入可保留空的 main，非法标签回落到 div。</p>
+<p>在 1440 × 900 的 Chromium 中，画布可用宽 1160px，缩放比例约 0.5776，区段宽约 373px。缩小时正文不能误输入。真实操作覆盖从高级控件设置 main、上下移动和拖动、逐次撤销、将主题样板插在选中区段后，以及保存重开后的标签和顺序。内容区段会随移动动画重新定位；选区段本身不会造成未保存修改。截图与实测数值在 <code>artifacts/zoom-netpress</code>。</p>
 
 </article></main>
 </body>

@@ -17,7 +17,7 @@ exports[`核心区块的画布 DOM > core/freeform 1`] = `"<div class="npe-class
 
 exports[`核心区块的画布 DOM > core/gallery 1`] = `"<figure class="npe-gallery np-gallery" data-columns="3"><div class="npe-gallery__grid" contenteditable="false"></div><figcaption class="npe-caption">三张</figcaption></figure>"`;
 
-exports[`核心区块的画布 DOM > core/group 1`] = `"<div class="npe-group np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXx2YXIoLS1ucC1zcGFjaW5nLTQwLDBweCl8dmFyKC0tbnAtc3BhY2luZy00MCwwcHgp alignfull has-background has-primary-background-color has-text-color has-base-color has-padding-40" id="hero"><p class="npe-p np-block-paragraph">组</p></div>"`;
+exports[`核心区块的画布 DOM > core/group 1`] = `"<section class="npe-group np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXx2YXIoLS1ucC1zcGFjaW5nLTQwLDBweCl8dmFyKC0tbnAtc3BhY2luZy00MCwwcHgp alignfull has-background has-primary-background-color has-text-color has-base-color has-padding-40" id="hero"><p class="npe-p np-block-paragraph">组</p></section>"`;
 
 exports[`核心区块的画布 DOM > core/heading 1`] = `"<h3 class="np-block-heading" id="top">标题</h3>"`;
 

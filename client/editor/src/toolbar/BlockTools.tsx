@@ -36,7 +36,7 @@ import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/vis
 import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
 import { styleMenu } from "./styles";
-import { moveBlocksAnimated } from "../canvas/move";
+import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
 import { px, relativeRect } from "../ui/position";
@@ -179,13 +179,16 @@ export function BlockTools(props: BlockToolsProps) {
       setPlacement(null);
       return;
     }
+    let nextFrame = 0;
     const measure = () => {
+      cancelAnimationFrame(nextFrame);
       const dom = (htmlId && htmlField(view, htmlId)) || view.nodeDOM(anchorPos);
       if (!(dom instanceof HTMLElement)) {
         setPlacement(null);
         return;
       }
       const rect = relativeRect(dom, container);
+      if (isBlockMoving(dom)) nextFrame = requestAnimationFrame(measure);
       const visibleTop = scroller ? relativeRect(scroller, container).top : 0;
       const wanted = rect.top - BAR_HEIGHT - BAR_GAP;
       const sticky = wanted < visibleTop;
@@ -200,11 +203,13 @@ export function BlockTools(props: BlockToolsProps) {
       );
     };
     measure();
+    if (!nextFrame) nextFrame = requestAnimationFrame(measure);
     // 滚动时贴顶；侧栏开合、设备预览换宽度时重新量
     scroller?.addEventListener("scroll", measure);
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(container);
     return () => {
+      cancelAnimationFrame(nextFrame);
       scroller?.removeEventListener("scroll", measure);
       observer?.disconnect();
     };
@@ -488,7 +493,8 @@ export function BlockTools(props: BlockToolsProps) {
   );
 
   // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
-  const parent = !fixed && target && target.depth > 1 ? parentOf(store, target) : null;
+  const overview = app?.ui.get().zoomedOut;
+  const parent = !overview && !fixed && target && target.depth > 1 ? parentOf(store, target) : null;
   const label = range
     ? sprintf(__("Create.BlocksSelected"), range.count)
     : __("BlockTools.BlockTools");
@@ -518,7 +524,64 @@ export function BlockTools(props: BlockToolsProps) {
         onKeyDown={roving.onKeyDown}
       >
         <div class="npe-wbt__bar">
-          {htmlId && openHtml ? (
+          {overview && target && definition ? (
+            <>
+              <ToolbarGroup class="npe-wbt__group--block">
+                {definition.styles?.length ? (
+                  <ToolbarMenu
+                    label={definition.title}
+                    icon={definition.icon}
+                    groups={() => [
+                      {
+                        items: [
+                          { name: "", label: __("Common.Default") },
+                          ...definition.styles!,
+                        ].map(({ name, label }) => ({
+                          id: name || "default-style",
+                          label,
+                          checked: (target.node.attrs.style ?? "") === name,
+                          onSelect: () => run(setBlockAttr("style", name || null)),
+                        })),
+                      },
+                    ]}
+                    onClose={focus}
+                  />
+                ) : (
+                  <ToolbarButton
+                    label={definition.title}
+                    icon={definition.icon}
+                    disabled
+                    accessibleWhenDisabled
+                  />
+                )}
+                {movers}
+              </ToolbarGroup>
+              {!!definition.styles?.length && (
+                <ToolbarGroup>
+                  <ToolbarButton
+                    label={__("Zoom.ShuffleStyles")}
+                    icon="color"
+                    onClick={() => {
+                      const styles = definition.styles!;
+                      const index = styles.findIndex(
+                        (style) => style.name === target.node.attrs.style,
+                      );
+                      run(setBlockAttr("style", styles[(index + 1) % styles.length]!.name));
+                    }}
+                  />
+                </ToolbarGroup>
+              )}
+              <ToolbarGroup>
+                <ToolbarMenu
+                  label={__("MoreMenu.Options")}
+                  icon="more-vertical"
+                  placement="bottom-end"
+                  groups={() => optionGroups(definition.title)}
+                  onClose={focus}
+                />
+              </ToolbarGroup>
+            </>
+          ) : htmlId && openHtml ? (
             <>
               <ToolbarGroup>
                 <ToolbarButton

@@ -90,7 +90,7 @@ public sealed partial class ColumnBlock : ContainerBlockRenderer
 /// <summary><c>core/group</c> 的渲染器：<c>tagName</c> 决定根元素标签（只认定义里枚举的那几个，其余一律 <c>div</c>）。</summary>
 public sealed class GroupBlock : ContainerBlockRenderer
 {
-    private static readonly string[] Tags = ["div", "section", "aside", "header", "footer"];
+    private static readonly string[] Tags = ["div", "header", "main", "section", "article", "aside", "footer"];
 
     /// <inheritdoc />
     protected override string ClassName => "group";

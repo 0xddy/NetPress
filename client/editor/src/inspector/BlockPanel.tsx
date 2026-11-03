@@ -44,6 +44,8 @@ export interface BlockPanelProps {
   readonly announce: (text: string) => void;
   /** 缺省是旧检查器的样子；设置栏给 `sidebar`（WordPress 的区块卡）。 */
   readonly variant?: BlockPanelVariant | undefined;
+  /** 缩小模式的分组仅保留可用样式与高级设置，其他区块不受影响。 */
+  readonly section?: "zoom" | undefined;
   /** 跟在属性与 supports 后面的面板（设置栏的「插件」面板）。 */
   readonly footer?: ((target: BlockTarget) => ComponentChildren) | undefined;
 }
@@ -108,7 +110,13 @@ export function describeTarget(store: EditorStore, target: BlockTarget): string 
 }
 
 /** 区块标签。 */
-export function BlockPanel({ store, announce, variant = "inspector", footer }: BlockPanelProps) {
+export function BlockPanel({
+  store,
+  announce,
+  variant = "inspector",
+  section,
+  footer,
+}: BlockPanelProps) {
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const sidebar = variant === "sidebar";
@@ -164,6 +172,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   }
   const definition = definitionOf(codec, node.type);
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
+  const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const plugins = store.canvas.plugins;
@@ -206,6 +215,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/group" ? ["tagName"] : []),
     ...(definition.name === "core/image"
       ? ["isDecorative", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
       : []),
@@ -276,7 +286,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           .map(([name]) => name)
       : []),
   ];
-  const attributes = editableAttributes(definition, node, dedicatedAttributes);
+  const attributes = zoomGroup ? [] : editableAttributes(definition, node, dedicatedAttributes);
   const queryPanel = sidebar && definition.name === "core/query";
   const listPanel = sidebar && definition.name === "core/list";
   const paginationPanel =
@@ -423,7 +433,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           />
         </Box>
       )}
-      {module?.inspector && plugins && (
+      {!zoomGroup && module?.inspector && plugins && (
         <div class="npe-insp__module">
           {module.inspector(
             blockEditProps({
@@ -443,6 +453,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           store={store}
           announce={announce}
           sidebar={sidebar}
+          section={zoomGroup ? "zoom" : undefined}
           definition={definition}
           node={node}
           palette={store.palette}
@@ -452,7 +463,7 @@ export function BlockPanel({ store, announce, variant = "inspector", footer }: B
           beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
         />
       )}
-      {footer?.(target)}
+      {!zoomGroup && footer?.(target)}
     </div>
   );
 }

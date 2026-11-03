@@ -15,6 +15,11 @@ interface Position {
 
 const running = new WeakMap<HTMLElement, { cancel(): void }>();
 
+/** 区段上方的操作层需要在移动动画结束前跟随它的显示位置。 */
+export function isBlockMoving(element: HTMLElement): boolean {
+  return running.has(element);
+}
+
 /** 同参考站逐显示帧取整，避免 Web Animations 在两帧间插值出小数像素。 */
 export function animatePosition(element: HTMLElement, x: number, y: number): () => void {
   running.get(element)?.cancel();

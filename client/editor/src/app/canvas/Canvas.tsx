@@ -24,6 +24,7 @@ import { useApp } from "../services";
 import { useUi } from "../ui";
 import { CodeEditor } from "./CodeEditor";
 import { PostTitle } from "./PostTitle";
+import { SectionOverview } from "./SectionOverview";
 
 export interface CanvasProps {
   /** createCanvas 起好视图的那个元素（.npe-canvas）。 */
@@ -40,12 +41,16 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const [active, setActive] = useState(false);
   const phone = useViewportMatch("(max-width: 599px)");
   const [typing, setTyping] = useState(false);
+  const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState(false);
   const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
     null,
   );
   const hasTitle = app.data.type.supports.includes("title");
   const toolbarDock = ui.fixedToolbar ? document.getElementById("npe-toolbar-dock") : null;
+  useLayoutEffect(() => {
+    if (!ui.zoomedOut) setSectionId(null);
+  }, [ui.zoomedOut]);
 
   useLayoutEffect(() => setVisibilityViewport(view, ui.device), [view, ui.device]);
 
@@ -178,7 +183,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       store={store}
       container={body}
       announce={announce}
-      fixed={ui.fixedToolbar || phone}
+      fixed={!ui.zoomedOut && (ui.fixedToolbar || phone)}
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
@@ -191,7 +196,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const showTools = linkRequested || (active && !typing && !ui.distractionFree);
   const canvas = (
     <div
-      class={`npe-app__canvas is-device-${ui.device}`}
+      class={`npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}`}
       role="region"
       aria-label={__("Canvas.EditorCanvas")}
     >
@@ -202,11 +207,23 @@ export function Canvas({ canvasHost }: CanvasProps) {
         hidden={ui.mode === "code"}
       >
         {hasTitle && createPortal(<PostTitle />, titleHost)}
-        {!phone && ui.fixedToolbar && toolbarDock
-          ? createPortal(tools, toolbarDock)
-          : !phone && showTools
+        {ui.zoomedOut && body && (
+          <SectionOverview
+            frame={body}
+            host={canvasHost}
+            selected={sectionId}
+            onSelect={setSectionId}
+          />
+        )}
+        {ui.zoomedOut
+          ? sectionId && view.editable
             ? tools
-            : null}
+            : null
+          : !phone && ui.fixedToolbar && toolbarDock
+            ? createPortal(tools, toolbarDock)
+            : !phone && showTools
+              ? tools
+              : null}
         {creating && (
           <CreatePatternDialog
             store={store}
@@ -216,24 +233,28 @@ export function Canvas({ canvasHost }: CanvasProps) {
             announce={announce}
           />
         )}
-        <GapInserter
-          store={store}
-          container={body}
-          announce={announce}
-          onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
-        />
-        <DefaultAppender
-          store={store}
-          container={body}
-          announce={announce}
-          onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
-        />
-        <SlashMenu
-          store={store}
-          container={body}
-          options={store.canvas.slash}
-          announce={announce}
-        />
+        {!ui.zoomedOut && (
+          <>
+            <GapInserter
+              store={store}
+              container={body}
+              announce={announce}
+              onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
+            />
+            <DefaultAppender
+              store={store}
+              container={body}
+              announce={announce}
+              onBrowseAll={(at) => app.ui.set({ secondary: "inserter", insertAt: at })}
+            />
+            <SlashMenu
+              store={store}
+              container={body}
+              options={store.canvas.slash}
+              announce={announce}
+            />
+          </>
+        )}
       </div>
     </div>
   );
@@ -242,7 +263,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       {canvas}
       <QuoteFormatToolbar
         store={store}
-        enabled={ui.mode === "visual" && !ui.distractionFree}
+        enabled={ui.mode === "visual" && !ui.distractionFree && !ui.zoomedOut}
         announce={announce}
       />
       {phone && ui.mode === "visual" && showTools && <div class="npe-phone-tools">{tools}</div>}

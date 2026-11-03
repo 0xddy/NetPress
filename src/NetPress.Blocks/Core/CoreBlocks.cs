@@ -287,9 +287,9 @@ internal static class CoreBlocks
             .RenderWith<ColumnBlock>());
 
         registry.Add("core/group", b => b
-            .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("package")
+            .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("group")
             .Description(I18n.Mark("Common.GatherBlocksInALayoutContainer"))
-            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "aside", "header", "footer"], I18n.Mark("QueryPanel.Tag"), "div"))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "header", "main", "section", "article", "aside", "footer"], I18n.Mark("QueryPanel.Tag"), "div"))
             .Content(BlockContent.Blocks())
             .Supports(new BlockSupports
             {

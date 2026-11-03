@@ -5,8 +5,11 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import { redo, redoDepth, undo, undoDepth } from "prosemirror-history";
+import { useLayoutEffect, useMemo } from "preact/hooks";
 import { useEditorState } from "../../ui/store";
 import { Button } from "../components/Button";
+import { useViewportMatch } from "../components/useViewportMatch";
+import { sectionRoot } from "../canvas/section-root";
 import { useApp, usePost } from "../services";
 import { useUi } from "../ui";
 import { MoreMenu } from "./MoreMenu";
@@ -15,6 +18,54 @@ import { PublishButton } from "./PublishButton";
 import { SavedState } from "./SavedState";
 
 const keep = (event: MouseEvent) => event.preventDefault();
+
+function ZoomToggle() {
+  const app = useApp();
+  const ui = useUi(app.ui);
+  const wide = useViewportMatch("(min-width: 960px)");
+  const { doc } = useEditorState(app.store);
+  const eligible =
+    wide &&
+    !app.data.region &&
+    ["post", "page"].includes(app.data.type.name) &&
+    ui.mode === "visual";
+  const available = useMemo(() => eligible && sectionRoot(doc) !== null, [doc, eligible]);
+  useLayoutEffect(() => {
+    if (!available && ui.zoomedOut) app.ui.set({ zoomedOut: false });
+  }, [app, available, ui.zoomedOut]);
+  useLayoutEffect(() => {
+    if (!available || ui.distractionFree) return;
+    const apple = /Mac|iPhone|iPad/.test(navigator.platform);
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.isComposing ||
+        event.repeat ||
+        app.ui.get().modal ||
+        event.code !== "Digit0" ||
+        !event.shiftKey ||
+        (apple
+          ? !event.metaKey || event.ctrlKey || event.altKey
+          : !event.ctrlKey || !event.altKey || event.metaKey)
+      )
+        return;
+      event.preventDefault();
+      app.ui.set({ zoomedOut: !app.ui.get().zoomedOut, sidebarTab: "post" });
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [app, available, ui.distractionFree]);
+  return available ? (
+    <Button
+      size="compact"
+      icon="square"
+      class="npe-header__zoom-toggle"
+      label={__("Header.ZoomOut")}
+      pressed={ui.zoomedOut}
+      onMouseDown={keep}
+      onClick={() => app.ui.set({ zoomedOut: !ui.zoomedOut, sidebarTab: "post" })}
+    />
+  ) : null;
+}
 
 /** 文档工具。 */
 function DocumentTools() {
@@ -142,6 +193,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
       <div class="npe-header__settings">
         <SavedState />
         <PreviewDropdown />
+        <ZoomToggle />
         <Button
           class="npe-header__sidebar-toggle"
           size="compact"

@@ -189,15 +189,70 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null)
+    /// <summary>分组复用通用样式校验，只投影当前容器支持的属性。</summary>
+    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element)
+    {
+        var result = Import(attrs, element, "", heading: false, quote: true);
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "anchor", "className", "style", "customCss", "blockWidth", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor",
+            "padding", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft",
+            "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap",
+        };
+        foreach (var key in result.Select(static pair => pair.Key).Where(key => !allowed.Contains(key)).ToArray())
+            result.Remove(key);
+        if (result["blockWidth"] is { } width)
+        {
+            result["align"] = width.DeepClone();
+            result.Remove("blockWidth");
+        }
+        if (Text(result, "className") is { } custom)
+        {
+            var classes = string.Join(' ', custom.Split(' ').Where(static token => token is not ("wp-block-group" or "np-group" or "np-block-group") &&
+                !token.StartsWith("np-layout-", StringComparison.Ordinal) && !token.StartsWith("is-layout-", StringComparison.Ordinal)));
+            if (classes.Length == 0)
+                result.Remove("className");
+            else
+                result["className"] = classes;
+        }
+        var tag = Text(attrs, "tagName") ?? element?.LocalName;
+        if (tag is "header" or "main" or "section" or "article" or "aside" or "footer")
+            result["tagName"] = tag;
+        var minWidth = Text(attrs, "minWidth") ?? Text((attrs?["style"] as JsonObject)?["dimensions"] as JsonObject, "minWidth") ?? Css(element, "min-width");
+        if (minWidth is not null && BlockGapLength().IsMatch(minWidth))
+            result["minWidth"] = minWidth;
+        if (attrs?["layout"] is JsonObject layout &&
+            (layout["type"] is null || layout["type"] is JsonValue modeValue && modeValue.TryGetValue<string>(out var layoutMode) && layoutMode is "default" or "constrained"))
+        {
+            var saved = new JsonObject();
+            if (Text(layout, "type") is { } mode)
+                saved["type"] = mode;
+            foreach (var key in new[] { "contentSize", "wideSize" })
+            {
+                if (Text(layout, key) is { } size && BlockGapLength().IsMatch(size))
+                    saved[key] = size;
+            }
+            if (Text(layout, "justifyContent") is ("left" or "center" or "right") and var justify)
+                saved["justifyContent"] = justify;
+            result["layout"] = saved;
+        }
+        if (Text(attrs, "templateLock") is ("all" or "insert" or "contentOnly") and var locked)
+            result["templateLock"] = locked;
+        else if (attrs?["templateLock"] is JsonValue value && value.TryGetValue<bool>(out var flag) && !flag)
+            result["templateLock"] = false;
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null, string? groupContent = null)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
         var list = block.Type == "core/list";
         var quote = block.Type == "core/quote";
         var button = block.Type == "core/button";
+        var group = block.Type == "core/group";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+        var normalized = group ? ImportGroup(attrs, null) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
         var classes = new List<string>();
@@ -205,6 +260,15 @@ internal static partial class TextBlockTransfer
         var style = new JsonObject();
         var colors = new JsonObject();
         var typography = new JsonObject();
+        if (group)
+        {
+            classes.Add("wp-block-group");
+            foreach (var key in new[] { "tagName", "layout", "templateLock" })
+            {
+                if (normalized[key] is { } value)
+                    wp[key] = value.DeepClone();
+            }
+        }
         if (code)
             classes.Add("wp-block-code");
         if (quote)
@@ -252,7 +316,7 @@ internal static partial class TextBlockTransfer
         }
         if (Text(normalized, button ? "textAlign" : "align") is { } align)
         {
-            if (quote)
+            if (quote || group)
             {
                 wp["align"] = align;
                 classes.Add("align" + align);
@@ -359,9 +423,9 @@ internal static partial class TextBlockTransfer
             if (margins.Count > 0)
                 spacing[kind] = margins;
         }
-        if (quote)
+        if (quote || group)
         {
-            // WordPress 只在注释属性中保存引用的子块间距，不把本站运行时变量写进保存 HTML。
+            // WordPress 只在注释属性中保存容器的子块间距，不把本站运行时变量写进保存 HTML。
             if (Text(normalized, "blockGap") is { } gapPreset)
                 spacing["blockGap"] = "var:preset|spacing|" + gapPreset;
             else if (Text(normalized, "customBlockGap") is { } blockGap)
@@ -369,10 +433,18 @@ internal static partial class TextBlockTransfer
         }
         if (spacing.Count > 0)
             style["spacing"] = spacing;
-        if (quote && Text(normalized, "minHeight") is { } minHeight)
+        if ((quote || group) && Text(normalized, "minHeight") is { } minHeight)
         {
             style["dimensions"] = new JsonObject { ["minHeight"] = minHeight };
             declarations.Add("min-height:" + minHeight);
+        }
+        if (group && Text(normalized, "minWidth") is { } minWidth)
+        {
+            var dimensions = style["dimensions"] as JsonObject ?? new JsonObject();
+            dimensions["minWidth"] = minWidth;
+            if (style["dimensions"] is null)
+                style["dimensions"] = dimensions;
+            declarations.Add("min-width:" + minWidth);
         }
         if (Text(normalized, "fontFamily") is { } fontFamily)
         {
@@ -423,7 +495,7 @@ internal static partial class TextBlockTransfer
                 buttonLink.SetAttribute("style", string.Join(';', declarations));
             return (wp.Count == 0 ? null : wp.ToJsonString(), "<div class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + buttonLink.OuterHtml + "</div>");
         }
-        var tag = quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
+        var tag = group ? Text(normalized, "tagName") ?? "div" : quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;
         if (list)
         {
@@ -447,7 +519,11 @@ internal static partial class TextBlockTransfer
             html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
         if (!list && declarations.Count > 0)
             html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
-        if (quote)
+        if (group)
+        {
+            html += ">" + groupContent + "</" + tag + ">";
+        }
+        else if (quote)
         {
             html += ">" + quoteContent + "</blockquote>";
         }
