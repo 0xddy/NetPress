@@ -188,6 +188,9 @@ public sealed partial class HtmlBlockConverter
         if (stack.Count > 0)
         {
             var parent = stack.Peek();
+            // 图片无图注转换为封面时，WordPress 仍保存一个空段落作为盖字编辑入口。
+            if (parent.Name == "core/cover" && frame.Name == "core/paragraph" && blocks.Count == 0)
+                blocks.Add(Make("core/paragraph", TextBlockTransfer.Import(frame.Attributes, Body(frame.Inner.ToString()).QuerySelector("p"), "", heading: false)));
             parent.Children.AddRange(blocks);
             parent.ChildFrames.Add(frame);
         }
@@ -339,6 +342,13 @@ public sealed partial class HtmlBlockConverter
 
             case "core/column":
                 return [Make("core/column", Attrs(("width", attrs?["width"]?.GetValue<string>())), frame.Children)];
+
+            case "core/cover":
+            {
+                var shell = body.FirstElementChild;
+                var children = frame.ChildFrames.Count > 0 ? frame.Children : ConvertClassic(shell?.QuerySelector(".wp-block-cover__inner-container")?.InnerHtml ?? "", options);
+                return [Make("core/cover", CoverTransfer.Import(attrs, shell, options), children)];
+            }
 
             case "core/group":
             {

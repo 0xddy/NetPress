@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Xml.Linq;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +27,7 @@ namespace NetPress.Contents.Tests;
 /// </summary>
 public sealed class QueryLoopBindingTests
 {
-    private const string Loop = """{"v":1,"blocks":[{"type":"core/query","attrs":{"taxonomy":"category","terms":"news","perPage":3},"children":[{"type":"core/post-template","children":[{"type":"core/post-title","attrs":{"level":3,"isLink":true}},{"type":"core/post-date"},{"type":"core/post-excerpt"},{"type":"core/post-featured-image","attrs":{"size":"full"}},{"type":"core/post-author","attrs":{"prefix":"作者："}}]}]}]}""";
+    private const string Loop = """{"v":1,"blocks":[{"type":"core/query","attrs":{"taxonomy":"category","terms":"news","perPage":3},"children":[{"type":"core/post-template","children":[{"type":"core/post-title","attrs":{"level":3,"isLink":true}},{"type":"core/post-date"},{"type":"core/post-excerpt"},{"type":"core/post-featured-image","attrs":{"size":"full"}},{"type":"core/post-author","attrs":{"prefix":"作者："}},{"type":"core/cover","attrs":{"useFeaturedImage":true,"src":"/stale-background.mp4","backgroundType":"video","dimRatio":50},"children":[{"type":"core/paragraph","attrs":{"text":"特色封面正文"}}]}]}]}]}""";
 
     private const string Inherit = """{"v":1,"blocks":[{"type":"core/query","attrs":{"inherit":true},"children":[{"type":"core/post-template","children":[{"type":"core/post-title"}]}]}]}""";
 
@@ -84,6 +85,17 @@ public sealed class QueryLoopBindingTests
         Assert.Contains("无法提供摘要。这是一篇受保护的文章。", home, StringComparison.Ordinal);
         Assert.Equal(1, home.Split("<figure class=\"np-post-featured-image\">").Length - 1);
         Assert.Equal(3, home.Split("<span class=\"np-post-author__prefix\">作者：</span>").Length - 1);
+
+        // 同一模板里的封面读取每篇文章的特色图；无特色图的兄弟节点保留文字且不串用背景。
+        var homeDocument = new HtmlParser().ParseDocument(home);
+        var covers = homeDocument.QuerySelectorAll(".np-cover");
+        Assert.Equal(3, covers.Length);
+        Assert.All(covers, static item => Assert.Equal("特色封面正文", item.QuerySelector(".np-cover__inner p")!.TextContent));
+        var coverImage = Assert.Single(homeDocument.QuerySelectorAll(".np-cover > img.np-cover__media"));
+        Assert.Equal(homeDocument.QuerySelector(".np-post-featured-image img")!.GetAttribute("src"), coverImage.GetAttribute("src"));
+        Assert.Equal("封面图", coverImage.GetAttribute("alt"));
+        Assert.Null(homeDocument.QuerySelector(".np-cover video"));
+        Assert.DoesNotContain("/stale-background.mp4", home, StringComparison.Ordinal);
 
         // —— 步骤：独立搜索数据；最旧的 Beta 置顶，日期顺序与标题顺序交错 ——
         const string querySearch = "LoopSortRegression";

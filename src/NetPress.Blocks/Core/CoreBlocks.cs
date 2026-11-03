@@ -47,7 +47,7 @@ internal static class CoreBlocks
     internal static IReadOnlyList<string> Names { get; } =
     [
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown", "core/footnotes",
-        "core/image", "core/gallery", "core/video", "core/embed",
+        "core/image", "core/cover", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
@@ -196,6 +196,30 @@ internal static class CoreBlocks
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
             .RenderWith<ImageBlock>());
+
+        registry.Add("core/cover", b => b
+            .Title(I18n.Mark("Cover.Title")).Category(BlockCategories.Media).Icon("cover")
+            .Description(I18n.Mark("Cover.Description"))
+            .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
+            .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")))
+            .Attribute(BlockAttributeDefinition.Text("alt", I18n.Mark("Common.AlternativeText"), defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Enum("backgroundType", ["image", "video"], defaultValue: "image"))
+            .Attribute(BlockAttributeDefinition.Boolean("useFeaturedImage"))
+            .Attribute(BlockAttributeDefinition.Text("size", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.WholeNumber("dimRatio", defaultValue: 100, min: 0, max: 100))
+            .Attribute(BlockAttributeDefinition.Text("overlayColor", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customOverlayColor", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Boolean("isDark", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("contentPosition", CoverBlock.Positions, defaultValue: "center center"))
+            .Attribute(BlockAttributeDefinition.Record("focalPoint"))
+            .Attribute(BlockAttributeDefinition.Boolean("hasParallax"))
+            .Attribute(BlockAttributeDefinition.Boolean("isRepeated"))
+            .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", CoverBlock.Tags, defaultValue: "div"))
+            .Content(BlockContent.Blocks())
+            .Supports(new BlockSupports { Align = AllAligns, MinHeight = true, Padding = true, Margin = ["top", "bottom"], Anchor = true, TemplateLock = true })
+            .RenderWith<CoverBlock>());
 
         registry.Add("core/gallery", b => b
             .Title(I18n.Mark("Gallery.Gallery")).Category(BlockCategories.Media).Icon("gallery")

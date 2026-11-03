@@ -48,7 +48,7 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
     (state, dispatch) => {
       if (typeof id !== "string" || currentId.current !== id || !canvas.view.editable) return false;
       const target = findById(state.doc, id);
-      if (!target || target.node.type.name !== "core_image") return false;
+      if (!target || !["core_image", "core_cover"].includes(target.node.type.name)) return false;
       const bindings = bindingsOf(target.node);
       if (bindings.duotone || bindings.duotonePreset) return false;
       if (dispatch)

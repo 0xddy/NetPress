@@ -17,6 +17,9 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="image-cover">2026-11-03 · 封面背景、子块及 WordPress 往返</h2>
+<p>已在真实文章完成图片加字、恢复原图、九宫格定位、全高还原、编辑和重开。七个封面通过真实 WordPress 区块校验，背景视频在编辑器和访客页均成功解码。现有编辑器测试 771 项、完整 Chromium 53 项全部通过，Debug、Release 各通过 711 项并按条件跳过 57 项。范围和截图见<a href="43-block-editor-wp.html#image-cover">封面编辑</a>。</p>
+
 <h2 id="image-duotone">2026-11-03 · 双色图片从编辑器到标准 WXR</h2>
 <p>活动主题可控制自定义双色与两色预设。编辑器与访客页的四点像素比对通过，同附件的另一处引用保留原色；标准 WXR 的两张图片通过真实 WordPress 区块校验。完整 Chromium 53 项、编辑器 767 项均通过，Debug 和 Release 各通过 711 项并按条件跳过 57 项；独立插件通过本地 SDK 包安装和 Vite 构建。复验位置见<a href="43-block-editor-wp.html#image-duotone">图片的双色过滤器</a>。</p>
 

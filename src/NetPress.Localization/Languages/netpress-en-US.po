@@ -21224,3 +21224,72 @@ msgstr "Shadows"
 
 msgid "ImageDuotone.Highlight"
 msgstr "Highlights"
+
+msgid "Cover.Title"
+msgstr "Cover"
+
+msgid "Cover.Description"
+msgstr "Add an image or video with a text overlay."
+
+msgid "Cover.Library"
+msgstr "Media Library"
+
+msgid "Cover.UseFeatured"
+msgstr "Use featured image"
+
+msgid "Cover.Placeholder"
+msgstr "Drag and drop an image or video, upload, or choose from your library."
+
+msgid "Cover.UnsupportedMedia"
+msgstr "Choose an image or a video."
+
+msgid "Cover.AddText"
+msgstr "Add text over image"
+
+msgid "Cover.ContentPosition"
+msgstr "Change content position"
+
+msgid "Cover.FullHeight"
+msgstr "Full height"
+
+msgid "Cover.CropBackground"
+msgstr "Crop background image"
+
+msgid "Cover.Inspector"
+msgstr "Cover inspector"
+
+msgid "Cover.Settings"
+msgstr "Settings"
+
+msgid "Cover.Styles"
+msgstr "Styles"
+
+msgid "Cover.FixedBackground"
+msgstr "Fixed background"
+
+msgid "Cover.RepeatedBackground"
+msgstr "Repeated background"
+
+msgid "Cover.FocalPoint"
+msgstr "Focal point"
+
+msgid "Cover.FocalLeft"
+msgstr "Focal point left"
+
+msgid "Cover.FocalTop"
+msgstr "Focal point top"
+
+msgid "Cover.Resolution"
+msgstr "Resolution"
+
+msgid "Cover.HTMLElement"
+msgstr "HTML element"
+
+msgid "Cover.Overlay"
+msgstr "Overlay"
+
+msgid "Cover.Opacity"
+msgstr "Overlay opacity"
+
+msgid "Cover.AddMedia"
+msgstr "Add media"

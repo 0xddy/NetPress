@@ -467,6 +467,20 @@ public sealed class WxrExporter : IWxrExporter
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
                 wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
             }
+            else if (block.Type == "core/cover")
+            {
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                // 仅媒体 ID 的视差封面在前台使用 CSS 背景，直接从媒体库取地址，避免反向解析 CSS。
+                string? mediaSource = null;
+                if (string.IsNullOrEmpty(block.GetString("src")) && !block.GetBoolean("useFeaturedImage") &&
+                    block.GetInt32("media") is > 0 and var coverMedia && _media is not null &&
+                    await _media.GetAsync(coverMedia, cancellationToken) is { } item)
+                {
+                    var size = block.GetString("size");
+                    mediaSource = !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? _media.UrlFor(item, size) : item.Url;
+                }
+                wpBlock = CoverTransfer.Export(block, document.Body?.FirstElementChild, await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken), mediaSource);
+            }
             else if (block.Type == "core/group")
             {
                 wpBlock = TextBlockTransfer.Export(block, groupContent: await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken));

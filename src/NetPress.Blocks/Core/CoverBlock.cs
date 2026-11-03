@@ -1,0 +1,104 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Media;
+using NetPress.Themes;
+
+namespace NetPress.Blocks;
+
+/// <summary>封面使用独立背景层与遮罩；文字及嵌套区块照常经过子区块管线。</summary>
+public sealed class CoverBlock : BlockRenderer
+{
+    internal static readonly string[] Positions = ["top left", "top center", "top right", "center left", "center center", "center right", "bottom left", "bottom center", "bottom right"];
+    internal static readonly string[] Tags = ["div", "header", "main", "section", "article", "aside", "footer"];
+
+    /// <inheritdoc />
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var block = context.Block;
+        var featured = block.GetBoolean("useFeaturedImage");
+        var media = featured ? (await PostData.CurrentAsync(context).ConfigureAwait(false))?.FeaturedMediaId : block.GetInt32("media");
+        var source = featured ? null : block.GetString("src");
+        var alt = block.GetString("alt") ?? "";
+        var video = !featured && block.GetString("backgroundType") == "video";
+        if (media is > 0)
+        {
+            context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
+            if (context.Services.GetService<IMediaLibrary>() is { } library &&
+                await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false) is { } item)
+            {
+                var size = block.GetString("size");
+                if (string.IsNullOrEmpty(source) || featured)
+                    source = !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
+                if (featured)
+                    alt = item.Alt ?? "";
+            }
+        }
+        var position = block.GetString("contentPosition");
+        if (!Positions.Contains(position, StringComparer.Ordinal))
+            position = "center center";
+        var tag = block.GetString("tagName");
+        if (!Tags.Contains(tag, StringComparer.Ordinal))
+            tag = "div";
+        var html = new StringBuilder();
+        var classes = "np-cover has-position-" + position!.Replace(' ', '-') + (block.GetBoolean("isDark", true) ? " is-dark" : " is-light");
+        var palette = context.Services.GetService<IThemePalette>();
+        if (palette?.FontSizes.Any(preset => preset.Slug == "large") != true)
+            classes += " has-default-cover-font";
+        html.Append('<').Append(tag).Append(context.Wrapper(classes)).Append('>');
+        var filter = ImageDuotone.AppendDefinition(html, block, context.Services);
+        if (source is { } safe && InlineImage.IsSafeSource(safe))
+        {
+            var point = FocalPoint(block.Attrs);
+            var parallax = block.GetBoolean("hasParallax");
+            var repeated = block.GetBoolean("isRepeated");
+            var filterCss = filter is null ? "" : "filter:url(#" + filter + ");";
+            if (video)
+            {
+                html.Append("<video class=\"np-cover__media\" autoplay muted loop playsinline aria-hidden=\"true\" src=\"")
+                    .Append(Html.Escape(safe)).Append("\" style=\"object-position:").Append(point).Append("\"></video>");
+            }
+            else if (parallax || repeated)
+            {
+                using var image = JsonDocument.Parse(new JsonObject { ["url"] = safe }.ToJsonString());
+                if (BlockBackground.CssValue("backgroundImage", image.RootElement) is { } url)
+                {
+                    var css = filterCss + "background-image:" + url + ";background-position:" + point
+                        + ";background-size:" + (repeated ? "auto" : "cover") + ";background-repeat:" + (repeated ? "repeat" : "no-repeat")
+                        + ";background-attachment:" + (parallax ? "fixed" : "scroll");
+                    html.Append("<div class=\"np-cover__media\" aria-hidden=\"true\" style=\"").Append(Html.Escape(css)).Append("\"></div>");
+                }
+            }
+            else
+            {
+                html.Append("<img class=\"np-cover__media\" alt=\"").Append(Html.Escape(alt)).Append("\" src=\"").Append(Html.Escape(safe))
+                    .Append("\" style=\"").Append(filterCss).Append("object-position:").Append(point).Append("\">");
+            }
+        }
+
+        var overlay = block.GetString("customOverlayColor");
+        if (block.GetString("overlayColor") is { Length: > 0 } slug)
+            overlay = palette?.Colors.FirstOrDefault(color => color.Slug == slug)?.Value;
+        var opacity = Math.Clamp(block.GetInt32("dimRatio", 100), 0, 100) / 100d;
+        html.Append("<span aria-hidden=\"true\" class=\"np-cover__overlay\" style=\"opacity:").Append(opacity.ToString(CultureInfo.InvariantCulture));
+        if (BlockDuotone.TryColor(overlay, out var color))
+            html.Append(";background-color:").Append(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
+        html.Append("\"></span><div class=\"np-cover__inner\">").Append(context.ChildrenHtml.Value).Append("</div></").Append(tag).Append(">\n");
+        return new Html(html.ToString());
+    }
+
+    private static string FocalPoint(JsonElement? attrs)
+    {
+        if (attrs is not { ValueKind: JsonValueKind.Object } obj || !obj.TryGetProperty("focalPoint", out var point) || point.ValueKind != JsonValueKind.Object)
+            return "50% 50%";
+        return Percent("x") + " " + Percent("y");
+
+        string Percent(string name) => point.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number &&
+            value.TryGetDouble(out var n) && double.IsFinite(n)
+                ? (Math.Clamp(n, 0, 1) * 100).ToString("0.####", CultureInfo.InvariantCulture) + "%"
+                : "50%";
+    }
+}

@@ -38,6 +38,7 @@ public sealed class BlockSpacingTests
             ("core/paragraph", true, Sides), ("core/heading", true, Sides),
             ("core/list", true, Sides), ("core/list-item", true, Sides),
             ("core/group", true, new[] { "top", "bottom" }),
+            ("core/cover", true, new[] { "top", "bottom" }),
         }))
         {
             var definition = registry.Find(name);

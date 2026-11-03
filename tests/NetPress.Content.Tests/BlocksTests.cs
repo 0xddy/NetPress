@@ -114,6 +114,18 @@ public sealed class CoreBlockDefinitionTests
         ("core/image", "width", "integer", null),
         ("core/image", "height", "integer", null),
         ("core/image", "align", "enum", "\"none\""),
+        ("core/cover", "media", "media", null),
+        ("core/cover", "src", "url", "\"\""),
+        ("core/cover", "alt", "string", null),
+        ("core/cover", "backgroundType", "enum", "\"image\""),
+        ("core/cover", "useFeaturedImage", "boolean", "false"),
+        ("core/cover", "dimRatio", "integer", "100"),
+        ("core/cover", "isDark", "boolean", "true"),
+        ("core/cover", "contentPosition", "enum", "\"center center\""),
+        ("core/cover", "focalPoint", "object", null),
+        ("core/cover", "hasParallax", "boolean", "false"),
+        ("core/cover", "isRepeated", "boolean", "false"),
+        ("core/cover", "tagName", "enum", "\"div\""),
         ("core/html", "html", "string", "\"\""),
         ("core/columns", "verticalAlign", "enum", "\"top\""),
         ("core/column", "width", "string", "\"\""),
@@ -190,6 +202,14 @@ public sealed class CoreBlockDefinitionTests
         Assert.Empty(quote.Content.Allowed);
         Assert.Null(quote.Attribute("allowedBlocks")!.Default);
         Assert.Equal(BlockContentKind.None, registry.Find("core/image")!.Content.Kind);
+        var cover = registry.Find("core/cover")!;
+        Assert.Equal(typeof(CoverBlock), cover.Render.RendererType);
+        Assert.Equal(BlockContentKind.Blocks, cover.Content.Kind);
+        Assert.Empty(cover.Content.Allowed);
+        Assert.Equal((0, 100), (cover.Attribute("dimRatio")!.Min, cover.Attribute("dimRatio")!.Max));
+        Assert.Equal(["left", "center", "right", "wide", "full"], cover.Supports.Align);
+        Assert.True(cover.Supports.MinHeight && cover.Supports.Padding && cover.Supports.Anchor && cover.Supports.TemplateLock);
+        Assert.Equal(["top", "bottom"], cover.Supports.Margin);
         Assert.Equal(["core/column"], registry.Find("core/columns")!.Content.Allowed);
         Assert.Equal(["core/columns"], registry.Find("core/column")!.Parent);
         Assert.Empty(registry.Find("core/column")!.Content.Allowed);
@@ -209,14 +229,14 @@ public sealed class CoreBlockDefinitionTests
         Assert.False(footnotes.Inserter);
         Assert.False(footnotes.Multiple);
 
-        // 锁定控件默认开启，只有三个结构容器提供内部模板锁定。
+        // 锁定控件默认开启，四个结构容器提供内部模板锁定。
         Assert.True(new BlockSupports().Lock);
         Assert.False(new BlockSupports().TemplateLock);
         Assert.True(BlockSupports.None.Lock);
         Assert.False(BlockSupports.None.TemplateLock);
         Assert.All(registry.All, static d => Assert.True(d.Supports.Lock));
         Assert.Equal(
-            ["core/column", "core/columns", "core/group"],
+            ["core/column", "core/columns", "core/cover", "core/group"],
             registry.All.Where(static d => d.Supports.TemplateLock).Select(static d => d.Name).Order(StringComparer.Ordinal));
 
         // API 源生成序列化始终输出两个布尔字段，包括缺省值与显式关闭。

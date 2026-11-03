@@ -567,6 +567,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await CheckImageCropAsync(page);
         await CheckAttachedImagesAsync(page);
         await CheckOpenverseAsync(page);
+        await CheckImageCoverAsync(page, permalink);
 
         // —— 步骤：新开一篇；嵌入：地址表单 → 回车 → 服务端按白名单解析 → 来源与预览 ——
         page = await OpenEditorAsync(session);
@@ -1063,6 +1064,116 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         finally
         {
             await front.CloseAsync();
+        }
+    }
+
+    /// <summary>复用落地页原图，经真实按钮转封面并验证内部编辑、撤销和发布重开。</summary>
+    private static async Task CheckImageCoverAsync(IPage page, string permalink)
+    {
+        const string artifacts = "image-cover-netpress";
+        var directory = Path.Combine(RepoPaths.Artifacts, artifacts);
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var contentId = ContentIdOf(page.Url);
+            var hero = page.Locator("figure.npe-image").First;
+            var slot = page.Locator(".npe-wbt__slot");
+            // 装饰图验收清空了说明；在原 hero 上实际编辑并保存，再作为转换基线。
+            await hero.Locator(".npe-image__body img").ClickAsync();
+            await slot.GetByRole(AriaRole.Button, new() { Name = "添加说明文字", Exact = true }).ClickAsync();
+            await page.Keyboard.TypeAsync("封面说明");
+            await Assertions.Expect(hero.Locator("figcaption")).ToHaveTextAsync("封面说明");
+            await UpdateAsync(page);
+            using var before = JsonDocument.Parse(await FetchBodyAsync(page, contentId));
+            var original = Descendants(before.RootElement.GetProperty("blocks")).First(block => block.GetProperty("type").GetString() == "core/image");
+            var originalAttrs = original.GetProperty("attrs");
+            var source = originalAttrs.GetProperty("src").GetString()!;
+            var mediaId = originalAttrs.GetProperty("media").GetInt64();
+            var heroId = original.GetProperty("id").GetString();
+            await hero.Locator(".npe-image__body img").ClickAsync();
+            var convert = slot.GetByRole(AriaRole.Button, new() { Name = "在图片上添加文字", Exact = true });
+            await Assertions.Expect(convert).ToBeVisibleAsync();
+            await Assertions.Expect(convert).ToBeEnabledAsync();
+            await CaptureViewportAsync(page, artifacts, "before.png");
+            await convert.ClickAsync();
+            var cover = page.Locator(".npe-doc .npe-cover");
+            var paragraph = cover.Locator(".np-cover__inner > p");
+            await Assertions.Expect(cover).ToHaveCountAsync(1);
+            await Assertions.Expect(cover).ToHaveClassAsync(new Regex("\\bProseMirror-selectednode\\b"));
+            await Assertions.Expect(Switcher(page)).ToHaveAttributeAsync("aria-label", new Regex("^封面"));
+            await Assertions.Expect(cover.Locator("img.np-cover__media")).ToHaveAttributeAsync("src", source);
+            await Assertions.Expect(paragraph).ToHaveTextAsync("封面说明");
+            await Assertions.Expect(paragraph).ToHaveCSSAsync("text-align", "center");
+            await Assertions.Expect(cover.Locator(".np-cover__overlay")).ToHaveCSSAsync("opacity", "0.5");
+            await CaptureViewportAsync(page, artifacts, "converted.png");
+            await UndoEditorAsync(page);
+            await Assertions.Expect(cover).ToHaveCountAsync(0);
+            await Assertions.Expect(hero.Locator(".npe-image__body img")).ToHaveAttributeAsync("src", source);
+            await Assertions.Expect(hero.Locator("figcaption")).ToHaveTextAsync("封面说明");
+            await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "重做", Exact = true }).ClickAsync();
+            await Assertions.Expect(cover).ToHaveClassAsync(new Regex("\\bProseMirror-selectednode\\b"));
+            await slot.GetByRole(AriaRole.Button, new() { Name = "更改内容位置", Exact = true }).ClickAsync();
+            var positions = page.GetByRole(AriaRole.Group, new() { Name = "更改内容位置", Exact = true });
+            await Assertions.Expect(positions.GetByRole(AriaRole.Button)).ToHaveCountAsync(9);
+            await positions.GetByRole(AriaRole.Button, new() { Name = "bottom right", Exact = true }).ClickAsync();
+            await Assertions.Expect(cover).ToHaveClassAsync(new Regex("\\bhas-position-bottom-right\\b"));
+            var fullHeight = slot.GetByRole(AriaRole.Button, new() { Name = "全高", Exact = true });
+            var initialHeight = await cover.EvaluateAsync<string>("el => el.style.minHeight");
+            var initialComputedHeight = await cover.EvaluateAsync<string>("el => getComputedStyle(el).minHeight");
+            await fullHeight.ClickAsync();
+            await Assertions.Expect(fullHeight).ToHaveAttributeAsync("aria-pressed", "true");
+            Assert.Equal("100vh", await cover.EvaluateAsync<string>("el => el.style.minHeight"));
+            await Assertions.Expect(cover).ToHaveCSSAsync("min-height", await page.EvaluateAsync<string>("() => innerHeight + 'px'"));
+            await fullHeight.ClickAsync();
+            await Assertions.Expect(fullHeight).ToHaveAttributeAsync("aria-pressed", "false");
+            Assert.Equal(initialHeight, await cover.EvaluateAsync<string>("el => el.style.minHeight"));
+            await Assertions.Expect(cover).ToHaveCSSAsync("min-height", initialComputedHeight);
+            await paragraph.ClickAsync();
+            await page.Keyboard.PressAsync("End");
+            await page.Keyboard.TypeAsync("：真实封面正文");
+            const string text = "封面说明：真实封面正文";
+            await Assertions.Expect(paragraph).ToHaveTextAsync(text);
+            await UpdateAsync(page);
+            await page.ReloadAsync();
+            await Assertions.Expect(paragraph).ToHaveTextAsync(text);
+            await Assertions.Expect(cover).ToHaveClassAsync(new Regex("\\bhas-position-bottom-right\\b"));
+            await Assertions.Expect(cover.Locator("img.np-cover__media")).ToHaveAttributeAsync("src", source);
+            using var saved = JsonDocument.Parse(await FetchBodyAsync(page, contentId));
+            await Assertions.Expect(cover).ToHaveCSSAsync("min-height", initialComputedHeight);
+            var savedCover = Descendants(saved.RootElement.GetProperty("blocks")).Single(block => block.GetProperty("type").GetString() == "core/cover");
+            Assert.Equal(heroId, savedCover.GetProperty("id").GetString());
+            Assert.Equal(mediaId, savedCover.GetProperty("attrs").GetProperty("media").GetInt64());
+            Assert.Equal(source, savedCover.GetProperty("attrs").GetProperty("src").GetString());
+            Assert.Equal("bottom right", savedCover.GetProperty("attrs").GetProperty("contentPosition").GetString());
+            var child = Assert.Single(savedCover.GetProperty("children").EnumerateArray());
+            Assert.Equal("core/paragraph", child.GetProperty("type").GetString());
+            Assert.Equal("center", child.GetProperty("attrs").GetProperty("align").GetString());
+            Assert.Equal("large", child.GetProperty("attrs").GetProperty("fontSize").GetString());
+            Assert.Equal(text, child.GetProperty("attrs").GetProperty("text").GetString());
+            await CaptureViewportAsync(page, artifacts, "reopened.png");
+            var front = await page.Context.NewPageAsync();
+            try
+            {
+                await front.GotoAsync(permalink);
+                var rendered = front.Locator("main .np-cover");
+                await Assertions.Expect(rendered.Locator("img.np-cover__media")).ToHaveAttributeAsync("src", source);
+                await Assertions.Expect(rendered.Locator(".np-cover__inner > p")).ToHaveTextAsync(text);
+                await Assertions.Expect(rendered).ToHaveCSSAsync("align-items", "flex-end");
+                await Assertions.Expect(rendered).ToHaveCSSAsync("justify-content", "flex-end");
+                await CaptureViewportAsync(front, artifacts, "front.png");
+            }
+            finally
+            {
+                await front.CloseAsync();
+            }
+            await File.WriteAllTextAsync(Path.Combine(directory, "success.log"),
+                $"{TimeProvider.System.GetUtcNow():O} Chromium {page.Context.Browser!.Version}：原 hero 说明编辑保存、盖字按钮、父 NodeSelection、同附件背景、居中大字子段落、撤销重做、九宫格右下、全高与恢复、内部编辑、保存重开和前台文本背景通过。", TestContext.Current.CancellationToken);
+        }
+        catch (Exception exception)
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory, "failure.log"), exception.ToString(), TestContext.Current.CancellationToken);
+            await CaptureViewportAsync(page, artifacts, "failure.png");
+            throw;
         }
     }
 

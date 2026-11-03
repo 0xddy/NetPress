@@ -18,6 +18,7 @@ export interface PluginSupport {
 
 /** 节点视图拿到的依赖。 */
 export interface ViewContext {
+  readonly featuredMediaId?: (() => number | null) | undefined;
   readonly media: MediaService;
   /** 读屏播报（上传成功 / 失败、换了图）。 */
   readonly announce: (text: string) => void;

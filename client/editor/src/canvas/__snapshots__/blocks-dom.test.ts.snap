@@ -9,6 +9,8 @@ x++;</code></pre>"
 
 exports[`核心区块的画布 DOM > core/columns 1`] = `"<div class="npe-columns np-columns alignwide" data-vertical-align="bottom"><div class="npe-column np-column" style="flex-basis: 33.33%;"><p class="npe-p np-block-paragraph">左</p></div><div class="npe-column np-column" style="flex-basis: 66.67%;"><p class="npe-p np-block-paragraph">右</p></div></div>"`;
 
+exports[`核心区块的画布 DOM > core/cover 1`] = `"<div class="npe-cover np-cover is-dark has-position-bottom-right"><img class="np-cover__media" src="/cover.png" alt="封面" style="object-position: 50% 50%;"><span class="np-cover__overlay" aria-hidden="true" style="opacity: 0.5;"></span><div class="np-cover__inner"><p class="npe-p np-block-paragraph">盖字</p></div></div>"`;
+
 exports[`核心区块的画布 DOM > core/embed 1`] = `"<figure class="npe-embed np-embed" data-provider="bilibili" data-url="https://www.bilibili.com/video/BV1xx411c7mD">https://www.bilibili.com/video/BV1xx411c7mD</figure>"`;
 
 exports[`核心区块的画布 DOM > core/footnotes 1`] = `"<ol class="wp-block-footnotes np-block-footnotes"><li><span id="11111111-1111-4111-8111-111111111111">脚注<strong>正文</strong></span> <a href="#11111111-1111-4111-8111-111111111111-link">↩︎</a></li></ol>"`;

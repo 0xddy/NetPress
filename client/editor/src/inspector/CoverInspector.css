@@ -1,0 +1,44 @@
+.npe-cover-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+
+.npe-cover-tabs > button {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.npe-cover-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+}
+
+.npe-cover-focal {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 164px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--npa-wp-border);
+  cursor: crosshair;
+}
+
+.npe-cover-focal > span {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 2px solid white;
+  border-radius: var(--npa-wp-r-full);
+  background: color-mix(in srgb, var(--npa-wp-surface) 50%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.npe-cover-coordinates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}

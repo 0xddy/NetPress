@@ -178,11 +178,23 @@ public sealed class BlocksApiTests
         Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), core.Select(static item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         Assert.All(core, static i => Assert.True(i.GetProperty("supports").GetProperty("lock").GetBoolean()));
         Assert.Equal(
-            ["core/column", "core/columns", "core/group"],
+            ["core/column", "core/columns", "core/cover", "core/group"],
             core.Where(static i => i.GetProperty("supports").GetProperty("templateLock").GetBoolean()).Select(static i => i.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         var groupSupports = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == AcmePlugin.Group).GetProperty("supports");
         Assert.False(groupSupports.GetProperty("lock").GetBoolean());
         Assert.True(groupSupports.GetProperty("templateLock").GetBoolean());
+
+        // 封面是实际核心容器；空封面的实测缺省遮罩为 100，图片转换另存 50。
+        var cover = core.Single(static item => item.GetProperty("name").GetString() == "core/cover");
+        Assert.Equal("renderer", cover.GetProperty("render").GetString());
+        Assert.Equal("blocks", cover.GetProperty("content").GetProperty("kind").GetString());
+        Assert.Empty(cover.GetProperty("content").GetProperty("allowed").EnumerateArray());
+        var dimRatio = cover.GetProperty("attributes").GetProperty("dimRatio");
+        Assert.Equal(100, dimRatio.GetProperty("default").GetInt32());
+        Assert.Equal(0, dimRatio.GetProperty("min").GetInt32());
+        Assert.Equal(100, dimRatio.GetProperty("max").GetInt32());
+        Assert.True(cover.GetProperty("supports").GetProperty("minHeight").GetBoolean());
+        Assert.True(cover.GetProperty("supports").GetProperty("padding").GetBoolean());
 
         // plain：代码区块的 text 是「纯文本的行内内容」（不清洗、输出时整段编码），编辑器据此按纯文本编辑；
         // 普通富文本不带这个字段（只有 true 时才序列化）
@@ -222,7 +234,9 @@ public sealed class BlocksApiTests
                     "type": "{{AcmePlugin.Group}}",
                     "attrs": { "lock": { "move": true, "remove": true }, "templateLock": "all" },
                     "children": [
-                      { "type": "core/paragraph", "attrs": { "text": "正文", "lock": { "move": true, "remove": true } } }
+                      { "type": "core/paragraph", "attrs": { "text": "正文", "lock": { "move": true, "remove": true } } },
+                      { "type": "core/cover", "attrs": { "src": "/converted.png", "dimRatio": 50, "contentPosition": "bottom right", "focalPoint": { "x": 0.2, "y": 0.8 }, "minHeight": "100vh", "templateLock": "all" },
+                        "children": [{ "type": "core/paragraph", "attrs": { "text": "封面子正文" } }] }
                     ]
                   }
                 ]
@@ -237,11 +251,26 @@ public sealed class BlocksApiTests
         Assert.True(savedGroup.GetProperty("attrs").GetProperty("lock").GetProperty("move").GetBoolean());
         Assert.True(savedGroup.GetProperty("attrs").GetProperty("lock").GetProperty("remove").GetBoolean());
         Assert.Equal("all", savedGroup.GetProperty("attrs").GetProperty("templateLock").GetString());
-        var savedParagraph = Assert.Single(savedGroup.GetProperty("children").EnumerateArray());
+        Assert.Equal(2, savedGroup.GetProperty("children").GetArrayLength());
+        var savedParagraph = savedGroup.GetProperty("children")[0];
         Assert.True(savedParagraph.GetProperty("attrs").GetProperty("lock").GetProperty("remove").GetBoolean());
+
+        // 图片转换后的半透明遮罩与嵌套内容经实际保存读取保持独立结构。
+        var savedCover = savedGroup.GetProperty("children")[1];
+        Assert.Equal("core/cover", savedCover.GetProperty("type").GetString());
+        var coverAttrs = savedCover.GetProperty("attrs");
+        Assert.Equal(50, coverAttrs.GetProperty("dimRatio").GetInt32());
+        Assert.Equal("bottom right", coverAttrs.GetProperty("contentPosition").GetString());
+        Assert.Equal(0.2, coverAttrs.GetProperty("focalPoint").GetProperty("x").GetDouble());
+        Assert.Equal("100vh", coverAttrs.GetProperty("minHeight").GetString());
+        Assert.Equal("all", coverAttrs.GetProperty("templateLock").GetString());
+        Assert.Equal("封面子正文", Assert.Single(savedCover.GetProperty("children").EnumerateArray()).GetProperty("attrs").GetProperty("text").GetString());
 
         // 作者可以移除带锁的容器及其内部区块，订阅者缺少内容编辑权限。
         var path = $"/api/v1/content/post/{saved.GetProperty("id").GetInt64()}";
+        var persisted = await ApiClient.GetAsync(site, path, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, persisted.StatusCode);
+        Assert.Equal(Compact(savedCover), Compact(ApiClient.Json(persisted).GetProperty("body").GetProperty("blocks")[0].GetProperty("children")[1]));
         var cleared = new { body = new { v = 1, blocks = Array.Empty<object>() } };
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", path, cleared, users.Subscriber, cancellationToken: Ct)).StatusCode);
         var updated = await ApiClient.SendAsync(site, "PUT", path, cleared, users.Author, cancellationToken: Ct);

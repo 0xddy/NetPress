@@ -13,6 +13,7 @@ import {
 import { imageSource } from "../schema/schema";
 import type { SegmentProps } from "./segments";
 import { ToolbarButton } from "./ToolbarParts";
+import type { Command } from "prosemirror-state";
 
 function sameImageUrl(left: string, right: string) {
   try {
@@ -23,13 +24,22 @@ function sameImageUrl(left: string, right: string) {
 }
 
 /** 只对可编辑的站内图片显示裁剪；打开后以当时的区块和附件为保存目标。 */
-export function ImageCropControl({ props }: { readonly props: SegmentProps }) {
+export function ImageCropControl({
+  props,
+  sync = syncEditedImage,
+  label = __("ImageCrop.Crop"),
+}: {
+  readonly props: SegmentProps;
+  readonly sync?: (id: string, source: CropAsset, saved: CropAsset) => Command;
+  readonly label?: string;
+}) {
   const { node } = props.target;
   const context = props.store.context;
   const bindings = bindingsOf(node);
   const id = node.attrs.media;
   const eligible =
     props.store.media.canUpload &&
+    props.store.canvas.view.editable &&
     !bindings.src &&
     !bindings.media &&
     typeof id === "number" &&
@@ -84,7 +94,8 @@ export function ImageCropControl({ props }: { readonly props: SegmentProps }) {
         })
       : await apiFetch<CropAsset>(context, base, { method: "PATCH", body: changed });
     const view = props.store.canvas.view;
-    const applied = syncEditedImage(editing.blockId, source, saved)(view.state, view.dispatch);
+    const applied =
+      view.editable && sync(editing.blockId, source, saved)(view.state, view.dispatch);
     if (saved.id === source.id) setAsset({ ...source, ...saved, canCreateEditedCopy: true });
     setEditing(null);
     props.announce(applied ? __("ImageCrop.Saved") : __("ImageCrop.SavedToLibrary"));
@@ -92,7 +103,7 @@ export function ImageCropControl({ props }: { readonly props: SegmentProps }) {
   return (
     <>
       <ToolbarButton
-        label={__("ImageCrop.Crop")}
+        label={label}
         icon="crop"
         aria-haspopup="dialog"
         onClick={(event) => {

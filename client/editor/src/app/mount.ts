@@ -82,6 +82,7 @@ export function startApp(
   const canvas = createCanvas(canvasHost, {
     definitions,
     tree: record.body,
+    featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
     media,
     plugins,
     patterns,
@@ -162,7 +163,16 @@ export function startApp(
   };
   if (record.id !== null && !data.region) startAutosave(record.id);
   updatePreview();
-  const unsubscribePreview = post.subscribe(schedulePreview);
+  let featured = record.featuredMediaId;
+  const unsubscribePreview = post.subscribe(() => {
+    const next = post!.current().featuredMediaId;
+    if (next !== featured) {
+      featured = next;
+      canvas.events.dispatchEvent(new Event("npe:featured-media"));
+      store?.notify();
+    }
+    schedulePreview();
+  });
   const ui = createUiStore();
   const services: AppServices = {
     store,

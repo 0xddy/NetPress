@@ -895,3 +895,79 @@
 .npe-app .npe-doc :is(hr, .np-separator):not(.has-text-color) {
   color: color-mix(in srgb, var(--npa-wp-canvas-text) 20%, transparent);
 }
+
+/* 封面背景不能遮住内部文字选区；空态把空间留给媒体入口。 */
+.npe-cover__surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.npe-cover__surface > .np-cover__media,
+.npe-cover__surface > .np-cover__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+.npe-cover__surface > .np-cover__media {
+  object-fit: cover;
+}
+.npe-cover__surface > .np-cover__overlay {
+  background: black;
+}
+.npe-doc .npe-cover.is-empty-cover {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  color: var(--npa-wp-text);
+}
+.npe-doc .npe-cover.is-empty-cover .npe-cover__surface {
+  position: static;
+  width: 100%;
+}
+.npe-doc .npe-cover.is-empty-cover .npe-ph {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 240px;
+  padding: 24px;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  border: 1px solid var(--npa-wp-text);
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font: 13px/1.4 var(--npa-wp-font-components);
+}
+.npe-cover .npe-ph__head {
+  gap: 4px;
+  font-weight: 600;
+}
+.npe-cover .npe-ph__hint,
+.npe-cover .npe-ph__icon {
+  color: inherit;
+  font-size: inherit;
+}
+.npe-cover .npe-ph__actions {
+  gap: 12px;
+}
+.npe-cover .npe-ph__actions button {
+  height: 40px;
+  padding: 4px 12px;
+}
+.npe-cover__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.npe-cover__swatches button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--npa-wp-border);
+  border-radius: var(--npa-wp-r-full);
+  cursor: pointer;
+}

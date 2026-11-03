@@ -35,6 +35,7 @@ import { VideoSettingsPanel } from "./VideoSettingsPanel";
 import { ListInspector } from "./ListInspector";
 import { ToggleControl } from "./controls";
 import { setImageDecorative } from "../canvas/image-decorative";
+import { CoverInspector } from "./CoverInspector";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -215,6 +216,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position"] : []),
     ...(definition.name === "core/image"
       ? ["isDecorative", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
@@ -360,6 +362,18 @@ export function BlockPanel({
           beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
         />
       )}
+      {definition.name === "core/cover" && autoInspector && (
+        <CoverInspector
+          key={prefix}
+          store={store}
+          node={node}
+          definition={definition}
+          prefix={prefix}
+          sidebar={sidebar}
+          announce={announce}
+          beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
+        />
+      )}
       {queryPanel && (
         <QueryPanel
           announce={announce}
@@ -448,7 +462,7 @@ export function BlockPanel({
           )}
         </div>
       )}
-      {!listPanel && !queryPanel && !paginationPanel && (
+      {!listPanel && !queryPanel && !paginationPanel && definition.name !== "core/cover" && (
         <SupportsPanels
           store={store}
           announce={announce}

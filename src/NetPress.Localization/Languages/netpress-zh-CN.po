@@ -21224,3 +21224,72 @@ msgstr "阴影"
 
 msgid "ImageDuotone.Highlight"
 msgstr "高亮"
+
+msgid "Cover.Title"
+msgstr "封面"
+
+msgid "Cover.Description"
+msgstr "添加带有文本叠加层的图片或视频。"
+
+msgid "Cover.Library"
+msgstr "媒体库"
+
+msgid "Cover.UseFeatured"
+msgstr "使用特色图片"
+
+msgid "Cover.Placeholder"
+msgstr "拖放图片或视频、上传或从媒体库中选择。"
+
+msgid "Cover.UnsupportedMedia"
+msgstr "请选择图片或视频。"
+
+msgid "Cover.AddText"
+msgstr "在图片上添加文字"
+
+msgid "Cover.ContentPosition"
+msgstr "更改内容位置"
+
+msgid "Cover.FullHeight"
+msgstr "全高"
+
+msgid "Cover.CropBackground"
+msgstr "裁剪背景图片"
+
+msgid "Cover.Inspector"
+msgstr "封面检查器"
+
+msgid "Cover.Settings"
+msgstr "设置"
+
+msgid "Cover.Styles"
+msgstr "样式"
+
+msgid "Cover.FixedBackground"
+msgstr "固定背景"
+
+msgid "Cover.RepeatedBackground"
+msgstr "重复背景"
+
+msgid "Cover.FocalPoint"
+msgstr "焦点"
+
+msgid "Cover.FocalLeft"
+msgstr "焦点左侧位置"
+
+msgid "Cover.FocalTop"
+msgstr "焦点顶部位置"
+
+msgid "Cover.Resolution"
+msgstr "分辨率"
+
+msgid "Cover.HTMLElement"
+msgstr "HTML 元素"
+
+msgid "Cover.Overlay"
+msgstr "遮罩"
+
+msgid "Cover.Opacity"
+msgstr "遮罩不透明度"
+
+msgid "Cover.AddMedia"
+msgstr "添加媒体"

@@ -16,6 +16,132 @@ import { BlockTools } from "./BlockTools";
 import { QuoteFormatToolbar } from "./QuoteFormatToolbar";
 import { QUOTE_FORMAT_EVENT, type QuoteFormatDetail } from "../canvas/quote-format";
 import type { EditorView } from "prosemirror-view";
+import { BlockPanel } from "../inspector/BlockPanel";
+
+it("图片转封面保留说明，位置、全高恢复与替换重置均可撤销", async () => {
+  const replacement = mediaInfo(83, { url: "/cover-new.png" });
+  const media = fakeMediaService({ picks: [[replacement]] });
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      {
+        id: "image",
+        type: "core/image",
+        attrs: { src: "/cover-old.png", caption: "<strong>说明</strong>" },
+      },
+    ],
+  });
+  try {
+    await select("image");
+    await press(ui, __("Cover.AddText"));
+    expect(canvas.getTree().blocks[0]!.type).toBe("core/cover");
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("说明");
+    await press(ui, __("Cover.ContentPosition"));
+    await press(document.body, "bottom right");
+    expect(canvas.view.state.doc.firstChild!.attrs.contentPosition).toBe("bottom right");
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, "minHeight", "430px"));
+    await flush();
+    await press(ui, __("Cover.FullHeight"));
+    expect(canvas.view.state.doc.firstChild!.attrs.minHeight).toBe("100vh");
+    await press(ui, __("Cover.FullHeight"));
+    expect(canvas.view.state.doc.firstChild!.attrs.minHeight).toBe("430px");
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    expect(canvas.view.state.doc.firstChild!.attrs.src).toBe("/cover-new.png");
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.Reset"));
+    expect(canvas.view.state.doc.firstChild!.attrs.src).toBe("");
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("说明");
+    undo(canvas.view.state, canvas.view.dispatch);
+    expect(canvas.view.state.doc.firstChild!.attrs.src).toBe("/cover-new.png");
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("封面检查器固定与重复背景互斥，焦点和遮罩保存真实属性", async () => {
+  const { canvas, ui, store, select } = await setupToolbar(BlockTools, undefined, {
+    v: 1,
+    blocks: [
+      {
+        id: "cover",
+        type: "core/cover",
+        attrs: { src: "/background.png" },
+        children: [{ id: "p", type: "core/paragraph", attrs: { text: "文字" } }],
+      },
+    ],
+  });
+  const inspector = document.createElement("div");
+  document.body.append(inspector);
+  mounts.push(inspector);
+  try {
+    await select("cover");
+    render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, inspector);
+    await flush();
+    const toggle = async (suffix: string) => {
+      inspector.querySelector<HTMLInputElement>(`#npe-cover-${suffix}`)!.click();
+      await flush();
+    };
+    await toggle("parallax");
+    expect(canvas.view.state.doc.firstChild!.attrs.hasParallax).toBe(true);
+    await toggle("repeated");
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      hasParallax: false,
+      isRepeated: true,
+    });
+    await toggle("repeated");
+    const x = inspector.querySelector<HTMLInputElement>("#npe-cover-focal-x")!;
+    await fill(x, "25");
+    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.25, y: 0.5 });
+    await press(inspector, __("Cover.Styles"));
+    await fill(inspector.querySelector<HTMLInputElement>("#npe-cover-dim")!, "30");
+    expect(canvas.view.state.doc.firstChild!.attrs.dimRatio).toBe(30);
+    undo(canvas.view.state, canvas.view.dispatch);
+    expect(canvas.view.state.doc.firstChild!.attrs.dimRatio).toBe(100);
+  } finally {
+    render(null, inspector);
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("特色图封面通过添加媒体回退：取消不写，选图后单次撤销恢复特色模式和子块", async () => {
+  const item = mediaInfo(95);
+  const media = fakeMediaService({ picks: [null, [item]] });
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      {
+        id: "featured",
+        type: "core/cover",
+        attrs: { useFeaturedImage: true },
+        children: [{ id: "text", type: "core/paragraph", attrs: { text: "特色文字" } }],
+      },
+    ],
+  });
+  try {
+    await select("featured");
+    const before = canvas.getTree();
+    await press(ui, __("Cover.AddMedia"));
+    expect(imageReplacePanel().querySelector(".npe-image-replace__current")).toBeNull();
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    expect(canvas.getTree()).toEqual(before);
+    await press(ui, __("Cover.AddMedia"));
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      useFeaturedImage: false,
+      media: 95,
+      src: item.url,
+    });
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("特色文字");
+    undo(canvas.view.state, canvas.view.dispatch);
+    expect(canvas.getTree()).toEqual(before);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];

@@ -1,0 +1,40 @@
+.npe-cover-position {
+  display: grid;
+  grid-template-columns: repeat(3, 26px);
+  gap: 4px;
+  padding: 10px;
+}
+
+.npe-cover-position button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.npe-cover-position button > span {
+  width: 6px;
+  height: 6px;
+  background: var(--npa-wp-text-muted);
+}
+
+.npe-cover-position button[aria-pressed="true"] > span {
+  width: 10px;
+  height: 10px;
+  background: var(--npa-wp-text);
+}
+
+.npe-cover-position-icon {
+  display: grid;
+  grid-template-columns: repeat(3, 3px);
+  gap: 4px;
+}
+
+.npe-cover-position-icon > i {
+  width: 3px;
+  height: 3px;
+  background: currentcolor;
+}

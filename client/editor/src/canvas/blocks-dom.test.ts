@@ -116,6 +116,12 @@ const SAMPLES: Record<string, object> = {
       { id: "c", type: "core/button", attrs: { text: "了解更多", url: "https://y" } },
     ],
   },
+  "core/cover": {
+    id: "a",
+    type: "core/cover",
+    attrs: { src: "/cover.png", alt: "封面", dimRatio: 50, contentPosition: "bottom right" },
+    children: [{ id: "b", type: "core/paragraph", attrs: { text: "盖字" } }],
+  },
   "core/columns": {
     id: "a",
     type: "core/columns",

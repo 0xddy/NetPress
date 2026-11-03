@@ -1,0 +1,99 @@
+import { colord } from "colord";
+import type { ThemePalette } from "@netpress/editor-sdk";
+import type { DOMOutputSpec } from "prosemirror-model";
+import { normalizeBackgroundImage } from "./background";
+
+type Attrs = Readonly<Record<string, unknown>>;
+
+export function coverTag(attrs: Attrs): string {
+  const tag = attrs.tagName;
+  return typeof tag === "string" &&
+    ["header", "main", "section", "article", "aside", "footer"].includes(tag)
+    ? tag
+    : "div";
+}
+
+export function coverPosition(attrs: Attrs): string {
+  return typeof attrs.contentPosition === "string" &&
+    /^(top|center|bottom) (left|center|right)$/.test(attrs.contentPosition)
+    ? attrs.contentPosition
+    : "center center";
+}
+
+export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
+  const opacity =
+    Math.min(100, Math.max(0, typeof attrs.dimRatio === "number" ? attrs.dimRatio : 100)) / 100;
+  const color = attrs.overlayColor
+    ? palette?.colors.find((p) => p.slug === attrs.overlayColor)?.value
+    : attrs.customOverlayColor;
+  return (
+    "opacity:" +
+    opacity +
+    (typeof color === "string" && colord(color).isValid()
+      ? ";background-color:" + colord(color).toHex()
+      : "")
+  );
+}
+
+export function coverBackground(attrs: Attrs, url: unknown, alt: string): DOMOutputSpec | null {
+  const safe = normalizeBackgroundImage({ url })?.url;
+  if (!safe) return null;
+  const coordinates = attrs.focalPoint as { x?: unknown; y?: unknown } | null;
+  const percent = (n: unknown) =>
+    (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) * 100 : 50) + "%";
+  const point = percent(coordinates?.x) + " " + percent(coordinates?.y);
+  const className = "np-cover__media";
+  if (attrs.backgroundType === "video" && !attrs.useFeaturedImage)
+    return [
+      "video",
+      {
+        class: className,
+        src: safe,
+        autoplay: "",
+        muted: "",
+        loop: "",
+        playsinline: "",
+        "aria-hidden": "true",
+        style: "object-position:" + point,
+      },
+    ];
+  if (attrs.isRepeated || attrs.hasParallax)
+    return [
+      "div",
+      {
+        class: className,
+        "aria-hidden": "true",
+        style:
+          "background-image:url(" +
+          JSON.stringify(safe) +
+          ");background-position:" +
+          point +
+          ";background-size:" +
+          (attrs.isRepeated ? "auto" : "cover") +
+          ";background-repeat:" +
+          (attrs.isRepeated ? "repeat" : "no-repeat") +
+          ";background-attachment:" +
+          (attrs.hasParallax ? "fixed" : "scroll"),
+      },
+    ];
+  return ["img", { class: className, src: safe, alt, style: "object-position:" + point }];
+}
+
+export function coverDOM(attrs: Attrs): DOMOutputSpec {
+  const media = attrs.useFeaturedImage
+    ? null
+    : coverBackground(attrs, attrs.src, typeof attrs.alt === "string" ? attrs.alt : "");
+  return [
+    coverTag(attrs),
+    {
+      class:
+        "npe-cover np-cover " +
+        (attrs.isDark === false ? "is-light" : "is-dark") +
+        " has-position-" +
+        coverPosition(attrs).replace(" ", "-"),
+    },
+    ...(media ? [media] : []),
+    ["span", { class: "np-cover__overlay", "aria-hidden": "true", style: coverOverlay(attrs) }],
+    ["div", { class: "np-cover__inner" }, 0],
+  ];
+}

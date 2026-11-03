@@ -731,7 +731,8 @@ function selectInserted(tr: Transaction, node: Node, pos: number): void {
   if (
     node.isAtom ||
     (!node.isTextblock && node.type.spec.content === undefined) ||
-    canvasKind(node.type) === "caption"
+    canvasKind(node.type) === "caption" ||
+    node.type.name === nodeName("core/cover")
   )
     tr.setSelection(NodeSelection.create(tr.doc, pos));
   else tr.setSelection(Selection.near(tr.doc.resolve(pos + 1), 1));

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -290,6 +291,7 @@ public sealed class TransferTests
             await VerifyDecorativeImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyDuotoneImagesWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
             await VerifyGroupsWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
+            await VerifyCoversWxrAsync(scope.ServiceProvider, targetUsers.Admin.GetUserId());
         }
 
         await 验证附件下载的连接边界与正文超时Async();
@@ -326,6 +328,87 @@ public sealed class TransferTests
         Assert.Equal("/type/quote", router.TermArchiveFor(PostFormats.Taxonomy, quote.Slug));
         Assert.Equal("/type/quote/page/2", router.TermArchiveFor(PostFormats.Taxonomy, quote.Slug, 2));
         await services.GetRequiredService<ISiteOptions>().SaveReadingAsync(new ReadingSettings { PostsPerPage = 1 }, Ct);
+    }
+
+    /// <summary>封面与图片盖字、嵌套文字、纯色及视频在去除本站元数据后仍按 WordPress 保存格式往返。</summary>
+    private static async Task VerifyCoversWxrAsync(IServiceProvider services, long? authorId)
+    {
+        var converter = new HtmlBlockConverter();
+        var source = """
+            <!-- wp:cover {"url":"https://old.example/cover.png","id":15,"alt":"山湖","dimRatio":50,"minHeight":100,"minHeightUnit":"vh","align":"wide","contentPosition":"top left","focalPoint":{"x":0.25,"y":0.8},"style":{"color":{"duotone":["#dddddd","#222222"]}}} -->
+            <div class="wp-block-cover alignwide"><img class="wp-block-cover__image-background wp-image-15" alt="山湖" src="https://old.example/cover.png" data-object-fit="cover"/><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph {"style":{"typography":{"textAlign":"center"}},"fontSize":"large"} --><p class="has-text-align-center has-large-font-size">图注<strong>富文字</strong><a href="https://example.org">链接</a></p><!-- /wp:paragraph --><!-- wp:group {"tagName":"section"} --><section class="wp-block-group"><!-- wp:heading --><h2 class="wp-block-heading">嵌套标题</h2><!-- /wp:heading --></section><!-- /wp:group --></div></div>
+            <!-- /wp:cover -->
+            <!-- wp:cover --><div class="wp-block-cover"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-100 has-background-dim"></span><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"customOverlayColor":"#123456","dimRatio":70,"isDark":false,"tagName":"header"} --><header class="wp-block-cover is-light"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-70 has-background-dim" style="background-color:#123456"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>纯色封面</p><!-- /wp:paragraph --></div></header><!-- /wp:cover -->
+            <!-- wp:cover {"url":"https://example.org/video.mp4","backgroundType":"video","dimRatio":0,"focalPoint":{"x":0.3,"y":0.6}} --><div class="wp-block-cover"><video class="wp-block-cover__video-background intrinsic-ignore" autoplay muted loop playsinline src="https://example.org/video.mp4" data-object-fit="cover"></video><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>视频盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"url":"https://example.org/repeat.png","alt":"纹理","hasParallax":true,"isRepeated":true,"overlayColor":"accent","dimRatio":30} --><div class="wp-block-cover has-parallax is-repeated"><div class="wp-block-cover__image-background has-parallax is-repeated" style="background-image:url(https://example.org/repeat.png)"></div><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"useFeaturedImage":true} --><div class="wp-block-cover"><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
+            """;
+        var emptyCaption = converter.Convert("""<!-- wp:cover {"url":"https://example.org/empty.png","dimRatio":50} --><div class="wp-block-cover"><div class="wp-block-cover__inner-container"><!-- wp:paragraph {"fontSize":"large"} --><p class="has-large-font-size"></p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->""");
+        Assert.Equal("core/paragraph", Assert.Single(Assert.Single(emptyCaption.Blocks).Children).Type);
+        Assert.Equal("", emptyCaption.Blocks[0].Children[0].GetString("text"));
+        var mapped = converter.Convert(source, new HtmlConvertOptions { MapMediaId = id => id == 15 ? 150 : null, RewriteUrl = url => url.Replace("old.example", "new.example", StringComparison.Ordinal) });
+        Assert.Equal(150, mapped.Blocks[0].GetInt32("media"));
+        Assert.Equal("https://new.example/cover.png", mapped.Blocks[0].GetString("src"));
+        Assert.Equal("100vh", mapped.Blocks[0].GetString("minHeight"));
+        Assert.Equal(2, mapped.Blocks[0].Children.Count);
+        Assert.Equal("core/group", mapped.Blocks[0].Children[1].Type);
+        Assert.Equal("core/heading", Assert.Single(mapped.Blocks[0].Children[1].Children).Type);
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "封面公开格式", Slug = "cover-original", AuthorId = authorId, Body = converter.Convert(source) }, Ct)).Content!;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        async Task<XDocument> Export(string slug)
+        {
+            using var buffer = new MemoryStream();
+            await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+            var selected = document.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == slug);
+            document.Root!.Element("channel")!.Elements("item").Where(entry => entry != selected).Remove();
+            selected.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            return document;
+        }
+        var exported = await Export(saved.Slug);
+        var html = exported.Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.Equal(6, CountOf(html, "<!-- wp:cover"));
+        Assert.Equal(6, CountOf(html, "wp-block-cover__inner-container"));
+        Assert.Equal(1, CountOf(html, "<!-- wp:group"));
+        Assert.Contains("\"minHeight\":100,\"minHeightUnit\":\"vh\"", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"min-height:100vh\"", html, StringComparison.Ordinal);
+        Assert.Contains("has-custom-content-position is-position-top-left", html, StringComparison.Ordinal);
+        Assert.Contains("data-object-position=\"25% 80%\"/>", html, StringComparison.Ordinal);
+        Assert.Contains("has-background-dim-0 has-background-dim", html, StringComparison.Ordinal);
+        Assert.Contains("<header class=\"wp-block-cover is-light\"", html, StringComparison.Ordinal);
+        Assert.Contains("background-position:50% 50%;background-image:url(https://example.org/repeat.png)", html, StringComparison.Ordinal);
+        Assert.Contains("<strong>富文字</strong>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-cover", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("filter:url", html, StringComparison.Ordinal);
+        var item = exported.Descendants("item").Single();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "cover-public";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { FallbackAuthorId = authorId }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "cover-public", Ct))!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
+        Assert.Equal(html, (await Export(restored.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value);
+
+        // 仅媒体 ID 的背景也须解析媒体库地址，视差分支不能依赖前台 CSS 的反向提取。
+        var media = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload { FileName = "cover-id-only.png", Content = new MemoryStream(ApiClient.Pixel), Title = "仅 ID 封面", AuthorId = authorId }, Ct)).Item!;
+        var mediaOnly = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "媒体 ID 封面",
+            Slug = "cover-id-only",
+            AuthorId = authorId,
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/cover","attrs":{"media":{{ID}},"hasParallax":true,"align":"left"}}]}""".Replace("{{ID}}", media.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)),
+        }, Ct)).Content!;
+        var mediaHtml = (await Export(mediaOnly.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.Contains("\"url\":", mediaHtml, StringComparison.Ordinal);
+        Assert.Contains("\"id\":" + media.Id.ToString(CultureInfo.InvariantCulture), mediaHtml, StringComparison.Ordinal);
+        Assert.Contains("wp-block-cover alignleft has-parallax", mediaHtml, StringComparison.Ordinal);
+        Assert.Contains("background-image:url(" + media.Url + ")", mediaHtml, StringComparison.Ordinal);
     }
 
     private static async Task VerifyGroupsWxrAsync(IServiceProvider services, long? authorId)

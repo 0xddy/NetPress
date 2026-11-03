@@ -4,24 +4,29 @@ import names from "colord/plugins/names";
 import { newId } from "../../serialize/ids";
 
 extend([names]);
-const palettes = new WeakMap<EventTarget, NonNullable<ThemePalette["duotones"]>>();
+const palettes = new WeakMap<EventTarget, ThemePalette>();
 export const duotonePaletteChanged = "npe:duotone-palette";
 
-export function setImageDuotones(events: EventTarget, presets: ThemePalette["duotones"]): void {
-  if (presets) palettes.set(events, presets);
-  else palettes.delete(events);
+export function canvasPalette(events: EventTarget): ThemePalette | undefined {
+  return palettes.get(events);
+}
+
+export function setCanvasPalette(events: EventTarget, palette: ThemePalette): void {
+  palettes.set(events, palette);
   events.dispatchEvent(new Event(duotonePaletteChanged));
 }
 
 /** 与访客页使用同一亮度矩阵、sRGB 通道映射和原图透明蒙版。 */
 export function imageDuotone(
-  img: HTMLImageElement,
+  img: HTMLElement,
   attrs: Readonly<Record<string, unknown>>,
   events: EventTarget,
 ): SVGSVGElement | null {
   let pair = attrs.duotone;
   if (typeof attrs.duotonePreset === "string" && attrs.duotonePreset) {
-    const preset = palettes.get(events)?.find((item) => item.slug === attrs.duotonePreset);
+    const preset = palettes
+      .get(events)
+      ?.duotones?.find((item) => item.slug === attrs.duotonePreset);
     pair = preset && [preset.shadow, preset.highlight];
   }
   if (

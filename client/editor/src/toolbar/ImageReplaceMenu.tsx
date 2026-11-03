@@ -9,15 +9,35 @@ import { replaceImage, type ImageReplacement } from "../canvas/image-replace";
 import { imageSource } from "../schema/schema";
 import type { SegmentProps } from "./segments";
 import { ToolbarButton } from "./ToolbarParts";
+import type { Command } from "prosemirror-state";
 import "./ImageReplaceMenu.css";
 
-export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
+export function ImageReplaceMenu({
+  props,
+  replacement = replaceImage,
+  mime = "image/",
+  label = __("ImageReplace.Replace"),
+  showCurrentURL = true,
+  showReset = true,
+}: {
+  readonly props: SegmentProps;
+  readonly replacement?: (id: string, value: ImageReplacement) => Command;
+  readonly mime?: string;
+  readonly label?: string;
+  readonly showCurrentURL?: boolean;
+  readonly showReset?: boolean;
+}) {
   const { media, canvas } = props.store;
   const id: unknown = props.target.node.attrs.id;
   const source = imageSource(props.target.node.attrs);
   const mediaId: unknown = props.target.node.attrs.media;
   const binding = bindingsOf(props.target.node);
-  const editable = typeof id === "string" && !binding.src && !binding.media;
+  const editable =
+    typeof id === "string" &&
+    !binding.src &&
+    !binding.media &&
+    canvas.view.editable &&
+    props.can(replacement(id, { kind: "reset" }));
   const host = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
@@ -88,8 +108,9 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
     setBad(false);
     if (focus) host.current?.querySelector("button")?.focus();
   };
-  const apply = (targetId: string, replacement: ImageReplacement) => {
-    const command = replaceImage(targetId, replacement);
+  const apply = (targetId: string, value: ImageReplacement) => {
+    if (!canvas.view.editable) return false;
+    const command = replacement(targetId, value);
     if (!props.can(command)) return false;
     props.run(command);
     return true;
@@ -97,7 +118,8 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
   const choose = async (targetId: string, file?: File) => {
     if (
       busy ||
-      !props.can(replaceImage(targetId, { kind: "reset" })) ||
+      !canvas.view.editable ||
+      !props.can(replacement(targetId, { kind: "reset" })) ||
       (file ? !media.canUpload : !media.canPick)
     )
       return;
@@ -105,7 +127,7 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
     setError("");
     close();
     try {
-      const item = file ? await media.upload(file) : (await media.pick({ mime: "image/" }))?.[0];
+      const item = file ? await media.upload(file) : (await media.pick({ mime }))?.[0];
       // 选择器打开后可切换选区；命令仍只写打开时捕获的区块。
       const applied = !item || apply(targetId, { kind: "media", item });
       if (!applied && mounted.current && currentId.current === targetId) {
@@ -153,7 +175,7 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
     <>
       <div ref={host} class="npe-wbt__menu">
         <ToolbarButton
-          label={__("ImageReplace.Replace")}
+          label={label}
           aria-haspopup="dialog"
           aria-expanded={open}
           disabled={typeof id !== "string" || busy}
@@ -165,7 +187,7 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
             }
           }}
         >
-          {__("ImageReplace.Replace")}
+          {label}
         </ToolbarButton>
         {open && (
           <Popover
@@ -173,7 +195,7 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
             placement="bottom-start"
             offset={12}
             onClose={() => close()}
-            label={__("ImageReplace.Replace")}
+            label={label}
             role="dialog"
             width={332}
             class="npe-image-replace"
@@ -182,7 +204,7 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
             <div
               class="npe-image-replace__actions"
               role="menu"
-              aria-label={__("ImageReplace.Replace")}
+              aria-label={label}
               onKeyDown={(event) => {
                 if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
                 const buttons = [
@@ -230,118 +252,123 @@ export function ImageReplaceMenu({ props }: { readonly props: SegmentProps }) {
                   <WpIcon name="upload" />
                 </Button>
               )}
-              <Button
-                role="menuitem"
-                disabled={
-                  !editable ||
-                  (!url && !mediaId) ||
-                  typeof id !== "string" ||
-                  !props.can(replaceImage(id, { kind: "reset" }))
-                }
-                onClick={() => {
-                  if (typeof id === "string" && apply(id, { kind: "reset" })) {
-                    close();
-                    canvas.view.focus();
+              {showReset && (
+                <Button
+                  role="menuitem"
+                  disabled={
+                    !editable ||
+                    (!url && !mediaId) ||
+                    typeof id !== "string" ||
+                    !props.can(replacement(id, { kind: "reset" }))
                   }
-                }}
-              >
-                {__("ImageReplace.Reset")}
-              </Button>
-            </div>
-            <div class="npe-image-replace__current">
-              <p>{__("ImageReplace.CurrentURL")}</p>
-              {editing ? (
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    applyURL();
+                  onClick={() => {
+                    if (typeof id === "string" && apply(id, { kind: "reset" })) {
+                      close();
+                      canvas.view.focus();
+                    }
                   }}
                 >
-                  <input
-                    ref={urlInput}
-                    type="text"
-                    value={draft}
-                    aria-label={__("ImageReplace.EditURL")}
-                    aria-invalid={bad || undefined}
-                    onInput={(event) => {
-                      setDraft(event.currentTarget.value);
-                      setBad(false);
-                    }}
-                  />
-                  {bad && <p role="alert">{__("ImageReplace.InvalidURL")}</p>}
-                  <div class="npe-image-replace__footer">
-                    <Button
-                      onClick={() => {
-                        setEditing(false);
-                        setBad(false);
-                        requestAnimationFrame(() =>
-                          editButton.current?.querySelector("button")?.focus(),
-                        );
-                      }}
-                    >
-                      {__("ImageReplace.Cancel")}
-                    </Button>
-                    <Button
-                      variant="primary"
-                      disabled={!editable || !draft.trim() || draft.trim() === url}
-                      onClick={applyURL}
-                    >
-                      {__("ImageReplace.Apply")}
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <div ref={editButton} class="npe-image-replace__url">
-                  <WpIcon name="globe" />
-                  {url ? (
-                    safeAddress(url) ? (
-                      <a href={url} target="_blank" rel="noopener noreferrer" title={url}>
-                        {url}
-                        <span aria-hidden="true"> ↗</span>
-                      </a>
-                    ) : (
-                      <span>{url}</span>
-                    )
-                  ) : (
-                    <span role="status">
-                      {loading ? __("ImageReplace.Loading") : __("ImageReplace.NoURL")}
-                    </span>
-                  )}
-                  <Button
-                    icon="edit"
-                    label={__("ImageReplace.EditURL")}
-                    disabled={!editable}
-                    onClick={() => {
-                      setDraft(url);
-                      setEditing(true);
-                    }}
-                  />
-                  <Button
-                    icon="copy"
-                    label={__("ImageReplace.CopyURL")}
-                    disabled={!url || !navigator.clipboard?.writeText}
-                    onClick={() => void copy()}
-                  />
-                </div>
-              )}
-              {lookupFailed && !editing && (
-                <Button variant="link" onClick={() => setAttempt((value) => value + 1)}>
-                  {__("ImageReplace.Retry")}
+                  {__("ImageReplace.Reset")}
                 </Button>
               )}
-              {error && (
-                <p class="npe-image-replace__error" role="alert">
-                  {error}
-                </p>
-              )}
             </div>
+            {showCurrentURL && (
+              <div class="npe-image-replace__current">
+                <p>{__("ImageReplace.CurrentURL")}</p>
+                {editing ? (
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      applyURL();
+                    }}
+                  >
+                    <input
+                      ref={urlInput}
+                      type="text"
+                      value={draft}
+                      aria-label={__("ImageReplace.EditURL")}
+                      aria-invalid={bad || undefined}
+                      onInput={(event) => {
+                        setDraft(event.currentTarget.value);
+                        setBad(false);
+                      }}
+                    />
+                    {bad && <p role="alert">{__("ImageReplace.InvalidURL")}</p>}
+                    <div class="npe-image-replace__footer">
+                      <Button
+                        onClick={() => {
+                          setEditing(false);
+                          setBad(false);
+                          requestAnimationFrame(() =>
+                            editButton.current?.querySelector("button")?.focus(),
+                          );
+                        }}
+                      >
+                        {__("ImageReplace.Cancel")}
+                      </Button>
+                      <Button
+                        variant="primary"
+                        disabled={!editable || !draft.trim() || draft.trim() === url}
+                        onClick={applyURL}
+                      >
+                        {__("ImageReplace.Apply")}
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div ref={editButton} class="npe-image-replace__url">
+                    <WpIcon name="globe" />
+                    {url ? (
+                      safeAddress(url) ? (
+                        <a href={url} target="_blank" rel="noopener noreferrer" title={url}>
+                          {url}
+                          <span aria-hidden="true"> ↗</span>
+                        </a>
+                      ) : (
+                        <span>{url}</span>
+                      )
+                    ) : (
+                      <span role="status">
+                        {loading ? __("ImageReplace.Loading") : __("ImageReplace.NoURL")}
+                      </span>
+                    )}
+                    <Button
+                      icon="edit"
+                      label={__("ImageReplace.EditURL")}
+                      disabled={!editable}
+                      onClick={() => {
+                        setDraft(url);
+                        setEditing(true);
+                      }}
+                    />
+                    <Button
+                      icon="copy"
+                      label={__("ImageReplace.CopyURL")}
+                      disabled={!url || !navigator.clipboard?.writeText}
+                      onClick={() => void copy()}
+                    />
+                  </div>
+                )}
+                {lookupFailed && !editing && (
+                  <Button variant="link" onClick={() => setAttempt((value) => value + 1)}>
+                    {__("ImageReplace.Retry")}
+                  </Button>
+                )}
+                {error && (
+                  <p class="npe-image-replace__error" role="alert">
+                    {error}
+                  </p>
+                )}
+              </div>
+            )}
+            {!showCurrentURL && error && <p role="alert">{error}</p>}
           </Popover>
         )}
       </div>
       <input
         ref={fileInput}
         type="file"
-        accept="image/*"
+        accept={`${mime}*`}
         hidden
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];

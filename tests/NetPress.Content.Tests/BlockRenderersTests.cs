@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Media;
@@ -173,6 +174,90 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal(
             "<figure class=\"np-image\"><img src=\"/media/a.webp\" alt=\"甲图\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\"></figure>\n",
             (await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "size": "full" } }""")).Html.Value);
+
+        // —— 步骤：真实封面分离背景、遮罩与子区块；不把图片说明拼成子 HTML ——
+        var parser = new HtmlParser();
+        var cover = await RenderAsync("""
+            {"type":"core/cover","attrs":{"media":1,"size":"thumbnail","alt":"山 & 湖","dimRatio":50,
+              "customOverlayColor":"#123456","contentPosition":"bottom right","focalPoint":{"x":0.2,"y":0.8},
+              "tagName":"section","align":"wide","anchor":"cover","minHeight":"100vh"},"children":[
+              {"type":"core/group","children":[{"type":"core/paragraph","attrs":{"text":"独立<strong>正文</strong>"}}]}]}
+            """);
+        var document = parser.ParseDocument(cover.Html.Value);
+        var container = document.QuerySelector("section#cover.np-cover.alignwide.has-position-bottom-right.is-dark")!;
+        Assert.NotNull(container);
+        Assert.Contains("min-height:100vh", container.GetAttribute("style"), StringComparison.Ordinal);
+        var background = container.QuerySelector(":scope > img.np-cover__media")!;
+        Assert.NotNull(background);
+        Assert.Equal("/media/a-150x150.webp", background.GetAttribute("src"));
+        Assert.Equal("山 & 湖", background.GetAttribute("alt"));
+        Assert.Contains("object-position:20% 80%", background.GetAttribute("style"), StringComparison.Ordinal);
+        var overlay = container.QuerySelector(":scope > .np-cover__overlay")!;
+        Assert.Equal("true", overlay.GetAttribute("aria-hidden"));
+        Assert.Contains("opacity:0.5", overlay.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Contains("background-color:#123456ff", overlay.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Equal("独立正文", container.QuerySelector(":scope > .np-cover__inner .np-group p")!.TextContent);
+        Assert.NotNull(container.QuerySelector(".np-cover__inner strong"));
+        Assert.Equal(["media:1"], cover.CacheTags);
+
+        // 作者明确选择的源地址不被媒体库原件覆盖；媒体不存在仍保留缓存依赖。
+        var explicitSource = await RenderAsync("""{"type":"core/cover","attrs":{"media":1,"src":"/chosen.png?x=1&y=2"}}""");
+        Assert.Equal("/chosen.png?x=1&y=2", parser.ParseDocument(explicitSource.Html.Value).QuerySelector("img")!.GetAttribute("src"));
+        Assert.Equal(["media:1"], explicitSource.CacheTags);
+        var missingMedia = await RenderAsync("""{"type":"core/cover","attrs":{"media":7,"src":"/fallback.png"}}""");
+        Assert.Equal("/fallback.png", parser.ParseDocument(missingMedia.Html.Value).QuerySelector("img")!.GetAttribute("src"));
+        Assert.Equal(["media:7"], missingMedia.CacheTags);
+
+        // 空封面实测缺省遮罩为 100；没有文章上下文的特色图模式不会偷用旧源地址。
+        foreach (var attrs in new[] { "{}", """{"useFeaturedImage":true,"src":"/stale.png","media":1}""" })
+        {
+            var emptyCover = await RenderAsync("{\"type\":\"core/cover\",\"attrs\":" + attrs + "}");
+            var empty = parser.ParseDocument(emptyCover.Html.Value);
+            Assert.Null(empty.QuerySelector("img,video"));
+            Assert.Equal("opacity:1", empty.QuerySelector(".np-cover__overlay")!.GetAttribute("style"));
+            Assert.Empty(empty.QuerySelector(".np-cover__inner")!.Children);
+        }
+
+        // 视频使用静音循环内联背景，不吞掉独立子块。
+        var videoCover = parser.ParseDocument((await RenderAsync("""
+            {"type":"core/cover","attrs":{"backgroundType":"video","src":"/background.mp4","dimRatio":0,"isDark":false},
+              "children":[{"type":"core/paragraph","attrs":{"text":"视频上文字"}}]}
+            """)).Html.Value);
+        var backgroundVideo = videoCover.QuerySelector(".np-cover.is-light > video.np-cover__media")!;
+        Assert.NotNull(backgroundVideo);
+        Assert.Equal("/background.mp4", backgroundVideo.GetAttribute("src"));
+        Assert.All(new[] { "autoplay", "muted", "loop", "playsinline" }, attribute => Assert.True(backgroundVideo.HasAttribute(attribute)));
+        Assert.Equal("true", backgroundVideo.GetAttribute("aria-hidden"));
+        Assert.Equal("opacity:0", videoCover.QuerySelector(".np-cover__overlay")!.GetAttribute("style"));
+        Assert.Equal("视频上文字", videoCover.QuerySelector(".np-cover__inner p")!.TextContent);
+
+        // 固定与重复背景走安全 CSS URL，焦点越界会夹紧。
+        var fixedCover = parser.ParseDocument((await RenderAsync("""
+            {"type":"core/cover","attrs":{"src":"/background.png?x=1&y=2","hasParallax":true,"isRepeated":true,"focalPoint":{"x":-1,"y":2}}}
+            """)).Html.Value);
+        var fixedStyle = fixedCover.QuerySelector("div.np-cover__media")!.GetAttribute("style");
+        Assert.Contains("background-image:url(\"/background.png?x=1&y=2\")", fixedStyle, StringComparison.Ordinal);
+        Assert.Contains("background-position:0% 100%", fixedStyle, StringComparison.Ordinal);
+        Assert.Contains("background-size:auto;background-repeat:repeat;background-attachment:fixed", fixedStyle, StringComparison.Ordinal);
+
+        // 未经当前编辑器校验的旧数据也不能注入媒体或包装标签，合法子块继续开放。
+        foreach (var unsafeUrl in new[] { "javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,evil", "//evil.test/x" })
+        {
+            foreach (var backgroundType in new[] { "image", "video" })
+            {
+                var fallback = await RenderAsync(JsonSerializer.Serialize(new
+                {
+                    type = "core/cover",
+                    attrs = new { src = unsafeUrl, backgroundType, tagName = "script", contentPosition = "invalid", dimRatio = 200, customOverlayColor = "url(javascript:x)", focalPoint = new { x = "bad" } },
+                    children = new[] { new { type = "core/paragraph", attrs = new { text = "旧正文" } } },
+                }));
+                var safeCover = parser.ParseDocument(fallback.Html.Value);
+                Assert.NotNull(safeCover.QuerySelector("div.np-cover.has-position-center-center"));
+                Assert.Null(safeCover.QuerySelector("img,video,script"));
+                Assert.Equal("opacity:1", safeCover.QuerySelector(".np-cover__overlay")!.GetAttribute("style"));
+                Assert.Equal("旧正文", safeCover.QuerySelector(".np-cover__inner p")!.TextContent);
+            }
+        }
     }
 
     [Fact]

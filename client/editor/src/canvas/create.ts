@@ -75,6 +75,7 @@ import { slashPlugin, type SlashOptions } from "../inserter/slash";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly featuredMediaId?: (() => number | null) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
   readonly definitions: readonly BlockDefinition[];
   /** 初始内容。 */
@@ -95,6 +96,7 @@ export interface CanvasOptions {
 
 /** 画布句柄。 */
 export interface Canvas {
+  readonly featuredMediaId?: (() => number | null) | undefined;
   readonly view: EditorView;
   readonly schema: Schema;
   readonly codec: Codec;
@@ -422,7 +424,14 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     state,
     dragCopies,
     nodeViews: createNodeViews(
-      { media, announce, events, plugins: options.plugins, patterns },
+      {
+        media,
+        announce,
+        events,
+        plugins: options.plugins,
+        patterns,
+        featuredMediaId: options.featuredMediaId,
+      },
       codec,
       options.definitions,
     ),
@@ -463,6 +472,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   });
   return {
     view,
+    featuredMediaId: options.featuredMediaId,
     schema,
     codec,
     slash,

@@ -592,6 +592,10 @@
 <p>在 WordPress 7.1.4 的图片工具栏打开「应用双色过滤器」后，可以选预设，或分别更改阴影和高亮。首次只选阴影时，高亮采用白色；清除会移除过滤器。真实参考站的弹层、颜色、区块注释和渲染出的 SVG 已记录在 <code>artifacts/admin-wp-remaining/image-duotone-reference/</code>。</p>
 <p>NetPress 从活动主题读取双色预设和自定义选色开关。控件可操作两端色点、主题色、自定义颜色和透明度；一次选色可以撤销，绑定和只读状态限制修改。编辑画布与访客页用 sRGB 亮度映射 RGB 和透明通道，再以原图透明度作蒙版。用一张含黑、灰、白和半透明黑色的 PNG 创建两处附件引用，在一处选色、清除、撤销、保存再重开。两个页面上四处取样逐一相等，第二处仍显示未滤色的原件。截图与读回值见 <code>artifacts/image-duotone-live/run-5650cc5c1d3b44ecacbd976f5500901c/</code>。</p>
 <p>标准 WXR 的图片注释使用 <code>style.color.duotone</code> 保存颜色对或主题引用；尺寸使用 WordPress 的像素字符串。首次实测发现原生解析器拒绝带数值 width、height HTML 属性的图片。改成其保存格式后，真实 WordPress 对导出的带滤镜图片及同附件原图均返回 <code>isValid=true</code>。结果见 <code>artifacts/image-duotone-live/run-f5a3f207d7c14aefa5ce546f0f12c9dc/wp-validation.json</code>。跨站媒体下载与 ID 映射沿用 WXR 传输流程。</p>
+<h2 id="image-cover">六十五 · 在图片上添加文字与封面编辑</h2>
+<p>WordPress 7.1.4 的「在图片上添加文字」会把图片转换为 <code>core/cover</code>，选中外层封面；说明成为居中、大号的子段落，后续可以单独编辑。空封面提供上传、媒体库、特色图片和主题色。参考站和 NetPress 均实测空态面板高 240px、内边距 24px、按钮高 40px。NetPress 从全局插入器新建封面的截图与测量见 <code>artifacts/cover-live/run-0f7b69df988c41e1a6007e4809d339cb/</code>。参考站实际操作、九宫格、全高和特色图状态见 <code>artifacts/admin-wp-remaining/image-cover-reference/steps.json</code>。</p>
+<p>在同一篇文章里，Chromium 已验证原图说明保存、转换后保留同一附件、撤销与重做、把内容放在右下角、全高切换和还原原高度。改写内部段落后，重新打开文章和访客页都显示了新文字与原背景。编辑画布的父封面应用区块的包装样式，文字选区由内部段落维护。操作截图见 <code>artifacts/image-cover-netpress/</code>。</p>
+<p>在独立站点选色建立了封面，并从空封面上传 MP4、从文章取特色图。640×360 的 MP4 在编辑画布和访客页均成功解码，时长约 12 秒。活动主题色、固定背景、双色图片、嵌套组和普通视频也随文章保存。该站点七个封面导出为标准 WXR，在真实 WordPress 中连同内部区块全部通过 <code>isValid</code> 校验。证据见 <code>artifacts/cover-live/run-cae9f878b196487faaadb214acd85d6f/</code>。当前视频背景已验证媒体文件；参考站「通过 URL 嵌入视频」的外部播放器另行接入。</p>
 </article>
 </main>
 </body>

@@ -7,6 +7,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { nodeName } from "../../schema/schema";
 import type { Codec } from "../../serialize/json";
 import { classicView } from "./classic-block";
+import { CoverView } from "./cover";
 import { embedView } from "./embed";
 import { galleryView } from "./gallery";
 import { imageView } from "./image";
@@ -43,6 +44,9 @@ export function createNodeViews(
     [nodeName("core/video")]: videoView(context),
     [nodeName("core/embed")]: embedView(context),
   };
+  const cover = definitions.find((definition) => definition.name === "core/cover");
+  if (cover)
+    views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);
   if (!codec) return views;
   views[nodeName("core/freeform")] = classicView(context);
   views[nodeName("core/query")] = (node, view, getPos) =>

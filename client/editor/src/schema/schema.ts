@@ -3,6 +3,7 @@
  * 每种区块是一种节点，属性是节点属性，子区块是子节点；编辑器不认识的类型是一个原子节点 `np_unknown`，原样保留 JSON。
  * 画布侧另有两处「展开」（见 ./canvas.ts）：图片 / 图集的说明是节点内容（figcaption 就地编辑），表格的 rows 是行 / 格节点。
  */
+import { coverDOM } from "./cover";
 import { __ } from "@netpress/editor-sdk";
 import {
   Schema,
@@ -513,6 +514,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         },
         0,
       ];
+    case "core/cover":
+      return (node) => coverDOM(node.attrs);
     case "core/group":
       return (node) => [
         definition.attributes.tagName?.values?.includes(node.attrs.tagName)
@@ -679,6 +682,7 @@ function contentExpression(
       return `${nodeName("core/paragraph")} (${allowed ? allowed.map(nodeName).join(" | ") : anyBlock})*`;
     }
     case "blocks": {
+      if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
       return allowed
         ? `(${allowed.map(nodeName).join(" | ")})+`

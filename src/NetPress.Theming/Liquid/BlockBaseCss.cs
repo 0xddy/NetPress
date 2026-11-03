@@ -17,6 +17,18 @@ public static class BlockBaseCss
 {
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
     public static string Css { get; } = """
+        .np-cover{display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;min-height:430px;padding:1em;box-sizing:border-box;overflow:hidden}
+        .np-cover.has-default-cover-font{--np-font-size-large:clamp(1.125rem,1.125rem + ((1vw - .2rem) * .392),1.375rem)}
+        .np-cover.is-dark{color:#fff}.np-cover.is-light{color:#000}
+        .np-cover>.np-cover__media,.np-cover>.np-cover__overlay{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;pointer-events:none}
+        .np-cover>.np-cover__media{object-fit:cover;z-index:0}
+        .np-cover>.np-cover__overlay{background:#000;z-index:1}
+        .np-cover>.np-cover__inner{width:100%;z-index:2;position:relative;color:inherit}
+        .np-cover.has-position-top-left,.np-cover.has-position-top-center,.np-cover.has-position-top-right{align-items:flex-start}
+        .np-cover.has-position-bottom-left,.np-cover.has-position-bottom-center,.np-cover.has-position-bottom-right{align-items:flex-end}
+        .np-cover.has-position-top-left,.np-cover.has-position-center-left,.np-cover.has-position-bottom-left{justify-content:flex-start}
+        .np-cover.has-position-top-right,.np-cover.has-position-center-right,.np-cover.has-position-bottom-right{justify-content:flex-end}
+        .np-cover:not(.has-position-center-center)>.np-cover__inner{width:auto}
         :where(.np-block-quote){--np-child-block-gap:20px;background-size:cover;border:0 solid currentColor;border-left-width:2px;padding:20px 30px;font-size:var(--np-font-size-large,1.33rem);font-weight:300}
         .np-block-quote.is-style-plain{border:0 none transparent;padding:0}
         :where(.np-block-quote)>:first-child{margin-block:0}

@@ -505,6 +505,63 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     supports: { align: ["left", "center", "right", "wide", "full"], anchor: true },
   },
   {
+    name: "core/cover",
+    get title() {
+      return __("Cover.Title");
+    },
+    get description() {
+      return __("Cover.Description");
+    },
+    category: "media",
+    icon: "cover",
+    attributes: {
+      media: { type: "media" },
+      src: { type: "url" },
+      alt: { type: "string" },
+      backgroundType: { type: "enum", values: ["image", "video"], default: "image" },
+      useFeaturedImage: { type: "boolean", default: false },
+      size: { type: "string" },
+      dimRatio: { type: "integer", min: 0, max: 100, default: 100 },
+      overlayColor: { type: "string" },
+      customOverlayColor: { type: "string" },
+      isDark: { type: "boolean", default: true },
+      contentPosition: {
+        type: "enum",
+        values: [
+          "top left",
+          "top center",
+          "top right",
+          "center left",
+          "center center",
+          "center right",
+          "bottom left",
+          "bottom center",
+          "bottom right",
+        ],
+        default: "center center",
+      },
+      focalPoint: { type: "object" },
+      hasParallax: { type: "boolean", default: false },
+      isRepeated: { type: "boolean", default: false },
+      duotone: { type: "array", items: "string", default: null },
+      duotonePreset: { type: "string" },
+      tagName: {
+        type: "enum",
+        values: ["div", "header", "main", "section", "article", "aside", "footer"],
+        default: "div",
+      },
+    },
+    content: { kind: "blocks" },
+    supports: {
+      align: ["left", "center", "right", "wide", "full"],
+      minHeight: true,
+      padding: true,
+      margin: ["top", "bottom"],
+      anchor: true,
+      templateLock: true,
+    },
+  },
+  {
     name: "core/gallery",
     get title() {
       return __("Gallery.Gallery");

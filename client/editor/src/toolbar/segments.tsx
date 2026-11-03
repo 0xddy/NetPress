@@ -47,6 +47,8 @@ import { CaptionButton } from "./CaptionButton";
 import { editingImageCaption, toggleImageCaption } from "../canvas/image-caption";
 import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
+import { imageToCover } from "../canvas/cover";
+import { CoverSegment } from "./CoverControls";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
@@ -115,6 +117,8 @@ export function BlockSegment(props: SegmentProps) {
     }
     case "core/image":
       return <ImageSegment {...props} />;
+    case "core/cover":
+      return <CoverSegment key={props.target.node.attrs.id} {...props} />;
     case "core/gallery":
       return <GallerySegment {...props} />;
     case "core/video":
@@ -213,6 +217,14 @@ function ImageSegment(props: SegmentProps) {
         />
       )}
       <ImageCropControl props={props} />
+      {(imageSource(attrs) || attrs.media) && (
+        <ToolbarButton
+          label={__("Cover.AddText")}
+          icon="cover"
+          disabled={!props.store.canvas.view.editable || !props.can(imageToCover(String(attrs.id)))}
+          onClick={() => props.run(imageToCover(String(attrs.id)))}
+        />
+      )}
       {!attrs.isDecorative && (imageSource(attrs) || attrs.media) ? (
         <CaptionButton
           visible={

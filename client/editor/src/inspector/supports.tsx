@@ -397,6 +397,18 @@ export function SupportsPanels({
       {section !== "styles" && !zoomGroup && beforeAdvanced}
       {section !== "styles" && hasAdvanced && (
         <Box title={__("QueryPanel.Advanced")} open={false} sidebar={sidebar}>
+          {definition.name === "core/cover" && (
+            <SelectControl
+              id={`${prefix}-cover-tag`}
+              label={__("Cover.HTMLElement")}
+              value={text(node, "tagName") || "div"}
+              disabled={store?.canvas.view.editable === false || !!bindingsOf(node).tagName}
+              options={["div", "header", "main", "section", "article", "aside", "footer"].map(
+                (value) => ({ value, label: value }),
+              )}
+              onChange={(value) => onChange("tagName", value)}
+            />
+          )}
           {definition.name === "core/group" && (
             <GroupHTMLElementControl
               store={store}
