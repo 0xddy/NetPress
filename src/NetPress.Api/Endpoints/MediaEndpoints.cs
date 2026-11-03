@@ -31,6 +31,7 @@ public static class MediaEndpoints
         group.MapPut("/{id:long}/description", UpdateDescriptionAsync).WithName("UpdateMediaDescription");
         group.MapPatch("/{id:long}", UpdateAsync).WithName("UpdateMedia").WithSummary("改标题 / 替代文本 / 说明 / 上传至（attachedTo，0 解开）");  // i18n: ignore
         group.MapPost("/{id:long}/edit", EditAsync).WithName("EditMediaImage").WithSummary("编辑图片：operations（每步 crop / rotate / flip / scale 之一）与 target（all / thumbnail / allButThumbnail）；原件另存，可还原");  // i18n: ignore
+        group.MapPost("/{id:long}/edit-copy", CreateEditedCopyAsync).WithName("CreateEditedMediaCopy").WithSummary("将编辑结果保存为新附件").RequireCapability(Capabilities.MediaUpload);  // i18n: ignore
         group.MapPost("/{id:long}/restore", RestoreAsync).WithName("RestoreMediaImage").WithSummary("还原原始图片");  // i18n: ignore
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMedia");
     }
@@ -60,10 +61,31 @@ public static class MediaEndpoints
         return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(long id, IMediaLibrary media, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, long id, IMediaLibrary media, IPermalinkRouter router, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker capabilities, IUserDirectory users, CancellationToken cancellationToken)
     {
         var item = await media.GetAsync(id, cancellationToken);
-        return item is null ? Problems.NotFound("Media.MediaDoesNotExist", id) : Results.Ok(Mappers.ToResponse(item, media, router));
+        if (item is null)
+            return Problems.NotFound("Media.MediaDoesNotExist", id);
+        var response = Mappers.ToResponse(item, media, router);
+        if (http.Request.Query["editContext"] == "1")
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            var canCopy = media is IMediaImageCopies copies && copies.SupportsImageCopy(item.MimeType)
+                && await capabilities.HasAsync(http.User, Capabilities.MediaUpload, cancellationToken)
+                && await contents.GetAsync(id, cancellationToken) is { } attachment
+                && await authorizer.CanAsync(http.User, ContentOperation.Edit, attachment, cancellationToken);
+            if (canCopy && item.AttachedTo is long parentId)
+            {
+                canCopy = await contents.GetAsync(parentId, cancellationToken) is { } parent
+                    && await authorizer.CanAsync(http.User, ContentOperation.Edit, parent, cancellationToken);
+            }
+            response = response with
+            {
+                CanCreateEditedCopy = canCopy,
+                AuthorName = canCopy && item.AuthorId is long authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null,
+            };
+        }
+        return Results.Ok(response);
     }
 
     private static async Task<IResult> UsagesAsync(HttpContext http, long id, IMediaUsageQuery usages, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -174,7 +196,19 @@ public static class MediaEndpoints
             return denied;
         }
 
-        var item = await media.UpdateAsync(id, body.Title, body.Alt, body.Caption, cancellationToken);
+        if (body.Description is not null && media is not IMediaImageCopies)
+            return Problems.Rejected("Media.CannotUpdateImageDetails");
+        MediaItem item;
+        try
+        {
+            item = body.Description is not null && media is IMediaImageCopies editor
+                ? await editor.UpdateDetailsAsync(id, new ImageCopyMetadata(body.Title, body.Alt, body.Caption, body.Description), cancellationToken)
+                : await media.UpdateAsync(id, body.Title, body.Alt, body.Caption, cancellationToken);
+        }
+        catch (ContentException ex)
+        {
+            return Problems.Rejected([ex.Message]);
+        }
         if (body.AttachedTo is { } target)
         {
             try
@@ -214,8 +248,23 @@ public static class MediaEndpoints
             return Problems.Rejected("Media.TargetMustBeAllThumbnailOrAllButThumbnail");
         }
 
-        var operations = new List<ImageOperation>(body.Operations.Count);
-        foreach (var step in body.Operations)
+        var operations = ParseOperations(body.Operations, allowStraightening: false);
+        if (operations is null)
+            return Problems.Rejected("Media.FlipMustBeHorizontalOrVertical");
+        try
+        {
+            return Results.Ok(Mappers.ToResponse(await media.EditImageAsync(id, new ImageEdit(operations, target.Value), cancellationToken), media, router));
+        }
+        catch (ContentException ex)
+        {
+            return Problems.Rejected([ex.Message]);
+        }
+    }
+
+    private static List<ImageOperation>? ParseOperations(List<MediaEditStep> steps, bool allowStraightening)
+    {
+        var operations = new List<ImageOperation>(steps.Count);
+        foreach (var step in steps)
         {
             var flip = step.Flip?.Trim().ToLowerInvariant() switch
             {
@@ -226,21 +275,45 @@ public static class MediaEndpoints
             };
             if (step.Flip is { Length: > 0 } && flip is null)
             {
-                return Problems.Rejected("Media.FlipMustBeHorizontalOrVertical");
+                return null;
             }
 
             operations.Add(new ImageOperation
             {
                 Crop = step.Crop is { } crop ? new ImageCrop(crop.X, crop.Y, crop.Width, crop.Height) : null,
                 Rotate = step.Rotate,
+                RotationDegrees = allowStraightening ? step.RotationDegrees : null,
                 Flip = flip,
                 Scale = step.Scale is { } scale ? new ImageScale(scale.Width, scale.Height) : null,
             });
         }
+        return operations;
+    }
 
+    private static async Task<IResult> CreateEditedCopyAsync(HttpContext http, long id, MediaImageCopyRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
+            return denied;
+        if (await media.GetAsync(id, cancellationToken) is not { } item)
+            return Problems.NotFound("Media.MediaDoesNotExist", id);
+        if (item.Url != body.SourceUrl || media is not IMediaImageCopies copies || !copies.SupportsImageCopy(item.MimeType))
+            return Problems.Rejected("Media.CannotCreateImageCopy");
+        if (item.AttachedTo is long parentId)
+        {
+            if (await contents.GetAsync(parentId, cancellationToken) is not { } parent)
+                return Problems.Rejected("Media.TheUploadedToContentDoesNotExist", parentId);
+            if (await AuthorizeContentAsync(http, ContentOperation.Edit, parent, authorizer, cancellationToken) is { } parentDenied)
+                return parentDenied;
+        }
+        var operations = ParseOperations(body.Operations, allowStraightening: true);
+        if (operations is null)
+            return Problems.Rejected("Media.FlipMustBeHorizontalOrVertical");
         try
         {
-            return Results.Ok(Mappers.ToResponse(await media.EditImageAsync(id, new ImageEdit(operations, target.Value), cancellationToken), media, router));
+            var result = await copies.CreateEditedCopyAsync(item, operations, new ImageCopyMetadata(body.Title, body.Alt, body.Caption, body.Description), http.User.GetUserId(), cancellationToken);
+            if (result.Vetoed)
+                return Problems.Rejected(result.Messages);
+            return Results.Created($"/api/v1/media/{result.Item!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Item, media, router));
         }
         catch (ContentException ex)
         {

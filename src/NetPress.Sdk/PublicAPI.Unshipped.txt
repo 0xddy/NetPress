@@ -2679,3 +2679,27 @@ override NetPress.Contents.RevisionHeader.GetHashCode() -> int
 override NetPress.Contents.RevisionHeader.ToString() -> string!
 static NetPress.Contents.RevisionHeader.operator !=(NetPress.Contents.RevisionHeader? left, NetPress.Contents.RevisionHeader? right) -> bool
 static NetPress.Contents.RevisionHeader.operator ==(NetPress.Contents.RevisionHeader? left, NetPress.Contents.RevisionHeader? right) -> bool
+NetPress.Media.IMediaImageCopies
+NetPress.Media.IMediaImageCopies.CreateEditedCopyAsync(NetPress.Media.MediaItem! source, System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageOperation!>! operations, NetPress.Media.ImageCopyMetadata! metadata, long? authorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaSaveResult!>!
+NetPress.Media.IMediaImageCopies.SupportsImageCopy(string! mimeType) -> bool
+NetPress.Media.ImageCopyMetadata
+NetPress.Media.ImageCopyMetadata.<Clone>$() -> NetPress.Media.ImageCopyMetadata!
+NetPress.Media.ImageCopyMetadata.Alt.get -> string?
+NetPress.Media.ImageCopyMetadata.Alt.init -> void
+NetPress.Media.ImageCopyMetadata.Caption.get -> string?
+NetPress.Media.ImageCopyMetadata.Caption.init -> void
+NetPress.Media.ImageCopyMetadata.Deconstruct(out string? Title, out string? Alt, out string? Caption, out string? Description) -> void
+NetPress.Media.ImageCopyMetadata.Description.get -> string?
+NetPress.Media.ImageCopyMetadata.Description.init -> void
+NetPress.Media.ImageCopyMetadata.Equals(NetPress.Media.ImageCopyMetadata? other) -> bool
+NetPress.Media.ImageCopyMetadata.ImageCopyMetadata(string? Title, string? Alt, string? Caption, string? Description) -> void
+NetPress.Media.ImageCopyMetadata.Title.get -> string?
+NetPress.Media.ImageCopyMetadata.Title.init -> void
+NetPress.Media.ImageOperation.RotationDegrees.get -> double?
+NetPress.Media.IMediaImageCopies.UpdateDetailsAsync(long id, NetPress.Media.ImageCopyMetadata! metadata, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem!>!
+NetPress.Media.ImageOperation.RotationDegrees.init -> void
+override NetPress.Media.ImageCopyMetadata.Equals(object? obj) -> bool
+override NetPress.Media.ImageCopyMetadata.GetHashCode() -> int
+override NetPress.Media.ImageCopyMetadata.ToString() -> string!
+static NetPress.Media.ImageCopyMetadata.operator !=(NetPress.Media.ImageCopyMetadata? left, NetPress.Media.ImageCopyMetadata? right) -> bool
+static NetPress.Media.ImageCopyMetadata.operator ==(NetPress.Media.ImageCopyMetadata? left, NetPress.Media.ImageCopyMetadata? right) -> bool

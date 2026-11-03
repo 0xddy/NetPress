@@ -326,6 +326,8 @@ public enum ImageFlip
 /// <summary>编辑图片的一步，四选一（同 WordPress image-edit 的 history：<c>c</c> 裁剪、<c>r</c> 旋转、<c>f</c> 翻转，加缩放）。按顺序作用在前一步的结果上。</summary>
 public sealed record ImageOperation
 {
+    /// <summary>按顺时针角度校正图像，用于区块媒体编辑器的旋转标尺。</summary>
+    public double? RotationDegrees { get; init; }
     /// <summary>裁剪。</summary>
     public ImageCrop? Crop { get; init; }
 
@@ -340,9 +342,10 @@ public sealed record ImageOperation
 
     /// <summary>恰好给了一样，且数值合法（裁剪宽高为正、旋转是 ±90 / 180、缩放宽高为正）。</summary>
     public bool IsValid =>
-        (Crop is not null ? 1 : 0) + (Rotate is not null ? 1 : 0) + (Flip is not null ? 1 : 0) + (Scale is not null ? 1 : 0) == 1
+        (Crop is not null ? 1 : 0) + (Rotate is not null ? 1 : 0) + (RotationDegrees is not null ? 1 : 0) + (Flip is not null ? 1 : 0) + (Scale is not null ? 1 : 0) == 1
         && (Crop is null || (Crop.X >= 0 && Crop.Y >= 0 && Crop.Width > 0 && Crop.Height > 0))
         && (Rotate is null || Rotate is 90 or -90 or 180 or -180 or 270)
+        && (RotationDegrees is null || RotationDegrees is >= -360 and <= 360 and not 0)
         && (Scale is null || (Scale.Width > 0 && Scale.Height > 0));
 }
 
@@ -363,6 +366,38 @@ public enum ImageEditTarget
 /// <param name="Operations">按顺序的步骤，至少一步。</param>
 /// <param name="Target">作用到哪些尺寸。</param>
 public sealed record ImageEdit(IReadOnlyList<ImageOperation> Operations, ImageEditTarget Target = ImageEditTarget.All);
+
+/// <summary>另存图像时要覆盖的媒体资料；未赋值的字段沿用来源附件。</summary>
+/// <param name="Title">标题。</param>
+/// <param name="Alt">替代文字。</param>
+/// <param name="Caption">说明文字。</param>
+/// <param name="Description">描述。</param>
+public sealed record ImageCopyMetadata(string? Title, string? Alt, string? Caption, string? Description);
+
+/// <summary>媒体库可选能力：将图像变换结果存为新附件。</summary>
+public interface IMediaImageCopies
+{
+    /// <summary>该类型是否支持像素编辑。</summary>
+    /// <param name="mimeType">输入图像的 MIME 类型。</param>
+    /// <returns>是否支持。</returns>
+    bool SupportsImageCopy(string mimeType);
+
+    /// <summary>只改资料时更新已有附件，标题、描述与文件资料一并保存。</summary>
+    /// <param name="id">附件 ID。</param>
+    /// <param name="metadata">要覆盖的资料。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存后的附件。</returns>
+    Task<MediaItem> UpdateDetailsAsync(long id, ImageCopyMetadata metadata, CancellationToken cancellationToken = default);
+
+    /// <summary>变换来源附件的像素并走正常上传管线，保留来源附件及其派生文件。</summary>
+    /// <param name="source">来源附件。</param>
+    /// <param name="operations">按执行顺序排列的变换。</param>
+    /// <param name="metadata">新附件的资料。</param>
+    /// <param name="authorId">操作用户。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>上传结果。</returns>
+    Task<MediaSaveResult> CreateEditedCopyAsync(MediaItem source, IReadOnlyList<ImageOperation> operations, ImageCopyMetadata metadata, long? authorId, CancellationToken cancellationToken = default);
+}
 
 /// <summary>媒体库：上传、查询、删除、取地址（17「数据访问规则」）。请求作用域服务。</summary>
 public interface IMediaLibrary

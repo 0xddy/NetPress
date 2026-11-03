@@ -20974,3 +20974,211 @@ msgstr "当前图片无法替换。"
 
 msgid "ImageReplace.Failed"
 msgstr "替换图片失败，请重试。"
+
+msgid "Media.CannotCreateImageCopy"
+msgstr "无法编辑这张图片。请从媒体库重新打开后再试。"
+
+msgid "ImageStage.ResizeTopLeft"
+msgstr "从左上角开始调整大小"
+
+msgid "ImageStage.ResizeTop"
+msgstr "从上边缘调整大小"
+
+msgid "ImageStage.ResizeTopRight"
+msgstr "从右上角开始调整大小"
+
+msgid "ImageStage.ResizeRight"
+msgstr "从右边缘调整大小"
+
+msgid "ImageStage.ResizeBottomRight"
+msgstr "从右下角开始调整大小"
+
+msgid "ImageStage.ResizeBottom"
+msgstr "从底部边缘调整大小"
+
+msgid "ImageStage.ResizeBottomLeft"
+msgstr "从左下角开始调整大小"
+
+msgid "ImageStage.ResizeLeft"
+msgstr "从左边缘调整大小"
+
+msgid "ImageStage.Instructions"
+msgstr "聚焦此区域后，使用箭头键移动图片，使用加号或减号缩放。按 Tab 键切换到调整大小手柄，使用箭头键调整裁剪区域。按住 Shift 键增大调整步长。按住 Shift 拖动可移动裁剪区域。按 Esc 键取消当前拖动。"
+
+msgid "ImageStage.Image"
+msgstr "裁剪图片"
+
+msgid "ImageStage.Straighten"
+msgstr "精细旋转"
+
+msgid "ImageStage.Angle"
+msgstr "旋转角度"
+
+msgid "ImageDialog.EditMedia"
+msgstr "编辑媒体"
+
+msgid "ImageDialog.KeyboardShortcuts"
+msgstr "键盘快捷键"
+
+msgid "ImageDialog.Details"
+msgstr "详情"
+
+msgid "ImageDialog.Close"
+msgstr "关闭"
+
+msgid "ImageDialog.ClosePanel"
+msgstr "关闭媒体面板"
+
+msgid "ImageDialog.MediaDetails"
+msgstr "媒体详情"
+
+msgid "ImageDialog.Crop"
+msgstr "裁剪"
+
+msgid "ImageDialog.Rotate"
+msgstr "旋转"
+
+msgid "ImageDialog.RotateLeft"
+msgstr "逆时针旋转 90°"
+
+msgid "ImageDialog.RotateRight"
+msgstr "顺时针旋转 90°"
+
+msgid "ImageDialog.Flip"
+msgstr "翻转"
+
+msgid "ImageDialog.FlipHorizontal"
+msgstr "水平翻转"
+
+msgid "ImageDialog.FlipVertical"
+msgstr "垂直翻转"
+
+msgid "ImageDialog.Zoom"
+msgstr "缩放"
+
+msgid "ImageDialog.ZoomIn"
+msgstr "放大"
+
+msgid "ImageDialog.ZoomOut"
+msgstr "缩小"
+
+msgid "ImageDialog.AspectRatio"
+msgstr "纵横比"
+
+msgid "ImageDialog.AspectFree"
+msgstr "自由"
+
+msgid "ImageDialog.AspectOriginal"
+msgstr "原始"
+
+msgid "ImageDialog.AspectSquare"
+msgstr "正方形 - 1:1"
+
+msgid "ImageDialog.AspectStandard"
+msgstr "标准 - 4:3"
+
+msgid "ImageDialog.AspectPortrait"
+msgstr "纵向 - 3:4"
+
+msgid "ImageDialog.AspectClassic"
+msgstr "经典 - 3:2"
+
+msgid "ImageDialog.AspectClassicPortrait"
+msgstr "经典纵向 - 2:3"
+
+msgid "ImageDialog.AspectWide"
+msgstr "宽幅 - 16:9"
+
+msgid "ImageDialog.AspectTall"
+msgstr "高幅 - 9:16"
+
+msgid "ImageDialog.Title"
+msgstr "标题"
+
+msgid "ImageDialog.Alt"
+msgstr "替代文字"
+
+
+msgid "ImageDialog.Caption"
+msgstr "说明文字"
+
+msgid "ImageDialog.Description"
+msgstr "描述"
+
+msgid "ImageDialog.Date"
+msgstr "添加日期"
+
+msgid "ImageDialog.Author"
+msgstr "作者"
+
+msgid "ImageDialog.FileName"
+msgstr "文件名"
+
+msgid "ImageDialog.FileType"
+msgstr "文件类型"
+
+msgid "ImageDialog.FileSize"
+msgstr "文件大小"
+
+msgid "ImageDialog.Dimensions"
+msgstr "尺寸"
+
+msgid "ImageDialog.AttachedTo"
+msgstr "附加到"
+
+msgid "ImageDialog.Unattached"
+msgstr "（尚未附加）"
+
+msgid "ImageDialog.Reset"
+msgstr "重置"
+
+msgid "ImageDialog.Undo"
+msgstr "撤销"
+
+msgid "ImageDialog.Redo"
+msgstr "重做"
+
+msgid "ImageDialog.Cancel"
+msgstr "取消"
+
+msgid "ImageDialog.Save"
+msgstr "保存"
+
+msgid "ImageDialog.Saving"
+msgstr "正在保存…"
+
+msgid "ImageDialog.SaveError"
+msgstr "无法保存媒体，请重试。"
+
+msgid "ImageDialog.DiscardTitle"
+msgstr "放弃更改？"
+
+msgid "ImageDialog.DiscardDescription"
+msgstr "您有尚未保存的更改。如果离开，您的更改将丢失。"
+
+msgid "ImageDialog.KeepEditing"
+msgstr "继续编辑"
+
+msgid "ImageDialog.Discard"
+msgstr "放弃更改"
+
+msgid "ImageDialog.KeyboardMove"
+msgstr "聚焦图片后，使用箭头键移动图片，使用加号或减号缩放。按 Tab 键可切换到调整大小手柄和控件。"
+
+msgid "ImageDialog.KeyboardResize"
+msgstr "使用箭头键调整裁剪区域大小。按住 Shift 键可增大调整步长。"
+
+msgid "ImageDialog.KeyboardHistory"
+msgstr "使用 Ctrl/Cmd+Z 撤销，Ctrl/Cmd+Shift+Z 重做，按 Escape 关闭。"
+
+msgid "Media.CannotUpdateImageDetails"
+msgstr "媒体库无法更新这些图片资料。"
+
+msgid "ImageCrop.Crop"
+msgstr "裁剪"
+
+msgid "ImageCrop.Saved"
+msgstr "媒体已保存。"
+
+msgid "ImageCrop.SavedToLibrary"
+msgstr "已保存至媒体库。"

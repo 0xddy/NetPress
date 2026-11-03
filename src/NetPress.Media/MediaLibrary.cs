@@ -18,7 +18,7 @@ namespace NetPress.Media;
 /// <see cref="IMediaLibrary"/> 的实现，请求作用域。上传：读入 → 按魔数识别类型并校验 → 哈希与宽高 → <c>Media.Uploading</c>（可否决）→
 /// 写存储 → 建 <c>media</c> 内容（经 <see cref="IContentStore"/>，走钩子）与 <c>media_files</c> 行 → <c>Media.Uploaded</c>。
 /// </summary>
-public sealed class MediaLibrary : IMediaLibrary
+public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
 {
     private const int MaxBaseNameLength = 80;
 
@@ -297,13 +297,23 @@ public sealed class MediaLibrary : IMediaLibrary
     }
 
     /// <inheritdoc />
-    public async Task<MediaItem> UpdateAsync(long id, string? title = null, string? alt = null, string? caption = null, CancellationToken cancellationToken = default)
+    public Task<MediaItem> UpdateAsync(long id, string? title = null, string? alt = null, string? caption = null, CancellationToken cancellationToken = default) =>
+        UpdateDetailsAsync(id, new ImageCopyMetadata(title, alt, caption, null), cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<MediaItem> UpdateDetailsAsync(long id, ImageCopyMetadata metadata, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(metadata);
+        var (title, alt, caption, description) = metadata;
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
-        if (title is not null && !string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title)
+        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description.Trim() != (item.Description ?? "")))
         {
             var content = (await _contents.GetAsync(id, cancellationToken))!;
-            var result = await _contents.SaveAsync(content.ToDraft() with { Title = title.Trim() }, cancellationToken);
+            var draft = content.ToDraft() with { Title = string.IsNullOrWhiteSpace(title) ? item.Title : title.Trim() };
+            if (description is not null)
+                draft = MediaContentType.WithDescription(draft, description);
+            var result = await _contents.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
                 throw new ContentException("改标题被否决：" + string.Join("；", result.Messages));
@@ -327,6 +337,8 @@ public sealed class MediaLibrary : IMediaLibrary
             _db.Entry(row).State = EntityState.Detached;
         }
 
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
         return (await GetAsync(id, cancellationToken))!;
     }
 
@@ -490,11 +502,40 @@ public sealed class MediaLibrary : IMediaLibrary
     }
 
     /// <inheritdoc />
-    public async Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default)
+    public bool SupportsImageCopy(string mimeType) => _resizer?.Supports(mimeType) == true;
+
+    /// <inheritdoc />
+    public async Task<MediaSaveResult> CreateEditedCopyAsync(MediaItem source, IReadOnlyList<ImageOperation> operations, ImageCopyMetadata metadata, long? authorId, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(edit);
-        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
-        if (edit.Operations.Count == 0 || edit.Operations.Any(static o => !o.IsValid))
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(metadata);
+        var transformed = await TransformImageAsync(source, operations, cancellationToken);
+        var stem = Path.GetFileNameWithoutExtension(source.FileName);
+        var suffix = stem.LastIndexOf("-edited-", StringComparison.Ordinal);
+        if (suffix >= 0 && int.TryParse(stem.AsSpan(suffix + 8), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            stem = stem[..(suffix + 7)];
+        if (!stem.EndsWith("-edited", StringComparison.Ordinal))
+            stem += "-edited";
+        var extension = ImageExtension(source.FileName, transformed.MimeType);
+        using var pixels = new MemoryStream(transformed.Content.ToArray(), writable: false);
+        return await UploadAsync(new MediaUpload
+        {
+            Content = pixels,
+            FileName = $"{stem}.{extension}",
+            ContentType = transformed.MimeType,
+            AuthorId = authorId,
+            AttachedTo = source.AttachedTo,
+            Title = metadata.Title ?? source.Title,
+            Alt = metadata.Alt ?? source.Alt,
+            Caption = metadata.Caption ?? source.Caption,
+            Description = metadata.Description ?? source.Description,
+        }, cancellationToken);
+    }
+
+    private async Task<ImageResizeResult> TransformImageAsync(MediaItem item, IReadOnlyList<ImageOperation> operations, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+        if (operations.Count == 0 || operations.Any(static o => !o.IsValid))
         {
             throw new ContentException("编辑步骤不合法：至少一步，每步只能是裁剪、旋转、翻转、缩放之一，数值要合法");
         }
@@ -505,8 +546,17 @@ public sealed class MediaLibrary : IMediaLibrary
         }
 
         var store = ConfiguredFileStores.For(_store, item.Storage);
-        var source = await ReadAllAsync(store, item.Path, cancellationToken) ?? throw new ContentException($"媒体 {id} 的原件 {item.Path} 不在存储里");
-        var result = await _resizer.TransformAsync(source, item.MimeType, edit.Operations, cancellationToken) ?? throw new ContentException("图片解不开、裁剪越界，或缩放会放大");
+        var source = await ReadAllAsync(store, item.Path, cancellationToken) ?? throw new ContentException($"媒体 {item.Id} 的原件 {item.Path} 不在存储里");
+        return await _resizer.TransformAsync(source, item.MimeType, operations, cancellationToken) ?? throw new ContentException("图片解不开、裁剪越界，或缩放会放大");
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
+        var result = await TransformImageAsync(item, edit.Operations, cancellationToken);
+        var store = ConfiguredFileStores.For(_store, item.Storage);
         var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
         try
         {
@@ -516,7 +566,7 @@ public sealed class MediaLibrary : IMediaLibrary
                 // 只换缩略图：原件与别的档不动，按缩略图那一档从编辑结果缩，写成 -e 名字的派生文件
                 var sizes = await EffectiveSizesAsync(cancellationToken);
                 var thumbnailSize = sizes.FirstOrDefault(static s => s.Name == ImageSizes.Thumbnail) ?? throw new ContentException("「媒体」设置里没有缩略图这一档");
-                var set = await _resizer.ResizeAsync(result.Content, result.MimeType, [thumbnailSize], cancellationToken);
+                var set = await _resizer!.ResizeAsync(result.Content, result.MimeType, [thumbnailSize], cancellationToken);
                 var thumbnail = set.Sizes.TryGetValue(ImageSizes.Thumbnail, out var scaled) ? scaled : result;   // 编辑结果比缩略图还小就直接用（不放大）
                 var thumbnailPath = VariantPath(EditedPath(item.Path, result.MimeType), thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
                 using (var stream = new MemoryStream(thumbnail.Content.ToArray(), writable: false))
@@ -648,13 +698,7 @@ public sealed class MediaLibrary : IMediaLibrary
             stem = stem[..marker];
         }
 
-        var extension = mimeType switch
-        {
-            "image/jpeg" => "jpg",
-            "image/png" => "png",
-            "image/webp" => "webp",
-            _ => Path.GetExtension(path).TrimStart('.'),
-        };
+        var extension = ImageExtension(path, mimeType);
         var suffix = _time.GetUtcNow().ToUnixTimeSeconds() * 1000 + Random.Shared.Next(100, 1000);
         return string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-e{suffix}.{extension}");
     }
@@ -862,18 +906,20 @@ public sealed class MediaLibrary : IMediaLibrary
         var slash = path.LastIndexOf('/');
         var folder = slash < 0 ? "" : path[..(slash + 1)];
         var stem = Path.GetFileNameWithoutExtension(path.AsSpan(folder.Length)).ToString();
-        var extension = mimeType switch
-        {
-            "image/jpeg" => "jpg",
-            "image/png" => "png",
-            "image/webp" => "webp",
-            _ => Path.GetExtension(path).TrimStart('.'),
-        };
+        var extension = ImageExtension(path, mimeType);
         return string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-{width}x{height}.{extension}");
     }
 
     private static string SerializeVariants(Dictionary<string, MediaVariant> variants) =>
         variants.Count == 0 ? "{}" : JsonSerializer.Serialize(variants, MediaJsonContext.Default.DictionaryStringMediaVariant);
+
+    private static string ImageExtension(string path, string mimeType) => mimeType switch
+    {
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/webp" => "webp",
+        _ => Path.GetExtension(path).TrimStart('.'),
+    };
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);

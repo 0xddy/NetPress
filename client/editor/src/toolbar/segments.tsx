@@ -41,6 +41,7 @@ import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
 import { ImageReplaceMenu } from "./ImageReplaceMenu";
+import { ImageCropControl } from "./ImageCropControl";
 import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 
@@ -190,7 +191,6 @@ function ImageSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {!bindings.src && !bindings.media && <ImageReplaceMenu props={props} />}
       {attrs.isDecorative !== true && (
         <IconButton
           label={link ? __("Segments.LinkSet") : __("Common.Link")}
@@ -208,6 +208,8 @@ function ImageSegment(props: SegmentProps) {
           }
         />
       )}
+      <ImageCropControl props={props} />
+      {!bindings.src && !bindings.media && <ImageReplaceMenu props={props} />}
     </>
   );
 }

@@ -20974,3 +20974,211 @@ msgstr "This image can no longer be replaced."
 
 msgid "ImageReplace.Failed"
 msgstr "Unable to replace image. Try again."
+
+msgid "Media.CannotCreateImageCopy"
+msgstr "This image cannot be edited. Reopen it from the media library and try again."
+
+msgid "ImageStage.ResizeTopLeft"
+msgstr "Resize from top left corner"
+
+msgid "ImageStage.ResizeTop"
+msgstr "Resize from top edge"
+
+msgid "ImageStage.ResizeTopRight"
+msgstr "Resize from top right corner"
+
+msgid "ImageStage.ResizeRight"
+msgstr "Resize from right edge"
+
+msgid "ImageStage.ResizeBottomRight"
+msgstr "Resize from bottom right corner"
+
+msgid "ImageStage.ResizeBottom"
+msgstr "Resize from bottom edge"
+
+msgid "ImageStage.ResizeBottomLeft"
+msgstr "Resize from bottom left corner"
+
+msgid "ImageStage.ResizeLeft"
+msgstr "Resize from left edge"
+
+msgid "ImageStage.Instructions"
+msgstr "When focused, use arrow keys to move the image, plus or minus to zoom. Tab to resize handles and use arrow keys to resize the crop. Hold Shift for larger steps. Shift-drag to move the crop area. Escape cancels the current drag."
+
+msgid "ImageStage.Image"
+msgstr "Crop image"
+
+msgid "ImageStage.Straighten"
+msgstr "Fine rotation"
+
+msgid "ImageStage.Angle"
+msgstr "Rotation angle"
+
+msgid "ImageDialog.EditMedia"
+msgstr "Edit media"
+
+msgid "ImageDialog.KeyboardShortcuts"
+msgstr "Keyboard shortcuts"
+
+msgid "ImageDialog.Details"
+msgstr "Details"
+
+msgid "ImageDialog.Close"
+msgstr "Close"
+
+msgid "ImageDialog.ClosePanel"
+msgstr "Close media panel"
+
+msgid "ImageDialog.MediaDetails"
+msgstr "Media details"
+
+msgid "ImageDialog.Crop"
+msgstr "Crop"
+
+msgid "ImageDialog.Rotate"
+msgstr "Rotate"
+
+msgid "ImageDialog.RotateLeft"
+msgstr "Rotate 90° counterclockwise"
+
+msgid "ImageDialog.RotateRight"
+msgstr "Rotate 90° clockwise"
+
+msgid "ImageDialog.Flip"
+msgstr "Flip"
+
+msgid "ImageDialog.FlipHorizontal"
+msgstr "Flip horizontal"
+
+msgid "ImageDialog.FlipVertical"
+msgstr "Flip vertical"
+
+msgid "ImageDialog.Zoom"
+msgstr "Zoom"
+
+msgid "ImageDialog.ZoomIn"
+msgstr "Zoom in"
+
+msgid "ImageDialog.ZoomOut"
+msgstr "Zoom out"
+
+msgid "ImageDialog.AspectRatio"
+msgstr "Aspect ratio"
+
+msgid "ImageDialog.AspectFree"
+msgstr "Free"
+
+msgid "ImageDialog.AspectOriginal"
+msgstr "Original"
+
+msgid "ImageDialog.AspectSquare"
+msgstr "Square - 1:1"
+
+msgid "ImageDialog.AspectStandard"
+msgstr "Standard - 4:3"
+
+msgid "ImageDialog.AspectPortrait"
+msgstr "Portrait - 3:4"
+
+msgid "ImageDialog.AspectClassic"
+msgstr "Classic - 3:2"
+
+msgid "ImageDialog.AspectClassicPortrait"
+msgstr "Classic portrait - 2:3"
+
+msgid "ImageDialog.AspectWide"
+msgstr "Wide - 16:9"
+
+msgid "ImageDialog.AspectTall"
+msgstr "Tall - 9:16"
+
+msgid "ImageDialog.Title"
+msgstr "Title"
+
+msgid "ImageDialog.Alt"
+msgstr "Alternative text"
+
+
+msgid "ImageDialog.Caption"
+msgstr "Caption"
+
+msgid "ImageDialog.Description"
+msgstr "Description"
+
+msgid "ImageDialog.Date"
+msgstr "Uploaded on"
+
+msgid "ImageDialog.Author"
+msgstr "Uploaded by"
+
+msgid "ImageDialog.FileName"
+msgstr "File name"
+
+msgid "ImageDialog.FileType"
+msgstr "File type"
+
+msgid "ImageDialog.FileSize"
+msgstr "File size"
+
+msgid "ImageDialog.Dimensions"
+msgstr "Dimensions"
+
+msgid "ImageDialog.AttachedTo"
+msgstr "Uploaded to"
+
+msgid "ImageDialog.Unattached"
+msgstr "(Unattached)"
+
+msgid "ImageDialog.Reset"
+msgstr "Reset"
+
+msgid "ImageDialog.Undo"
+msgstr "Undo"
+
+msgid "ImageDialog.Redo"
+msgstr "Redo"
+
+msgid "ImageDialog.Cancel"
+msgstr "Cancel"
+
+msgid "ImageDialog.Save"
+msgstr "Save"
+
+msgid "ImageDialog.Saving"
+msgstr "Saving…"
+
+msgid "ImageDialog.SaveError"
+msgstr "The media could not be saved. Please try again."
+
+msgid "ImageDialog.DiscardTitle"
+msgstr "Discard changes?"
+
+msgid "ImageDialog.DiscardDescription"
+msgstr "You have unsaved changes. If you leave, your changes will be lost."
+
+msgid "ImageDialog.KeepEditing"
+msgstr "Keep editing"
+
+msgid "ImageDialog.Discard"
+msgstr "Discard changes"
+
+msgid "ImageDialog.KeyboardMove"
+msgstr "Focus the image and use the arrow keys to move it. Use plus or minus to zoom. Press Tab to move between resize handles and controls."
+
+msgid "ImageDialog.KeyboardResize"
+msgstr "Use the arrow keys to resize the crop area. Hold Shift to increase the step size."
+
+msgid "ImageDialog.KeyboardHistory"
+msgstr "Use Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo, and Escape to close."
+
+msgid "Media.CannotUpdateImageDetails"
+msgstr "The media library cannot update these image details."
+
+msgid "ImageCrop.Crop"
+msgstr "Crop"
+
+msgid "ImageCrop.Saved"
+msgstr "Media saved."
+
+msgid "ImageCrop.SavedToLibrary"
+msgstr "Saved to the media library."

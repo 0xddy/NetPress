@@ -163,7 +163,7 @@ public sealed class SkiaImageResizer : IImageResizer
 
         if (operation.Crop is { } crop)
         {
-            if (crop.X + crop.Width > image.Width || crop.Y + crop.Height > image.Height)
+            if (crop.X > image.Width - crop.Width || crop.Y > image.Height - crop.Height)
             {
                 return null;
             }
@@ -173,21 +173,28 @@ public sealed class SkiaImageResizer : IImageResizer
             return image.ExtractSubset(subset, new SKRectI(crop.X, crop.Y, crop.X + crop.Width, crop.Y + crop.Height)) ? subset.Copy() : null;
         }
 
-        if (operation.Rotate is { } degrees)
+        if (operation.Rotate.HasValue || operation.RotationDegrees.HasValue)
         {
-            var turn = ((degrees % 360) + 360) % 360;
+            var clockwise = operation.RotationDegrees ?? -operation.Rotate!.Value;
+            var turn = (clockwise % 360 + 360) % 360;
             if (turn == 0)
             {
                 return image;
             }
 
-            // WordPress 的正角度是向左（逆时针）；Skia 的 RotateDegrees 正角度是顺时针
-            var swap = turn is 90 or 270;
-            var target = new SKBitmap(swap ? image.Height : image.Width, swap ? image.Width : image.Height, image.ColorType, image.AlphaType);
+            var radians = turn * Math.PI / 180;
+            var cos = Math.Abs(Math.Cos(radians));
+            var sin = Math.Abs(Math.Sin(radians));
+            var width = (int)Math.Ceiling(image.Width * cos + image.Height * sin - 1e-9);
+            var height = (int)Math.Ceiling(image.Width * sin + image.Height * cos - 1e-9);
+            // 极长的窄图斜转后可能产生巨大的空白画布。先检查面积，再分配像素。
+            if (width < 1 || height < 1 || (turn % 90 != 0 && (long)width * height > 64L * 1024 * 1024))
+                return null;
+            var target = new SKBitmap(width, height, image.ColorType, image.AlphaType);
             using var canvas = new SKCanvas(target);
             canvas.Clear(SKColors.Transparent);
             canvas.Translate(target.Width / 2f, target.Height / 2f);
-            canvas.RotateDegrees(-turn);
+            canvas.RotateDegrees((float)turn);
             canvas.Translate(-image.Width / 2f, -image.Height / 2f);
             using var rotatedSource = SKImage.FromBitmap(image);
             canvas.DrawImage(rotatedSource, 0f, 0f, Sampling);

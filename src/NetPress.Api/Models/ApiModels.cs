@@ -209,6 +209,13 @@ public sealed record CsrfResponse(string Token, string HeaderName);
 /// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）；<c>link</c> 是附件页（WordPress 的 <c>attachment_link</c>）。</summary>
 public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants)
 {
+    /// <summary>当前编辑者能否从此附件制作新图片。只在编辑上下文中提供。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CanCreateEditedCopy { get; init; }
+
+    /// <summary>打开媒体编辑器时显示的附件作者。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AuthorName { get; init; }
     /// <summary>附件描述，独立于图片说明。</summary>
     public string? Description { get; init; }
 
@@ -258,6 +265,9 @@ public sealed class MediaDescriptionRequest
 /// <summary>改媒体元数据。</summary>
 public sealed class MediaUpdateRequest
 {
+    /// <summary>附件描述；省略则不修改。</summary>
+    public string? Description { get; set; }
+
     /// <summary>标题。</summary>
     public string? Title { get; set; }
 
@@ -287,6 +297,8 @@ public sealed class MediaEditRequest
 /// <summary>编辑图片的一步（四选一）。</summary>
 public sealed class MediaEditStep
 {
+    /// <summary>另存图片的顺时针旋转角度；与原有正交旋转二选一。</summary>
+    public double? RotationDegrees { get; set; }
     /// <summary>裁剪（原图像素）。</summary>
     public MediaCropRequest? Crop { get; set; }
 
@@ -298,6 +310,28 @@ public sealed class MediaEditStep
 
     /// <summary>缩放（只缩小）。</summary>
     public MediaScaleRequest? Scale { get; set; }
+}
+
+/// <summary>区块媒体编辑器另存新附件。请求的源网址仅用于核对当前附件。</summary>
+public sealed class MediaImageCopyRequest
+{
+    /// <summary>打开时的原图网址。</summary>
+    public string? SourceUrl { get; set; }
+
+    /// <summary>按顺序应用的图像操作。</summary>
+    public List<MediaEditStep> Operations { get; set; } = [];
+
+    /// <summary>新标题；未提供则沿用。</summary>
+    public string? Title { get; set; }
+
+    /// <summary>新替代文字；未提供则沿用。</summary>
+    public string? Alt { get; set; }
+
+    /// <summary>新说明；未提供则沿用。</summary>
+    public string? Caption { get; set; }
+
+    /// <summary>新描述；未提供则沿用。</summary>
+    public string? Description { get; set; }
 }
 
 /// <summary>裁剪框。</summary>
@@ -2072,6 +2106,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MediaDescriptionRequest))]
 [JsonSerializable(typeof(MediaMonthResponse[]))]
 [JsonSerializable(typeof(MediaEditRequest))]
+[JsonSerializable(typeof(MediaImageCopyRequest))]
 [JsonSerializable(typeof(MediaDefaultsResponse))]
 [JsonSerializable(typeof(CommentResponse))]
 [JsonSerializable(typeof(CommentResponse[]))]

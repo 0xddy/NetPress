@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Sites;
 using NetPress.Testing;
@@ -14,6 +16,165 @@ namespace NetPress.Contents.Tests;
 public sealed class MediaApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 区块裁剪另存附件保留来源并遵守上传资源及父内容权限()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+        var store = scope.ServiceProvider.GetRequiredService<IFileStore>();
+        var parent = (await contents.SaveAsync(new ContentDraft("post") { Title = "裁剪所在文章", AuthorId = users.Author.GetUserId() }, Ct)).Content!;
+        var (body, contentType) = ApiClient.Multipart("file", "block.png", Png(400, 200), "image/png",
+            ("title", "原图标题"), ("alt", "原图替代文字"), ("caption", "原图说明"), ("description", "原图描述"),
+            ("attachedTo", parent.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var uploaded = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = body, ContentType = contentType, User = users.Author }, Ct);
+        Assert.Equal(StatusCodes.Status201Created, uploaded.StatusCode);
+        var id = ApiClient.Json(uploaded).GetProperty("id").GetInt64();
+        var original = (await library.GetAsync(id, Ct))!;
+
+        // 来源已做过经典翻转：复制应读取当前像素，并保留还原链和全部派生文件。
+        var source = await library.EditImageAsync(id, new ImageEdit([new ImageOperation { Flip = ImageFlip.Horizontal }]), Ct);
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var path in original.Variants.Values.Select(static v => v.Path).Concat(source.Variants.Values.Select(static v => v.Path)).Append(original.Path).Append(source.Path).Distinct(StringComparer.Ordinal))
+        {
+            files.Add(path, await ReadFileAsync(store, path));
+        }
+        var sourceContent = (await contents.GetAsync(id, Ct))!;
+        var sourceJson = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media/{id}", cancellationToken: Ct)).GetRawText();
+        var publicContext = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media/{id}", users.Author, cancellationToken: Ct));
+        Assert.True(!publicContext.TryGetProperty("canCreateEditedCopy", out var publicCapability) || publicCapability.ValueKind == JsonValueKind.Null);
+
+        async Task<bool> CanCopy(long mediaId, ClaimsPrincipal? user)
+        {
+            var response = await ApiClient.GetAsync(site, $"/api/v1/media/{mediaId}?editContext=1", user, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            Assert.Equal("private, no-store", response.Headers.CacheControl.ToString());
+            return ApiClient.Json(response).GetProperty("canCreateEditedCopy").GetBoolean();
+        }
+        var operations = new object[] { new { rotationDegrees = 90 }, new { crop = new { x = 10, y = 50, width = 180, height = 300 } } };
+        object CopyBody(string url) => new { sourceUrl = url, operations };
+        var copyUrl = $"/api/v1/media/{id}/edit-copy";
+        Assert.True(await CanCopy(id, users.Author));
+        Assert.False(await CanCopy(id, null));
+        Assert.False(await CanCopy(id, users.Subscriber));
+        Assert.False(await CanCopy(id, users.Contributor));
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", copyUrl, CopyBody(source.Url), cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", copyUrl, CopyBody(source.Url), users.Subscriber, cancellationToken: Ct)).StatusCode);
+
+        var copiedResponse = await ApiClient.SendAsync(site, "POST", copyUrl, CopyBody(source.Url), users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, copiedResponse.StatusCode);
+        var copiedJson = ApiClient.Json(copiedResponse);
+        var copiedId = copiedJson.GetProperty("id").GetInt64();
+        Assert.Equal($"/api/v1/media/{copiedId}", copiedResponse.Headers.Location.ToString());
+        Assert.NotEqual(id, copiedId);
+        var copied = (await library.GetAsync(copiedId, Ct))!;
+        Assert.NotEqual(source.Uid, copied.Uid);
+        Assert.NotEqual(source.Path, copied.Path);
+        Assert.NotEqual(source.Sha256, copied.Sha256);
+        Assert.Equal((180, 300), (copied.Width, copied.Height));
+        Assert.Equal((source.Title, source.Alt, source.Caption, source.Description, source.AttachedTo), (copied.Title, copied.Alt, copied.Caption, copied.Description, copied.AttachedTo));
+        Assert.Equal(users.Editor.GetUserId(), copied.AuthorId);
+        Assert.False(copied.CanRestore);
+        Assert.NotEmpty(copied.Variants);
+        using (var pixels = SKBitmap.Decode(await ReadFileAsync(store, copied.Path)))
+        {
+            // 原图右红左白，顺时针转后上白下红，裁剪坐标作用在旋转后的画布。
+            Assert.Equal((180, 300), (pixels.Width, pixels.Height));
+            Assert.Equal(SKColors.White, pixels.GetPixel(90, 25));
+            Assert.Equal(SKColors.Red, pixels.GetPixel(90, 275));
+        }
+        foreach (var variant in copied.Variants.Values)
+        {
+            Assert.DoesNotContain(variant.Path, files.Keys);
+            using var pixels = SKBitmap.Decode(await ReadFileAsync(store, variant.Path));
+            Assert.Equal((variant.Width, variant.Height), (pixels.Width, pixels.Height));
+        }
+
+        // 小角度校正允许另存；显式空字符串覆盖资料，未传资料仍继承。
+        var straightenedResponse = await ApiClient.SendAsync(site, "POST", copyUrl, new
+        {
+            sourceUrl = source.Url,
+            operations = new object[] { new { rotationDegrees = 45 } },
+            title = "校正副本",
+            alt = "",
+            caption = "副本说明",
+            description = "副本描述",
+        }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, straightenedResponse.StatusCode);
+        var straightened = (await library.GetAsync(ApiClient.Json(straightenedResponse).GetProperty("id").GetInt64(), Ct))!;
+        Assert.Equal((425, 425), (straightened.Width, straightened.Height));
+        Assert.Equal(("校正副本", "", "副本说明", "副本描述"), (straightened.Title, straightened.Alt, straightened.Caption, straightened.Description));
+        await Assert.ThrowsAsync<ContentException>(() => library.EditImageAsync(id, new ImageEdit([new ImageOperation { Rotate = 45 }]), Ct));
+
+        // 既有上传能力也必须能编辑来源；能编辑来源但缺上传能力也不能另存。
+        var other = (await library.UploadAsync(new MediaUpload { FileName = "other.png", Content = new MemoryStream(Png(40, 30)), AuthorId = users.Editor.GetUserId() }, Ct)).Item!;
+        var noUpload = (await library.UploadAsync(new MediaUpload { FileName = "contributor.png", Content = new MemoryStream(Png(40, 30)), AuthorId = users.Contributor.GetUserId() }, Ct)).Item!;
+        Assert.False(await CanCopy(other.Id, users.Author));
+        Assert.False(await CanCopy(noUpload.Id, users.Contributor));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", $"/api/v1/media/{other.Id}/edit-copy", CopyBody(other.Url), users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", $"/api/v1/media/{noUpload.Id}/edit-copy", CopyBody(noUpload.Url), users.Contributor, cancellationToken: Ct)).StatusCode);
+
+        var otherParent = (await contents.SaveAsync(new ContentDraft("post") { Title = "他人私稿", AuthorId = users.Editor.GetUserId() }, Ct)).Content!;
+        var attached = (await library.UploadAsync(new MediaUpload { FileName = "attached.png", Content = new MemoryStream(Png(40, 30)), AuthorId = users.Author.GetUserId(), AttachedTo = otherParent.Id }, Ct)).Item!;
+        Assert.False(await CanCopy(attached.Id, users.Author));
+        Assert.True(await CanCopy(attached.Id, users.Editor));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", $"/api/v1/media/{attached.Id}/edit-copy", CopyBody(attached.Url), users.Author, cancellationToken: Ct)).StatusCode);
+
+        site.Shell.Services.GetRequiredService<MediaOptions>().AllowSvg = true;
+        var vectorResult = await library.UploadAsync(new MediaUpload { FileName = "vector.svg", Content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect width=\"40\" height=\"30\"/></svg>")), AuthorId = users.Author.GetUserId() }, Ct);
+        Assert.False(vectorResult.Vetoed, string.Join("；", vectorResult.Messages));
+        var vector = vectorResult.Item!;
+        Assert.False(await CanCopy(vector.Id, users.Author));
+        var total = (await library.QueryAsync(new MediaQuery(), Ct)).Total;
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", $"/api/v1/media/{vector.Id}/edit-copy", CopyBody(vector.Url), users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", copyUrl, CopyBody(original.Url), users.Author, cancellationToken: Ct)).StatusCode);
+        foreach (var crop in new[] { new { x = -1, y = 0, width = 10, height = 10 }, new { x = 0, y = 0, width = 0, height = 10 }, new { x = 390, y = 0, width = 20, height = 10 } })
+        {
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await ApiClient.SendAsync(site, "POST", copyUrl, new { sourceUrl = source.Url, operations = new object[] { new { crop } } }, users.Author, cancellationToken: Ct)).StatusCode);
+        }
+        Assert.Equal(total, (await library.QueryAsync(new MediaQuery(), Ct)).Total);
+
+        // 成功和失败都不改来源文件、资料、还原链与内容版本。
+        Assert.Equal(source, await library.GetAsync(id, Ct));
+        Assert.Equal(sourceContent.Version, (await contents.GetAsync(id, Ct))!.Version);
+        Assert.Equal(sourceJson, ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media/{id}", cancellationToken: Ct)).GetRawText());
+        foreach (var (path, bytes) in files)
+        {
+            Assert.Equal(bytes, await ReadFileAsync(store, path));
+        }
+
+        // 仅修改资料沿用原 ID，一次保存四字段，所有像素和派生保持原样。
+        var updatedResponse = await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{id}", new
+        {
+            title = "资料标题",
+            alt = "资料替代文字",
+            caption = "资料说明",
+            description = "资料描述",
+        }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, updatedResponse.StatusCode);
+        Assert.Equal(id, ApiClient.Json(updatedResponse).GetProperty("id").GetInt64());
+        var updated = (await library.GetAsync(id, Ct))!;
+        Assert.Equal(("资料标题", "资料替代文字", "资料说明", "资料描述"), (updated.Title, updated.Alt, updated.Caption, updated.Description));
+        Assert.Equal(source with { Title = updated.Title, Alt = updated.Alt, Caption = updated.Caption, Description = updated.Description }, updated);
+        Assert.Equal(total, (await library.QueryAsync(new MediaQuery(), Ct)).Total);
+        foreach (var (path, bytes) in files)
+        {
+            Assert.Equal(bytes, await ReadFileAsync(store, path));
+        }
+    }
+
+    private static async Task<byte[]> ReadFileAsync(IFileStore store, string path)
+    {
+        await using var stream = await store.OpenReadAsync(path, Ct);
+        Assert.NotNull(stream);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, Ct);
+        return buffer.ToArray();
+    }
 
     [Fact]
     public async Task 上传至月份显示设置与编辑图片还原()

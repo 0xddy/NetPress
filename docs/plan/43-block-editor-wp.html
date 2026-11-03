@@ -579,6 +579,11 @@
 <p>WordPress 7.1.4 在「替换」弹层里列出「打开媒体库」「上传」「重置」，下方显示当前媒体网址和编辑、复制操作。改网址保留替代文字和说明，并解除旧附件关联。重置清空图源、替代文字和说明。现场记录及截图位于 <code>artifacts/admin-wp-remaining/image-replace-reference</code>。</p>
 <p>NetPress 现在由同一入口选择已有附件、上传文件、编辑网址或重置图源。取消网址编辑保留原值；替换按区块 ID 写入，后台上传返回时即使作者已选中另一张图，也不会覆盖新选区。装饰图保持空替代文字，绑定图源的区块隐藏替换入口。真实 Chromium 验证了媒体库选择、文件选择器上传、网址保存和重置撤销。站点证据在 <code>artifacts/wp-block-controls/image-replace-chrome.log</code>。</p>
 
+<h2 id="image-editor">六十二 · 区块工具栏中的媒体裁剪与资料</h2>
+<p>参考站的「裁剪」会打开全屏「编辑媒体」，裁剪与详情是两个页签。舞台有八个调整手柄和角度标尺。右侧可以旋转、翻转、缩放和选纵横比；底栏支持重置、撤销、重做、取消和保存。参考截图见 <code>artifacts/admin-wp-remaining/image-replace-reference/crop-loaded.png</code> 及 <code>crop-details.png</code>。</p>
+<p>NetPress 仅对当前用户有权编辑、能够上传且存储可处理的站内图片提供该入口。裁剪、倾斜校正等像素变化生成新附件；只改标题、替代文字、说明或描述时更新原附件资料。自定义区块说明会保留，仍沿用附件资料的说明才同步更新。经典媒体库编辑保留原有的编辑和还原路径。</p>
+<p>真实浏览器把一张 64 × 48 PNG 引用两次，验证取消不会写入、修改资料保留原 ID、旋转并裁成正方形后返回新 ID。另一处引用和原文件字节保持一致，编辑器撤销重新指向原图，保存重开能读到新图。截图位于 <code>artifacts/image-crop-netpress</code>。媒体 API 场景另行检查像素方向、45° 校正、权限、过期网址、无效裁剪和派生文件。</p>
+
 </article>
 </main>
 </body>

@@ -39,7 +39,7 @@
 <h2 id="current-audit">本轮核对后的状态</h2>
 <table><thead><tr><th>范围</th><th>已实际验证</th><th>尚待完成或核实</th></tr></thead><tbody>
 <tr><td>安装、插件与模板</td><td>真实宿主的故障隔离、插件热替换与旧上下文回收、本地签名源升级和拒绝路径、仓库外模板的构建与安全还原。参见<a href="32-progress.html#configure-failure">故障隔离</a>、<a href="32-progress.html#template-crypto-audit">独立消费者</a>和<a href="44-beta-operations.html#threat-controls">供应链验收</a>。</td><td>外部证书在线吊销、时间戳和独立安全审计需要相应服务或审计方。</td></tr>
-<tr><td>后台与编辑器</td><td>文章列表查看模式、命名视图、文章卡操作、编辑器内浏览与恢复修订、经典比较均有 Chromium 实测。</td><td>编辑器保留未保存的改动；恢复前会校验其他人是否更新过文章。缺少安全可视输出的插件区块仍使用提示，见<a href="43-block-editor-wp.html#visual-revision-browser">修订实测范围</a>。</td></tr>
+<tr><td>后台与编辑器</td><td>文章列表查看模式、命名视图、文章卡、可视修订、经典比较，以及图片区块的<a href="43-block-editor-wp.html#image-replace">替换</a>和<a href="43-block-editor-wp.html#image-editor">裁剪另存</a>均有 Chromium 实测。</td><td>编辑器保留未保存的改动；恢复前会校验其他人是否更新过文章。缺少安全可视输出的插件区块仍使用提示，见<a href="43-block-editor-wp.html#visual-revision-browser">修订实测范围</a>。</td></tr>
 <tr><td>数据、部署与生产验收</td><td>SQLite / PostgreSQL 十万条查询、Docker 20 插件站点、S3 同机停站恢复、Aspire 后台任务经 SMTP 投递和用户重置表单均已实测。参见<a href="32-progress.html#query-driver-replay">分段计时</a>和<a href="32-progress.html#aspire-smoke">本机编排</a>。</td><td>双库实测确认任务表写入会使匿名整页缓存失效，首次历史未命中的事务未记录。参见<a href="32-progress.html#cache-generation-probe">缓存对照</a>。跨机器恢复、真实生产流量长期压测、公测和真机输入法另行验收。</td></tr>
 </tbody></table>
 

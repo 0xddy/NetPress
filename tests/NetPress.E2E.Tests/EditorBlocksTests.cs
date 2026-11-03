@@ -534,6 +534,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         // 同一张已发布图片：装饰开关清除可访问文案，撤销恢复，保存后的前台保持相同语义。
         await CheckDecorativeImageAsync(page, permalink);
+        await CheckImageCropAsync(page);
         await CheckAttachedImagesAsync(page);
         await CheckOpenverseAsync(page);
 
@@ -1032,6 +1033,218 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         finally
         {
             await front.CloseAsync();
+        }
+    }
+
+    /// <summary>复用落地页与真实附件的双引用，验证媒体编辑草稿、资料更新、副本隔离与撤销重开。</summary>
+    private static async Task CheckImageCropAsync(IPage page)
+    {
+        const string artifacts = "image-crop-netpress";
+        var contentId = ContentIdOf(page.Url);
+        var source = await UploadEditorImageAsync(page, $"crop-{Guid.NewGuid():N}", "原始替代文字", "原始说明", "原始描述");
+        var sourceId = source.GetProperty("id").GetInt64();
+        var sourceUrl = source.GetProperty("url").GetString()!;
+        Assert.True(source.GetProperty("width").GetInt32() > 1 && source.GetProperty("height").GetInt32() > 1);
+        var imageIndex = await page.Locator("figure.npe-image").CountAsync();
+        // 在同一篇已发布文章附加两个真实附件引用，后续操作均通过作者界面完成。
+        await page.EvaluateAsync("""
+            async ({ contentId, sourceId, sourceUrl, alt, caption }) => {
+              const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const url=ctx.apiBase+'/content/post/'+contentId, read=await fetch(url);
+              if(!read.ok) throw new Error(await read.text());
+              const post=await read.json();
+              for(const id of ['croptarget','cropreference']) post.body.blocks.push({id,type:'core/image',attrs:{
+                media:sourceId,src:sourceUrl,alt,caption}});
+              const saved=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json',
+                [ctx.csrf.header]:ctx.csrf.token},body:JSON.stringify({title:post.title,status:post.status,body:post.body})});
+              if(!saved.ok) throw new Error(await saved.text());
+            }
+            """, new { contentId, sourceId, sourceUrl, alt = source.GetProperty("alt").GetString(), caption = source.GetProperty("caption").GetString() });
+        await page.ReloadAsync();
+        var target = page.Locator("figure.npe-image").Nth(imageIndex);
+        var reference = page.Locator("figure.npe-image").Nth(imageIndex + 1);
+        var targetImage = target.Locator(".npe-image__body img");
+        var referenceImage = reference.Locator(".npe-image__body img");
+        var crop = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "裁剪", Exact = true });
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "编辑媒体", Exact = true });
+        var save = dialog.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true });
+        var writes = new List<IRequest>();
+        EventHandler<IRequest> recordWrite = (_, request) =>
+        {
+            if (request.Method is "POST" or "PATCH" && new Uri(request.Url).AbsolutePath.StartsWith("/api/v1/media", StringComparison.Ordinal))
+                writes.Add(request);
+        };
+        page.Request += recordWrite;
+        try
+        {
+            var bytes = await page.APIRequest.GetAsync(sourceUrl);
+            Assert.Equal(200, bytes.Status);
+            var originalBytes = await bytes.BodyAsync();
+            var bodyBefore = await FetchBodyAsync(page, contentId);
+            var mediaBefore = await ReadSourceAsync();
+            await OpenCropAsync();
+            await Assertions.Expect(dialog).ToBeFocusedAsync();
+            await Assertions.Expect(save).ToBeDisabledAsync();
+            await CaptureViewportAsync(page, artifacts, "crop-loaded.png");
+            var cropTab = dialog.GetByRole(AriaRole.Tab, new() { Name = "裁剪", Exact = true });
+            var detailsTab = dialog.GetByRole(AriaRole.Tab, new() { Name = "详情", Exact = true });
+            await cropTab.FocusAsync();
+            await page.Keyboard.PressAsync("ArrowRight");
+            await Assertions.Expect(detailsTab).ToBeFocusedAsync();
+            await Assertions.Expect(detailsTab).ToHaveAttributeAsync("aria-selected", "true");
+            await Assertions.Expect(dialog.GetByLabel("替代文字", new() { Exact = true })).ToHaveValueAsync("原始替代文字");
+            await CaptureViewportAsync(page, artifacts, "crop-details.png");
+            await dialog.GetByLabel("标题", new() { Exact = true }).FillAsync("取消的标题");
+            await cropTab.ClickAsync();
+            await SetSquareAsync();
+            var handle = dialog.GetByRole(AriaRole.Button, new() { Name = "从右下角开始调整大小", Exact = true });
+            await handle.FocusAsync();
+            await page.Keyboard.PressAsync("Shift+ArrowLeft");
+            await Assertions.Expect(save).ToBeEnabledAsync();
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+            var discard = page.GetByRole(AriaRole.Alertdialog, new() { Name = "放弃更改？", Exact = true });
+            await Assertions.Expect(discard).ToBeVisibleAsync();
+            await discard.GetByRole(AriaRole.Button, new() { Name = "放弃更改", Exact = true }).ClickAsync();
+            await Assertions.Expect(dialog).ToHaveCountAsync(0);
+            await Assertions.Expect(crop).ToBeFocusedAsync();
+            Assert.Empty(writes);
+            Assert.Equal(bodyBefore, await FetchBodyAsync(page, contentId));
+            Assert.Equal(mediaBefore, await ReadSourceAsync());
+            await Assertions.Expect(targetImage).ToHaveAttributeAsync("src", sourceUrl);
+            await Assertions.Expect(referenceImage).ToHaveAttributeAsync("src", sourceUrl);
+
+            // 只改资料走原附件 PATCH，不产生新的二进制副本。
+            await OpenCropAsync();
+            await detailsTab.ClickAsync();
+            await Assertions.Expect(dialog.GetByLabel("标题", new() { Exact = true })).ToHaveValueAsync(source.GetProperty("title").GetString()!);
+            await dialog.GetByLabel("标题", new() { Exact = true }).FillAsync("裁剪验收标题");
+            await dialog.GetByLabel("替代文字", new() { Exact = true }).FillAsync("裁剪验收替代文字");
+            await dialog.GetByLabel("说明文字", new() { Exact = true }).FillAsync("裁剪验收说明");
+            await dialog.GetByLabel("描述", new() { Exact = true }).FillAsync("裁剪验收描述");
+            var patched = page.WaitForResponseAsync(r => r.Request.Method == "PATCH" && new Uri(r.Url).AbsolutePath == $"/api/v1/media/{sourceId}");
+            await save.ClickAsync();
+            var patchResponse = await patched;
+            Assert.Equal(200, patchResponse.Status);
+            using (var patch = JsonDocument.Parse(await patchResponse.TextAsync()))
+            {
+                Assert.Equal(sourceId, patch.RootElement.GetProperty("id").GetInt64());
+                Assert.Equal("裁剪验收标题", patch.RootElement.GetProperty("title").GetString());
+                Assert.Equal("裁剪验收替代文字", patch.RootElement.GetProperty("alt").GetString());
+                Assert.Equal("裁剪验收说明", patch.RootElement.GetProperty("caption").GetString());
+                Assert.Equal("裁剪验收描述", patch.RootElement.GetProperty("description").GetString());
+            }
+            await Assertions.Expect(dialog).ToHaveCountAsync(0);
+            Assert.Single(writes);
+            await Assertions.Expect(targetImage).ToHaveAttributeAsync("src", sourceUrl);
+            await Assertions.Expect(targetImage).ToHaveAttributeAsync("alt", "裁剪验收替代文字");
+            await Assertions.Expect(referenceImage).ToHaveAttributeAsync("alt", "原始替代文字");
+            await UpdateAsync(page);
+            var metadataBaseline = await ReadSourceAsync();
+
+            // 两次真实另存：第一次撤销回原 ID，再重新裁剪保存并重开。
+            var firstCopy = await SaveCopyAsync();
+            await UndoEditorAsync(page);
+            await Assertions.Expect(targetImage).ToHaveAttributeAsync("src", sourceUrl);
+            await Assertions.Expect(referenceImage).ToHaveAttributeAsync("src", sourceUrl);
+            await UpdateAsync(page);
+            await AssertReferencesAsync(sourceId);
+            await page.ReloadAsync();
+            var secondCopy = await SaveCopyAsync();
+            Assert.NotEqual(firstCopy.GetProperty("id").GetInt64(), secondCopy.GetProperty("id").GetInt64());
+            await UpdateAsync(page);
+            await page.ReloadAsync();
+            await Assertions.Expect(targetImage).ToHaveAttributeAsync("src", secondCopy.GetProperty("url").GetString()!);
+            await Assertions.Expect(referenceImage).ToHaveAttributeAsync("src", sourceUrl);
+            await Assertions.Expect(reference.Locator("figcaption")).ToHaveTextAsync("原始说明");
+            await AssertReferencesAsync(secondCopy.GetProperty("id").GetInt64());
+            Assert.Equal(metadataBaseline, await ReadSourceAsync());
+            var originalAfter = await page.APIRequest.GetAsync(sourceUrl);
+            Assert.Equal(200, originalAfter.Status);
+            Assert.Equal(originalBytes, await originalAfter.BodyAsync());
+            await OpenCropAsync();
+            await Assertions.Expect(save).ToBeDisabledAsync();
+            await CaptureViewportAsync(page, artifacts, "reopened.png");
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(dialog).ToHaveCountAsync(0);
+            await Assertions.Expect(crop).ToBeFocusedAsync();
+            Assert.Equal(3, writes.Count);
+            await File.WriteAllTextAsync(Path.Combine(RepoPaths.Artifacts, artifacts, "success.log"),
+                $"{TimeProvider.System.GetUtcNow():O} Chromium {page.Context.Browser!.Version}：真实 PNG 双引用、裁剪/详情标签与键盘、取消零写入、资料 PATCH 原 ID、旋转与正方形另存 201、新 ID、原件字节和第二引用保留、撤销恢复原 ID、再次保存重开通过。", TestContext.Current.CancellationToken);
+        }
+        catch
+        {
+            await CaptureViewportAsync(page, artifacts, "failure.png");
+            throw;
+        }
+        finally
+        {
+            page.Request -= recordWrite;
+        }
+
+        async Task OpenCropAsync()
+        {
+            await target.Locator(".npe-image__body").ClickAsync();
+            await crop.ClickAsync();
+            await Assertions.Expect(dialog).ToBeVisibleAsync();
+        }
+
+        async Task SetSquareAsync()
+        {
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "顺时针旋转 90°", Exact = true }).ClickAsync();
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "纵横比", Exact = true }).SelectOptionAsync("1:1");
+        }
+
+        async Task<JsonElement> SaveCopyAsync()
+        {
+            await OpenCropAsync();
+            await Assertions.Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "纵横比", Exact = true })).ToHaveValueAsync("free");
+            await SetSquareAsync();
+            await save.FocusAsync();
+            await page.Keyboard.PressAsync("Tab");
+            await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "键盘快捷键", Exact = true })).ToBeFocusedAsync();
+            await page.Keyboard.PressAsync("Shift+Tab");
+            await Assertions.Expect(save).ToBeFocusedAsync();
+            await page.Keyboard.PressAsync("Control+z");
+            await Assertions.Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "纵横比", Exact = true })).ToHaveValueAsync("free");
+            await page.Keyboard.PressAsync("Control+Shift+z");
+            await Assertions.Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "纵横比", Exact = true })).ToHaveValueAsync("1:1");
+            await CaptureViewportAsync(page, artifacts, "crop-square.png");
+            var edited = page.WaitForResponseAsync(r => r.Request.Method == "POST" && new Uri(r.Url).AbsolutePath == $"/api/v1/media/{sourceId}/edit-copy");
+            await save.ClickAsync();
+            var response = await edited;
+            Assert.Equal(201, response.Status);
+            using var request = JsonDocument.Parse(response.Request.PostData!);
+            var operations = request.RootElement.GetProperty("operations").EnumerateArray().ToArray();
+            Assert.Contains(operations, op => op.TryGetProperty("rotationDegrees", out var angle) && angle.GetInt32() == 90);
+            Assert.Contains(operations, op => op.TryGetProperty("crop", out var rect) && rect.GetProperty("width").GetInt32() == rect.GetProperty("height").GetInt32());
+            using var saved = JsonDocument.Parse(await response.TextAsync());
+            var copy = saved.RootElement.Clone();
+            Assert.NotEqual(sourceId, copy.GetProperty("id").GetInt64());
+            Assert.NotEqual(sourceUrl, copy.GetProperty("url").GetString());
+            Assert.Equal(copy.GetProperty("width").GetInt32(), copy.GetProperty("height").GetInt32());
+            await Assertions.Expect(dialog).ToHaveCountAsync(0);
+            await Assertions.Expect(targetImage).ToHaveAttributeAsync("src", copy.GetProperty("url").GetString()!);
+            await Assertions.Expect(referenceImage).ToHaveAttributeAsync("src", sourceUrl);
+            return copy;
+        }
+
+        async Task<string> ReadSourceAsync()
+        {
+            var response = await page.APIRequest.GetAsync($"/api/v1/media/{sourceId}?editContext=1");
+            Assert.Equal(200, response.Status);
+            return await response.TextAsync();
+        }
+
+        async Task AssertReferencesAsync(long targetId)
+        {
+            using var body = JsonDocument.Parse(await FetchBodyAsync(page, contentId));
+            var blocks = Descendants(body.RootElement.GetProperty("blocks")).ToArray();
+            Assert.Equal(targetId, blocks.Single(b => b.GetProperty("id").GetString() == "croptarget").GetProperty("attrs").GetProperty("media").GetInt64());
+            var original = blocks.Single(b => b.GetProperty("id").GetString() == "cropreference").GetProperty("attrs");
+            Assert.Equal(sourceId, original.GetProperty("media").GetInt64());
+            Assert.Equal(sourceUrl, original.GetProperty("src").GetString());
+            Assert.Equal("原始替代文字", original.GetProperty("alt").GetString());
+            Assert.Equal("原始说明", original.GetProperty("caption").GetString());
         }
     }
 

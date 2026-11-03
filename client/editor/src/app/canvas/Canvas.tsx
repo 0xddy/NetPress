@@ -76,7 +76,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     const update = () => {
       const focused = document.activeElement;
       // 模态框暂时接管焦点，保留其来源工具栏，关闭后可回到原菜单项。
-      if (focused?.closest(".npe-c-modal")) return;
+      if (focused?.closest(".npe-c-modal, .npe-image-editor")) return;
       if (focused === null || titleHost.contains(focused)) {
         setActive(false);
         return;
