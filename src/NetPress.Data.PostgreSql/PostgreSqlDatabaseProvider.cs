@@ -3,8 +3,19 @@ using Microsoft.EntityFrameworkCore;
 namespace NetPress.Data.PostgreSql;
 
 /// <summary>PostgreSQL：一等公民。jsonb + GIN、全文检索、<c>SKIP LOCKED</c> 任务队列。</summary>
-public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider
+public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
 {
+    /// <inheritdoc />
+    public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        if (database.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("内容 ID 必须在写事务中保留。");
+        return await database.Database.SqlQuery<long>(
+            $"SELECT nextval(pg_get_serial_sequence('contents','id')) AS \"Value\" FROM generate_series(1, {count})").ToArrayAsync(cancellationToken);
+    }
+
     /// <inheritdoc />
     public string Name => "postgresql";
 

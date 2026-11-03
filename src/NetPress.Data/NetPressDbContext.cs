@@ -217,6 +217,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
         builder.Entity<ContentRecord>(content =>
         {
             content.ToTable("contents");
+            content.Property(static c => c.ImportKey).HasMaxLength(64);
+            content.HasIndex(static c => c.ImportKey).IsUnique();
             content.HasKey(static c => c.Id);
             content.Property(static c => c.Id).ValueGeneratedOnAdd();
             content.Property(static c => c.Uid).IsRequired();

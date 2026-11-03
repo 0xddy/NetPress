@@ -480,6 +480,11 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("fields");
 
+                    b.Property<string>("ImportKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("import_key");
+
                     b.Property<string>("Locale")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -557,6 +562,10 @@ namespace NetPress.Data.Sqlite.Migrations
 
                     b.HasIndex("FeaturedMediaId")
                         .HasDatabaseName("ix_contents_featured_media_id");
+
+                    b.HasIndex("ImportKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_contents_import_key");
 
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_contents_parent_id");

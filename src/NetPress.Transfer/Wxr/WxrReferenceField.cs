@@ -54,13 +54,15 @@ internal sealed record WxrReferenceField(FieldDefinition Field, IReadOnlyList<(l
         return (0, null);
     }
 
-    internal JsonElement? Resolve(IReadOnlyDictionary<long, ContentLink> mapping, out int missing)
+    internal JsonElement? Resolve(IReadOnlyDictionary<long, ContentLink> mapping, out int missing,
+        IReadOnlyDictionary<long, ContentLink>? reserved = null)
     {
         var expected = Field.Type == FieldTypes.Media ? MediaContentType.Name : Field.Setting("target")?.GetString();
         var links = new List<ContentLink>();
         foreach (var (id, type) in Targets)
         {
-            if (id > 0 && mapping.TryGetValue(id, out var link) &&
+            var link = reserved?.GetValueOrDefault(id) ?? mapping.GetValueOrDefault(id);
+            if (id > 0 && link is not null &&
                 (expected is null || expected == link.Type) && (type is null || type == link.Type))
             {
                 links.Add(link);

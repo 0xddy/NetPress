@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Hooks;
 using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
 using NetPress.Transfer;
@@ -145,7 +147,8 @@ public sealed class WxrFieldTests
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin), typeof(WxrReferenceFieldsPlugin)],
             configure: null, theme: null, themesPath: null, install: true, Ct,
-            hostServices: host => host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) => shell.AddSingleton<IAttachmentFetcher>(new FieldFetcher()))));
+            hostServices: host => host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
+                shell.AddSingleton<IAttachmentFetcher>(new FieldFetcher()).AddSingleton<CycleObserver>())));
         await using var scope = site.CreateScope();
         var services = scope.ServiceProvider;
         var contents = services.GetRequiredService<IContentStore>();
@@ -247,7 +250,10 @@ public sealed class WxrFieldTests
         // 重复导入不重写作者已改过的字段，也不把本地同号记录当作源映射。
         var edited = native.ToDraft() with { Fields = FieldTypeTests.Fields(("text", "\"作者保留\"")) };
         Assert.False((await contents.SaveAsync(edited, Ct)).Vetoed);
+        Assert.False((await contents.SaveAsync(mappedMedia.ToDraft() with { Title = "附件已改名", Slug = "renamed-picture" }, Ct)).Vetoed);
         var again = await Import(feed);
+        Assert.Equal(0, again.Media);
+        Assert.Equal(mappedMedia.Id, (await Find("media", "renamed-picture")).Id);
         Assert.Equal(0, again.Contents);
         Assert.Equal("作者保留", (await Find("wxr-reference", "public-native-values")).Fields["text"].GetString());
         Assert.False((await Find("wxr-reference", "public-native-values")).Fields.ContainsKey("single"));
@@ -290,6 +296,108 @@ public sealed class WxrFieldTests
         Assert.Equal(copiedMedia.Id, copied.Fields["picture"].GetInt64());
         Assert.Equal(sourcePost, copied.Fields["number"].GetInt64());
         Assert.Equal(serializedText, (await Find("event", "public-references-public-copy")).Fields["plain"].GetString());
+
+        // 组创建只准备新草稿；目标站真实 ID 可用于 A↔B 与 self，索引与普通保存共用主键序列。
+        var groups = services.GetRequiredService<IContentGroupCreator>();
+        var observer = services.GetRequiredService<CycleObserver>();
+        ContentDraft CycleDraft(string slug, long peer, string type = "wxr-cycle") => new("wxr-cycle")
+        {
+            Title = slug,
+            Slug = slug,
+            Status = ContentStatus.Published,
+            Fields = FieldTypeTests.Fields(("peer", $$"""{"type":"{{type}}","id":{{peer}}}""")),
+        };
+        observer.Expect("service-pair-a", "service-pair-b");
+        var pair = await groups.CreateGroupAsync(2, ids => [CycleDraft("service-pair-a", ids[1]), CycleDraft("service-pair-b", ids[0])], Ct);
+        Assert.All(pair, content => Assert.Equal("wxr-cycle", content.Type));
+        Assert.Equal(pair[1].Id, pair[0].Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(pair[0].Id, pair[1].Fields["peer"].GetProperty("id").GetInt64());
+        observer.Expect("service-self");
+        var self = Assert.Single(await groups.CreateGroupAsync(1, ids => [CycleDraft("service-self", ids[0])], Ct));
+        Assert.Equal(self.Id, self.Fields["peer"].GetProperty("id").GetInt64());
+        var indexed = await contents.QueryAsync(ContentQuery.For("wxr-cycle").WhereField("peer", FieldOp.Equal, pair[1].Id), Ct);
+        Assert.Equal(pair[0].Id, Assert.Single(indexed.Items).Id);
+        Assert.Equal(6, observer.Notices.Count);
+        Assert.All(observer.Notices, notice => Assert.True(notice.CompleteGroupVisible, notice.Slug));
+        Assert.Equal(3, observer.Notices.Count(notice => notice.Event == "Saved"));
+        Assert.Equal(3, observer.Notices.Count(notice => notice.Event == "Published"));
+
+        // 后一条字段类型不符或 Saving 否决，都回滚先前写入和字段索引，不发保存/发布通知。
+        observer.Notices.Clear();
+        await Assert.ThrowsAsync<ContentException>(() => groups.CreateGroupAsync(2,
+            ids => [CycleDraft("service-invalid-a", ids[1]), CycleDraft("service-invalid-b", local.Id, "post")], Ct));
+        observer.VetoSlugs.Add("service-veto-b");
+        long vetoTarget = 0;
+        await Assert.ThrowsAsync<ContentException>(() => groups.CreateGroupAsync(2, ids =>
+        {
+            vetoTarget = ids[1];
+            return [CycleDraft("service-veto-a", ids[1]), CycleDraft("service-veto-b", ids[0])];
+        }, Ct));
+        Assert.Contains("service-veto-b", observer.Saving);
+        foreach (var slug in new[] { "service-invalid-a", "service-invalid-b", "service-veto-a", "service-veto-b" })
+            Assert.Null(await contents.FindAsync("wxr-cycle", slug, Ct));
+        Assert.Empty((await contents.QueryAsync(ContentQuery.For("wxr-cycle").WhereField("peer", FieldOp.Equal, vetoTarget), Ct)).Items);
+        Assert.Empty(observer.Notices);
+        var afterRollback = (await contents.SaveAsync(new ContentDraft("post") { Title = "回滚后普通保存", Slug = "service-after" }, Ct)).Content!;
+        Assert.True(afterRollback.Id > pair.Append(self).Max(content => content.Id));
+        Assert.Equal(afterRollback, await contents.GetAsync(afterRollback.Id, Ct));
+
+        // 真实导入按必填引用分组：有效环及其下游独立提交，否决环和缺失目标不会借用本地同号记录。
+        XElement CycleItem(long id, string slug, long peer)
+        {
+            var item = Item(id, "wxr-cycle", slug, Meta("peer", peer.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            item.Element(wp + "status")!.Value = "publish";
+            return item;
+        }
+        observer.Expect("import-pair-a", "import-pair-b");
+        observer.Expect("import-self");
+        observer.Expect("import-downstream");
+        observer.Expect("import-veto-a", "import-veto-b");
+        observer.Expect("import-veto-downstream");
+        observer.VetoSlugs.Add("import-veto-b");
+        var cycles = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp),
+            new XElement("channel", new XElement(wp + "wxr_version", "1.2"), new XElement(wp + "base_site_url", "https://cycles.invalid"),
+                CycleItem(92004, "import-downstream", sourcePost), CycleItem(92008, "import-veto-downstream", 92005),
+                CycleItem(sourcePost, "import-pair-a", 92002), CycleItem(92002, "import-pair-b", sourcePost),
+                CycleItem(92003, "import-self", 92003), CycleItem(92005, "import-veto-a", 92006),
+                CycleItem(92006, "import-veto-b", 92005), CycleItem(92007, "import-missing", localOnly.Id))));
+        var cycleReport = await Import(cycles, media: false);
+        Assert.Equal(4, cycleReport.Contents);
+        var importedA = await Find("wxr-cycle", "import-pair-a");
+        var importedB = await Find("wxr-cycle", "import-pair-b");
+        var importedSelf = await Find("wxr-cycle", "import-self");
+        Assert.NotEqual(local.Id, importedA.Id);
+        Assert.Equal(importedB.Id, importedA.Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(importedA.Id, importedB.Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(importedSelf.Id, importedSelf.Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(importedA.Id, (await Find("wxr-cycle", "import-downstream")).Fields["peer"].GetProperty("id").GetInt64());
+        foreach (var slug in new[] { "import-veto-a", "import-veto-b", "import-veto-downstream", "import-missing" })
+            Assert.Null(await contents.FindAsync("wxr-cycle", slug, Ct));
+        Assert.Contains("import-veto-b", observer.Saving);
+        Assert.Contains(cycleReport.Problems, problem => problem.Contains("import-veto", StringComparison.Ordinal));
+        Assert.Contains(cycleReport.Problems, problem => problem.Contains("import-missing", StringComparison.Ordinal));
+        Assert.Equal(8, observer.Notices.Count);
+        Assert.All(observer.Notices, notice => Assert.True(notice.CompleteGroupVisible, notice.Slug));
+
+        // 清除否决后重试只补原先失败的分量，已存在环上的作者修改保留；再次导入完全幂等。
+        var authorEdit = (await contents.SaveAsync(importedA.ToDraft() with { Title = "作者保留的环标题", Body = BlockTree.FromText("作者保留的环正文") }, Ct)).Content!;
+        observer.Notices.Clear();
+        observer.VetoSlugs.Remove("import-veto-b");
+        var retry = await Import(cycles, media: false);
+        Assert.Equal(3, retry.Contents);
+        Assert.Equal(authorEdit, await Find("wxr-cycle", "import-pair-a"));
+        var retriedA = await Find("wxr-cycle", "import-veto-a");
+        var retriedB = await Find("wxr-cycle", "import-veto-b");
+        Assert.Equal(retriedB.Id, retriedA.Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(retriedA.Id, retriedB.Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(retriedA.Id, (await Find("wxr-cycle", "import-veto-downstream")).Fields["peer"].GetProperty("id").GetInt64());
+        Assert.Equal(6, observer.Notices.Count);
+        Assert.All(observer.Notices, notice => Assert.True(notice.CompleteGroupVisible, notice.Slug));
+        observer.Notices.Clear();
+        Assert.Equal(0, (await Import(cycles, media: false)).Contents);
+        Assert.Empty(observer.Notices);
+        Assert.Null(await contents.FindAsync("wxr-cycle", "import-missing", Ct));
+        Assert.Equal("本地同号内容", (await contents.GetAsync(local.Id, Ct))!.Title);
     }
 
     /// <summary>本场景只补现有活动没有的单引用、媒体多关联与必填前向字段。</summary>
@@ -305,6 +413,55 @@ public sealed class WxrFieldTests
             shell.ContentTypes.Add("wxr-required", type => type.Label("必填引用样本").Supports(ContentFeature.Title)
                 .Fields(fields => fields.Relation("required_post", "必填文章", "post", required: true)
                     .Relation("required_many", "必填多个文章", "post", required: true, multiple: true)));
+            shell.ContentTypes.Add("wxr-cycle", type => type.Label("必填引用环样本").Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
+                .Fields(fields => fields.Relation("peer", "必填同类型引用", "wxr-cycle", required: true, indexed: true)));
+            shell.Hooks.On(ContentHooks.Saving.For("wxr-cycle"), static (saving, context) =>
+            {
+                var observer = context.Services.GetRequiredService<CycleObserver>();
+                observer.Saving.Add(saving.Draft.Slug!);
+                if (observer.VetoSlugs.Contains(saving.Draft.Slug!))
+                    saving.Veto("必填环场景中的 Saving 否决");
+                return ValueTask.CompletedTask;
+            }, id: "cycle-veto");
+            shell.Hooks.On(ContentHooks.Saved.For("wxr-cycle"), static (saved, context) => ObserveCycle("Saved", saved.Content, context), id: "cycle-saved");
+            shell.Hooks.On(ContentHooks.Published.For("wxr-cycle"), static (published, context) => ObserveCycle("Published", published.Content, context), id: "cycle-published");
+        }
+    }
+
+    private static async ValueTask ObserveCycle(string kind, Content content, HookContext context)
+    {
+        var observer = context.Services.GetRequiredService<CycleObserver>();
+        await using var readScope = context.Services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+        var reader = readScope.ServiceProvider.GetRequiredService<IContentStore>();
+        var complete = true;
+        foreach (var slug in observer.Groups[content.Slug])
+        {
+            var member = await reader.FindAsync("wxr-cycle", slug, context.CancellationToken);
+            if (member is not { Status: ContentStatus.Published } || !member.Fields.TryGetValue("peer", out var peer)
+                || peer.GetProperty("type").GetString() != "wxr-cycle")
+            {
+                complete = false;
+                continue;
+            }
+            var target = await reader.GetAsync(peer.GetProperty("id").GetInt64(), context.CancellationToken);
+            complete &= target is { Type: "wxr-cycle", Status: ContentStatus.Published } && target.Fields.ContainsKey("peer");
+        }
+        observer.Notices.Add(new CycleNotice(kind, content.Slug, complete));
+    }
+
+    private sealed record CycleNotice(string Event, string Slug, bool CompleteGroupVisible);
+
+    private sealed class CycleObserver
+    {
+        public Dictionary<string, string[]> Groups { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> VetoSlugs { get; } = new(StringComparer.Ordinal);
+        public List<string> Saving { get; } = [];
+        public List<CycleNotice> Notices { get; } = [];
+
+        public void Expect(params string[] slugs)
+        {
+            foreach (var slug in slugs)
+                Groups.Add(slug, slugs);
         }
     }
 

@@ -413,10 +413,11 @@ public sealed class MediaApiTests
             var mediaCount = await db.MediaFiles.CountAsync(Ct);
             var userCount = await db.Users.CountAsync(Ct);
             var migrations = db.Database.GetMigrations().ToArray();
-            Assert.EndsWith("_SiteIdentityImages", migrations[^1], StringComparison.Ordinal);
+            var identityMigration = Array.FindIndex(migrations, migration => migration.EndsWith("_SiteIdentityImages", StringComparison.Ordinal));
+            Assert.InRange(identityMigration, 1, migrations.Length - 1);
             var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync(migrations[^2], Ct);
-            Assert.DoesNotContain(migrations[^1], await db.Database.GetAppliedMigrationsAsync(Ct));
+            await migrator.MigrateAsync(migrations[identityMigration - 1], Ct);
+            Assert.DoesNotContain(migrations[identityMigration], await db.Database.GetAppliedMigrationsAsync(Ct));
             Assert.Equal(before.Name, await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM sites").SingleAsync(Ct));
             await migrator.MigrateAsync(migrations[^1], Ct);
             var after = await db.Sites.AsNoTracking().SingleAsync(Ct);

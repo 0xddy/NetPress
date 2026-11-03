@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="wxr-required-groups">2026-11-04 · 必填循环引用的整组导入与重试</h2>
+<p>WXR 先处理已有记录和可以直接保存的内容，再识别互为必填的分组。新组在独立数据库事务中取得真实目标 ID，每条草稿沿用内容创建的校验、索引和否决钩子。整组提交后才清除相关查询缓存，并发布保存和发布通知。有效的自引用、双向引用及其下游都能保存；一条草稿被否决时整组回滚，其他独立内容继续导入。</p>
+<p>新导入的内容和附件把源站 URL、源类型与正整数源 ID 组合成稳定来源键。SQLite 和 PostgreSQL 的 <code>ContentImportIdentity</code> 迁移在内容表添加可空的 <code>import_key</code> 及唯一索引。作者改标题、slug、正文或附件名称不会改变来源键。没有来源键的旧数据仍按类型、slug 和标题匹配；源文件缺少可识别的站点地址或有重复 ID 时不猜测身份。</p>
+<p>两种提供程序的正式 Release 各完成 27 项实测。两个独立 CLI 同时导入同一份文件，只创建一套记录并发出一次对应通知；分别导入不同分组时主键也无冲突。否决后正常创建及修正后重试均已验证。另用有数据的 PostgreSQL 前一版数据库完成升级，原行的 ID、UID、标题、字段、正文和主键序列保持一致，旧行的来源键为空。并发时间、钩子观察、查询结果、迁移历史和清理记录见 <code>artifacts/admin-wp-remaining/required-cycle-live/evidence-release-final/comparison.json</code>。最终 Debug、Release 各通过 719 项常规测试，各跳过 57 项专项。独立启用 Chrome 的 53 项全部通过，格式检查通过。</p>
 <h2 id="binding-text-selection">2026-11-04 · 从绑定文字返回普通段落时保留首键</h2>
 <p>点击普通段落时，浏览器光标可能先于 ProseMirror 选区移动。过去，绑定保护会按旧选区拦截此时输入的第一个空格或字母。编辑器现在在点击可编辑文字时同步文本选区，仍允许浏览器处理原生聚焦和拖选。Windows 上的 Chrome 156 使用 0 和 12 毫秒逐键间隔核对了 40 个修复与正常对照场景，旧处理逻辑在 16 个对照中均复现丢字。完整宿主中两种间隔输入的 <code>Article original changed</code> 在 DOM、文档树、正式保存与重新打开时一致。诊断见 <code>artifacts/admin-wp-remaining/paragraph-input-diagnosis/evidence.json</code>，宿主补证见 <code>artifacts/admin-wp-remaining/custom-binding-live/supplement-evidence.json</code>。</p>
 <h2 id="custom-binding-write">2026-11-04 · 插件来源编辑当前文章的绑定文本</h2>
@@ -21,7 +25,7 @@
 <p>真实 Chrome 在同一活动中编辑两个段落与一个只读镜像。未保存访客看见旧值，保存重开后三处显示新值。整次撤销回基线会禁用「保存」，部分撤销、再次输入或另外修改正文仍可保存。真实撤权返回 403，隔离保存钩子返回 500，两种情况下暂存输入和访客已发布值都保留，恢复后保存成功。桌面、390 像素宽画布、CLI 导出及各文件哈希在 <code>artifacts/admin-wp-remaining/custom-binding-live/evidence.json</code>。WordPress 7.1.4 的对照在 <code>custom-binding-reference</code> 与 <code>custom-binding-undo-reference</code>。此批 Debug、Release 各通过 719 项，另有 57 项专项跳过；独立 Chrome 53 项、编辑器 848 项、界面组件 240 项通过。</p>
 <h2 id="wxr-public-references">2026-11-04 · 多值与跨内容引用字段的公开 WXR 迁移</h2>
 <p>WordPress 7.1.4 的原生导出可用同名多行元数据保存多个值，也可在一行存放 PHP 序列化数组。WXR 不携带字段的注册类型。NetPress 根据目标站的字段定义读取多选、内容关联或媒体引用；普通整数字段保留数值。多选按原顺序导出为同名行，保留重复项。序列化字符串按 UTF-8 字节计数，只解开一层包装，中文、表情及看起来像序列化数据的普通文本均已验证。</p>
-<p>两套独立 SQLite 站点经 CLI 走完 A→B→A。两轮输入都移除了 <code>_netpress_fields</code>，目标站预先放入与源 ID 相同的内容。单条与多条关联均只指向本次导入的目标，附件使用下载后的本地媒体 ID。可选关联跳过缺失或类型不符的项并报告；必填字段有缺失时跳过整条内容。站点测试额外验证必填前向引用、可选循环引用和重复导入保留用户编辑。同一 Release 在源站 SQLite、目标站 Docker PostgreSQL 的组合下也完成了两轮公开迁移。全部由新内容构成且互为必填的循环目前会报告无法解析，仍待支持整组导入。</p>
+<p>两套独立 SQLite 站点经 CLI 走完 A→B→A。两轮输入都移除了 <code>_netpress_fields</code>，目标站预先放入与源 ID 相同的内容。单条与多条关联均只指向本次导入的目标，附件使用下载后的本地媒体 ID。可选关联跳过缺失或类型不符的项并报告；必填字段有缺失时跳过整条内容。站点测试额外验证必填前向引用、可选循环引用和重复导入保留用户编辑。同一 Release 在源站 SQLite、目标站 Docker PostgreSQL 的组合下也完成了两轮公开迁移。全部由新内容构成且互为必填的循环，后续已通过<a href="#wxr-required-groups">双库整组导入与并发重试</a>。</p>
 <p>WordPress 的注册字段和原始导出在 <code>artifacts/admin-wp-remaining/multi-field-reference/</code>，包含重复键、PHP 数组、UTF-8 字节长度、REST 权限和未注册字段的 27 项核对。NetPress 的双站数据、原始 WXR、访问结果和构建哈希在 <code>artifacts/admin-wp-remaining/multi-field-live/evidence-release-final/summary.json</code>。PostgreSQL 实测保存在 <code>artifacts/admin-wp-remaining/multi-field-live/evidence-pg/</code>。Debug 与 Release 各通过 719 项常规测试，各跳过 57 项专项。单独启用 Chrome 的 53 项全部通过。</p>
 <h2 id="shared-navigation">2026-11-04 · 多篇文章共用导航菜单</h2>
 <p>在文章的导航区块侧栏可以连续切换共享菜单、导入经典菜单或新建草稿。经典菜单的层级、链接目标及链接属性随导入保留。编辑共享链接仅修改菜单草稿；文章保存的是菜单引用。保存面板可单独勾选菜单或文章，放弃待发布的菜单仍是草稿。实际键入后只保存菜单，两个引用它的公开页面均显示新文字。</p>

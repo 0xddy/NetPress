@@ -134,6 +134,9 @@ public sealed record Content
 /// <param name="Type">内容类型。</param>
 public sealed record ContentDraft(string Type)
 {
+    /// <summary>新建导入内容时可设置的稳定来源键，最多 64 个字符。编辑既有内容时保留原键。</summary>
+    public string? ImportKey { get; init; }
+
     /// <summary>已有内容的 ID；新内容为 <see langword="null"/>。</summary>
     public long? Id { get; init; }
 

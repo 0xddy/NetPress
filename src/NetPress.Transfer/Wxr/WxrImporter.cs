@@ -33,6 +33,7 @@ public sealed partial class WxrImporter : IWxrImporter
     private readonly ICommentStore? _comments;
     private readonly IMediaLibrary? _media;
     private readonly IGeneralSettings? _general;
+    private readonly IContentGroupCreator? _groups;
 
     /// <summary>创建导入器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -70,6 +71,15 @@ public sealed partial class WxrImporter : IWxrImporter
         _comments = comments;
         _media = media;
         _general = general;
+    }
+
+    /// <summary>使用支持真实主键预留的目标站存储导入互相依赖的新内容。</summary>
+    public WxrImporter(IContentGroupCreator groups, IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types,
+        ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger,
+        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null)
+        : this(contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general)
+    {
+        _groups = groups;
     }
 
     /// <summary>WordPress 自己的内部类型：不是内容，跳过不报。</summary>
@@ -384,8 +394,9 @@ public sealed partial class WxrImporter : IWxrImporter
                 continue;
             }
 
-            // 同一份文件导两次：同 slug、同标题的媒体已经在了就直接对上，不再下载
-            if (SlugOf(item) is { } slug && await _contents.FindAsync(MediaContentType.Name, slug, cancellationToken) is { } existing && string.Equals(existing.Title, item.Title, StringComparison.Ordinal) && await _media.GetAsync(existing.Id, cancellationToken) is { } known)
+            var importKey = state.ImportKey(item);
+            if (await FindExistingAsync(importKey, MediaContentType.Name, SlugOf(item), item.Title, cancellationToken) is { } existing &&
+                await _media.GetAsync(existing.Id, cancellationToken) is { } known)
             {
                 state.Skipped++;
                 state.MapContent(item.Id, known.Id, MediaContentType.Name);
@@ -403,6 +414,7 @@ public sealed partial class WxrImporter : IWxrImporter
 
             var upload = new MediaUpload
             {
+                ImportKey = importKey,
                 FileName = fetched.FileName,
                 Content = fetched.Content,
                 ContentType = fetched.ContentType,
@@ -412,7 +424,27 @@ public sealed partial class WxrImporter : IWxrImporter
                 Description = item.Content,
                 AuthorId = state.AuthorOf(item.Creator),
             };
-            var result = await _media.UploadAsync(upload, cancellationToken);
+            MediaSaveResult result;
+            try
+            {
+                result = await _media.UploadAsync(upload, cancellationToken);
+            }
+            catch (ContentException ex)
+            {
+                if (importKey is not null && await FindExistingAsync(importKey, MediaContentType.Name, null, null, cancellationToken) is { } concurrent &&
+                    await _media.GetAsync(concurrent.Id, cancellationToken) is { } file)
+                {
+                    state.Skipped++;
+                    state.MapContent(item.Id, file.Id, MediaContentType.Name);
+                    state.MediaIds[item.Id] = file.Id;
+                    state.MapUrl(url.ToString(), _site.Current.Absolute(file.Url));
+                }
+                else
+                {
+                    state.Problem($"附件「{item.Title}」没能存进媒体库：{ex.Message}");
+                }
+                continue;
+            }
             if (result.Vetoed)
             {
                 state.Problem($"附件「{item.Title}」没能存进媒体库：{string.Join("；", result.Messages)}");
@@ -445,7 +477,8 @@ public sealed partial class WxrImporter : IWxrImporter
         };
 
         // 样板先导：别的内容里的同步样板引用（wp:block 的 ref）要换成本站样板的 ID
-        foreach (var item in OrderedContents(document))
+        var waiting = new List<PendingCreation>();
+        foreach (var item in document.Items.Where(static item => item.Type != "attachment").OrderBy(static item => item.Type == TaxonomyNames.WordPressPattern ? 0 : 1))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var overlay = OverlayIdentity(item);
@@ -463,15 +496,10 @@ public sealed partial class WxrImporter : IWxrImporter
 
             var origin = $"{document.BaseSiteUrl}|{item.Id.ToString(CultureInfo.InvariantCulture)}";
             var slug = overlay is { } key ? NavigationOverlayTemplate.StorageSlug(key.Theme, key.Slug) : SlugOf(item);
-            if (slug is not null && await _contents.FindAsync(type.Name, slug, cancellationToken) is { } existing &&
-                (overlay.HasValue || string.Equals(existing.Title, item.Title, StringComparison.Ordinal)))
+            var importKey = state.ImportKey(item);
+            if (await FindExistingAsync(importKey, type.Name, slug, overlay.HasValue ? null : item.Title, cancellationToken) is { } existing)
             {
-                state.Skipped++;
-                state.MapContent(item.Id, existing.Id, existing.Type);
-                if (type.Name == "page")
-                    state.PageIds[item.Id] = existing.Id;
-                if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
-                    state.PendingNavigation.Add((existing.Id, origin));
+                RegisterExisting(item, origin, existing);
                 continue;
             }
 
@@ -479,29 +507,9 @@ public sealed partial class WxrImporter : IWxrImporter
             var body = BodyOf(item, convertOptions, state);
             var hasForwardLinks = RemapNavigation(body, state, origin);
             var fields = FieldsOf(item, type, out var references);
-            var pending = new List<WxrReferenceField>();
-            var invalidRequired = false;
-            foreach (var reference in references)
-            {
-                var mapped = reference.Resolve(state.FieldTargets, out var missing);
-                if (mapped is { } value)
-                    fields[reference.Field.Name] = value;
-                if (missing == 0)
-                    continue;
-                if (reference.Field.Required)
-                {
-                    state.Problem($"「{item.Title}」的必填字段 {reference.Field.Name} 有 {missing} 个关联目标缺失或类型不符，跳过此内容。");
-                    invalidRequired = true;
-                }
-                else
-                {
-                    pending.Add(reference);
-                }
-            }
-            if (invalidRequired)
-                continue;
             var draft = new ContentDraft(type.Name)
             {
+                ImportKey = importKey,
                 Title = item.Title.Length > 0 ? item.Title : "（无标题）",
                 Slug = slug,
                 Status = status,
@@ -520,89 +528,161 @@ public sealed partial class WxrImporter : IWxrImporter
                 Fields = fields,
             };
 
+            var creation = new PendingCreation(item, draft, references, origin, hasForwardLinks);
+            if (creation.Resolve(state, null, out _) is { } resolved)
+                await SaveOneAsync(creation, resolved);
+            else
+                waiting.Add(creation);
+        }
+
+        foreach (var component in WxrRequiredGroups.Order(waiting.Select(static item => item.Item.Id).ToArray(),
+            waiting.Select(static item => item.RequiredTargets).ToArray()))
+        {
+            var first = waiting[component[0]];
+            if (component.Count == 1 && !first.RequiredTargets.Contains(first.Item.Id))
+            {
+                if (first.Resolve(state, null, out var missing) is { } resolved)
+                    await SaveOneAsync(first, resolved);
+                else
+                    state.Problem(missing!);
+                continue;
+            }
+            await SaveGroupAsync(component.Select(index => waiting[index]).ToList());
+        }
+        state.FlushSkippedTypes();
+
+        void RegisterExisting(WxrItem source, string origin, Content existing)
+        {
+            state.Skipped++;
+            state.MapContent(source.Id, existing.Id, existing.Type);
+            if (existing.Type == "page")
+                state.PageIds[source.Id] = existing.Id;
+            if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
+                state.PendingNavigation.Add((existing.Id, origin));
+        }
+
+        async Task<bool> AlreadyCreatedAsync(PendingCreation member)
+        {
+            if (member.Draft.ImportKey is not { } key || _contents is not IContentImportLookup lookup ||
+                await lookup.FindImportedAsync(key, member.Draft.Type, null, null, cancellationToken) is not { } existing)
+            {
+                return false;
+            }
+            RegisterExisting(member.Item, member.Origin, existing);
+            return true;
+        }
+
+        async Task SaveGroupAsync(List<PendingCreation> members)
+        {
+            while (members.Count > 0)
+            {
+                try
+                {
+                    if (_groups is null)
+                        throw new ContentException("当前存储不支持互为必填的内容整组创建。");
+                    var created = await _groups.CreateGroupAsync(members.Count, ids =>
+                    {
+                        var reserved = new Dictionary<long, ContentLink>();
+                        for (var n = 0; n < members.Count; n++)
+                        {
+                            var member = members[n];
+                            if (!state.CanMapFieldTarget(member.Item.Id))
+                                throw new ContentException($"「{member.Item.Title}」的源 ID 缺失或重复。");
+                            reserved.Add(member.Item.Id, new ContentLink { Id = ids[n], Type = member.Draft.Type });
+                        }
+                        return members.Select(member => member.Resolve(state, reserved, out var error) ?? throw new ContentException(error!)).ToArray();
+                    }, cancellationToken);
+                    for (var n = 0; n < members.Count; n++)
+                        members[n].Register(state, created[n]);
+                    return;
+                }
+                catch (ContentException ex)
+                {
+                    // 另一导入可能已经提交了一部分或全部目标。仅凭相同来源键接受它的结果。
+                    var remaining = new List<PendingCreation>();
+                    foreach (var member in members)
+                    {
+                        if (!await AlreadyCreatedAsync(member))
+                            remaining.Add(member);
+                    }
+                    if (remaining.Count == members.Count)
+                    {
+                        state.Problem($"「{members[0].Item.Title}」等 {members.Count} 条内容没能整组保存：{ex.Message}");
+                        return;
+                    }
+                    members = remaining;
+                }
+            }
+        }
+
+        async Task SaveOneAsync(PendingCreation member, ContentDraft draft)
+        {
             try
             {
                 var result = await _contents.SaveAsync(draft, cancellationToken);
-                if (result.Vetoed)
-                {
-                    state.Problem($"「{item.Title}」没能保存：{string.Join("；", result.Messages)}");
-                    continue;
-                }
-
-                state.Contents++;
-                state.MapContent(item.Id, result.Content!.Id, type.Name);
-                if (pending.Count > 0)
-                    state.PendingFields.Add((result.Content, pending));
-                if (type.Name == "page")
-                    state.PageIds[item.Id] = result.Content.Id;
-                if (hasForwardLinks)
-                    state.PendingNavigation.Add((result.Content.Id, origin));
-                if (item.Parent > 0)
-                {
-                    state.PendingParents.Add((result.Content.Id, item.Parent));
-                }
+                if (result.Content is { } created)
+                    member.Register(state, created);
+                else
+                    state.Problem($"「{member.Item.Title}」没能保存：{string.Join("；", result.Messages)}");
             }
             catch (ContentException ex)
             {
-                state.Problem($"「{item.Title}」没能保存：{ex.Message}");
+                if (!await AlreadyCreatedAsync(member))
+                    state.Problem($"「{member.Item.Title}」没能保存：{ex.Message}");
             }
         }
-
-        state.FlushSkippedTypes();
     }
 
-    /// <summary>必填引用不能先保存为空。先导入可用目标，再依赖原顺序处理无法排序的环，并由字段校验报告。</summary>
-    private IEnumerable<WxrItem> OrderedContents(WxrDocument document)
+    private async Task<Content?> FindExistingAsync(string? key, string type, string? slug, string? title, CancellationToken cancellationToken)
     {
-        var items = document.Items.Where(static item => item.Type != "attachment")
-            .OrderBy(static item => item.Type == TaxonomyNames.WordPressPattern ? 0 : 1).ToList();
-        if (!_types.All.Any(static type => type.Fields.Any(static field => field.Required && field.Type == FieldTypes.Relation)))
+        if (key is not null && _contents is IContentImportLookup lookup)
+            return await lookup.FindImportedAsync(key, type, slug, title, cancellationToken);
+        var legacy = slug is null ? null : await _contents.FindAsync(type, slug, cancellationToken);
+        return title is null || legacy?.Title == title ? legacy : null;
+    }
+
+    private sealed record PendingCreation(WxrItem Item, ContentDraft Draft, List<WxrReferenceField> References, string Origin, bool ForwardLinks)
+    {
+        private readonly List<WxrReferenceField> _pending = [];
+        internal long[] RequiredTargets { get; } = References.Where(static r => r.Field.Required).SelectMany(static r => r.Targets)
+            .Select(static target => target.Id).Where(static id => id > 0).Distinct().ToArray();
+
+        internal ContentDraft? Resolve(ImportState state, IReadOnlyDictionary<long, ContentLink>? reserved, out string? error)
         {
-            foreach (var item in items)
-                yield return item;
-            yield break;
-        }
-        var ids = items.Where(static item => item.Id > 0).Select(static item => item.Id).ToHashSet();
-        var dependants = new Dictionary<long, List<WxrItem>>();
-        var waiting = new Dictionary<WxrItem, int>(ReferenceEqualityComparer.Instance);
-        var ready = new Queue<WxrItem>();
-        foreach (var item in items)
-        {
-            if (_types.Find(TypeFor(item.Type)) is { } type && type.Fields.Any(static field => field.Required && field.Type == FieldTypes.Relation))
+            error = null;
+            if (References.Count == 0)
+                return Draft;
+            var fields = new Dictionary<string, JsonElement>(Draft.Fields, StringComparer.Ordinal);
+            _pending.Clear();
+            foreach (var reference in References)
             {
-                _ = FieldsOf(item, type, out var references);
-                var dependencies = references.Where(static field => field.Field.Required)
-                    .SelectMany(static field => field.Targets).Select(static target => target.Id).Where(ids.Contains).Distinct().ToArray();
-                if (dependencies.Length > 0)
+                var mapped = reference.Resolve(state.FieldTargets, out var missing, reserved);
+                if (missing > 0 && reference.Field.Required)
                 {
-                    waiting.Add(item, dependencies.Length);
-                    foreach (var target in dependencies)
-                    {
-                        if (!dependants.TryGetValue(target, out var list))
-                            dependants[target] = list = [];
-                        list.Add(item);
-                    }
-                    continue;
+                    error = $"「{Item.Title}」的必填字段 {reference.Field.Name} 有 {missing} 个关联目标缺失或类型不符，跳过此内容。";
+                    return null;
                 }
+                if (mapped is { } value)
+                    fields[reference.Field.Name] = value;
+                if (missing > 0)
+                    _pending.Add(reference);
             }
-            ready.Enqueue(item);
+            return Draft with { Fields = fields };
         }
-        while (ready.TryDequeue(out var item))
+
+        internal void Register(ImportState state, Content created)
         {
-            yield return item;
-            if (!dependants.Remove(item.Id, out var children))
-                continue;
-            foreach (var child in children)
-            {
-                if (--waiting[child] == 0)
-                {
-                    waiting.Remove(child);
-                    ready.Enqueue(child);
-                }
-            }
+            state.Contents++;
+            state.MapContent(Item.Id, created.Id, created.Type);
+            if (_pending.Count > 0)
+                state.PendingFields.Add((created, _pending));
+            if (created.Type == "page")
+                state.PageIds[Item.Id] = created.Id;
+            if (ForwardLinks)
+                state.PendingNavigation.Add((created.Id, Origin));
+            if (Item.Parent > 0)
+                state.PendingParents.Add((created.Id, Item.Parent));
         }
-        foreach (var item in items.Where(waiting.ContainsKey))
-            yield return item;
     }
 
     private BlockTree BodyOf(WxrItem item, HtmlConvertOptions convertOptions, ImportState state)
@@ -1100,8 +1180,10 @@ public sealed partial class WxrImporter : IWxrImporter
         private readonly Dictionary<string, int> _skippedUnknown = new(StringComparer.Ordinal);
         private readonly HashSet<string> _skippedTaxonomies = new(StringComparer.Ordinal);
         private readonly List<string> _problems = [];
-        private readonly HashSet<long>? _ambiguousIds = tracksReferences ? document.Items.Where(static item => item.Id > 0)
-            .GroupBy(static item => item.Id).Where(static group => group.Skip(1).Any()).Select(static group => group.Key).ToHashSet() : null;
+        private readonly HashSet<long> _ambiguousIds = document.Items.Where(static item => item.Id > 0)
+            .GroupBy(static item => item.Id).Where(static group => group.Skip(1).Any()).Select(static group => group.Key).ToHashSet();
+        private readonly string? _sourceSite = Uri.TryCreate(document.BaseSiteUrl, UriKind.Absolute, out var siteUri) && siteUri.Scheme is "http" or "https"
+            ? siteUri.GetLeftPart(UriPartial.Path).TrimEnd('/') : null;
         private readonly Dictionary<string, string> _urls = new(StringComparer.Ordinal);
 
         public WxrImportOptions Options { get; } = options;
@@ -1119,10 +1201,16 @@ public sealed partial class WxrImporter : IWxrImporter
         public Dictionary<long, ContentLink> FieldTargets { get; } = [];
         public List<(Content Created, List<WxrReferenceField> References)> PendingFields { get; } = [];
 
+        public bool CanMapFieldTarget(long id) => tracksReferences && id > 0 && !_ambiguousIds.Contains(id);
+
+        public string? ImportKey(WxrItem item) => _sourceSite is not null && item.Id > 0 && !_ambiguousIds.Contains(item.Id)
+            ? Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+                FormattableString.Invariant($"NetPress.WXR/1\n{_sourceSite}\n{item.Type}\n{item.Id}")))) : null;
+
         public void MapContent(long sourceId, long id, string type)
         {
             ContentIds[sourceId] = id;
-            if (sourceId > 0 && _ambiguousIds is not null && !_ambiguousIds.Contains(sourceId))
+            if (CanMapFieldTarget(sourceId))
                 FieldTargets[sourceId] = new ContentLink { Id = id, Type = type };
         }
 

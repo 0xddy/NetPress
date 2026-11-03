@@ -14,6 +14,9 @@ public sealed class ContentRecord : ITimestamped, IVersioned, IContentRow
     /// <summary>对外引用用的 UUID v7。</summary>
     public Guid Uid { get; set; }
 
+    /// <summary>可选的跨站导入来源键，不随作者重命名、调整 slug 或修订而变动。</summary>
+    public string? ImportKey { get; set; }
+
     /// <summary>内容类型。</summary>
     public required string Type { get; set; }
 

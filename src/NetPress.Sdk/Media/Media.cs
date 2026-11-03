@@ -146,6 +146,9 @@ public sealed record MediaItem
 /// <summary>要上传的文件。</summary>
 public sealed record MediaUpload
 {
+    /// <summary>导入附件时随媒体内容提交的稳定来源键，常规上传留空。</summary>
+    public string? ImportKey { get; init; }
+
     /// <summary>原始文件名（用来取扩展名与默认标题；路径部分会被去掉）。</summary>
     public required string FileName { get; init; }
 

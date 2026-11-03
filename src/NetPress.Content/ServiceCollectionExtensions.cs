@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>(),
                 sp.GetService<DatabaseCacheRevision>(), sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), null));
             shell.AddScoped<IContentStore, ContentStore>();
+            shell.AddScoped<IContentGroupCreator, ContentGroupCreator>();
             shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();
             shell.AddSingleton<Microsoft.Extensions.Hosting.IHostedService, DefaultTermSeeder>();

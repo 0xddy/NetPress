@@ -2779,3 +2779,11 @@ static NetPress.Routing.PublishedPageLinks.ReadPublishedPageLinksAsync(this NetP
 NetPress.Menus.MenuResolution
 static NetPress.Blocks.NavigationContent.FromClassicMenu(System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>! items, System.Collections.Generic.ISet<long>? publishedTargets = null) -> NetPress.Blocks.BlockTree!
 static NetPress.Menus.MenuResolution.ResolveItemsAsync(this NetPress.Menus.Menu! menu, NetPress.Contents.IContentStore! contentStore, NetPress.Contents.Taxonomies.ITermStore! termStore, NetPress.Routing.IPermalinkRouter! router, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>!>!
+NetPress.Contents.IContentGroupCreator
+NetPress.Contents.IContentGroupCreator.CreateGroupAsync(int count, System.Func<System.Collections.Generic.IReadOnlyList<long>!, System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentDraft!>!>! prepareDrafts, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Content!>!>!
+NetPress.Contents.ContentDraft.ImportKey.get -> string?
+NetPress.Contents.ContentDraft.ImportKey.init -> void
+NetPress.Contents.IContentImportLookup
+NetPress.Contents.IContentImportLookup.FindImportedAsync(string! key, string! type, string? slug, string? title, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Content?>!
+NetPress.Media.MediaUpload.ImportKey.get -> string?
+NetPress.Media.MediaUpload.ImportKey.init -> void

@@ -43,6 +43,13 @@ public sealed class TransferTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    // 同一测试站中比较两个不同源文章的导入选项；分别给它们明确的来源身份。
+    private static void SetVariant(XElement item, XNamespace wp, string slug, bool first)
+    {
+        item.Element(wp + "post_id")!.Value = first ? "9100001" : "9100002";
+        item.Element(wp + "post_name")!.Value = slug;
+    }
+
     [Fact]
     public async Task 站点标识经公开WXR保留动态声明并始终渲染当前站点()
     {
@@ -2753,7 +2760,7 @@ public sealed class TransferTests
         {
             var slug = allowCss ? "with-separator-css" : "without-separator-css";
             item.Element("title")!.Value = slug;
-            item.Element(wpNamespace + "post_name")!.Value = slug;
+            SetVariant(item, wpNamespace, slug, allowCss);
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
             var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
             Assert.Equal(1, report.Contents);
@@ -2848,7 +2855,7 @@ public sealed class TransferTests
         {
             var slug = allowCss ? "list-with-css" : "list-without-css";
             item.Element("title")!.Value = slug;
-            item.Element(wpNamespace + "post_name")!.Value = slug;
+            SetVariant(item, wpNamespace, slug, allowCss);
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
             var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
             Assert.Equal(1, report.Contents);
@@ -3126,6 +3133,7 @@ public sealed class TransferTests
         Assert.Contains(savedNewWindowLink, secondHtml, StringComparison.Ordinal);
         AssertPublicQuoteTree(restored.Body, converter.Convert(secondHtml));
         item.Element(contentNamespace + "encoded")!.Value = secondHtml;
+        item.Element(wpNamespace + "post_id")!.Value = restored.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         item.Element("title")!.Value = "引用公开再次导入";
         item.Element(wpNamespace + "post_name")!.Value = "public-quotes-again";
         using var secondStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
@@ -3136,6 +3144,7 @@ public sealed class TransferTests
         AssertPublicQuoteTree(restored.Body, secondRestored.Body);
         Assert.Contains(savedNewWindowLink, secondRestored.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
         item.Element("title")!.Value = "引用外观无CSS权限";
+        item.Element(wpNamespace + "post_id")!.Value = "9100003";
         item.Element(wpNamespace + "post_name")!.Value = "public-quotes-without-css";
         using var noCssStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
         var noCssReport = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(noCssStream, new WxrImportOptions(), Ct);
@@ -3284,7 +3293,7 @@ public sealed class TransferTests
         {
             var slug = allowCss ? "code-with-css" : "code-without-css";
             item.Element("title")!.Value = slug;
-            item.Element(wpNamespace + "post_name")!.Value = slug;
+            SetVariant(item, wpNamespace, slug, allowCss);
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
             var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
             Assert.Equal(1, report.Contents);
@@ -3560,7 +3569,7 @@ public sealed class TransferTests
         {
             var slug = allowCss ? "with-text-css" : "without-text-css";
             item.Element("title")!.Value = slug;
-            item.Element(wpNamespace + "post_name")!.Value = slug;
+            SetVariant(item, wpNamespace, slug, allowCss);
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
             var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = allowCss }, Ct);
             Assert.Equal(1, report.Contents);
@@ -3831,7 +3840,7 @@ public sealed class TransferTests
             var slug = localMetadata ? "buttons-local" : "buttons-wordpress";
             if (!localMetadata)
                 item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
-            item.Element(wpNamespace + "post_name")!.Value = slug;
+            SetVariant(item, wpNamespace, slug, localMetadata);
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
             var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions { AllowCustomCss = true }, Ct);
             Assert.Equal(1, report.Contents);
@@ -3871,6 +3880,7 @@ public sealed class TransferTests
         Assert.Null(twice.Body.Blocks[elementIndex + 7].GetString("type"));
         Assert.Null(twice.Body.Blocks[elementIndex + 8].GetString("type"));
 
+        item.Element(wpNamespace + "post_id")!.Value = "9100003";
         item.Element(wpNamespace + "post_name")!.Value = "buttons-without-css";
         using var withoutCssStream = new MemoryStream(Encoding.UTF8.GetBytes(export.ToString()));
         await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(withoutCssStream, new WxrImportOptions(), Ct);

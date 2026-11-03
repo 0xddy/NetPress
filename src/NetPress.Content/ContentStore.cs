@@ -30,8 +30,10 @@ namespace NetPress.Contents;
 /// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
 /// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
-public sealed class ContentStore : IContentStore, IVersionedContentDeletion
+public sealed class ContentStore : IContentStore, IVersionedContentDeletion, IContentImportLookup
 {
+    private List<(string Type, Func<CancellationToken, Task> Notify)>? _groupNotifications;
+
     private const string FallbackSlug = "untitled";
     private const string DefaultLocale = "zh-CN";
     private static readonly TimeSpan QueryCacheTtl = TimeSpan.FromMinutes(2);
@@ -122,9 +124,15 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
     }
 
     /// <inheritdoc />
-    public async Task<ContentSaveResult> SaveAsync(ContentDraft draft, CancellationToken cancellationToken = default)
+    public Task<ContentSaveResult> SaveAsync(ContentDraft draft, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(draft, null, cancellationToken);
+
+    private async Task<ContentSaveResult> SaveCoreAsync(ContentDraft draft, long? reservedId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
+        var importKey = draft.Id is null ? draft.ImportKey : null;
+        if (importKey is { } key && (key.Length > 64 || string.IsNullOrWhiteSpace(key)))
+            throw new ContentException("新内容的导入来源键必须为 1 至 64 个字符。");
         var type = _types.Find(draft.Type) ?? throw new ContentException($"内容类型 {draft.Type} 没有注册");
         if (_statuses.Find(draft.Status) is null)
         {
@@ -220,6 +228,8 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
         {
             row = new ContentRecord
             {
+                Id = reservedId ?? 0,
+                ImportKey = importKey,
                 Uid = Guid.CreateVersion7(),
                 Type = type.Name,
                 Status = draft.Status,
@@ -359,29 +369,72 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
         }
         catch (DbUpdateException ex)
         {
+            if (importKey is not null && _db.Entry(row).State == EntityState.Added)
+                _db.Entry(row).State = EntityState.Detached;
             throw new ContentException($"保存内容失败：{ex.GetBaseException().Message}", ex);
         }
 
         var content = Map(row, draft.Terms);
-        InvalidateQueries(content.Type);
-        ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
-
-        await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), new ContentSaved(content, before, before is null), cancellationToken);
-        if (before is null || before.Status != content.Status)
+        async Task NotifyAsync(CancellationToken token)
         {
-            await _hooks.DoAsync(ContentHooks.StatusChanged.For(type.Name), new ContentStatusChanged(content, before?.Status, content.Status), cancellationToken);
-            if (content.IsPublished)
+            ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
+            await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), new ContentSaved(content, before, before is null), token);
+            if (before is null || before.Status != content.Status)
             {
-                await _hooks.DoAsync(ContentHooks.Published.For(type.Name), new ContentPublished(content), cancellationToken);
+                await _hooks.DoAsync(ContentHooks.StatusChanged.For(type.Name), new ContentStatusChanged(content, before?.Status, content.Status), token);
+                if (content.IsPublished)
+                    await _hooks.DoAsync(ContentHooks.Published.For(type.Name), new ContentPublished(content), token);
+            }
+            if (revisionRow is not null)
+                await _hooks.DoAsync(ContentHooks.RevisionCreated.For(type.Name), new ContentRevisionCreated(MapRevision(revisionRow), content.Ref), token);
+        }
+
+        if (_groupNotifications is { } deferred)
+        {
+            deferred.Add((content.Type, NotifyAsync));
+        }
+        else
+        {
+            InvalidateQueries(content.Type);
+            await NotifyAsync(cancellationToken);
+        }
+        return ContentSaveResult.Saved(content);
+    }
+
+    /// <summary>在独立作用域内准备真实目标 ID，整组提交后才对外发布保存通知。</summary>
+    internal async Task<IReadOnlyList<Content>> CreateGroupAsync(IContentIdReservation allocator, int count,
+        Func<IReadOnlyList<long>, IReadOnlyList<ContentDraft>> prepareDrafts, CancellationToken cancellationToken)
+    {
+        var created = new List<Content>(count);
+        var notifications = new List<(string Type, Func<CancellationToken, Task> Notify)>();
+        await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var ids = await allocator.ReserveContentIdsAsync(_db, count, cancellationToken);
+            var drafts = prepareDrafts(Array.AsReadOnly(ids));
+            if (drafts is null || drafts.Count != count || drafts.Any(static draft => draft is null || draft.Id.HasValue))
+                throw new ContentException("成组创建必须为每个保留的 ID 提供一条新草稿。");
+            _groupNotifications = notifications;
+            try
+            {
+                for (var index = 0; index < count; index++)
+                {
+                    var result = await SaveCoreAsync(drafts[index], ids[index], cancellationToken);
+                    if (result.Content is not { } content)
+                        throw new ContentException(string.Join("；", result.Messages));
+                    created.Add(content);
+                }
+                await transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                _groupNotifications = null;
             }
         }
-
-        if (revisionRow is not null)
-        {
-            await _hooks.DoAsync(ContentHooks.RevisionCreated.For(type.Name), new ContentRevisionCreated(MapRevision(revisionRow), content.Ref), cancellationToken);
-        }
-
-        return ContentSaveResult.Saved(content);
+        foreach (var type in notifications.Select(static n => n.Type).Distinct(StringComparer.Ordinal))
+            InvalidateQueries(type);
+        foreach (var notice in notifications)
+            await notice.Notify(CancellationToken.None);
+        return created;
     }
 
     /// <inheritdoc />
@@ -389,6 +442,16 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion
     {
         var row = await _db.Contents.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         return row is null ? null : await MapWithTermsAsync(row, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<Content?> FindImportedAsync(string key, string type, string? slug, string? title, CancellationToken cancellationToken = default)
+    {
+        var rows = _db.Contents.AsNoTracking().Where(row => row.Type == type);
+        var row = await rows.SingleOrDefaultAsync(row => row.ImportKey == key, cancellationToken);
+        if (row is null && slug is not null)
+            row = await rows.SingleOrDefaultAsync(row => row.ImportKey == null && row.Slug == slug && (title == null || row.Title == title), cancellationToken);
+        return row is null ? null : Map(row, (await LoadTermsAsync([row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? EmptyTerms);
     }
 
     /// <inheritdoc />

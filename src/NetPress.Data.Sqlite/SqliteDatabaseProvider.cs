@@ -3,8 +3,29 @@ using Microsoft.EntityFrameworkCore;
 namespace NetPress.Data.Sqlite;
 
 /// <summary>SQLite：零部署、单写者、JSON 存文本、全文检索用 FTS5。</summary>
-public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider
+public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
 {
+    /// <inheritdoc />
+    public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        if (database.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("内容 ID 必须在写事务中保留。");
+
+        // 空站可能还没有 contents 的序列行。先取得 SQLite 写锁，再推进 AUTOINCREMENT；
+        // 已删除的高位 ID 和同事务内钩子新建的内容都不会占用保留区间。
+        await database.Database.ExecuteSqlRawAsync(
+            "INSERT INTO sqlite_sequence(name, seq) SELECT 'contents', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'contents')", cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE sqlite_sequence SET seq = max(seq, (SELECT coalesce(max(id), 0) FROM contents)) + {count} WHERE name = 'contents'", cancellationToken);
+        var last = await database.Database.SqlQueryRaw<long>("SELECT seq AS Value FROM sqlite_sequence WHERE name = 'contents'").SingleAsync(cancellationToken);
+        var ids = new long[count];
+        for (var index = 0; index < ids.Length; index++)
+            ids[index] = checked(last - count + 1 + index);
+        return ids;
+    }
+
     /// <inheritdoc />
     public string Name => "sqlite";
 

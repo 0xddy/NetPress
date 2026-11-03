@@ -153,6 +153,7 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
 
         var attachment = new ContentDraft(MediaContentType.Name)
         {
+            ImportKey = upload.ImportKey,
             Title = string.IsNullOrWhiteSpace(upload.Title) ? Path.GetFileNameWithoutExtension(originalName) : upload.Title.Trim(),
             Status = ContentStatus.Published,
             AuthorId = upload.AuthorId,
