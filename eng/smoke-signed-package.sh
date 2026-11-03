@@ -10,7 +10,7 @@ set -Eeuo pipefail
 umask 077
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 [[ -f /.dockerenv && $EUID -eq 0 ]] || fail '必须在一次性 Docker 容器内以 root 运行'
-for tool in dotnet openssl update-ca-certificates mktemp mkdir cp cat grep sed tr tee readlink dirname find; do
+for tool in dotnet openssl update-ca-certificates mktemp mkdir cp cat grep sed tr tee readlink dirname find sha256sum; do
     command -v "$tool" >/dev/null || fail "缺少工具：$tool"
 done
 [[ -f /cli/netpress.dll && -f /cli/netpress.runtimeconfig.json && -f /cli/netpress.deps.json ]] || fail '缺少完整 Release CLI'
@@ -61,10 +61,15 @@ for bundle in "${bundles[@]}"; do
     printf 'SDK code signing trust: %s\n' "$bundle" | tee -a "$work/trust-paths.log"
 done
 openssl verify -purpose any -CAfile /etc/ssl/certs/ca-certificates.crt "$work/ca/leaf.crt" | tee "$work/ca/verify-chain.log"
-dotnet nuget sign "${packages[0]}" --certificate-path "$work/ca/signer.pfx" \
-    --certificate-password "$NETPRESS_SMOKE_PFX_PASSWORD" --output "$work/signed" >"$work/sign.log" 2>&1 \
-    || { cat "$work/sign.log" >&2; fail 'NuGet 实际签名失败'; }
-unset NETPRESS_SMOKE_PFX_PASSWORD
+# 插件和模板主题复用同一张一次性证书；输出目录由调用方隔离。
+sign_package() {
+    local package=$1 output=$2 log=$3
+    mkdir -p "$output"
+    dotnet nuget sign "$package" --certificate-path "$work/ca/signer.pfx" \
+        --certificate-password "$NETPRESS_SMOKE_PFX_PASSWORD" --output "$output" >"$work/$log.log" 2>&1 \
+        || { cat "$work/$log.log" >&2; fail "NuGet 实际签名失败：$log"; }
+}
+sign_package "${packages[0]}" "$work/signed" sign
 signed=("$work"/signed/*.nupkg)
 [[ ${#signed[@]} -eq 1 ]] || fail '签名后包文件数量错误'
 
@@ -81,6 +86,7 @@ export Plugins__RequireSignedPackages=true Plugins__TrustedSigners__0="$fingerpr
 export Plugins__AuditVulnerabilities=false Plugins__WatchDevPaths=false
 export Plugins__InstallDirectory="$work/site/plugins" Plugins__ShadowCopyDirectory="$work/site/shadow"
 export Identity__AllowInsecureOAuth=true Themes__Path="$work/site/themes"
+export Themes__InstallDirectory="$work/site/installed-themes"
 cli() {
     local log=$1; shift
     dotnet /cli/netpress.dll "$@" >"$work/$log.log" 2>&1 || { cat "$work/$log.log" >&2; return 1; }
@@ -110,4 +116,58 @@ export Plugins__TrustedSigners__0=0000000000000000000000000000000000000000000000
 reject untrusted "${signed[0]}" '不在受信任发布者列表里'
 export Plugins__TrustedSigners__0="$fingerprint"
 reject unsigned "${packages[0]}" '包没有签名'
-printf 'PASS: 私有 CA 受信签名包安装/启用/清单；错误指纹及无签名包（含 --force）均被真实管线拒绝。\n离线证书链验收；不覆盖在线吊销、外部时间戳或公有证书。\n' | tee "$work/result.log"
+# 同一站点的模板主题安装与文件包替换；这里不覆盖从源执行 theme update。
+export Plugins__InstallDirectory="$work/site/plugins"
+theme_id=signed-smoke
+for version in 1.0.0 2.0.0 3.0.0; do
+    source="$work/theme-source/$version"
+    mkdir -p "$source/templates"
+    printf '{"id":"%s","name":"受信主题烟测","version":"%s","author":"NetPress","description":"一次性模板主题签名验收"}\n' "$theme_id" "$version" >"$source/theme.json"
+    printf '<p>signed theme %s</p>\n' "$version" >"$source/templates/index.liquid"
+    cli "theme-pack-$version" theme pack "$source" --nupkg --output "$work/theme-unsigned/$theme_id.$version.nupkg"
+    sign_package "$work/theme-unsigned/$theme_id.$version.nupkg" "$work/theme-signed" "theme-sign-$version"
+done
+unset NETPRESS_SMOKE_PFX_PASSWORD
+theme_root="$Themes__InstallDirectory/$theme_id"
+assert_theme() {
+    local label=$1 version=$2 package=$3 pointer hash
+    hash=$(sha256sum "$package"); hash=${hash%% *}
+    pointer=$(cat "$theme_root/current")
+    [[ $pointer == "${version}_${hash:0:8}" ]] || fail "$label 实际 current 指针不符：$pointer"
+    grep -E '"version"[[:space:]]*:[[:space:]]*"'"$version"'"' "$theme_root/$pointer/theme.json" >/dev/null || fail "$label 实际主题版本不符"
+    grep -F "$hash" "$theme_root/$pointer/install.json" >/dev/null || fail "$label 安装记录哈希不符"
+    grep -F "$fingerprint" "$theme_root/$pointer/install.json" >/dev/null || fail "$label 安装记录签名指纹不符"
+    cli "$label-list" theme list
+    grep -F "[当前] $theme_id $version " "$work/$label-list.log" >/dev/null || fail "$label 活动主题/版本不符"
+    cli "$label-installed" theme installed
+    grep -F "$theme_id $version" "$work/$label-installed.log" >/dev/null || fail "$label 安装清单版本不符"
+    printf 'Theme evidence [%s]: active=%s version=%s current=%s sha256=%s\n' "$label" "$theme_id" "$version" "$pointer" "$hash"
+}
+cli theme-trusted-install theme install "$work/theme-signed/$theme_id.1.0.0.nupkg" --no-audit --activate
+grep -F '受信任，证书链通过' "$work/theme-trusted-install.log" >/dev/null || fail '主题安装未报告受信签名及有效证书链'
+assert_theme theme-initial 1.0.0 "$work/theme-signed/$theme_id.1.0.0.nupkg"
+cli theme-trusted-replace theme install "$work/theme-signed/$theme_id.2.0.0.nupkg" --no-audit --replace
+grep -F '受信任，证书链通过' "$work/theme-trusted-replace.log" >/dev/null || fail '主题替换未报告受信签名及有效证书链'
+grep -F '已按新版本重建 Shell' "$work/theme-trusted-replace.log" >/dev/null || fail '活动主题替换未重建 Shell'
+assert_theme theme-replaced 2.0.0 "$work/theme-signed/$theme_id.2.0.0.nupkg"
+accepted_pointer=$(cat "$theme_root/current")
+accepted_files=$(sha256sum "$theme_root/$accepted_pointer/theme.json" "$theme_root/$accepted_pointer/install.json" "$theme_root/$accepted_pointer/package.nupkg" "$theme_root/$accepted_pointer/templates/index.liquid")
+reject_theme() {
+    local label=$1 package=$2 reason=$3
+    if dotnet /cli/netpress.dll theme install "$package" --no-audit --replace --force >"$work/$label.log" 2>&1; then
+        fail "$label 应拒绝却成功"
+    fi
+    cat "$work/$label.log"
+    grep -F 'signature' "$work/$label.log" >/dev/null || fail "$label 不是签名错误"
+    grep -F "$reason" "$work/$label.log" >/dev/null || fail "$label 拒绝原因不符"
+    [[ $(cat "$theme_root/current") == "$accepted_pointer" ]] || fail "$label 改动了已激活版本的指针"
+    [[ $(sha256sum "$theme_root/$accepted_pointer/theme.json" "$theme_root/$accepted_pointer/install.json" "$theme_root/$accepted_pointer/package.nupkg" "$theme_root/$accepted_pointer/templates/index.liquid") == "$accepted_files" ]] || fail "$label 改动了已激活主题文件"
+    [[ -z $(find "$theme_root" -type d -name '3.0.0_*' -print) ]] || fail "$label 拒绝后仍解出了候选版本"
+    assert_theme "$label-retained" 2.0.0 "$work/theme-signed/$theme_id.2.0.0.nupkg"
+    printf 'Theme rejection [%s]: signature rejected with --replace --force; activated 2.0.0 retained\n' "$label"
+}
+export Plugins__TrustedSigners__0=0000000000000000000000000000000000000000000000000000000000000000
+reject_theme theme-untrusted "$work/theme-signed/$theme_id.3.0.0.nupkg" '不在受信任发布者列表里'
+export Plugins__TrustedSigners__0="$fingerprint"
+reject_theme theme-unsigned "$work/theme-unsigned/$theme_id.3.0.0.nupkg" '包没有签名'
+printf 'PASS: 私有 CA 受信插件安装/启用；模板主题 1.0.0 安装/激活、活动主题文件包替换到 2.0.0；错误指纹及无签名候选 3.0.0（含 --force）被拒绝，活动版本及文件保持 2.0.0。\n离线证书链验收；不覆盖源端 theme update、在线吊销、外部时间戳或公有证书。\n' | tee "$work/result.log"
