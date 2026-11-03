@@ -40,7 +40,8 @@ export function CoverInspector({
   const bindings = bindingsOf(node);
   const id = String(attrs.id);
   const featured = attrs.useFeaturedImage === true;
-  const image = attrs.backgroundType !== "video";
+  const embed = !featured && attrs.backgroundType === "embed-video";
+  const image = !embed && attrs.backgroundType !== "video";
   const source = imageSource(attrs) || media?.url || "";
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +122,7 @@ export function CoverInspector({
                 />
               </>
             )}
-            {source && !featured && !attrs.hasParallax && !attrs.isRepeated && (
+            {source && !featured && !embed && !attrs.hasParallax && !attrs.isRepeated && (
               <>
                 <p>{__("Cover.FocalPoint")}</p>
                 {image && (

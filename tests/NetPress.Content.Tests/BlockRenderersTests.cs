@@ -231,6 +231,21 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("opacity:0", videoCover.QuerySelector(".np-cover__overlay")!.GetAttribute("style"));
         Assert.Equal("视频上文字", videoCover.QuerySelector(".np-cover__inner p")!.TextContent);
 
+        var embedded = await RenderAsync("""
+            {"type":"core/cover","attrs":{"src":"https://youtu.be/abcdefghijk","media":1,"backgroundType":"embed-video"},
+             "children":[{"type":"core/paragraph","attrs":{"text":"外部视频上的正文"}}]}
+            """);
+        var embedCover = parser.ParseDocument(embedded.Html.Value);
+        var player = embedCover.QuerySelector(".np-cover > iframe.np-cover__embed")!;
+        var address = new Uri(player.GetAttribute("src")!);
+        Assert.Equal("www.youtube-nocookie.com", address.Host);
+        Assert.Equal("/embed/abcdefghijk", address.AbsolutePath);
+        Assert.Contains("playlist=abcdefghijk", address.Query, StringComparison.Ordinal);
+        Assert.Equal("-1", player.GetAttribute("tabindex"));
+        Assert.Equal("true", player.GetAttribute("aria-hidden"));
+        Assert.Empty(embedded.CacheTags);
+        Assert.Equal("外部视频上的正文", embedCover.QuerySelector(".np-cover__inner p")!.TextContent);
+
         // 固定与重复背景走安全 CSS URL，焦点越界会夹紧。
         var fixedCover = parser.ParseDocument((await RenderAsync("""
             {"type":"core/cover","attrs":{"src":"/background.png?x=1&y=2","hasParallax":true,"isRepeated":true,"focalPoint":{"x":-1,"y":2}}}
@@ -243,7 +258,7 @@ public sealed class CoreBlockRendererHtmlTests
         // 未经当前编辑器校验的旧数据也不能注入媒体或包装标签，合法子块继续开放。
         foreach (var unsafeUrl in new[] { "javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,evil", "//evil.test/x" })
         {
-            foreach (var backgroundType in new[] { "image", "video" })
+            foreach (var backgroundType in new[] { "image", "video", "embed-video" })
             {
                 var fallback = await RenderAsync(JsonSerializer.Serialize(new
                 {
@@ -253,7 +268,7 @@ public sealed class CoreBlockRendererHtmlTests
                 }));
                 var safeCover = parser.ParseDocument(fallback.Html.Value);
                 Assert.NotNull(safeCover.QuerySelector("div.np-cover.has-position-center-center"));
-                Assert.Null(safeCover.QuerySelector("img,video,script"));
+                Assert.Null(safeCover.QuerySelector("img,video,iframe,script"));
                 Assert.Equal("opacity:1", safeCover.QuerySelector(".np-cover__overlay")!.GetAttribute("style"));
                 Assert.Equal("旧正文", safeCover.QuerySelector(".np-cover__inner p")!.TextContent);
             }

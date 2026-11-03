@@ -23,8 +23,9 @@ public sealed class CoverBlock : BlockRenderer
         var media = featured ? (await PostData.CurrentAsync(context).ConfigureAwait(false))?.FeaturedMediaId : block.GetInt32("media");
         var source = featured ? null : block.GetString("src");
         var alt = block.GetString("alt") ?? "";
+        var embedVideo = !featured && block.GetString("backgroundType") == "embed-video";
         var video = !featured && block.GetString("backgroundType") == "video";
-        if (media is > 0)
+        if (!embedVideo && media is > 0)
         {
             context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
             if (context.Services.GetService<IMediaLibrary>() is { } library &&
@@ -49,14 +50,26 @@ public sealed class CoverBlock : BlockRenderer
         if (palette?.FontSizes.Any(preset => preset.Slug == "large") != true)
             classes += " has-default-cover-font";
         html.Append('<').Append(tag).Append(context.Wrapper(classes)).Append('>');
-        var filter = ImageDuotone.AppendDefinition(html, block, context.Services);
+        var filter = video || embedVideo ? null : ImageDuotone.AppendDefinition(html, block, context.Services);
         if (source is { } safe && InlineImage.IsSafeSource(safe))
         {
             var point = FocalPoint(block.Attrs);
             var parallax = block.GetBoolean("hasParallax");
             var repeated = block.GetBoolean("isRepeated");
             var filterCss = filter is null ? "" : "filter:url(#" + filter + ");";
-            if (video)
+            if (embedVideo)
+            {
+                var resolver = context.Services.GetService<IEmbedResolver>();
+                var embed = resolver is null ? null : await resolver.ResolveAsync(safe, context.CancellationToken).ConfigureAwait(false);
+                if (Uri.TryCreate(embed?.BackgroundPlayerUrl, UriKind.Absolute, out var player) &&
+                    player.Scheme == Uri.UriSchemeHttps && player.UserInfo.Length == 0)
+                {
+                    html.Append("<iframe class=\"np-cover__media np-cover__embed\" aria-hidden=\"true\" tabindex=\"-1\" title=\"")
+                        .Append(Html.Escape(embed?.Title ?? "")).Append("\" allow=\"autoplay; fullscreen\" loading=\"lazy\" src=\"")
+                        .Append(Html.Escape(player.AbsoluteUri)).Append("\"></iframe>");
+                }
+            }
+            else if (video)
             {
                 html.Append("<video class=\"np-cover__media\" autoplay muted loop playsinline aria-hidden=\"true\" src=\"")
                     .Append(Html.Escape(safe)).Append("\" style=\"object-position:").Append(point).Append("\"></video>");

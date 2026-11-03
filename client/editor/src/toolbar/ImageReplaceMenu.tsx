@@ -19,6 +19,7 @@ export function ImageReplaceMenu({
   label = __("ImageReplace.Replace"),
   showCurrentURL = true,
   showReset = true,
+  embedVideo,
 }: {
   readonly props: SegmentProps;
   readonly replacement?: (id: string, value: ImageReplacement) => Command;
@@ -26,6 +27,8 @@ export function ImageReplaceMenu({
   readonly label?: string;
   readonly showCurrentURL?: boolean;
   readonly showReset?: boolean;
+  /** 仅封面传入真实的视频网址流程，普通图片不显示此入口。 */
+  readonly embedVideo?: (() => void) | undefined;
 }) {
   const { media, canvas } = props.store;
   const id: unknown = props.target.node.attrs.id;
@@ -250,6 +253,18 @@ export function ImageReplaceMenu({
                 >
                   {__("ImageReplace.Upload")}
                   <WpIcon name="upload" />
+                </Button>
+              )}
+              {embedVideo && (
+                <Button
+                  role="menuitem"
+                  disabled={!editable}
+                  onClick={() => {
+                    close();
+                    embedVideo();
+                  }}
+                >
+                  {__("Cover.EmbedVideoURL")}
                 </Button>
               )}
               {showReset && (

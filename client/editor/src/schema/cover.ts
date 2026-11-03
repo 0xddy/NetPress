@@ -36,6 +36,8 @@ export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
 }
 
 export function coverBackground(attrs: Attrs, url: unknown, alt: string): DOMOutputSpec | null {
+  // 嵌入地址是视频页面；仅交互画布与前台可通过宿主解析受信任的播放器。
+  if (attrs.backgroundType === "embed-video" && !attrs.useFeaturedImage) return null;
   const safe = normalizeBackgroundImage({ url })?.url;
   if (!safe) return null;
   const coordinates = attrs.focalPoint as { x?: unknown; y?: unknown } | null;

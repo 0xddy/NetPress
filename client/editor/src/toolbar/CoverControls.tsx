@@ -1,8 +1,10 @@
 /** 封面媒体操作复用图片菜单；稳定 ID 保证异步返回时仍写原区块。 */
 import { __ } from "@netpress/editor-sdk";
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
 import type { Command } from "prosemirror-state";
+import { Button } from "../app/components/Button";
+import { Modal } from "../app/components/Modal";
 import { Popover } from "../app/components/Popover";
 import { bindingsOf } from "../bindings/service";
 import { setBlockMarkup } from "../canvas/blocks";
@@ -10,7 +12,7 @@ import { safeAddress } from "../canvas/figure-html";
 import { setCoverBackground } from "../canvas/cover";
 import type { ImageReplacement } from "../canvas/image-replace";
 import type { CropAsset } from "../media/image-editor";
-import { variantOf } from "../media/service";
+import { variantOf, type EmbedInfo } from "../media/service";
 import { imageSource } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import { ImageCropControl } from "./ImageCropControl";
@@ -61,7 +63,13 @@ export function replaceCover(id: string, replacement: ImageReplacement): Command
       };
     } else if (replacement.kind === "url") {
       if (!safeAddress(replacement.url)) return false;
-      patch = { src: replacement.url, media: null, size: null, dimRatio: 50 };
+      patch = {
+        src: replacement.url,
+        media: null,
+        size: null,
+        backgroundType: "image",
+        dimRatio: 50,
+      };
     } else {
       const item = replacement.item;
       if (!item.mimeType.startsWith("image/") && !item.mimeType.startsWith("video/")) return false;
@@ -82,10 +90,152 @@ export function replaceCover(id: string, replacement: ImageReplacement): Command
   };
 }
 
+/** 只保存服务端确认的媒体页面地址，播放器地址由渲染端重新解析。 */
+export function replaceCoverEmbed(id: string, embed: EmbedInfo): Command {
+  return (state, dispatch, view) => {
+    if (!embed.backgroundPlayerUrl || !safeAddress(embed.url)) return false;
+    const found = findById(state.doc, id);
+    if (!found) return false;
+    const patch = {
+      src: embed.url,
+      backgroundType: "embed-video",
+      media: null,
+      useFeaturedImage: false,
+      hasParallax: false,
+      isRepeated: false,
+      focalPoint: null,
+      alt: null,
+      size: null,
+      dimRatio:
+        imageSource(found.node.attrs) || found.node.attrs.media ? found.node.attrs.dimRatio : 50,
+    };
+    if (!coverPatch(id, patch)(state, undefined, view)) return false;
+    return setCoverBackground(id, patch)(state, dispatch, view);
+  };
+}
+
+function CoverVideoDialog({
+  props,
+  onClose,
+}: {
+  readonly props: SegmentProps;
+  readonly onClose: () => void;
+}) {
+  const id = String(props.target.node.attrs.id);
+  const [draft, setDraft] = useState(
+    props.target.node.attrs.backgroundType === "embed-video"
+      ? imageSource(props.target.node.attrs)
+      : "",
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef(0);
+  const mounted = useRef(true);
+  useLayoutEffect(
+    () => () => {
+      mounted.current = false;
+      request.current++;
+    },
+    [],
+  );
+  const cancel = () => {
+    request.current++;
+    onClose();
+  };
+  const editable =
+    props.store.canvas.view.editable && props.can(replaceCover(id, { kind: "reset" }));
+  const submit = async () => {
+    if (busy || !editable) return;
+    const url = draft.trim();
+    if (!safeAddress(url)) {
+      setError(__("Cover.UnsupportedVideoURL"));
+      return;
+    }
+    const ticket = ++request.current;
+    setBusy(true);
+    setError("");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const embed = await Promise.race([
+        props.store.media.resolveEmbed(url),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timeout")), 15000);
+        }),
+      ]);
+      if (!mounted.current || ticket !== request.current) return;
+      if (!embed?.backgroundPlayerUrl) {
+        setError(__("Cover.UnsupportedVideoURL"));
+        return;
+      }
+      const command = replaceCoverEmbed(id, embed);
+      if (!props.store.canvas.view.editable || !props.can(command)) {
+        setError(__("ImageReplace.Unavailable"));
+        return;
+      }
+      props.run(command);
+      onClose();
+      props.store.canvas.view.focus();
+    } catch {
+      if (mounted.current && ticket === request.current) setError(__("Cover.VideoURLFailed"));
+    } finally {
+      clearTimeout(timer);
+      if (mounted.current && ticket === request.current) setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={__("Cover.VideoURL")}
+      showHeader={false}
+      class="npe-cover-video-url"
+      onClose={cancel}
+      busy={busy}
+      initialFocus="input"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <label>
+          <span>{__("Cover.VideoURL")}</span>
+          <input
+            type="text"
+            value={draft}
+            disabled={busy || !editable}
+            placeholder={__("Cover.VideoURLPlaceholder")}
+            aria-invalid={!!error || undefined}
+            aria-describedby="npe-cover-video-description"
+            onInput={(event) => {
+              setDraft(event.currentTarget.value);
+              setError("");
+            }}
+          />
+        </label>
+        <p id="npe-cover-video-description">{__("Cover.VideoURLDescription")}</p>
+        {error && <p role="alert">{error}</p>}
+        <div class="npe-cover-video-url__footer">
+          <Button variant="tertiary" onClick={cancel}>
+            {__("ImageReplace.Cancel")}
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={busy || !editable || !draft.trim()}
+            busy={busy}
+          >
+            {__("Cover.AddVideo")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function syncCover(id: string, source: CropAsset, saved: CropAsset): Command {
   return (state, dispatch, view) => {
     const found = findById(state.doc, id);
-    if (!found || found.node.attrs.useFeaturedImage || found.node.attrs.backgroundType === "video")
+    if (!found || found.node.attrs.useFeaturedImage || found.node.attrs.backgroundType !== "image")
       return false;
     const size = found.node.attrs.size;
     const image = variantOf(saved, typeof size === "string" ? size : undefined);
@@ -105,7 +255,9 @@ export function CoverSegment(props: SegmentProps) {
   const patch = (value: Record<string, unknown>) => coverPatch(id, value);
   const full = attrs.minHeight === "100vh";
   const hasMedia = !!(imageSource(attrs) || attrs.media);
-  const image = attrs.backgroundType !== "video" && !attrs.useFeaturedImage;
+  const image = attrs.backgroundType === "image" && !attrs.useFeaturedImage;
+  const [videoDialog, setVideoDialog] = useState(false);
+  useLayoutEffect(() => setVideoDialog(false), [id]);
   const positions = [
     "top left",
     "top center",
@@ -206,10 +358,14 @@ export function CoverSegment(props: SegmentProps) {
               ? __("Cover.AddMedia")
               : __("ImageReplace.Replace")
           }
-          showCurrentURL={!attrs.useFeaturedImage}
+          embedVideo={() => setVideoDialog(true)}
+          showCurrentURL={!attrs.useFeaturedImage && attrs.backgroundType !== "embed-video"}
           showReset={!attrs.useFeaturedImage}
         />
       }
+      {videoDialog && (
+        <CoverVideoDialog key={id} props={props} onClose={() => setVideoDialog(false)} />
+      )}
     </>
   );
 }

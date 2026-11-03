@@ -36,6 +36,7 @@ export interface MediaInfo {
 
 /** 解析好的嵌入（`POST /embeds` 的回应）。 */
 export interface EmbedInfo {
+  readonly backgroundPlayerUrl?: string | null;
   readonly provider: string;
   readonly title: string | null;
   /** 规范化后的地址（存进区块属性的是它）。 */
@@ -282,6 +283,7 @@ export function createMediaService(
           const response = await fetcher(`${context.apiBase}/embeds`, {
             method: "POST",
             credentials: "same-origin",
+            signal: AbortSignal.timeout(15000),
             headers: headers({ "Content-Type": "application/json" }),
             body: JSON.stringify({ url: key }),
           });
@@ -293,11 +295,18 @@ export function createMediaService(
             throw new Error(await problemText(response, __("Service.CouldNotResolveThisURL")));
           const body = (await response.json()) as {
             provider: string;
+            backgroundPlayerUrl?: string | null;
             html: string;
             title: string | null;
             url: string;
           };
-          return { provider: body.provider, html: body.html, title: body.title, url: body.url };
+          return {
+            provider: body.provider,
+            html: body.html,
+            title: body.title,
+            url: body.url,
+            ...(body.backgroundPlayerUrl ? { backgroundPlayerUrl: body.backgroundPlayerUrl } : {}),
+          };
         })();
         // 失败不缓存：下次再试
         pending.catch(() => embeds.delete(key));

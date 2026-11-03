@@ -3738,7 +3738,7 @@ msgstr ""
 msgid "Common.AddCustomHTMLCodeAndPreviewItAsYouEdit"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:193
+#: client/editor/src/inspector/CoverInspector.tsx:194
 #: client/editor/src/schema/definitions.ts:446
 #: client/editor/src/toolbar/InlineImage.tsx:180
 #: client/npui/src/behaviors/media-picker.ts:512
@@ -5089,7 +5089,7 @@ msgctxt "角色"
 msgid "CoreRoleLabels.Subscriber"
 msgstr ""
 
-#: client/editor/src/toolbar/CoverControls.tsx:206
+#: client/editor/src/toolbar/CoverControls.tsx:358
 msgid "Cover.AddMedia"
 msgstr ""
 
@@ -5097,13 +5097,17 @@ msgstr ""
 msgid "Cover.AddText"
 msgstr ""
 
-#: client/editor/src/toolbar/CoverControls.tsx:126
-#: client/editor/src/toolbar/CoverControls.tsx:144
-#: client/editor/src/toolbar/CoverControls.tsx:151
+#: client/editor/src/toolbar/CoverControls.tsx:227
+msgid "Cover.AddVideo"
+msgstr ""
+
+#: client/editor/src/toolbar/CoverControls.tsx:278
+#: client/editor/src/toolbar/CoverControls.tsx:296
+#: client/editor/src/toolbar/CoverControls.tsx:303
 msgid "Cover.ContentPosition"
 msgstr ""
 
-#: client/editor/src/toolbar/CoverControls.tsx:197
+#: client/editor/src/toolbar/CoverControls.tsx:349
 msgid "Cover.CropBackground"
 msgstr ""
 
@@ -5112,24 +5116,28 @@ msgstr ""
 msgid "Cover.Description"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:106
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:267
+msgid "Cover.EmbedVideoURL"
+msgstr ""
+
+#: client/editor/src/inspector/CoverInspector.tsx:107
 msgid "Cover.FixedBackground"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:167
+#: client/editor/src/inspector/CoverInspector.tsx:168
 msgid "Cover.FocalLeft"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:126
-#: client/editor/src/inspector/CoverInspector.tsx:131
+#: client/editor/src/inspector/CoverInspector.tsx:127
+#: client/editor/src/inspector/CoverInspector.tsx:132
 msgid "Cover.FocalPoint"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:178
+#: client/editor/src/inspector/CoverInspector.tsx:179
 msgid "Cover.FocalTop"
 msgstr ""
 
-#: client/editor/src/toolbar/CoverControls.tsx:183
+#: client/editor/src/toolbar/CoverControls.tsx:335
 msgid "Cover.FullHeight"
 msgstr ""
 
@@ -5137,57 +5145,79 @@ msgstr ""
 msgid "Cover.HTMLElement"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:82
+#: client/editor/src/inspector/CoverInspector.tsx:83
 msgid "Cover.Inspector"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:135
+#: client/editor/src/canvas/views/cover.ts:175
 msgid "Cover.Library"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:252
-#: client/editor/src/inspector/CoverInspector.tsx:265
+#: client/editor/src/inspector/CoverInspector.tsx:253
+#: client/editor/src/inspector/CoverInspector.tsx:266
 msgid "Cover.Opacity"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:164
-#: client/editor/src/inspector/CoverInspector.tsx:232
+#: client/editor/src/canvas/views/cover.ts:204
+#: client/editor/src/inspector/CoverInspector.tsx:233
 msgid "Cover.Overlay"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:151
+#: client/editor/src/canvas/views/cover.ts:191
 msgid "Cover.Placeholder"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:115
+#: client/editor/src/inspector/CoverInspector.tsx:116
 msgid "Cover.RepeatedBackground"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:203
+#: client/editor/src/inspector/CoverInspector.tsx:204
 msgid "Cover.Resolution"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:94
-#: client/editor/src/inspector/CoverInspector.tsx:101
+#: client/editor/src/inspector/CoverInspector.tsx:95
+#: client/editor/src/inspector/CoverInspector.tsx:102
 msgid "Cover.Settings"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:94
+#: client/editor/src/inspector/CoverInspector.tsx:95
 msgid "Cover.Styles"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:150
+#: client/editor/src/canvas/views/cover.ts:190
 #: client/editor/src/schema/definitions.ts:510
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:201
 msgid "Cover.Title"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:222
+#: client/editor/src/canvas/views/cover.ts:262
 msgid "Cover.UnsupportedMedia"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:138
+#: client/editor/src/toolbar/CoverControls.tsx:151
+#: client/editor/src/toolbar/CoverControls.tsx:167
+msgid "Cover.UnsupportedVideoURL"
+msgstr ""
+
+#: client/editor/src/canvas/views/cover.ts:178
 msgid "Cover.UseFeatured"
+msgstr ""
+
+#: client/editor/src/toolbar/CoverControls.tsx:187
+#: client/editor/src/toolbar/CoverControls.tsx:201
+msgid "Cover.VideoURL"
+msgstr ""
+
+#: client/editor/src/toolbar/CoverControls.tsx:215
+msgid "Cover.VideoURLDescription"
+msgstr ""
+
+#: client/editor/src/toolbar/CoverControls.tsx:179
+msgid "Cover.VideoURLFailed"
+msgstr ""
+
+#: client/editor/src/toolbar/CoverControls.tsx:206
+msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:237
@@ -6824,15 +6854,15 @@ msgstr ""
 msgid "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo"
 msgstr ""
 
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:49
 msgid "EmbedResolver.BilibiliVideo"
 msgstr ""
 
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:62
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:66
 msgid "EmbedResolver.VimeoVideo"
 msgstr ""
 
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:54
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:57
 msgid "EmbedResolver.YouTubeVideo"
 msgstr ""
 
@@ -7044,11 +7074,11 @@ msgid "Fileeditor.Warnings"
 msgstr ""
 
 #: client/editor/src/canvas/files.ts:93
-#: client/editor/src/canvas/views/cover.ts:235
+#: client/editor/src/canvas/views/cover.ts:275
 #: client/editor/src/canvas/views/gallery.ts:266
 #: client/editor/src/inserter/OpenversePanel.tsx:127
 #: client/editor/src/inspector/BackgroundImageRow.tsx:113
-#: client/editor/src/media/service.ts:271
+#: client/editor/src/media/service.ts:272
 #: client/editor/src/toolbar/VideoControls.tsx:93
 #: client/editor/src/toolbar/VideoTracks.tsx:218
 msgid "Files.UploadFailed"
@@ -7071,7 +7101,7 @@ msgstr ""
 #: client/editor/src/canvas/files.ts:109
 #: client/editor/src/canvas/files.ts:131
 #: client/editor/src/canvas/views/gallery.ts:242
-#: client/editor/src/media/service.ts:251
+#: client/editor/src/media/service.ts:252
 msgid "Files.YouDoNotHavePermissionToUploadMedia"
 msgstr ""
 
@@ -7359,7 +7389,7 @@ msgstr ""
 msgid "Gallery.SelectImage"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:130
+#: client/editor/src/canvas/views/cover.ts:170
 #: client/editor/src/canvas/views/gallery.ts:129
 #: client/editor/src/canvas/views/gallery.ts:190
 #: client/editor/src/canvas/views/image.ts:212
@@ -7902,74 +7932,76 @@ msgstr ""
 msgid "ImageDuotone.Unset"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:314
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:329
 msgid "ImageReplace.Apply"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:307
+#: client/editor/src/toolbar/CoverControls.tsx:219
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:322
 msgid "ImageReplace.Cancel"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:167
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:170
 msgid "ImageReplace.Copied"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:170
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:173
 msgid "ImageReplace.CopyFailed"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:346
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:361
 msgid "ImageReplace.CopyURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:277
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:292
 msgid "ImageReplace.CurrentURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:289
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:337
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:304
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:352
 msgid "ImageReplace.EditURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:139
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:142
 msgid "ImageReplace.Failed"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:296
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:311
 msgid "ImageReplace.InvalidURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:332
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:347
 msgid "ImageReplace.Loading"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:332
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:347
 msgid "ImageReplace.NoURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:237
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:240
 msgid "ImageReplace.OpenLibrary"
 msgstr ""
 
-#: client/editor/src/toolbar/CoverControls.tsx:207
+#: client/editor/src/toolbar/CoverControls.tsx:359
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:19
 msgid "ImageReplace.Replace"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:271
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:286
 msgid "ImageReplace.Reset"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:354
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:369
 msgid "ImageReplace.Retry"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:134
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:157
+#: client/editor/src/toolbar/CoverControls.tsx:172
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:137
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:160
 msgid "ImageReplace.Unavailable"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:251
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:254
 msgid "ImageReplace.Upload"
 msgstr ""
 
@@ -8763,7 +8795,7 @@ msgstr ""
 msgid "Labels.Bottom"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:210
+#: client/editor/src/inspector/CoverInspector.tsx:211
 #: client/editor/src/inspector/labels.ts:52
 #: client/npui/src/behaviors/media-picker.ts:1507
 msgid "Labels.FullSize"
@@ -15126,7 +15158,7 @@ msgstr ""
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
-#: client/editor/src/media/service.ts:293
+#: client/editor/src/media/service.ts:295
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
@@ -15148,11 +15180,11 @@ msgstr ""
 msgid "Service.PreviewIsNotAvailableHere"
 msgstr ""
 
-#: client/editor/src/media/service.ts:269
+#: client/editor/src/media/service.ts:270
 msgid "Service.UploadFailedNetworkUnavailable"
 msgstr ""
 
-#: client/editor/src/media/service.ts:83
+#: client/editor/src/media/service.ts:84
 msgid "Service.UploadingIsNotAvailableHere"
 msgstr ""
 

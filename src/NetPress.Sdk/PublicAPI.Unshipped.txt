@@ -2724,5 +2724,7 @@ NetPress.Themes.IThemePalette.SupportsCustomDuotone.get -> bool
 override NetPress.Themes.ThemeDuotonePreset.ToString() -> string!
 override NetPress.Themes.ThemeDuotonePreset.GetHashCode() -> int
 override NetPress.Themes.ThemeDuotonePreset.Equals(object? obj) -> bool
+NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.get -> string?
+NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.init -> void
 NetPress.Blocks.BlockDuotone
 static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.Color color) -> bool

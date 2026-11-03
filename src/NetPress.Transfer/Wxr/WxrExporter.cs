@@ -472,7 +472,7 @@ public sealed class WxrExporter : IWxrExporter
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
                 // 仅媒体 ID 的视差封面在前台使用 CSS 背景，直接从媒体库取地址，避免反向解析 CSS。
                 string? mediaSource = null;
-                if (string.IsNullOrEmpty(block.GetString("src")) && !block.GetBoolean("useFeaturedImage") &&
+                if (block.GetString("backgroundType") != "embed-video" && string.IsNullOrEmpty(block.GetString("src")) && !block.GetBoolean("useFeaturedImage") &&
                     block.GetInt32("media") is > 0 and var coverMedia && _media is not null &&
                     await _media.GetAsync(coverMedia, cancellationToken) is { } item)
                 {

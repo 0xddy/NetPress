@@ -27,18 +27,25 @@ internal static partial class CoverTransfer
         foreach (var key in new[] { "position", "layout", "minWidth", "blockGap", "customBlockGap", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor" })
             result.Remove(key);
         var mediaElement = shell?.Children.FirstOrDefault(static element => element.ClassList.Contains("wp-block-cover__image-background") || element.ClassList.Contains("wp-block-cover__video-background"));
-        var url = Text(source?["url"]) ?? Text(source?["src"]) ?? mediaElement?.GetAttribute("src");
-        if (MediaUrl(url) is { } safe)
-            result["src"] = options.RewriteUrl?.Invoke(safe) ?? safe;
+        var embed = Text(source?["backgroundType"]) == "embed-video" || mediaElement?.ClassList.Contains("wp-block-cover__embed-background") == true;
+        var url = Text(source?["url"]) ?? Text(source?["src"]) ?? (embed ? mediaElement?.QuerySelector(".wp-block-embed__wrapper")?.TextContent.Trim() : mediaElement?.GetAttribute("src"));
+        if ((embed ? EmbedUrl(url) : MediaUrl(url)) is { } safe)
+        {
+            var rewritten = options.RewriteUrl?.Invoke(safe) ?? safe;
+            if ((embed ? EmbedUrl(rewritten) : MediaUrl(rewritten)) is { } valid)
+                result["src"] = valid;
+        }
         var id = Number(source?["id"] ?? source?["media"]);
-        if (id is > 0 && id <= long.MaxValue && options.MapMediaId?.Invoke((long)id.Value) is > 0 and var mapped)
+        if (!embed && id is > 0 && id <= long.MaxValue && options.MapMediaId?.Invoke((long)id.Value) is > 0 and var mapped)
             result["media"] = mapped;
         var alt = Text(source?["alt"]) ?? mediaElement?.GetAttribute("alt") ?? mediaElement?.GetAttribute("aria-label");
         if (!string.IsNullOrEmpty(alt))
             result["alt"] = alt;
         if (Text(source?["sizeSlug"] ?? source?["size"]) is { Length: > 0 } size)
             result["size"] = size;
-        if (Text(source?["backgroundType"]) == "video" || mediaElement?.LocalName == "video")
+        if (embed)
+            result["backgroundType"] = "embed-video";
+        else if (Text(source?["backgroundType"]) == "video" || mediaElement?.LocalName == "video")
             result["backgroundType"] = "video";
         foreach (var key in new[] { "hasParallax", "isRepeated", "useFeaturedImage" })
         {
@@ -87,6 +94,7 @@ internal static partial class CoverTransfer
         }
         var featured = block.GetBoolean("useFeaturedImage");
         var video = block.GetString("backgroundType") == "video";
+        var embed = block.GetString("backgroundType") == "embed-video";
         var parallax = block.GetBoolean("hasParallax");
         var repeated = block.GetBoolean("isRepeated");
         if (!block.GetBoolean("isDark", true))
@@ -99,10 +107,11 @@ internal static partial class CoverTransfer
         if (position is not null)
         { classes.Add("has-custom-content-position"); classes.Add("is-position-" + position.Replace(' ', '-')); }
         shell.SetAttribute("class", string.Join(' ', classes));
-        var source = MediaUrl(block.GetString("src")) ?? MediaUrl(mediaSource) ?? MediaUrl(rendered?.QuerySelector(".np-cover__media")?.GetAttribute("src"));
-        if (source is not null && !featured)
+        // 外部视频保存页面地址，不使用运行时播放器地址或媒体库附件。
+        var source = embed ? EmbedUrl(block.GetString("src")) : MediaUrl(block.GetString("src")) ?? MediaUrl(mediaSource) ?? MediaUrl(rendered?.QuerySelector(".np-cover__media")?.GetAttribute("src"));
+        if (source is not null && (!featured || embed))
             wp["url"] = source;
-        if (block.GetInt32("media") is > 0 and var id)
+        if (!embed && block.GetInt32("media") is > 0 and var id)
             wp["id"] = id;
         if (block.GetString("alt") is { Length: > 0 } alt)
             wp["alt"] = alt;
@@ -138,7 +147,11 @@ internal static partial class CoverTransfer
         var html = new StringBuilder();
         var focal = native["focalPoint"] as JsonObject;
         var focalCss = Percent(Number(focal?["x"]) ?? .5) + " " + Percent(Number(focal?["y"]) ?? .5);
-        if (source is not null && (!featured || video))
+        if (source is not null && embed)
+        {
+            html.Append("<figure class=\"wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed\"><div class=\"wp-block-embed__wrapper\">").Append(E(source)).Append("</div></figure>");
+        }
+        else if (source is not null && (!featured || video))
         {
             var imageClass = "wp-block-cover__image-background" + (block.GetInt32("media") is > 0 and var media ? " wp-image-" + media.ToString(CultureInfo.InvariantCulture) : "") + (Text(native["size"]) is { } size ? " size-" + size : "") + (parallax ? " has-parallax" : "") + (repeated ? " is-repeated" : "");
             if (video)
@@ -182,6 +195,8 @@ internal static partial class CoverTransfer
 
     private static string Percent(double value) => Math.Floor(value * 100 + .5).ToString(CultureInfo.InvariantCulture) + "%";
     private static string E(string value) => WebUtility.HtmlEncode(value);
+    private static string? EmbedUrl(string? value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsWhiteSpace) && !value.Any(char.IsControl) && !value.Contains('\\', StringComparison.Ordinal) &&
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && !string.IsNullOrEmpty(uri.Host) && string.IsNullOrEmpty(uri.UserInfo) ? value : null;
     private static string? MediaUrl(string? value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl) &&
         Uri.TryCreate(value, UriKind.RelativeOrAbsolute, out var uri) && (!uri.IsAbsoluteUri || uri.Scheme is "http" or "https") ? value : null;
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

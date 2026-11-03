@@ -21293,3 +21293,24 @@ msgstr "Overlay opacity"
 
 msgid "Cover.AddMedia"
 msgstr "Add media"
+
+msgid "Cover.EmbedVideoURL"
+msgstr "Embed video from URL"
+
+msgid "Cover.VideoURL"
+msgstr "Video URL"
+
+msgid "Cover.VideoURLPlaceholder"
+msgstr "Enter a URL from YouTube, Vimeo or another video platform"
+
+msgid "Cover.VideoURLDescription"
+msgstr "Add a background video to the Cover block. The video will loop automatically."
+
+msgid "Cover.AddVideo"
+msgstr "Add video"
+
+msgid "Cover.UnsupportedVideoURL"
+msgstr "This URL is not supported as a Cover background video."
+
+msgid "Cover.VideoURLFailed"
+msgstr "Unable to load the video. Please try again."

@@ -38,3 +38,43 @@
   height: 3px;
   background: currentcolor;
 }
+
+.npe-cover-video-url {
+  width: 560px;
+  max-width: calc(100vw - 32px);
+}
+
+.npe-cover-video-url .npe-c-modal__content {
+  padding: 24px;
+}
+
+.npe-cover-video-url label {
+  display: grid;
+  gap: 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+}
+
+.npe-cover-video-url input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--npa-wp-text-muted);
+  border-radius: var(--npa-wp-r-xs);
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 400;
+}
+
+.npe-cover-video-url p {
+  margin: 8px 0 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+}
+
+.npe-cover-video-url__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 32px;
+}

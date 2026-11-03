@@ -20,6 +20,8 @@ export class CoverView implements NodeView {
   private readonly input: HTMLInputElement;
   private asset: MediaInfo | null = null;
   private mediaId = 0;
+  private embedSource = "";
+  private frame: HTMLIFrameElement | null = null;
   private wrapperClasses: string[] = [];
   private generation = 0;
   private destroyed = false;
@@ -79,6 +81,41 @@ export class CoverView implements NodeView {
     if (this.node.attrs.useFeaturedImage) this.refresh();
   };
 
+  private syncEmbed(source: string): void {
+    if (this.embedSource === source) return;
+    this.embedSource = source;
+    this.frame?.remove();
+    this.frame = null;
+    if (!/^https?:\/\//i.test(source)) return;
+    void this.context.media
+      .resolveEmbed(source)
+      .then((embed) => {
+        if (
+          this.destroyed ||
+          this.embedSource !== source ||
+          this.frame ||
+          !embed?.backgroundPlayerUrl
+        )
+          return;
+        const player = new URL(embed.backgroundPlayerUrl);
+        if (player.protocol !== "https:" || player.username || player.password) return;
+        const frame = this.dom.ownerDocument.createElement("iframe");
+        frame.className = "np-cover__media np-cover__embed";
+        frame.setAttribute("aria-hidden", "true");
+        frame.tabIndex = -1;
+        frame.title = embed.title ?? "";
+        frame.allow = "autoplay; fullscreen";
+        frame.loading = "lazy";
+        frame.src = player.href;
+        this.frame = frame;
+        this.surface.prepend(frame);
+      })
+      .catch(() => {
+        // 解析失败仍可编辑封面内的文字和区块。
+        if (this.embedSource === source) this.embedSource = "";
+      });
+  }
+
   private readonly refresh = () => {
     if (this.destroyed) return;
     const a = this.node.attrs,
@@ -121,7 +158,10 @@ export class CoverView implements NodeView {
       if (cls.startsWith("has-position-") && cls !== nextPosition) this.dom.classList.remove(cls);
     this.dom.classList.add(nextPosition);
     this.contentDOM.hidden = this.empty;
-    this.surface.replaceChildren();
+    this.syncEmbed(
+      !featured && a.backgroundType === "embed-video" && typeof a.src === "string" ? a.src : "",
+    );
+    for (const child of Array.from(this.surface.children)) if (child !== this.frame) child.remove();
     const palette = canvasPalette(this.context.events);
     if (this.empty) {
       const actions = [];

@@ -21293,3 +21293,24 @@ msgstr "遮罩不透明度"
 
 msgid "Cover.AddMedia"
 msgstr "添加媒体"
+
+msgid "Cover.EmbedVideoURL"
+msgstr "通过 URL 嵌入视频"
+
+msgid "Cover.VideoURL"
+msgstr "视频 URL"
+
+msgid "Cover.VideoURLPlaceholder"
+msgstr "输入 YouTube、Vimeo 或其他视频平台的 URL"
+
+msgid "Cover.VideoURLDescription"
+msgstr "为封面区块添加背景视频，该视频将自动循环播放。"
+
+msgid "Cover.AddVideo"
+msgstr "添加视频"
+
+msgid "Cover.UnsupportedVideoURL"
+msgstr "此地址不支持用作封面背景视频。"
+
+msgid "Cover.VideoURLFailed"
+msgstr "无法加载视频，请稍后重试。"

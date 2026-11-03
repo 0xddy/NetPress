@@ -60,6 +60,180 @@ it("图片转封面保留说明，位置、全高恢复与替换重置均可撤�
   }
 });
 
+it("封面视频网址经过受信任解析，保留文字并支持重开、替换及清除", async () => {
+  const url = "https://www.youtube.com/watch?v=abcdefghijk";
+  const media = fakeMediaService({
+    embeds: {
+      [url]: {
+        provider: "youtube",
+        title: null,
+        url,
+        html: "",
+        backgroundPlayerUrl: "https://www.youtube.com/embed/abcdefghijk?mute=1&loop=1",
+      },
+    },
+  });
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      {
+        id: "cover",
+        type: "core/cover",
+        attrs: {
+          media: 5,
+          src: "/old.png",
+          useFeaturedImage: true,
+          hasParallax: true,
+          isRepeated: true,
+          focalPoint: { x: 0.2, y: 0.3 },
+        },
+        children: [{ id: "p", type: "core/paragraph", attrs: { text: "保留文字" } }],
+      },
+    ],
+  });
+  try {
+    await select("cover");
+    const before = canvas.getTree();
+    const open = async () => {
+      await press(
+        ui,
+        __(
+          canvas.view.state.doc.firstChild!.attrs.useFeaturedImage
+            ? "Cover.AddMedia"
+            : "ImageReplace.Replace",
+        ),
+      );
+      await press(imageReplacePanel(), __("Cover.EmbedVideoURL"));
+      return dialog(__("Cover.VideoURL"));
+    };
+    let panel = await open();
+    await fill(field(panel), url);
+    await press(panel, __("ImageReplace.Cancel"));
+    expect(canvas.getTree()).toEqual(before);
+    panel = await open();
+    await fill(field(panel), "https://unsupported.example/video");
+    await press(panel, __("Cover.AddVideo"));
+    expect(panel.querySelector('[role="alert"]')!.textContent).toBe(
+      __("Cover.UnsupportedVideoURL"),
+    );
+    expect(canvas.getTree()).toEqual(before);
+    await fill(field(panel), url);
+    await press(panel, __("Cover.AddVideo"));
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      src: url,
+      backgroundType: "embed-video",
+      media: null,
+      useFeaturedImage: false,
+      hasParallax: false,
+      isRepeated: false,
+      focalPoint: null,
+    });
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留文字");
+    expect(JSON.stringify(canvas.getTree())).not.toContain("backgroundPlayerUrl");
+    expect(labels(ui)).not.toContain(__("Cover.CropBackground"));
+    panel = await open();
+    expect(field(panel).value).toBe(url);
+    await press(panel, __("ImageReplace.Cancel"));
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    // 媒体选择取消仍保留视频，可继续清除。
+    expect(canvas.view.state.doc.firstChild!.attrs.backgroundType).toBe("embed-video");
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.Reset"));
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      src: "",
+      backgroundType: "image",
+      media: null,
+    });
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留文字");
+    await restore(canvas);
+    expect(canvas.view.state.doc.firstChild!.attrs.backgroundType).toBe("embed-video");
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("空封面视频初始化段落，异步取消、切块、后加绑定与只读均不误写", async () => {
+  const url = "https://vimeo.com/123456789";
+  const embed = {
+    provider: "vimeo",
+    title: null,
+    url,
+    html: "",
+    backgroundPlayerUrl: "https://player.vimeo.com/video/123456789?background=1",
+  };
+  const media = fakeMediaService();
+  const lookup = vi.spyOn(media, "resolveEmbed");
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      { id: "cover", type: "core/cover", attrs: {} },
+      { id: "other", type: "core/cover", attrs: {} },
+    ],
+  });
+  try {
+    await select("cover");
+    const before = canvas.getTree();
+    const submit = async () => {
+      await select("cover");
+      await press(ui, __("Cover.AddMedia"));
+      await press(imageReplacePanel(), __("Cover.EmbedVideoURL"));
+      const panel = dialog(__("Cover.VideoURL"));
+      await fill(field(panel), url);
+      await press(panel, __("Cover.AddVideo"));
+      return panel;
+    };
+    for (const action of ["cancel", "switch", "binding", "readonly"] as const) {
+      const pending = deferred<typeof embed | null>();
+      lookup.mockReturnValueOnce(pending.promise);
+      const panel = await submit();
+      if (action === "cancel") await press(panel, __("ImageReplace.Cancel"));
+      if (action === "switch") await select("other");
+      if (action === "binding")
+        await patchBlock(canvas, { [BINDINGS_ATTR]: { src: { source: "plugin/image" } } });
+      if (action === "readonly") canvas.view.setProps({ editable: () => false });
+      pending.resolve(embed);
+      await flush();
+      expect(canvas.view.state.doc.firstChild!.attrs.src).toBeNull();
+      expect(canvas.view.state.doc.firstChild!.childCount).toBe(0);
+      if (action === "switch") await select("cover");
+      if (action === "binding" || action === "readonly") {
+        await press(panel, __("ImageReplace.Cancel"));
+        if (action === "binding") await patchBlock(canvas, { [BINDINGS_ATTR]: null });
+        if (action === "readonly") canvas.view.setProps({ editable: () => true });
+        await flush();
+      }
+    }
+    const late = deferred<typeof embed | null>();
+    lookup.mockReturnValueOnce(late.promise);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    const timedOut = await submit();
+    const expire = timers.mock.calls.find(([, delay]) => delay === 15000)![0];
+    timers.mockRestore();
+    if (typeof expire === "function") expire();
+    await flush();
+    expect(timedOut.querySelector('[role="alert"]')!.textContent).toBe(__("Cover.VideoURLFailed"));
+    late.resolve(embed);
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.src).toBeNull();
+    await press(timedOut, __("ImageReplace.Cancel"));
+    lookup.mockResolvedValueOnce(embed);
+    await submit();
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      src: url,
+      dimRatio: 50,
+      backgroundType: "embed-video",
+    });
+    expect(canvas.view.state.doc.firstChild!.firstChild!.type.name).toBe("core_paragraph");
+    await restore(canvas);
+    expect(canvas.getTree().blocks[0]).toEqual(before.blocks[0]);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
 it("封面检查器固定与重复背景互斥，焦点和遮罩保存真实属性", async () => {
   const { canvas, ui, store, select } = await setupToolbar(BlockTools, undefined, {
     v: 1,

@@ -536,7 +536,7 @@ public static class SiteEndpoints
             return Problems.Problem(StatusCodes.Status422UnprocessableEntity, "Site.ThisAddressIsNotSupported", "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo");
         }
 
-        return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url));
+        return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url) { BackgroundPlayerUrl = embed.BackgroundPlayerUrl });
     }
 
     private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)

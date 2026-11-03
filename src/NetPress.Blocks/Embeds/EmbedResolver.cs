@@ -27,6 +27,9 @@ public sealed record EmbedProvider
     /// <summary>播放器地址（ID → 地址）。</summary>
     public required Func<string, string> Player { get; init; }
 
+    /// <summary>支持背景播放时，按同一受信任模板构造静音循环地址。</summary>
+    public Func<string, string>? BackgroundPlayer { get; init; }
+
     /// <summary>规范化后的页面地址（ID → 地址）。</summary>
     public required Func<string, string> Canonical { get; init; }
 }
@@ -54,6 +57,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
             Title = I18n.Mark("EmbedResolver.YouTubeVideo"),
             Match = static url => Capture(YouTube(), url),
             Player = static id => $"https://www.youtube-nocookie.com/embed/{id}",
+            BackgroundPlayer = static id => $"https://www.youtube-nocookie.com/embed/{id}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0&playlist={id}",
             Canonical = static id => $"https://www.youtube.com/watch?v={id}",
         },
         new EmbedProvider
@@ -62,6 +66,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
             Title = I18n.Mark("EmbedResolver.VimeoVideo"),
             Match = static url => Capture(Vimeo(), url),
             Player = static id => $"https://player.vimeo.com/video/{id}",
+            BackgroundPlayer = static id => $"https://player.vimeo.com/video/{id}?autoplay=1&muted=1&loop=1&background=1&controls=0",
             Canonical = static id => $"https://vimeo.com/{id}",
         },
     ];
@@ -103,7 +108,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
             var title = _localizer[provider.Title].Value;
             var html = new Html(
                 $"<iframe src=\"{Html.Escape(provider.Player(id))}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(title)}\"></iframe>");
-            return new EmbedResult(provider.Name, html, title, provider.Canonical(id));
+            return new EmbedResult(provider.Name, html, title, provider.Canonical(id)) { BackgroundPlayerUrl = provider.BackgroundPlayer?.Invoke(id) };
         }
 
         return null;

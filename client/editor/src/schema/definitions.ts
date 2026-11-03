@@ -518,7 +518,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       media: { type: "media" },
       src: { type: "url" },
       alt: { type: "string" },
-      backgroundType: { type: "enum", values: ["image", "video"], default: "image" },
+      backgroundType: { type: "enum", values: ["image", "video", "embed-video"], default: "image" },
       useFeaturedImage: { type: "boolean", default: false },
       size: { type: "string" },
       dimRatio: { type: "integer", min: 0, max: 100, default: 100 },

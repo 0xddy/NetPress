@@ -5,7 +5,11 @@ namespace NetPress.Blocks;
 /// <param name="Html">可直接输出的嵌入 HTML（由核心按提供者模板生成，不是用户给的）。</param>
 /// <param name="Title">标题；没有为空。</param>
 /// <param name="Url">规范化后的地址。</param>
-public sealed record EmbedResult(string Provider, Html Html, string? Title, string Url);
+public sealed record EmbedResult(string Provider, Html Html, string? Title, string Url)
+{
+    /// <summary>提供者支持静音循环背景时的 HTTPS 播放器地址。</summary>
+    public string? BackgroundPlayerUrl { get; init; }
+}
 
 /// <summary>
 /// 把一个地址解析成嵌入：按已知提供者的地址规则生成 iframe（白名单之外的地址不嵌入，前台渲染成链接）。

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
@@ -343,6 +344,9 @@ public sealed class TransferTests
             <!-- wp:cover {"url":"https://example.org/video.mp4","backgroundType":"video","dimRatio":0,"focalPoint":{"x":0.3,"y":0.6}} --><div class="wp-block-cover"><video class="wp-block-cover__video-background intrinsic-ignore" autoplay muted loop playsinline src="https://example.org/video.mp4" data-object-fit="cover"></video><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>视频盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://example.org/repeat.png","alt":"纹理","hasParallax":true,"isRepeated":true,"overlayColor":"accent","dimRatio":30} --><div class="wp-block-cover has-parallax is-repeated"><div class="wp-block-cover__image-background has-parallax is-repeated" style="background-image:url(https://example.org/repeat.png)"></div><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
             <!-- wp:cover {"useFeaturedImage":true} --><div class="wp-block-cover"><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"url":"https://www.youtube.com/watch?v=abcdefghijk","dimRatio":50,"backgroundType":"embed-video","contentPosition":"bottom right"} --><div class="wp-block-cover has-custom-content-position is-position-bottom-right"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://www.youtube.com/watch?v=abcdefghijk</div></figure><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>YouTube 盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"url":"https://vimeo.com/123456789","dimRatio":50,"backgroundType":"embed-video"} --><div class="wp-block-cover"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://vimeo.com/123456789</div></figure><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>Vimeo 盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"url":"https://unknown.example/watch/123?x=1&y=2","backgroundType":"embed-video","dimRatio":30} --><div class="wp-block-cover"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://unknown.example/watch/123?x=1&amp;y=2</div></figure><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>未知提供方盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
             """;
         var emptyCaption = converter.Convert("""<!-- wp:cover {"url":"https://example.org/empty.png","dimRatio":50} --><div class="wp-block-cover"><div class="wp-block-cover__inner-container"><!-- wp:paragraph {"fontSize":"large"} --><p class="has-large-font-size"></p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->""");
         Assert.Equal("core/paragraph", Assert.Single(Assert.Single(emptyCaption.Blocks).Children).Type);
@@ -354,6 +358,22 @@ public sealed class TransferTests
         Assert.Equal(2, mapped.Blocks[0].Children.Count);
         Assert.Equal("core/group", mapped.Blocks[0].Children[1].Type);
         Assert.Equal("core/heading", Assert.Single(mapped.Blocks[0].Children[1].Children).Type);
+        foreach (var cover in mapped.Blocks.Skip(6))
+        {
+            Assert.Equal("embed-video", cover.GetString("backgroundType"));
+            Assert.False(cover.Attrs!.Value.TryGetProperty("media", out _));
+            Assert.Single(cover.Children);
+        }
+        var inferred = Assert.Single(converter.Convert("""<!-- wp:cover --><div class="wp-block-cover"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://vimeo.com/123456789</div></figure><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->""").Blocks);
+        Assert.Equal("embed-video", inferred.GetString("backgroundType"));
+        Assert.Equal("https://vimeo.com/123456789", inferred.GetString("src"));
+        foreach (var unsafeUrl in new[] { "javascript:alert(1)", "data:text/html,test", "//youtube.com/watch?v=abcdefghijk", "https://user@youtube.com/watch?v=abcdefghijk" })
+        {
+            var unsafeCover = Assert.Single(converter.Convert("<!-- wp:cover " + JsonSerializer.Serialize(new { url = unsafeUrl, id = 15, backgroundType = "embed-video" }) + " --><div class=\"wp-block-cover\"><div class=\"wp-block-cover__inner-container\"></div></div><!-- /wp:cover -->", new HtmlConvertOptions { MapMediaId = _ => 150 }).Blocks);
+            Assert.Null(unsafeCover.GetString("src"));
+            Assert.False(unsafeCover.Attrs!.Value.TryGetProperty("media", out _));
+            Assert.Equal("embed-video", unsafeCover.GetString("backgroundType"));
+        }
         var contents = services.GetRequiredService<IContentStore>();
         var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "封面公开格式", Slug = "cover-original", AuthorId = authorId, Body = converter.Convert(source) }, Ct)).Content!;
         XNamespace wp = "http://wordpress.org/export/1.2/";
@@ -370,8 +390,15 @@ public sealed class TransferTests
         }
         var exported = await Export(saved.Slug);
         var html = exported.Descendants("item").Single().Element(content + "encoded")!.Value;
-        Assert.Equal(6, CountOf(html, "<!-- wp:cover"));
-        Assert.Equal(6, CountOf(html, "wp-block-cover__inner-container"));
+        Assert.Equal(9, CountOf(html, "<!-- wp:cover"));
+        Assert.Equal(9, CountOf(html, "wp-block-cover__inner-container"));
+        Assert.Equal(3, CountOf(html, "<figure class=\"wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed\">"));
+        Assert.Contains("<div class=\"wp-block-embed__wrapper\">https://www.youtube.com/watch?v=abcdefghijk</div>", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-embed__wrapper\">https://vimeo.com/123456789</div>", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"wp-block-embed__wrapper\">https://unknown.example/watch/123?x=1&amp;y=2</div>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<iframe", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("autoplay=", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("src=\"https://www.youtube.com", html, StringComparison.Ordinal);
         Assert.Equal(1, CountOf(html, "<!-- wp:group"));
         Assert.Contains("\"minHeight\":100,\"minHeightUnit\":\"vh\"", html, StringComparison.Ordinal);
         Assert.Contains("style=\"min-height:100vh\"", html, StringComparison.Ordinal);

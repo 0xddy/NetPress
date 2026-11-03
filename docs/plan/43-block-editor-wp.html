@@ -596,6 +596,9 @@
 <p>WordPress 7.1.4 的「在图片上添加文字」会把图片转换为 <code>core/cover</code>，选中外层封面；说明成为居中、大号的子段落，后续可以单独编辑。空封面提供上传、媒体库、特色图片和主题色。参考站和 NetPress 均实测空态面板高 240px、内边距 24px、按钮高 40px。NetPress 从全局插入器新建封面的截图与测量见 <code>artifacts/cover-live/run-0f7b69df988c41e1a6007e4809d339cb/</code>。参考站实际操作、九宫格、全高和特色图状态见 <code>artifacts/admin-wp-remaining/image-cover-reference/steps.json</code>。</p>
 <p>在同一篇文章里，Chromium 已验证原图说明保存、转换后保留同一附件、撤销与重做、把内容放在右下角、全高切换和还原原高度。改写内部段落后，重新打开文章和访客页都显示了新文字与原背景。编辑画布的父封面应用区块的包装样式，文字选区由内部段落维护。操作截图见 <code>artifacts/image-cover-netpress/</code>。</p>
 <p>在独立站点选色建立了封面，并从空封面上传 MP4、从文章取特色图。640×360 的 MP4 在编辑画布和访客页均成功解码，时长约 12 秒。活动主题色、固定背景、双色图片、嵌套组和普通视频也随文章保存。该站点七个封面导出为标准 WXR，在真实 WordPress 中连同内部区块全部通过 <code>isValid</code> 校验。证据见 <code>artifacts/cover-live/run-cae9f878b196487faaadb214acd85d6f/</code>。当前视频背景已验证媒体文件；参考站「通过 URL 嵌入视频」的外部播放器另行接入。</p>
+<h2 id="cover-video-url">六十六 · 从视频网址设置封面背景</h2>
+<p>在封面的「添加媒体」或「替换」菜单选择「通过 URL 嵌入视频」，输入 YouTube 或 Vimeo 的视频页面地址。确认后可继续编辑原有段落和组。取消或输入不支持的地址会保留原背景。编辑器和访客页从站点解析结果创建静音循环的背景播放器；切到嵌入视频后，图片裁剪和焦点控件会隐藏。</p>
+<p>WXR 保存视频页面地址和 <code>backgroundType: embed-video</code>。本地 WordPress 7.1.4 已校验导出的封面和所有子区块。浏览器验收覆盖两种提供方的播放器地址、静音和循环参数，外部视频流未接入本轮验收。其余 WordPress 视频提供方的支持情况需单独核对。</p>
 </article>
 </main>
 </body>

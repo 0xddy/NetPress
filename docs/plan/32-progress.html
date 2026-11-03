@@ -17,6 +17,9 @@
 <h2 id="setup-directory-probe">2026-11-03 · 安装目录的并发可写检查</h2>
 <p>安装向导以前在同一目录使用固定探测文件名。现在每次检查以独占创建方式打开自己的临时文件，检查结束即清理。一个站点同时收到六次检查时均可继续安装，事先放在测试上传目录中的同名文件也原样保留。Debug 和 Release 都通过安装接口场景，日志在 <code>artifacts/wp-block-controls/setup-probe-target-Debug.log</code> 和 <code>setup-probe-target-Release.log</code>。</p>
 
+<h2 id="cover-video-url">2026-11-03 · 封面背景的视频网址</h2>
+<p>在独立站点的同一封面中，真实浏览器已验证取消、拒绝无效协议和不支持的提供方、添加 YouTube、更换为 Vimeo、保存重开并保留内层文字与组。编辑画布和访客页均使用提供方的静音循环播放器地址。浏览器拦截了外部播放器请求，验收范围为站点接线与播放器参数。正式 CLI 导出的 WXR 在 WordPress 7.1.4 解析后，封面和全部内部区块均有效。步骤见<a href="43-block-editor-wp.html#cover-video-url">从视频网址设置封面背景</a>，报告在 <code>artifacts/cover-embed-live/run-917af303f41d4858a3e99f7dbc3a7d2b/</code>。</p>
+
 <h2 id="cover-webm">2026-11-03 · 真实 WebM 封面上传与播放</h2>
 <p>WordPress 将 <code>.webm</code> 识别为 <code>video/webm</code>。在 NetPress 的空封面选择同一份 1440 像素宽的 WebM 录屏时，首次上传返回 422。媒体库现在读取 EBML 头部有长度边界的 DocType 元素，识别 WebM；同一容器家族的 Matroska、伪造标记和畸形长度均不匹配。文件类型仍通过站点允许名单检查。</p>
 <p>复测走原上传按钮。编辑器和访客页均解码该视频，测得时长 18.44 秒，媒体响应类型为 <code>video/webm</code>，下载字节与原文件一致。原失败和复测日志分别在 <code>artifacts/cover-live/run-2e108207ef0f4269b934fe2208811e9f/</code> 和 <code>run-42791b429e894343bb0b5fb9b290aafa/</code>。</p>

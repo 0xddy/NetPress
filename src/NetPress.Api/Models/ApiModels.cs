@@ -1307,7 +1307,11 @@ public sealed class EmbedRequest
 /// <param name="Html">可直接输出的嵌入 HTML（核心按提供者模板生成）。</param>
 /// <param name="Title">标题。</param>
 /// <param name="Url">规范化后的地址。</param>
-public sealed record EmbedResponse(string Provider, string Html, string? Title, string Url);
+public sealed record EmbedResponse(string Provider, string Html, string? Title, string Url)
+{
+    /// <summary>可直接用于静音循环背景的受信任播放器地址。</summary>
+    public string? BackgroundPlayerUrl { get; set; }
+}
 
 /// <summary>搜索命中。</summary>
 public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
