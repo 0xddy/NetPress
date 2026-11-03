@@ -12,7 +12,7 @@ import { ReviewNotice } from "../components/ReviewNotice";
 import { CodeEditor } from "../canvas/CodeEditor";
 import type { EditorPageData } from "../data";
 import { Header } from "../header/Header";
-import { createPostStore, emptyPost, readPost, type PostRecord } from "../post";
+import { createPostStore, emptyPost, loadPost, readPost, type PostRecord } from "../post";
 import { createRegionStore } from "../region";
 import { AppContext, createAutosaveHub, useApp, type AppServices } from "../services";
 import { createUiStore, useUi } from "../ui";
@@ -161,6 +161,200 @@ const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
 describe("设置栏的「文章」标签", () => {
+  it("正式修订随读取与保存更新，至少两版时按 WP 顺序显示真实对比链接", async () => {
+    const revisionData = {
+      ...data,
+      type: { ...data.type, supports: [...data.type.supports, "revisions"] },
+      urls: { ...data.urls, revisions: "/admin/content/posts/{id}/revisions" },
+    };
+    let count = 1;
+    const fetcher = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ ...emptyPost("posts"), id: 7, revisionCount: count }), {
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const initial = await loadPost(context, "posts", 7, revisionData);
+    expect(fetcher.mock.calls[0]).toEqual([
+      "/api/v1/content/posts/7?revisionCount=1",
+      expect.any(Object),
+    ]);
+    const { app, ui } = await setup(initial, revisionData);
+    expect(ui.querySelector(".npe-post-revisions")).toBeNull();
+    count = 2;
+    await act(async () => {
+      app.post.edit({ title: "第二稿" });
+      expect((await app.post.save("draft")).ok).toBe(true);
+    });
+    const link = ui.querySelector<HTMLAnchorElement>(".npe-post-revisions a")!;
+    expect(link.textContent).toBe("2");
+    expect(link.getAttribute("href")).toBe("/admin/content/posts/7/revisions");
+    expect(link.getAttribute("aria-label")).toBe("打开修订版本界面：2 个修订版本");
+    const labels = texts(ui, ".npe-post-row__label");
+    expect(labels.indexOf("修订版本")).toBe(labels.indexOf("讨论") + 1);
+    expect(fetcher.mock.calls).toHaveLength(2);
+    expect(fetcher.mock.calls[1]?.[0]).toBe("/api/v1/content/posts/7?revisionCount=1");
+    await act(async () => {
+      await app.post.trash();
+    });
+    expect(fetcher.mock.calls[2]?.[0]).toBe("/api/v1/content/posts/7");
+    expect(JSON.parse((fetcher.mock.calls[2]?.[1] as RequestInit).body as string)).toEqual({
+      status: "trashed",
+      version: 0,
+    });
+
+    // 不支持修订、缺少入口、新内容或计数不足时不显示行；缺少字段按零处理。
+    expect(readPost({}, "posts").revisionCount).toBe(0);
+    for (const [record, pageData] of [
+      [{ revisionCount: 2 }, { ...data, urls: revisionData.urls }],
+      [{ revisionCount: 2 }, { ...revisionData, urls: data.urls }],
+      [{ revisionCount: 2, id: null }, revisionData],
+      [{ revisionCount: 0 }, revisionData],
+    ] as const) {
+      const hidden = await setup(record, pageData);
+      expect(hidden.ui.querySelector(".npe-post-revisions")).toBeNull();
+    }
+    for (const pageData of [
+      { ...data, urls: revisionData.urls },
+      { ...revisionData, urls: data.urls },
+    ]) {
+      await loadPost(context, "posts", 7, pageData);
+      expect(fetcher.mock.lastCall?.[0]).toBe("/api/v1/content/posts/7");
+    }
+    const fresh = await setup({ id: null }, revisionData);
+    await act(async () => {
+      await fresh.app.post.save("draft");
+    });
+    expect(fetcher.mock.lastCall?.[0]).toBe("/api/v1/content/posts?revisionCount=1");
+  });
+
+  it("文章卡重命名与两处回收站确认仅在确认后写入，失败保留正文并恢复正确焦点", async () => {
+    const { app, ui } = await setup(
+      { title: "<研究> & 文章" },
+      {
+        ...data,
+        urls: { ...data.urls, revisions: "/revisions/{id}" },
+      },
+    );
+    const trashPost = vi.spyOn(app.post, "trash").mockResolvedValue({ ok: false });
+    const savePost = vi
+      .spyOn(app.post, "save")
+      .mockResolvedValue({ ok: false, message: "保存失败" });
+    const body = app.store.canvas.view.state.doc;
+    app.post.markBodyChanged();
+    const bottom = ui.querySelector<HTMLButtonElement>(".npe-post-trash")!;
+    bottom.click();
+    await flush();
+    let dialog = document.querySelector<HTMLElement>(".npe-post-action")!;
+    expect(document.activeElement).toBe(dialog);
+    expect(dialog.querySelector("h1")).toBeNull();
+    expect(dialog.textContent).toContain("<研究> & 文章");
+    expect(dialog.querySelector("研究")).toBeNull();
+    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush(260);
+    expect(document.querySelector(".npe-post-action")).toBeNull();
+    expect(document.activeElement).toBe(bottom);
+    expect(trashPost).not.toHaveBeenCalled();
+    expect(savePost).not.toHaveBeenCalled();
+
+    const toggle = ui.querySelector<HTMLButtonElement>(".npe-post-card .npe-c-dropdown > button")!;
+    const menuAction = async (id: "rename" | "trash") => {
+      toggle.click();
+      await flush();
+      const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+      expect(items.map((item) => item.textContent)).not.toContain("修订版本");
+      items
+        .find((item) => item.textContent === (id === "rename" ? "重命名" : "移至回收站"))!
+        .click();
+      await flush();
+    };
+    await menuAction("trash");
+    dialog = document.querySelector<HTMLElement>(".npe-post-action")!;
+    expect(document.activeElement).toBe(dialog.querySelector(".npe-post-action__cancel"));
+    dialog.querySelector<HTMLButtonElement>(".npe-post-action__cancel")!.click();
+    await flush();
+    expect(document.activeElement).toBe(toggle);
+    expect(trashPost).not.toHaveBeenCalled();
+    await menuAction("trash");
+    dialog = document.querySelector<HTMLElement>(".npe-post-action")!;
+    const form = dialog.querySelector("form")!;
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    expect(trashPost).toHaveBeenCalledTimes(1);
+    expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+    expect(app.store.canvas.view.state.doc).toBe(body);
+    expect(app.post.isDirty()).toBe(true);
+    dialog.querySelector<HTMLButtonElement>(".npe-post-action__cancel")!.click();
+    await flush();
+
+    await menuAction("rename");
+    let input = document.querySelector<HTMLInputElement>(".npe-post-action input")!;
+    expect(document.activeElement).toBe(input);
+    expect(input.required).toBe(true);
+    input.value = "本地新标题";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(app.post.current().title).toBe("<研究> & 文章");
+    document.querySelector<HTMLButtonElement>(".npe-post-action__cancel")!.click();
+    await flush();
+    expect(app.post.current().title).toBe("<研究> & 文章");
+    expect(savePost).not.toHaveBeenCalled();
+    await menuAction("rename");
+    input = document.querySelector<HTMLInputElement>(".npe-post-action input")!;
+    input.value = "确认的新标题";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    document
+      .querySelector(".npe-post-action form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    expect(savePost).toHaveBeenCalledWith("save");
+    expect(document.querySelector('.npe-post-action [role="alert"]')?.textContent).toBe("保存失败");
+    expect(app.post.current().title).toBe("确认的新标题");
+    expect(app.store.canvas.view.state.doc).toBe(body);
+    savePost.mockResolvedValue({ ok: true });
+    document
+      .querySelector(".npe-post-action form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    expect(document.querySelector(".npe-post-action")).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("新建页面卡重命名仅修改本地标题，首次保存前没有回收站动作或网络写入", async () => {
+    const { app, ui } = await setup(
+      { ...emptyPost("pages") },
+      {
+        ...data,
+        contentId: null,
+        type: { ...data.type, name: "pages", label: "页面", icon: "pages" },
+      },
+    );
+    const savePost = vi.spyOn(app.post, "save");
+    expect(ui.querySelector(".npe-post-trash")).toBeNull();
+    ui.querySelector<HTMLButtonElement>(".npe-post-card .npe-c-dropdown > button")!.click();
+    await flush();
+    const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    expect(items.some((item) => item.textContent === "移至回收站")).toBe(false);
+    items.find((item) => item.textContent === "重命名")!.click();
+    await flush();
+    const input = document.querySelector<HTMLInputElement>(".npe-post-action input")!;
+    input.value = "页面标题";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    document
+      .querySelector(".npe-post-action form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    expect(app.post.current().title).toBe("页面标题");
+    expect(app.post.current().id).toBeNull();
+    expect(app.post.isDirty()).toBe(true);
+    expect(savePost).not.toHaveBeenCalled();
+    expect(document.querySelector(".npe-post-action")).toBeNull();
+  });
+
   it("新文章以撰写默认形式为基线，首次保存保留默认值并尊重标准选择和在途修改", async () => {
     const pageData: EditorPageData = {
       ...data,

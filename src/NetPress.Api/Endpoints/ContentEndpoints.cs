@@ -178,7 +178,12 @@ public static class ContentEndpoints
             return Denied(http, authorizer, ContentOperation.Read, content, translator);
         }
 
-        if (Etags.NotModified(http, content.Version))
+        // 修订数量随编辑权限和历史保留策略变化，文章版本不能单独验证这种表示。
+        if (http.Request.Query["revisionCount"] == "1")
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+        }
+        else if (Etags.NotModified(http, content.Version))
         {
             return Results.StatusCode(StatusCodes.Status304NotModified);
         }
@@ -262,6 +267,11 @@ public static class ContentEndpoints
         }
 
         var draft = Apply(existing.ToDraft(), body);
+        if (existing.Status != ContentStatus.Trashed && draft.Status == ContentStatus.Trashed &&
+            !await authorizer.CanAsync(user, ContentOperation.Delete, existing, cancellationToken))
+        {
+            return Denied(http, authorizer, ContentOperation.Delete, existing, translator);
+        }
         if (draft.Status != existing.Status && NeedsPublish(draft.Status) && !await authorizer.CanAsync(user, ContentOperation.Publish, existing, cancellationToken))
         {
             return Denied(http, authorizer, ContentOperation.Publish, existing, translator);

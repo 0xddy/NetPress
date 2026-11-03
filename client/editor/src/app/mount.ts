@@ -225,7 +225,7 @@ export function mountApp(
           ? loadRegion(context, data.region)
           : data.contentId === null
             ? Promise.resolve(emptyPost(data.type.name))
-            : loadPost(context, data.type.name, data.contentId),
+            : loadPost(context, data.type.name, data.contentId, data),
       ]);
       if (disposed) return;
       app = startApp(element, context, data, definitions, record);

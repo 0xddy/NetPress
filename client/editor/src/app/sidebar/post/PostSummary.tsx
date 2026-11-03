@@ -4,7 +4,6 @@
  */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
-import { trash } from "../../actions";
 import { Button } from "../../components/Button";
 import { DropdownMenu, type MenuGroup } from "../../components/DropdownMenu";
 import { Popover } from "../../components/Popover";
@@ -14,6 +13,7 @@ import { useEditorState } from "../../../ui/store";
 import { PopoverHeader, TextControl } from "../controls/controls";
 import { contentInfoLabel, lastEditedLabel } from "./format";
 import { PostRows } from "./rows";
+import { PostActionDialog, type PostAction } from "./PostActionDialog";
 
 /** NetPress 的类型图标名 → WordPress 的图标名。 */
 const TYPE_ICONS: Readonly<Record<string, string>> = {
@@ -40,6 +40,13 @@ function PostCard() {
   usePost(app.post);
   const post = app.post.current();
   const label = app.data.type.label;
+  const [action, setAction] = useState<PostAction | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const openAction = (next: PostAction) => {
+    // 菜单项即将卸载，先把回焦点交给仍在页面上的操作按钮。
+    host.current?.querySelector<HTMLButtonElement>(".npe-c-dropdown > button")?.focus();
+    setAction(next);
+  };
   const groups: readonly MenuGroup[] = [
     {
       items: [
@@ -54,33 +61,26 @@ function PostCard() {
               },
             ]
           : []),
-        ...(app.data.urls.revisions && post.id !== null
-          ? [
-              {
-                id: "revisions",
-                label: __("PostSummary.Revisions"),
-                href: app.data.urls.revisions.replace("{id}", String(post.id)),
-              },
-            ]
-          : []),
+        { id: "rename", label: __("ListView.Rename"), onSelect: () => openAction("rename") },
       ],
     },
     {
-      items: app.data.can.delete
-        ? [
-            {
-              id: "trash",
-              label: __("PostSummary.MoveToTrash"),
-              destructive: true,
-              onSelect: () => void trash(app),
-            },
-          ]
-        : [],
+      items:
+        app.data.can.delete && post.id !== null
+          ? [
+              {
+                id: "trash",
+                label: __("PostSummary.MoveToTrash"),
+                destructive: true,
+                onSelect: () => openAction("card-trash"),
+              },
+            ]
+          : [],
     },
   ];
   const hasMenu = groups.some((group) => group.items.length > 0);
   return (
-    <div class="npe-post-card">
+    <div class="npe-post-card" ref={host}>
       <span class="npe-post-card__icon" aria-hidden="true">
         <WpIcon name={typeIcon(app.data.type.icon)} />
       </span>
@@ -88,6 +88,7 @@ function PostCard() {
       {hasMenu && (
         <DropdownMenu icon="more-vertical" label={__("PostSummary.Actions")} groups={groups} />
       )}
+      {action && <PostActionDialog action={action} onClose={() => setAction(null)} />}
     </div>
   );
 }
@@ -221,6 +222,8 @@ function ContentInfo() {
 /** 「文章」标签上半。 */
 export function PostSummary() {
   const app = useApp();
+  usePost(app.post);
+  const [confirmTrash, setConfirmTrash] = useState(false);
   const supports = app.data.type.supports;
   return (
     <div class="npe-post-summary">
@@ -234,10 +237,16 @@ export function PostSummary() {
           variant="secondary"
           destructive
           class="npe-post-trash"
-          onClick={() => void trash(app)}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setConfirmTrash(true);
+          }}
         >
-          {__("PostSummary.MoveToTrash")}
+          {__("PostSummary.MoveToTrashBottom")}
         </Button>
+      )}
+      {confirmTrash && (
+        <PostActionDialog action="bottom-trash" onClose={() => setConfirmTrash(false)} />
       )}
     </div>
   );

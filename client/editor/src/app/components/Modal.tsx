@@ -19,6 +19,10 @@ export interface ModalProps {
   /** 需要明确确认或取消的编辑流程可关闭隐式退出。 */
   readonly dismissOnEscape?: boolean | undefined;
   readonly dismissOnBackdrop?: boolean | undefined;
+  /** 正在提交时保留对话框，避免关闭动画遮住需要重试的错误。 */
+  readonly busy?: boolean | undefined;
+  /** 指定首次聚焦的子元素；缺省仍聚焦对话框本身。 */
+  readonly initialFocus?: string | undefined;
 }
 
 const OUT_MS = 200;
@@ -33,19 +37,24 @@ export function Modal({
   showHeader = true,
   dismissOnEscape = true,
   dismissOnBackdrop = true,
+  busy = false,
+  initialFocus,
 }: ModalProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const opener = useRef<Element | null>(null);
   useLayoutEffect(() => {
     opener.current = document.activeElement;
-    frame.current?.focus();
+    (initialFocus
+      ? (frame.current?.querySelector<HTMLElement>(initialFocus) ?? frame.current)
+      : frame.current
+    )?.focus();
     return () => {
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
   }, []);
   const close = () => {
-    if (leaving) return;
+    if (leaving || busy) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
       onClose();
@@ -102,7 +111,7 @@ export function Modal({
         {showHeader && (
           <div class="npe-c-modal__header">
             <h1 class="npe-c-modal__title">{title}</h1>
-            <Button icon="close" label={__("Common.Close")} onClick={close} />
+            <Button icon="close" label={__("Common.Close")} disabled={busy} onClick={close} />
           </div>
         )}
         <div class="npe-c-modal__content">{children}</div>

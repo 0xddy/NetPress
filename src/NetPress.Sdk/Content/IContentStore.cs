@@ -53,6 +53,13 @@ public interface IContentStore
     /// <returns>修订。</returns>
     Task<IReadOnlyList<Revision>> RevisionsAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default);
 
+    /// <summary>读取内容的正式修订数量，不含自动保存。数据库实现只需计数。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>正式修订数。</returns>
+    async Task<int> CountRevisionsAsync(long contentId, CancellationToken cancellationToken = default) =>
+        (await RevisionsAsync(contentId, includeAutosaves: false, cancellationToken)).Count;
+
     /// <summary>按 ID 读一条修订。</summary>
     /// <param name="revisionId">修订 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>

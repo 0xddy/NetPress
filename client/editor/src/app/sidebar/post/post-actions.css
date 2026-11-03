@@ -1,0 +1,78 @@
+/* 尺寸与间距取自 WordPress 的两种回收站确认及文章卡重命名弹框。 */
+.npe-c-modal__frame.npe-post-action {
+  width: 504px;
+  min-width: 0;
+  max-width: calc(100vw - 32px);
+  font-family: var(--npa-font);
+}
+
+.npe-c-modal__frame.npe-post-action--bottom-trash {
+  width: 400px;
+}
+
+.npe-post-action--card-trash .npe-c-modal__content,
+.npe-post-action--bottom-trash .npe-c-modal__content {
+  padding: 24px;
+}
+
+.npe-post-action--card-trash .npe-c-modal__content {
+  padding-block: 18px;
+}
+
+.npe-post-action--rename .npe-c-modal__header {
+  height: 60px;
+}
+
+.npe-post-action__message {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-post-action__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.npe-post-action--bottom-trash .npe-post-action__buttons {
+  margin-top: 32px;
+}
+
+.npe-post-action__buttons .npe-c-button {
+  height: 40px;
+  padding: 0 12px;
+}
+
+.npe-post-action__label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 500;
+}
+
+.npe-post-action__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 6px 8px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font: inherit;
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-post-action__input:focus {
+  border-color: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-sb-ring-input-focus);
+  outline: 2px solid transparent;
+}
+
+.npe-post-action__error {
+  color: var(--npa-wp-danger);
+}

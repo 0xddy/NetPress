@@ -121,6 +121,32 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
 
         await OpenBlockEditorAsync(page);
+        // 尚无 ID 的新稿只在本地重命名，两个回收站入口都不出现。
+        var writes = new List<IRequest>();
+        page.Request += (_, request) =>
+        {
+            if (request.Method is "POST" or "PUT" or "DELETE" && request.Url.Contains("/api/v1/content/post", StringComparison.Ordinal))
+                writes.Add(request);
+        };
+        var cardActions = page.Locator(".npe-post-card .npe-c-dropdown > button");
+        async Task<ILocator> OpenActionAsync(string name)
+        {
+            await cardActions.ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = name, Exact = true }).ClickAsync();
+            var action = page.GetByRole(AriaRole.Dialog, new() { Name = name, Exact = true });
+            await Assertions.Expect(action).ToBeVisibleAsync();
+            return action;
+        }
+        await Assertions.Expect(page.Locator(".npe-post-trash")).ToHaveCountAsync(0);
+        await cardActions.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Menuitem, new() { Name = "移至回收站", Exact = true })).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重命名", Exact = true }).ClickAsync();
+        var rename = page.GetByRole(AriaRole.Dialog, new() { Name = "重命名", Exact = true });
+        await rename.GetByRole(AriaRole.Textbox, new() { Name = "显示名称" }).FillAsync("本地新稿");
+        await rename.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+        await Assertions.Expect(rename).ToBeHiddenAsync();
+        await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("本地新稿");
+        Assert.Empty(writes);
         await FillTitleAsync(page, "编辑器往返");
 
         // —— 步骤：空文档：唯一的空段落带占位；打字、输入法合成「nihao」后落字「你好」，文档概览的区块数跟着变 ——
@@ -159,6 +185,92 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             Assert.Equal("core/heading", blocks[0].GetProperty("type").GetString());
             Assert.Equal("core/paragraph", blocks[1].GetProperty("type").GetString());
             Assert.Contains("正文第一段。你好", blocks[1].GetProperty("attrs").GetProperty("text").GetString(), StringComparison.Ordinal);
+        }
+
+        // 已存文章的取消不写入，保存则从 REST 和重开页面双向核对。
+        writes.Clear();
+        await cardActions.ClickAsync();
+        await CaptureViewportAsync(page, "post-status-actions-netpress", "card.png");
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重命名", Exact = true }).PressAsync("Escape");
+        rename = await OpenActionAsync("重命名");
+        var displayName = rename.GetByRole(AriaRole.Textbox, new() { Name = "显示名称" });
+        await Assertions.Expect(displayName).ToBeFocusedAsync();
+        await Assertions.Expect(displayName).ToHaveValueAsync("编辑器往返");
+        await displayName.FillAsync("取消的名称");
+        await CaptureViewportAsync(page, "post-status-actions-netpress", "rename.png");
+        await rename.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+        await Assertions.Expect(rename).ToBeHiddenAsync();
+        await Assertions.Expect(cardActions).ToBeFocusedAsync();
+        await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("编辑器往返");
+        Assert.Empty(writes);
+        rename = await OpenActionAsync("重命名");
+        await displayName.FillAsync("文章卡重命名已保存");
+        await rename.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
+        await Assertions.Expect(rename).ToBeHiddenAsync();
+        using (var renamed = JsonDocument.Parse(await FetchContentAsync(page, id)))
+            Assert.Equal("文章卡重命名已保存", renamed.RootElement.GetProperty("title").GetString());
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("文章卡重命名已保存");
+
+        // 两种确认分别核对尺寸、初始焦点和取消回焦；确认只提交状态与版本，脏正文和题名不能被带走。
+        var savedBody = await FetchBodyAsync(page, id);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            writes.Clear();
+            var bottom = page.GetByRole(AriaRole.Button, new() { Name = "移动至回收站", Exact = true });
+            var actionName = attempt == 0 ? "移至回收站" : "移动至回收站";
+            async Task<ILocator> OpenTrashAsync()
+            {
+                if (attempt == 0)
+                    return await OpenActionAsync(actionName);
+                await bottom.ClickAsync();
+                return page.GetByRole(AriaRole.Dialog, new() { Name = actionName, Exact = true });
+            }
+            for (var cancel = 0; cancel < 2; cancel++)
+            {
+                var trash = await OpenTrashAsync();
+                await Assertions.Expect(attempt == 0 ? trash.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }) : trash).ToBeFocusedAsync();
+                await Assertions.Expect(trash.Locator(".npe-c-modal__header")).ToHaveCountAsync(0);
+                Assert.Equal(attempt == 0 ? 504 : 400, await trash.EvaluateAsync<int>("el => el.offsetWidth"));
+                await CaptureViewportAsync(page, "post-status-actions-netpress", attempt == 0 ? "card-trash.png" : "trash.png");
+                if (cancel == 0)
+                    await trash.PressAsync("Escape");
+                else
+                    await trash.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
+                await Assertions.Expect(trash).ToBeHiddenAsync();
+                await Assertions.Expect(attempt == 0 ? cardActions : bottom).ToBeFocusedAsync();
+                Assert.Empty(writes);
+            }
+            await FillTitleAsync(page, "不应随回收站保存的题名");
+            await canvas.ClickAsync();
+            await page.Keyboard.PressAsync("End");
+            await page.Keyboard.TypeAsync("不应随回收站保存的正文");
+            await page.GetByRole(AriaRole.Tab, new() { Name = "文章", Exact = true }).ClickAsync();
+            using var beforeTrash = JsonDocument.Parse(await FetchContentAsync(page, id));
+            var confirm = await OpenTrashAsync();
+            await confirm.GetByRole(AriaRole.Button, new() { Name = actionName, Exact = true }).ClickAsync();
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/post$"));
+            var request = Assert.Single(writes);
+            Assert.Equal("PUT", request.Method);
+            using var payload = JsonDocument.Parse(request.PostData!);
+            Assert.Equal(new[] { "status", "version" }, payload.RootElement.EnumerateObject().Select(property => property.Name).Order().ToArray());
+            Assert.Equal("trashed", payload.RootElement.GetProperty("status").GetString());
+            Assert.Equal(beforeTrash.RootElement.GetProperty("version").GetInt64(), payload.RootElement.GetProperty("version").GetInt64());
+            using var trashed = JsonDocument.Parse(await FetchContentAsync(page, id));
+            Assert.Equal("trashed", trashed.RootElement.GetProperty("status").GetString());
+            Assert.Equal("文章卡重命名已保存", trashed.RootElement.GetProperty("title").GetString());
+            Assert.Equal(savedBody, trashed.RootElement.GetProperty("body").GetRawText());
+            if (attempt == 0)
+            {
+                await page.GotoAsync("/admin/content/post?status=trashed");
+                await page.Locator($"#post-{id}").HoverAsync();
+                await page.Locator($"button[value='restore:{id}']").ClickAsync();
+                await page.WaitForLoadStateAsync();
+                using var restored = JsonDocument.Parse(await FetchContentAsync(page, id));
+                Assert.Equal("draft", restored.RootElement.GetProperty("status").GetString());
+                await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+                await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("文章卡重命名已保存");
+            }
         }
 
         // —— 步骤：新开一篇，往画布派一个带 text/plain 的粘贴事件（无头浏览器没有系统剪贴板）：Markdown 变成区块 ——

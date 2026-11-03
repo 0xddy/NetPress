@@ -717,6 +717,13 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <inheritdoc />
+    public Task<int> CountRevisionsAsync(long contentId, CancellationToken cancellationToken = default)
+    {
+        var autosave = RevisionKindName(RevisionKind.Autosave);
+        return _db.ContentRevisions.CountAsync(row => row.ContentId == contentId && row.Kind != autosave, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Revision>> RevisionsAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default)
     {
         var source = _db.ContentRevisions.AsNoTracking().Where(r => r.ContentId == contentId);

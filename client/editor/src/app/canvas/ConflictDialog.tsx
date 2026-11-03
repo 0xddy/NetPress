@@ -21,7 +21,7 @@ export function ConflictDialog() {
       : null;
   const overwrite = async () => {
     if (id === null) return;
-    const latest = await loadPost(app.context, app.data.type.name, id);
+    const latest = await loadPost(app.context, app.data.type.name, id, app.data);
     app.post.rebase(latest.version);
     if (isPublished(post.record.status)) await update(app);
     else await saveDraft(app);

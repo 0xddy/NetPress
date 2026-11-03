@@ -35,6 +35,8 @@ export interface PostRecord {
   readonly password: string | null;
   /** 文章形式；其他内容类型不使用。 */
   readonly format: string;
+  /** 正式修订数（不含自动保存）；未请求或服务端未返回时为零。 */
+  readonly revisionCount: number;
 }
 
 /** 可以改的那些字段。 */
@@ -139,6 +141,7 @@ export function emptyPost(type: string): PostRecord {
     url: null,
     password: null,
     format: "standard",
+    revisionCount: 0,
   };
 }
 
@@ -171,6 +174,7 @@ export function readPost(json: Record<string, unknown>, type: string): PostRecor
     url: pick("url"),
     password: pick("password"),
     format: pick("format") ?? "standard",
+    revisionCount: pick("revisionCount") ?? 0,
   };
 }
 
@@ -179,12 +183,18 @@ export async function loadPost(
   context: MountContext,
   type: string,
   id: number,
+  data?: EditorPageData,
 ): Promise<PostRecord> {
   const json = await apiFetch<Record<string, unknown>>(
     context,
-    `${context.apiBase}/content/${encodeURIComponent(type)}/${id}`,
+    `${context.apiBase}/content/${encodeURIComponent(type)}/${id}${revisionCountQuery(data)}`,
   );
   return readPost(json, type);
+}
+
+/** 只有支持修订且具有对比页入口的文章才请求修订计数。 */
+function revisionCountQuery(data: EditorPageData | undefined): string {
+  return data?.type.supports.includes("revisions") && data.urls.revisions ? "?revisionCount=1" : "";
 }
 
 export interface PostStoreOptions {
@@ -239,7 +249,8 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     kind: Exclude<SavingKind, null>,
     status: string | undefined,
   ): Promise<SaveOutcome> {
-    if (state.saving) return { ok: false };
+    if (state.saving || (kind === "trash" && (state.record.id === null || !data.can.delete)))
+      return { ok: false };
     set({ saving: kind, error: null });
     try {
       let fields = current().fields;
@@ -255,36 +266,37 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       const post = current();
       const sentEdits = state.edits;
       const generation = bodyGeneration;
-      const payload: Record<string, unknown> = {
-        title: post.title,
-        status: status ?? post.status,
-        excerpt: post.excerpt,
-        sticky: post.sticky,
-        commentsOpen: post.commentsOpen,
-        fields,
-        terms: post.terms,
-        featuredMediaId: post.featuredMediaId,
-        template: post.template,
-        publishedAt: post.publishedAt,
-        password: post.password,
-        sortOrder: post.sortOrder,
-      };
-      if (kind !== "trash") payload.body = options.getBody();
-      if (post.slug) payload.slug = post.slug;
-      if (post.authorId !== null) payload.authorId = post.authorId;
-      if (post.parentId !== null) payload.parentId = post.parentId;
       const isNew = post.id === null;
-      // 新文章首次正式保存要保留非标准默认值；后续仅提交用户明确修改的形式。
-      if (
-        post.type === "post" &&
-        kind !== "trash" &&
-        (state.edits.format !== undefined || (isNew && post.format !== "standard"))
-      )
-        payload.format = post.format;
+      const payload: Record<string, unknown> = { status: status ?? post.status };
+      if (kind !== "trash") {
+        Object.assign(payload, {
+          title: post.title,
+          excerpt: post.excerpt,
+          body: options.getBody(),
+          sticky: post.sticky,
+          commentsOpen: post.commentsOpen,
+          fields,
+          terms: post.terms,
+          featuredMediaId: post.featuredMediaId,
+          template: post.template,
+          publishedAt: post.publishedAt,
+          password: post.password,
+          sortOrder: post.sortOrder,
+        });
+        if (post.slug) payload.slug = post.slug;
+        if (post.authorId !== null) payload.authorId = post.authorId;
+        if (post.parentId !== null) payload.parentId = post.parentId;
+        // 新文章首次正式保存要保留非标准默认值；后续仅提交用户明确修改的形式。
+        if (
+          post.type === "post" &&
+          (state.edits.format !== undefined || (isNew && post.format !== "standard"))
+        )
+          payload.format = post.format;
+      }
       if (!isNew) payload.version = state.record.version;
       const json = await apiFetch<Record<string, unknown>>(
         context,
-        isNew ? base : `${base}/${post.id}`,
+        `${isNew ? base : `${base}/${post.id}`}${kind === "trash" ? "" : revisionCountQuery(data)}`,
         {
           method: isNew ? "POST" : "PUT",
           body: payload,

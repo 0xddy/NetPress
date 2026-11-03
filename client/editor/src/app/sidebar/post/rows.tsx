@@ -557,6 +557,36 @@ export function OrderRow() {
   );
 }
 
+/** 同 WP PrivatePostLastRevision：至少两条正式修订才显示计数入口。 */
+function RevisionsRow() {
+  const app = useApp();
+  usePost(app.post);
+  const post = app.post.current();
+  const url = app.data.urls.revisions;
+  if (
+    !app.data.type.supports.includes("revisions") ||
+    !url ||
+    post.id === null ||
+    post.revisionCount < 2
+  )
+    return null;
+  return (
+    <div class="npe-post-row npe-post-revisions">
+      <span class="npe-post-row__label">{__("Rows.Revisions")}</span>
+      <div class="npe-post-row__control">
+        <Button
+          variant="tertiary"
+          size="compact"
+          href={url.replace("{id}", String(post.id))}
+          aria-label={sprintf(__("Rows.OpenRevisionsScreenCountRevisions"), post.revisionCount)}
+        >
+          {String(post.revisionCount)}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** 这个类型支持的那几行（按 WP 的顺序）。 */
 export function PostRows({ app }: { readonly app: AppServices }) {
   const supports = app.data.type.supports;
@@ -568,6 +598,7 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       {supports.includes("author") && <AuthorRow />}
       {app.data.templates.length > 0 && <TemplateRow />}
       {supports.includes("comments") && <DiscussionRow />}
+      <RevisionsRow />
       <PostFormatRow />
       {supports.includes("hierarchy") && (app.data.parents?.length ?? 0) > 0 && <ParentRow />}
       {supports.includes("ordering") && <OrderRow />}

@@ -370,6 +370,7 @@ public sealed class TermStoreAndRevisionTests
         Assert.NotEqual(auto1.Id, autoOther.Id);
         Assert.Equal(RevisionKind.Autosave, auto2.Kind);
         Assert.Equal(3, (await contents.RevisionsAsync(v3.Id, cancellationToken: Ct)).Count);
+        Assert.Equal(3, await contents.CountRevisionsAsync(v3.Id, Ct));
         var withAutosaves = await contents.RevisionsAsync(v3.Id, includeAutosaves: true, cancellationToken: Ct);
         Assert.Equal(5, withAutosaves.Count);
         Assert.Equal(["别人", "自动二"], withAutosaves.Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title).Order(StringComparer.Ordinal));
@@ -395,6 +396,7 @@ public sealed class TermStoreAndRevisionTests
         // 删内容：修订随之删除
         Assert.True(await contents.DeleteAsync(restored.Id, Ct));
         Assert.Empty(await contents.RevisionsAsync(restored.Id, includeAutosaves: true, cancellationToken: Ct));
+        Assert.Equal(0, await contents.CountRevisionsAsync(restored.Id, Ct));
 
         // —— 步骤：不支持修订的类型不记，按类型保留条数 ——
         var unrevised = (await contents.SaveAsync(new ContentDraft("note") { Title = "便签" }, Ct)).Content!;

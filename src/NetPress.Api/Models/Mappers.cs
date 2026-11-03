@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -270,8 +271,17 @@ public sealed class ContentJson
     /// <param name="http">请求。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>JSON。</returns>
-    public async Task<JsonObject> WriteAsync(Content content, IncludeSet include, HttpContext http, CancellationToken cancellationToken) =>
-        (await WriteAsync([content], include, http, cancellationToken))[0];
+    public async Task<JsonObject> WriteAsync(Content content, IncludeSet include, HttpContext http, CancellationToken cancellationToken)
+    {
+        var json = (await WriteAsync([content], include, http, cancellationToken))[0];
+        if (http.Request.Query["revisionCount"] == "1" &&
+            http.RequestServices.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Has(ContentFeature.Revisions) == true &&
+            await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
+        {
+            json["revisionCount"] = await http.RequestServices.GetRequiredService<IContentStore>().CountRevisionsAsync(content.Id, cancellationToken);
+        }
+        return json;
+    }
 
     /// <summary>一批（关联各一条批量查询）。</summary>
     /// <param name="items">内容。</param>

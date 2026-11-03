@@ -11,7 +11,7 @@ namespace NetPress.E2E.Tests;
 /// 「恢复此版本」，恢复后内容回到那一版，恢复本身又留下一条修订；保存留的修订是「保存后的那一版」，所以最后一个刻度就是当前修订版本；
 /// 再开一篇：自动保存由编辑器自己发（<c>POST /api/v1/content/post/{id}/autosave</c>，体里只有 title / excerpt / body），播报「已自动保存 HH:mm」；
 /// 「预览」先存后看——有没正式保存的改动时先 flush 自动保存，再带 <c>?autosave=1</c> 开预览，没存的字也看得见。
-/// 43 起外壳照 WordPress 重做：标题在画布里、保存走 REST、修订入口在右栏「文章」卡片的 ⋮、预览在顶栏的预览下拉里。
+/// 43 起外壳照 WordPress 重做：标题在画布里、保存走 REST、修订入口在右栏的「修订版本」计数行、预览在顶栏的预览下拉里。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
@@ -38,6 +38,9 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.TypeAsync("第二段不动。");
         await SaveDraftAsync(page);
         var id = ContentIdOf(page.Url);
+        var postTab = page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "文章", Exact = true });
+        await postTab.ClickAsync();
+        await ExpectCountAsync(page.Locator(".npe-post-revisions"), 0);
 
         // —— 步骤：第二稿：改标题、在第一段末尾追几个字、再插一段 → 保存；保存后整页重载再动编辑器：外壳是重新挂的，画布一定在新 DOM 上 ——
         await page.ReloadAsync();
@@ -53,7 +56,14 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
 
         // —— 步骤：对比页（照 WordPress revision.php）：每次正式保存都给「保存后的那一版」留一条修订，所以两稿留下两个刻度；
         // 缺省指着最后一个（当前修订版本），和前一版（第一稿）比；当前版本的「恢复此版本」是灰的，「下一个」也是灰的 ——
-        await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions");
+        await postTab.ClickAsync();
+        var compare = page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "打开修订版本界面：2 个修订版本", Exact = true });
+        await Assertions.Expect(compare).ToHaveTextAsync("2", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
+        Assert.EndsWith(
+            $"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions",
+            await compare.GetAttributeAsync("href") ?? "",
+            StringComparison.Ordinal);
+        await compare.ClickAsync();
         await ExpectTextAsync(page.Locator("h1"), "比较《修订对比（改）》的修订版本");
         await ExpectCountAsync(page.Locator(".npe-revs__ticks > div"), 1);
         var toMeta = page.Locator(".npe-revs__diff-meta--to");
@@ -90,18 +100,17 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveTextAsync(
             ["第一段原文。", "第二段不动。"], new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
 
-        // 右栏「文章」卡片的 ⋮ 里有去对比页的入口（旧外壳是编辑器下面的「修订」编辑框）
-        await page.Locator(".npe-post-card button[aria-label=操作]").ClickAsync();
-        var compare = page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "修订" });
-        await ExpectVisibleAsync(compare);
+        // 恢复后从真实侧栏入口再次打开；恢复本身增加一条正式修订。
+        await postTab.ClickAsync();
+        compare = page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "打开修订版本界面：3 个修订版本", Exact = true });
+        await Assertions.Expect(compare).ToHaveTextAsync("3", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
         Assert.EndsWith(
             $"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions",
             await compare.GetAttributeAsync("href") ?? "",
             StringComparison.Ordinal);
-        await page.Keyboard.PressAsync("Escape");
 
         // —— 步骤：恢复本身也存成了一条修订（恢复前的「当前版本」仍换得回来）：三个刻度，有了「比较任意两个版本」 ——
-        await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions");
+        await compare.ClickAsync();
         await ExpectVisibleAsync(page.Locator(".npe-revs__toggle input"));
         Assert.True(await page.Locator(".npe-revs__ticks > div").CountAsync() >= 2, "恢复之后应该多出一条修订。");
 

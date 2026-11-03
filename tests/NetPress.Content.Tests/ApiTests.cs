@@ -146,16 +146,24 @@ public sealed class ContentApiTests
         Assert.Equal(StatusCodes.Status200OK, read.StatusCode);
         var detail = ApiClient.Json(read);
         Assert.Equal("author", detail.GetProperty("author").GetProperty("userName").GetString());
+        Assert.False(detail.TryGetProperty("revisionCount", out _));
+        var countPath = $"/api/v1/content/post/{postId}?revisionCount=1";
+        var counted = await ApiClient.GetAsync(site, countPath, users.Author, ApiClient.Headers(("If-None-Match", "W/\"0\"")), Ct);
+        Assert.Equal("private, no-store", counted.Headers.CacheControl.ToString());
+        Assert.Equal(1, ApiClient.Json(counted).GetProperty("revisionCount").GetInt32());
+        Assert.False(ApiClient.Json(await ApiClient.GetAsync(site, countPath, cancellationToken: Ct)).TryGetProperty("revisionCount", out _));
+        Assert.False(ApiClient.Json(await ApiClient.GetAsync(site, countPath, users.Subscriber, cancellationToken: Ct)).TryGetProperty("revisionCount", out _));
         Assert.False(detail.GetProperty("author").TryGetProperty("email", out _));
         Assert.Equal(StatusCodes.Status304NotModified, (await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", headers: ApiClient.Headers(("If-None-Match", "W/\"0\"")), cancellationToken: Ct)).StatusCode);
 
         // —— 步骤：改 ——
         // 作者改自己的已发布（作者有 edit_published）；错的 If-Match 412；版本从 0 涨到 1
         Assert.Equal(StatusCodes.Status412PreconditionFailed, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "改" }, users.Author, ApiClient.Headers(("If-Match", "W/\"9\"")), Ct)).StatusCode);
-        var updated = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "Hello API 2" }, users.Author, ApiClient.Headers(("If-Match", "W/\"0\"")), Ct);
+        var updated = await ApiClient.SendAsync(site, "PUT", countPath, new { title = "Hello API 2" }, users.Author, ApiClient.Headers(("If-Match", "W/\"0\"")), Ct);
         Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
         Assert.Equal(1, ApiClient.Json(updated).GetProperty("version").GetInt32());
         Assert.Equal("Hello API 2", ApiClient.Json(updated).GetProperty("title").GetString());
+        Assert.Equal(2, ApiClient.Json(updated).GetProperty("revisionCount").GetInt32());
 
         // 投稿者：不能改别人的，也不能发布自己的（403 带所缺能力）
         var forbidden = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new { title = "偷改" }, users.Contributor, cancellationToken: Ct);
@@ -258,6 +266,36 @@ public sealed class ContentApiTests
                 Assert.True(deleteOthers == deleted.StatusCode, $"{role} 删别人的：期望 {deleteOthers}，实际 {deleted.StatusCode}");
             }
         }
+
+        // —— 步骤：回收站状态也要求删除能力，不能借普通编辑绕过 ——
+        await using (var scope = site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IRoleDirectory>().CreateAsync("post-updater", "仅编辑文章", ["content:post:edit", "content:post:edit_others", "content:post:edit_published"], Ct);
+            Assert.False((await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SetRolesAsync(users.Subscriber.GetUserId()!.Value, ["post-updater"], Ct)).Vetoed);
+        }
+
+        var editable = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{editorsPost}", new { text = "回收前正文", excerpt = "回收前摘要" }, users.Subscriber, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, editable.StatusCode);
+        var beforeTrash = ApiClient.Json(editable);
+        var version = beforeTrash.GetProperty("version").GetInt32();
+        var deniedTrash = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{editorsPost}", new { status = "trashed", version, text = "越权改正文" }, users.Subscriber, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, deniedTrash.StatusCode);
+        Assert.Contains("content:post:delete", ApiClient.Json(deniedTrash).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Equal(beforeTrash.GetRawText(), ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{editorsPost}", users.Editor, cancellationToken: Ct)).GetRawText());
+
+        // 有删除能力也必须提供当前版本；仅修改状态不会清空正文或永久删除记录。
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{editorsPost}", new { status = "trashed", version = version - 1 }, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(beforeTrash.GetRawText(), ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{editorsPost}", users.Editor, cancellationToken: Ct)).GetRawText());
+        var trashed = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{editorsPost}", new { status = "trashed", version }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, trashed.StatusCode);
+        var retained = await ApiClient.GetAsync(site, $"/api/v1/content/post/{editorsPost}", users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, retained.StatusCode);
+        var inTrash = ApiClient.Json(retained);
+        Assert.Equal("trashed", inTrash.GetProperty("status").GetString());
+        Assert.Equal(version + 1, inTrash.GetProperty("version").GetInt32());
+        Assert.Equal(beforeTrash.GetProperty("body").GetRawText(), inTrash.GetProperty("body").GetRawText());
+        Assert.Equal(beforeTrash.GetProperty("title").GetString(), inTrash.GetProperty("title").GetString());
+        Assert.Equal("回收前摘要", inTrash.GetProperty("excerpt").GetString());
     }
 }
 
