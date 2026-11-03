@@ -34,6 +34,8 @@ it("装饰图隐藏链接入口但保留替换，替换不回填媒体的替代�
   try {
     await select("image");
     expect(namedButton(ui, __("Common.Link"))).toBeUndefined();
+    expect(namedButton(ui, __("VideoControls.AddCaption"))).toBeUndefined();
+    expect(namedButton(ui, __("VideoControls.RemoveCaption"))).toBeUndefined();
     expect(namedButton(ui, "替换")).toBeDefined();
     await press(ui, "替换");
     expect(media.calls).not.toContain("pick:image/");
@@ -1188,7 +1190,7 @@ it("按钮组：父子共享菜单，只改组布局，可逐次撤销并保护�
 describe("工具栏共用区块控件", () => {
   const setup = (media = fakeMediaService()) => setupToolbar(BlockTools, media);
 
-  it("图片：替换、链接；链接浮层写进 link 属性", async () => {
+  it("图片：替换、链接和说明切换；链接与本地说明往返且保护绑定", async () => {
     const { ui, canvas, select } = await setup();
     await select("img");
     expect(labels(ui)).toEqual(expect.arrayContaining(["替换", "链接"]));
@@ -1206,6 +1208,29 @@ describe("工具栏共用区块控件", () => {
     await flush();
     expect(canvas.view.state.doc.child(0).attrs.link).toBe("https://example.com/go");
     expect(ui.querySelector('[role="dialog"]')).toBeNull();
+    // 添加空说明只有选区变化；换块即关闭，输入后移除可单独撤销。
+    await select("img");
+    const beforeCaption = canvas.getTree();
+    await press(ui, __("VideoControls.AddCaption"));
+    expect(canvas.view.state.selection).toBeInstanceOf(TextSelection);
+    expect(canvas.getTree()).toEqual(beforeCaption);
+    expect(
+      namedButton(ui, __("VideoControls.RemoveCaption")).getAttribute("aria-pressed"),
+    ).toBe("true");
+    await select("l");
+    await select("img");
+    expect(namedButton(ui, __("VideoControls.AddCaption"))).toBeDefined();
+    await press(ui, __("VideoControls.AddCaption"));
+    canvas.view.dispatch(canvas.view.state.tr.insertText("本地说明"));
+    await flush();
+    const withCaption = canvas.getTree();
+    await press(ui, __("VideoControls.RemoveCaption"));
+    expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(canvas.view.state.doc.child(0).textContent).toBe("");
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(withCaption);
+    await patchBlock(canvas, { [BINDINGS_ATTR]: { caption: { source: "plugin/caption" } } });
+    expect(namedButton(ui, __("VideoControls.RemoveCaption")).disabled).toBe(true);
   });
 
   it("图片：「替换」菜单打开媒体库并换图", async () => {

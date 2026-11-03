@@ -313,6 +313,7 @@
 .npe-image[data-state="empty"] .npe-caption,
 .npe-image[data-state="missing"] .npe-caption,
 .npe-image[data-state="uploading"] .npe-caption,
+.npe-image[data-caption-empty="true"]:not(.npe-editing-image-caption) .npe-caption,
 .npe-gallery[data-state="empty"] .npe-caption {
   display: none;
 }

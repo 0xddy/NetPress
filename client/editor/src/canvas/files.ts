@@ -10,7 +10,7 @@ import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
 import { nodeName } from "../schema/schema";
 import { findById, newId } from "../serialize/ids";
-import { canInsertAt } from "./blocks";
+import { canInsertAt, setBlockMarkup } from "./blocks";
 
 export interface FilesOptions {
   readonly media: MediaService;
@@ -77,16 +77,14 @@ function runUpload(
     .then((info) => {
       const found = findById(view.state.doc, id);
       if (!found) return;
-      view.dispatch(
-        view.state.tr.setNodeMarkup(found.pos, undefined, uploadedAttrs(found.node, info)),
-      );
+      view.dispatch(setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info)));
       options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
     })
     .catch((error: unknown) => {
       const found = findById(view.state.doc, id);
       if (found)
         view.dispatch(
-          view.state.tr.setNodeMarkup(found.pos, undefined, {
+          setBlockMarkup(view.state.tr, found.pos, {
             ...found.node.attrs,
             src: "",
             media: null,
@@ -114,7 +112,7 @@ export function uploadInto(
   const id = typeof node.attrs.id === "string" && node.attrs.id ? node.attrs.id : newId();
   const preview = previewUrl(file);
   view.dispatch(
-    view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, id, src: preview, media: null }),
+    setBlockMarkup(view.state.tr, pos, { ...node.attrs, id, src: preview, media: null }),
   );
   runUpload(view, id, file, preview, options);
   return true;

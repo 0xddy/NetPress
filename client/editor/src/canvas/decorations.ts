@@ -8,6 +8,7 @@ import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { TABLE_CELL } from "../schema/canvas";
+import { editingImageCaption } from "./image-caption";
 import { EXTRA_ATTRS, canvasKind, nodeName } from "../schema/schema";
 import {
   blockRange,
@@ -100,6 +101,8 @@ function build(state: EditorState): DecorationSet {
 
   if (range) forEachSelectedBlock(range, (node, pos) => mark(pos, node, "npe-multi", null));
   if (target) mark(target.pos, target.node, "npe-selected", placeholderFor(target.node, true));
+  if (target && editingImageCaption(state, target.node))
+    mark(target.pos, target.node, "npe-editing-image-caption", null);
   // 光标所在的更深的空文本块（列表项的段落、表格的格、按钮、说明）
   const $from = state.selection.$from;
   if (state.selection.empty && $from.parent.isTextblock && $from.depth > 0) {

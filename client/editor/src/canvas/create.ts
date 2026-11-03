@@ -45,6 +45,7 @@ import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./command
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { blockHtmlPlugin } from "./inline-html";
+import { imageCaptionPlugin, leaveHiddenImageCaption } from "./image-caption";
 import { quoteCitationPlugin } from "./quote-citation";
 import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
@@ -146,9 +147,11 @@ function identifyInitialState(state: EditorState): EditorState {
   const tr = identifyBlocks(state);
   const identified = tr ? EditorState.create({ doc: tr.doc, plugins: state.plugins }) : state;
   const footnotes = syncFootnotes(identified);
-  return footnotes
+  const initial = footnotes
     ? EditorState.create({ doc: footnotes.doc, plugins: state.plugins })
     : identified;
+  const selection = leaveHiddenImageCaption(initial);
+  return selection ? initial.apply(selection) : initial;
 }
 
 /**
@@ -393,6 +396,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     blockLocksPlugin(),
     allowedBlocksPlugin(),
     ...(options.plugins ? [bindingsPlugin(codec)] : []),
+    imageCaptionPlugin(),
     decorationsPlugin(),
     blockHtmlPlugin(codec),
     quoteCitationPlugin(),

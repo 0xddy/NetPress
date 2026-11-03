@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fakeMediaService, mediaInfo, type FakeMediaOptions } from "../../media/testing";
 import { CORE_BLOCKS } from "../../schema/definitions";
 import { createCanvas } from "../create";
+import { toggleImageCaption } from "../image-caption";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let hosts: HTMLElement[] = [];
@@ -117,13 +118,14 @@ describe("图片节点视图", () => {
     expect(view.dom.querySelector("figure.npe-image")!.getAttribute("data-state")).toBe("ready");
   });
 
-  it("选中整块或光标在空说明里时显示说明占位；回车从说明跳到后面新段落", () => {
+  it("主动添加空说明后显示占位，回车从说明跳到后面新段落", () => {
     const { view, figure } = setup({ src: "/a.png" });
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
     expect(figure.classList.contains("npe-empty")).toBe(true);
     expect(figure.getAttribute("data-placeholder")).toBe("写一句说明…");
-    // 光标进说明（图片节点内容），回车 → 后面多一个空段落，光标在里面
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(false);
+    expect(toggleImageCaption("img")(view.state, view.dispatch)).toBe(true);
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(true);
     view.someProp("handleKeyDown", (f) =>
       f(view, new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
     );
@@ -133,8 +135,8 @@ describe("图片节点视图", () => {
     expect(view.state.selection.$from.parent).toBe(view.state.doc.child(1));
   });
 
-  it("点图（不是按钮）选中整块；点说明把光标放进说明", () => {
-    const { view, figure } = setup({ src: "/a.png" });
+  it("编辑已有说明时点图会选中整块", () => {
+    const { view, figure } = setup({ src: "/a.png", caption: "图注" });
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     figure
       .querySelector("img")!

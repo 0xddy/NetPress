@@ -11,6 +11,7 @@ import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
 import { imageAttrsFrom } from "../../media/service";
+import { setBlockMarkup } from "../blocks";
 import { isUploading, uploadInto } from "../files";
 import {
   button,
@@ -23,6 +24,7 @@ import {
   uploadingOverlay,
 } from "./chrome";
 import { imageSource } from "../../schema/schema";
+import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
@@ -58,6 +60,7 @@ export class ImageView implements NodeView {
     this.dom.appendChild(this.chrome);
     this.dom.appendChild(this.contentDOM);
     this.dom.appendChild(this.input);
+    this.updateCaption();
     this.render();
   }
 
@@ -65,6 +68,7 @@ export class ImageView implements NodeView {
     if (node.type !== this.node.type) return false;
     const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
     this.node = node;
+    this.updateCaption();
     if (changed) this.render();
     return true;
   }
@@ -101,9 +105,16 @@ export class ImageView implements NodeView {
     return "ready";
   }
 
+  private updateCaption(): void {
+    this.dom.dataset.captionEmpty = String(
+      !this.node.content.size && !bindingsOf(this.node).caption,
+    );
+  }
+
   private render(): void {
     const state = this.state();
     this.dom.dataset.state = state;
+
     this.contentDOM.hidden = this.node.attrs.isDecorative === true;
     if (this.node.attrs.isDecorative === true) this.contentDOM.contentEditable = "false";
     else this.contentDOM.removeAttribute("contenteditable");
@@ -219,9 +230,7 @@ export class ImageView implements NodeView {
     if (pos === undefined) return;
     const node = this.view.state.doc.nodeAt(pos);
     if (!node) return;
-    this.view.dispatch(
-      this.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch }),
-    );
+    this.view.dispatch(setBlockMarkup(this.view.state.tr, pos, { ...node.attrs, ...patch }));
   }
 
   private remove(): void {

@@ -35,13 +35,15 @@ import { PATTERN_REF, patternEditUrl } from "../patterns/service";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
 import type { BlockDefinition } from "../schema/definitions";
-import { clampColumns } from "../schema/schema";
+import { clampColumns, imageSource } from "../schema/schema";
 import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
 import { ImageReplaceMenu } from "./ImageReplaceMenu";
 import { ImageCropControl } from "./ImageCropControl";
+import { CaptionButton } from "./CaptionButton";
+import { editingImageCaption, toggleImageCaption } from "../canvas/image-caption";
 import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 
@@ -209,6 +211,16 @@ function ImageSegment(props: SegmentProps) {
         />
       )}
       <ImageCropControl props={props} />
+      {!attrs.isDecorative && (imageSource(attrs) || attrs.media) ? (
+        <CaptionButton
+          visible={
+            props.target.node.content.size > 0 ||
+            editingImageCaption(props.store.state, props.target.node)
+          }
+          disabled={!!bindings.caption}
+          onClick={() => props.run(toggleImageCaption(String(attrs.id)))}
+        />
+      ) : null}
       {!bindings.src && !bindings.media && <ImageReplaceMenu props={props} />}
     </>
   );

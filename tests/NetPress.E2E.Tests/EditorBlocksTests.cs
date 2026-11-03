@@ -425,8 +425,38 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "ready");
         // 空说明里 ProseMirror 会放一个 img.ProseMirror-separator，只看外壳里的那张图
         await Assertions.Expect(image.Locator(".npe-image__body img")).ToHaveAttributeAsync("src", new Regex("^/media/"));
-        await image.Locator("figcaption").ClickAsync();
+        var imageCaption = image.Locator("figcaption");
+        await Assertions.Expect(imageCaption).ToBeHiddenAsync();
+        await SaveDraftAsync(page);
+        await image.Locator(".npe-image__body img").ClickAsync();
+        var addCaption = slot.GetByRole(AriaRole.Button, new() { Name = "添加说明文字", Exact = true });
+        var removeCaption = slot.GetByRole(AriaRole.Button, new() { Name = "移除说明文字", Exact = true });
+        await addCaption.ClickAsync();
+        await Assertions.Expect(imageCaption).ToBeVisibleAsync();
+        await Assertions.Expect(removeCaption).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
+        // 空说明只随编辑选区出现；换块隐藏，重新添加不会产生正文变更。
+        var overviewToggle = page.Locator(".npe-header__overview-toggle");
+        var overviewWasOpen = await overviewToggle.GetAttributeAsync("aria-expanded") == "true";
+        if (!overviewWasOpen)
+            await overviewToggle.ClickAsync();
+        await SelectTopLevelBlockAsync(page, 0);
+        await Assertions.Expect(page.Locator(".npe-doc > p").First).ToHaveClassAsync(new Regex("\\bnpe-selected\\b"));
+        await Assertions.Expect(imageCaption).ToBeHiddenAsync();
+        if (!overviewWasOpen)
+            await overviewToggle.ClickAsync();
+        await image.Locator(".npe-image__body img").ClickAsync();
+        await addCaption.ClickAsync();
         await page.Keyboard.TypeAsync("封面说明");
+        await Assertions.Expect(imageCaption).ToHaveTextAsync("封面说明");
+        await image.Locator(".npe-image__body img").ClickAsync();
+        await removeCaption.ClickAsync();
+        await Assertions.Expect(imageCaption).ToBeHiddenAsync();
+        await Assertions.Expect(addCaption).ToHaveAttributeAsync("aria-pressed", "false");
+        await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+        await Assertions.Expect(imageCaption).ToBeVisibleAsync();
+        await Assertions.Expect(imageCaption).ToHaveTextAsync("封面说明");
+        await imageCaption.ClickAsync();
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("图下一段");
 

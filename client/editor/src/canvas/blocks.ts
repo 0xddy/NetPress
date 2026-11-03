@@ -571,6 +571,18 @@ export function transformBlock(
   };
 }
 
+/** 更新指定区块的属性时保留整块选区，异步媒体操作也不会把光标移入说明。 */
+export function setBlockMarkup(
+  tr: Transaction,
+  pos: number,
+  attrs: Record<string, unknown>,
+): Transaction {
+  const selected = tr.selection instanceof NodeSelection && tr.selection.from === pos;
+  tr.setNodeMarkup(pos, undefined, attrs);
+  if (selected) tr.setSelection(NodeSelection.create(tr.doc, pos));
+  return tr;
+}
+
 /**
  * 改当前区块的几个属性（检查器、工具栏的对齐 / 宽度）。setNodeMarkup 换掉节点后节点选区会被映射到节点里面，
  * 这里把整块选中的状态留住，检查器才不会因为改了一个值就跳到别的区块。
@@ -599,13 +611,7 @@ export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command
     const names = Object.keys(editablePatch);
     if (names.length === 0 || !names.every((name) => name in target.node.attrs)) return false;
     if (dispatch) {
-      const tr = state.tr.setNodeMarkup(target.pos, undefined, {
-        ...target.node.attrs,
-        ...editablePatch,
-      });
-      if (state.selection instanceof NodeSelection && state.selection.from === target.pos)
-        tr.setSelection(NodeSelection.create(tr.doc, target.pos));
-      dispatch(tr);
+      dispatch(setBlockMarkup(state.tr, target.pos, { ...target.node.attrs, ...editablePatch }));
     }
     return true;
   };
