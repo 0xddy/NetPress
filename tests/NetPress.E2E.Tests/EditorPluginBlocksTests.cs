@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -7,7 +8,7 @@ namespace NetPress.E2E.Tests;
 /// 插件区块可插入、可配置、可预览（38 验收二）：Events 包里带着编辑模块与契约程序集；装上 Events 示例插件后，编辑器里能插它的两个区块——
 /// 零 JS 的「活动卡片」（属性 schema 自动生成检查器 + 服务端预览）与带 JS 编辑模块的「近期活动」
 /// （动态 import 后 edit / inspector / toolbar 三个插槽都由插件自己画）——改属性画布与正文 JSON 跟着变，
-/// 发布后前台由插件的 C# 渲染器输出。
+/// 发布后前台由插件的 C# 渲染器输出；可视修订复用服务端渲染，但始终采用历史快照的属性与正文。
 /// </summary>
 /// <remarks>
 /// 一条用例从头走到尾（装一次插件要重建两回站点运行时，拆成两条不值）。它改了全局状态（内容类型、后台菜单、区块表），
@@ -34,6 +35,8 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await using var session = await SignInAsync();
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
+        // 场景末尾明确放弃本地验证草稿，允许清理流程离开编辑器。
+        page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
 
         // —— 步骤：装上 Events 后，编辑器里插两个插件区块、改属性、发布到前台 ——
         await InstallEventsAsync(page);
@@ -47,6 +50,7 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
             await InsertEventCardAsync(page, inspector);
             await InsertUpcomingAsync(page, inspector, toolbar);
             await PublishAndCheckFrontAsync(page);
+            await VerifyVisualPluginRevisionsAsync(page);
         }
         finally
         {
@@ -160,6 +164,112 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         // 活动卡片没选活动 → 渲染器返回空，前台一个字都不出
         await Assertions.Expect(main.Locator(".ev-card")).ToHaveCountAsync(0);
         await front.CloseAsync();
+    }
+
+    /// <summary>复用当前文章与 Events 站点，证明真实插件渲染采用所选历史配置，且不读取未保存草稿。</summary>
+    private static async Task VerifyVisualPluginRevisionsAsync(IPage page)
+    {
+        var id = ContentIdOf(page.Url);
+        const string eventTitle = "可视修订中的真实活动";
+        const string venue = "历史渲染验收会场";
+        const string firstHeading = "历史第一稿活动安排";
+        const string secondHeading = "历史第二稿活动安排";
+        const string unsavedHeading = "尚未保存的活动安排";
+
+        // 原前台空态检查之后再建立真实活动，使 C# 渲染器能输出标题、列表与地点等可观察差异。
+        var activity = await page.Context.NewPageAsync();
+        try
+        {
+            await OpenBlockEditorAsync(activity, "event");
+            await FillTitleAsync(activity, eventTitle);
+            var meta = activity.Locator(".npe-meta-boxes");
+            var toggle = meta.Locator(".npe-meta-boxes__toggle");
+            if (await toggle.GetAttributeAsync("aria-expanded") != "true")
+            {
+                await toggle.ClickAsync();
+            }
+
+            await meta.Locator("input[name='field.starts_at']").FillAsync(
+                TimeProvider.System.GetUtcNow().AddDays(7).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture));
+            await meta.GetByRole(AriaRole.Textbox, new() { Name = "地点", Exact = true }).FillAsync(venue);
+            await PublishAsync(activity);
+        }
+        finally
+        {
+            await activity.CloseAsync();
+        }
+
+        // 发布面板由重载关闭；同一篇文章额外保存两份正式快照，第一稿隐藏地点，第二稿显示地点。
+        await page.ReloadAsync();
+        var upcoming = page.Locator($".npe-plugin[data-block='{EventsPluginPackage.UpcomingBlock}']");
+        await Assertions.Expect(upcoming).ToHaveAttributeAsync("data-state", "module");
+        await SelectUpcomingAsync(page);
+        var inspector = await OpenBlockTabAsync(page);
+        var heading = inspector.Locator(".npe-insp__module input[id$='-heading']");
+        var showVenue = inspector.Locator(".npe-insp__module input[id$='-showVenue']");
+        await Assertions.Expect(showVenue).Not.ToBeCheckedAsync();
+        await heading.FillAsync(firstHeading);
+        await heading.DispatchEventAsync("input");
+        await UpdateAsync(page);
+
+        await heading.FillAsync(secondHeading);
+        await heading.DispatchEventAsync("input");
+        await inspector.Locator(".np-switch:has(input[id$='-showVenue']) .np-switch__track").ClickAsync();
+        await Assertions.Expect(showVenue).ToBeCheckedAsync();
+        await UpdateAsync(page);
+
+        // 保持第三份配置和文章标题未保存，再进入修订，不能把编辑器当前草稿带入服务端预览。
+        await heading.FillAsync(unsavedHeading);
+        await heading.DispatchEventAsync("input");
+        await FillTitleAsync(page, "未保存的插件修订草稿");
+        await page.GetByRole(AriaRole.Tab, new() { Name = "文章", Exact = true }).ClickAsync();
+        await page.Locator(".npe-post-revisions button").ClickAsync();
+        var visual = page.Locator(".npe-visual-revisions");
+        var slider = visual.Locator("input[type=range]");
+        await ExpectVisibleAsync(visual);
+        await page.WaitForURLAsync(new Regex($@"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}\?revision=\d+$"));
+        var frame = page.FrameLocator("iframe.npe-visual-revision-canvas");
+        var rendered = frame.Locator(".ev-upcoming");
+        await Assertions.Expect(rendered.Locator("h3")).ToHaveTextAsync(secondHeading);
+        await Assertions.Expect(rendered.Locator("li")).ToContainTextAsync(eventTitle);
+        await Assertions.Expect(rendered).ToContainTextAsync(venue);
+        await Assertions.Expect(frame.Locator("body")).Not.ToContainTextAsync(unsavedHeading);
+        await Assertions.Expect(frame.Locator("body")).Not.ToContainTextAsync("未保存的插件修订草稿");
+        await Assertions.Expect(frame.Locator("[contenteditable=true], .ev-up__title")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("iframe.npe-visual-revision-canvas")).ToHaveAttributeAsync("sandbox", "allow-same-origin");
+        await CaptureViewportAsync(page, "editor-plugin-revisions", "01-second-snapshot.png");
+
+        await slider.FocusAsync();
+        await page.Keyboard.PressAsync("ArrowLeft");
+        await Assertions.Expect(rendered.Locator("h3")).ToHaveTextAsync(firstHeading);
+        await Assertions.Expect(rendered.Locator("li")).ToContainTextAsync(eventTitle);
+        await Assertions.Expect(rendered).Not.ToContainTextAsync(venue);
+        await Assertions.Expect(frame.Locator("body")).Not.ToContainTextAsync(unsavedHeading);
+        await CaptureViewportAsync(page, "editor-plugin-revisions", "02-first-snapshot.png");
+
+        // 再切回新稿，证明历史渲染不会沿用另一个快照的缓存；经典界面入口仍指向独立比较地址。
+        await slider.FocusAsync();
+        await page.Keyboard.PressAsync("End");
+        await Assertions.Expect(rendered.Locator("h3")).ToHaveTextAsync(secondHeading);
+        await Assertions.Expect(rendered).ToContainTextAsync(venue);
+        var classic = visual.GetByRole(AriaRole.Link, new() { Name = "打开经典修订版本界面", Exact = false });
+        Assert.Contains($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions?revision=", await classic.GetAttributeAsync("href") ?? "", StringComparison.Ordinal);
+        await visual.GetByRole(AriaRole.Button, new() { Name = "退出", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("未保存的插件修订草稿");
+        await SelectUpcomingAsync(page);
+        await OpenBlockTabAsync(page);
+        await Assertions.Expect(heading).ToHaveValueAsync(unsavedHeading);
+    }
+
+    /// <summary>插件模块接管画布内的点击事件；通过文档概览的真实入口选中整块并打开对应检查器。</summary>
+    private static async Task SelectUpcomingAsync(IPage page)
+    {
+        await page.Locator(".npe-header__overview-toggle").ClickAsync();
+        var overview = page.Locator(".npe-list-view-panel");
+        await overview.Locator(".npe-lv__button", new LocatorLocatorOptions { HasText = "近期活动" }).ClickAsync();
+        await overview.GetByRole(AriaRole.Button, new() { Name = "关闭", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator($".npe-plugin[data-block='{EventsPluginPackage.UpcomingBlock}']"))
+            .ToHaveClassAsync(new Regex(@"\bProseMirror-selectednode\b"));
     }
 
     /// <summary>右侧设置栏的「区块」标签。</summary>

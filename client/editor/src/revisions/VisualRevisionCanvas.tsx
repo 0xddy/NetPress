@@ -1,9 +1,10 @@
-import { __, sprintf, type Block } from "@netpress/editor-sdk";
+import { __, sprintf, type Block, type PreviewClient } from "@netpress/editor-sdk";
 import { DOMSerializer, type DOMOutputSpec } from "prosemirror-model";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { treeToDoc } from "../serialize/json";
 import type { BlockRow, TextSegment } from "./diff";
-import type { VisualRevisionCanvasProps } from "./visual-model";
+import type { VisualRevisionCanvasProps, VisualRevisionSnapshot } from "./visual-model";
+import { revisionPreviewClient } from "./revision-preview";
 
 const POLICY =
   "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src http: https: data: blob:; media-src http: https: blob:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
@@ -126,15 +127,15 @@ function withRemoved(
     children: (block.children ?? []).filter((child) => !currentIds.has(child.id)).map(restore),
   });
   const old = new Map(previous.map((block) => [block.id, block]));
-  const result: Block[] = current.map((block) => ({
-    ...block,
-    children: withRemoved(
+  const result: Block[] = current.map((block) => {
+    const children = withRemoved(
       block.children ?? [],
       old.get(block.id)?.children ?? [],
       removed,
       currentIds,
-    ),
-  }));
+    );
+    return children.length > 0 || block.children ? { ...block, children } : block;
+  });
   let anchor = 0;
   for (const block of previous) {
     const index = result.findIndex((candidate) => candidate.id === block.id);
@@ -225,6 +226,25 @@ function sanitize(root: HTMLElement): void {
   }
 }
 
+/** 插件结果与历史 HTML 都不能携带画布自己的定位属性或导轨类名。 */
+function cleanFragment(source: Document, html: string): HTMLElement {
+  const host = source.createElement("div");
+  const template = source.createElement("template");
+  template.innerHTML = html;
+  host.append(template.content);
+  for (const child of host.querySelectorAll("*")) {
+    for (const attr of Array.from(child.attributes)) {
+      if (attr.name.startsWith("data-revision-")) child.removeAttribute(attr.name);
+    }
+    for (const name of Array.from(child.classList)) {
+      if (/^npe-(revision|visual)-/.test(name) || name === "is-selected")
+        child.classList.remove(name);
+    }
+  }
+  sanitize(host);
+  return host;
+}
+
 /** 用新文字的位置插入差异标记，保留原来的链接、强调等可信内联结构。 */
 function markText(element: HTMLElement, segments: readonly TextSegment[]): void {
   if (segments.length > 0 && segments.every((segment) => segment.kind === "del")) {
@@ -295,6 +315,10 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
   const latest = useRef(props);
   latest.current = props;
   const cleanup = useRef<(() => void) | null>(null);
+  const previewCache = useRef<{
+    app: VisualRevisionCanvasProps["app"];
+    clients: WeakMap<VisualRevisionSnapshot, PreviewClient>;
+  } | null>(null);
 
   const select = () => {
     const doc = frame.current?.contentDocument;
@@ -384,15 +408,9 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
       element.dataset.revisionChange = row?.kind ?? "same";
       element.setAttribute("aria-label", row?.title ?? block?.type ?? "");
       if (block && ["core/html", "core/freeform"].includes(block.type)) {
-        const template = source.createElement("template");
-        template.innerHTML = String(block.attrs?.html ?? "");
-        // 历史 HTML 不能伪装为修订界面自己生成的区块入口。
-        for (const child of template.content.querySelectorAll("*")) {
-          for (const attr of Array.from(child.attributes)) {
-            if (attr.name.startsWith("data-revision-")) child.removeAttribute(attr.name);
-          }
-        }
-        element.replaceChildren(template.content);
+        element.replaceChildren(
+          ...cleanFragment(source, String(block.attrs?.html ?? "")).childNodes,
+        );
       }
       if (block?.type === "core/gallery") {
         const grid = element.querySelector(".npe-gallery__grid");
@@ -471,6 +489,106 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
     doc.body.className = showChanges ? "show-changes" : "";
     doc.body.replaceChildren(doc.importNode(canvas, true));
     const disposeRail = showChanges ? createChangeRail(doc, rows) : () => {};
+    if (previewCache.current?.app !== app) previewCache.current = { app, clients: new WeakMap() };
+    const clients = previewCache.current.clients;
+    const clientFor = (revision: VisualRevisionSnapshot) => {
+      let client = clients.get(revision);
+      if (!client) {
+        client = revisionPreviewClient(app, revision);
+        clients.set(revision, client);
+      }
+      return client;
+    };
+    const pending = new Map<HTMLElement, AbortController>();
+    const completed = new Set<HTMLElement>();
+    let active = true;
+    const renderPlugin = (element: HTMLElement) => {
+      if (!active || pending.has(element) || completed.has(element)) return;
+      const id = element.dataset.revisionBlock!;
+      const revision = rowById.get(id)?.kind === "removed" ? previous : snapshot;
+      if (!revision) return;
+      // 对比树会插入旧子块；请求始终使用对应快照原始区块，不能把两版混进渲染器。
+      const find = (blocks: readonly Block[]): Block | undefined => {
+        for (const candidate of blocks) {
+          if (candidate.id === id) return candidate;
+          const child = find(candidate.children ?? []);
+          if (child) return child;
+        }
+        return undefined;
+      };
+      const block = find(revision.body.blocks);
+      if (!block) return;
+      const controller = new AbortController();
+      pending.set(element, controller);
+      element.setAttribute("aria-busy", "true");
+      const unavailable = () => {
+        if (element.querySelector(".npe-revision-unavailable")) return;
+        const notice = doc.createElement("p");
+        notice.className = "npe-revision-unavailable";
+        notice.textContent = __("VisualCanvas.Unavailable");
+        element.append(notice);
+      };
+      void clientFor(revision)
+        .render(block, controller.signal)
+        .then(
+          (result) => {
+            if (!active || controller.signal.aborted || !element.isConnected) return;
+            const fragment = cleanFragment(source, result.html);
+            if (
+              !fragment.textContent?.trim() &&
+              !fragment.querySelector("img,video,audio,hr,table")
+            ) {
+              unavailable();
+              return;
+            }
+            // 只导入清洗后的内容，保留由画布生成的外层 ID、选择状态和定位入口。
+            element.replaceChildren(
+              ...Array.from(fragment.childNodes).map((node) => doc.importNode(node, true)),
+            );
+            element.classList.remove("npe-atom", "npe-unknown");
+            completed.add(element);
+            doc.defaultView?.dispatchEvent(new Event("resize"));
+          },
+          () => {
+            if (active && !controller.signal.aborted) unavailable();
+          },
+        )
+        .catch(() => {
+          if (active && !controller.signal.aborted) unavailable();
+        })
+        .finally(() => {
+          if (pending.get(element) !== controller) return;
+          pending.delete(element);
+          if (active && !controller.signal.aborted) element.removeAttribute("aria-busy");
+        });
+    };
+    const Observer = doc.defaultView?.IntersectionObserver ?? globalThis.IntersectionObserver;
+    const visibility =
+      typeof Observer === "function"
+        ? new Observer((entries) => {
+            for (const entry of entries) {
+              const element = entry.target as HTMLElement;
+              if (entry.isIntersecting) renderPlugin(element);
+              else {
+                pending.get(element)?.abort();
+                pending.delete(element);
+                element.removeAttribute("aria-busy");
+              }
+            }
+          })
+        : null;
+    for (const element of doc.querySelectorAll<HTMLElement>("[data-revision-block]")) {
+      const block = all.get(element.dataset.revisionBlock!);
+      const definition = block ? codec.definitions.get(block.type) : null;
+      if (
+        !block ||
+        block.type.startsWith("core/") ||
+        !["renderer", "liquid"].includes(definition?.render ?? "none")
+      )
+        continue;
+      if (visibility) visibility.observe(element);
+      else renderPlugin(element);
+    }
     const handle = (event: Event) => {
       const target = event.target as Element | null;
       if (event.type === "keydown" && !["Enter", " "].includes((event as KeyboardEvent).key))
@@ -498,6 +616,10 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
     doc.addEventListener("auxclick", prevent, true);
     doc.addEventListener("dragstart", prevent, true);
     cleanup.current = () => {
+      active = false;
+      visibility?.disconnect();
+      for (const controller of pending.values()) controller.abort();
+      pending.clear();
       disposeRail();
       doc.removeEventListener("click", handle, true);
       doc.removeEventListener("keydown", handle, true);

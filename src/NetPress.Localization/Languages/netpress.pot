@@ -17592,20 +17592,21 @@ msgstr ""
 msgid "VideoTracks.WebVTTOnly"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:47
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:48
 msgid "VisualCanvas.Changes"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:56
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:57
 msgid "VisualCanvas.GoToBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:520
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:642
 msgid "VisualCanvas.Title"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:369
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:416
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:393
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:434
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:528
 msgid "VisualCanvas.Unavailable"
 msgstr ""
 

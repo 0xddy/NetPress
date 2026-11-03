@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { expect, it, vi } from "vitest";
 import type { AppServices } from "../app/services";
-import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
+import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
 import { createCodec } from "../serialize/json";
 import { diffTrees } from "./diff";
@@ -10,6 +10,26 @@ import type { VisualRevisionCanvasProps, VisualRevisionSnapshot } from "./visual
 
 it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历史 HTML 无父页副作用", async () => {
   const resized = new Set<() => void>();
+  const visibility = new Set<{ callback: IntersectionObserverCallback; elements: Set<Element> }>();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      readonly elements = new Set<Element>();
+      constructor(readonly callback: IntersectionObserverCallback) {
+        visibility.add(this);
+      }
+      observe(element: Element) {
+        this.elements.add(element);
+        this.callback(
+          [{ target: element, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+      disconnect() {
+        visibility.delete(this);
+      }
+    },
+  );
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -24,14 +44,67 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
       }
     },
   );
-  const definitions = indexDefinitions(CORE_BLOCKS);
-  const codec = createCodec(buildSchema(CORE_BLOCKS), definitions);
+  const registered: BlockDefinition = {
+    name: "plugin/rendered",
+    title: "Rendered plugin",
+    category: "widgets",
+    icon: "block",
+    attributes: {},
+    content: { kind: "none" },
+    render: "renderer",
+  };
+  const blocks = [...CORE_BLOCKS, registered];
+  const definitions = indexDefinitions(blocks);
+  const codec = createCodec(buildSchema(blocks), definitions);
+  const calls: {
+    id: string;
+    title: string;
+    fields: Record<string, unknown>;
+    signal: AbortSignal;
+  }[] = [];
+  const resolveLate: ((response: Response) => void)[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((_url: string, init: RequestInit) => {
+      const request = JSON.parse(String(init.body)) as {
+        block: { id: string };
+        context: { draft: { title: string; fields: Record<string, unknown> } };
+      };
+      calls.push({
+        id: request.block.id,
+        title: request.context.draft.title,
+        fields: request.context.draft.fields,
+        signal: init.signal as AbortSignal,
+      });
+      if (request.context.draft.title === "迟到版本")
+        return new Promise<Response>((resolve) => {
+          resolveLate.push(resolve);
+        });
+      if (request.block.id === "failed-plugin")
+        return Promise.resolve(new Response("", { status: 500 }));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            html: `<article><h2>${String(request.context.draft.fields.history)}</h2><p>真实插件：${request.context.draft.title}</p><script>parent.document.body.remove()</script><style>body{display:none}</style><button class="npe-revision-rail" data-revision-rail-block="forged" onclick="alert(1)">按钮</button></article>`,
+            styles: ["body{display:none}"],
+            cacheTags: [],
+          }),
+        ),
+      );
+    }),
+  );
   const app = {
     store: { canvas: { codec } },
-    context: { locale: "zh-CN" },
+    context: { locale: "zh-CN", apiBase: "/api/v1", csrf: { header: "X-CSRF", token: "test" } },
+    post: {
+      get: () => ({
+        record: { id: 42, type: "post", title: "当前未保存草稿", fields: { history: "不应读取" } },
+      }),
+    },
   } as unknown as AppServices;
   const previous: VisualRevisionSnapshot = {
     title: "原始文章",
+    fields: { history: "历史旧字段" },
     excerpt: null,
     body: {
       v: 1,
@@ -48,11 +121,13 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
             { id: "removed", type: "core/paragraph", attrs: { text: "Deleted paragraph" } },
           ],
         },
+        { id: "removed-plugin", type: "plugin/rendered" },
       ],
     },
   };
   const snapshot: VisualRevisionSnapshot = {
     title: "真实文章",
+    fields: { history: "历史选中字段" },
     excerpt: null,
     body: {
       v: 1,
@@ -85,6 +160,8 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
           },
         },
         { id: "plugin", type: "plugin/card", attrs: { text: "plugin data" } },
+        { id: "rendered-plugin", type: "plugin/rendered" },
+        { id: "failed-plugin", type: "plugin/rendered", attrs: { fail: true } },
       ],
     },
   };
@@ -110,6 +187,30 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
     expect(frame.style.borderRadius).toBe("0px");
     expect(doc.querySelector("h1")?.textContent).toBe("真实文章");
+    expect(doc.querySelector('[data-revision-block="rendered-plugin"]')?.textContent).toContain(
+      "历史选中字段",
+    );
+    expect(doc.querySelector('[data-revision-block="removed-plugin"]')?.textContent).toContain(
+      "历史旧字段",
+    );
+    expect(
+      doc.querySelector('[data-revision-block="failed-plugin"] .npe-revision-unavailable'),
+    ).not.toBeNull();
+    expect(
+      doc.querySelector('[data-revision-block="rendered-plugin"] .npe-revision-unavailable'),
+    ).toBeNull();
+    expect(
+      doc.querySelector('[data-revision-block="rendered-plugin"] [data-revision-rail-block]'),
+    ).toBeNull();
+    expect(
+      doc.querySelector('[data-revision-block="rendered-plugin"] .npe-revision-rail'),
+    ).toBeNull();
+    expect(calls.find((call) => call.id === "rendered-plugin")?.fields).toEqual({
+      history: "历史选中字段",
+    });
+    expect(calls.find((call) => call.id === "removed-plugin")?.fields).toEqual({
+      history: "历史旧字段",
+    });
     expect(
       doc.querySelector('[data-revision-block="group"] [data-revision-block="text"] strong'),
     ).not.toBeNull();
@@ -193,11 +294,40 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     expect(target.scrollIntoView).toHaveBeenCalled();
     expect(doc.activeElement).toBe(target);
     expect(marker.getAttribute("aria-current")).toBe("true");
+    const renderedCalls = calls.filter((call) => call.id === "rendered-plugin").length;
     render(<VisualRevisionCanvas {...props} showChanges={false} />, host);
+    await new Promise((resolve) => setTimeout(resolve, 30));
     expect(doc.querySelector('[data-revision-block="removed"]')).toBeNull();
     expect(doc.querySelector("ins,del")).toBeNull();
     expect(doc.querySelector(".npe-revision-rail")).toBeNull();
     expect(resized.size).toBe(0);
+    expect(calls.filter((call) => call.id === "rendered-plugin")).toHaveLength(renderedCalls);
+    const lateSnapshot = { ...snapshot, title: "迟到版本" };
+    render(<VisualRevisionCanvas {...props} snapshot={lateSnapshot} showChanges={false} />, host);
+    expect(calls.filter((call) => call.title === "迟到版本").length).toBeGreaterThan(0);
+    const lateBlock = doc.querySelector('[data-revision-block="rendered-plugin"]')!;
+    for (const observer of visibility) {
+      observer.callback(
+        [{ target: lateBlock, isIntersecting: false } as IntersectionObserverEntry],
+        observer as unknown as IntersectionObserver,
+      );
+    }
+    expect(
+      calls
+        .filter((call) => call.id === "rendered-plugin" && call.title === "迟到版本")
+        .every((call) => call.signal.aborted),
+    ).toBe(true);
+    render(<VisualRevisionCanvas {...props} showChanges={false} />, host);
+    expect(
+      calls.filter((call) => call.title === "迟到版本").every((call) => call.signal.aborted),
+    ).toBe(true);
+    for (const resolve of resolveLate)
+      resolve(new Response(JSON.stringify({ html: "<p>迟到覆盖</p>", cacheTags: [] })));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(doc.body.textContent).not.toContain("迟到覆盖");
+    expect(doc.querySelector('[data-revision-block="rendered-plugin"]')?.textContent).toContain(
+      "历史选中字段",
+    );
   } finally {
     render(null, host);
     host.remove();

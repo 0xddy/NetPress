@@ -15,6 +15,7 @@ export interface VisualRevisionSnapshot {
   readonly title: string;
   readonly excerpt: string | null;
   readonly body: BlockTree;
+  readonly fields?: Readonly<Record<string, unknown>>;
 }
 
 export interface VisualRevisionScreenProps {
