@@ -8,6 +8,7 @@ import { createPatternService } from "../patterns/service";
 import { createMediaService } from "../media/service";
 import type { AppServices } from "./services";
 import { createUiStore } from "./ui";
+import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
 
 export interface OverlayRecord {
@@ -73,7 +74,7 @@ export class NavigationOverlays {
         announce: this.root.announce,
         onTransaction: (transaction) => {
           this.sessions.get(key)?.store.notify(transaction);
-          if (transaction.docChanged) updatePreview();
+          if (transaction.docChanged && !isNavigationMenuOnly(canvas.codec, transaction)) updatePreview();
           this.notify();
         },
       });

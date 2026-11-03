@@ -17,6 +17,10 @@
 @if (Forbidden)
 {
   <NpPageHeader Title="@T["MenusPlugin.Menus"].Value" />
+@if (_canManageNavigation)
+{
+  <p><a href="/admin/site-editor/navigation" data-enhance-nav="false">@T["CommandPalette.Navigation"].Value</a></p>
+}
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -393,6 +397,7 @@
     ];
 
     private MenuEditorModel? _model;
+    private bool _canManageNavigation;
 
     /// <summary>藏起来的高级属性（没存过显示选项时五个全藏，同 WordPress 第一次进菜单页）。</summary>
     private IReadOnlySet<string> _hidden = new HashSet<string>(StringComparer.Ordinal);
@@ -404,6 +409,7 @@
             return;
         }
 
+        _canManageNavigation = await Admin.HasAsync(NetPress.Users.Capabilities.SiteThemes);
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         var model = await Editor.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
         if (model.LocationsTab && model.Assignments.Count == 0)

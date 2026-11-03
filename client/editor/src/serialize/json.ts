@@ -362,7 +362,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     block.name = node.attrs[NAME_ATTR];
   if (node.attrs[VISIBILITY_ATTR] !== null) block.visibility = node.attrs[VISIBILITY_ATTR];
   if (Object.keys(attrs).length > 0) block.attrs = attrs;
-  if (content.kind === "blocks" || content.kind === "textblocks") {
+  if ((content.kind === "blocks" || content.kind === "textblocks") && !(definition.name === "core/navigation" && node.attrs.ref != null)) {
     const children: Block[] = [];
     node.forEach((child, _offset, index) => {
       if (model.kind === "gallery" && child.type.name === GALLERY_CAPTION) return;

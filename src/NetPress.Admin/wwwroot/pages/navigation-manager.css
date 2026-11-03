@@ -1,0 +1,65 @@
+/* 站点编辑器共用顶部管理栏，侧栏和画布占满其余视口。 */
+.np-app:has(.pg-navigation-manager) :is(.np-menu-back, .np-menu, .np-footer) { display: none; }
+.pg-navigation-manager {
+  position: fixed;
+  inset: var(--npa-adminbar-h, 32px) 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  background: #1e1e1e;
+  color: #e0e0e0;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.pg-navigation-manager__sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  padding: 24px 16px 0;
+}
+.pg-navigation-manager__heading { display: flex; align-items: center; gap: 10px; position: relative; min-height: 48px; }
+.pg-navigation-manager__heading h1 { flex: 1; margin: 0; font-size: 18px; color: inherit; overflow-wrap: anywhere; }
+.pg-navigation-manager__back { font-size: 24px; padding: 0 8px; }
+.pg-navigation-manager a { color: inherit; text-decoration: none; }
+.pg-navigation-manager__sidebar > p { margin: 10px 12px 20px; }
+.pg-navigation-manager :is(summary, button, a) { cursor: pointer; }
+.pg-navigation-manager summary { list-style: none; padding: 8px 12px; font-size: 18px; }
+.pg-navigation-manager__items, .pg-navigation-manager__outline { list-style: none; padding: 0; margin: 8px 0; overflow-y: auto; }
+.pg-navigation-manager__items:has(details[open]) { overflow: visible; }
+.pg-navigation-manager__outline { padding: 0 24px; }
+.pg-navigation-manager__items > li { display: flex; align-items: center; position: relative; }
+.pg-navigation-manager__items > li > a { flex: 1; padding: 12px; overflow-wrap: anywhere; }
+.pg-navigation-manager__outline a { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 12px; }
+.pg-navigation-manager__outline span { font-size: 16px; }
+.pg-navigation-manager__sidebar :is(a,summary):hover { background: #383838; border-radius: 3px; }
+.pg-navigation-manager__add { margin: 0 0 0 36px; background: #3858e9; color: white; border-radius: 2px; width: 24px; height: 24px; text-align: center; font: 20px/24px sans-serif; }
+.pg-navigation-manager__saved { margin: auto -16px 0; border-top: 1px solid #393939; padding: 24px 28px; }
+.pg-navigation-manager__actions {
+  position: absolute; top: 100%; inset-inline-end: 0; z-index: 2;
+  box-sizing: border-box; width: 196px; padding: 8px; color: #1e1e1e;
+  background: #fff; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 2px 8px #0002;
+}
+.pg-navigation-manager__actions :is(button,a) { display: block; width: 100%; border: 0; background: none; padding: 8px; color: inherit; text-align: start; font: inherit; }
+.pg-navigation-manager__actions :is(button,a):hover { background: #f0f0f0; }
+.pg-navigation-manager__actions [data-nav-action=delete] { color: #b32d2e; }
+.pg-navigation-manager__preview {
+  position: relative; display: grid; place-items: center; min-height: 0; min-width: 0; overflow: hidden;
+  margin: 16px 16px 16px 0; border-radius: 10px; color: #1e1e1e; background: #fff;
+}
+.pg-navigation-manager__preview iframe { width: 100%; height: 100%; border: 0; }
+.pg-navigation-manager__preview nav > ul { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; list-style: none; padding: 24px; margin: 0; }
+.pg-navigation-manager__preview nav ul ul { display: none; }
+.pg-navigation-manager__edit-preview { position: absolute; inset: 0; }
+.pg-navigation-manager dialog { box-sizing: border-box; color: #1e1e1e; background: #fff; border: 0; border-radius: 4px; padding: 28px; max-width: 480px; width: calc(100% - 40px); }
+.pg-navigation-manager dialog::backdrop { background: #0008; }
+.pg-navigation-manager dialog h2 { font-size: 20px; margin: 0 0 24px; }
+.pg-navigation-manager dialog label { display: block; margin-bottom: 8px; }
+.pg-navigation-manager dialog input { box-sizing: border-box; width: 100%; padding: 10px; }
+.pg-navigation-manager dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+.pg-navigation-manager [role=alert] { color: #d63638; }
+.pg-navigation-manager :focus-visible { outline: 2px solid #3858e9; outline-offset: -2px; }
+@media (max-width: 760px) {
+  .pg-navigation-manager { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
+  .pg-navigation-manager__preview { display: none; }
+}

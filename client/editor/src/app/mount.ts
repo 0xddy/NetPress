@@ -4,10 +4,15 @@
  * 文章新建时是一条空记录，第一次保存后才有 id：那时改地址栏、开自动保存。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
+import { NodeSelection, TextSelection } from "prosemirror-state";
+import { closeHistory } from "prosemirror-history";
+import { newId } from "../serialize/ids";
+import { nodeName } from "../schema/schema";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
 import { SiteIdentityStore } from "../site-identity";
+import { isNavigationMenuOnly } from "../navigation-menus";
 import { isSiteIdentityOnly } from "../bindings/field-edits";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
@@ -47,8 +52,9 @@ export function startApp(
   const known = new Map(definitions.map((definition) => [definition.name, definition]));
   record = {
     ...record,
-    body: materializeHooks(known, record.body, data.region ? null : POST_CONTENT),
+    body: materializeHooks(known, record.body, data.region || data.type.name === "navigation" ? null : POST_CONTENT),
   };
+  const navigationDocument = data.type.name === "navigation" && !data.region;
   const canvasHost = document.createElement("div");
   const announcer = createAnnouncer(element);
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
@@ -85,6 +91,7 @@ export function startApp(
   };
   const siteIdentity = new SiteIdentityStore(context);
   const canvas = createCanvas(canvasHost, {
+    ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] } : {}),
     siteIdentity,
     definitions,
     tree: record.body,
@@ -103,7 +110,7 @@ export function startApp(
       if (pendingHtml && !nextPendingHtml && autosave.current?.pending)
         autosave.current.markChanged();
       pendingHtml = nextPendingHtml;
-      if (transaction.docChanged && !isSiteIdentityOnly(transaction)) {
+      if (transaction.docChanged && !isSiteIdentityOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
         post?.markBodyChanged();
         autosave.current?.markChanged();
         schedulePreview();
@@ -144,7 +151,7 @@ export function startApp(
         initial: record,
         getBody: () => canvas.getTree(),
         onCreated: (created) => {
-          if (created.id !== null) startAutosave(created.id);
+          if (created.id !== null && !navigationDocument) startAutosave(created.id);
         },
       });
   // 所有保存入口（包括直接调用文章服务）共享源码提交门禁。
@@ -171,8 +178,37 @@ export function startApp(
       };
     },
   };
-  if (record.id !== null && !data.region) startAutosave(record.id);
+  if (record.id !== null && !data.region && !navigationDocument) startAutosave(record.id);
   updatePreview();
+  // 管理详情只把定位意图带到独立菜单宿主；创建的临时项目仍由作者明确保存。
+  if (navigationDocument && context.user.capabilities.includes("site:themes")) {
+    const params = new URLSearchParams(window.location.search || new URL(context.page.url, window.location.href).search);
+    if (params.get("editor") === "block") {
+      let selectedPos: number | null = null;
+      const { view } = canvas;
+      if (params.get("addNavigationLink") === "1") {
+        const link = canvas.schema.nodes[nodeName("core/navigation-link")];
+        if (link) {
+          selectedPos = view.state.doc.content.size;
+          const tr = closeHistory(view.state.tr).insert(selectedPos, link.create({ id: newId() }));
+          tr.setSelection(TextSelection.create(tr.doc, selectedPos + 1));
+          view.dispatch(tr);
+          view.dispatch(closeHistory(view.state.tr));
+        }
+      } else {
+        const raw = params.get("navigationItem");
+        const index = raw !== null && /^\d+$/.test(raw) ? Number(raw) : -1;
+        if (Number.isSafeInteger(index) && index >= 0) {
+          let current = 0;
+          view.state.doc.descendants((node, pos) => {
+            if (["core_navigation_link", "core_navigation_submenu", "core_page_list"].includes(node.type.name) && current++ === index) selectedPos = pos;
+          });
+          if (selectedPos !== null) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, selectedPos)));
+        }
+      }
+      if (selectedPos !== null) queueMicrotask(() => { if (!view.isDestroyed) { view.focus(); view.nodeDOM(selectedPos!)?.parentElement?.scrollIntoView?.({ block: "nearest" }); } });
+    }
+  }
   let featured = record.featuredMediaId;
   const unsubscribePreview = post.subscribe(() => {
     const next = post!.current().featuredMediaId;

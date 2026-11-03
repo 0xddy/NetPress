@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Menus;
@@ -36,35 +35,10 @@ internal static class NavigationFallback
         {
             var classic = services.GetService<IMenuStore>() is { } menus
                 ? await menus.ResolveFallbackAsync(context.CancellationToken).ConfigureAwait(false) : [];
-            tree = classic.Count > 0 ? new BlockTree { Blocks = classic.Select(FromMenu).ToArray() } : await PagesAsync().ConfigureAwait(false);
+            tree = classic.Count > 0 ? NavigationContent.FromClassicMenu(classic, known) : await PagesAsync().ConfigureAwait(false);
         }
         childContext[PublishedTargets] = known;
         return await renderer.RenderAsync(tree, context.Options with { Context = childContext }, context.CancellationToken).ConfigureAwait(false);
-
-        Block FromMenu(ResolvedMenuItem resolved)
-        {
-            var item = resolved.Item;
-            var contentId = item.Kind == MenuItemKinds.Content ? item.TargetId : null;
-            if (contentId is { } id)
-                known.Add(id);
-            return new Block
-            {
-                Type = resolved.Children.Count > 0 ? "core/navigation-submenu" : "core/navigation-link",
-                Attrs = JsonSerializer.SerializeToElement(new
-                {
-                    label = Html.Escape(resolved.Label),
-                    url = resolved.Url,
-                    kind = contentId.HasValue ? "post-type" : "custom",
-                    targetId = contentId,
-                    title = item.TitleAttribute.Length > 0 ? item.TitleAttribute : null,
-                    description = Html.Escape(item.Description),
-                    rel = item.Rel,
-                    opensInNewTab = item.OpenInNewTab,
-                    className = item.CssClasses,
-                }),
-                Children = resolved.Children.Select(FromMenu).ToArray(),
-            };
-        }
 
         async Task<BlockTree> PagesAsync() =>
             services.GetService<IPermalinkRouter>() is { } router

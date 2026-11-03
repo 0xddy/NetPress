@@ -814,6 +814,8 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
   // v：属性结构的版本（存储里的 v），原样带着走
   const attrs: Record<string, { default: unknown }> = {
     id: { default: null },
+    npMenuSourceId: { default: null },
+    npSharedNavigationEditable: { default: false },
     v: { default: null },
     [NAME_ATTR]: { default: null },
     [VISIBILITY_ATTR]: { default: null },
@@ -909,9 +911,9 @@ const MARKS: Record<string, MarkSpec> = {
 };
 
 /** 由区块定义生成 schema。 */
-export function buildSchema(definitions: readonly BlockDefinition[]): Schema {
+export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlocks?: readonly string[]): Schema {
   const nodes: Record<string, NodeSpec> = {
-    doc: { content: "block+", attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
+    doc: { content: topLevelBlocks ? `(${topLevelBlocks.map(nodeName).join(" | ")})*` : "block+", attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
     text: { group: "inline" },
     [INLINE_MATH]: inlineMathSpec,
     [FOOTNOTE]: footnoteSpec,

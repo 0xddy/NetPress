@@ -86,7 +86,18 @@ public sealed class PostsPlugin : Plugin
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
             .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
         shell.Hooks.Filter(AuthHooks.RequiredCapabilities, static (required, args) =>
-            args.ContentType == NavigationOverlayTemplate.Type ? [Capabilities.SiteThemes] : required, id: "navigation-overlay-theme-access");
+        {
+            if (args.ContentType == NavigationOverlayTemplate.Type)
+                return [Capabilities.SiteThemes];
+            if (args.ContentType != NavigationContent.Type)
+                return required;
+            if (args.Operation == ContentOperation.Read && args.Content is { } menu &&
+                (menu.IsPublished || (menu.AuthorId is { } author && author == args.User.GetUserId())))
+            {
+                return [];
+            }
+            return [Capabilities.SiteThemes];
+        }, id: "navigation-overlay-theme-access");
         shell.Hooks.On(ContentHooks.Saving.For(NavigationOverlayTemplate.Type), static (saving, context) =>
         {
             var draft = saving.Draft;

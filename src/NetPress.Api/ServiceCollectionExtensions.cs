@@ -123,6 +123,7 @@ public static class ServiceCollectionExtensions
                 TypeEndpoints.Map(api);
                 AbilityEndpoints.Map(api);
                 MenuEndpoints.Map(api);
+                SharedNavigationEndpoints.Map(api);
                 SiteEndpoints.Map(api);
                 PatternEndpoints.Map(api);
                 SetupEndpoints.Map(api);

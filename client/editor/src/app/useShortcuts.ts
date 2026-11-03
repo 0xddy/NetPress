@@ -1,3 +1,4 @@
+import { navigationMenus } from "../navigation-menus";
 import { useLayoutEffect } from "preact/hooks";
 import { blockRange, blockTarget } from "../canvas/blocks";
 import { canRenameBlock } from "../canvas/names";
@@ -78,7 +79,7 @@ export function useShortcuts(app: AppServices, active: boolean) {
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
         if (app.post.get().saving || blockGlobals(app.store).busy) return;
-        if (app.overlayRoot || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || ui.publishPanel === "save") {
+        if (navigationMenus(app.context).pending.length || app.overlayRoot || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || ui.publishPanel === "save") {
           app.ui.set({ publishPanel: "save" });
           return;
         }

@@ -21902,3 +21902,57 @@ msgstr "正在加载页面…"
 
 msgid "PageList.NoTitle"
 msgstr "（无标题）"
+
+msgid "SharedNavigation.ManageDescription"
+msgstr "管理导航菜单。"
+
+msgid "SharedNavigation.Description"
+msgstr "导航菜单是一个精心策划的区块集合，允许访问者访问您的网站。"
+
+msgid "SharedNavigation.Unavailable"
+msgstr "导航菜单已删除或不可用。"
+
+msgid "SharedNavigation.DeleteConfirm"
+msgstr "是否确实要删除此「导航」菜单？"
+
+msgid "SharedNavigation.Renamed"
+msgstr "导航菜单已重命名"
+
+msgid "SharedNavigation.Deleted"
+msgstr "导航菜单已成功删除。"
+
+msgid "SharedNavigation.Conflict"
+msgstr "导航菜单已被修改，请刷新后重试。"
+
+msgid "SharedNavigation.Empty"
+msgstr "尚无导航菜单。"
+
+msgid "Navigation.MenuCopyTitle"
+msgstr "{0}（副本）"
+
+msgid "Navigation.DefaultMenuTitle"
+msgstr "菜单"
+
+msgid "Navigation.SelectMenu"
+msgstr "选择菜单"
+
+msgid "Navigation.ImportClassic"
+msgstr "导入经典菜单"
+
+msgid "Navigation.CreateMenu"
+msgstr "创建新菜单"
+
+msgid "Navigation.ManageMenus"
+msgstr "管理菜单"
+
+msgid "Navigation.MenuMissing"
+msgstr "该菜单已被删除或不存在。"
+
+msgid "Navigation.MenuLoadFailed"
+msgstr "无法加载导航菜单。"
+
+msgid "Navigation.MenuConflict"
+msgstr "菜单已被其他用户修改。你的更改已保留，请重新加载后重试。"
+
+msgid "Navigation.DiscardMenu"
+msgstr "放弃菜单更改"

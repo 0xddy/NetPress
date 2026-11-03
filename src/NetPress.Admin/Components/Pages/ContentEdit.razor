@@ -123,12 +123,15 @@
     protected override async Task OnInitializedAsync()
     {
         _definition = Types.Find(Type);
-        if (_definition is null || !_definition.ShowInAdmin)
+        if (_definition is null || !_definition.ShowInAdmin && _definition.Name != NetPress.Blocks.NavigationContent.Type)
         {
             _definition = null;
             Navigation.NotFound();
             return;
         }
+
+        if (_definition.Name == NetPress.Blocks.NavigationContent.Type && !await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
 
         _title = Id is null ? NewLabel : T["ContentEdit.Edit", TypeLabel].Value;
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;

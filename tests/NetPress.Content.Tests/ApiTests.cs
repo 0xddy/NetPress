@@ -563,6 +563,60 @@ public sealed class ResourceApiTests
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, menu.StatusCode);
         var menuId = ApiClient.Json(menu).GetProperty("id").GetInt64();
+        const string sharedMenus = "/api/v1/content/navigation";
+        var importPath = $"/api/v1/navigation-menus/import-classic/{menuId}";
+        var importedMenu = await ApiClient.SendAsync(site, "POST", importPath, user: users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, importedMenu.StatusCode);
+        var draftMenu = ApiClient.Json(importedMenu);
+        var menuPath = $"{sharedMenus}/{draftMenu.GetProperty("id").GetInt64()}";
+        var copyPath = $"/api/v1/navigation-menus/{draftMenu.GetProperty("id").GetInt64()}/duplicate";
+        Assert.Equal("draft", draftMenu.GetProperty("status").GetString());
+        var menuBlocks = draftMenu.GetProperty("body").GetProperty("blocks");
+        Assert.Equal("core/navigation-submenu", menuBlocks[1].GetProperty("type").GetString());
+        Assert.Equal("custom", menuBlocks[1].GetProperty("attrs").GetProperty("entityType").GetString());
+        Assert.Equal("taxonomy", menuBlocks[1].GetProperty("children")[0].GetProperty("attrs").GetProperty("kind").GetString());
+        await using (var scope = site.CreateScope())
+        {
+            var owned = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft(NetPress.Blocks.NavigationContent.Type)
+            {
+                Title = "自己的草稿菜单",
+                AuthorId = users.Subscriber.GetUserId(),
+                Status = ContentStatus.Draft,
+            }, Ct);
+            var ownedPath = $"{sharedMenus}/{owned.Content!.Id}";
+            Assert.Equal(200, (await ApiClient.GetAsync(site, ownedPath + "?context=view", users.Subscriber, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(200, (await ApiClient.GetAsync(site, ownedPath + "?context=embed", users.Subscriber, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.GetAsync(site, ownedPath + "?context=edit", users.Subscriber, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.GetAsync(site, ownedPath, users.Author, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(401, (await ApiClient.GetAsync(site, ownedPath, cancellationToken: Ct)).StatusCode);
+        }
+        foreach (var user in new[] { users.Subscriber, users.Author, users.Editor })
+        {
+            Assert.Equal(403, (await ApiClient.GetAsync(site, menuPath, user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.GetAsync(site, sharedMenus + "?context=edit", user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(400, (await ApiClient.GetAsync(site, sharedMenus + "?status=draft", user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.SendAsync(site, "POST", sharedMenus, new { title = "越权" }, user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.SendAsync(site, "POST", importPath, user: user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.SendAsync(site, "POST", copyPath, user: user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.SendAsync(site, "PUT", menuPath, new { title = "越权" }, user, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(403, (await ApiClient.SendAsync(site, "DELETE", menuPath, user: user, cancellationToken: Ct)).StatusCode);
+        }
+        var originalVersion = draftMenu.GetProperty("version").GetInt32();
+        var publication = await ApiClient.SendAsync(site, "PUT", menuPath, new { status = "published", version = originalVersion }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, publication.StatusCode);
+        Assert.Equal(200, (await ApiClient.GetAsync(site, menuPath, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(403, (await ApiClient.GetAsync(site, menuPath + "?context=edit", users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(401, (await ApiClient.GetAsync(site, menuPath + "?context=edit", cancellationToken: Ct)).StatusCode);
+        var staleVersion = ApiClient.Headers(("If-Match", $"W/\"{originalVersion}\""));
+        Assert.Equal(412, (await ApiClient.SendAsync(site, "POST", copyPath, user: users.Admin, headers: staleVersion, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(412, (await ApiClient.SendAsync(site, "DELETE", menuPath, user: users.Admin, headers: staleVersion, cancellationToken: Ct)).StatusCode);
+        var copiedMenu = ApiClient.Json(await ApiClient.SendAsync(site, "POST", copyPath, user: users.Admin, cancellationToken: Ct));
+        Assert.Equal("published", copiedMenu.GetProperty("status").GetString());
+        Assert.Equal("主导航（副本）", copiedMenu.GetProperty("title").GetString());
+        Assert.Equal(menuBlocks.GetRawText(), copiedMenu.GetProperty("body").GetProperty("blocks").GetRawText());
+        Assert.Equal(204, (await ApiClient.SendAsync(site, "DELETE", menuPath, user: users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(404, (await ApiClient.GetAsync(site, menuPath, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(200, (await ApiClient.GetAsync(site, $"{sharedMenus}/{copiedMenu.GetProperty("id").GetInt64()}", cancellationToken: Ct)).StatusCode);
         var resolved = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/menus/location/primary", cancellationToken: Ct));
         Assert.Equal(["Hello", "外链"], resolved.EnumerateArray().Select(static i => i.GetProperty("label").GetString()));
         Assert.Equal("/category/tech", resolved[1].GetProperty("children")[0].GetProperty("url").GetString());

@@ -184,7 +184,7 @@ public static class BlockEditorPage
             },
             ["urls"] = new JsonObject
             {
-                ["list"] = AdminPaths.ContentList(type.Name),
+                ["list"] = type.Name == NavigationContent.Type ? "/admin/site-editor/navigation" : AdminPaths.ContentList(type.Name),
                 ["new"] = AdminPaths.ContentNew(type.Name),
                 ["edit"] = AdminPaths.ContentEdit(type.Name, 0).Replace("/0", "/{id}", StringComparison.Ordinal),
                 ["classic"] = type.BlockEditorOnly ? null : basePath + "?editor=classic",

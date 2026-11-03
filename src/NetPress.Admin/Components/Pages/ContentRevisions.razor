@@ -102,12 +102,15 @@
     {
         _title = T["PostSummary.Revisions"].Value;
         _definition = Types.Find(Type);
-        if (_definition is null || !_definition.ShowInAdmin || !_definition.Supports.HasFlag(ContentFeature.Revisions))
+        if (_definition is null || !_definition.ShowInAdmin && _definition.Name != NetPress.Blocks.NavigationContent.Type || !_definition.Supports.HasFlag(ContentFeature.Revisions))
         {
             _definition = null;
             Navigation.NotFound();
             return;
         }
+
+        if (_definition.Name == NetPress.Blocks.NavigationContent.Type && !await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
 
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         _existing = await Contents.GetAsync(Id, cancellationToken);

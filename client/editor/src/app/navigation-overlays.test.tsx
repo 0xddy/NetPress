@@ -207,7 +207,7 @@ it("导航侧栏创建后在同路由进入真正的模板区块画布，返回�
 
 it("模板文档页、命令和代码编辑只操作模板；设计按blockTypes匹配并保留导航与撤销", async () => {
   const { app, manager, canvas } = setup();
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ html: "<nav>预览</nav>" })));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/blocks/bindings") ? { items: [] } : { html: "<nav>预览</nav>" })));
   const original = canvas.getTree();
   const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
@@ -284,4 +284,28 @@ it("模板重命名版本失败保留草稿；复制携带未保存正文且不�
   expect(canvas.view.state).toBe(rootState);
   await manager.open({ ...record, body: { v: 1, blocks: [{ id: "file", type: "core/paragraph", attrs: { text: "主题文件回退" } }] } });
   expect(manager.active!.store.state.doc.textContent).toBe("主题文件回退");
+});
+
+
+it("共享菜单与文章在保存面板独立选择，未选菜单和文章保留草稿，分项放弃只清当前菜单", async () => {
+  const { navigationMenus } = await import("../navigation-menus");
+  const { app } = setup();
+  const manager = navigationMenus(app.context);
+  const base = { v: 1 as const, blocks: [] };
+  for (const id of [81, 82]) manager.drafts.set(id, { record: { id, title: `Menu ${id}`, body: base, status: "published", version: 1 }, saved: JSON.stringify(base), publishPending: false,
+    body: { v: 1, blocks: [{ id: `link-${id}`, type: "core/navigation-link", attrs: { label: `Changed ${id}`, url: "/changed" } }] } });
+  app.post.edit({ title: "Unsaved article" });
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => Response.json({ ...manager.drafts.get(Number(url.split("/").at(-1)))!.record, version: 2, body: JSON.parse(String(init?.body)).body }));
+  vi.stubGlobal("fetch", fetcher);
+  const host = document.createElement("div"); document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); manager.drafts.clear(); });
+  await act(() => render(<AppContext.Provider value={app}><SiteChangesPanel /></AppContext.Provider>, host));
+  const section = (title: string) => [...host.querySelectorAll<HTMLElement>('.npe-site-changes__entity')].find((row) => row.textContent?.includes(title))!;
+  await act(() => section("Unsaved article").querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(() => section("Menu 82").querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () => { host.querySelector<HTMLButtonElement>('.npe-publish-panel__header-publish button')!.click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(fetcher).toHaveBeenCalledTimes(1); expect(String(fetcher.mock.calls[0]![0])).toContain('/content/navigation/81');
+  expect(manager.pending.map((item) => item.record.id)).toEqual([82]); expect(app.post.isDirty()).toBe(true);
+  await act(() => section("Menu 82").querySelector<HTMLButtonElement>('button')!.click());
+  expect(manager.pending).toHaveLength(0); expect(app.post.current().title).toBe("Unsaved article");
 });

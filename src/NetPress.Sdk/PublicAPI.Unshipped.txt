@@ -2774,3 +2774,6 @@ override NetPress.Routing.PageListEntry.ToString() -> string!
 static NetPress.Routing.PageListEntry.operator !=(NetPress.Routing.PageListEntry? left, NetPress.Routing.PageListEntry? right) -> bool
 static NetPress.Routing.PageListEntry.operator ==(NetPress.Routing.PageListEntry? left, NetPress.Routing.PageListEntry? right) -> bool
 static NetPress.Routing.PublishedPageLinks.ReadPublishedPageLinksAsync(this NetPress.Contents.IContentStore! store, NetPress.Routing.IPermalinkRouter! router, int page, int pageSize, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyList<NetPress.Routing.PageListEntry!>! Items, int Total, bool HasNext)>!
+NetPress.Menus.MenuResolution
+static NetPress.Blocks.NavigationContent.FromClassicMenu(System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>! items, System.Collections.Generic.ISet<long>? publishedTargets = null) -> NetPress.Blocks.BlockTree!
+static NetPress.Menus.MenuResolution.ResolveItemsAsync(this NetPress.Menus.Menu! menu, NetPress.Contents.IContentStore! contentStore, NetPress.Contents.Taxonomies.ITermStore! termStore, NetPress.Routing.IPermalinkRouter! router, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>!>!

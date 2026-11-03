@@ -14,6 +14,7 @@ import { openPublish } from "../sidebar/publish";
 import { useUi } from "../ui";
 import { useBlockGlobals } from "../components/useBlockGlobals";
 import { useNavigationOverlays } from "../navigation-overlays";
+import { useNavigationMenus } from "../../navigation-menus";
 import { useSiteIdentity } from "../../site-identity";
 
 /** 主按钮。 */
@@ -23,12 +24,13 @@ export function PublishButton() {
   const ui = useUi(app.ui);
   const globals = useBlockGlobals(app.store);
   const overlays = useNavigationOverlays(app);
+  const menus = useNavigationMenus(app);
   const identity = useSiteIdentity(app.siteIdentity);
   const current = app.post.current();
   const status = post.record.status;
   if (status === "trashed") return null;
-  if (app.overlayRoot || identity?.pending.length || overlays.pending.length || globals.pending || ui.publishPanel === "save") {
-    const busy = overlays.busy || globals.busy || post.saving !== null;
+  if (app.overlayRoot || menus.pending.length || identity?.pending.length || overlays.pending.length || globals.pending || ui.publishPanel === "save") {
+    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null;
     return (
       <Button
         class="npe-header__publish"

@@ -441,7 +441,7 @@ public sealed class WxrExporter : IWxrExporter
     /// 正文 HTML：每个顶层区块渲染出来，有 WordPress 对应物的叶子区块包上 <c>&lt;!-- wp:xxx --&gt;</c> 注释（WordPress 导入后就是区块，不是一整块经典内容）；
     /// 按钮组与分组递归输出保存结构，其余容器（多列）与经典块只输出 HTML。
     /// </summary>
-    private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken)
+    private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken, bool insideSubmenu = false)
     {
         if (body.IsEmpty)
         {
@@ -465,7 +465,7 @@ public sealed class WxrExporter : IWxrExporter
             {
                 var name = block.Type["core/".Length..];
                 html.Append("<!-- wp:").Append(name);
-                if (SavedAttributes(block, NavigationTransfer.Export(block)) is { } navAttrs)
+                if (SavedAttributes(block, NavigationTransfer.Export(block, !insideSubmenu)) is { } navAttrs)
                     html.Append(' ').Append(navAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
                 if (block.Children.Count == 0)
                 {
@@ -473,7 +473,7 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 else
                 {
-                    html.Append(" -->\n").Append(await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken))
+                    html.Append(" -->\n").Append(await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken, block.Type == "core/navigation-submenu"))
                         .Append("\n<!-- /wp:").Append(name).Append(" -->\n\n");
                 }
                 continue;

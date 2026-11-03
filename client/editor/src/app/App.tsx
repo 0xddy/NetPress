@@ -31,6 +31,7 @@ import { useUi } from "./ui";
 import "../tokens/wp.css";
 import "./components/components.css";
 import "./app.css";
+import { useNavigationMenus } from "../navigation-menus";
 import { useNavigationOverlays } from "./navigation-overlays";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 
@@ -43,6 +44,7 @@ export interface AppProps {
 /** 外壳。 */
 export function App({ services, canvasHost }: AppProps) {
   const overlays = useNavigationOverlays(services);
+  const menus = useNavigationMenus(services);
   const ui = useUi(services.ui);
   const compact = useViewportMatch("(max-width: 782px)");
   const coverAll = compact && ui.publishPanel !== null;
@@ -75,7 +77,7 @@ export function App({ services, canvasHost }: AppProps) {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (restored.current) return;
-      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !services.siteIdentity?.pending.length) return;
+      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !menus.pending.length && !services.siteIdentity?.pending.length) return;
       event.preventDefault();
       event.returnValue = "";
     };

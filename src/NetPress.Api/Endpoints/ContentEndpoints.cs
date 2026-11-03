@@ -126,8 +126,19 @@ public static class ContentEndpoints
         if (definition.Name == NavigationOverlayTemplate.Type && !await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
             return (query, RequestIdentity.IsAuthenticated(user) ? CapabilityEndpointExtensions.Forbidden([Capabilities.SiteThemes]) : CapabilityEndpointExtensions.Unauthenticated());
 
+        var restricted = requested.Count == 0 || requested.Any(s => statuses.Find(s)?.IsPublic != true);
+        if (definition.Name == NavigationContent.Type && (restricted || q["context"] == "edit"))
+        {
+            if (!await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
+            {
+                if (restricted && requested.Count > 0)
+                    return (query, Results.BadRequest());
+                return (query, RequestIdentity.IsAuthenticated(user) ? CapabilityEndpointExtensions.Forbidden([Capabilities.SiteThemes]) : CapabilityEndpointExtensions.Unauthenticated());
+            }
+            query = query with { NoCache = true };
+        }
         // 非公开状态（状态不限时也算）：要能编辑；只能编辑自己的就只看自己的
-        if (requested.Count == 0 || requested.Any(s => statuses.Find(s)?.IsPublic != true))
+        else if (restricted)
         {
             if (!RequestIdentity.IsAuthenticated(user))
             {
@@ -177,6 +188,11 @@ public static class ContentEndpoints
             return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
         }
 
+        if (type == NavigationContent.Type && http.Request.Query["context"] == "edit" &&
+            !await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
+        {
+            return Denied(http, authorizer, ContentOperation.Edit, content, translator);
+        }
         if (!await authorizer.CanAsync(http.User, ContentOperation.Read, content, cancellationToken))
         {
             return Denied(http, authorizer, ContentOperation.Read, content, translator);
@@ -319,7 +335,17 @@ public static class ContentEndpoints
             return Denied(http, authorizer, ContentOperation.Delete, existing, translator);
         }
 
-        await contents.DeleteAsync(id, cancellationToken);
+        if (Etags.PreconditionFails(http, existing.Version))
+            return Problems.PreconditionFailed();
+        if (http.Request.Headers.IfMatch.Count > 0 && http.Request.Headers.IfMatch != "*" && contents is IVersionedContentDeletion versioned)
+        {
+            if (!await versioned.DeleteVersionAsync(id, existing.Version, cancellationToken))
+                return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
+        }
+        else
+        {
+            await contents.DeleteAsync(id, cancellationToken);
+        }
         return Results.NoContent();
     }
 

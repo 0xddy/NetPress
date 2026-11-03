@@ -210,7 +210,7 @@ it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不
     await Promise.resolve();
     expect(host.querySelector(".npe-navigation-appender")).toBeNull();
     expect(addNavigationLink("shared")(canvas.view.state)).toBe(false);
-    expect(canvas.getTree().blocks[0]!.children![0]!.attrs!.label).toBe("影子");
+    expect(canvas.getTree().blocks[0]!.children).toBeUndefined();
   } finally {
     canvas.destroy();
     host.remove();
@@ -297,4 +297,61 @@ it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览�
     host.remove();
   }
   expect(signals.every((signal) => signal.aborted)).toBe(true);
+});
+
+
+it("共享菜单两篇文章及多个引用复用独立草稿，正常文字编辑与撤销不写文章，冲突及分项放弃保留实体边界", async () => {
+  const { NavigationMenus, selectNavigationMenu } = await import("../navigation-menus");
+  const context = { apiBase: "/menus-test", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 741, name: "admin", capabilities: ["site:themes"] }, contentId: null, contentType: "post" };
+  const initialBody = { v: 1 as const, blocks: [{ id: "canonical-link", type: "core/navigation-link", attrs: { label: "Shared Link", url: "/shared" } }] };
+  const record = { id: 7, title: "Shared Test", body: initialBody, version: 3, status: "published" };
+  let conflict = false;
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "PUT") return new Response(JSON.stringify(conflict ? { title: "Conflict" } : { ...record, version: 4, body: JSON.parse(String(init.body)).body }), { status: conflict ? 409 : 200 });
+    return new Response(JSON.stringify(record), { status: 200 });
+  });
+  const manager = new NavigationMenus(context);
+  const first = createCanvas(document.createElement("div"), { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "one", type: "core/navigation", attrs: { ref: 7 } }, { id: "two", type: "core/navigation", attrs: { ref: 7 } }] } });
+  const second = createCanvas(document.createElement("div"), { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "third", type: "core/navigation", attrs: { ref: 7 } }] } });
+  const detach1 = manager.attach(first.view, first.codec), detach2 = manager.attach(second.view, second.codec);
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const article = first.getTree();
+  const edit = (label: string) => { const link = first.view.state.doc.firstChild!.firstChild!; first.view.dispatch(closeHistory(first.view.state.tr).insertText(label, 2, 2 + link.content.size)); };
+  try {
+    await manager.load(7); await flush();
+    expect(first.view.state.doc.child(0).textContent).toBe("Shared Link");
+    expect(first.view.state.doc.child(1).textContent).toBe("Shared Link");
+    expect(first.view.state.doc.child(0).firstChild!.attrs.id).not.toBe(first.view.state.doc.child(1).firstChild!.attrs.id);
+    document.body.append(first.view.dom.parentElement!);
+    const label = first.view.dom.querySelector<HTMLElement>(".npe-navigation-label")!;
+    first.view.focus();
+    label.textContent = "DOM Typed Link";
+    label.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "DOM Typed Link" }));
+    await flush();
+    expect(first.view.state.doc.child(0).textContent).toBe("DOM Typed Link");
+    expect(manager.pending).toHaveLength(1);
+    expect(second.view.state.doc.textContent).toBe("DOM Typed Link");
+    expect(undo(first.view.state, first.view.dispatch)).toBe(true);
+    first.view.dom.parentElement!.remove();
+    edit("Changed Link");
+    expect(second.view.state.doc.textContent).toBe("Changed Link");
+    expect(first.view.state.doc.child(1).textContent).toBe("Changed Link");
+    expect(first.getTree()).toEqual(article);
+    expect(manager.pending).toHaveLength(1);
+    expect(undo(first.view.state, first.view.dispatch)).toBe(true);
+    expect(second.view.state.doc.textContent).toBe("Shared Link");
+    expect(manager.pending).toHaveLength(0);
+    edit("Unsaved Link"); conflict = true;
+    await expect(manager.save(manager.drafts.get(7)!)).rejects.toThrow();
+    expect(manager.drafts.get(7)!.body.blocks[0]!.attrs!.label).toBe("Unsaved Link");
+    expect(manager.pending).toHaveLength(1);
+    conflict = false; await manager.save(manager.drafts.get(7)!);
+    expect(manager.pending).toHaveLength(0);
+    edit("Discarded Link"); manager.discard(manager.drafts.get(7)!);
+    expect(first.view.state.doc.firstChild!.textContent).toBe("Unsaved Link");
+    expect(second.view.state.doc.textContent).toBe("Unsaved Link");
+    expect(manager.pending).toHaveLength(0);
+    first.view.setProps({ editable: () => false });
+    expect(selectNavigationMenu(first.view, "one", 8)).toBe(false);
+  } finally { detach1(); detach2(); first.destroy(); second.destroy(); request.mockRestore(); }
 });

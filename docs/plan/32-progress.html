@@ -14,6 +14,10 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="shared-navigation">2026-11-04 · 多篇文章共用导航菜单</h2>
+<p>在文章的导航区块侧栏可以连续切换共享菜单、导入经典菜单或新建草稿。经典菜单的层级、链接目标及链接属性随导入保留。编辑共享链接仅修改菜单草稿；文章保存的是菜单引用。保存面板可单独勾选菜单或文章，放弃待发布的菜单仍是草稿。实际键入后只保存菜单，两个引用它的公开页面均显示新文字。</p>
+<p>管理页 <code>/admin/site-editor/navigation</code> 使用站点编辑器布局。详情侧栏列出链接与子菜单，点击项目会在编辑器选中对应区块，「+」添加的临时链接可一步撤销。菜单操作已验证重命名取消和保存、按已保存版本创建独立副本、删除取消和确认。删除后保留文章原引用，编辑器显示不可用提示，访客页面不显示其他菜单。管理与编辑需要站点外观权限，公开菜单可读取，普通用户可查看自己持有的菜单草稿。</p>
+<p>WordPress 的原生操作与角色返回结果在 <code>artifacts/admin-wp-remaining/navigation-shared-reference/</code>。NetPress 的真实 Chrome 双文章操作、1440 与 390 像素截图、访客输出及 CLI 导出在 <code>artifacts/admin-wp-remaining/shared-navigation-live/evidence.json</code>。3 篇文章与 3 个 <code>wp_navigation</code> 实体经隔离 WordPress 原生区块解析和重新序列化通过。Debug 与 Release 各通过 718 项，常规运行各跳过 57 项专项；单独启用 Chrome 后 53 项全部通过。编辑器 845 项、界面组件 240 项通过。</p>
 <h2 id="page-list">2026-11-04 · 显式页面列表与转换为导航链接</h2>
 <p>在 WordPress 中，独立页面列表按页面的排序值与标题显示已发布页面及其层级。选择父页面后只显示后代；选中叶子页面时，画布会提示该页没有子页面，访客正文不产生空列表。独立列表没有子菜单按钮；导航内可用 Enter 展开、Esc 关闭。在导航工具栏选择“编辑”会先确认，侧栏里的“编辑”直接转换。父页选择、两条入口、键盘操作和真实 WXR 见 <code>artifacts/admin-wp-remaining/page-list-reference/</code>。</p>
 <p>在包含 106 个已发布页面的参考站，访客列表显示 106 项；WordPress 编辑器只读 100 项，实际转出的导航链接也是 100 项。NetPress 的编辑器按页读取完整列表再转换，保留第 101 项以后的页面。页面列表本身只保存父页面与外观设置，新增页面仍可自动出现在未转换的列表中。</p>
@@ -23,7 +27,7 @@
 <p>在同一份 211 页数据上，分别用 SQLite 和隔离 Docker PostgreSQL 比较两种渲染路径，每种路径各量 8 次清空应用查询缓存、8 次命中缓存的请求。206 个链接从标题和固定链接直接生成 HTML 后，SQLite 的热渲染中位数从 17.079 ms 降至 1.470 ms，PostgreSQL 从 27.296 ms 降至 0.825 ms。每库核对顺序、父子、地址、标题和当前页。区块冷渲染仍各执行 6 条 SQL，热渲染均为 0 条；显示 3 个子页面时冷查询也仍扫描全站已发布页面、读取内容字段与术语。整页请求另有自己的查询。测量使用本机测试宿主，耗时未计网络，运行版本、范围与原始数据见 <code>artifacts/admin-wp-remaining/page-list-perf/comparison.json</code>。</p>
 
 <p>最终冻结版本的桌面与窄屏实机验收包括 106 项保存重开、文档概览动态行、子菜单直接输出列表项和五份 WXR 原生解析与再序列化。两视口的层级缩进均为 40px。Chrome 端到端测试 53 项、前端 841 项通过；Debug 与 Release 各通过 717 项，另有 57 项专项跳过。两种构建零警告，类型、lint 和 .NET 格式检查通过。</p>
-<p>下一批共享菜单已对照 WordPress。文章侧栏可切换菜单、导入经典菜单和新建草稿；重命名、复制、删除位于站点编辑器的导航管理页。强制删除后原文章仍持有原引用，访客不回退到副本。编辑、作者、订阅者对管理操作均返回 403。记录见 <code>artifacts/admin-wp-remaining/navigation-shared-reference/manage-result.json</code>，这些管理入口仍待接入。</p>
+<p>下一批共享菜单已对照 WordPress。文章侧栏可切换菜单、导入经典菜单和新建草稿；重命名、复制、删除位于站点编辑器的导航管理页。强制删除后原文章仍持有原引用，访客不回退到副本。编辑、作者、订阅者对管理操作均返回 403。记录见 <code>artifacts/admin-wp-remaining/navigation-shared-reference/manage-result.json</code>，对应的<a href="#shared-navigation">管理入口和双文章验收</a>现已完成。</p>
 
 <h2 id="button-element">2026-11-04 · 按钮区块的 HTML 元素</h2>
 <p>隔离 WordPress 的「高级 → HTML 元素」可在默认链接与原生按钮之间切换。切为按钮后工具栏链接与链接关系控件隐藏；在同一次编辑中切回链接会恢复地址和打开目标。以按钮保存并重开后，链接地址、目标窗口及 rel 均为空，标题和富文本仍在。原生 <code>button</code>、<code>submit</code>、<code>reset</code> 三种类型均可从已有文章载入，参考编辑器没有单独的类型下拉框。公开文章的表单外点击、保存的 HTML、真实 WXR 和截图见 <code>artifacts/admin-wp-remaining/button-element-reference/result.json</code>。</p>
@@ -62,7 +66,7 @@
 
 <p>模板组件侧栏已接入命令面板、重命名、复制当前画布、带版本检查的删除，以及应用设计后撤销。对照站点列出五款设计，本站已登记默认、黑色背景和居中三款，并通过中英文样板 API、预览与内容保存测试。橙色背景和带站点信息的居中设计仍需站点标题、标语、站点标志及间隔区块。完整宿主实测确认，居中设计撤销后恢复原树；复制保留未保存正文，原模板版本不变。重命名后目录即时刷新，取消删除会保留副本，确认删除后目录移除副本。弹层由当前模板外壳承载，提示框包含实际标题。实测截图 09 至 14 与公开 WXR 在上述证据目录。删除当前模板后回到本站原文章；WordPress 文章编辑器永久删除后的去向尚未实点比对。</p>
 
-<p>下一批共享菜单管理已取得原生操作记录。父导航「列表视图」可选择现有菜单、导入经典菜单或创建新菜单。隔离 WordPress 实测创建与经典导入都会立即建立草稿 <code>wp_navigation</code> 并给当前块写入引用。两篇文章引用同一菜单后，保存菜单实体会使第二篇文章重新打开时显示修改后的链接。双文章试验通过数据接口保存，保存面板的勾选与匿名访问仍待核实。实测脚本及截图见 <code>artifacts/admin-wp-remaining/navigation-shared-reference/</code>。</p>
+<p>下一批共享菜单管理已取得原生操作记录。父导航「列表视图」可选择现有菜单、导入经典菜单或创建新菜单。隔离 WordPress 实测创建与经典导入都会立即建立草稿 <code>wp_navigation</code> 并给当前块写入引用。两篇文章引用同一菜单后，保存菜单实体会使第二篇文章重新打开时显示修改后的链接。双文章试验通过数据接口保存，后续已在<a href="#shared-navigation">共享菜单实机验收</a>核实保存面板的勾选与匿名访问。实测脚本及截图见 <code>artifacts/admin-wp-remaining/navigation-shared-reference/</code>。</p>
 
 <h2 id="navigation-overlay">2026-11-04 · 导航覆盖层与空菜单回退</h2>
 <p>父导航的「覆盖层可见性」可以选择「禁用」「移动端」或「总是」。移动端设置在 599px 显示打开按钮，600px 转为内联导航。打开后同一组链接移入对话框，焦点落到首个链接，Tab 和 Shift+Tab 在其中循环。按 Esc 或点击关闭后恢复页面原有滚动状态。打开时从窄屏拉宽仍保持展开；没有脚本的浏览器可以直接访问菜单。桌面 Chromium 模拟 390、599、600、1000px 的结果和 390px 对照截图见 <code>artifacts/admin-wp-remaining/navigation-overlay-live/evidence.json</code>；尚待物理触屏复核。</p>

@@ -1,3 +1,5 @@
+import { NodeSelection } from "prosemirror-state";
+import { undo, redo } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { toggleBlockHtml } from "../canvas/inline-html";
@@ -1275,4 +1277,41 @@ it("手机预览链接先存新草稿，失败关闭空白页，键盘重试后�
   expect(opened).not.toHaveBeenCalled();
   expect(requests).toHaveLength(count);
   expect(document.activeElement).toBe(input);
+});
+
+
+it("导航管理入口按扁平索引定位，追加临时链接沿用真实编辑保存与撤销，普通文章忽略菜单参数", async () => {
+  const menuBody = { v: 1 as const, blocks: [
+    { id: "first", type: "core/navigation-link", attrs: { label: "First", url: "/first" } },
+    { id: "submenu", type: "core/navigation-submenu", attrs: { label: "Parent", url: "/parent" }, children: [
+      { id: "nested", type: "core/navigation-link", attrs: { label: "Nested", url: "/nested" } },
+    ] },
+  ] };
+  const menuContext = { ...context, user: { ...context.user, id: 991, capabilities: ["site:themes"] }, page: { ...context.page, url: "/admin/content/navigation/7?editor=block&navigationItem=2" } };
+  const menuData = { ...data, type: { ...data.type, name: "navigation" }, urls: { ...data.urls, edit: "/admin/content/navigation/{id}" } };
+  await act(() => { mounted.destroy(); mounted = startApp(host, menuContext, menuData, CORE_BLOCKS, { ...emptyPost("navigation"), id: 7, body: menuBody }); });
+  let app = mounted.services;
+  expect(app.store.state.selection).toBeInstanceOf(NodeSelection);
+  expect((app.store.state.selection as NodeSelection).node.attrs.id).toBe("nested");
+  expect(app.post.isDirty()).toBe(false);
+  expect(app.store.canvas.getTree()).toEqual(menuBody);
+  await act(() => { mounted.destroy(); mounted = startApp(host, { ...menuContext, page: { ...menuContext.page, url: "/admin/content/navigation/7?editor=block&addNavigationLink=1" } }, menuData, CORE_BLOCKS, { ...emptyPost("navigation"), id: 7, body: menuBody }); });
+  app = mounted.services;
+  expect(app.store.canvas.getTree().blocks).toHaveLength(3);
+  expect(app.store.state.selection.$from.parent.type.name).toBe("core_navigation_link");
+  expect(app.post.isDirty()).toBe(true);
+  expect(app.autosave.current).toBeNull();
+  expect(requests.filter((request) => request.url.includes("/content/navigation"))).toHaveLength(0);
+  await act(() => { expect(undo(app.store.state, app.store.canvas.view.dispatch)).toBe(true); });
+  expect(app.store.canvas.getTree()).toEqual(menuBody);
+  await act(() => { expect(redo(app.store.state, app.store.canvas.view.dispatch)).toBe(true); app.store.canvas.view.dispatch(app.store.state.tr.insertText("Temporary Link")); });
+  await act(async () => { expect((await app.post.save("save")).ok).toBe(true); });
+  const saved = requests.find((request) => request.url.includes("/content/navigation/7"))!;
+  expect(saved).toBeDefined();
+  expect((saved.body.body as typeof menuBody).blocks.at(-1)!.attrs!.label).toBe("Temporary Link");
+  expect((saved.body.body as typeof menuBody).blocks[0]!.type).toBe("core/navigation-link");
+  await act(() => { mounted.destroy(); mounted = startApp(host, { ...menuContext, page: { ...menuContext.page, url: "/admin/content/posts/7?editor=block&addNavigationLink=1" } }, data, CORE_BLOCKS, { ...emptyPost("posts"), id: 7, body: { v: 1, blocks: [{ id: "ordinary", type: "core/paragraph", attrs: { text: "Original article" } }] } }); });
+  expect(mounted.services.store.canvas.getTree().blocks).toHaveLength(1);
+  expect(mounted.services.store.state.doc.firstChild!.type.name).toBe("core_paragraph");
+  expect(mounted.services.post.isDirty()).toBe(false);
 });

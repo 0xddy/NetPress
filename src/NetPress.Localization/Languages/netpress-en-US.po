@@ -21902,3 +21902,57 @@ msgstr "Loading pages…"
 
 msgid "PageList.NoTitle"
 msgstr "(no title)"
+
+msgid "SharedNavigation.ManageDescription"
+msgstr "Manage navigation menus."
+
+msgid "SharedNavigation.Description"
+msgstr "A navigation menu is a curated collection of blocks that allow visitors to get around your site."
+
+msgid "SharedNavigation.Unavailable"
+msgstr "Navigation menu has been deleted or is unavailable."
+
+msgid "SharedNavigation.DeleteConfirm"
+msgstr "Are you sure you want to delete this navigation menu?"
+
+msgid "SharedNavigation.Renamed"
+msgstr "Navigation menu renamed"
+
+msgid "SharedNavigation.Deleted"
+msgstr "Navigation menu deleted successfully."
+
+msgid "SharedNavigation.Conflict"
+msgstr "This navigation menu has changed. Refresh and try again."
+
+msgid "SharedNavigation.Empty"
+msgstr "No navigation menus yet."
+
+msgid "Navigation.MenuCopyTitle"
+msgstr "{0} (Copy)"
+
+msgid "Navigation.DefaultMenuTitle"
+msgstr "Menu"
+
+msgid "Navigation.SelectMenu"
+msgstr "Select menu"
+
+msgid "Navigation.ImportClassic"
+msgstr "Import classic menu"
+
+msgid "Navigation.CreateMenu"
+msgstr "Create new menu"
+
+msgid "Navigation.ManageMenus"
+msgstr "Manage menus"
+
+msgid "Navigation.MenuMissing"
+msgstr "This menu has been deleted or is unavailable."
+
+msgid "Navigation.MenuLoadFailed"
+msgstr "Unable to load the navigation menu."
+
+msgid "Navigation.MenuConflict"
+msgstr "The menu was changed by another user. Your changes have been retained. Reload and try again."
+
+msgid "Navigation.DiscardMenu"
+msgstr "Discard menu changes"

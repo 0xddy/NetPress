@@ -28,7 +28,7 @@ internal static class NavigationTransfer
         return result.Count > 0 ? result : null;
     }
 
-    internal static string? Export(Block block)
+    internal static string? Export(Block block, bool topLevel)
     {
         if (block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
             return null;
@@ -37,6 +37,7 @@ internal static class NavigationTransfer
         var result = Copy(source, parent);
         if (!parent)
         {
+            result[block.Type == "core/navigation-submenu" ? "isTopLevelItem" : "isTopLevelLink"] = topLevel;
             if (source["targetId"] is { } id)
                 result["id"] = id.DeepClone();
             if (source["entityType"] is { } type)

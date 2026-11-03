@@ -71,6 +71,7 @@ import {
 } from "./navigation";
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
+import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
 import { FieldEdit, isSiteIdentityOnly } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
@@ -78,6 +79,8 @@ import { slashPlugin, type SlashOptions } from "../inserter/slash";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  /** 独立实体宿主可限定根区块，不改变普通文章的内容模型。 */
+  readonly topLevelBlocks?: readonly string[];
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
@@ -376,7 +379,7 @@ function tableSelectionPlugin(): Plugin {
 
 /** 在元素里起画布。 */
 export function createCanvas(element: HTMLElement, options: CanvasOptions): Canvas {
-  const schema = buildSchema(options.definitions);
+  const schema = buildSchema(options.definitions, options.topLevelBlocks);
   const codec = createCodec(schema, indexDefinitions(options.definitions));
   const catalog = buildCatalog(options.definitions);
   const slash: SlashOptions = {
@@ -470,7 +473,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         if (options.bindingForm) step.write(options.bindingForm);
       }
       options.onTransaction?.(transaction);
-      if (transaction.docChanged && !isSiteIdentityOnly(transaction)) emitChange();
+      if (transaction.docChanged && !isSiteIdentityOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
     },
   });
   // 输入法合成期间 ProseMirror 把候选文字镜像进文档：这时不往外发，合成结束再发一次
@@ -487,6 +490,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   view.dom.addEventListener("compositionend", () => {
     if (changePending) queueMicrotask(emitChange);
   });
+  const detachMenus = options.plugins ? navigationMenus(options.plugins.host).attach(view, codec) : () => {};
   return {
     siteIdentity: options.siteIdentity,
     view,
@@ -509,6 +513,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       );
     },
     destroy() {
+      detachMenus();
       view.destroy();
       element.classList.remove("npe-canvas");
     },

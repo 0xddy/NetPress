@@ -13,6 +13,7 @@ import { FieldFrame, TextControl, ToggleControl } from "./controls";
 import { Box } from "./supports";
 import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
 import "./NavigationSettingsPanel.css";
+import { SharedNavigationControl } from "./SharedNavigationControl";
 import { NavigationOverlayControl } from "./NavigationOverlayControl";
 
 export function NavigationSettingsPanel({
@@ -255,6 +256,7 @@ export function NavigationSettingsPanel({
   );
   return (
     <>
+      {isParent && <SharedNavigationControl store={store} node={node} />}
       {isParent && (
         <Box title={__("Navigation.Overlay")} sidebar={sidebar}>
           <fieldset class="npe-navigation-overlay" disabled={disabled || !!bindings.overlayMenu}>

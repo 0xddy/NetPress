@@ -3139,3 +3139,62 @@ describe("检查器 · 区块标签", () => {
     expect(ui.querySelectorAll("[aria-level]").length).toBe(1);
   });
 });
+
+
+it("共享菜单选择、新建及经典导入只保存ref，真实内容可编辑，管理链接与主题权限匹配", async () => {
+  const context: MountContext = { apiBase: "/shared-ui", csrf: { header: "X", token: "t" }, user: { id: 901, name: "admin", capabilities: ["site:themes"] }, locale: "zh-CN", page: { url: "/edit", title: "", pluginId: "core" } };
+  const shared = { id: 7, version: 1, title: "Shared Test", status: "published", body: { v: 1, blocks: [{ id: "link", type: "core/navigation-link", attrs: { label: "Shared Link", url: "/shared" } }] } };
+  const alternative = { ...shared, id: 10, title: "Alternative Test", body: { v: 1, blocks: [{ id: "alternative-link", type: "core/navigation-link", attrs: { label: "Alternative Link", url: "/alternative" } }] } };
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/menus")) return Response.json([{ id: 5, name: "Classic Test" }]);
+    if (String(url).includes("import-classic")) return Response.json({ ...shared, id: 9, title: "Classic Test", status: "draft" });
+    if (init?.method === "POST") return Response.json({ ...shared, id: 8, title: __("Navigation.DefaultMenuTitle"), status: "draft", body: { v: 1, blocks: [] } });
+    if (String(url).includes("?")) return Response.json({ items: [shared, alternative], total: 2, totalPages: 1 });
+    return Response.json(String(url).endsWith("/10") ? alternative : shared);
+  });
+  const { canvas, store, ui } = setup({ v: 1, blocks: [
+    { id: "before-menu", type: "core/paragraph", attrs: { text: "Before menu" } },
+    { id: "nav-shared", type: "core/navigation" },
+    { id: "after-menu", type: "core/paragraph", attrs: { text: "After menu" } },
+  ] },
+    (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, canvas.view.state.doc.child(0).nodeSize))), nullMediaService, context);
+  render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+  const choose = async (label: string) => {
+    ui.querySelector<HTMLButtonElement>('.npe-shared-navigation-control button[aria-haspopup]')!.click(); await flush();
+    const item = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemradio"]')].find((button) => button.textContent?.trim() === label)!;
+    expect(item).toBeDefined(); item.click();
+    expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect((canvas.view.state.selection as NodeSelection).node.attrs.id).toBe("nav-shared");
+    await flush(); await flush();
+    expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect((canvas.view.state.selection as NodeSelection).node.attrs.id).toBe("nav-shared");
+    expect(ui.querySelector('.npe-shared-navigation-control')).not.toBeNull();
+    expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("Before menu");
+    expect(canvas.getTree().blocks[2]!.attrs!.text).toBe("After menu");
+  };
+  try {
+    await flush(); await flush();
+    await choose("Shared Test");
+    expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(7);
+    expect(canvas.getTree().blocks[1]!.children).toBeUndefined();
+    expect(canvas.view.state.doc.child(1).textContent).toBe("Shared Link");
+    expect(canvas.view.dom.querySelector('.npe-navigation-label')).not.toBeNull();
+    await choose("Alternative Test");
+    expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(10);
+    expect(canvas.view.state.doc.child(1).textContent).toBe("Alternative Link");
+    await choose(__("Navigation.CreateMenu"));
+    expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(8);
+    const creation = request.mock.calls.find((call) => call[1]?.method === "POST" && !String(call[0]).includes("import-classic"))!;
+    expect(JSON.parse(String(creation[1]!.body))).toEqual({ title: __("Navigation.DefaultMenuTitle"), status: "draft", body: { v: 1, blocks: [] } });
+    await choose("Classic Test");
+    expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(9);
+    expect(ui.querySelector('.npe-shared-navigation-control a')?.getAttribute("href")).toBe("/admin/site-editor/navigation/9");
+    expect(canvas.getTree().blocks[1]!.children).toBeUndefined();
+    const unauthorized = setup({ v: 1, blocks: [{ id: "restricted", type: "core/navigation", attrs: { ref: 7 } }] },
+      (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))), nullMediaService, { ...context, user: { ...context.user, capabilities: [] } });
+    render(<BlockPanel store={unauthorized.store} announce={() => {}} variant="sidebar" />, unauthorized.ui); await flush();
+    expect(unauthorized.ui.querySelector('.npe-shared-navigation-control')).toBeNull();
+    expect(unauthorized.canvas.view.dom.querySelector<HTMLElement>('.npe-navigation-shared')?.contentEditable).toBe("false");
+    unauthorized.canvas.destroy();
+  } finally { canvas.destroy(); request.mockRestore(); }
+});

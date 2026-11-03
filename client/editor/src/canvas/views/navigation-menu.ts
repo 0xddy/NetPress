@@ -91,7 +91,7 @@ export class NavigationMenuView implements NodeView {
         this.node.attrs.ariaLabel || __("CommandPalette.Navigation"),
       );
     const fallback =
-      this.dom.tagName === "NAV" && this.node.content.size === 0 && !!this.context.plugins?.preview;
+      this.dom.tagName === "NAV" && this.node.attrs.ref == null && this.node.content.size === 0 && !!this.context.plugins?.preview;
     if (fallback) {
       if (!this.preview) {
         this.preview = new NavigationPreview(this.node, this.context, this.codec);
@@ -175,6 +175,7 @@ class NavigationPreview {
         if (controller.signal.aborted) return;
         this.dom.removeAttribute("aria-busy");
         this.body.innerHTML = result.html;
+        if (isSharedNavigation(this.node) && !result.html.trim()) this.body.textContent = __("Navigation.MenuMissing");
         this.styles.textContent = result.styles?.join("\n") ?? "";
         if (result.styles?.length) this.dom.prepend(this.styles);
         else this.styles.remove();

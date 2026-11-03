@@ -10,7 +10,7 @@ import type { Node } from "prosemirror-model";
 
 /** ref 包括 0 在内均代表共享菜单，不能把本地影子内容当成真实菜单编辑。 */
 export function isSharedNavigation(node: Node): boolean {
-  return node.type.name === nodeName("core/navigation") && node.attrs.ref != null;
+  return node.type.name === nodeName("core/navigation") && node.attrs.ref != null && node.attrs.npSharedNavigationEditable !== true;
 }
 
 function editableNavigation(doc: Node, pos: number): boolean {

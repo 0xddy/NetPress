@@ -6,6 +6,7 @@ import { useBlockGlobals } from "../components/useBlockGlobals";
 import { useApp, usePost } from "../services";
 import { CheckboxControl } from "./controls/controls";
 import "./site-changes.css";
+import { useNavigationMenus } from "../../navigation-menus";
 import { useNavigationOverlays } from "../navigation-overlays";
 import { useSiteIdentity, type IdentityField } from "../../site-identity";
 import { PanelBody } from "../components/PanelBody";
@@ -14,6 +15,8 @@ import { PanelBody } from "../components/PanelBody";
 export function SiteChangesPanel() {
   const app = useApp();
   const overlays = useNavigationOverlays(app);
+  const menus = useNavigationMenus(app);
+  const [excludedMenus, setExcludedMenus] = useState<ReadonlySet<number>>(new Set());
   const root = overlays.root;
   const post = usePost(root.post);
   const globals = useBlockGlobals(root.store);
@@ -30,9 +33,9 @@ export function SiteChangesPanel() {
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
-  const busy = saving || overlays.busy || globals.busy || post.saving !== null;
-  const count = Number(globals.pending) + Number(postDirty) + templates.length + siteFields.length;
-  const selected = selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
+  const busy = saving || menus.busy || overlays.busy || globals.busy || post.saving !== null;
+  const count = Number(globals.pending) + Number(postDirty) + templates.length + menus.pending.length + siteFields.length;
+  const selected = menus.pending.some((item) => !excludedMenus.has(item.record.id)) || selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
 
   useLayoutEffect(() => {
     const previous = document.activeElement;
@@ -50,6 +53,7 @@ export function SiteChangesPanel() {
     setSaving(true);
     setError(null);
     try {
+      for (const menu of menus.pending) if (!excludedMenus.has(menu.record.id)) await menus.save(menu);
       if (selectedFields.length) await identity?.save(selectedFields);
       if (stylesSelected && globals.pending) await globals.save();
       for (const template of templates) {
@@ -171,6 +175,13 @@ export function SiteChangesPanel() {
             </div>
           </section>
         )}
+        {menus.pending.map((menu) => <section class="npe-site-changes__entity" key={`menu:${menu.record.id}`}>
+          <CheckboxControl label={__("CommandPalette.Navigation")} checked={!excludedMenus.has(menu.record.id)} disabled={busy}
+            onChange={(checked) => setExcludedMenus((previous) => { const next = new Set(previous); if (checked) next.delete(menu.record.id); else next.add(menu.record.id); return next; })} />
+          <div class="npe-site-changes__details"><strong>{menu.record.title}</strong>
+            <Button variant="link" disabled={busy} onClick={() => menus.discard(menu)}>{__("Navigation.DiscardMenu")}</Button>
+          </div>
+        </section>)}
         {templates.map((template) => {
           const key = `${template.record.theme}//${template.record.slug}`;
           return <section class="npe-site-changes__entity" key={key}>
