@@ -23,11 +23,15 @@ public class HookBenchmarks
     private FilterHook<string, int> _unknownKey = null!;
     private ServiceProvider _services = null!;
 
+    /// <summary>同时测量生产默认的逐处理器统计，以及关闭统计后的调度开销。</summary>
+    [Params(true, false)]
+    public bool CollectStatistics { get; set; }
+
     /// <summary>登记 5 个空过滤器、1 个整体键订阅者、1 个空事件处理器。</summary>
     [GlobalSetup]
     public void Setup()
     {
-        var builder = new HookTableBuilder();
+        var builder = new HookTableBuilder(new HookOptions { CollectStatistics = CollectStatistics });
         var plugin = builder.ForPlugin(new PluginContext("bench.plugin", SemanticVersion.Parse("1.0.0"), "", true));
         for (var i = 0; i < 5; i++)
         {

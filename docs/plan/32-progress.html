@@ -14,6 +14,15 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="hook-diagnostics-cost">2026-11-03 · 钩子调度与生产诊断开销</h2>
+<p>阶段 2 记录的五个同步过滤器 12.6 ns 来自当时默认关闭逐处理器统计的版本。阶段 5 为诊断页默认开启调用计数、错误计数和计时。当前 Release 用同一 BenchmarkDotNet 进程内工具链、相同的五个空处理器对照两个设置。以下为每次调用均值，表中三个场景均未分配托管内存。</p>
+<table><thead><tr><th>场景</th><th>开启统计（当前默认）</th><th>关闭统计</th><th>设计目标</th></tr></thead><tbody>
+<tr><td>无处理器的同步过滤器</td><td>0.54 ns</td><td>0.62 ns</td><td>&lt; 2 ns</td></tr>
+<tr><td>无处理器的事件</td><td>1.72 ns</td><td>1.94 ns</td><td>&lt; 2 ns</td></tr>
+<tr><td>五个同步过滤器</td><td>191.79 ns</td><td>10.58 ns</td><td>&lt; 50 ns</td></tr>
+</tbody></table>
+<p>默认配置的五处理器路径仍超出目标。另一次独立默认配置测量为 189.77 ns。开启统计时每个处理器取前后时间戳并累加调用次数和时间；关掉统计后，异常隔离与熔断仍由原调度实现负责。基准可用 <code>dotnet run -c Release --project benchmarks/NetPress.Benchmarks -- --filter "*HookBenchmarks*"</code> 复跑，完整两组十项结果在 <code>artifacts/hooks-diagnostics-comparison/results/</code>。</p>
+
 <h2 id="gallery-link-target">2026-11-03 · 图库和单张图片的链接目标</h2>
 <p>WordPress 7.1.4 参考站的 38 次编辑操作与 11 次访客点击显示，图库切到「无」时隐藏新标签页开关，切到「点击放大」时仍显示。单张图片可以覆盖父设置。NetPress 在独立站点操作相同控件，验证媒体与附件的跳转地址、灯箱、重置与撤销、混合目标保存重开，以及链接设置中逐字输入和帮助链接的键盘操作。CLI 导出的两张图片经 WordPress 原生解析，各自保留链接目标、关系、CSS 类和说明。见<a href="43-block-editor-wp.html#gallery-link-target">控件行为</a>和 <code>artifacts/gallery-tabs-live/run-30176795bc1d4da08ddadb07ef2cf00a/</code>。</p>
 <p>引文回归另发现浏览器已选中四字，内部编辑器仍可能只记录前三字。现于键盘命令前和扩选结束时同步原生选区。真实 Chromium 的鼠标拖选、键盘正反向扩选与格式操作均保留四字；原整站中失败的严格场景也单独复跑通过。初次整站鼠标点击失败的时序未能单独重现。见 <code>artifacts/wp-block-controls/citation-native-range-chrome.log</code>。</p>
