@@ -45,12 +45,14 @@ export function coverBackground(attrs: Attrs, url: unknown, alt: string): DOMOut
     (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) * 100 : 50) + "%";
   const point = percent(coordinates?.x) + " " + percent(coordinates?.y);
   const className = "np-cover__media";
-  if (attrs.backgroundType === "video" && !attrs.useFeaturedImage)
+  if (attrs.backgroundType === "video" && !attrs.useFeaturedImage) {
+    const poster = normalizeBackgroundImage({ url: attrs.poster })?.url;
     return [
       "video",
       {
         class: className,
         src: safe,
+        ...(poster ? { poster } : {}),
         autoplay: "",
         muted: "",
         loop: "",
@@ -59,6 +61,7 @@ export function coverBackground(attrs: Attrs, url: unknown, alt: string): DOMOut
         style: "object-position:" + point,
       },
     ];
+  }
   if (attrs.isRepeated || attrs.hasParallax)
     return [
       "div",

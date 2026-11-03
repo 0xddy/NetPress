@@ -1,0 +1,63 @@
+.npe-poster {
+  position: relative;
+  min-height: 40px;
+}
+
+.npe-poster__preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.npe-poster__preview img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  min-height: 100px;
+  object-fit: cover;
+}
+
+.npe-poster__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.npe-poster__actions > button {
+  flex: 1;
+  min-width: 0;
+}
+
+.npe-poster.has-poster .npe-poster__actions {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+}
+
+.npe-poster.has-poster .npe-poster__actions > button {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--npa-wp-surface) 80%, transparent);
+  color: var(--npa-wp-text);
+}
+
+.npe-poster__preview:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-poster__status,
+.npe-poster__drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: color-mix(in srgb, var(--npa-wp-surface) 90%, transparent);
+  pointer-events: none;
+}
+
+.npe-poster__drop {
+  border: 2px dashed var(--npa-wp-accent);
+}

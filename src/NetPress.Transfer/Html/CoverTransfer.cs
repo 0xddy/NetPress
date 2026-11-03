@@ -44,9 +44,21 @@ internal static partial class CoverTransfer
         if (Text(source?["sizeSlug"] ?? source?["size"]) is { Length: > 0 } size)
             result["size"] = size;
         if (embed)
+        {
             result["backgroundType"] = "embed-video";
+        }
         else if (Text(source?["backgroundType"]) == "video" || mediaElement?.LocalName == "video")
+        {
             result["backgroundType"] = "video";
+            // WordPress 从 video 的 HTML 属性读取海报；本站原生属性仅用于无外壳的导出投影。
+            var poster = shell is null ? Text(source?["poster"]) : mediaElement?.LocalName == "video" ? mediaElement.GetAttribute("poster") : null;
+            if (InlineImage.IsSafeSource(poster))
+            {
+                var rewritten = options.RewriteUrl?.Invoke(poster) ?? poster;
+                if (InlineImage.IsSafeSource(rewritten))
+                    result["poster"] = rewritten;
+            }
+        }
         foreach (var key in new[] { "hasParallax", "isRepeated", "useFeaturedImage" })
         {
             if (Flag(source?[key]) == true)
@@ -157,6 +169,8 @@ internal static partial class CoverTransfer
             if (video)
             {
                 html.Append("<video class=\"wp-block-cover__video-background intrinsic-ignore\" autoplay muted loop playsinline src=\"").Append(E(source)).Append('"');
+                if (Text(native["poster"]) is { } poster)
+                    html.Append(" poster=\"").Append(E(poster)).Append('"');
             }
             else if (!parallax && !repeated)
             {

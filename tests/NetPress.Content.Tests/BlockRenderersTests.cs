@@ -220,16 +220,19 @@ public sealed class CoreBlockRendererHtmlTests
 
         // 视频使用静音循环内联背景，不吞掉独立子块。
         var videoCover = parser.ParseDocument((await RenderAsync("""
-            {"type":"core/cover","attrs":{"backgroundType":"video","src":"/background.mp4","dimRatio":0,"isDark":false},
+            {"type":"core/cover","attrs":{"backgroundType":"video","src":"/background.mp4","poster":"/poster.png?x=1&y=2","dimRatio":0,"isDark":false},
               "children":[{"type":"core/paragraph","attrs":{"text":"视频上文字"}}]}
             """)).Html.Value);
         var backgroundVideo = videoCover.QuerySelector(".np-cover.is-light > video.np-cover__media")!;
         Assert.NotNull(backgroundVideo);
         Assert.Equal("/background.mp4", backgroundVideo.GetAttribute("src"));
+        Assert.Equal("/poster.png?x=1&y=2", backgroundVideo.GetAttribute("poster"));
         Assert.All(new[] { "autoplay", "muted", "loop", "playsinline" }, attribute => Assert.True(backgroundVideo.HasAttribute(attribute)));
         Assert.Equal("true", backgroundVideo.GetAttribute("aria-hidden"));
         Assert.Equal("opacity:0", videoCover.QuerySelector(".np-cover__overlay")!.GetAttribute("style"));
         Assert.Equal("视频上文字", videoCover.QuerySelector(".np-cover__inner p")!.TextContent);
+        var badPoster = await RenderAsync("""{"type":"core/cover","attrs":{"backgroundType":"video","src":"/background.mp4","poster":"javascript:alert(1)"}}""");
+        Assert.False(parser.ParseDocument(badPoster.Html.Value).QuerySelector("video")!.HasAttribute("poster"));
 
         var embedded = await RenderAsync("""
             {"type":"core/cover","attrs":{"src":"https://youtu.be/abcdefghijk","media":1,"backgroundType":"embed-video"},

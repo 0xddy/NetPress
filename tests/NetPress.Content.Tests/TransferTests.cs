@@ -341,7 +341,7 @@ public sealed class TransferTests
             <!-- /wp:cover -->
             <!-- wp:cover --><div class="wp-block-cover"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-100 has-background-dim"></span><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
             <!-- wp:cover {"customOverlayColor":"#123456","dimRatio":70,"isDark":false,"tagName":"header"} --><header class="wp-block-cover is-light"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-70 has-background-dim" style="background-color:#123456"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>纯色封面</p><!-- /wp:paragraph --></div></header><!-- /wp:cover -->
-            <!-- wp:cover {"url":"https://example.org/video.mp4","backgroundType":"video","dimRatio":0,"focalPoint":{"x":0.3,"y":0.6}} --><div class="wp-block-cover"><video class="wp-block-cover__video-background intrinsic-ignore" autoplay muted loop playsinline src="https://example.org/video.mp4" data-object-fit="cover"></video><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>视频盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"url":"https://example.org/video.mp4","backgroundType":"video","dimRatio":0,"focalPoint":{"x":0.3,"y":0.6}} --><div class="wp-block-cover"><video class="wp-block-cover__video-background intrinsic-ignore" autoplay muted loop playsinline src="https://example.org/video.mp4" poster="https://old.example/poster.png?x=1&amp;y=2" data-object-fit="cover"></video><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>视频盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://example.org/repeat.png","alt":"纹理","hasParallax":true,"isRepeated":true,"overlayColor":"accent","dimRatio":30} --><div class="wp-block-cover has-parallax is-repeated"><div class="wp-block-cover__image-background has-parallax is-repeated" style="background-image:url(https://example.org/repeat.png)"></div><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
             <!-- wp:cover {"useFeaturedImage":true} --><div class="wp-block-cover"><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://www.youtube.com/watch?v=abcdefghijk","dimRatio":50,"backgroundType":"embed-video","contentPosition":"bottom right"} --><div class="wp-block-cover has-custom-content-position is-position-bottom-right"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://www.youtube.com/watch?v=abcdefghijk</div></figure><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>YouTube 盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
@@ -355,6 +355,7 @@ public sealed class TransferTests
         Assert.Equal(150, mapped.Blocks[0].GetInt32("media"));
         Assert.Equal("https://new.example/cover.png", mapped.Blocks[0].GetString("src"));
         Assert.Equal("100vh", mapped.Blocks[0].GetString("minHeight"));
+        Assert.Equal("https://new.example/poster.png?x=1&y=2", mapped.Blocks[3].GetString("poster"));
         Assert.Equal(2, mapped.Blocks[0].Children.Count);
         Assert.Equal("core/group", mapped.Blocks[0].Children[1].Type);
         Assert.Equal("core/heading", Assert.Single(mapped.Blocks[0].Children[1].Children).Type);
@@ -367,6 +368,22 @@ public sealed class TransferTests
         var inferred = Assert.Single(converter.Convert("""<!-- wp:cover --><div class="wp-block-cover"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://vimeo.com/123456789</div></figure><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->""").Blocks);
         Assert.Equal("embed-video", inferred.GetString("backgroundType"));
         Assert.Equal("https://vimeo.com/123456789", inferred.GetString("src"));
+        // 海报来自原生视频元素，块注释不能替代缺失的 HTML 属性。
+        var posterless = """<!-- wp:cover {"url":"https://example.org/video.mp4","backgroundType":"video","poster":"https://example.org/stale.png"} --><div class="wp-block-cover"><video class="wp-block-cover__video-background" src="https://example.org/video.mp4"></video><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->""";
+        Assert.Null(Assert.Single(converter.Convert(posterless).Blocks).GetString("poster"));
+        foreach (var backgroundType in new[] { "image", "embed-video" })
+        {
+            var unrelated = posterless.Replace("\"backgroundType\":\"video\"", "\"backgroundType\":\"" + backgroundType + "\"", StringComparison.Ordinal)
+                .Replace("<video ", "<img ", StringComparison.Ordinal).Replace("</video>", "", StringComparison.Ordinal)
+                .Replace("src=\"https://example.org/video.mp4\"", "src=\"https://example.org/image.png\" poster=\"https://example.org/ignored.png\"", StringComparison.Ordinal);
+            Assert.Null(Assert.Single(converter.Convert(unrelated).Blocks).GetString("poster"));
+        }
+        foreach (var unsafePoster in new[] { "javascript:alert(1)", "data:image/png,test", "//example.org/poster.png", "https://user@example.org/poster.png", "/uploads/\\poster.png", " https://example.org/poster.png" })
+        {
+            var unsafeSource = source.Replace("https://old.example/poster.png?x=1&amp;y=2", WebUtility.HtmlEncode(unsafePoster), StringComparison.Ordinal);
+            Assert.Null(converter.Convert(unsafeSource).Blocks[3].GetString("poster"));
+        }
+        Assert.Null(converter.Convert(source, new HtmlConvertOptions { RewriteUrl = url => url.Contains("poster.png", StringComparison.Ordinal) ? "javascript:alert(1)" : url }).Blocks[3].GetString("poster"));
         foreach (var unsafeUrl in new[] { "javascript:alert(1)", "data:text/html,test", "//youtube.com/watch?v=abcdefghijk", "https://user@youtube.com/watch?v=abcdefghijk" })
         {
             var unsafeCover = Assert.Single(converter.Convert("<!-- wp:cover " + JsonSerializer.Serialize(new { url = unsafeUrl, id = 15, backgroundType = "embed-video" }) + " --><div class=\"wp-block-cover\"><div class=\"wp-block-cover__inner-container\"></div></div><!-- /wp:cover -->", new HtmlConvertOptions { MapMediaId = _ => 150 }).Blocks);
@@ -393,6 +410,8 @@ public sealed class TransferTests
         Assert.Equal(9, CountOf(html, "<!-- wp:cover"));
         Assert.Equal(9, CountOf(html, "wp-block-cover__inner-container"));
         Assert.Equal(3, CountOf(html, "<figure class=\"wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed\">"));
+        Assert.Contains("poster=\"https://old.example/poster.png?x=1&amp;y=2\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"poster\":", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"wp-block-embed__wrapper\">https://www.youtube.com/watch?v=abcdefghijk</div>", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"wp-block-embed__wrapper\">https://vimeo.com/123456789</div>", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"wp-block-embed__wrapper\">https://unknown.example/watch/123?x=1&amp;y=2</div>", html, StringComparison.Ordinal);
@@ -421,6 +440,20 @@ public sealed class TransferTests
         var restored = (await contents.FindAsync("post", "cover-public", Ct))!;
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Body.ToJson()), JsonNode.Parse(restored.Body.ToJson())), restored.Body.ToJson());
         Assert.Equal(html, (await Export(restored.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value);
+
+        // 清除后重存、再次导出与导入，不能复活旧海报。
+        var clearedBody = JsonNode.Parse(restored.Body.ToJson())!;
+        clearedBody["blocks"]![3]!["attrs"]!.AsObject().Remove("poster");
+        var cleared = (await contents.SaveAsync(new ContentDraft("post") { Id = restored.Id, Version = restored.Version, Title = restored.Title, Slug = restored.Slug, AuthorId = authorId, Body = BlockTree.Parse(clearedBody.ToJsonString()) }, Ct)).Content!;
+        var clearedHtml = (await Export(cleared.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("poster=", clearedHtml, StringComparison.Ordinal);
+        Assert.Null(converter.Convert(clearedHtml).Blocks[3].GetString("poster"));
+
+        // 非视频和恶意原生属性导出时也不得泄漏到海报属性或块注释。
+        var invalidPosterBody = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/cover","attrs":{"src":"https://example.org/image.png","poster":"https://example.org/ignored.png"}},{"type":"core/cover","attrs":{"src":"https://vimeo.com/123456789","backgroundType":"embed-video","poster":"https://example.org/ignored.png"}},{"type":"core/cover","attrs":{"src":"https://example.org/video.mp4","backgroundType":"video","poster":"javascript:alert(1)"}}]}""");
+        var invalidPoster = (await contents.SaveAsync(new ContentDraft("post") { Title = "无效封面海报", Slug = "cover-invalid-poster", AuthorId = authorId, Body = invalidPosterBody }, Ct)).Content!;
+        var invalidPosterHtml = (await Export(invalidPoster.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("poster", invalidPosterHtml, StringComparison.Ordinal);
 
         // 仅媒体 ID 的背景也须解析媒体库地址，视差分支不能依赖前台 CSS 的反向提取。
         var media = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload { FileName = "cover-id-only.png", Content = new MemoryStream(ApiClient.Pixel), Title = "仅 ID 封面", AuthorId = authorId }, Ct)).Item!;

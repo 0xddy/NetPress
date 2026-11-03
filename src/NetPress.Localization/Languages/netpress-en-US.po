@@ -21320,3 +21320,18 @@ msgstr "This file type is not allowed for this media selection."
 
 msgid "Mediapicker.UploadedToThisPost"
 msgstr "Uploaded to this post"
+
+msgid "Cover.EditPoster"
+msgstr "Edit or replace the poster image."
+
+msgid "Cover.PosterPreview"
+msgstr "Poster image preview"
+
+msgid "Cover.CurrentPosterURL"
+msgstr "The current poster image url is {0}."
+
+msgid "Cover.NoPosterSelected"
+msgstr "There is no poster image currently selected."
+
+msgid "Cover.SelectPosterImage"
+msgstr "Select poster image"

@@ -11,6 +11,7 @@ import type { EditorStore } from "../ui/store";
 import { Box, SupportsPanels } from "./supports";
 import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
 import { ColorRow } from "./colors/ColorRow";
+import { PosterImageControl } from "./PosterImageControl";
 import type { ComponentChildren } from "preact";
 import "./CoverInspector.css";
 import { enumLabel } from "./labels";
@@ -187,6 +188,15 @@ export function CoverInspector({
                   />
                 </div>
               </>
+            )}
+            {source && !image && !featured && !embed && (
+              <PosterImageControl
+                key={id}
+                store={store}
+                node={node}
+                prefix={prefix}
+                onChange={change}
+              />
             )}
             {image && !featured && source && (
               <TextControl

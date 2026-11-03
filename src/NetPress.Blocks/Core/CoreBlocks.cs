@@ -204,6 +204,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")))
             .Attribute(BlockAttributeDefinition.Text("alt", I18n.Mark("Common.AlternativeText"), defaultValue: null))
             .Attribute(BlockAttributeDefinition.Enum("backgroundType", ["image", "video", "embed-video"], defaultValue: "image"))
+            .Attribute(BlockAttributeDefinition.Url("poster", I18n.Mark("VideoSettings.Poster")))
             .Attribute(BlockAttributeDefinition.Boolean("useFeaturedImage"))
             .Attribute(BlockAttributeDefinition.Text("size", defaultValue: null))
             .Attribute(BlockAttributeDefinition.WholeNumber("dimRatio", defaultValue: 100, min: 0, max: 100))

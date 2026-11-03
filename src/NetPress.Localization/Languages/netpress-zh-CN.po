@@ -21320,3 +21320,18 @@ msgstr "此文件类型不适用于当前媒体选择。"
 
 msgid "Mediapicker.UploadedToThisPost"
 msgstr "上传到本文章的"
+
+msgid "Cover.EditPoster"
+msgstr "编辑或替换海报图片。"
+
+msgid "Cover.PosterPreview"
+msgstr "海报图片预览"
+
+msgid "Cover.CurrentPosterURL"
+msgstr "当前封面图片的 URL 为 {0}。"
+
+msgid "Cover.NoPosterSelected"
+msgstr "当前未选择封面图片。"
+
+msgid "Cover.SelectPosterImage"
+msgstr "选择海报图片"

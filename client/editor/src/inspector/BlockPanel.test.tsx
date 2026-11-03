@@ -278,7 +278,7 @@ describe("检查器 · 区块标签", () => {
     render(<BlockPanel variant="sidebar" store={store} announce={(text) => said.push(text)} />, ui);
     const warning = () => ui.querySelector<HTMLButtonElement>(".npe-elements__warning-button");
     await vi.waitFor(() => expect(warning()).not.toBeNull());
-    expect(said).toContain(__("Elements.LinkContrastWarning"));
+    await vi.waitFor(() => expect(said).toContain(__("Elements.LinkContrastWarning")));
     warning()!.focus();
     warning()!.click();
     await flush();
@@ -1561,6 +1561,177 @@ describe("检查器 · 区块标签", () => {
       canvas.view.destroy();
     },
   );
+
+  it("原生视频封面可设置、替换、移除和拖放海报，撤销及异步权限保护保持有效", async () => {
+    const image: MediaInfo = {
+      id: 71,
+      url: "/poster.jpg",
+      mimeType: "image/jpeg",
+      title: "海报",
+      alt: "",
+      fileName: "poster.jpg",
+    };
+    const pick = vi.fn<MediaService["pick"]>().mockResolvedValue([image]);
+    const upload = vi
+      .fn<MediaService["upload"]>()
+      .mockResolvedValue({ ...image, url: "/uploaded.jpg" });
+    const { ui, canvas, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "cover",
+            type: "core/cover",
+            attrs: { src: "/cover.mp4", backgroundType: "video", media: 7 },
+            children: [{ id: "inner", type: "core/paragraph", attrs: { text: "封面" } }],
+          },
+          { id: "other", type: "core/paragraph", attrs: { text: "邻块" } },
+        ],
+      },
+      (c) =>
+        c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      { ...nullMediaService, canPick: true, canUpload: true, pick, upload },
+    );
+    const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+    const buttons = () => ui.querySelectorAll<HTMLButtonElement>(".npe-poster__actions button");
+    const patch = async (values: Record<string, unknown>) => {
+      const tr = canvas.view.state.tr;
+      for (const [name, value] of Object.entries(values)) tr.setNodeAttribute(0, name, value);
+      canvas.view.dispatch(tr);
+      await flush();
+    };
+    const drop = async (file: File) => {
+      const event = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: { files: [file] } });
+      ui.querySelector(".npe-poster")!.dispatchEvent(event);
+      await flush();
+    };
+    try {
+      await flush();
+      expect(buttons()).toHaveLength(1);
+      expect(buttons()[0]!.textContent).toBe(__("VideoSettings.SetPoster"));
+      buttons()[0]!.click();
+      await flush();
+      expect(pick).toHaveBeenCalledWith({ mime: "image/", title: __("Cover.SelectPosterImage") });
+      expect(attrs()).toMatchObject({
+        poster: "/poster.jpg",
+        src: "/cover.mp4",
+        media: 7,
+        backgroundType: "video",
+      });
+      expect(
+        ui.querySelector<HTMLImageElement>(".npe-poster__preview img")!.getAttribute("src"),
+      ).toBe("/poster.jpg");
+      pick.mockResolvedValueOnce([{ ...image, url: "/replacement.jpg" }]);
+      ui.querySelector<HTMLButtonElement>(".npe-poster__preview")!.click();
+      await flush();
+      expect(attrs().poster).toBe("/replacement.jpg");
+      expect(buttons()[0]!.textContent).toBe(__("ImageReplace.Replace"));
+      expect(buttons()[1]!.textContent).toBe(__("MediaControl.Remove"));
+      buttons()[1]!.click();
+      await flush();
+      expect(attrs().poster).toBe("");
+      expect(document.activeElement).toBe(buttons()[0]);
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      await flush();
+      expect(attrs().poster).toBe("/replacement.jpg");
+      await drop(new File(["image"], "poster.jpg", { type: "image/jpeg" }));
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(attrs().poster).toBe("/uploaded.jpg");
+      await drop(new File(["video"], "bad.mp4", { type: "video/mp4" }));
+      expect(upload).toHaveBeenCalledTimes(1);
+      upload.mockRejectedValueOnce(new Error("upload"));
+      await drop(new File(["image"], "poster.jpg", { type: "image/jpeg" }));
+      expect(ui.textContent).toContain(__("Files.UploadFailed"));
+      let finishUpload: (value: MediaInfo) => void = () => {};
+      upload.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishUpload = resolve;
+          }),
+      );
+      await drop(new File(["image"], "poster.jpg", { type: "image/jpeg" }));
+      await patch({ src: "/other.mp4" });
+      finishUpload(image);
+      await flush();
+      expect(attrs().poster).toBe("/uploaded.jpg");
+      await patch({ src: "/cover.mp4" });
+      for (const result of [
+        null,
+        [{ ...image, mimeType: "video/mp4" }],
+        [{ ...image, url: "javascript:alert(1)" }],
+      ]) {
+        pick.mockResolvedValueOnce(result);
+        buttons()[0]!.click();
+        await flush();
+        expect(attrs().poster).toBe("/uploaded.jpg");
+      }
+      pick.mockRejectedValueOnce(new Error("picker"));
+      buttons()[0]!.click();
+      await flush();
+      expect(ui.textContent).toContain(__("MediaControl.CouldNotOpenThePicker"));
+      let finish: (value: readonly MediaInfo[]) => void = () => {};
+      const deferPicker = async () => {
+        pick.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve;
+            }),
+        );
+        buttons()[0]!.click();
+        await flush();
+        expect(buttons()[0]!.disabled).toBe(true);
+      };
+      await deferPicker();
+      await patch({ backgroundType: "image" });
+      finish([image]);
+      await flush();
+      expect(attrs().poster).toBe("/uploaded.jpg");
+      expect(ui.querySelector(".npe-poster")).toBeNull();
+      await patch({ backgroundType: "video" });
+      await deferPicker();
+      await patch({ [BINDINGS_ATTR]: { poster: { source: "test" } } });
+      finish([image]);
+      await flush();
+      expect(attrs().poster).toBe("/uploaded.jpg");
+      expect([...buttons()].every((button) => button.disabled)).toBe(true);
+      await drop(new File(["image"], "poster.jpg", { type: "image/jpeg" }));
+      expect(upload).toHaveBeenCalledTimes(3);
+      await patch({ [BINDINGS_ATTR]: {} });
+      await deferPicker();
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(
+          TextSelection.create(
+            canvas.view.state.doc,
+            canvas.view.state.doc.firstChild!.nodeSize + 1,
+          ),
+        ),
+      );
+      // 选择离开后立即切回，同一次异步结果仍然无效。
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+      );
+      await flush();
+      finish([image]);
+      await flush();
+      expect(attrs().poster).toBe("/uploaded.jpg");
+      await deferPicker();
+      canvas.view.setProps({ editable: () => false });
+      store.notify();
+      finish([image]);
+      await flush();
+      expect(attrs().poster).toBe("/uploaded.jpg");
+      expect([...buttons()].every((button) => button.disabled)).toBe(true);
+      canvas.view.setProps({ editable: () => true });
+      await patch({ backgroundType: "embed-video" });
+      expect(ui.querySelector(".npe-poster")).toBeNull();
+      await patch({ backgroundType: "video", useFeaturedImage: true });
+      expect(ui.querySelector(".npe-poster")).toBeNull();
+      expect(canvas.getTree().blocks[1]!.attrs).toEqual({ text: "邻块" });
+    } finally {
+      canvas.view.destroy();
+    }
+  });
 
   it("视频设置可改播放策略和海报，异步选图不污染邻块，绑定属性保持禁用", async () => {
     const image: MediaInfo = {

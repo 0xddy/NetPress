@@ -72,7 +72,10 @@ public sealed class CoverBlock : BlockRenderer
             else if (video)
             {
                 html.Append("<video class=\"np-cover__media\" autoplay muted loop playsinline aria-hidden=\"true\" src=\"")
-                    .Append(Html.Escape(safe)).Append("\" style=\"object-position:").Append(point).Append("\"></video>");
+                    .Append(Html.Escape(safe)).Append('"');
+                if (block.GetString("poster") is { } poster && InlineImage.IsSafeSource(poster))
+                    html.Append(" poster=\"").Append(Html.Escape(poster)).Append('"');
+                html.Append(" style=\"object-position:").Append(point).Append("\"></video>");
             }
             else if (parallax || repeated)
             {
