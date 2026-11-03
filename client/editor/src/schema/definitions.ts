@@ -1137,6 +1137,26 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "none" },
     supports: { ...TYPOGRAPHY, anchor: true, inserter: false, multiple: false },
   },
+  ...[true, false].map((title): BlockDefinition => ({
+    name: title ? "core/site-title" : "core/site-tagline",
+    get title() { return title ? __("SetupPage.SiteTitle") : __("SiteIdentity.Tagline"); },
+    get description() { return title ? __("SiteIdentity.TitleDescription") : __("SiteIdentity.TaglineDescription"); },
+    category: "theme",
+    icon: title ? "heading" : "paragraph",
+    attributes: {
+      level: { type: "integer", default: title ? 1 : 0, min: 0, max: 6 },
+      levelOptions: { type: "array", items: "integer", default: [0, 1, 2, 3, 4, 5, 6] },
+      textAlign: { type: "enum", values: ["left", "center", "right"] },
+      elements: { type: "object" },
+      ...(title ? {
+        isLink: { type: "boolean" as const, default: true },
+        linkTarget: { type: "string" as const, default: "_self" },
+      } : {}),
+    },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
+    render: "renderer",
+  })),
 ];
 
 /** 按名字索引。 */

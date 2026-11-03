@@ -1,0 +1,4 @@
+.npe-site-identity > :is(h1, h2, h3, h4, h5, h6, p) { margin: 0; }
+.npe-site-identity .ProseMirror { font: inherit; color: inherit; min-height: 1em; outline: none; white-space: pre-wrap; }
+.npe-site-identity .ProseMirror[data-empty="true"]::before { content: attr(data-placeholder); opacity: 0.62; pointer-events: none; position: absolute; }
+.npe-site-identity .np-site-title :where(a) { color: inherit; font: inherit; letter-spacing: inherit; text-decoration: inherit; }

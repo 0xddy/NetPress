@@ -19,6 +19,7 @@ public static class BlockBaseCss
     public static string Css { get; } = """
         .np-cover{display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;min-height:430px;padding:1em;box-sizing:border-box;overflow:hidden}
         .np-cover.has-default-cover-font{--np-font-size-large:clamp(1.125rem,1.125rem + ((1vw - .2rem) * .392),1.375rem)}
+        .np-site-title :where(a){color:inherit;font:inherit;letter-spacing:inherit;text-decoration:inherit}
         .np-cover.is-dark{color:#fff}.np-cover.is-light{color:#000}
         .np-cover>.np-cover__media,.np-cover>.np-cover__overlay{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;pointer-events:none}
         .np-cover>.np-cover__media{object-fit:cover;z-index:0}

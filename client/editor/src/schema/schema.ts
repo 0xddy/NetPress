@@ -263,6 +263,12 @@ function quoteCitationDOM(node: Node): HTMLElement | null {
  */
 function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
   switch (definition.name) {
+    case "core/site-title":
+    case "core/site-tagline":
+      return (node) => {
+        const level = typeof node.attrs.level === "number" ? Math.max(0, Math.min(6, Math.round(node.attrs.level))) : 0;
+        return [level ? `h${level}` : "p", { class: definition.name === "core/site-title" ? "np-site-title" : "np-site-tagline", "data-block": definition.name, style: node.attrs.textAlign ? `text-align:${node.attrs.textAlign}` : null }];
+      };
     case "core/paragraph":
       return (node) => [
         "p",

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using NetPress.Localization;
 
 namespace NetPress.Blocks;
@@ -24,6 +25,7 @@ internal static class CoreBlocks
 
     /// <summary>文本区块的三档对齐。</summary>
     private static readonly string[] TextAligns = ["left", "center", "right"];
+    private static readonly JsonElement SiteHeadingLevels = JsonSerializer.SerializeToElement<int[]>([0, 1, 2, 3, 4, 5, 6]);
     private static readonly string[] ListStyles = ["decimal", "upper-alpha", "lower-alpha", "upper-roman", "lower-roman"];
 
     /// <summary>文本区块共享的排版与颜色能力。</summary>
@@ -53,6 +55,7 @@ internal static class CoreBlocks
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
+        "core/site-title", "core/site-tagline",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -560,6 +563,26 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("displayMode", ["icon", "text", "both"], I18n.Mark("Navigation.OverlayCloseDisplay"), "icon"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Elements.Text")))
             .Content(BlockContent.Inline("text")).Supports(Typography).RenderWith<NavigationOverlayCloseBlock>());
+        registry.Add("core/site-title", b => SiteIdentity(b, title: true));
+        registry.Add("core/site-tagline", b => SiteIdentity(b, title: false));
+    }
+
+    private static void SiteIdentity(BlockDefinitionBuilder b, bool title)
+    {
+        b.Title(title ? I18n.Mark("SetupPage.SiteTitle") : I18n.Mark("SiteIdentity.Tagline")).Category(BlockCategories.Theme)
+            .Icon(title ? "heading" : "paragraph")
+            .Description(title ? I18n.Mark("SiteIdentity.TitleDescription") : I18n.Mark("SiteIdentity.TaglineDescription"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", defaultValue: title ? 1 : 0, min: 0, max: 6))
+            .Attribute(BlockAttributeDefinition.List("levelOptions", BlockAttributeType.WholeNumber) with { Default = SiteHeadingLevels })
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Supports(Typography with { Anchor = true, Align = WideAligns })
+            .Content(BlockContent.None).RenderWith<SiteIdentityBlock>();
+        if (title)
+        {
+            b.Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("SiteIdentity.LinkToHome"), true))
+                .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"));
+        }
     }
 
     private static void NavigationItem(BlockDefinitionBuilder builder, bool submenu)

@@ -508,6 +508,19 @@ public sealed class MenuItemWriteRequest
 /// <summary>站点设置。</summary>
 public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled);
 
+/// <summary>编辑器只提交被修改的站点字段及其原值。空串表示清空，未提交的字段不改。</summary>
+public sealed class SiteIdentityRequest
+{
+    /// <summary>新的站点名称。</summary>
+    public string? Name { get; set; }
+    /// <summary>修改前的名称。</summary>
+    public string? PreviousName { get; set; }
+    /// <summary>新的站点副标题。</summary>
+    public string? Description { get; set; }
+    /// <summary>修改前的副标题，无副标题时传空串。</summary>
+    public string? PreviousDescription { get; set; }
+}
+
 /// <summary>改站点设置。</summary>
 public sealed class SiteSettingsRequest
 {
@@ -2169,6 +2182,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MenuWriteRequest))]
 [JsonSerializable(typeof(SiteSettingsResponse))]
 [JsonSerializable(typeof(SiteSettingsRequest))]
+[JsonSerializable(typeof(SiteIdentityRequest))]
 [JsonSerializable(typeof(GeneralSettingsResponse))]
 [JsonSerializable(typeof(GeneralSettingsRequest))]
 [JsonSerializable(typeof(ReadingSettingsResponse))]

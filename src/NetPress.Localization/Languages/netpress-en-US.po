@@ -20223,6 +20223,36 @@ msgstr "Are you ready to save?"
 msgid "SiteChanges.PendingCount"
 msgstr "{0} site changes are waiting to be saved."
 
+msgid "SiteIdentity.TitlePlaceholder"
+msgstr "Write site title…"
+
+msgid "SiteIdentity.TaglinePlaceholder"
+msgstr "Write site tagline…"
+
+msgid "SiteIdentity.ChangeLevel"
+msgstr "Change level"
+
+msgid "SiteIdentity.Tagline"
+msgstr "Site Tagline"
+
+msgid "SiteIdentity.TitleDescription"
+msgstr "Displays the name of this site. Update the block, and the changes apply everywhere it’s used. This will also appear in the browser title bar and in search results."
+
+msgid "SiteIdentity.TaglineDescription"
+msgstr "Describe your site in a few words. This text helps visitors understand your site and appears in search results and social media shares."
+
+msgid "SiteIdentity.LinkToHome"
+msgstr "Make title link to home"
+
+msgid "SiteIdentity.AffectsSite"
+msgstr "This change will affect your whole site."
+
+msgid "SiteIdentity.ChangesAffectSite"
+msgstr "These changes will affect your whole site."
+
+msgid "SiteIdentity.Conflict"
+msgstr "Someone else changed the site settings. Keep a copy of your draft and reload the site settings before saving."
+
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:121
 msgid "SiteChanges.GlobalStyles"
 msgstr "Global Styles"

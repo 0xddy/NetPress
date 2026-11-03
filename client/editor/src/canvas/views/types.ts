@@ -6,6 +6,7 @@
 import type { BlockEditContext, PreviewClient } from "@netpress/editor-sdk";
 import type { NodeViewConstructor } from "prosemirror-view";
 import type { MediaService } from "../../media/service";
+import type { SiteIdentityStore } from "../../site-identity";
 import type { PatternService } from "../../patterns/service";
 import type { ModuleRegistry } from "../../plugins/modules";
 
@@ -18,6 +19,7 @@ export interface PluginSupport {
 
 /** 节点视图拿到的依赖。 */
 export interface ViewContext {
+  readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly media: MediaService;

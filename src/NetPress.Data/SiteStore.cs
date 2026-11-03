@@ -113,7 +113,7 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
     /// <returns>保存后的快照。</returns>
     public async Task<SiteSnapshot> SaveAsync(string name, string primaryUrl, string locale, string timeZone, string? description = null, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(primaryUrl);
         ArgumentException.ThrowIfNullOrWhiteSpace(locale);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZone);
@@ -137,5 +137,20 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
 
         await db.SaveChangesAsync(cancellationToken);
         return SiteSnapshot.From(site);
+    }
+
+    /// <summary>按字段原值一次性更新站点标题和副标题，保留其它客户端同时修改的独立设置。</summary>
+    public async Task<bool> UpdateIdentityAsync(string? name, string? previousName, string? description, string? previousDescription, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var updated = await db.Sites
+            .Where(s => s.Id == db.Sites.Min(row => row.Id) && (name == null || s.Name == previousName) &&
+                (description == null || (s.Description ?? "") == previousDescription))
+            .ExecuteUpdateAsync(update => update.SetProperty(s => s.Name, s => name ?? s.Name)
+                .SetProperty(s => s.Description, s => description ?? s.Description)
+                .SetProperty(s => s.Version, s => s.Version + 1).SetProperty(s => s.UpdatedAt, now), cancellationToken);
+        return updated == 1;
     }
 }

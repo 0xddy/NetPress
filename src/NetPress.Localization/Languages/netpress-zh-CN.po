@@ -20223,6 +20223,36 @@ msgstr "准备好保存了吗？"
 msgid "SiteChanges.PendingCount"
 msgstr "有 {0} 项站点更改等待保存。"
 
+msgid "SiteIdentity.TitlePlaceholder"
+msgstr "填写站点标题…"
+
+msgid "SiteIdentity.TaglinePlaceholder"
+msgstr "填写站点副标题…"
+
+msgid "SiteIdentity.ChangeLevel"
+msgstr "变更等级"
+
+msgid "SiteIdentity.Tagline"
+msgstr "站点副标题"
+
+msgid "SiteIdentity.TitleDescription"
+msgstr "显示此站点的名称。更新该区块后，其更改将显示在所有应用该区块的位置。也会显示在浏览器标题栏和搜索结果中。"
+
+msgid "SiteIdentity.TaglineDescription"
+msgstr "用寥寥数语描述本站点。这对搜索结果、社交媒体分享非常重要，也能让访客对站点一目了然。"
+
+msgid "SiteIdentity.LinkToHome"
+msgstr "将标题链接到主页"
+
+msgid "SiteIdentity.AffectsSite"
+msgstr "此更改将影响整个站点。"
+
+msgid "SiteIdentity.ChangesAffectSite"
+msgstr "这些更改将影响您的整个站点。"
+
+msgid "SiteIdentity.Conflict"
+msgstr "站点设置已被其他人修改。请保留当前草稿，重新读取站点设置后再保存。"
+
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:121
 msgid "SiteChanges.GlobalStyles"
 msgstr "全局样式"

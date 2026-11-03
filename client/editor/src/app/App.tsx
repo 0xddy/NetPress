@@ -75,7 +75,7 @@ export function App({ services, canvasHost }: AppProps) {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (restored.current) return;
-      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length) return;
+      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !services.siteIdentity?.pending.length) return;
       event.preventDefault();
       event.returnValue = "";
     };

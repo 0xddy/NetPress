@@ -478,6 +478,14 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 continue;
             }
+            if (block.Type is "core/site-title" or "core/site-tagline")
+            {
+                html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
+                if (SavedAttributes(block, SiteIdentityTransfer.Export(block)) is { } identityAttrs)
+                    html.Append(' ').Append(identityAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" /-->\n\n");
+                continue;
+            }
             if (block.Type is "core/footnotes" or "core/post-date")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));

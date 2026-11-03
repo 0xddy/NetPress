@@ -3,6 +3,7 @@
  * 插入器 / 列表视图 / 工具栏 / 检查器第 5、6 周加。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
+import type { SiteIdentityStore } from "../site-identity";
 import type { BlockTree } from "@netpress/editor-sdk";
 import {
   baseKeymap,
@@ -70,13 +71,14 @@ import {
 } from "./navigation";
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
-import { FieldEdit } from "../bindings/field-edits";
+import { FieldEdit, isSiteIdentityOnly } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
@@ -433,6 +435,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     nodeViews: createNodeViews(
       {
         media,
+        siteIdentity: options.siteIdentity,
         announce,
         events,
         plugins: options.plugins,
@@ -460,13 +463,13 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       view.updateState(next);
       if (before) animateMove(view, before);
       if (next === previous) return;
-      if (options.bindingForm) {
-        for (const step of transaction.steps) {
-          if (step instanceof FieldEdit) step.write(options.bindingForm);
-        }
+      for (const step of transaction.steps) {
+        if (!(step instanceof FieldEdit)) continue;
+        step.writeSite(options.siteIdentity);
+        if (options.bindingForm) step.write(options.bindingForm);
       }
       options.onTransaction?.(transaction);
-      if (transaction.docChanged) emitChange();
+      if (transaction.docChanged && !isSiteIdentityOnly(transaction)) emitChange();
     },
   });
   // 输入法合成期间 ProseMirror 把候选文字镜像进文档：这时不往外发，合成结束再发一次

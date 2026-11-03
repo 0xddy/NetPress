@@ -21,6 +21,8 @@ internal static class BlockContexts
     public static BlockRenderOptions For(ContentRef? content, PageContext? page, bool preview = false)
     {
         var context = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (page?.Request is { IsFrontPage: true, Page: 1 })
+            context["siteFrontPage"] = true;
         if (content is { } reference)
         {
             context["contentId"] = reference.Id;

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Routing;
@@ -31,6 +32,7 @@ public static class SiteEndpoints
         var settings = api.MapGroup("/settings").WithTags("设置");  // i18n: ignore
         settings.MapGet("/site", GetSite).WithName("GetSiteSettings");
         settings.MapPut("/site", UpdateSiteAsync).WithName("UpdateSiteSettings").RequireCapability(Capabilities.SiteSettings);
+        settings.MapPatch("/site/identity", UpdateIdentityAsync).WithName("UpdateSiteIdentity").RequireCapability(Capabilities.SiteSettings);
         settings.MapGet("/general", GetGeneralAsync).WithName("GetGeneralSettings")
             .WithSummary("常规设置：管理员邮箱、注册开关、新用户默认角色、日期与时间格式、一周开始于（要 settings:site）")  // i18n: ignore
             .RequireCapability(Capabilities.SiteSettings);
@@ -80,6 +82,20 @@ public static class SiteEndpoints
     {
         var current = site.Current;
         return Results.Ok(new SiteSettingsResponse(current.Name, current.Description, current.PrimaryUrl, current.Locale, current.TimeZone, current.IsInstalled));
+    }
+
+    private static async Task<IResult> UpdateIdentityAsync(SiteIdentityRequest body, SiteStore store, SiteSnapshotProvider site, IObjectCache cache, CancellationToken cancellationToken)
+    {
+        if ((body.Name is null && body.Description is null) || (body.Name is null) != (body.PreviousName is null) ||
+            (body.Description is null) != (body.PreviousDescription is null) || body.Name?.Length > 200 || body.Description?.Length > 1000)
+        {
+            return Results.BadRequest();
+        }
+        if (!await store.UpdateIdentityAsync(body.Name, body.PreviousName, body.Description, body.PreviousDescription, cancellationToken))
+            return Results.Conflict();
+        site.Refresh();
+        cache.RemoveByTag(CacheTags.Shell);
+        return GetSite(site);
     }
 
     private static async Task<IResult> UpdateSiteAsync(SiteSettingsRequest body, SiteStore store, SiteSnapshotProvider site, IStringLocalizer translator, CancellationToken cancellationToken)

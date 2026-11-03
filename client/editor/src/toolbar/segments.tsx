@@ -104,6 +104,9 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/site-title":
+    case "core/site-tagline":
+      return <SiteIdentitySegment {...props} />;
     case "core/post-date":
       return <PostDateControls {...props} />;
     case "core/freeform": {
@@ -178,6 +181,26 @@ export function BlockSegment(props: SegmentProps) {
     default:
       return <ModuleSegment {...props} />;
   }
+}
+
+function SiteIdentitySegment(props: SegmentProps) {
+  const options: unknown = props.target.node.attrs.levelOptions;
+  const levels = Array.isArray(options)
+    ? [0, 1, 2, 3, 4, 5, 6].filter((level) => options.includes(level))
+    : [0, 1, 2, 3, 4, 5, 6];
+  if (levels.length < 2) return null;
+  const current = Number(props.target.node.attrs.level);
+  return <ToolbarMenu
+    label={__("SiteIdentity.ChangeLevel")}
+    text={current ? `H${current}` : "P"}
+    onClose={() => props.store.canvas.view.focus()}
+    groups={[{ items: levels.map((level) => ({
+      id: `level:${level}`, label: level ? `H${level}` : __("Commands.Paragraph"),
+      radio: true, checked: current === level,
+      disabled: !props.can(setBlockAttrs({ level })),
+      onSelect: () => props.run(setBlockAttrs({ level })),
+    })) }]}
+  />;
 }
 
 /** 插件区块：编辑模块的 toolbar 插槽。 */

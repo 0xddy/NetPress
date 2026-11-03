@@ -231,6 +231,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/navigation-submenu":
                 return [Make(frame.Name, NavigationTransfer.Import(frame.Name, attrs, options), frame.Children)];
 
+            case "core/site-title":
+            case "core/site-tagline":
+                return [Make(frame.Name, SiteIdentityTransfer.Import(frame.Name, attrs, body.QuerySelector("h1,h2,h3,h4,h5,h6,p")))];
+
             case "core/post-date":
                 return [Make(frame.Name, Attrs(("datetime", QuoteTransfer.Text(attrs, "datetime")), ("textAlign", QuoteTransfer.Text(attrs, "textAlign")), ("wpDateFormat", QuoteTransfer.Text(attrs, "format")),
                     ("isLink", Bool(attrs, "isLink") ? (bool?)true : null), ("displayType", QuoteTransfer.Text(attrs, "displayType")),

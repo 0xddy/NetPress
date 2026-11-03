@@ -78,7 +78,7 @@ export function useShortcuts(app: AppServices, active: boolean) {
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
         if (app.post.get().saving || blockGlobals(app.store).busy) return;
-        if (app.overlayRoot || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || ui.publishPanel === "save") {
+        if (app.overlayRoot || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || ui.publishPanel === "save") {
           app.ui.set({ publishPanel: "save" });
           return;
         }

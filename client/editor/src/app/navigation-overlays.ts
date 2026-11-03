@@ -62,6 +62,7 @@ export class NavigationOverlays {
       });
       updatePreview();
       const canvas = createCanvas(host, {
+        ...(this.root.siteIdentity ? { siteIdentity: this.root.siteIdentity } : {}),
         definitions: [...this.root.store.canvas.codec.definitions.values()],
         tree: record.body,
         media,

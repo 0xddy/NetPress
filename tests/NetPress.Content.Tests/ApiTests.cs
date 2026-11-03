@@ -616,6 +616,23 @@ public sealed class ResourceApiTests
         Assert.Equal("新名字", settings.GetProperty("name").GetString());
         Assert.Equal("https://new.example.com", settings.GetProperty("url").GetString());
 
+        // 站点身份在多个区块间共用；只提交勾选字段，不会覆盖其它编辑器刚改过的副标题。
+        const string identity = "/api/v1/settings/site/identity";
+        var titleEdit = new { name = "共享标题", previousName = "新名字" };
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", identity, titleEdit, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PATCH", identity, new { name = "缺少原值" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var initialDescription = settings.TryGetProperty("description", out var siteDescription) ? siteDescription.GetString() ?? "" : "";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PATCH", identity,
+            new { description = "共享副标题", previousDescription = initialDescription }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var identitySave = await ApiClient.SendAsync(site, "PATCH", identity, titleEdit, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, identitySave.StatusCode);
+        Assert.Equal("共享副标题", ApiClient.Json(identitySave).GetProperty("description").GetString());
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "PATCH", identity,
+            new { name = "旧窗口", previousName = "新名字", description = "不能单独落库", previousDescription = "共享副标题" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var publicSite = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/site", cancellationToken: Ct));
+        Assert.Equal("共享标题", publicSite.GetProperty("name").GetString());
+        Assert.Equal("共享副标题", publicSite.GetProperty("description").GetString());
+
         // —— 步骤：区块 ——
         // 定义要登录（细节在 BlocksApiTests）；渲染也要登录
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/blocks", cancellationToken: Ct)).StatusCode);

@@ -24,6 +24,40 @@ import { replaceImage } from "../canvas/image-replace";
 import { AppContext, type AppServices } from "../app/services";
 import { DateTimePicker } from "../app/sidebar/post/DateTimePicker";
 
+it("站点身份的块宽度与文本对齐独立，等级菜单遵循允许等级并可切回段落", async () => {
+  const { canvas, ui, select } = await setupToolbar(BlockTools, fakeMediaService(), {
+    v: 1, blocks: [
+      { id: "title", type: "core/site-title", attrs: { levelOptions: [0, 1, 3] } },
+      { id: "tagline", type: "core/site-tagline" },
+    ],
+  });
+  try {
+    await select("title");
+    expect(labels(ui)).toContain(__("Announce.Alignment"));
+    expect(labels(ui)).toContain(__("BlockTools.AlignText"));
+    await press(ui, __("Announce.Alignment"));
+    await press(document.body.querySelector<HTMLElement>('[role="menu"]')!, __("ButtonGroupLayout.FullWidth"));
+    await press(ui, __("BlockTools.AlignText"));
+    await press(document.body.querySelector<HTMLElement>('[role="menu"]')!, __("BlockTools.AlignTextCenter"));
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({ align: "full", textAlign: "center" });
+    await press(ui, __("SiteIdentity.ChangeLevel"));
+    let menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu.textContent).toContain("H3");
+    expect(menu.textContent).not.toContain("H2");
+    await press(menu, "H3");
+    expect(canvas.view.state.doc.firstChild!.attrs.level).toBe(3);
+    expect(canvas.view.dom.querySelector(".npe-site-identity h3")).not.toBeNull();
+    await press(ui, __("SiteIdentity.ChangeLevel"));
+    menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
+    await press(menu, __("Commands.Paragraph"));
+    expect(canvas.view.state.doc.firstChild!.attrs.level).toBe(0);
+    expect(canvas.view.dom.querySelector(".npe-site-identity p")).not.toBeNull();
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({ align: "full", textAlign: "center" });
+    await select("tagline");
+    expect(labels(ui)).toContain(__("SiteIdentity.ChangeLevel"));
+  } finally { render(null, ui); canvas.destroy(); }
+});
+
 it.each(["zh-CN", "en-US"])(
   "图片链接设置的 %s 帮助可聚焦打开，输入标签关联并持续保留焦点",
   async (locale) => {

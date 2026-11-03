@@ -7,10 +7,90 @@ import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
 import { createCodec, treeToDoc } from "../serialize/json";
+import { createCanvas } from "./create";
+import type { SiteIdentityStore } from "../site-identity";
+import { closeHistory, redo, undo } from "prosemirror-history";
+import { FieldEdit, isSiteIdentityOnly } from "../bindings/field-edits";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
 const serializer = DOMSerializer.fromSchema(schema);
+
+it("站点文案共享、文字撤销、中文合成及只读都不把文案写入原子区块", async () => {
+  const listeners = new Set<() => void>();
+  let snapshot = { name: "站点", description: "", url: "https://example.test/", editable: true, loaded: true };
+  const service = {
+    get: () => snapshot,
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); },
+    load: async () => {},
+    edit: (field: "name" | "description", value: string) => {
+      snapshot = { ...snapshot, [field]: value };
+      for (const listener of listeners) listener();
+    },
+  } as unknown as SiteIdentityStore;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const changes: unknown[] = [];
+  const siteOnly: boolean[] = [];
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, siteIdentity: service,
+    onChange: (tree) => changes.push(tree),
+    onTransaction: (transaction) => { if (transaction.docChanged) siteOnly.push(isSiteIdentityOnly(transaction)); },
+    tree: { v: 1, blocks: [
+      { id: "one", type: "core/site-title" },
+      { id: "two", type: "core/site-title" },
+      { id: "tagline", type: "core/site-tagline" },
+    ] },
+  });
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
+  try {
+    const editors = host.querySelectorAll<HTMLElement>(".npe-site-identity .ProseMirror");
+    const first = editors[0]!;
+    first.style.whiteSpace = "pre-wrap";
+    expect(host.querySelector("h1 a")?.getAttribute("href")).toBe(snapshot.url);
+    expect(editors[2]!.dataset.empty).toBe("true");
+    const tree = canvas.getTree();
+    first.focus();
+    first.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    first.textContent = "中文站点";
+    first.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+    await tick();
+    expect(snapshot.name).toBe("站点");
+    first.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    await tick();
+    expect(snapshot.name).toBe("中文站点");
+    expect(editors[1]!.textContent).toBe("中文站点");
+    expect(canvas.getTree()).toEqual(tree);
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    await tick();
+    expect(snapshot.name).toBe("站点");
+    expect(editors[1]!.textContent).toBe("站点");
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(snapshot.name).toBe("中文站点");
+    expect(canvas.getTree()).toEqual(tree);
+    expect(changes).toHaveLength(0);
+    expect(siteOnly).toEqual([true, true, true]);
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr.setNodeMarkup(0, undefined, {
+      ...canvas.view.state.doc.firstChild!.attrs, level: 3,
+    })));
+    expect(changes).toHaveLength(1);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(snapshot.name).toBe("中文站点");
+    expect(canvas.getTree()).toEqual(tree);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(snapshot.name).toBe("站点");
+    expect(editors[1]!.textContent).toBe("站点");
+    const step = new FieldEdit("name", "站点", "中文站点", "site");
+    expect(FieldEdit.fromJSON(schema, step.toJSON()).invert().target).toBe("site");
+    expect(FieldEdit.fromJSON(schema, new FieldEdit("old", "before", "after").toJSON()).target).toBe("field");
+    snapshot = { ...snapshot, editable: false, name: "只读站点" };
+    for (const listener of listeners) listener();
+    expect(first.getAttribute("contenteditable")).toBe("false");
+    expect(first.textContent).toBe("只读站点");
+    expect(JSON.stringify(canvas.getTree())).not.toContain("只读站点");
+  } finally { canvas.destroy(); host.remove(); }
+  expect(listeners.size).toBe(0);
+});
 
 function html(block: object): string {
   const doc = treeToDoc(codec, { v: 1, blocks: [block as never] });
@@ -20,6 +100,8 @@ function html(block: object): string {
 }
 
 const SAMPLES: Record<string, object> = {
+  "core/site-title": { id: "site-title", type: "core/site-title", attrs: { level: 2, textAlign: "center", isLink: false } },
+  "core/site-tagline": { id: "site-tagline", type: "core/site-tagline", attrs: { level: 0 } },
   "core/footnotes": {
     id: "notes",
     type: "core/footnotes",

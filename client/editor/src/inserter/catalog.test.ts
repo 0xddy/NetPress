@@ -83,7 +83,7 @@ describe("目录", () => {
   });
 
   it("按标题、关键词、名字搜", () => {
-    expect(searchCatalog(items, "标题").map((i) => i.definition.name)).toEqual(["core/heading"]);
+    expect(searchCatalog(items, "标题").map((i) => i.definition.name)).toEqual(["core/heading", "core/site-title", "core/site-tagline"]);
     expect(searchCatalog(items, "日程").map((i) => i.definition.name)).toEqual([card.name]);
     expect(searchCatalog(items, "SEPAR").map((i) => i.definition.name)).toEqual(["core/separator"]);
     expect(searchCatalog(items, "轮播")).toEqual([]);

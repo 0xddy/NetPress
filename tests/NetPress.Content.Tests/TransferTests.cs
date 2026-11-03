@@ -19,6 +19,7 @@ using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Menus;
@@ -41,6 +42,145 @@ namespace NetPress.Contents.Tests;
 public sealed class TransferTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 站点标识经公开WXR保留动态声明并始终渲染当前站点()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        const string target = "frame\" onclick=\"alert(1)<!--x-->&";
+        const string markup = """
+            <!-- wp:site-title /-->
+            <!-- wp:site-tagline /-->
+            <!-- wp:site-title {"level":0,"isLink":false,"textAlign":"center","levelOptions":[0,2,4],"align":"wide","anchor":"identity-anchor","className":"author-identity","fontSize":"large","style":{"spacing":{"margin":{"top":"var:preset|spacing|30","bottom":"0"}},"elements":{"link":{"color":{"text":"var:preset|color|accent"}}}},"metadata":{"name":"页眉站点名","categories":["header"],"patternName":"theme/header"}} /-->
+            <!-- wp:site-title {"level":4,"linkTarget":"frame\" onclick=\"alert(1)<!--x-->&"} /-->
+            <!-- wp:site-tagline {"level":2,"textAlign":"right","anchor":"tagline-anchor"} --><h2 class="wp-block-site-tagline">原站副标题绝不可保存</h2><!-- /wp:site-tagline -->
+            <!-- wp:site-title --><h3 class="wp-block-site-title has-text-align-left"><a href="https://source.invalid">原站标题绝不可保存</a></h3><!-- /wp:site-title -->
+            <!-- wp:site-tagline --><!-- /wp:site-tagline -->
+            <!-- wp:site-title {"level":2,"linkTarget":"_blank","style":{"typography":{"textAlign":"center"}}} /-->
+            <!-- wp:site-tagline {"textAlign":"left","style":{"typography":{"textAlign":"right"}}} /-->
+            """;
+        XDocument Native(string body) => XDocument.Parse($$"""
+            <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+            <channel><title>源站设置绝不可导入</title><link>https://source.invalid</link><description>源站描述绝不可导入</description><wp:wxr_version>1.2</wp:wxr_version><item>
+            <title>动态站点标识</title><wp:post_id>0</wp:post_id><wp:post_name>identity-native</wp:post_name><wp:post_type>post</wp:post_type><wp:status>draft</wp:status>
+            <content:encoded><![CDATA[{{body}}]]></content:encoded></item></channel></rss>
+            """);
+        async Task<Content> Import(IServiceProvider provider, XDocument document, string slug)
+        {
+            var item = document.Descendants("item").Single();
+            item.Element(wp + "post_id")!.Value = "0";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            var report = await provider.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions(), Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            return (await provider.GetRequiredService<IContentStore>().FindAsync("post", slug, Ct))!;
+        }
+        async Task SetIdentity(IServiceProvider provider, string name, string? description)
+        {
+            var db = provider.GetRequiredService<NetPressDbContext>();
+            var row = await db.Sites.SingleAsync(Ct);
+            row.Name = name;
+            row.Description = description;
+            await db.SaveChangesAsync(Ct);
+            provider.GetRequiredService<SiteSnapshotProvider>().Refresh();
+        }
+        var imported = await Import(services, Native(markup), "identity-native");
+        var blocks = imported.Body.Blocks;
+        Assert.Equal(9, blocks.Count);
+        Assert.Equal(0, blocks[2].GetInt32("level", -1));
+        Assert.False(blocks[2].GetBoolean("isLink", true));
+        Assert.Equal("center", blocks[2].GetString("textAlign"));
+        Assert.Equal("wide", blocks[2].GetString("align"));
+        Assert.Equal("30", blocks[2].GetString("marginTop"));
+        Assert.Equal("0", blocks[2].GetString("customMarginBottom"));
+        Assert.Equal(target, blocks[3].GetString("linkTarget"));
+        Assert.Equal(3, blocks[5].GetInt32("level"));
+        Assert.Equal("left", blocks[5].GetString("textAlign"));
+        // 新版 WP 序列化结果和旧版顶层属性均可读取；并存时以新格式为准。
+        Assert.Equal("center", blocks[7].GetString("textAlign"));
+        Assert.Equal("right", blocks[8].GetString("textAlign"));
+        Assert.All(blocks, static block => Assert.Null(block.GetString("text")));
+        await SetIdentity(services, "本站标题 <&\"", "本站副标题 <&\"");
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        async Task<AngleSharp.Dom.IDocument> Render(Block block) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await renderer.RenderBlockAsync(block, null, Ct)).Html.Value);
+        using (var title = await Render(blocks[0]))
+            Assert.Equal("本站标题 <&\"", title.QuerySelector("h1 > a")!.TextContent);
+        using (var tagline = await Render(blocks[1]))
+            Assert.Equal("本站副标题 <&\"", tagline.QuerySelector("p")!.TextContent);
+        using (var plain = await Render(blocks[2]))
+        {
+            Assert.Null(plain.QuerySelector("a"));
+            Assert.Equal("identity-anchor", plain.QuerySelector("p")!.Id);
+        }
+        using (var escaped = await Render(blocks[3]))
+        {
+            var link = escaped.QuerySelector("h4 > a")!;
+            Assert.Equal(target, link.GetAttribute("target"));
+            Assert.False(link.HasAttribute("onclick"));
+            Assert.Null(escaped.QuerySelector("script"));
+        }
+        using (var alignedTitle = await Render(blocks[7]))
+            Assert.Contains("has-text-align-center", alignedTitle.QuerySelector("h2")!.ClassList);
+        using (var alignedTagline = await Render(blocks[8]))
+            Assert.Contains("has-text-align-right", alignedTagline.QuerySelector("p")!.ClassList);
+        await SetIdentity(services, "本地标题已更新", "本地副标题已更新");
+        using (var changed = await Render(blocks[0]))
+            Assert.Equal("本地标题已更新", changed.QuerySelector("a")!.TextContent);
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var exportedItem = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "identity-native");
+        exported.Root!.Element("channel")!.Elements("item").Where(entry => entry != exportedItem).Remove();
+        exportedItem.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        var saved = exportedItem.Element(content + "encoded")!.Value;
+        Assert.StartsWith("<!-- wp:site-title /-->\n\n<!-- wp:site-tagline /-->", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("本站", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("原站", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("本地标题", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("<h", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("<!--x-->", saved, StringComparison.Ordinal);
+        // 检查实际公开正文，而非本站备份；新版对齐写入 style.typography，顶层只保留区块宽度。
+        var savedIdentity = System.Text.RegularExpressions.Regex.Matches(saved, @"<!-- wp:site-(?:title|tagline)(?: (\{.*?\}))? /-->")
+            .Select(static match => match.Groups[1].Success ? JsonNode.Parse(match.Groups[1].Value)!.AsObject() : new JsonObject()).ToArray();
+        Assert.Equal(9, savedIdentity.Length);
+        Assert.All(savedIdentity, static attrs => Assert.Null(attrs["textAlign"]));
+        Assert.Equal("wide", savedIdentity[2]["align"]!.GetValue<string>());
+        Assert.Equal("center", savedIdentity[2]["style"]!["typography"]!["textAlign"]!.GetValue<string>());
+        Assert.Equal("center", savedIdentity[7]["style"]!["typography"]!["textAlign"]!.GetValue<string>());
+        Assert.Equal("right", savedIdentity[8]["style"]!["typography"]!["textAlign"]!.GetValue<string>());
+        var roundtrip = await Import(services, new XDocument(exported), "identity-roundtrip");
+        Assert.Equal(blocks.Select(static block => block.Type), roundtrip.Body.Blocks.Select(static block => block.Type));
+        var attrs = JsonNode.Parse(roundtrip.Body.Blocks[2].Attrs!.Value.GetRawText())!;
+        Assert.Equal("页眉站点名", attrs["metadata"]!["name"]!.GetValue<string>());
+        Assert.Equal("theme/header", attrs["metadata"]!["patternName"]!.GetValue<string>());
+        Assert.Equal("var:preset|color|accent", attrs["elements"]!["link"]!["color"]!["text"]!.GetValue<string>());
+        Assert.Equal(new[] { 0, 2, 4 }, attrs["levelOptions"]!.AsArray().Select(static value => value!.GetValue<int>()));
+        Assert.Equal(target, roundtrip.Body.Blocks[3].GetString("linkTarget"));
+        Assert.Equal("center", roundtrip.Body.Blocks[2].GetString("textAlign"));
+        Assert.Equal("right", roundtrip.Body.Blocks[4].GetString("textAlign"));
+        Assert.Equal("center", roundtrip.Body.Blocks[7].GetString("textAlign"));
+        Assert.Equal("right", roundtrip.Body.Blocks[8].GetString("textAlign"));
+        await using var targetFactory = new SiteFactory();
+        await using var destination = await targetFactory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var destinationScope = destination.CreateScope();
+        var targetServices = destinationScope.ServiceProvider;
+        await SetIdentity(targetServices, "另一站标题", "另一站副标题");
+        var crossSite = await Import(targetServices, exported, "identity-destination");
+        Assert.Equal("另一站标题", targetServices.GetRequiredService<ISiteInfo>().Current.Name);
+        Assert.Equal("另一站副标题", targetServices.GetRequiredService<ISiteInfo>().Current.Description);
+        var html = (await targetServices.GetRequiredService<IBlockRenderer>().RenderAsync(crossSite.Body, null, Ct)).Value;
+        Assert.Contains("另一站标题", html, StringComparison.Ordinal);
+        Assert.Contains("另一站副标题", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("本地标题", html, StringComparison.Ordinal);
+        await SetIdentity(targetServices, "", "");
+        Assert.Equal("", (await targetServices.GetRequiredService<IBlockRenderer>().RenderAsync(crossSite.Body, null, Ct)).Value);
+    }
 
     [Fact]
     public async Task WordPress绑定经公开正文映射并惰性保留声明且解绑恢复原文()

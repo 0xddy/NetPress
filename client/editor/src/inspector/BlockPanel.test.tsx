@@ -98,6 +98,31 @@ const THREE: BlockTree = {
   ],
 };
 
+it("站点标题的主页链接和新窗口开关只改区块属性，副标题不显示链接设置", async () => {
+  const { canvas, store, ui } = setup({ v: 1, blocks: [
+    { id: "title", type: "core/site-title" }, { id: "tagline", type: "core/site-tagline" },
+  ] }, (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))));
+  const show = () => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+  const toggle = (key: string) => {
+    const label = [...ui.querySelectorAll("label")].find((label) => label.textContent === __(key))!;
+    return (document.getElementById(label.htmlFor) ?? label.querySelector("input")) as HTMLInputElement;
+  };
+  try {
+    show(); await flush();
+    expect(toggle("SiteIdentity.LinkToHome").checked).toBe(true);
+    toggle("ImageLink.OpenInNewWindow").click(); await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.linkTarget).toBe("_blank");
+    toggle("SiteIdentity.LinkToHome").click(); await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.isLink).toBe(false);
+    expect(ui.textContent).not.toContain(__("ImageLink.OpenInNewWindow"));
+    expect(canvas.view.dom.querySelector("h1 a")).toBeNull();
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)));
+    await flush();
+    expect(ui.textContent).not.toContain(__("SiteIdentity.LinkToHome"));
+    expect(canvas.getTree().blocks.every((block) => !block.attrs?.text)).toBe(true);
+  } finally { render(null, ui); canvas.destroy(); }
+});
+
 it("关闭导航浮层在画布编辑富文本，三模式往返保留标签并逐步撤销，图标使用无格式的可访问名称", async () => {
   const { canvas, store, ui } = setup(
     {

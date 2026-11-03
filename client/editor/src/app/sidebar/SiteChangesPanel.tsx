@@ -7,6 +7,8 @@ import { useApp, usePost } from "../services";
 import { CheckboxControl } from "./controls/controls";
 import "./site-changes.css";
 import { useNavigationOverlays } from "../navigation-overlays";
+import { useSiteIdentity, type IdentityField } from "../../site-identity";
+import { PanelBody } from "../components/PanelBody";
 
 /** 分别保存站点样式与文章；站点写入失败时不继续写文章。 */
 export function SiteChangesPanel() {
@@ -15,6 +17,10 @@ export function SiteChangesPanel() {
   const root = overlays.root;
   const post = usePost(root.post);
   const globals = useBlockGlobals(root.store);
+  const identity = useSiteIdentity(root.siteIdentity);
+  const siteFields = identity?.pending ?? [];
+  const [excludedFields, setExcludedFields] = useState<readonly IdentityField[]>([]);
+  const selectedFields = siteFields.filter((key) => !excludedFields.includes(key));
   const postDirty = root.post.isDirty();
   const templates = overlays.pending;
   const [excludedTemplates, setExcludedTemplates] = useState<ReadonlySet<string>>(new Set());
@@ -25,8 +31,8 @@ export function SiteChangesPanel() {
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const busy = saving || overlays.busy || globals.busy || post.saving !== null;
-  const count = Number(globals.pending) + Number(postDirty) + templates.length;
-  const selected = (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
+  const count = Number(globals.pending) + Number(postDirty) + templates.length + siteFields.length;
+  const selected = selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
 
   useLayoutEffect(() => {
     const previous = document.activeElement;
@@ -44,6 +50,7 @@ export function SiteChangesPanel() {
     setSaving(true);
     setError(null);
     try {
+      if (selectedFields.length) await identity?.save(selectedFields);
       if (stylesSelected && globals.pending) await globals.save();
       for (const template of templates) {
         if (!excludedTemplates.has(`${template.record.theme}//${template.record.slug}`)) await overlays.save(template);
@@ -127,6 +134,14 @@ export function SiteChangesPanel() {
             )}
           </div>
         )}
+        {siteFields.length > 0 && <PanelBody title={__("AccountPage.Site")}>
+          <p>{siteFields.length === 1 ? __("SiteIdentity.AffectsSite") : __("SiteIdentity.ChangesAffectSite")}</p>
+          {siteFields.map((field) => <CheckboxControl key={field}
+            label={field === "name" ? __("Decorations.Title") : __("SetupPage.Tagline")}
+            checked={!excludedFields.includes(field)} disabled={busy}
+            onChange={(checked) => setExcludedFields((previous) => checked ? previous.filter((key) => key !== field) : [...previous, field])}
+          />)}
+        </PanelBody>}
         {globals.pending && (
           <section class="npe-site-changes__entity">
             <CheckboxControl

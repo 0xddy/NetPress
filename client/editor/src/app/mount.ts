@@ -7,6 +7,8 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
+import { SiteIdentityStore } from "../site-identity";
+import { isSiteIdentityOnly } from "../bindings/field-edits";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
@@ -81,7 +83,9 @@ export function startApp(
       },
     });
   };
+  const siteIdentity = new SiteIdentityStore(context);
   const canvas = createCanvas(canvasHost, {
+    siteIdentity,
     definitions,
     tree: record.body,
     bindingForm:
@@ -99,7 +103,7 @@ export function startApp(
       if (pendingHtml && !nextPendingHtml && autosave.current?.pending)
         autosave.current.markChanged();
       pendingHtml = nextPendingHtml;
-      if (transaction.docChanged) {
+      if (transaction.docChanged && !isSiteIdentityOnly(transaction)) {
         post?.markBodyChanged();
         autosave.current?.markChanged();
         schedulePreview();
@@ -181,6 +185,7 @@ export function startApp(
   });
   const ui = createUiStore();
   const services: AppServices = {
+    siteIdentity,
     store,
     ui,
     post,

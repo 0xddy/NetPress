@@ -20,6 +20,7 @@ import { bindingView } from "./bindings";
 import { QuoteCitationView } from "../quote-citation";
 import { FootnotesView } from "../footnotes";
 import { ButtonView } from "./button";
+import { SiteIdentityView } from "./site-identity";
 import { NavigationMenuView, SharedNavigationView } from "./navigation-menu";
 import { NavigationOverlayCloseView } from "./navigation-overlay-close";
 import { isSharedNavigation } from "../navigation-menu";
@@ -58,7 +59,9 @@ export function createNodeViews(
   for (const definition of definitions) {
     const name = nodeName(definition.name);
     if (name in views) continue;
-    if (definition.name === "core/navigation-overlay-close")
+    if (["core/site-title", "core/site-tagline"].includes(definition.name))
+      views[name] = (node, view, getPos) => new SiteIdentityView(node, view, getPos, definition, context);
+    else if (definition.name === "core/navigation-overlay-close")
       views[name] = (node, view, getPos) =>
         new NavigationOverlayCloseView(node, view, getPos, definition);
     else if (

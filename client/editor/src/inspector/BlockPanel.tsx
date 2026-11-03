@@ -236,6 +236,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(["core/site-title", "core/site-tagline"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
       definition.name,
@@ -404,6 +405,17 @@ export function BlockPanel({
             </DropMenu>
           )}
         </div>
+      )}
+      {definition.name === "core/site-title" && autoInspector && (
+        <Box title={__("Navigation.Settings")} sidebar={sidebar}>
+          <ToggleControl id={`${prefix}-isLink`} label={__("SiteIdentity.LinkToHome")}
+            value={node.attrs.isLink !== false} disabled={!view.editable}
+            onChange={(value) => setAttrs({ isLink: value }, true)} />
+          {node.attrs.isLink !== false && <ToggleControl id={`${prefix}-linkTarget`}
+            label={__("ImageLink.OpenInNewWindow")} value={node.attrs.linkTarget === "_blank"}
+            disabled={!view.editable}
+            onChange={(value) => setAttrs({ linkTarget: value ? "_blank" : "_self" }, true)} />}
+        </Box>
       )}
       {listPanel && (
         <ListInspector
