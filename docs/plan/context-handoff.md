@@ -10,7 +10,17 @@
 - 曾有artifacts批量删除auto-review拒绝，已告知用户；不得绕过重试。精确本次QA自有进程/私有容器清理走既有守卫。共享wp-reference-wordpress-1及db不动。
 - 没有手动上下文压缩工具；只维护本摘要，不声称已手动压缩。
 
-## 当前无活动QA：NP019 / WP026残项补齐
+## 当前无活动QA：NP020完成、WP027部分收尾停滞已受控退出
+
+- **NP020 exec session3092 exit0**：21状态、0pageerrors、25hash不变、自有资源退出。WP027 session64157经root受控停止后exit1：progress02:25:43停首组recorded数分钟，重复poll仍活；rootCIM核Node45996精确命令含wordpress-027及端口61049后taskkill /T /F，仅本次树；owned-stop.json留证，runner cleanup=true、18hash不变。无原生最终摘要，不称零pageerrors/整轮通过。不要再poll旧handle。
+- **inserter_internal_actions已接首次返修**，仅inserter两文件可写：NP slash用真实ControlOrMeta+End到文档尾，先前Enter有效只是拆到-BODY；NP媒体实际attached分类，后续搜索/GET应实际核；WP库存语义排除临时React DOM id但raw保留、顺序/类型保留；response.text/responseReads必须有界、超时URL/status留证、Promise防unhandled，finally每await前后progress，网络未读不冒充完整证明。未产品修改/未服务浏览器。root待交付审后启动新NP021/WP028。
+- NP020 global-search/global-category/global-insert/local-insert/patterns完成，后续不重跑；仅slash-search/slash-cancel/media-tab。WP027只首组partial且临时id差误报，默认后续补八组，但复用可证原始阶段。新目录NP021/WP028尚未使用，启动前核不存在。
+- inserter模块交付/root审读/nodecheck，父白名单/exports及两个runner冻结跟踪均已接。交付前修NP非focusable段落press→真实click后page.keyboard，关闭全局面板幂等，002实际tabs两站区块/区块样板/媒体已核，WP搜索等待防抖/精确媒体GET，静态分类notApplicable不判缺陷。未正式返修，后续最多两轮。
+- 本轮新增existing-block-evidence-review-020.json，root核spacer/date/page-list三个旧probe.complete且errors=[]及runner全过；资产不同，current compatibility=false，45更新B31/B41/B43具体历史范围。B41 NP015/WP021 144px/完整history已成不重跑。
+- identity-evidence-review-020.json核title/tagline/logo两个旧probe/runner全过，四核心功能文件与d0e32d4b相同；但SiteChangesPanel后加pending菜单保存/排除/丢弃，混合脏菜单+identity未核。45已补B39/40/42，未将旧pixel资产升级为当前全验。
+- raw旧脚本运行assertions的测试名有复用（date写group variants），不能只看名称；本次读取probe详细字段后登记。日期旧bundle/Host/Blocks hash与当前不同，不自动关原生/手机/当前组合待核。
+
+## 最近结果：NP019 / WP026残项补齐
 
 - **NP019 exec session63963、WP026 exec session19082均已exit0**，29/22状态、0pageerrors、24/17hash全不变、浏览器/宿主/私有容器网络清理。不要再poll旧handle。
 - 当前两站请求的shell/style摘要全部complete=true、pending=[]，root wx写shell-style-evidence-review-019-026.json保留四源hash/组清单。两站新页同源/当前title+body、WP设备；NP七style组及WP四style组均补齐，不重跑。
