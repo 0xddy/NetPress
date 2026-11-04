@@ -1,5 +1,39 @@
 # NetPress 接续记录
 
+## 最新结果：NP016 / WP022均结束（2026-11-05，优先于下方历史）
+
+- **当前无活动QA**：NP016 session67507、WP022 session33005均exit0，109/141状态，0pageerrors，22/15冻结文件未变，context/browser/宿主/私有容器网络均清理。不要再poll旧handle。
+- WP022 layout四残组orientation/wrap、URL/newwindow、width-preset-end、save-roundtrip全部observed，原生layout当前所选范围无需补采。E015已登记本站buttons方向/换行设置入口缺口；不泛称渲染不支持。
+- 两站structure nested-selection、move up/down+undo、lock move/remove+unlock完成。NP组合已实操成功并undo，解除组入口待核；其余duplicate/delete/rename/visibility/save菜单regex漏快捷键前空格。WP组合真实菜单名称待核。structure代理首轮返修进行中，仅其cjs/README可写。
+- WP022视频播放/暂停、替换库取消、说明、六选项、海报三动作、字幕四动作完成。循环+海报保存原断言false只因poster键顺序；root已wx写video-evidence-review-022.json：源summary hash、canonical全值相同（仅排WPclientId/originalContent）、validity true、API raw content相同、draft/loop/poster完整。**不重跑WP视频保存或任何已证动作**。
+- NP016视频播放/暂停、说明、预加载完成；五开关必须真实祖先label点击（input被track遮挡），toolbar操作前重聚焦避免sidebar导致toolbar消失，海报确认限定实际picker对话框（全页2同名）。video代理首轮返修进行中，仅其cjs/README可写；canonical排序对象键但不删其他字段。
+- 两站embed-form本机不支持地址输入/提交完成；该fixture的更换网址/响应式条件不可达，不重复采同状态寻按钮。真实提供商成功/取消/修改/响应式仍未验，不判功能缺失。
+- 拟下一NP017：video仅replace/options除preload/poster/tracks/save；structure仅duplicate/delete/rename/visibility/save。WP023仅structure同五组+group。先root审设施，再新的WorkName合并采，现未启动。
+- reuse_shared_evidence探查未能核定逐例/冻结对应，不据其报告关闭S。root进一步确认最新完整log52/53+定向1/1，tests最后变动d97304f9，freeze002/003 JS/CSS不同；当时最终视觉重建和日志关系需继续核对。E001保持，不重测。
+- native_gaps_remaining只读核评论/上一篇下一篇/read-more源码：已有评论模板不等于专用块；查询分页/空结果本就已登记。报告待root核，不关闭G表。
+- 32/45已更新本轮范围和E015，产品/tests未变，未跑全门禁。文档尚未提交；保持33/AGENTS/CLAUDE。
+
+## 历史启动记录：NP016 / WP022
+
+- NP015 session61126、WP021 session4331均已exit0：38/70状态，零pageerrors，19/12冻结源未变，浏览器/宿主/私有容器网络清理完成。不要再次poll旧handle。
+- NP015按钮文字、轮廓/宽度、分隔线、间隔高度、按钮组布局+链接保存/API/reload已完成；方向/换行侧栏入口缺席继续待核。WP021链接新窗口/撤销重做、分栏2→3/手机堆叠/垂直对齐、35%栏宽、按钮文字/轮廓、分隔线/间隔高度完成。
+- WP剩余layout设施已由root修正：方向/换行在样式页签，布局选项可显示换行；新链接提交按钮为“提交”；宽度为style.dimensions.width的var:preset|dimension|100；概览选择须限左secondary-sidebar，避免右侧同clientId列表重复。
+- **当前NP016 exec session67507，WP022 exec session33005运行中**。NP集中video-embed+structure；WP同两模块再layout四残组。所有collector/runner/modules/README及served资产保持不变到两站terminal。新模块video-embed-actions.cjs、structure-actions.cjs由Sol独立准备/root审读，尚无真实通过结论。
+- WP本次PrivateUploads；视频fixture为video-fixtures/audit-two-seconds.mp4，135843bytes，SHA9848C3ACC6047E688A7185299E12FAD3DE5D33C47C790304B3190B8C01D74F77，2秒480×270 H264+AAC，本地生成无外部媒体。新模块及fixture加入hash跟踪。父模块边界使用cases.post.url核对ownedDraft。
+- WP layout PLAN为buttons-layout orientation/wrap、button-content-link link-url/link-new-window、button-style-width width-preset-end、save-roundtrip。本站layout和两站text已证部分不重跑。
+- reuse_shared_evidence Terra只读核实最新E2E52/53及定向1/1对应场景、freeze关系和共享操作原始证据。汇总日志没有逐例通过明细，不能只看历史文档就关闭S行。旧quote失败仍E001，不再复测。
+- 仍全编辑器集中发现：无产品改动、无新增正式tests、无全门禁。下一未用NP017/WP023，启动前检查不存在。33/AGENTS/CLAUDE保留。
+
+## 历史活动补采：NP015 / WP021（现已结束）
+
+- 最新文档提交9ac6854a，记录E014和014/020部分结果。产品/tests未变，33/AGENTS/CLAUDE保留。
+- **NP015 exec session61126、WP021 exec session4331正在运行。** NP仅layout6组残项；WP先text默认唯一link-new-window，再layout剩余8组；具体PLAN在各进程启动命令及layout README末尾。19/12冻结文件，所有collector/runner/modules/README/served资产禁止改到两站terminal。先poll同handle，不重启。
+- layout第二/最后返修root已审：模块owned beforeunload独立accept/dismiss+catch，parent仅让权；group-start/seed-start进度；isValidtrue且validationIssues字段不存在接受并记录hasValidationIssues=false，非法/非空仍拒绝。NP按钮文本真实span.npe-button。PLAN优先STEPS，attempt只执行requestedActions，按group固定顺序，save整体组。所有相关施工代理返修额度已尽，后续root接手，不再派第三轮。
+- NP PLAN：buttons-layout orientation/wrap；button-content-link text；button-style-width outline/width-preset-end；separator-style wide/dots；spacer-height height-input；save-roundtrip。WP PLAN：columns-layout two-to-three/mobile-stack/vertical-alignment；column-width width；buttons-layout justify/orientation/wrap；button-content-link text/link-url/link-new-window；最后4组同NP。
+- NP buttons方向/换行只定位侧栏缺入口pending，别称整个渲染不支持。root核ButtonGroupLayout.tsx只修改align/justifyContent/verticalAlignment，LayoutToolbar.tsx gate supports.layout，buttons定义支持align未layout；其余等价入口待核，WP本轮对应动作尚在跑。
+- text默认NP范围空，不再调用；WP仅新窗口（实际checkbox“在新窗口打开”，root正则中可选）。NP014两个格式与WP020 HTML已复用；不重跑保存。
+- 成功后核hash/cleanup/页面错误，再离线复核原始pending/semantic差异，更新32/45/本摘要。下一未用NP016/WP022（先查不存在）。全编辑器仍发现阶段，不能因为本组完成就冻结清单。
+
 ## 最新结果：014/020设施中断已清理（2026-11-05）
 
 - 最新提交96f6f5b0。32/45/handoff增加E014及本段partial结果未提交；保留33/AGENTS/CLAUDE，产品/tests不改。
