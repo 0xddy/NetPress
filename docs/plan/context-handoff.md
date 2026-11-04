@@ -1,5 +1,16 @@
 # NetPress 接续记录
 
+## 最新结果（2026-11-05，013/019均已终止）
+
+- 最近提交0e0510dd。32/45/handoff增加本段013/019证据与E013尚未提交；产品/tests未改，保留33/AGENTS/CLAUDE。
+- **无活动QA。** NP013 session21592和WP019 session12793均exit0，166/60状态、0pageerrors、18/11hash不变、浏览器/宿主/私有容器网络已清理。不要再poll旧handles。下一NP014/WP020先确认目录不存在。
+- NP013 table merge/split/两undo全部完成；query title-link真实toggle/undo完成。table/query不再补当前已测组。
+- NP013 text16组：bold/italic/link-apply(+_blank)/link-cancel/list-indent/quote-edit/citation/code-language/code-edit/classic-edit/convert/save-paragraph完成；strike和inlinecode菜单名实际带Shift+Alt+D/X后缀，定位regex未接后缀。NP HTML无预览是产品差异E013，不再重跑无入口。save-list真实保存/reload仅两个list-item首段paragraph id重建，作者id/内容树一致。text-evidence-review-013.json已wx离线复核，serialize/json.ts183–203生成首段、290–298投影为text；reload后额外API读取未执行，不虚称。
+- WP019 text7组：link基本应用+history/取消、headinglevel/transform、classicedit完成；code-language注册无此属性是扩展边界。link新窗口误getByLabel命中预览链接而非checkbox，截图014显示编辑链接铅笔，应真实点击“编辑链接”再找高级/checkbox。HTML合法raw种子已显示实际预览；截图050 toolbar和sidebar按钮是“编辑代码”（不是编辑HTML）。实际原生源码block-library.js33840–34040：modal.block-library-html__modal、HTML/CSS/JS tabs、PlainText aria-label HTML、实时iframe预览、取消/更新、全屏。下一root据此补代码弹窗。
+- E013已登记：NP HTML DOM仅div.npe-html文字HTML；schema/schema.ts506–507，views/index.ts无HTML专用视图，plugin.tsx208–215镜像核心不走默认预览；WP019实际预览+编辑代码入口。仅确认画布/编辑入口，不把CSS/JS/权限未实测推成全通过。
+- text代理两次返修额度已尽，后续root处理，只补NP strike/inlinecode、WP link新窗口/HTML弹窗；现有完成组必须复用。布局Sol正在写新layout-actions.cjs/README，静态已过、待最终交付/root审，尚未接线。可在下一同站批次合并布局和残余文字，避免额外宿主。
+- shared-evidence-inventory.json现partial，7行45动作：4有原始证据、41candidate。旧日志有实现不等于当前UI全验；未root全面审核，不能关闭S行。raw属性44/101索引已root抽查并纠正table.rows，E009仍两类。
+
 ## 最新续轮结果（2026-11-05，优先于下方记录）
 
 - 文档提交514dd648已完成；之后32/45/本摘要新增012/018证据尚未提交。产品/tests未变，33/AGENTS/CLAUDE保留。
