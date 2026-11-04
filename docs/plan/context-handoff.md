@@ -1,77 +1,78 @@
 # NetPress 接续记录
 
-## 用户约束与工作方式
+## 最高优先级：用户最新工作方式
 
-- 分支 week4-editor，仓库 G:/Development/Project/NetPress。持续自动推进仓库内剩余事项，不设定时，不等待用户提醒；goal 保持 active。暂缓 npm 对外发布。
-- 集中发现相关差异再统一修复；冻结后完整门禁和真实宿主验收，小修只复跑受影响检查。每批更新计划、提交、整理本摘要后继续。没有主动压缩工具，不宣称已手动压缩。
-- WordPress 页面、内部按钮、文案和交互实际对照。两项用户明确例外：手机图片链接保留可用宽度（390px 下 popup374/URL280）；删除覆盖层模板后返回原文章并保留引用，不复制 WP7.1.4 错误页。
-- 先读 agent.md。主会话负责核心；独立只读 Terra，独立叶子 Sol high，显式模型和 fork_turns=none，施工最多返修两轮。不要新增碎片测试。
-- 保留用户修改 docs/plan/33-collaboration.html、未跟踪 AGENTS.md/CLAUDE.md。外部 git 使用每命令代理 http://127.0.0.1:10886，无推送。
-- 批量 artifacts 删除曾被自动审批拒绝，已告知用户，不重试绕过。只清理本批明确自有 QA 进程/容器。共享 wp-reference-wordpress-1/db-1 不动。
-- 活跃浏览器期间不得重构建 served JS/CSS/Host/CLI。截图 caret:initial，默认隐藏光标会改 contenteditable。
+- 继续自动推进所有仓库内剩余工作，goal active，无定时、无需提醒；npm对外发布暂缓。
+- **先集中发现整个块编辑器的问题并记录台账，再冻结清单逐项修复，最后统一完整测试。当前仍在发现阶段，禁止边发现边修产品或继续单点quote反复试验。** agent.md已同步这一新要求。
+- 参照实际WP的页面、交互、内部按钮。两项例外已授权：390px图片链接保留可用宽度；删除导航覆盖层返回原文章且保留引用，不复制WP错误页。
+- 核心由主会话；独立只读Terra、叶子Sol high，按agent.md显式模型。每批维护本摘要，环境无主动压缩工具，不宣称已手动压缩。
+- 保留用户docs/plan/33-collaboration.html、未跟踪AGENTS.md和CLAUDE.md。外部git每命令代理http://127.0.0.1:10886，不推送。
+- 批量artifacts删除曾被自动审查拒绝，已告知，不绕过。只清理本次明确自有QA资源。共享wp-reference-wordpress-1/db不动。
 
-## 上批：导航覆盖层生命周期（249f8051）
+## Git和本轮结果
 
-覆盖层批次已提交249f8051；用户文件仍未纳入提交。当前推进引用列表Enter诊断。
+- G:/Development/Project/NetPress，PowerShell7，week4-editor。先读agent.md。
+- 249f8051完成导航覆盖层；17965e96建立全量巡检台账。
+- 本轮提交内容：agent.md新流程、32进展、45台账、此摘要；提交号以最新git log为准。用户33不纳入。
+- **产品代码和tests未修改，没有执行完整门禁。全部本次宿主/浏览器/私有容器已结束，无活动QA进程。**
+- 最新台账docs/plan/45-editor-issue-audit.html：B01–B44当前核心块、S-01至S-07共享面、G01–G42原生候选；每行已按最新证据更新，不以截图量当完成率。
+- 当前普通上下文入口覆盖：NP41、WP对应40；差一项是NP扩展Markdown。脚注、同步样板引用、覆盖层关闭按钮仍需专用上下文/核定旧证据。**入口采集不等于内部业务完成，尚不能冻结修复清单。**
 
-- NavigationOverlayControl：空列表仅创建；缺失引用但存在相邻模板时保留“缺失”选项，隐藏编辑，警告提供真实默认重置/新建。选择默认清引用；标题加号、按钮可访问名、警告整句翻译、箭头和原生颜色几何已对齐。
-- actions/navigation-overlays/PublishButton/useShortcuts：只有当前模板脏时直接保存，其他文章/菜单/identity/globals/模板脏时复核；按钮和 Ctrl+S 同入口。成功保存 closeHistory，失败不切组；保留在途编辑/标题与销毁后响应保护。
-- 三个综合场景扩展既有 navigation-overlays.test.tsx（现10项），没有新增碎测试文件。i18n 4107键。
+## 已登记问题/差异
 
-### 有效证据和测试
+- E-001 引用列表Enter偶发实际失败，根因未定。E-002 插入器正常动效首次命中p95超100ms。E-003 原失败证据固定名覆盖/缺诊断。
+- E-004 已确认缺独立偏好入口及常规/外观/无障碍/区块4子页。原生桌面/手机各4页已采，7次代表开关切换恢复、区块搜索恢复、关闭焦点；其他效果持久化仍待核。
+- E-005 原生可插入70类型与NP44比较，42无同名。007真实插入36项；结合源码确认audio/file/details/accordion/tabs/shortcode六个专用块能力缺口。**不能把42全当缺陷**：行内公式已有；NP core/post-author部分对应新post-author-name；pattern-ref对应WP core/block。
+- E-006 已确认快捷键说明缺项：功能区域导航、多块成组、结束设计、新批注、[[文章链接、nbsp、列表折叠其他；实际命令是否实现还须核。
+- E-007 同名旧post-author能力不齐：WP已弃用，头像/尺寸/简介/链接/重新创建；NP只有前缀/归档链接。源QueryBlocks.cs:375–399、NP003/448与WP006/155真实截图；新作者三块/迁移/旧内容兼容待核。WP头像因禁止外部请求未加载不是产品bug。
+- 旧43里插件来源文本写回、非px图片尺寸待办已过时；32 #custom-binding-write/#image-input-boundary/#image-saved-history已有后续实现，不重开。
 
-- 原生生命周期 overlay-lifecycle-reference-004 与005：最后模板删除、相邻模板保留、取消/确认/焦点/原引用/正文访客菜单/默认重置。003 guest取到页眉，不作正文证据。原生模板历史 overlay-history-reference-006：input/reset各2undo2redo，完整树/REST/重载/原引用一致；001–005为脚本调试失败，不算产品缺陷。均在 artifacts/admin-wp-remaining 下，私有tmpfs容器已精准清理。
-- 修前 input完整证据 overlay-lifecycle-live-004/baseline-001，reset为live-002/baseline-001：各1undo1redo；filtered补测不得称全批。
-- 最终全专项 overlay-lifecycle-live-final/fixed-002：complete/fullBatchComplete，2历史各2undo2redo、37状态、4条历史文章/模板CLI +2生命周期文章CLI，errors0/browserClosed、11hash unchanged，9465退出0。
-- 最后纯视觉补验 overlay-lifecycle-visual-final/fixed-001：两生命周期，不重跑图片；runMode=lifecycle-visual/fullBatchComplete=false，complete=true，2CLI、11hash、errors0/browserClosed，55829退出0。警告border1/radius8/bg#fff7e1/text#2e1900/padding14x12/font13/line20，箭头24px，文案“为导航选择一个覆盖层。”；已目检 A-neighbor-missing-template-controls.png。
-- 完整前端119文件906/906；workspace type/sampleblocks、ESLint、Stylelint、client build通过。Debug/Release各719通过57门控跳过，Release0警告0错误；format退出0，既有workspace加载警告。日志 artifacts/overlay-lifecycle-*。
-- 完整Chromium **52/53**（15666退出1）：引用列表Enter偶发失败又出现；定向复核 **1/1**（20580退出0），不能说全53通过或根因已修。优先下一批排查。
-- 创建按钮可访问名首轮失败已修（显式aria-label、h3代替label），全专项fixed002重跑过。最终视觉微调后10项、类型、局部lint、client build、Release全构建0warning及LocalizationTests2/2通过（82082完成）。不重复无关完整门禁。
-- 最终冻结 artifacts/overlay-lifecycle-freeze-003.json：JS C18B768B5831649F63401D23EF86FB3F0ED8E36DDBFC93E91F7B4367036B39D3；CSS BBCA6AEB70F7960C182F6B0CA94A45AF9546DF7873F37CACF179206FB33B2E4F；Host D69AEF02C21091FCDBA1A0B82FC24DD9C77A9955DE4A1E4511F5772F4ACD0565；CLI 6D15ABB6D2A2DDDC5C0CE3E79C8EE6FECD7601646DA9F0FDCA1D89F000281933。
-- Events307包 artifacts/admin-wp-remaining/bound-reset-packages/netpress.samples.events.1.0.0-preview.0.307.nupkg，SHA3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE。
-- 无活跃 QA 宿主/浏览器。原生源码本地 overlay-lifecycle-source-block-library.js:45455-45695、source-editor.css:1722-1795、source-components.css:2529-2566；不重复外部检索。
+## 采集目录与运行方式
 
-## 下一批：引用列表 Enter 偶发失败
+全部artifacts/admin-wp-remaining/editor-full-audit/（Git忽略，不强制加大量产物）。
+- netpress.cjs共享collector，wordpress.cjs入口；netpress-run.ps1、wordpress-run.ps1私有生命周期；README。
+- block-inspectors.cjs/README：auditBlockInspectors；NP_AUDIT_BLOCK_TYPES逗号筛选44核心；summary明确requested/excluded。每类型独立草稿，私有3篇published查询seed，无结果offset999。NP稳定ID祖先；WP只读model确定clientId后真实列表链接选择，freeform唯一类型+模型路径回退；不dispatch选区。
+- preferences-audit.cjs/README：auditPreferences，内部双视口，父只调用一次。
+- native-gaps.cjs/README：auditNativeGaps；从registration-comparison.json.enabledPostInserterOnlyWordPress动态读42候选；真实搜索/option点击/只读核对类型。NP_AUDIT_GAP_TYPES可筛选；progress可覆盖但不是最终证据，summary wx；只读5s超时，隐藏/预览frame跳过并记录。
+- NP_AUDIT_PHASE=shell默认/deep/preferences/blocks/gaps，gaps只WP。新WorkName，不覆盖旧目录。
+- NP命令：读取artifacts/overlay-lifecycle-freeze-003.json的4hash，netpress-run.ps1 -WorkName netpress-005等新名字 -FreezeFile该文件 -ExpectedEditorSha256/-ExpectedEditorCssSha256/-ExpectedHostSha256/-ExpectedCliSha256对应值 -SamplePackage artifacts/admin-wp-remaining/bound-reset-packages/netpress.samples.events.1.0.0-preview.0.307.nupkg -Frozen。
+- WP：wordpress-run.ps1 -WorkName wordpress-008等新名 -Frozen。tmpfs私有DB+readonly共享WP代码/空MU插件，random loopback端口；finally精确ID/名称/network核对后仅清理自己资源。
+- QA运行中不得改served JS/CSS/Host/CLI或采集脚本。截图caret:initial，默认hide可能改变contenteditable。JSON只提小字段，长HTML勿全行输出。
 
-- tests/NetPress.E2E.Tests/EditorInteractionTests.cs:911-916：reload、li p.Click、End、仅检查DOM active/anchor在p，Enter后li期待2实际1。日志 overlay-lifecycle-e2e.log 与e2e-quote-recheck.log。
-- 先取真实事件证据，不能用任意wait或弱化断言当修复。观测 Enter前DOM anchor/offset/active、PM selection type/anchor/head/ancestors、slash/navigation状态、command returns/tr/filter。
-- create.ts:260 Enter chain exitNavigationMode/exitCaption/splitListItem/splitHeading；396-414 slash/navigation/table先于buildKeymap/baseKeymap。allowed-blocks.ts permitsAllowedBlocks按quote直接子节点身份/类型，新列表孙节点理论不触发新直接子节点约束，实际未定。
-- Terra quote_enter_audit已回报上述事实。新 Terra quote_enter_evidence 正在只读查失败截图/trace路径和最小诊断入口，不运行服务不改文件，收其报告后继续。其余旧代理均已完成。
+## 已运行证据（全部资源清理完成）
 
-## 其余真实待办（不要重开已完成项）
+- 001初轮：WP115登记20状态；NP46登记26状态但脚本basename混入pages/editor.css误报hash；不是产品异常。部分动画截图不作静态几何依据。
+- 002：NP29状态46登记(44core+2Events)，11hash不变；WP32状态115登记。pageerrors0。registration-comparison.json含3源hash，WP当前文章117含变体条目/70类型/42候选。
+- 003：NP553状态，40/44目标侧栏，13hash；WP1160状态，24/44目标侧栏，pageerrors0。所有菜单只开入口未点击子项。NPquery动态nth错误，WP容器点中子块/多实例等仅设施待补。旧WP tab遍历误含外层文章/区块，相关无关快照不作块差异。
+- 004：NP只补query，13状态成功/13hash；WP只补16缺项，142状态，补7项，余9因展开span判断错误。
+- 006：WP只补上述9项，170状态全部选中和侧栏成功，pageerrors0。**合并权威block-entry-comparison-006.json含5来源hash及NP41/WP40成功行。** 003版comparison和sidebar-control-inventory仅初筛，别把控件文字差集算bug（主题/折叠/选区影响）。
+- 005候选：到audio inserted后>180s无新证据；主会话精确匹配run路径停止Node69804树，runner退出1且cleanup.json true、4源hash不变。无summary，仅29部分截图，archives插入和初始侧栏已采，不能称整轮完成。
+- 007候选：排除archives复用005，41请求/41记录/36真实插入类型核对；556状态，pageerrors0、4源hash不变、cleanup成功。native-gaps-summary-wordpress.json为权威。
+- 007未插入5类型：comments两个同名option；post-navigation-link实际上一篇/下一篇；post-terms分类目录/标签；post-time-to-read阅读时间/字数；query-title归档标题/搜索结果标题/文章类型标签。**须逐变体，不按generic候选标题猜。** 源wordpress-002/post-inserter-items.json已明确id。
+- 007六项已插入但后续侧栏中断：audio/avatar/details/more/pullquote/search，关闭插入器正常卸载预览iframe触发frameElement detached。不是产品错误，未重跑41项。
 
-- hook五同步filter默认191.79ns/50ns目标；关闭统计10.58ns，五timestamp对约164ns，原子17–37ns。HookTable.cs188-215/227-304逐处理器时间含异常处理/await，HookEntries.cs13-22 invocation increment先于结束timestamp。共享端点会改变逐处理器归因，暂无无损达标方案；不要删统计或改目标声称完成。Terra hook_next_batch_audit已完成。
-- inserter正常WP动画首次命中p95 214.5ms/100ms，原生190.7；20%短路径82.5ms但277px路径偏差，不默改用户要求动效。
-- SQLite/PG目录overfetch05ab2f5、冷启动2.794s、模板五设计等已经完成；旧日志待办不能当新缺口。
-- npm外部发布、真机和生产长跑条件单列，未验证不声称完成。
+## 采集设施最新修正及下一步
 
-## 工具经验
+- WP展开span CSS恒visibility:hidden，子svg单独visible（artifacts/wp-source/wp-includes/css/dist/block-editor/style.css:3101–3118）；真实点svg冒泡展开，祖先/链接连续150ms几何稳定、10s失败边界，不force。block agent已返修2轮，后续root接手。
+- 公共settle已从无限等Animation.finished改为可见frame字体3s/几何5s有界，6连续帧+120ms稳定，捕获JS spring；排除隐藏/屏外iframe。006实际验证有效。
+- **007结束后root又修：settle/controls只忽略确认已分离的子frame（主画布错误仍抛）；几何监测加npe-wbt-wrap/block-editor-block-toolbar。仅node --check通过，尚未浏览器运行这个最后版本。** 下一次内部业务顺带补上述6项，勿重跑整个41。
+- 下一入口：集中核实5个原生同名/变体入口、特殊上下文3项、已加载媒体和44块所有内部子按钮/设置/样式事务/保存重开/撤销与共享S01–S07。复用适用旧证据，逐项记录实际差异后才冻结修复；不要回到quote单点实验。
+- 先核原生+本站，再按共同实现归并问题；发现阶段仍可修采集设施，但不实施E004/E005/E006/E007产品改动。
 
-- pnpm目录client。MTP dotnet test --solution NetPress.slnx；定向 --project ... -- --filter-method '*中文*'。
-- Windows rg不展开路径glob；HTML单行可能极长，只提取定点短段。JSON只输出小字段。
-- 原生fixture共享WP文件只读，私有tmpfs DB；验证HostConfig.Tmpfs并拒绝volume/bind，精确ID清理。
-- 根NodeViewDesc不直接有view，勿猜d.pmViewDesc.view。真实恢复工具栏需两个不同mouse move。图片attached+naturalWidth，按blockId定位。
+## 既有冻结与可复用业务证据
 
-当前诊断临时改动：create.ts将view赋给dom.__npProbeView，仅供真实事件取证，必须撤除后重新构建再提交。Sol quote_enter_probe_fixture仅准备artifacts/admin-wp-remaining/quote-enter-diagnostic隔离脚本，不运行服务。现有失败无专属trace，artifacts/quote-allowed截图被后续定向运行覆盖，不能当作失败截图。
+artifacts/overlay-lifecycle-freeze-003.json（与quote-enter-diagnostic-freeze-002相同）：
+JS C18B768B5831649F63401D23EF86FB3F0ED8E36DDBFC93E91F7B4367036B39D3；CSS BBCA6AEB70F7960C182F6B0CA94A45AF9546DF7873F37CACF179206FB33B2E4F；Host D69AEF02C21091FCDBA1A0B82FC24DD9C77A9955DE4A1E4511F5772F4ACD0565；CLI 6D15ABB6D2A2DDDC5C0CE3E79C8EE6FECD7601646DA9F0FDCA1D89F000281933。
+Events307包SHA3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE。
 
-诊断hook已在运行前撤除：QuoteCitationView的desc.spec.view可直接只读取到实际EditorView；产物重新构建后冻结到quote-enter-diagnostic-freeze-002.json，旧freeze仅临时编译证据不可使用。
+- 覆盖层249f8051：WP reference004/005及history006；NP live-final/fixed002两种history各2undo2redo、37状态、6条CLI、11hash/errors0；visual-final/fixed001补警告箭头。32 #overlay-lifecycle，不重跑范围。
+- 上次完整门禁：前端906、Debug/Release719pass57skip、Release零warning、format0；完整Chromium52/53(quote失败)+定向1/1，不能称53/53。
+- 32 #inline-objects脚注/行内图片/公式已有保存重开、跳转、删除撤销；图片#image-saved-history/#image-history/#image-input-boundary；绑定#custom-binding-write/#binding-text-selection按对应场景复用，不把整块全标完。
+- quote诊断已暂停：简化40/40、原综合6次带事件全过，根因未知。临时产品hook/测试依赖撤回、E2E Release --no-dependencies重建回HEAD；probe-light.js仅准备未跑。
 
-### 引用列表诊断追加
+## 其他未决/命令
 
-- 产品临时hook完全撤除，create.ts无diff；JS/CSS重新构建后与overlay freeze003完全相同，权威quote-enter-diagnostic-freeze-002.json。所有产品资源冻结，不在QA期间构建。
-- Sol quote_enter_probe_fixture完成 artifacts/admin-wp-remaining/quote-enter-diagnostic 三文件。root修登录后无script[data-np-ctx]改csrf API，以及导航前等待资源body哈希读取。baseline001/002为脚本失败，未进入受测动作；003连续40轮全过、11hash不变、浏览器cleanup成功，9282退出0。每轮原始状态约1.2MB，仅诊断不算产品验收。
-- 原有EditorInteractionTests.cs在CheckAllowedBlocksAsync末尾有**临时**诊断：从artifact client.cjs提取installProbe函数，page.evaluate安装，同一个原DOM断言顺便保存before快照；finally将events.json写唯一Guid目录artifacts/quote-enter-e2e，失败保存caret:initial截图。不得把这份artifact依赖直接提交；后续撤除或整理为自足失败诊断。
-- dotnet build E2E Release --no-dependencies通过。原综合场景诊断001通过1/1，1m07s，54343退出0；事件证据3a948130426240c78d0302e239a892a6，DOM与PM都在列表末尾(anchor63)，Enter plugin$3成功，filter均true。
-- 当前运行session65256：原综合场景诊断002至006（最多五次独立运行，遇失败即停），每次单独日志quote-enter-e2e-diagnostic-NNN.log/唯一事件目录。不要把重复通过当作根因定位，不能放宽断言或添加固定等待。
-- 新Terra quote_selection_static_audit只读审QuoteInlineEditor父级刷新副作用；旧quote_enter_evidence已完成，本次无失败专属截图/trace，固定截图已被后续覆盖。
-
-## 用户最新转向（优先于上文旧下一批）
-
-用户要求：一次性发现块编辑器所有问题，集中记文档，再逐一修复，最后统一测试，避免反复加载上下文/耗时。已响应并暂停单点quote试修。不要继续65256后的light实验。
-
-- 65256已退出0：原综合诊断002–006全通过，加001共6次。baseline003简化40次也过，均不代表根因修复。
-- tests/EditorInteractionTests.cs临时探针依赖已完整恢复到HEAD（git diff无内容），Release测试程序集--no-dependencies恢复构建成功；create.ts也无diff。所有QA都已结束。probe-light.js仅准备未运行。
-- 新 docs/plan/45-editor-issue-audit.html：44个实际server核心区块逐行覆盖，S01–07外壳共享面，E001偶发Enter未定/E002inserter预算/E003失败证据覆盖，2用户例外与外部条件。当前仅范围与历史问题汇总，真实全量巡检尚未完成。docs/assets/site.js已加45导航，30/43加入口，32有editor-full-audit记录；链接锚点核查与nodecheck过。
-- 实际server44；client镜像31不是完整数。PatternContent.RefBlock=core/pattern-ref（不是core/block）。core/audio/file未登记，计划只有媒体库和媒体tab提及，不凭此断言明确承诺缺陷。
-- 三Terra inventory已完成；初报混入旧待办，root要求核正：custom-binding-write已完成插件来源文字写回，image-input-boundary/image-saved-history已完成非px和历史；不得当未修。已有证据复用不全量重跑。
-- Sol high editor_full_audit_fixture正在准备 artifacts/admin-wp-remaining/editor-full-audit 下NP/WP独立脚本，只写artifacts不运行。任务：私有隔离站点一次启动，实际注册和外壳入口清单；可先可靠完成注册+初始页面，其他缺项明确。主会话审阅运行，不改产品。必须使用WP私有tmpfs/只读共享代码/精准清理；NP freeze003（与quote-diagnostic-freeze002相同）和Events307。待收到脚本后进入广度巡检，集中写45台账，清单未冻结前不修复产品。
+- Hook5filter默认191.79ns/50目标，diagOff10.58、5timestamp对约164ns、原子17–37ns；不删统计/换目标宣称达标。
+- 插入器正常动画p95 214.5/100，WP190.7；20%路径82.5但277px轨迹偏差不采用。
+- SQLite/PG overfetch05ab2f5、冷启动2.794s、模板5设计已完成。npm/真机/生产长期运行单列外部条件。
+- pnpm根client；MTP dotnet test --solution，定向--project ... -- --filter-method '*中文*'。rg不接Windows展开glob路径，先rg --files。PowerShell Python输出设置PYTHONIOENCODING=utf-8避免GBK报错。
