@@ -1082,7 +1082,13 @@ it("重置字段或正文被过滤器拒绝时不发布部分修改或留下半�
 });
 
 it("图片alt侧栏textarea读写同值来源并可撤销，readonly保留可见且图注仍能编辑", async () => {
-  const { canvas, ui, field } = await setup(null);
+  const { canvas, ui, field, store } = await setup(null);
+  render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+  await flush();
+  expect(ui.querySelector('[id$="-image-tab-content"]')!.getAttribute("aria-selected")).toBe(
+    "true",
+  );
+  expect(ui.querySelector(".npe-image-resolution")).toBeNull();
   const original = canvas.getTree();
   let alt = ui.querySelector<HTMLTextAreaElement>('textarea[id$="-alt"]')!;
   expect(alt.value).toBe("来源替代文本");
@@ -1094,6 +1100,13 @@ it("图片alt侧栏textarea读写同值来源并可撤销，readonly保留可见
   expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
   await flush();
   expect(field("binding_alt").value).toBe("来源替代文本");
+  ui.querySelector<HTMLButtonElement>('[id$="-image-tab-settings"]')!.click();
+  await flush();
+  expect(ui.querySelector('textarea[id$="-alt"]')).toBeNull();
+  expect(ui.textContent).toContain(__("QueryPanel.Advanced"));
+  ui.querySelector<HTMLButtonElement>('[id$="-image-tab-content"]')!.click();
+  await flush();
+  expect(ui.querySelector<HTMLTextAreaElement>('textarea[id$="-alt"]')!.value).toBe("来源替代文本");
   const node = canvas.view.state.doc.firstChild!;
   canvas.view.dispatch(
     canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {

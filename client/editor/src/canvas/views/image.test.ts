@@ -46,6 +46,109 @@ afterEach(() => {
 });
 
 describe("图片节点视图", () => {
+  it("一个站点的 RTL 图片初始化、782px 断点往返与拖动中缩屏保持方向和撤销边界", async () => {
+    const viewport = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", () => viewport);
+    const style = document.createElement("style");
+    style.textContent =
+      "[data-resize-rtl] .npe-doc, [data-resize-rtl] .npe-image__body { direction: rtl; }";
+    document.head.append(style);
+    const host = document.createElement("div");
+    host.dataset.resizeRtl = "true";
+    document.body.append(host);
+    hosts.push(host);
+    const samples = [
+      { id: "default", align: null, sides: ["left", "bottom"] },
+      { id: "left", align: "left", sides: ["right", "bottom"] },
+      { id: "right", align: "right", sides: ["left", "bottom"] },
+      { id: "center", align: "center", sides: ["left", "right", "bottom"] },
+    ];
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: samples.map(({ id, align }) => ({
+          id,
+          type: "core/image",
+          attrs: { src: "/a.png", align, width: "240px", height: "150px" },
+        })),
+      },
+    });
+    const { view } = canvas;
+    const pointer = (target: EventTarget, type: string, x: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { pointerId: 1, button: 0, clientX: x, clientY: 100 });
+      target.dispatchEvent(event);
+    };
+    try {
+      await flush();
+      for (const sample of samples) {
+        const figure = view.nodeDOM(findById(view.state.doc, sample.id)!.pos) as HTMLElement;
+        const img = figure.querySelector("img")!;
+        Object.defineProperties(img, {
+          naturalWidth: { value: 640 },
+          naturalHeight: { value: 480 },
+        });
+        img.getBoundingClientRect = () => ({ left: 0, top: 0, width: 240, height: 150 }) as DOMRect;
+        Object.defineProperty(figure.querySelector(".npe-image__body")!, "clientWidth", {
+          value: 1000,
+        });
+        img.dispatchEvent(new Event("load"));
+        expect(
+          [...figure.querySelectorAll<HTMLElement>("[data-side]")].map((e) => e.dataset.side),
+        ).toEqual(sample.sides);
+      }
+      const first = view.nodeDOM(findById(view.state.doc, "default")!.pos) as HTMLElement;
+      const img = first.querySelector("img")!;
+      const handle = first.querySelector<HTMLElement>('[data-side="left"]')!;
+      const overlays = [...host.querySelectorAll<HTMLElement>(".npe-image-resize")];
+      let captured = false;
+      Object.assign(handle, {
+        setPointerCapture() {
+          captured = true;
+        },
+        hasPointerCapture() {
+          return captured;
+        },
+        releasePointerCapture() {
+          captured = false;
+        },
+      });
+      const before = canvas.getTree(),
+        initialStyle = img.getAttribute("style");
+      const depth = undoDepth(view.state);
+      expect(overlays.every((overlay) => !overlay.hidden)).toBe(true);
+      pointer(handle, "pointerdown", 100);
+      pointer(window, "pointermove", 70);
+      expect(img.style.width).toBe("270px");
+      viewport.matches = false;
+      viewport.dispatchEvent(new Event("change"));
+      expect(captured).toBe(false);
+      expect(overlays.every((overlay) => overlay.hidden)).toBe(true);
+      expect(img.getAttribute("style")).toBe(initialStyle);
+      pointer(window, "pointerup", 70);
+      pointer(handle, "pointerdown", 100);
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      expect(captured).toBe(false);
+      expect(canvas.getTree()).toEqual(before);
+      expect(undoDepth(view.state)).toBe(depth);
+      viewport.matches = true;
+      viewport.dispatchEvent(new Event("change"));
+      expect(overlays.every((overlay) => !overlay.hidden)).toBe(true);
+      pointer(handle, "pointerdown", 100);
+      pointer(window, "pointerup", 70);
+      expect(findById(view.state.doc, "default")!.node.attrs.width).toBe("270px");
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(before);
+    } finally {
+      canvas.destroy();
+      viewport.dispatchEvent(new Event("change"));
+      style.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("一个站点的图片手柄遵循 WordPress 对齐倍率，拖动仅预览、取消不保存、完成单步撤销并往返保存", () => {
     // 来自 image-layout-reference/layout-proof.json 的 240×150 实测结果。
     const cases = [

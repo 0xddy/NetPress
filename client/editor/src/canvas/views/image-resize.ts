@@ -40,22 +40,31 @@ export function attachImageResize(
   root.append(overlay);
   let disposed = false;
   let cancelDrag: (() => void) | undefined;
-  const rtl = getComputedStyle(root).direction === "rtl";
+  const viewport = window.matchMedia?.("(min-width: 782px)");
+  const canResize = () => viewport?.matches ?? window.innerWidth >= 782;
   const align = expected.attrs.align;
-  const sides =
-    align === "center"
-      ? ["left", "right", "bottom"]
-      : [align === "right" || (rtl && align !== "left") ? "left" : "right", "bottom"];
+  // 初次构造节点时 root 尚未挂载；挂载后的测量还会按实际继承方向校正。
+  const horizontalSide = () => {
+    const rtl = getComputedStyle(root.isConnected ? root : view.dom).direction === "rtl";
+    return align === "right" || (rtl && align !== "left") ? "left" : "right";
+  };
+  const sides = align === "center" ? ["left", "right", "bottom"] : [horizontalSide(), "bottom"];
   const handles: HTMLButtonElement[] = [];
   const measure = () => {
     if (disposed) return;
+    const horizontal = handles[0];
+    if (align !== "center" && horizontal) {
+      const side = horizontalSide();
+      horizontal.className = `npe-image-resize__handle npe-image-resize__handle--${side}`;
+      horizontal.dataset.side = side;
+    }
     const rect = img.getBoundingClientRect(),
       bounds = root.getBoundingClientRect();
     overlay.style.left = `${rect.left - bounds.left - root.clientLeft + root.scrollLeft}px`;
     overlay.style.top = `${rect.top - bounds.top - root.clientTop + root.scrollTop}px`;
     overlay.style.width = `${rect.width}px`;
     overlay.style.height = `${rect.height}px`;
-    overlay.hidden = !rect.width || !rect.height || !img.naturalWidth;
+    overlay.hidden = !canResize() || !rect.width || !rect.height || !img.naturalWidth;
     const shape = geometry();
     for (const handle of handles) {
       const divisor = handle.dataset.side === "bottom" ? shape.ratio : 1;
@@ -109,7 +118,8 @@ export function attachImageResize(
       event.stopPropagation();
     });
     handle.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || disposed || !view.editable) return;
+      if (event.button !== 0 || disposed || !view.editable || !canResize()) return;
+      const side = handle.dataset.side;
       event.preventDefault();
       event.stopPropagation();
       cancelDrag?.();
@@ -165,6 +175,7 @@ export function attachImageResize(
       window.addEventListener("keydown", escape);
     });
     handle.addEventListener("keydown", (event) => {
+      if (disposed || !view.editable || !canResize()) return;
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))
         return;
       event.preventDefault();
@@ -186,6 +197,12 @@ export function attachImageResize(
     overlay.append(handle);
   }
   img.addEventListener("load", measure);
+  // 进入手机断点时撤销尚未提交的预览，重新放大视口后可直接继续编辑。
+  const viewportChanged = () => {
+    if (!canResize()) cancelDrag?.();
+    measure();
+  };
+  viewport?.addEventListener("change", viewportChanged);
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
   observer?.observe(img);
   observer?.observe(root);
@@ -195,6 +212,7 @@ export function attachImageResize(
     disposed = true;
     observer?.disconnect();
     img.removeEventListener("load", measure);
+    viewport?.removeEventListener("change", viewportChanged);
     overlay.remove();
     root.classList.remove("npe-image-resizable");
   };

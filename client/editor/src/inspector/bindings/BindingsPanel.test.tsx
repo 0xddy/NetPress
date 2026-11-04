@@ -488,6 +488,22 @@ it("一个站点的属性绑定连接、解除、重置和撤销保留原值，�
           ),
         );
       });
+    // 图片的属性面板位于设置页；同图后续操作保留页签，换块则按真实界面重新进入。
+    const imageSettings = ui.querySelector<HTMLButtonElement>('[id$="-image-tab-settings"]');
+    if (index === 4) {
+      expect(imageSettings).not.toBeNull();
+      expect(ui.querySelectorAll('.npe-cover-tabs [role="tab"]')).toHaveLength(3);
+      if (imageSettings!.getAttribute("aria-selected") !== "true") {
+        expect(ui.querySelector('[id$="-image-tab-content"]')!.getAttribute("aria-selected")).toBe(
+          "true",
+        );
+        expect(ui.querySelector(".npe-bindings")).toBeNull();
+        click(imageSettings!);
+      }
+      expect(imageSettings!.getAttribute("aria-selected")).toBe("true");
+    } else {
+      expect(imageSettings).toBeNull();
+    }
     await resolve(requests.length - 1);
     if (key === "media") {
       const schema = CORE_BLOCKS.find((item) => item.name === "core/image")!.attributes.media!;

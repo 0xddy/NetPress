@@ -6,12 +6,14 @@
   position: absolute;
   pointer-events: none;
 }
-.npe-image:is(.npe-selected, .ProseMirror-selectednode)
-  > .npe-image__body
-  > .npe-image-resize:not([hidden]),
-.npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
-  > .npe-image-resize:not([hidden]) {
-  display: block;
+@media (min-width: 782px) {
+  .npe-image:is(.npe-selected, .ProseMirror-selectednode)
+    > .npe-image__body
+    > .npe-image-resize:not([hidden]),
+  .npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
+    > .npe-image-resize:not([hidden]) {
+    display: block;
+  }
 }
 .npe-image-resize__handle {
   position: absolute;

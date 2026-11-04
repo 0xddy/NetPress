@@ -706,26 +706,77 @@ describe("检查器 · 区块标签", () => {
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
       await flush();
       render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
-      await vi.waitFor(() => expect(ui.querySelector(".npe-image-resolution")).not.toBeNull());
+      await flush();
+      const tabs = () => [
+        ...ui.querySelectorAll<HTMLButtonElement>('.npe-cover-tabs [role="tab"]'),
+      ];
+      const selected = () => tabs().find((tab) => tab.getAttribute("aria-selected") === "true")!;
+      const checkTab = (name: string) => {
+        expect(selected().id).toBe(`npe-image-a-image-tab-${name}`);
+        expect(tabs().filter((tab) => tab.tabIndex === 0)).toEqual([selected()]);
+        for (const tab of tabs()) {
+          const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
+          expect(panel.getAttribute("aria-labelledby")).toBe(tab.id);
+          expect(panel.hidden).toBe(tab !== selected());
+        }
+      };
+      const key = async (name: string) => {
+        selected().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+        await flush();
+        expect(document.activeElement).toBe(selected());
+      };
+      expect(tabs().map((tab) => tab.textContent)).toEqual([
+        __("CommandPalette.Content"),
+        __("Cover.Settings"),
+        __("Cover.Styles"),
+      ]);
+      checkTab("content");
       expect(ui.querySelector(".npe-image-media")).not.toBeNull();
-      expect(ui.querySelector(".npe-dimensions")).toBeNull();
-      const stylesTab = ui.querySelector<HTMLButtonElement>("#npe-image-a-image-tab-styles")!;
-      stylesTab.click();
-      await flush();
-      expect(stylesTab.getAttribute("aria-selected")).toBe("true");
       expect(ui.querySelector(".npe-image-resolution")).toBeNull();
-      expect(ui.querySelector(".npe-image-media")).toBeNull();
-      expect(ui.querySelectorAll(".npe-dimensions")).toHaveLength(1);
-      expect(ui.querySelector('[role="tabpanel"]')!.getAttribute("aria-labelledby")).toBe(
-        stylesTab.id,
-      );
-      expect(field("width").disabled).toBe(true);
-      stylesTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
-      await flush();
       expect(ui.querySelector(".npe-dimensions")).toBeNull();
-      expect(
-        ui.querySelector("#npe-image-a-image-tab-settings")!.getAttribute("aria-selected"),
-      ).toBe("true");
+      expect(ui.textContent).not.toContain(__("QueryPanel.Advanced"));
+      await key("ArrowRight");
+      checkTab("settings");
+      await vi.waitFor(() => expect(ui.querySelector(".npe-image-resolution")).not.toBeNull());
+      expect(ui.querySelector(".npe-image-media:not(.npe-image-resolution)")).toBeNull();
+      expect(ui.textContent).toContain(__("QueryPanel.Advanced"));
+      await key("ArrowRight");
+      checkTab("styles");
+      expect(ui.querySelector(".npe-image-resolution")).toBeNull();
+      expect(ui.querySelector(".npe-image-media:not(.npe-image-resolution)")).toBeNull();
+      expect(ui.querySelectorAll(".npe-dimensions")).toHaveLength(1);
+      expect(field("width").disabled).toBe(true);
+      await key("ArrowRight");
+      checkTab("content");
+      await key("ArrowLeft");
+      checkTab("styles");
+      await key("Home");
+      checkTab("content");
+      await key("End");
+      checkTab("styles");
+      ui.dir = "rtl";
+      await key("ArrowLeft");
+      checkTab("content");
+      await key("ArrowRight");
+      checkTab("styles");
+      for (const tab of tabs()) tab.style.direction = "ltr";
+      await key("ArrowLeft");
+      checkTab("settings");
+      for (const tab of tabs()) tab.style.removeProperty("direction");
+      ui.removeAttribute("dir");
+      tabs()[1]!.click();
+      await flush();
+      checkTab("settings");
+      view.dispatch(
+        view.state.tr.setSelection(
+          NodeSelection.create(view.state.doc, view.state.doc.firstChild!.nodeSize),
+        ),
+      );
+      await flush();
+      expect(selected().id).toBe("npe-image-b-image-tab-content");
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      await flush();
+      checkTab("content");
     } finally {
       canvas.destroy();
     }

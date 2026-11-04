@@ -93,7 +93,7 @@ export function ImageMediaControl({
           label={__("ImageBinding.MediaOptions")}
           icon="more-vertical"
           placement={mobile ? "bottom-end" : "left-start"}
-          popoverProps={{ offset: mobile ? 8 : 259, class: "npe-image-media-menu", width: 240 }}
+          popoverProps={{ offset: mobile ? 13 : 259, class: "npe-image-media-menu", width: 240 }}
           toggleProps={{ size: "small" }}
           groups={[
             {

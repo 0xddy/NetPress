@@ -9,6 +9,7 @@ import { bindingsOf } from "../bindings/service";
 import type { MediaInfo } from "../media/service";
 import type { EditorStore } from "../ui/store";
 import { DropdownMenu } from "../app/components/DropdownMenu";
+import { useViewportMatch } from "../app/components/useViewportMatch";
 import { SelectControl } from "../app/sidebar/controls/controls";
 
 export function ImageResolutionPanel({
@@ -20,6 +21,7 @@ export function ImageResolutionPanel({
   readonly node: Node;
   readonly prefix: string;
 }) {
+  const mobile = useViewportMatch("(max-width: 781px)");
   const [media, setMedia] = useState<MediaInfo | null>(null);
   const identity = JSON.stringify([node.attrs.id, node.attrs.media, bindingsOf(node)]);
   const latest = useRef(identity);
@@ -79,8 +81,11 @@ export function ImageResolutionPanel({
           icon="more-vertical"
           label={__("ImageDimensions.SettingsOptions")}
           toggleProps={{ size: "small" }}
+          placement={mobile ? "bottom-end" : "left-start"}
+          popoverProps={{ offset: mobile ? 13 : 259, class: "npe-image-media-menu", width: 240 }}
           groups={[
             {
+              label: __("Navigation.Settings"),
               items: [
                 {
                   id: "resolution",

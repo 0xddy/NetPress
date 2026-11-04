@@ -19,7 +19,8 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
   };
   const buttons = CORE_BLOCKS.find((item) => item.name === "core/buttons")!;
   const childButton = CORE_BLOCKS.find((item) => item.name === "core/button")!;
-  const schema = buildSchema([group, paragraph, buttons, childButton]);
+  const image = CORE_BLOCKS.find((item) => item.name === "core/image")!;
+  const schema = buildSchema([group, paragraph, buttons, childButton, image]);
   const palette: ThemePalette = {
     colors: [],
     fontSizes: [],
@@ -356,6 +357,57 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     change.mockClear();
     await key(row("宽度").querySelector("input")!, "End");
     expect(change).not.toHaveBeenCalled();
+
+    // 图片菜单在窗口切换时重定位；普通区块继续使用原有弹层尺寸和位置。
+    const media = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => media),
+    );
+    vi.stubGlobal("innerWidth", 1440);
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains("npe-c-popover")
+          ? new DOMRect(0, 0, 240, 200)
+          : new DOMRect(window.innerWidth - 40, 300, 24, 24);
+      });
+    try {
+      definition = image;
+      attrs = { id: "image-menu", customMarginTop: "17px" };
+      disabled = false;
+      await show();
+      change.mockClear();
+      const toggle = button("尺寸 选项");
+      await click(toggle);
+      const popover = () => document.querySelector<HTMLElement>(".npe-c-popover")!;
+      expect(popover().classList.contains("npe-image-media-menu")).toBe(true);
+      expect(popover().querySelector<HTMLElement>(".npe-c-popover__content")!.style.width).toBe(
+        "240px",
+      );
+      expect([popover().style.left, popover().style.top]).toEqual(["901px", "300px"]);
+      await act(() => {
+        vi.stubGlobal("innerWidth", 390);
+        media.matches = true;
+        media.dispatchEvent(new Event("change"));
+      });
+      expect([popover().style.left, popover().style.top]).toEqual(["134px", "337px"]);
+      expect(change).not.toHaveBeenCalled();
+      await key(popover(), "Escape");
+      expect(document.querySelector(".npe-c-popover")).toBeNull();
+      expect(document.activeElement).toBe(toggle);
+
+      definition = paragraph;
+      attrs = { id: "ordinary-menu" };
+      await show();
+      await click(button("尺寸 选项"));
+      expect(popover().classList.contains("npe-image-media-menu")).toBe(false);
+      expect(popover().querySelector<HTMLElement>(".npe-c-popover__content")!.style.width).toBe("");
+      expect(popover().classList.contains("is-from-bottom")).toBe(true);
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
   } finally {
     await act(() => render(null, host));
     host.remove();

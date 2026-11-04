@@ -895,8 +895,16 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         var decorative = settings.GetByRole(AriaRole.Checkbox, new() { Name = "标记为装饰", Exact = true });
         var alt = settings.GetByRole(AriaRole.Textbox, new() { Name = "替代文本", Exact = true });
         var link = settings.GetByRole(AriaRole.Textbox, new() { Name = "链接", Exact = true });
+        // 按真实侧栏页签操作，避免将内容页隐藏链接误判为装饰属性已清除。
+        async Task ShowImageTabAsync(string name)
+        {
+            var tab = settings.GetByRole(AriaRole.Tab, new() { Name = name, Exact = true });
+            await tab.ClickAsync();
+            await Assertions.Expect(tab).ToHaveAttributeAsync("aria-selected", "true");
+        }
         async Task SetDecorativeAsync(bool value)
         {
+            await ShowImageTabAsync("内容");
             if (await decorative.IsCheckedAsync() != value)
                 await settings.GetByText("标记为装饰", new() { Exact = true }).ClickAsync();
             if (value)
@@ -909,7 +917,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
         await Assertions.Expect(alt).ToHaveValueAsync("");
         await alt.FillAsync("封面替代文字");
+        await ShowImageTabAsync("设置");
         await link.FillAsync("/decorative-target");
+        await ShowImageTabAsync("内容");
         await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
         var dialogSeen = false;
         EventHandler<IDialog> recordDialog = (_, _) => dialogSeen = true;
@@ -928,7 +938,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(decorative).ToBeCheckedAsync();
         await Assertions.Expect(settings.GetByText("对辅助技术隐藏。", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(alt).ToHaveCountAsync(0);
+        await ShowImageTabAsync("设置");
         await Assertions.Expect(link).ToHaveCountAsync(0);
+        await ShowImageTabAsync("内容");
         await Assertions.Expect(caption).ToBeHiddenAsync();
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
         await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
@@ -978,7 +990,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await UndoEditorAsync(page);
         await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
         await Assertions.Expect(alt).ToHaveValueAsync("封面替代文字");
+        await ShowImageTabAsync("设置");
         await Assertions.Expect(link).ToHaveValueAsync("/decorative-target");
+        await ShowImageTabAsync("内容");
         await Assertions.Expect(caption).ToBeVisibleAsync();
         await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
         await Assertions.Expect(img).Not.ToHaveAttributeAsync("role", "none");
@@ -1020,7 +1034,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await SetDecorativeAsync(true);
         await SetDecorativeAsync(false);
         await Assertions.Expect(alt).ToHaveValueAsync("");
+        await ShowImageTabAsync("设置");
         await Assertions.Expect(link).ToHaveValueAsync("");
+        await ShowImageTabAsync("内容");
         await Assertions.Expect(caption).ToHaveTextAsync("");
 
         await SetDecorativeAsync(true);
@@ -1055,7 +1071,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await SelectTopLevelBlockAsync(page, 1);
             await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
             await Assertions.Expect(alt).ToHaveValueAsync("");
+            await ShowImageTabAsync("设置");
             await Assertions.Expect(link).ToHaveValueAsync("");
+            await ShowImageTabAsync("内容");
             using (var saved = JsonDocument.Parse(await FetchBodyAsync(page, ContentIdOf(page.Url))))
             {
                 var attrs = Descendants(saved.RootElement.GetProperty("blocks")).Single(block => block.GetProperty("type").GetString() == "core/image").GetProperty("attrs");

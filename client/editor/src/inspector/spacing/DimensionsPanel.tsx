@@ -4,6 +4,7 @@ import type { TargetedPointerEvent } from "preact";
 import { __, sprintf } from "@netpress/editor-sdk";
 import { Button } from "../../app/components/Button";
 import { DropdownMenu } from "../../app/components/DropdownMenu";
+import { useViewportMatch } from "../../app/components/useViewportMatch";
 import { bindingsOf } from "../../bindings/service";
 import {
   SPACING_SIDES,
@@ -453,6 +454,8 @@ function DimensionsSession({
   grid,
   flex,
 }: DimensionsPanelProps) {
+  const mobile = useViewportMatch("(max-width: 781px)");
+  const imageMenu = definition.name === "core/image";
   const image = useImageDimensions(store, node, prefix);
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
@@ -552,6 +555,12 @@ function DimensionsSession({
         <DropdownMenu
           icon={empty ? "plus" : "more-vertical"}
           label={__("DimensionsPanel.DimensionsOptions")}
+          placement={imageMenu && !mobile ? "left-start" : "bottom-end"}
+          popoverProps={
+            imageMenu
+              ? { offset: mobile ? 13 : 259, class: "npe-image-media-menu", width: 240 }
+              : undefined
+          }
           toggleProps={{
             size: "small",
             "aria-describedby": empty ? `${prefix}-dimensions-empty` : undefined,

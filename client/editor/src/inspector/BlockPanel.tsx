@@ -5,7 +5,7 @@ import { ImageResolutionPanel } from "./ImageResolutionPanel";
  * 没选中给空态；多选给提示；未知区块（插件没启用）只说明不编辑。改属性走 setBlockAttr，不抢画布焦点。
  * `variant` 决定头部与空态的样子：`inspector` 是旧检查器那套类，`sidebar` 是照 WordPress 的区块卡。
  */
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
@@ -120,6 +120,8 @@ export function describeTarget(store: EditorStore, target: BlockTarget): string 
   return parent ? sprintf(__("InserterLibrary.Inside"), parent.title) : "";
 }
 
+type ImageInspectorTab = "content" | "settings" | "styles";
+
 /** 区块标签。 */
 export function BlockPanel({
   store,
@@ -129,11 +131,14 @@ export function BlockPanel({
   site,
   footer,
 }: BlockPanelProps) {
-  const [imageTabState, setImageTab] = useState<{ id: unknown; tab: "settings" | "styles" }>({
+  const [imageTabState, setImageTab] = useState<{ id: unknown; tab: ImageInspectorTab }>({
     id: null,
-    tab: "settings",
+    tab: "content",
   });
   const state = useEditorState(store);
+  const selectedId = blockTarget(state)?.node.attrs.id;
+  // 换块后回到内容页，返回先前的图片也不恢复旧页签。
+  useLayoutEffect(() => setImageTab({ id: selectedId, tab: "content" }), [selectedId]);
   const { view, codec } = store.canvas;
   const sidebar = variant === "sidebar";
   const range = blockRange(state);
@@ -189,7 +194,8 @@ export function BlockPanel({
   const definition = definitionOf(codec, node.type);
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
   const imageSidebar = sidebar && definition.name === "core/image";
-  const imageTab = imageTabState.id === node.attrs.id ? imageTabState.tab : "settings";
+  const imageTab = imageTabState.id === node.attrs.id ? imageTabState.tab : "content";
+  const imageContent = !imageSidebar || imageTab === "content";
   const imageSettings = !imageSidebar || imageTab === "settings";
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
   const dateVariation = definition.name === "core/post-date" ? postDateVariation(node) : null;
@@ -440,7 +446,7 @@ export function BlockPanel({
       )}
       {imageSidebar && (
         <div class="npe-cover-tabs" role="tablist" aria-label={__("Inspector.Sidebar")}>
-          {(["settings", "styles"] as const).map((tab) => (
+          {(["content", "settings", "styles"] as const).map((tab) => (
             <button
               type="button"
               key={tab}
@@ -453,21 +459,33 @@ export function BlockPanel({
               onKeyDown={(event) => {
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
+                const tabs: readonly ImageInspectorTab[] = ["content", "settings", "styles"];
+                const rtl =
+                  (getComputedStyle(event.currentTarget).direction ||
+                    event.currentTarget.closest("[dir]")?.getAttribute("dir") ||
+                    "ltr") === "rtl";
+                const step = (event.key === "ArrowRight" ? 1 : -1) * (rtl ? -1 : 1);
                 const next =
-                  event.key === "Home"
-                    ? "settings"
-                    : event.key === "End"
-                      ? "styles"
-                      : imageTab === "settings"
-                        ? "styles"
-                        : "settings";
+                  tabs[
+                    event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? 2
+                        : (tabs.indexOf(tab) + step + tabs.length) % tabs.length
+                  ]!;
                 setImageTab({ id: node.attrs.id, tab: next });
                 document.getElementById(`${prefix}-image-tab-${next}`)?.focus();
               }}
             >
-              <WpIcon name={tab === "settings" ? "settings" : "styles"} />
+              <WpIcon
+                name={tab === "content" ? "page" : tab === "settings" ? "settings" : "styles"}
+              />
               <span class="np-sr">
-                {tab === "settings" ? __("Cover.Settings") : __("Cover.Styles")}
+                {tab === "content"
+                  ? __("CommandPalette.Content")
+                  : tab === "settings"
+                    ? __("Cover.Settings")
+                    : __("Cover.Styles")}
               </span>
             </button>
           ))}
@@ -603,7 +621,7 @@ export function BlockPanel({
             onChange={setAttrs}
           />
         )}
-        {definition.name === "core/image" && imageSettings && autoInspector && (
+        {definition.name === "core/image" && imageContent && autoInspector && (
           <ImageMediaControl
             prefix={prefix}
             onChange={setAttrs}
@@ -667,36 +685,42 @@ export function BlockPanel({
             )}
           </div>
         )}
-        {!listPanel && !queryPanel && !paginationPanel && definition.name !== "core/cover" && (
-          <SupportsPanels
-            store={store}
-            announce={announce}
-            sidebar={sidebar}
-            section={
-              zoomGroup
-                ? "zoom"
-                : imageSidebar
-                  ? imageTab === "styles"
-                    ? "styles"
-                    : "advanced"
-                  : undefined
-            }
-            definition={definition}
-            node={node}
-            palette={store.palette}
-            prefix={prefix}
-            onChange={(name, value) => setAttrs({ [name]: value })}
-            onChangeMany={setAttrs}
-            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
-          />
-        )}
+        {(!imageSidebar || imageTab !== "content") &&
+          !listPanel &&
+          !queryPanel &&
+          !paginationPanel &&
+          definition.name !== "core/cover" && (
+            <SupportsPanels
+              store={store}
+              announce={announce}
+              sidebar={sidebar}
+              section={
+                zoomGroup
+                  ? "zoom"
+                  : imageSidebar
+                    ? imageTab === "styles"
+                      ? "styles"
+                      : "advanced"
+                    : undefined
+              }
+              definition={definition}
+              node={node}
+              palette={store.palette}
+              prefix={prefix}
+              onChange={(name, value) => setAttrs({ [name]: value })}
+              onChangeMany={setAttrs}
+              beforeAdvanced={
+                <BindingsPanel store={store} target={target} definition={definition} />
+              }
+            />
+          )}
       </ImageInspectorPanel>
       {!zoomGroup && footer?.(target)}
     </div>
   );
 }
 
-/** 图片侧栏标签共享一个可访问面板，旧检查器保持原有结构。 */
+/** 图片侧栏各标签对应可访问面板，旧检查器保持原有结构。 */
 function ImageInspectorPanel({
   enabled,
   prefix,
@@ -705,17 +729,23 @@ function ImageInspectorPanel({
 }: {
   readonly enabled: boolean;
   readonly prefix: string;
-  readonly tab: "settings" | "styles";
+  readonly tab: ImageInspectorTab;
   readonly children: ComponentChildren;
 }) {
   return enabled ? (
-    <div
-      role="tabpanel"
-      id={`${prefix}-image-panel-${tab}`}
-      aria-labelledby={`${prefix}-image-tab-${tab}`}
-    >
-      {children}
-    </div>
+    <>
+      {(["content", "settings", "styles"] as const).map((name) => (
+        <div
+          key={name}
+          role="tabpanel"
+          id={`${prefix}-image-panel-${name}`}
+          aria-labelledby={`${prefix}-image-tab-${name}`}
+          hidden={tab !== name}
+        >
+          {tab === name && children}
+        </div>
+      ))}
+    </>
   ) : (
     <>{children}</>
   );
