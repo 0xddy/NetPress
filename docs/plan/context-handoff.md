@@ -1,5 +1,19 @@
 # NetPress 接续记录
 
+## 最新增量（2026-11-05，表格／查询结果已复核，准备文字合并补采）
+
+- 上一提交4c5fe832；当前仍发现阶段，产品/tests不改、全门禁不跑。32/45已登记本轮实测、E011/E012及H001，尚未提交；保留用户33、AGENTS.md、CLAUDE.md。
+- **当前无活动QA。** NP010 session35053、WP016 session11743已exit1：父/模块同时accept beforeunload导致设施中断，表头开关证据可复用。root已让父dialog在存在临时模块监听时让权并catch。NP011 session32497、WP017 session32024已exit0：170/165状态、0pageerrors、17/10源hash不变，浏览器/宿主/私有容器网络已清理。勿再poll旧handle或重跑保存。下一未用WorkName拟NP012/WP018，启动前核不存在。
+- NP011/WP017表格：NP行列6操作及undo、图注、4×4保存/API/reload已实测；WP页脚/定宽/条纹开关、删除行列及undo已实测。**E012**：NP缺页脚、定宽切换、条纹入口，CoreBlocks/definitions契约亦缺，对应表头已经实现且实测，不误记缺失。
+- `table-evidence-review-017.json`离线复核WP017保存：raw grid一致，语义树仅排除clientId/originalContent即一致，isValid=true/validationIssues=[]，API draft且9文本保留。图注undo作者树恢复，DOM null→FEFF只是空编辑入口。WP插入行列位置正确，作者空内容对应单FEFF占位导致旧断言误判，undo尚未执行。两站alignment模型第二列center，旧读取漏class；NP合并成立，split禁用需要真实重新选合并格后复核。
+- 查询NP011模型修改/undo15组及save/API/reload已有；title-link被track遮挡属设施。WP017 14组已有，empty offset99999超原生MAX100未生效、excerpt-more定位应为a.more-link、H3菜单实际标题3。**不能据模型或早期截图认定预览通过**：NP修改防抖300ms，旧几何settle120ms太早。需匹配实际完整模板render响应与当前属性，等fixture标题顺序数量后采集。访客分页仍待核。
+- 原代理table/query均已用完两次返修，后续root接手。table修class/computed、限定空模型+单FEFF、独立WP有效性、拆分真实选区探查。query修真实请求/响应/DOM等待及PREVIEW_ONLY筛选、关联label、WP三入口。root已读关键实现；没有业务执行。text_internal_actions新增22组text模块与README，root已发首次返修（有效性硬门禁、转换后重新选择、实际editable/link入口）。父接线尚待完成。
+- 覆盖层B38：NP008模式＋保存返回刷新重开＋390模式，NP009只补两视口菜单；WP013桌面菜单，WP015模式＋保存返回刷新重开＋390模式完成。WP手机菜单内部未全开。E009 raw elements、E010默认空模板待修。
+- 媒体NP008/009为106/61状态、0errors、15hash；WP013/014/015为97/57/32状态、0errors、8hash，全部清理。已补裁剪旋转翻转取消、替换/添加库取消、背景开关、gallery链接、image链接图注。已有代表保存复用。gallery无独立replace但实际添加路径成立；链接Escape取消树未变不算失败。
+- `media-action-tree-review-014.json`：6源hash、33实际取消/undo，32恢复；H001 WP gallery一次undo仅parent.linkTo仍media，NP恢复，待2undo/redo联动历史核查，未判产品bug。E011裁剪界面差异：NP额外角度数字输入、标尺/图标/侧栏间距不同，NP008/042 vs WP013/042，同1200×900媒体1440屏。尚未测裁剪另存/访客。
+- `native-entry-alias-audit.json`42唯一候选：1映射作者名称、8部分替代、33在当前catalog/variations/core固定patterns无专用入口。只限定本次注册，不外推用户动态pattern/其他主题；E007旧作者差异仍有效。`text-layout-evidence-audit.json`仅12类型初筛，已撤回混入文章面板的错误结论，不作冻结依据。
+- 下轮合并针对性表格＋查询预览/少量子块＋全部文字，单站单浏览器。已有保存不重跑。采集中任何collector/runner/module/README/served资产不得改。图片caret initial。仅初始化写API，被测动作真实UI。记录完整树、WP有效性、原始pending与来源hash，不以截图量称全通过。
+
 ## 最新增量（2026-11-04 深夜，优先于下方历史记录）
 
 - 用户最新要求仍为**整个块编辑器集中发现→记录→冻结→逐项修复→统一完整测试**。本轮仍发现阶段，未改产品／tests、未跑完整门禁。goal active、自动接续、npm暂缓、两项WP可用性例外不变。
