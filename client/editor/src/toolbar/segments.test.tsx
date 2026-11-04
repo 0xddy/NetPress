@@ -289,6 +289,27 @@ it("图库新标签页批量同步、单图链接设置覆盖、隐藏重置和�
 });
 
 it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳定区块身份", async () => {
+  // 同一查询始终返回同一订阅对象，仅跨断点派发媒体变化。
+  let viewportWidth = 1000;
+  const queries = new Map<string, EventTarget & { matches: boolean; media: string }>();
+  const matches = (query: string) => query === "(max-width: 781px)" && viewportWidth <= 781;
+  vi.stubGlobal("matchMedia", (query: string) => {
+    if (!queries.has(query))
+      queries.set(query, Object.assign(new EventTarget(), { matches: matches(query), media: query }));
+    return queries.get(query) as MediaQueryList;
+  });
+  const resize = async (width: number) => {
+    viewportWidth = width;
+    vi.stubGlobal("innerWidth", width);
+    for (const [query, media] of queries) {
+      const next = matches(query);
+      if (media.matches === next) continue;
+      media.matches = next;
+      media.dispatchEvent(new Event("change"));
+    }
+    window.dispatchEvent(new Event("resize"));
+    await flush();
+  };
   const media = fakeMediaService({
     items: { 7: mediaInfo(7, { attachmentUrl: "/attachment/7" }) },
     picks: [[mediaInfo(8, { url: "/replacement.png" })]],
@@ -312,6 +333,20 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     await open();
     const settings = () => namedButton(panel(), __("ImageLink.Settings"));
     const setting = (key: string) => field(panel(), __(key));
+    const expectCleanDraft = () => {
+      expect(field(panel()).value).toBe("");
+      expect(panel().querySelector('[role="alert"]')).toBeNull();
+      expect(field(panel()).getAttribute("aria-invalid")).toBeNull();
+      expect(field(panel()).getAttribute("aria-activedescendant")).toBeNull();
+    };
+    const invalidDraft = async () => {
+      await fill(field(panel()), "javascript:alert(1)");
+      const before = canvas.view.state.doc;
+      await press(panel(), __("Linktoolbar.Apply"));
+      expect(panel().querySelector('[role="alert"]')).not.toBeNull();
+      expect(field(panel()).getAttribute("aria-invalid")).toBe("true");
+      expect(canvas.view.state.doc.eq(before)).toBe(true);
+    };
     const settingsValues = {
       linkTarget: "_blank",
       rel: "external sponsored",
@@ -354,6 +389,28 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
       await flush();
       expect(canvas.view.state.doc.eq(next)).toBe(true);
     }
+    // 空网址交给原生必填校验，应用按钮保留顺序键盘焦点且不写入区块。
+    const url = field(panel());
+    const apply = namedButton(panel(), __("Linktoolbar.Apply"));
+    expect(url.required).toBe(true);
+    expect(url.validity.valueMissing).toBe(true);
+    expect(apply.disabled).toBe(false);
+    expect(apply.tabIndex).toBe(0);
+    apply.focus();
+    expect(document.activeElement).toBe(apply);
+    const validity = vi.spyOn(url, "reportValidity");
+    try {
+      await press(panel(), __("Linktoolbar.Apply"));
+      url.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await flush();
+      expect(validity).toHaveBeenCalledTimes(2);
+      expect(validity.mock.results.map((result) => result.value)).toEqual([false, false]);
+      expect(canvas.view.state.doc.eq(afterSettings)).toBe(true);
+      expect(panel().querySelector('[role="alert"]')).toBeNull();
+      expect(url.getAttribute("aria-invalid")).toBeNull();
+    } finally {
+      validity.mockRestore();
+    }
     await press(panel(), __("ImageLink.Settings"));
     for (const key of ["ImageLink.ToImage", "ImageLink.ToAttachment", "ImageLink.Enlarge"])
       expect(option(key)).toBeDefined();
@@ -361,7 +418,45 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     await escape(panel());
     expect(attrs()).toMatchObject({ link: "", ...settingsValues });
     await open();
-    expect(field(panel()).value).toBe("");
+    expectCleanDraft();
+    // 无效协议的自定义错误在 Escape 重开后也应清除。
+    await invalidDraft();
+    await escape(panel());
+    await open();
+    expectCleanDraft();
+    expect(attrs()).toMatchObject({ link: "", ...settingsValues });
+    await press(panel(), __("ImageLink.Settings"));
+    expect(setting("ImageLink.OpenInNewWindow").checked).toBe(true);
+    expect(setting("ImageLink.Relation").value).toBe(settingsValues.rel);
+    expect(setting("ImageLink.LinkClass").value).toBe(settingsValues.linkClass);
+    // 781/782 往返清理弹层草稿和设置展开态，同一断点内调整保持编辑。
+    await fill(field(panel()), "/desktop-draft");
+    await resize(900);
+    await resize(782);
+    expect(field(panel()).value).toBe("/desktop-draft");
+    expect(settings().getAttribute("aria-expanded")).toBe("true");
+    await invalidDraft();
+    await resize(781);
+    expect(panel()).toBeNull();
+    expect(canvas.view.state.doc.eq(afterSettings)).toBe(true);
+    await open();
+    expectCleanDraft();
+    expect(settings().getAttribute("aria-expanded")).toBe("false");
+    await press(panel(), __("ImageLink.Settings"));
+    expect(setting("ImageLink.OpenInNewWindow").checked).toBe(true);
+    expect(setting("ImageLink.Relation").value).toBe(settingsValues.rel);
+    expect(setting("ImageLink.LinkClass").value).toBe(settingsValues.linkClass);
+    await fill(field(panel()), "/mobile-draft");
+    await resize(780);
+    expect(field(panel()).value).toBe("/mobile-draft");
+    expect(settings().getAttribute("aria-expanded")).toBe("true");
+    await invalidDraft();
+    await resize(782);
+    expect(panel()).toBeNull();
+    expect(canvas.view.state.doc.eq(afterSettings)).toBe(true);
+    await open();
+    expectCleanDraft();
+    expect(settings().getAttribute("aria-expanded")).toBe("false");
     await press(panel(), __("ImageLink.Settings"));
     expect(setting("ImageLink.OpenInNewWindow").checked).toBe(true);
     expect(setting("ImageLink.Relation").value).toBe(settingsValues.rel);
@@ -378,6 +473,24 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     expect(setting("ImageLink.Relation").value).toBe(settingsValues.rel);
     expect(setting("ImageLink.LinkClass").value).toBe(settingsValues.linkClass);
     expect(setting("ImageLink.OpenInNewWindow").checked).toBe(true);
+    const savedLink = canvas.view.state.doc;
+    await fill(field(panel()), "/discarded-edit");
+    await resize(781);
+    expect(panel()).toBeNull();
+    expect(canvas.view.state.doc.eq(savedLink)).toBe(true);
+    await open();
+    expect(panel().querySelector("input")).toBeNull();
+    expect(settings().getAttribute("aria-expanded")).toBe("false");
+    await press(panel(), __("Common.Edit"));
+    expect(field(panel()).value).toBe("/settings-target");
+    await fill(field(panel()), "/discarded-mobile-edit");
+    await resize(782);
+    expect(panel()).toBeNull();
+    expect(canvas.view.state.doc.eq(savedLink)).toBe(true);
+    await open();
+    expect(panel().querySelector("input")).toBeNull();
+    await press(panel(), __("Common.Edit"));
+    expect(field(panel()).value).toBe("/settings-target");
     await fill(field(panel()), "/settings-edited");
     await press(panel(), __("Linktoolbar.Apply"));
     expect(attrs()).toMatchObject({ link: "/settings-edited", ...settingsValues });
@@ -507,6 +620,7 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
   } finally {
     render(null, ui);
     canvas.destroy();
+    vi.unstubAllGlobals();
   }
 });
 

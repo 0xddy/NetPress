@@ -14,6 +14,12 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="image-popup-states">2026-11-04 · 图片链接弹层样式与输入状态集中验收</h2>
+<p>上一批提交 <code>036799d</code> 后集中采集原生桌面 22 个状态、手机 22 个状态，并用手机首次加载再补 22 个状态；本站基线 68 个样本及 CLI 对账通过。证据在 <code>artifacts/admin-wp-remaining/image-popup-style-reference/</code>、<code>image-popup-style-mobile-reference/</code>、<code>image-popup-style-mobile-fresh-reference/</code> 与 <code>image-popup-style-live/baseline-001-work/</code>。先等待动画完成再测，确认开启开关的蓝色本来一致，上一批截图中的紫色只是过渡帧。</p>
+<p>本批统一修正图片链接弹层的 2px 圆角与深色单线轮廓、展开及悬停按钮强调色、设置分隔线、关闭开关的白轨黑点、8px 标签间距及键盘焦点圈；网址与应用按钮组成一组，按原生 8px／4px 间距排列。空网址的应用按钮保持可聚焦，点击或 Enter 调用浏览器必填校验而不写正文；无效协议仍走已有安全校验。跨 781/782 断点关闭弹层、清未提交草稿，已保存链接及设置保留，同断点 resize 不关闭。样式仅图片链接作用域，新增共享令牌不改变其他控件。</p>
+<p>原生精确断点补证 <code>image-popup-breakpoint-reference/proof.json</code> 的八组转换确认：仅跨 781/782 时关闭，600px 两侧与同断点内 resize 均保留草稿，已保存属性不变。本站首次集中验收 <code>image-popup-style-live/freeze-001-work/</code> 的 90 个状态样本、840 项样式与状态检查、保存重开及 CLI 正文/字段对账通过，页面错误为零，冻结 hash 一致。收尾额外补齐无效网址提示和搜索选中状态的清理，相关 49 项回归已通过；最终宿主补验仅跑受影响的错误状态与持久化流程，<code>image-popup-style-live/final-focused-001-work/</code> 的 6 个样本、86 项检查及 CLI 对账通过，错误为零，最终冻结 hash 一致。</p>
+<p>手机原生展开面板在缩屏及首次加载中均测得仅 118px，网址输入仅 24px；其 CSS 在 600px 以下取消输入的 300px 最小宽度。该宽度差异仍需单独核对布局契约，本批不宣称手机链接弹层整体完全对齐。完整门禁通过：前端 898 项，Debug/Release 常规各 719 项、57 项环境门控跳过，完整 Chromium 53/53，Release 构建零警告、格式验证通过（工作区加载警告，退出 0）。最后四行错误状态清理后，相关前端 49 项、两配置翻译一致性各 2 项、重新构建及定向宿主补验通过，不重复已通过的全套流程。日志前缀 <code>artifacts/image-popup-</code>，最终产物记录 <code>image-popup-final-freeze.json</code>。</p>
+
 <h2 id="image-inspector-details">2026-11-04 · 图片侧栏细节与链接内部设置集中验收</h2>
 <p>完成上一批摘要后集中核对四项，原生证据为 <code>artifacts/admin-wp-remaining/image-inspector-detail-reference/</code>、<code>image-inspector-detail-interactions/</code> 和 <code>image-link-settings-reference/</code>。三个页签 SVG 逐 path 对应 SDK 的 page/cog/styles；本站设置页多出通用链接面板；禁用重置全部原生为 hover 蓝色、opacity 0.3，单项重置字样及重置全部的悬停颜色也已测量。额外确认新建或编辑网址时原生均可展开链接设置：新窗口、关系与 CSS 类即时写入，Escape 保留，应用与移除网址不清除这些设置。</p>
 <p>已实现：仅在图片 sidebar 隐藏通用 link 控件，保留旧 inspector 与插件扩展属性；链接操作统一走既有工具栏规范化及原子撤销；补齐新建／编辑网址状态的链接设置按钮，展开时替换内置目标列表，不另设未保存草稿；绑定链接原有保护与装饰隐藏保持。工具栏内部输入与移除按钮沿用原生“网址”“移除链接”文案。设置页签改用原生齿轮图标，菜单颜色改动限定图片作用域。</p>

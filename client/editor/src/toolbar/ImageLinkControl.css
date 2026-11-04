@@ -1,9 +1,15 @@
 .npe-image-link .npe-c-popover__content {
   padding: 0;
+  border-radius: var(--npa-wp-r-xs);
+  box-shadow: var(--npa-wp-shadow-popover-alternate);
   font-size: var(--npa-wp-fs-md);
 }
 .npe-image-link {
   border-radius: var(--npa-wp-r-xs);
+}
+.npe-image-link .npe-c-button:not(:disabled, [aria-disabled="true"]):hover,
+.npe-image-link .npe-c-button[aria-expanded="true"] {
+  color: var(--npa-wp-accent);
 }
 .npe-image-link__field,
 .npe-image-link__preview {
@@ -12,9 +18,20 @@
   gap: 8px;
   padding: 8px;
 }
+.npe-image-link__field {
+  gap: 4px;
+}
+.npe-image-link__editor {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .npe-image-link__field input {
   flex: 1;
   min-width: 0;
+  margin: 1px;
 }
 .npe-image-link__preview > a,
 .npe-image-link__text {
@@ -37,6 +54,40 @@
   display: grid;
   gap: 12px;
   padding: 16px;
+  border-top-color: var(--npa-wp-text);
+}
+.npe-image-link__settings .npe-sb-toggle__field {
+  gap: 8px;
+}
+.npe-image-link__settings .npe-sb-toggle__track {
+  box-sizing: border-box;
+  border: 1px solid var(--npa-wp-border-input);
+  background: var(--npa-wp-surface);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.npe-image-link__settings .npe-sb-toggle__thumb {
+  background: var(--npa-wp-text);
+  transition:
+    transform 0.2s,
+    background-color 0.2s ease-out;
+}
+.npe-image-link__settings .npe-sb-toggle__switch.is-checked .npe-sb-toggle__track {
+  border-color: var(--npa-wp-accent);
+  background: var(--npa-wp-accent);
+}
+.npe-image-link__settings .npe-sb-toggle__switch.is-checked .npe-sb-toggle__thumb {
+  background: var(--npa-wp-surface);
+}
+.npe-image-link__settings .npe-sb-toggle__input:focus-visible + .npe-sb-toggle__track {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--npa-wp-sb-ring-toggle-focus);
+}
+.npe-image-link__settings .npe-sb-toggle__input:disabled ~ .npe-sb-toggle__track {
+  border-color: var(--npa-wp-border-disabled);
+  background: var(--npa-wp-border-disabled);
 }
 .npe-image-link__settings fieldset {
   min-width: 0;

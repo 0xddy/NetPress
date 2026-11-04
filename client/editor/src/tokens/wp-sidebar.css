@@ -27,6 +27,7 @@
   /* 描边与阴影 */
   --npa-wp-sb-ring-input-focus: 0 0 0 0.5px #3858e9;
   --npa-wp-sb-ring-check-focus: 0 0 0 1.5px #fff, 0 0 0 3px #3858e9;
+  --npa-wp-sb-ring-toggle-focus: 0 0 0 2px #fff, 0 0 0 4px #3858e9;
   --npa-wp-sb-ring-radio-dot: inset 0 0 0 3px #fff;
   --npa-wp-sb-ring-radio-dot-focus: inset 0 0 0 3px #fff, 0 0 0 1.5px #fff, 0 0 0 3px #3858e9;
   --npa-wp-sb-ring-selected: inset 0 0 0 1px #1e1e1e;

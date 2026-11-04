@@ -4090,7 +4090,7 @@ msgstr ""
 #: client/editor/src/inspector/PageListPanel.tsx:62
 #: client/editor/src/inspector/PageListPanel.tsx:68
 #: client/editor/src/inspector/PageListPanel.tsx:114
-#: client/editor/src/toolbar/ImageLinkControl.tsx:334
+#: client/editor/src/toolbar/ImageLinkControl.tsx:344
 #: client/editor/src/toolbar/WpLinkPopover.tsx:345
 #: client/editor/src/toolbar/segments.tsx:132
 #: client/npui/src/behaviors/media-library.ts:1076
@@ -4185,7 +4185,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:497
 #: client/editor/src/toolbar/BlockFormats.tsx:219
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:139
-#: client/editor/src/toolbar/ImageLinkControl.tsx:150
+#: client/editor/src/toolbar/ImageLinkControl.tsx:156
 #: client/editor/src/toolbar/InlineToolbar.tsx:200
 #: client/editor/src/toolbar/InlineToolbar.tsx:201
 #: client/editor/src/toolbar/LinkPopover.tsx:86
@@ -8516,65 +8516,65 @@ msgstr ""
 msgid "ImageDuotone.Unset"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:181
+#: client/editor/src/toolbar/ImageLinkControl.tsx:189
 msgid "ImageLink.Description"
 msgstr ""
 
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:151
-#: client/editor/src/toolbar/ImageLinkControl.tsx:315
+#: client/editor/src/toolbar/ImageLinkControl.tsx:325
 msgid "ImageLink.DescriptionHelp"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:186
+#: client/editor/src/toolbar/ImageLinkControl.tsx:194
 msgid "ImageLink.DisableEnlarge"
 msgstr ""
 
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:134
-#: client/editor/src/toolbar/ImageLinkControl.tsx:180
-#: client/editor/src/toolbar/ImageLinkControl.tsx:314
+#: client/editor/src/toolbar/ImageLinkControl.tsx:188
+#: client/editor/src/toolbar/ImageLinkControl.tsx:324
 msgid "ImageLink.Enlarge"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:412
+#: client/editor/src/toolbar/ImageLinkControl.tsx:422
 msgid "ImageLink.LinkClass"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:514
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:225
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
-#: client/editor/src/toolbar/ImageLinkControl.tsx:365
+#: client/editor/src/toolbar/ImageLinkControl.tsx:375
 #: client/editor/src/toolbar/WpLinkPopover.tsx:276
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:636
 msgid "ImageLink.OpenInNewWindow"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:197
+#: client/editor/src/toolbar/ImageLinkControl.tsx:207
 msgid "ImageLink.Placeholder"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:38
-#: client/editor/src/toolbar/ImageLinkControl.tsx:384
-#: client/editor/src/toolbar/ImageLinkControl.tsx:403
+#: client/editor/src/toolbar/ImageLinkControl.tsx:394
+#: client/editor/src/toolbar/ImageLinkControl.tsx:413
 msgid "ImageLink.Relation"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:39
-#: client/editor/src/toolbar/ImageLinkControl.tsx:37
+#: client/editor/src/toolbar/ImageLinkControl.tsx:39
 msgid "ImageLink.RelationHelp"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:238
-#: client/editor/src/toolbar/ImageLinkControl.tsx:355
+#: client/editor/src/toolbar/ImageLinkControl.tsx:248
+#: client/editor/src/toolbar/ImageLinkControl.tsx:365
 msgid "ImageLink.Settings"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:303
-#: client/editor/src/toolbar/ImageLinkControl.tsx:329
+#: client/editor/src/toolbar/ImageLinkControl.tsx:313
+#: client/editor/src/toolbar/ImageLinkControl.tsx:339
 msgid "ImageLink.ToAttachment"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:293
-#: client/editor/src/toolbar/ImageLinkControl.tsx:327
+#: client/editor/src/toolbar/ImageLinkControl.tsx:303
+#: client/editor/src/toolbar/ImageLinkControl.tsx:337
 msgid "ImageLink.ToImage"
 msgstr ""
 
@@ -9666,7 +9666,7 @@ msgid "LinkFieldEditor.EnterContentIDsSeparatedByCommas"
 msgstr ""
 
 #: client/editor/src/canvas/views/VideoUrlButton.tsx:66
-#: client/editor/src/toolbar/ImageLinkControl.tsx:244
+#: client/editor/src/toolbar/ImageLinkControl.tsx:254
 #: client/editor/src/toolbar/LinkPopover.tsx:120
 #: client/editor/src/toolbar/VideoControls.tsx:225
 msgid "LinkPopover.InvalidURL"
@@ -9769,7 +9769,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:93
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:141
-#: client/editor/src/toolbar/ImageLinkControl.tsx:196
+#: client/editor/src/toolbar/ImageLinkControl.tsx:206
 #: client/editor/src/toolbar/WpLinkPopover.tsx:178
 #: client/npui/src/behaviors/media-picker.ts:578
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:78
@@ -9800,7 +9800,7 @@ msgstr ""
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:208
 #: client/editor/src/toolbar/BlockLockDialog.tsx:147
 #: client/editor/src/toolbar/BlockVisibilityDialog.tsx:207
-#: client/editor/src/toolbar/ImageLinkControl.tsx:231
+#: client/editor/src/toolbar/ImageLinkControl.tsx:241
 #: client/editor/src/toolbar/InlineImage.tsx:199
 #: client/editor/src/toolbar/LanguagePopover.tsx:100
 #: client/editor/src/toolbar/LinkPopover.tsx:165
@@ -9844,7 +9844,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-toolbar.ts:90
 #: client/editor/src/classic/main.ts:329
-#: client/editor/src/toolbar/ImageLinkControl.tsx:343
+#: client/editor/src/toolbar/ImageLinkControl.tsx:353
 #: client/editor/src/toolbar/segments.tsx:597
 msgid "Linktoolbar.RemoveLink"
 msgstr ""
@@ -16028,7 +16028,7 @@ msgstr ""
 msgid "Segments.HeaderRowRemoved"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:167
+#: client/editor/src/toolbar/ImageLinkControl.tsx:175
 msgid "Segments.ImageLink"
 msgstr ""
 
@@ -19657,7 +19657,7 @@ msgid "WpLinkPopover.SearchOrTypeURL"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:186
-#: client/editor/src/toolbar/ImageLinkControl.tsx:246
+#: client/editor/src/toolbar/ImageLinkControl.tsx:256
 #: client/editor/src/toolbar/WpLinkPopover.tsx:228
 msgid "WpLinkPopover.SiteContent"
 msgstr ""

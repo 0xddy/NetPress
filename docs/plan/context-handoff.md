@@ -11,39 +11,47 @@
 - 用户授权清理无用 artifacts；已核对路径的删除仍被自动审批策略拒绝，未删除，不重试或绕过拒绝。
 - 主会话负责核心；只读探查按规则派 Terra，独立叶子施工派 Sol high，显式模型且 fork none。Git 外部操作先用每命令代理 `http://127.0.0.1:10886`，不推送或发布。
 
-## 最近完成批次：图片侧栏细节与链接内部设置
+## 最近完成批次：图片链接弹层样式与输入状态
 
-前一提交 `63128bb` 已完成三页签、菜单位置、手机手柄、RTL 初始化及接续规则。本批提交标题为“对齐图片侧栏细节与链接内部设置”，用 `git log -1` 核对实际提交。
+前一提交 `036799d` 已完成侧栏图标、通用链接面板移除、菜单颜色与新建链接内部设置。本批提交标题为“对齐图片链接弹层状态与必填校验”，用 `git log -1` 核对实际提交。
 
-集中核对并修复四项：
+先集中原生与本站取证，再统一修复：
 
-1. 三页签 SVG 逐 path 与原生比较，设置由滑杆换为 SDK `cog` 齿轮。
-2. 仅在 sidebar 隐藏通用图片 link 面板；旧 inspector 与插件自定义属性仍可编辑。真实工具栏继续承担网址规范化、绑定保护与原子撤销。
-3. 图片菜单禁用 ResetAll 为 #2145e6、opacity .3；启用状态 #3858e9，hover #183ad6 与 4% 背景；单项重置字样 #2145e6/600，包括 hover。作用域仅图片菜单。
-4. 新建／编辑网址可以展开链接设置，新窗口、rel、linkClass 即时保存，Escape 保留，应用和移除链接保留设置。展开时隐藏内置目标列表，复用现有绑定保护。内部文案用“网址”“移除链接”。
+1. 图片链接弹层内容用 2px 圆角与深色单线轮廓，移除原共享浮层阴影；设置分隔线深色。
+2. 展开设置箭头与内部按钮 hover 使用强调蓝；网址和应用组成内组，按原生 8px／4px 间距排列。
+3. 关闭开关为白轨、#949494 边框与黑点；开启蓝轨白点本来正确，先前截图紫色为过渡帧。标签间距 8px，Tab 焦点环白2px/蓝4px及透明outline。所有规则仅图片链接作用域，新增两个 token 不改其他控件。
+4. 空网址 Apply 保持启用与键盘可达，required/reportValidity 处理点击与 Enter，不写正文且不显示自定义错误；不安全协议保留原有拒绝。
+5. 跨 781/782 关闭弹层、清草稿及编辑/设置展开态，保留已保存链接/target/rel/class。同断点 resize 保留草稿。收尾补清 bad/active，Escape 重开或断点重开不残留旧错误与 aria 状态。
 
-原生证据：`artifacts/admin-wp-remaining/image-inspector-detail-reference/`、`image-inspector-detail-interactions/`、`image-link-settings-reference/`。WordPress 7.1.4，三组 proof complete；独立参考容器已清理，共用参考站未修改。
+原生证据目录在 `artifacts/admin-wp-remaining/`：
 
-已完成检查：
+- `image-popup-style-reference/` 桌面22样本已完成，初次缩屏因原生自动关闭弹层使该脚本顶层 complete=false；完整桌面 case 有证据，不重新重复采集。
+- `image-popup-style-mobile-reference/` 手机重开22样本、`image-popup-style-mobile-fresh-reference/` 手机首次加载22样本均 complete=true。
+- `image-popup-breakpoint-reference/proof.json` 八组转换：1440→782保留，782→781关闭，781→780、780→600、600→599、599→600、600→781保留，781→782关闭；已保存属性不变。
+- WP 7.1.4；四个独立参考环境均已清理，仅原有共享参考 Docker 两容器保留。
 
-- Release 构建零警告；Debug、Release 常规测试各 719 成功、57 跳过；`dotnet format --verify-no-changes --no-restore` 通过（加载工作区警告，退出 0）。
-- 前端 119 文件、898/898 通过，类型、前端构建与指定文件 ESLint/Stylelint 通过。扩展既有场景，未增加大量独立微测试；`segments.test.tsx` 历史紧凑格式保留，不要全文件 Prettier。
-- 完整 Chromium 53/53 通过，7 分 52 秒。装饰图片旧场景已改用实际工具栏，保留清除链接、媒体替换、撤销、保存重开、访客与转换检查。本批没有复现此前列表 Enter 偶发失败，仍不能宣称其根因已修复。
-- 日志前缀 `artifacts/image-details-`；冻结文件 `artifacts/image-details-freeze.json`（不要使用上一批 image-inspector-freeze）。
-- 最终宿主 `image-inspector-details-live/freeze-003-work/`：4 条内容（普通、可写 src/alt 绑定、link 绑定、装饰），12 个适用阶段，24 组桌面／390px 菜单，4 条 CLI 完整正文与字段对账通过。页面错误零，所有冻结 hash 与实际服务 JS/CSS 匹配。
-- 普通及来源绑定图完整验收新链接设置即时写入、Escape 取消网址、应用／编辑／移除及独立撤销、保存重开、API／访客 href/target/rel/class。链接绑定工具栏禁用、装饰隐藏入口及访客 role=none/无说明。绑定 link 守卫沿用现有保护，不表示新增可写链接来源能力。
-- 已查看 `plain-new-link-settings.png`、`plain-default-1440-设置-menu.png`、`bound-default-390-样式-menu.png`，并与原生链接设置截图比较。
-- 宿主首轮 fixture 使用未声明字段 binding_link，被 422 拒绝，改用已有 binding_url；第二轮 API/PM linkDestination 默认值比较失败，SDK Enum 默认首值 none，修正规范化。link/src 默认空串、align 默认 none 也按 schema 比较；完整 PM 前后严格比较保留。失败 work001/002 均保留，产品代码和冻结产物未变。
+本站验证：
 
-30/32/43 计划已更新，批次完成后先保存本摘要再继续。所有本批验收进程已结束；Docker 仅留原有两个共享参考容器。脚本在 artifacts 中，不进 Git；保留实际 driver、freeze、summary、CLI export-checks 与截图，勿无差别重跑完整门禁。
+- `image-popup-style-live/baseline-001-work/` 未改前68样本、保存/CLI对账通过，确认实际差异。
+- `image-popup-style-live/freeze-001-work/` 首次修复90状态样本、840项样式和状态断言、四阶段及完整 PM/字段保存重开与 CLI 对账通过；页面错误零、资产 hash 与响应匹配。已目检桌面 off 与手机 editing-expanded 截图。
+- 整批前端119文件898/898；Release零警告；Debug/Release各719通过57跳过；dotnet format通过（工作区警告退出0）；类型/ESLint/Stylelint/指定文件格式/前端构建通过；完整 Chromium 53/53，7分52秒。
+- 完整门禁使用首次冻结产物。收尾额外四行 bad/active 清理后，相关前端49/49与类型通过；Debug/Release翻译一致性各2/2；最终重新前端/Release构建通过。
+- 最终 `image-popup-style-live/final-focused-001-work/` 仅跑错误草稿、精确断点与持久化两个阶段：6样本86断言通过，真实拒绝 javascript: URL、跨断点/同视口Escape重开清错误，完整 PM/settings保持，CLI对账通过。错误零、最终hash不变。不把首次全套53项说成针对最终hash重跑了全套。
+- 日志前缀 `artifacts/image-popup-`，最终冻结文件 **`artifacts/image-popup-final-freeze.json`**；首次冻结 `image-popup-freeze.json` 仅对应90样本及全套门禁。
+- `segments.test.tsx` 继续扩展既有图片完整场景，没有新增微测试文件，不要全文件 Prettier。两处产品文件、两token与POT的变更由主会话审查；没有SDK/后端契约变化。
+
+30/32/43 已更新。本批宿主、浏览器、测试进程均终止；所有叶子任务已完成。当前没有主动压缩工具，先保存本摘要供系统压缩后自动接续，不等待用户提醒。
 
 ## 下一批入口
 
-本批末尾截图积累了同组视觉待核实项：图片链接弹层边框／阴影、展开箭头颜色、开关开启颜色。当前只有截图观察，不能宣称已确认根因。先一次采齐原生及本站 default/hover/focus/disabled、普通与编辑网址、桌面及手机的计算样式和按钮状态，再确定局部修复边界；不要逐个看到即改。
+集中核对**手机工具栏停靠、弹层锚点及宽度**，先累计相关证据再统一处理，不重跑刚完成的完整门禁。
 
-- 原生截图：`image-link-settings-reference/link-none.png`；本站：`image-inspector-details-live/freeze-003-work/plain-new-link-settings.png`。
-- 入口：`client/editor/src/toolbar/ImageLinkControl.tsx` 与 `.css`、`app/components/Popover`、`app/components/Button`、`app/sidebar/controls/controls`。共享基础控件影响范围先核实，优先局部复刻实际差异，不能只凭截图修改全站。
-- 当前四条宿主脚本为 `artifacts/admin-wp-remaining/image-inspector-details-live/{run.ps1,client.cjs}`。冻结后用全新 WorkName，sample package 为 `bound-reset-packages/netpress.samples.events.1.0.0-preview.0.307.nupkg`，SHA256 `3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE`。不要覆盖旧证据。
+- 原生手机链接弹层在390px下 collapsed宽230、expanded宽118，URL输入仅24；缩屏与首次手机加载一致。原生 CSS `image-popup-style-reference/block-editor.css:3394`：600px以上输入min-width300，以下取消；仍需弄清完整布局契约，不能仅把118硬编码。本站依然约374宽，尚未宣称手机几何完全对齐。
+- 截图对照：原生 `image-popup-style-mobile-fresh-reference/viewport-390-expanded-on.png` / `viewport-390-editing-expanded.png`，本站 `image-popup-style-live/freeze-001-work/plain-390-editing-expanded.png`。原生区块工具栏在顶栏下 y110，本站图中停靠在画布底部约y676，影响链接弹层锚点。
+- 本站入口 `client/editor/src/app/canvas/Canvas.tsx:44-64`：phone是max-width599，工具栏portal保留同实例、目的地phoneToolbar；`app/app.css:495` 的 `.npe-phone-tools`；`toolbar/BlockTools.tsx` 与 `wp-block-tools.css`。需集中核对600/781/782、滚动、字段抽屉、固定工具栏偏好及不同行内/父块工具栏，避免只修图片而破坏按钮已有跨断点草稿保留。
+- 已有 `docs/plan/43-block-editor-wp.html#mobile-shell` 只证明顶栏/侧栏/发布，不能拿它代表区块工具栏停靠已完成。
+- 链接弹层宽度接口为 `PopoverProps.width?: number`，不指定时共享content width:max-content；图片当前显式392，summary367。新布局需局部契约，不能改共享 Popover 破坏其他菜单。
+- 现有图片样式验收 `image-popup-style-live/{run.ps1,client.cjs}`，默认完整4阶段，`NP_POPUP_FOCUSED=1`仅断点与持久化。新 WorkName，不覆盖证据；sample package仍 `bound-reset-packages/netpress.samples.events.1.0.0-preview.0.307.nupkg`，SHA256 `3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE`。
 
 外来非 px 图片尺寸仍须集中处理。`image-batch-units-reference/batch-proof.json` 已验证原生 18 种值保存重开保持，包括 `%/em/rem/vw/vh/vmin/vmax/ch/ex`、`calc/min/clamp/var`、零、大小写与空白。负值原生属性保存但浏览器不应用；不要据此放开不安全 CSS。
 

@@ -5,6 +5,7 @@ import { closeHistory } from "prosemirror-history";
 import type { Command } from "prosemirror-state";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
+import { useViewportMatch } from "../app/components/useViewportMatch";
 import { TextControl, ToggleControl } from "../app/sidebar/controls/controls";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockMarkup } from "../canvas/blocks";
@@ -31,6 +32,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
   const [draft, setDraft] = useState("");
   const [bad, setBad] = useState(false);
   const [active, setActive] = useState(-1);
+  const mobile = useViewportMatch("(max-width: 781px)");
   const listId = useId();
   const relationId = useId();
   const relationHelpId = `${relationId}-help`;
@@ -52,7 +54,9 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
     setEditing(false);
     setSettingsOpen(false);
     setDraft("");
-  }, [id]);
+    setBad(false);
+    setActive(-1);
+  }, [id, mobile]);
   useLayoutEffect(() => {
     setMediaURL("");
     setAttachmentURL("");
@@ -119,6 +123,8 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
     if (props.can(update)) update(store.canvas.view.state, store.canvas.view.dispatch);
   };
   const apply = (url = draft, preset: "media" | "attachment" | false = false) => {
+    // 空网址沿用原生必填校验，应用按钮仍可键盘聚焦；内置目标不受输入草稿影响。
+    if (!url && input.current && !input.current.reportValidity()) return;
     const href = normalizeHref(url);
     if (!href) {
       setBad(true);
@@ -157,6 +163,8 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
           setDraft("");
           setEditing(false);
           setSettingsOpen(false);
+          setBad(false);
+          setActive(-1);
           setOpen(!open);
         }}
       />
@@ -190,49 +198,51 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
             ) : editor ? (
               <>
                 <div class="npe-image-link__field">
-                  <input
-                    ref={input}
-                    class="np-input"
-                    aria-label={__("Linkoptions.URL")}
-                    placeholder={__("ImageLink.Placeholder")}
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded={hits.length > 0}
-                    aria-controls={hits.length ? listId : undefined}
-                    aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
-                    aria-invalid={bad || undefined}
-                    value={draft}
-                    onInput={(event) => {
-                      setDraft(event.currentTarget.value);
-                      setBad(false);
-                      setActive(-1);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.isComposing) return;
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        apply(hits[active]?.url ?? draft);
-                      } else if (
-                        (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-                        hits.length
-                      ) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setActive(
-                          (active + (event.key === "ArrowDown" ? 1 : -1) + hits.length) %
-                            hits.length,
-                        );
-                      }
-                    }}
-                  />
-                  <Button
-                    icon="keyboard-return"
-                    label={__("Linktoolbar.Apply")}
-                    size="compact"
-                    disabled={!draft.trim()}
-                    onClick={() => apply()}
-                  />
+                  <div class="npe-image-link__editor">
+                    <input
+                      ref={input}
+                      required
+                      class="np-input"
+                      aria-label={__("Linkoptions.URL")}
+                      placeholder={__("ImageLink.Placeholder")}
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={hits.length > 0}
+                      aria-controls={hits.length ? listId : undefined}
+                      aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
+                      aria-invalid={bad || undefined}
+                      value={draft}
+                      onInput={(event) => {
+                        setDraft(event.currentTarget.value);
+                        setBad(false);
+                        setActive(-1);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.isComposing) return;
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          apply(hits[active]?.url ?? draft);
+                        } else if (
+                          (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+                          hits.length
+                        ) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setActive(
+                            (active + (event.key === "ArrowDown" ? 1 : -1) + hits.length) %
+                              hits.length,
+                          );
+                        }
+                      }}
+                    />
+                    <Button
+                      icon="keyboard-return"
+                      label={__("Linktoolbar.Apply")}
+                      size="compact"
+                      onClick={() => apply()}
+                    />
+                  </div>
                   <Button
                     icon="chevron-down"
                     label={__("ImageLink.Settings")}
