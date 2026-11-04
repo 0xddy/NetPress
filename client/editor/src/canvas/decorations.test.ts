@@ -82,7 +82,7 @@ describe("占位提示", () => {
     ]);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
     const figure = view.dom.querySelector("figure")!;
-    expect(figure.getAttribute("data-placeholder")).toBe("写一句说明…");
+    expect(figure.getAttribute("data-placeholder")).toBe("添加说明文字");
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
     expect(view.dom.querySelector("figure")!.hasAttribute("data-placeholder")).toBe(false);
   });

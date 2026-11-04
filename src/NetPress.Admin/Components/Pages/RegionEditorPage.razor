@@ -9,6 +9,7 @@
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
 @inject ICapabilityChecker Capabilities
+@inject NetPress.Settings.ISiteOptions SiteOptions
 <PageTitle>@(_model is { } model ? T[model.Label].Value : T["RegionEditorPage.Area"].Value) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
@@ -60,7 +61,7 @@
 
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, T[model.Label].Value, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
-        _editorData = BlockEditorPage.WriteRegion(model, Admin.Site, Clock.Formats, Clock.Zone.Id, await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T);
+        _editorData = BlockEditorPage.WriteRegion(model, Admin.Site, Clock.Formats, Clock.Zone.Id, await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T, (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize);
         _model = model;
     }
 }

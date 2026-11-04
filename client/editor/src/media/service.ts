@@ -51,6 +51,8 @@ export type UploadProgress = (fraction: number) => void;
 
 /** 媒体服务。 */
 export interface MediaService {
+  /** 编辑页从站点媒体设置读取的默认图片尺寸；直接输入网址时使用。 */
+  readonly defaultImageSize?: string;
   /** 能不能上传（有 media:upload 能力且有宿主）。 */
   readonly canUpload: boolean;
   /** 有没有宿主的选择器（window.npui.pickMedia）。 */
@@ -216,6 +218,7 @@ export function createMediaService(
   context: MountContext,
   fetcher: typeof fetch = (input, init) => fetch(input, init),
   attachedTo: number | null = null,
+  defaultImageSize = "large",
 ): MediaService {
   const items = new Map<number, Promise<MediaInfo | null>>();
   const embeds = new Map<string, Promise<EmbedInfo | null>>();
@@ -227,6 +230,7 @@ export function createMediaService(
   const canUpload = context.user.capabilities.includes(Capabilities.MediaUpload);
 
   return {
+    defaultImageSize,
     canUpload,
     get canPick() {
       return picker() !== undefined;

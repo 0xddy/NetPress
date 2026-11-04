@@ -20,7 +20,6 @@ import {
   fileInput,
   inChrome,
   notice,
-  placeholderBox,
   selectOnMouseDown,
   uploadingOverlay,
 } from "./chrome";
@@ -28,6 +27,7 @@ import { imageSource } from "../../schema/schema";
 import { imageAspectRatio } from "../../schema/dimensions";
 import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
+import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
 
@@ -38,6 +38,8 @@ export class ImageView implements NodeView {
   private readonly chrome: HTMLElement;
   private node: Node;
   private destroyed = false;
+  private readonly emptySizeObserver?: ResizeObserver;
+  private emptyUploadTarget: { id: string; signature: string } | undefined;
   /** 媒体库查过的那个 ID 与结果（undefined = 还没查 / 在查）。 */
   private checked: { id: number; found: boolean } | null = null;
   private readonly input: HTMLInputElement;
@@ -54,9 +56,25 @@ export class ImageView implements NodeView {
     this.chrome.setAttribute("contenteditable", "false");
     selectOnMouseDown(this.chrome, view, getPos);
     this.contentDOM = el("figcaption", "npe-caption");
+    this.contentDOM.dataset.placeholder = __("VideoControls.AddCaption");
     this.input = fileInput("image/*", false, (files) => {
       const pos = this.getPos();
       const file = files[0];
+      const expected = this.emptyUploadTarget;
+      this.emptyUploadTarget = undefined;
+      if (
+        expected &&
+        (this.destroyed ||
+          this.node.attrs.id !== expected.id ||
+          JSON.stringify(bindingsOf(this.node)) !== expected.signature ||
+          imageSource(this.node.attrs) ||
+          this.node.attrs.media)
+      )
+        return;
+      if (expected && file) {
+        void this.uploadEmpty(file, expected);
+        return;
+      }
       if (pos !== undefined && file && this.canReplace())
         uploadInto(this.view, pos, file, this.context);
     });
@@ -66,6 +84,10 @@ export class ImageView implements NodeView {
     this.context.events.addEventListener(duotonePaletteChanged, this.refreshDuotone);
     this.updateCaption();
     this.render();
+    if (typeof ResizeObserver !== "undefined") {
+      this.emptySizeObserver = new ResizeObserver(() => this.resizeEmpty());
+      this.emptySizeObserver.observe(this.chrome);
+    }
   }
 
   update(node: Node): boolean {
@@ -95,6 +117,7 @@ export class ImageView implements NodeView {
 
   destroy(): void {
     this.destroyed = true;
+    this.emptySizeObserver?.disconnect();
     this.context.events.removeEventListener(duotonePaletteChanged, this.refreshDuotone);
   }
 
@@ -119,6 +142,22 @@ export class ImageView implements NodeView {
   private render(): void {
     const state = this.state();
     this.dom.dataset.state = state;
+    this.chrome.style.width =
+      state === "empty" && typeof this.node.attrs.width === "number" && this.node.attrs.width > 0
+        ? `${this.node.attrs.width}px`
+        : "";
+    this.chrome.style.maxWidth = state === "empty" ? "100%" : "";
+    const compact =
+      state === "empty" &&
+      typeof this.node.attrs.width === "number" &&
+      this.node.attrs.width > 0 &&
+      this.node.attrs.width < 160;
+    this.dom.toggleAttribute("data-empty-compact", compact);
+    this.dom.dataset.emptySize = compact
+      ? "small"
+      : typeof this.node.attrs.width === "number" && this.node.attrs.width < 480
+        ? "medium"
+        : "large";
 
     this.contentDOM.hidden = this.node.attrs.isDecorative === true;
     if (this.node.attrs.isDecorative === true) this.contentDOM.contentEditable = "false";
@@ -127,7 +166,11 @@ export class ImageView implements NodeView {
     this.chrome.replaceChildren();
     switch (state) {
       case "empty":
-        this.chrome.appendChild(this.emptyBox());
+        this.chrome.appendChild(
+          compact
+            ? imagePlaceholder(this.node.attrs.width, this.node.attrs.height)
+            : this.emptyBox(),
+        );
         break;
       case "uploading": {
         this.chrome.appendChild(this.image());
@@ -205,20 +248,50 @@ export class ImageView implements NodeView {
   }
 
   private emptyBox(): HTMLElement {
-    const { media } = this.context;
-    const actions = [];
-    if (media.canPick)
-      actions.push({
-        label: __("Gallery.SelectImage"),
-        primary: true,
-        onClick: () => void this.pick(),
-      });
-    if (media.canUpload)
-      actions.push({ label: __("Gallery.Upload"), onClick: () => this.input.click() });
-    let hint = __("Image.YouCanAlsoDragAndDropAnImageHereOr");
-    if (actions.length === 0) hint = __("Image.EnterTheImageURLInTheInspectorOnTheRight");
-    else if (!media.canUpload) hint = __("Image.ChooseAnImageFromTheMediaLibrary");
-    return placeholderBox({ icon: "media", title: __("Image.Image"), hint, actions });
+    return imageEmptyCard({
+      height: this.node.attrs.height,
+      pick:
+        this.view.editable && this.context.media.canPick ? () => void this.pick(true) : undefined,
+      upload:
+        this.view.editable && this.context.media.canUpload
+          ? () => {
+              this.emptyUploadTarget = {
+                id: String(this.node.attrs.id),
+                signature: JSON.stringify(bindingsOf(this.node)),
+              };
+              this.input.click();
+            }
+          : undefined,
+      url: !this.view.editable
+        ? undefined
+        : (value) => {
+            if (this.destroyed) return false;
+            const pos = this.getPos(),
+              id = pos === undefined ? undefined : this.view.state.doc.nodeAt(pos)?.attrs.id;
+            return (
+              typeof id === "string" &&
+              this.view.editable &&
+              replaceImage(id, {
+                kind: "url",
+                url: value,
+                size: this.context.media.defaultImageSize ?? "large",
+              })(this.view.state, this.view.dispatch)
+            );
+          },
+    });
+  }
+
+  private resizeEmpty(): void {
+    if (this.destroyed || this.state() !== "empty") return;
+    const width = this.chrome.getBoundingClientRect().width;
+    if (!width) return;
+    const compact = width < 160;
+    this.dom.dataset.emptySize = compact ? "small" : width < 480 ? "medium" : "large";
+    if (compact === this.dom.hasAttribute("data-empty-compact")) return;
+    this.dom.toggleAttribute("data-empty-compact", compact);
+    this.chrome.replaceChildren(
+      compact ? imagePlaceholder(width, this.node.attrs.height) : this.emptyBox(),
+    );
   }
 
   /** 有媒体 ID 的图：查一次媒体库，查不到就进「找不到」态；地址为空的顺手补上。 */
@@ -244,16 +317,60 @@ export class ImageView implements NodeView {
     return this.view.editable && !bindings.src && !bindings.media;
   }
 
-  private async pick(): Promise<void> {
+  private async pick(emptyOnly = false): Promise<void> {
     if (!this.canReplace()) return;
-    const chosen = await this.context.media.pick({ mime: "image/" });
-    const info = chosen?.[0];
-    if (!info || this.destroyed || !this.canReplace()) return;
-    const command = replaceImage(String(this.node.attrs.id), { kind: "media", item: info });
-    if (!command(this.view.state)) return;
-    this.checked = { id: info.id, found: true };
-    command(this.view.state, this.view.dispatch);
-    this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
+    const id = String(this.node.attrs.id),
+      signature = JSON.stringify(bindingsOf(this.node));
+    try {
+      const chosen = await this.context.media.pick({ mime: "image/" });
+      const info = chosen?.[0];
+      if (
+        !info ||
+        this.destroyed ||
+        !this.canReplace() ||
+        this.node.attrs.id !== id ||
+        JSON.stringify(bindingsOf(this.node)) !== signature ||
+        (emptyOnly && (imageSource(this.node.attrs) || this.node.attrs.media))
+      )
+        return;
+      const command = replaceImage(id, { kind: "media", item: info });
+      if (!command(this.view.state)) return;
+      this.checked = { id: info.id, found: true };
+      command(this.view.state, this.view.dispatch);
+      this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
+    } catch (reason) {
+      if (!this.destroyed)
+        this.context.announce(reason instanceof Error ? reason.message : __("ImageReplace.Failed"));
+    }
+  }
+
+  private async uploadEmpty(
+    file: File,
+    expected: { id: string; signature: string },
+  ): Promise<void> {
+    const valid = () =>
+      !this.destroyed &&
+      this.canReplace() &&
+      this.node.attrs.id === expected.id &&
+      JSON.stringify(bindingsOf(this.node)) === expected.signature &&
+      !imageSource(this.node.attrs) &&
+      !this.node.attrs.media;
+    if (!valid() || !this.context.media.canUpload) return;
+    try {
+      if (file.type && !file.type.startsWith("image/"))
+        throw new Error(__("ImageReplace.Unavailable"));
+      const item = await this.context.media.upload(file);
+      if (!valid()) return;
+      if (!item.mimeType.startsWith("image/")) throw new Error(__("ImageReplace.Unavailable"));
+      replaceImage(expected.id, { kind: "media", item })(
+        this.view.state,
+        this.view.dispatch,
+        this.view,
+      );
+    } catch (reason) {
+      if (!this.destroyed)
+        this.context.announce(reason instanceof Error ? reason.message : __("ImageReplace.Failed"));
+    }
   }
 
   private setAttrs(patch: Record<string, unknown>): void {

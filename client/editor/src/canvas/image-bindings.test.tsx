@@ -1,4 +1,9 @@
-import { createPreviewClient, type BindingEditor, type BlockBinding } from "@netpress/editor-sdk";
+import {
+  __,
+  createPreviewClient,
+  type BindingEditor,
+  type BlockBinding,
+} from "@netpress/editor-sdk";
 import { render } from "preact";
 import { closeHistory, redo, undo, undoDepth, redoDepth } from "prosemirror-history";
 import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
@@ -146,6 +151,358 @@ function click(root: ParentNode, text: string) {
   if (!button) throw new Error("Missing " + text);
   button.click();
 }
+
+function addImageButton(ui: HTMLElement, sidebar: boolean) {
+  return [...ui.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) =>
+      button.textContent?.trim() === __("ImageReplace.AddImage") &&
+      !!button.closest(".npe-image-add-control") === sidebar,
+  )!;
+}
+
+it("绑定当前URL读取来源且可提交等于raw的不同值，重绑关闭旧草稿；纯字段URL只有一次历史", async () => {
+  const { canvas, ui, field } = await setup("sample/write", null, {
+    size: "full",
+    width: 123,
+    height: 77,
+  });
+  const before = canvas.getTree();
+  const sidebar = ui.querySelector<HTMLElement>(".npe-image-add-control")!;
+  expect(sidebar.querySelector("img")?.getAttribute("src")).toBe("/source.png");
+  click(sidebar, "source.png");
+  await flush();
+  let menu = document.querySelector<HTMLElement>(".npe-image-replace")!;
+  expect(menu.querySelector('a[href="/source.png"]')).not.toBeNull();
+  click(menu, __("ImageReplace.EditURL"));
+  await flush();
+  let input = menu.querySelector<HTMLInputElement>('[role="combobox"]')!;
+  expect(input.value).toBe("/source.png");
+  input.value = "/fallback.png";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush();
+  click(menu, __("ImageReplace.Apply"));
+  await flush();
+  expect(field("binding_url").value).toBe("/fallback.png");
+  expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+    src: "/fallback.png",
+    width: 123,
+    height: 77,
+    size: "large",
+  });
+  undo(canvas.view.state, canvas.view.dispatch);
+  expect(canvas.getTree()).toEqual(before);
+  expect(field("binding_url").value).toBe("/fallback.png");
+  undo(canvas.view.state, canvas.view.dispatch);
+  expect(field("binding_url").value).toBe("/source.png");
+  click(ui, __("ImageReplace.Replace"));
+  await flush();
+  menu = document.querySelector<HTMLElement>(".npe-image-replace")!;
+  click(menu, __("ImageReplace.EditURL"));
+  await flush();
+  input = menu.querySelector<HTMLInputElement>('[role="combobox"]')!;
+  input.value = "/stale-url.png";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush();
+  const oldForm = input.closest("form")!;
+  canvas.view.dispatch(
+    canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+      src: { source: "sample/readonly", args: { key: "binding_url" } },
+    }),
+  );
+  await flush();
+  await flush();
+  const rebound = canvas.getTree();
+  expect(document.querySelector(".npe-image-replace")).toBeNull();
+  oldForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  expect(canvas.getTree()).toEqual(rebound);
+  expect(field("binding_url").value).toBe("/source.png");
+  const only = await setup("sample/write", null, { size: "large" });
+  const original = only.canvas.getTree();
+  replaceImage(
+    "image",
+    { kind: "url", url: "/field-only.png" },
+    only.canvas,
+  )(only.canvas.view.state, only.canvas.view.dispatch);
+  expect(undoDepth(only.canvas.view.state)).toBe(1);
+  undo(only.canvas.view.state, only.canvas.view.dispatch);
+  expect(only.canvas.getTree()).toEqual(original);
+  expect(only.field("binding_url").value).toBe("/source.png");
+});
+
+it("普通和绑定大卡片的URL输入不进入正文，无setter镜像没有可执行入口", async () => {
+  for (const bound of [false, true]) {
+    const { canvas, ui, field } = await setup(bound ? "sample/write" : null, null);
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, 1)),
+    );
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+    );
+    expect(canvas.view.dom.querySelector(".npe-editing-image-caption")).not.toBeNull();
+    replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+    await flush();
+    expect(canvas.view.dom.querySelector(".npe-editing-image-caption")).toBeNull();
+    const empty = canvas.getTree();
+    const card = canvas.view.dom.querySelector<HTMLElement>(".npe-image-empty-card")!;
+    expect(card).not.toBeNull();
+    click(card, __("ImagePlaceholder.InsertURL"));
+    const input = card.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    expect(
+      input.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        }),
+      ),
+    ).toBe(true);
+    expect(document.activeElement).toBe(input);
+    input.value = "javascript:bad";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    click(card, __("ImageReplace.Submit"));
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(card.querySelector<HTMLElement>('[role="alert"]')!.hidden).toBe(false);
+    expect(canvas.getTree()).toEqual(empty);
+    input.value = "/card-added.png";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(canvas.getTree()).toEqual(empty);
+    click(card, __("ImageReplace.Submit"));
+    await flush();
+    if (bound) expect(field("binding_url").value).toBe("/card-added.png");
+    else expect(canvas.getTree().blocks[0]!.attrs!.src).toBe("/card-added.png");
+    expect(canvas.view.dom.querySelector(".npe-editing-image-caption")).toBeNull();
+    if (bound) {
+      replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+      canvas.view.dispatch(
+        canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+          src: { source: "sample/readonly", args: { key: "binding_url" } },
+        }),
+      );
+      await flush();
+      await flush();
+      expect(canvas.view.dom.querySelector(".npe-image-empty-card button")).toBeNull();
+      expect(addImageButton(ui, false)).toBeUndefined();
+      expect(addImageButton(ui, true)).toBeUndefined();
+    }
+  }
+});
+
+it.each([false, true])(
+  "添加图片的侧栏=%s入口从省略态恢复媒体，普通和双绑定的历史/原文布局保持",
+  async (sidebar) => {
+    for (const bound of [false, true]) {
+      const { canvas, ui, media, field } = await setup(
+        bound ? "sample/write" : null,
+        bound ? "sample/write" : null,
+        { width: 123, height: 77, link: "/target", rel: "external", size: "large" },
+      );
+      replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+      await flush();
+      const reset = canvas.getTree();
+      expect(addImageButton(ui, false)).toBeDefined();
+      expect(addImageButton(ui, true)).toBeDefined();
+      expect(ui.querySelector('[aria-label="添加说明文字"]')).toBeNull();
+      addImageButton(ui, sidebar).click();
+      await flush();
+      const menu = document.querySelector<HTMLElement>(".npe-image-replace")!;
+      expect(
+        [...menu.querySelectorAll('[role="menuitem"]')].map((node) => node.textContent?.trim()),
+      ).toEqual([__("ImageReplace.OpenLibrary"), __("ImageReplace.Upload")]);
+      expect(menu.querySelector('input[role="combobox"]')).not.toBeNull();
+      vi.spyOn(media, "pick").mockResolvedValue([
+        mediaInfo(71, { url: "/new-added.png", alt: "", width: 900, height: 600 }),
+      ]);
+      click(menu, __("ImageReplace.OpenLibrary"));
+      await flush();
+      expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+        media: 71,
+        width: 123,
+        height: 77,
+      });
+      expect(canvas.view.state.doc.firstChild!.attrs.size).toBe("full");
+      if (bound) {
+        expect(field("binding_url").value).toBe("/new-added.png");
+        expect(field("binding_alt").value).toBe("");
+        expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+          src: "/fallback.png",
+          alt: "作者回退",
+        });
+      } else expect(canvas.getTree().blocks[0]!.attrs!.src).toBe("/new-added.png");
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(reset);
+      if (bound) {
+        expect(field("binding_url").value).toBe("/new-added.png");
+        expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+        expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+      }
+    }
+  },
+);
+
+it("空态添加选择器期间撤销重置或恢复来源，返回不能覆盖同ID同绑定的后续状态", async () => {
+  for (const change of ["undo", "field"]) {
+    const { canvas, ui, media, field } = await setup("sample/write", null);
+    replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+    await flush();
+    let finish!: (items: readonly ReturnType<typeof mediaInfo>[]) => void;
+    vi.spyOn(media, "pick").mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    addImageButton(ui, false).click();
+    await flush();
+    click(document.querySelector(".npe-image-replace")!, __("ImageReplace.OpenLibrary"));
+    if (change === "undo") {
+      undo(canvas.view.state, canvas.view.dispatch);
+      undo(canvas.view.state, canvas.view.dispatch);
+    } else {
+      field("binding_url").value = "/later.png";
+      field("binding_url").dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const current = canvas.getTree(),
+      value = field("binding_url").value;
+    finish([mediaInfo(72, { url: "/stale.png" })]);
+    await flush();
+    await flush();
+    expect(canvas.getTree()).toEqual(current);
+    expect(field("binding_url").value).toBe(value);
+  }
+});
+
+it("大卡片上传统一媒体替换并保留作者布局，等待期间撤销或换绑不能写入旧目标", async () => {
+  for (const bound of [false, true]) {
+    for (const change of ["upload", "undo", "binding"]) {
+      const { canvas, media, field } = await setup(bound ? "sample/write" : null, null, {
+        width: 400,
+        height: 77,
+        link: "/author-link",
+        size: "large",
+      });
+      replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+      await flush();
+      const empty = canvas.getTree();
+      let finish!: (item: ReturnType<typeof mediaInfo>) => void;
+      const upload = vi.spyOn(media, "upload").mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      click(canvas.view.dom.querySelector(".npe-image-empty-card")!, __("ImageReplace.Upload"));
+      const input = canvas.view.dom.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const file = new File(["image"], "uploaded.png", { type: "image/png" });
+      Object.defineProperty(input, "files", { configurable: true, value: [file] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(upload).toHaveBeenCalledWith(file);
+      if (change === "undo") {
+        undo(canvas.view.state, canvas.view.dispatch);
+        if (bound) undo(canvas.view.state, canvas.view.dispatch);
+      } else if (change === "binding") {
+        const found = findById(canvas.view.state.doc, "image")!;
+        canvas.view.dispatch(
+          canvas.view.state.tr.setNodeMarkup(found.pos, undefined, {
+            ...found.node.attrs,
+            [BINDINGS_ATTR]: { src: { source: "sample/readonly", args: { key: "binding_url" } } },
+          }),
+        );
+      }
+      const current = canvas.getTree(),
+        value = field("binding_url").value;
+      finish(mediaInfo(73, { url: "/uploaded.png", width: 900, height: 600 }));
+      await flush();
+      await flush();
+      if (change !== "upload") {
+        expect(canvas.getTree()).toEqual(current);
+        expect(field("binding_url").value).toBe(value);
+        continue;
+      }
+      expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+        media: 73,
+        width: 400,
+        height: 77,
+      });
+      expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({ size: "full", link: "" });
+      if (bound) {
+        expect(field("binding_url").value).toBe("/uploaded.png");
+        expect(canvas.getTree().blocks[0]!.attrs!.src).toBe("/fallback.png");
+      } else expect(canvas.getTree().blocks[0]!.attrs!.src).toBe("/uploaded.png");
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(empty);
+      if (bound) {
+        expect(field("binding_url").value).toBe("/uploaded.png");
+        expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+        expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+      }
+    }
+  }
+});
+
+it.each([false, true])(
+  "普通空图侧栏=%s添加URL沿用显式布局，提交后一次撤销回空态",
+  async (sidebar) => {
+    const { canvas, ui } = await setup(null, null, { width: 123, height: 77, size: "large" });
+    replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+    await flush();
+    const empty = canvas.getTree();
+    addImageButton(ui, sidebar).click();
+    await flush();
+    const dialog = document.querySelector<HTMLElement>(".npe-image-replace")!;
+    const input = dialog.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    expect(input.labels?.[0]?.textContent).toBe(__("ImageReplace.PasteOrTypeURL"));
+    expect(input.type).toBe("text");
+    input.value = sidebar ? "example.test/direct-added.png" : "/direct-added.png";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    click(dialog, __("ImageReplace.Submit"));
+    await flush();
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+      src: sidebar ? "https://example.test/direct-added.png" : "/direct-added.png",
+      width: 123,
+      height: 77,
+      size: "large",
+    });
+    expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("media");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(empty);
+  },
+);
+
+it.each([false, true])(
+  "绑定空图侧栏=%s添加URL写来源保留原文和布局，字段及尺寸档分两步撤销",
+  async (sidebar) => {
+    const { canvas, ui, field } = await setup("sample/write", null, {
+      width: 123,
+      height: 77,
+      size: "medium",
+    });
+    replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch);
+    await flush();
+    const empty = canvas.getTree();
+    addImageButton(ui, sidebar).click();
+    await flush();
+    const dialog = document.querySelector<HTMLElement>(".npe-image-replace")!;
+    const input = dialog.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    input.value = "/bound-direct.png";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    click(dialog, __("ImageReplace.Submit"));
+    await flush();
+    expect(field("binding_url").value).toBe("/bound-direct.png");
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({
+      src: "/fallback.png",
+      width: 123,
+      height: 77,
+      size: "large",
+    });
+    expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("media");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(empty);
+    expect(field("binding_url").value).toBe("/bound-direct.png");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+  },
+);
 
 it.each([
   ["普通图片", null, null],
@@ -518,6 +875,24 @@ it("图片来源只读、来源拒绝整批和选择器期间换绑都不留下�
   canvas.view.dispatch(
     canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
   );
+  // 侧栏重置代表作者更新后的意图，先前已打开的媒体选择器不能把它覆盖回去。
+  const canceled = await setup();
+  let complete!: (value: readonly ReturnType<typeof mediaInfo>[] | null) => void;
+  vi.spyOn(canceled.media, "pick").mockReturnValue(
+    new Promise((resolve) => {
+      complete = resolve;
+    }),
+  );
+  click(canceled.ui, __("ImageReplace.Replace"));
+  await flush();
+  click(document.querySelector(".npe-image-replace")!, __("ImageReplace.OpenLibrary"));
+  click(canceled.ui.querySelector(".npe-image-add-control")!, __("ImageReplace.Reset"));
+  const reset = canceled.canvas.getTree();
+  complete([mediaInfo(23)]);
+  await flush();
+  await flush();
+  expect(canceled.canvas.getTree()).toEqual(reset);
+  expect(bindingFieldValue(canceled.form, "binding_url")).toBeUndefined();
 });
 
 it("可写src与只读alt组合按WP替换alt回退，来源alt和绑定保持只读且DOM继续显示来源值", async () => {

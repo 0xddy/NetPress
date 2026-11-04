@@ -8141,16 +8141,6 @@ msgstr "无标题"
 msgid "Helpers.RequestFailedHTTP"
 msgstr "请求失败（HTTP {0}）"
 
-#. 从媒体库里选一张。
-#: client/editor/src/canvas/views/image.ts:170
-msgid "Image.ChooseAnImageFromTheMediaLibrary"
-msgstr "从媒体库里选一张。"
-
-#. 在右侧检查器里填图片地址。
-#: client/editor/src/canvas/views/image.ts:169
-msgid "Image.EnterTheImageURLInTheInspectorOnTheRight"
-msgstr "在右侧检查器里填图片地址。"
-
 #. 图片
 #: client/editor/src/canvas/views/image.ts:171
 #: client/editor/src/inserter/media.ts:42
@@ -8184,11 +8174,6 @@ msgstr "删除区块"
 #: client/editor/src/canvas/views/video.ts:178
 msgid "Image.Selected"
 msgstr "已选择 {0}"
-
-#. 也可以把图片拖进来，或直接粘贴。
-#: client/editor/src/canvas/views/image.ts:168
-msgid "Image.YouCanAlsoDragAndDropAnImageHereOr"
-msgstr "也可以把图片拖进来，或直接粘贴。"
 
 #. 图片已保存
 #: client/npui/src/behaviors/image-edit.ts:692
@@ -21181,6 +21166,27 @@ msgstr "修订版本更改"
 
 msgid "VisualCanvas.GoToBlock"
 msgstr "前往已修改的区块：{0}"
+
+msgid "ImageBinding.Media"
+msgstr "媒体"
+
+msgid "ImageReplace.AddImage"
+msgstr "添加图片"
+
+msgid "ImageReplace.PasteOrTypeURL"
+msgstr "粘贴或键入 URL"
+
+msgid "ImageReplace.Submit"
+msgstr "提交"
+
+msgid "ImagePlaceholder.MediaLibrary"
+msgstr "媒体库"
+
+msgid "ImagePlaceholder.InsertURL"
+msgstr "从 URL 插入"
+
+msgid "ImagePlaceholder.Instructions"
+msgstr "拖放图片、上传或从媒体库中选择。"
 
 msgid "ImageReplace.Replace"
 msgstr "替换"

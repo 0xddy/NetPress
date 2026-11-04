@@ -59,6 +59,7 @@ function placeholderFor(node: Node, isTarget: boolean): string | null {
       : __("Decorations.TypeToChooseABlock");
   }
   if (!isTarget) return null;
+  if (node.type.name === "core_image") return __("VideoControls.AddCaption");
   if (canvasKind(node.type) === "caption") return __("Decorations.WriteACaption");
   const text = PLACEHOLDERS[node.type.name];
   return text !== undefined && text !== "" ? text : null;

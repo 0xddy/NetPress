@@ -420,8 +420,10 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await InsertAsync(page, "图片");
         var image = page.Locator("figure.npe-image");
         await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "empty");
-        await Assertions.Expect(image).ToContainTextAsync("选择图片");
-        await image.Locator("input[type=file]").SetInputFilesAsync(Png("hero.png", (40, 80, 120)));
+        await Assertions.Expect(image.GetByRole(AriaRole.Button, new() { Name = "媒体库", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(image.GetByRole(AriaRole.Button, new() { Name = "从 URL 插入", Exact = true })).ToBeVisibleAsync();
+        var imageUpload = await page.RunAndWaitForFileChooserAsync(() => image.GetByRole(AriaRole.Button, new() { Name = "上传", Exact = true }).ClickAsync());
+        await imageUpload.SetFilesAsync(Png("hero.png", (40, 80, 120)));
         await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "ready");
         // 空说明里 ProseMirror 会放一个 img.ProseMirror-separator，只看外壳里的那张图
         await Assertions.Expect(image.Locator(".npe-image__body img")).ToHaveAttributeAsync("src", new Regex("^/media/"));

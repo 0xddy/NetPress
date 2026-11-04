@@ -7,6 +7,43 @@ import { bindingsOf } from "../bindings/service";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import { FieldFrame } from "./controls";
+import { ImageReplaceMenu } from "../toolbar/ImageReplaceMenu";
+import type { SegmentProps } from "../toolbar/segments";
+import { imageSource } from "../schema/schema";
+import { Button } from "../app/components/Button";
+import { replaceImage } from "../canvas/image-replace";
+
+export function ImageMediaControl({ props }: { readonly props: Omit<SegmentProps, "openLink"> }) {
+  const { canvas } = props.store;
+  const source = bindingControl(
+    canvas,
+    props.target.node,
+    () => findById(canvas.view.state.doc, String(props.target.node.attrs.id))?.pos,
+    "src",
+  );
+  const binding = bindingsOf(props.target.node);
+  const empty =
+    source?.isOmitted() === true ||
+    (!binding.src && !imageSource(props.target.node.attrs) && !props.target.node.attrs.media);
+  if (binding.media || (binding.src && !source?.editable())) return null;
+  const reset = replaceImage(String(props.target.node.attrs.id), { kind: "reset" }, canvas);
+  return (
+    <div class="np-field npe-image-add-control" role="group" aria-label={__("ImageBinding.Media")}>
+      <div class="np-label">{__("ImageBinding.Media")}</div>
+      <div class="npe-image-media-row">
+        <ImageReplaceMenu props={{ ...props, openLink: () => {} }} variant="sidebar" />
+        {!empty && (
+          <Button
+            icon="reset"
+            label={__("ImageReplace.Reset")}
+            disabled={!props.can(reset)}
+            onClick={() => props.run(reset)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function ImageBindingControls({
   store,

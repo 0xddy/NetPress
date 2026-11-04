@@ -14,6 +14,11 @@ import { findById } from "../serialize/ids";
 
 const key = new PluginKey<string | null>("image-caption");
 
+/** 重置图片及主动移除说明会结束显式打开状态，不传给后续添加的图片。 */
+export function closeImageCaption(transaction: Transaction): Transaction {
+  return transaction.setMeta(key, null);
+}
+
 /** 记住作者主动打开的说明。浏览器恢复光标或上传完成都不能自动打开空说明。 */
 export function imageCaptionPlugin(): Plugin<string | null> {
   return new Plugin<string | null>({
@@ -22,6 +27,14 @@ export function imageCaptionPlugin(): Plugin<string | null> {
       init: () => null,
       apply(tr, previous) {
         const { selection } = tr;
+        if (tr.getMeta(key) === null) return null;
+        // 作者主动打开的空说明在点回同一图片时仍显示，离开区块才收起。
+        if (selection instanceof NodeSelection)
+          return selection.node.type.name === "core_image" &&
+            !selection.node.attrs.isDecorative &&
+            selection.node.attrs.id === previous
+            ? previous
+            : null;
         const node = selection.$from.parent;
         if (
           !(selection instanceof TextSelection) ||
@@ -59,16 +72,17 @@ export function leaveHiddenImageCaption(state: EditorState): Transaction | null 
 export function editingImageCaption(state: EditorState, node: Node): boolean {
   return (
     node.type.name === "core_image" &&
-    state.selection instanceof TextSelection &&
-    state.selection.$from.parent === node &&
-    state.selection.$to.parent === node &&
+    ((state.selection instanceof NodeSelection && state.selection.node === node) ||
+      (state.selection instanceof TextSelection &&
+        state.selection.$from.parent === node &&
+        state.selection.$to.parent === node)) &&
     typeof node.attrs.id === "string" &&
     key.getState(state) === node.attrs.id
   );
 }
 
 export function toggleImageCaption(id: string): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const target = findById(state.doc, id);
     if (
       !target ||
@@ -77,13 +91,20 @@ export function toggleImageCaption(id: string): Command {
       bindingsOf(target.node).caption
     )
       return false;
+    const dom = view?.nodeDOM(target.pos);
+    if (
+      !target.node.content.size &&
+      dom instanceof HTMLElement &&
+      dom.dataset.bindingImageEmpty === "true"
+    )
+      return false;
     if (dispatch) {
       const { pos, node } = target;
       if (node.content.size || editingImageCaption(state, node)) {
         const tr = node.content.size
           ? closeHistory(state.tr).delete(pos + 1, pos + 1 + node.content.size)
           : state.tr;
-        tr.setSelection(NodeSelection.create(tr.doc, pos));
+        closeImageCaption(tr).setSelection(NodeSelection.create(tr.doc, pos));
         dispatch(tr);
       } else {
         dispatch(state.tr.setMeta(key, id).setSelection(TextSelection.create(state.doc, pos + 1)));

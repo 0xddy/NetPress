@@ -31,6 +31,7 @@ public static class BlockEditorPage
     /// <param name="NewerAutosave">比内容新的自动保存修订 ID；没有为 <see langword="null"/>。</param>
     /// <param name="CanManagePatterns">能管理样板（右上角菜单「管理区块样板」）。</param>
     /// <param name="PostFormats">当前主题为文章提供的非标准形式。</param>
+    /// <param name="ImageDefaultSize">站点媒体设置中的默认图片尺寸。</param>
     public sealed record Input(
         ContentEditModel Model,
         SiteInfo Site,
@@ -39,7 +40,8 @@ public static class BlockEditorPage
         bool CanUnfilteredHtml,
         long? NewerAutosave,
         bool CanManagePatterns,
-        IReadOnlyList<string>? PostFormats = null);
+        IReadOnlyList<string>? PostFormats = null,
+        string ImageDefaultSize = "large");
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
     /// <param name="type">内容类型。</param>
@@ -181,6 +183,7 @@ public static class BlockEditorPage
                 ["timeFormat"] = input.Formats.TimeFormat,
                 ["timeZone"] = IanaZone(input.TimeZone),
                 ["weekStart"] = (int)input.Formats.WeekStart,
+                ["imageDefaultSize"] = input.ImageDefaultSize,
             },
             ["urls"] = new JsonObject
             {
@@ -218,8 +221,9 @@ public static class BlockEditorPage
     /// <param name="timeZone">站点时区。</param>
     /// <param name="canUnfilteredHtml">能写不过滤的 HTML。</param>
     /// <param name="translator">当前请求的翻译器。</param>
+    /// <param name="imageDefaultSize">站点媒体设置中的默认图片尺寸。</param>
     /// <returns>JSON 文本。</returns>
-    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, IStringLocalizer translator)
+    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, IStringLocalizer translator, string imageDefaultSize = "large")
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(translator);
@@ -242,6 +246,7 @@ public static class BlockEditorPage
                 ["timeFormat"] = formats.TimeFormat,
                 ["timeZone"] = timeZone,
                 ["weekStart"] = (int)formats.WeekStart,
+                ["imageDefaultSize"] = imageDefaultSize,
             },
             ["urls"] = new JsonObject
             {

@@ -61,7 +61,7 @@ export function startApp(
   const canvasHost = document.createElement("div");
   const announcer = createAnnouncer(element);
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
-  const media = createMediaService(context, undefined, record.id);
+  const media = createMediaService(context, undefined, record.id, data.site.imageDefaultSize);
   const plugins = createPluginSupport(context, content, bindingEditors);
   const patterns = createPatternService(context, {
     contentId: record.id,

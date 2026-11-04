@@ -1,5 +1,7 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { afterEach, describe, expect, it } from "vitest";
+import { undo } from "prosemirror-history";
+import { __ } from "@netpress/editor-sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeMediaService, mediaInfo, type FakeMediaOptions } from "../../media/testing";
 import { CORE_BLOCKS } from "../../schema/definitions";
 import { createCanvas } from "../create";
@@ -42,23 +44,83 @@ afterEach(() => {
 });
 
 describe("图片节点视图", () => {
-  it("空态：虚线框里有「选择图片」与「上传」，没有说明", () => {
-    const { figure } = setup({});
+  it("空图按实际可用宽度切换灰图与可操作卡片，恢复宽度不丢上传入口", () => {
+    let resize!: ResizeObserverCallback;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { figure, canvas } = setup({ height: 77 });
+    let width = 120;
+    vi.spyOn(
+      figure.querySelector<HTMLElement>(".npe-image__body")!,
+      "getBoundingClientRect",
+    ).mockImplementation(() => ({ width }) as DOMRect);
+    try {
+      resize([], {} as ResizeObserver);
+      expect(figure.hasAttribute("data-empty-compact")).toBe(true);
+      expect(figure.dataset.emptySize).toBe("small");
+      expect(figure.querySelector(".npe-image-empty-placeholder")).not.toBeNull();
+      width = 400;
+      resize([], {} as ResizeObserver);
+      expect(figure.hasAttribute("data-empty-compact")).toBe(false);
+      expect(figure.querySelector(".npe-ph")?.textContent).toContain(
+        __("ImagePlaceholder.MediaLibrary"),
+      );
+      expect(figure.querySelector(".npe-ph")?.textContent).toContain("上传");
+      const card = figure.querySelector<HTMLElement>(".npe-image-empty-card")!;
+      expect(card.style.height).toBe("77px");
+      for (const [nextWidth, expected] of [
+        [160, "medium"],
+        [479, "medium"],
+        [480, "large"],
+      ] as const) {
+        width = nextWidth;
+        resize([], {} as ResizeObserver);
+        expect(figure.dataset.emptySize).toBe(expected);
+        // 中、大尺寸切换只改布局，不重建正在输入 URL 的卡片。
+        expect(figure.querySelector(".npe-image-empty-card")).toBe(card);
+      }
+    } finally {
+      canvas.destroy();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("空态卡片有上传、媒体库和URL入口，媒体库失败保留空态并播报错误", async () => {
+    const { figure, service, said } = setup({});
     expect(figure.dataset.state).toBe("empty");
     const box = figure.querySelector(".npe-ph")!;
     expect(box.textContent).toContain("图片");
-    expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
-      "选择图片",
-      "上传",
+    expect([...box.querySelectorAll(".npe-ph__actions button")].map((b) => b.textContent)).toEqual([
+      __("ImageReplace.Upload"),
+      __("ImagePlaceholder.MediaLibrary"),
+      __("ImagePlaceholder.InsertURL"),
     ]);
-    expect(box.textContent).toContain("也可以把图片拖进来");
     expect(figure.querySelector("input[type=file]")).not.toBeNull();
+    const pick = vi.spyOn(service, "pick").mockRejectedValue(new Error("媒体库不可用"));
+    try {
+      click(figure, __("ImagePlaceholder.MediaLibrary"));
+      await flush();
+      expect(figure.dataset.state).toBe("empty");
+      expect(said).toEqual(["媒体库不可用"]);
+    } finally {
+      pick.mockRestore();
+    }
   });
 
   it("没有选择器也不能上传：提示去检查器填地址", () => {
     const { figure } = setup({}, { canPick: false, canUpload: false });
-    expect(figure.querySelectorAll(".npe-ph button")).toHaveLength(0);
-    expect(figure.textContent).toContain("在右侧检查器里填图片地址");
+    expect(figure.querySelectorAll(".npe-ph__actions button")).toHaveLength(1);
+    click(figure, __("ImagePlaceholder.InsertURL"));
+    expect(figure.querySelector<HTMLFormElement>("form")!.hidden).toBe(false);
+    expect(figure.querySelector('[role="combobox"]')).not.toBeNull();
   });
 
   it("正常态：图 + 说明；有链接时右上角有角标", () => {
@@ -86,18 +148,19 @@ describe("图片节点视图", () => {
     expect(both.figure.querySelector("img")!.getAttribute("src")).toBe("/new.png");
   });
 
-  it("选择图片：选完写进媒体 ID、地址、尺寸，替代文本沿用媒体库的", async () => {
+  it("选择图片：写进媒体 ID、地址和替代文本，不把固有尺寸当作作者布局", async () => {
     const { figure, view, said } = setup(
       {},
       { picks: [[mediaInfo(7, { alt: "七", width: 640, height: 480 })]] },
     );
-    click(figure, "选择图片");
+    click(figure, __("ImagePlaceholder.MediaLibrary"));
     await flush();
     const node = view.state.doc.child(0);
     expect(node.attrs.media).toBe(7);
     expect(node.attrs.src).toBe("/media/7.png");
     expect(node.attrs.alt).toBe("七");
-    expect(node.attrs.width).toBe(640);
+    expect(node.attrs.width).toBeNull();
+    expect(node.attrs.height).toBeNull();
     expect(said).toContain("已选择 图 7");
     expect(view.dom.querySelector("figure.npe-image")!.getAttribute("data-state")).toBe("ready");
   });
@@ -130,10 +193,31 @@ describe("图片节点视图", () => {
     const { view, figure } = setup({ src: "/a.png" });
     expect(view.state.selection).toBeInstanceOf(NodeSelection);
     expect(figure.classList.contains("npe-empty")).toBe(true);
-    expect(figure.getAttribute("data-placeholder")).toBe("写一句说明…");
+    expect(figure.getAttribute("data-placeholder")).toBe("添加说明文字");
+    expect(figure.querySelector("figcaption")!.getAttribute("data-placeholder")).toBe(
+      "添加说明文字",
+    );
     expect(figure.classList.contains("npe-editing-image-caption")).toBe(false);
     expect(toggleImageCaption("img")(view.state, view.dispatch)).toBe(true);
     expect(figure.classList.contains("npe-editing-image-caption")).toBe(true);
+    view.dispatch(view.state.tr.insertText("说明"));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.firstChild!.content.size).toBe(0);
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(true);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(true);
+    expect(toggleImageCaption("img")(view.state, view.dispatch)).toBe(true);
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(false);
+    toggleImageCaption("img")(view.state, view.dispatch);
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.create(view.state.doc, view.state.doc.firstChild!.nodeSize + 1),
+      ),
+    );
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(false);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    expect(figure.classList.contains("npe-editing-image-caption")).toBe(false);
+    toggleImageCaption("img")(view.state, view.dispatch);
     view.someProp("handleKeyDown", (f) =>
       f(view, new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
     );

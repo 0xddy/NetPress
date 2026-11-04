@@ -17,6 +17,9 @@ import { blockOf, type Codec } from "../../serialize/json";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
 import { el } from "./chrome";
 import type { ViewContext } from "./types";
+import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
+import { replaceImage, type ImageReplacement } from "../image-replace";
+import { findById } from "../../serialize/ids";
 import "./bindings.css";
 
 /** 原生 PM 视图也要能在新增绑定时换成预览；未绑定时保留 schema 的 DOM 和编辑行为。 */
@@ -69,6 +72,7 @@ class BoundBlockView implements NodeView {
   private field: BoundFieldText | undefined;
   private destroyed = false;
   private readonly bindingKey: string;
+  private emptyObserver?: ResizeObserver;
 
   constructor(
     node: Node,
@@ -97,15 +101,27 @@ class BoundBlockView implements NodeView {
     if (!boundContent(node, definition) && node.inlineContent) {
       this.contentDOM = el(definition.name === "core/image" ? "figcaption" : "span");
       this.contentDOM.contentEditable = "true";
-      if (definition.name === "core/image") this.contentDOM.className = "npe-caption";
+      if (definition.name === "core/image") {
+        this.contentDOM.className = "npe-caption";
+        this.contentDOM.dataset.placeholder = __("VideoControls.AddCaption");
+      }
     }
     this.dom.addEventListener("mousedown", (event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          ".npe-image-empty-card button, .npe-image-empty-card input, .npe-image-empty-card form",
+        )
+      )
+        return;
       // 只读外壳中的按钮文字和图片说明有独立的浏览器光标。点击时同步 PM，
       // 否则随即打开的侧栏仍会操作上一个区块。原生拖选和双击继续处理。
       const { selection } = view.state;
       const enteringText = this.listText
-        ? selection instanceof NodeSelection && selection.from === getPos() &&
-          event.target instanceof Element && !!event.target.closest("p")
+        ? selection instanceof NodeSelection &&
+          selection.from === getPos() &&
+          event.target instanceof Element &&
+          !!event.target.closest("p")
         : this.node.inlineContent && selection.$from.parent !== this.node;
       if (
         enteringText &&
@@ -119,11 +135,18 @@ class BoundBlockView implements NodeView {
         const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
         const parent = hit && view.state.doc.resolve(hit.pos).parent;
         if (hit && parent?.inlineContent && (this.listText || parent === this.node))
-          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, hit.pos)).setMeta("pointer", true));
+          view.dispatch(
+            view.state.tr
+              .setSelection(TextSelection.create(view.state.doc, hit.pos))
+              .setMeta("pointer", true),
+          );
         return;
       }
       if (
         event.button !== 0 ||
+        (event.target instanceof Element &&
+          event.target.closest(".npe-image-empty-card") &&
+          event.target.closest("button, input, textarea, select, a")) ||
         this.contentDOM?.contains(event.target as globalThis.Node) ||
         this.field?.dom.contains(event.target as globalThis.Node)
       )
@@ -174,6 +197,8 @@ class BoundBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event.target instanceof Element && event.target.closest(".npe-image-empty-card"))
+      return true;
     if (event.target instanceof globalThis.Node && this.field?.dom.contains(event.target))
       return true;
     return event.target instanceof Element && !!event.target.closest(".npe-bound-block__error");
@@ -181,6 +206,7 @@ class BoundBlockView implements NodeView {
 
   destroy(): void {
     this.destroyed = true;
+    this.emptyObserver?.disconnect();
     this.pendingPaint = null;
     this.field?.destroy();
     this.styles.remove();
@@ -195,8 +221,15 @@ class BoundBlockView implements NodeView {
 
   private controlFor(attribute: string) {
     return bindingControl(
-      { view: this.view, codec: this.codec, plugins: this.context.plugins, bindingForm: this.context.bindingForm },
-      this.node, this.getPos, attribute,
+      {
+        view: this.view,
+        codec: this.codec,
+        plugins: this.context.plugins,
+        bindingForm: this.context.bindingForm,
+      },
+      this.node,
+      this.getPos,
+      attribute,
     );
   }
 
@@ -216,34 +249,40 @@ class BoundBlockView implements NodeView {
 
   private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
     if (this.definition.name === "core/image") {
+      this.emptyObserver?.disconnect();
       const omitted = this.controlFor("src")?.isOmitted() === true;
       if (omitted) {
         // 仅已核实的来源省略显示 WP 的空图占位，不能把持久化 fallback 当作当前图。
         const figure = el("figure", "npe-image np-image");
         figure.dataset.state = "empty";
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", "0 0 100 100");
-        svg.setAttribute("preserveAspectRatio", "none");
-        svg.setAttribute("role", "img");
-        svg.setAttribute("aria-label", __("Image.Image"));
-        for (const name of ["width", "height"] as const) {
-          const value = this.node.attrs[name];
-          svg.setAttribute(name, String(typeof value === "number" && value > 0 ? value : 100));
+        const width = this.node.attrs.width;
+        figure.style.width = typeof width === "number" && width > 0 ? `${width}px` : "100%";
+        figure.style.maxWidth = "100%";
+        const resize = () => {
+          if (this.destroyed) return;
+          const measured =
+            figure.getBoundingClientRect().width || (typeof width === "number" ? width : 200);
+          const compact = measured < 160;
+          figure.dataset.emptySize = compact ? "small" : measured < 480 ? "medium" : "large";
+          this.dom.toggleAttribute("data-binding-image-compact", compact);
+          if (figure.dataset.emptyCompact === String(compact)) return;
+          figure.dataset.emptyCompact = String(compact);
+          figure.replaceChildren(
+            compact ? imagePlaceholder(measured, this.node.attrs.height) : this.emptyCard(),
+          );
+        };
+        resize();
+        if (typeof ResizeObserver !== "undefined") {
+          this.emptyObserver = new ResizeObserver(resize);
+          this.emptyObserver.observe(figure);
         }
-        const rect = document.createElementNS(svg.namespaceURI, "rect");
-        rect.setAttribute("width", "100");
-        rect.setAttribute("height", "100");
-        rect.setAttribute("fill", "#e2e2e2");
-        const line = document.createElementNS(svg.namespaceURI, "path");
-        line.setAttribute("d", "M0 0L100 100");
-        line.setAttribute("stroke", "#b5b5b5");
-        line.setAttribute("stroke-width", "0.5");
-        svg.append(rect, line);
-        figure.append(svg);
         fragment.replaceChildren(figure);
         this.dom.dataset.bindingImageEmpty = "true";
         styles = [];
-      } else delete this.dom.dataset.bindingImageEmpty;
+      } else {
+        delete this.dom.dataset.bindingImageEmpty;
+        delete this.dom.dataset.bindingImageCompact;
+      }
     }
     if (this.listText) {
       this.dom.querySelector(":scope > .npe-bound-block__error")?.remove();
@@ -319,6 +358,60 @@ class BoundBlockView implements NodeView {
       selection!.setBaseAndExtent(saved.anchor, saved.anchorOffset, saved.focus, saved.focusOffset);
   }
 
+  private emptyCard(): HTMLElement {
+    const id = String(this.node.attrs.id),
+      signature = JSON.stringify(bindingsOf(this.node));
+    const current = () => {
+      const live = findById(this.view.state.doc, id);
+      return (
+        !this.destroyed &&
+        live &&
+        JSON.stringify(bindingsOf(live.node)) === signature &&
+        this.controlFor("src")?.isOmitted() &&
+        this.controlFor("src")?.editable()
+      );
+    };
+    const apply = (value: ImageReplacement) =>
+      !!current() &&
+      replaceImage(id, value, {
+        view: this.view,
+        codec: this.codec,
+        plugins: this.context.plugins,
+        bindingForm: this.context.bindingForm,
+      })(this.view.state, this.view.dispatch, this.view);
+    const choose = async (file?: File) => {
+      if (!current()) return;
+      try {
+        const item = file
+          ? await this.context.media.upload(file)
+          : (await this.context.media.pick({ mime: "image/" }))?.[0];
+        if (item && item.mimeType.startsWith("image/") && current()) apply({ kind: "media", item });
+      } catch {
+        if (!this.destroyed) this.context.announce(__("ImageReplace.Failed"));
+      }
+    };
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.hidden = true;
+    input.onchange = () => {
+      const file = input.files?.[0];
+      input.value = "";
+      if (file) void choose(file);
+    };
+    const editable = !!current();
+    const card = imageEmptyCard({
+      height: this.node.attrs.height,
+      pick: editable && this.context.media.canPick ? () => void choose() : undefined,
+      upload: editable && this.context.media.canUpload ? () => input.click() : undefined,
+      url: editable
+        ? (url) => apply({ kind: "url", url, size: this.context.media.defaultImageSize ?? "large" })
+        : undefined,
+    });
+    card.append(input);
+    return card;
+  }
+
   private readonly afterComposition = () => {
     queueMicrotask(() => {
       if (this.destroyed) return;
@@ -336,7 +429,10 @@ class BoundBlockView implements NodeView {
         this.key = "";
         this.paintFallback();
         // 来源恢复时重新请求预览；省略期间的服务器旧值由 paint 的核实占位屏蔽。
-        if (!omitted) queueMicrotask(() => { if (!this.destroyed) this.refresh(); });
+        if (!omitted)
+          queueMicrotask(() => {
+            if (!this.destroyed) this.refresh();
+          });
       }
     }
     const attribute = consumedAttribute(this.definition) ?? this.definition.content.attribute;

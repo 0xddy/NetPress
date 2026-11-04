@@ -7,10 +7,11 @@ import { imageAttrsFrom, type MediaInfo } from "../media/service";
 import { EXTRA_ATTRS, imageSource } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import { safeAddress } from "./figure-html";
+import { closeImageCaption } from "./image-caption";
 
 export type ImageReplacement =
   | { readonly kind: "media"; readonly item: MediaInfo }
-  | { readonly kind: "url"; readonly url: string }
+  | { readonly kind: "url"; readonly url: string; readonly size?: string }
   | { readonly kind: "reset" };
 
 /** 媒体窗口或上传返回时，仍以打开菜单的图片为目标；已删除的区块不再写入。 */
@@ -29,7 +30,7 @@ export function replaceImage(
       bindings.src && host
         ? bindingControl(host, node, () => findById(host.view.state.doc, id)?.pos, "src")
         : undefined;
-    if (bindings.src && (!source?.editable() || replacement.kind === "url")) return false;
+    if (bindings.src && !source?.editable()) return false;
     const altSource =
       bindings.src && bindings.alt && replacement.kind !== "url" && host
         ? bindingControl(host, node, () => findById(host.view.state.doc, id)?.pos, "alt")
@@ -42,12 +43,22 @@ export function replaceImage(
     )
       return false;
     const attrs = { ...node.attrs };
+    const adding =
+      !attrs.media && (bindings.src ? source?.isOmitted() === true : !imageSource(attrs));
+    const addingMedia = replacement.kind === "media" && adding;
     let patch: Record<string, unknown>;
     if (replacement.kind === "media") {
       patch = imageAttrsFrom(replacement.item);
       if (bindings.src && (typeof patch.src !== "string" || !safeAddress(patch.src))) return false;
-      patch.alt = bindings.src ? replacement.item.alt : attrs.alt || replacement.item.alt;
-      if (bindings.src) {
+      patch.alt =
+        bindings.src || addingMedia ? replacement.item.alt : attrs.alt || replacement.item.alt;
+      if (addingMedia) {
+        // 在空态挑选新附件时保留作者的布局，不沿用上一张图片的超链接。
+        delete patch.width;
+        delete patch.height;
+        patch.link ??= "";
+        patch.size = replacement.item.display?.size ?? "full";
+      } else if (bindings.src) {
         // 媒体固有尺寸不是作者的显式布局；更换来源地址不能凭空新增宽高。
         if (attrs.width == null) delete patch.width;
         if (attrs.height == null) delete patch.height;
@@ -58,10 +69,15 @@ export function replaceImage(
         patch.link = "";
       }
     } else if (replacement.kind === "url") {
-      const url = replacement.url.trim();
+      const input = replacement.url.trim();
+      const url =
+        input && !input.startsWith("/") && !/^[a-z][a-z0-9+.-]*:/i.test(input)
+          ? `https://${input}`
+          : input;
       if (!safeAddress(url)) return false;
-      if (url === imageSource(attrs)) return true;
-      patch = { src: url, media: null, width: null, height: null };
+      if (url === (bindings.src ? source?.read() : imageSource(attrs))) return true;
+      // 直接输入网址保留作者宽高、替代文本与链接，采用编辑页的默认尺寸。
+      patch = { src: url, media: null, size: replacement.size ?? "large" };
     } else {
       patch = { src: "", media: null, alt: null };
     }
@@ -99,8 +115,14 @@ export function replaceImage(
     )
       return false;
     if (dispatch) {
-      const separate = replacement.kind === "reset" && tr.steps.length > 0;
+      const separate =
+        (replacement.kind === "reset" || replacement.kind === "url" || addingMedia) &&
+        tr.steps.length > 0;
       const body = separate ? closeHistory(state.tr) : tr;
+      if (replacement.kind === "reset") {
+        closeImageCaption(tr);
+        closeImageCaption(body);
+      }
       body.setNodeMarkup(pos, undefined, attrs);
       if (replacement.kind === "reset" && !bindings.caption && node.content.size)
         body.delete(pos + 1, pos + 1 + node.content.size);

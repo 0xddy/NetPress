@@ -14,6 +14,13 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="image-add-source">2026-11-04 · 图片添加、网址输入与响应式空态验收</h2>
+<p>WordPress 7.1.4 的「添加图片」不仅有媒体库与上传菜单项，菜单下方还有网址输入与提交。普通图片和可写网址绑定都支持这一入口；已有图片的「当前媒体网址」可先点编辑再应用。无显式尺寸的空图显示包含上传、媒体库和「从 URL 插入」的大卡片，保留 123×77 像素尺寸的空图显示小型斜线占位。普通图片保存重开后保持对应空态。原生证据见 <code>artifacts/admin-wp-remaining/reset-add-image-reference/evidence.json</code> 和 <code>empty-states/summary.json</code>，不能仅凭两个菜单项判断没有网址输入。</p>
+<p>另用四组独立操作核对普通与绑定图片、空态与已有图片：直接输入不同网址会清除附件 ID，保留作者宽高、替代文本、说明和独立链接，尺寸名称采用编辑器的站点默认值。参考站默认值为 <code>large</code>；将其配置为 <code>full</code> 后实际提交也得到 <code>full</code>。绑定网址只写来源，保留原始回退。证据在 <code>artifacts/admin-wp-remaining/reset-add-image-reference/empty-states/url-size-check/summary.json</code>。字段与正文均变化时有两步撤销，仅字段变化时不应额外生成空的正文历史。</p>
+<p>NetPress 已接入媒体设置到文章与模板区域编辑页，网址命令使用该配置，保留站点已有的默认值。工具栏、侧栏和画布空态均已接入同一命令。原生占位按实际宽度分为小于 160px、160–479px 和不小于 480px 三档；中档隐藏说明、三个按钮纵排，400px 宽的无指定高度卡片为 240px 高，显式 77px 高时保留高度与可见溢出。代码已按这些观察调整，原生尺寸证据见 <code>artifacts/admin-wp-remaining/reset-add-image-reference/media-panel/summary.json</code>。</p>
+<p>图片说明的生命周期已另行实点核对：主动添加说明并输入后，顶栏撤销会留下空说明编辑区；点击同一张图片仍保留，点击另一个段落后才收起，重选图片不会再次打开。原生十项核对与真正展开的媒体菜单截图在 <code>artifacts/admin-wp-remaining/reset-add-image-reference/caption-undo/summary.json</code>。NetPress 已保持该选中状态，并在图片重置时明确结束说明编辑，避免新添加的图片继承旧状态；说明占位文字使用可翻译的「添加说明文字」。</p>
+<p>最终真实宿主已完成 25 组流程：普通、网址绑定、网址与替代文本双绑定的工具栏和侧栏媒体库、上传、网址输入，已有图片网址编辑，以及画布空态入口。逐组核对撤销重做、保存重开、独立访客和 CLI 导出；另有 12 项普通与绑定图片的宽度边界和高度检查、只读镜像及说明生命周期检查。站点默认尺寸改为 medium 后实际保存得到 medium，随后已还原配置。最终证据见 <code>artifacts/admin-wp-remaining/reset-add-image-live/evidence.json</code>；已独立核对 1440px、390px、400px 卡片和显式 77px 高度截图。编辑器 876 项、NPUI 240 项、Debug 与 Release 各 719 项常规测试通过（各 57 项环境门控跳过），类型检查、lint、格式检查及 Release 零警告构建通过。完整 Chrome 53 项通过；最后说明状态修正另跑相关区块与插件区块 4 项，全过。媒体面板选项菜单、逐项重置与重置全部，以及绑定按钮的高级链接选项保留为后续批次，不将整个图片侧栏标为完全对齐。</p>
+
 <h2 id="image-binding-reset">2026-11-04 · 图片重置后的属性、来源与撤销</h2>
 <p>普通图片重置后移除图片网址、附件 ID、替代文本和图注，保留显式宽高、尺寸预设和链接设置。绑定网址的图片保留网址原文。活动样本的可写来源在元框解析请求中省略相应字段，保存成功时重新显示服务器保留的值。手动清空则发送空字符串。可写替代文本保留区块原文；没有写入方法的替代文本来源保留字段值，重置清除它的原始回退。</p>
 <p>普通图片一次撤销回到保存基线。绑定图片先撤销正文属性，再撤销来源字段，重做顺序相反。一项操作被插件拒绝时不会只改正文或字段。文章中的独立段落修改在撤销图片重置后仍然待保存。原生数据见 <code>artifacts/admin-wp-remaining/bound-controls-reference/reset-attrs/undo-check/stack-evidence.json</code>。NetPress 四组的保存回显、重开、独立访客及 WXR 对账见 <code>artifacts/admin-wp-remaining/bound-reset-live/stack-evidence.json</code>。</p>

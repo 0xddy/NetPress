@@ -80,6 +80,8 @@ export interface EditorPageData {
    */
   readonly permalink?: { readonly prefix: string; readonly suffix: string } | null | undefined;
   readonly site: {
+    /** 直接输入图片网址时的默认尺寸；旧宿主省略时沿用编辑器默认值。 */
+    readonly imageDefaultSize?: string;
     readonly name: string;
     readonly url: string;
     /** .NET 日期格式（「常规」设置）。 */

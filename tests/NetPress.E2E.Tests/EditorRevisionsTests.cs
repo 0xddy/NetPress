@@ -200,7 +200,9 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await compare.ClickAsync();
         await Assertions.Expect(slider).ToHaveValueAsync("2");
         await slider.FocusAsync();
+        await Assertions.Expect(slider).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("ArrowLeft");
+        await Assertions.Expect(slider).ToHaveValueAsync("1");
         await ExpectTextAsync(preview.Locator("body"), "修订对比（改）");
         await visual.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "恢复", Exact = true }).ClickAsync();
         await ExpectVisibleAsync(canvas);

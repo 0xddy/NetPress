@@ -243,13 +243,20 @@ function patch(props: SegmentProps, values: Record<string, unknown>, said?: stri
 function ImageSegment(props: SegmentProps) {
   const attrs = props.target.node.attrs;
   const bindings = bindingsOf(props.target.node);
+  const source = bindingControl(
+    props.store.canvas,
+    props.target.node,
+    () => findById(props.store.canvas.view.state.doc, String(attrs.id))?.pos,
+    "src",
+  );
+  const hasImage = source?.isOmitted() !== true && !!(imageSource(attrs) || attrs.media);
   return (
     <>
       <Sep />
       <ImageDuotoneControl props={props} />
       <ImageLinkControl props={props} />
       <ImageCropControl props={props} />
-      {(imageSource(attrs) || attrs.media) && (
+      {hasImage && (
         <ToolbarButton
           label={__("Cover.AddText")}
           icon="cover"
@@ -257,7 +264,7 @@ function ImageSegment(props: SegmentProps) {
           onClick={() => props.run(imageToCover(String(attrs.id)))}
         />
       )}
-      {!attrs.isDecorative && (imageSource(attrs) || attrs.media) ? (
+      {!attrs.isDecorative && hasImage ? (
         <CaptionButton
           visible={
             props.target.node.content.size > 0 ||

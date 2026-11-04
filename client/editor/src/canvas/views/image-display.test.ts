@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeMediaService, mediaInfo, type FakeMediaOptions } from "../../media/testing";
 import { imageAttrsFrom } from "../../media/service";
+import { __ } from "@netpress/editor-sdk";
 import { CORE_BLOCKS } from "../../schema/definitions";
 import { createCanvas } from "../create";
 
@@ -111,19 +112,19 @@ describe("imageAttrsFrom", () => {
 describe("图片节点视图选图", () => {
   it("「选择图片」后属性里有派生档地址、对齐与链接", async () => {
     const { canvas, host } = setup({ picks: [[PICKED]] });
-    click(host, "选择图片");
+    click(host, __("ImagePlaceholder.MediaLibrary"));
     await flush();
 
     const block = canvas.getTree().blocks[0]!;
     expect(block.attrs).toMatchObject({
       media: 7,
       src: "/media/cover-300x169.webp",
-      width: 300,
-      height: 169,
       size: "medium",
       align: "left",
       link: "/media/cover.webp",
       alt: "云海",
     });
+    expect(canvas.view.state.doc.firstChild!.attrs.width).toBeNull();
+    expect(canvas.view.state.doc.firstChild!.attrs.height).toBeNull();
   });
 });

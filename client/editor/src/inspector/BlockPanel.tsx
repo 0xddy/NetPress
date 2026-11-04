@@ -43,8 +43,7 @@ import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
 import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
-import { ImageBindingControls } from "./ImageBindingControls";
-import { bindingsOf } from "../bindings/service";
+import { ImageBindingControls, ImageMediaControl } from "./ImageBindingControls";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -243,7 +242,9 @@ export function BlockPanel({
   const dedicatedAttributes = [
     ...(definition.name === "core/spacer" ? ["height", "width"] : []),
     ...(definition.name === "core/page-list" ? ["parentPageID", "elements"] : []),
-    ...(["core/site-title", "core/site-tagline", "core/site-logo"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/site-title", "core/site-tagline", "core/site-logo"].includes(definition.name)
+      ? Object.keys(definition.attributes)
+      : []),
     ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
       definition.name,
@@ -269,7 +270,7 @@ export function BlockPanel({
         ]
       : []),
     ...(definition.name === "core/image"
-      ? ["isDecorative", ...(bindingsOf(node).src ? ["media"] : []), ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
+      ? ["isDecorative", "media", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
       : []),
     ...(definition.name === "core/footnotes" ? ["notes"] : []),
     ...(definition.name === "core/list"
@@ -417,16 +418,33 @@ export function BlockPanel({
           )}
         </div>
       )}
-      {definition.name === "core/site-logo" && autoInspector && <SiteLogoSettingsPanel store={store} node={node} prefix={prefix} sidebar={sidebar} onChange={setAttrs} />}
+      {definition.name === "core/site-logo" && autoInspector && (
+        <SiteLogoSettingsPanel
+          store={store}
+          node={node}
+          prefix={prefix}
+          sidebar={sidebar}
+          onChange={setAttrs}
+        />
+      )}
       {definition.name === "core/site-title" && autoInspector && (
         <Box title={__("Navigation.Settings")} sidebar={sidebar}>
-          <ToggleControl id={`${prefix}-isLink`} label={__("SiteIdentity.LinkToHome")}
-            value={node.attrs.isLink !== false} disabled={!view.editable}
-            onChange={(value) => setAttrs({ isLink: value }, true)} />
-          {node.attrs.isLink !== false && <ToggleControl id={`${prefix}-linkTarget`}
-            label={__("ImageLink.OpenInNewWindow")} value={node.attrs.linkTarget === "_blank"}
+          <ToggleControl
+            id={`${prefix}-isLink`}
+            label={__("SiteIdentity.LinkToHome")}
+            value={node.attrs.isLink !== false}
             disabled={!view.editable}
-            onChange={(value) => setAttrs({ linkTarget: value ? "_blank" : "_self" }, true)} />}
+            onChange={(value) => setAttrs({ isLink: value }, true)}
+          />
+          {node.attrs.isLink !== false && (
+            <ToggleControl
+              id={`${prefix}-linkTarget`}
+              label={__("ImageLink.OpenInNewWindow")}
+              value={node.attrs.linkTarget === "_blank"}
+              disabled={!view.editable}
+              onChange={(value) => setAttrs({ linkTarget: value ? "_blank" : "_self" }, true)}
+            />
+          )}
         </Box>
       )}
       {listPanel && (
@@ -473,7 +491,9 @@ export function BlockPanel({
             sidebar={sidebar}
           />
         )}
-      {definition.name === "core/page-list" && autoInspector && <PageListPanel key={prefix} store={store} node={node} prefix={prefix} />}
+      {definition.name === "core/page-list" && autoInspector && (
+        <PageListPanel key={prefix} store={store} node={node} prefix={prefix} />
+      )}
       {definition.name === "core/cover" && autoInspector && (
         <CoverInspector
           key={prefix}
@@ -540,6 +560,20 @@ export function BlockPanel({
           open={definition.name !== "core/video"}
         >
           {definition.name === "core/image" && (
+            <ImageMediaControl
+              props={{
+                store,
+                target,
+                definition,
+                announce,
+                run: (command) => {
+                  if (view.editable) command(view.state, view.dispatch, view);
+                },
+                can: (command) => view.editable && command(view.state),
+              }}
+            />
+          )}
+          {definition.name === "core/image" && (
             <ToggleControl
               id={`${prefix}-isDecorative`}
               label={__("Image.Decorative")}
@@ -566,7 +600,9 @@ export function BlockPanel({
             onChangeMany={setAttrs}
             exclude={dedicatedAttributes}
           />
-          {definition.name === "core/image" && <ImageBindingControls store={store} node={node} prefix={prefix} />}
+          {definition.name === "core/image" && (
+            <ImageBindingControls store={store} node={node} prefix={prefix} />
+          )}
         </Box>
       )}
       {!zoomGroup && module?.inspector && plugins && (

@@ -5,19 +5,22 @@ import type { BoundTextSource } from "./field-text";
 export function customTextSource(
   editor: BindingEditor,
   context: () => BindingEditorContext | undefined,
+  isOmitted: () => boolean,
 ): BoundTextSource {
   return {
-    ...(editor.resetValues ? {
-      resetEdits() {
-        try {
-          const current = context();
-          if (current) return editor.resetValues!(current);
-        } catch {
-          // 与普通写入一致，模块异常时放弃整次操作。
+    ...(editor.resetValues
+      ? {
+          resetEdits() {
+            try {
+              const current = context();
+              if (current) return editor.resetValues!(current);
+            } catch {
+              // 与普通写入一致，模块异常时放弃整次操作。
+            }
+            return undefined;
+          },
         }
-        return undefined;
-      },
-    } : {}),
+      : {}),
     read() {
       try {
         const current = context();
@@ -32,9 +35,9 @@ export function customTextSource(
         const current = context();
         return (
           !!current &&
-          typeof editor.getValues(current) === "string" &&
           typeof editor.setValues === "function" &&
-          editor.canUserEditValue?.(current) === true
+          editor.canUserEditValue?.(current) === true &&
+          (typeof editor.getValues(current) === "string" || isOmitted())
         );
       } catch {
         return false;

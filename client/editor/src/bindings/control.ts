@@ -7,7 +7,13 @@ import { queryContext } from "../canvas/query";
 import { blockOf, type Codec } from "../serialize/json";
 import { bindingsOf } from "./service";
 import { customTextSource } from "./custom-text";
-import { bindingFieldOmitted, bindingFieldValue, FieldEdit, fieldChanges, textField } from "./field-edits";
+import {
+  bindingFieldOmitted,
+  bindingFieldValue,
+  FieldEdit,
+  fieldChanges,
+  textField,
+} from "./field-edits";
 import type { BoundTextSource } from "./field-text";
 
 export interface BindingControlHost {
@@ -114,22 +120,25 @@ export function bindingControl(
       },
     };
   };
-  const source = customTextSource(editor, context);
+  const isOmitted = () => {
+    let omitted = false;
+    const ctx = context((name) => {
+      omitted ||= bindingFieldOmitted(form, name);
+    });
+    if (!ctx) return false;
+    try {
+      const value = editor.getValues(ctx);
+      return omitted && (value === undefined || value === "");
+    } catch {
+      return false;
+    }
+  };
+  const source = customTextSource(editor, context, isOmitted);
   return {
     ...source,
     hasSetter: typeof editor.setValues === "function",
     editable: () => host.view.editable && source.editable(),
-    isOmitted() {
-      let omitted = false;
-      const ctx = context((name) => { omitted ||= bindingFieldOmitted(form, name); });
-      if (!ctx) return false;
-      try {
-        const value = editor.getValues(ctx);
-        return omitted && (value === undefined || value === "");
-      } catch {
-        return false;
-      }
-    },
+    isOmitted,
   };
 }
 
@@ -145,7 +154,8 @@ export function stageBindingValue(
   for (const step of tr.steps) {
     if (step instanceof FieldEdit && step.target === "field") staged.set(step.key, step.after);
   }
-  const edits = value === undefined && source.resetEdits ? source.resetEdits() : source.edits(value ?? "");
+  const edits =
+    value === undefined && source.resetEdits ? source.resetEdits() : source.edits(value ?? "");
   const changes = fieldChanges(form, edits, staged, value === undefined && !!source.resetEdits);
   if (!changes) return false;
   for (const change of changes) tr.step(change);

@@ -1,6 +1,6 @@
 /** 图片替换弹层：以稳定区块 ID 处理异步操作，菜单与网址编辑沿用 WP 布局。 */
 import { __, WpIcon } from "@netpress/editor-sdk";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import { bindingsOf } from "../bindings/service";
@@ -12,6 +12,7 @@ import { imageSource } from "../schema/schema";
 import type { SegmentProps } from "./segments";
 import { ToolbarButton } from "./ToolbarParts";
 import type { Command } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
 import "./ImageReplaceMenu.css";
 
 export function ImageReplaceMenu({
@@ -19,7 +20,8 @@ export function ImageReplaceMenu({
   replacement,
   mime = "image/",
   mimePrefixes,
-  label = __("ImageReplace.Replace"),
+  label: customLabel,
+  variant = "toolbar",
   showCurrentURL = true,
   showReset = true,
   embedVideo,
@@ -30,6 +32,7 @@ export function ImageReplaceMenu({
   /** 封面允许在图片和视频间替换；普通图片沿用单一 MIME。 */
   readonly mimePrefixes?: readonly string[];
   readonly label?: string;
+  readonly variant?: "toolbar" | "sidebar";
   readonly showCurrentURL?: boolean;
   readonly showReset?: boolean;
   /** 仅封面传入真实的视频网址流程，普通图片不显示此入口。 */
@@ -51,6 +54,39 @@ export function ImageReplaceMenu({
     : imageSource(props.target.node.attrs);
   const mediaId: unknown = props.target.node.attrs.media;
   const binding = bindingsOf(props.target.node);
+  const bindingSignature = JSON.stringify(binding);
+  const emptyFor = (node: Node) => {
+    const bindings = bindingsOf(node);
+    const current = bindingControl(
+      canvas,
+      node,
+      () => findById(canvas.view.state.doc, String(node.attrs.id))?.pos,
+      "src",
+    );
+    return (
+      node.type.name === "core_image" &&
+      (current?.isOmitted() === true ||
+        (!bindings.src && !imageSource(node.attrs) && !node.attrs.media))
+    );
+  };
+  const adding = emptyFor(props.target.node);
+  const replacementSignature = (node: Node) => {
+    const bindings = bindingsOf(node);
+    const source = bindings.src
+      ? bindingControl(
+          canvas,
+          node,
+          () => findById(canvas.view.state.doc, String(node.attrs.id))?.pos,
+          "src",
+        )
+      : undefined;
+    return JSON.stringify([
+      bindings,
+      node.attrs.media,
+      bindings.src ? source?.read() : imageSource(node.attrs),
+      source?.isOmitted(),
+    ]);
+  };
   const editable =
     typeof id === "string" &&
     (!binding.src || control?.editable()) &&
@@ -60,10 +96,12 @@ export function ImageReplaceMenu({
   const host = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
+  const sourceFieldId = useId();
   const editButton = useRef<HTMLDivElement>(null);
   const currentId = useRef(id);
+  const openedSignature = useRef<string | undefined>(undefined);
   currentId.current = id;
-  const fileTarget = useRef<string | null>(null);
+  const fileTarget = useRef<{ id: string; signature: string; adding: boolean } | null>(null);
   const mounted = useRef(true);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -76,6 +114,13 @@ export function ImageReplaceMenu({
   const [lookupFailed, setLookupFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const url = source || resolved;
+  const label =
+    customLabel ??
+    (adding
+      ? __("ImageReplace.AddImage")
+      : variant === "sidebar" && url
+        ? imageFilename(url) || __("ImageReplace.Replace")
+        : __("ImageReplace.Replace"));
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -89,7 +134,8 @@ export function ImageReplaceMenu({
     setBusy(false);
     setError("");
     setResolved("");
-  }, [id]);
+    setDraft("");
+  }, [id, bindingSignature]);
   useLayoutEffect(() => {
     if (editing) {
       urlInput.current?.focus();
@@ -99,7 +145,8 @@ export function ImageReplaceMenu({
   useLayoutEffect(() => {
     setResolved("");
     setLookupFailed(false);
-    if (!open || source || typeof mediaId !== "number" || mediaId <= 0) return;
+    if ((!open && variant !== "sidebar") || source || typeof mediaId !== "number" || mediaId <= 0)
+      return;
     let cancelled = false;
     setLoading(true);
     void media
@@ -119,7 +166,7 @@ export function ImageReplaceMenu({
       cancelled = true;
       setLoading(false);
     };
-  }, [open, source, mediaId, id, media, attempt]);
+  }, [open, source, mediaId, id, media, attempt, variant]);
 
   const close = (focus = false) => {
     setOpen(false);
@@ -128,13 +175,17 @@ export function ImageReplaceMenu({
     if (focus) host.current?.querySelector("button")?.focus();
   };
   const apply = (targetId: string, value: ImageReplacement) => {
-    if (!canvas.view.editable) return false;
+    if (canvas.view.isDestroyed || !canvas.view.editable) return false;
     const command = commandFor(targetId, value);
     if (!props.can(command)) return false;
     props.run(command);
     return true;
   };
-  const choose = async (targetId: string, file?: File) => {
+  const choose = async (
+    targetId: string,
+    file?: File,
+    expected?: { signature: string; adding: boolean },
+  ) => {
     if (
       busy ||
       !canvas.view.editable ||
@@ -146,7 +197,9 @@ export function ImageReplaceMenu({
     setError("");
     close();
     const original = findById(canvas.view.state.doc, targetId)?.node;
-    const signature = original ? JSON.stringify(bindingsOf(original)) : undefined;
+    const signature =
+      expected?.signature ?? (original ? replacementSignature(original) : undefined);
+    const startedEmpty = expected?.adding ?? (original ? emptyFor(original) : false);
     try {
       const allowed = mimePrefixes ?? [mime];
       const accepts = (type: string) => allowed.some((prefix) => type.startsWith(prefix));
@@ -162,7 +215,8 @@ export function ImageReplaceMenu({
       const applied =
         !item ||
         (!!live &&
-          JSON.stringify(bindingsOf(live)) === signature &&
+          replacementSignature(live) === signature &&
+          (!startedEmpty || emptyFor(live)) &&
           apply(targetId, { kind: "media", item }));
       if (!applied && mounted.current && currentId.current === targetId) {
         setError(__("ImageReplace.Unavailable"));
@@ -181,13 +235,21 @@ export function ImageReplaceMenu({
   };
   const applyURL = () => {
     if (!editable || typeof id !== "string") return;
+    const live = findById(canvas.view.state.doc, id)?.node;
+    if (
+      !live ||
+      bindingSignature !== openedSignature.current ||
+      JSON.stringify(bindingsOf(live)) !== bindingSignature
+    )
+      return;
+    if (adding && (!live || !emptyFor(live))) return;
     const value = draft.trim();
     if (!safeAddress(value)) {
       setBad(true);
       urlInput.current?.focus();
       return;
     }
-    if (!apply(id, { kind: "url", url: value })) {
+    if (!apply(id, { kind: "url", url: value, size: media.defaultImageSize ?? "large" })) {
       setError(__("ImageReplace.Unavailable"));
       return;
     }
@@ -205,12 +267,13 @@ export function ImageReplaceMenu({
     }
   };
 
-  if (binding.src && (!editable || control?.isOmitted())) return null;
-  if (props.target.node.type.name === "core_image" && !source && !mediaId) return null;
+  if (binding.src && !editable) return null;
+  const Trigger = variant === "sidebar" ? Button : ToolbarButton;
   return (
     <>
       <div ref={host} class="npe-wbt__menu">
-        <ToolbarButton
+        <Trigger
+          class={variant === "sidebar" ? "npe-image-add-trigger" : undefined}
           label={label}
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -219,12 +282,25 @@ export function ImageReplaceMenu({
             if (open) close();
             else {
               setError("");
+              openedSignature.current = bindingSignature;
               setOpen(true);
             }
           }}
         >
-          {label}
-        </ToolbarButton>
+          {variant === "sidebar" && !adding && url && safeAddress(url) ? (
+            <img class="npe-image-add-trigger__thumbnail" src={url} alt="" />
+          ) : variant === "sidebar" ? (
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" focusable="false">
+              <rect width="20" height="20" fill="#f0f0f0" />
+              <path d="M0 0L20 20" stroke="#c3c4c7" stroke-width="0.5" />
+            </svg>
+          ) : null}
+          {variant === "sidebar" ? (
+            <span class="npe-image-add-trigger__label">{label}</span>
+          ) : (
+            label
+          )}
+        </Trigger>
         {open && (
           <Popover
             anchor={host.current?.querySelector("button") ?? null}
@@ -280,7 +356,11 @@ export function ImageReplaceMenu({
                   disabled={!editable}
                   onClick={() => {
                     if (typeof id !== "string") return;
-                    fileTarget.current = id;
+                    fileTarget.current = {
+                      id,
+                      signature: replacementSignature(props.target.node),
+                      adding,
+                    };
                     fileInput.current?.click();
                   }}
                 >
@@ -300,7 +380,7 @@ export function ImageReplaceMenu({
                   {__("Cover.EmbedVideoURL")}
                 </Button>
               )}
-              {showReset && (
+              {showReset && !adding && (
                 <Button
                   role="menuitem"
                   disabled={
@@ -320,7 +400,41 @@ export function ImageReplaceMenu({
                 </Button>
               )}
             </div>
-            {showCurrentURL && !binding.src && (
+            {showCurrentURL && adding && (
+              <form
+                class="npe-image-replace__add-url"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  applyURL();
+                }}
+              >
+                <label class="npe-image-replace__url-label" for={sourceFieldId}>
+                  {__("ImageReplace.PasteOrTypeURL")}
+                </label>
+                <input
+                  id={sourceFieldId}
+                  type="text"
+                  role="combobox"
+                  aria-expanded="false"
+                  placeholder={__("ImageReplace.PasteOrTypeURL")}
+                  value={draft}
+                  aria-invalid={bad || undefined}
+                  onInput={(event) => {
+                    setDraft(event.currentTarget.value);
+                    setBad(false);
+                  }}
+                />
+                <Button
+                  type="submit"
+                  label={__("ImageReplace.Submit")}
+                  icon="keyboard-return"
+                  disabled={!editable || !draft.trim()}
+                />
+                {bad && <p role="alert">{__("ImageReplace.InvalidURL")}</p>}
+                {error && <p role="alert">{error}</p>}
+              </form>
+            )}
+            {showCurrentURL && !adding && (
               <div class="npe-image-replace__current">
                 <p>{__("ImageReplace.CurrentURL")}</p>
                 {editing ? (
@@ -330,9 +444,16 @@ export function ImageReplaceMenu({
                       applyURL();
                     }}
                   >
+                    <label class="npe-image-replace__url-label" for={sourceFieldId}>
+                      {__("ImageReplace.PasteOrTypeURL")}
+                    </label>
                     <input
+                      id={sourceFieldId}
                       ref={urlInput}
                       type="text"
+                      role="combobox"
+                      aria-expanded="false"
+                      placeholder={__("ImageReplace.PasteOrTypeURL")}
                       value={draft}
                       aria-label={__("ImageReplace.EditURL")}
                       aria-invalid={bad || undefined}
@@ -409,7 +530,7 @@ export function ImageReplaceMenu({
                 )}
               </div>
             )}
-            {(!showCurrentURL || binding.src) && error && <p role="alert">{error}</p>}
+            {!showCurrentURL && error && <p role="alert">{error}</p>}
           </Popover>
         )}
       </div>
@@ -423,9 +544,23 @@ export function ImageReplaceMenu({
           event.currentTarget.value = "";
           const targetId = fileTarget.current;
           fileTarget.current = null;
-          if (file && targetId) void choose(targetId, file);
+          if (file && targetId) void choose(targetId.id, file, targetId);
         }}
       />
     </>
   );
+}
+
+/** 侧栏媒体行使用实际来源文件名，绑定回退不能冒充当前图片。 */
+function imageFilename(value: string): string {
+  try {
+    const name = new URL(value, window.location.href).pathname.split("/").at(-1) ?? "";
+    try {
+      return decodeURIComponent(name);
+    } catch {
+      return name;
+    }
+  } catch {
+    return "";
+  }
 }
