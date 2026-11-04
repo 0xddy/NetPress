@@ -70,6 +70,9 @@
   --npa-wp-busy-light: #fafafa;
   --npa-wp-busy-dark: #e0e0e0;
   --npa-wp-tooltip-bg: #1e1e1e;
+  --npa-wp-notice-warning-bg: #fff7e1;
+  --npa-wp-notice-warning-border: #e1bc7c;
+  --npa-wp-notice-warning-text: #2e1900;
 
   /* 字号 */
   --npa-wp-fs-xs: 11px;

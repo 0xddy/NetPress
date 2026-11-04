@@ -7,7 +7,7 @@
  * 正在发 / 存的时候按钮带条纹（is-busy）、文字换成「正在发布…」「正在保存…」。
  */
 import { __ } from "@netpress/editor-sdk";
-import { isFuture, isPublished, update } from "../actions";
+import { isFuture, isPublished, navigationOverlayNeedsReview, saveNavigationOverlay, update } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
 import { openPublish } from "../sidebar/publish";
@@ -22,14 +22,25 @@ export function PublishButton() {
   const app = useApp();
   const post = usePost(app.post);
   const ui = useUi(app.ui);
-  const globals = useBlockGlobals(app.store);
+  const globals = useBlockGlobals(app.overlayRoot?.store ?? app.store);
   const overlays = useNavigationOverlays(app);
   const menus = useNavigationMenus(app);
   const identity = useSiteIdentity(app.siteIdentity);
   const current = app.post.current();
   const status = post.record.status;
   if (status === "trashed") return null;
-  if (app.overlayRoot || menus.pending.length || identity?.pending.length || overlays.pending.length || globals.pending || ui.publishPanel === "save") {
+  if (app.overlayRoot && overlays.active) {
+    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null;
+    const review = navigationOverlayNeedsReview(app);
+    return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}
+      disabled={busy || (!review && !overlays.dirty(overlays.active))} accessibleWhenDisabled shortcut="Ctrl+S"
+      aria-expanded={review ? ui.publishPanel === "save" : undefined} aria-haspopup={review || undefined}
+      onClick={() => {
+        if (ui.publishPanel === "save") app.ui.set({ publishPanel: null });
+        else void saveNavigationOverlay(app);
+      }}>{busy ? __("PublishButton.Saving") : __("Common.Save")}</Button>;
+  }
+  if (menus.pending.length || identity?.pending.length || overlays.pending.length || globals.pending || ui.publishPanel === "save") {
     const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null;
     return (
       <Button

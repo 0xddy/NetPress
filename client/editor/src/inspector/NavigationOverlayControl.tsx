@@ -1,9 +1,8 @@
-import { __, apiFetch } from "@netpress/editor-sdk";
+import { __, apiFetch, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
 import { AppContext } from "../app/services";
 import { navigationOverlays, overlaySlug, overlayURL, type OverlayRecord } from "../app/navigation-overlays";
 import { Button } from "../app/components/Button";
-import { FieldFrame } from "./controls";
 
 /** 与当前主题匹配的模板引用；独立检查器没有外壳时不提供无法完成的入口。 */
 export function NavigationOverlayControl({ value, disabled, onChange }: {
@@ -28,6 +27,8 @@ export function NavigationOverlayControl({ value, disabled, onChange }: {
     mounted.current = true;
     if (!app || !allowed) return;
     let current = true;
+    setIndex(null);
+    setError(null);
     void apiFetch<NonNullable<typeof index>>(app.context, `${app.context.apiBase}/admin/themes/active/navigation-overlays`)
       .then((next) => { if (current) setIndex(next); })
       .catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : __("Actions.SavingFailed")); });
@@ -35,8 +36,11 @@ export function NavigationOverlayControl({ value, disabled, onChange }: {
   }, [app, allowed, revision]);
   if (!app || !allowed) return null;
   const slug = index ? overlaySlug(value, index.theme) : null;
+  const selected = index?.items.find((item) => item.slug === slug);
+  const missing = !!slug && !!index?.items.length && !selected;
+  const inactive = disabled || busy || !index;
   const run = async (create: boolean) => {
-    if (!index || busy || disabled) return;
+    if (!index || busy || disabled || (!create && !selected)) return;
     setBusy(true);
     setError(null);
     try {
@@ -53,18 +57,36 @@ export function NavigationOverlayControl({ value, disabled, onChange }: {
       if (mounted.current) setError(reason instanceof Error ? reason.message : __("Actions.SavingFailed"));
     } finally { if (mounted.current) setBusy(false); }
   };
+  // 整句保留占位符，由译文决定链接顺序，不解析 HTML 或拆散自然语言。
+  const warning = __("Navigation.MissingOverlayWarning").split(/(\{[01]\})/).map((part) => {
+    if (part === "{0}") return <Button variant="link" disabled={inactive} onClick={() => onChange(null)}>{__("Navigation.ResetDefaultOverlay")}</Button>;
+    if (part === "{1}") return <Button variant="link" disabled={inactive} busy={busy} onClick={() => void run(true)}>{__("Navigation.CreateNewOverlay")}</Button>;
+    return part;
+  });
   return <div class="npe-navigation-template">
-    <FieldFrame id={id} label={__("Navigation.OverlayTemplate")}>
-      {index?.items.length || value ? <select id={id} class="np-select np-select--sm" value={slug ?? ""}
-        disabled={disabled || busy || !index} onChange={(event) => onChange(event.currentTarget.value || null)}>
-        <option value="">{__("Navigation.SelectOverlay")}</option>
-        {slug && !index?.items.some((item) => item.slug === slug) && <option value={slug}>{slug}</option>}
-        {index?.items.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}
-      </select> : <Button id={id} aria-label={__("Navigation.CreateOverlay")} variant="secondary" disabled={disabled || busy || !index} busy={busy} onClick={() => void run(true)}>{__("Navigation.CreateOverlay")}</Button>}
-    </FieldFrame>
-    {slug && <Button variant="secondary" disabled={disabled || busy} onClick={() => void run(false)}>{__("Navigation.EditOverlay")}</Button>}
-    {value && <Button variant="link" disabled={disabled || busy} onClick={() => onChange(null)}>{__("Navigation.DetachOverlay")}</Button>}
-    {(!!index?.items.length || !!value) && <Button variant="secondary" disabled={disabled || busy || !index} busy={busy} onClick={() => void run(true)}>{__("Navigation.CreateOverlay")}</Button>}
+    <h3 id={`${id}-label`} class="npe-navigation-template__heading">{__("Navigation.OverlayTemplate")}</h3>
+    {index && !index.items.length ?
+      <Button id={id} class="npe-navigation-template__create-prominent" aria-label={__("Navigation.CreateOverlay")} variant="secondary" disabled={inactive} busy={busy} onClick={() => void run(true)}>{__("Navigation.CreateOverlay")}</Button> : <>
+        <Button class="npe-navigation-template__create" size="small" icon="plus" label={__("Navigation.CreateNewOverlayTemplate")}
+          disabled={inactive} busy={busy} onClick={() => void run(true)} />
+        <div class="npe-navigation-template__controls">
+          <div class="npe-navigation-template__select">
+            <div class="npe-navigation-template__field">
+            <select id={id} class="np-select" aria-labelledby={`${id}-label`} aria-describedby={`${id}-help`} value={slug ?? ""}
+              disabled={inactive} onChange={(event) => { if (!inactive) onChange(event.currentTarget.value || null); }}>
+              <option value="">{__("Common.Default")}</option>
+              {missing && <option value={slug!}>{sprintf(__("Navigation.MissingOverlayTitle"), slug!)}</option>}
+              {index?.items.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}
+            </select>
+              <WpIcon name="chevron-down" size={24} />
+            </div>
+            <p id={`${id}-help`} class="np-help">{__("Navigation.SelectOverlayHelp")}</p>
+          </div>
+          {selected && <Button class="npe-navigation-template__edit" variant="secondary" label={sprintf(__("Navigation.EditOverlayTitle"), selected.title)}
+            disabled={inactive} onClick={() => void run(false)}>{__("Navigation.EditOverlay")}</Button>}
+        </div>
+      </>}
+    {missing && <div class="npe-navigation-template__warning" role="status" aria-label={__("Navigation.OverlayWarning")}>{warning}</div>}
     <p class="np-help">{__("Navigation.OverlayTemplateHelp")}</p>
     {error && <p role="alert">{error}</p>}
   </div>;

@@ -14033,9 +14033,6 @@ msgstr "返回"
 msgid "Navigation.CreateOverlay"
 msgstr "创建覆盖层"
 
-msgid "Navigation.DetachOverlay"
-msgstr "解除选择"
-
 msgid "Navigation.EditOverlay"
 msgstr "编辑"
 
@@ -14075,6 +14072,30 @@ msgstr "显示模式"
 msgid "Navigation.OverlayConflict"
 msgstr "覆盖层模板已被其他人修改。请保留当前改动并重新载入后重试。"
 
+msgid "Navigation.CreateNewOverlayTemplate"
+msgstr "创建新的覆盖层模板"
+
+msgid "Navigation.MissingOverlayTitle"
+msgstr "{0}（缺失）"
+
+msgid "Navigation.EditOverlayTitle"
+msgstr "编辑覆盖层：{0}"
+
+msgid "Navigation.MissingOverlayWarning"
+msgstr "所选的覆盖层模板组件缺失或已被删除。{0}或{1}。"
+
+msgid "Navigation.ResetDefaultOverlay"
+msgstr "重置为默认覆盖层"
+
+msgid "Navigation.CreateNewOverlay"
+msgstr "创建新的覆盖层"
+
+msgid "Navigation.OverlayWarning"
+msgstr "警告通知"
+
+msgid "Navigation.SelectOverlayHelp"
+msgstr "为导航选择一个覆盖层。"
+
 msgid "Navigation.OverlayTemplate"
 msgstr "覆盖层模板"
 
@@ -14083,9 +14104,6 @@ msgstr "覆盖层模板允许您自定义按下菜单按钮时打开的对话框
 
 msgid "Navigation.OverlayTemplateTitle"
 msgstr "导航覆盖层"
-
-msgid "Navigation.SelectOverlay"
-msgstr "选择覆盖层"
 
 msgid "Navigation.TemplatePart"
 msgstr "模板组件"

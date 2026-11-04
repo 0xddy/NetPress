@@ -1,5 +1,6 @@
 import { __, ApiError, apiFetch, createPreviewClient, type BlockTree } from "@netpress/editor-sdk";
 import { useLayoutEffect, useState } from "preact/hooks";
+import { closeHistory } from "prosemirror-history";
 import { createCanvas } from "../canvas/create";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { createStore, type EditorStore } from "../ui/store";
@@ -122,6 +123,9 @@ export class NavigationOverlays {
       session.savedTitle = record.title;
       // 在途编辑保留为下一次待保存改动，不清空画布和撤销历史。
       session.savedBody = JSON.stringify(body);
+      // 正式保存结束当前历史组；保留保存前历史及请求期间的后续编辑。
+      const { view } = session.store.canvas;
+      if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
       this.indexRevision++;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409)

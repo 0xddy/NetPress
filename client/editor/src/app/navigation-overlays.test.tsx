@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { undo } from "prosemirror-history";
+import { redo, undo } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { createCanvas } from "../canvas/create";
@@ -14,11 +14,16 @@ import { createUiStore } from "./ui";
 import { navigationOverlays, overlaySlug, type OverlayRecord } from "./navigation-overlays";
 import { App } from "./App";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
-import { __ } from "@netpress/editor-sdk";
+import { __, setTranslations, sprintf } from "@netpress/editor-sdk";
+import { NavigationOverlayControl } from "../inspector/NavigationOverlayControl";
 import { SiteIdentityStore } from "../site-identity";
 import { FieldEdit } from "../bindings/field-edits";
 import { PublishButton } from "./header/PublishButton";
 import { useShortcuts } from "./useShortcuts";
+import { setImageDimensions } from "../canvas/image-dimensions";
+import { saveNavigationOverlay } from "./actions";
+import { navigationMenus } from "../navigation-menus";
+import { blockGlobals } from "./block-global";
 
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.unstubAllGlobals(); });
@@ -205,6 +210,119 @@ it("导航侧栏创建后在同路由进入真正的模板区块画布，返回�
   expect(canvas.getTree().blocks[0]!.type).toBe("core/navigation");
 });
 
+it("覆盖层侧栏空列表保留陈旧引用；缺失警告可重置或创建，合法选择可编辑且禁用和失败安全恢复", async () => {
+  const { app, manager } = setup();
+  app.post.edit({ title: "原文章草稿" });
+  // 用带重排占位符和 HTML 字面量的完整译文验证安全插值。
+  setTranslations({ locale: "zh-CN", domains: { netpress: { messages: {
+    "Navigation.MissingOverlayTitle": "{0}（缺失）",
+    "Navigation.EditOverlayTitle": "编辑覆盖层：{0}",
+    "Navigation.MissingOverlayWarning": "<b>所选的覆盖层模板组件缺失或已被删除。</b>{1}或{0}。",
+    "Navigation.ResetDefaultOverlay": "重置为默认覆盖层",
+    "Navigation.CreateNewOverlay": "创建新的覆盖层",
+    "Navigation.CreateNewOverlayTemplate": "创建新的覆盖层模板",
+  } } } });
+  cleanup.push(() => setTranslations(undefined));
+  let items: { slug: string; title: string }[] = [];
+  let failCreate = false;
+  let failIndex = false;
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("active/navigation-overlays")) return failIndex ? new Response(null, { status: 500 }) : Response.json({ theme: record.theme, items });
+    if (init?.method === "POST") return failCreate ? new Response(null, { status: 500 }) : Response.json(record);
+    expect(url).toBe("/tenant/api/v1/admin/themes/theme-a/navigation-overlays/dialog");
+    return Response.json(record);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const host = document.createElement("div"); document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); });
+  let value: string | null = "missing";
+  let disabled = false;
+  const changed = vi.fn((next: string | null) => { value = next; show(); });
+  const show = () => render(<AppContext.Provider value={app}><NavigationOverlayControl value={value} disabled={disabled} onChange={changed} /></AppContext.Provider>, host);
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const reload = async () => { await act(() => { manager.indexRevision++; manager.notify(); }); await act(async () => { await settle(); }); };
+  const select = async (next: string) => { await act(() => {
+    const input = host.querySelector<HTMLSelectElement>("select")!;
+    input.value = next; input.dispatchEvent(new Event("change", { bubbles: true }));
+  }); };
+  const button = (key: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === __(key))!;
+  await act(async () => { show(); await settle(); });
+  expect(host.querySelectorAll("button")).toHaveLength(1);
+  expect(button("Navigation.CreateOverlay")).toBeTruthy();
+  expect(host.querySelector("select")).toBeNull();
+  expect(host.querySelector('[role="status"]')).toBeNull();
+  expect(changed).not.toHaveBeenCalled();
+  expect(value).toBe("missing");
+
+  items = [{ slug: record.slug, title: record.title }];
+  await reload();
+  const missingOption = host.querySelector<HTMLOptionElement>('option[value="missing"]')!;
+  expect(missingOption.textContent).toBe("missing（缺失）");
+  expect(host.querySelector(".npe-navigation-template__edit")).toBeNull();
+  expect(host.querySelector('option[value=""]')?.textContent).toBe(__("Common.Default"));
+  expect(host.querySelector('[role="status"] b')).toBeNull();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("<b>");
+  expect(host.querySelectorAll('[role="status"] button')).toHaveLength(2);
+  expect(host.querySelectorAll("button")).toHaveLength(3);
+  expect(fetcher.mock.calls.every(([url]) => url.endsWith("active/navigation-overlays"))).toBe(true);
+  disabled = true;
+  await act(() => show());
+  await act(() => { for (const item of host.querySelectorAll<HTMLButtonElement>("button")) item.click(); });
+  await select(record.slug);
+  expect(changed).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  disabled = false;
+  await act(() => show());
+  await act(() => button("Navigation.ResetDefaultOverlay").click());
+  expect(value).toBeNull();
+  expect(host.querySelector('[role="status"]')).toBeNull();
+  await select(record.slug);
+  expect(host.querySelector(".npe-navigation-template__edit")?.getAttribute("aria-label")).toBe(sprintf(__("Navigation.EditOverlayTitle"), record.title));
+  await act(async () => { button("Navigation.EditOverlay").click(); await settle(); });
+  expect(manager.active?.record.slug).toBe(record.slug);
+  await act(() => manager.close());
+  await select("");
+  expect(value).toBeNull();
+  expect(host.querySelector(".npe-navigation-template__edit")).toBeNull();
+  // 其它主题引用只显示当前主题默认项，不能请求跨主题模板。
+  value = "theme-b//dialog";
+  await act(() => show());
+  expect(host.querySelector<HTMLSelectElement>("select")!.value).toBe("");
+  expect(host.querySelector('[role="status"]')).toBeNull();
+  expect(host.querySelector(".npe-navigation-template__edit")).toBeNull();
+
+  value = "missing";
+  failCreate = true;
+  await act(() => show());
+  await act(async () => { button("Navigation.CreateNewOverlay").click(); await settle(); });
+  expect(host.querySelector('[role="alert"]')).toBeTruthy();
+  expect(value).toBe("missing");
+  expect(button("Navigation.CreateNewOverlay").disabled).toBe(false);
+  expect(manager.active).toBeNull();
+  failCreate = false;
+  await act(async () => { button("Navigation.CreateNewOverlay").click(); await settle(); });
+  expect(value).toBe(record.slug);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(manager.active?.record.slug).toBe(record.slug);
+  await act(() => manager.close());
+  expect(app.post.current().title).toBe("原文章草稿");
+  expect(app.post.isDirty()).toBe(true);
+
+  failIndex = true;
+  await reload();
+  expect(host.querySelector('[role="alert"]')).toBeTruthy();
+  expect([...host.querySelectorAll<HTMLButtonElement>("button")].every((item) => item.disabled)).toBe(true);
+  expect(host.querySelector<HTMLSelectElement>("select")!.disabled).toBe(true);
+  failIndex = false;
+  await reload();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(host.querySelector<HTMLSelectElement>("select")!.disabled).toBe(false);
+  const calls = fetcher.mock.calls.length;
+  await act(() => render(<AppContext.Provider value={{ ...app, context: { ...app.context, user: { ...app.context.user, capabilities: [] } } }}><NavigationOverlayControl value={value} disabled={false} onChange={changed} /></AppContext.Provider>, host));
+  expect(host.childElementCount).toBe(0);
+  expect(fetcher).toHaveBeenCalledTimes(calls);
+});
+
 it("模板文档页、命令和代码编辑只操作模板；设计按blockTypes匹配并保留导航与撤销", async () => {
   const { app, manager, canvas } = setup();
   vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/blocks/bindings") ? { items: [] } : { html: "<nav>预览</nav>" })));
@@ -308,4 +426,218 @@ it("共享菜单与文章在保存面板独立选择，未选菜单和文章保�
   expect(manager.pending.map((item) => item.record.id)).toEqual([82]); expect(app.post.isDirty()).toBe(true);
   await act(() => section("Menu 82").querySelector<HTMLButtonElement>('button')!.click());
   expect(manager.pending).toHaveLength(0); expect(app.post.current().title).toBe("Unsaved article");
+});
+
+
+it("模板正式保存分开图片尺寸历史，失败仍合组，在途编辑与销毁不丢正文", async () => {
+  const { app, manager, canvas } = setup();
+  const root = { tree: canvas.getTree(), pm: canvas.view.state.doc.toJSON() };
+  const body = { v: 1 as const, blocks: [
+    { id: "image", type: "core/image", attrs: { src: "/saved.jpg", width: "240px", height: "150px",
+      caption: "保留说明", alt: "保留替代文本", link: "/preserved", customMarginTop: "12px" } },
+    { id: "sibling", type: "core/paragraph", attrs: { text: "保留兄弟段落" } },
+  ] };
+  const scene = async (slug: string) => {
+    await manager.open({ ...record, slug, body });
+    const session = manager.active!;
+    const { view } = session.store.canvas;
+    const snapshot = () => ({ tree: session.store.canvas.getTree(), pm: view.state.doc.toJSON() });
+    const dimension = (width: string) => {
+      expect(setImageDimensions(view.state.doc.firstChild!, {
+        width, height: "150px", aspectRatio: null, scale: "cover",
+      })(view.state, view.dispatch, view)).toBe(true);
+    };
+    return { session, view, snapshot, dimension };
+  };
+  for (const width of ["160px", "auto"]) {
+    const current = await scene(`success-${width}`);
+    const baseline = current.snapshot();
+    current.dimension("180px");
+    const saved = current.snapshot();
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+      const sent = JSON.parse(String(init.body));
+      expect(sent).toEqual({ version: 0, title: record.title, body: saved.tree });
+      return Response.json({ ...current.session.record, ...sent, version: 1 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await manager.save(current.session);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(manager.dirty(current.session)).toBe(false);
+    current.dimension(width);
+    const edited = current.snapshot();
+    expect(manager.dirty(current.session)).toBe(true);
+    // 全树和 PM 文档共同验证保存边界不会覆盖说明、旁侧属性和兄弟块。
+    for (const [command, expected, dirty] of [
+      [undo, saved, false], [undo, baseline, true], [redo, saved, false], [redo, edited, true],
+    ] as const) {
+      expect(command(current.view.state, current.view.dispatch)).toBe(true);
+      expect(current.snapshot()).toEqual(expected);
+      expect(manager.dirty(current.session)).toBe(dirty);
+      if (expected === baseline) expect(undo(current.view.state, current.view.dispatch)).toBe(false);
+    }
+    expect(redo(current.view.state, current.view.dispatch)).toBe(false);
+  }
+  const failure = await scene("failed");
+  const baseline = failure.snapshot();
+  failure.dimension("180px");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 500 })));
+  await expect(manager.save(failure.session)).rejects.toThrow();
+  failure.dimension("160px");
+  const edited = failure.snapshot();
+  expect(undo(failure.view.state, failure.view.dispatch)).toBe(true);
+  expect(failure.snapshot()).toEqual(baseline);
+  expect(undo(failure.view.state, failure.view.dispatch)).toBe(false);
+  expect(redo(failure.view.state, failure.view.dispatch)).toBe(true);
+  expect(failure.snapshot()).toEqual(edited);
+  expect(manager.dirty(failure.session)).toBe(true);
+
+  for (const destroy of [false, true]) {
+    const current = await scene(`inflight-${destroy}`);
+    current.dimension("180px");
+    const sent = current.snapshot();
+    let finish!: () => void;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise<Response>((resolve) => {
+      const payload = JSON.parse(String(init.body));
+      expect(payload.body).toEqual(sent.tree);
+      finish = () => resolve(Response.json({ ...current.session.record, ...payload, version: 1 }));
+    })));
+    const saving = manager.save(current.session);
+    current.dimension("160px");
+    const latest = current.snapshot();
+    manager.rename(current.session, "响应前改名");
+    if (destroy) current.session.store.canvas.destroy();
+    const dispatch = vi.spyOn(current.view, "dispatch");
+    finish();
+    await saving;
+    expect(current.snapshot()).toEqual(latest);
+    expect(current.session.savedBody).toBe(JSON.stringify(sent.tree));
+    expect(current.session.record.title).toBe("响应前改名");
+    expect(current.session.savedTitle).toBe(record.title);
+    expect(manager.dirty(current.session)).toBe(true);
+    if (destroy) expect(dispatch).not.toHaveBeenCalled();
+    else {
+      expect(undo(current.view.state, current.view.dispatch)).toBe(true);
+      expect(current.snapshot().tree).toEqual(body);
+      expect(redo(current.view.state, current.view.dispatch)).toBe(true);
+      expect(current.snapshot()).toEqual(latest);
+    }
+    dispatch.mockRestore();
+  }
+  expect({ tree: canvas.getTree(), pm: canvas.view.state.doc.toJSON() }).toEqual(root);
+  expect(app.post.isDirty()).toBe(false);
+});
+
+it("模板按钮与输入内快捷键直接保存、失败可重试，并发与混合站点更改进入复核", async () => {
+  const { app: original, canvas } = setup();
+  const context = { ...original.context, user: { ...original.context.user, capabilities: ["site:themes", "site:settings"] } };
+  const siteIdentity = new SiteIdentityStore(context);
+  const app = { ...original, context, siteIdentity };
+  const manager = navigationOverlays(app);
+  const menus = navigationMenus(context);
+  const globals = blockGlobals(app.store);
+  cleanup.push(() => { manager.destroy(); menus.drafts.clear(); globals.destroy(); });
+  let finish!: (ok: boolean) => void;
+  const fetcher = vi.fn((url: string, init?: RequestInit): Promise<Response> => {
+    if (url.endsWith("/settings/site")) return Promise.resolve(Response.json({ name: "站点", description: "", url: "/", logoId: 0, iconId: 0 }));
+    if (url.endsWith("/block-styles")) return Promise.resolve(Response.json({ theme: "theme-a", version: 1, values: {} }));
+    expect(init?.method).toBe("PUT");
+    expect(url).toBe("/tenant/api/v1/admin/themes/theme-a/navigation-overlays/dialog");
+    const sent = JSON.parse(String(init?.body));
+    return new Promise<Response>((resolve) => { finish = (ok) => resolve(ok
+      ? Response.json({ ...record, ...sent, version: sent.version + 1 }) : new Response(null, { status: 500 })); });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await siteIdentity.load();
+  await manager.open(record);
+  const session = manager.active!;
+  const root = { tree: canvas.getTree(), pm: canvas.view.state.doc.toJSON() };
+  const notify = vi.spyOn(app.notices, "notify");
+  function Shell() { useShortcuts(session.app, true); return <><PublishButton /><input aria-label="模板输入" /></>; }
+  const host = document.createElement("div"); document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); });
+  await act(() => render(<AppContext.Provider value={session.app}><Shell /></AppContext.Provider>, host));
+  const button = () => host.querySelector<HTMLButtonElement>(".npe-header__publish")!;
+  const requests = () => fetcher.mock.calls.filter(([, init]) => init?.method === "PUT");
+  const shortcut = async (input = false) => {
+    const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true });
+    await act(() => {
+      const target = input ? host.querySelector("input")! : document;
+      if (target instanceof HTMLInputElement) target.focus();
+      target.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+  };
+  const edit = async () => { await act(() => session.store.canvas.view.dispatch(session.store.state.tr.insertText("改动", 1))); };
+  expect(button().getAttribute("aria-disabled")).toBe("true");
+  await act(() => button().click());
+  await shortcut(true);
+  expect(requests()).toHaveLength(0);
+  await edit();
+  await act(() => button().click());
+  expect(manager.busy).toBe(true);
+  expect(requests()).toHaveLength(1);
+  await shortcut(); await shortcut(true);
+  await act(() => button().click());
+  expect(requests()).toHaveLength(1);
+  await act(async () => { finish(true); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(manager.busy).toBe(false);
+  expect(manager.dirty(session)).toBe(false);
+  expect(session.app.ui.get().publishPanel).toBeNull();
+  expect(notify).toHaveBeenLastCalledWith(sprintf(__("Notices.ItemUpdated"), __("Navigation.TemplatePart")), undefined, "editor-save");
+  expect(button().getAttribute("aria-disabled")).toBe("true");
+  await edit();
+  await shortcut(true);
+  expect(requests()).toHaveLength(2);
+  await act(async () => { finish(false); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(manager.dirty(session)).toBe(true);
+  expect(manager.busy).toBe(false);
+  expect(button().getAttribute("aria-disabled")).not.toBe("true");
+  expect(notify.mock.calls.at(-1)?.[0]).toContain(__("Actions.SavingFailed").replace(/[。.]$/, ""));
+  await shortcut();
+  expect(requests()).toHaveLength(3);
+  await act(async () => { finish(true); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(manager.dirty(session)).toBe(false);
+  expect(JSON.parse(String(requests()[2]![1]!.body)).version).toBe(1);
+  await edit();
+  expect(await saveNavigationOverlay(app)).toBe(false);
+  const expectReview = async (keyboard: boolean) => {
+    const count = requests().length;
+    await act(() => session.app.ui.set({ publishPanel: null }));
+    if (keyboard) await shortcut(true); else await act(() => button().click());
+    expect(session.app.ui.get().publishPanel).toBe("save");
+    expect(requests()).toHaveLength(count);
+    expect(manager.dirty(session)).toBe(true);
+    await act(() => session.app.ui.set({ publishPanel: null }));
+  };
+  await act(() => app.post.edit({ format: "gallery" }));
+  await expectReview(false);
+  await act(() => app.post.edit({ format: "standard" }));
+  expect(app.post.isDirty()).toBe(false);
+  await act(async () => manager.open({ ...record, slug: "other" }));
+  const other = manager.active!;
+  await act(() => other.store.canvas.view.dispatch(other.store.state.tr.insertText("其它模板草稿", 1)));
+  expect(await saveNavigationOverlay(session.app)).toBe(false);
+  await act(async () => manager.open(record));
+  await expectReview(true);
+  await act(() => { expect(undo(other.store.state, other.store.canvas.view.dispatch)).toBe(true); });
+  const empty = { v: 1 as const, blocks: [] };
+  await act(() => { menus.drafts.set(81, { record: { id: 81, title: "菜单", body: empty, status: "published", version: 1 },
+    saved: JSON.stringify(empty), publishPending: false, body: record.body }); manager.notify(); });
+  await expectReview(false);
+  await act(() => { menus.drafts.clear(); manager.notify(); siteIdentity.edit("logoId", 8); });
+  await expectReview(true);
+  await act(() => siteIdentity.edit("logoId", 0));
+  expect({ tree: canvas.getTree(), pm: canvas.view.state.doc.toJSON() }).toEqual(root);
+  // 根画布推广样式后恢复原文，单独验证根全局样式也会触发复核。
+  await act(async () => {
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, "customFontSize", "22px"));
+    const rows = await globals.review(app.store.state.doc.firstChild!);
+    expect(globals.apply("root", rows)).toBe(true);
+  });
+  expect(globals.pending).toBe(true);
+  expect({ tree: canvas.getTree(), pm: canvas.view.state.doc.toJSON() }).toEqual(root);
+  expect(app.post.isDirty()).toBe(false);
+  await expectReview(false);
+  expect(requests()).toHaveLength(3);
+  expect(session.record.version).toBe(2);
 });

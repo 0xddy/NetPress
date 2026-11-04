@@ -14033,9 +14033,6 @@ msgstr "Back"
 msgid "Navigation.CreateOverlay"
 msgstr "Create overlay"
 
-msgid "Navigation.DetachOverlay"
-msgstr "Clear selection"
-
 msgid "Navigation.EditOverlay"
 msgstr "Edit"
 
@@ -14075,6 +14072,30 @@ msgstr "Display mode"
 msgid "Navigation.OverlayConflict"
 msgstr "This overlay template has changed. Keep a copy of your edits and reload before retrying."
 
+msgid "Navigation.CreateNewOverlayTemplate"
+msgstr "Create new overlay template"
+
+msgid "Navigation.MissingOverlayTitle"
+msgstr "{0} (missing)"
+
+msgid "Navigation.EditOverlayTitle"
+msgstr "Edit overlay: {0}"
+
+msgid "Navigation.MissingOverlayWarning"
+msgstr "The selected overlay template part is missing or has been deleted. {0} or {1}."
+
+msgid "Navigation.ResetDefaultOverlay"
+msgstr "Reset to default overlay"
+
+msgid "Navigation.CreateNewOverlay"
+msgstr "create a new overlay"
+
+msgid "Navigation.OverlayWarning"
+msgstr "Warning notice"
+
+msgid "Navigation.SelectOverlayHelp"
+msgstr "Select an overlay for navigation."
+
 msgid "Navigation.OverlayTemplate"
 msgstr "Overlay template"
 
@@ -14083,9 +14104,6 @@ msgstr "Overlay templates let you customize the appearance of the dialog that op
 
 msgid "Navigation.OverlayTemplateTitle"
 msgstr "Navigation Overlay"
-
-msgid "Navigation.SelectOverlay"
-msgstr "Select overlay"
 
 msgid "Navigation.TemplatePart"
 msgstr "Template part"

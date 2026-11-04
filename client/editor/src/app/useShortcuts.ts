@@ -5,7 +5,7 @@ import { canRenameBlock } from "../canvas/names";
 import { visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { pasteStyles } from "../toolbar/styles";
-import { isPublished, saveDraft, switchEditorMode, update } from "./actions";
+import { isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update } from "./actions";
 import { blockGlobals } from "./block-global";
 import { navigationOverlays } from "./navigation-overlays";
 import type { AppServices } from "./services";
@@ -78,8 +78,9 @@ export function useShortcuts(app: AppServices, active: boolean) {
       }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
+        if (app.overlayRoot) { void saveNavigationOverlay(app); return; }
         if (app.post.get().saving || blockGlobals(app.store).busy) return;
-        if (navigationMenus(app.context).pending.length || app.overlayRoot || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || ui.publishPanel === "save") {
+        if (navigationMenus(app.context).pending.length || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || ui.publishPanel === "save") {
           app.ui.set({ publishPanel: "save" });
           return;
         }

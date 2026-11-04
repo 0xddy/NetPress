@@ -6,6 +6,9 @@
 import { __, sprintf } from "@netpress/editor-sdk";
 import { flushBlockHtml } from "../canvas/inline-html";
 import type { AppServices } from "./services";
+import { navigationOverlays } from "./navigation-overlays";
+import { navigationMenus } from "../navigation-menus";
+import { blockGlobals } from "./block-global";
 
 /** 切换整页编辑模式前提交区块源码，验证失败时保留当前界面。 */
 export function switchEditorMode(app: AppServices, mode: "visual" | "code"): void {
@@ -47,6 +50,44 @@ function failed(app: AppServices, message: string | undefined) {
     undefined,
     "editor-save",
   );
+}
+
+/** 只有当前模板之外的实体待保存时才需要站点更改复核。 */
+export function navigationOverlayNeedsReview(app: AppServices): boolean {
+  const overlays = navigationOverlays(app);
+  const root = overlays.root;
+  return root.post.isDirty() || navigationMenus(root.context).pending.length > 0 ||
+    !!root.siteIdentity?.pending.length || blockGlobals(root.store).pending ||
+    overlays.pending.some((session) => session !== overlays.active);
+}
+
+/** 模板按钮与快捷键共用入口；独立保存只更新当前模板，混合更改交由复核面板。 */
+export async function saveNavigationOverlay(app: AppServices): Promise<boolean> {
+  const overlays = navigationOverlays(app);
+  const session = overlays.active;
+  const root = overlays.root;
+  if (!app.overlayRoot || !session || session.app !== app || overlays.busy ||
+    root.post.get().saving !== null || navigationMenus(root.context).busy || blockGlobals(root.store).busy) return false;
+  if (navigationOverlayNeedsReview(app)) {
+    app.ui.set({ publishPanel: "save" });
+    return false;
+  }
+  if (!overlays.dirty(session)) return true;
+  overlays.busy = true;
+  overlays.notify();
+  try {
+    await overlays.save(session);
+    const label = __("Navigation.TemplatePart");
+    app.notices.notify(sprintf(__("Notices.ItemUpdated"), label), undefined, "editor-save");
+    app.announce(sprintf(__("Actions.ItemUpdated"), label));
+    return true;
+  } catch (error) {
+    failed(app, error instanceof Error ? error.message : undefined);
+    return false;
+  } finally {
+    overlays.busy = false;
+    overlays.notify();
+  }
 }
 
 /** 保存草稿（未发布的内容；待审的保持待审）。 */
