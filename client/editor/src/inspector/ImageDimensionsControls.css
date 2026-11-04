@@ -9,6 +9,7 @@
   font-size: var(--npa-wp-fs-sm);
 }
 .npe-image-dimensions__field > span:first-child,
+.npe-image-dimensions__field > label,
 .npe-image-dimensions__scale legend {
   font-size: var(--npa-wp-spacing-minimum-label-size);
   font-weight: 500;
@@ -44,6 +45,22 @@
   transform: translateY(-50%);
   color: var(--wp-admin-theme-color, var(--npa-wp-accent));
   pointer-events: none;
+}
+.npe-image-dimensions__pixels > select {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  max-width: 55px;
+  height: 28px;
+  border: 0;
+  padding: 0 4px;
+  color: var(--wp-admin-theme-color, var(--npa-wp-accent));
+  font-size: var(--npa-wp-fs-sm);
+}
+.npe-image-dimensions__pixels:has(> select) input {
+  padding-right: 59px;
 }
 .npe-image-dimensions__scale {
   min-width: 0;

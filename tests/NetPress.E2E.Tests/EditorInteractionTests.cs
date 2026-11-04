@@ -1975,6 +1975,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("第二段");
         await page.Keyboard.PressAsync("ArrowUp");
+        // 浏览器纵向移光标通过 selectionchange 同步；确认第一段选中后再发下一条命令。
+        await Assertions.Expect(page.Locator(".npe-doc > p.npe-selected")).ToHaveTextAsync("第一段");
 
         var toolbar = page.Locator(".npe-wbt[role=toolbar]");
         // 同 WordPress：折叠光标导航保持输入态，Escape 后才恢复浮动工具栏。

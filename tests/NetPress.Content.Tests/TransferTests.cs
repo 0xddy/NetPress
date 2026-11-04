@@ -1960,8 +1960,28 @@ public sealed class TransferTests
             <!-- wp:image {"width":"123px","height":"77px","aspectRatio":"123/77","scale":"contain","focalPoint":{"x":0.2,"y":0.8},"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"dimension-image"}}}}} --><figure class="wp-block-image"><a href="/dimensions-link"><img src="/dimensions.png" alt="尺寸图"/></a><figcaption class="wp-element-caption">尺寸<strong>说明</strong></figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"width":"auto","height":"77.5px","aspectRatio":"1.618","scale":"cover","focalPoint":{"x":0,"y":1}} --><figure class="wp-block-image"><img src="/decimal.png" alt="小数图"/></figure><!-- /wp:image -->
             """;
+        // 同一篇正文混合非像素单位与长度表达式，普通图和绑定图一起走公开 WXR。
+        var unitWidths = new[]
+        {
+            "50%", "2em", "3rem", "4ex", "5vw", "6vh", "7vmin", "8vmax", "9ch",
+            "calc(100% - 2rem)", "min(50%, 20rem)", "max(10vh, 2em)",
+            "clamp(1rem, 50vw, 80rem)", "var(--ImageWidth, 20ch)", "calc(var(--ImageWidth) - 2rem)",
+        };
+        for (var index = 0; index < unitWidths.Length; index++)
+        {
+            var attributes = new JsonObject
+            {
+                ["width"] = unitWidths[index],
+                ["height"] = "auto",
+                ["aspectRatio"] = "4/3",
+                ["scale"] = "contain",
+            };
+            if (index % 2 == 1)
+                attributes["metadata"] = JsonNode.Parse("""{"bindings":{"url":{"source":"core/post-meta","args":{"key":"unit-image"}}}}""");
+            source += "<!-- wp:image " + attributes.ToJsonString() + " --><figure class=\"wp-block-image\"><a href=\"/unit-link-" + index + "\"><img src=\"/unit-" + index + ".png\" alt=\"单位图\"/></a><figcaption class=\"wp-element-caption\">单位<strong>说明</strong></figcaption></figure><!-- /wp:image -->";
+        }
         var tree = converter.Convert(source, new HtmlConvertOptions { MapMediaId = static id => id });
-        Assert.Equal(5, tree.Blocks.Count);
+        Assert.Equal(5 + unitWidths.Length, tree.Blocks.Count);
         Assert.Equal(123, tree.Blocks[3].GetInt32("width"));
         Assert.Equal(77, tree.Blocks[3].GetInt32("height"));
         Assert.Equal("auto", tree.Blocks[4].GetString("width"));
@@ -1997,6 +2017,18 @@ public sealed class TransferTests
         Assert.Contains("class=\"wp-image-" + asset.Id + "\"", html, StringComparison.Ordinal);
         Assert.Contains("style=\"aspect-ratio:123/77;width:123px;height:77px;object-fit:contain;object-position:20% 80%\"", html, StringComparison.Ordinal);
         Assert.Contains("style=\"aspect-ratio:1.618;width:auto;height:77.5px;object-fit:cover;object-position:0% 100%\"", html, StringComparison.Ordinal);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
+        {
+            var images = document.QuerySelectorAll("img");
+            Assert.Equal(tree.Blocks.Count, images.Length);
+            for (var index = 0; index < unitWidths.Length; index++)
+            {
+                var unitImage = images[index + 5];
+                Assert.Equal("aspect-ratio:4/3;width:" + unitWidths[index] + ";height:auto;object-fit:contain", unitImage.GetAttribute("style"));
+                Assert.Null(unitImage.GetAttribute("width"));
+                Assert.Null(unitImage.GetAttribute("height"));
+            }
+        }
         async Task<Content> Import(string slug)
         {
             item.Element(wp + "post_id")!.Value = "0";
@@ -2036,6 +2068,26 @@ public sealed class TransferTests
         Assert.Equal("1.618", restored.Body.Blocks[4].GetString("aspectRatio"));
         Assert.Equal("cover", restored.Body.Blocks[4].GetString("scale"));
 
+        // 公共导入后的整篇正文再序列化重开，每张图片的作者属性和绑定声明逐项对账。
+        var reopenedUnits = BlockTree.Parse(restored.Body.ToJson());
+        Assert.Equal(tree.Blocks.Count, reopenedUnits.Blocks.Count);
+        for (var index = 0; index < unitWidths.Length; index++)
+        {
+            var original = tree.Blocks[index + 5];
+            var unitImage = reopenedUnits.Blocks[index + 5];
+            Assert.Equal(unitWidths[index], unitImage.GetString("width"));
+            Assert.Equal("auto", unitImage.GetString("height"));
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original.Attrs!.Value.GetRawText()), JsonNode.Parse(unitImage.Attrs!.Value.GetRawText())), "非像素图片属性 " + index);
+            if (index % 2 == 1)
+                Assert.Equal(original.Bindings!["src"].Args!.Value.GetRawText(), unitImage.Bindings!["src"].Args!.Value.GetRawText());
+            else
+                Assert.Null(unitImage.Bindings);
+            // 单靠普通 HTML 的 style 也能恢复单位，不从 900/600 的自然像素误读显示框。
+            var plain = Assert.Single(converter.Convert("<figure><img src=\"/plain.png\" width=\"900\" height=\"600\" style=\"width:" + unitWidths[index] + ";height:auto\"></figure>").Blocks);
+            Assert.Equal(unitWidths[index], plain.GetString("width"));
+            Assert.Equal("auto", plain.GetString("height"));
+        }
+
         // 无本站私有数据的普通 HTML 也只读取允许的显示样式，非法输入不混入 CSS。
         var styled = Assert.Single(converter.Convert("<figure><img src=\"/styled.png\" width=\"900\" height=\"600\" style=\"width:123px;height:auto;aspect-ratio:123/77;object-fit:contain;object-position:20% 80%\"></figure>").Blocks);
         Assert.Equal(123, styled.GetInt32("width"));
@@ -2044,13 +2096,30 @@ public sealed class TransferTests
         foreach (var invalid in new[]
         {
             """{"width":-1,"height":"-2px","aspectRatio":"0/1","scale":"fill","focalPoint":{"x":-1,"y":0}}""",
-            """{"width":"10px;color:red","height":"50%","aspectRatio":"1/0","scale":"url(/bad)","focalPoint":{"x":0,"y":2}}""",
+            """{"width":"10px;color:red","height":"calc(50% + 2)","aspectRatio":"1/0","scale":"url(/bad)","focalPoint":{"x":0,"y":2}}""",
         })
         {
             var rejected = Assert.Single(converter.Convert("<!-- wp:image " + invalid + " --><figure><img src=\"/safe.png\"></figure><!-- /wp:image -->").Blocks);
             foreach (var name in new[] { "width", "height", "aspectRatio", "scale", "focalPoint" })
                 Assert.False(rejected.Attrs!.Value.TryGetProperty(name, out _));
             Assert.Equal("/safe.png", rejected.GetString("src"));
+        }
+
+        foreach (var value in new[]
+        {
+            "12", "-1rem", "NaNpx", "1e999px", "calc(2)", "calc(1px + 2)", "calc(1px * 2px)",
+            "calc(1px / 0)", "calc(100%- 2rem)", "calc(100% -2rem)", "clamp(1px, 2px)",
+            "min(10px, 2)", "var(width)", "url(/bad)", "expression(alert(1))", "12px;color:red",
+            "calc(1px/**/ + 2px)", @"var(--image\width)",
+            "var(--" + new string('x', 506) + ")",
+        })
+        {
+            var attributes = JsonSerializer.Serialize(new { width = value, height = value });
+            var rejected = Assert.Single(converter.Convert("<!-- wp:image " + attributes + " --><figure><img src=\"/safe.png\" alt=\"保留\"></figure><!-- /wp:image -->").Blocks);
+            Assert.False(rejected.Attrs!.Value.TryGetProperty("width", out _));
+            Assert.False(rejected.Attrs!.Value.TryGetProperty("height", out _));
+            Assert.Equal("/safe.png", rejected.GetString("src"));
+            Assert.Equal("保留", rejected.GetString("alt"));
         }
 
         // 不从任意滤镜 URL 或 SVG 推导双色；畸形属性只忽略双色，图片本身仍可导入。

@@ -572,6 +572,78 @@ describe("检查器 · 区块标签", () => {
       expect(field("width").step).toBe("1");
       expect(field("width").max).toBe("");
       expect(attrs().scale).toBeNull();
+      // 原生单位场景：异轴编辑保留作者原文，每次操作独立撤销。
+      const initial = canvas.getTree();
+      for (const [width, displayed, unit, step] of [
+        ["50%", "50", "%", "0.1"],
+        ["20em", "20", "em", "0.01"],
+        ["calc(50% - 10px)", "", "px", "1"],
+        ["var(--qa-Image-Width, 240px)", "", "px", "1"],
+      ]) {
+        canvas.setTree({
+          ...initial,
+          blocks: initial.blocks.map((block, index) => index ? block : {
+            ...block, attrs: { ...block.attrs, width, height: "auto" },
+          }),
+        });
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+        await flush();
+        const original = canvas.getTree();
+        expect(field("width").value).toBe(displayed);
+        expect(field("width").step).toBe(step);
+        const unitSelect = () => field("width").parentElement!.querySelector("select");
+        if (unit !== "px") {
+          expect(unitSelect()!.getAttribute("aria-label")).toBe(__("UnitInput.SelectUnit"));
+          expect([...unitSelect()!.options].map((option) => option.value)).toEqual([unit, "px"]);
+          // 数字控件的原生步进产生 input 事件；保留当前单位而非把数字误当 px。
+          field("width").stepUp();
+          field("width").dispatchEvent(new Event("input", { bubbles: true }));
+          await flush();
+          expect(attrs()).toMatchObject({ width: `${Number(displayed) + Number(step)}${unit}`, height: null });
+          expect(undo(view.state, view.dispatch)).toBe(true);
+          await flush();
+          expect(canvas.getTree()).toEqual(original);
+          unitSelect()!.value = "px";
+          unitSelect()!.dispatchEvent(new Event("change", { bubbles: true }));
+          await flush();
+          expect(attrs()).toMatchObject({ width: `${displayed}px`, height: null });
+          expect(unitSelect()).toBeNull();
+          expect(undo(view.state, view.dispatch)).toBe(true);
+          await flush();
+          expect(canvas.getTree()).toEqual(original);
+        } else {
+          expect(unitSelect()).toBeNull();
+        }
+        await input("height", "120");
+        expect(attrs()).toMatchObject({ width, height: "120px", scale: "cover" });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(original);
+        await input("width", "180");
+        expect(attrs()).toMatchObject({ width: `180${unit}`, height: null, scale: null });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(original);
+        if (!button(`${__("Common.Reset")} ${__("Common.Width")}`)) await open();
+        button(`${__("Common.Reset")} ${__("Common.Width")}`).click();
+        await flush();
+        expect(attrs()).toMatchObject({ width: null, height: null, scale: "cover" });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(original);
+        // 逐项重置菜单保持打开。
+        [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+          .find((item) => item.textContent === __("BindingsPanel.ResetAll"))!.click();
+        await flush();
+        expect(attrs()).toMatchObject({ width: null, height: null, scale: null });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(original);
+        if (document.querySelector('[role="menu"]')) await open();
+      }
+      canvas.setTree(initial);
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      await flush();
       await input("width", "0");
       expect(field("width").value).toBe("0");
       await input("width", "123");

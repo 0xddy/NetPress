@@ -1,5 +1,6 @@
 /** 最小尺寸与前台共用属性名和 CSS 值范围。 */
 import type { BlockDefinition } from "./definitions";
+import { cssLength } from "./css-length";
 
 export const MINIMUM_DIMENSIONS = ["minHeight", "minWidth"] as const;
 export type MinimumDimension = (typeof MINIMUM_DIMENSIONS)[number];
@@ -42,16 +43,10 @@ export function imageAspectRatio(value: unknown): string | null {
     : null;
 }
 
-/** 兼容旧数字像素，并保留 WordPress 尺寸控件的显式 auto。 */
+/** 兼容旧数字像素，并保留 WordPress 尺寸控件的单位与计算表达式。 */
 export function imageDimension(value: unknown): string | null {
   if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? `${value}px` : null;
-  if (value === "auto") return value;
-  return typeof value === "string" &&
-    value.length <= 64 &&
-    /^(?:\d+(?:\.\d+)?|\.\d+)px$/.test(value) &&
-    Number.isFinite(Number.parseFloat(value))
-    ? value
-    : null;
+  return typeof value === "string" ? cssLength(value) : null;
 }
 
 export function imageFocalPoint(value: unknown): { x: number; y: number } | null {

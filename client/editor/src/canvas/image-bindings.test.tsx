@@ -12,6 +12,8 @@ import { BlockPanel } from "../inspector/BlockPanel";
 import { createModuleRegistry } from "../plugins/modules";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { BINDINGS_ATTR } from "../schema/schema";
+import { cssLength } from "../schema/css-length";
+import { imageDimension, imageDimensionStyle } from "../schema/dimensions";
 import { findById } from "../serialize/ids";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import { BlockTools } from "../toolbar/BlockTools";
@@ -81,8 +83,8 @@ async function setup(
     fetcher: async (_url, init) => {
       const { block } = JSON.parse(String(init?.body));
       // 模拟新后端的显式 CSS；绑定预览必须保留它，不能再覆盖 height:auto。
-      const style = block.attrs?.width === "123px" && block.attrs?.height === "77px"
-        ? ' style="width:123px;height:77px"' : "";
+      const dimensions = imageDimensionStyle(block.attrs ?? {});
+      const style = dimensions ? ` style="${dimensions}"` : "";
       return Response.json({
         html: `<figure><img src="${field("binding_url").value}" alt="${field("binding_alt").value}"${style}><figcaption>作者说明</figcaption></figure>`,
         cacheTags: [],
@@ -213,6 +215,16 @@ it("绑定尺寸保存重开保留123×77，分辨率只改来源和尺寸档并
   expect(field("binding_url").value).toBe("/source.png");
   expect(undo(view.state, view.dispatch)).toBe(true);
   expect(canvas.getTree()).toEqual(saved);
+  for (const width of ["50%", "20em", "calc(50% - 10px)", "var(--qa-Image-Width, 240px)"]) {
+    expect(setImageDimensions(view.state.doc.firstChild!, { width, height: "auto" }, true)(view.state, view.dispatch, view)).toBe(true);
+    const authored = JSON.parse(JSON.stringify(canvas.getTree()));
+    canvas.setTree(authored);
+    await vi.waitFor(() => expect(view.dom.querySelector("img")?.style.width).toBe(width));
+    expect(view.dom.querySelector("img")?.getAttribute("width")).toBeNull();
+    expect(canvas.getTree()).toEqual(authored);
+    expect(authored.blocks[0].bindings).toEqual(before.blocks[0]!.bindings);
+    expect(field("binding_url").value).toBe("/source.png");
+  }
 });
 
 it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期绑定身份而不产生历史", async () => {
@@ -220,6 +232,30 @@ it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期�
   const view = canvas.view;
   const expected = view.state.doc.firstChild!;
   const before = canvas.getTree();
+  for (const value of [
+    "0", "auto", "50%", ".5em", "2REM", "1cqw", "1dvh", "1rlh", "1q",
+    "calc(50% - 10px)", "calc(2 * 3em)", "calc(3em / 2)",
+    "min(50%, 20em)", "max(10px, 2rem)", "clamp(1px, 50%, 10em)",
+    "var(--qa-Image-Width, 240px)", "calc(var(--Width) + 1px)",
+    "var(--" + "a".repeat(505) + ")", "calc(".repeat(16) + "1px" + ")".repeat(16),
+  ]) {
+    expect(cssLength(value), value).toBe(value);
+    expect(imageDimension(value), value).toBe(value);
+  }
+  for (const value of [
+    "", "-1px", "42", "NaNpx", "Infinitypx", "1e309px",
+    "url(https://example.test/x)", "expression(alert(1))", "1px/*x*/", "1\\70x",
+    "calc(1px", "calc(1px))", "unknown(1px)", "min()", "clamp(1px, 2px)",
+    "calc(1px + 2)", "calc(1px * 2px)", "calc(1px / 0)", "calc(1 + 2)",
+    "calc(1px+ 2px)", "calc(1px +2px)", "var(width)", "1px;position:fixed",
+    "1".repeat(513) + "px", "calc(".repeat(17) + "1px" + ")".repeat(17),
+  ]) {
+    expect(cssLength(value), value).toBeNull();
+    expect(imageDimension(value), value).toBeNull();
+    expect(setImageDimensions(expected, { width: value })(view.state, view.dispatch, view), value).toBe(false);
+  }
+  expect(imageDimension(123)).toBe("123px");
+  expect(imageDimension(0)).toBe("0px");
   for (const patch of [
     { width: "123px", height: -1 }, { width: "1px;color:red" }, { width: Number.POSITIVE_INFINITY },
     { aspectRatio: "1/0" }, { scale: "fill" }, { focalPoint: { x: NaN, y: 0 } },

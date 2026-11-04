@@ -472,12 +472,14 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
       width: {
         type: "string",
+        maxLength: 512,
         get title() {
           return __("Labels.Width");
         },
       },
       height: {
         type: "string",
+        maxLength: 512,
         get title() {
           return __("Common.Height");
         },

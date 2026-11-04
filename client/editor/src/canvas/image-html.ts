@@ -112,7 +112,8 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
       !key ||
       dimensions[key] == null ||
       declared.has(name) ||
-      /(?:!|[()]|\/\*|\*\/)/.test(parts[1]!)
+      /(?:!|\/\*|\*\/)/.test(parts[1]!) ||
+      (name !== "width" && name !== "height" && /[()]/.test(parts[1]!))
     )
       return null;
     declared.add(name);

@@ -180,6 +180,16 @@ describe("图片节点视图", () => {
         width: "270px",
         height: "168.75px",
       },
+      ...["50%", "20em", "calc(50% - 10px)", "var(--qa-Image-Width, 240px)"].map((initialWidth) => ({
+        id: `unit-${initialWidth}`,
+        initialWidth,
+        align: null,
+        side: "right",
+        dx: 30,
+        dy: 0,
+        width: "270px",
+        height: "168.75px",
+      })),
     ];
     const host = document.createElement("div");
     document.body.append(host);
@@ -188,10 +198,15 @@ describe("图片节点视图", () => {
       definitions: CORE_BLOCKS,
       tree: {
         v: 1,
-        blocks: cases.map(({ id, align }) => ({
-          id,
+        blocks: cases.map((sample) => ({
+          id: sample.id,
           type: "core/image",
-          attrs: { src: "/a.png", align, width: "240px", height: "150px" },
+          attrs: {
+            src: "/a.png",
+            align: sample.align,
+            width: "initialWidth" in sample ? sample.initialWidth : "240px",
+            height: "initialWidth" in sample ? "auto" : "150px",
+          },
         })),
       },
     });

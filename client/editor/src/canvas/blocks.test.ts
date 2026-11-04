@@ -2617,6 +2617,23 @@ describe("区块 HTML 编辑", () => {
       const dimensionTree = saved();
       expect(applyBlockHtml(view, codec, "image", dimensionSource, dimensionSource)).toBe("ok");
       expect(saved()).toEqual(dimensionTree);
+      for (const width of ["50%", "20em", "calc(50% - 10px)", "var(--qa-Image-Width, 240px)"]) {
+        const authored = dimensionSource.replace("width:auto", `width:${width}`);
+        expect(applyBlockHtml(view, codec, "image", source("image")!, authored), width).toBe("ok");
+        expect(saved().blocks[0]!.attrs).toMatchObject({ width, height: "77px" });
+        const roundTrip = source("image")!;
+        expect(roundTrip).toContain(`width:${width}`);
+        expect(roundTrip).not.toMatch(/ (?:width|height)="/);
+        const tree = JSON.parse(JSON.stringify(saved()));
+        expect(docToTree(codec, treeToDoc(codec, tree))).toEqual(tree);
+        const copied = DOMSerializer.fromSchema(schema).serializeNode(findById(view.state.doc, "image")!.node) as HTMLElement;
+        expect(copied.querySelector("img")?.style.width).toBe(width);
+        expect(copied.querySelector("img")?.getAttribute("width")).toBeNull();
+        expect(applyBlockHtml(view, codec, "image", roundTrip, roundTrip)).toBe("ok");
+        expect(saved()).toEqual(tree);
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(saved()).toEqual(dimensionTree);
+      }
       for (const style of ["width:expression(alert(1))", "height:-1px", "object-fit:contain!important", "aspect-ratio:1/0", "object-position:200% 50%", "position:fixed"]) {
         const bad = dimensionSource.replace(/style="[^"]*"/, `style="${style}"`);
         expect(applyBlockHtml(view, codec, "image", dimensionSource, bad)).toBe("invalid");

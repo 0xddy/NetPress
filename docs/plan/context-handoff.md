@@ -13,50 +13,35 @@
 - 核心由主会话实施；只读 Terra、叶子 Sol high，显式 model、fork none，按 agent.md。外部 Git 逐命令代理 http://127.0.0.1:10886，不推送/发布。
 - 浏览器和宿主验收期间不构建 served 资产；截图必须 caret:'initial'，默认隐藏光标会改 contenteditable 并触发 PM 重解析。
 
-## 最近完成：工具栏细部几何、滚动与真实输入态
+## 最近完成：图片非 px 尺寸与单位控件
 
-前一提交 2eaa784。本批提交标题“对齐区块工具栏细部几何与真实输入状态”，具体 hash 用 git log 核对。30/32/43 已更新，32锚点 toolbar-detail。
+上一批提交10e4d1b“对齐区块工具栏细部几何与真实输入状态”；本批提交见 git log。30/32/43 已更新，32锚点 image-units。用户33/AGENTS/CLAUDE仍不动。
 
-- Canvas 去 desktop button 输入例外；折叠 selectionSet 保持 typing，无 Shift 的方向键/Enter/Backspace 进入；Escape/Tab 或扩选退出。首次鼠标移动记录坐标，第二次不同坐标退出。手机/顶部固定仍显示。
-- BlockTools 去滚动贴顶钳制，始终相对选中区块 top-56；保留 scroll/ResizeObserver 以跟随 sticky 区块。
-- desktop 水平 movers24×48，顶部固定24×32，手机36×48；图片双色/说明自绘 SVG 按钮 has-icon/showTooltip，宽36；替换独立组，手机全高浅灰线、浮动深色线、顶部24px短线。
-- 三个既有前端场景扩展；五个既有E2E文件调整旧输入恢复假设（Rename/Lock/Visibility/Interaction/Blocks），使用两次实际鼠标移动或Escape，业务断言保留。没有新增碎测试文件。
+- 主会话新增SDK BlockCss.Length(string?) + PublicAPI，Blocks/Transfer共用；前端schema/css-length.ts同契约。非负长度/%/auto及calc/min/max/clamp/var，上限512字符/16嵌套，安全语法、有限值和长度量纲。旧数字为px；只将整数px转换为HTML数字，非px原文保留。负字面值仍拒绝，不宣称支持任意CSS。
+- ImageDimensionsControls保留另一轴表达式；字面值编辑保留单位，函数数字框空且该轴编辑转px。非px单位菜单当前单位/px，转换保留数值；原生step映射。字段使用明确label for，避免一个label包含input/select。image-html仅对非尺寸属性禁括号，尺寸走安全parser。
+- 扩展既有后端2文件、前端4文件的综合场景；不新增碎测试。SDK核心由root完成并编译后才派叶子。POT已提取。
+- 原生证据 image-batch-units-reference/batch-proof.json（18值），image-units-interaction-reference/proof.json（49状态）和units-proof.json（12状态）；前者单位编辑/重置/拖拽/保存重开，后者%/em切px与ArrowUp、undo、保存重开。原生负值也保存但浏览器忽略，留作后续取舍，不能当作已完成。
 
-证据全部位于 artifacts/admin-wp-remaining/：
+验证事实：
 
-- toolbar-detail-reference/proof.json：complete=true，12组64状态，含真正 editable 输入断言、DOM选区、computed styles及滚动。
-- toolbar-typing-reference/proof.json：paragraph前11状态有效；末尾标题中心点击被浮动栏遮挡，不影响已收证据。toolbar-typing-refined-reference/proof.json：button13状态完整。typing-source.txt 摘录原生 useTypingObserver。
-- **旧 oracle 纠正**：mobile-toolbar-interaction-reference 对 button 外层 locator.press 会重聚焦不可编辑包装，导致“桌面按钮输入仍显示”的误判，本批已删除例外。不要复用旧按钮键盘结论。typing-button-reference 从文字开头ArrowLeft真实离开button，非普遍规则；refined先End再Arrow补证。
-- toolbar-detail-live/freeze-001-work：complete=true，3条内容，390/782/1440×双偏好，23阶段200状态258检查，零页面错误；保存重开完整PM/fields与CLI三条对账通过。手机宽度、最右菜单横滚、两次mousemove、按钮跨断点草稿保持皆通过。截图已目检。
-- 权威资产 artifacts/toolbar-detail-freeze.json：JS/CSS/Host/CLI hash；frozen-after全部unchanged，测试项目修复构建后四项再校验未变。sample包 bound-reset-packages/netpress.samples.events.1.0.0-preview.0.307.nupkg，SHA 3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE。
+- 前端119文件900/900，workspace类型/sample-blocks、ESLint、Stylelint、build通过；Release全方案0警告0错误。后端定向28/28，前端定向142/142。
+- Debug/Release各719通过、57环境门控跳过。日志 image-units-debug-tests.log / release-tests.log。全方案format仅新测试对象排版失败，修后该文件whitespace verify通过；E2E改动另format verify通过。既有工作区加载警告。
+- 完整Chromium初跑52/53；ArrowUp之后立即Escape导致尚未同步第一段选区。测试增加实际第一段.npe-selected等待，定向1/1通过（image-units-e2e-repair.log）；仅重建测试项目BuildProjectReferences=false，0警告，产品hash未变。不要写成初跑53全绿。
+- 宿主 image-units-live/freeze-005：complete=true、8内容、62阶段、181状态、185检查，exportPhase passed / export-checks.complete true八条 / result PASS。1440全流程、390代表流程，%真拖拽、单位/step、重置单次undo、保存重开、guest、CLI完整PM与字段对账。桌面%控件、390 calc侧栏、绑定calc访客截图已目检。
+- 冻结 artifacts/image-units-freeze.json；最终frozen-after八项JS/CSS/Host/CLI/sample/source driver/copied driver/lifecycle全部unchanged。sample Events307 SHA 3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE。50522句柄已不存在，result PASS且无对应活动进程；Docker仅共享WP/MariaDB两容器。
+- 前四次宿主脚本失败，均只修脚本：API省略size full的默认语义、width().locator('..')相对选择器、手机关闭侧栏聚焦canvas CtrlZ再重开、dirtySibling等待真实DOM选区和.npe-selected后End/type!/Backspace。每条失败采证后继续独立条目，不将pending当通过。完整数据断言未放宽，生产产物未改。
 
-门禁与终止状态：
+## 下一批入口
 
-- 前端119文件900/900；workspace类型/sample-blocks/ESLint/Stylelint/build通过。Release全方案0警告0错误；POT已同步。dotnet format全方案及最后五个C#文件验证退出0，有既有工作区加载警告。
-- Debug/Release全套各719通过、57环境门控跳过、零失败。日志 toolbar-detail-debug-tests.log / release-tests.log。
-- 完整Chromium初跑47/53，6项旧测试输入恢复假设失败；更新后6/6定向通过（toolbar-detail-e2e-repair.log），只重建测试项目且0警告。不可写初跑53全绿，也无需再跑已通过的47项。
-- 所有本批测试/宿主句柄已终止：41423、99875、43578、53695、17694、61020。无本批活动宿主。Docker仅共享WP/MariaDB两容器。
+- Terra image_remaining_audit 正在只读集中核对图片剩余差异，优先原生负值/输入边界、原文存储与安全投影；不为凑问题制造改动。回报后root核实并决定是否补原生UI证据，未冻结范围前不实施。
+- 总目标保持active，自动接续。hook默认统计191.79ns/50ns目标、inserter p95约214ms/100ms目标仍待；SQLite/DockerPG页面目录overfetch已在05ab2f5闭环，不重复标未做。
+- 引用列表Enter曾全E2E偶发失败、独立通过，根因未确认；本批未复现不代表修复。
 
-## 当前下一批：图片非 px 尺寸跨管线
+## 工具与验收经验
 
-正在由 Sol 子代理 /root/image_units_probe 准备 **只写忽略目录** artifacts/admin-wp-remaining/image-units-interaction-reference/ 原生补证脚本，未启动fixture。等其完成，root检查并运行；不要复用旧证据目录。任务：%/em/calc/var宽度修改另一轴、撤销、改宽度、逐项/全部重置、50%真实拖拽，UI保存/REST/reload；未知行为记录而非假定。用户要求集中证据后统一修复。
-
-既有证据 image-batch-units-reference/batch-proof.json：18值保存/重开已验证，不重复矩阵。%/em/rem/vw/vh/vmin/vmax/ch/ex、calc/min/clamp/var、零、空白大小写均保留；负值原生也保存但浏览器忽略，不据此放开不安全CSS。原生数字控件50%显示50、20em显示20，函数值为空；这一显示不应直接当bug，重点补证编辑另一轴和真实写入后如何处理。
-
-静态核对：
-
-- client/editor/src/schema/dimensions.ts imageDimension 仅非负数字/px/auto；imageDimensionStyle和readImageDimensions控制画布/粘贴。canvas/image-dimensions.ts setImageDimensions同样过滤。
-- inspector/ImageDimensionsControls.tsx pixel()非px当null，dimensionPatch编辑另一轴可能覆盖原width；parseFloat只用于数字控件显示，真实输入生成px。须按新原生证据决定保留行为。
-- canvas/image-html.ts dimensionSource只给旧整数写HTML数字属性，字符串写样式，不存在无条件parseFloat写HTML；schema/schema.ts图片只写style。
-- canvas/views/image-resize.ts从实际DOMrect计算，拖拽提交px/auto，非直接parseFloat。
-- src/NetPress.Blocks/Core/ImageDimensions.cs Length仅px/auto，Pixels截最后两字符解析整数；扩展后必须先确认单位px。CoreBlocks.cs width/height pattern共享LengthPattern；ImageBlock.cs有媒体自然尺寸fallback。
-- src/NetPress.Transfer/Html/ImageTransfer.cs独立过滤；Import整数px转数值也截最后两字符，扩展时必须限定px。HtmlBlockConverter.cs:845先读取HTML整数，850调用Import；WxrExporter调用ImageTransfer。
-- SDK BlockCss.Declarations允许calc/min/max/clamp/var，但仅安全字符/函数白名单和括号平衡，**不是语义长度解析器**。尚未决定跨模块共享契约，不能草率放宽regex或parseFloat投影。核心由root先实现并编译后再派叶子测试。
-- 可扩展综合测试：tests/NetPress.Content.Tests/{TransferTests,BlockRenderersTests}.cs、client/editor/src/canvas/image-bindings.test.tsx、相关现有图片面板综合测试；不要新建大量碎测试。
-
-## 其他已知入口与经验
-
-- SQLite/DockerPG页面目录overfetch对照已在05ab2f5闭环，不重复标未做。
-- hook191.79ns/50ns目标、inserter p95约214ms/100ms目标仍待；引用列表Enter偶发全E2E失败此前隔离通过根因未确认。本批完整53未出现该项失败，不能据此宣称根因修复。
-- mobile-toolbar-live/final-003-work前批240状态260检查，细节看32。触屏scroll用真实CDP touchStart/8moves/touchEnd；synthesizeScrollGesture在静态DOM也无效。不要重开“JS重置scroll”误诊。
-- 横向滚动从已知scrollLeft0直接正向；先反向触边再正向可能锁外层滚动链。手机46高裁48按钮各1px，仅工具栏菜单tap可视比例0.95，其余仍1。
+- pnpm工作区在client，用pnpm --dir client或client/editor。rg不展开Windows路径通配符，改rg目录 -g模式。
+- MTP用dotnet test --solution NetPress.slnx；项目过滤放--后。不要在宿主/浏览器运行中重建served产物。
+- 本地脚本JSON证据巨大，提取统计和小字段；截图每次一张，caret initial。录入前确认真实可编辑节点焦点、DOM selection和PM selection，不用wrapper.locator.press代表文字输入。
+- 工具栏上一批：桌面浮动真实文字输入隐藏；两次不同mousemove恢复，折叠方向键保持输入态；手机/顶部仍显示。floating随block滚动；手机<=781停靠46高而按钮48；桌面顶部64高按钮32。手机URL宽度例外已明确。
+- 触屏滚动用CDP touchStart/8moves/touchEnd；synthesizeScrollGesture静态页面也无效。不要重开JS重置scroll误诊。横滚从scrollLeft0直接正向，先反向触边可能锁外层链。
+- 隔离原生fixture只读共享WP卷+tmpfs DB，网络ID与name分开所有权校验，不写共享参考站；关闭自身进程/容器。不要误删合法Testcontainers。

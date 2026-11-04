@@ -31,7 +31,7 @@ internal static partial class ImageTransfer
         {
             var css = Dimension(source?[dimension] ?? JsonValue.Create(Css(image, dimension)));
             if (css is not null)
-                target[dimension] = css != "auto" && int.TryParse(css.AsSpan(0, css.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) ? JsonValue.Create(pixels) : JsonValue.Create(css);
+                target[dimension] = css.EndsWith("px", StringComparison.OrdinalIgnoreCase) && int.TryParse(css.AsSpan(0, css.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) ? JsonValue.Create(pixels) : JsonValue.Create(css);
         }
         var ratio = Ratio(Text(source?["aspectRatio"]));
         if (source?["aspectRatio"] is null && image?.GetAttribute("style") is { } styles)
@@ -193,8 +193,7 @@ internal static partial class ImageTransfer
     {
         if (value is JsonValue number && number.TryGetValue<double>(out var n) && double.IsFinite(n) && n >= 0)
             return n.ToString("0.################", CultureInfo.InvariantCulture) + "px";
-        var css = Text(value);
-        return css is { Length: <= 64 } && (css == "auto" || DimensionPattern().IsMatch(css) && double.TryParse(css.AsSpan(0, css.Length - 2), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var pixels) && double.IsFinite(pixels)) ? css : null;
+        return BlockCss.Length(Text(value));
     }
 
     private static JsonObject? FocalPoint(JsonNode? node)
@@ -210,8 +209,6 @@ internal static partial class ImageTransfer
     private static string? Css(IElement? element, string name) => element?.GetAttribute("style")?.Split(';')
         .Select(static declaration => declaration.Split(':', 2)).LastOrDefault(parts => parts.Length == 2 && parts[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))?[1].Trim();
 
-    [GeneratedRegex(@"\A(?:\d+(?:\.\d+)?|\.\d+)px\z")]
-    private static partial Regex DimensionPattern();
     [GeneratedRegex(@"\A(?:\d+(?:\.\d+)?|\.\d+)(?:/(?:\d+(?:\.\d+)?|\.\d+))?\z")]
     private static partial Regex RatioPattern();
     [GeneratedRegex(@"\A(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%\z")]

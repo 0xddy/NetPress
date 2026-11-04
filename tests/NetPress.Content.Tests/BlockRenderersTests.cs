@@ -134,7 +134,7 @@ public sealed class CoreBlockRendererHtmlTests
         foreach (var invalid in new[]
         {
             """{"width":-1,"height":"-2px","aspectRatio":"0/2","scale":"fill","focalPoint":{"x":0.5,"y":0.5}}""",
-            """{"width":"12px;color:red","height":"50%","aspectRatio":"1/0","scale":"contain","focalPoint":{"x":-0.1,"y":1}}""",
+            """{"width":"12px;color:red","height":"calc(50% + 2)","aspectRatio":"1/0","scale":"contain","focalPoint":{"x":-0.1,"y":1}}""",
             """{"width":null,"height":null,"aspectRatio":"1;position:fixed","scale":"cover","focalPoint":{"x":0,"y":1.1}}""",
         })
         {
@@ -221,6 +221,83 @@ public sealed class CoreBlockRendererHtmlTests
         CoreBlocks.Register(registry);
         registry.Freeze();
         var imageDefinition = registry.Find("core/image")!;
+        // 单位和表达式走同一个 SDK 契约；普通图片、绑定回退、保存重开均逐项核对。
+        var lengthUnits = new[]
+        {
+            "%", "px", "em", "rem", "ex", "rex", "ch", "rch", "cap", "rcap", "ic", "ric", "lh", "rlh",
+            "vw", "vh", "vi", "vb", "vmin", "vmax", "svw", "svh", "svi", "svb", "svmin", "svmax",
+            "lvw", "lvh", "lvi", "lvb", "lvmin", "lvmax", "dvw", "dvh", "dvi", "dvb", "dvmin", "dvmax",
+            "cm", "mm", "q", "in", "pt", "pc", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax",
+        };
+        var validLengths = lengthUnits.Select(static unit => "12.5" + unit).Concat(new[]
+        {
+            "0", ".5rem", "1e2px", "10PX", " AuTo ", " 50% ", "calc(100% - 2rem)",
+            "calc(2 * 3rem)", "calc(30vw / 2)", "calc((100% - 2rem) / 2)",
+            "min(50%, 20rem)", "max(10vh, 2em)", "clamp(1rem, 50vw, 80rem)",
+            "var(--ImageWidth)", "var(--ImageWidth, 20ch)", "calc(var(--ImageWidth) - 2rem)",
+            "var(--ImageWidth, min(50%, 20rem))",
+            string.Concat(Enumerable.Repeat("calc(", 16)) + "1px" + new string(')', 16),
+            "var(--" + new string('x', 505) + ")",
+        }).ToArray();
+        foreach (var value in validLengths)
+        {
+            var expected = value.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase) ? "auto" : value.Trim();
+            Assert.Equal(expected, BlockCss.Length(value));
+            var attrs = JsonSerializer.SerializeToElement(new { src = "/units.png", alt = "单位图", width = value, height = value, caption = "单位<strong>说明</strong>", link = "/units-link" });
+            Assert.Empty(BlockSchema.Validate(imageDefinition, attrs));
+            foreach (var bound in new[] { false, true })
+            {
+                var blockJson = "{\"type\":\"core/image\",\"attrs\":" + attrs.GetRawText() +
+                    (bound ? ",\"bindings\":{\"src\":{\"source\":\"core/field\",\"args\":{\"key\":\"unit-image\"}}}" : "") + "}";
+                var tree = BlockTree.Parse("{\"v\":1,\"blocks\":[" + blockJson + "]}");
+                var reopened = BlockTree.Parse(tree.ToJson()).Blocks[0];
+                Assert.Equal(attrs.GetRawText(), reopened.Attrs!.Value.GetRawText());
+                if (bound)
+                    Assert.Equal("unit-image", reopened.Bindings!["src"].Args!.Value.GetProperty("key").GetString());
+                var rendered = await RenderAsync(JsonSerializer.Serialize(reopened, BlockTreeJsonContext.Default.Block));
+                using var unitDocument = new HtmlParser().ParseDocument(rendered.Html.Value);
+                var img = unitDocument.QuerySelector("img")!;
+                Assert.Equal("width:" + expected + ";height:" + expected, img.GetAttribute("style"));
+                Assert.Equal("/units.png", img.GetAttribute("src"));
+                Assert.Equal("单位图", img.GetAttribute("alt"));
+                Assert.Equal("/units-link", unitDocument.QuerySelector("a")!.GetAttribute("href"));
+                Assert.Equal("单位<strong>说明</strong>", unitDocument.QuerySelector("figcaption")!.InnerHtml);
+                Assert.Equal(value == "10PX" ? "10" : null, img.GetAttribute("height"));
+                Assert.Equal(value == "10PX" ? "10" : null, img.GetAttribute("width"));
+            }
+        }
+        Assert.Null(BlockCss.Length(null));
+        foreach (var value in new[]
+        {
+            "", " ", "12", "-1px", "-1%", "NaNpx", "Infinitypx", "1e999px", "10deg", "1fr", "1s",
+            "calc(2)", "calc(1px + 2)", "calc(1px * 2px)", "calc(1px / 0)", "calc(1px / 2px)",
+            "calc(100%- 2rem)", "calc(100% -2rem)", "calc(100% + 2rem", "calc()", "min()", "max(2, 3)",
+            "clamp(1px, 2px)", "clamp(1px, 2px, 3px, 4px)", "var(width)", "var(--)",
+            "12px;color:red", "url(/image.png)", "expression(alert(1))", "attr(width px)",
+            "calc(1px/**/ + 2px)", @"var(--image\width)", "calc(1px);background:url(x)",
+            "var(--" + new string('x', 506) + ")",
+            string.Concat(Enumerable.Repeat("calc(", 17)) + "1px" + new string(')', 17),
+        })
+        {
+            Assert.Null(BlockCss.Length(value));
+            var attrs = JsonSerializer.SerializeToElement(new { src = "/safe.png", width = value, height = value });
+            Assert.Equal(new[] { "width", "height" }, BlockSchema.Validate(imageDefinition, attrs).Select(static error => error.Attribute).Distinct());
+            var safe = await RenderAsync(JsonSerializer.Serialize(new { type = "core/image", attrs }));
+            using var unitDocument = new HtmlParser().ParseDocument(safe.Html.Value);
+            var img = unitDocument.QuerySelector("img")!;
+            Assert.Null(img.GetAttribute("style"));
+            Assert.Null(img.GetAttribute("width"));
+            Assert.Null(img.GetAttribute("height"));
+        }
+        // 非像素长度允许沿用媒体自然尺寸属性，绝不能截成 50 或 2 等假像素。
+        var natural = await RenderAsync("""{"type":"core/image","attrs":{"media":1,"width":"50%","height":"2em"}}""");
+        using (var unitDocument = new HtmlParser().ParseDocument(natural.Html.Value))
+        {
+            var img = unitDocument.QuerySelector("img")!;
+            Assert.Equal("width:50%;height:2em", img.GetAttribute("style"));
+            Assert.Equal("800", img.GetAttribute("width"));
+            Assert.Equal("600", img.GetAttribute("height"));
+        }
         foreach (var attrs in new[]
         {
             """{"width":0,"height":77,"aspectRatio":"123/77","scale":"cover"}""",

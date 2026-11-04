@@ -9,6 +9,7 @@ import { bindingControl } from "../bindings/control";
 import { bindingsOf } from "../bindings/service";
 import { findById } from "../serialize/ids";
 import { imageSource } from "../schema/schema";
+import { cssLengthInput } from "../schema/css-length";
 import {
   imageAspectRatio,
   imageDimension,
@@ -19,9 +20,22 @@ import type { EditorStore } from "../ui/store";
 import type { MenuEntry } from "../app/components/DropdownMenu";
 import "./ImageDimensionsControls.css";
 
-const pixel = (raw: unknown) => {
+const dimension = (raw: unknown) => {
   const value = imageDimension(raw);
   return value && value !== "auto" ? value : null;
+};
+// WordPress UnitControl 的数字步长；没有内置单位元数据时沿用整数步长。
+const unitStep = (unit: string) => {
+  const normalized = unit.toLowerCase();
+  if (["em", "rem", "ch", "ex"].includes(normalized)) return 0.01;
+  if (["cm", "in"].includes(normalized)) return 0.001;
+  if (
+    normalized === "%" ||
+    normalized === "mm" ||
+    /^(?:s|l|d)?v(?:w|h|i|b|min|max)$/.test(normalized)
+  )
+    return 0.1;
+  return 1;
 };
 export function useImageDimensions(store: EditorStore | undefined, node: Node, prefix: string) {
   const enabled = node.type.name === "core_image" && !!store;
@@ -29,8 +43,10 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
   const parent = located ? store!.canvas.view.state.doc.resolve(located.pos).parent : null;
   const showRatio = parent?.type.name !== "core_gallery";
   const sizedLayout = ["flex", "grid"].includes(parent?.attrs.layout?.type);
-  const width = pixel(node.attrs.width);
-  const height = pixel(node.attrs.height);
+  const width = dimension(node.attrs.width);
+  const height = dimension(node.attrs.height);
+  const widthInput = cssLengthInput(width);
+  const heightInput = cssLengthInput(height);
   const customSize = !sizedLayout && !!width && !!height;
   const ratio = imageAspectRatio(node.attrs.aspectRatio);
   const scale =
@@ -93,8 +109,12 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
     if (nextScale) setLastScale(nextScale);
     apply(patch, reset);
   };
-  const dimensionPatch = (axis: "width" | "height", value: string) => {
-    const next = value === "" ? null : `${Math.max(0, Number(value))}px`;
+  const dimensionPatch = (
+    axis: "width" | "height",
+    value: string,
+    unit = (axis === "width" ? widthInput : heightInput).unit,
+  ) => {
+    const next = value === "" ? null : `${Math.max(0, Number(value))}${unit}`;
     const w = axis === "width" ? next : width;
     const h = axis === "height" ? next : height;
     return {
@@ -104,8 +124,13 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
       scale: !lastRatio && !!w !== !!h ? null : lastScale || "cover",
     };
   };
-  const changeDimension = (axis: "width" | "height", value: string, reset = false) => {
-    const patch = dimensionPatch(axis, value);
+  const changeDimension = (
+    axis: "width" | "height",
+    value: string,
+    reset = false,
+    unit?: string,
+  ) => {
+    const patch = dimensionPatch(axis, value, unit);
     if (!can(patch)) return;
     if (patch.scale) setLastScale(patch.scale);
     apply(patch, reset);
@@ -225,33 +250,54 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
           {showWidthHeight && (
             <div class="npe-image-dimensions__pair">
               {(["width", "height"] as const).map((axis) => (
-                <label
-                  key={axis}
-                  class="npe-image-dimensions__field"
-                  for={`${prefix}-image-${axis}`}
-                >
-                  <span>{labels[axis]}</span>
+                <div key={axis} class="npe-image-dimensions__field">
+                  <label for={`${prefix}-image-${axis}`}>{labels[axis]}</label>
                   <span class="npe-image-dimensions__pixels">
                     <input
                       id={`${prefix}-image-${axis}`}
                       type="number"
                       min="0"
-                      step="1"
+                      step={unitStep((axis === "width" ? widthInput : heightInput).unit)}
                       placeholder={__("ImageDimensions.Auto")}
-                      value={
-                        (axis === "width" ? width : height) === null
-                          ? ""
-                          : Number.parseFloat((axis === "width" ? width : height)!)
-                      }
+                      value={(axis === "width" ? widthInput : heightInput).value}
                       disabled={!can(dimensionPatch(axis, ""))}
                       onInput={(event) => {
                         if (!event.currentTarget.validity.badInput)
                           changeDimension(axis, event.currentTarget.value);
                       }}
                     />
-                    <span aria-hidden="true">px</span>
+                    {(axis === "width" ? widthInput : heightInput).unit.toLowerCase() === "px" ? (
+                      <span aria-hidden="true">px</span>
+                    ) : (
+                      <select
+                        aria-label={__("UnitInput.SelectUnit")}
+                        value={(axis === "width" ? widthInput : heightInput).unit}
+                        disabled={
+                          !can(
+                            dimensionPatch(
+                              axis,
+                              (axis === "width" ? widthInput : heightInput).value,
+                              "px",
+                            ),
+                          )
+                        }
+                        onChange={(event) =>
+                          changeDimension(
+                            axis,
+                            (axis === "width" ? widthInput : heightInput).value,
+                            false,
+                            event.currentTarget.value,
+                          )
+                        }
+                      >
+                        <option value={(axis === "width" ? widthInput : heightInput).unit}>
+                          {(axis === "width" ? widthInput : heightInput).unit}
+                        </option>
+                        <option value="px">px</option>
+                      </select>
+                    )}
                   </span>
-                </label>
+                </div>
               ))}
             </div>
           )}

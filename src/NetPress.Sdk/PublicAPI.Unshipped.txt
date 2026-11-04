@@ -1,4 +1,5 @@
 #nullable enable
+static NetPress.Blocks.BlockCss.Length(string? value) -> string?
 NetPress.Sites.SiteInfo.IconId.get -> long?
 NetPress.Sites.SiteInfo.IconId.init -> void
 NetPress.Sites.SiteInfo.LogoId.get -> long?
