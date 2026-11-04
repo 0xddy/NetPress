@@ -26,6 +26,7 @@ import {
 } from "../../schema/layout";
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
+import { useImageDimensions } from "../ImageDimensionsControls";
 import { FlexItemControl } from "../FlexItemControl";
 import { SpacingIcon } from "./SpacingIcon";
 import "../../tokens/wp-spacing.css";
@@ -45,7 +46,13 @@ function sideLabel(side: RowSide) {
   }[side];
 }
 type DimensionKind =
-  SpacingKind | MinimumDimension | "blockGap" | "buttonGap" | "buttonWidth" | "gridSpan" | "flexItem";
+  | SpacingKind
+  | MinimumDimension
+  | "blockGap"
+  | "buttonGap"
+  | "buttonWidth"
+  | "gridSpan"
+  | "flexItem";
 const minimumLabel = (kind: MinimumDimension) =>
   kind === "minHeight" ? __("DimensionsPanel.MinimumHeight") : __("DimensionsPanel.MinimumWidth");
 const KINDS = ["padding", "margin"] as const;
@@ -93,8 +100,9 @@ export function SpacingRow({
           ? 50
           : 10
         : 100;
-  const label = labelOverride ?? (
-    kind === "buttonWidth"
+  const label =
+    labelOverride ??
+    (kind === "buttonWidth"
       ? __("Common.Width")
       : kind === "blockGap" || kind === "buttonGap"
         ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
@@ -434,6 +442,7 @@ export function DimensionsPanel(props: DimensionsPanelProps) {
 }
 
 function DimensionsSession({
+  store,
   definition,
   node,
   palette,
@@ -444,11 +453,13 @@ function DimensionsSession({
   grid,
   flex,
 }: DimensionsPanelProps) {
+  const image = useImageDimensions(store, node, prefix);
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
   const buttonGap = definition.name === "core/buttons" && !!definition.attributes.buttonGap;
   const buttonWidth = definition.name === "core/button" && !!definition.attributes.buttonWidth;
   const supported = [
+    ...image.names,
     ...spacingAttributes(definition),
     ...(gap ? ["blockGap", "customBlockGap"] : []),
     ...(buttonGap ? ["buttonGap"] : []),
@@ -483,9 +494,18 @@ function DimensionsSession({
     ...(grid
       ? [{ kind: "gridSpan" as const, label: __("DimensionsPanel.GridSpan"), sides: [] }]
       : []),
-    ...(flex ? [{ kind: "flexItem" as const, label: flex.vertical ? __("Spacer.Height") : __("Common.Width"), sides: [] }] : []),
+    ...(flex
+      ? [
+          {
+            kind: "flexItem" as const,
+            label: flex.vertical ? __("Spacer.Height") : __("Common.Width"),
+            sides: [],
+          },
+        ]
+      : []),
   ];
   const defaultVisible = (kind: DimensionKind) =>
+    (image.names.length > 0 && kind === "margin") ||
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
     (buttonGap && kind === "buttonGap") ||
     (buttonWidth && kind === "buttonWidth") ||
@@ -494,6 +514,7 @@ function DimensionsSession({
     (["core/separator", "core/spacer"].includes(definition.name) && kind === "margin");
   const blocked = (name: string) =>
     disabled ||
+    (image.names.some((key) => key === name) && Object.hasOwn(bindings, name)) ||
     (name === "flexItem" || name === "buttonGap" || name === "buttonWidth" || name === "gridSpan"
       ? Object.hasOwn(bindings, name)
       : name === "blockGap" || name === "customBlockGap"
@@ -522,8 +543,8 @@ function DimensionsSession({
     const entries = names.filter((name) => !blocked(name)).map((name) => [name, null]);
     if (entries.length) onChange(Object.fromEntries(entries), true);
   };
-  if (!groups.length) return null;
-  const empty = !groups.some(({ kind }) => visible(kind));
+  if (!groups.length && !image.names.length) return null;
+  const empty = !image.names.length && !groups.some(({ kind }) => visible(kind));
   return (
     <section class="npe-dimensions" aria-labelledby={`${prefix}-dimensions-heading`}>
       <div class="npe-dimensions__heading">
@@ -538,45 +559,50 @@ function DimensionsSession({
           groups={[
             {
               label: __("DimensionsPanel.Size"),
-              items: groups.map(({ kind, label }) => ({
-                id: kind,
-                label,
-                checked:
-                  defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
-                    ? undefined
-                    : visible(kind),
-                disabled:
-                  defaultVisible(kind) &&
-                  !namesFor(kind).some((name) => node.attrs[name] != null && !blocked(name)),
-                shortcut:
-                  defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
-                    ? __("ColorRow.Reset")
-                    : undefined,
-                closeOnSelect: false,
-                ariaLabel: defaultVisible(kind)
-                  ? namesFor(kind).some((name) => node.attrs[name] != null)
-                    ? sprintf(__("DimensionsPanel.Reset"), label)
-                    : label
-                  : sprintf(
-                      visible(kind) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
-                      label,
-                    ),
-                onSelect: () => {
-                  if (defaultVisible(kind)) {
-                    reset(namesFor(kind));
-                    return;
-                  }
-                  const show = !visible(kind);
-                  setVisibility((current) => ({ ...current, [kind]: show }));
-                  if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), label));
-                  else reset(namesFor(kind));
-                },
-              })),
+              items: [
+                ...groups.map(({ kind, label }) => ({
+                  id: kind,
+                  accessibleWhenDisabled: image.names.length > 0,
+                  label,
+                  checked:
+                    defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
+                      ? undefined
+                      : visible(kind),
+                  disabled:
+                    defaultVisible(kind) &&
+                    !namesFor(kind).some((name) => node.attrs[name] != null && !blocked(name)),
+                  shortcut:
+                    defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
+                      ? __("ColorRow.Reset")
+                      : undefined,
+                  closeOnSelect: false,
+                  ariaLabel: defaultVisible(kind)
+                    ? namesFor(kind).some((name) => node.attrs[name] != null)
+                      ? sprintf(__("DimensionsPanel.Reset"), label)
+                      : label
+                    : sprintf(
+                        visible(kind) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
+                        label,
+                      ),
+                  onSelect: () => {
+                    if (defaultVisible(kind)) {
+                      reset(namesFor(kind));
+                      return;
+                    }
+                    const show = !visible(kind);
+                    setVisibility((current) => ({ ...current, [kind]: show }));
+                    if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), label));
+                    else reset(namesFor(kind));
+                  },
+                })),
+                ...image.items,
+              ],
             },
             {
               items: [
                 {
                   id: "reset",
+                  accessibleWhenDisabled: image.names.length > 0,
                   label: __("BindingsPanel.ResetAll"),
                   closeOnSelect: false,
                   disabled:
@@ -610,7 +636,13 @@ function DimensionsSession({
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
           kind === "flexItem" ? (
-            <FlexItemControl key={kind} node={node} vertical={!!flex?.vertical} disabled={blocked(kind)} onChange={onChange} />
+            <FlexItemControl
+              key={kind}
+              node={node}
+              vertical={!!flex?.vertical}
+              disabled={blocked(kind)}
+              onChange={onChange}
+            />
           ) : kind === "gridSpan" ? (
             <div key={kind} class="npe-grid-span">
               {(["columnSpan", "rowSpan"] as const).map((axis) => {
@@ -802,6 +834,7 @@ function DimensionsSession({
             />
           ),
         )}
+      {image.controls}
     </section>
   );
 }

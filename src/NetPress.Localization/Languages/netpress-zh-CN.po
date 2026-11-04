@@ -21971,3 +21971,21 @@ msgstr "菜单已被其他用户修改。你的更改已保留，请重新加载
 
 msgid "Navigation.DiscardMenu"
 msgstr "放弃菜单更改"
+
+msgid "ImageDimensions.Scale"
+msgstr "拉伸"
+
+msgid "ImageDimensions.Cover"
+msgstr "封面"
+
+msgid "ImageDimensions.Custom"
+msgstr "自定义"
+
+msgid "ImageDimensions.Auto"
+msgstr "自动"
+
+msgid "ImageDimensions.ResolutionHelp"
+msgstr "选择来源图片的尺寸。"
+
+msgid "ImageDimensions.SettingsOptions"
+msgstr "设置 选项"

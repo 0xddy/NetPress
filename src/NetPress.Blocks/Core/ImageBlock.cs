@@ -14,11 +14,11 @@ namespace NetPress.Blocks;
 /// <param name="Url">旧写法的地址（阶段 2 的核心渲染器读的是 <c>url</c>）；<paramref name="Src"/> 为空时回退到它。</param>
 /// <param name="Alt">替代文本。</param>
 /// <param name="Caption">说明（行内富文本，原样输出）。</param>
-/// <param name="Width">宽。</param>
-/// <param name="Height">高。</param>
+/// <param name="Width">显示宽度：旧数字像素或 px/auto 字符串。</param>
+/// <param name="Height">显示高度：旧数字像素或 px/auto 字符串。</param>
 /// <param name="Link">点击后跳转的地址；有就把图片包进 <c>&lt;a&gt;</c>。</param>
 /// <param name="Size">用哪一档派生尺寸（<c>thumbnail</c> / <c>medium</c> / <c>large</c>……；空或 <c>full</c> 是原件）；只在没给 <c>src</c>、按 <c>media</c> 取地址时起作用。</param>
-public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, int? Width, int? Height, string? Link, string? Size = null)
+public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? Alt, string? Caption, JsonElement? Width, JsonElement? Height, string? Link, string? Size = null)
 {
     /// <summary>作为装饰图时不向辅助技术提供图片、说明或链接。</summary>
     public bool IsDecorative { get; init; }
@@ -28,6 +28,12 @@ public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? A
 
     /// <summary>编辑器或图库设置中选出的显示比例。</summary>
     public string? AspectRatio { get; init; }
+
+    /// <summary>固定显示框中的图片适配方式：cover 或 contain。</summary>
+    public string? Scale { get; set; }
+
+    /// <summary>图片焦点，x/y 坐标范围为 0 到 1。</summary>
+    public JsonElement? FocalPoint { get; set; }
 
     /// <summary>链接的浏览上下文，图库开新标签页时为 _blank。</summary>
     public string? LinkTarget { get; init; }
@@ -48,7 +54,6 @@ public sealed record ImageAttrs(long? Media, string? Src, string? Url, string? A
 /// </summary>
 public sealed class ImageBlock : BlockRenderer<ImageAttrs>
 {
-    internal static readonly string[] Ratios = ["1", "4/3", "3/4", "3/2", "2/3", "16/9", "9/16"];
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<ImageAttrs> context)
     {
@@ -56,8 +61,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var attrs = context.TypedAttrs;
         var source = attrs?.Src is { Length: > 0 } src ? src : attrs?.Url ?? "";
         var alt = attrs?.Alt ?? "";
-        var width = attrs?.Width;
-        var height = attrs?.Height;
+        var width = ImageDimensions.Pixels(attrs?.Width);
+        var height = ImageDimensions.Pixels(attrs?.Height);
         var fullSource = source;
         var decorative = attrs?.IsDecorative == true;
         var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
@@ -113,24 +118,38 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
             html.Append(" class=\"wp-image-").Append(boundId.ToString(CultureInfo.InvariantCulture)).Append('"');
         if (context.Block.GetString("title") is { } title)
             html.Append(" title=\"").Append(Html.Escape(title)).Append('"');
-        var ratio = Ratios.Contains(attrs?.AspectRatio, StringComparer.Ordinal) ? attrs!.AspectRatio : null;
-        if (filterId is not null || ratio is not null)
+        var ratio = ImageDimensions.Ratio(attrs?.AspectRatio);
+        var cssWidth = ImageDimensions.Length(attrs?.Width);
+        var cssHeight = ImageDimensions.Length(attrs?.Height);
+        var scale = attrs?.Scale is "cover" or "contain" ? attrs.Scale : null;
+        var position = scale is null ? null : ImageDimensions.Position(attrs?.FocalPoint);
+        var styles = new List<string>();
+        if (filterId is not null)
+            styles.Add("filter:url(#" + filterId + ")");
+        if (ratio is not null)
+            styles.Add("aspect-ratio:" + ratio);
+        if (cssWidth is not null)
+            styles.Add("width:" + cssWidth);
+        else if (cssHeight is not null && cssHeight != "auto")
+            styles.Add("width:auto");
+        if (cssHeight is not null)
+            styles.Add("height:" + cssHeight);
+        if (scale is not null)
+            styles.Add("object-fit:" + scale);
+        if (position is not null)
+            styles.Add("object-position:" + position);
+        if (styles.Count > 0)
         {
-            html.Append(" style=\"");
-            if (filterId is not null)
-                html.Append("filter:url(#").Append(filterId).Append(')');
-            if (ratio is not null)
-                html.Append(filterId is null ? "aspect-ratio:" : ";aspect-ratio:").Append(ratio);
-            html.Append('"');
+            html.Append(" style=\"").Append(string.Join(';', styles)).Append('"');
         }
         if (decorative)
             html.Append(" role=\"none\"");
-        if (width is { } w && w > 0)
+        if (width is { } w && w >= 0)
         {
             html.Append(" width=\"").Append(w.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
 
-        if (height is { } h && h > 0)
+        if (height is { } h && h >= 0)
         {
             html.Append(" height=\"").Append(h.ToString(CultureInfo.InvariantCulture)).Append('"');
         }

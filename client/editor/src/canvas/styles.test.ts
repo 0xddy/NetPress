@@ -401,6 +401,8 @@ it("样式剪贴板按能力与稳定身份配对，批量和嵌套粘贴保留�
       ...initial.blocks[4]!.attrs,
       backgroundColor: "primary",
       padding: "30",
+      marginTop: "20",
+      marginBottom: "40",
       className: "promo custom-card",
     },
   };

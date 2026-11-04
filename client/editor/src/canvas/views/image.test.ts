@@ -177,7 +177,7 @@ describe("图片节点视图", () => {
     expect(said).toContain("已删除图片");
   });
 
-  it("有媒体 ID 没有地址：从媒体库补上地址与尺寸", async () => {
+  it("有媒体 ID 没有地址：从媒体库补地址而不把自然尺寸写成作者布局", async () => {
     const { view } = setup(
       { media: 9 },
       { items: { 9: mediaInfo(9, { width: 300, height: 200 }) } },
@@ -185,7 +185,8 @@ describe("图片节点视图", () => {
     await flush();
     const node = view.state.doc.child(0);
     expect(node.attrs.src).toBe("/media/9.png");
-    expect(node.attrs.width).toBe(300);
+    expect(node.attrs.width).toBeNull();
+    expect(node.attrs.height).toBeNull();
     expect(view.dom.querySelector("figure.npe-image")!.getAttribute("data-state")).toBe("ready");
   });
 

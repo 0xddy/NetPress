@@ -6,7 +6,6 @@
 /** 属性类型：JSON Schema 子集 + CMS 专用类型。 */
 import { __ } from "@netpress/editor-sdk";
 import { LIST_STYLES } from "./list";
-import { IMAGE_ASPECT_RATIOS } from "./dimensions";
 export type AttributeType =
   | "string"
   | "integer"
@@ -472,13 +471,13 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "",
       },
       width: {
-        type: "integer",
+        type: "string",
         get title() {
           return __("Labels.Width");
         },
       },
       height: {
-        type: "integer",
+        type: "string",
         get title() {
           return __("Common.Height");
         },
@@ -509,13 +508,19 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
         default: "full",
       },
       linkDestination: { type: "enum", values: ["none", "media", "attachment", "custom"] },
-      aspectRatio: { type: "enum", values: IMAGE_ASPECT_RATIOS },
+      aspectRatio: { type: "string" },
+      scale: { type: "enum", values: ["cover", "contain"] },
+      focalPoint: { type: "object" },
       linkTarget: { type: "string" },
       rel: { type: "string" },
       linkClass: { type: "string" },
     },
     content: { kind: "none" },
-    supports: { align: ["left", "center", "right", "wide", "full"], anchor: true },
+    supports: {
+      align: ["left", "center", "right", "wide", "full"],
+      anchor: true,
+      margin: ["top", "bottom", "left", "right"],
+    },
   },
   {
     name: "core/cover",

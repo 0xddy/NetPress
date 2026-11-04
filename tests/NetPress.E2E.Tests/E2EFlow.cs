@@ -74,7 +74,7 @@ public abstract partial class E2EFlow(HostFixture host)
     {
         var directory = Path.Combine(RepoPaths.Artifacts, group);
         Directory.CreateDirectory(directory);
-        await page.ScreenshotAsync(new() { Path = Path.Combine(directory, fileName), Animations = ScreenshotAnimations.Disabled });
+        await page.ScreenshotAsync(new() { Path = Path.Combine(directory, fileName), Animations = ScreenshotAnimations.Disabled, Caret = ScreenshotCaret.Initial });
     }
 
     /// <summary>用键盘打开命令面板并执行「已保存的视图」，返回当前列表的真实对话框。</summary>

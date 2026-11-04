@@ -1,6 +1,7 @@
 import { __, WpIcon } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { button, el } from "./chrome";
+import { imageDimension } from "../../schema/dimensions";
 
 export function imageEmptyCard(actions: {
   pick?: (() => void) | undefined;
@@ -9,8 +10,8 @@ export function imageEmptyCard(actions: {
   height?: unknown;
 }): HTMLElement {
   const card = el("div", "npe-ph npe-image-empty-card");
-  if (typeof actions.height === "number" && actions.height > 0)
-    card.style.height = `${actions.height}px`;
+  const height = imageDimension(actions.height);
+  if (height) card.style.height = height;
   const illustration = imagePlaceholder(100, 100);
   illustration.classList.add("npe-image-empty-card__illustration");
   illustration.setAttribute("width", "100%");
@@ -83,8 +84,12 @@ export function imagePlaceholder(width: unknown, height: unknown): SVGSVGElement
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", __("Image.Image"));
-  svg.setAttribute("width", String(typeof width === "number" && width > 0 ? width : 100));
-  svg.setAttribute("height", String(typeof height === "number" && height > 0 ? height : 100));
+  const pixels = (value: unknown) => {
+    const css = imageDimension(value);
+    return css && css !== "auto" ? css.slice(0, -2) : "100";
+  };
+  svg.setAttribute("width", pixels(width));
+  svg.setAttribute("height", pixels(height));
   const rect = document.createElementNS(ns, "rect");
   rect.setAttribute("width", "100");
   rect.setAttribute("height", "100");

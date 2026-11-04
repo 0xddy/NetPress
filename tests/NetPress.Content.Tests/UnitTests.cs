@@ -64,7 +64,7 @@ public sealed class CoreBlockRendererTests
         Assert.Contains("<ol>\n<li>甲</li>\n<li>乙</li>\n</ol>", html, StringComparison.Ordinal);
         Assert.Contains("<blockquote class=\"np-block-quote\"><p>引文</p><cite>出处 &lt;b&gt;</cite></blockquote>", html, StringComparison.Ordinal);
         Assert.Contains("<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>", html, StringComparison.Ordinal);
-        Assert.Contains("<img src=\"/a.webp\" alt=\"图 &quot;a&quot;\" width=\"640\" height=\"360\" loading=\"lazy\" decoding=\"async\">", html, StringComparison.Ordinal);
+        Assert.Contains("<img src=\"/a.webp\" alt=\"图 &quot;a&quot;\" style=\"width:640px;height:360px\" width=\"640\" height=\"360\" loading=\"lazy\" decoding=\"async\">", html, StringComparison.Ordinal);
         Assert.Contains("<hr class=\"np-block-separator\">", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"raw\">x</div>", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"np-columns\">\n<div class=\"np-column\">\n<p>栏</p>", html, StringComparison.Ordinal);

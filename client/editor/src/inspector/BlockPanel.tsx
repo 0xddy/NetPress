@@ -1,9 +1,11 @@
+import { ImageResolutionPanel } from "./ImageResolutionPanel";
 /**
  * 区块的设置（E5 的检查器「区块」标签，43 起也是新外壳设置栏的「区块」标签）：
  * 头部（图标、名称、说明 / 第几个区块、「变换」）+ 属性一组 + supports 几组 + 外壳追加的面板（「插件」）。
  * 没选中给空态；多选给提示；未知区块（插件没启用）只说明不编辑。改属性走 setBlockAttr，不抢画布焦点。
  * `variant` 决定头部与空态的样子：`inspector` 是旧检查器那套类，`sidebar` 是照 WordPress 的区块卡。
  */
+import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
@@ -127,6 +129,10 @@ export function BlockPanel({
   site,
   footer,
 }: BlockPanelProps) {
+  const [imageTabState, setImageTab] = useState<{ id: unknown; tab: "settings" | "styles" }>({
+    id: null,
+    tab: "settings",
+  });
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const sidebar = variant === "sidebar";
@@ -182,6 +188,9 @@ export function BlockPanel({
   }
   const definition = definitionOf(codec, node.type);
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
+  const imageSidebar = sidebar && definition.name === "core/image";
+  const imageTab = imageTabState.id === node.attrs.id ? imageTabState.tab : "settings";
+  const imageSettings = !imageSidebar || imageTab === "settings";
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
   const dateVariation = definition.name === "core/post-date" ? postDateVariation(node) : null;
   const title =
@@ -270,6 +279,11 @@ export function BlockPanel({
       : []),
     ...(definition.name === "core/image"
       ? [
+          "width",
+          "height",
+          "size",
+          "scale",
+          "focalPoint",
           "isDecorative",
           "media",
           "src",
@@ -424,207 +438,285 @@ export function BlockPanel({
           )}
         </div>
       )}
-      {definition.name === "core/site-logo" && autoInspector && (
-        <SiteLogoSettingsPanel
-          store={store}
-          node={node}
-          prefix={prefix}
-          sidebar={sidebar}
-          onChange={setAttrs}
-        />
+      {imageSidebar && (
+        <div class="npe-cover-tabs" role="tablist" aria-label={__("Inspector.Sidebar")}>
+          {(["settings", "styles"] as const).map((tab) => (
+            <button
+              type="button"
+              key={tab}
+              role="tab"
+              id={`${prefix}-image-tab-${tab}`}
+              aria-selected={imageTab === tab}
+              aria-controls={`${prefix}-image-panel-${tab}`}
+              tabIndex={imageTab === tab ? 0 : -1}
+              onClick={() => setImageTab({ id: node.attrs.id, tab })}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next =
+                  event.key === "Home"
+                    ? "settings"
+                    : event.key === "End"
+                      ? "styles"
+                      : imageTab === "settings"
+                        ? "styles"
+                        : "settings";
+                setImageTab({ id: node.attrs.id, tab: next });
+                document.getElementById(`${prefix}-image-tab-${next}`)?.focus();
+              }}
+            >
+              <WpIcon name={tab === "settings" ? "settings" : "styles"} />
+              <span class="np-sr">
+                {tab === "settings" ? __("Cover.Settings") : __("Cover.Styles")}
+              </span>
+            </button>
+          ))}
+        </div>
       )}
-      {definition.name === "core/site-title" && autoInspector && (
-        <Box title={__("Navigation.Settings")} sidebar={sidebar}>
-          <ToggleControl
-            id={`${prefix}-isLink`}
-            label={__("SiteIdentity.LinkToHome")}
-            value={node.attrs.isLink !== false}
-            disabled={!view.editable}
-            onChange={(value) => setAttrs({ isLink: value }, true)}
+      <ImageInspectorPanel enabled={imageSidebar} prefix={prefix} tab={imageTab}>
+        {definition.name === "core/site-logo" && autoInspector && (
+          <SiteLogoSettingsPanel
+            store={store}
+            node={node}
+            prefix={prefix}
+            sidebar={sidebar}
+            onChange={setAttrs}
           />
-          {node.attrs.isLink !== false && (
+        )}
+        {definition.name === "core/site-title" && autoInspector && (
+          <Box title={__("Navigation.Settings")} sidebar={sidebar}>
             <ToggleControl
-              id={`${prefix}-linkTarget`}
-              label={__("ImageLink.OpenInNewWindow")}
-              value={node.attrs.linkTarget === "_blank"}
+              id={`${prefix}-isLink`}
+              label={__("SiteIdentity.LinkToHome")}
+              value={node.attrs.isLink !== false}
               disabled={!view.editable}
-              onChange={(value) => setAttrs({ linkTarget: value ? "_blank" : "_self" }, true)}
+              onChange={(value) => setAttrs({ isLink: value }, true)}
+            />
+            {node.attrs.isLink !== false && (
+              <ToggleControl
+                id={`${prefix}-linkTarget`}
+                label={__("ImageLink.OpenInNewWindow")}
+                value={node.attrs.linkTarget === "_blank"}
+                disabled={!view.editable}
+                onChange={(value) => setAttrs({ linkTarget: value ? "_blank" : "_self" }, true)}
+              />
+            )}
+          </Box>
+        )}
+        {listPanel && (
+          <ListInspector
+            key={prefix}
+            store={store}
+            definition={definition}
+            node={node}
+            prefix={prefix}
+            onChange={setAttrs}
+            announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
+          />
+        )}
+        {dateVariation && autoInspector && (
+          <PostDateSettingsPanel
+            key={prefix}
+            store={store}
+            node={node}
+            definition={definition}
+            prefix={prefix}
+            sidebar={sidebar}
+            site={site}
+            onChange={setAttrs}
+          />
+        )}
+        {definition.name === "core/navigation-overlay-close" && autoInspector && (
+          <NavigationOverlayClosePanel
+            node={node}
+            sidebar={sidebar}
+            disabled={!view.editable}
+            onChange={setAttrs}
+          />
+        )}
+        {["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
+          definition.name,
+        ) &&
+          autoInspector && (
+            <NavigationSettingsPanel
+              key={prefix}
+              store={store}
+              node={node}
+              prefix={prefix}
+              sidebar={sidebar}
             />
           )}
-        </Box>
-      )}
-      {listPanel && (
-        <ListInspector
-          key={prefix}
-          store={store}
-          definition={definition}
-          node={node}
-          prefix={prefix}
-          onChange={setAttrs}
-          announce={announce}
-          beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
-        />
-      )}
-      {dateVariation && autoInspector && (
-        <PostDateSettingsPanel
-          key={prefix}
-          store={store}
-          node={node}
-          definition={definition}
-          prefix={prefix}
-          sidebar={sidebar}
-          site={site}
-          onChange={setAttrs}
-        />
-      )}
-      {definition.name === "core/navigation-overlay-close" && autoInspector && (
-        <NavigationOverlayClosePanel
-          node={node}
-          sidebar={sidebar}
-          disabled={!view.editable}
-          onChange={setAttrs}
-        />
-      )}
-      {["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
-        definition.name,
-      ) &&
-        autoInspector && (
-          <NavigationSettingsPanel
+        {definition.name === "core/page-list" && autoInspector && (
+          <PageListPanel key={prefix} store={store} node={node} prefix={prefix} />
+        )}
+        {definition.name === "core/cover" && autoInspector && (
+          <CoverInspector
+            key={prefix}
+            store={store}
+            node={node}
+            definition={definition}
+            prefix={prefix}
+            sidebar={sidebar}
+            announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
+          />
+        )}
+        {queryPanel && (
+          <QueryPanel
+            announce={announce}
+            key={prefix}
+            store={store}
+            node={node}
+            definition={definition}
+            prefix={prefix}
+            onChange={setAttrs}
+          />
+        )}
+        {paginationPanel && (
+          <QueryPaginationPanel
+            announce={announce}
+            key={prefix}
+            store={store}
+            node={node}
+            definition={definition}
+            prefix={prefix}
+            onChange={setAttrs}
+          />
+        )}
+        {definition.name === "core/video" && autoInspector && (
+          <VideoSettingsPanel
             key={prefix}
             store={store}
             node={node}
             prefix={prefix}
             sidebar={sidebar}
+            onChange={setAttrs}
           />
         )}
-      {definition.name === "core/page-list" && autoInspector && (
-        <PageListPanel key={prefix} store={store} node={node} prefix={prefix} />
-      )}
-      {definition.name === "core/cover" && autoInspector && (
-        <CoverInspector
-          key={prefix}
-          store={store}
-          node={node}
-          definition={definition}
-          prefix={prefix}
-          sidebar={sidebar}
-          announce={announce}
-          beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
-        />
-      )}
-      {queryPanel && (
-        <QueryPanel
-          announce={announce}
-          key={prefix}
-          store={store}
-          node={node}
-          definition={definition}
-          prefix={prefix}
-          onChange={setAttrs}
-        />
-      )}
-      {paginationPanel && (
-        <QueryPaginationPanel
-          announce={announce}
-          key={prefix}
-          store={store}
-          node={node}
-          definition={definition}
-          prefix={prefix}
-          onChange={setAttrs}
-        />
-      )}
-      {definition.name === "core/video" && autoInspector && (
-        <VideoSettingsPanel
-          key={prefix}
-          store={store}
-          node={node}
-          prefix={prefix}
-          sidebar={sidebar}
-          onChange={setAttrs}
-        />
-      )}
-      {definition.name === "core/gallery" && autoInspector && (
-        <GallerySettingsPanel
-          key={prefix}
-          store={store}
-          node={node}
-          prefix={prefix}
-          onChange={setAttrs}
-        />
-      )}
-      {definition.name === "core/image" && autoInspector && (
-        <ImageMediaControl
-          prefix={prefix}
-          onChange={setAttrs}
-          props={{
-            store,
-            target,
-            definition,
-            announce,
-            run: (command) => {
-              if (view.editable) command(view.state, view.dispatch, view);
-            },
-            can: (command) => view.editable && command(view.state),
-          }}
-        />
-      )}
-      {!listPanel && !queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
-        <Box
-          title={
-            definition.name === "core/video"
-              ? __("VideoSettings.Source")
-              : sidebar && definition.name === "core/paragraph"
-                ? __("BlockPanel.Typography")
-                : definition.title
-          }
-          sidebar={sidebar}
-          open={definition.name !== "core/video"}
-        >
-          <AttributeControls
+        {definition.name === "core/gallery" && autoInspector && (
+          <GallerySettingsPanel
+            key={prefix}
+            store={store}
+            node={node}
+            prefix={prefix}
+            onChange={setAttrs}
+          />
+        )}
+        {definition.name === "core/image" && imageSettings && autoInspector && (
+          <ImageMediaControl
+            prefix={prefix}
+            onChange={setAttrs}
+            props={{
+              store,
+              target,
+              definition,
+              announce,
+              run: (command) => {
+                if (view.editable) command(view.state, view.dispatch, view);
+              },
+              can: (command) => view.editable && command(view.state),
+            }}
+          />
+        )}
+        {definition.name === "core/image" && imageSettings && autoInspector && (
+          <ImageResolutionPanel key={prefix} store={store} node={node} prefix={prefix} />
+        )}
+        {imageSettings &&
+          !listPanel &&
+          !queryPanel &&
+          !paginationPanel &&
+          autoInspector &&
+          attributes.length > 0 && (
+            <Box
+              title={
+                definition.name === "core/video"
+                  ? __("VideoSettings.Source")
+                  : sidebar && definition.name === "core/paragraph"
+                    ? __("BlockPanel.Typography")
+                    : definition.title
+              }
+              sidebar={sidebar}
+              open={definition.name !== "core/video"}
+            >
+              <AttributeControls
+                definition={definition}
+                node={node}
+                palette={store.palette}
+                apiBase={store.context?.apiBase}
+                attachedTo={store.media.attachedTo ?? undefined}
+                prefix={prefix}
+                onChange={(name, value) => setAttrs({ [name]: value })}
+                onChangeMany={setAttrs}
+                exclude={dedicatedAttributes}
+              />
+            </Box>
+          )}
+        {imageSettings && !zoomGroup && module?.inspector && plugins && (
+          <div class="npe-insp__module">
+            {module.inspector(
+              blockEditProps({
+                codec,
+                view,
+                plugins,
+                definition,
+                node,
+                pos: () => blockTarget(view.state)?.pos,
+                selected: true,
+              }),
+            )}
+          </div>
+        )}
+        {!listPanel && !queryPanel && !paginationPanel && definition.name !== "core/cover" && (
+          <SupportsPanels
+            store={store}
+            announce={announce}
+            sidebar={sidebar}
+            section={
+              zoomGroup
+                ? "zoom"
+                : imageSidebar
+                  ? imageTab === "styles"
+                    ? "styles"
+                    : "advanced"
+                  : undefined
+            }
             definition={definition}
             node={node}
             palette={store.palette}
-            apiBase={store.context?.apiBase}
-            attachedTo={store.media.attachedTo ?? undefined}
             prefix={prefix}
             onChange={(name, value) => setAttrs({ [name]: value })}
             onChangeMany={setAttrs}
-            exclude={dedicatedAttributes}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
           />
-        </Box>
-      )}
-      {!zoomGroup && module?.inspector && plugins && (
-        <div class="npe-insp__module">
-          {module.inspector(
-            blockEditProps({
-              codec,
-              view,
-              plugins,
-              definition,
-              node,
-              pos: () => blockTarget(view.state)?.pos,
-              selected: true,
-            }),
-          )}
-        </div>
-      )}
-      {!listPanel && !queryPanel && !paginationPanel && definition.name !== "core/cover" && (
-        <SupportsPanels
-          store={store}
-          announce={announce}
-          sidebar={sidebar}
-          section={zoomGroup ? "zoom" : undefined}
-          definition={definition}
-          node={node}
-          palette={store.palette}
-          prefix={prefix}
-          onChange={(name, value) => setAttrs({ [name]: value })}
-          onChangeMany={setAttrs}
-          beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
-        />
-      )}
+        )}
+      </ImageInspectorPanel>
       {!zoomGroup && footer?.(target)}
     </div>
+  );
+}
+
+/** 图片侧栏标签共享一个可访问面板，旧检查器保持原有结构。 */
+function ImageInspectorPanel({
+  enabled,
+  prefix,
+  tab,
+  children,
+}: {
+  readonly enabled: boolean;
+  readonly prefix: string;
+  readonly tab: "settings" | "styles";
+  readonly children: ComponentChildren;
+}) {
+  return enabled ? (
+    <div
+      role="tabpanel"
+      id={`${prefix}-image-panel-${tab}`}
+      aria-labelledby={`${prefix}-image-tab-${tab}`}
+    >
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
   );
 }

@@ -932,8 +932,8 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(caption).ToBeHiddenAsync();
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
         await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
-        // 设置栏正在持有焦点时画布浮栏会隐藏；回到图片再验证它自己的操作入口。
-        await image.Locator(".npe-image__body").ClickAsync();
+        // 设置栏正在持有焦点时画布浮栏会隐藏；点击图片本身，避免宽外壳的中心碰到缩放手柄。
+        await img.ClickAsync();
         await Assertions.Expect(page.Locator(".npe-wbt button[aria-label='链接'], .npe-wbt button[aria-label='链接（已设置）']")).ToHaveCountAsync(0);
         var replace = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "替换", Exact = true });
         await Assertions.Expect(replace).ToBeEnabledAsync();
@@ -952,7 +952,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
 
         // 实际选择媒体后仍为装饰图；撤销替换后再走浏览器文件选择入口。
-        await image.Locator(".npe-image__body").ClickAsync();
+        await img.ClickAsync();
         await replace.ClickAsync();
         await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "打开媒体库", Exact = true }).ClickAsync();
         await picker.GetByRole(AriaRole.Option, new() { Name = libraryReplacement.GetProperty("title").GetString(), Exact = true }).ClickAsync();
@@ -963,7 +963,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
         await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
         await UndoEditorAsync(page);
-        await image.Locator(".npe-image__body").ClickAsync();
+        await img.ClickAsync();
         await replace.ClickAsync();
         var beforeUpload = await img.GetAttributeAsync("src") ?? "";
         var chooser = await page.RunAndWaitForFileChooserAsync(() => replacement.GetByRole(AriaRole.Menuitem, new() { Name = "上传", Exact = true }).ClickAsync());
@@ -985,7 +985,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         // URL 编辑取消不改变图片；应用解除媒体 ID，保留作者文案和说明，保存后可撤销。
         var source = await img.GetAttributeAsync("src") ?? throw new InvalidOperationException("图片缺少地址。");
-        await image.Locator(".npe-image__body").ClickAsync();
+        await img.ClickAsync();
         await replace.ClickAsync();
         await replacement.GetByRole(AriaRole.Button, new() { Name = "编辑链接", Exact = true }).ClickAsync();
         await replacement.Locator("input[type=text]").FillAsync(source + "?cancelled=1");
@@ -1007,7 +1007,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             Assert.False(attrs.TryGetProperty("url", out _));
             Assert.Equal("封面说明", attrs.GetProperty("caption").GetString());
         }
-        await image.Locator(".npe-image__body").ClickAsync();
+        await img.ClickAsync();
         await replace.ClickAsync();
         await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "重置", Exact = true }).ClickAsync();
         await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "empty");
@@ -1329,7 +1329,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         async Task OpenCropAsync()
         {
-            await target.Locator(".npe-image__body").ClickAsync();
+            await target.Locator(".npe-image__body img").ClickAsync();
             await crop.ClickAsync();
             await Assertions.Expect(dialog).ToBeVisibleAsync();
         }

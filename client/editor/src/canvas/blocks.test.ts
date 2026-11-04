@@ -2610,6 +2610,23 @@ describe("区块 HTML 编辑", () => {
       expect(applyBlockHtml(view, codec, "image", source("image")!, removedTitle)).toBe("ok");
       expect(saved().blocks[0]!.attrs).not.toHaveProperty("title");
       expect(source("image")).toBe(removedTitle);
+      const dimensioned = removedTitle.replace('width="90" height="60"', 'style="width:auto;height:77px;aspect-ratio:123/77;object-fit:contain;object-position:25% 75%"');
+      expect(applyBlockHtml(view, codec, "image", source("image")!, dimensioned)).toBe("ok");
+      expect(saved().blocks[0]!.attrs).toMatchObject({ width: "auto", height: "77px", aspectRatio: "123/77", scale: "contain", focalPoint: { x: .25, y: .75 }, media: 17, size: "large" });
+      const dimensionSource = source("image")!;
+      const dimensionTree = saved();
+      expect(applyBlockHtml(view, codec, "image", dimensionSource, dimensionSource)).toBe("ok");
+      expect(saved()).toEqual(dimensionTree);
+      for (const style of ["width:expression(alert(1))", "height:-1px", "object-fit:contain!important", "aspect-ratio:1/0", "object-position:200% 50%", "position:fixed"]) {
+        const bad = dimensionSource.replace(/style="[^"]*"/, `style="${style}"`);
+        expect(applyBlockHtml(view, codec, "image", dimensionSource, bad)).toBe("invalid");
+        expect(saved()).toEqual(dimensionTree);
+      }
+      const resetDimensions = dimensionSource.replace(/ style="[^"]*"/, "");
+      expect(applyBlockHtml(view, codec, "image", dimensionSource, resetDimensions)).toBe("ok");
+      for (const name of ["width", "height", "aspectRatio", "scale", "focalPoint"]) expect(saved().blocks[0]!.attrs).not.toHaveProperty(name);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(saved()).toEqual(dimensionTree);
       const originalTable = source("table")!;
       const edited =
         '<figure><table><thead><tr><th colspan="2">表头</th></tr></thead><tbody><tr><td rowspan="2" data-align="right" class="has-text-align-right">甲<strong>中</strong></td><td>乙</td></tr><tr><td>丙</td></tr></tbody></table><figcaption>新<em>说明</em></figcaption></figure>';

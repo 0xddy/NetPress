@@ -107,6 +107,46 @@ public sealed class CoreBlockRendererHtmlTests
             image.Html.Value);
         Assert.Equal(["media:1"], image.CacheTags);
 
+        // 显式显示框独立于媒体自然尺寸，旧数字和新 px 写法在前台保持一致。
+        foreach (var dimensions in new[] { "\"width\":123,\"height\":77", "\"width\":\"123px\",\"height\":\"77px\"" })
+        {
+            var sized = await RenderAsync("{\"type\":\"core/image\",\"attrs\":{\"media\":1,\"size\":\"thumbnail\",\"link\":\"/go\",\"caption\":\"说明\"," + dimensions + "}}");
+            Assert.Equal("<figure class=\"np-image\"><a href=\"/go\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" style=\"width:123px;height:77px\" width=\"123\" height=\"77\" loading=\"lazy\" decoding=\"async\"></a><figcaption>说明</figcaption></figure>\n", sized.Html.Value);
+            Assert.Equal(["media:1"], sized.CacheTags);
+        }
+        var customFrame = await RenderAsync("""{"type":"core/image","attrs":{"src":"/frame.png","width":"123.5px","height":"auto","aspectRatio":"123/77","scale":"contain","focalPoint":{"x":0,"y":1},"customMarginTop":"12px","customMarginBottom":"12px","customMarginLeft":"8px","customMarginRight":"8px"}}""");
+        var frameStyle = new HtmlParser().ParseDocument(customFrame.Html.Value).QuerySelector("figure")!.GetAttribute("style")!;
+        Assert.Contains("margin-top:12px", frameStyle, StringComparison.Ordinal);
+        Assert.Contains("margin-bottom:12px", frameStyle, StringComparison.Ordinal);
+        Assert.Contains("margin-left:8px", frameStyle, StringComparison.Ordinal);
+        Assert.Contains("margin-right:8px", frameStyle, StringComparison.Ordinal);
+        Assert.Contains("style=\"aspect-ratio:123/77;width:123.5px;height:auto;object-fit:contain;object-position:0% 100%\"", customFrame.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(" width=", customFrame.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(" height=", customFrame.Html.Value, StringComparison.Ordinal);
+        var heightOnly = await RenderAsync("""{"type":"core/image","attrs":{"src":"/height.png","height":"77px"}}""");
+        Assert.Contains("style=\"width:auto;height:77px\"", heightOnly.Html.Value, StringComparison.Ordinal);
+        var zero = await RenderAsync("""{"type":"core/image","attrs":{"src":"/zero.png","width":0,"height":"0px"}}""");
+        Assert.Contains("style=\"width:0px;height:0px\" width=\"0\" height=\"0\"", zero.Html.Value, StringComparison.Ordinal);
+        foreach (var ratio in new[] { "1", "4/3", "3/4", "3/2", "2/3", "16/9", "9/16", "1.618", "123/77" })
+        {
+            Assert.Contains("aspect-ratio:" + ratio, (await RenderAsync("{\"type\":\"core/image\",\"attrs\":{\"src\":\"/ratio.png\",\"aspectRatio\":\"" + ratio + "\"}}")).Html.Value, StringComparison.Ordinal);
+        }
+        foreach (var invalid in new[]
+        {
+            """{"width":-1,"height":"-2px","aspectRatio":"0/2","scale":"fill","focalPoint":{"x":0.5,"y":0.5}}""",
+            """{"width":"12px;color:red","height":"50%","aspectRatio":"1/0","scale":"contain","focalPoint":{"x":-0.1,"y":1}}""",
+            """{"width":null,"height":null,"aspectRatio":"1;position:fixed","scale":"cover","focalPoint":{"x":0,"y":1.1}}""",
+        })
+        {
+            var safe = new HtmlParser().ParseDocument((await RenderAsync("{\"type\":\"core/image\",\"attrs\":{\"src\":\"/safe.png\"," + invalid[1..^1] + "}}")).Html.Value).QuerySelector("img")!;
+            Assert.Null(safe.GetAttribute("width"));
+            Assert.Null(safe.GetAttribute("height"));
+            Assert.DoesNotContain("width:", safe.GetAttribute("style") ?? "", StringComparison.Ordinal);
+            Assert.DoesNotContain("aspect-ratio:", safe.GetAttribute("style") ?? "", StringComparison.Ordinal);
+            Assert.DoesNotContain("object-position:", safe.GetAttribute("style") ?? "", StringComparison.Ordinal);
+            Assert.DoesNotContain("color:", safe.GetAttribute("style") ?? "", StringComparison.Ordinal);
+        }
+
         var linked = await RenderAsync("""{"type":"core/image","attrs":{"src":"/a.png","link":"/go","linkTarget":"_blank","rel":"ugc OPENER external","linkClass":"author-link"}}""");
         var anchor = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(linked.Html.Value).QuerySelector("figure > a")!;
         Assert.Equal("_blank", anchor.GetAttribute("target"));
@@ -180,6 +220,18 @@ public sealed class CoreBlockRendererHtmlTests
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         registry.Freeze();
+        var imageDefinition = registry.Find("core/image")!;
+        foreach (var attrs in new[]
+        {
+            """{"width":0,"height":77,"aspectRatio":"123/77","scale":"cover"}""",
+            """{"width":"auto","height":"77.5px","aspectRatio":"1.618","scale":"contain"}""",
+            """{"width":null,"height":null,"aspectRatio":null,"scale":null}""",
+        })
+        {
+            Assert.Empty(BlockSchema.Validate(imageDefinition, JsonSerializer.Deserialize<JsonElement>(attrs)));
+        }
+        var errors = BlockSchema.Validate(imageDefinition, JsonSerializer.Deserialize<JsonElement>("""{"width":-1,"height":"1px;color:red","aspectRatio":"1/0","scale":"fill"}"""));
+        Assert.Equal(["width", "height", "aspectRatio", "scale"], errors.Select(static error => error.Attribute));
         var normalized = new BlockSanitizer(new RichTextSanitizer(), registry).Sanitize(BlockTree.Parse("{\"v\":1,\"blocks\":[" + decorativeJson + "]}"), new SanitizeContext()).Blocks[0];
         Assert.Equal("", normalized.GetString("alt"));
         Assert.Null(normalized.GetString("link"));

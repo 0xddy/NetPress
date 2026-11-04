@@ -1,3 +1,8 @@
+import { setImageDimensions, IMAGE_DIMENSION_NAMES } from "../canvas/image-dimensions";
+import type { Transaction } from "prosemirror-state";
+import { setBlockAttrs, setBlockMarkup } from "../canvas/blocks";
+import { findById } from "../serialize/ids";
+import { closeHistory } from "prosemirror-history";
 import { SpacerSettings } from "./SpacerSettings";
 import { blockTarget } from "../canvas/blocks";
 /**
@@ -109,7 +114,9 @@ export function StylePicker(props: {
   const buttonDefault =
     props.definition.name === "core/button" && styles.some((style) => style.name === "fill");
   const options =
-    explicitDefault || buttonDefault ? styles : [{ name: "", label: __("Common.Default") }, ...styles];
+    explicitDefault || buttonDefault
+      ? styles
+      : [{ name: "", label: __("Common.Default") }, ...styles];
   const selected = props.value || (explicitDefault ? "default" : buttonDefault ? "fill" : "");
   const group = `${props.prefix}-style`;
   return (
@@ -149,7 +156,10 @@ export function SupportsPanels({
   const grid = useGridContext(store, node);
   const target = store && blockTarget(store.canvas.view.state);
   const parentLayout = target?.node === node ? target.parent.attrs.layout : null;
-  const flex = parentLayout?.type === "flex" ? { vertical: parentLayout.orientation === "vertical" } : undefined;
+  const flex =
+    parentLayout?.type === "flex"
+      ? { vertical: parentLayout.orientation === "vertical" }
+      : undefined;
   const zoomGroup = section === "zoom" && sidebar && definition.name === "core/group";
   const appearance = section !== "advanced" && !zoomGroup;
   const supports = definition.supports;
@@ -161,6 +171,7 @@ export function SupportsPanels({
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
   const hasDimensions =
+    definition.name === "core/image" ||
     supports?.minHeight === true ||
     supports?.minWidth === true ||
     supports?.blockGap === true ||
@@ -183,7 +194,8 @@ export function SupportsPanels({
     registered.some((style) => token === `is-style-${style.name}`);
   const selectedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
   const quote = definition.name === "core/quote";
-  const managedStyle = quote || definition.name === "core/button" || definition.name === "core/site-logo";
+  const managedStyle =
+    quote || definition.name === "core/button" || definition.name === "core/site-logo";
   const variationBlocked =
     managedStyle &&
     (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className));
@@ -312,22 +324,103 @@ export function SupportsPanels({
           onChange={onChangeMany}
         />
       )}
-      {section !== "styles" && section !== "advanced" && definition.name === "core/spacer" && !flex && (
-        <SpacerSettings store={store} definition={definition} node={node} palette={palette} prefix={prefix} onChange={onChange} onChangeMany={onChangeMany} announce={announce} />
-      )}
-      {appearance && (hasSpacing || hasDimensions || grid || flex) && sidebar && (
-        <DimensionsPanel
-          grid={grid}
-          flex={flex}
-          disabled={store ? !store.canvas.view.editable : false}
-          announce={announce}
-          definition={definition}
-          node={node}
-          palette={palette}
-          prefix={prefix}
-          onChange={onChangeMany}
-        />
-      )}
+      {section !== "styles" &&
+        section !== "advanced" &&
+        definition.name === "core/spacer" &&
+        !flex && (
+          <SpacerSettings
+            store={store}
+            definition={definition}
+            node={node}
+            palette={palette}
+            prefix={prefix}
+            onChange={onChange}
+            onChangeMany={onChangeMany}
+            announce={announce}
+          />
+        )}
+      {appearance &&
+        (hasSpacing || hasDimensions || grid || flex) &&
+        (sidebar || definition.name === "core/image") && (
+          <DimensionsPanel
+            store={store}
+            grid={grid}
+            flex={flex}
+            disabled={store ? !store.canvas.view.editable : false}
+            announce={announce}
+            definition={definition}
+            node={node}
+            palette={palette}
+            prefix={prefix}
+            onChange={(patch, separate) => {
+              if (definition.name !== "core/image" || !store) return onChangeMany(patch, separate);
+              const { view } = store.canvas;
+              if (view.isDestroyed || blockTarget(view.state)?.node.attrs.id !== node.attrs.id)
+                return;
+              const dimensions = Object.fromEntries(
+                Object.entries(patch).filter(([name]) =>
+                  IMAGE_DIMENSION_NAMES.some((key) => key === name),
+                ),
+              );
+              if (!Object.keys(dimensions).length) return onChangeMany(patch, separate);
+              const nonImage = Object.fromEntries(
+                Object.entries(patch).filter(
+                  ([name]) => !IMAGE_DIMENSION_NAMES.some((key) => key === name),
+                ),
+              );
+              let validated: Record<string, unknown> = {};
+              if (Object.keys(nonImage).length) {
+                if (
+                  !setBlockAttrs(nonImage)(
+                    view.state,
+                    (transaction) => {
+                      const target = findById(transaction.doc, String(node.attrs.id));
+                      if (target)
+                        validated = Object.fromEntries(
+                          Object.keys(nonImage).map((name) => [name, target.node.attrs[name]]),
+                        );
+                    },
+                    view,
+                  )
+                )
+                  return;
+                if (
+                  Object.entries(nonImage).some(
+                    ([name, value]) => JSON.stringify(validated[name]) !== JSON.stringify(value),
+                  )
+                )
+                  return;
+              }
+              let transaction: Transaction = separate ? closeHistory(view.state.tr) : view.state.tr;
+              if (
+                !setImageDimensions(node, dimensions, separate)(
+                  view.state,
+                  (tr) => {
+                    transaction = tr;
+                  },
+                  view,
+                )
+              )
+                return;
+              const target = findById(transaction.doc, String(node.attrs.id));
+              if (!target) return;
+              if (
+                Object.entries(validated).some(
+                  ([name, value]) =>
+                    JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value),
+                )
+              )
+                transaction = setBlockMarkup(transaction, target.pos, {
+                  ...target.node.attrs,
+                  ...validated,
+                });
+              if (!transaction.doc.eq(view.state.doc)) {
+                view.dispatch(transaction);
+                if (separate) view.dispatch(closeHistory(view.state.tr));
+              }
+            }}
+          />
+        )}
       {appearance && sidebar && (
         <BorderPanel
           key={`${prefix}-${definition.name}-${node.attrs.id}`}

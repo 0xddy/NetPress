@@ -24,10 +24,11 @@ import {
   uploadingOverlay,
 } from "./chrome";
 import { imageSource } from "../../schema/schema";
-import { imageAspectRatio } from "../../schema/dimensions";
+import { imageDimension, imageDimensionStyle } from "../../schema/dimensions";
 import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
+import { attachImageResize } from "./image-resize";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
 
@@ -43,6 +44,7 @@ export class ImageView implements NodeView {
   /** 媒体库查过的那个 ID 与结果（undefined = 还没查 / 在查）。 */
   private checked: { id: number; found: boolean } | null = null;
   private readonly input: HTMLInputElement;
+  private stopResize: (() => void) | undefined;
 
   constructor(
     node: Node,
@@ -116,6 +118,7 @@ export class ImageView implements NodeView {
   }
 
   destroy(): void {
+    this.stopResize?.();
     this.destroyed = true;
     this.emptySizeObserver?.disconnect();
     this.context.events.removeEventListener(duotonePaletteChanged, this.refreshDuotone);
@@ -140,22 +143,19 @@ export class ImageView implements NodeView {
   }
 
   private render(): void {
+    this.stopResize?.();
+    this.stopResize = undefined;
     const state = this.state();
     this.dom.dataset.state = state;
-    this.chrome.style.width =
-      state === "empty" && typeof this.node.attrs.width === "number" && this.node.attrs.width > 0
-        ? `${this.node.attrs.width}px`
-        : "";
+    const width = imageDimension(this.node.attrs.width);
+    const pixels = width && width !== "auto" ? Number.parseFloat(width) : null;
+    this.chrome.style.width = state === "empty" ? (width ?? "") : "";
     this.chrome.style.maxWidth = state === "empty" ? "100%" : "";
-    const compact =
-      state === "empty" &&
-      typeof this.node.attrs.width === "number" &&
-      this.node.attrs.width > 0 &&
-      this.node.attrs.width < 160;
+    const compact = state === "empty" && pixels !== null && pixels < 160;
     this.dom.toggleAttribute("data-empty-compact", compact);
     this.dom.dataset.emptySize = compact
       ? "small"
-      : typeof this.node.attrs.width === "number" && this.node.attrs.width < 480
+      : pixels !== null && pixels < 480
         ? "medium"
         : "large";
 
@@ -190,7 +190,9 @@ export class ImageView implements NodeView {
         );
         break;
       case "ready": {
-        this.chrome.appendChild(this.image());
+        const img = this.image();
+        this.chrome.appendChild(img);
+        this.stopResize = attachImageResize(this.view, this.node, this.chrome, img);
         if (
           this.node.attrs.isDecorative !== true &&
           typeof this.node.attrs.link === "string" &&
@@ -230,8 +232,8 @@ export class ImageView implements NodeView {
     const { alt } = this.node.attrs;
     const src = imageSource(this.node.attrs);
     if (src) img.src = src;
-    const ratio = imageAspectRatio(this.node.attrs.aspectRatio);
-    if (ratio) img.style.aspectRatio = ratio;
+    const dimensions = imageDimensionStyle(this.node.attrs);
+    if (dimensions) img.style.cssText = dimensions;
     img.alt = this.node.attrs.isDecorative === true ? "" : typeof alt === "string" ? alt : "";
     if (this.node.attrs.isDecorative === true) img.setAttribute("role", "none");
     if (typeof this.node.attrs.title === "string") img.title = this.node.attrs.title;
@@ -304,7 +306,11 @@ export class ImageView implements NodeView {
       if (current !== media) return;
       this.checked = { id: media, found: info !== null };
       if (info && !imageSource(this.node.attrs) && !bindingsOf(this.node).src) {
-        this.setAttrs({ src: info.url, width: info.width ?? null, height: info.height ?? null });
+        const variant =
+          typeof this.node.attrs.size === "string"
+            ? info.variants?.[this.node.attrs.size]
+            : undefined;
+        this.setAttrs({ src: variant?.url ?? info.url });
         return;
       }
       this.render();

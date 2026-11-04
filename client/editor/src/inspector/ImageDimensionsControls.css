@@ -1,0 +1,104 @@
+.npe-image-dimensions {
+  display: grid;
+  gap: 16px;
+}
+.npe-image-dimensions__field {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  font-size: var(--npa-wp-fs-sm);
+}
+.npe-image-dimensions__field > span:first-child,
+.npe-image-dimensions__scale legend {
+  font-size: var(--npa-wp-spacing-minimum-label-size);
+  font-weight: 500;
+}
+.npe-image-dimensions select,
+.npe-image-dimensions input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  padding: 8px 12px;
+  color: var(--npa-wp-text);
+  font: inherit;
+}
+.npe-image-dimensions__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.npe-image-dimensions__pixels {
+  position: relative;
+}
+.npe-image-dimensions__pixels input {
+  padding-right: 30px;
+}
+.npe-image-dimensions__pixels > span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--wp-admin-theme-color, var(--npa-wp-accent));
+  pointer-events: none;
+}
+.npe-image-dimensions__scale {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.npe-image-dimensions__scale legend {
+  margin-bottom: 8px;
+}
+.npe-image-dimensions__scale > div {
+  display: flex;
+}
+.npe-image-dimensions__scale button {
+  flex: 1;
+  height: 40px;
+  border: 1px solid var(--npa-wp-separator);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text-muted);
+}
+.npe-image-dimensions__scale button[aria-pressed="true"] {
+  border-color: var(--npa-wp-text);
+  color: var(--npa-wp-text);
+}
+.npe-image-dimensions__focal {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--npa-wp-surface-subtle);
+  cursor: crosshair;
+  touch-action: none;
+}
+.npe-image-dimensions__focal img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.npe-image-dimensions__focal > span {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--npa-wp-surface);
+  border-radius: var(--npa-wp-r-full);
+  background: color-mix(in srgb, var(--npa-wp-surface) 40%, transparent);
+  pointer-events: none;
+}
+
+.npe-image-resolution__select {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}

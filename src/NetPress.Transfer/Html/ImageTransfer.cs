@@ -29,16 +29,14 @@ internal static partial class ImageTransfer
             target["lightbox"] = lightbox;
         foreach (var dimension in new[] { "width", "height" })
         {
-            if (Text(source?[dimension]) is { } css && css.EndsWith("px", StringComparison.OrdinalIgnoreCase) &&
-                int.TryParse(css.AsSpan(0, css.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) && pixels > 0)
-            {
-                target[dimension] = pixels;
-            }
+            var css = Dimension(source?[dimension] ?? JsonValue.Create(Css(image, dimension)));
+            if (css is not null)
+                target[dimension] = css != "auto" && int.TryParse(css.AsSpan(0, css.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) ? JsonValue.Create(pixels) : JsonValue.Create(css);
         }
         var ratio = Ratio(Text(source?["aspectRatio"]));
         if (source?["aspectRatio"] is null && image?.GetAttribute("style") is { } styles)
         {
-            // 仅接受预设比例，不把 CSS 中的 URL、表达式或其它声明带入属性。
+            // 仅接受正数比例，不把 CSS 中的 URL、表达式或其它声明带入属性。
             foreach (var declaration in styles.Split(';'))
             {
                 var parts = declaration.Split(':', 2);
@@ -48,6 +46,18 @@ internal static partial class ImageTransfer
         }
         if (ratio is not null)
             target["aspectRatio"] = ratio;
+        if ((Text(source?["scale"]) ?? (source?["scale"] is null ? Css(image, "object-fit") : null)) is ("cover" or "contain") and var scale)
+            target["scale"] = scale;
+        if (FocalPoint(source?["focalPoint"]) is { } point)
+        {
+            target["focalPoint"] = point;
+        }
+        else if (source?["focalPoint"] is null && Css(image, "object-position") is { } position && PositionPattern().Match(position) is { Success: true } match)
+        {
+            var candidate = new JsonObject { ["x"] = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) / 100, ["y"] = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) / 100 };
+            if (FocalPoint(candidate) is { } valid)
+                target["focalPoint"] = valid;
+        }
         ImportDuotone(target, source);
     }
 
@@ -81,12 +91,16 @@ internal static partial class ImageTransfer
             result["aspectRatio"] = ratio;
         if (block.GetBoolean("isDecorative"))
             result["isDecorative"] = true;
+        var native = block.Attrs is { } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
         foreach (var dimension in new[] { "width", "height" })
         {
-            if (block.GetInt32(dimension) is > 0 and var pixels)
-                result[dimension] = pixels.ToString(CultureInfo.InvariantCulture) + "px";
+            if (Dimension(native?[dimension]) is { } css)
+                result[dimension] = css;
         }
-        var native = block.Attrs is { } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
+        if (block.GetString("scale") is ("cover" or "contain") and var scale)
+            result["scale"] = scale;
+        if (FocalPoint(native?["focalPoint"]) is { } point)
+            result["focalPoint"] = point;
         if (Lightbox(native?["lightbox"]) is { } lightbox)
             result["lightbox"] = lightbox;
         var duotone = ExportDuotone(native);
@@ -139,6 +153,12 @@ internal static partial class ImageTransfer
         {
             styles.Add("height:" + height);
         }
+        if (Text(attributes["scale"]) is { } scale)
+        {
+            styles.Add("object-fit:" + scale);
+            if (FocalPoint(attributes["focalPoint"]) is { } point)
+                styles.Add("object-position:" + (point["x"]!.GetValue<double>() * 100).ToString("0.####", CultureInfo.InvariantCulture) + "% " + (point["y"]!.GetValue<double>() * 100).ToString("0.####", CultureInfo.InvariantCulture) + "%");
+        }
         if (styles.Count > 0)
             image.SetAttribute("style", string.Join(';', styles));
         image.RemoveAttribute("loading");
@@ -166,7 +186,36 @@ internal static partial class ImageTransfer
         return (attributes.Count == 0 ? null : attributes.ToJsonString(), figure.OuterHtml.Replace(image.OuterHtml, image.OuterHtml[..^1] + "/>", StringComparison.Ordinal));
     }
 
-    internal static string? Ratio(string? value) => value is "1" or "4/3" or "3/4" or "3/2" or "2/3" or "16/9" or "9/16" ? value : null;
+    internal static string? Ratio(string? value) => value is { Length: > 0 and <= 64 } && RatioPattern().IsMatch(value) &&
+        value.Split('/').All(static part => double.TryParse(part, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) && n > 0) ? value : null;
+
+    private static string? Dimension(JsonNode? value)
+    {
+        if (value is JsonValue number && number.TryGetValue<double>(out var n) && double.IsFinite(n) && n >= 0)
+            return n.ToString("0.################", CultureInfo.InvariantCulture) + "px";
+        var css = Text(value);
+        return css is { Length: <= 64 } && (css == "auto" || DimensionPattern().IsMatch(css) && double.TryParse(css.AsSpan(0, css.Length - 2), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var pixels) && double.IsFinite(pixels)) ? css : null;
+    }
+
+    private static JsonObject? FocalPoint(JsonNode? node)
+    {
+        if (node is not JsonObject point || point["x"] is not JsonValue vx || point["y"] is not JsonValue vy ||
+            !vx.TryGetValue<double>(out var x) || !vy.TryGetValue<double>(out var y) || !double.IsFinite(x) || !double.IsFinite(y) || x is < 0 or > 1 || y is < 0 or > 1)
+        {
+            return null;
+        }
+        return new JsonObject { ["x"] = x, ["y"] = y };
+    }
+
+    private static string? Css(IElement? element, string name) => element?.GetAttribute("style")?.Split(';')
+        .Select(static declaration => declaration.Split(':', 2)).LastOrDefault(parts => parts.Length == 2 && parts[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))?[1].Trim();
+
+    [GeneratedRegex(@"\A(?:\d+(?:\.\d+)?|\.\d+)px\z")]
+    private static partial Regex DimensionPattern();
+    [GeneratedRegex(@"\A(?:\d+(?:\.\d+)?|\.\d+)(?:/(?:\d+(?:\.\d+)?|\.\d+))?\z")]
+    private static partial Regex RatioPattern();
+    [GeneratedRegex(@"\A(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%\z")]
+    private static partial Regex PositionPattern();
 
     internal static string? Relation(string? value, string? target)
     {

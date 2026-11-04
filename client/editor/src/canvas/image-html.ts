@@ -4,8 +4,9 @@ import { imageAnchor, readImageAnchor } from "../schema/image-link";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
 import { onlyAttributes, safeAddress, structuralChildren, supportedInline } from "./figure-html";
+import { imageDimension, imageDimensionStyle, readImageDimensions } from "../schema/dimensions";
 
-// 前台 ImageAttrs.Width / Height 使用 Int32。
+// HTML 数值属性保留旧整数写法；px/auto 通过安全的内联样式保存。
 const MAX_DIMENSION = 2_147_483_647;
 
 function text(value: unknown): string {
@@ -16,7 +17,7 @@ function text(value: unknown): string {
 function dimensionSource(value: unknown): string | null {
   return typeof value === "number" &&
     Number.isSafeInteger(value) &&
-    value > 0 &&
+    value >= 0 &&
     value <= MAX_DIMENSION
     ? String(value)
     : null;
@@ -37,6 +38,17 @@ export function imageHtmlSource(codec: Codec, node: PmNode): string {
     const value = dimensionSource(node.attrs[name]);
     if (value !== null) img.setAttribute(name, value);
   }
+  const style = imageDimensionStyle(node.attrs)
+    ?.split(";")
+    .filter(
+      (part) =>
+        !(
+          part.startsWith("width:") &&
+          (dimensionSource(node.attrs.width) !== null || imageDimension(node.attrs.width) === null)
+        ) && !(part.startsWith("height:") && dimensionSource(node.attrs.height) !== null),
+    )
+    .join(";");
+  if (style) img.setAttribute("style", style);
   const link = imageAnchor(node.attrs);
   if (link) {
     const anchor = inert.createElement("a");
@@ -76,10 +88,36 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   if (
     img.localName !== "img" ||
     img.childNodes.length ||
-    !onlyAttributes(img, ["src", "alt", "title", "width", "height", "role"])
+    !onlyAttributes(img, ["src", "alt", "title", "width", "height", "role", "style"])
   )
     return null;
   const caption = children[1];
+  const dimensions = readImageDimensions(img as HTMLElement);
+  const styles: Readonly<Record<string, string>> = {
+    width: "width",
+    height: "height",
+    "aspect-ratio": "aspectRatio",
+    "object-fit": "scale",
+    "object-position": "focalPoint",
+  };
+  const declared = new Set<string>();
+  for (const declaration of (img.getAttribute("style") ?? "")
+    .split(";")
+    .filter((part) => part.trim())) {
+    const parts = declaration.split(":");
+    const name = parts[0]?.trim().toLowerCase() ?? "";
+    const key = styles[name];
+    if (
+      parts.length !== 2 ||
+      !key ||
+      dimensions[key] == null ||
+      declared.has(name) ||
+      /(?:!|[()]|\/\*|\*\/)/.test(parts[1]!)
+    )
+      return null;
+    declared.add(name);
+    if ((name === "width" || name === "height") && !imageDimension(parts[1]!.trim())) return null;
+  }
   const decorative = img.getAttribute("role") === "none";
   if (
     (img.hasAttribute("role") && !decorative) ||
@@ -116,15 +154,28 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   if (link !== text(node.attrs.link)) attrs.link = link;
   if (linkAttrs) Object.assign(attrs, linkAttrs);
   for (const name of ["width", "height"] as const) {
+    if (declared.has(name)) {
+      if (imageDimension(dimensions[name]) !== imageDimension(node.attrs[name]))
+        attrs[name] = dimensions[name];
+      continue;
+    }
     const value = img.getAttribute(name);
-    if (value === dimensionSource(node.attrs[name])) continue;
+    if (
+      value === dimensionSource(node.attrs[name]) &&
+      !(value === null && imageDimension(node.attrs[name]) !== null)
+    )
+      continue;
     if (value === null) attrs[name] = null;
     else {
       if (!/^\d+$/.test(value)) return null;
       const size = Number(value);
-      if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_DIMENSION) return null;
+      if (!Number.isSafeInteger(size) || size < 0 || size > MAX_DIMENSION) return null;
       attrs[name] = size;
     }
+  }
+  for (const name of ["aspectRatio", "scale", "focalPoint"] as const) {
+    if (JSON.stringify(dimensions[name] ?? null) !== JSON.stringify(node.attrs[name] ?? null))
+      attrs[name] = dimensions[name] ?? null;
   }
   try {
     const content = caption

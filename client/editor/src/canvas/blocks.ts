@@ -15,6 +15,7 @@ import { canvasModel, hasPlainInlineContent } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
 import { spacingBindingBlocked } from "../schema/spacing";
 import { layoutBindingBlocked } from "../schema/layout";
+import { imageDimension } from "../schema/dimensions";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
 import {
   BINDINGS_ATTR,
@@ -690,6 +691,11 @@ function pickAttrs(
   for (const [name, value] of Object.entries(attrs)) {
     if (name === "id" || name === "v" || !(name in known)) continue;
     if (
+      !(
+        definition.name === "core/image" &&
+        (name === "width" || name === "height") &&
+        imageDimension(value) !== null
+      ) &&
       !matchesType(
         name === "layout" && definition.supports?.layout
           ? "object"

@@ -1952,14 +1952,20 @@ public sealed class TransferTests
             AuthorId = authorId,
         }, Ct)).Item!;
         var converter = new HtmlBlockConverter();
-        var source = $$$$"""
-            <!-- wp:image {"id":{{{{asset.Id}}}},"sizeSlug":"full","align":"center","style":{"color":{"duotone":["#FFEE58","#503AA8"]}}} -->
-            <figure class="wp-block-image aligncenter size-full"><a href="/original"><img src="/original.png" alt="山湖" width="120" height="80" class="wp-image-{{{{asset.Id}}}}"/></a><figcaption class="wp-element-caption">示例<strong>说明</strong></figcaption></figure><!-- /wp:image -->
+        var source = $$$$$$"""
+            <!-- wp:image {"id":{{{{{{asset.Id}}}}}},"sizeSlug":"full","align":"center","style":{"color":{"duotone":["#FFEE58","#503AA8"]}}} -->
+            <figure class="wp-block-image aligncenter size-full"><a href="/original"><img src="/original.png" alt="山湖" width="120" height="80" class="wp-image-{{{{{{asset.Id}}}}}}"/></a><figcaption class="wp-element-caption">示例<strong>说明</strong></figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"style":{"color":{"duotone":"var:preset|duotone|unknown-theme-preset"}}} --><figure class="wp-block-image"><img src="/preset.png" alt="主题"/></figure><!-- /wp:image -->
             <!-- wp:image --><figure class="wp-block-image"><img src="/cleared.png" alt="清除"/></figure><!-- /wp:image -->
+            <!-- wp:image {"width":"123px","height":"77px","aspectRatio":"123/77","scale":"contain","focalPoint":{"x":0.2,"y":0.8},"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"dimension-image"}}}}} --><figure class="wp-block-image"><a href="/dimensions-link"><img src="/dimensions.png" alt="尺寸图"/></a><figcaption class="wp-element-caption">尺寸<strong>说明</strong></figcaption></figure><!-- /wp:image -->
+            <!-- wp:image {"width":"auto","height":"77.5px","aspectRatio":"1.618","scale":"cover","focalPoint":{"x":0,"y":1}} --><figure class="wp-block-image"><img src="/decimal.png" alt="小数图"/></figure><!-- /wp:image -->
             """;
         var tree = converter.Convert(source, new HtmlConvertOptions { MapMediaId = static id => id });
-        Assert.Equal(3, tree.Blocks.Count);
+        Assert.Equal(5, tree.Blocks.Count);
+        Assert.Equal(123, tree.Blocks[3].GetInt32("width"));
+        Assert.Equal(77, tree.Blocks[3].GetInt32("height"));
+        Assert.Equal("auto", tree.Blocks[4].GetString("width"));
+        Assert.Equal("77.5px", tree.Blocks[4].GetString("height"));
         Assert.Equal("#FFEE58", tree.Blocks[0].Attrs!.Value.GetProperty("duotone")[0].GetString());
         Assert.Equal("unknown-theme-preset", tree.Blocks[1].GetString("duotonePreset"));
         Assert.False(tree.Blocks[1].Attrs!.Value.TryGetProperty("duotone", out _));
@@ -1989,6 +1995,8 @@ public sealed class TransferTests
         Assert.DoesNotContain("np-duotone-", html, StringComparison.Ordinal);
         Assert.Contains("class=\"wp-block-image aligncenter size-full is-resized\"", html, StringComparison.Ordinal);
         Assert.Contains("class=\"wp-image-" + asset.Id + "\"", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"aspect-ratio:123/77;width:123px;height:77px;object-fit:contain;object-position:20% 80%\"", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"aspect-ratio:1.618;width:auto;height:77.5px;object-fit:cover;object-position:0% 100%\"", html, StringComparison.Ordinal);
         async Task<Content> Import(string slug)
         {
             item.Element(wp + "post_id")!.Value = "0";
@@ -2012,6 +2020,38 @@ public sealed class TransferTests
         Assert.Equal(80, image.GetInt32("height"));
         Assert.Equal("unknown-theme-preset", restored.Body.Blocks[1].GetString("duotonePreset"));
         Assert.False(restored.Body.Blocks[2].Attrs!.Value.TryGetProperty("duotone", out _));
+        var dimensions = restored.Body.Blocks[3];
+        Assert.Equal(123, dimensions.GetInt32("width"));
+        Assert.Equal(77, dimensions.GetInt32("height"));
+        Assert.Equal("123/77", dimensions.GetString("aspectRatio"));
+        Assert.Equal("contain", dimensions.GetString("scale"));
+        Assert.Equal(0.2, dimensions.Attrs!.Value.GetProperty("focalPoint").GetProperty("x").GetDouble());
+        Assert.Equal("/dimensions.png", dimensions.GetString("src"));
+        Assert.Equal("/dimensions-link", dimensions.GetString("link"));
+        Assert.Equal("尺寸<strong>说明</strong>", dimensions.GetString("caption"));
+        Assert.Equal("core/field", dimensions.Bindings!["src"].Source);
+        Assert.Equal("dimension-image", dimensions.Bindings["src"].Args!.Value.GetProperty("key").GetString());
+        Assert.Equal("auto", restored.Body.Blocks[4].GetString("width"));
+        Assert.Equal("77.5px", restored.Body.Blocks[4].GetString("height"));
+        Assert.Equal("1.618", restored.Body.Blocks[4].GetString("aspectRatio"));
+        Assert.Equal("cover", restored.Body.Blocks[4].GetString("scale"));
+
+        // 无本站私有数据的普通 HTML 也只读取允许的显示样式，非法输入不混入 CSS。
+        var styled = Assert.Single(converter.Convert("<figure><img src=\"/styled.png\" width=\"900\" height=\"600\" style=\"width:123px;height:auto;aspect-ratio:123/77;object-fit:contain;object-position:20% 80%\"></figure>").Blocks);
+        Assert.Equal(123, styled.GetInt32("width"));
+        Assert.Equal("auto", styled.GetString("height"));
+        Assert.Equal("123/77", styled.GetString("aspectRatio"));
+        foreach (var invalid in new[]
+        {
+            """{"width":-1,"height":"-2px","aspectRatio":"0/1","scale":"fill","focalPoint":{"x":-1,"y":0}}""",
+            """{"width":"10px;color:red","height":"50%","aspectRatio":"1/0","scale":"url(/bad)","focalPoint":{"x":0,"y":2}}""",
+        })
+        {
+            var rejected = Assert.Single(converter.Convert("<!-- wp:image " + invalid + " --><figure><img src=\"/safe.png\"></figure><!-- /wp:image -->").Blocks);
+            foreach (var name in new[] { "width", "height", "aspectRatio", "scale", "focalPoint" })
+                Assert.False(rejected.Attrs!.Value.TryGetProperty(name, out _));
+            Assert.Equal("/safe.png", rejected.GetString("src"));
+        }
 
         // 不从任意滤镜 URL 或 SVG 推导双色；畸形属性只忽略双色，图片本身仍可导入。
         foreach (var value in new[] { "null", "42", "[]", "[42,\"#fff\"]", "[null,\"#fff\"]", "[\"rgb(999,0,0)\",\"#fff\"]", "[\"#000\"]", "[\"#000\",\"#fff\",\"red\"]", "[\"url(https://bad.test/filter)\",\"#fff\"]", "[\"<svg/onload=alert(1)>\",\"#fff\"]", "\"var:preset|duotone|bad/slug\"", "{}" })

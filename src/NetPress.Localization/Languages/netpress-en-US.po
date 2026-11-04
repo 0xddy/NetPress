@@ -21971,3 +21971,21 @@ msgstr "The menu was changed by another user. Your changes have been retained. R
 
 msgid "Navigation.DiscardMenu"
 msgstr "Discard menu changes"
+
+msgid "ImageDimensions.Scale"
+msgstr "Scale"
+
+msgid "ImageDimensions.Cover"
+msgstr "Cover"
+
+msgid "ImageDimensions.Custom"
+msgstr "Custom"
+
+msgid "ImageDimensions.Auto"
+msgstr "Auto"
+
+msgid "ImageDimensions.ResolutionHelp"
+msgstr "Select the size of the source image."
+
+msgid "ImageDimensions.SettingsOptions"
+msgstr "Settings options"

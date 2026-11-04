@@ -99,28 +99,47 @@ const THREE: BlockTree = {
 };
 
 it("站点标题的主页链接和新窗口开关只改区块属性，副标题不显示链接设置", async () => {
-  const { canvas, store, ui } = setup({ v: 1, blocks: [
-    { id: "title", type: "core/site-title" }, { id: "tagline", type: "core/site-tagline" },
-  ] }, (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))));
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [
+        { id: "title", type: "core/site-title" },
+        { id: "tagline", type: "core/site-tagline" },
+      ],
+    },
+    (canvas) =>
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+      ),
+  );
   const show = () => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
   const toggle = (key: string) => {
     const label = [...ui.querySelectorAll("label")].find((label) => label.textContent === __(key))!;
-    return (document.getElementById(label.htmlFor) ?? label.querySelector("input")) as HTMLInputElement;
+    return (document.getElementById(label.htmlFor) ??
+      label.querySelector("input")) as HTMLInputElement;
   };
   try {
-    show(); await flush();
+    show();
+    await flush();
     expect(toggle("SiteIdentity.LinkToHome").checked).toBe(true);
-    toggle("ImageLink.OpenInNewWindow").click(); await flush();
+    toggle("ImageLink.OpenInNewWindow").click();
+    await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.linkTarget).toBe("_blank");
-    toggle("SiteIdentity.LinkToHome").click(); await flush();
+    toggle("SiteIdentity.LinkToHome").click();
+    await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.isLink).toBe(false);
     expect(ui.textContent).not.toContain(__("ImageLink.OpenInNewWindow"));
     expect(canvas.view.dom.querySelector("h1 a")).toBeNull();
-    canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)));
+    canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)),
+    );
     await flush();
     expect(ui.textContent).not.toContain(__("SiteIdentity.LinkToHome"));
     expect(canvas.getTree().blocks.every((block) => !block.attrs?.text)).toBe(true);
-  } finally { render(null, ui); canvas.destroy(); }
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
 });
 
 it("关闭导航浮层在画布编辑富文本，三模式往返保留标签并逐步撤销，图标使用无格式的可访问名称", async () => {
@@ -473,6 +492,244 @@ it("网格直接子项按实际列数编辑两轴并单步撤销，组合重置�
 });
 
 describe("检查器 · 区块标签", () => {
+  it("图片同一尺寸菜单管理像素、比例、拉伸、焦点和独立撤销，分辨率保留显示属性且旧控件不能跨块写入", async () => {
+    const item: MediaInfo = {
+      id: 7,
+      url: "/full.jpg",
+      mimeType: "image/jpeg",
+      title: "图片",
+      alt: "",
+      fileName: "full.jpg",
+      variants: {
+        thumbnail: { url: "/thumb.jpg", width: 150, height: 150 },
+        medium: { url: "/medium.jpg", width: 300, height: 200 },
+        unknown: { url: "/unknown.jpg", width: 500, height: 500 },
+      },
+    };
+    const { canvas, ui, store } = setup(
+      {
+        v: 1,
+        blocks: [
+          {
+            id: "image-a",
+            type: "core/image",
+            attrs: {
+              media: 7,
+              src: "/full.jpg",
+              width: 123,
+              height: 77,
+              caption: "保留说明",
+              link: "/independent",
+              customMarginTop: "12px",
+              customMarginBottom: "12px",
+              customMarginLeft: "8px",
+              customMarginRight: "8px",
+            },
+          },
+          { id: "image-b", type: "core/image", attrs: { src: "/other.jpg" } },
+        ],
+      },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+        ),
+      { ...nullMediaService, get: vi.fn(async () => item) },
+    );
+    const { view } = canvas;
+    const attrs = () => view.state.doc.firstChild!.attrs;
+    const field = (name: string) =>
+      ui.querySelector<HTMLInputElement>(`#npe-image-a-image-${name}`)!;
+    const input = async (name: string, value: string) => {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    const choose = async (name: string, value: string) => {
+      const select = field(name) as unknown as HTMLSelectElement;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+    };
+    const button = (label: string) =>
+      document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const open = async () => {
+      button(__("DimensionsPanel.DimensionsOptions")).click();
+      await flush();
+    };
+    try {
+      await vi.waitFor(() =>
+        expect(ui.querySelector(".npe-image-resolution select")).not.toBeNull(),
+      );
+      expect(ui.querySelectorAll(".npe-dimensions")).toHaveLength(1);
+      for (const axis of ["Vertical", "Horizontal"] as const) {
+        const label = `${__(`DimensionsPanel.${axis}`)} ${__("DimensionsPanel.Margin")}`;
+        expect(ui.querySelector(`.npe-dimensions input[aria-label="${label}"]`)).not.toBeNull();
+      }
+      expect(field("width").value).toBe("123");
+      expect(field("height").value).toBe("77");
+      expect(field("width").min).toBe("0");
+      expect(field("width").step).toBe("1");
+      expect(field("width").max).toBe("");
+      expect(attrs().scale).toBeNull();
+      await input("width", "0");
+      expect(field("width").value).toBe("0");
+      await input("width", "123");
+      await choose("ratio", "1");
+      expect(attrs()).toMatchObject({
+        width: "123px",
+        height: null,
+        aspectRatio: "1",
+        scale: "cover",
+      });
+      const preservedDimensions = { width: attrs().width, height: attrs().height };
+      for (const align of ["wide", "full"]) {
+        view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...attrs(), align }));
+        await flush();
+        expect(field("width")).toBeNull();
+        expect(field("height")).toBeNull();
+        expect(field("ratio")).not.toBeNull();
+        expect(ui.querySelector(".npe-image-dimensions__scale")).not.toBeNull();
+        await open();
+        const menuItems = [
+          ...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]'),
+        ];
+        expect(menuItems.some((item) => item.textContent?.trim() === __("Common.Width"))).toBe(
+          false,
+        );
+        expect(menuItems.some((item) => item.textContent?.trim() === __("Spacer.Height"))).toBe(
+          false,
+        );
+        await open();
+        expect(attrs()).toMatchObject(preservedDimensions);
+      }
+      view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...attrs(), align: null }));
+      await flush();
+      expect(field("width").value).toBe("123");
+      const contain = [
+        ...ui.querySelectorAll<HTMLButtonElement>(".npe-image-dimensions__scale button"),
+      ][1]!;
+      contain.click();
+      await flush();
+      expect(attrs().scale).toBe("contain");
+      const x = ui.querySelector<HTMLInputElement>(
+        ".npe-image-dimensions__focal + .npe-image-dimensions__pair input",
+      )!;
+      x.value = "25";
+      x.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(attrs().focalPoint).toEqual({ x: 0.25, y: 0.5 });
+      const focal = ui.querySelector<HTMLButtonElement>(".npe-image-dimensions__focal")!;
+      focal.setPointerCapture = vi.fn();
+      focal.releasePointerCapture = vi.fn();
+      focal.hasPointerCapture = () => true;
+      vi.spyOn(focal, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 100,
+      } as DOMRect);
+      const pointer = async (type: string, x: number, y: number) => {
+        const event = new Event(type, { bubbles: true });
+        Object.assign(event, { pointerId: 1, button: 0, clientX: x, clientY: y });
+        focal.dispatchEvent(event);
+        await flush();
+      };
+      await pointer("pointerdown", 50, 25);
+      expect(ui.querySelector(".npe-image-dimensions__focal")).toBe(focal);
+      await pointer("pointermove", 150, 75);
+      await pointer("pointerup", 150, 75);
+      expect(attrs().focalPoint).toEqual({ x: 0.75, y: 0.75 });
+      focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      await flush();
+      expect(attrs().focalPoint).toEqual({ x: 0.74, y: 0.75 });
+      await input("height", "77");
+      expect(attrs().aspectRatio).toBeNull();
+      await open();
+      button(`${__("Common.Reset")} ${__("Common.Width")}`).click();
+      await flush();
+      expect(attrs().width).toBe("auto");
+      expect(attrs().height).toBe("77px");
+      undo(view.state, view.dispatch);
+      await flush();
+      expect(attrs().width).toBe("123px");
+      await open();
+      const resolution = ui.querySelector<HTMLSelectElement>(".npe-image-resolution select")!;
+      expect([...resolution.options].map((option) => option.value)).toEqual([
+        "thumbnail",
+        "medium",
+        "full",
+      ]);
+      const before = { ...attrs() };
+      resolution.value = "medium";
+      resolution.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+      expect(attrs()).toEqual({ ...before, src: "/medium.jpg", size: "medium" });
+      await open();
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .find((item) => item.textContent === __("BindingsPanel.ResetAll"))!
+        .click();
+      await flush();
+      expect(attrs()).toMatchObject({
+        width: null,
+        height: null,
+        aspectRatio: null,
+        scale: null,
+        focalPoint: null,
+        src: "/medium.jpg",
+        size: "medium",
+        link: "/independent",
+        customMarginTop: null,
+        customMarginBottom: null,
+        customMarginLeft: null,
+        customMarginRight: null,
+      });
+      expect(view.state.doc.firstChild!.textContent).toBe("保留说明");
+      undo(view.state, view.dispatch);
+      await flush();
+      expect(attrs()).toEqual({ ...before, src: "/medium.jpg", size: "medium" });
+      await open();
+      const stale = field("width");
+      view.dispatch(
+        view.state.tr.setSelection(
+          NodeSelection.create(view.state.doc, view.state.doc.firstChild!.nodeSize),
+        ),
+      );
+      stale.value = "999";
+      stale.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(view.state.doc.lastChild!.attrs.width).toBeNull();
+      view.setProps({ editable: () => false });
+      store.notify();
+      await flush();
+      expect(ui.querySelector<HTMLInputElement>("#npe-image-b-image-width")!.disabled).toBe(true);
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      await flush();
+      render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+      await vi.waitFor(() => expect(ui.querySelector(".npe-image-resolution")).not.toBeNull());
+      expect(ui.querySelector(".npe-image-media")).not.toBeNull();
+      expect(ui.querySelector(".npe-dimensions")).toBeNull();
+      const stylesTab = ui.querySelector<HTMLButtonElement>("#npe-image-a-image-tab-styles")!;
+      stylesTab.click();
+      await flush();
+      expect(stylesTab.getAttribute("aria-selected")).toBe("true");
+      expect(ui.querySelector(".npe-image-resolution")).toBeNull();
+      expect(ui.querySelector(".npe-image-media")).toBeNull();
+      expect(ui.querySelectorAll(".npe-dimensions")).toHaveLength(1);
+      expect(ui.querySelector('[role="tabpanel"]')!.getAttribute("aria-labelledby")).toBe(
+        stylesTab.id,
+      );
+      expect(field("width").disabled).toBe(true);
+      stylesTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+      await flush();
+      expect(ui.querySelector(".npe-dimensions")).toBeNull();
+      expect(
+        ui.querySelector("#npe-image-a-image-tab-settings")!.getAttribute("aria-selected"),
+      ).toBe("true");
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it("图库单图保留设置、空图隐藏面板，异步分辨率回包不覆盖已切换的区块", async () => {
     let finish!: (value: MediaInfo | null) => void;
     const media = {
@@ -804,7 +1061,9 @@ describe("检查器 · 区块标签", () => {
       expect(attrs()).toMatchObject({ url: "/detail", target: "named-frame", rel: "external" });
       await patch({ type: "submit" });
       await switchElement("button");
-      expect(canvas.view.dom.querySelector("button.npe-button")?.getAttribute("type")).toBe("submit");
+      expect(canvas.view.dom.querySelector("button.npe-button")?.getAttribute("type")).toBe(
+        "submit",
+      );
       await switchElement("a");
       expect(attrs().type).toBe("submit");
       expect(attrs().url).toBe("/detail");
@@ -3140,61 +3399,151 @@ describe("检查器 · 区块标签", () => {
   });
 });
 
-
 it("共享菜单选择、新建及经典导入只保存ref，真实内容可编辑，管理链接与主题权限匹配", async () => {
-  const context: MountContext = { apiBase: "/shared-ui", csrf: { header: "X", token: "t" }, user: { id: 901, name: "admin", capabilities: ["site:themes"] }, locale: "zh-CN", page: { url: "/edit", title: "", pluginId: "core" } };
-  const shared = { id: 7, version: 1, title: "Shared Test", status: "published", body: { v: 1, blocks: [{ id: "link", type: "core/navigation-link", attrs: { label: "Shared Link", url: "/shared" } }] } };
-  const alternative = { ...shared, id: 10, title: "Alternative Test", body: { v: 1, blocks: [{ id: "alternative-link", type: "core/navigation-link", attrs: { label: "Alternative Link", url: "/alternative" } }] } };
+  const context: MountContext = {
+    apiBase: "/shared-ui",
+    csrf: { header: "X", token: "t" },
+    user: { id: 901, name: "admin", capabilities: ["site:themes"] },
+    locale: "zh-CN",
+    page: { url: "/edit", title: "", pluginId: "core" },
+  };
+  const shared = {
+    id: 7,
+    version: 1,
+    title: "Shared Test",
+    status: "published",
+    body: {
+      v: 1,
+      blocks: [
+        {
+          id: "link",
+          type: "core/navigation-link",
+          attrs: { label: "Shared Link", url: "/shared" },
+        },
+      ],
+    },
+  };
+  const alternative = {
+    ...shared,
+    id: 10,
+    title: "Alternative Test",
+    body: {
+      v: 1,
+      blocks: [
+        {
+          id: "alternative-link",
+          type: "core/navigation-link",
+          attrs: { label: "Alternative Link", url: "/alternative" },
+        },
+      ],
+    },
+  };
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     if (String(url).endsWith("/menus")) return Response.json([{ id: 5, name: "Classic Test" }]);
-    if (String(url).includes("import-classic")) return Response.json({ ...shared, id: 9, title: "Classic Test", status: "draft" });
-    if (init?.method === "POST") return Response.json({ ...shared, id: 8, title: __("Navigation.DefaultMenuTitle"), status: "draft", body: { v: 1, blocks: [] } });
-    if (String(url).includes("?")) return Response.json({ items: [shared, alternative], total: 2, totalPages: 1 });
+    if (String(url).includes("import-classic"))
+      return Response.json({ ...shared, id: 9, title: "Classic Test", status: "draft" });
+    if (init?.method === "POST")
+      return Response.json({
+        ...shared,
+        id: 8,
+        title: __("Navigation.DefaultMenuTitle"),
+        status: "draft",
+        body: { v: 1, blocks: [] },
+      });
+    if (String(url).includes("?"))
+      return Response.json({ items: [shared, alternative], total: 2, totalPages: 1 });
     return Response.json(String(url).endsWith("/10") ? alternative : shared);
   });
-  const { canvas, store, ui } = setup({ v: 1, blocks: [
-    { id: "before-menu", type: "core/paragraph", attrs: { text: "Before menu" } },
-    { id: "nav-shared", type: "core/navigation" },
-    { id: "after-menu", type: "core/paragraph", attrs: { text: "After menu" } },
-  ] },
-    (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, canvas.view.state.doc.child(0).nodeSize))), nullMediaService, context);
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [
+        { id: "before-menu", type: "core/paragraph", attrs: { text: "Before menu" } },
+        { id: "nav-shared", type: "core/navigation" },
+        { id: "after-menu", type: "core/paragraph", attrs: { text: "After menu" } },
+      ],
+    },
+    (canvas) =>
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(
+          NodeSelection.create(canvas.view.state.doc, canvas.view.state.doc.child(0).nodeSize),
+        ),
+      ),
+    nullMediaService,
+    context,
+  );
   render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
   const choose = async (label: string) => {
-    ui.querySelector<HTMLButtonElement>('.npe-shared-navigation-control button[aria-haspopup]')!.click(); await flush();
-    const item = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemradio"]')].find((button) => button.textContent?.trim() === label)!;
-    expect(item).toBeDefined(); item.click();
+    ui.querySelector<HTMLButtonElement>(
+      ".npe-shared-navigation-control button[aria-haspopup]",
+    )!.click();
+    await flush();
+    const item = [
+      ...document.body.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"], [role="menuitemradio"]',
+      ),
+    ].find((button) => button.textContent?.trim() === label)!;
+    expect(item).toBeDefined();
+    item.click();
     expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
     expect((canvas.view.state.selection as NodeSelection).node.attrs.id).toBe("nav-shared");
-    await flush(); await flush();
+    await flush();
+    await flush();
     expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
     expect((canvas.view.state.selection as NodeSelection).node.attrs.id).toBe("nav-shared");
-    expect(ui.querySelector('.npe-shared-navigation-control')).not.toBeNull();
+    expect(ui.querySelector(".npe-shared-navigation-control")).not.toBeNull();
     expect(canvas.getTree().blocks[0]!.attrs!.text).toBe("Before menu");
     expect(canvas.getTree().blocks[2]!.attrs!.text).toBe("After menu");
   };
   try {
-    await flush(); await flush();
+    await flush();
+    await flush();
     await choose("Shared Test");
     expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(7);
     expect(canvas.getTree().blocks[1]!.children).toBeUndefined();
     expect(canvas.view.state.doc.child(1).textContent).toBe("Shared Link");
-    expect(canvas.view.dom.querySelector('.npe-navigation-label')).not.toBeNull();
+    expect(canvas.view.dom.querySelector(".npe-navigation-label")).not.toBeNull();
     await choose("Alternative Test");
     expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(10);
     expect(canvas.view.state.doc.child(1).textContent).toBe("Alternative Link");
     await choose(__("Navigation.CreateMenu"));
     expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(8);
-    const creation = request.mock.calls.find((call) => call[1]?.method === "POST" && !String(call[0]).includes("import-classic"))!;
-    expect(JSON.parse(String(creation[1]!.body))).toEqual({ title: __("Navigation.DefaultMenuTitle"), status: "draft", body: { v: 1, blocks: [] } });
+    const creation = request.mock.calls.find(
+      (call) => call[1]?.method === "POST" && !String(call[0]).includes("import-classic"),
+    )!;
+    expect(JSON.parse(String(creation[1]!.body))).toEqual({
+      title: __("Navigation.DefaultMenuTitle"),
+      status: "draft",
+      body: { v: 1, blocks: [] },
+    });
     await choose("Classic Test");
     expect(canvas.getTree().blocks[1]!.attrs!.ref).toBe(9);
-    expect(ui.querySelector('.npe-shared-navigation-control a')?.getAttribute("href")).toBe("/admin/site-editor/navigation/9");
+    expect(ui.querySelector(".npe-shared-navigation-control a")?.getAttribute("href")).toBe(
+      "/admin/site-editor/navigation/9",
+    );
     expect(canvas.getTree().blocks[1]!.children).toBeUndefined();
-    const unauthorized = setup({ v: 1, blocks: [{ id: "restricted", type: "core/navigation", attrs: { ref: 7 } }] },
-      (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))), nullMediaService, { ...context, user: { ...context.user, capabilities: [] } });
-    render(<BlockPanel store={unauthorized.store} announce={() => {}} variant="sidebar" />, unauthorized.ui); await flush();
-    expect(unauthorized.ui.querySelector('.npe-shared-navigation-control')).toBeNull();
-    expect(unauthorized.canvas.view.dom.querySelector<HTMLElement>('.npe-navigation-shared')?.contentEditable).toBe("false");
+    const unauthorized = setup(
+      { v: 1, blocks: [{ id: "restricted", type: "core/navigation", attrs: { ref: 7 } }] },
+      (canvas) =>
+        canvas.view.dispatch(
+          canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+        ),
+      nullMediaService,
+      { ...context, user: { ...context.user, capabilities: [] } },
+    );
+    render(
+      <BlockPanel store={unauthorized.store} announce={() => {}} variant="sidebar" />,
+      unauthorized.ui,
+    );
+    await flush();
+    expect(unauthorized.ui.querySelector(".npe-shared-navigation-control")).toBeNull();
+    expect(
+      unauthorized.canvas.view.dom.querySelector<HTMLElement>(".npe-navigation-shared")
+        ?.contentEditable,
+    ).toBe("false");
     unauthorized.canvas.destroy();
-  } finally { canvas.destroy(); request.mockRestore(); }
+  } finally {
+    canvas.destroy();
+    request.mockRestore();
+  }
 });

@@ -19,6 +19,8 @@ import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
 import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
+import { attachImageResize } from "./image-resize";
+import { imageDimension } from "../../schema/dimensions";
 import { replaceImage, type ImageReplacement } from "../image-replace";
 import { findById } from "../../serialize/ids";
 import "./bindings.css";
@@ -74,6 +76,7 @@ class BoundBlockView implements NodeView {
   private destroyed = false;
   private readonly bindingKey: string;
   private emptyObserver?: ResizeObserver;
+  private stopImageResize: (() => void) | undefined;
 
   constructor(
     node: Node,
@@ -198,6 +201,7 @@ class BoundBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event.target instanceof Element && event.target.closest(".npe-image-resize")) return true;
     if (event.target instanceof Element && event.target.closest(".npe-image-empty-card"))
       return true;
     if (event.target instanceof globalThis.Node && this.field?.dom.contains(event.target))
@@ -206,6 +210,7 @@ class BoundBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.stopImageResize?.();
     this.destroyed = true;
     this.emptyObserver?.disconnect();
     this.pendingPaint = null;
@@ -263,13 +268,14 @@ class BoundBlockView implements NodeView {
         // 已核实的省略或明确空串显示空图占位；未填写字段仍保留来源的回退行为。
         const figure = el("figure", "npe-image np-image");
         figure.dataset.state = "empty";
-        const width = this.node.attrs.width;
-        figure.style.width = typeof width === "number" && width > 0 ? `${width}px` : "100%";
+        const width = imageDimension(this.node.attrs.width);
+        figure.style.width = width ?? "100%";
         figure.style.maxWidth = "100%";
         const resize = () => {
           if (this.destroyed) return;
           const measured =
-            figure.getBoundingClientRect().width || (typeof width === "number" ? width : 200);
+            figure.getBoundingClientRect().width ||
+            (width && width !== "auto" ? Number.parseFloat(width) : 200);
           const compact = measured < 160;
           figure.dataset.emptySize = compact ? "small" : measured < 480 ? "medium" : "large";
           this.dom.toggleAttribute("data-binding-image-compact", compact);
@@ -361,7 +367,13 @@ class BoundBlockView implements NodeView {
       else (fragment.querySelector("figure") ?? fragment).append(this.contentDOM);
     }
     this.styles.textContent = styles.join("\n");
+    this.stopImageResize?.();
+    this.stopImageResize = undefined;
     this.dom.replaceChildren(...(styles.length ? [this.styles, fragment] : [fragment]));
+    if (this.definition.name === "core/image") {
+      const img = this.dom.querySelector<HTMLImageElement>("figure img");
+      if (img) this.stopImageResize = attachImageResize(this.view, this.node, this.dom, img);
+    }
     if (saved)
       selection!.setBaseAndExtent(saved.anchor, saved.anchorOffset, saved.focus, saved.focusOffset);
   }

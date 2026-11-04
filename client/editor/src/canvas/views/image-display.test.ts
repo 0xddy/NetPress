@@ -6,6 +6,8 @@ import { imageAttrsFrom } from "../../media/service";
 import { __ } from "@netpress/editor-sdk";
 import { CORE_BLOCKS } from "../../schema/definitions";
 import { createCanvas } from "../create";
+import { setImageDimensions, setImageResolution } from "../image-dimensions";
+import { undo, redo } from "prosemirror-history";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let hosts: HTMLElement[] = [];
@@ -110,6 +112,38 @@ describe("imageAttrsFrom", () => {
 });
 
 describe("图片节点视图选图", () => {
+  it("普通图片显式尺寸保存重开后仍为123×77，分辨率变更保留尺寸和独立说明链接", async () => {
+    const { canvas, host } = setup({ items: { 7: PICKED } });
+    canvas.setTree({ v: 1, blocks: [{ id: "img", type: "core/image", attrs: { media: 7, src: PICKED.url, size: "full", caption: "作者说明", link: "/custom" } }] });
+    const original = canvas.getTree();
+    const view = canvas.view;
+    expect(setImageDimensions(view.state.doc.firstChild!, { width: 123, height: 77 }, true)(view.state, view.dispatch, view)).toBe(true);
+    expect(host.querySelector("img")?.style.width).toBe("123px");
+    expect(host.querySelector("img")?.style.height).toBe("77px");
+    const saved = JSON.parse(JSON.stringify(canvas.getTree()));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(original);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    canvas.setTree(saved);
+    expect(host.querySelector("img")?.style.height).toBe("77px");
+    expect(setImageResolution(view.state.doc.firstChild!, PICKED, "medium")(view.state, view.dispatch, view)).toBe(true);
+    expect(canvas.getTree().blocks[0]!.attrs).toEqual({ ...saved.blocks[0].attrs, src: "/media/cover-300x169.webp", size: "medium" });
+    expect(host.querySelector("img")?.style.height).toBe("77px");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(saved);
+    expect(setImageDimensions(view.state.doc.firstChild!, { width: "auto", height: "77.5px", aspectRatio: "123/77", scale: "contain", focalPoint: { x: 0, y: 1 } }, true)(view.state, view.dispatch, view)).toBe(true);
+    const img = host.querySelector("img")!;
+    expect(img.style.width).toBe("auto");
+    expect(img.style.height).toBe("77.5px");
+    expect(img.style.aspectRatio.replace(/\s/g, "")).toBe("123/77");
+    expect(img.style.objectFit).toBe("contain");
+    expect(img.style.objectPosition).toBe("0% 100%");
+    expect(setImageDimensions(view.state.doc.firstChild!, { width: 0, height: null, aspectRatio: null, scale: null, focalPoint: null }, true)(view.state, view.dispatch, view)).toBe(true);
+    expect(host.querySelector("img")?.style.width).toBe("0px");
+    expect(host.querySelector("img")?.style.height).toBe("");
+    canvas.destroy();
+  });
+
   it("「选择图片」后属性里有派生档地址、对齐与链接", async () => {
     const { canvas, host } = setup({ picks: [[PICKED]] });
     click(host, __("ImagePlaceholder.MediaLibrary"));

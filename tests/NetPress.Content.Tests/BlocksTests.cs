@@ -112,8 +112,11 @@ public sealed class CoreBlockDefinitionTests
         ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),
         ("core/image", "caption", "richtext", "\"\""),
-        ("core/image", "width", "integer", null),
-        ("core/image", "height", "integer", null),
+        ("core/image", "width", "string", null),
+        ("core/image", "height", "string", null),
+        ("core/image", "aspectRatio", "string", null),
+        ("core/image", "scale", "enum", null),
+        ("core/image", "focalPoint", "object", null),
         ("core/image", "align", "enum", "\"none\""),
         ("core/cover", "media", "media", null),
         ("core/cover", "src", "url", "\"\""),
@@ -183,7 +186,7 @@ public sealed class CoreBlockDefinitionTests
 
         // 服务端在镜像之外多声明的属性
         Assert.Equal(["text", "customCss", "blockWidth", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "gradient", "customGradient", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
-        Assert.Equal(["media", "src", "title", "alt", "duotone", "duotonePreset", "isDecorative", "lightbox", "caption", "width", "height", "align", "link", "size", "linkDestination", "aspectRatio", "linkTarget", "rel", "linkClass"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["media", "src", "title", "alt", "duotone", "duotonePreset", "isDecorative", "lightbox", "caption", "width", "height", "align", "link", "size", "linkDestination", "aspectRatio", "scale", "focalPoint", "linkTarget", "rel", "linkClass"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
         var level = registry.Find("core/heading")!.Attribute("level")!;
@@ -224,6 +227,7 @@ public sealed class CoreBlockDefinitionTests
         // supports
         Assert.True(registry.Find("core/heading")!.Supports.Anchor);
         Assert.Equal(["left", "center", "right", "wide", "full"], registry.Find("core/image")!.Supports.Align);
+        Assert.Equal(["top", "bottom", "left", "right"], registry.Find("core/image")!.Supports.Margin);
         Assert.Equal(["wide", "full"], registry.Find("core/columns")!.Supports.Align);
         var group = registry.Find("core/group")!.Supports;
         Assert.Equal((true, true, true, true), (group.BackgroundColor, group.TextColor, group.Padding, group.Anchor));

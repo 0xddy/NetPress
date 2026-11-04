@@ -95,6 +95,17 @@ public static partial class BlockSchema
             {
                 continue;
             }
+            if (definition.Name == "core/image" && attribute.Name is "width" or "height")
+            {
+                if (ImageDimensions.Length(actual) is null)
+                    errors.Add(new BlockAttributeError(attribute.Name, translator["BlockSchema.HasTheWrongFormat", Label(attribute)].Value));
+                continue;
+            }
+            if (definition.Name == "core/image" && attribute.Name == "aspectRatio" && ImageDimensions.Ratio(actual.ValueKind == JsonValueKind.String ? actual.GetString() : null) is null)
+            {
+                errors.Add(new BlockAttributeError(attribute.Name, translator["BlockSchema.HasTheWrongFormat", Label(attribute)].Value));
+                continue;
+            }
             Check(errors, attribute, attribute.Name, attribute.Type, actual, translator);
         }
 

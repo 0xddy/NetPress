@@ -35,5 +35,78 @@ export const IMAGE_ASPECT_RATIOS: readonly string[] = [
 
 export function imageAspectRatio(value: unknown): string | null {
   const ratio = typeof value === "string" ? value.replace(/\s+/g, "") : "";
-  return IMAGE_ASPECT_RATIOS.includes(ratio) ? ratio : null;
+  return ratio.length <= 64 &&
+    /^(?:\d+(?:\.\d+)?|\.\d+)(?:\/(?:\d+(?:\.\d+)?|\.\d+))?$/.test(ratio) &&
+    ratio.split("/").every((part) => Number.isFinite(Number(part)) && Number(part) > 0)
+    ? ratio
+    : null;
+}
+
+/** 兼容旧数字像素，并保留 WordPress 尺寸控件的显式 auto。 */
+export function imageDimension(value: unknown): string | null {
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? `${value}px` : null;
+  if (value === "auto") return value;
+  return typeof value === "string" &&
+    value.length <= 64 &&
+    /^(?:\d+(?:\.\d+)?|\.\d+)px$/.test(value) &&
+    Number.isFinite(Number.parseFloat(value))
+    ? value
+    : null;
+}
+
+export function imageFocalPoint(value: unknown): { x: number; y: number } | null {
+  if (!value || typeof value !== "object") return null;
+  const { x, y } = value as Record<string, unknown>;
+  return typeof x === "number" &&
+    typeof y === "number" &&
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    x >= 0 &&
+    x <= 1 &&
+    y >= 0 &&
+    y <= 1
+    ? { x, y }
+    : null;
+}
+
+/** 画布、复制 HTML 与前台一致的显式显示尺寸；媒体自然尺寸不充当 CSS 覆盖。 */
+export function imageDimensionStyle(attrs: Readonly<Record<string, unknown>>): string | null {
+  const styles: string[] = [];
+  const ratio = imageAspectRatio(attrs.aspectRatio);
+  const width = imageDimension(attrs.width);
+  const height = imageDimension(attrs.height);
+  if (ratio) styles.push(`aspect-ratio:${ratio}`);
+  if (width) styles.push(`width:${width}`);
+  else if (height && height !== "auto") styles.push("width:auto");
+  if (height) styles.push(`height:${height}`);
+  if (attrs.scale === "cover" || attrs.scale === "contain") {
+    styles.push(`object-fit:${attrs.scale}`);
+    const point = imageFocalPoint(attrs.focalPoint);
+    if (point)
+      styles.push(
+        `object-position:${Math.round(point.x * 1e6) / 1e4}% ${Math.round(point.y * 1e6) / 1e4}%`,
+      );
+  }
+  return styles.join(";") || null;
+}
+
+/** 只读入安全图片样式，避免复制粘贴带入任意 CSS 声明。 */
+export function readImageDimensions(img: HTMLElement): Record<string, unknown> {
+  const attrs: Record<string, unknown> = {};
+  for (const name of ["width", "height"] as const) {
+    const inline = imageDimension(img.style[name]);
+    const html = img.getAttribute(name);
+    const value = inline ?? (html !== null && /^\d+$/.test(html) ? Number(html) : null);
+    if (value !== null && imageDimension(value)) attrs[name] = value;
+  }
+  const ratio = imageAspectRatio(img.style.aspectRatio);
+  if (ratio) attrs.aspectRatio = ratio;
+  if (img.style.objectFit === "cover" || img.style.objectFit === "contain")
+    attrs.scale = img.style.objectFit;
+  const position = /^(\d+(?:\.\d+)?)% (\d+(?:\.\d+)?)%$/.exec(img.style.objectPosition);
+  if (position) {
+    const point = imageFocalPoint({ x: Number(position[1]) / 100, y: Number(position[2]) / 100 });
+    if (point) attrs.focalPoint = point;
+  }
+  return attrs;
 }

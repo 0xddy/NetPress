@@ -20,6 +20,7 @@ import { createCanvas, type Canvas } from "./create";
 import { replaceImage } from "./image-replace";
 import { resetImageMedia } from "./image-media";
 import { setImageDecorative } from "./image-decorative";
+import { setImageDimensions, setImageResolution } from "./image-dimensions";
 import { FieldEdit, bindingFieldValue } from "../bindings/field-edits";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -77,12 +78,17 @@ async function setup(
   const preview = createPreviewClient({
     apiBase: "/api/v1",
     csrf: { header: "X-CSRF", token: "t" },
-    fetcher: async () =>
-      Response.json({
-        html: `<figure><img src="${field("binding_url").value}" alt="${field("binding_alt").value}"><figcaption>作者说明</figcaption></figure>`,
+    fetcher: async (_url, init) => {
+      const { block } = JSON.parse(String(init?.body));
+      // 模拟新后端的显式 CSS；绑定预览必须保留它，不能再覆盖 height:auto。
+      const style = block.attrs?.width === "123px" && block.attrs?.height === "77px"
+        ? ' style="width:123px;height:77px"' : "";
+      return Response.json({
+        html: `<figure><img src="${field("binding_url").value}" alt="${field("binding_alt").value}"${style}><figcaption>作者说明</figcaption></figure>`,
         cacheTags: [],
         styles: [],
-      }),
+      });
+    },
   });
   form.addEventListener("input", () =>
     preview.setContext?.({
@@ -171,6 +177,83 @@ function addImageButton(ui: HTMLElement, sidebar: boolean) {
       !!button.closest(".npe-image-add-control") === sidebar,
   )!;
 }
+
+it("绑定尺寸保存重开保留123×77，分辨率只改来源和尺寸档并分两步撤销", async () => {
+  const item = mediaInfo(7, { variants: { medium: { url: "/medium.png", width: 300, height: 200 } } });
+  const { canvas, field } = await setup("sample/write", null, { media: 7, size: "full", link: "/independent", lightbox: { enabled: true } });
+  const view = canvas.view;
+  const before = canvas.getTree();
+  expect(setImageDimensions(view.state.doc.firstChild!, { width: "123px", height: "77px", aspectRatio: "123/77", scale: "contain", focalPoint: { x: 0, y: 1 } }, true)(view.state, view.dispatch, view)).toBe(true);
+  const saved = JSON.parse(JSON.stringify(canvas.getTree()));
+  expect(saved.blocks[0].attrs).toMatchObject({ width: "123px", height: "77px", caption: "作者说明", link: "/independent", src: "/fallback.png" });
+  expect(saved.blocks[0].bindings).toEqual(before.blocks[0]!.bindings);
+  await vi.waitFor(() => expect(view.dom.querySelector("img")?.style.height).toBe("77px"));
+  expect(view.dom.querySelector("img")?.style.width).toBe("123px");
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(before);
+  expect(redo(view.state, view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(saved);
+  canvas.setTree(saved);
+  await vi.waitFor(() => expect(view.dom.querySelector("img")?.style.height).toBe("77px"));
+  expect(setImageResolution(view.state.doc.firstChild!, item, "medium", canvas)(view.state, view.dispatch, view)).toBe(true);
+  expect(field("binding_url").value).toBe("/medium.png");
+  expect(canvas.getTree().blocks[0]).toEqual({ ...saved.blocks[0], attrs: { ...saved.blocks[0].attrs, size: "medium" } });
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(saved);
+  expect(field("binding_url").value).toBe("/medium.png");
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(field("binding_url").value).toBe("/source.png");
+  expect(canvas.getTree()).toEqual(saved);
+  expect(undoDepth(view.state)).toBe(0);
+  const sameSource = { ...item, url: field("binding_url").value };
+  expect(setImageResolution(view.state.doc.firstChild!, sameSource, "full", canvas, true)(view.state, view.dispatch, view)).toBe(true);
+  expect(canvas.getTree().blocks[0]!.attrs).not.toHaveProperty("lightbox");
+  expect(canvas.getTree().blocks[0]!.attrs!.width).toBe("123px");
+  expect(canvas.getTree().blocks[0]!.attrs!.focalPoint).toEqual({ x: 0, y: 1 });
+  expect(field("binding_url").value).toBe("/source.png");
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(saved);
+});
+
+it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期绑定身份而不产生历史", async () => {
+  const { canvas, field } = await setup("sample/write", null, { media: 7 });
+  const view = canvas.view;
+  const expected = view.state.doc.firstChild!;
+  const before = canvas.getTree();
+  for (const patch of [
+    { width: "123px", height: -1 }, { width: "1px;color:red" }, { width: Number.POSITIVE_INFINITY },
+    { aspectRatio: "1/0" }, { scale: "fill" }, { focalPoint: { x: NaN, y: 0 } },
+    { focalPoint: { x: 0, y: 1.1 } }, { caption: "不可通过尺寸命令改图注" },
+  ]) expect(setImageDimensions(expected, patch)(view.state, view.dispatch, view)).toBe(false);
+  expect(canvas.getTree()).toEqual(before);
+  expect(undoDepth(view.state)).toBe(0);
+  const item = mediaInfo(7);
+  expect(setImageResolution(expected, item, "medium", canvas)(view.state, view.dispatch, view)).toBe(false);
+  expect(setImageResolution(expected, mediaInfo(8), "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+  for (const attrs of [{ lock: { editing: true } }, { templateLock: "contentOnly" }]) {
+    canvas.setTree({ ...before, blocks: [{ ...before.blocks[0]!, attrs: { ...before.blocks[0]!.attrs, ...attrs } }] });
+    expect(setImageDimensions(expected, { width: 0 })(view.state, view.dispatch, view)).toBe(false);
+    expect(setImageResolution(expected, item, "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+  }
+  canvas.setTree(before);
+  view.setProps({ editable: () => false });
+  expect(setImageDimensions(expected, { width: 0 })(view.state, view.dispatch, view)).toBe(false);
+  expect(setImageResolution(expected, item, "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+  view.setProps({ editable: () => true });
+  const rebound = { ...before, blocks: [{ ...before.blocks[0]!, bindings: { src: { source: "sample/readonly", args: { key: "binding_url" } } } }] };
+  canvas.setTree(rebound);
+  await flush();
+  await flush();
+  expect(setImageDimensions(expected, { width: 0 })(view.state, view.dispatch, view)).toBe(false);
+  expect(setImageResolution(expected, item, "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+  expect(setImageResolution(view.state.doc.firstChild!, item, "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+  expect(canvas.getTree()).toEqual(rebound);
+  expect(field("binding_url").value).toBe("/source.png");
+  expect(undoDepth(view.state)).toBe(0);
+  canvas.setTree({ ...before, blocks: [{ ...before.blocks[0]!, id: "replacement" }] });
+  expect(setImageDimensions(expected, { width: 0 })(view.state, view.dispatch, view)).toBe(false);
+  expect(setImageResolution(expected, item, "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+});
 
 it("绑定当前URL读取来源且可提交等于raw的不同值，重绑关闭旧草稿；纯字段URL只有一次历史", async () => {
   const { canvas, ui, field } = await setup("sample/write", null, {

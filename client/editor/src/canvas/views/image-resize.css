@@ -1,0 +1,41 @@
+.npe-image-resizable {
+  position: relative;
+}
+.npe-image-resize {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+.npe-image:is(.npe-selected, .ProseMirror-selectednode)
+  > .npe-image__body
+  > .npe-image-resize:not([hidden]),
+.npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
+  > .npe-image-resize:not([hidden]) {
+  display: block;
+}
+.npe-image-resize__handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid var(--npa-wp-surface);
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+  pointer-events: auto;
+  touch-action: none;
+}
+.npe-image-resize__handle--right {
+  top: calc(50% - 5px);
+  right: -5px;
+  cursor: ew-resize;
+}
+.npe-image-resize__handle--left {
+  top: calc(50% - 5px);
+  left: -5px;
+  cursor: ew-resize;
+}
+.npe-image-resize__handle--bottom {
+  bottom: -5px;
+  left: calc(50% - 5px);
+  cursor: ns-resize;
+}

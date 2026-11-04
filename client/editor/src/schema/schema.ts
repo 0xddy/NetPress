@@ -31,7 +31,7 @@ import { allowedChildren, contentAttribute, type BlockDefinition } from "./defin
 import { readVideoTrack } from "../canvas/video-tracks";
 import { isAnchor, supportAttributes, wrapperAttrs } from "./supports";
 import { buttonWidthStyle } from "./layout";
-import { imageAspectRatio } from "./dimensions";
+import { imageDimensionStyle, readImageDimensions } from "./dimensions";
 import { linkRel } from "./link-rel";
 import { imageAnchor, readImageAnchor } from "./image-link";
 import { listDomAttrs, listNumberStyle } from "./list";
@@ -374,7 +374,6 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/image":
       return (node) => {
         const src = imageSource(node.attrs);
-        const ratio = imageAspectRatio(node.attrs.aspectRatio);
         const anchor = imageAnchor(node.attrs);
         const img: DOMOutputSpec = [
           "img",
@@ -383,7 +382,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
             alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
             title: typeof node.attrs.title === "string" ? node.attrs.title : null,
             role: node.attrs.isDecorative === true ? "none" : null,
-            style: ratio ? "aspect-ratio:" + ratio : null,
+            style: imageDimensionStyle(node.attrs),
             draggable: "false",
           },
         ];
@@ -737,7 +736,6 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
 }
 
 function imageAttrs(img: Element): Record<string, unknown> {
-  const ratio = imageAspectRatio((img as HTMLElement).style.aspectRatio);
   const anchor = img.parentElement;
   return {
     src: img.getAttribute("src") ?? "",
@@ -745,7 +743,7 @@ function imageAttrs(img: Element): Record<string, unknown> {
     ...(img.getAttribute("role") !== "none" && anchor?.localName === "a"
       ? readImageAnchor(anchor)
       : {}),
-    ...(ratio ? { aspectRatio: ratio } : {}),
+    ...readImageDimensions(img as HTMLElement),
     alt: img.getAttribute("role") === "none" ? "" : (img.getAttribute("alt") ?? ""),
     ...(img.getAttribute("role") === "none" ? { isDecorative: true } : {}),
   };
