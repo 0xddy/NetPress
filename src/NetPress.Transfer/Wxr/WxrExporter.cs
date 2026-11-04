@@ -540,7 +540,10 @@ public sealed class WxrExporter : IWxrExporter
             if (block.Type == "core/image")
             {
                 // 解析可信渲染器给出的媒体地址与图注，保存时去掉本站运行时滤镜及灯箱按钮。
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), null, cancellationToken)).Html.Value);
+                // WP 的空图保存结构仍包含 img；不能采用访客页省略空图的输出。
+                var options = string.IsNullOrEmpty(block.GetString("src")) && string.IsNullOrEmpty(block.GetString("url"))
+                    ? new BlockRenderOptions { Preview = true } : null;
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
                 wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
             }
             else if (block.Type == "core/gallery")

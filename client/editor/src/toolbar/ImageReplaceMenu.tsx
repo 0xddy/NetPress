@@ -65,7 +65,7 @@ export function ImageReplaceMenu({
     );
     return (
       node.type.name === "core_image" &&
-      (current?.isOmitted() === true ||
+      (current?.isCleared() === true ||
         (!bindings.src && !imageSource(node.attrs) && !node.attrs.media))
     );
   };
@@ -84,7 +84,7 @@ export function ImageReplaceMenu({
       bindings,
       node.attrs.media,
       bindings.src ? source?.read() : imageSource(node.attrs),
-      source?.isOmitted(),
+      source?.isCleared(),
     ]);
   };
   const editable =

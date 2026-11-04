@@ -81,7 +81,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
             }
         }
 
-        if (gallery is not null && !InlineImage.IsSafeSource(source))
+        // 空图在编辑预览与导出中保留结构，访客页面不输出无地址的 figure/img。
+        if ((source.Length == 0 && !context.Options.Preview) || (gallery is not null && !InlineImage.IsSafeSource(source)))
             return Html.Empty;
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper(gallery is null ? "np-image" : "np-image np-gallery__item")).Append('>');

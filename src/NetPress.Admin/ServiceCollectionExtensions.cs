@@ -130,11 +130,11 @@ public static class ServiceCollectionExtensions
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
         {
             var editors = registries.Get<IAdminFieldEditorRegistry>();
-            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Text, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Text, AdminFieldReaders.BindingText);
             editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Email, AdminFieldValue.Text);
             editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Url, AdminFieldValue.Text);
             editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Color, AdminFieldValue.Text);
-            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.Textarea, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.Textarea, AdminFieldReaders.BindingText);
             editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.RichText, AdminFieldValue.Text);
             editors.Add<Components.Fields.NumberFieldEditor>(FieldTypes.Integer, AdminFieldValue.WholeNumber);
             editors.Add<Components.Fields.NumberFieldEditor>(FieldTypes.Decimal, AdminFieldValue.Number);

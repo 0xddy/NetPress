@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Modules.Posts;
 using NetPress.Samples.Events;
@@ -382,6 +386,7 @@ public sealed partial class ContentEditTests
         Assert.Contains("name=\"field.starts_at\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("type=\"datetime-local\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"field.capacity\"", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-binding-empty", page.Body, StringComparison.Ordinal);
 
         var (bad, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "abc"));
         var rejected = await site.FormAsync(path, bad, site.Admin, headers, Ct);
@@ -390,7 +395,7 @@ public sealed partial class ContentEditTests
         Assert.Contains("value=\"秋季徒步\"", rejected.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"2027-05-01T09:30\"", rejected.Body, StringComparison.Ordinal);
 
-        var (good, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "30"));
+        var (good, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "30"), ("field.venue", "山脚集合"), ("field.binding_text", "原绑定文本"));
         var saved = await site.FormAsync(path, good, site.Admin, headers2, Ct);
         Redirected(saved);
         var content = await GetAsync(site, long.Parse(PathOf(saved.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
@@ -415,8 +420,119 @@ public sealed partial class ContentEditTests
         var parsedRight = System.Text.Json.JsonDocument.Parse((await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, right, site.Admin, rightHeaders, Ct)).Body).RootElement;
         Assert.Equal(40, parsedRight.GetProperty("fields").GetProperty("capacity").GetInt64());
         Assert.Empty(parsedRight.GetProperty("errors").EnumerateObject());
+
+        // —— 步骤：绑定 setter('') 明确保留空串；普通空表单、空白与省略字段仍沿用原语义 ——
+        async Task<JsonElement> ParseFieldsAsync(params (string Name, string Value)[] fields)
+        {
+            var values = new[] { ("type", "event"), ("id", id) }.Concat(fields).ToArray();
+            var (form, formHeaders) = await FormAsync(site, blockPath, site.Admin, values);
+            var response = await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, form, site.Admin, formHeaders, Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            Assert.Empty(json.RootElement.GetProperty("errors").EnumerateObject());
+            return json.RootElement.GetProperty("fields").Clone();
+        }
+
+        var explicitEmpty = await ParseFieldsAsync(("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal(JsonValueKind.String, explicitEmpty.GetProperty("binding_text").ValueKind);
+        Assert.Equal("", explicitEmpty.GetProperty("binding_text").GetString());
+        Assert.Equal("山脚集合", explicitEmpty.GetProperty("venue").GetString());
+        foreach (var value in new[] { "", " \t " })
+        {
+            var ordinaryEmpty = await ParseFieldsAsync(("field.binding_text", value));
+            Assert.False(ordinaryEmpty.TryGetProperty("binding_text", out _));
+        }
+
+        var whitespace = await ParseFieldsAsync(("field.binding_text", " \t "), ("field.binding_text.binding-empty", "1"));
+        Assert.False(whitespace.TryGetProperty("binding_text", out _));
+        var unmarked = await ParseFieldsAsync(("field.binding_text", ""), ("field.binding_text.binding-empty", "0"));
+        Assert.False(unmarked.TryGetProperty("binding_text", out _));
+        var missing = await ParseFieldsAsync(("field.binding_text.binding-empty", "1"));
+        Assert.Equal("原绑定文本", missing.GetProperty("binding_text").GetString());
+        var lastEmpty = await ParseFieldsAsync(("field.binding_text", "旧值"), ("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal("", lastEmpty.GetProperty("binding_text").GetString());
+        var lastText = await ParseFieldsAsync(("field.binding_text", ""), ("field.binding_text", " 新值 "), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal("新值", lastText.GetProperty("binding_text").GetString());
+
+        var editPath = $"/admin/content/event/{content.Id}";
+        var (emptySave, emptyHeaders) = await FormAsync(site, editPath, site.Admin, ("action", "save"), ("title", content.Title), ("mode", "text"), ("text", "集合地点见群公告"), ("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Redirected(await site.FormAsync(editPath, emptySave, site.Admin, emptyHeaders, Ct));
+        var emptyContent = await GetAsync(site, content.Id);
+        Assert.Equal(JsonValueKind.String, emptyContent.Fields["binding_text"].ValueKind);
+        Assert.Equal("", emptyContent.Fields["binding_text"].GetString());
+        Assert.Equal("山脚集合", emptyContent.Fields["venue"].GetString());
+        var emptyPage = await site.GetAsync(blockPath, site.Admin, Ct);
+        var emptyInput = Regex.Match(emptyPage.Body, "<input[^>]*name=\"field.binding_text\"[^>]*>").Value;
+        Assert.Contains("data-np-binding-empty=\"true\"", emptyInput, StringComparison.Ordinal);
+        var absentInput = Regex.Match(emptyPage.Body, "<input[^>]*name=\"field.binding_alt\"[^>]*>").Value;
+        Assert.NotEmpty(absentInput);
+        Assert.DoesNotContain("data-np-binding-empty", absentInput, StringComparison.Ordinal);
+
+        // setter(undefined) 省略真实控件；即使留下孤立标记也不能清掉服务器已有值。
+        var (omitSave, omitHeaders) = await FormAsync(site, editPath, site.Admin, ("action", "save"), ("title", content.Title), ("mode", "text"), ("text", "集合地点见群公告"), ("field.venue.binding-empty", "1"));
+        Redirected(await site.FormAsync(editPath, omitSave, site.Admin, omitHeaders, Ct));
+        var keptContent = await GetAsync(site, content.Id);
+        Assert.Equal("", keptContent.Fields["binding_text"].GetString());
+        Assert.Equal("山脚集合", keptContent.Fields["venue"].GetString());
+
+        // 同站点注册表：文本与多行文本共用空串约定，必填和其它类型没有被标记绕过。
+        await using (var scope = site.Site.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var editors = services.GetRequiredService<IAdminFieldEditorRegistry>();
+            var emptyForm = new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>(StringComparer.Ordinal)
+            {
+                ["field.value"] = "",
+                ["field.value.binding-empty"] = "1",
+            });
+            foreach (var type in new[] { FieldTypes.Text, FieldTypes.Textarea })
+            {
+                var field = new FieldDefinition { Name = "value", Label = "文本", Type = type };
+                var parsed = Services.AdminFieldForm.Read([field], emptyForm, services, editors);
+                Assert.True(parsed.IsValid);
+                Assert.Equal(JsonValueKind.String, parsed.Values["value"].ValueKind);
+                Assert.Equal("", parsed.Values["value"].GetString());
+                var required = Services.AdminFieldForm.Read([field with { Required = true }], emptyForm, services, editors);
+                Assert.False(required.IsValid);
+                Assert.Contains("value", required.Errors.Keys);
+                Assert.False(required.Values.ContainsKey("value"));
+            }
+
+            foreach (var type in new[] { FieldTypes.Email, FieldTypes.Url, FieldTypes.Color, FieldTypes.RichText, FieldTypes.Integer })
+            {
+                var field = new FieldDefinition { Name = "value", Label = "其它字段", Type = type };
+                var parsed = Services.AdminFieldForm.Read([field], emptyForm, services, editors);
+                Assert.True(parsed.IsValid);
+                Assert.False(parsed.Values.ContainsKey("value"));
+            }
+
+            var overridden = new NetPress.Kernel.Admin.AdminFieldEditorRegistry();
+            var textEditor = editors.Find(FieldTypes.Text)!;
+            overridden.Add(textEditor with { Read = static _ => AdminFieldValue.Of("插件读值") });
+            var overrideResult = Services.AdminFieldForm.Read([new FieldDefinition { Name = "value", Label = "文本", Type = FieldTypes.Text }], emptyForm, services, overridden);
+            Assert.Equal("插件读值", overrideResult.Values["value"].GetString());
+
+            // 示例内容类型没有多行字段，直接用同一请求服务渲染既有组件，区分未设置与已存空串。
+            await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+            foreach (var value in new JsonElement?[] { null, emptyContent.Fields["binding_text"] })
+            {
+                var html = await renderer.Dispatcher.InvokeAsync(async () =>
+                {
+                    var field = new FieldDefinition { Name = "value", Label = "多行文本", Type = FieldTypes.Textarea };
+                    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+                    {
+                        ["Field"] = new AdminFieldContext(field, "field.value", "np-field-value", value, null, false),
+                    });
+                    var rendered = await renderer.RenderComponentAsync<Components.Fields.TextareaFieldEditor>(parameters);
+                    return rendered.ToHtmlString();
+                });
+                Assert.Contains("data-np-binding-text=\"true\"", html, StringComparison.Ordinal);
+                Assert.Equal(value is not null, html.Contains("data-np-binding-empty=\"true\"", StringComparison.Ordinal));
+            }
+        }
+
         // 投稿者不能借它碰别人的内容
-        var (stranger, strangerHeaders) = await FormAsync(site, "/admin/content/event/new", site.Contributor, ("type", "event"), ("id", id), ("field.capacity", "1"));
+        var (stranger, strangerHeaders) = await FormAsync(site, "/admin/content/event/new", site.Contributor, ("type", "event"), ("id", id), ("field.capacity", "1"), ("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, stranger, site.Contributor, strangerHeaders, Ct)).StatusCode);
     }
 

@@ -9,6 +9,7 @@ import { bindingsOf } from "./service";
 import { customTextSource } from "./custom-text";
 import {
   bindingFieldOmitted,
+  bindingFieldEmpty,
   bindingFieldValue,
   FieldEdit,
   fieldChanges,
@@ -27,6 +28,7 @@ export interface BindingControlHost {
 export interface AttributeBindingControl extends BoundTextSource {
   readonly hasSetter: boolean;
   isOmitted(): boolean;
+  isCleared(): boolean;
 }
 
 const modules = new WeakMap<EditorView, Map<string, BindingEditor | null>>();
@@ -56,6 +58,7 @@ export function bindingControl(
   node: Node,
   getPos: () => number | undefined,
   attribute: string,
+  operation: "edit" | "media-reset" = "edit",
 ): AttributeBindingControl | undefined {
   const binding = bindingsOf(node)[attribute];
   const form = host.bindingForm;
@@ -96,6 +99,7 @@ export function bindingControl(
       hasSetter: true,
       read: () => (current() ? bindingFieldValue(form, key) : undefined),
       isOmitted: () => !!current() && bindingFieldOmitted(form, key),
+      isCleared: () => !!current() && (bindingFieldOmitted(form, key) || bindingFieldEmpty(form, key)),
       editable: () => !!(host.view.editable && current() && textField(form, key)),
       edits: (value) => ({ [key]: value }),
       resetEdits: () => ({ [key]: undefined }),
@@ -120,29 +124,36 @@ export function bindingControl(
       },
     };
   };
-  const isOmitted = () => {
+  const cleared = (includeEmpty: boolean) => {
     let omitted = false;
+    let empty = false;
     const ctx = context((name) => {
       omitted ||= bindingFieldOmitted(form, name);
+      empty ||= bindingFieldEmpty(form, name);
     });
     if (!ctx) return false;
     try {
       const value = editor.getValues(ctx);
-      return omitted && (value === undefined || value === "");
+      return (omitted && (value === undefined || value === "")) || (includeEmpty && empty && value === "");
     } catch {
       return false;
     }
   };
-  // WP 的按钮高级选项直接调用来源 setter；canUserEditValue 只决定文字/网址编辑入口。
+  const isOmitted = () => cleared(false);
+  // WP 的按钮高级选项和媒体重置直接调用来源 setter；canUserEditValue 控制普通编辑入口。
   // 仍由当前区块校验、宿主可编辑状态和字段事务校验限制实际写入。
   const directOptionWrite =
-    node.type.name === "core_button" && (attribute === "target" || attribute === "rel");
+    (node.type.name === "core_button" && (attribute === "target" || attribute === "rel")) ||
+    (operation === "media-reset" &&
+      node.type.name === "core_image" &&
+      (attribute === "src" || attribute === "alt"));
   const source = customTextSource(editor, context, isOmitted, directOptionWrite);
   return {
     ...source,
     hasSetter: typeof editor.setValues === "function",
     editable: () => host.view.editable && source.editable(),
     isOmitted,
+    isCleared: () => cleared(true),
   };
 }
 
@@ -154,9 +165,9 @@ export function stageBindingValue(
   value: string | undefined,
 ): boolean {
   if (!form || !source?.editable()) return false;
-  const staged = new Map<string, string | null>();
+  const staged = new Map<string, FieldEdit>();
   for (const step of tr.steps) {
-    if (step instanceof FieldEdit && step.target === "field") staged.set(step.key, step.after);
+    if (step instanceof FieldEdit && step.target === "field") staged.set(step.key, step);
   }
   const edits =
     value === undefined && source.resetEdits ? source.resetEdits() : source.edits(value ?? "");

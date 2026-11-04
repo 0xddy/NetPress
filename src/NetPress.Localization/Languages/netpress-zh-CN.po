@@ -21170,6 +21170,15 @@ msgstr "前往已修改的区块：{0}"
 msgid "ImageBinding.Media"
 msgstr "媒体"
 
+msgid "ImageBinding.MediaOptions"
+msgstr "媒体 选项"
+
+msgid "ImageBinding.AltHelp"
+msgstr "说明此图片的用途"
+
+msgid "ImageBinding.ResetAll"
+msgstr "重置全部"
+
 msgid "ImageReplace.AddImage"
 msgstr "添加图片"
 

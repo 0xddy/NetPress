@@ -121,7 +121,7 @@ export function MetaBoxes() {
       const controller = new AbortController();
       previewController = controller;
       try {
-        const result = await parse(new FormData(form), controller.signal);
+        const result = await parse(bindingFormData(form, true), controller.signal);
         // 即使请求端未响应取消，也不能让旧结果覆盖新的字段。
         if (
           !controller.signal.aborted &&

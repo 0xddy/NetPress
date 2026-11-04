@@ -8,7 +8,7 @@ import { Fragment } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
 import { Button, type ButtonProps } from "./Button";
-import { Popover, type Placement } from "./Popover";
+import { Popover, type Placement, type PopoverProps } from "./Popover";
 
 /** 菜单项。 */
 export interface MenuEntry {
@@ -27,6 +27,8 @@ export interface MenuEntry {
   /** 选项是单选组里的（role menuitemradio）。 */
   readonly radio?: boolean | undefined;
   readonly disabled?: boolean | undefined;
+  /** 默认工具项仍可通过方向键查看，但不能触发或关闭菜单。 */
+  readonly accessibleWhenDisabled?: boolean | undefined;
   readonly destructive?: boolean | undefined;
   /** 链接项。 */
   readonly href?: string | undefined;
@@ -148,9 +150,10 @@ function MenuItemView({
       aria-label={item.ariaLabel}
       aria-checked={item.checked === undefined ? undefined : item.checked}
       aria-disabled={item.disabled || undefined}
-      disabled={item.disabled}
+      disabled={item.disabled && !item.accessibleWhenDisabled}
       tabIndex={-1}
       onClick={() => {
+        if (item.disabled) return;
         if (item.closeOnSelect !== false) onClose();
         item.onSelect?.();
       }}
@@ -166,6 +169,7 @@ export interface DropdownMenuProps {
   readonly label: string;
   readonly groups: readonly MenuGroup[] | (() => readonly MenuGroup[]);
   readonly placement?: Placement | undefined;
+  readonly popoverProps?: Pick<PopoverProps, "offset" | "class" | "width"> | undefined;
   readonly toggleProps?: Partial<ButtonProps> | undefined;
   /** 开关按钮带文字（「预览」下拉在窄屏）。 */
   readonly text?: ComponentChildren;
@@ -178,6 +182,7 @@ export function DropdownMenu({
   label,
   groups,
   placement = "bottom-end",
+  popoverProps,
   toggleProps,
   text,
   class: className,
@@ -200,6 +205,7 @@ export function DropdownMenu({
       </Button>
       {open && (
         <Popover
+          {...popoverProps}
           anchor={toggle.current?.querySelector("button") ?? null}
           placement={placement}
           onClose={close}

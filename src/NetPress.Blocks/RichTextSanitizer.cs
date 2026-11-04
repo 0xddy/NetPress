@@ -217,7 +217,8 @@ public sealed class BlockSanitizer : IBlockSanitizer
             {
                 attrsChanged |= attrs.Remove("link");
                 attrsChanged |= attrs.Remove("caption");
-                if (block.GetString("alt") != "")
+                // 装饰状态影响渲染；绑定来源的独立回退必须在保存重开后仍然保留。
+                if (block.Bindings?.ContainsKey("alt") != true && block.GetString("alt") != "")
                 {
                     attrs["alt"] = "";
                     attrsChanged = true;

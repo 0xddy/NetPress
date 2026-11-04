@@ -251,7 +251,7 @@ function ImageSegment(props: SegmentProps) {
     () => findById(props.store.canvas.view.state.doc, String(attrs.id))?.pos,
     "src",
   );
-  const hasImage = source?.isOmitted() !== true && !!(imageSource(attrs) || attrs.media);
+  const hasImage = source?.isCleared() !== true && !!(imageSource(attrs) || attrs.media);
   return (
     <>
       <Sep />

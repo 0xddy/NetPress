@@ -6,7 +6,7 @@ import type { EditorPageData } from "../data";
 import { createPostStore, emptyPost } from "../post";
 import type { AppServices } from "../services";
 import { MetaBoxes } from "./MetaBoxes";
-import { FieldEdit, writeFieldEdits, bindingFormData } from "../../bindings/field-edits";
+import { FieldEdit, fieldChanges, writeFieldEdits, bindingFormData } from "../../bindings/field-edits";
 
 let app: Pick<AppServices, "post" | "data">;
 vi.mock("../services", () => ({ useApp: () => app }));
@@ -139,6 +139,51 @@ function toggle() {
 }
 
 describe("元框字段的预览与保存", () => {
+  it("绑定把未填写字段写为空串时变脏，撤销恢复未填写，保存及在途编辑保留各自的空值语义", async () => {
+    act(() => render(null, host));
+    document.body.append(form);
+    const alt = document.createElement("input");
+    alt.name = "field.alt";
+    alt.dataset.npBindingText = "true";
+    form.append(alt);
+    app = { data, post: createPostStore({ context, data,
+      initial: { ...emptyPost("posts"), id: 7, fields: { rating: 1 } },
+      getBody: () => ({ v: 1, blocks: [] }),
+    }) };
+    act(() => render(<MetaBoxes />, host));
+    const steps = fieldChanges(form, { alt: "" })!;
+    act(() => { expect(writeFieldEdits(form, steps)).toBe(true); });
+    expect(app.post.isDirty()).toBe(true);
+    act(() => { expect(writeFieldEdits(form, steps.map((step) => step.invert()))).toBe(true); });
+    expect(app.post.isDirty()).toBe(false);
+    act(() => { expect(writeFieldEdits(form, steps)).toBe(true); });
+    await tick(300);
+    expect((requests[0]!.init?.body as FormData).get("field.alt.binding-empty")).toBe("1");
+    requests[0]!.reply({ fields: { rating: 1, alt: "" } });
+    await tick();
+    const saving = app.post.save("save");
+    expect((requests[1]!.init?.body as FormData).get("field.alt.binding-empty")).toBe("1");
+    requests[1]!.reply({ fields: { rating: 1, alt: "" } });
+    await tick();
+    expect(JSON.parse(requests[2]!.init?.body as string).fields).toEqual({ rating: 1, alt: "" });
+    requests[2]!.reply({ id: 7, version: 1, fields: { rating: 1, alt: "" } });
+    expect(await saving).toMatchObject({ ok: true });
+    expect(app.post.isDirty()).toBe(false);
+    const reset = fieldChanges(form, { alt: undefined }, undefined, true)!;
+    act(() => { expect(writeFieldEdits(form, reset)).toBe(true); });
+    const lateSave = app.post.save("save");
+    expect((requests[3]!.init?.body as FormData).has("field.alt")).toBe(false);
+    requests[3]!.reply({ fields: { rating: 1, alt: "" } });
+    await tick();
+    // 空文本的手动输入与服务器已有的明确空串仍有区别，迟到保存不能吞掉这个改动。
+    act(() => { alt.dispatchEvent(new Event("input", { bubbles: true })); });
+    requests[4]!.reply({ id: 7, version: 2, fields: { rating: 1, alt: "" } });
+    expect(await lateSave).toMatchObject({ ok: true });
+    expect(bindingFormData(form).get("field.alt")).toBe("");
+    expect(bindingFormData(form).has("field.alt.binding-empty")).toBe(false);
+    expect(app.post.isDirty()).toBe(true);
+  });
+
   it("重置预览使用暂存空值，保存省略来源但保留其它字段和创建后的正式ID，迟到解析不覆盖", async () => {
     const url = document.createElement("input");
     url.name = "field.url";

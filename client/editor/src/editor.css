@@ -345,7 +345,8 @@
   display: none;
 }
 
-.npe-doc :is(.npe-image[data-state="empty"], .npe-bound-block[data-block="core/image"])::before {
+/* 图片占位只属于说明输入区，不在整个 figure 上重复绘制。 */
+.npe-doc :is(.npe-image, .npe-bound-block[data-block="core/image"])::before {
   content: none;
 }
 
@@ -502,8 +503,8 @@
   content: "写一句说明…";
 }
 
-.npe-doc .npe-image > .npe-caption::before,
-.npe-doc .npe-bound-block[data-block="core/image"] .npe-caption::before {
+.npe-doc .npe-image.npe-empty > .npe-caption::before,
+.npe-doc .npe-bound-block[data-block="core/image"].npe-empty .npe-caption::before {
   content: attr(data-placeholder);
 }
 

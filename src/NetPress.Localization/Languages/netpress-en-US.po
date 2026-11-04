@@ -21170,6 +21170,15 @@ msgstr "Go to modified block: {0}"
 msgid "ImageBinding.Media"
 msgstr "Media"
 
+msgid "ImageBinding.MediaOptions"
+msgstr "Media options"
+
+msgid "ImageBinding.AltHelp"
+msgstr "Describe the purpose of the image"
+
+msgid "ImageBinding.ResetAll"
+msgstr "Reset all"
+
 msgid "ImageReplace.AddImage"
 msgstr "Add image"
 

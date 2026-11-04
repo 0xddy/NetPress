@@ -106,6 +106,18 @@ public static class AdminFieldForm
 /// <summary>核心字段类型的读表单方法。</summary>
 public static class AdminFieldReaders
 {
+    /// <summary>绑定文本允许显式空串；普通空表单仍按没有值处理，必填校验不变。</summary>
+    /// <param name="post">表单。</param>
+    /// <returns>值。</returns>
+    public static AdminFieldValue BindingText(AdminFieldPost post)
+    {
+        ArgumentNullException.ThrowIfNull(post);
+        return !post.Field.Required && post.Form[post.Name + ".binding-empty"] == "1"
+            && post.Form.TryGetValue(post.Name, out var values) && values.Count > 0 && values[^1] == string.Empty
+            ? AdminFieldValue.Of(string.Empty)
+            : AdminFieldValue.Text(post);
+    }
+
     /// <summary>请求里的翻译器（校验错误按当前语言出）。</summary>
     private static IStringLocalizer Translator(AdminFieldPost post) => post.Services.GetRequiredService<IStringLocalizer>();
 

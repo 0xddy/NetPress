@@ -34,7 +34,6 @@ import { BindingsPanel } from "./bindings/BindingsPanel";
 import { VideoSettingsPanel } from "./VideoSettingsPanel";
 import { ListInspector } from "./ListInspector";
 import { ToggleControl } from "./controls";
-import { setImageDecorative } from "../canvas/image-decorative";
 import { CoverInspector } from "./CoverInspector";
 import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
@@ -43,7 +42,7 @@ import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
 import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
-import { ImageBindingControls, ImageMediaControl } from "./ImageBindingControls";
+import { ImageMediaControl } from "./ImageBindingControls";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -270,7 +269,14 @@ export function BlockPanel({
         ]
       : []),
     ...(definition.name === "core/image"
-      ? ["isDecorative", "media", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
+      ? [
+          "isDecorative",
+          "media",
+          "src",
+          "alt",
+          "caption",
+          ...(node.attrs.isDecorative === true ? ["link"] : []),
+        ]
       : []),
     ...(definition.name === "core/footnotes" ? ["notes"] : []),
     ...(definition.name === "core/list"
@@ -547,6 +553,22 @@ export function BlockPanel({
           onChange={setAttrs}
         />
       )}
+      {definition.name === "core/image" && autoInspector && (
+        <ImageMediaControl
+          prefix={prefix}
+          onChange={setAttrs}
+          props={{
+            store,
+            target,
+            definition,
+            announce,
+            run: (command) => {
+              if (view.editable) command(view.state, view.dispatch, view);
+            },
+            can: (command) => view.editable && command(view.state),
+          }}
+        />
+      )}
       {!listPanel && !queryPanel && !paginationPanel && autoInspector && attributes.length > 0 && (
         <Box
           title={
@@ -559,36 +581,6 @@ export function BlockPanel({
           sidebar={sidebar}
           open={definition.name !== "core/video"}
         >
-          {definition.name === "core/image" && (
-            <ImageMediaControl
-              props={{
-                store,
-                target,
-                definition,
-                announce,
-                run: (command) => {
-                  if (view.editable) command(view.state, view.dispatch, view);
-                },
-                can: (command) => view.editable && command(view.state),
-              }}
-            />
-          )}
-          {definition.name === "core/image" && (
-            <ToggleControl
-              id={`${prefix}-isDecorative`}
-              label={__("Image.Decorative")}
-              value={node.attrs.isDecorative === true}
-              help={node.attrs.isDecorative === true ? __("Image.DecorativeHelp") : undefined}
-              disabled={
-                !view.editable || !setImageDecorative(node.attrs.isDecorative !== true)(view.state)
-              }
-              onChange={(value) => {
-                if (!view.editable) return;
-                if (setImageDecorative(value)(view.state, view.dispatch, view))
-                  view.dispatch(closeHistory(view.state.tr));
-              }}
-            />
-          )}
           <AttributeControls
             definition={definition}
             node={node}
@@ -600,9 +592,6 @@ export function BlockPanel({
             onChangeMany={setAttrs}
             exclude={dedicatedAttributes}
           />
-          {definition.name === "core/image" && (
-            <ImageBindingControls store={store} node={node} prefix={prefix} />
-          )}
         </Box>
       )}
       {!zoomGroup && module?.inspector && plugins && (

@@ -31,6 +31,14 @@ public sealed class CoreBlockRendererHtmlTests
         // 一张都没有的图集不输出
         Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [], "columns": 3 } }""")).Html.IsEmpty);
         Assert.True((await RenderAsync("""{ "type": "core/gallery", "attrs": { "items": [7] } }""")).Html.IsEmpty);
+        foreach (var emptyImage in new[]
+        {
+            """{"type":"core/image","attrs":{"alt":"","width":123,"height":77,"link":"/retained","linkTarget":"_blank"}}""",
+            """{"type":"core/image","attrs":{"src":"","media":7,"caption":"保留的编辑说明"}}""",
+        })
+        {
+            Assert.True((await RenderAsync(emptyImage)).Html.IsEmpty);
+        }
 
         // 真实子图优先于旧宿主的 ID 投影，逐张保留重复项、外链和独立说明。
         var nestedGallery = await RenderAsync("""
@@ -176,6 +184,14 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("", normalized.GetString("alt"));
         Assert.Null(normalized.GetString("link"));
         Assert.Null(normalized.GetString("caption"));
+        var boundDecorative = BlockTree.Parse("""{"v":1,"blocks":[{"id":"bound-image","type":"core/image","attrs":{"src":"/bound.png","isDecorative":true,"alt":"绑定回退"},"bindings":{"alt":{"source":"core/field","args":{"key":"image_alt"}}}}]}""");
+        var sanitizedBound = new BlockSanitizer(new RichTextSanitizer(), registry).Sanitize(boundDecorative, new SanitizeContext());
+        var reopenedBound = BlockTree.Parse(sanitizedBound.ToJson()).Blocks[0];
+        Assert.Equal("绑定回退", reopenedBound.GetString("alt"));
+        Assert.Equal("core/field", reopenedBound.Bindings!["alt"].Source);
+        var boundDecorativeHtml = (await RenderAsync(JsonSerializer.Serialize(reopenedBound, BlockTreeJsonContext.Default.Block))).Html.Value;
+        Assert.Contains("alt=\"\" role=\"none\"", boundDecorativeHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("绑定回退", boundDecorativeHtml, StringComparison.Ordinal);
         var restoredAttrs = System.Text.Json.Nodes.JsonNode.Parse(normalized.Attrs!.Value.GetRawText())!.AsObject();
         restoredAttrs["isDecorative"] = false;
         normalized.Attrs = JsonSerializer.SerializeToElement(restoredAttrs);

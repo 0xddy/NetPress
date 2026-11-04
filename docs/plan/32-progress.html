@@ -14,6 +14,16 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="image-media-panel">2026-11-04 · 图片媒体面板、明确空值与绑定重置验收</h2>
+<p>媒体面板已接入选项菜单、图片与替代文本的单项重置、装饰标记重置和重置全部。空值项保持已勾选、不可执行但可键盘聚焦；桌面菜单在侧栏左侧，手机菜单在按钮下方。替代文本使用真实 textarea 与用途帮助链接，装饰复选框按来源编辑能力显示。原生参考为 WordPress 7.1.4，媒体菜单、来源许可和装饰写入分别见 <code>artifacts/admin-wp-remaining/reset-add-image-reference/media-panel/summary.json</code>、<code>permission-menu/summary.json</code>、<code>decorative-write/summary.json</code>。</p>
+<p>重置有 setter 的来源传入省略值，保留原始回退与绑定；重置全部仍处理隐藏图片入口对应的来源。没有 setter 时只清除回退。开启装饰写来源空字符串，清除正文的说明和链接属性；关闭只取消标记。来源和正文都变化时，先撤销正文、再撤销来源。绑定 alt 的原始回退在序列化、服务端保存和重开中保留，访客装饰图输出空 alt 与 role=none。</p>
+<p>绑定写入的明确空串现与普通未填写表单分开：空值标记随字段历史撤销、重做和保存，已存空串重开后仍保留；保存期间的再次输入不会被迟到响应覆盖。只有核心可选文本和多行文本字段按标记保存空串，普通空白、必填校验、插件自定义读取器和权限检查继续沿用原规则。重置来源的省略值仍保留服务器旧值。Debug 与 Release 构建零警告，各 719 项常规测试通过、57 项环境门控跳过；编辑器全量 891 项、前端构建、类型、lint 和格式检查通过。</p>
+<p>真实宿主诊断发现的媒体库替代文本回退、无地址访客图片和非空说明叠加占位已修复。原生补证 <code>reset-add-image-reference/reset-guest/summary.json</code> 的 15 项检查确认：普通图片重置与重置全部保存后，WordPress 匿名访客页面不输出 figure/img；可写 alt 开启装饰、保存重开、关闭再保存后，来源仍是明确空串，原始回退保留，访客 alt 仍为空。已保存为空的绑定网址，以及仅绑定替代文本、重置后没有网址的图片，也显示可用的空图添加入口。导出保留空图片的编辑结构、尺寸、独立链接与绑定声明，公开 WXR 再导入的回归已通过。</p>
+<p>最终真实 Chrome 完成 24 组场景：普通包 18 组，保留 setter 但禁止直接编辑的独立变体 6 组。逐组核对默认项键盘行为、菜单权限、字段省略与明确空串、正文和字段分步撤销重做、保存重开、独立访客以及 CLI 导出中的区块与字段。已独立目检桌面、390px、装饰开关和空说明截图，核对 1440→390→1440 的菜单及控件边界；新增空说明、离开区块收起和撤销恢复基线也已实点验收。证据在 <code>artifacts/admin-wp-remaining/image-media-panel-live/evidence.json</code>、<code>review.json</code>，最终产物在 <code>artifacts/image-empty-final-freeze.json</code>。完整浏览器 53 项通过，最后两类绑定空图修正后的相关浏览器回归 4 项通过；编辑器最终 891 项、翻译一致性 2 项和 Release 零警告构建通过。未将图片侧栏整体标为完成，尺寸显示与其专属控件接续下一批。</p>
+
+<h2 id="image-dimensions-audit">2026-11-04 · 图片尺寸控件原生核对（待实施）</h2>
+<p>WordPress 7.1.4 的 47 项实测已核对普通和绑定图片的宽高、纵横比、拉伸、焦点、分辨率、逐项重置、重置全部、撤销、拖动以及保存重开，见 <code>artifacts/admin-wp-remaining/image-dimensions-reference/summary.json</code>。分辨率在设置页；尺寸控件在样式页。输入框使用 px，最小为 0，未设固定最大值；拖动另受内容宽度和纵横比限制，不能套用输入框的边界。普通与绑定图在两个视口均实际显示 123×77。NetPress 已保存的同样参数在普通画布仍显示自然尺寸，在绑定画布和当前主题访客页则按原图比例显示为约 123×92，下一批须同时修正显示、内部子控件及保存行为。外来非 px 参数与图库变体尚未包含在这组原生核对中。</p>
+
 <h2 id="button-link-options">2026-11-04 · 按钮高级链接选项与原生弹层交互验收</h2>
 <p>按 WordPress 7.1.4 的真实链接弹层实现「高级」折叠区、在新窗口打开与 nofollow 复选框、取消和应用。未改值时应用禁用；有效的未改网址按 Enter 回到预览且不写入。应用与取消已有链接的编辑后回到预览，焦点位于预览链接。Escape 只把焦点交回按钮文字：预览保持可见，编辑态则保留未提交的草稿；选中另一个区块后弹层关闭。空网址的取消执行移除链接。原生来源与历史证据在 <code>artifacts/admin-wp-remaining/bound-link-options-reference/summary.json</code>、<code>permission-unlink/summary.json</code>；焦点与 Escape 的实际操作在 <code>reset-add-image-reference/permission-menu/summary.json</code>，不能把源码中的关闭回调直接等同于预览消失。</p>
 <p>网址、target 和 rel 均优先读取绑定来源。可写选项调用来源并保留原始回退；没有 setter 的来源只修改原始回退，显示仍取来源。有 setter 但不允许直接编辑的来源，在原生高级选项中仍调用 setter；此行为只接入按钮 target/rel 控件，网址、内联文字及服务端字段授权继续各自校验。每次实际应用均重算 target 与 noopener，关闭新窗口会清除命名窗口；保留无关 rel 令牌。移除链接同时清三项，纯来源变更一次撤销；来源和正文均变化时先撤销正文，再撤销来源。</p>

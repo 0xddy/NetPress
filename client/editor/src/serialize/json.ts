@@ -318,7 +318,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     if (
       definition.name === "core/image" &&
       node.attrs.isDecorative === true &&
-      (name === "alt" || name === "link")
+      (name === "link" || (name === "alt" && !node.attrs[BINDINGS_ATTR]?.alt))
     )
       continue;
     if (schema.default !== undefined && JSON.stringify(value) === JSON.stringify(schema.default))
@@ -396,7 +396,11 @@ export function captionedNode(
   caption: string,
 ): Node {
   if (type.name === nodeName("core/image") && attrs?.isDecorative === true)
-    return type.create({ ...attrs, alt: "", link: "" });
+    return type.create({
+      ...attrs,
+      ...(!(attrs[BINDINGS_ATTR] as Block["bindings"])?.alt ? { alt: "" } : {}),
+      link: "",
+    });
   const shell = type.create(attrs);
   return caption ? shell.copy(parseInline(type.schema, caption, shell)) : shell;
 }

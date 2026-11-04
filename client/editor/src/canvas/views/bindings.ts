@@ -12,6 +12,7 @@ import { bindingsOf, boundContent, hasBindings } from "../../bindings/service";
 import { BoundFieldText } from "../../bindings/field-text";
 import { bindingControl, BINDING_CONTROL_READY } from "../../bindings/control";
 import { consumedAttribute } from "../../schema/canvas";
+import { imageSource } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
@@ -247,12 +248,19 @@ class BoundBlockView implements NodeView {
     this.paint(fragment);
   }
 
+  private imageEmpty(node = this.node): boolean {
+    const bindings = bindingsOf(node);
+    return bindings.src
+      ? this.controlFor("src")?.isCleared() === true
+      : !bindings.media && !imageSource(node.attrs) && !node.attrs.media;
+  }
+
   private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
     if (this.definition.name === "core/image") {
       this.emptyObserver?.disconnect();
-      const omitted = this.controlFor("src")?.isOmitted() === true;
-      if (omitted) {
-        // 仅已核实的来源省略显示 WP 的空图占位，不能把持久化 fallback 当作当前图。
+      const cleared = this.imageEmpty();
+      if (cleared) {
+        // 已核实的省略或明确空串显示空图占位；未填写字段仍保留来源的回退行为。
         const figure = el("figure", "npe-image np-image");
         figure.dataset.state = "empty";
         const width = this.node.attrs.width;
@@ -365,10 +373,11 @@ class BoundBlockView implements NodeView {
       const live = findById(this.view.state.doc, id);
       return (
         !this.destroyed &&
+        this.view.editable &&
         live &&
         JSON.stringify(bindingsOf(live.node)) === signature &&
-        this.controlFor("src")?.isOmitted() &&
-        this.controlFor("src")?.editable()
+        this.imageEmpty(live.node) &&
+        (!bindingsOf(live.node).src || this.controlFor("src")?.editable())
       );
     };
     const apply = (value: ImageReplacement) =>
@@ -424,12 +433,12 @@ class BoundBlockView implements NodeView {
   private readonly refreshField = () => {
     if (this.destroyed) return;
     if (this.definition.name === "core/image") {
-      const omitted = this.controlFor("src")?.isOmitted() === true;
-      if (omitted !== (this.dom.dataset.bindingImageEmpty === "true")) {
+      const cleared = this.imageEmpty();
+      if (cleared !== (this.dom.dataset.bindingImageEmpty === "true")) {
         this.key = "";
         this.paintFallback();
-        // 来源恢复时重新请求预览；省略期间的服务器旧值由 paint 的核实占位屏蔽。
-        if (!omitted)
+        // 来源恢复时重新请求预览；明确清空期间不显示服务器旧值或区块原始回退。
+        if (!cleared)
           queueMicrotask(() => {
             if (!this.destroyed) this.refresh();
           });

@@ -1,7 +1,7 @@
 @* 多行文本（textarea）与富文本（richtext，先用多行文本：存的是清洗过的 HTML 片段）字段的编辑器。 *@
 @using NetPress.Contents.Fields
 <FieldRow For="@Field.Id" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
-  <NpTextarea Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@Help" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Rows="@(Field.Field.Type == FieldTypes.RichText ? 6 : 3)" MaxLength="@MaxLength" data-np-binding-text="@(Field.Field.Type == FieldTypes.Textarea ? "true" : null)" />
+  <NpTextarea Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@Help" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Rows="@(Field.Field.Type == FieldTypes.RichText ? 6 : 3)" MaxLength="@MaxLength" data-np-binding-text="@(Field.Field.Type == FieldTypes.Textarea ? "true" : null)" data-np-binding-empty="@(Field.Field.Type == FieldTypes.Textarea && Field.Text == string.Empty ? "true" : null)" />
 </FieldRow>
 
 @code {

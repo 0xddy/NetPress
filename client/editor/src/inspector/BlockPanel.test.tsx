@@ -935,7 +935,7 @@ describe("检查器 · 区块标签", () => {
         canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { alt: { source: "test/alt" } }),
       );
       await flush();
-      expect(checkbox().disabled).toBe(true);
+      expect(checkbox()).toBeNull();
       canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, null));
       canvas.view.setProps({ editable: () => false });
       store.notify();

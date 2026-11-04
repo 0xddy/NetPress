@@ -959,16 +959,16 @@ msgstr ""
 msgid "AdminCommandPalette.SearchOrTypeACommand"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:173
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:179
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:185
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:191
 msgid "AdminFieldForm.HasNoOptionNamed"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:147
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:159
 msgid "AdminFieldForm.IsNotAValidDate"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:136
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:148
 msgid "AdminFieldForm.IsNotAValidTime"
 msgstr ""
 
@@ -976,19 +976,19 @@ msgstr ""
 msgid "AdminFieldForm.IsRequired"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:217
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:229
 msgid "AdminFieldForm.MustBeAContentID"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:217
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:229
 msgid "AdminFieldForm.Number"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:191
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:203
 msgid "AdminFieldForm.RequiresAMediaItem"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AdminFieldForm.cs:217
+#: src/NetPress.Admin/Services/AdminFieldForm.cs:229
 msgid "AdminFieldForm.TypeID"
 msgstr ""
 
@@ -1982,59 +1982,59 @@ msgstr ""
 msgid "BlockLockDialog.PreventRemoval"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:117
+#: client/editor/src/inspector/BlockPanel.tsx:116
 msgid "BlockPanel.Block"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:382
+#: client/editor/src/inspector/BlockPanel.tsx:388
 #: client/editor/src/list-view/Row.tsx:164
 msgid "BlockPanel.BlockIsHidden"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:384
+#: client/editor/src/inspector/BlockPanel.tsx:390
 msgid "BlockPanel.BlockIsHiddenOn"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:139
+#: client/editor/src/inspector/BlockPanel.tsx:138
 msgid "BlockPanel.ChangeTheSettingsForOneBlockAtATime"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:116
+#: client/editor/src/inspector/BlockPanel.tsx:115
 msgid "BlockPanel.FromPlugin"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:147
-#: client/editor/src/inspector/BlockPanel.tsx:185
+#: client/editor/src/inspector/BlockPanel.tsx:146
+#: client/editor/src/inspector/BlockPanel.tsx:184
 msgid "BlockPanel.NoBlockSelected"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:148
+#: client/editor/src/inspector/BlockPanel.tsx:147
 msgid "BlockPanel.SelectABlockInTheCanvasToSeeItsSettings"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:163
-#: client/editor/src/inspector/BlockPanel.tsx:179
+#: client/editor/src/inspector/BlockPanel.tsx:162
+#: client/editor/src/inspector/BlockPanel.tsx:178
 msgid "BlockPanel.ThisPluginIsInactiveItsContentCannotBeEditedHere"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:408
-#: client/editor/src/inspector/BlockPanel.tsx:415
+#: client/editor/src/inspector/BlockPanel.tsx:414
+#: client/editor/src/inspector/BlockPanel.tsx:421
 msgid "BlockPanel.Transform"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:556
+#: client/editor/src/inspector/BlockPanel.tsx:578
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:669
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:676
 msgid "BlockPanel.Typography"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:156
+#: client/editor/src/inspector/BlockPanel.tsx:155
 #: client/editor/src/list-view/labels.ts:114
 msgid "BlockPanel.UnknownBlock"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:408
-#: client/editor/src/inspector/BlockPanel.tsx:415
+#: client/editor/src/inspector/BlockPanel.tsx:414
+#: client/editor/src/inspector/BlockPanel.tsx:421
 #: client/editor/src/toolbar/BlockToolbar.tsx:432
 #: client/editor/src/toolbar/BlockTools.tsx:803
 #: client/editor/src/toolbar/typeMenu.ts:57
@@ -3837,7 +3837,8 @@ msgid "Common.AddCustomHTMLCodeAndPreviewItAsYouEdit"
 msgstr ""
 
 #: client/editor/src/inspector/CoverInspector.tsx:204
-#: client/editor/src/inspector/ImageBindingControls.tsx:68
+#: client/editor/src/inspector/ImageBindingControls.tsx:78
+#: client/editor/src/inspector/ImageBindingControls.tsx:148
 #: client/editor/src/schema/definitions.ts:452
 #: client/editor/src/toolbar/InlineImage.tsx:180
 #: client/npui/src/behaviors/media-picker.ts:522
@@ -4257,6 +4258,9 @@ msgid "Common.Quote"
 msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:167
+#: client/editor/src/inspector/ImageBindingControls.tsx:104
+#: client/editor/src/inspector/ImageBindingControls.tsx:107
+#: client/editor/src/inspector/ImageBindingControls.tsx:138
 #: client/editor/src/inspector/PageListPanel.tsx:180
 #: client/editor/src/inspector/PageListPanel.tsx:248
 msgid "Common.Reset"
@@ -5391,7 +5395,7 @@ msgid "Create.BlockDeleted"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:191
-#: client/editor/src/inspector/BlockPanel.tsx:138
+#: client/editor/src/inspector/BlockPanel.tsx:137
 #: client/editor/src/toolbar/BlockToolbar.tsx:197
 #: client/editor/src/toolbar/BlockTools.tsx:500
 msgid "Create.BlocksSelected"
@@ -8124,31 +8128,34 @@ msgstr ""
 msgid "Helpers.RequestFailedHTTP"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:579
+#: client/editor/src/inspector/ImageBindingControls.tsx:81
+#: client/editor/src/inspector/ImageBindingControls.tsx:205
 #: client/editor/src/schema/definitions.ts:461
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:197
 msgid "Image.Decorative"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:581
+#: client/editor/src/inspector/ImageBindingControls.tsx:209
 msgid "Image.DecorativeHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ImageBlock.cs:148
+#: src/NetPress.Blocks/Core/ImageBlock.cs:149
 msgid "Image.Enlarge"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ImageBlock.cs:149
+#: src/NetPress.Blocks/Core/ImageBlock.cs:150
 msgid "Image.Enlarged"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ImageBlock.cs:149
+#: src/NetPress.Blocks/Core/ImageBlock.cs:150
 msgid "Image.EnlargedWithAlt"
 msgstr ""
 
 #: client/editor/src/canvas/views/image-placeholder.ts:25
 #: client/editor/src/canvas/views/image-placeholder.ts:85
 #: client/editor/src/inserter/media.ts:42
+#: client/editor/src/inspector/ImageBindingControls.tsx:72
+#: client/editor/src/inspector/ImageBindingControls.tsx:132
 #: client/editor/src/schema/definitions.ts:425
 #: client/npui/src/behaviors/media-picker.ts:290
 #: client/npui/src/behaviors/media-picker.ts:2036
@@ -8181,9 +8188,23 @@ msgstr ""
 msgid "Image.TitleAttributeHelp"
 msgstr ""
 
-#: client/editor/src/inspector/ImageBindingControls.tsx:31
-#: client/editor/src/inspector/ImageBindingControls.tsx:32
+#: client/editor/src/inspector/ImageBindingControls.tsx:178
+#: client/editor/src/inspector/ImageBindingControls.tsx:180
+msgid "ImageBinding.AltHelp"
+msgstr ""
+
+#: client/editor/src/inspector/ImageBindingControls.tsx:88
+#: client/editor/src/inspector/ImageBindingControls.tsx:90
+#: client/editor/src/inspector/ImageBindingControls.tsx:100
 msgid "ImageBinding.Media"
+msgstr ""
+
+#: client/editor/src/inspector/ImageBindingControls.tsx:93
+msgid "ImageBinding.MediaOptions"
+msgstr ""
+
+#: client/editor/src/inspector/ImageBindingControls.tsx:116
+msgid "ImageBinding.ResetAll"
 msgstr ""
 
 #: client/editor/src/toolbar/ImageCropControl.tsx:30
@@ -8460,7 +8481,7 @@ msgstr ""
 msgid "ImageLink.LinkClass"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:442
+#: client/editor/src/inspector/BlockPanel.tsx:448
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:225
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
 #: client/editor/src/toolbar/ImageLinkControl.tsx:356
@@ -8544,7 +8565,7 @@ msgstr ""
 msgid "ImageReplace.EditURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:390
+#: client/editor/src/canvas/views/bindings.ts:399
 #: client/editor/src/canvas/views/image.ts:343
 #: client/editor/src/canvas/views/image.ts:372
 #: client/editor/src/canvas/views/site-logo.ts:39
@@ -8592,7 +8613,6 @@ msgstr ""
 msgid "ImageReplace.Replace"
 msgstr ""
 
-#: client/editor/src/inspector/ImageBindingControls.tsx:38
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:399
 msgid "ImageReplace.Reset"
 msgstr ""
@@ -8912,7 +8932,7 @@ msgid "InserterLibrary.InsertedSyncedPattern"
 msgstr ""
 
 #: client/editor/src/inserter/InserterLibrary.tsx:288
-#: client/editor/src/inspector/BlockPanel.tsx:119
+#: client/editor/src/inspector/BlockPanel.tsx:118
 msgid "InserterLibrary.Inside"
 msgstr ""
 
@@ -12023,7 +12043,7 @@ msgstr ""
 msgid "Navigation.SelectOverlay"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:431
+#: client/editor/src/inspector/BlockPanel.tsx:437
 #: client/editor/src/inspector/NavigationOverlayClosePanel.tsx:21
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:74
 #: client/editor/src/inspector/PageListPanel.tsx:166
@@ -14095,23 +14115,23 @@ msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:190
+#: client/editor/src/inspector/BlockPanel.tsx:189
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:140
 msgid "PostDateSettings.ModifiedDate"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:196
+#: client/editor/src/inspector/BlockPanel.tsx:195
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:515
 msgid "PostDateSettings.ModifiedDateDescription"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:192
+#: client/editor/src/inspector/BlockPanel.tsx:191
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:139
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:514
 msgid "PostDateSettings.PostDate"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:198
+#: client/editor/src/inspector/BlockPanel.tsx:197
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:514
 msgid "PostDateSettings.PostDateDescription"
 msgstr ""
@@ -14291,7 +14311,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:200
-#: client/editor/src/canvas/views/bindings.ts:521
+#: client/editor/src/canvas/views/bindings.ts:530
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/query.ts:112
 msgid "Preview.PreviewFailed"
@@ -14306,7 +14326,7 @@ msgid "Preview.RenderingPreview"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:247
-#: client/editor/src/canvas/views/bindings.ts:522
+#: client/editor/src/canvas/views/bindings.ts:531
 #: client/editor/src/canvas/views/query.ts:113
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
@@ -14326,12 +14346,12 @@ msgid "Preview.ThisBlock"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:22
-#: client/editor/src/inspector/BlockPanel.tsx:386
+#: client/editor/src/inspector/BlockPanel.tsx:392
 msgid "PreviewDropdown.Desktop"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:34
-#: client/editor/src/inspector/BlockPanel.tsx:389
+#: client/editor/src/inspector/BlockPanel.tsx:395
 msgid "PreviewDropdown.Mobile"
 msgstr ""
 
@@ -14356,7 +14376,7 @@ msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:28
-#: client/editor/src/inspector/BlockPanel.tsx:388
+#: client/editor/src/inspector/BlockPanel.tsx:394
 msgid "PreviewDropdown.Tablet"
 msgstr ""
 
@@ -16827,7 +16847,7 @@ msgstr ""
 msgid "SiteIdentity.Icon"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:434
+#: client/editor/src/inspector/BlockPanel.tsx:440
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:587
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:617
@@ -17144,6 +17164,7 @@ msgid "Snackbars.DismissThisNotice"
 msgstr ""
 
 #: client/editor/src/app/components/Snackbars.tsx:125
+#: client/editor/src/inspector/ImageBindingControls.tsx:178
 msgid "Snackbars.OpensInANewWindow"
 msgstr ""
 
@@ -19175,7 +19196,7 @@ msgid "Video.VideoDeleted"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:62
-#: client/editor/src/canvas/views/bindings.ts:106
+#: client/editor/src/canvas/views/bindings.ts:107
 #: client/editor/src/canvas/views/image.ts:59
 #: client/editor/src/toolbar/CaptionButton.tsx:16
 msgid "VideoControls.AddCaption"
@@ -19261,7 +19282,7 @@ msgstr ""
 msgid "VideoSettings.SetPoster"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:554
+#: client/editor/src/inspector/BlockPanel.tsx:576
 msgid "VideoSettings.Source"
 msgstr ""
 

@@ -7,7 +7,7 @@ import { imageAttrsFrom, type MediaInfo } from "../media/service";
 import { EXTRA_ATTRS, imageSource } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import { safeAddress } from "./figure-html";
-import { closeImageCaption } from "./image-caption";
+import { resetImageMedia } from "./image-media";
 
 export type ImageReplacement =
   | { readonly kind: "media"; readonly item: MediaInfo }
@@ -20,10 +20,12 @@ export function replaceImage(
   replacement: ImageReplacement,
   host?: BindingControlHost,
 ): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const target = findById(state.doc, id);
     if (!target || target.node.type.name !== "core_image") return false;
     const { node, pos } = target;
+    if (replacement.kind === "reset")
+      return resetImageMedia(node, "image", host)(state, dispatch, view);
     const bindings = bindingsOf(node);
     if (bindings.media) return false;
     const source =
@@ -44,7 +46,7 @@ export function replaceImage(
       return false;
     const attrs = { ...node.attrs };
     const adding =
-      !attrs.media && (bindings.src ? source?.isOmitted() === true : !imageSource(attrs));
+      !attrs.media && (bindings.src ? source?.isCleared() === true : !imageSource(attrs));
     const addingMedia = replacement.kind === "media" && adding;
     let patch: Record<string, unknown>;
     if (replacement.kind === "media") {
@@ -68,7 +70,7 @@ export function replaceImage(
         patch.alt = "";
         patch.link = "";
       }
-    } else if (replacement.kind === "url") {
+    } else {
       const input = replacement.url.trim();
       const url =
         input && !input.startsWith("/") && !/^[a-z][a-z0-9+.-]*:/i.test(input)
@@ -78,8 +80,6 @@ export function replaceImage(
       if (url === (bindings.src ? source?.read() : imageSource(attrs))) return true;
       // 直接输入网址保留作者宽高、替代文本与链接，采用编辑页的默认尺寸。
       patch = { src: url, media: null, size: replacement.size ?? "large" };
-    } else {
-      patch = { src: "", media: null, alt: null };
     }
     for (const [name, value] of Object.entries(patch)) {
       if (name in attrs && !bindings[name]) attrs[name] = value;
@@ -94,38 +94,17 @@ export function replaceImage(
       attrs[EXTRA_ATTRS] = Object.keys(extra).length ? extra : null;
     }
     const tr = closeHistory(state.tr);
-    if (
-      bindings.src &&
-      !stageBindingValue(
-        tr,
-        host?.bindingForm,
-        source,
-        replacement.kind === "reset" ? undefined : String(patch.src ?? ""),
-      )
-    )
+    if (bindings.src && !stageBindingValue(tr, host?.bindingForm, source, String(patch.src ?? "")))
       return false;
     if (
       altSource?.hasSetter &&
-      !stageBindingValue(
-        tr,
-        host?.bindingForm,
-        altSource,
-        replacement.kind === "reset" ? undefined : String(patch.alt ?? ""),
-      )
+      !stageBindingValue(tr, host?.bindingForm, altSource, String(patch.alt ?? ""))
     )
       return false;
     if (dispatch) {
-      const separate =
-        (replacement.kind === "reset" || replacement.kind === "url" || addingMedia) &&
-        tr.steps.length > 0;
+      const separate = (replacement.kind === "url" || addingMedia) && tr.steps.length > 0;
       const body = separate ? closeHistory(state.tr) : tr;
-      if (replacement.kind === "reset") {
-        closeImageCaption(tr);
-        closeImageCaption(body);
-      }
       body.setNodeMarkup(pos, undefined, attrs);
-      if (replacement.kind === "reset" && !bindings.caption && node.content.size)
-        body.delete(pos + 1, pos + 1 + node.content.size);
       if (state.selection instanceof NodeSelection && state.selection.from === pos)
         body.setSelection(NodeSelection.create(body.doc, pos));
       if (separate && !body.doc.eq(state.doc)) dispatch(body.setMeta(BEFORE_BODY_HISTORY, tr));
