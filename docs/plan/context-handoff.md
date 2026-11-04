@@ -68,3 +68,32 @@
 
 - Hook5filter191.79ns/50与inserterp95214.5/100（WP190.7）未达，不能删指标/放宽目标。SQLite/PG overfetch05ab2f5、冷启动2.794s、五模板等旧完成项按总计划复用；不将Cron采样速度混为DB效率结论。
 - 本批只发现并记录到E030，无产品修复，无正式测试/完整门禁。下轮先完成上述剩余有限发现并逐行核45，再冻结整模块清单。
+
+## 本轮接续进度（优先于上文旧入口）
+
+- 当前Git最新e8d055dd；用户33/AGENTS/CLAUDE保持，产品/client/src/tests无改。现在docs45新增E031标题链接新窗口/rel、E032摘要更多链接另行、E033图库历史粒度；原H001已核。发现清单还未冻结。
+- NP039 session70055 terminal exit0、WP050 session86447 terminal exit1、cleanuptrue/hashstable，**目前没有QA运行**。下一未用NP040/WP051。WP050 gallery-history完整成功，但父netpress.cjs:167假设result.cases存在而抛错；WPfocus/contributor均未执行，不算功能失败/不重跑gallery。root已修父结果cases可选及ownedURL规范，nodecheck过。
+- native-control-gallery-evidence-review-017-050.json：WP017 aftertitle-link真库存“在新窗口打开/链接关系”，当前NPtitle仅level/isLink+href→E031；WP017/018 excerpt“在新行上显示链接”+showMoreOnNewLine，NP仅length/moreText且固定独立p→E032；无需再启动浏览器证明已存在按钮。NP031/E026特色图不重复合并这些新scope。
+- 同索引严格核WP050 gallery两次undo/两次redo，1仅子href/linkDestination，2父linkTo恢复none/完整初树，redo相反、即时/settle同、最终saveGETreopen同；NP008一次undo已有证据。E033/P3原生两阶段历史不同，未授权例外前不能称已对齐，统一修复时按WP目标处理，非丢内容；H001resolved，不再跑图库。
+- NP039 focus四个inserter/media桌面/390全部observed（需root核索引），仅link2在Home折叠点按钮禁用pending。focus agent返修1已成：保留collapsedControl enabled/HTML/selection事实，再双方都真实Shift+ArrowRight四次并验证选“焦点入口”再用于共同焦点实验。默认NP仅link2/WP全6。root先前补duplicatePLAN拒绝与本次manifestURL/WP IDs/NP run/site核。未新QA。
+- NP039 contributor own-draft-save selector0，但request-review/restricted-style-controls/other-post-denied三case observed、own最终pending；不重跑三者。agent返修1成：NP段落是继承可编辑p.np-block-paragraph，按marker+PM ID/type核再真输入；strict NP_AUDIT_CONTRIBUTOR_PLAN数组，默认NP仅own-save/WP全4。未新QA。
+- 两runner新增-PermissionReference：NP environment.flag；WP installer pre_wp_mail阻发下wp_insert_user auditcontributor rolecontributor，只私有freshDB；manifest.permissionContributor={id,userName,role}，密码仅NAV_AUDIT_CONTRIB_SECRET进本次容器和浏览器，finally恢复父env。WPguard要求模块contributor-permission，NP同。未改已有用户/共享站。
+- 已接线gallery-history/focus-narrow/contributor-permission及各源码snapshots。gallery只WP缺失验证，不要再选；下轮NP focus+contrib+pattern，WPfocus+contrib+pattern+nativeinventory可合并。
+- 新pattern-reference-actions.cjs/README原2原子已静态交付，未接线/未冻结；同agent gallery_history_residual现在扩第三pattern-edit-permission（只新pattern文件，旧gallery禁改）。新编辑原文传播/缺引用/低权限原文入口：NP实际targetblank、WP edit-post.js:11183–11241可能同URL但currentId/type切wp_block，保存精确patternID，不能只看URL；低权role独立context无写/无secret落盘。等agent静态终版root接线。
+- 新native-control-inventory-actions.cjs/README已静态交付，未接线/未QA；WP-only三只读库存：Query高级Reload full page（!enhancedPagination，有不兼容块禁用guard）、段落Typography ToolsPanel Fit text/Orientation/Columns/Line indent（核真实theme settings，不仅schema）、post-date实际格式/modified日期binding。date API合法固定datetime/custom format仅使控件可读，不作者改内容；NP not-applicable。
+- Terra原“44块语义批审”未完成，仅重复已有重点结论，root已接手三块实际WPmetadata/017控件，不能当44全部审完。**仍须全44同名专用控件/通用supports语义盘点**，区分rename/text-content/内部属性，不把metadata差异都判BUG；新nativeinventory会核Query高级/排版剩余候选，Title/Excerpt旧证据已足不重跑。
+- 活跃agent按list_agents重核：gallery_history_residual在pattern第三case；focus/contrib返修1已成；native_control_inventory初交已成；Terra已完成但不完整。root勿等用户提醒，等pattern终版→接线→启动NP040/WP051残项组合。QA一启动禁止改全部trackedcollector/README/runner；新独立未跟踪文件可另作。
+
+## 最新接续终态（覆盖上文旧入口）
+
+- 最新已提交e8d055dd；目前本批计划文档32/45/本记录待提交，用户33及AGENTS/CLAUDE保持。产品/client/src/tests无改，正式/完整门禁未跑，发现清单未冻结。
+- NP040(session85776)、NP041(73933)、WP051(90260)、WP052(64928)均terminal exit0；NP039 exit0、WP050 exit1亦已terminal。**无活跃QA，不再poll；下一未用NP042/WP053**。WP050图库成功后父cases假设报错，已修可选cases及owned URL，051验证继续成功，不重跑图库。
+- focus-permission-native-controls-evidence-review-039-052.json：12个代表焦点case（3入口×2视口×2站）均有分项证据，作者树/存储保持。E034折叠Link禁用、E035插入器非空Escape两步/回正文vs原生一步/回触发器；真实扩选四字后链接Tab/ShiftTab/Escape回焦两站均成；媒体openerActive两站false不能仅据此记bug。
+- 投稿者8个权限scope已跨039/041与051/052闭合：自身draft保存与复审、CSS/全局受限、别人稿拒绝；管理员稿及修订保持、自身未发布。040输入DOM/PM均未变是设施焦点前置，不能说保存丢内容；041核p.np-block-paragraph逻辑ID、继承contentEditable、真实keyboard一次输入并DOM/PM即时变化后保存已成。WP052修RichText/“提交复审”/欢迎层后仅补未成3项。agent两轮预算已尽root接手，但实际范围均已结束无需再跑。
+- WP051 native-control-inventory三项只读树/存储/序列化不变：Query高级“重新加载全页”true/enabled→E036（局部/增强翻页选项缺，不是标准分页缺）；段落ToolsPanel启用Line indent/Columns/Orientation/Fit text→E037。post-date格式/修改日期binding属于现有语义映射，不因属性异名记缺。NP SDK BlockDefinition.cs:361–439、inspector/typography/TypographyPanel.tsx核缺四项。
+- pattern-propagation-permission-evidence-review-040-052.json：NP040/WP051实际编辑原文仅保存patternID；两篇热匿名old→new、文章raw/ref/version不变。NP041仅补两个精确逻辑ID就绪作者DOM（无loading/stale/error），不重演保存/匿名。缺ref两站真实404fixture后邻接输入/saveGET/reopen保留ref和前台周围文字。E038：NP低权看见Edit original实际popup403/无可编辑正文，WP无入口且context403；已发布pattern读取GET200正常，非泄露/越权写。
+- WP wp_block REST不暴露author；runner新增仅自身freshDB只读SELECT来源hook，WP052 pattern-provenance.json实际wp_block12/author1/publish，contributor2；wp.canUpdatePattern瞬时null不能称直接false。MYSQL密码仅容器env，不输出。two articles/pattern/revisions均保持。
+- pattern模块当前默认残项NP author-preview-only、WP pattern-edit-permission皆已成，不要默认重跑；focus/contributor成功范围也都不重跑。两个runner source snapshots含新模块；QA运行时所有被跟踪collector/README/runner均不可修改。
+- 新native-author-mutation-matrix-001.json：44行/43WP源归属/373段/294mutation（229 edit、42unknown），全部reviewStatus=unreviewed，**不是44行语义验收**；TS AST输出wx/hash核，nodecheck和parseDiagnostics0。root须人工映射同名异义/alias/作者控件/内部态，不能只看edit路径（heading level/content在helper，deprecated-attributes也要排除）。
+- 下一有限发现：44行静态语义；4个条件入口候选（Embed说明与responsive、child Column自身verticalAlignment、Group ariaLabel、Navigation overlay触发按钮hasIcon/icon）；空白文档首次输入与版本冲突/离开提示先查已有真实证据。源路径先rg --files，JSON只打印key/primitive，禁止BODY文本巨量输出。下一QA仅这些缺项，不能重跑已成功范围。
+- 当前新派：shell_evidence_locator Terra只读定位上述两个shell证据缺口；semantic_residual_inventory Sol/high只新增semantic-residual-actions两文件、四case，只交设施不启动QA。其它agents已completed；实际状态以list_agents为准。
