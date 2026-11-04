@@ -50,6 +50,14 @@
     0 8px 8px rgb(0 0 0 / 2%);
   --npa-wp-dragging-opacity: 0.1;
 
+  /* WordPress 图片缩放手柄：白底蓝圈，普通与高密度屏幕分别为 2px 和 1.5px。 */
+  --npa-wp-resize-ring-width: 2px;
+  --npa-wp-resize-shadow:
+    inset 0 0 0 var(--npa-wp-resize-ring-width) var(--npa-wp-accent), 0 1px 1px rgb(0 0 0 / 3%),
+    0 1px 2px rgb(0 0 0 / 2%), 0 3px 3px rgb(0 0 0 / 2%), 0 4px 4px rgb(0 0 0 / 1%);
+  --npa-wp-resize-line-radius: 9999px;
+  --npa-wp-z-resize: 2;
+
   /* 媒体占位框：白底、内侧 1px 深色线、圆角 2 */
   --npa-wp-placeholder-ring: inset 0 0 0 1px #1e1e1e;
   --npa-wp-placeholder-surface: #fff;
@@ -87,6 +95,7 @@
 /* 高分屏上 WP 的焦点线是 1.5px（--wp-admin-border-width-focus） */
 @media (min-resolution: 192dpi) {
   :root {
+    --npa-wp-resize-ring-width: 1.5px;
     --npa-wp-block-outline-width: 1.5px;
     --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 1.5px #3858e9;
     --npa-wp-block-outline-inner: inset 0 0 0 2px rgb(255 255 255 / 70%);

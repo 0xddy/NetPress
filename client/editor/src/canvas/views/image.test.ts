@@ -1,9 +1,11 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { undo } from "prosemirror-history";
+import { redo, undo, undoDepth } from "prosemirror-history";
 import { __ } from "@netpress/editor-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeMediaService, mediaInfo, type FakeMediaOptions } from "../../media/testing";
 import { CORE_BLOCKS } from "../../schema/definitions";
+import { findById } from "../../serialize/ids";
+import { docToTree, treeToDoc } from "../../serialize/json";
 import { createCanvas } from "../create";
 import { toggleImageCaption } from "../image-caption";
 
@@ -44,6 +46,129 @@ afterEach(() => {
 });
 
 describe("图片节点视图", () => {
+  it("一个站点的图片手柄遵循 WordPress 对齐倍率，拖动仅预览、取消不保存、完成单步撤销并往返保存", () => {
+    // 来自 image-layout-reference/layout-proof.json 的 240×150 实测结果。
+    const cases = [
+      { id: "plain", align: null, side: "bottom", dx: 0, dy: 30, width: "288px", height: "180px" },
+      {
+        id: "center-bottom",
+        align: "center",
+        side: "bottom",
+        dx: 0,
+        dy: 30,
+        width: "336px",
+        height: "210px",
+      },
+      {
+        id: "center-right",
+        align: "center",
+        side: "right",
+        dx: 30,
+        dy: 0,
+        width: "300px",
+        height: "187.5px",
+      },
+      {
+        id: "right",
+        align: "right",
+        side: "left",
+        dx: -30,
+        dy: 0,
+        width: "270px",
+        height: "168.75px",
+      },
+    ];
+    const host = document.createElement("div");
+    document.body.append(host);
+    hosts.push(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: cases.map(({ id, align }) => ({
+          id,
+          type: "core/image",
+          attrs: { src: "/a.png", align, width: "240px", height: "150px" },
+        })),
+      },
+    });
+    const { view } = canvas;
+    const pointer = (target: EventTarget, type: string, x: number, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { pointerId: 1, button: 0, clientX: x, clientY: y });
+      target.dispatchEvent(event);
+    };
+    try {
+      for (const sample of cases) {
+        const figure = view.nodeDOM(findById(view.state.doc, sample.id)!.pos) as HTMLElement;
+        const img = figure.querySelector("img")!;
+        // 布局比例不同于自然比例，确认提交会保留作者看到的 1.6 比例。
+        Object.defineProperties(img, {
+          naturalWidth: { value: 640 },
+          naturalHeight: { value: 480 },
+        });
+        img.getBoundingClientRect = () => ({ left: 0, top: 0, width: 240, height: 150 }) as DOMRect;
+        Object.defineProperty(figure.querySelector(".npe-image__body")!, "clientWidth", {
+          value: 1000,
+        });
+        const handle = figure.querySelector<HTMLElement>(`[data-side="${sample.side}"]`)!;
+        let captured = false;
+        Object.assign(handle, {
+          setPointerCapture() {
+            captured = true;
+          },
+          hasPointerCapture() {
+            return captured;
+          },
+          releasePointerCapture() {
+            captured = false;
+          },
+        });
+        const before = canvas.getTree();
+        const style = img.getAttribute("style");
+        const depth = undoDepth(view.state);
+        const start = () => {
+          pointer(handle, "pointerdown", 100, 100);
+          expect(captured).toBe(true);
+          pointer(window, "pointermove", 100 + sample.dx / 2, 100 + sample.dy / 2);
+          pointer(window, "pointermove", 100 + sample.dx, 100 + sample.dy);
+          expect(img.style.width).toBe(sample.width);
+          expect(img.style.height).toBe(sample.height);
+          expect(canvas.getTree()).toEqual(before);
+          expect(undoDepth(view.state)).toBe(depth);
+        };
+        if (sample.id === "center-bottom") {
+          start();
+          pointer(window, "pointercancel", 100 + sample.dx, 100 + sample.dy);
+          pointer(window, "pointerup", 100 + sample.dx, 100 + sample.dy);
+          expect(captured).toBe(false);
+          expect(img.getAttribute("style")).toBe(style);
+          expect(canvas.getTree()).toEqual(before);
+          expect(undoDepth(view.state)).toBe(depth);
+        }
+        start();
+        pointer(window, "pointerup", 100 + sample.dx, 100 + sample.dy);
+        expect(captured).toBe(false);
+        expect(undoDepth(view.state)).toBe(depth + 1);
+        const saved = canvas.getTree();
+        expect(saved.blocks.find(({ id }) => id === sample.id)!.attrs).toMatchObject({
+          width: sample.width,
+          height: "auto",
+          aspectRatio: "1.6",
+        });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(canvas.getTree()).toEqual(before);
+        expect(undoDepth(view.state)).toBe(depth);
+        expect(redo(view.state, view.dispatch)).toBe(true);
+        expect(canvas.getTree()).toEqual(saved);
+      }
+      const saved = JSON.parse(JSON.stringify(canvas.getTree()));
+      expect(docToTree(canvas.codec, treeToDoc(canvas.codec, saved))).toEqual(saved);
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it("空图按实际可用宽度切换灰图与可操作卡片，恢复宽度不丢上传入口", () => {
     let resize!: ResizeObserverCallback;
     vi.stubGlobal(

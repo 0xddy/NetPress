@@ -133,12 +133,12 @@ export function attachImageResize(
       };
       const move = (next: PointerEvent) => {
         if (next.pointerId !== event.pointerId) return;
+        // WordPress 居中图片的所有手柄均按双倍位移缩放，包括底部手柄。
         const delta =
-          side === "bottom"
+          (side === "bottom"
             ? (next.clientY - event.clientY) * shape.ratio
-            : (next.clientX - event.clientX) *
-              (side === "left" ? -1 : 1) *
-              (align === "center" ? 2 : 1);
+            : (next.clientX - event.clientX) * (side === "left" ? -1 : 1)) *
+          (align === "center" ? 2 : 1);
         width = Math.max(shape.min, Math.min(shape.max, Math.round(shape.rect.width + delta)));
         changed = width !== shape.rect.width;
         img.style.width = `${width}px`;
