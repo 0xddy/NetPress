@@ -42,8 +42,9 @@ export interface WpLinkPopoverProps {
   readonly nofollow?: boolean | undefined;
   readonly nofollowDisabled?: boolean | undefined;
   readonly label?: string | undefined;
-  readonly onApply?: ((href: string, newTab: boolean, nofollow?: boolean) => void) | undefined;
-  readonly onRemove?: (() => void) | undefined;
+  readonly onApply?:
+    ((href: string, newTab: boolean, nofollow?: boolean) => boolean | void) | undefined;
+  readonly onRemove?: (() => boolean | void) | undefined;
 }
 
 /** 链接浮层。 */
@@ -90,16 +91,20 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       return;
     }
     if (props.onApply) {
-      if (props.nofollow === undefined) props.onApply(value, newTab);
-      else props.onApply(value, newTab, nofollow);
+      const applied =
+        props.nofollow === undefined
+          ? props.onApply(value, newTab)
+          : props.onApply(value, newTab, nofollow);
+      if (applied === false) return;
     } else setLink(value, newTab, props.insertAtCaret)(view.state, view.dispatch);
     props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
 
   const drop = () => {
-    if (props.onRemove) props.onRemove();
-    else removeLink(view.state, view.dispatch);
+    if (props.onRemove) {
+      if (props.onRemove() === false) return;
+    } else removeLink(view.state, view.dispatch);
     props.announce?.(__("WpLinkPopover.LinkRemoved"));
     close();
   };

@@ -1,5 +1,5 @@
 /** 绑定区块的只读渲染；未绑定的行内内容仍交给 ProseMirror，服务端结果不写回正文。 */
-import { __, PREVIEW_DEBOUNCE, previewKey, type BindingEditorContext } from "@netpress/editor-sdk";
+import { __, PREVIEW_DEBOUNCE, previewKey } from "@netpress/editor-sdk";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type {
@@ -10,8 +10,7 @@ import type {
 } from "prosemirror-view";
 import { bindingsOf, boundContent, hasBindings } from "../../bindings/service";
 import { BoundFieldText } from "../../bindings/field-text";
-import { readableTextField, textField } from "../../bindings/field-edits";
-import { customTextSource } from "../../bindings/custom-text";
+import { bindingControl, BINDING_CONTROL_READY } from "../../bindings/control";
 import { consumedAttribute } from "../../schema/canvas";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
@@ -93,15 +92,6 @@ class BoundBlockView implements NodeView {
     } else {
       this.dom.contentEditable = "false";
     }
-    const fieldKey = this.writableKey(node);
-    if (fieldKey && context.bindingForm)
-      this.field = new BoundFieldText(
-        view,
-        getPos,
-        context.bindingForm,
-        fieldKey,
-        () => this.writableKey(this.node) === fieldKey,
-      );
     if (boundContent(node, definition)) this.dom.dataset.bindingContent = "true";
     // 图片的说明、仅绑定链接的按钮文字仍可编辑；其他部分仅显示服务端结果。
     if (!boundContent(node, definition) && node.inlineContent) {
@@ -110,21 +100,26 @@ class BoundBlockView implements NodeView {
       if (definition.name === "core/image") this.contentDOM.className = "npe-caption";
     }
     this.dom.addEventListener("mousedown", (event) => {
-      // 选中的父项带有 draggable。Chrome 可能在首个 beforeinput 时仍保留整项选区。
-      // 点击内层文字时先定位实际光标，再由浏览器继续处理拖选与双击。
+      // 只读外壳中的按钮文字和图片说明有独立的浏览器光标。点击时同步 PM，
+      // 否则随即打开的侧栏仍会操作上一个区块。原生拖选和双击继续处理。
+      const { selection } = view.state;
+      const enteringText = this.listText
+        ? selection instanceof NodeSelection && selection.from === getPos() &&
+          event.target instanceof Element && !!event.target.closest("p")
+        : this.node.inlineContent && selection.$from.parent !== this.node;
       if (
-        this.listText &&
+        enteringText &&
         event.button === 0 &&
         !event.shiftKey &&
-        this.view.state.selection instanceof NodeSelection &&
-        this.view.state.selection.from === getPos() &&
-        event.target instanceof Element &&
-        event.target.closest("p") &&
-        this.contentDOM?.contains(event.target)
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        this.contentDOM?.contains(event.target as globalThis.Node)
       ) {
         const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
-        if (hit && view.state.doc.resolve(hit.pos).parent.inlineContent)
-          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, hit.pos)));
+        const parent = hit && view.state.doc.resolve(hit.pos).parent;
+        if (hit && parent?.inlineContent && (this.listText || parent === this.node))
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, hit.pos)).setMeta("pointer", true));
         return;
       }
       if (
@@ -148,12 +143,16 @@ class BoundBlockView implements NodeView {
     });
     this.paintFallback();
     this.view.dom.addEventListener("compositionend", this.afterComposition);
+    this.view.dom.addEventListener(BINDING_CONTROL_READY, this.refreshField);
+    context.bindingForm?.addEventListener("input", this.refreshField);
+    context.bindingForm?.addEventListener("change", this.refreshField);
     this.unsubscribe = context.plugins?.preview.subscribe?.(() => {
       this.key = "";
       this.refresh();
     });
     this.refresh();
-    this.loadCustomText();
+    // 构造 NodeView 时 EditorView.docView 尚未就绪，公共控件随后核对真实挂载目标。
+    queueMicrotask(this.refreshField);
   }
 
   update(node: Node): boolean {
@@ -161,13 +160,10 @@ class BoundBlockView implements NodeView {
       node.type !== this.node.type ||
       !hasBindings(node) ||
       boundContent(node, this.definition) !== boundContent(this.node, this.definition) ||
-      JSON.stringify(bindingsOf(node)) !== this.bindingKey ||
-      (!this.field?.dom.dataset.npBoundSource && this.field?.key !== this.writableKey(node)) ||
-      (this.field?.dom.dataset.npBoundSource && !this.isCurrentArticle())
+      JSON.stringify(bindingsOf(node)) !== this.bindingKey
     )
       return false;
     this.node = node;
-    this.field?.sync();
     this.refresh();
     return true;
   }
@@ -189,6 +185,9 @@ class BoundBlockView implements NodeView {
     this.field?.destroy();
     this.styles.remove();
     this.view.dom.removeEventListener("compositionend", this.afterComposition);
+    this.view.dom.removeEventListener(BINDING_CONTROL_READY, this.refreshField);
+    this.context.bindingForm?.removeEventListener("input", this.refreshField);
+    this.context.bindingForm?.removeEventListener("change", this.refreshField);
     this.unsubscribe?.();
     this.controller?.abort();
     if (this.timer !== null) clearTimeout(this.timer);
@@ -292,106 +291,63 @@ class BoundBlockView implements NodeView {
     });
   };
 
-  private isCurrentArticle(): boolean {
-    const plugins = this.context.plugins;
-    const pos = this.getPos();
-    if (
-      this.destroyed ||
-      !plugins ||
-      !this.context.bindingForm ||
-      pos === undefined ||
-      pos < 0 ||
-      pos > this.view.state.doc.content.size ||
-      queryContext(this.view.state, pos)
-    )
-      return false;
-    const host = plugins.host;
-    const preview = plugins.preview.getContext?.();
-    // 模板、其它文章的预览不可读取当前表单的字段。
-    return (
-      !!host.contentType &&
-      (preview?.contentId == null || preview.contentId === host.contentId) &&
-      (preview?.contentType == null || preview.contentType === host.contentType)
-    );
-  }
-
-  private customContext(): BindingEditorContext | undefined {
-    if (!this.isCurrentArticle()) return;
-    const host = this.context.plugins!.host;
-    const form = this.context.bindingForm!;
+  private readonly refreshField = () => {
+    if (this.destroyed) return;
     const attribute = consumedAttribute(this.definition) ?? this.definition.content.attribute;
-    const binding = attribute && bindingsOf(this.node)[attribute];
-    if (!attribute || !binding) return;
-    return {
-      block: blockOf(this.codec, this.node),
-      attribute,
-      binding,
-      contentId: host.contentId ?? null,
-      contentType: host.contentType!,
-      getField: (key) =>
-        typeof key === "string" && this.isCurrentArticle()
-          ? readableTextField(form, key)?.value
-          : undefined,
-    };
-  }
-
-  private loadCustomText(): void {
-    if (!["core/paragraph", "core/heading", "core/list-item"].includes(this.definition.name))
-      return;
-    const current = this.customContext();
-    if (!current || current.binding.source.startsWith("core/")) return;
-    let pending;
-    try {
-      pending = this.context.plugins?.bindingModules?.load(current.binding.source);
-    } catch {
+    const binding = attribute ? bindingsOf(this.node)[attribute] : undefined;
+    const source = attribute
+      ? bindingControl(
+          {
+            view: this.view,
+            codec: this.codec,
+            plugins: this.context.plugins,
+            bindingForm: this.context.bindingForm,
+          },
+          this.node,
+          this.getPos,
+          attribute,
+        )
+      : undefined;
+    const value = source?.read();
+    // 旧只读元框仍使用服务端预览；按钮和自定义来源提供本地只读镜像。
+    const project =
+      source &&
+      value !== undefined &&
+      (binding?.source !== "core/field" ||
+        this.definition.name === "core/button" ||
+        source.editable());
+    if (!project) {
+      if (this.field) {
+        this.field.destroy();
+        this.field = undefined;
+        this.paintFallback();
+      }
       return;
     }
-    void pending
-      ?.then((editor) => {
-        if (!editor || !this.isCurrentArticle()) return;
-        const source = customTextSource(editor, () =>
-          this.destroyed ? undefined : this.customContext(),
-        );
-        if (source.read() === undefined) return;
-        this.field = new BoundFieldText(
-          this.view,
-          this.getPos,
-          this.context.bindingForm!,
-          current.binding.source,
-          () => this.view.editable && this.isCurrentArticle(),
-          source,
-        );
-        this.field.dom.dataset.npBoundSource = current.binding.source;
-        this.paintFallback();
-        this.key = "";
-        this.refresh();
-      })
-      .catch(() => {
-        /* 加载失败保留服务端只读预览。 */
-      });
-  }
-
-  private writableKey(node: Node): string | undefined {
-    if (
-      !this.context.bindingForm ||
-      !this.view.editable ||
-      queryContext(this.view.state, this.getPos())
-    )
+    if (this.field) {
+      this.field.sync();
       return;
-    const attribute = consumedAttribute(this.definition) ?? this.definition.content.attribute;
-    const binding = attribute && bindingsOf(node)[attribute];
-    const key = binding && binding.source === "core/field" && binding.args?.key;
-    return typeof key === "string" && textField(this.context.bindingForm, key) ? key : undefined;
-  }
-
+    }
+    const key =
+      binding!.source === "core/field" && typeof binding!.args?.key === "string"
+        ? binding!.args.key
+        : binding!.source;
+    this.field = new BoundFieldText(
+      this.view,
+      this.getPos,
+      this.context.bindingForm!,
+      key,
+      () => !this.destroyed && this.view.editable,
+      source,
+    );
+    if (binding!.source !== "core/field") this.field.dom.dataset.npBoundSource = binding!.source;
+    this.paintFallback();
+    this.key = "";
+    this.refresh();
+  };
   private refresh(): void {
     if (this.destroyed) return;
-    if (this.field?.dom.dataset.npBoundSource && !this.isCurrentArticle()) {
-      this.field.destroy();
-      this.field = undefined;
-      this.paintFallback();
-    }
-    this.field?.sync();
+    this.refreshField();
     const client = this.context.plugins!.preview;
     const query = queryContext(this.view.state, this.getPos());
     const previewNode =

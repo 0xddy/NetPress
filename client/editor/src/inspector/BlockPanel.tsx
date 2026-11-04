@@ -43,6 +43,8 @@ import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
 import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
+import { ImageBindingControls } from "./ImageBindingControls";
+import { bindingsOf } from "../bindings/service";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -267,7 +269,7 @@ export function BlockPanel({
         ]
       : []),
     ...(definition.name === "core/image"
-      ? ["isDecorative", ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
+      ? ["isDecorative", ...(bindingsOf(node).src ? ["media"] : []), ...(node.attrs.isDecorative === true ? ["alt", "link"] : [])]
       : []),
     ...(definition.name === "core/footnotes" ? ["notes"] : []),
     ...(definition.name === "core/list"
@@ -564,6 +566,7 @@ export function BlockPanel({
             onChangeMany={setAttrs}
             exclude={dedicatedAttributes}
           />
+          {definition.name === "core/image" && <ImageBindingControls store={store} node={node} prefix={prefix} />}
         </Box>
       )}
       {!zoomGroup && module?.inspector && plugins && (

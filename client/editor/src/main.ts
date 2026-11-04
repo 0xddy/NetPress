@@ -70,7 +70,7 @@ export function createPluginSupport(
       csrf: context.csrf,
       locale: context.locale,
       user: context.user,
-      contentId: content.id,
+      get contentId() { return content.id; },
       contentType: content.type,
     },
   };

@@ -82,6 +82,8 @@ public sealed partial class EventsPlugin : Plugin
                 .DateTime(EndsAtField, "结束时间")
                 .Text("venue", "地点", maxLength: 200)
                 .Text("binding_text", "绑定文本", maxLength: 200)
+                .Text("binding_url", "绑定图片地址", maxLength: 2048)
+                .Text("binding_alt", "绑定替代文本", maxLength: 2000)
                 .Integer("capacity", "名额", indexed: true, min: 0)));
 
         EventTextBindings.Register(shell);

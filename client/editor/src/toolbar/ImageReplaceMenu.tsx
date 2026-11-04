@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import { bindingsOf } from "../bindings/service";
+import { bindingControl } from "../bindings/control";
+import { findById } from "../serialize/ids";
 import { safeAddress } from "../canvas/figure-html";
 import { replaceImage, type ImageReplacement } from "../canvas/image-replace";
 import { imageSource } from "../schema/schema";
@@ -14,7 +16,7 @@ import "./ImageReplaceMenu.css";
 
 export function ImageReplaceMenu({
   props,
-  replacement = replaceImage,
+  replacement,
   mime = "image/",
   mimePrefixes,
   label = __("ImageReplace.Replace"),
@@ -34,16 +36,27 @@ export function ImageReplaceMenu({
   readonly embedVideo?: (() => void) | undefined;
 }) {
   const { media, canvas } = props.store;
+  const commandFor =
+    replacement ??
+    ((targetId: string, value: ImageReplacement) => replaceImage(targetId, value, canvas));
   const id: unknown = props.target.node.attrs.id;
-  const source = imageSource(props.target.node.attrs);
+  const control = bindingControl(
+    canvas,
+    props.target.node,
+    () => findById(canvas.view.state.doc, String(id))?.pos,
+    "src",
+  );
+  const source = bindingsOf(props.target.node).src
+    ? (control?.read() ?? "")
+    : imageSource(props.target.node.attrs);
   const mediaId: unknown = props.target.node.attrs.media;
   const binding = bindingsOf(props.target.node);
   const editable =
     typeof id === "string" &&
-    !binding.src &&
+    (!binding.src || control?.editable()) &&
     !binding.media &&
     canvas.view.editable &&
-    props.can(replacement(id, { kind: "reset" }));
+    props.can(commandFor(id, { kind: "reset" }));
   const host = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
@@ -116,7 +129,7 @@ export function ImageReplaceMenu({
   };
   const apply = (targetId: string, value: ImageReplacement) => {
     if (!canvas.view.editable) return false;
-    const command = replacement(targetId, value);
+    const command = commandFor(targetId, value);
     if (!props.can(command)) return false;
     props.run(command);
     return true;
@@ -125,13 +138,15 @@ export function ImageReplaceMenu({
     if (
       busy ||
       !canvas.view.editable ||
-      !props.can(replacement(targetId, { kind: "reset" })) ||
+      !props.can(commandFor(targetId, { kind: "reset" })) ||
       (file ? !media.canUpload : !media.canPick)
     )
       return;
     setBusy(true);
     setError("");
     close();
+    const original = findById(canvas.view.state.doc, targetId)?.node;
+    const signature = original ? JSON.stringify(bindingsOf(original)) : undefined;
     try {
       const allowed = mimePrefixes ?? [mime];
       const accepts = (type: string) => allowed.some((prefix) => type.startsWith(prefix));
@@ -143,7 +158,12 @@ export function ImageReplaceMenu({
       if (item && !accepts(item.mimeType))
         throw new Error(__(mimePrefixes ? "Cover.UnsupportedMedia" : "ImageReplace.Unavailable"));
       // 选择器打开后可切换选区；命令仍只写打开时捕获的区块。
-      const applied = !item || apply(targetId, { kind: "media", item });
+      const live = findById(canvas.view.state.doc, targetId)?.node;
+      const applied =
+        !item ||
+        (!!live &&
+          JSON.stringify(bindingsOf(live)) === signature &&
+          apply(targetId, { kind: "media", item }));
       if (!applied && mounted.current && currentId.current === targetId) {
         setError(__("ImageReplace.Unavailable"));
         setOpen(true);
@@ -185,6 +205,7 @@ export function ImageReplaceMenu({
     }
   };
 
+  if (binding.src && !editable) return null;
   return (
     <>
       <div ref={host} class="npe-wbt__menu">
@@ -285,7 +306,7 @@ export function ImageReplaceMenu({
                     !editable ||
                     (!url && !mediaId) ||
                     typeof id !== "string" ||
-                    !props.can(replacement(id, { kind: "reset" }))
+                    !props.can(commandFor(id, { kind: "reset" }))
                   }
                   onClick={() => {
                     if (typeof id === "string" && apply(id, { kind: "reset" })) {
@@ -298,7 +319,7 @@ export function ImageReplaceMenu({
                 </Button>
               )}
             </div>
-            {showCurrentURL && (
+            {showCurrentURL && !binding.src && (
               <div class="npe-image-replace__current">
                 <p>{__("ImageReplace.CurrentURL")}</p>
                 {editing ? (
@@ -387,7 +408,7 @@ export function ImageReplaceMenu({
                 )}
               </div>
             )}
-            {!showCurrentURL && error && <p role="alert">{error}</p>}
+            {(!showCurrentURL || binding.src) && error && <p role="alert">{error}</p>}
           </Popover>
         )}
       </div>

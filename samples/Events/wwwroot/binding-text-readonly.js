@@ -3,7 +3,13 @@ import { defineBindingEditor } from "@netpress/editor-sdk";
 // Same staged value, deliberately no setter.
 export default defineBindingEditor({
   getValues(ctx) {
-    return ctx.contentType === "event" && ctx.binding.args?.key === "binding_text" ? ctx.getField("binding_text") : undefined;
+    const key = ctx.binding.args?.key;
+    return ctx.contentType === "event" &&
+      ["binding_text", "binding_url", "binding_alt"].includes(key)
+      ? ctx.getField(key)
+      : undefined;
   },
-  canUserEditValue() { return false; },
+  canUserEditValue() {
+    return false;
+  },
 });

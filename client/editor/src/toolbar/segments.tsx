@@ -8,6 +8,7 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import { bindingsOf } from "../bindings/service";
+import { bindingControl, stageBindingValue } from "../bindings/control";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { useState } from "preact/hooks";
@@ -63,14 +64,15 @@ import { PostDateControls } from "./PostDateControls";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
+  readonly editable?: boolean;
   readonly label: string;
   readonly value: string;
   readonly newTab?: boolean | undefined;
   readonly newTabDisabled?: boolean | undefined;
   readonly nofollow?: boolean | undefined;
   readonly nofollowDisabled?: boolean | undefined;
-  readonly onApply: (href: string, newTab: boolean, nofollow?: boolean) => void;
-  readonly onRemove: () => void;
+  readonly onApply: (href: string, newTab: boolean, nofollow?: boolean) => boolean | void;
+  readonly onRemove: () => boolean | void;
 }
 
 export interface SegmentProps {
@@ -265,7 +267,7 @@ function ImageSegment(props: SegmentProps) {
           onClick={() => props.run(toggleImageCaption(String(attrs.id)))}
         />
       ) : null}
-      {!bindings.src && !bindings.media && <ImageReplaceMenu props={props} />}
+      {!bindings.media && <ImageReplaceMenu props={props} />}
     </>
   );
 }
@@ -576,24 +578,22 @@ function NavigationSegment(props: SegmentProps) {
 function ButtonSegment(props: SegmentProps) {
   const { codec } = props.store.canvas;
   const attrs = props.target.node.attrs;
-  const url = typeof attrs.url === "string" ? attrs.url : "";
   const linkEdit = buttonLinkEdit(props.store, props.target, props.run);
+  const url = linkEdit.value;
   return (
     <>
       <Sep />
-      {attrs.tagName !== "button" && url && (
+      {attrs.tagName !== "button" && url && linkEdit.editable && (
         <IconButton
           label={__("Linktoolbar.RemoveLink")}
           icon="link-off"
-          disabled={!!bindingsOf(props.target.node).url}
           onClick={linkEdit.onRemove}
         />
       )}
-      {attrs.tagName !== "button" && (
+      {attrs.tagName !== "button" && linkEdit.editable && (
         <IconButton
           label={url ? __("Segments.LinkSet") : __("Common.Link")}
           icon={url ? "edit" : "link"}
-          disabled={!!bindingsOf(props.target.node).url}
           pressed={url !== ""}
           haspopup="dialog"
           onClick={() => props.openLink(linkEdit)}
@@ -615,6 +615,13 @@ export function buttonLinkEdit(
   run: SegmentProps["run"],
 ): LinkEdit {
   const id: unknown = target.node.attrs.id;
+  const originalBinding = JSON.stringify(bindingsOf(target.node).url);
+  const source = bindingControl(
+    store.canvas, target.node,
+    () => typeof id === "string" ? findById(store.canvas.view.state.doc, id)?.pos : undefined,
+    "url",
+  );
+  const bound = !!bindingsOf(target.node).url;
   const update =
     (url: string, newTab: boolean, nofollow?: boolean, remove = false): Command =>
     (state, dispatch) => {
@@ -625,11 +632,17 @@ export function buttonLinkEdit(
         !found ||
         found.node.type !== target.node.type ||
         found.node.attrs.tagName === "button" ||
-        bindingsOf(found.node).url
+        blockTarget(state)?.node.attrs.id !== id ||
+        JSON.stringify(bindingsOf(found.node).url) !== originalBinding ||
+        (bound && !source?.editable())
       )
         return false;
       if (dispatch) {
-        const attrs: Record<string, unknown> = { ...found.node.attrs, url };
+        const attrs: Record<string, unknown> = { ...found.node.attrs };
+        const tr = closeHistory(state.tr);
+        if (bound) {
+          if (!stageBindingValue(tr, store.canvas.bindingForm, source, url)) return false;
+        } else attrs.url = url;
         const bindings = bindingsOf(found.node);
         const opensChanged = newTab !== (found.node.attrs.target === "_blank");
         if (remove) {
@@ -659,7 +672,7 @@ export function buttonLinkEdit(
               attrs.rel = tokens.join(" ") || null;
           }
         }
-        const tr = closeHistory(state.tr).setNodeMarkup(found.pos, undefined, attrs);
+        tr.setNodeMarkup(found.pos, undefined, attrs);
         if (state.selection instanceof NodeSelection && state.selection.from === found.pos)
           tr.setSelection(NodeSelection.create(tr.doc, found.pos));
         dispatch(tr);
@@ -667,8 +680,10 @@ export function buttonLinkEdit(
       return true;
     };
   return {
+    editable: store.canvas.view.editable && (!bound || !!source?.editable()),
     label: __("Segments.ButtonLink"),
-    value: typeof target.node.attrs.url === "string" ? target.node.attrs.url : "",
+    value: bound ? source?.read() ?? ""
+      : typeof target.node.attrs.url === "string" ? target.node.attrs.url : "",
     newTab: target.node.attrs.target === "_blank",
     newTabDisabled: !!bindingsOf(target.node).target,
     nofollow:
@@ -677,8 +692,16 @@ export function buttonLinkEdit(
         .split(/\s+/)
         .some((token: string) => token.toLowerCase() === "nofollow"),
     nofollowDisabled: !!bindingsOf(target.node).rel,
-    onApply: (url, newTab, nofollow) => run(update(url, newTab, nofollow)),
-    onRemove: () => run(update("", false, undefined, true)),
+    onApply: (url, newTab, nofollow) => {
+      let applied = false;
+      run((state, dispatch) => (applied = update(url, newTab, nofollow)(state, dispatch)));
+      return applied;
+    },
+    onRemove: () => {
+      let applied = false;
+      run((state, dispatch) => (applied = update("", false, undefined, true)(state, dispatch)));
+      return applied;
+    },
   };
 }
 

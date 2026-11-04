@@ -19,6 +19,24 @@ export function textField(form: HTMLFormElement | null | undefined, key: string)
   return input && !input.matches(":disabled") && !input.readOnly ? input : null;
 }
 
+/** 校验整个来源返回值后才准备步骤，避免部分更新表单。 */
+export function fieldChanges(form: HTMLFormElement, edits: Readonly<Record<string, string>> | undefined, staged?: ReadonlyMap<string, string>) {
+  if (!edits || typeof edits !== "object" || Array.isArray(edits)) return;
+  const changes: FieldEdit[] = [];
+  try {
+    for (const [key, value] of Object.entries(edits)) {
+      const input = textField(form, key);
+      if (!input || typeof value !== "string") return;
+      const next = input instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value;
+      const before = staged?.get(key) ?? input.value;
+      if (next !== before) changes.push(new FieldEdit(key, before, next));
+    }
+  } catch {
+    return;
+  }
+  return changes;
+}
+
 export class FieldEdit extends Step {
   constructor(
     readonly key: string,
@@ -80,7 +98,7 @@ export class FieldEdit extends Step {
 /** 同一事务整批校验、整批写入后才通知表单，历史冲突也不能只回滚半组。 */
 export function writeFieldEdits(form: HTMLFormElement, steps: readonly FieldEdit[]): boolean {
   const fields = steps.filter((step) => step.target === "field");
-  if (new Set(fields.map((step) => step.key)).size < 2) {
+  if (fields.length < 2) {
     for (const step of fields) step.write(form);
     return true;
   }

@@ -104,6 +104,7 @@ export interface CanvasOptions {
 
 /** 画布句柄。 */
 export interface Canvas {
+  readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly view: EditorView;
@@ -497,6 +498,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const detachMenus = options.plugins ? navigationMenus(options.plugins.host).attach(view, codec) : () => {};
   return {
     siteIdentity: options.siteIdentity,
+    bindingForm: options.bindingForm,
     view,
     featuredMediaId: options.featuredMediaId,
     schema,

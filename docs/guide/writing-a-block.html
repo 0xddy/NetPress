@@ -470,7 +470,7 @@ export default defineBindingEditor({
   canUserEditValue: ctx =&gt; ctx.contentType === "event" &amp;&amp; ctx.getField("binding_text") !== undefined,
   setValues: (_ctx, value) =&gt; ({ binding_text: value }),
 });</code></pre>
-<p>两个区块读取同一字段时，一处键入或撤销会同时更新另一处。仅展示该值的来源可以只导出 <code>getValues</code>。完整的来源登记、字段和两个编辑模块可在 <code>samples/Events</code> 找到。</p>
+<p>两个区块读取同一字段时，一处键入或撤销会同时更新另一处。仅展示该值的来源可以只导出 <code>getValues</code>。同一接口也可绑定按钮文字和链接、图片网址和替代文本。在链接弹窗应用网址或在媒体库选择图片会暂存对应字段；文章保存后访客才能看到新值。解除绑定会恢复区块原来保存的该项属性。完整的来源登记、字段和两个编辑模块可在 <code>samples/Events</code> 找到。</p>
 
 <h2>相关</h2>
 <ul>

@@ -1315,3 +1315,54 @@ it("导航管理入口按扁平索引定位，追加临时链接沿用真实编�
   expect(mounted.services.store.state.doc.firstChild!.type.name).toBe("core_paragraph");
   expect(mounted.services.post.isDirty()).toBe(false);
 });
+
+it("按钮URL绑定的实际CtrlK读取来源，只读无入口且新文章首次保存后继续写回", async () => {
+  const form = document.createElement("form"); form.id = "qa-button-fields";
+  form.innerHTML = '<input name="field.url" data-np-binding-text="true" value="/current-source">';
+  document.body.append(form);
+  const field = form.elements.namedItem("field.url") as HTMLInputElement;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).includes("/blocks/bindings")) return new Response(JSON.stringify({ items: [] }));
+    if (String(url).includes("/blocks/render")) return new Response(JSON.stringify({ html: '<div><a class="npe-button" href="/current-source">Button label</a></div>', cacheTags: [] }));
+    if (String(url) === "/qa/parse") return new Response(JSON.stringify({ fields: { url: field.value } }));
+    if (init?.method === "POST" || init?.method === "PUT") return new Response(JSON.stringify({ ...emptyPost("posts"), id: 37, version: 1, ...JSON.parse(String(init.body)) }));
+    return new Response("{}");
+  });
+  await act(async () => {
+    mounted.destroy();
+    mounted = startApp(host, context, { ...data, contentId: null, metaBoxes: { title: "Fields", selector: "#qa-button-fields", parseUrl: "/qa/parse" } }, CORE_BLOCKS, {
+      ...emptyPost("posts"), title: "Bound button", fields: { url: "/current-source" },
+      body: { v: 1, blocks: [{ id: "buttons", type: "core/buttons", children: [{ id: "button", type: "core/button", attrs: { text: "Button label", url: "/fallback" }, bindings: { url: { source: "core/field", args: { key: "url" } } } }] }] },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const { store } = mounted.services;
+  const shortcut = async () => act(async () => {
+    const { view } = store.canvas;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1))); view.focus();
+    const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+    view.dom.dispatchEvent(event); expect(event.defaultPrevented).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const close = async () => act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await vi.advanceTimersByTimeAsync(0); });
+  const apply = async (value: string) => {
+    await shortcut();
+    const popup = document.querySelector<HTMLElement>(".npe-wlink")!;
+    expect(popup.querySelector('a')?.getAttribute("href")).toBe(field.value);
+    await act(async () => { popup.querySelector<HTMLButtonElement>('button[aria-label="编辑"]')!.click(); await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { const control = popup.querySelector<HTMLInputElement>('[role="combobox"]')!; control.value = value; control.dispatchEvent(new Event("input", { bubbles: true })); await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { popup.querySelector<HTMLButtonElement>(".npe-wlink__submit")!.click(); await vi.advanceTimersByTimeAsync(0); });
+    expect(field.value).toBe(value);
+    expect(store.canvas.getTree().blocks[0]!.children![0]!.attrs!.url).toBe("/fallback");
+  };
+  try {
+    await shortcut(); expect(document.querySelector('.npe-wlink a[href="/current-source"]')).not.toBeNull(); await close();
+    field.readOnly = true; store.notify(); await shortcut(); expect(document.querySelector(".npe-wlink")).toBeNull();
+    field.readOnly = false; store.notify(); await apply("/before-create");
+    await act(async () => { expect(await saveDraft(mounted.services)).toBe(true); await vi.advanceTimersByTimeAsync(0); });
+    expect(mounted.services.post.current().id).toBe(37);
+    expect(store.canvas.plugins!.host.contentId).toBe(37);
+    await apply("/after-create");
+    expect(new FormData(form).get("field.url")).toBe("/after-create");
+  } finally { form.remove(); }
+});

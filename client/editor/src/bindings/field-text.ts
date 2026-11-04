@@ -1,7 +1,7 @@
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { FieldEdit, textField } from "./field-edits";
+import { fieldChanges, textField } from "./field-edits";
 
 export interface BoundTextSource {
   read(): string | undefined;
@@ -113,28 +113,8 @@ export class BoundFieldText {
         ? this.value.replace(/[\r\n]/g, "")
         : this.value;
     const edits = this.source ? this.source.edits(next) : { [this.key]: next };
-    if (!edits || typeof edits !== "object" || Array.isArray(edits)) {
-      this.sync();
-      return;
-    }
-    // 先验证全部字段，再创建任何步骤；模块不能用混合合法/非法键做部分写入。
-    const changes: FieldEdit[] = [];
-    try {
-      for (const [key, value] of Object.entries(edits)) {
-        const target = textField(this.form, key);
-        if (!target || typeof value !== "string") {
-          this.sync();
-          return;
-        }
-        const normalized =
-          target instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value;
-        if (target.value !== normalized) changes.push(new FieldEdit(key, target.value, normalized));
-      }
-    } catch {
-      this.sync();
-      return;
-    }
-    if (!changes.length) {
+    const changes = fieldChanges(this.form, edits);
+    if (!changes?.length) {
       this.sync();
       return;
     }

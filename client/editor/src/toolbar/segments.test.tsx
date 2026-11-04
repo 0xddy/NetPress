@@ -1,11 +1,11 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { __, setTranslations, type Block, type BlockTree } from "@netpress/editor-sdk";
+import { __, setTranslations, type BindingEditorContext, type Block, type BlockTree } from "@netpress/editor-sdk";
 import { closeHistory, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCanvas, type Canvas } from "../canvas/create";
+import { createCanvas, type Canvas, type CanvasOptions } from "../canvas/create";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import { createMediaService, type MediaService } from "../media/service";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
@@ -23,6 +23,9 @@ import { addGalleryImages } from "../canvas/views/gallery";
 import { replaceImage } from "../canvas/image-replace";
 import { AppContext, type AppServices } from "../app/services";
 import { DateTimePicker } from "../app/sidebar/post/DateTimePicker";
+import { createModuleRegistry } from "../plugins/modules";
+import { buttonLinkEdit } from "./segments";
+import { blockTarget } from "../canvas/blocks";
 
 it("站点身份的块宽度与文本对齐独立，等级菜单遵循允许等级并可切回段落", async () => {
   const { canvas, ui, select } = await setupToolbar(BlockTools, fakeMediaService(), {
@@ -1733,17 +1736,19 @@ async function setupToolbar(
   media: MediaService = fakeMediaService(),
   tree: BlockTree = DOC,
   definitions: readonly BlockDefinition[] = CORE_BLOCKS,
+  bindings?: Pick<CanvasOptions, "bindingForm" | "plugins">,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
-  const canvas = createCanvas(host, { definitions, tree, media });
+  const canvas = createCanvas(host, { ...bindings, definitions, tree, media });
   const store = createStore(canvas, null, media);
+  const dispatch = canvas.view.props.dispatchTransaction!;
   canvas.view.setProps({
     dispatchTransaction(tr) {
-      canvas.view.updateState(canvas.view.state.apply(tr));
+      dispatch.call(canvas.view, tr);
       store.notify(tr);
     },
   });
@@ -3088,4 +3093,73 @@ it("页面列表完整加载旧页与百页层级，父级组合框重置、导�
     expect(depth).toBe(10000);
     expect(pageBranches([{ id: 1, parentId: 2, title: "one", url: "/one" }, { id: 2, parentId: 1, title: "two", url: "/two" }], 1)[0]!.children).toEqual([]);
   } finally { request.mockRestore(); render(null, sidebar); canvas.destroy(); }
+});
+
+it("按钮绑定文字和链接共用暂存投影，链接弹窗写回来源与独立属性一次撤销且拒绝过期目标", async () => {
+  const form = document.createElement("form");
+  form.innerHTML = '<input name="field.label" data-np-binding-text="true" value="Shared label"><input name="field.url" data-np-binding-text="true" value="/source-url">';
+  document.body.append(form); mounts.push(form);
+  const field = (key: string) => form.elements.namedItem("field." + key) as HTMLInputElement;
+  let allowed = true, invalid = false;
+  const editor = {
+    getValues: (context: BindingEditorContext) => context.getField(String(context.binding.args?.key)),
+    canUserEditValue: () => allowed,
+    setValues: (context: BindingEditorContext, value: string) => invalid ? { missing: value } : { [String(context.binding.args?.key)]: value },
+  };
+  const button = (id: string, attribute: string, readonly = false): Block => ({ id, type: "core/button", attrs: { text: "Fallback " + id, url: "/fallback-" + id, rel: "external", target: "named-frame" }, bindings: { [attribute]: { source: readonly ? "qa/readonly" : "qa/text", args: { key: attribute === "text" ? "label" : "url" } } } });
+  const { canvas, ui, select, store } = await setupToolbar(BlockTools, undefined, { v: 1, blocks: [{ id: "buttons", type: "core/buttons", children: [button("label-one", "text"), button("label-two", "text"), button("label-ro", "text", true), button("url-one", "url"), button("url-two", "url"), button("url-ro", "url", true)] }] }, CORE_BLOCKS, {
+    bindingForm: form,
+    plugins: { modules: createModuleRegistry(), host: { apiBase: "/api/v1", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "QA", capabilities: [] }, contentId: 1, contentType: "post" }, bindingModules: { load: name => Promise.resolve(name === "qa/readonly" ? { getValues: editor.getValues } : editor) }, preview: { render: async block => ({ html: `<div><a class="npe-button" href="${field("url").value}">${block.bindings?.text ? field("label").value : block.attrs?.text}</a></div>`, cacheTags: [] }) } },
+  });
+  const raw = canvas.getTree();
+  const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
+  const projected = () => [...canvas.view.dom.querySelectorAll<HTMLElement>('[data-np-bound-source]')];
+  await vi.waitFor(() => expect(projected()).toHaveLength(3));
+  expect(projected().map(n => n.textContent)).toEqual(["Shared label", "Shared label", "Shared label"]);
+  const text = projected()[0]!;
+  text.textContent = "Edited label"; text.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  expect(field("label").value).toBe("Edited label");
+  expect(projected().every(n => n.textContent === "Edited label")).toBe(true);
+  expect(projected()[2]!.getAttribute("aria-readonly")).toBe("true");
+  expect(canvas.getTree()).toEqual(raw);
+  canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+  await restore(canvas);
+  expect(field("label").value).toBe("Shared label");
+  await select("url-one");
+  await press(ui, __("Segments.LinkSet"));
+  let popup = dialog(__("Segments.ButtonLink"));
+  expect(popup.querySelector('a[href="/source-url"]')).not.toBeNull();
+  await press(popup, __("Common.Edit"));
+  await fill(popup.querySelector<HTMLInputElement>('[role="combobox"]')!, "/updated-source");
+  popup.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); await flush();
+  await press(popup, __("Linktoolbar.Apply"));
+  expect(field("url").value).toBe("/updated-source");
+  expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "_blank", rel: "external noopener" });
+  expect(attrs("url-two").url).toBe("/fallback-url-two");
+  await restore(canvas);
+  expect(field("url").value).toBe("/source-url");
+  expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "named-frame", rel: "external" });
+  await press(ui, __("Segments.LinkSet"));
+  popup = dialog(__("Segments.ButtonLink")); await press(popup, __("Common.Edit"));
+  await fill(popup.querySelector<HTMLInputElement>('[role="combobox"]')!, "/invalid-batch");
+  invalid = true; await press(popup, __("Linktoolbar.Apply"));
+  expect(field("url").value).toBe("/source-url");
+  expect(document.body.contains(popup)).toBe(true);
+  invalid = false;
+  const stale = buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
+  await select("url-two"); stale.onApply("/wrong-target", true);
+  expect(field("url").value).toBe("/source-url");
+  await select("url-ro");
+  expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
+  expect(namedButton(ui, __("Linktoolbar.RemoveLink"))).toBeUndefined();
+  const position = findById(canvas.view.state.doc, "url-ro")!.pos;
+  canvas.view.dispatch(canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, position + 1)).insertText("Independent "));
+  expect(canvas.getTree().blocks[0]!.children![5]!.attrs!.text).toBe("Independent Fallback url-ro");
+  expect(field("url").value).toBe("/source-url");
+  allowed = false; await select("url-one"); store.notify(); await flush();
+  expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
+  expect(new FormData(form).get("field.url")).toBe("/source-url");
+  canvas.setTree(canvas.getTree()); await flush();
+  expect(field("label").value).toBe("Shared label");
+  expect(attrs("url-one").url).toBe("/fallback-url-one");
 });

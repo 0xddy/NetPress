@@ -498,7 +498,13 @@ it("仅绑定图片属性时说明仍可编辑，只有绑定说明后才只读�
   const style = view.dom.querySelector(".npe-bound-block > style")!;
   expect(style.textContent).toBe("figure{display:grid}");
   expect(caption?.contains(style)).toBe(false);
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+  const hit = vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: 2, inside: 0 });
+  const pointer = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  caption!.dispatchEvent(pointer);
+  hit.mockRestore();
+  expect(pointer.defaultPrevented).toBe(false);
+  expect(view.state.selection.from).toBe(2);
   expect(view.state.selection).toBeInstanceOf(TextSelection);
   view.dispatch(view.state.tr.insertText("新"));
   expect(canvas.getTree().blocks[0]?.attrs?.caption).toBe("原新说明");
@@ -846,7 +852,6 @@ it("自定义文本绑定两段与只读镜像同步，批量校验、输入法�
   expect(editors().map((editor) => editor.textContent)).toEqual(["初值", "初值", "初值"]);
   expect(mirror().textContent).toBe("初值");
   expect(mirror().getAttribute("aria-readonly")).toBe("true");
-  expect(canvas.view.state.selection).toBeInstanceOf(TextSelection);
   leaveBindingForText(canvas, "first", "ordinary", false);
   write(editors()[0]!, "批量新值");
   expect(field("note").value).toBe("批量新值");
@@ -1012,6 +1017,7 @@ it("自定义模块在查询或其它文章上下文不读暂存字段，只读�
   });
   const dom = pending.view.dom;
   const tree = pending.getTree();
+  await flush();
   pending.destroy();
   mounted.splice(mounted.indexOf(pending), 1);
   resolve(module);

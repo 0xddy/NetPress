@@ -10,7 +10,7 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
-import { imageAttrsFrom } from "../../media/service";
+import { replaceImage } from "../image-replace";
 import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
 import { setBlockMarkup } from "../blocks";
 import { isUploading, uploadInto } from "../files";
@@ -230,7 +230,7 @@ export class ImageView implements NodeView {
       const current = this.node.attrs.media;
       if (current !== media) return;
       this.checked = { id: media, found: info !== null };
-      if (info && !imageSource(this.node.attrs)) {
+      if (info && !imageSource(this.node.attrs) && !bindingsOf(this.node).src) {
         this.setAttrs({ src: info.url, width: info.width ?? null, height: info.height ?? null });
         return;
       }
@@ -249,13 +249,10 @@ export class ImageView implements NodeView {
     const chosen = await this.context.media.pick({ mime: "image/" });
     const info = chosen?.[0];
     if (!info || this.destroyed || !this.canReplace()) return;
+    const command = replaceImage(String(this.node.attrs.id), { kind: "media", item: info });
+    if (!command(this.view.state)) return;
     this.checked = { id: info.id, found: true };
-    // 媒体窗口「附件显示设置」选的尺寸 / 对齐 / 链接到一起写进属性
-    this.setAttrs({
-      ...imageAttrsFrom(info),
-      alt: this.node.attrs.isDecorative === true ? "" : this.node.attrs.alt || info.alt,
-      ...(this.node.attrs.isDecorative === true ? { link: "" } : {}),
-    });
+    command(this.view.state, this.view.dispatch);
     this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
   }
 

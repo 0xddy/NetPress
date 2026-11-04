@@ -153,6 +153,7 @@ export function startApp(
         initial: record,
         getBody: () => canvas.getTree(),
         onCreated: (created) => {
+          content.id = created.id;
           if (created.id !== null && !navigationDocument) startAutosave(created.id);
         },
       });

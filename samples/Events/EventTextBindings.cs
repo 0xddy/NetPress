@@ -8,7 +8,7 @@ namespace NetPress.Samples.Events;
 /// <summary>活动文本的可写编辑与同值只读投影；写回通过文章的常规字段保存管线。</summary>
 internal static class EventTextBindings
 {
-    private const string Key = "binding_text";
+    private static readonly (string Key, string Label)[] Fields = [("binding_text", "绑定文本"), ("binding_url", "绑定图片地址"), ("binding_alt", "绑定替代文本")];
 
     internal static void Register(IShellBuilder shell)
     {
@@ -23,7 +23,8 @@ internal static class EventTextBindings
                 GetValue = static async input =>
                 {
                     input.CancellationToken.ThrowIfCancellationRequested();
-                    var text = input.Arg("key") == Key ? await ValueAsync(input.Context, input.Services, input.CancellationToken).ConfigureAwait(false) : null;
+                    var key = input.Arg("key");
+                    var text = Fields.Any(field => field.Key == key) ? await ValueAsync(key!, input.Context, input.Services, input.CancellationToken).ConfigureAwait(false) : null;
                     return text is { ValueKind: JsonValueKind.String } value ? BlockBindingValue.Text(value.GetString()!) : null;
                 },
                 GetFields = static async input =>
@@ -31,12 +32,20 @@ internal static class EventTextBindings
                     input.CancellationToken.ThrowIfCancellationRequested();
                     if (!IsEvent(input.Context))
                         return [];
-                    using var args = JsonDocument.Parse("""{"key":"binding_text"}""");
-                    return [new()
+                    var result = new List<BlockBindingField>();
+                    foreach (var (key, label) in Fields)
                     {
-                        Name = Key, Label = "绑定文本", Type = BlockAttributeType.Text,
-                        Args = args.RootElement.Clone(), Value = await ValueAsync(input.Context, input.Services, input.CancellationToken).ConfigureAwait(false),
-                    }];
+                        using var args = JsonDocument.Parse($$"""{"key":"{{key}}"}""");
+                        result.Add(new()
+                        {
+                            Name = key,
+                            Label = label,
+                            Type = BlockAttributeType.Text,
+                            Args = args.RootElement.Clone(),
+                            Value = await ValueAsync(key, input.Context, input.Services, input.CancellationToken).ConfigureAwait(false),
+                        });
+                    }
+                    return result;
                 },
             });
         }
@@ -47,7 +56,7 @@ internal static class EventTextBindings
             ? content.Type == EventsPlugin.EventType
             : context.TryGetValue(BlockContextKeys.ContentType, out var type) && type is EventsPlugin.EventType;
 
-    private static async ValueTask<JsonElement?> ValueAsync(IReadOnlyDictionary<string, object?> context, IServiceProvider services, CancellationToken cancellationToken)
+    private static async ValueTask<JsonElement?> ValueAsync(string key, IReadOnlyDictionary<string, object?> context, IServiceProvider services, CancellationToken cancellationToken)
     {
         if (!IsEvent(context))
             return null;
@@ -59,6 +68,6 @@ internal static class EventTextBindings
             if (id > 0)
                 content = await services.GetRequiredService<IContentStore>().GetAsync(id, cancellationToken).ConfigureAwait(false);
         }
-        return content is { Type: EventsPlugin.EventType } && content.Fields.TryGetValue(Key, out var field) && field.ValueKind == JsonValueKind.String ? field.Clone() : null;
+        return content is { Type: EventsPlugin.EventType } && content.Fields.TryGetValue(key, out var field) && field.ValueKind == JsonValueKind.String ? field.Clone() : null;
     }
 }

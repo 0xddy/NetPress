@@ -731,18 +731,20 @@ function SingleBlockTools(props: SingleProps) {
     definition?.name ?? "",
   );
   const quote = definition?.name === "core/quote";
+  const buttonEdit = button ? buttonLinkEdit(store, target, run) : null;
   const linkEdit =
-    (button && target.node.attrs.tagName === "button" ? null : localLink) ??
+    (button && (target.node.attrs.tagName === "button" || !buttonEdit?.editable) ? null : localLink) ??
     (((button && target.node.attrs.tagName !== "button") || navigationItem) &&
     props.linkRequested &&
-    !bindingsOf(target.node).url
+    (button ? buttonEdit?.editable : !bindingsOf(target.node).url)
       ? navigationItem
         ? navigationLinkEdit(store, target, run)
-        : buttonLinkEdit(store, target, run)
+        : buttonEdit
       : null);
   const linkHost = useRef<HTMLDivElement>(null);
   const targetId = String(target.node.attrs.id ?? target.pos);
-  useEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName]);
+  const urlBinding = JSON.stringify(bindingsOf(target.node).url);
+  useEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName, urlBinding]);
 
   // 「变换为 / 包进」
   const removable = canRemoveBlock(props.state.doc, target.pos);
@@ -1031,6 +1033,7 @@ function SingleBlockTools(props: SingleProps) {
             </div>
             {linkEdit && (
               <WpLinkPopover
+                key={`${targetId}:${urlBinding}`}
                 store={store}
                 anchor={linkHost.current}
                 label={linkEdit.label}

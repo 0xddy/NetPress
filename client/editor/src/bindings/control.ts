@@ -1,0 +1,131 @@
+import type { BindingEditor, BindingEditorContext } from "@netpress/editor-sdk";
+import type { Node } from "prosemirror-model";
+import type { Transaction } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
+import type { PluginSupport } from "../canvas/views/types";
+import { queryContext } from "../canvas/query";
+import { blockOf, type Codec } from "../serialize/json";
+import { bindingsOf } from "./service";
+import { customTextSource } from "./custom-text";
+import { FieldEdit, fieldChanges, readableTextField, textField } from "./field-edits";
+import type { BoundTextSource } from "./field-text";
+
+export interface BindingControlHost {
+  readonly view: EditorView;
+  readonly codec: Codec;
+  readonly plugins?: PluginSupport | null | undefined;
+  readonly bindingForm?: HTMLFormElement | null | undefined;
+}
+
+/** 无 setter 的只读来源仍允许其他原生操作更新区块的回退属性。 */
+export interface AttributeBindingControl extends BoundTextSource {
+  readonly hasSetter: boolean;
+}
+
+const modules = new WeakMap<EditorView, Map<string, BindingEditor | null>>();
+export const BINDING_CONTROL_READY = "np-binding-control-ready";
+
+function loadedModule(host: BindingControlHost, source: string) {
+  let cache = modules.get(host.view);
+  if (!cache) modules.set(host.view, (cache = new Map()));
+  if (!cache.has(source)) {
+    cache.set(source, null);
+    void host.plugins?.bindingModules
+      ?.load(source)
+      ?.then((editor) => {
+        if (!editor || host.view.isDestroyed) return;
+        cache.set(source, editor);
+        host.view.dom.dispatchEvent(new Event(BINDING_CONTROL_READY));
+        host.view.dispatch(host.view.state.tr.setMeta(BINDING_CONTROL_READY, source));
+      })
+      .catch(() => {});
+  }
+  return cache.get(source);
+}
+
+/** 控件读写的是当前目标的来源字段。换目标或解除绑定后，已打开的弹窗不再有权写入。 */
+export function bindingControl(
+  host: BindingControlHost,
+  node: Node,
+  getPos: () => number | undefined,
+  attribute: string,
+): AttributeBindingControl | undefined {
+  const binding = bindingsOf(node)[attribute];
+  const form = host.bindingForm;
+  const plugins = host.plugins;
+  if (!binding || !form || !plugins?.host.contentType) return;
+  const signature = JSON.stringify(binding);
+  const current = () => {
+    if (host.view.isDestroyed) return;
+    const pos = getPos();
+    const { doc } = host.view.state;
+    if (
+      pos === undefined ||
+      pos < 0 ||
+      pos >= doc.content.size ||
+      queryContext(host.view.state, pos)
+    )
+      return;
+    const live = doc.nodeAt(pos);
+    if (
+      !live ||
+      live.type !== node.type ||
+      live.attrs.id !== node.attrs.id ||
+      JSON.stringify(bindingsOf(live)[attribute]) !== signature
+    )
+      return;
+    const preview = plugins.preview.getContext?.();
+    if (
+      (preview?.contentId != null && preview.contentId !== plugins.host.contentId) ||
+      (preview?.contentType != null && preview.contentType !== plugins.host.contentType)
+    )
+      return;
+    return live;
+  };
+  if (!current()) return;
+  const key = binding.args?.key;
+  if (binding.source === "core/field" && typeof key === "string") {
+    return {
+      hasSetter: true,
+      read: () => (current() ? readableTextField(form, key)?.value : undefined),
+      editable: () => !!(host.view.editable && current() && textField(form, key)),
+      edits: (value) => ({ [key]: value }),
+    };
+  }
+  if (binding.source.startsWith("core/")) return;
+  const editor = loadedModule(host, binding.source);
+  if (!editor) return;
+  const context = (): BindingEditorContext | undefined => {
+    const live = current();
+    if (!live) return;
+    return {
+      block: blockOf(host.codec, live),
+      binding,
+      attribute,
+      contentType: plugins.host.contentType!,
+      contentId: plugins.host.contentId ?? null,
+      getField: (name) =>
+        typeof name === "string" && current() ? readableTextField(form, name)?.value : undefined,
+    };
+  };
+  const source = customTextSource(editor, context);
+  return { ...source, hasSetter: typeof editor.setValues === "function", editable: () => host.view.editable && source.editable() };
+}
+
+/** 同一次替换可同时包含字段和未绑定的区块属性。调用者在整次操作有效时才派发事务。 */
+export function stageBindingValue(
+  tr: Transaction,
+  form: HTMLFormElement | null | undefined,
+  source: BoundTextSource | undefined,
+  value: string,
+): boolean {
+  if (!form || !source?.editable()) return false;
+  const staged = new Map<string, string>();
+  for (const step of tr.steps) {
+    if (step instanceof FieldEdit && step.target === "field") staged.set(step.key, step.after);
+  }
+  const changes = fieldChanges(form, source.edits(value), staged);
+  if (!changes) return false;
+  for (const change of changes) tr.step(change);
+  return true;
+}

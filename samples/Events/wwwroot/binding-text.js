@@ -1,11 +1,23 @@
 import { defineBindingEditor } from "@netpress/editor-sdk";
 
-// Only this declared plain text field is writable. The normal post save persists it.
+// Only these declared string fields are writable. The normal post save persists them.
 function key(ctx) {
-  return ctx.contentType === "event" && ctx.binding.args?.key === "binding_text" ? "binding_text" : undefined;
+  const name = ctx.binding.args?.key;
+  return ctx.contentType === "event" &&
+    ["binding_text", "binding_url", "binding_alt"].includes(name)
+    ? name
+    : undefined;
 }
 export default defineBindingEditor({
-  getValues(ctx) { const field = key(ctx); return field ? ctx.getField(field) : undefined; },
-  canUserEditValue(ctx) { return key(ctx) !== undefined; },
-  setValues(ctx, value) { const field = key(ctx); return field ? { [field]: value } : {}; },
+  getValues(ctx) {
+    const field = key(ctx);
+    return field ? ctx.getField(field) : undefined;
+  },
+  canUserEditValue(ctx) {
+    return key(ctx) !== undefined;
+  },
+  setValues(ctx, value) {
+    const field = key(ctx);
+    return field ? { [field]: value } : {};
+  },
 });

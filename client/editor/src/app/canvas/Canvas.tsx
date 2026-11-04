@@ -19,6 +19,8 @@ import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
 import { blockTarget, definitionOf } from "../../canvas/blocks";
 import { bindingsOf } from "../../bindings/service";
+import { bindingControl } from "../../bindings/control";
+import { findById } from "../../serialize/ids";
 import { canFormat, linkAt } from "../../canvas/marks";
 import { setVisibilityViewport } from "../../canvas/visibility";
 import { useApp } from "../services";
@@ -129,13 +131,18 @@ export function Canvas({ canvasHost }: CanvasProps) {
         ? target
         : null;
     };
+    const editableUrl = (target: NonNullable<ReturnType<typeof selectedLinkBlock>>) =>
+      !bindingsOf(target.node).url ||
+      (definitionOf(store.canvas.codec, target.node.type)?.name === "core/button" &&
+        bindingControl(store.canvas, target.node,
+          () => findById(view.state.doc, target.node.attrs.id)?.pos, "url")?.editable() === true);
     const previewButton = (event: MouseEvent) => {
       const button = selectedLinkBlock();
       if (
         view.editable &&
         button?.node.attrs.tagName !== "button" &&
         button?.node.attrs.url &&
-        !bindingsOf(button.node).url &&
+        editableUrl(button) &&
         event.target instanceof Element &&
         view.nodeDOM(button.pos)?.contains(event.target.closest(".npe-button"))
       )
@@ -166,7 +173,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
         if (
           view.editable &&
           (button
-            ? button.node.attrs.tagName !== "button" && !bindingsOf(button.node).url
+            ? button.node.attrs.tagName !== "button" && editableUrl(button)
             : canFormat(view.state) || linkAt(view.state))
         )
           setLinkRequested(true);
