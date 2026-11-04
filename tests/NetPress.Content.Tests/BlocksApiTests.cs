@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
+using NetPress.Routing;
 
 namespace NetPress.Contents.Tests;
 
@@ -48,13 +49,22 @@ public sealed class BlocksApiTests
     public async Task 页面索引和页面列表按公开状态与父级显示并跟随站点变化()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(PageListFieldsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
         async Task<Content> Add(string title, int order, long? parent = null, string status = ContentStatus.Published, string? password = null)
         {
-            var result = await store.SaveAsync(new ContentDraft("page") { Title = title, SortOrder = order, ParentId = parent, Status = status, Password = password }, Ct);
+            var result = await store.SaveAsync(new ContentDraft("page")
+            {
+                Title = title,
+                SortOrder = order,
+                ParentId = parent,
+                Status = status,
+                Password = password,
+                Body = BlockTree.FromText("正文：" + title),
+                Fields = new Dictionary<string, JsonElement> { ["link_hint"] = JsonSerializer.SerializeToElement(title) },
+            }, Ct);
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
             return result.Content!;
         }
@@ -78,6 +88,33 @@ public sealed class BlocksApiTests
                 break;
         }
         Assert.Equal([root.Id, first.Id, last.Id, grandchild.Id], ids);
+        var router = scope.ServiceProvider.GetRequiredService<IPermalinkRouter>();
+        var outlines = Assert.IsAssignableFrom<IContentOutlineStore>(store);
+        var custom = new FullContentRouter(router);
+        var declining = new DecliningSlugRouter(router);
+        var capable = new SlugRouter(router);
+        for (var page = 1; page <= 3; page++)
+        {
+            var query = ContentQuery.For("page").WithStatus(ContentStatus.Published).OrderBy(ContentOrder.SortOrder).Paged(page, 2);
+            var full = await store.QueryAsync(query, Ct);
+            var outline = await outlines.QueryOutlineAsync(query, Ct);
+            Assert.Equal((full.Page, full.PageSize, full.Total, full.TotalPages, full.HasNext),
+                (outline.Page, outline.PageSize, outline.Total, outline.TotalPages, outline.HasNext));
+            Assert.Equal(full.Items.Select(static c => new ContentOutline(c.Id, c.ParentId, c.Type, c.Slug, c.Title)), outline.Items);
+            var projected = await store.ReadPublishedPageLinksAsync(router, page, 2, Ct);
+            var expected = full.Items.Select(c => new PageListEntry(c.Id, c.ParentId, c.Title, router.PermalinkFor(c)!));
+            Assert.Equal(expected, projected.Items);
+            Assert.Equal((full.Total, full.HasNext), (projected.Total, projected.HasNext));
+            var fallback = await store.ReadPublishedPageLinksAsync(custom, page, 2, Ct);
+            var denied = await store.ReadPublishedPageLinksAsync(declining, page, 2, Ct);
+            var bySlug = await store.ReadPublishedPageLinksAsync(capable, page, 2, Ct);
+            Assert.Equal(projected.Items, fallback.Items);
+            Assert.Equal(projected.Items, denied.Items);
+            Assert.Equal(projected.Items, bySlug.Items);
+        }
+        Assert.Equal(4, custom.FullContentCalls);
+        Assert.Equal(4, declining.FullContentCalls);
+        Assert.Equal(0, capable.FullContentCalls);
         var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
         Block List(long parent) => new() { Type = "core/page-list", Attrs = JsonSerializer.SerializeToElement(new { parentPageID = parent, anchor = "pages" }) };
         async Task<AngleSharp.Dom.IDocument> Render(Block block, long? current = null) =>
@@ -345,4 +382,43 @@ public sealed class BlocksApiTests
     }
 
     private static string Compact(JsonElement element) => JsonSerializer.Serialize(element, Canonical);
+
+    /// <summary>自定义路由必须仍可读取页面正文与插件字段。</summary>
+    private class FullContentRouter(IPermalinkRouter inner) : IPermalinkRouter
+    {
+        public int FullContentCalls { get; private set; }
+        public string? PermalinkFor(Content content)
+        {
+            Assert.Equal(BlockTree.FromText("正文：" + content.Title), content.Body);
+            Assert.Equal(content.Title, content.Fields["link_hint"].GetString());
+            FullContentCalls++;
+            return inner.PermalinkFor(content);
+        }
+        public string? PermalinkFor(string type, string slug) => inner.PermalinkFor(type, slug);
+        public RouteValues Match(PathString path, IQueryCollection? query = null) => inner.Match(path, query);
+        public string? ArchiveFor(string type, int page = 1) => inner.ArchiveFor(type, page);
+        public string? TermArchiveFor(string taxonomy, string slug, int page = 1) => inner.TermArchiveFor(taxonomy, slug, page);
+        public string AuthorArchiveFor(string slug, int page = 1) => inner.AuthorArchiveFor(slug, page);
+        public string DateArchiveFor(DateArchive date, int page = 1) => inner.DateArchiveFor(date, page);
+        public string FrontPage(int page = 1) => inner.FrontPage(page);
+    }
+
+    /// <summary>声明能力接口但否认页面精简链接的路由同样取得完整内容。</summary>
+    private sealed class DecliningSlugRouter(IPermalinkRouter inner) : FullContentRouter(inner), ISlugPermalinkRouter
+    {
+        public bool CanLinkBySlug(string type) => false;
+    }
+
+    /// <summary>明确支持精简链接时，页面列表无需把完整内容交给路由。</summary>
+    private sealed class SlugRouter(IPermalinkRouter inner) : FullContentRouter(inner), ISlugPermalinkRouter
+    {
+        public bool CanLinkBySlug(string type) => type == "page";
+    }
+}
+
+/// <summary>为页面列表场景声明需要交给自定义路由的真实持久字段。</summary>
+public sealed class PageListFieldsPlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell) =>
+        shell.ContentTypes.Modify("page", static type => type.Fields(static fields => fields.Text("link_hint", "链接提示")));
 }

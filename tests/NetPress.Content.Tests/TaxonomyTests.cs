@@ -231,7 +231,14 @@ public sealed class TermStoreAndRevisionTests
         var p4 = await Create("p4", null, x.Id);
         var query = new ContentQuery { Types = ["post"], Order = ContentOrder.TitleAscending };
 
-        async Task<List<long>> Ids(ContentQuery q) => [.. (await contents.QueryAsync(q, Ct)).Items.Select(static c => c.Id)];
+        async Task<List<long>> Ids(ContentQuery q)
+        {
+            var full = await contents.QueryAsync(q, Ct);
+            var outline = await Assert.IsAssignableFrom<IContentOutlineStore>(contents).QueryOutlineAsync(q, Ct);
+            Assert.Equal(full.Total, outline.Total);
+            Assert.Equal(full.Items.Select(static c => c.Id), outline.Items.Select(static c => c.Id));
+            return [.. full.Items.Select(static c => c.Id)];
+        }
 
         Assert.Equal([p1, p2], await Ids(query.InTerm("category", "tech")));
         Assert.Equal([p1], await Ids(query.InTerm("category", "tech", includeChildren: false)));

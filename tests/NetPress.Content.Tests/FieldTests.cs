@@ -362,7 +362,14 @@ public sealed class FieldStoreTests
         var large = await Create("大", "2026-12-01T09:00:00Z", "大礼堂", 300, "10", "talk", "[]", false, 1);
         var query = new ContentQuery { Types = ["event"] };
 
-        async Task<List<long>> Ids(ContentQuery q) => [.. (await store.QueryAsync(q, Ct)).Items.Select(static c => c.Id)];
+        async Task<List<long>> Ids(ContentQuery q)
+        {
+            var full = await store.QueryAsync(q, Ct);
+            var outline = await Assert.IsAssignableFrom<IContentOutlineStore>(store).QueryOutlineAsync(q, Ct);
+            Assert.Equal(full.Total, outline.Total);
+            Assert.Equal(full.Items.Select(static c => c.Id), outline.Items.Select(static c => c.Id));
+            return [.. full.Items.Select(static c => c.Id)];
+        }
 
         Assert.Equal([large, medium], await Ids(query.WhereField("capacity", FieldOp.Greater, 100).OrderByFieldValue("capacity", descending: true)));
         Assert.Equal([small, medium], await Ids(query.WhereField("capacity", FieldOp.LessOrEqual, 150).OrderByFieldValue("capacity")));

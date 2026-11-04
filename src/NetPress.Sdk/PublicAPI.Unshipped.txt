@@ -2787,3 +2787,48 @@ NetPress.Contents.IContentImportLookup
 NetPress.Contents.IContentImportLookup.FindImportedAsync(string! key, string! type, string? slug, string? title, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Content?>!
 NetPress.Media.MediaUpload.ImportKey.get -> string?
 NetPress.Media.MediaUpload.ImportKey.init -> void
+
+NetPress.Contents.ContentOutline
+NetPress.Contents.ContentOutline.<Clone>$() -> NetPress.Contents.ContentOutline!
+NetPress.Contents.ContentOutline.ContentOutline(long Id, long? ParentId, string! Type, string! Slug, string! Title) -> void
+NetPress.Contents.ContentOutline.Deconstruct(out long Id, out long? ParentId, out string! Type, out string! Slug, out string! Title) -> void
+NetPress.Contents.ContentOutline.Equals(NetPress.Contents.ContentOutline? other) -> bool
+NetPress.Contents.ContentOutline.Id.get -> long
+NetPress.Contents.ContentOutline.Id.init -> void
+NetPress.Contents.ContentOutline.ParentId.get -> long?
+NetPress.Contents.ContentOutline.ParentId.init -> void
+NetPress.Contents.ContentOutline.Slug.get -> string!
+NetPress.Contents.ContentOutline.Slug.init -> void
+NetPress.Contents.ContentOutline.Title.get -> string!
+NetPress.Contents.ContentOutline.Title.init -> void
+NetPress.Contents.ContentOutline.Type.get -> string!
+NetPress.Contents.ContentOutline.Type.init -> void
+NetPress.Contents.ContentOutlinePage
+NetPress.Contents.ContentOutlinePage.<Clone>$() -> NetPress.Contents.ContentOutlinePage!
+NetPress.Contents.ContentOutlinePage.ContentOutlinePage(System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, int Page, int PageSize, int Total) -> void
+NetPress.Contents.ContentOutlinePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, out int Page, out int PageSize, out int Total) -> void
+NetPress.Contents.ContentOutlinePage.Equals(NetPress.Contents.ContentOutlinePage? other) -> bool
+NetPress.Contents.ContentOutlinePage.HasNext.get -> bool
+NetPress.Contents.ContentOutlinePage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>!
+NetPress.Contents.ContentOutlinePage.Items.init -> void
+NetPress.Contents.ContentOutlinePage.Page.get -> int
+NetPress.Contents.ContentOutlinePage.Page.init -> void
+NetPress.Contents.ContentOutlinePage.PageSize.get -> int
+NetPress.Contents.ContentOutlinePage.PageSize.init -> void
+NetPress.Contents.ContentOutlinePage.Total.get -> int
+NetPress.Contents.ContentOutlinePage.Total.init -> void
+NetPress.Contents.ContentOutlinePage.TotalPages.get -> int
+NetPress.Contents.IContentOutlineStore
+NetPress.Contents.IContentOutlineStore.QueryOutlineAsync(NetPress.Contents.ContentQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.ContentOutlinePage!>!
+NetPress.Routing.ISlugPermalinkRouter
+NetPress.Routing.ISlugPermalinkRouter.CanLinkBySlug(string! type) -> bool
+override NetPress.Contents.ContentOutline.Equals(object? obj) -> bool
+override NetPress.Contents.ContentOutline.GetHashCode() -> int
+override NetPress.Contents.ContentOutline.ToString() -> string!
+override NetPress.Contents.ContentOutlinePage.Equals(object? obj) -> bool
+override NetPress.Contents.ContentOutlinePage.GetHashCode() -> int
+override NetPress.Contents.ContentOutlinePage.ToString() -> string!
+static NetPress.Contents.ContentOutline.operator !=(NetPress.Contents.ContentOutline? left, NetPress.Contents.ContentOutline? right) -> bool
+static NetPress.Contents.ContentOutline.operator ==(NetPress.Contents.ContentOutline? left, NetPress.Contents.ContentOutline? right) -> bool
+static NetPress.Contents.ContentOutlinePage.operator !=(NetPress.Contents.ContentOutlinePage? left, NetPress.Contents.ContentOutlinePage? right) -> bool
+static NetPress.Contents.ContentOutlinePage.operator ==(NetPress.Contents.ContentOutlinePage? left, NetPress.Contents.ContentOutlinePage? right) -> bool

@@ -30,7 +30,7 @@ namespace NetPress.Contents;
 /// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
 /// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
-public sealed class ContentStore : IContentStore, IVersionedContentDeletion, IContentImportLookup
+public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeletion, IContentImportLookup
 {
     private List<(string Type, Func<CancellationToken, Task> Notify)>? _groupNotifications;
 
@@ -464,7 +464,15 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
     }
 
     /// <inheritdoc />
-    public async Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default)
+    public Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
+        CachedQueryAsync(query, "", ExecuteQueryAsync, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ContentOutlinePage> QueryOutlineAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
+        CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, cancellationToken);
+
+    private async Task<T> CachedQueryAsync<T>(ContentQuery query, string keyPrefix,
+        Func<ContentQuery, ClaimsPrincipal, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
@@ -476,7 +484,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
 
         if (query.NoCache)
         {
-            return await ExecuteQueryAsync(query, user, termIds, cancellationToken);
+            return await execute(query, user, termIds, cancellationToken);
         }
 
         var tags = new List<string>(4 + termIds.Count) { CacheTags.Contents };
@@ -495,7 +503,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
         }
 
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
-        return await _cache.GetOrCreateAsync(QueryCacheKey(query, user), ct => new ValueTask<ContentPage>(ExecuteQueryAsync(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        return await _cache.GetOrCreateAsync(keyPrefix + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
     }
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
@@ -629,6 +637,26 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
     /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
     private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
+        var window = await ReadQueryWindowAsync(query, user, termIds, cancellationToken);
+        if (window.Rows is null)
+            return new ContentPage([], window.Page, window.Size, window.Total);
+        var records = (await window.Rows.ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
+        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
+        return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], window.Page, window.Size, window.Total);
+    }
+
+    private async Task<ContentOutlinePage> ExecuteOutlineAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    {
+        var window = await ReadQueryWindowAsync(query, user, termIds, cancellationToken);
+        if (window.Rows is null)
+            return new ContentOutlinePage([], window.Page, window.Size, window.Total);
+        var items = await window.Rows.Select(row => new ContentOutline(row.Id, row.ParentId, row.Type, row.Slug, row.Title)).ToListAsync(cancellationToken);
+        return new ContentOutlinePage(items, window.Page, window.Size, window.Total);
+    }
+
+    private async Task<(IQueryable<IContentRow>? Rows, int Page, int Size, int Total)> ReadQueryWindowAsync(ContentQuery query, ClaimsPrincipal user,
+        IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    {
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
         var rows = BuildRows(query, user, termIds, applyStatuses: true);
@@ -639,7 +667,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
         var skip = (long)(page - 1) * size + offset;
         if (skip >= rawTotal)
         {
-            return new ContentPage([], page, size, total);
+            return (null, page, size, total);
         }
 
         IOrderedQueryable<IContentRow> ordered;
@@ -656,8 +684,6 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
                 ? Then(rows.OrderByDescending(c => c.Sticky), query.Order, publishedOnly)
                 : Order(rows, query.Order, publishedOnly);
         }
-
-        var records = (await ordered.Skip((int)skip).Take(size).ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
 
         static IOrderedQueryable<IContentRow> Order(IQueryable<IContentRow> rows, ContentOrder order, bool publishedOnly) => order switch
         {
@@ -682,8 +708,7 @@ public sealed class ContentStore : IContentStore, IVersionedContentDeletion, ICo
             ContentOrder.PublishedDescending when publishedOnly => rows.ThenByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
             _ => rows.ThenByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
         };
-        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
-        return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], page, size, total);
+        return (ordered.Skip((int)skip).Take(size), page, size, total);
     }
 
     /// <summary>缓存键：查询规格加完整身份（认证方式、角色、令牌范围和插件声明）。声明变化后的请求不复用旧权限下的结果。</summary>

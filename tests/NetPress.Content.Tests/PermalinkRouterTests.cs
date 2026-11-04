@@ -102,6 +102,17 @@ public sealed class PermalinkRouterTests
         Assert.Equal(["post", "page"], named.Match("/hello").Types);
         Assert.Equal(["post", "page"], named.Match("/hello/").Types);
 
+        foreach (var configured in new[] { dated, numeric, plain, named,
+            CreateRouter(new PermalinkSettings("/%category%/%postname%/", null, null)),
+            CreateRouter(new PermalinkSettings("/%author%/%postname%/", null, null)) })
+        {
+            Assert.False(configured.CanLinkBySlug("post"));
+            Assert.True(configured.CanLinkBySlug("page"));
+            Assert.True(configured.CanLinkBySlug("event"));
+            Assert.False(configured.CanLinkBySlug("note"));
+            Assert.False(configured.CanLinkBySlug("missing"));
+        }
+
         // —— 步骤：分类与标签前缀可以改 ——
         var prefixed = CreateRouter(new PermalinkSettings(null, "/topics", "/blog/keywords"));
         Assert.Equal("/topics/tech", prefixed.TermArchiveFor("category", "tech"));
@@ -170,6 +181,11 @@ public sealed class PermalinkRouterTests
     public void 缺省路由的搜索词链接生成术语作者归档与共用模式候选()
     {
         var router = CreateRouter();
+        Assert.True(router.CanLinkBySlug("post"));
+        Assert.True(router.CanLinkBySlug("page"));
+        Assert.True(router.CanLinkBySlug("event"));
+        Assert.False(router.CanLinkBySlug("note"));
+        Assert.False(router.CanLinkBySlug("missing"));
 
         // —— 步骤：搜索词来自查询串 ——
         var query = new QueryCollection(new Dictionary<string, StringValues> { ["q"] = " 钩子 " });

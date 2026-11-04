@@ -20,7 +20,7 @@ namespace NetPress.Routing;
 /// 固定链接设置（<see cref="PermalinkSettings"/>，同 WordPress「设置 → 固定链接」）改写两处：文章（<c>post</c>）的链接结构——WordPress 的结构标签，
 /// 空串是「朴素」<c>/?p=123</c>——与分类目录 / 标签归档的前缀。设置每次从 <see cref="PermalinkSettingsProvider"/> 取，改了不用重建 Shell。
 /// </summary>
-public sealed partial class PermalinkRouter : IPermalinkRouter
+public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 {
     private const string SearchSegment = "search";
     private const string PageSegment = "page";
@@ -161,6 +161,13 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         }
 
         return RouteValues.NotFound(raw);
+    }
+
+    /// <inheritdoc />
+    public bool CanLinkBySlug(string type)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+        return _types.TryGetValue(type, out var definition) && definition.IsPublic && definition.Permalink is not null && !Current().Structures.ContainsKey(type);
     }
 
     /// <inheritdoc />

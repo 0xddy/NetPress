@@ -165,7 +165,15 @@ var page = await contents.QueryAsync(ContentQuery.For("post").InTerm("category",
     .OrderByFieldValue("starts_at")
     .Paged(1, size: 10);
 
-var page = await contents.QueryAsync(query, ct);   // 列表投影：不加载 body，按需懒加载（投影随查询缓存一起做）</code></pre>
+var page = await contents.QueryAsync(query, ct);   // 完整内容，包含正文、扩展字段与术语
+
+if (contents is IContentOutlineStore outlines)
+{
+    var directory = await outlines.QueryOutlineAsync(query, ct);
+    // Items 只有 Id、ParentId、Type、Slug、Title；不读取正文、扩展字段与术语。
+}</code></pre>
+<p><code>IContentOutlineStore</code> 是内容存储的可选能力，使用同一套过滤、表达式钩子、排序与分页。它返回独立的 <code>ContentOutlinePage</code>，不会把缺少正文的对象伪装成完整 <code>Content</code>，也不会在访问属性时自动读取正文。需要完整内容的调用者继续使用 <code>QueryAsync</code>。</p>
+<p>编辑器页面列表 API 与访客页面列表共用 <code>ReadPublishedPageLinksAsync</code>。只有存储支持目录投影、路由器同时实现 <code>ISlugPermalinkRouter</code> 并确认对应类型的链接只依赖类型和 slug 时，才走精简查询。内置页面链接符合这一条件；依赖日期、作者或分类的文章链接不符合。自定义路由器没有声明能力或返回 false 时仍收到完整内容，保留读取正文与插件字段的行为。</p>
 <p>字段过滤与排序只对指定了类型的查询有意义：在这些类型里找到声明了该字段且可索引的定义，按它的索引类型翻译成索引表的 <code>EXISTS</code> 子查询；找不到就抛 <code>ContentException</code>，不会悄悄返回空结果。多值字段（多选、多关联）的「等于」是「有一个值等于」，「不等于」是「没有值等于」；按字段排序取该字段索引值里最小的一个做键。</p>
 <p>插件改查询有两层，对应 WordPress 的 <code>pre_get_posts</code> 和 <code>posts_where</code>，但都是类型安全的：</p>
 <pre data-title="两层查询钩子"><code class="cs">// 改意图：主查询是搜索时排除活动类型（QueryBuildArgs 带路由、IsMain、IsSearch、当前用户）
@@ -177,6 +185,7 @@ hooks.Filter(ContentQueryHooks.Expression, (rows, e) =&gt;
     id: "members-only");</code></pre>
 <p>第二层传递的是 <code>IQueryable&lt;IContentRow&gt;</code>（<code>Id / Type / Status / Slug / Title / Excerpt / AuthorId / ParentId / Locale / SortOrder / PublishedAt / CreatedAt / UpdatedAt</code>），插件不能拼 SQL 字符串，因而不会破坏别的插件生成的语句，也不依赖具体数据库。钩子在意图过滤之后、计数与分页之前；<code>WhereField</code> 只是在表达式树里留一个占位，内容存储按查询的内容类型把它翻译成索引表的 EXISTS 子查询，字段不可查询照常抛 <code>ContentException</code>。</p>
 <h3>查询缓存</h3>
+<p>完整内容与目录投影使用不同缓存键，共享完整身份（含认证方式、角色、令牌范围与插件声明）的隔离规则、失效标签与 <code>NoCache</code> 行为。目录查询仍按查询中的字段与术语条件过滤，只省略结果不需要的列和术语加载。</p>
 <p>查询结果按“查询规格 + 当前用户”的哈希缓存在 <code>IObjectCache</code>（每个 Shell 一份，见 <a href="20-crosscutting.html">20</a>），标签为 <code>contents</code>、涉及的类型（没指定类型就是 <code>type:*</code>）、术语和作者（<code>type:event</code>、<code>term:12</code>），TTL 2 分钟。保存 / 删除内容时按类型失效，术语变动时解析缓存（与成员关系变了时的全部内容查询）失效。与 WordPress 6.1 的查询缓存同一思路，但失效更精确。<code>ContentQuery.NoCache</code> 绕过缓存：后台任务、依赖请求状态的表达式钩子（在 <code>Query.Building</code> 里设）用它。</p>
 
 <h2>状态与工作流</h2>

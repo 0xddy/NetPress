@@ -25,14 +25,31 @@ public static class PublishedPageLinks
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(router);
-        var result = await store.QueryAsync(new ContentQuery
+        var query = new ContentQuery
         {
             Types = ["page"],
             Statuses = [ContentStatus.Published],
             Order = ContentOrder.SortOrder,
             Page = page,
             PageSize = pageSize,
-        }, cancellationToken);
+        };
+        // 只有存储和路由都明确支持精简读取时才投影；插件路由仍可使用完整正文及元数据。
+        if (store is IContentOutlineStore outlines && router is ISlugPermalinkRouter slugRouter && slugRouter.CanLinkBySlug("page"))
+        {
+            var index = await outlines.QueryOutlineAsync(query, cancellationToken);
+            // 表达式钩子可以替换查询；混入其他类型时也要逐项尊重路由能力。
+            if (index.Items.All(item => slugRouter.CanLinkBySlug(item.Type)))
+            {
+                var links = new List<PageListEntry>(index.Items.Count);
+                foreach (var item in index.Items)
+                {
+                    if (router.PermalinkFor(item.Type, item.Slug) is { Length: > 0 } url)
+                        links.Add(new PageListEntry(item.Id, item.ParentId, item.Title, url));
+                }
+                return (links, index.Total, index.HasNext);
+            }
+        }
+        var result = await store.QueryAsync(query, cancellationToken);
         var items = new List<PageListEntry>(result.Items.Count);
         foreach (var item in result.Items)
         {

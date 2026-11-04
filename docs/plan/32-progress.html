@@ -14,6 +14,22 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="page-outline-query">2026-11-04 · 页面目录精简查询与 SQLite/PostgreSQL 对照</h2>
+<p>编辑器页面列表与访客目录现在通过可选的 <code>IContentOutlineStore</code> 读取 ID、父级、类型、slug 和标题，不再为目录解析每页正文、字段或加载术语。完整内容与投影共用过滤、排序、分页、表达式钩子、完整身份缓存和失效标签，并用独立缓存键区分结果。新增可选路由能力 <code>ISlugPermalinkRouter</code>：只有路由确认不依赖其他内容字段时才投影；未声明能力或拒绝该能力的插件继续收到完整正文和字段。SDK 契约与<a href="../design/17-content-data.html">查询设计文档</a>已同步，修正了旧文档把完整查询描述成懒加载投影的错误。</p>
+<p>两种数据库各使用一份新库，每库内基线与优化使用同一组冻结程序集和完全相同的数据指纹。基线仅通过路由转发器隐藏可选能力，走仍存在的完整查询；优化走目录投影，实际 SQL 同时验证两条路径。数据为 211 个已发布页面、两个测试文章，页面正文总计 3,688,551 字节、字段 455,759 字节。小子树有 3 个链接，大子树有 206 个链接。每种路径先暖机，再测 8 轮清空应用对象缓存及其紧接的缓存命中；每库共 160 个观察值。两阶段的标题、顺序、网址、父子层级和当前页标记一致，认证 API 三页合计 211 项无重复或缺失。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th>数据库</th><th>冷路径</th><th>基线中位数</th><th>优化中位数</th><th>SQL 条数</th></tr></thead>
+<tbody>
+<tr><td>SQLite</td><td>206 链接区块渲染</td><td>35.794 ms</td><td>9.663 ms</td><td>6 → 4</td></tr>
+<tr><td>PostgreSQL 17.11</td><td>206 链接区块渲染</td><td>52.604 ms</td><td>5.009 ms</td><td>6 → 4</td></tr>
+<tr><td>SQLite</td><td>含目录的匿名整页</td><td>38.853 ms</td><td>12.718 ms</td><td>16 → 14</td></tr>
+<tr><td>PostgreSQL 17.11</td><td>含目录的匿名整页</td><td>59.906 ms</td><td>13.765 ms</td><td>16 → 14</td></tr>
+<tr><td>SQLite</td><td>认证目录 API，三页总和</td><td>41.898 ms</td><td>14.160 ms</td><td>9 → 6</td></tr>
+<tr><td>PostgreSQL 17.11</td><td>认证目录 API，三页总和</td><td>54.222 ms</td><td>7.318 ms</td><td>9 → 6</td></tr>
+</tbody></table></div>
+<p>两库的目录区块与 API 在对象缓存命中时均为 0 条 SQL；匿名整页还有自己的文章、术语和评论查询，不能把整个响应说成只读五列。冷目录仍分页读取全站页面索引，即使只显示 3 个子页面也一样。本机串行测试没有清空数据库或操作系统页缓存，整页使用内存测试宿主管线，未计真实网络；API 耗时为三次请求之和。这证明应用此前多读的数据与反序列化是可消除的开销，不能将旧耗时视为 SQLite 的极限，也不能据此断言 PostgreSQL 在所有场景都更快。</p>
+<p>原始 SQL、各次测量、语义快照、数据指纹和程序集哈希在 <code>artifacts/admin-wp-remaining/page-outline-perf/runs/sqlite-001/</code> 与 <code>runs/postgresql-001/measurement/</code>，汇总见 <code>comparison-001.json</code>。PG 使用本机 Docker 隔离 tmpfs、随机 loopback 端口，结束后已核对 ID 与标签并移除本次容器；既有数据库不受影响。Debug 与 Release 各 719 项常规测试通过、57 项专项跳过，构建零警告、格式验证通过；既有字段与术语场景同时核对投影的过滤及排序，Debug/Release 补充回归通过，完整 Chromium 53 项全部通过。</p>
+
 <h2 id="image-media-panel">2026-11-04 · 图片媒体面板、明确空值与绑定重置验收</h2>
 <p>媒体面板已接入选项菜单、图片与替代文本的单项重置、装饰标记重置和重置全部。空值项保持已勾选、不可执行但可键盘聚焦；桌面菜单在侧栏左侧，手机菜单在按钮下方。替代文本使用真实 textarea 与用途帮助链接，装饰复选框按来源编辑能力显示。原生参考为 WordPress 7.1.4，媒体菜单、来源许可和装饰写入分别见 <code>artifacts/admin-wp-remaining/reset-add-image-reference/media-panel/summary.json</code>、<code>permission-menu/summary.json</code>、<code>decorative-write/summary.json</code>。</p>
 <p>重置有 setter 的来源传入省略值，保留原始回退与绑定；重置全部仍处理隐藏图片入口对应的来源。没有 setter 时只清除回退。开启装饰写来源空字符串，清除正文的说明和链接属性；关闭只取消标记。来源和正文都变化时，先撤销正文、再撤销来源。绑定 alt 的原始回退在序列化、服务端保存和重开中保留，访客装饰图输出空 alt 与 role=none。</p>
@@ -26,7 +42,7 @@
 <p>旧数字尺寸与新 px/auto 字符串均可读取。普通画布、绑定预览与访客页实际应用作者设置的显示框，不再把媒体自然尺寸写回作者属性。123×77 在桌面、390px 窄屏、保存重开和访客页保持一致。分辨率只改变来源网址与尺寸档，保留显示框、说明和独立链接；可写来源保留原始回退，正文和来源分别撤销。设置面板重置全部同时清除图片级放大设置。代码编辑与 WXR 往返保留合法尺寸、比例、拉伸与焦点，拒绝非法样式值。</p>
 <p>普通图和绑定图的真实右手柄均验证了增加 100px、约 20px 最小高度、达到内容最大宽时清除显式宽高，以及 Escape 取消不产生修改。手柄持有指针捕获，移出视口仍可完成拖动。外边距从两轴改为四边，保存、刷新和访客 figure 样式一致；尺寸重置全部一次撤销恢复尺寸与边距。验证脚本等待侧栏过渡及绑定预览重绘，避免点击或截图旧节点；截图保留原生光标。</p>
 <p>冻结版本在真实 Chrome 中通过两张图片共 22 个流程、78 项检查，两个 CLI 导出条目的正文及来源字段与保存 API 完全一致，证据见 <code>artifacts/admin-wp-remaining/image-dimensions-live/freeze-004-work/summary.json</code> 与 <code>export-checks.json</code>。主会话已查看桌面与窄屏截图。Debug、Release 各 719 项常规测试通过、57 项专项跳过；前端 895 项测试、构建、类型、lint 与格式检查通过。完整 Chromium 53 项回归通过；新增手柄后，原有图片流程改为点击图片本身，避免外壳中心落到手柄，并保留截图原生光标以免观察改变编辑器 DOM。</p>
-<p>本批未覆盖外来非 px 尺寸、图库和受尺寸约束的父布局变体、RTL、左侧及底部手柄、主题伪状态和物理触屏设备；不能据此将整个图片侧栏或所有图片变体标为完成。下一批先处理页面列表冷查询仍读取完整正文和术语的问题，并在 SQLite 与本机 Docker PostgreSQL 中复测。</p>
+<p>本批未覆盖外来非 px 尺寸、图库和受尺寸约束的父布局变体、RTL、左侧及底部手柄、主题伪状态和物理触屏设备；不能据此将整个图片侧栏或所有图片变体标为完成。随后已完成<a href="#page-outline-query">页面目录精简查询与双库对照</a>；图片其余布局变体和交互继续逐项核对。</p>
 
 <h2 id="button-link-options">2026-11-04 · 按钮高级链接选项与原生弹层交互验收</h2>
 <p>按 WordPress 7.1.4 的真实链接弹层实现「高级」折叠区、在新窗口打开与 nofollow 复选框、取消和应用。未改值时应用禁用；有效的未改网址按 Enter 回到预览且不写入。应用与取消已有链接的编辑后回到预览，焦点位于预览链接。Escape 只把焦点交回按钮文字：预览保持可见，编辑态则保留未提交的草稿；选中另一个区块后弹层关闭。空网址的取消执行移除链接。原生来源与历史证据在 <code>artifacts/admin-wp-remaining/bound-link-options-reference/summary.json</code>、<code>permission-unlink/summary.json</code>；焦点与 Escape 的实际操作在 <code>reset-add-image-reference/permission-menu/summary.json</code>，不能把源码中的关闭回调直接等同于预览消失。</p>
@@ -75,7 +91,7 @@
 
 <p>文档概览的列表视图也能展开动态子页。独立列表的子页锁定、不能拖动；导航内点击或拖动子页会打开同一转换确认框。取消后正文保持动态、焦点回到原条目；确认后可一步撤销。虚拟行不会进入正文或 WXR。访客端嵌入子菜单时直接输出列表项；Enter 与 Esc 可展开、收起并更新读屏状态。真实 WordPress 参照见 <code>artifacts/admin-wp-remaining/page-list-reference/listview.json</code>，NetPress 两视口、键盘、读屏树及导出样本见 <code>artifacts/admin-wp-remaining/page-list-live/</code>。</p>
 <p>公开 WXR 使用自闭合的 <code>wp:page-list</code> 注释。父页面按来源站点的页面 ID 重映射。缺父时区块保持空列表并保留来源，后续补导入才会恢复；如果作者已手动选择根列表或其它父页，补导入不会改回旧值。携带私有备份和只留公开正文的两类样本均验证了前向引用、缺失父页及两轮往返。</p>
-<p>在同一份 211 页数据上，分别用 SQLite 和隔离 Docker PostgreSQL 比较两种渲染路径，每种路径各量 8 次清空应用查询缓存、8 次命中缓存的请求。206 个链接从标题和固定链接直接生成 HTML 后，SQLite 的热渲染中位数从 17.079 ms 降至 1.470 ms，PostgreSQL 从 27.296 ms 降至 0.825 ms。每库核对顺序、父子、地址、标题和当前页。区块冷渲染仍各执行 6 条 SQL，热渲染均为 0 条；显示 3 个子页面时冷查询也仍扫描全站已发布页面、读取内容字段与术语。整页请求另有自己的查询。测量使用本机测试宿主，耗时未计网络，运行版本、范围与原始数据见 <code>artifacts/admin-wp-remaining/page-list-perf/comparison.json</code>。</p>
+<p>在同一份 211 页数据上，分别用 SQLite 和隔离 Docker PostgreSQL 比较两种渲染路径，每种路径各量 8 次清空应用查询缓存、8 次命中缓存的请求。206 个链接从标题和固定链接直接生成 HTML 后，SQLite 的热渲染中位数从 17.079 ms 降至 1.470 ms，PostgreSQL 从 27.296 ms 降至 0.825 ms。每库核对顺序、父子、地址、标题和当前页。区块冷渲染仍各执行 6 条 SQL，热渲染均为 0 条；显示 3 个子页面时冷查询也仍扫描全站已发布页面、读取内容字段与术语。整页请求另有自己的查询。测量使用本机测试宿主，耗时未计网络，运行版本、范围与原始数据见 <code>artifacts/admin-wp-remaining/page-list-perf/comparison.json</code>。这是目录投影之前的渲染路径对照；后续<a href="#page-outline-query">精简查询的双库验收</a>已去除目录正文与术语读取。</p>
 
 <p>最终冻结版本的桌面与窄屏实机验收包括 106 项保存重开、文档概览动态行、子菜单直接输出列表项和五份 WXR 原生解析与再序列化。两视口的层级缩进均为 40px。Chrome 端到端测试 53 项、前端 841 项通过；Debug 与 Release 各通过 717 项，另有 57 项专项跳过。两种构建零警告，类型、lint 和 .NET 格式检查通过。</p>
 <p>下一批共享菜单已对照 WordPress。文章侧栏可切换菜单、导入经典菜单和新建草稿；重命名、复制、删除位于站点编辑器的导航管理页。强制删除后原文章仍持有原引用，访客不回退到副本。编辑、作者、订阅者对管理操作均返回 403。记录见 <code>artifacts/admin-wp-remaining/navigation-shared-reference/manage-result.json</code>，对应的<a href="#shared-navigation">管理入口和双文章验收</a>现已完成。</p>
