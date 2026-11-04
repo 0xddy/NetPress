@@ -1,6 +1,6 @@
 import type { Node } from "prosemirror-model";
-import { closeHistory } from "prosemirror-history";
-import type { Command } from "prosemirror-state";
+import { closeHistory, isHistoryTransaction } from "prosemirror-history";
+import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { bindingControl, stageBindingValue, type BindingControlHost } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { bindingsOf } from "../bindings/service";
@@ -17,6 +17,36 @@ export const IMAGE_DIMENSION_NAMES = [
   "scale",
   "focalPoint",
 ] as const;
+
+type DimensionHistory = { identity: string; time: number } | null;
+const dimensionHistory = new PluginKey<DimensionHistory>("image-dimension-history");
+
+/** 连续宽高控件共用属性补丁；选择和等待不拆组，任何其他编辑或撤销均结束本组。 */
+export function imageDimensionHistoryPlugin() {
+  return new Plugin<DimensionHistory>({
+    key: dimensionHistory,
+    state: {
+      init: () => null,
+      apply(tr, previous) {
+        if (isHistoryTransaction(tr)) return null;
+        if (!tr.docChanged) return previous;
+        const identity: string | undefined = tr.getMeta(dimensionHistory);
+        return identity && tr.getMeta("addToHistory") !== false
+          ? { identity, time: tr.time }
+          : null;
+      },
+    },
+  });
+}
+
+/** 只为已标记的图片宽高输入调整分组，普通文字仍使用原有 500ms 历史。 */
+export function prepareImageDimensionHistory(state: EditorState, tr: Transaction): Transaction {
+  if (!tr.docChanged || isHistoryTransaction(tr)) return tr;
+  const previous = dimensionHistory.getState(state);
+  const identity: string | undefined = tr.getMeta(dimensionHistory);
+  if (identity && previous?.identity === identity) return tr.setTime(previous.time);
+  return identity || previous ? closeHistory(tr) : tr;
+}
 
 /** 尺寸补丁只作用于打开控件时的图片和绑定身份；成组更新不允许部分成功。 */
 export function setImageDimensions(
@@ -63,6 +93,9 @@ export function setImageDimensions(
       )
     ) {
       const tr = separateHistory ? closeHistory(state.tr) : state.tr;
+      // 原生宽高输入、失焦归零和单项重置提交相同的四个属性；全部重置保持独立。
+      if (!separateHistory && entries.map(([name]) => name).sort().join(",") === "aspectRatio,height,scale,width")
+        tr.setMeta(dimensionHistory, JSON.stringify([id, signature]));
       dispatch(setBlockMarkup(tr, target.pos, { ...target.node.attrs, ...patch }));
     }
     return true;

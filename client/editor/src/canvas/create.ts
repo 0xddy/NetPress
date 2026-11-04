@@ -48,6 +48,7 @@ import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { blockHtmlPlugin } from "./inline-html";
 import { imageCaptionPlugin, leaveHiddenImageCaption } from "./image-caption";
+import { imageDimensionHistoryPlugin, prepareImageDimensionHistory } from "./image-dimensions";
 import { quoteCitationPlugin } from "./quote-citation";
 import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
@@ -405,6 +406,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     buildKeymap(schema, announce),
     keymap(baseKeymap),
     history({ newGroupDelay: 500 }),
+    imageDimensionHistoryPlugin(),
     dropCursor({ class: "npe-dropcursor", width: 2 }),
     gapCursor(),
     idsPlugin(),
@@ -461,9 +463,9 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       const previous = view.state;
       const fields: Transaction | undefined = transaction.getMeta(BEFORE_BODY_HISTORY);
       if (fields && (!isFieldEditOnly(fields) || !previous.doc.eq(fields.before))) return;
-      const intermediate = fields ? previous.apply(fields) : previous;
+      const intermediate = fields ? previous.apply(prepareImageDimensionHistory(previous, fields)) : previous;
       if (fields && (intermediate === previous || !intermediate.doc.eq(transaction.before))) return;
-      const applied = intermediate.apply(transaction);
+      const applied = intermediate.apply(prepareImageDimensionHistory(intermediate, transaction));
       const next = applied === intermediate ? previous : applied;
       const moved =
         next.doc !== previous.doc &&

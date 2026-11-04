@@ -13,7 +13,7 @@ import { nullMediaService, type MediaInfo, type MediaService } from "../media/se
 import { BINDINGS_ATTR, EXTRA_ATTRS } from "../schema/schema";
 import type { MountContext } from "../context";
 import * as separatorGlobal from "../app/block-global";
-import { closeHistory, undo, undoDepth } from "prosemirror-history";
+import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
 import { pasteBlockStyles } from "../canvas/styles";
 import { gallerySettingsCommand } from "./gallery-settings";
 import {
@@ -51,6 +51,7 @@ function setup(
   media: MediaService = nullMediaService,
   context: MountContext | null = null,
   editorDefinitions: BlockDefinition[] = definitions,
+  useCanvasHistory = false,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
@@ -58,9 +59,11 @@ function setup(
   mounts.push(host, ui);
   const canvas = createCanvas(host, { definitions: editorDefinitions, tree });
   const store = createStore(canvas, context, media);
+  const dispatchCanvas = canvas.view.props.dispatchTransaction!;
   canvas.view.setProps({
     dispatchTransaction(tr) {
-      canvas.view.updateState(canvas.view.state.apply(tr));
+      if (useCanvasHistory) dispatchCanvas.call(canvas.view, tr);
+      else canvas.view.updateState(canvas.view.state.apply(tr));
       store.notify(tr);
     },
   });
@@ -493,6 +496,152 @@ it("网格直接子项按实际列数编辑两轴并单步撤销，组合重置�
 });
 
 describe("检查器 · 区块标签", () => {
+  it("图片宽高按原生八组场景合并历史，等待和段落选择保留整组，全部重置独立撤销", async () => {
+    let now = 10_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const { canvas, ui } = setup({
+      v: 1,
+      blocks: [
+        { id: "image", type: "core/image", attrs: {
+          src: "/history.jpg", width: "0px", height: "auto", caption: "保留说明",
+          alt: "独立替代文本", link: "/preserved", customMarginTop: "12px",
+        } },
+        { id: "sibling", type: "core/paragraph", attrs: { text: "保留兄弟段落" } },
+        { id: "other-image", type: "core/image", attrs: { src: "/other.jpg" } },
+      ],
+    }, undefined, nullMediaService, null, definitions, true);
+    const { view } = canvas;
+    const initial = canvas.getTree();
+    const field = (name: string) => ui.querySelector<HTMLInputElement>(`#npe-image-image-${name}`)!;
+    const selectImage = async () => {
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      await flush();
+    };
+    const input = async (axis: string, value: string) => {
+      field(axis).focus();
+      field(axis).value = value;
+      field(axis).dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+    };
+    const tab = async (axis: string) => {
+      field(axis).dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      // jsdom 不执行 Tab 的浏览器默认行为，真实转移焦点以触发 blur。
+      field(axis === "width" ? "height" : "width").focus();
+      await flush();
+    };
+    const reset = async (all = false) => {
+      ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("DimensionsPanel.DimensionsOptions")}"]`)!.click();
+      await flush();
+      if (all) {
+        [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+          .find((item) => item.textContent === __("BindingsPanel.ResetAll"))!.click();
+      } else {
+        document.querySelector<HTMLButtonElement>(`button[aria-label="${__("Common.Reset")} ${__("Common.Width")}"]`)!.click();
+      }
+      await flush();
+    };
+    const snapshot = () => ({ tree: canvas.getTree(), pm: view.state.doc.toJSON() });
+    const expectSnapshot = (expected: ReturnType<typeof snapshot>) => {
+      expect(canvas.getTree()).toEqual(expected.tree);
+      expect(view.state.doc.toJSON()).toEqual(expected.pm);
+    };
+    try {
+      for (const scenario of [
+        { name: "zero-short", width: "0px", height: "auto", action: "zero", gap: 1 },
+        { name: "zero-750", width: "0px", height: "auto", action: "zero", gap: 750 },
+        { name: "uppercase-750", width: "20PX", height: "auto", action: "uppercase", gap: 750 },
+        { name: "negative-short", width: "50%", height: "auto", action: "negative", gap: 1 },
+        { name: "negative-750", width: "50%", height: "auto", action: "negative", gap: 750 },
+        { name: "em-reset-all", width: "20em", height: "auto", action: "all", gap: 1 },
+        { name: "cross-paragraph", width: "240px", height: "150px", action: "cross", gap: 750 },
+        { name: "reset-control", width: "240px", height: "150px", action: "reset", gap: 1 },
+      ]) {
+        now += 2000;
+        canvas.setTree({ ...initial, blocks: initial.blocks.map((block, index) => index ? block : {
+          ...block, attrs: { ...block.attrs, width: scenario.width, height: scenario.height },
+        }) });
+        await selectImage();
+        const baseline = snapshot();
+        let intermediate: ReturnType<typeof snapshot> | undefined;
+        if (scenario.action === "zero") {
+          await input("width", "8");
+          await tab("width");
+          now += scenario.gap;
+          await reset();
+          expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: null, height: null, scale: "cover" });
+        } else if (scenario.action === "uppercase") {
+          await input("height", "120");
+          await tab("height");
+          expect(view.state.doc.firstChild!.attrs.width).toBe("20PX");
+          now += scenario.gap;
+          field("width").stepUp();
+          field("width").dispatchEvent(new Event("input", { bubbles: true }));
+          await flush();
+          await tab("width");
+          expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: "21px", height: "120px", scale: "cover" });
+        } else if (scenario.action === "negative") {
+          await input("width", "-20");
+          expect(view.state.doc.firstChild!.attrs.width).toBe("-20%");
+          now += scenario.gap;
+          await tab("width");
+          expect(field("width").value).toBe("0");
+          expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: "0%", height: null, scale: null });
+        } else if (scenario.action === "all") {
+          await input("width", "1.25");
+          await tab("width");
+          expect(view.state.doc.firstChild!.attrs.width).toBe("1.25em");
+          intermediate = snapshot();
+          await reset(true);
+          expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: null, height: null, scale: null });
+        } else {
+          if (scenario.action === "cross") {
+            await input("width", "180");
+            await tab("width");
+            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.doc.firstChild!.nodeSize + 1)));
+            view.focus();
+            await flush();
+            expect(view.state.selection.$from.parent.attrs.id).toBe("sibling");
+            expect(ui.querySelector("#npe-image-image-width")).toBeNull();
+            now += scenario.gap;
+            await selectImage();
+          }
+          await reset();
+          expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: "auto", height: "150px", scale: null });
+        }
+        const final = snapshot();
+        // 整个 PM 文档与区块树同时核验，旁侧属性、说明与兄弟内容不得被历史覆盖。
+        expect(final.tree.blocks.slice(1)).toEqual(baseline.tree.blocks.slice(1));
+        expect(view.state.doc.firstChild!.textContent).toBe("保留说明");
+        expect(view.state.doc.firstChild!.attrs).toMatchObject({ alt: "独立替代文本", link: "/preserved" });
+        expect(undo(view.state, view.dispatch), scenario.name).toBe(true);
+        await flush();
+        if (intermediate) {
+          expectSnapshot(intermediate);
+          expect(undo(view.state, view.dispatch)).toBe(true);
+          await flush();
+        }
+        expectSnapshot(baseline);
+        expect(undo(view.state, view.dispatch), scenario.name).toBe(false);
+        expect(redo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        if (intermediate) {
+          expectSnapshot(intermediate);
+          expect(redo(view.state, view.dispatch)).toBe(true);
+          await flush();
+        }
+        expectSnapshot(final);
+        expect(redo(view.state, view.dispatch)).toBe(false);
+        // 单项菜单保持打开，下一组只通过 setTree 重开，关闭菜单避免跨组 UI 状态。
+        if (document.querySelector('[role="menu"]')) {
+          ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("DimensionsPanel.DimensionsOptions")}"]`)!.click();
+          await flush();
+        }
+      }
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it("图片同一尺寸菜单管理像素、比例、拉伸、焦点和独立撤销，分辨率保留显示属性且旧控件不能跨块写入", async () => {
     const item: MediaInfo = {
       id: 7,
@@ -535,6 +684,9 @@ describe("检查器 · 区块标签", () => {
           canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
         ),
       { ...nullMediaService, get: vi.fn(async () => item) },
+      null,
+      definitions,
+      true,
     );
     const { view } = canvas;
     const attrs = () => view.state.doc.firstChild!.attrs;
@@ -776,6 +928,7 @@ describe("检查器 · 区块标签", () => {
       focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
       await flush();
       expect(attrs().focalPoint).toEqual({ x: 0.74, y: 0.75 });
+      const beforeHeightAndReset = canvas.getTree();
       await input("height", "77");
       expect(attrs().aspectRatio).toBeNull();
       await open();
@@ -785,7 +938,7 @@ describe("检查器 · 区块标签", () => {
       expect(attrs().height).toBe("77px");
       undo(view.state, view.dispatch);
       await flush();
-      expect(attrs().width).toBe("123px");
+      expect(canvas.getTree()).toEqual(beforeHeightAndReset);
       await open();
       const resolution = ui.querySelector<HTMLSelectElement>(".npe-image-resolution select")!;
       expect([...resolution.options].map((option) => option.value)).toEqual([

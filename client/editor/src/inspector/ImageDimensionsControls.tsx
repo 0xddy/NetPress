@@ -127,13 +127,12 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
   const changeDimension = (
     axis: "width" | "height",
     value: string,
-    reset = false,
     unit?: string,
   ) => {
     const patch = dimensionPatch(axis, value, unit);
     if (!can(patch)) return;
     if (patch.scale) setLastScale(patch.scale);
-    apply(patch, reset);
+    apply(patch);
   };
   const binding = enabled
     ? bindingControl(
@@ -160,8 +159,8 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
   };
   const resets = {
     aspectRatio: () => changeRatio("auto", true),
-    width: () => changeDimension("width", "", true),
-    height: () => changeDimension("height", "", true),
+    width: () => changeDimension("width", ""),
+    height: () => changeDimension("height", ""),
     scale: () => {
       setLastScale("cover");
       apply({ scale: "cover" }, true);
@@ -289,7 +288,6 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
                           changeDimension(
                             axis,
                             (axis === "width" ? widthInput : heightInput).value,
-                            false,
                             event.currentTarget.value,
                           )
                         }

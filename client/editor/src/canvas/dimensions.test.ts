@@ -7,11 +7,98 @@ import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard"
 import { setBlockAttrs } from "./blocks";
 import { createCanvas, type Canvas } from "./create";
 import { pasteBlockStyles } from "./styles";
+import { setImageDimensions } from "./image-dimensions";
+import { findById } from "../serialize/ids";
+import { FieldEdit } from "../bindings/field-edits";
 
 let canvas: Canvas;
 afterEach(() => {
   canvas?.destroy();
   document.body.replaceChildren();
+});
+
+it("图片宽高连续历史保留全部正文，其他属性、正文、来源字段和历史导航均切开边界", () => {
+  const host = document.createElement("div");
+  const form = document.createElement("form");
+  form.innerHTML = '<input name="field.label" data-np-binding-text="true" value="来源原文">';
+  document.body.append(host, form);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    bindingForm: form,
+    tree: { v: 1, blocks: [
+      { id: "a", type: "core/image", attrs: { src: "/a.png", width: "20PX", height: "auto", caption: "保留说明", link: "/target", future: { keep: true } } },
+      { id: "p", type: "core/paragraph", attrs: { text: "正文" } },
+      { id: "b", type: "core/image", attrs: { src: "/b.png", width: "40%", height: "auto" } },
+    ] },
+  });
+  const { view } = canvas;
+  const field = form.elements.namedItem("field.label") as HTMLInputElement;
+  const initial = canvas.getTree();
+  const select = (id: string) => view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findById(view.state.doc, id)!.pos)));
+  let time = 1000;
+  const edit = (id: string, width: string) => {
+    const target = findById(view.state.doc, id)!.node;
+    expect(setImageDimensions(target, { width, height: null, aspectRatio: null, scale: null })(
+      view.state, tr => view.dispatch(tr.setTime(time += 750)), view,
+    )).toBe(true);
+  };
+  const run = (command: Command) => expect(command(view.state, view.dispatch, view)).toBe(true);
+  const snapshot = () => ({ tree: canvas.getTree(), field: field.value });
+  const checkHistory = (states: ReturnType<typeof snapshot>[]) => {
+    expect(undoDepth(view.state)).toBe(states.length - 1);
+    for (let i = states.length - 2; i >= 0; i--) { run(undo); expect(snapshot()).toEqual(states[i]); }
+    for (let i = 1; i < states.length; i++) { run(redo); expect(snapshot()).toEqual(states[i]); }
+  };
+  const reset = () => { canvas.setTree(initial); field.value = "来源原文"; select("a"); };
+
+  // 只改变选区不创建内容历史；宽高跨越 750ms 仍完整合并，重做包含最后一次修改。
+  reset();
+  const before = snapshot();
+  edit("a", "8px"); select("p"); select("a"); edit("a", "0px");
+  checkHistory([before, snapshot()]);
+
+  // 同图其他属性、另一图片、正文及来源字段各占自己的步骤，不能吞入尺寸历史。
+  for (const boundary of ["alt", "other-image", "text", "field"] as const) {
+    reset();
+    const states = [snapshot()];
+    edit("a", "8px"); states.push(snapshot());
+    if (boundary === "alt") run(setBlockAttrs({ alt: "新的替代文本" }));
+    if (boundary === "other-image") edit("b", "45%");
+    if (boundary === "text") {
+      const paragraph = findById(view.state.doc, "p")!;
+      view.dispatch(view.state.tr.insertText("!", paragraph.pos + 1));
+    }
+    if (boundary === "field") view.dispatch(view.state.tr.step(new FieldEdit("label", "来源原文", "来源新文")));
+    states.push(snapshot());
+    edit("a", "9px"); states.push(snapshot());
+    checkHistory(states);
+  }
+
+  // 显式 closeHistory、撤销后的新编辑、重做后的新编辑及重开均有可靠边界。
+  reset();
+  const first = snapshot();
+  edit("a", "8px"); const second = snapshot();
+  view.dispatch(closeHistory(view.state.tr)); edit("a", "9px");
+  checkHistory([first, second, snapshot()]);
+  run(undo); expect(snapshot()).toEqual(second);
+  edit("a", "10px"); checkHistory([first, second, snapshot()]);
+  edit("a", "11px"); const afterRedoEdit = snapshot();
+  run(undo); expect(canvas.getTree().blocks[0]!.attrs!.width).toBe("10px");
+  run(redo); expect(snapshot()).toEqual(afterRedoEdit);
+  canvas.setTree(canvas.getTree());
+  expect(undoDepth(view.state)).toBe(0);
+  edit("a", "12px"); run(undo); expect(snapshot()).toEqual(afterRedoEdit);
+
+  // 普通文字仍以原有的 500ms 分组，而非图片控件的连续属性规则。
+  reset();
+  const p = findById(view.state.doc, "p")!.pos;
+  view.dispatch(view.state.tr.insertText("1", p + 1).setTime(1000));
+  view.dispatch(view.state.tr.insertText("2", p + 2).setTime(1100));
+  const shortText = snapshot();
+  view.dispatch(view.state.tr.insertText("3", p + 3).setTime(2000));
+  expect(undoDepth(view.state)).toBe(2);
+  run(undo); expect(snapshot()).toEqual(shortText);
+  run(undo); expect(canvas.getTree()).toEqual(initial);
 });
 
 it("最小尺寸在同一画布编辑、复制、撤销与保存重开，保护绑定及未知原始数据", () => {
