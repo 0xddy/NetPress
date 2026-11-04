@@ -6,6 +6,7 @@ import type { EditorPageData } from "../data";
 import { createPostStore, emptyPost } from "../post";
 import type { AppServices } from "../services";
 import { MetaBoxes } from "./MetaBoxes";
+import { FieldEdit, writeFieldEdits, bindingFormData } from "../../bindings/field-edits";
 
 let app: Pick<AppServices, "post" | "data">;
 vi.mock("../services", () => ({ useApp: () => app }));
@@ -138,6 +139,95 @@ function toggle() {
 }
 
 describe("元框字段的预览与保存", () => {
+  it("重置预览使用暂存空值，保存省略来源但保留其它字段和创建后的正式ID，迟到解析不覆盖", async () => {
+    const url = document.createElement("input");
+    url.name = "field.url";
+    url.dataset.npBindingText = "true";
+    url.value = "/saved";
+    const id = document.createElement("input");
+    id.type = "hidden";
+    id.name = "id";
+    id.value = "0";
+    form.append(url, id);
+    act(() => {
+      render(null, host);
+      document.body.append(form);
+      app = {
+        data,
+        post: createPostStore({
+          context,
+          data,
+          initial: { ...emptyPost("posts"), fields: { rating: 1, url: "/saved" } },
+          getBody: () => ({ v: 1, blocks: [] }),
+        }),
+      };
+      render(<MetaBoxes />, host);
+    });
+    const creating = app.post.save("save");
+    requests[0]!.reply({ fields: { rating: 1, url: "/saved" } });
+    await tick();
+    requests[1]!.reply({ id: 37, version: 1, fields: { rating: 1, url: "/saved" } });
+    expect(await creating).toMatchObject({ ok: true });
+    const edit = (before: string | null, after: string | null) => act(() => {
+      expect(writeFieldEdits(form, [new FieldEdit("url", before, after)])).toBe(true);
+    });
+    edit("/saved", "/unsaved");
+    await tick(300);
+    const stale = requests[2]!;
+    edit("/unsaved", null);
+    expect(stale.init?.signal?.aborted).toBe(true);
+    await tick(300);
+    const preview = requests[3]!;
+    expect((preview.init?.body as FormData).get("field.url")).toBe("");
+    preview.reply({ fields: { rating: 1, url: "" } });
+    await tick();
+    stale.reply({ fields: { rating: 999, url: "/stale" } });
+    await tick();
+    expect(app.post.current().fields).toEqual({ rating: 1, url: "" });
+    const saving = app.post.save("save");
+    const body = requests[4]!.init?.body as FormData;
+    expect(body.has("field.url")).toBe(false);
+    expect(body.get("id")).toBe("37");
+    expect(body.get("field.rating")).toBe("1");
+    expect(body.getAll("field.tags")).toEqual(["news", "tech"]);
+    requests[4]!.reply({ fields: { rating: 1, url: "/saved" } });
+    await tick();
+    expect(requests[5]!.url).toBe("/api/v1/content/posts/37");
+    expect(JSON.parse(requests[5]!.init?.body as string).fields).toEqual({
+      rating: 1,
+      url: "/saved",
+    });
+    requests[5]!.reply({ id: 37, version: 2, fields: { rating: 1, url: "/saved" } });
+    expect(await saving).toMatchObject({ ok: true });
+    expect(url.value).toBe("/saved");
+    expect(bindingFormData(form).get("field.url")).toBe("/saved");
+    expect(app.post.isDirty()).toBe(false);
+    edit(null, "/unsaved");
+    expect(url.value).toBe("/unsaved");
+    edit("/unsaved", null);
+    expect(bindingFormData(form).has("field.url")).toBe(false);
+    edit(null, "");
+    expect(bindingFormData(form).get("field.url")).toBe("");
+    const clearing = app.post.save("save");
+    expect((requests[6]!.init?.body as FormData).get("field.url")).toBe("");
+    requests[6]!.reply({ fields: { rating: 1, url: "" } });
+    await tick();
+    requests[7]!.reply({ id: 37, version: 3, fields: { rating: 1, url: "" } });
+    expect(await clearing).toMatchObject({ ok: true });
+    edit("", null);
+    const lateSave = app.post.save("save");
+    requests[8]!.reply({ fields: { rating: 1, url: "" } });
+    await tick();
+    act(() => {
+      url.value = "/typed-during-save";
+      url.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    requests[9]!.reply({ id: 37, version: 4, fields: { rating: 1, url: "" } });
+    expect(await lateSave).toMatchObject({ ok: true });
+    expect(url.value).toBe("/typed-during-save");
+    expect(bindingFormData(form).get("field.url")).toBe("/typed-during-save");
+    expect(app.post.isDirty()).toBe(true);
+  });
   it("连续输入在停顿 300ms 后同步解析字段，失焦不重发，change 控件也能更新", async () => {
     const changed = vi.spyOn(app.post, "markFieldsChanged");
     expect(form.hidden).toBe(false);
@@ -263,7 +353,6 @@ describe("元框字段的预览与保存", () => {
     enter("4");
     enter("3");
     expect(app.post.isDirty()).toBe(true);
-
   });
 
   it("保存取消进行中的预览，校验失败展开并标错，修正后重新解析并保存", async () => {

@@ -7,6 +7,17 @@ export function customTextSource(
   context: () => BindingEditorContext | undefined,
 ): BoundTextSource {
   return {
+    ...(editor.resetValues ? {
+      resetEdits() {
+        try {
+          const current = context();
+          if (current) return editor.resetValues!(current);
+        } catch {
+          // 与普通写入一致，模块异常时放弃整次操作。
+        }
+        return undefined;
+      },
+    } : {}),
     read() {
       try {
         const current = context();

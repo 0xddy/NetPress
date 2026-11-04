@@ -152,7 +152,8 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(notice).ToBeHiddenAsync();
         await ScreenshotAsync(page, "editor-query.png");
 
-        await SaveDraftAsync(page);
+        await Assertions.Expect(page.Locator(".npe-header__save-draft")).ToHaveCountAsync(0);
+        AssertQueryBody(await FetchBodyAsync(page, id), prefix, terms);
         await PublishAsync(page);
         using var published = JsonDocument.Parse(await FetchContentAsync(page, id));
         Assert.Equal("published", published.RootElement.GetProperty("status").GetString());

@@ -5267,7 +5267,7 @@ msgstr ""
 msgid "Cover.EditPoster"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:299
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:300
 msgid "Cover.EmbedVideoURL"
 msgstr ""
 
@@ -8091,7 +8091,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:106
-#: client/editor/src/app/mount.ts:243
+#: client/editor/src/app/mount.ts:244
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:136
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -8155,6 +8155,7 @@ msgstr ""
 msgid "Image.EnterTheImageURLInTheInspectorOnTheRight"
 msgstr ""
 
+#: client/editor/src/canvas/views/bindings.ts:228
 #: client/editor/src/canvas/views/image.ts:221
 #: client/editor/src/inserter/media.ts:42
 #: client/editor/src/schema/definitions.ts:425
@@ -8504,12 +8505,12 @@ msgstr ""
 msgid "ImageLink.ToImage"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:361
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:362
 msgid "ImageReplace.Apply"
 msgstr ""
 
 #: client/editor/src/toolbar/CoverControls.tsx:219
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:354
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:355
 msgid "ImageReplace.Cancel"
 msgstr ""
 
@@ -8521,16 +8522,16 @@ msgstr ""
 msgid "ImageReplace.CopyFailed"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:393
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:394
 msgid "ImageReplace.CopyURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:324
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:325
 msgid "ImageReplace.CurrentURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:336
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:384
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:337
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:385
 msgid "ImageReplace.EditURL"
 msgstr ""
 
@@ -8542,20 +8543,20 @@ msgstr ""
 msgid "ImageReplace.Failed"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:343
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:344
 msgid "ImageReplace.InvalidURL"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:379
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:380
 msgid "ImageReplace.Loading"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:379
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:380
 msgid "ImageReplace.NoURL"
 msgstr ""
 
 #: client/editor/src/canvas/views/site-logo.ts:125
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:272
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:273
 #: client/editor/src/toolbar/SiteLogoControls.tsx:97
 msgid "ImageReplace.OpenLibrary"
 msgstr ""
@@ -8567,11 +8568,11 @@ msgstr ""
 msgid "ImageReplace.Replace"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:318
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:319
 msgid "ImageReplace.Reset"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:401
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:402
 msgid "ImageReplace.Retry"
 msgstr ""
 
@@ -8585,7 +8586,7 @@ msgstr ""
 msgid "ImageReplace.Unavailable"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageReplaceMenu.tsx:286
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:287
 #: client/editor/src/toolbar/SiteLogoControls.tsx:98
 msgid "ImageReplace.Upload"
 msgstr ""
@@ -11674,11 +11675,11 @@ msgstr ""
 msgid "MenusPlugin.Menus"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:50
+#: client/editor/src/app/canvas/MetaBoxes.tsx:52
 msgid "MetaBoxes.CouldNotParseFieldsHTTP"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:229
+#: client/editor/src/app/canvas/MetaBoxes.tsx:243
 msgid "MetaBoxes.DragToResize"
 msgstr ""
 
@@ -11779,7 +11780,7 @@ msgstr ""
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:300
+#: client/editor/src/app/mount.ts:301
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -14015,11 +14016,11 @@ msgstr ""
 msgid "PluginsPanel.Removed"
 msgstr ""
 
-#: client/editor/src/app/post.ts:283
+#: client/editor/src/app/post.ts:290
 msgid "Post.InvalidField"
 msgstr ""
 
-#: client/editor/src/app/post.ts:361
+#: client/editor/src/app/post.ts:371
 #: client/editor/src/app/region.ts:107
 msgid "Post.SavingFailed"
 msgstr ""
@@ -14255,7 +14256,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:200
-#: client/editor/src/canvas/views/bindings.ts:391
+#: client/editor/src/canvas/views/bindings.ts:425
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/query.ts:112
 msgid "Preview.PreviewFailed"
@@ -14270,7 +14271,7 @@ msgid "Preview.RenderingPreview"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:247
-#: client/editor/src/canvas/views/bindings.ts:392
+#: client/editor/src/canvas/views/bindings.ts:426
 #: client/editor/src/canvas/views/query.ts:113
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
@@ -16140,7 +16141,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:240
+#: client/editor/src/app/mount.ts:241
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 

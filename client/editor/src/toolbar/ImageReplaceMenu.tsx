@@ -205,7 +205,8 @@ export function ImageReplaceMenu({
     }
   };
 
-  if (binding.src && !editable) return null;
+  if (binding.src && (!editable || control?.isOmitted())) return null;
+  if (props.target.node.type.name === "core_image" && !source && !mediaId) return null;
   return (
     <>
       <div ref={host} class="npe-wbt__menu">

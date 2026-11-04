@@ -1304,6 +1304,7 @@ it("导航管理入口按扁平索引定位，追加临时链接沿用真实编�
   expect(requests.filter((request) => request.url.includes("/content/navigation"))).toHaveLength(0);
   await act(() => { expect(undo(app.store.state, app.store.canvas.view.dispatch)).toBe(true); });
   expect(app.store.canvas.getTree()).toEqual(menuBody);
+  expect(app.post.isDirty()).toBe(false);
   await act(() => { expect(redo(app.store.state, app.store.canvas.view.dispatch)).toBe(true); app.store.canvas.view.dispatch(app.store.state.tr.insertText("Temporary Link")); });
   await act(async () => { expect((await app.post.save("save")).ok).toBe(true); });
   const saved = requests.find((request) => request.url.includes("/content/navigation/7"))!;

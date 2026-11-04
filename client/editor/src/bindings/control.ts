@@ -7,7 +7,7 @@ import { queryContext } from "../canvas/query";
 import { blockOf, type Codec } from "../serialize/json";
 import { bindingsOf } from "./service";
 import { customTextSource } from "./custom-text";
-import { FieldEdit, fieldChanges, readableTextField, textField } from "./field-edits";
+import { bindingFieldOmitted, bindingFieldValue, FieldEdit, fieldChanges, textField } from "./field-edits";
 import type { BoundTextSource } from "./field-text";
 
 export interface BindingControlHost {
@@ -20,6 +20,7 @@ export interface BindingControlHost {
 /** 无 setter 的只读来源仍允许其他原生操作更新区块的回退属性。 */
 export interface AttributeBindingControl extends BoundTextSource {
   readonly hasSetter: boolean;
+  isOmitted(): boolean;
 }
 
 const modules = new WeakMap<EditorView, Map<string, BindingEditor | null>>();
@@ -87,15 +88,17 @@ export function bindingControl(
   if (binding.source === "core/field" && typeof key === "string") {
     return {
       hasSetter: true,
-      read: () => (current() ? readableTextField(form, key)?.value : undefined),
+      read: () => (current() ? bindingFieldValue(form, key) : undefined),
+      isOmitted: () => !!current() && bindingFieldOmitted(form, key),
       editable: () => !!(host.view.editable && current() && textField(form, key)),
       edits: (value) => ({ [key]: value }),
+      resetEdits: () => ({ [key]: undefined }),
     };
   }
   if (binding.source.startsWith("core/")) return;
   const editor = loadedModule(host, binding.source);
   if (!editor) return;
-  const context = (): BindingEditorContext | undefined => {
+  const context = (observe?: (key: string) => void): BindingEditorContext | undefined => {
     const live = current();
     if (!live) return;
     return {
@@ -104,12 +107,30 @@ export function bindingControl(
       attribute,
       contentType: plugins.host.contentType!,
       contentId: plugins.host.contentId ?? null,
-      getField: (name) =>
-        typeof name === "string" && current() ? readableTextField(form, name)?.value : undefined,
+      getField: (name) => {
+        if (typeof name !== "string" || !current()) return;
+        observe?.(name);
+        return bindingFieldValue(form, name);
+      },
     };
   };
   const source = customTextSource(editor, context);
-  return { ...source, hasSetter: typeof editor.setValues === "function", editable: () => host.view.editable && source.editable() };
+  return {
+    ...source,
+    hasSetter: typeof editor.setValues === "function",
+    editable: () => host.view.editable && source.editable(),
+    isOmitted() {
+      let omitted = false;
+      const ctx = context((name) => { omitted ||= bindingFieldOmitted(form, name); });
+      if (!ctx) return false;
+      try {
+        const value = editor.getValues(ctx);
+        return omitted && (value === undefined || value === "");
+      } catch {
+        return false;
+      }
+    },
+  };
 }
 
 /** 同一次替换可同时包含字段和未绑定的区块属性。调用者在整次操作有效时才派发事务。 */
@@ -117,14 +138,15 @@ export function stageBindingValue(
   tr: Transaction,
   form: HTMLFormElement | null | undefined,
   source: BoundTextSource | undefined,
-  value: string,
+  value: string | undefined,
 ): boolean {
   if (!form || !source?.editable()) return false;
-  const staged = new Map<string, string>();
+  const staged = new Map<string, string | null>();
   for (const step of tr.steps) {
     if (step instanceof FieldEdit && step.target === "field") staged.set(step.key, step.after);
   }
-  const changes = fieldChanges(form, source.edits(value), staged);
+  const edits = value === undefined && source.resetEdits ? source.resetEdits() : source.edits(value ?? "");
+  const changes = fieldChanges(form, edits, staged, value === undefined && !!source.resetEdits);
   if (!changes) return false;
   for (const change of changes) tr.step(change);
   return true;

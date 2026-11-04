@@ -72,7 +72,7 @@ import {
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
 import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
-import { FieldEdit, isFieldEditOnly, writeFieldEdits } from "../bindings/field-edits";
+import { BEFORE_BODY_HISTORY, FieldEdit, isFieldEditOnly, writeFieldEdits } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
@@ -459,7 +459,12 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     },
     dispatchTransaction(transaction) {
       const previous = view.state;
-      const next = previous.apply(transaction);
+      const fields: Transaction | undefined = transaction.getMeta(BEFORE_BODY_HISTORY);
+      if (fields && (!isFieldEditOnly(fields) || !previous.doc.eq(fields.before))) return;
+      const intermediate = fields ? previous.apply(fields) : previous;
+      if (fields && (intermediate === previous || !intermediate.doc.eq(transaction.before))) return;
+      const applied = intermediate.apply(transaction);
+      const next = applied === intermediate ? previous : applied;
       const moved =
         next.doc !== previous.doc &&
         transaction.getMeta("uiEvent") === "drop" &&
@@ -471,7 +476,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       if (options.bindingForm)
         writeFieldEdits(
           options.bindingForm,
-          transaction.steps.filter((step): step is FieldEdit => step instanceof FieldEdit),
+          (fields ?? transaction).steps.filter((step): step is FieldEdit => step instanceof FieldEdit),
         );
       for (const step of transaction.steps) {
         if (!(step instanceof FieldEdit)) continue;

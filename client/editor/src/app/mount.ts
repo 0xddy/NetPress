@@ -5,6 +5,7 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import { NodeSelection, TextSelection } from "prosemirror-state";
+import { isHistoryTransaction } from "prosemirror-history";
 import { closeHistory } from "prosemirror-history";
 import { newId } from "../serialize/ids";
 import { nodeName } from "../schema/schema";
@@ -113,7 +114,7 @@ export function startApp(
         autosave.current.markChanged();
       pendingHtml = nextPendingHtml;
       if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
-        post?.markBodyChanged();
+        post?.markBodyChanged(!data.region && isHistoryTransaction(transaction) ? canvas.getTree() : undefined);
         autosave.current?.markChanged();
         schedulePreview();
       }

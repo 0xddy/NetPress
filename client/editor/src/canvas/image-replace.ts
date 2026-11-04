@@ -1,6 +1,7 @@
 import { closeHistory } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
+import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { bindingControl, stageBindingValue, type BindingControlHost } from "../bindings/control";
 import { imageAttrsFrom, type MediaInfo } from "../media/service";
 import { EXTRA_ATTRS, imageSource } from "../schema/schema";
@@ -30,13 +31,13 @@ export function replaceImage(
         : undefined;
     if (bindings.src && (!source?.editable() || replacement.kind === "url")) return false;
     const altSource =
-      bindings.src && bindings.alt && replacement.kind === "media" && host
+      bindings.src && bindings.alt && replacement.kind !== "url" && host
         ? bindingControl(host, node, () => findById(host.view.state.doc, id)?.pos, "alt")
         : undefined;
     if (
       bindings.src &&
       bindings.alt &&
-      replacement.kind === "media" &&
+      replacement.kind !== "url" &&
       (!altSource || (altSource.hasSetter && !altSource.editable()))
     )
       return false;
@@ -62,7 +63,7 @@ export function replaceImage(
       if (url === imageSource(attrs)) return true;
       patch = { src: url, media: null, width: null, height: null };
     } else {
-      patch = { src: "", media: null, width: null, height: null, size: null, alt: null };
+      patch = { src: "", media: null, alt: null };
     }
     for (const [name, value] of Object.entries(patch)) {
       if (name in attrs && !bindings[name]) attrs[name] = value;
@@ -77,20 +78,36 @@ export function replaceImage(
       attrs[EXTRA_ATTRS] = Object.keys(extra).length ? extra : null;
     }
     const tr = closeHistory(state.tr);
-    if (bindings.src && !stageBindingValue(tr, host?.bindingForm, source, String(patch.src ?? "")))
+    if (
+      bindings.src &&
+      !stageBindingValue(
+        tr,
+        host?.bindingForm,
+        source,
+        replacement.kind === "reset" ? undefined : String(patch.src ?? ""),
+      )
+    )
       return false;
     if (
       altSource?.hasSetter &&
-      !stageBindingValue(tr, host?.bindingForm, altSource, String(patch.alt ?? ""))
+      !stageBindingValue(
+        tr,
+        host?.bindingForm,
+        altSource,
+        replacement.kind === "reset" ? undefined : String(patch.alt ?? ""),
+      )
     )
       return false;
     if (dispatch) {
-      tr.setNodeMarkup(pos, undefined, attrs);
+      const separate = replacement.kind === "reset" && tr.steps.length > 0;
+      const body = separate ? closeHistory(state.tr) : tr;
+      body.setNodeMarkup(pos, undefined, attrs);
       if (replacement.kind === "reset" && !bindings.caption && node.content.size)
-        tr.delete(pos + 1, pos + 1 + node.content.size);
+        body.delete(pos + 1, pos + 1 + node.content.size);
       if (state.selection instanceof NodeSelection && state.selection.from === pos)
-        tr.setSelection(NodeSelection.create(tr.doc, pos));
-      dispatch(tr);
+        body.setSelection(NodeSelection.create(body.doc, pos));
+      if (separate && !body.doc.eq(state.doc)) dispatch(body.setMeta(BEFORE_BODY_HISTORY, tr));
+      else dispatch(separate ? tr : body);
     }
     return true;
   };

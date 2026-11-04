@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useApp } from "../services";
 import { sameFieldFormValues, type FieldsResult } from "../post";
+import { bindingFormData, BindingSavedEvent, reconcileOmittedFields } from "../../bindings/field-edits";
 
 const PREFS_KEY = "npe.metaBoxes";
 const MIN = 80;
@@ -38,10 +39,11 @@ export async function parseMetaBoxes(
   form: HTMLFormElement,
   url: string,
   signal?: AbortSignal,
+  data = new FormData(form),
 ): Promise<FieldsResult> {
   const response = await fetch(url, {
     method: "POST",
-    body: new FormData(form),
+    body: data,
     credentials: "same-origin",
     headers: { Accept: "application/json" },
     signal: signal ?? null,
@@ -105,6 +107,12 @@ export function MetaBoxes() {
     let previewController: AbortController | undefined;
     let saveController: AbortController | undefined;
     let lastValues: [string, FormDataEntryValue][] | undefined;
+    // 新文章首次保存后仍在同页。预览与保存都使用正式 ID 来解析其现有字段。
+    const parse = (data: FormData, signal: AbortSignal) => {
+      const id = app.post.get().record.id;
+      if (id !== null) data.set("id", String(id));
+      return parseMetaBoxes(form, meta.parseUrl, signal, data);
+    };
     const cancelPreview = () => {
       clearTimeout(timer);
       previewController?.abort();
@@ -113,7 +121,7 @@ export function MetaBoxes() {
       const controller = new AbortController();
       previewController = controller;
       try {
-        const result = await parseMetaBoxes(form, meta.parseUrl, controller.signal);
+        const result = await parse(new FormData(form), controller.signal);
         // 即使请求端未响应取消，也不能让旧结果覆盖新的字段。
         if (
           !controller.signal.aborted &&
@@ -126,14 +134,18 @@ export function MetaBoxes() {
         // 输入时的网络或解析失败保持当前预览，保存时再报告错误。
       }
     };
-    const valuesOf = () => [...new FormData(form).entries()];
+    const valuesOf = () => [...bindingFormData(form).entries()];
     let mounted = true;
     const schedulePreview = () => {
       if (!mounted) return;
       cancelPreview();
       timer = setTimeout(() => void preview(), 300);
     };
-    const changed = () => {
+    const changed = (event: Event) => {
+      if (event instanceof BindingSavedEvent) {
+        lastValues = valuesOf();
+        return;
+      }
       const values = valuesOf();
       const dirty = app.post.markFieldsChanged(values);
       if (lastValues && sameFieldFormValues(values, lastValues)) return;
@@ -147,15 +159,17 @@ export function MetaBoxes() {
     form.addEventListener("submit", submit);
     app.post.setFieldsProvider(async () => {
       cancelPreview();
-      lastValues = [...new FormData(form).entries()];
+      const data = bindingFormData(form);
+      const acceptSavedFields = reconcileOmittedFields(form);
+      lastValues = [...data.entries()];
       saveController?.abort();
       const controller = new AbortController();
       saveController = controller;
-      const result = await parseMetaBoxes(form, meta.parseUrl, controller.signal);
+      const result = await parse(data, controller.signal);
       controller.signal.throwIfAborted();
       markErrors(form, result.errors);
       if (result.errors && Object.keys(result.errors).length > 0) update({ open: true });
-      return { ...result, refreshPreview: schedulePreview };
+      return { ...result, refreshPreview: schedulePreview, acceptSavedFields };
     }, valuesOf);
     return () => {
       mounted = false;

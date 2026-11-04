@@ -1287,7 +1287,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await UndoEditorAsync(page);
             await Assertions.Expect(targetImage).ToHaveAttributeAsync("src", sourceUrl);
             await Assertions.Expect(referenceImage).ToHaveAttributeAsync("src", sourceUrl);
-            await UpdateAsync(page);
+            await Assertions.Expect(page.Locator(".npe-header__publish")).ToBeDisabledAsync();
             await AssertReferencesAsync(sourceId);
             await page.ReloadAsync();
             var secondCopy = await SaveCopyAsync();

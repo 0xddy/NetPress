@@ -7,6 +7,7 @@ export interface BoundTextSource {
   read(): string | undefined;
   editable(): boolean;
   edits(value: string): Readonly<Record<string, string>> | undefined;
+  resetEdits?(): Readonly<Record<string, string | undefined>> | undefined;
 }
 
 /** 同一元框文本控件是所有绑定区块的值源；浏览器负责光标与 IME，正文不接收输入。 */

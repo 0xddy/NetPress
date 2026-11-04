@@ -193,6 +193,13 @@ class BoundBlockView implements NodeView {
     if (this.timer !== null) clearTimeout(this.timer);
   }
 
+  private controlFor(attribute: string) {
+    return bindingControl(
+      { view: this.view, codec: this.codec, plugins: this.context.plugins, bindingForm: this.context.bindingForm },
+      this.node, this.getPos, attribute,
+    );
+  }
+
   private paintFallback(): void {
     const serializer = DOMSerializer.fromSchema(this.codec.schema);
     const fragment = document.createDocumentFragment();
@@ -208,6 +215,36 @@ class BoundBlockView implements NodeView {
   }
 
   private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
+    if (this.definition.name === "core/image") {
+      const omitted = this.controlFor("src")?.isOmitted() === true;
+      if (omitted) {
+        // 仅已核实的来源省略显示 WP 的空图占位，不能把持久化 fallback 当作当前图。
+        const figure = el("figure", "npe-image np-image");
+        figure.dataset.state = "empty";
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 100 100");
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", __("Image.Image"));
+        for (const name of ["width", "height"] as const) {
+          const value = this.node.attrs[name];
+          svg.setAttribute(name, String(typeof value === "number" && value > 0 ? value : 100));
+        }
+        const rect = document.createElementNS(svg.namespaceURI, "rect");
+        rect.setAttribute("width", "100");
+        rect.setAttribute("height", "100");
+        rect.setAttribute("fill", "#e2e2e2");
+        const line = document.createElementNS(svg.namespaceURI, "path");
+        line.setAttribute("d", "M0 0L100 100");
+        line.setAttribute("stroke", "#b5b5b5");
+        line.setAttribute("stroke-width", "0.5");
+        svg.append(rect, line);
+        figure.append(svg);
+        fragment.replaceChildren(figure);
+        this.dom.dataset.bindingImageEmpty = "true";
+        styles = [];
+      } else delete this.dom.dataset.bindingImageEmpty;
+    }
     if (this.listText) {
       this.dom.querySelector(":scope > .npe-bound-block__error")?.remove();
       const item = fragment.querySelector("li");
@@ -293,21 +330,18 @@ class BoundBlockView implements NodeView {
 
   private readonly refreshField = () => {
     if (this.destroyed) return;
+    if (this.definition.name === "core/image") {
+      const omitted = this.controlFor("src")?.isOmitted() === true;
+      if (omitted !== (this.dom.dataset.bindingImageEmpty === "true")) {
+        this.key = "";
+        this.paintFallback();
+        // 来源恢复时重新请求预览；省略期间的服务器旧值由 paint 的核实占位屏蔽。
+        if (!omitted) queueMicrotask(() => { if (!this.destroyed) this.refresh(); });
+      }
+    }
     const attribute = consumedAttribute(this.definition) ?? this.definition.content.attribute;
     const binding = attribute ? bindingsOf(this.node)[attribute] : undefined;
-    const source = attribute
-      ? bindingControl(
-          {
-            view: this.view,
-            codec: this.codec,
-            plugins: this.context.plugins,
-            bindingForm: this.context.bindingForm,
-          },
-          this.node,
-          this.getPos,
-          attribute,
-        )
-      : undefined;
+    const source = attribute ? this.controlFor(attribute) : undefined;
     const value = source?.read();
     // 旧只读元框仍使用服务端预览；按钮和自定义来源提供本地只读镜像。
     const project =

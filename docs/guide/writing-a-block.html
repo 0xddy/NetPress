@@ -472,6 +472,8 @@ export default defineBindingEditor({
 });</code></pre>
 <p>两个区块读取同一字段时，一处键入或撤销会同时更新另一处。仅展示该值的来源可以只导出 <code>getValues</code>。同一接口也可绑定按钮文字和链接、图片网址和替代文本。在链接弹窗应用网址或在媒体库选择图片会暂存对应字段；文章保存后访客才能看到新值。解除绑定会恢复区块原来保存的该项属性。完整的来源登记、字段和两个编辑模块可在 <code>samples/Events</code> 找到。</p>
 
+<p>图片来源可额外实现 <code>resetValues(ctx)</code>。例如返回 <code>{ binding_url: undefined }</code>，编辑器会清空本次预览，在元框解析请求中省略该字段。成功保存后当前页面重新显示服务器保留的网址。如果用户在请求期间继续编辑，以后续输入为准。返回空字符串会按字段的正常清空规则保存。仅提供 <code>setValues</code> 的模块沿用空字符串重置。</p>
+
 <h2>相关</h2>
 <ul>
   <li><a href="../design/18-blocks-editor.html">18 区块与编辑器</a>——存储格式、渲染管线七步与三个钩子、编辑器架构、自动生成的编辑界面。</li>

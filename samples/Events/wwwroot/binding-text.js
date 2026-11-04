@@ -20,4 +20,8 @@ export default defineBindingEditor({
     const field = key(ctx);
     return field ? { [field]: value } : {};
   },
+  resetValues(ctx) {
+    const field = key(ctx);
+    return field ? { [field]: undefined } : {};
+  },
 });

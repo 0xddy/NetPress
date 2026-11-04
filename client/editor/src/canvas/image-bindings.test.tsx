@@ -1,7 +1,7 @@
 import { createPreviewClient, type BindingEditor, type BlockBinding } from "@netpress/editor-sdk";
 import { render } from "preact";
-import { closeHistory, redo, undo } from "prosemirror-history";
-import { NodeSelection, TextSelection } from "prosemirror-state";
+import { closeHistory, redo, undo, undoDepth, redoDepth } from "prosemirror-history";
+import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { BlockPanel } from "../inspector/BlockPanel";
 import { createModuleRegistry } from "../plugins/modules";
@@ -13,6 +13,7 @@ import { BlockTools } from "../toolbar/BlockTools";
 import { createStore } from "../ui/store";
 import { createCanvas, type Canvas } from "./create";
 import { replaceImage } from "./image-replace";
+import { FieldEdit, bindingFieldValue } from "../bindings/field-edits";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const mounted: { canvas: Canvas; ui: HTMLElement }[] = [];
@@ -25,7 +26,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup(src: string | null = "sample/write", alt: string | null = "sample/write") {
+async function setup(
+  src: string | null = "sample/write",
+  alt: string | null = "sample/write",
+  attributes: Record<string, unknown> = {},
+) {
   const form = document.createElement("form");
   form.innerHTML =
     '<input name="field.binding_url" data-np-binding-text="true" value="/source.png"><textarea name="field.binding_alt" data-np-binding-text="true">来源替代文本</textarea>';
@@ -43,6 +48,9 @@ async function setup(src: string | null = "sample/write", alt: string | null = "
             source === "sample/reject"
               ? { binding_url: value, invalid: value }
               : { [String(ctx.binding.args?.key)]: value },
+          ...(source === "sample/legacy"
+            ? {}
+            : { resetValues: (ctx) => ({ [String(ctx.binding.args?.key)]: undefined }) }),
         }),
   });
   const bindings: Record<string, BlockBinding> = {};
@@ -59,6 +67,20 @@ async function setup(src: string | null = "sample/write", alt: string | null = "
         styles: [],
       }),
   });
+  form.addEventListener("input", () =>
+    preview.setContext?.({
+      contentId: 1,
+      contentType: "event",
+      draft: {
+        title: "图片绑定",
+        excerpt: null,
+        fields: {
+          binding_url: field("binding_url").value,
+          binding_alt: field("binding_alt").value,
+        },
+      },
+    }),
+  );
   const canvas = createCanvas(host, {
     definitions: CORE_BLOCKS,
     bindingForm: form,
@@ -89,6 +111,7 @@ async function setup(src: string | null = "sample/write", alt: string | null = "
             url: "/legacy-fallback.png",
             alt: "作者回退",
             caption: "作者说明",
+            ...attributes,
           },
           bindings,
         },
@@ -123,6 +146,231 @@ function click(root: ParentNode, text: string) {
   if (!button) throw new Error("Missing " + text);
   button.click();
 }
+
+it.each([
+  ["普通图片", null, null],
+  ["可写URL", "sample/write", null],
+  ["可写URL与alt", "sample/write", "sample/write"],
+  ["可写URL与只读alt", "sample/write", "sample/readonly"],
+])("%s重置遵循WP属性边界，普通一次及绑定两次撤销重做保留中间态", async (_name, src, alt) => {
+  const retained = {
+    width: 123,
+    height: 77,
+    size: "large",
+    link: "/target",
+    linkDestination: "custom",
+    linkTarget: "_blank",
+    rel: "external",
+  };
+  const { canvas, ui, field } = await setup(src, alt, retained);
+  const before = canvas.getTree();
+  click(ui, "替换");
+  await flush();
+  click(document.querySelector(".npe-image-replace")!, "重置");
+  await flush();
+  const block = canvas.getTree().blocks[0]!;
+  const resetTree = canvas.getTree();
+  expect(block.attrs).toMatchObject(retained);
+  expect(block.attrs).not.toHaveProperty("caption");
+  expect(block.attrs).not.toHaveProperty("media");
+  expect(block.bindings).toEqual(before.blocks[0]!.bindings);
+  if (src) {
+    expect(block.attrs).toMatchObject({ src: "/fallback.png", url: "/legacy-fallback.png" });
+    expect(field("binding_url").hasAttribute("data-np-binding-omitted")).toBe(true);
+    expect(canvas.view.dom.querySelector('[data-binding-image-empty="true"] svg')).not.toBeNull();
+    expect(canvas.view.dom.querySelector("img")).toBeNull();
+  } else {
+    expect(block.attrs).not.toHaveProperty("src");
+    expect(block.attrs).not.toHaveProperty("url");
+    expect(field("binding_url").value).toBe("/source.png");
+  }
+  if (alt === "sample/write") {
+    expect(block.attrs?.alt).toBe("作者回退");
+    expect(field("binding_alt").hasAttribute("data-np-binding-omitted")).toBe(true);
+  } else {
+    expect(block.attrs).not.toHaveProperty("alt");
+    expect(field("binding_alt").value).toBe("来源替代文本");
+  }
+  expect(
+    [...ui.querySelectorAll("button")].some((button) => button.textContent?.trim() === "替换"),
+  ).toBe(false);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  await flush();
+  expect(canvas.getTree()).toEqual(before);
+  if (src) {
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_alt")).toBe(
+      alt === "sample/write" ? undefined : "来源替代文本",
+    );
+    expect(canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).not.toBeNull();
+    expect(undoDepth(canvas.view.state)).toBe(1);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  }
+  expect(field("binding_url").value).toBe("/source.png");
+  expect(field("binding_alt").value).toBe("来源替代文本");
+  expect(undoDepth(canvas.view.state)).toBe(0);
+  if (src) await vi.waitFor(() => expect(canvas.view.dom.querySelector("img")).not.toBeNull());
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  if (src) {
+    expect(canvas.getTree()).toEqual(before);
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_alt")).toBe(
+      alt === "sample/write" ? undefined : "来源替代文本",
+    );
+    expect(redoDepth(canvas.view.state)).toBe(1);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  }
+  expect(canvas.getTree()).toEqual(resetTree);
+  expect(redoDepth(canvas.view.state)).toBe(0);
+  if (src) {
+    expect(canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).not.toBeNull();
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+  }
+});
+
+it("重置占位在来源字段恢复后刷新，普通空值和未加载模块不冒充省略状态", async () => {
+  const { canvas, field } = await setup();
+  expect(
+    replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch),
+  ).toBe(true);
+  expect(canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).not.toBeNull();
+  field("binding_url").value = "/restored.png";
+  field("binding_url").dispatchEvent(new Event("input", { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(canvas.view.dom.querySelector('img[src="/restored.png"]')).not.toBeNull(),
+  );
+  expect(canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).toBeNull();
+  const unknown = await setup("sample/pending", null);
+  const before = unknown.canvas.getTree();
+  expect(
+    replaceImage(
+      "image",
+      { kind: "reset" },
+      unknown.canvas,
+    )(unknown.canvas.view.state, unknown.canvas.view.dispatch),
+  ).toBe(false);
+  expect(unknown.canvas.getTree()).toEqual(before);
+  expect(unknown.canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).toBeNull();
+  const legacy = await setup("sample/legacy", null);
+  expect(
+    replaceImage(
+      "image",
+      { kind: "reset" },
+      legacy.canvas,
+    )(legacy.canvas.view.state, legacy.canvas.view.dispatch),
+  ).toBe(true);
+  expect(legacy.field("binding_url").value).toBe("");
+  expect(legacy.field("binding_url").hasAttribute("data-np-binding-omitted")).toBe(false);
+  expect(legacy.canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).toBeNull();
+});
+
+it("共享已省略字段的无setter图片镜像同步占位，新建节点视图、撤销和手动恢复均跟随来源", async () => {
+  const { canvas, store, field } = await setup("sample/write", null);
+  const first = canvas.getTree().blocks[0]!;
+  const tree = {
+    v: 1 as const,
+    blocks: [
+      first,
+      {
+        ...first,
+        id: "mirror",
+        bindings: { src: { source: "sample/readonly", args: { key: "binding_url" } } },
+      },
+    ],
+  };
+  canvas.setTree(tree);
+  store.notify();
+  await flush();
+  await flush();
+  expect(
+    replaceImage("mirror", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch),
+  ).toBe(false);
+  expect(
+    replaceImage("image", { kind: "reset" }, canvas)(canvas.view.state, canvas.view.dispatch),
+  ).toBe(true);
+  expect(canvas.view.dom.querySelectorAll('[data-binding-image-empty="true"]')).toHaveLength(2);
+  expect(canvas.view.dom.querySelector("img")).toBeNull();
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(tree);
+  expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBeUndefined();
+  expect(canvas.view.dom.querySelectorAll('[data-binding-image-empty="true"]')).toHaveLength(2);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  await vi.waitFor(() => expect(canvas.view.dom.querySelectorAll("img")).toHaveLength(2));
+  expect(field("binding_url").value).toBe("/source.png");
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(tree);
+  expect(canvas.view.dom.querySelectorAll('[data-binding-image-empty="true"]')).toHaveLength(2);
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  const omittedTree = canvas.getTree();
+  canvas.setTree(omittedTree);
+  store.notify();
+  await flush();
+  expect(canvas.view.dom.querySelectorAll('[data-binding-image-empty="true"]')).toHaveLength(2);
+  field("binding_url").value = "/reconciled.png";
+  field("binding_url").dispatchEvent(new Event("input", { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(
+      [...canvas.view.dom.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["/reconciled.png", "/reconciled.png"]),
+  );
+  canvas.setTree(canvas.getTree());
+  store.notify();
+  await flush();
+  await vi.waitFor(() =>
+    expect(canvas.view.dom.querySelectorAll('img[src="/reconciled.png"]')).toHaveLength(2),
+  );
+  expect(canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).toBeNull();
+});
+
+it("重置字段或正文被过滤器拒绝时不发布部分修改或留下半次撤销，媒体替换仍一次撤销", async () => {
+  const { canvas, field } = await setup();
+  let reject: "field" | "body" | null = null;
+  const seen: string[] = [];
+  const filter = new Plugin({
+    filterTransaction(tr) {
+      const fields = tr.steps.some((step) => step instanceof FieldEdit);
+      if (tr.docChanged) seen.push(fields ? "field" : "body");
+      return reject === "field" ? !fields : reject === "body" ? !tr.docChanged || fields : true;
+    },
+  });
+  canvas.view.updateState(
+    canvas.view.state.reconfigure({ plugins: [...canvas.view.state.plugins, filter] }),
+  );
+  const before = canvas.getTree();
+  for (const phase of ["field", "body"] as const) {
+    reject = phase;
+    seen.length = 0;
+    const previous = canvas.view.state;
+    expect(replaceImage("image", { kind: "reset" }, canvas)(previous, canvas.view.dispatch)).toBe(
+      true,
+    );
+    expect(seen).toEqual(phase === "field" ? ["field"] : ["field", "body"]);
+    expect(canvas.view.state).toBe(previous);
+    expect(canvas.getTree()).toEqual(before);
+    expect(field("binding_url").value).toBe("/source.png");
+    expect(field("binding_alt").value).toBe("来源替代文本");
+    expect(bindingFieldValue(canvas.bindingForm!, "binding_url")).toBe("/source.png");
+    expect(field("binding_url").hasAttribute("data-np-binding-omitted")).toBe(false);
+    expect(field("binding_alt").hasAttribute("data-np-binding-omitted")).toBe(false);
+    expect(undoDepth(canvas.view.state)).toBe(0);
+    expect(redoDepth(canvas.view.state)).toBe(0);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(false);
+  }
+  reject = null;
+  expect(
+    replaceImage(
+      "image",
+      { kind: "media", item: mediaInfo(44) },
+      canvas,
+    )(canvas.view.state, canvas.view.dispatch),
+  ).toBe(true);
+  expect(undoDepth(canvas.view.state)).toBe(1);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(canvas.getTree()).toEqual(before);
+  expect(field("binding_url").value).toBe("/source.png");
+  expect(field("binding_alt").value).toBe("来源替代文本");
+  expect(undoDepth(canvas.view.state)).toBe(0);
+});
 
 it("图片alt侧栏textarea读写同值来源并可撤销，readonly保留可见且图注仍能编辑", async () => {
   const { canvas, ui, field } = await setup(null);

@@ -94,6 +94,7 @@ export interface FieldsResult {
   readonly errors?: Readonly<Record<string, string>>;
   /** 请求期间表单又有修改时，用最新表单重新解析预览。 */
   readonly refreshPreview?: () => void;
+  readonly acceptSavedFields?: ((fields: Readonly<Record<string, unknown>>) => FieldFormValues) | undefined;
 }
 
 export type FieldFormValues = readonly (readonly [string, FormDataEntryValue])[];
@@ -115,7 +116,7 @@ export interface PostStore {
   /** 记录 + 未存的改动。 */
   current(): PostRecord;
   edit(edits: PostEdits): void;
-  markBodyChanged(): void;
+  markBodyChanged(historyBody?: BlockTree): void;
   markFieldsChanged(values: FieldFormValues): boolean;
   isDirty(): boolean;
   /** 保存：status 不给就保持当前状态（草稿仍是草稿）。 */
@@ -235,6 +236,11 @@ export function createPostStore(options: PostStoreOptions): PostStore {
   let savedFormValues: FieldFormValues | undefined;
   let fieldsDirty = false;
   let bodyGeneration = 0;
+  // 使用画布的持久化格式作为基线，包含加载旧文章时补齐的区块 ID。
+  let savedBody = options.getBody();
+  let historyBody: BlockTree | undefined;
+  const historyMatchesSaved = () =>
+    historyBody !== undefined && JSON.stringify(historyBody) === JSON.stringify(savedBody);
   // 撰写默认值是新文章的基线，不应使空白编辑页变脏；已有文章保留自己的形式。
   const initial =
     options.initial.id === null &&
@@ -276,6 +282,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       const generation = bodyGeneration;
       const sentFormValues = readFormValues?.();
       let refreshPreview: (() => void) | undefined;
+      let acceptSavedFields: FieldsResult["acceptSavedFields"];
       let fields = current().fields;
       if (fieldsProvider && kind !== "trash") {
         const parsed = await fieldsProvider();
@@ -286,16 +293,18 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         }
         if (parsed.fields) fields = parsed.fields;
         refreshPreview = parsed.refreshPreview;
+        acceptSavedFields = parsed.acceptSavedFields;
       }
       const post = current();
       const sentEdits = state.edits;
       const isNew = post.id === null;
+      const sentBody = kind === "trash" ? undefined : options.getBody();
       const payload: Record<string, unknown> = { status: status ?? post.status };
       if (kind !== "trash") {
         Object.assign(payload, {
           title: post.title,
           excerpt: post.excerpt,
-          body: options.getBody(),
+          body: sentBody,
           sticky: post.sticky,
           commentsOpen: post.commentsOpen,
           fields,
@@ -327,12 +336,13 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         },
       );
       const record = readPost(json, data.type.name);
+      if (sentBody) savedBody = sentBody;
       // 请求在途时作者还能继续编辑，包括把刚发送的形式改回原值。
       const latest = current();
       const keys = Object.keys({ ...sentEdits, ...state.edits }) as (keyof PostEdits)[];
       if (sentFormValues && kind !== "trash") {
-        savedFormValues = sentFormValues;
-        fieldsDirty = !sameFieldFormValues(readFormValues?.() ?? sentFormValues, sentFormValues);
+        savedFormValues = acceptSavedFields?.(record.fields) ?? sentFormValues;
+        fieldsDirty = !sameFieldFormValues(readFormValues?.() ?? savedFormValues, savedFormValues);
       }
       const unsaved = keys.filter((key) => {
         if (key === "fields" && sentFormValues && !fieldsDirty) return false;
@@ -341,7 +351,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       set({
         record,
         edits: Object.fromEntries(unsaved.map((key) => [key, latest[key]])),
-        bodyDirty: bodyGeneration !== generation,
+        bodyDirty: bodyGeneration !== generation && !historyMatchesSaved(),
         saving: null,
         savedAt: Date.now(),
         error: null,
@@ -372,9 +382,11 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (next.format === state.record.format) delete next.format;
       set({ edits: next });
     },
-    markBodyChanged() {
+    markBodyChanged(restored) {
       bodyGeneration++;
-      if (!state.bodyDirty) set({ bodyDirty: true });
+      historyBody = restored;
+      const dirty = !historyMatchesSaved();
+      if (dirty !== state.bodyDirty) set({ bodyDirty: dirty });
     },
     markFieldsChanged(values) {
       const dirty = !savedFormValues || !sameFieldFormValues(values, savedFormValues);

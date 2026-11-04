@@ -90,7 +90,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
         await SaveShotAsync(page, "02-batch-hidden", page.Locator(".npe-lv"));
         await UndoAsync(page);
         await ExpectCanvasAsync(page, []);
-        await SaveDraftAsync(page);
+        await ExpectSavedAsync(page);
         AssertBody(await FetchBodyAsync(page, id), new string?[Texts.Length]);
 
         // 快捷键的取消恢复列表行焦点，再从画布快捷键应用桌面限制。
