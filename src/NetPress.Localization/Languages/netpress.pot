@@ -2026,7 +2026,7 @@ msgstr ""
 msgid "BlockPanel.Transform"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:654
+#: client/editor/src/inspector/BlockPanel.tsx:652
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:669
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:676
 msgid "BlockPanel.Typography"
@@ -3099,7 +3099,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:119
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:139
-#: client/editor/src/inspector/BlockPanel.tsx:485
+#: client/editor/src/inspector/BlockPanel.tsx:483
 #: client/editor/src/revisions/RevisionsApp.tsx:796
 #: client/npui/src/behaviors/cmdk.ts:228
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:120
@@ -4090,7 +4090,7 @@ msgstr ""
 #: client/editor/src/inspector/PageListPanel.tsx:62
 #: client/editor/src/inspector/PageListPanel.tsx:68
 #: client/editor/src/inspector/PageListPanel.tsx:114
-#: client/editor/src/toolbar/ImageLinkControl.tsx:325
+#: client/editor/src/toolbar/ImageLinkControl.tsx:334
 #: client/editor/src/toolbar/WpLinkPopover.tsx:345
 #: client/editor/src/toolbar/segments.tsx:132
 #: client/npui/src/behaviors/media-library.ts:1076
@@ -4361,7 +4361,6 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:648
 #: client/editor/src/schema/definitions.ts:734
 #: client/editor/src/schema/definitions.ts:921
-#: client/editor/src/toolbar/ImageLinkControl.tsx:196
 #: client/editor/src/toolbar/LinkPopover.tsx:103
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:192
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:220
@@ -5360,13 +5359,13 @@ msgstr ""
 msgid "Cover.SelectPosterImage"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:487
+#: client/editor/src/inspector/BlockPanel.tsx:485
 #: client/editor/src/inspector/CoverInspector.tsx:96
 #: client/editor/src/inspector/CoverInspector.tsx:103
 msgid "Cover.Settings"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:488
+#: client/editor/src/inspector/BlockPanel.tsx:486
 #: client/editor/src/inspector/CoverInspector.tsx:96
 msgid "Cover.Styles"
 msgstr ""
@@ -8522,7 +8521,7 @@ msgid "ImageLink.Description"
 msgstr ""
 
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:151
-#: client/editor/src/toolbar/ImageLinkControl.tsx:307
+#: client/editor/src/toolbar/ImageLinkControl.tsx:315
 msgid "ImageLink.DescriptionHelp"
 msgstr ""
 
@@ -8532,18 +8531,18 @@ msgstr ""
 
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:134
 #: client/editor/src/toolbar/ImageLinkControl.tsx:180
-#: client/editor/src/toolbar/ImageLinkControl.tsx:306
+#: client/editor/src/toolbar/ImageLinkControl.tsx:314
 msgid "ImageLink.Enlarge"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:403
+#: client/editor/src/toolbar/ImageLinkControl.tsx:412
 msgid "ImageLink.LinkClass"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:516
+#: client/editor/src/inspector/BlockPanel.tsx:514
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:225
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
-#: client/editor/src/toolbar/ImageLinkControl.tsx:356
+#: client/editor/src/toolbar/ImageLinkControl.tsx:365
 #: client/editor/src/toolbar/WpLinkPopover.tsx:276
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:636
 msgid "ImageLink.OpenInNewWindow"
@@ -8554,8 +8553,8 @@ msgid "ImageLink.Placeholder"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:38
-#: client/editor/src/toolbar/ImageLinkControl.tsx:375
-#: client/editor/src/toolbar/ImageLinkControl.tsx:394
+#: client/editor/src/toolbar/ImageLinkControl.tsx:384
+#: client/editor/src/toolbar/ImageLinkControl.tsx:403
 msgid "ImageLink.Relation"
 msgstr ""
 
@@ -8564,17 +8563,18 @@ msgstr ""
 msgid "ImageLink.RelationHelp"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:346
+#: client/editor/src/toolbar/ImageLinkControl.tsx:238
+#: client/editor/src/toolbar/ImageLinkControl.tsx:355
 msgid "ImageLink.Settings"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:295
-#: client/editor/src/toolbar/ImageLinkControl.tsx:320
+#: client/editor/src/toolbar/ImageLinkControl.tsx:303
+#: client/editor/src/toolbar/ImageLinkControl.tsx:329
 msgid "ImageLink.ToAttachment"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageLinkControl.tsx:285
-#: client/editor/src/toolbar/ImageLinkControl.tsx:318
+#: client/editor/src/toolbar/ImageLinkControl.tsx:293
+#: client/editor/src/toolbar/ImageLinkControl.tsx:327
 msgid "ImageLink.ToImage"
 msgstr ""
 
@@ -9666,7 +9666,7 @@ msgid "LinkFieldEditor.EnterContentIDsSeparatedByCommas"
 msgstr ""
 
 #: client/editor/src/canvas/views/VideoUrlButton.tsx:66
-#: client/editor/src/toolbar/ImageLinkControl.tsx:237
+#: client/editor/src/toolbar/ImageLinkControl.tsx:244
 #: client/editor/src/toolbar/LinkPopover.tsx:120
 #: client/editor/src/toolbar/VideoControls.tsx:225
 msgid "LinkPopover.InvalidURL"
@@ -9769,6 +9769,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:93
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:141
+#: client/editor/src/toolbar/ImageLinkControl.tsx:196
 #: client/editor/src/toolbar/WpLinkPopover.tsx:178
 #: client/npui/src/behaviors/media-picker.ts:578
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:78
@@ -9843,6 +9844,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-toolbar.ts:90
 #: client/editor/src/classic/main.ts:329
+#: client/editor/src/toolbar/ImageLinkControl.tsx:343
 #: client/editor/src/toolbar/segments.tsx:597
 msgid "Linktoolbar.RemoveLink"
 msgstr ""
@@ -12103,7 +12105,7 @@ msgstr ""
 msgid "Navigation.SelectOverlay"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:505
+#: client/editor/src/inspector/BlockPanel.tsx:503
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:76
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:79
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:88
@@ -16910,7 +16912,7 @@ msgstr ""
 msgid "SiteIdentity.Icon"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:508
+#: client/editor/src/inspector/BlockPanel.tsx:506
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:589
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:619
@@ -19347,7 +19349,7 @@ msgstr ""
 msgid "VideoSettings.SetPoster"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:652
+#: client/editor/src/inspector/BlockPanel.tsx:650
 msgid "VideoSettings.Source"
 msgstr ""
 
@@ -19655,7 +19657,7 @@ msgid "WpLinkPopover.SearchOrTypeURL"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:186
-#: client/editor/src/toolbar/ImageLinkControl.tsx:239
+#: client/editor/src/toolbar/ImageLinkControl.tsx:246
 #: client/editor/src/toolbar/WpLinkPopover.tsx:228
 msgid "WpLinkPopover.SiteContent"
 msgstr ""
@@ -19666,7 +19668,6 @@ msgid "WpLinkPopover.ThisIsNotAValidURL"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:217
-#: client/editor/src/toolbar/ImageLinkControl.tsx:334
 #: client/editor/src/toolbar/WpLinkPopover.tsx:351
 msgid "WpLinkPopover.Unlink"
 msgstr ""

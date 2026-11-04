@@ -14,6 +14,13 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="image-inspector-details">2026-11-04 · 图片侧栏细节与链接内部设置集中验收</h2>
+<p>完成上一批摘要后集中核对四项，原生证据为 <code>artifacts/admin-wp-remaining/image-inspector-detail-reference/</code>、<code>image-inspector-detail-interactions/</code> 和 <code>image-link-settings-reference/</code>。三个页签 SVG 逐 path 对应 SDK 的 page/cog/styles；本站设置页多出通用链接面板；禁用重置全部原生为 hover 蓝色、opacity 0.3，单项重置字样及重置全部的悬停颜色也已测量。额外确认新建或编辑网址时原生均可展开链接设置：新窗口、关系与 CSS 类即时写入，Escape 保留，应用与移除网址不清除这些设置。</p>
+<p>已实现：仅在图片 sidebar 隐藏通用 link 控件，保留旧 inspector 与插件扩展属性；链接操作统一走既有工具栏规范化及原子撤销；补齐新建／编辑网址状态的链接设置按钮，展开时替换内置目标列表，不另设未保存草稿；绑定链接原有保护与装饰隐藏保持。工具栏内部输入与移除按钮沿用原生“网址”“移除链接”文案。设置页签改用原生齿轮图标，菜单颜色改动限定图片作用域。</p>
+<p>整批冻结后，编辑器完整 119 文件、898 项通过；Release 构建零警告，Debug/Release 各 719 项常规测试通过、57 项专项跳过；格式验证通过（工作区加载警告，退出 0）。类型、指定文件 ESLint/Stylelint、前端构建通过；扩展既有测试场景覆盖即时写入、独立撤销、Escape、单项绑定保护和插件属性。完整 Chromium 53/53 通过，装饰图既有场景改走真实工具栏，保留链接清除、撤销、媒体替换、保存重开与访客检查。</p>
+<p>最终真实宿主证据 <code>artifacts/admin-wp-remaining/image-inspector-details-live/freeze-003-work/</code>：普通图、可写来源绑定图、链接绑定守卫与装饰图四条内容，12 个适用阶段、24 组桌面／390px 菜单检查通过。禁用项真实指针点击不改正文、字段或脏状态；新建链接设置即时保存，Escape 保留，应用、编辑、移除均保留设置并可独立撤销。保存重开后访客 href/target/rel/class、完整 PM、API 与四条 CLI 正文和字段逐一核对；页面错误为零，冻结产物与实际响应 hash 一致。已目检新链接设置、桌面设置菜单与手机绑定尺寸菜单。</p>
+<p>前两次宿主脚本失败分别为使用示例插件未声明字段、直接比较 API 省略的默认 <code>linkDestination</code> 与 PM 的 <code>none</code>；改用已有绑定字段，并按服务端枚举默认值规范化比较，完整 PM 保存前后比较保留，未修改产品契约。失败证据保留，未重跑已通过的完整门禁。日志前缀 <code>artifacts/image-details-</code>，冻结记录 <code>image-details-freeze.json</code>。后续集中核对链接弹层边框、阴影与开关颜色，截图观察仍待计算样式确认；外来非 px 尺寸及真机条件继续另列，不将整个图片范围标为完成。</p>
+
 <h2 id="image-inspector-batch">2026-11-04 · 图片检查器与响应式手柄集中验收</h2>
 <p>按用户要求先集中发现、再统一修复、冻结后集中验收；返修仅复跑失败与受影响检查。每批完成后整理<a href="context-handoff.md">接续摘要</a>并压缩上下文；当前环境没有主动压缩工具，保存摘要后由系统压缩接续，不宣称已经手动压缩。规则已写入 <code>agent.md</code>。本批完成以下页签、菜单和手柄修复，未将整个图片侧栏标为完成。</p>
 <table><thead><tr><th>范围</th><th>当前证据与状态</th><th>批次内核查</th></tr></thead><tbody>

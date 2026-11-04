@@ -193,7 +193,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                   <input
                     ref={input}
                     class="np-input"
-                    aria-label={__("Common.URL")}
+                    aria-label={__("Linkoptions.URL")}
                     placeholder={__("ImageLink.Placeholder")}
                     role="combobox"
                     aria-autocomplete="list"
@@ -233,6 +233,13 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                     disabled={!draft.trim()}
                     onClick={() => apply()}
                   />
+                  <Button
+                    icon="chevron-down"
+                    label={__("ImageLink.Settings")}
+                    size="compact"
+                    aria-expanded={settingsOpen}
+                    onClick={() => setSettingsOpen(!settingsOpen)}
+                  />
                 </div>
                 {bad && <p role="alert">{__("LinkPopover.InvalidURL")}</p>}
                 {!!hits.length && (
@@ -253,62 +260,64 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                     ))}
                   </div>
                 )}
-                <div
-                  class="npe-image-link__options"
-                  onKeyDown={(event) => {
-                    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-                    const buttons = [
-                      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                        "button:not(:disabled)",
-                      ),
-                    ];
-                    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                    const next =
-                      event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? buttons.length - 1
-                          : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) %
-                            buttons.length;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    buttons[next]?.focus();
-                  }}
-                >
-                  {source && (
-                    <button
-                      type="button"
-                      class="npe-image-link__option"
-                      onClick={() => apply(source, "media")}
-                    >
-                      <WpIcon name="image" />
-                      {__("ImageLink.ToImage")}
-                    </button>
-                  )}
-                  {attachmentURL && (
-                    <button
-                      type="button"
-                      class="npe-image-link__option"
-                      onClick={() => apply(attachmentURL, "attachment")}
-                    >
-                      <WpIcon name="page" />
-                      {__("ImageLink.ToAttachment")}
-                    </button>
-                  )}
-                  {showLightbox && (
-                    <button
-                      type="button"
-                      class="npe-image-link__option"
-                      onClick={() => enlarge(true)}
-                    >
-                      <WpIcon name="fullscreen" />
-                      <span>
-                        {__("ImageLink.Enlarge")}
-                        <small>{__("ImageLink.DescriptionHelp")}</small>
-                      </span>
-                    </button>
-                  )}
-                </div>
+                {!settingsOpen && (
+                  <div
+                    class="npe-image-link__options"
+                    onKeyDown={(event) => {
+                      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                      const buttons = [
+                        ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                          "button:not(:disabled)",
+                        ),
+                      ];
+                      const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                      const next =
+                        event.key === "Home"
+                          ? 0
+                          : event.key === "End"
+                            ? buttons.length - 1
+                            : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+                              buttons.length;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      buttons[next]?.focus();
+                    }}
+                  >
+                    {source && (
+                      <button
+                        type="button"
+                        class="npe-image-link__option"
+                        onClick={() => apply(source, "media")}
+                      >
+                        <WpIcon name="image" />
+                        {__("ImageLink.ToImage")}
+                      </button>
+                    )}
+                    {attachmentURL && (
+                      <button
+                        type="button"
+                        class="npe-image-link__option"
+                        onClick={() => apply(attachmentURL, "attachment")}
+                      >
+                        <WpIcon name="page" />
+                        {__("ImageLink.ToAttachment")}
+                      </button>
+                    )}
+                    {showLightbox && (
+                      <button
+                        type="button"
+                        class="npe-image-link__option"
+                        onClick={() => enlarge(true)}
+                      >
+                        <WpIcon name="fullscreen" />
+                        <span>
+                          {__("ImageLink.Enlarge")}
+                          <small>{__("ImageLink.DescriptionHelp")}</small>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <div class="npe-image-link__preview">
@@ -331,7 +340,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                 />
                 <Button
                   icon="link-off"
-                  label={__("WpLinkPopover.Unlink")}
+                  label={__("Linktoolbar.RemoveLink")}
                   size="compact"
                   onClick={() =>
                     change({
@@ -350,7 +359,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                 />
               </div>
             )}
-            {!!link && !editor && settingsOpen && (
+            {!summary && settingsOpen && (
               <div class="npe-image-link__options npe-image-link__settings">
                 <ToggleControl
                   label={__("ImageLink.OpenInNewWindow")}

@@ -1,4 +1,4 @@
-import { __, sprintf, type BlockTree } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -705,6 +705,7 @@ describe("检查器 · 区块标签", () => {
       expect(ui.querySelector<HTMLInputElement>("#npe-image-b-image-width")!.disabled).toBe(true);
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
       await flush();
+      expect(ui.querySelector("input#npe-image-a-link")).not.toBeNull();
       render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
       await flush();
       const tabs = () => [
@@ -730,6 +731,14 @@ describe("检查器 · 区块标签", () => {
         __("Cover.Settings"),
         __("Cover.Styles"),
       ]);
+      const icon = document.createElement("div");
+      for (const [index, name] of ["page", "cog", "styles"].entries()) {
+        render(<WpIcon name={name} />, icon);
+        expect(tabs()[index]!.querySelector("svg")!.outerHTML).toBe(
+          icon.querySelector("svg")!.outerHTML,
+        );
+      }
+      render(null, icon);
       checkTab("content");
       expect(ui.querySelector(".npe-image-media")).not.toBeNull();
       expect(ui.querySelector(".npe-image-resolution")).toBeNull();
@@ -739,6 +748,13 @@ describe("检查器 · 区块标签", () => {
       checkTab("settings");
       await vi.waitFor(() => expect(ui.querySelector(".npe-image-resolution")).not.toBeNull());
       expect(ui.querySelector(".npe-image-media:not(.npe-image-resolution)")).toBeNull();
+      expect(ui.querySelector("input#npe-image-a-link")).toBeNull();
+      expect(
+        [...ui.querySelectorAll("details > summary")].some(
+          (summary) =>
+            summary.textContent === definitions.find((d) => d.name === "core/image")!.title,
+        ),
+      ).toBe(false);
       expect(ui.textContent).toContain(__("QueryPanel.Advanced"));
       await key("ArrowRight");
       checkTab("styles");
@@ -1439,6 +1455,17 @@ describe("检查器 · 区块标签", () => {
   });
 
   it("装饰图开关单步清除文案与链接，关闭不恢复，绑定与只读保护且不改媒体库", async () => {
+    const extendedDefinitions = definitions.map((definition) =>
+      definition.name === "core/image"
+        ? {
+            ...definition,
+            attributes: {
+              ...definition.attributes,
+              pluginHint: { type: "string" as const, title: "插件扩展属性" },
+            },
+          }
+        : definition,
+    );
     const original = {
       src: "/decorative.png",
       alt: "山湖",
@@ -1451,6 +1478,9 @@ describe("检查器 · 区块标签", () => {
         canvas.view.dispatch(
           canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
         ),
+      nullMediaService,
+      null,
+      extendedDefinitions,
     );
     const checkbox = () => ui.querySelector<HTMLInputElement>('input[id$="-isDecorative"]')!;
     try {
@@ -1522,6 +1552,20 @@ describe("检查器 · 区块标签", () => {
       title().value = "绑定时不可覆盖";
       title().dispatchEvent(new Event("input", { bubbles: true }));
       expect(canvas.getTree().blocks[0]!.attrs!.title).toBe("原始标题");
+      // 图片的内置链接由工具栏管理，插件声明的扩展属性仍在设置页可编辑。
+      canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, "pluginHint", "保留插件值"));
+      render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+      await flush();
+      ui.querySelector<HTMLButtonElement>("#npe-image-image-tab-settings")!.click();
+      await flush();
+      expect(ui.querySelector("input#npe-image-link")).toBeNull();
+      const plugin = ui.querySelector<HTMLInputElement>("input#npe-image-pluginHint")!;
+      expect(plugin.value).toBe("保留插件值");
+      expect(plugin.disabled).toBe(false);
+      plugin.value = "编辑插件值";
+      plugin.dispatchEvent(new Event("input", { bubbles: true }));
+      await flush();
+      expect(canvas.getTree().blocks[0]!.attrs!.pluginHint).toBe("编辑插件值");
     } finally {
       render(null, ui);
       canvas.destroy();

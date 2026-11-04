@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { __, setTranslations, type BindingEditorContext, type Block, type BlockTree } from "@netpress/editor-sdk";
-import { closeHistory, undo } from "prosemirror-history";
+import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -309,6 +309,112 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
   const open = async () => press(ui, __("Common.Link"));
   try {
     await select("image");
+    await open();
+    const settings = () => namedButton(panel(), __("ImageLink.Settings"));
+    const setting = (key: string) => field(panel(), __(key));
+    const settingsValues = {
+      linkTarget: "_blank",
+      rel: "external sponsored",
+      linkClass: "image-link",
+    };
+    const defaults = canvas.view.state.doc;
+    expect(field(panel()).getAttribute("aria-label")).toBe(__("Linkoptions.URL"));
+    for (const key of ["ImageLink.ToImage", "ImageLink.ToAttachment", "ImageLink.Enlarge"])
+      expect(option(key)).toBeDefined();
+    await press(panel(), __("ImageLink.Settings"));
+    expect(settings().getAttribute("aria-expanded")).toBe("true");
+    for (const key of ["ImageLink.ToImage", "ImageLink.ToAttachment", "ImageLink.Enlarge"])
+      expect(option(key)).toBeUndefined();
+    const target = setting("ImageLink.OpenInNewWindow");
+    target.focus();
+    target.click();
+    await flush();
+    expect(document.activeElement).toBe(target);
+    expect(attrs()).toMatchObject({ link: "", linkTarget: "_blank" });
+    const afterTarget = canvas.view.state.doc;
+    const relation = setting("ImageLink.Relation");
+    relation.focus();
+    await fill(relation, settingsValues.rel);
+    expect(document.activeElement).toBe(relation);
+    expect(attrs().rel).toBe(settingsValues.rel);
+    const afterRelation = canvas.view.state.doc;
+    const css = setting("ImageLink.LinkClass");
+    css.focus();
+    await fill(css, settingsValues.linkClass);
+    expect(document.activeElement).toBe(css);
+    expect(attrs()).toMatchObject({ link: "", ...settingsValues });
+    const afterSettings = canvas.view.state.doc;
+    // 三项设置各有独立撤销边界，网址尚未应用时也直接保存。
+    for (const previous of [afterRelation, afterTarget, defaults]) {
+      await restore(canvas);
+      expect(canvas.view.state.doc.eq(previous)).toBe(true);
+    }
+    for (const next of [afterTarget, afterRelation, afterSettings]) {
+      expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      await flush();
+      expect(canvas.view.state.doc.eq(next)).toBe(true);
+    }
+    await press(panel(), __("ImageLink.Settings"));
+    for (const key of ["ImageLink.ToImage", "ImageLink.ToAttachment", "ImageLink.Enlarge"])
+      expect(option(key)).toBeDefined();
+    await fill(field(panel()), "/cancelled-draft");
+    await escape(panel());
+    expect(attrs()).toMatchObject({ link: "", ...settingsValues });
+    await open();
+    expect(field(panel()).value).toBe("");
+    await press(panel(), __("ImageLink.Settings"));
+    expect(setting("ImageLink.OpenInNewWindow").checked).toBe(true);
+    expect(setting("ImageLink.Relation").value).toBe(settingsValues.rel);
+    expect(setting("ImageLink.LinkClass").value).toBe(settingsValues.linkClass);
+    await fill(field(panel()), " /settings-target ");
+    await press(panel(), __("Linktoolbar.Apply"));
+    expect(attrs()).toMatchObject({ link: "/settings-target", ...settingsValues });
+    await escape(panel());
+    await open();
+    await press(panel(), __("Common.Edit"));
+    expect(field(panel()).value).toBe("/settings-target");
+    await press(panel(), __("ImageLink.Settings"));
+    expect(settings().getAttribute("aria-expanded")).toBe("true");
+    expect(setting("ImageLink.Relation").value).toBe(settingsValues.rel);
+    expect(setting("ImageLink.LinkClass").value).toBe(settingsValues.linkClass);
+    expect(setting("ImageLink.OpenInNewWindow").checked).toBe(true);
+    await fill(field(panel()), "/settings-edited");
+    await press(panel(), __("Linktoolbar.Apply"));
+    expect(attrs()).toMatchObject({ link: "/settings-edited", ...settingsValues });
+    await press(panel(), __("Linktoolbar.RemoveLink"));
+    expect(attrs()).toMatchObject({ link: "", ...settingsValues });
+    for (const link of ["/settings-edited", "/settings-target", ""]) {
+      await restore(canvas);
+      expect(attrs()).toMatchObject({ link, ...settingsValues });
+    }
+    expect(canvas.view.state.doc.eq(afterSettings)).toBe(true);
+    // 单项设置绑定只锁住对应回退，仍允许未绑定的网址正常应用。
+    await escape(panel());
+    for (const key of ["linkTarget", "rel", "linkClass"] as const) {
+      await patchBlock(canvas, { [BINDINGS_ATTR]: { [key]: { source: "test/settings" } } });
+      await open();
+      await press(panel(), __("ImageLink.Settings"));
+      const target = setting("ImageLink.OpenInNewWindow");
+      expect(target.disabled).toBe(key !== "linkClass");
+      expect(setting("ImageLink.Relation").closest("fieldset")!.disabled).toBe(key === "rel");
+      expect(setting("ImageLink.LinkClass").closest("fieldset")!.disabled).toBe(
+        key === "linkClass",
+      );
+      if (key === "linkTarget") target.click();
+      else
+        await fill(
+          setting(key === "rel" ? "ImageLink.Relation" : "ImageLink.LinkClass"),
+          "blocked",
+        );
+      expect(attrs()).toMatchObject({ link: "", ...settingsValues });
+      await fill(field(panel()), "/unbound-url");
+      await press(panel(), __("Linktoolbar.Apply"));
+      expect(attrs()).toMatchObject({ link: "/unbound-url", ...settingsValues });
+      await restore(canvas);
+      expect(attrs()).toMatchObject({ link: "", ...settingsValues });
+      await escape(panel());
+    }
+    await patchBlock(canvas, { [BINDINGS_ATTR]: null });
     await open();
     expect(document.activeElement).toBe(field(panel()));
     option("ImageLink.Enlarge").focus();

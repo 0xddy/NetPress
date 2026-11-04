@@ -295,7 +295,7 @@ export function BlockPanel({
           "src",
           "alt",
           "caption",
-          ...(node.attrs.isDecorative === true ? ["link"] : []),
+          ...(sidebar || node.attrs.isDecorative === true ? ["link"] : []),
         ]
       : []),
     ...(definition.name === "core/footnotes" ? ["notes"] : []),
@@ -477,9 +477,7 @@ export function BlockPanel({
                 document.getElementById(`${prefix}-image-tab-${next}`)?.focus();
               }}
             >
-              <WpIcon
-                name={tab === "content" ? "page" : tab === "settings" ? "settings" : "styles"}
-              />
+              <WpIcon name={tab === "content" ? "page" : tab === "settings" ? "cog" : "styles"} />
               <span class="np-sr">
                 {tab === "content"
                   ? __("CommandPalette.Content")

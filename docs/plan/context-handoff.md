@@ -9,43 +9,46 @@
 - 对照实际 WordPress UI、子按钮与交互；外部 npm 发布按用户决定暂缓。真机、外部服务和生产环境条件单列，不据仓库测试宣称已完成。
 - 分支 `week4-editor`。用户修改 `docs/plan/33-collaboration.html`、未跟踪 `AGENTS.md` 和 `CLAUDE.md` 不得暂存或覆盖。
 - 用户授权清理无用 artifacts；已核对路径的删除仍被自动审批策略拒绝，未删除，不重试或绕过拒绝。
+- 主会话负责核心；只读探查按规则派 Terra，独立叶子施工派 Sol high，显式模型且 fork none。Git 外部操作先用每命令代理 `http://127.0.0.1:10886`，不推送或发布。
 
-## 最近完成批次：图片检查器与响应式手柄
+## 最近完成批次：图片侧栏细节与链接内部设置
 
-前一提交 `c57c1c7` 完成图库与父布局尺寸；本批提交标题为“对齐图片检查器页签与响应式缩放并记录批次接续”，用 `git log -1` 核对实际提交。
+前一提交 `63128bb` 已完成三页签、菜单位置、手机手柄、RTL 初始化及接续规则。本批提交标题为“对齐图片侧栏细节与链接内部设置”，用 `git log -1` 核对实际提交。
 
-集中核对后修复四项：
+集中核对并修复四项：
 
-1. 内容／设置／样式三个页签，正确归属媒体、分辨率、绑定、高级与尺寸；键盘循环、RTL、面板关联及换图回到内容页。
-2. 图片媒体、设置、尺寸菜单桌面宽 240px，位于侧栏左侧；手机在按钮下约 13px，宽 240px。设置菜单补原生组标题。
-3. 手柄以 782px 为断点；缩屏取消未提交拖动，恢复视口后可继续编辑。
-4. 图片构造时 DOM 尚未挂载，方向从编辑器读取；挂载后按继承方向校正，防止 RTL 首次手柄错误。
+1. 三页签 SVG 逐 path 与原生比较，设置由滑杆换为 SDK `cog` 齿轮。
+2. 仅在 sidebar 隐藏通用图片 link 面板；旧 inspector 与插件自定义属性仍可编辑。真实工具栏继续承担网址规范化、绑定保护与原子撤销。
+3. 图片菜单禁用 ResetAll 为 #2145e6、opacity .3；启用状态 #3858e9，hover #183ad6 与 4% 背景；单项重置字样 #2145e6/600，包括 hover。作用域仅图片菜单。
+4. 新建／编辑网址可以展开链接设置，新窗口、rel、linkClass 即时保存，Escape 保留，应用和移除链接保留设置。展开时隐藏内置目标列表，复用现有绑定保护。内部文案用“网址”“移除链接”。
 
-原生证据：`artifacts/admin-wp-remaining/image-batch-audit-reference/` 的菜单、断点与八种方向拖动；`image-tab-switch-reference-002/` 确认换图和返回原图均回内容；`direction-initialization.json` 确认断连 DOM 方向为空。所有独立 WordPress 测试容器均已清理，共用参考站未修改。
+原生证据：`artifacts/admin-wp-remaining/image-inspector-detail-reference/`、`image-inspector-detail-interactions/`、`image-link-settings-reference/`。WordPress 7.1.4，三组 proof complete；独立参考容器已清理，共用参考站未修改。
 
 已完成检查：
 
 - Release 构建零警告；Debug、Release 常规测试各 719 成功、57 跳过；`dotnet format --verify-no-changes --no-restore` 通过（加载工作区警告，退出 0）。
-- 前端完整 119 文件：897 通过、1 旧绑定测试未切设置页失败；适配真实 UI 后，相关四文件 84 项全部通过。另新增 RTL/响应式单站场景，图片视图 11 项通过。
-- 前端构建、类型检查、指定文件 ESLint/Stylelint 通过。手机菜单间距细化后，已完成最后前端构建及相关四文件 84/84 复跑；冻结 hash 在 `artifacts/image-inspector-freeze.json`。
-- 日志前缀 `artifacts/image-inspector-`。全套 Chromium 首轮 52/53：装饰图旧流程未切设置页查链接。适配后完整落地页场景 1/1 复跑通过（`image-inspector-e2e-recheck.log`），保留链接清除、撤销、媒体替换、保存重开和访客断言。本轮未复现上批列表 Enter 偶发失败，仍不能宣称根因修复。
-- `image-inspector-batch-live/freeze-002-work/` 十条普通／绑定 LTR/RTL 内容、16 个适用阶段、12 个菜单几何检查、42 个方向快照、十条 CLI 正文与字段对账全部通过，页面错误为零，冻结资产 hash 前后一致。已查看桌面设置菜单与手机绑定尺寸菜单截图。
-- 宿主首轮脚本把 API 省略默认 align 与 PM 的 `none` 直接比较而失败，改为规范化比较，完整 PM 保存前后比较仍保留；这是 fixture 修正，未改产品数据。旧证据保留。
+- 前端 119 文件、898/898 通过，类型、前端构建与指定文件 ESLint/Stylelint 通过。扩展既有场景，未增加大量独立微测试；`segments.test.tsx` 历史紧凑格式保留，不要全文件 Prettier。
+- 完整 Chromium 53/53 通过，7 分 52 秒。装饰图片旧场景已改用实际工具栏，保留清除链接、媒体替换、撤销、保存重开、访客与转换检查。本批没有复现此前列表 Enter 偶发失败，仍不能宣称其根因已修复。
+- 日志前缀 `artifacts/image-details-`；冻结文件 `artifacts/image-details-freeze.json`（不要使用上一批 image-inspector-freeze）。
+- 最终宿主 `image-inspector-details-live/freeze-003-work/`：4 条内容（普通、可写 src/alt 绑定、link 绑定、装饰），12 个适用阶段，24 组桌面／390px 菜单，4 条 CLI 完整正文与字段对账通过。页面错误零，所有冻结 hash 与实际服务 JS/CSS 匹配。
+- 普通及来源绑定图完整验收新链接设置即时写入、Escape 取消网址、应用／编辑／移除及独立撤销、保存重开、API／访客 href/target/rel/class。链接绑定工具栏禁用、装饰隐藏入口及访客 role=none/无说明。绑定 link 守卫沿用现有保护，不表示新增可写链接来源能力。
+- 已查看 `plain-new-link-settings.png`、`plain-default-1440-设置-menu.png`、`bound-default-390-样式-menu.png`，并与原生链接设置截图比较。
+- 宿主首轮 fixture 使用未声明字段 binding_link，被 422 拒绝，改用已有 binding_url；第二轮 API/PM linkDestination 默认值比较失败，SDK Enum 默认首值 none，修正规范化。link/src 默认空串、align 默认 none 也按 schema 比较；完整 PM 前后严格比较保留。失败 work001/002 均保留，产品代码和冻结产物未变。
 
-30/32/43 计划已更新。所有本批宿主和浏览器进程已结束；Docker 仅留下原有两个共享参考容器。当前没有主动压缩工具；本摘要用于系统压缩后的自动接续，不能把保存摘要说成已经执行了压缩。
+30/32/43 计划已更新，批次完成后先保存本摘要再继续。所有本批验收进程已结束；Docker 仅留原有两个共享参考容器。脚本在 artifacts 中，不进 Git；保留实际 driver、freeze、summary、CLI export-checks 与截图，勿无差别重跑完整门禁。
 
 ## 下一批入口
 
-先集中核对图片侧栏剩余三个相关差异，不要重做刚完成的完整验收：
+本批末尾截图积累了同组视觉待核实项：图片链接弹层边框／阴影、展开箭头颜色、开关开启颜色。当前只有截图观察，不能宣称已确认根因。先一次采齐原生及本站 default/hover/focus/disabled、普通与编辑网址、桌面及手机的计算样式和按钮状态，再确定局部修复边界；不要逐个看到即改。
 
-1. 设置页签当前使用 SDK `settings`（滑杆），原生是 `cog`（齿轮）；SDK 已有 `cog`，需对照 `image-inspector-tabs-media-reference/layout-proof.json` 中 SVG 后局部替换。
-2. 本站设置页有通用“图片／链接”面板，原生没有。先集中核对链接工具栏、编辑与解除、装饰/绑定/撤销/保存的功能覆盖，再移除多余面板；现有装饰图 E2E 本批刚适配到设置页，需要同步转成真实原生入口，不能只删断言。
-3. 本站禁用“重置全部”为灰色，原生截图为浅蓝；采齐 enabled/disabled 与单项重置，再统一改样式，避免影响其他区块菜单。
+- 原生截图：`image-link-settings-reference/link-none.png`；本站：`image-inspector-details-live/freeze-003-work/plain-new-link-settings.png`。
+- 入口：`client/editor/src/toolbar/ImageLinkControl.tsx` 与 `.css`、`app/components/Popover`、`app/components/Button`、`app/sidebar/controls/controls`。共享基础控件影响范围先核实，优先局部复刻实际差异，不能只凭截图修改全站。
+- 当前四条宿主脚本为 `artifacts/admin-wp-remaining/image-inspector-details-live/{run.ps1,client.cjs}`。冻结后用全新 WorkName，sample package 为 `bound-reset-packages/netpress.samples.events.1.0.0-preview.0.307.nupkg`，SHA256 `3F60F508498C5842A19FA0CEFB613FDD359D03FD34D29C8F85D7802EEF9CFBDE`。不要覆盖旧证据。
 
-截图入口：`image-batch-audit-reference/menu-1440-设置.png` 对照 `image-inspector-batch-live/freeze-002-work/ltr-plain-none-1440-设置-menu.png`。这些是本批末尾截图复核积累的新问题，尚未开始修改。按用户规则本批摘要先落盘，再继续下一批。
+外来非 px 图片尺寸仍须集中处理。`image-batch-units-reference/batch-proof.json` 已验证原生 18 种值保存重开保持，包括 `%/em/rem/vw/vh/vmin/vmax/ch/ex`、`calc/min/clamp/var`、零、大小写与空白。负值原生属性保存但浏览器不应用；不要据此放开不安全 CSS。
 
-外来非 px 图片尺寸集中处理。`image-batch-units-reference/batch-proof.json` 已验证原生 18 种值保存重开保持，包括 `%/em/rem/vw/vh/vmin/vmax/ch/ex`、`calc/min/clamp/var`、零、大小写与空白。负值原生属性保存但浏览器不应用；不要据此放开不安全 CSS。
+- 当前本站仅接受 px/auto；主会话先明确安全长度契约和数字 HTML 尺寸与 CSS 长度的区别，再覆盖 TS schema/render/paste、服务端 BlockSchema/ImageDimensions/ImageBlock、HTML/WXR 往返。
+- `client/editor/src/schema/dimensions.ts`、`canvas/image-html.ts`、`schema/schema.ts`、`inspector/ImageDimensionsControls.tsx`；后端 `src/NetPress.Blocks/Core/ImageDimensions.cs`、`CoreBlocks.cs`、`Core/ImageBlock.cs`；迁移在 **`src/NetPress.Transfer/Html/ImageTransfer.cs`** 及 `Wxr/WxrExporter.cs`，不是 Blocks/Transfer。
+- 不可只扩正则：Pixels 现按 px 后缀提取，非 px 不能误写 HTML 像素属性。SDK BlockCss 有函数白名单但不是语义长度校验器。
 
-当前本站仅接受 px/auto，需由主会话先明确统一安全契约和数字 HTML 尺寸与 CSS 长度的区别，再覆盖 TS schema/render/paste、服务端 BlockSchema/ImageDimensions/ImageBlock、`src/NetPress.Transfer/Html/ImageTransfer.cs` 与 WXR 往返。不要只放宽前端或把非 px `parseFloat` 值误写成 HTML 像素。
-
-另保留上批引用内列表 Enter 偶发 E2E 失败（全套失败、独立复跑通过，根因未确认）。性能余项及真机／生产化事项仍以 30/32/42/43 计划为准；SQLite 与 Docker PostgreSQL 的页面树查询过量读取已在 `05ab2f5` 修复并完成 A/B，不能重复标记未做。
+此前引用内列表 Enter 偶发 E2E（全套失败、独立复跑通过，根因未确认）继续记录。性能余项及真机／生产化事项仍以 30/32/42/43 计划为准；SQLite 与 Docker PostgreSQL 的页面树过量读取已在 `05ab2f5` 修复并完成 A/B，不能重复标记未做。统计钩子约 191.79ns 对 50ns 目标、插入器 p95 约 214ms 对 100ms 目标仍未闭环。

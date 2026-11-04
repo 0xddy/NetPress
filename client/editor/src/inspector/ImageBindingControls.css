@@ -38,12 +38,28 @@
 }
 
 .npe-image-media-menu .npe-c-menu__shortcut {
-  color: var(--npa-wp-accent);
+  color: var(--npa-wp-accent-hover);
   font-weight: 600;
+}
+
+.npe-image-media-menu .npe-c-menu__item:is(:hover, :focus) .npe-c-menu__shortcut {
+  color: var(--npa-wp-accent-hover);
 }
 
 .npe-image-media-menu .npe-c-menu__group:last-child .npe-c-menu__item:not([aria-disabled]) {
   color: var(--npa-wp-accent);
+}
+
+.npe-image-media-menu
+  .npe-c-menu__group:last-child
+  .npe-c-menu__item:not([aria-disabled]):is(:hover, :active) {
+  background: var(--npa-wp-accent-tint);
+  color: var(--npa-wp-accent-active);
+}
+
+.npe-image-media-menu .npe-c-menu__group:last-child .npe-c-menu__item[aria-disabled="true"] {
+  color: var(--npa-wp-accent-hover);
+  opacity: 0.3;
 }
 
 .npe-image-media__fields > * + * {

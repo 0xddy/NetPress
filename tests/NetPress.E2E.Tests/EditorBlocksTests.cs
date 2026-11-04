@@ -894,13 +894,45 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         var settings = page.Locator(".npe-block-tab");
         var decorative = settings.GetByRole(AriaRole.Checkbox, new() { Name = "标记为装饰", Exact = true });
         var alt = settings.GetByRole(AriaRole.Textbox, new() { Name = "替代文本", Exact = true });
-        var link = settings.GetByRole(AriaRole.Textbox, new() { Name = "链接", Exact = true });
-        // 按真实侧栏页签操作，避免将内容页隐藏链接误判为装饰属性已清除。
+        var linkButton = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "链接", Exact = true });
+        var linkDialog = page.GetByRole(AriaRole.Dialog, new() { Name = "图片链接", Exact = true });
+        var linkURL = linkDialog.GetByRole(AriaRole.Combobox, new() { Name = "网址", Exact = true });
+        var linkPreview = linkDialog.Locator(".npe-image-link__preview a");
+        // 图片链接仅经工具栏编辑和核对，不将侧栏隐藏字段当成链接为空。
         async Task ShowImageTabAsync(string name)
         {
             var tab = settings.GetByRole(AriaRole.Tab, new() { Name = name, Exact = true });
             await tab.ClickAsync();
             await Assertions.Expect(tab).ToHaveAttributeAsync("aria-selected", "true");
+        }
+        async Task OpenImageLinkAsync()
+        {
+            await img.ClickAsync();
+            await linkButton.ClickAsync();
+            await Assertions.Expect(linkDialog).ToBeVisibleAsync();
+        }
+        async Task CloseImageLinkAsync()
+        {
+            await page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(linkDialog).ToHaveCountAsync(0);
+            await ShowImageTabAsync("内容");
+        }
+        async Task AssertImageLinkAsync(string expected)
+        {
+            await OpenImageLinkAsync();
+            if (expected.Length == 0)
+            {
+                await Assertions.Expect(linkURL).ToHaveAttributeAsync("aria-label", "网址");
+                await Assertions.Expect(linkURL).ToHaveValueAsync("");
+                await Assertions.Expect(linkPreview).ToHaveCountAsync(0);
+            }
+            else
+            {
+                await Assertions.Expect(linkPreview).ToHaveAttributeAsync("href", expected);
+                await Assertions.Expect(linkDialog.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true })).ToBeVisibleAsync();
+                await Assertions.Expect(linkDialog.GetByRole(AriaRole.Button, new() { Name = "移除链接", Exact = true })).ToBeVisibleAsync();
+            }
+            await CloseImageLinkAsync();
         }
         async Task SetDecorativeAsync(bool value)
         {
@@ -917,9 +949,14 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
         await Assertions.Expect(alt).ToHaveValueAsync("");
         await alt.FillAsync("封面替代文字");
-        await ShowImageTabAsync("设置");
-        await link.FillAsync("/decorative-target");
-        await ShowImageTabAsync("内容");
+        await OpenImageLinkAsync();
+        await Assertions.Expect(linkURL).ToHaveAttributeAsync("aria-label", "网址");
+        await Assertions.Expect(linkURL).ToHaveValueAsync("");
+        await Assertions.Expect(linkPreview).ToHaveCountAsync(0);
+        await linkURL.FillAsync("/decorative-target");
+        await linkDialog.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
+        await Assertions.Expect(linkPreview).ToHaveAttributeAsync("href", "/decorative-target");
+        await CloseImageLinkAsync();
         await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
         var dialogSeen = false;
         EventHandler<IDialog> recordDialog = (_, _) => dialogSeen = true;
@@ -938,9 +975,6 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(decorative).ToBeCheckedAsync();
         await Assertions.Expect(settings.GetByText("对辅助技术隐藏。", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(alt).ToHaveCountAsync(0);
-        await ShowImageTabAsync("设置");
-        await Assertions.Expect(link).ToHaveCountAsync(0);
-        await ShowImageTabAsync("内容");
         await Assertions.Expect(caption).ToBeHiddenAsync();
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
         await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
@@ -990,9 +1024,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await UndoEditorAsync(page);
         await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
         await Assertions.Expect(alt).ToHaveValueAsync("封面替代文字");
-        await ShowImageTabAsync("设置");
-        await Assertions.Expect(link).ToHaveValueAsync("/decorative-target");
-        await ShowImageTabAsync("内容");
+        await AssertImageLinkAsync("/decorative-target");
         await Assertions.Expect(caption).ToBeVisibleAsync();
         await Assertions.Expect(caption).ToHaveTextAsync("封面说明");
         await Assertions.Expect(img).Not.ToHaveAttributeAsync("role", "none");
@@ -1034,9 +1066,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await SetDecorativeAsync(true);
         await SetDecorativeAsync(false);
         await Assertions.Expect(alt).ToHaveValueAsync("");
-        await ShowImageTabAsync("设置");
-        await Assertions.Expect(link).ToHaveValueAsync("");
-        await ShowImageTabAsync("内容");
+        await AssertImageLinkAsync("");
         await Assertions.Expect(caption).ToHaveTextAsync("");
 
         await SetDecorativeAsync(true);
@@ -1071,9 +1101,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await SelectTopLevelBlockAsync(page, 1);
             await Assertions.Expect(decorative).Not.ToBeCheckedAsync();
             await Assertions.Expect(alt).ToHaveValueAsync("");
-            await ShowImageTabAsync("设置");
-            await Assertions.Expect(link).ToHaveValueAsync("");
-            await ShowImageTabAsync("内容");
+            await AssertImageLinkAsync("");
             using (var saved = JsonDocument.Parse(await FetchBodyAsync(page, ContentIdOf(page.Url))))
             {
                 var attrs = Descendants(saved.RootElement.GetProperty("blocks")).Single(block => block.GetProperty("type").GetString() == "core/image").GetProperty("attrs");
