@@ -12,6 +12,11 @@
 
 ## 当前无活动QA：WP024副本缺项已完成
 
+- 本续轮基于97fbc115，七项G02/05/06/07/12/13/14源码补核已写45；root抽查CoreBlocks query、Theming日期ViewModels及login/logout forms（实际147–148）。只静态事实，未关闭G内部操作。
+- shared_style_gap_inventory Terra初查后root核：AdditionalBlockCss需html:unfiltered且binding禁用；BorderPanel按definition/binding重置；阴影仅CSS允许box-shadow、尚无专用控件证据。45新增S04八动作合并范围，未判确认缺陷。
+- **shell_internal_actions Sol high正在准备**shell-actions.cjs/README，仅两新文件可写，尚未完成/root审/接线。契约auditShellActions({page,platform,run,capture,settle})、cases.post.url；八组title-edit/preview-devices/preview-new-tab/prepublish-cancel/publish-public/publish-private/publish-password/schedule，独立草稿、真实UI、精确保存响应、同源新页、WP规范树/独立validity、owned beforeunload；不运行浏览器/服务。下一收到交付先审，再接入父与hash跟踪，拟NP018/WP025合并集中执行。不能因文件生成就称动作通过。
+- 本轮无产品/tests修改、无门禁/服务运行；保留用户33/AGENTS/CLAUDE。下一继续S01和S04集中发现，不返回已完成视频/结构组。
+
 - WP024 exec session20904已exit0：7状态、0pageerrors、15hash不变、context/browser/私有容器网络清理完成，structure.complete=true。副本规范树保留RichTextData作者文本，新ID/独立编辑正确，两次undo回原稿。不要再poll旧handle或重跑当前组。
 - NP017 session93451、WP023 session86862均exit0，72/38状态、零pageerrors、22/15hash稳定、资源清理完成；不要再poll这两个旧handle。
 - NP017视频5残组全部observed，循环+海报API正文/重载模型完整；结构删除/undo、命名/清空、隐藏/显示、名称+移动锁保存重开完成。WP023删除/undo、组合/解除组+两undo、名称+锁保存完成。

@@ -106,19 +106,19 @@
 <p>二轮实测：本站 46 项为 44 核心加 Events 两个插件块；原生注册 115 项。当前文章插入器返回 117 个含变体条目，合并为 70 个未禁用类型，以下 42 个无本站同名登记。这是后续逐项检查清单，不是 42 个已确认 bug；<code>core/pattern-ref</code> 与原生 <code>core/block</code> 等映射另查，本站 <code>core/markdown</code> 是扩展能力。模板专用、隐藏和不可用项不能直接按登记数纳入文章缺陷。</p>
 <div class="tbl-wrap"><table><tr><th>编号</th><th>原生类型</th><th>当前名称</th><th>类别</th><th>本轮状态</th></tr>
 <tr><td>G01</td><td><code>core/accordion</code></td><td>手风琴</td><td>design</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站未实现专用区块能力（登记／节点／渲染器已核）。</td></tr>
-<tr><td>G02</td><td><code>core/archives</code></td><td>归档</td><td>widgets</td><td>005 已采归档插入和初始面板，属于部分证据、无最终摘要；内部与本站等价能力待核</td></tr>
+<tr><td>G02</td><td><code>core/archives</code></td><td>归档</td><td>widgets</td><td>原生005初始面板为部分证据。本站SDK/Routing/DateArchive.cs:7及Theming/Views/ViewModels.cs:396–417已有日期归档范围和年/月URL，FluidPageRenderer.cs:621生成视图；尚未找到按月/年汇总列表的专用区块入口。日期归档路由不能代替归档列表控件，列表与内部选项待核。</td></tr>
 <tr><td>G03</td><td><code>core/audio</code></td><td>音频</td><td>media</td><td>原生 007 实际插入已核；预览 iframe 卸载中断后续入口取证，内部操作时补采。本站未实现专用区块能力（登记／节点／渲染器已核）。</td></tr>
 <tr><td>G04</td><td><code>core/avatar</code></td><td>头像</td><td>theme</td><td>原生 007 实际插入已核；预览 iframe 卸载中断后续入口取证，内部操作时补采。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
-<tr><td>G05</td><td><code>core/breadcrumbs</code></td><td>面包屑</td><td>theme</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
-<tr><td>G06</td><td><code>core/calendar</code></td><td>日历</td><td>widgets</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
-<tr><td>G07</td><td><code>core/categories</code></td><td>术语列表</td><td>widgets</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
+<tr><td>G05</td><td><code>core/breadcrumbs</code></td><td>面包屑</td><td>theme</td><td>原生007插入及初始入口已采。本站日期归档视图有YearUrl/MonthUrl（ViewModels.cs:414–417）供模板构造上级路径，但未找到通用面包屑区块入口/渲染；数据字段不当作完整控件等价。原生内部及模板能力继续核实。</td></tr>
+<tr><td>G06</td><td><code>core/calendar</code></td><td>日历</td><td>widgets</td><td>原生007插入及初始入口已采。已检索Blocks/Theming、SDK及editor schema/inserter，未找到文章日历的专用入口或渲染；日期选择器、发布日期图标不作为同功能证据。原生日历内部跳转及文章计数待核。</td></tr>
+<tr><td>G07</td><td><code>core/categories</code></td><td>术语列表</td><td>widgets</td><td>原生007插入及初始入口已采。本站ViewModels.cs:205的Terms及TermView归档URL属于当前内容术语数据，尚未证实全站术语树/数量/下拉列表区块；不能将文章分类链接直接当完整等价。原生内部与全站查询仍待核。</td></tr>
 <tr><td>G08</td><td><code>core/comments</code></td><td>评论</td><td>theme</td><td>原生 008 已限定区块结果并真实插入；初始侧栏已采，内部操作与本站等价能力待核。</td></tr>
 <tr><td>G09</td><td><code>core/details</code></td><td>详细信息</td><td>text</td><td>原生 007 实际插入已核；预览 iframe 卸载中断后续入口取证，内部操作时补采。本站未实现专用区块能力（登记／节点／渲染器已核）。</td></tr>
 <tr><td>G10</td><td><code>core/file</code></td><td>文件</td><td>media</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站未实现专用区块能力（登记／节点／渲染器已核）。</td></tr>
 <tr><td>G11</td><td><code>core/icon</code></td><td>图标</td><td>media</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
-<tr><td>G12</td><td><code>core/latest-comments</code></td><td>最新评论</td><td>widgets</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
-<tr><td>G13</td><td><code>core/latest-posts</code></td><td>最新文章</td><td>widgets</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
-<tr><td>G14</td><td><code>core/loginout</code></td><td>登录 / 注销</td><td>theme</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
+<tr><td>G12</td><td><code>core/latest-comments</code></td><td>最新评论</td><td>widgets</td><td>原生007插入及初始入口已采。本站模板comments是单篇评论树，尚未找到全站最新评论的专用块入口；已有评论服务不能直接证明最新列表的数量/摘要/日期/头像控件。相关原生动作与跨文章列表待核。</td></tr>
+<tr><td>G13</td><td><code>core/latest-posts</code></td><td>最新文章</td><td>widgets</td><td>原生007插入及初始入口已采。本站CoreBlocks.cs:413–422和QueryBlocks.cs:60–127已有查询循环、数量与排序，可组合最新文章列表；属于已有组合能力，尚未核对该专用块的布局、摘要及作者/日期控件，不记为完全无文章列表功能。</td></tr>
+<tr><td>G14</td><td><code>core/loginout</code></td><td>登录 / 注销</td><td>theme</td><td>原生007插入及初始入口已采。本站ViewModels.cs:346有当前登录状态，Theming/ServiceCollectionExtensions.cs:147–148注册登录/登出表单；专用区块入口尚未找到。身份服务/表单不等同块的状态切换、返回地址及可视控件，后续按同等身份核实。</td></tr>
 <tr><td>G15</td><td><code>core/math</code></td><td>数学</td><td>text</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站已有行内公式，独立数学块的等价性待核。</td></tr>
 <tr><td>G16</td><td><code>core/media-text</code></td><td>媒体和文本</td><td>media</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
 <tr><td>G17</td><td><code>core/more</code></td><td>更多</td><td>design</td><td>原生007实际插入已核，内部操作待补。本站经典编辑器classic/main.ts:502及classic/html.ts:237支持more注释往返，是部分相关能力；块转换HtmlBlockConverter.cs:332–335对core/more返回空数组。独立块入口、导入实际损失与访客摘要截断继续核实，不能只因经典入口存在就判等价。</td></tr>
@@ -149,6 +149,8 @@
 <tr><td>G42</td><td><code>core/verse</code></td><td>诗</td><td>text</td><td>原生 007 实际插入已核；初始入口已采，内部操作待核。本站等价能力待核，不能仅凭无同名登记判缺失。</td></tr>
 </table></div>
 <h2 id="shared">外壳、共享控件及交叉操作</h2>
+<p>共享样式下一组按同一受支持内容集中核对八项：①类名；②锚点；③附加CSS与保存重开；④统一/分边边框；⑤边框单项重置；⑥重置全部且保留绑定；⑦阴影选取/清除；⑧全局样式复核/取消/应用与无变化禁用。已核实<code>AdditionalBlockCss</code>额外受<code>html:unfiltered</code>权限控制，不能把低权限不显示判缺陷；边框按definition和binding过滤重置。阴影目前只找到允许box-shadow的CSS校验及双色调阴影色，没有确认专用阴影控件；列入口待核，未据此宣称渲染不支持。</p>
+<p>共享控件源码盘点：发布、私密、计划及待审由<code>app/actions.ts:129</code>起分流；预览在<code>PreviewDropdown.tsx</code>中599px以下切换为直接链接，桌面有三个画布设备入口。已有综合测试源码包含修订、预览及冲突，但源码覆盖本身不证明当前对照行为，后续集中采集同等身份和草稿。样式方面<code>BlockAdvanced.tsx:168–192</code>已有customCss及绑定禁用、<code>:252–460</code>已有全局样式复核/应用；不能把尚未找到当前证据误记为功能缺失。拟同一支持样式的内容集中核对类名/锚点/CSS、边框重置、阴影选择清除及全局应用确认。</p>
 <div class="tbl-wrap"><table><tr><th>编号</th><th>覆盖面</th><th>本轮状态</th></tr>
 <tr><td>S-01</td><td>标题、返回、文档概览、保存／发布／计划／私密／密码、预览、冲突／离开提示、站点更改复核、快捷键／命令、偏好及模式</td><td>已采外壳入口；E-004 已确认，其余内部行为待巡检</td></tr>
 <tr><td>S-02</td><td>全局／局部／斜杠插入器，搜索／分类／媒体／样板／预览，空与失败状态、拖入与首次命中</td><td>待巡检；E-002</td></tr>
