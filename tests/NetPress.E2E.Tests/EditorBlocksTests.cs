@@ -338,6 +338,13 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
     private static ILocator Switcher(IPage page) =>
         page.Locator(".npe-wbt__switcher button, button.npe-wbt__switcher-static");
 
+    /// <summary>输入后用两次真实鼠标移动恢复浮动栏，不改变文字或单元格选区。</summary>
+    private static async Task RevealToolbarAsync(ILocator block)
+    {
+        await block.HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
+        await block.HoverAsync(new() { Position = new() { X = 8, Y = 8 } });
+    }
+
     private static FilePayload Png(string name, (byte R, byte G, byte B) color) =>
         new() { Name = name, MimeType = "image/png", Buffer = TestImage.Png(320, 200, color) };
 
@@ -487,7 +494,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         }
 
         await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(3);
-        await table.HoverAsync();
+        await RevealToolbarAsync(table);
         await slot.Locator("button[aria-label=表格]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "第一行是表头" }).ClickAsync();
         await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
@@ -504,7 +511,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         // —— 步骤：按钮：文字 + 链接浮层（回车应用）；再加一条分隔符 ——
         await InsertAsync(page, "多个按钮");
         await page.Keyboard.TypeAsync("看全部照片");
-        await page.Locator(".npe-doc .npe-button").HoverAsync();
+        await RevealToolbarAsync(page.Locator(".npe-doc .npe-button"));
         await Assertions.Expect(Switcher(page)).ToHaveAttributeAsync("aria-label", new Regex("^按钮"));
         await slot.Locator("button[aria-label^=链接]").ClickAsync();
         var popover = page.Locator(".npe-wlink[role=dialog]");
@@ -637,7 +644,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         var tableMenu = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "表格", Exact = true });
         var merge = page.GetByRole(AriaRole.Menuitem, new() { Name = "合并单元格", Exact = true });
         var split = page.GetByRole(AriaRole.Menuitem, new() { Name = "拆分单元格", Exact = true });
-        await table.HoverAsync();
+        await RevealToolbarAsync(table);
         await tableMenu.ClickAsync();
         await Assertions.Expect(merge).ToBeDisabledAsync();
         await Assertions.Expect(split).ToBeDisabledAsync();

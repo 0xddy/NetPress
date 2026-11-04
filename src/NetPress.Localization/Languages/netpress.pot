@@ -1164,8 +1164,8 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:251
 #: client/editor/src/schema/definitions.ts:488
 #: client/editor/src/toolbar/BlockToolbar.tsx:475
-#: client/editor/src/toolbar/BlockTools.tsx:968
-#: client/editor/src/toolbar/BlockTools.tsx:995
+#: client/editor/src/toolbar/BlockTools.tsx:958
+#: client/editor/src/toolbar/BlockTools.tsx:985
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:130
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:103
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:115
@@ -1947,7 +1947,7 @@ msgstr ""
 
 #: client/editor/src/canvas/inline-html.ts:117
 #: client/editor/src/list-view/ListView.tsx:720
-#: client/editor/src/toolbar/BlockTools.tsx:409
+#: client/editor/src/toolbar/BlockTools.tsx:399
 msgid "BlockHtml.Edit"
 msgstr ""
 
@@ -1956,9 +1956,9 @@ msgid "BlockHtml.SourceInvalid"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:719
-#: client/editor/src/toolbar/BlockTools.tsx:409
-#: client/editor/src/toolbar/BlockTools.tsx:596
-#: client/editor/src/toolbar/BlockTools.tsx:599
+#: client/editor/src/toolbar/BlockTools.tsx:399
+#: client/editor/src/toolbar/BlockTools.tsx:586
+#: client/editor/src/toolbar/BlockTools.tsx:589
 msgid "BlockHtml.Visual"
 msgstr ""
 
@@ -2040,7 +2040,7 @@ msgstr ""
 #: client/editor/src/inspector/BlockPanel.tsx:434
 #: client/editor/src/inspector/BlockPanel.tsx:441
 #: client/editor/src/toolbar/BlockToolbar.tsx:432
-#: client/editor/src/toolbar/BlockTools.tsx:814
+#: client/editor/src/toolbar/BlockTools.tsx:804
 #: client/editor/src/toolbar/typeMenu.ts:57
 msgid "BlockPanel.WrapIn"
 msgstr ""
@@ -2274,9 +2274,9 @@ msgid "BlockToolbar.Applied"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:208
-#: client/editor/src/toolbar/BlockTools.tsx:616
-#: client/editor/src/toolbar/BlockTools.tsx:654
-#: client/editor/src/toolbar/BlockTools.tsx:1172
+#: client/editor/src/toolbar/BlockTools.tsx:606
+#: client/editor/src/toolbar/BlockTools.tsx:644
+#: client/editor/src/toolbar/BlockTools.tsx:1162
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:158
 msgid "BlockToolbar.Blocks"
 msgstr ""
@@ -2286,24 +2286,24 @@ msgid "BlockToolbar.ContentWidth"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:180
-#: client/editor/src/toolbar/BlockTools.tsx:296
+#: client/editor/src/toolbar/BlockTools.tsx:286
 #: client/npui/src/behaviors/copy.ts:100
 #: src/NetPress.UI/NpText.cs:47
 msgid "BlockToolbar.Copied"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:391
-#: client/editor/src/toolbar/BlockTools.tsx:429
+#: client/editor/src/toolbar/BlockTools.tsx:419
 msgid "BlockToolbar.CopyAsHTML"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:191
-#: client/editor/src/toolbar/BlockTools.tsx:324
+#: client/editor/src/toolbar/BlockTools.tsx:314
 msgid "BlockToolbar.CouldNotCopy"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:181
-#: client/editor/src/toolbar/BlockTools.tsx:297
+#: client/editor/src/toolbar/BlockTools.tsx:287
 msgid "BlockToolbar.CouldNotCopyUseCtrlC"
 msgstr ""
 
@@ -2311,12 +2311,12 @@ msgstr ""
 msgid "BlockToolbar.DeletedBlocks"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:379
+#: client/editor/src/toolbar/BlockTools.tsx:369
 msgid "BlockToolbar.Group"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:190
-#: client/editor/src/toolbar/BlockTools.tsx:323
+#: client/editor/src/toolbar/BlockTools.tsx:313
 msgid "BlockToolbar.HTMLCopied"
 msgstr ""
 
@@ -2325,7 +2325,7 @@ msgid "BlockToolbar.Label"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:432
-#: client/editor/src/toolbar/BlockTools.tsx:779
+#: client/editor/src/toolbar/BlockTools.tsx:769
 #: client/editor/src/toolbar/typeMenu.ts:29
 msgid "BlockToolbar.TransformTo"
 msgstr ""
@@ -2343,8 +2343,8 @@ msgid "BlockTools.AlignCenter"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:936
-#: client/editor/src/toolbar/BlockTools.tsx:993
-#: client/editor/src/toolbar/BlockTools.tsx:1005
+#: client/editor/src/toolbar/BlockTools.tsx:983
+#: client/editor/src/toolbar/BlockTools.tsx:995
 #: client/editor/src/toolbar/PostDateControls.tsx:51
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:321
 msgid "BlockTools.AlignText"
@@ -2365,34 +2365,34 @@ msgstr ""
 msgid "BlockTools.AlignTextRight"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:505
+#: client/editor/src/toolbar/BlockTools.tsx:495
 msgid "BlockTools.BlockTools"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:996
+#: client/editor/src/toolbar/BlockTools.tsx:986
 msgid "BlockTools.ChangeAlignment"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:933
+#: client/editor/src/toolbar/BlockTools.tsx:923
 msgid "BlockTools.ChangeBlockTypeOrStyle"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:311
+#: client/editor/src/toolbar/BlockTools.tsx:301
 msgid "BlockTools.CouldNotCopyPleaseUseCtrlX"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:619
-#: client/editor/src/toolbar/BlockTools.tsx:343
+#: client/editor/src/toolbar/BlockTools.tsx:333
 msgid "BlockTools.Cut"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:633
-#: client/editor/src/toolbar/BlockTools.tsx:316
+#: client/editor/src/toolbar/BlockTools.tsx:306
 msgid "BlockTools.CutToClipboard"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:1142
-#: client/editor/src/toolbar/BlockTools.tsx:1143
+#: client/editor/src/toolbar/BlockTools.tsx:1132
+#: client/editor/src/toolbar/BlockTools.tsx:1133
 msgid "BlockTools.Drag"
 msgstr ""
 
@@ -2400,24 +2400,24 @@ msgstr ""
 msgid "BlockTools.FullWidth"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:380
-#: client/editor/src/toolbar/BlockTools.tsx:642
+#: client/editor/src/toolbar/BlockTools.tsx:370
+#: client/editor/src/toolbar/BlockTools.tsx:632
 msgid "BlockTools.Grouped"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:368
+#: client/editor/src/toolbar/BlockTools.tsx:358
 msgid "BlockTools.ParagraphInsertedAfter"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:361
+#: client/editor/src/toolbar/BlockTools.tsx:351
 msgid "BlockTools.ParagraphInsertedBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:697
+#: client/editor/src/toolbar/BlockTools.tsx:687
 msgid "BlockTools.ParentBlock"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:517
+#: client/editor/src/toolbar/BlockTools.tsx:507
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:214
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:114
 #: src/NetPress.Admin/Components/Pages/Terms.razor:180
@@ -2427,20 +2427,20 @@ msgstr ""
 msgid "BlockTools.Select"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:520
+#: client/editor/src/toolbar/BlockTools.tsx:510
 msgid "BlockTools.Selected"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:1178
+#: client/editor/src/toolbar/BlockTools.tsx:1168
 msgid "BlockTools.StartDragging"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:808
+#: client/editor/src/toolbar/BlockTools.tsx:798
 #: client/editor/src/toolbar/typeMenu.ts:39
 msgid "BlockTools.TransformedTo"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:821
+#: client/editor/src/toolbar/BlockTools.tsx:811
 #: client/editor/src/toolbar/typeMenu.ts:52
 msgid "BlockTools.WrappedIn"
 msgstr ""
@@ -2622,15 +2622,15 @@ msgstr ""
 msgid "Button.WidthReview"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:843
+#: client/editor/src/toolbar/BlockTools.tsx:833
 msgid "ButtonAlign.Center"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:842
+#: client/editor/src/toolbar/BlockTools.tsx:832
 msgid "ButtonAlign.Left"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:844
+#: client/editor/src/toolbar/BlockTools.tsx:834
 msgid "ButtonAlign.Right"
 msgstr ""
 
@@ -2649,7 +2649,7 @@ msgstr ""
 msgid "ButtonGroupLayout.ChangeVertical"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:859
+#: client/editor/src/toolbar/BlockTools.tsx:849
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:64
 msgid "ButtonGroupLayout.FullWidth"
 msgstr ""
@@ -2678,7 +2678,7 @@ msgstr ""
 msgid "ButtonGroupLayout.Top"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:254
+#: client/editor/src/app/canvas/Canvas.tsx:261
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
@@ -3032,7 +3032,7 @@ msgstr ""
 msgid "Colorcontrol.TextColor"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:476
+#: client/editor/src/toolbar/segments.tsx:481
 msgid "Columns.ColumnCount"
 msgstr ""
 
@@ -3828,7 +3828,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:203
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
-#: client/editor/src/toolbar/segments.tsx:311
+#: client/editor/src/toolbar/segments.tsx:316
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:634
 msgid "Common.Add"
 msgstr ""
@@ -4014,7 +4014,7 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:544
 #: client/editor/src/schema/definitions.ts:355
 #: client/editor/src/schema/definitions.ts:1200
-#: client/editor/src/toolbar/BlockTools.tsx:544
+#: client/editor/src/toolbar/BlockTools.tsx:534
 #: client/editor/src/toolbar/VideoTracks.tsx:316
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:125
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:129
@@ -4027,7 +4027,7 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:764
 #: client/editor/src/toolbar/BlockToolbar.tsx:254
 #: client/editor/src/toolbar/BlockToolbar.tsx:412
-#: client/editor/src/toolbar/BlockTools.tsx:438
+#: client/editor/src/toolbar/BlockTools.tsx:428
 #: client/npui/src/behaviors/plugins.ts:463
 #: client/npui/src/behaviors/themes.ts:516
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:61
@@ -4166,7 +4166,7 @@ msgstr ""
 #: client/editor/src/toolbar/LanguagePopover.tsx:57
 #: client/editor/src/toolbar/LanguagePopover.tsx:76
 #: client/editor/src/toolbar/format-options.ts:13
-#: client/editor/src/toolbar/segments.tsx:818
+#: client/editor/src/toolbar/segments.tsx:823
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:555
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
 #: src/NetPress.Admin/Services/AuditListService.cs:363
@@ -4190,9 +4190,9 @@ msgstr ""
 #: client/editor/src/toolbar/InlineToolbar.tsx:201
 #: client/editor/src/toolbar/LinkPopover.tsx:86
 #: client/editor/src/toolbar/WpLinkPopover.tsx:164
-#: client/editor/src/toolbar/segments.tsx:543
-#: client/editor/src/toolbar/segments.tsx:560
-#: client/editor/src/toolbar/segments.tsx:604
+#: client/editor/src/toolbar/segments.tsx:548
+#: client/editor/src/toolbar/segments.tsx:565
+#: client/editor/src/toolbar/segments.tsx:609
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:161
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:172
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:203
@@ -4352,7 +4352,7 @@ msgid "Common.StartWithTheBasicBuildingBlockOfAllNarrative"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:969
-#: client/editor/src/toolbar/segments.tsx:456
+#: client/editor/src/toolbar/segments.tsx:461
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:378
 msgid "Common.Table"
 msgstr ""
@@ -5414,7 +5414,7 @@ msgstr ""
 #: client/editor/src/canvas/create.ts:191
 #: client/editor/src/inspector/BlockPanel.tsx:148
 #: client/editor/src/toolbar/BlockToolbar.tsx:197
-#: client/editor/src/toolbar/BlockTools.tsx:504
+#: client/editor/src/toolbar/BlockTools.tsx:494
 msgid "Create.BlocksSelected"
 msgstr ""
 
@@ -5433,7 +5433,7 @@ msgid "Create.Dropped"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:246
-#: client/editor/src/toolbar/BlockTools.tsx:354
+#: client/editor/src/toolbar/BlockTools.tsx:344
 msgid "Create.Duplicated"
 msgstr ""
 
@@ -5448,7 +5448,7 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:673
 #: client/editor/src/toolbar/BlockToolbar.tsx:222
 #: client/editor/src/toolbar/BlockToolbar.tsx:468
-#: client/editor/src/toolbar/BlockTools.tsx:489
+#: client/editor/src/toolbar/BlockTools.tsx:479
 msgid "Create.MovedDown"
 msgstr ""
 
@@ -5459,7 +5459,7 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:667
 #: client/editor/src/toolbar/BlockToolbar.tsx:216
 #: client/editor/src/toolbar/BlockToolbar.tsx:462
-#: client/editor/src/toolbar/BlockTools.tsx:476
+#: client/editor/src/toolbar/BlockTools.tsx:466
 msgid "Create.MovedUp"
 msgstr ""
 
@@ -7020,7 +7020,7 @@ msgstr ""
 msgid "Embed.CannotEmbed"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:333
+#: client/editor/src/toolbar/segments.tsx:338
 msgid "Embed.ChangeURL"
 msgstr ""
 
@@ -7638,22 +7638,22 @@ msgid "Gallery.ImageAdded"
 msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:316
-#: client/editor/src/toolbar/BlockTools.tsx:468
+#: client/editor/src/toolbar/BlockTools.tsx:458
 msgid "Gallery.MoveLeft"
 msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:317
-#: client/editor/src/toolbar/BlockTools.tsx:481
+#: client/editor/src/toolbar/BlockTools.tsx:471
 msgid "Gallery.MoveRight"
 msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:417
-#: client/editor/src/toolbar/BlockTools.tsx:476
+#: client/editor/src/toolbar/BlockTools.tsx:466
 msgid "Gallery.MovedLeft"
 msgstr ""
 
 #: client/editor/src/canvas/views/gallery.ts:417
-#: client/editor/src/toolbar/BlockTools.tsx:489
+#: client/editor/src/toolbar/BlockTools.tsx:479
 msgid "Gallery.MovedRight"
 msgstr ""
 
@@ -7892,7 +7892,7 @@ msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:280
 #: client/editor/src/inspector/colors/GradientRow.tsx:281
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:190
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:201
 msgid "GradientRow.Stop"
 msgstr ""
 
@@ -8490,29 +8490,29 @@ msgstr ""
 msgid "ImageDimensions.SettingsOptions"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:101
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:130
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:112
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:141
 msgid "ImageDuotone.Apply"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:127
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:138
 msgid "ImageDuotone.Description"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:199
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:210
 msgid "ImageDuotone.Highlight"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:199
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:210
 msgid "ImageDuotone.Shadow"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:119
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:126
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:130
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:137
 msgid "ImageDuotone.Title"
 msgstr ""
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:160
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:171
 msgid "ImageDuotone.Unset"
 msgstr ""
 
@@ -8957,8 +8957,8 @@ msgstr ""
 #: client/editor/src/inspector/Inspector.tsx:36
 #: client/editor/src/list-view/ListView.tsx:847
 #: client/editor/src/toolbar/BlockToolbar.tsx:315
-#: client/editor/src/toolbar/BlockTools.tsx:729
-#: client/editor/src/toolbar/BlockTools.tsx:1173
+#: client/editor/src/toolbar/BlockTools.tsx:719
+#: client/editor/src/toolbar/BlockTools.tsx:1163
 #: client/editor/src/toolbar/styles.ts:68
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
 msgid "InserterLibrary.Blocks"
@@ -9845,7 +9845,7 @@ msgstr ""
 #: client/editor/src/classic/link-toolbar.ts:90
 #: client/editor/src/classic/main.ts:329
 #: client/editor/src/toolbar/ImageLinkControl.tsx:353
-#: client/editor/src/toolbar/segments.tsx:597
+#: client/editor/src/toolbar/segments.tsx:602
 msgid "Linktoolbar.RemoveLink"
 msgstr ""
 
@@ -9874,7 +9874,7 @@ msgstr ""
 msgid "ListInspector.LowerRoman"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:519
+#: client/editor/src/toolbar/segments.tsx:524
 msgid "ListInspector.Outdent"
 msgstr ""
 
@@ -9926,13 +9926,13 @@ msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:657
 #: client/editor/src/toolbar/BlockToolbar.tsx:371
-#: client/editor/src/toolbar/BlockTools.tsx:365
+#: client/editor/src/toolbar/BlockTools.tsx:355
 msgid "ListView.AddAfter"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:651
 #: client/editor/src/toolbar/BlockToolbar.tsx:363
-#: client/editor/src/toolbar/BlockTools.tsx:358
+#: client/editor/src/toolbar/BlockTools.tsx:348
 msgid "ListView.AddBefore"
 msgstr ""
 
@@ -9953,19 +9953,19 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:745
 #: client/editor/src/toolbar/BlockToolbar.tsx:246
 #: client/editor/src/toolbar/BlockToolbar.tsx:398
-#: client/editor/src/toolbar/BlockTools.tsx:426
+#: client/editor/src/toolbar/BlockTools.tsx:416
 msgid "ListView.CreatePattern"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:767
 #: client/editor/src/toolbar/BlockToolbar.tsx:417
-#: client/editor/src/toolbar/BlockTools.tsx:441
+#: client/editor/src/toolbar/BlockTools.tsx:431
 msgid "ListView.Deleted"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:641
 #: client/editor/src/toolbar/BlockToolbar.tsx:381
-#: client/editor/src/toolbar/BlockTools.tsx:351
+#: client/editor/src/toolbar/BlockTools.tsx:341
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:99
 msgid "ListView.Duplicate"
 msgstr ""
@@ -9976,9 +9976,9 @@ msgid "ListView.Duplicated"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:733
-#: client/editor/src/toolbar/BlockTools.tsx:418
-#: client/editor/src/toolbar/BlockTools.tsx:620
-#: client/editor/src/toolbar/BlockTools.tsx:950
+#: client/editor/src/toolbar/BlockTools.tsx:408
+#: client/editor/src/toolbar/BlockTools.tsx:610
+#: client/editor/src/toolbar/BlockTools.tsx:940
 #: client/npui/src/behaviors/password-field.ts:294
 #: client/npui/src/behaviors/password.ts:251
 #: client/npui/src/behaviors/reveal.ts:32
@@ -9988,7 +9988,7 @@ msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:690
 #: client/editor/src/toolbar/BlockToolbar.tsx:405
-#: client/editor/src/toolbar/BlockTools.tsx:388
+#: client/editor/src/toolbar/BlockTools.tsx:378
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:567
 #: src/NetPress.Admin/Services/AuditListService.cs:375
 msgid "ListView.Locked"
@@ -9997,7 +9997,7 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:671
 #: client/editor/src/toolbar/BlockToolbar.tsx:219
 #: client/editor/src/toolbar/BlockToolbar.tsx:465
-#: client/editor/src/toolbar/BlockTools.tsx:481
+#: client/editor/src/toolbar/BlockTools.tsx:471
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:137
 msgid "ListView.MoveDown"
 msgstr ""
@@ -10005,7 +10005,7 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:665
 #: client/editor/src/toolbar/BlockToolbar.tsx:213
 #: client/editor/src/toolbar/BlockToolbar.tsx:459
-#: client/editor/src/toolbar/BlockTools.tsx:468
+#: client/editor/src/toolbar/BlockTools.tsx:458
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:136
 msgid "ListView.MoveUp"
 msgstr ""
@@ -10028,7 +10028,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:64
 #: client/editor/src/list-view/ListView.tsx:703
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:82
-#: client/editor/src/toolbar/BlockTools.tsx:398
+#: client/editor/src/toolbar/BlockTools.tsx:388
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:74
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:97
 msgid "ListView.Rename"
@@ -10046,8 +10046,8 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:690
 #: client/editor/src/toolbar/BlockToolbar.tsx:405
 #: client/editor/src/toolbar/BlockToolbar.tsx:450
-#: client/editor/src/toolbar/BlockTools.tsx:388
-#: client/editor/src/toolbar/BlockTools.tsx:454
+#: client/editor/src/toolbar/BlockTools.tsx:378
+#: client/editor/src/toolbar/BlockTools.tsx:444
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:164
 msgid "ListView.Unlock"
 msgstr ""
@@ -11861,10 +11861,10 @@ msgstr ""
 #: client/editor/src/inserter/OpenversePanel.tsx:205
 #: client/editor/src/list-view/Row.tsx:173
 #: client/editor/src/toolbar/BlockToolbar.tsx:512
-#: client/editor/src/toolbar/BlockTools.tsx:583
-#: client/editor/src/toolbar/BlockTools.tsx:604
-#: client/editor/src/toolbar/BlockTools.tsx:651
-#: client/editor/src/toolbar/BlockTools.tsx:1099
+#: client/editor/src/toolbar/BlockTools.tsx:573
+#: client/editor/src/toolbar/BlockTools.tsx:594
+#: client/editor/src/toolbar/BlockTools.tsx:641
+#: client/editor/src/toolbar/BlockTools.tsx:1089
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:95
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:52
 msgid "MoreMenu.Options"
@@ -11902,12 +11902,12 @@ msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
 #: client/editor/src/canvas/views/navigation-menu.ts:46
-#: client/editor/src/toolbar/segments.tsx:577
+#: client/editor/src/toolbar/segments.tsx:582
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:35
 msgid "Navigation.AddLink"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:570
+#: client/editor/src/toolbar/segments.tsx:575
 msgid "Navigation.AddSubmenu"
 msgstr ""
 
@@ -14560,7 +14560,7 @@ msgstr ""
 #: client/editor/src/inspector/colors/ColorPicker.tsx:286
 #: client/editor/src/list-view/ListView.tsx:607
 #: client/editor/src/toolbar/BlockToolbar.tsx:378
-#: client/editor/src/toolbar/BlockTools.tsx:335
+#: client/editor/src/toolbar/BlockTools.tsx:325
 #: client/npui/src/behaviors/account.ts:234
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:183
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:185
@@ -14861,7 +14861,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:347
 #: client/editor/src/inspector/query/QueryPanel.tsx:516
 #: client/editor/src/list-view/ListView.tsx:732
-#: client/editor/src/toolbar/BlockTools.tsx:418
+#: client/editor/src/toolbar/BlockTools.tsx:408
 #: client/npui/src/behaviors/password-field.ts:294
 #: client/npui/src/behaviors/password.ts:251
 #: client/npui/src/behaviors/reveal.ts:32
@@ -15133,7 +15133,7 @@ msgstr ""
 #: client/editor/src/classic/color-control.ts:89
 #: client/editor/src/inspector/colors/ColorRow.tsx:184
 #: client/editor/src/inspector/colors/GradientRow.tsx:447
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:234
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:245
 #: client/npui/src/behaviors/datepicker.ts:532
 #: client/npui/src/behaviors/media-picker.ts:609
 #: src/NetPress.UI/NpText.cs:19
@@ -15952,21 +15952,21 @@ msgstr ""
 msgid "SecondarySidebar.BlockLibrary"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:612
-#: client/editor/src/toolbar/segments.tsx:740
+#: client/editor/src/toolbar/segments.tsx:617
+#: client/editor/src/toolbar/segments.tsx:745
 msgid "Segments.AddAButton"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:296
+#: client/editor/src/toolbar/segments.tsx:301
 msgid "Segments.AddedImages"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:614
-#: client/editor/src/toolbar/segments.tsx:741
+#: client/editor/src/toolbar/segments.tsx:619
+#: client/editor/src/toolbar/segments.tsx:746
 msgid "Segments.ButtonAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:715
+#: client/editor/src/toolbar/segments.tsx:720
 msgid "Segments.ButtonLink"
 msgstr ""
 
@@ -15974,57 +15974,57 @@ msgstr ""
 msgid "Segments.ChangedTo"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:401
-#: client/editor/src/toolbar/segments.tsx:407
+#: client/editor/src/toolbar/segments.tsx:406
+#: client/editor/src/toolbar/segments.tsx:412
 msgid "Segments.ColumnAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:413
+#: client/editor/src/toolbar/segments.tsx:418
 msgid "Segments.ColumnDeleted"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:504
+#: client/editor/src/toolbar/segments.tsx:509
 msgid "Segments.ConvertedToAnUnorderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:764
+#: client/editor/src/toolbar/segments.tsx:769
 msgid "Segments.CouldNotDetachFromSync"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:773
+#: client/editor/src/toolbar/segments.tsx:778
 msgid "Segments.CouldNotDetachThePattern"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:776
+#: client/editor/src/toolbar/segments.tsx:781
 msgid "Segments.CouldNotRetrieveTheOriginalPattern"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:411
+#: client/editor/src/toolbar/segments.tsx:416
 msgid "Segments.DeleteColumn"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:389
+#: client/editor/src/toolbar/segments.tsx:394
 msgid "Segments.DeleteRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:794
+#: client/editor/src/toolbar/segments.tsx:799
 msgid "Segments.Detach"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:769
+#: client/editor/src/toolbar/segments.tsx:774
 msgid "Segments.DetachedFromSyncAndReplacedWithBlocks"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:787
-#: client/editor/src/toolbar/segments.tsx:791
+#: client/editor/src/toolbar/segments.tsx:792
+#: client/editor/src/toolbar/segments.tsx:796
 msgid "Segments.EditOriginalPattern"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:363
+#: client/editor/src/toolbar/segments.tsx:368
 msgid "Segments.HeaderRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:368
+#: client/editor/src/toolbar/segments.tsx:373
 msgid "Segments.HeaderRowRemoved"
 msgstr ""
 
@@ -16032,74 +16032,74 @@ msgstr ""
 msgid "Segments.ImageLink"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:526
+#: client/editor/src/toolbar/segments.tsx:531
 msgid "Segments.Indent"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:522
+#: client/editor/src/toolbar/segments.tsx:527
 msgid "Segments.IndentDecreased"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:529
+#: client/editor/src/toolbar/segments.tsx:534
 msgid "Segments.Indented"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:405
+#: client/editor/src/toolbar/segments.tsx:410
 msgid "Segments.InsertColumnAfter"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:399
+#: client/editor/src/toolbar/segments.tsx:404
 msgid "Segments.InsertColumnBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:377
+#: client/editor/src/toolbar/segments.tsx:382
 msgid "Segments.InsertRowBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:383
+#: client/editor/src/toolbar/segments.tsx:388
 msgid "Segments.InsertRowBelow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:815
-#: client/editor/src/toolbar/segments.tsx:823
+#: client/editor/src/toolbar/segments.tsx:820
+#: client/editor/src/toolbar/segments.tsx:828
 msgid "Segments.Language"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:815
+#: client/editor/src/toolbar/segments.tsx:820
 msgid "Segments.LanguageCleared"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:474
-#: client/editor/src/toolbar/segments.tsx:481
+#: client/editor/src/toolbar/segments.tsx:479
+#: client/editor/src/toolbar/segments.tsx:486
 msgid "Segments.Layout"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:604
+#: client/editor/src/toolbar/segments.tsx:609
 msgid "Segments.LinkSet"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:508
+#: client/editor/src/toolbar/segments.tsx:513
 msgid "Segments.OrderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:379
-#: client/editor/src/toolbar/segments.tsx:385
+#: client/editor/src/toolbar/segments.tsx:384
+#: client/editor/src/toolbar/segments.tsx:390
 msgid "Segments.RowAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:391
+#: client/editor/src/toolbar/segments.tsx:396
 msgid "Segments.RowDeleted"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:368
+#: client/editor/src/toolbar/segments.tsx:373
 msgid "Segments.SetAsHeaderRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:512
+#: client/editor/src/toolbar/segments.tsx:517
 msgid "Segments.TransformedToAnOrderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:500
+#: client/editor/src/toolbar/segments.tsx:505
 msgid "Segments.UnorderedList"
 msgstr ""
 
@@ -17330,37 +17330,37 @@ msgstr ""
 msgid "Supports.Spacing"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:355
+#: client/editor/src/toolbar/segments.tsx:360
 msgid "Table.AlignColumnCenter"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:354
+#: client/editor/src/toolbar/segments.tsx:359
 msgid "Table.AlignColumnLeft"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:356
+#: client/editor/src/toolbar/segments.tsx:361
 msgid "Table.AlignColumnRight"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:438
+#: client/editor/src/toolbar/segments.tsx:443
 msgid "Table.ChangeColumnAlignment"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:300
-#: client/editor/src/toolbar/segments.tsx:303
-#: client/editor/src/toolbar/segments.tsx:318
+#: client/editor/src/toolbar/segments.tsx:305
+#: client/editor/src/toolbar/segments.tsx:308
+#: client/editor/src/toolbar/segments.tsx:323
 msgid "Table.ColumnCount"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:317
+#: client/editor/src/toolbar/segments.tsx:322
 msgid "Table.ColumnsAnnouncement"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:421
+#: client/editor/src/toolbar/segments.tsx:426
 msgid "Table.MergeCells"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:427
+#: client/editor/src/toolbar/segments.tsx:432
 msgid "Table.SplitCell"
 msgstr ""
 
@@ -19265,7 +19265,7 @@ msgstr ""
 #: client/editor/src/canvas/decorations.ts:62
 #: client/editor/src/canvas/views/bindings.ts:110
 #: client/editor/src/canvas/views/image.ts:61
-#: client/editor/src/toolbar/CaptionButton.tsx:16
+#: client/editor/src/toolbar/CaptionButton.tsx:18
 msgid "VideoControls.AddCaption"
 msgstr ""
 
@@ -19287,7 +19287,7 @@ msgstr ""
 msgid "VideoControls.MediaURLCopied"
 msgstr ""
 
-#: client/editor/src/toolbar/CaptionButton.tsx:16
+#: client/editor/src/toolbar/CaptionButton.tsx:18
 msgid "VideoControls.RemoveCaption"
 msgstr ""
 
@@ -19699,6 +19699,6 @@ msgstr ""
 msgid "Zoom.AddPattern"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:569
+#: client/editor/src/toolbar/BlockTools.tsx:559
 msgid "Zoom.ShuffleStyles"
 msgstr ""

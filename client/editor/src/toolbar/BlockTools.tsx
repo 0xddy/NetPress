@@ -1,6 +1,6 @@
 /**
  * 区块工具栏（照 WordPress 7.1 的 block-editor-block-contextual-toolbar）：浮在当前区块左上方，
- * 画布往下滚时贴在画布顶上。白底、1px 深色边、圆角 2、高 48，组之间一条 1px 竖线。
+ * 随选中区块一起滚动。白底、1px 深色边、圆角 2、高 48，组之间一条 1px 竖线。
  * 从左到右：（嵌套时左边另挂一个父级选择器）区块图标（点开「变换为 / 包进」）、拖动把手、上移下移（两个 36×20 叠放）
  * ｜ 这个区块自己的控件（对齐 / 宽度 + 按区块换的那一段）｜ 文字格式（加粗、斜体、链接、更多）｜ 选项 ⋮。
  * 多选时换成：数量 + 把手 + 移动 ｜ 组合 ｜ 选项。
@@ -147,8 +147,6 @@ export interface BlockToolsProps {
 interface Placement {
   readonly top: number;
   readonly left: number;
-  /** 贴在画布顶上（区块上方的位置已经滚出去了）。 */
-  readonly sticky: boolean;
 }
 
 /** 区块工具栏。 */
@@ -171,7 +169,7 @@ export function BlockTools(props: BlockToolsProps) {
   const root = useRef<HTMLDivElement>(null);
   const roving = useToolbarRoving(root);
 
-  // 画布的滚动容器（工具栏贴顶要知道可见区在哪）
+  // 滚动时重新测量位置，以便跟随具有 sticky 定位的区块本体。
   const scroller = useMemo(
     () => (docked ? null : (container?.closest<HTMLElement>(".npe-app__canvas") ?? null)),
     [container, docked],
@@ -193,22 +191,14 @@ export function BlockTools(props: BlockToolsProps) {
       }
       const rect = relativeRect(dom, container);
       if (isBlockMoving(dom)) nextFrame = requestAnimationFrame(measure);
-      const visibleTop = scroller ? relativeRect(scroller, container).top : 0;
-      const wanted = rect.top - BAR_HEIGHT - BAR_GAP;
-      const sticky = wanted < visibleTop;
-      const next: Placement = { top: sticky ? visibleTop : wanted, left: rect.left, sticky };
+      const next: Placement = { top: rect.top - BAR_HEIGHT - BAR_GAP, left: rect.left };
       setPlacement((current) =>
-        current &&
-        current.top === next.top &&
-        current.left === next.left &&
-        current.sticky === next.sticky
-          ? current
-          : next,
+        current && current.top === next.top && current.left === next.left ? current : next,
       );
     };
     measure();
     if (!nextFrame) nextFrame = requestAnimationFrame(measure);
-    // 滚动时贴顶；侧栏开合、设备预览换宽度时重新量
+    // 侧栏开合、设备预览换宽度时重新量；不把浮动栏钳在画布顶端。
     scroller?.addEventListener("scroll", measure);
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(container);
@@ -506,7 +496,7 @@ export function BlockTools(props: BlockToolsProps) {
 
   return (
     <div
-      class={`npe-wbt-wrap ${mobile ? "is-mobile" : fixed ? "is-fixed" : placement?.sticky ? "is-sticky" : ""}`}
+      class={`npe-wbt-wrap ${mobile ? "is-mobile" : fixed ? "is-fixed" : ""}`}
       style={
         !docked && placement ? { top: px(placement.top), left: px(placement.left) } : undefined
       }

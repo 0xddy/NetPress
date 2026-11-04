@@ -59,7 +59,8 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("End");
         await page.Keyboard.TypeAsync("，文字修改成功。");
         await Assertions.Expect(paragraph).ToHaveTextAsync(EditedText);
-        await paragraph.HoverAsync();
+        await Assertions.Expect(toolbar).ToHaveCountAsync(0);
+        await RestoreToolbarAsync(paragraph);
         await ExpectMoveLockedAsync(page);
 
         await page.Locator(".npe-header__overview-toggle").ClickAsync();
@@ -93,6 +94,7 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(topParagraphs).ToHaveTextAsync([SiblingText, EditedText]);
         await page.Keyboard.PressAsync("Control+Alt+ArrowUp");
         await Assertions.Expect(topParagraphs).ToHaveTextAsync([EditedText, SiblingText]);
+        await RestoreToolbarAsync(paragraph);
         menu = await OpenOptionsAsync(page);
         await ExpectRemovalHiddenAsync(menu);
         await menu.GetByRole(AriaRole.Menuitem, new() { Name = "解锁", Exact = true }).ClickAsync();
@@ -105,7 +107,7 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(topParagraphs).ToHaveTextAsync([EditedText, SiblingText]);
 
         // 仅移动锁仍允许变换、组合及删除，逐项真实执行并撤销。
-        await paragraph.HoverAsync();
+        await RestoreToolbarAsync(paragraph);
         await toolbar.Locator(".npe-wbt__switcher button").ClickAsync();
         await page.GetByRole(AriaRole.Menuitemradio, new() { Name = "标题", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync(EditedText);
@@ -171,6 +173,7 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(group.Locator(":scope > *")).ToHaveTextAsync([NestedText, ChildText]);
         await page.Keyboard.PressAsync("Control+Alt+ArrowUp");
         await Assertions.Expect(group.Locator(":scope > *")).ToHaveTextAsync([ChildText, NestedText]);
+        await RestoreToolbarAsync(child);
         await ExpectInsertionDisabledAsync(page);
         await ExpectDeleteBlockedAsync(page, child, ChildText);
 
@@ -389,7 +392,15 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(group.Locator("p")).ToHaveTextAsync([ChildText, NestedText]);
         await Assertions.Expect(group.Locator(".npe-group")).ToHaveCountAsync(1);
         await Assertions.Expect(block).ToHaveTextAsync(text);
-        await block.HoverAsync();
+        await RestoreToolbarAsync(block);
+    }
+
+    /// <summary>输入或方向键后以两次不同坐标的真实移动退出输入态，保留文字及区块选区。</summary>
+    private static async Task RestoreToolbarAsync(ILocator block)
+    {
+        // 原生首次鼠标移动只记录坐标，第二次实际移动才恢复浮动工具栏。
+        await block.HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
+        await block.HoverAsync(new() { Position = new() { X = 12, Y = 4 } });
     }
 
     /// <summary>通过外壳撤销按钮恢复历史。</summary>

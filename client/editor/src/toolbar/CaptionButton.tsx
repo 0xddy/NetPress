@@ -13,6 +13,8 @@ export function CaptionButton({
 }) {
   return (
     <ToolbarButton
+      class="has-icon"
+      showTooltip
       label={visible ? __("VideoControls.RemoveCaption") : __("VideoControls.AddCaption")}
       pressed={visible}
       disabled={disabled}

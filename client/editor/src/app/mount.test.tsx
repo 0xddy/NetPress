@@ -130,7 +130,7 @@ function viewport(initialWidth: number) {
   };
 }
 
-it("正文输入按浮动、顶部和手机模式保留工具栏，标题焦点不继承正文工具栏", async ({
+it("正文与按钮输入按浮动、顶部和手机模式切换工具栏，导航、选区与标题焦点同步", async ({
   onTestFinished,
 }) => {
   const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
@@ -144,6 +144,14 @@ it("正文输入按浮动、顶部和手机模式保留工具栏，标题焦点�
     else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   });
   act(() => mounted.destroy());
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith("/blocks/bindings")
+      ? new Response(JSON.stringify({ items: [] }), {
+          headers: { "Content-Type": "application/json" },
+        })
+      : originalFetch(url, init),
+  );
   const resize = viewport(1024);
   await act(async () => {
     mounted = startApp(
@@ -175,9 +183,42 @@ it("正文输入按浮动、顶部和手机模式保留工具栏，标题焦点�
   await type();
   expect(view.state.doc.textContent).toContain("输入");
   expect(toolbar()).toBeNull();
-  await act(async () => {
-    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-  });
+  const key = async (key: string) =>
+    act(async () => {
+      view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+  // 折叠导航不恢复工具栏；真实选区事务也不能意外退出输入态。
+  for (const arrow of ["ArrowLeft", "ArrowRight"]) {
+    await key(arrow);
+    await act(async () =>
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2))),
+    );
+    expect(toolbar()).toBeNull();
+  }
+  const move = async (x: number, y: number) =>
+    act(async () => {
+      view.dom.dispatchEvent(
+        new MouseEvent("mousemove", { bubbles: true, clientX: x, clientY: y }),
+      );
+    });
+  await move(30, 40);
+  expect(toolbar()).toBeNull();
+  await move(30, 40);
+  expect(toolbar()).toBeNull();
+  await move(31, 40);
+  expect(toolbar()).not.toBeNull();
+  // 普通点击后的光标导航也进入输入态；Escape 和 Tab 分别退出。
+  for (const exit of ["Escape", "Tab"]) {
+    await act(async () => view.dom.click());
+    await key("ArrowRight");
+    expect(toolbar()).toBeNull();
+    await key(exit);
+    expect(toolbar()).not.toBeNull();
+  }
+  await type();
+  await act(async () =>
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 3))),
+  );
   expect(toolbar()).not.toBeNull();
   await focusTitle();
 
@@ -217,7 +258,7 @@ it("正文输入按浮动、顶部和手机模式保留工具栏，标题焦点�
     expect(host.querySelector("#npe-toolbar-dock")).toBeNull();
     await focusTitle();
   }
-  // 按钮文本使用真实内联选区和事务，桌面浮动输入也保留其链接入口。
+  // 按钮文本与段落遵守同一输入态规则，只有停靠模式保留工具栏。
   await act(async () => {
     resize(782);
     app.store.canvas.setTree({
@@ -234,9 +275,21 @@ it("正文输入按浮动、顶部和手机模式保留工具栏，标题焦点�
     view.focus();
   });
   await type();
-  expect(toolbar()).not.toBeNull();
+  expect(toolbar()).toBeNull();
+  await key("ArrowLeft");
+  expect(toolbar()).toBeNull();
+  await key("Escape");
   expect(toolbar()!.closest(".npe-app__frame")).not.toBeNull();
   expect(toolbar()!.querySelector('[aria-label="链接"]')).not.toBeNull();
+  await act(async () => app.ui.set({ fixedToolbar: true }));
+  await type();
+  expect(host.querySelector("#npe-toolbar-dock .npe-wbt-wrap.is-fixed")).not.toBeNull();
+  await act(async () => {
+    app.ui.set({ fixedToolbar: false });
+    resize(781);
+  });
+  await type();
+  expect(host.querySelector(".npe-phone-tools .npe-wbt-wrap.is-mobile")).not.toBeNull();
   await focusTitle();
 });
 

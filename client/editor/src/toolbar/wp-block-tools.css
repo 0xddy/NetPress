@@ -134,6 +134,8 @@
 }
 
 .npe-wbt-wrap.is-mobile {
+  --npa-wp-bt-group-line: var(--npa-wp-bt-fixed-divider);
+
   height: var(--npa-wp-bt-mobile-height);
 }
 
@@ -362,15 +364,21 @@
 
 .npe-wbt__mover.is-horizontal {
   flex-direction: row;
+  width: calc(2 * var(--npa-wp-bt-horizontal-mover-width));
 }
 
 .npe-wbt .is-horizontal .npe-wbt__mover-btn {
   height: 100%;
-  width: 50%;
+  width: var(--npa-wp-bt-horizontal-mover-width);
 }
 
 .npe-wbt-wrap.is-fixed .npe-wbt__mover-group {
   height: var(--npa-wp-bt-height);
+  align-items: center;
+}
+
+.npe-wbt-wrap.is-fixed .is-horizontal .npe-wbt__mover-btn {
+  height: var(--npa-wp-bt-button-face-height);
 }
 
 .npe-wbt-wrap.is-mobile .npe-wbt__mover {
@@ -455,6 +463,27 @@
   height: var(--npa-wp-bt-fixed-divider-height);
   margin: 0 var(--npa-wp-bt-group-padding);
   background: var(--npa-wp-bt-group-line);
+}
+
+/* 图片替换是独立操作组，分隔线与外层分组同高；固定顶栏只留居中的短线。 */
+.npe-wbt__slot > .npe-wbt__group-separator {
+  align-self: stretch;
+  height: auto;
+}
+
+.is-fixed .npe-wbt__slot > .npe-wbt__group-separator {
+  position: relative;
+  align-self: center;
+  width: 0;
+  height: var(--npa-wp-bt-fixed-divider-height);
+}
+
+.is-fixed .npe-wbt__group-separator::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: var(--npa-wp-bt-fixed-divider);
 }
 
 /* —— 区块之间的插入线（悬停在两块之间） —— */

@@ -49,6 +49,9 @@ public sealed class EditorRenameTests(HostFixture host) : E2EFlow(host)
         var description = await page.Locator(".npe-block-card__description").InnerTextAsync();
 
         // 未改动时不能保存，取消草稿名称不应改变列表、右卡、正文或存储。
+        // 填写正文后折叠选区仍在输入态；两次不同坐标的真实移动恢复工具栏并保留光标。
+        await paragraphs.HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
+        await paragraphs.HoverAsync(new() { Position = new() { X = 12, Y = 4 } });
         var menu = await OpenOptionsAsync(page);
         var rename = RenameItem(menu);
         await Assertions.Expect(rename.Locator(".npe-c-menu__shortcut")).ToHaveTextAsync("Ctrl+Alt+R");

@@ -48,7 +48,11 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
     (state, dispatch) => {
       if (typeof id !== "string" || currentId.current !== id || !canvas.view.editable) return false;
       const target = findById(state.doc, id);
-      if (!target || !["core_image", "core_cover", "core_site_logo"].includes(target.node.type.name)) return false;
+      if (
+        !target ||
+        !["core_image", "core_cover", "core_site_logo"].includes(target.node.type.name)
+      )
+        return false;
       const bindings = bindingsOf(target.node);
       if (bindings.duotone || bindings.duotonePreset) return false;
       if (dispatch)
@@ -66,7 +70,12 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
     if (disabled) close();
   }, [disabled]);
   const available =
-    (custom || presets.length > 0 || hasValue) && !!(imageSource(attrs) || attrs.media || (props.definition.name === "core/site-logo" && canvas.siteIdentity?.get().logoId));
+    (custom || presets.length > 0 || hasValue) &&
+    !!(
+      imageSource(attrs) ||
+      attrs.media ||
+      (props.definition.name === "core/site-logo" && canvas.siteIdentity?.get().logoId)
+    );
   useLayoutEffect(() => {
     if (!available) close();
   }, [available]);
@@ -98,6 +107,8 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
   return (
     <div ref={host} class="npe-wbt__menu">
       <ToolbarButton
+        class="has-icon"
+        showTooltip
         label={__("ImageDuotone.Apply")}
         disabled={disabled}
         aria-haspopup="dialog"

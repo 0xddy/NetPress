@@ -276,7 +276,12 @@ function ImageSegment(props: SegmentProps) {
           onClick={() => props.run(toggleImageCaption(String(attrs.id)))}
         />
       ) : null}
-      {!bindings.media && <ImageReplaceMenu props={props} />}
+      {!bindings.media && (
+        <>
+          <span class="npe-bt__sep npe-wbt__group-separator" />
+          <ImageReplaceMenu props={props} />
+        </>
+      )}
     </>
   );
 }

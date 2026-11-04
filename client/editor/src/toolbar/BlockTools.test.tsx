@@ -210,6 +210,10 @@ describe("区块工具栏（WordPress 式）", () => {
           TextSelection.create(c.view.state.doc, c.view.state.doc.content.size - 3),
         ),
       );
+      vi.spyOn(
+        c.view.nodeDOM(c.view.state.selection.$from.before()) as HTMLElement,
+        "getBoundingClientRect",
+      ).mockReturnValue(new DOMRect(40, -80, 600, 32));
       vi.spyOn(c.view, "nodeDOM");
     }, true);
     expect(canvas.view.nodeDOM).not.toHaveBeenCalled();
@@ -221,9 +225,22 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(ui.querySelector(".npe-wbt__parent")).toBeNull();
     expect(ui.querySelector('[aria-label="拖动"]')).toBeNull();
 
-    renderTools(false);
-    await flush();
+    await act(async () => {
+      renderTools(false);
+      await flush();
+    });
     expect(canvas.view.nodeDOM).toHaveBeenCalled();
+    const floatingWrap = ui.querySelector<HTMLElement>(".npe-wbt-wrap")!;
+    expect(floatingWrap.style.top).toBe("-136px");
+    expect(floatingWrap.style.left).toBe("40px");
+    // 区块滚出视口时浮动栏随区块离开，不能钳在画布顶部。
+    const target = canvas.view.nodeDOM(canvas.view.state.selection.$from.before()) as HTMLElement;
+    vi.mocked(target.getBoundingClientRect).mockReturnValue(new DOMRect(56, -160, 600, 32));
+    act(() => {
+      host.dispatchEvent(new Event("scroll"));
+    });
+    expect(floatingWrap.style.top).toBe("-216px");
+    expect(floatingWrap.style.left).toBe("56px");
     expect(ui.querySelector(".npe-wbt__parent")).not.toBeNull();
     expect(button(ui, "拖动").draggable).toBe(true);
     const removeListener = vi.spyOn(host, "removeEventListener");
@@ -275,7 +292,7 @@ describe("区块工具栏（WordPress 式）", () => {
     );
     const toolbar = ui.querySelector('[role="toolbar"]')!;
     expect(toolbar.getAttribute("aria-label")).toBe("区块工具");
-    // 切换器（点开「变换为 / 包进」）、把手、两个 36×20 的移动按钮
+    // 切换器（点开「变换为 / 包进」）、把手和上下移动按钮
     expect(ui.querySelector('[aria-label="标题：更改区块类型或样式"]')).not.toBeNull();
     expect(button(ui, "拖动").draggable).toBe(true);
     expect(ui.querySelectorAll(".npe-wbt__mover-btn")).toHaveLength(2);

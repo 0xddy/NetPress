@@ -2695,6 +2695,27 @@ describe("工具栏共用区块控件", () => {
     expect(toolbarLabels.indexOf(__("ImageDuotone.Apply"))).toBeLessThan(
       toolbarLabels.indexOf("链接"),
     );
+    // 自绘图标仍保留图标按钮尺寸、无障碍名称和键盘悬停提示。
+    for (const label of [__("ImageDuotone.Apply"), __("VideoControls.AddCaption")]) {
+      const control = namedButton(ui, label);
+      expect(control.classList.contains("has-icon")).toBe(true);
+      expect(control.querySelector('svg[viewBox="0 0 24 24"][aria-hidden="true"]')).not.toBeNull();
+      vi.useFakeTimers();
+      try {
+        await act(async () => {
+          control.focus();
+          await vi.advanceTimersByTimeAsync(700);
+        });
+        expect(control.querySelector('[role="tooltip"]')?.textContent).toBe(label);
+        act(() => control.blur());
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+    const replaceGroup = namedButton(ui, __("ImageReplace.Replace")).parentElement!;
+    expect(
+      replaceGroup.previousElementSibling?.classList.contains("npe-wbt__group-separator"),
+    ).toBe(true);
     await press(ui, __("ImageDuotone.Apply"));
     expect(duotone().contains(document.activeElement)).toBe(true);
     expect(canvas.getTree()).toEqual(original);

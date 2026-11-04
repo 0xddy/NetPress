@@ -61,6 +61,9 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
 
         // 菜单取消后恢复菜单焦点，既不写正文也不进入脏状态。
         await Paragraph(page, 1).ClickAsync();
+        // 正文输入态跨外壳操作保留；两次实际移动恢复浮动栏，不改当前选区。
+        await Paragraph(page, 1).HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
+        await Paragraph(page, 1).HoverAsync(new() { Position = new() { X = 12, Y = 4 } });
         var menu = await OpenOptionsAsync(page);
         await Assertions.Expect(VisibilityItem(menu, false).Locator(".npe-c-menu__shortcut")).ToHaveTextAsync("Ctrl+Shift+H");
         await VisibilityItem(menu, false).ClickAsync();

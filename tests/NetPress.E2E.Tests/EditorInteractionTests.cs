@@ -1977,6 +1977,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("ArrowUp");
 
         var toolbar = page.Locator(".npe-wbt[role=toolbar]");
+        // 同 WordPress：折叠光标导航保持输入态，Escape 后才恢复浮动工具栏。
+        await Assertions.Expect(toolbar).ToHaveCountAsync(0);
+        await page.Keyboard.PressAsync("Escape");
         await ExpectVisibleAsync(toolbar);
         var switcher = toolbar.Locator(".npe-wbt__switcher button");
         await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "段落：更改区块类型或样式");

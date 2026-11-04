@@ -17,7 +17,6 @@ import { GroupAppender } from "../../inserter/GroupAppender";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
-import { useEditorState } from "../../ui/store";
 import { blockTarget, definitionOf } from "../../canvas/blocks";
 import { bindingsOf } from "../../bindings/service";
 import { bindingControl } from "../../bindings/control";
@@ -45,7 +44,6 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const [active, setActive] = useState(false);
   const [titleFocused, setTitleFocused] = useState(false);
   const phone = useViewportMatch("(max-width: 781px)");
-  const state = useEditorState(store);
   const [typing, setTyping] = useState(false);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState(false);
@@ -122,12 +120,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
     body.addEventListener("focusin", update);
     body.addEventListener("focusout", onFocusOut);
     document.addEventListener("focusin", update);
-    const onMove = () => setTyping(false);
-    body.addEventListener("mousemove", onMove);
     const unsubscribe = store.subscribe((transaction) => {
       if (!transaction) return;
       if (isTypingTransaction(transaction)) setTyping(true);
-      else if (transaction.docChanged || transaction.selectionSet) setTyping(false);
+      else if (transaction.docChanged || (transaction.selectionSet && !transaction.selection.empty))
+        setTyping(false);
     });
     update();
     return () => {
@@ -135,12 +132,24 @@ export function Canvas({ canvasHost }: CanvasProps) {
       body.removeEventListener("focusin", update);
       body.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("focusin", update);
-      body.removeEventListener("mousemove", onMove);
       unsubscribe();
     };
   }, [body, store, view, titleHost]);
 
-  // 画布里的 Ctrl K 是链接（不让后台的命令面板也打开）；导航键和 Esc 退出打字状态
+  // 同 WordPress：首个鼠标坐标只建立基线，随后实际移动才退出输入态。
+  useEffect(() => {
+    if (!body || !typing) return;
+    let previous: { x: number; y: number } | null = null;
+    const onMove = (event: MouseEvent) => {
+      if (previous && (event.clientX !== previous.x || event.clientY !== previous.y))
+        setTyping(false);
+      previous = { x: event.clientX, y: event.clientY };
+    };
+    body.addEventListener("mousemove", onMove);
+    return () => body.removeEventListener("mousemove", onMove);
+  }, [body, typing]);
+
+  // 画布里的 Ctrl K 是链接；折叠光标导航保持输入态，Escape/Tab 才退出。
   useEffect(() => {
     if (!body) return;
     const selectedLinkBlock = () => {
@@ -204,13 +213,16 @@ export function Canvas({ canvasHost }: CanvasProps) {
           setLinkRequested(true);
         return;
       }
-      // 导航可能没有独立的选区事务，在按键冒泡时直接退出打字状态。
-      if (
-        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(
-          event.key,
+      if (event.target instanceof Node && view.dom.contains(event.target)) {
+        if (["Escape", "Tab"].includes(event.key)) setTyping(false);
+        else if (
+          !event.shiftKey &&
+          ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Backspace"].includes(
+            event.key,
+          )
         )
-      )
-        setTyping(false);
+          setTyping(true);
+      }
     };
     // 先让 ProseMirror 处理画布按键，再拦住后台的命令面板快捷键。
     body.addEventListener("keydown", onKey);
@@ -237,16 +249,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
       onLinkClose={() => setLinkRequested(false)}
     />
   );
-  const target = blockTarget(state);
-  const button =
-    target && definitionOf(store.canvas.codec, target.node.type)?.name === "core/button";
-  // WordPress 的手机栏、顶部栏与按钮文字工具栏在输入时保持可用。
+  // 手机与顶部固定栏保持可用；桌面浮动栏对所有正文文字使用同一输入态。
   const fixedTools = !phone && ui.fixedToolbar && !titleFocused;
   const showTools =
     linkRequested ||
-    ((active || fixedTools) &&
-      (!typing || phone || ui.fixedToolbar || button) &&
-      !ui.distractionFree);
+    ((active || fixedTools) && (!typing || phone || ui.fixedToolbar) && !ui.distractionFree);
   const canvas = (
     <div
       class={`npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}`}
