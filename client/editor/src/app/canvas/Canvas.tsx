@@ -51,6 +51,18 @@ export function Canvas({ canvasHost }: CanvasProps) {
   );
   const hasTitle = app.data.type.supports.includes("title");
   const toolbarDock = ui.fixedToolbar ? canvasHost.closest(".npe-app")?.querySelector<HTMLElement>("#npe-toolbar-dock") ?? null : null;
+  const [phoneToolbar, setPhoneToolbar] = useState<HTMLDivElement | null>(null);
+  const toolbarHost = useMemo(() => {
+    const host = document.createElement("div");
+    host.style.display = "contents";
+    return host;
+  }, []);
+  // 断点与停靠只移动挂载点，不重建控件，保留链接弹层的暂存与焦点。
+  useLayoutEffect(() => {
+    const destination = ui.zoomedOut ? body : phone ? phoneToolbar : toolbarDock ?? body;
+    if (destination && toolbarHost.parentElement !== destination) destination.appendChild(toolbarHost);
+  }, [body, phone, phoneToolbar, toolbarDock, toolbarHost, ui.zoomedOut]);
+  useLayoutEffect(() => () => toolbarHost.remove(), [toolbarHost]);
   useLayoutEffect(() => {
     if (!ui.zoomedOut) setSectionId(null);
   }, [ui.zoomedOut]);
@@ -233,15 +245,6 @@ export function Canvas({ canvasHost }: CanvasProps) {
             onSelect={setSectionId}
           />
         )}
-        {ui.zoomedOut
-          ? sectionId && view.editable
-            ? tools
-            : null
-          : !phone && ui.fixedToolbar && toolbarDock
-            ? createPortal(tools, toolbarDock)
-            : !phone && showTools
-              ? tools
-              : null}
         {creating && (
           <CreatePatternDialog
             store={store}
@@ -291,7 +294,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
         enabled={ui.mode === "visual" && !ui.distractionFree && !ui.zoomedOut}
         announce={announce}
       />
-      {phone && ui.mode === "visual" && showTools && <div class="npe-phone-tools">{tools}</div>}
+      {phone && ui.mode === "visual" && showTools && <div class="npe-phone-tools" ref={setPhoneToolbar} />}
+      {(ui.zoomedOut
+        ? sectionId && view.editable
+        : phone
+          ? ui.mode === "visual" && showTools
+          : (ui.fixedToolbar && toolbarDock) || showTools) && createPortal(tools, toolbarHost)}
     </>
   );
 }

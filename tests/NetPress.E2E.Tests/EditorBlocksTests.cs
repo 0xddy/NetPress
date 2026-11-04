@@ -511,10 +511,13 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(popover.Locator(".npe-wlink__input")).ToBeFocusedAsync();
         await page.Keyboard.TypeAsync("https://example.com/photos");
         await page.Keyboard.PressAsync("Enter");
-        await Assertions.Expect(popover).ToHaveCountAsync(0);
+        await Assertions.Expect(popover.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", "https://example.com/photos");
+        await Assertions.Expect(popover.GetByRole(AriaRole.Link)).ToBeFocusedAsync();
         // 「多个按钮」区块只接受按钮：先从面包屑回到顶层的「多个按钮」，分隔符才插得进去
         await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(popover).ToBeVisibleAsync();
         await page.Locator(".npe-breadcrumb__button", new PageLocatorOptions { HasText = "多个按钮" }).ClickAsync();
+        await Assertions.Expect(popover).ToHaveCountAsync(0);
         await InsertAsync(page, "分隔符");
 
         // —— 步骤：发布 → 前台：核心区块按基础样式渲染 ——

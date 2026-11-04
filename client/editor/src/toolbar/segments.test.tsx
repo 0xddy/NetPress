@@ -26,6 +26,7 @@ import { DateTimePicker } from "../app/sidebar/post/DateTimePicker";
 import { createModuleRegistry } from "../plugins/modules";
 import { buttonLinkEdit } from "./segments";
 import { blockTarget } from "../canvas/blocks";
+import { bindingFieldValue } from "../bindings/field-edits";
 
 it("站点身份的块宽度与文本对齐独立，等级菜单遵循允许等级并可切回段落", async () => {
   const { canvas, ui, select } = await setupToolbar(BlockTools, fakeMediaService(), {
@@ -2833,8 +2834,12 @@ describe.each([
     await press(panel, "应用");
     expect(canvas.view.state.doc.child(0).child(0).attrs.url).toBe("/updated");
     expect(canvas.getTree().blocks[0]!.children![0]!.attrs!.text).toBe("<strong>去</strong>");
+    if (mode === "WP") {
+      expect(panel.querySelector('a[href="/updated"]')).not.toBeNull();
+      await escape(panel);
+    }
     expect(canvas.view.hasFocus()).toBe(true);
-    // 普通 URL 编辑保留命名窗口，绑定后开关不可用但地址仍能编辑。
+    // 原生应用关闭的新窗口选项会清命名窗口；未加载模块的绑定仍保留回退。
     for (const bound of [false, true]) {
       const pos = 1;
       const node = canvas.view.state.doc.child(0).child(0);
@@ -2855,11 +2860,13 @@ describe.each([
       await fill(field(edit), bound ? "/bound-url" : "/named-url");
       await press(edit, "应用");
       const after = canvas.getTree().blocks[0]!.children![0]!;
-      expect(after.attrs).toMatchObject({ target: "named-frame", rel: "opener external" });
+      expect(after.attrs).toMatchObject({ rel: "opener external" });
+      expect(after.attrs!.target).toBe(bound ? "named-frame" : undefined);
       expect(after.bindings).toEqual(before.bindings);
       expect(after.attrs!.url).toBe(bound ? "/bound-url" : "/named-url");
+      if (mode === "WP") await escape(edit);
     }
-    // nofollow 仅属于按钮，绑定 rel 时仍能独立编辑 URL；不重写作者的其它令牌或 target。
+    // nofollow 仅属于按钮；保留其它 rel 令牌，但关闭的新窗口选项清除 target。
     for (const target of [null, "_self", "named-frame"]) {
       for (const bound of [false, true]) {
         const node = canvas.view.state.doc.child(0).child(0);
@@ -2888,8 +2895,9 @@ describe.each([
         await press(edit, "应用");
         const after = canvas.view.state.doc.child(0).child(0).attrs;
         expect(after.url).toBe("/nofollow-url");
-        expect(after.target).toBe(target);
+        expect(after.target).toBeNull();
         expect(after.rel).toBe(bound ? "external nofollow ugc" : "external ugc");
+        if (mode === "WP") await escape(edit);
         await restore(canvas);
         expect(canvas.view.state.doc.child(0).child(0).attrs.rel).toBe("external nofollow ugc");
       }
@@ -2915,6 +2923,7 @@ describe.each([
     expect(canvas.view.state.doc.child(0).child(0).attrs.rel).toBe(
       "external ugc noopener nofollow",
     );
+    if (mode === "WP") await escape(edit);
     await press(ui, "链接（已设置）");
     const reopen = dialog("按钮链接");
     if (mode === "WP") await press(reopen, "编辑");
@@ -3095,9 +3104,9 @@ it("页面列表完整加载旧页与百页层级，父级组合框重置、导�
   } finally { request.mockRestore(); render(null, sidebar); canvas.destroy(); }
 });
 
-it("按钮绑定文字和链接共用暂存投影，链接弹窗写回来源与独立属性一次撤销且拒绝过期目标", async () => {
+it("按钮链接按来源与原始属性分步撤销，保留回退且拒绝过期目标", async () => {
   const form = document.createElement("form");
-  form.innerHTML = '<input name="field.label" data-np-binding-text="true" value="Shared label"><input name="field.url" data-np-binding-text="true" value="/source-url">';
+  form.innerHTML = '<input name="field.label" data-np-binding-text="true" value="Shared label"><input name="field.url" data-np-binding-text="true" value="/source-url"><input name="field.target" data-np-binding-text="true" value="_blank"><input name="field.rel" data-np-binding-text="true" value="nofollow">';
   document.body.append(form); mounts.push(form);
   const field = (key: string) => form.elements.namedItem("field." + key) as HTMLInputElement;
   let allowed = true, invalid = false;
@@ -3105,11 +3114,12 @@ it("按钮绑定文字和链接共用暂存投影，链接弹窗写回来源与�
     getValues: (context: BindingEditorContext) => context.getField(String(context.binding.args?.key)),
     canUserEditValue: () => allowed,
     setValues: (context: BindingEditorContext, value: string) => invalid ? { missing: value } : { [String(context.binding.args?.key)]: value },
+    resetValues: (context: BindingEditorContext) => invalid ? { missing: undefined } : { [String(context.binding.args?.key)]: undefined },
   };
   const button = (id: string, attribute: string, readonly = false): Block => ({ id, type: "core/button", attrs: { text: "Fallback " + id, url: "/fallback-" + id, rel: "external", target: "named-frame" }, bindings: { [attribute]: { source: readonly ? "qa/readonly" : "qa/text", args: { key: attribute === "text" ? "label" : "url" } } } });
   const { canvas, ui, select, store } = await setupToolbar(BlockTools, undefined, { v: 1, blocks: [{ id: "buttons", type: "core/buttons", children: [button("label-one", "text"), button("label-two", "text"), button("label-ro", "text", true), button("url-one", "url"), button("url-two", "url"), button("url-ro", "url", true)] }] }, CORE_BLOCKS, {
     bindingForm: form,
-    plugins: { modules: createModuleRegistry(), host: { apiBase: "/api/v1", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "QA", capabilities: [] }, contentId: 1, contentType: "post" }, bindingModules: { load: name => Promise.resolve(name === "qa/readonly" ? { getValues: editor.getValues } : editor) }, preview: { render: async block => ({ html: `<div><a class="npe-button" href="${field("url").value}">${block.bindings?.text ? field("label").value : block.attrs?.text}</a></div>`, cacheTags: [] }) } },
+    plugins: { modules: createModuleRegistry(), host: { apiBase: "/api/v1", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "QA", capabilities: [] }, contentId: 1, contentType: "post" }, bindingModules: { load: name => Promise.resolve(name === "qa/readonly" ? { getValues: editor.getValues } : name === "qa/option-denied" ? { ...editor, canUserEditValue: () => false } : editor) }, preview: { render: async block => ({ html: `<div><a class="npe-button" href="${field("url").value}">${block.bindings?.text ? field("label").value : block.attrs?.text}</a></div>`, cacheTags: [] }) } },
   });
   const raw = canvas.getTree();
   const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
@@ -3137,6 +3147,9 @@ it("按钮绑定文字和链接共用暂存投影，链接弹窗写回来源与�
   expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "_blank", rel: "external noopener" });
   expect(attrs("url-two").url).toBe("/fallback-url-two");
   await restore(canvas);
+  expect(field("url").value).toBe("/updated-source");
+  expect(attrs("url-one")).toMatchObject({ target: "named-frame", rel: "external" });
+  await restore(canvas);
   expect(field("url").value).toBe("/source-url");
   expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "named-frame", rel: "external" });
   await press(ui, __("Segments.LinkSet"));
@@ -3146,6 +3159,62 @@ it("按钮绑定文字和链接共用暂存投影，链接弹窗写回来源与�
   expect(field("url").value).toBe("/source-url");
   expect(document.body.contains(popup)).toBe(true);
   invalid = false;
+  // 同一站点继续核对来源开关、只读回退与移除链接，不另建平行夹具。
+  const linkEdit = () => buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
+  for (const optionSource of ["qa/text", "qa/readonly", "qa/option-denied"]) {
+    const pos = findById(canvas.view.state.doc, "url-one")!.pos;
+    const bindings = {
+      url: { source: "qa/text", args: { key: "url" } },
+      target: { source: optionSource, args: { key: "target" } },
+      rel: { source: optionSource, args: { key: "rel" } },
+    };
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(pos, BINDINGS_ATTR, bindings).setMeta("addToHistory", false));
+    await select("url-one");
+    linkEdit(); await flush(); await flush();
+    const baseline = canvas.getTree(), options = linkEdit();
+    expect(options.newTab).toBe(true);
+    expect(options.nofollow).toBe(true);
+    expect(options.newTabDisabled).toBe(false);
+    expect(options.nofollowDisabled).toBe(false);
+    expect(options.onApply("/source-url", false, false)).toBe(true);
+    if (optionSource === "qa/readonly") {
+      expect(field("target").value).toBe("_blank");
+      expect(field("rel").value).toBe("nofollow");
+      expect(attrs("url-one")).toMatchObject({ target: null, rel: null });
+      expect(linkEdit().newTab).toBe(true);
+    } else {
+      expect(bindingFieldValue(form, "target")).toBeUndefined();
+      expect(bindingFieldValue(form, "rel")).toBeUndefined();
+      expect(attrs("url-one")).toMatchObject({ target: "named-frame", rel: "external" });
+      expect(linkEdit().newTab).toBe(false);
+    }
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(baseline);
+    expect(field("target").value).toBe("_blank");
+    expect(field("rel").value).toBe("nofollow");
+    expect(linkEdit().onRemove()).toBe(true);
+    expect(bindingFieldValue(form, "url")).toBeUndefined();
+    expect(attrs("url-one").url).toBe("/fallback-url-one");
+    if (optionSource !== "qa/readonly") {
+      expect(bindingFieldValue(form, "target")).toBeUndefined();
+      expect(bindingFieldValue(form, "rel")).toBeUndefined();
+      expect(canvas.getTree()).toEqual(baseline);
+    }
+    await restore(canvas);
+    if (optionSource === "qa/readonly") {
+      expect(canvas.getTree()).toEqual(baseline);
+      expect(bindingFieldValue(form, "url")).toBeUndefined();
+      await restore(canvas);
+    }
+    expect(canvas.getTree()).toEqual(baseline);
+    expect(field("url").value).toBe("/source-url");
+    expect(field("target").value).toBe("_blank");
+    expect(field("rel").value).toBe("nofollow");
+    const captured = linkEdit();
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(pos, BINDINGS_ATTR, { url: bindings.url }).setMeta("addToHistory", false));
+    expect(captured.onApply("/stale-options", false, false)).toBe(false);
+    expect(field("url").value).toBe("/source-url");
+  }
   const stale = buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
   await select("url-two"); stale.onApply("/wrong-target", true);
   expect(field("url").value).toBe("/source-url");

@@ -1495,6 +1495,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await buttonLink.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true }).ClickAsync();
         await buttonLink.GetByRole(AriaRole.Combobox).FillAsync("/updated-button");
         await buttonLink.GetByRole(AriaRole.Combobox).PressAsync("Enter");
+        await Assertions.Expect(buttonLink.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", "/updated-button");
+        await Assertions.Expect(buttonLink.GetByRole(AriaRole.Link)).ToBeFocusedAsync();
+        await Assertions.Expect(buttonLink.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(0);
+        await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(button.Locator("a")).ToHaveCountAsync(0);
         await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "移除链接", Exact = true }).ClickAsync();
         await UndoEditorAsync(page);

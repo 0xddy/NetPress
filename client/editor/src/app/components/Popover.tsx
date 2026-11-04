@@ -32,6 +32,8 @@ export interface PopoverProps {
   /** 与锚点的距离。 */
   readonly offset?: number | undefined;
   readonly onClose: () => void;
+  /** 自行处理 Escape 与焦点；例如按钮仍被选中时保留链接预览。 */
+  readonly onEscape?: (() => void) | undefined;
   /** 标题行（有就画标题 + 关闭按钮）。 */
   readonly title?: string | undefined;
   /** 打开时把焦点放进第一个可聚焦元素。 */
@@ -194,8 +196,11 @@ export function Popover(props: PopoverProps) {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
-        anchor?.focus();
+        if (props.onEscape) props.onEscape();
+        else {
+          onClose();
+          anchor?.focus();
+        }
       } else if (event.key === "Tab" && props.trapFocus) {
         const focusable = [
           ...(box.current?.querySelectorAll<HTMLElement>(
@@ -229,7 +234,7 @@ export function Popover(props: PopoverProps) {
       document.removeEventListener("mousedown", down, true);
       current?.removeEventListener("keydown", key);
     };
-  }, [anchor, onClose, scope, props.trapFocus]);
+  }, [anchor, onClose, scope, props.trapFocus, props.onEscape]);
 
   const side = position?.side ?? (placement.split("-")[0] as Position["side"]);
   return createPortal(

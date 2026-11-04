@@ -41,6 +41,8 @@ export interface WpLinkPopoverProps {
   readonly newTabDisabled?: boolean | undefined;
   readonly nofollow?: boolean | undefined;
   readonly nofollowDisabled?: boolean | undefined;
+  /** 按钮属性链接使用原生「高级」折叠区显示两个选项。 */
+  readonly advancedOptions?: boolean | undefined;
   readonly label?: string | undefined;
   readonly onApply?:
     ((href: string, newTab: boolean, nofollow?: boolean) => boolean | void) | undefined;
@@ -56,21 +58,31 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const hasLink = current !== "";
   const input = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(!hasLink);
+  const wasEditing = useRef(editing);
+  const preview = useRef<HTMLAnchorElement>(null);
   const [href, setHref] = useState(current);
   const [newTab, setNewTab] = useState(props.newTab ?? link?.newTab ?? false);
   const [nofollow, setNofollow] = useState(props.nofollow ?? false);
+  const [advanced, setAdvanced] = useState(false);
   const [bad, setBad] = useState(false);
   const hits = useContentSearch(props.store.context, editing ? href.trim() : "");
   const [active, setActive] = useState(-1);
   const listId = useId();
+  const advancedId = useId();
   const list = useRef<HTMLDivElement>(null);
+  const changed =
+    href !== current ||
+    newTab !== (props.newTab ?? link?.newTab ?? false) ||
+    nofollow !== (props.nofollow ?? false);
 
-  // 进输入态就把焦点放进地址框，紧接着的打字不会落进画布
+  // 编辑结束后仍保留弹层焦点，Escape 和后续 Tab 才能继续操作链接预览。
   useLayoutEffect(() => {
-    if (!editing) return;
-    input.current?.focus();
-    input.current?.select();
-  }, [editing]);
+    if (editing) {
+      input.current?.focus();
+      input.current?.select();
+    } else if (props.advancedOptions && wasEditing.current) preview.current?.focus();
+    wasEditing.current = editing;
+  }, [editing, props.advancedOptions]);
 
   useLayoutEffect(() => {
     list.current
@@ -90,6 +102,10 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       input.current?.focus();
       return;
     }
+    if (props.advancedOptions && url === href && !changed) {
+      setEditing(false);
+      return;
+    }
     if (props.onApply) {
       const applied =
         props.nofollow === undefined
@@ -98,7 +114,36 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       if (applied === false) return;
     } else setLink(value, newTab, props.insertAtCaret)(view.state, view.dispatch);
     props.announce?.(__("LinkPopover.LinkAdded"));
-    close();
+    if (props.advancedOptions) setEditing(false);
+    else close();
+  };
+
+  const cancel = () => {
+    if (!hasLink) {
+      drop();
+      return;
+    }
+    // 放弃本轮暂存，下次编辑仍从当前链接及选项开始。
+    setHref(current);
+    setNewTab(props.newTab ?? link?.newTab ?? false);
+    setNofollow(props.nofollow ?? false);
+    setBad(false);
+    setActive(-1);
+    setAdvanced(false);
+    setEditing(false);
+  };
+
+  const edit = () => {
+    if (props.advancedOptions) {
+      // 绑定来源可能未接受上次暂存，以父级最新解析值重开编辑。
+      setHref(current);
+      setNewTab(props.newTab ?? link?.newTab ?? false);
+      setNofollow(props.nofollow ?? false);
+      setAdvanced(false);
+      setBad(false);
+      setActive(-1);
+    }
+    setEditing(true);
   };
 
   const drop = () => {
@@ -112,11 +157,13 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   return (
     <Popover
       anchor={props.anchor}
-      placement="bottom-start"
+      placement={props.advancedOptions ? "bottom" : "bottom-start"}
+      offset={props.advancedOptions ? 0 : undefined}
       onClose={close}
+      onEscape={props.advancedOptions && hasLink ? () => view.focus() : undefined}
       label={props.label ?? __("Common.Link")}
       role="dialog"
-      class={`npe-wlink npe-wlink-search ${props.class ?? ""}`}
+      class={`npe-wlink npe-wlink-search ${props.advancedOptions ? "npe-wlink--advanced" : ""} ${props.class ?? ""}`}
       focusOnMount={false}
     >
       <div class="npe-wlink__body">
@@ -156,14 +203,16 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   }
                 }}
               />
-              <Button
-                class="npe-wlink__submit"
-                icon="keyboard-return"
-                label={__("Linktoolbar.Apply")}
-                size="compact"
-                disabled={href.trim() === ""}
-                onClick={() => apply()}
-              />
+              {!props.advancedOptions && (
+                <Button
+                  class="npe-wlink__submit"
+                  icon="keyboard-return"
+                  label={__("Linktoolbar.Apply")}
+                  size="compact"
+                  disabled={href.trim() === ""}
+                  onClick={() => apply()}
+                />
+              )}
             </div>
             {bad && (
               <p class="npe-wlink__error" role="alert">
@@ -204,27 +253,76 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 ))}
               </div>
             )}
-            <label class="npe-wlink__toggle">
-              <input
-                type="checkbox"
-                checked={newTab}
-                disabled={props.newTabDisabled}
-                onChange={(event) => setNewTab(event.currentTarget.checked)}
-              />
-              <span class="npe-wlink__track" aria-hidden="true"></span>
-              <span class="npe-wlink__toggle-text">{__("WpLinkPopover.OpenInNewTab")}</span>
-            </label>
-            {props.nofollow !== undefined && (
-              <label class="npe-wlink__toggle">
-                <input
-                  type="checkbox"
-                  checked={nofollow}
-                  disabled={props.nofollowDisabled}
-                  onChange={(event) => setNofollow(event.currentTarget.checked)}
-                />
-                <span class="npe-wlink__track" aria-hidden="true"></span>
-                <span class="npe-wlink__toggle-text">{__("Link.MarkAsNofollow")}</span>
-              </label>
+            {props.advancedOptions ? (
+              <>
+                <Button
+                  class="npe-wlink__advanced-button"
+                  icon={advanced ? "chevron-down" : "chevron-right"}
+                  iconSize={16}
+                  aria-expanded={advanced}
+                  aria-controls={advancedId}
+                  onClick={() => setAdvanced(!advanced)}
+                >
+                  {__("QueryPanel.Advanced")}
+                </Button>
+                <div id={advancedId} class="npe-wlink__advanced-options" hidden={!advanced}>
+                  <label class="npe-wlink__checkbox">
+                    <input
+                      type="checkbox"
+                      checked={newTab}
+                      disabled={props.newTabDisabled}
+                      onChange={(event) => setNewTab(event.currentTarget.checked)}
+                    />
+                    <span>{__("ImageLink.OpenInNewWindow")}</span>
+                  </label>
+                  <label class="npe-wlink__checkbox">
+                    <input
+                      type="checkbox"
+                      checked={nofollow}
+                      disabled={props.nofollowDisabled}
+                      onChange={(event) => setNofollow(event.currentTarget.checked)}
+                    />
+                    <span>{__("Link.MarkAsNofollow")}</span>
+                  </label>
+                </div>
+                <div class="npe-wlink__actions">
+                  <Button variant="tertiary" onClick={cancel}>
+                    {__("Common.Cancel")}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={!changed || href.trim() === ""}
+                    onClick={() => apply()}
+                  >
+                    {__("Linktoolbar.Apply")}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <label class="npe-wlink__toggle">
+                  <input
+                    type="checkbox"
+                    checked={newTab}
+                    disabled={props.newTabDisabled}
+                    onChange={(event) => setNewTab(event.currentTarget.checked)}
+                  />
+                  <span class="npe-wlink__track" aria-hidden="true"></span>
+                  <span class="npe-wlink__toggle-text">{__("WpLinkPopover.OpenInNewTab")}</span>
+                </label>
+                {props.nofollow !== undefined && (
+                  <label class="npe-wlink__toggle">
+                    <input
+                      type="checkbox"
+                      checked={nofollow}
+                      disabled={props.nofollowDisabled}
+                      onChange={(event) => setNofollow(event.currentTarget.checked)}
+                    />
+                    <span class="npe-wlink__track" aria-hidden="true"></span>
+                    <span class="npe-wlink__toggle-text">{__("Link.MarkAsNofollow")}</span>
+                  </label>
+                )}
+              </>
             )}
           </>
         ) : (
@@ -233,6 +331,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               <WpIcon name="globe" size={24} />
             </span>
             <a
+              ref={preview}
               class="npe-wlink__url"
               href={current}
               target="_blank"
@@ -245,7 +344,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               icon="pencil"
               label={__("Common.Edit")}
               size="compact"
-              onClick={() => setEditing(true)}
+              onClick={edit}
             />
             <Button
               icon="link-off"

@@ -1352,9 +1352,11 @@ it("按钮URL绑定的实际CtrlK读取来源，只读无入口且新文章首�
     expect(popup.querySelector('a')?.getAttribute("href")).toBe(field.value);
     await act(async () => { popup.querySelector<HTMLButtonElement>('button[aria-label="编辑"]')!.click(); await vi.advanceTimersByTimeAsync(0); });
     await act(async () => { const control = popup.querySelector<HTMLInputElement>('[role="combobox"]')!; control.value = value; control.dispatchEvent(new Event("input", { bubbles: true })); await vi.advanceTimersByTimeAsync(0); });
-    await act(async () => { popup.querySelector<HTMLButtonElement>(".npe-wlink__submit")!.click(); await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { popup.querySelector<HTMLButtonElement>(".npe-wlink__actions .is-primary")!.click(); await vi.advanceTimersByTimeAsync(0); });
     expect(field.value).toBe(value);
     expect(store.canvas.getTree().blocks[0]!.children![0]!.attrs!.url).toBe("/fallback");
+    expect(popup.querySelector('a')?.getAttribute("href")).toBe(value);
+    await close();
   };
   try {
     await shortcut(); expect(document.querySelector('.npe-wlink a[href="/current-source"]')).not.toBeNull(); await close();

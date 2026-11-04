@@ -133,7 +133,11 @@ export function bindingControl(
       return false;
     }
   };
-  const source = customTextSource(editor, context, isOmitted);
+  // WP 的按钮高级选项直接调用来源 setter；canUserEditValue 只决定文字/网址编辑入口。
+  // 仍由当前区块校验、宿主可编辑状态和字段事务校验限制实际写入。
+  const directOptionWrite =
+    node.type.name === "core_button" && (attribute === "target" || attribute === "rel");
+  const source = customTextSource(editor, context, isOmitted, directOptionWrite);
   return {
     ...source,
     hasSetter: typeof editor.setValues === "function",

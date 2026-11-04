@@ -9,6 +9,7 @@
 import { __, sprintf } from "@netpress/editor-sdk";
 import { bindingsOf } from "../bindings/service";
 import { bindingControl, stageBindingValue } from "../bindings/control";
+import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { useState } from "preact/hooks";
@@ -71,6 +72,7 @@ export interface LinkEdit {
   readonly newTabDisabled?: boolean | undefined;
   readonly nofollow?: boolean | undefined;
   readonly nofollowDisabled?: boolean | undefined;
+  readonly advancedOptions?: boolean | undefined;
   readonly onApply: (href: string, newTab: boolean, nofollow?: boolean) => boolean | void;
   readonly onRemove: () => boolean | void;
 }
@@ -622,13 +624,28 @@ export function buttonLinkEdit(
   run: SegmentProps["run"],
 ): LinkEdit {
   const id: unknown = target.node.attrs.id;
-  const originalBinding = JSON.stringify(bindingsOf(target.node).url);
-  const source = bindingControl(
-    store.canvas, target.node,
-    () => typeof id === "string" ? findById(store.canvas.view.state.doc, id)?.pos : undefined,
-    "url",
+  const originalBindings = bindingsOf(target.node);
+  const originalSignature = JSON.stringify(originalBindings);
+  const controls = Object.fromEntries(
+    (["url", "target", "rel"] as const).map((attribute) => [
+      attribute,
+      bindingControl(
+        store.canvas,
+        target.node,
+        () => typeof id === "string" ? findById(store.canvas.view.state.doc, id)?.pos : undefined,
+        attribute,
+      ),
+    ]),
   );
-  const bound = !!bindingsOf(target.node).url;
+  const source = controls.url;
+  const bound = !!originalBindings.url;
+  const read = (attribute: string, node = target.node): string =>
+    originalBindings[attribute] && controls[attribute]
+      ? controls[attribute]?.read() ?? ""
+      : typeof node.attrs[attribute] === "string" ? node.attrs[attribute] : "";
+  const optionDisabled = (attribute: string) =>
+    !!originalBindings[attribute] &&
+    (!controls[attribute] || (controls[attribute]!.hasSetter && !controls[attribute]!.editable()));
   const update =
     (url: string, newTab: boolean, nofollow?: boolean, remove = false): Command =>
     (state, dispatch) => {
@@ -640,7 +657,7 @@ export function buttonLinkEdit(
         found.node.type !== target.node.type ||
         found.node.attrs.tagName === "button" ||
         blockTarget(state)?.node.attrs.id !== id ||
-        JSON.stringify(bindingsOf(found.node).url) !== originalBinding ||
+        JSON.stringify(bindingsOf(found.node)) !== originalSignature ||
         (bound && !source?.editable())
       )
         return false;
@@ -648,19 +665,26 @@ export function buttonLinkEdit(
         const attrs: Record<string, unknown> = { ...found.node.attrs };
         const tr = closeHistory(state.tr);
         if (bound) {
-          if (!stageBindingValue(tr, store.canvas.bindingForm, source, url)) return false;
+          if (!stageBindingValue(tr, store.canvas.bindingForm, source, remove ? undefined : url)) return false;
         } else attrs.url = url;
         const bindings = bindingsOf(found.node);
-        const opensChanged = newTab !== (found.node.attrs.target === "_blank");
+        const writeOption = (attribute: string, value: string | undefined): boolean => {
+          if (bindings[attribute] && !controls[attribute]) return true;
+          if (optionDisabled(attribute)) return false;
+          if (bindings[attribute] && controls[attribute]?.hasSetter)
+            return stageBindingValue(tr, store.canvas.bindingForm, controls[attribute], value);
+          // 没有 setter 的来源继续渲染来源值，原生开关只修改独立回退。
+          attrs[attribute] = value ?? null;
+          return true;
+        };
         if (remove) {
-          // 解除链接只清空可编辑槽，保留绑定原文供解除绑定后恢复。
-          if (!bindings.target) attrs.target = null;
-          if (!bindings.rel) attrs.rel = null;
+          // 原生移除链接同时省略三个来源值，一次撤销恢复；绑定原文不变。
+          if (!writeOption("target", undefined) || !writeOption("rel", undefined)) return false;
         } else {
-          // 普通地址编辑保留命名窗口及原始空值，仅实际切换时更新关联令牌。
-          if (!bindings.target && opensChanged) attrs.target = newTab ? "_blank" : null;
-          if (!bindings.rel) {
-            const rel = typeof attrs.rel === "string" ? attrs.rel : "";
+          // 原生每次应用都重算三个属性，关闭新窗口时命名窗口也被清除。
+          if (!writeOption("target", newTab ? "_blank" : undefined)) return false;
+          {
+            const rel = read("rel", found.node);
             const tokens = rel.split(/\s+/).filter(Boolean);
             const changeToken = (token: string, enabled: boolean) => {
               const existing = tokens.findIndex((item) => item.toLowerCase() === token);
@@ -670,35 +694,30 @@ export function buttonLinkEdit(
                   if (tokens[index]!.toLowerCase() === token) tokens.splice(index, 1);
               }
             };
-            const nofollowChanged =
-              nofollow !== undefined &&
-              nofollow !== tokens.some((token) => token.toLowerCase() === "nofollow");
-            if (!bindings.target && opensChanged) changeToken("noopener", newTab);
-            if (nofollowChanged) changeToken("nofollow", nofollow!);
-            if ((!bindings.target && opensChanged) || nofollowChanged)
-              attrs.rel = tokens.join(" ") || null;
+            changeToken("noopener", newTab);
+            if (nofollow !== undefined) changeToken("nofollow", nofollow);
+            if (!writeOption("rel", tokens.join(" ") || undefined)) return false;
           }
         }
-        tr.setNodeMarkup(found.pos, undefined, attrs);
+        const separate = tr.steps.length > 0;
+        const body = separate ? closeHistory(state.tr) : tr;
+        body.setNodeMarkup(found.pos, undefined, attrs);
         if (state.selection instanceof NodeSelection && state.selection.from === found.pos)
-          tr.setSelection(NodeSelection.create(tr.doc, found.pos));
-        dispatch(tr);
+          body.setSelection(NodeSelection.create(body.doc, found.pos));
+        if (separate && !body.doc.eq(state.doc)) dispatch(body.setMeta(BEFORE_BODY_HISTORY, tr));
+        else if (separate || !body.doc.eq(state.doc)) dispatch(separate ? tr : body);
       }
       return true;
     };
   return {
     editable: store.canvas.view.editable && (!bound || !!source?.editable()),
+    advancedOptions: true,
     label: __("Segments.ButtonLink"),
-    value: bound ? source?.read() ?? ""
-      : typeof target.node.attrs.url === "string" ? target.node.attrs.url : "",
-    newTab: target.node.attrs.target === "_blank",
-    newTabDisabled: !!bindingsOf(target.node).target,
-    nofollow:
-      typeof target.node.attrs.rel === "string" &&
-      target.node.attrs.rel
-        .split(/\s+/)
-        .some((token: string) => token.toLowerCase() === "nofollow"),
-    nofollowDisabled: !!bindingsOf(target.node).rel,
+    value: read("url"),
+    newTab: read("target") === "_blank",
+    newTabDisabled: optionDisabled("target"),
+    nofollow: read("rel").split(/\s+/).some((token) => token.toLowerCase() === "nofollow"),
+    nofollowDisabled: optionDisabled("rel"),
     onApply: (url, newTab, nofollow) => {
       let applied = false;
       run((state, dispatch) => (applied = update(url, newTab, nofollow)(state, dispatch)));

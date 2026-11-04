@@ -6,6 +6,7 @@ export function customTextSource(
   editor: BindingEditor,
   context: () => BindingEditorContext | undefined,
   isOmitted: () => boolean,
+  directOptionWrite = false,
 ): BoundTextSource {
   return {
     ...(editor.resetValues
@@ -36,8 +37,8 @@ export function customTextSource(
         return (
           !!current &&
           typeof editor.setValues === "function" &&
-          editor.canUserEditValue?.(current) === true &&
-          (typeof editor.getValues(current) === "string" || isOmitted())
+          (directOptionWrite || editor.canUserEditValue?.(current) === true) &&
+          (directOptionWrite || typeof editor.getValues(current) === "string" || isOmitted())
         );
       } catch {
         return false;

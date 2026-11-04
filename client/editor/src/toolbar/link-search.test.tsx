@@ -85,7 +85,12 @@ function open(
     render(null, ui);
     canvas.destroy();
   });
-  return { canvas, onClose, view, anchor };
+  const update = (next: Partial<WpLinkPopoverProps>) => {
+    act(() => {
+      render(<WpLinkPopover store={store} anchor={anchor} onClose={onClose} {...props} {...next} />, ui);
+    });
+  };
+  return { canvas, onClose, view, anchor, update };
 }
 
 beforeEach(() => {
@@ -259,5 +264,122 @@ describe("链接浮层的站内建议", () => {
     click(find('[aria-label="取消链接"]'));
     expect(linked.canvas.getTree().blocks[0]?.attrs?.text).toBe("一二三四");
     expect(linked.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("按钮高级区暂存真实复选框，取消恢复预览，仅有更改时允许应用", () => {
+    const onApply = vi.fn().mockReturnValueOnce(false);
+    const onRemove = vi.fn();
+    const { onClose, update } = open(
+      { value: "/before", newTab: true, nofollow: false, advancedOptions: true, onApply, onRemove },
+      null,
+    );
+    // 有效且未改的网址按 Enter 也结束编辑，不触发写回。
+    click(find('[aria-label="编辑"]'));
+    key("Enter");
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="combobox"]')).toBeNull();
+    click(find('[aria-label="编辑"]'));
+    const advanced = find<HTMLButtonElement>(".npe-wlink__advanced-button");
+    const options = find<HTMLDivElement>(".npe-wlink__advanced-options");
+    const apply = find<HTMLButtonElement>(".npe-wlink__actions .is-primary");
+    const cancel = find<HTMLButtonElement>(".npe-wlink__actions .is-tertiary");
+    const [newTab, nofollow] = options.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(advanced.tagName).toBe("BUTTON");
+    expect(advanced.type).toBe("button");
+    expect(advanced.getAttribute("aria-expanded")).toBe("false");
+    expect(advanced.getAttribute("aria-controls")).toBe(options.id);
+    expect(options.hidden).toBe(true);
+    expect(options.querySelector(".npe-wlink__track")).toBeNull();
+    expect(newTab?.checked).toBe(true);
+    expect(nofollow?.checked).toBe(false);
+    expect(apply.disabled).toBe(true);
+    click(advanced);
+    expect(options.hidden).toBe(false);
+    expect(advanced.getAttribute("aria-expanded")).toBe("true");
+    click(nofollow!);
+    expect(apply.disabled).toBe(false);
+    click(advanced);
+    click(advanced);
+    expect(nofollow?.checked).toBe(true);
+    click(nofollow!);
+    expect(apply.disabled).toBe(true);
+    type("/discarded");
+    expect(apply.disabled).toBe(false);
+    click(newTab!);
+    click(cancel);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="combobox"]')).toBeNull();
+    expect(find<HTMLAnchorElement>(".npe-wlink__url").getAttribute("href")).toBe("/before");
+    click(find('[aria-label="编辑"]'));
+    expect(input().value).toBe("/before");
+    expect(find<HTMLDivElement>(".npe-wlink__advanced-options").hidden).toBe(true);
+    expect(find<HTMLButtonElement>(".npe-wlink__actions .is-primary").disabled).toBe(true);
+    click(find(".npe-wlink__advanced-button"));
+    const restored = document.querySelectorAll<HTMLInputElement>(".npe-wlink__checkbox input");
+    expect(restored[0]?.checked).toBe(true);
+    expect(restored[1]?.checked).toBe(false);
+    click(restored[1]!);
+    click(find(".npe-wlink__actions .is-primary"));
+    expect(onApply).toHaveBeenLastCalledWith("/before", true, true);
+    expect(onClose).not.toHaveBeenCalled();
+    // 写回被拒绝时保留本次暂存，用户可再次应用。
+    expect(restored[1]?.checked).toBe(true);
+    expect(document.querySelector('[role="combobox"]')).not.toBeNull();
+    // 模拟父级重算后的来源：实际选项与刚提交的暂存可能不同。
+    onApply.mockImplementationOnce(() => {
+      update({ value: "/resolved", newTab: false, nofollow: false });
+    });
+    click(find(".npe-wlink__actions .is-primary"));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="combobox"]')).toBeNull();
+    expect(find<HTMLAnchorElement>(".npe-wlink__url").getAttribute("href")).toBe("/resolved");
+    expect(document.activeElement).toBe(find(".npe-wlink__url"));
+    click(find('[aria-label="编辑"]'));
+    expect(input().value).toBe("/resolved");
+    click(find(".npe-wlink__advanced-button"));
+    const resolved = document.querySelectorAll<HTMLInputElement>(".npe-wlink__checkbox input");
+    expect(resolved[0]?.checked).toBe(false);
+    expect(resolved[1]?.checked).toBe(false);
+    expect(find<HTMLButtonElement>(".npe-wlink__actions .is-primary").disabled).toBe(true);
+    click(find(".npe-wlink__actions .is-tertiary"));
+    click(find('[aria-label="取消链接"]'));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const fresh = open(
+      { advancedOptions: true, newTab: true, newTabDisabled: true, nofollow: false, nofollowDisabled: true, onApply, onRemove },
+      null,
+    );
+    click(find(".npe-wlink__advanced-button"));
+    const disabled = document.querySelectorAll<HTMLInputElement>(".npe-wlink__checkbox input");
+    expect(disabled).toHaveLength(2);
+    expect(disabled[0]?.disabled).toBe(true);
+    expect(disabled[0]?.checked).toBe(true);
+    expect(disabled[1]?.disabled).toBe(true);
+    type("/new");
+    expect(find<HTMLButtonElement>(".npe-wlink__actions .is-primary").disabled).toBe(false);
+    click(find(".npe-wlink__actions .is-tertiary"));
+    expect(onRemove).toHaveBeenCalledTimes(2);
+    expect(fresh.onClose).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledTimes(2);
+
+    const keyboard = open({ value: "/escape", advancedOptions: true, onApply }, null);
+    click(find('[aria-label="编辑"]'));
+    key("Enter");
+    act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(keyboard.onClose).not.toHaveBeenCalled();
+    expect(keyboard.view.hasFocus()).toBe(true);
+    expect(find<HTMLAnchorElement>(".npe-wlink__url").getAttribute("href")).toBe("/escape");
+    click(find('[aria-label="编辑"]'));
+    type("/unsaved-draft");
+    key("Escape");
+    expect(keyboard.onClose).not.toHaveBeenCalled();
+    expect(keyboard.view.hasFocus()).toBe(true);
+    expect(input().value).toBe("/unsaved-draft");
+    expect(onApply).toHaveBeenCalledTimes(2);
   });
 });
