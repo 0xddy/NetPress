@@ -1,5 +1,32 @@
 # NetPress 接续记录
 
+## 最新增量（2026-11-04 深夜，优先于下方历史记录）
+
+- 用户最新要求仍为**整个块编辑器集中发现→记录→冻结→逐项修复→统一完整测试**。本轮仍发现阶段，未改产品／tests、未跑完整门禁。goal active、自动接续、npm暂缓、两项WP可用性例外不变。
+- 当前分支 week4-editor；此前提交9a8e240f。本轮更新32／45／本摘要，提交号以git log为准。用户33、AGENTS.md、CLAUDE.md仍不纳入。
+- **初始入口全部采到：NP44／WP43（差为NP扩展Markdown），内部业务仍未全部核查，不能冻结。** 最新 `editor-full-audit/block-entry-comparison-012.json` 合并9个源hash；新特殊上下文要看下列实际摘要，不沿用006旧计数。
+- 新E-009：group与overlay-close侧栏暴露elements/null原始JSON。NP003/279与NP007/113截图、BlockPanel.tsx:256–270未排除elements、attributes.tsx:240–242对象回退JsonControl。新E-010：新建overlay NP仅空p（defaultCloseCount0），WP当前主题group+右对齐close行+纵向nav（1）；NP007/WP012 create-real-overlay.after树和NavigationOverlayEndpoints.cs:58–64固定空p确认。现有NavigationOverlayPatterns设计存在，后续核默认主题适配、引用及访客，再集中修；不要复制某主题颜色到全部主题。
+- 新E-008：同步样板侧栏为数字ref输入，原生名称＋编辑原文；NP工具栏已有编辑原样板（新窗口）与脱离同步，实际分离＋撤销成功，不能误记功能缺失；WP选项内分离先弹确认框。NP006／WP012真实分离段落及撤销恢复。WP010仅打开确认框，旧undoRestoredTree=true不等于执行过分离，不采信该条。跨实体编辑保存、缺失引用、手机仍待核。
+- G清单原先剩余5类已由WP008补齐10实际入口／变体：comments、previous/next、category/tag、readingtime/wordcount、archive/search/posttype-title。189状态、0pageerrors、4hash不变、cleanup完成。006普通入口 + 新B脚注、样板、覆盖层均已写45。G其余候选的源码索引 `native-equivalence-source-audit.json` 32行：评论/搜索前台模板不等于编辑器专用块，组合能力也不自动等价；只无同名登记不能直接判缺陷。
+- 脚注／真实同步样板：NP005 19状态、WP009 24状态，目标选择与侧栏均完成；NP005 13hash不变。NP006 10状态、13hash不变。WP010 12状态。全0pageerrors且自有资源退出。脚注旧inline-footnote-edit是真实保存/跳转/删除证据，但初始化/选区部分用了dispatch；最新完整52/53在quote前置失败，不能宣称当前完整脚注执行通过。
+- **合并内部采集NP007／WP012已终止且资源清理完成**：各116状态、0pageerrors；NP15hash／WP8hash不变。三种媒体1200×900真实上传；NP image/cover alt、gallery columns实际UI保存→API→reload模型/控件一致；WP image/cover alt同样一致，gallery最终保存因选区变化未执行。各步骤结束只表示执行，不等于全部业务通过。
+- 两站关闭覆盖层均在真实创建的合法独立模板里选择，桌面text/both/icon和作者文字保留真实通过。NP同名颜色菜单、390列表；WP同名颜色折叠、390模板页签不可见使流程中断，**保存重开尚未执行**。旧binding-navigation-reference/close-controls是在文章根注入，不作合法上下文依据。
+- 媒体采集中断是设施定位：WP img被真实resizable外壳挡；NP隐藏checkbox被switch轨道挡；NP cover/gallery外壳点击要求过窄；WP data-block误匹配列表与画布；NPgallery列表reselect。不要当产品bug。NP图库caption/undo根ID没变，WPcaption前子图选区、后父图库选区。两位Sol已收到集中返修任务，只改模块/README、不跑服务。
+- WP011在上传tmpfs守卫阶段失败，未运行浏览器；Docker --tmpfs不列在Mounts。root已用HostConfig.Tmpfs和实际mountinfo核实私有可写tmpfs，修正runner；精确ID/名称/network核对后清理011（manual-cleanup.json）。012已验证该守卫和真实上传。共享参考站卷始终RO，不动共享站/DB。
+
+### 当前设施与下一步
+
+- `NP_AUDIT_PHASE=actions` 合并媒体＋覆盖层；新增 `NP_AUDIT_ACTION_MODULES=media,overlay`（可只选择其一）。**下一轮清除NP_AUDIT_PATTERN_ACTIONS**，样板分离已完成；否则原生会再次跑样板。原生媒体必须`-PrivateUploads`。
+- `media-actions.cjs`／README Sol第二次（最后返修）已完成并node --check通过、未运行：补WP真实可交互外壳／选中目标已有工具栏免额外聚焦，NP真实列表Enter+Escape聚焦父块、关联label开关、分别顺逆旋转；加`NP_AUDIT_MEDIA_TYPES`和`NP_AUDIT_MEDIA_STEPS`筛选。应主会话审查后只补未完成动作，不能重跑NP3种保存及WP2种保存。以后再有问题由主会话接手，不继续派返修。
+- `overlay-close-actions.cjs`／README Sol首次返修已完成并node --check通过、未运行：菜单按实际section/DOM身份消歧；NP手机先真实关闭设置再开列表（旧概览inert/hidden）；WP仅按真实活动实体认上下文、不强求可见模板tab；**桌面后先保存返回刷新重开，再手机**，各视口独立留pending，手机失败不能挡持久化；加入视口筛选。主会话审查后补采。
+- 正在修改模块时不能启动冻结采集。NP runner tracks媒体和overlay模块；WP runner现在自动前后8脚本hash对照。新WorkName从NP008/WP013起（查目录再用）；007/012不能覆盖。没有活动宿主／浏览器／容器，本轮静态返修代理也已交付；主会话尚未完整审阅返修差异。
+- `coverage-reuse-text-layout-query.json` 汇总旧列表绑定、group置顶、spacer拖动、page-list转换、共享导航、post-date真实证据及边界。表格行列/合并、查询过滤/分页/空结果内部动作仍需集中核查；不要再次只查注册清单，也不要盲目把测试源码视作实测通过。
+- 发现设施仍在artifacts被忽略；不要强制加入成千截图。计划HTML已检查ID唯一、本地链接、B44/G42行唯一；本批提交前再次git diff --check并仅暂存32/45/本摘要。
+- 原生新采集不中断产品工作授权。无需用户确认，不搞定时、不请求再次“继续”；按待核矩阵自动推进。
+
+## 以下为9a8e240f时的历史接续（上方增量优先）
+
+
 ## 最高优先级：用户最新工作方式
 
 - 继续自动推进所有仓库内剩余工作，goal active，无定时、无需提醒；npm对外发布暂缓。
