@@ -12,6 +12,11 @@
 
 ## 当前无活动QA：WP024副本缺项已完成
 
+- 新续轮基于5ea4feda；root已核访客分页复用并wx写query-visitor-reuse-review-025.json。QueryPaginationState完整算法与6ba61637逐字一致，EditorQueryTests访客阶段也逐字相同；四source hash、历史target1/1/full38/38已登记。只复用前后点击/keep参数/首末边界/显示限制/empty范围，不能称当前全验或全部组合。45已更新B24/B25/B27，其他多查询/嵌套/省略号与原生访客仍待核。
+- **shell-actions.cjs/README已交付并root审读**，首返已完成：跳过确定detached/隐藏子frame，主画布错误仍抛；collectionEnded表示循环结束，complete严格无pending且所有requested observed。nodecheck/require过。父netpress.cjs白名单/exports已接shell，两个runner冻结源加入shell-actions.cjs。尚未启动浏览器。
+- **shared_style_actions Sol high正在准备**shared-style-actions.cjs/README，只这两新文件可写，8独立组：css-class/anchor/custom-css-save/border-edges/border-reset-single/reset-all/shadow/global-style-review，PLAN按group→action。按paragraph/quote/button合法支持选fixture，不用group冒充customCSS支持；WP规范RichText+独立validity、精确概览、owned beforeunload、真实UI。无产品/tests/服务/浏览器。下一收到交付先root审、接shared-style及hash跟踪，拟NP018/WP025合并shell+shared-style一次采集。目录尚未使用，启动前核不存在。
+- shell代理用过一轮设施返修，还剩一轮；shared-style新任务尚无返修。agent实际配置都是Sol high，不宣称切模型Astra。当前无活动QA，可以审设施；一旦启动两站保持全部受测采集源稳定到terminal。
+
 - 本续轮基于97fbc115，七项G02/05/06/07/12/13/14源码补核已写45；root抽查CoreBlocks query、Theming日期ViewModels及login/logout forms（实际147–148）。只静态事实，未关闭G内部操作。
 - shared_style_gap_inventory Terra初查后root核：AdditionalBlockCss需html:unfiltered且binding禁用；BorderPanel按definition/binding重置；阴影仅CSS允许box-shadow、尚无专用控件证据。45新增S04八动作合并范围，未判确认缺陷。
 - **shell_internal_actions Sol high正在准备**shell-actions.cjs/README，仅两新文件可写，尚未完成/root审/接线。契约auditShellActions({page,platform,run,capture,settle})、cases.post.url；八组title-edit/preview-devices/preview-new-tab/prepublish-cancel/publish-public/publish-private/publish-password/schedule，独立草稿、真实UI、精确保存响应、同源新页、WP规范树/独立validity、owned beforeunload；不运行浏览器/服务。下一收到交付先审，再接入父与hash跟踪，拟NP018/WP025合并集中执行。不能因文件生成就称动作通过。
