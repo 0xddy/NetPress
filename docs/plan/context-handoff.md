@@ -10,7 +10,19 @@
 - 曾有artifacts批量删除auto-review拒绝，已告知用户；不得绕过重试。精确本次QA自有进程/私有容器清理走既有守卫。共享wp-reference-wordpress-1及db不动。
 - 没有手动上下文压缩工具；只维护本摘要，不声称已手动压缩。
 
-## 当前无活动QA：NP018 / WP025已结束，准备残项合并补采
+## 当前无活动QA：NP019 / WP026残项补齐
+
+- **NP019 exec session63963、WP026 exec session19082均已exit0**，29/22状态、0pageerrors、24/17hash全不变、浏览器/宿主/私有容器网络清理。不要再poll旧handle。
+- 当前两站请求的shell/style摘要全部complete=true、pending=[]，root wx写shell-style-evidence-review-019-026.json保留四源hash/组清单。两站新页同源/当前title+body、WP设备；NP七style组及WP四style组均补齐，不重跑。
+- 新E017已登记：WP026合法buttons→button选深邃style.shadow=var:preset|shadow|deep→清除/历史完成，NP018对应侧栏库存无阴影控件，inspector无专用实现。只认本按钮预设入口缺口，customCSS允许box-shadow不算替代；未泛称所有渲染失败。
+- NP global-style-review只暂存未全局保存，不能外推持久化。WP文章上下文global对应入口仍未确认；绑定/全颜色排版主题组合等S04剩余继续核，不关闭整行。
+- **inserter_internal_actions Sol high正在准备**inserter-actions.cjs/README，只两新文件可写；export auditInserterActions({page,platform,run,capture,settle})、cases.post.url，8独立组global-search/global-category/global-insert/local-insert/slash-search/slash-cancel/patterns/media-tab，真实UI/规范WP树/validity/owned导航/PLAN/wx。不运行浏览器服务。下一root审交付、接父+hash，再拟NP020/WP027集中运行。当前未接线/未启动。
+- NP shell只preview-new-tab；style七组css-class/anchor/custom-css-save/border-edges/border-reset-single/reset-all/global-style-review。WP shell为三device+new-tab；style四组border-edges/border-reset-single/reset-all/shadow。已成发布/状态/标题、NPdevices、WP类名/锚点/CSS不重跑。
+- 首返shared-style已交付/root审/nodecheck：NP summary高级、真实可见性closedDetails、无名菜单及已设边框menuitem；WP稳定border-block-support-panel及reset aria-label/shadow Show上下文checkbox。历史NP初始/WP初始或unified真实候选，redo必须完整split。
+- shell代理两轮已尽。root又补一个静态确认：WP editor.js79051 __unstableSaveForPreview对draft走savePost({isPreview:true})主文章路径，NP已有草稿走/autosave。新页saveClick按平台等待正确精确ID写路径；README补依据。不放宽同源/ID/方法限制。
+- 下一未用NP020/WP027，启动前核不存在。shared-style首返已用，仍余一轮；之后root接手。当前未改产品/tests、未跑完整门禁。
+
+## 最近结果：NP018 / WP025
 
 - **NP018 exec session68080、WP025 exec session48204均已exit0**：31/38状态、0pageerrors、24/17冻结文件未变，context/browser/host/私有容器网络清理完成。不要再poll旧handle。当前可审返修设施，下一尚未启动。
 - 两站shell title/public/private/password/schedule全完成，公开匿名访客status200/正文；私密匿名/密码解锁/到时发布未验。NP devices全成，WP设备真实width1160→781→479且正文相同，但菜单本就不自动关闭，二次toggle误关漏选中态。两站new-tab在popup激活后父RAF settle超时；NPautosave200已记录，关闭popup后采集恢复，未判产品问题。
