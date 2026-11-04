@@ -8121,7 +8121,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:106
-#: client/editor/src/app/mount.ts:244
+#: client/editor/src/app/mount.ts:249
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:136
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -11897,7 +11897,7 @@ msgstr ""
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:301
+#: client/editor/src/app/mount.ts:306
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -16262,7 +16262,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:241
+#: client/editor/src/app/mount.ts:246
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 

@@ -261,8 +261,8 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
                       value={(axis === "width" ? widthInput : heightInput).value}
                       disabled={!can(dimensionPatch(axis, ""))}
                       onInput={(event) => {
-                        if (!event.currentTarget.validity.badInput)
-                          changeDimension(axis, event.currentTarget.value);
+                        // 单独的负号等中间输入没有数值；同原生先清空该轴，随后从默认 px 继续。
+                        changeDimension(axis, event.currentTarget.value);
                       }}
                       onBlur={(event) => {
                         // 同原生控件：输入时保留负数，离开该输入框时才按最小值归零。

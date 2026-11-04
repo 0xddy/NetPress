@@ -4,6 +4,7 @@ import { undo, redo } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { toggleBlockHtml } from "../canvas/inline-html";
+import { setImageDimensions } from "../canvas/image-dimensions";
 import type { MountContext } from "../context";
 import { BINDINGS_ATTR } from "../schema/schema";
 import { CORE_BLOCKS } from "../schema/definitions";
@@ -1412,6 +1413,129 @@ it("源码草稿纳入保存状态、快捷键、离开确认和各显式动作�
   });
   expect(app.ui.get().mode).toBe("code");
   expect(app.store.canvas.getTree().blocks[0]?.attrs).toMatchObject({ text: "合成内容" });
+});
+
+it("图片尺寸在正式保存处分开撤销，失败与自动保存仍合组，在途编辑和卸载不丢失状态", async () => {
+  const initialBody = {
+    v: 1 as const,
+    blocks: [
+      { id: "image", type: "core/image", attrs: {
+        src: "/saved.jpg", width: "240px", height: "150px", caption: "保留说明",
+        alt: "保留替代文本", link: "/preserved", customMarginTop: "12px",
+      } },
+      { id: "sibling", type: "core/paragraph", attrs: { text: "保留兄弟段落" } },
+    ],
+  };
+  const restart = async () => {
+    await act(async () => {
+      mounted.destroy();
+      mounted = startApp(host, context, data, CORE_BLOCKS, {
+        ...emptyPost("posts"), id: 7, body: initialBody,
+      });
+    });
+    const app = mounted.services;
+    const { canvas } = app.store;
+    const { view } = canvas;
+    const snapshot = () => ({ tree: canvas.getTree(), pm: view.state.doc.toJSON() });
+    const expectSnapshot = (expected: ReturnType<typeof snapshot>) => {
+      expect(snapshot()).toEqual(expected);
+    };
+    const dimension = async (width: string) => {
+      await act(async () => {
+        expect(setImageDimensions(view.state.doc.firstChild!, {
+          width, height: "150px", aspectRatio: null, scale: "cover",
+        })(view.state, view.dispatch, view)).toBe(true);
+      });
+    };
+    const history = async (command: typeof undo) => {
+      let changed = false;
+      await act(async () => { changed = command(view.state, view.dispatch); });
+      return changed;
+    };
+    return { app, canvas, view, snapshot, expectSnapshot, dimension, history };
+  };
+  // 全树与 PM 文档共同验证：说明、旁侧属性及兄弟块不能被保存边界覆盖。
+  for (const nextWidth of ["160px", "auto"]) {
+    const scene = await restart();
+    const baseline = scene.snapshot();
+    await scene.dimension("180px");
+    const saved = scene.snapshot();
+    await act(async () => { expect((await scene.app.post.save("save")).ok).toBe(true); });
+    expect(requests.at(-1)?.body.body).toEqual(saved.tree);
+    expect(scene.app.post.isDirty()).toBe(false);
+    await scene.dimension(nextWidth);
+    const edited = scene.snapshot();
+    expect(scene.app.post.isDirty()).toBe(true);
+    expect(await scene.history(undo)).toBe(true);
+    scene.expectSnapshot(saved);
+    expect(scene.app.post.isDirty()).toBe(false);
+    expect(await scene.history(undo)).toBe(true);
+    scene.expectSnapshot(baseline);
+    expect(scene.app.post.isDirty()).toBe(true);
+    expect(await scene.history(undo)).toBe(false);
+    expect(await scene.history(redo)).toBe(true);
+    scene.expectSnapshot(saved);
+    expect(scene.app.post.isDirty()).toBe(false);
+    expect(await scene.history(redo)).toBe(true);
+    scene.expectSnapshot(edited);
+  }
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  for (const kind of ["failed", "autosave"] as const) {
+    const scene = await restart();
+    const baseline = scene.snapshot();
+    await scene.dimension("180px");
+    await act(async () => {
+      if (kind === "failed") {
+        vi.mocked(fetch).mockImplementationOnce(async () => new Response("{}", { status: 500 }));
+        expect((await scene.app.post.save("save")).ok).toBe(false);
+      } else {
+        expect(await scene.app.autosave.current!.flush()).toBe(true);
+        expect(requests.at(-1)?.url).toContain("/autosave");
+      }
+    });
+    await scene.dimension("160px");
+    const edited = scene.snapshot();
+    expect(await scene.history(undo)).toBe(true);
+    scene.expectSnapshot(baseline);
+    expect(await scene.history(undo)).toBe(false);
+    expect(await scene.history(redo)).toBe(true);
+    scene.expectSnapshot(edited);
+    expect(scene.app.post.isDirty()).toBe(true);
+  }
+  // 控制响应到达时间，正文在请求发出后仍可编辑；成功不得用旧正文清除脏状态。
+  for (const destroy of [false, true]) {
+    const scene = await restart();
+    await scene.dimension("180px");
+    const sent = scene.snapshot();
+    let finish!: () => void;
+    vi.mocked(fetch).mockImplementation((url, init) =>
+      init?.method === "PUT"
+        ? new Promise<Response>((resolve) => {
+            finish = () => resolve(new Response(JSON.stringify({
+              ...emptyPost("posts"), id: 7, ...JSON.parse(String(init.body)),
+            }), { headers: { "Content-Type": "application/json" } }));
+          })
+        : originalFetch(url, init),
+    );
+    let saving!: ReturnType<typeof scene.app.post.save>;
+    await act(async () => { saving = scene.app.post.save("save"); });
+    expect(finish).toBeTypeOf("function");
+    await scene.dimension("160px");
+    const edited = scene.snapshot();
+    expect(edited.tree).not.toEqual(sent.tree);
+    if (destroy) act(() => mounted.destroy());
+    const dispatch = vi.spyOn(scene.view, "dispatch");
+    await act(async () => {
+      finish();
+      expect((await saving).ok).toBe(true);
+    });
+    scene.expectSnapshot(edited);
+    expect(scene.app.post.get().record.body).toEqual(sent.tree);
+    expect(scene.app.post.isDirty()).toBe(true);
+    if (destroy) expect(dispatch).not.toHaveBeenCalled();
+    dispatch.mockRestore();
+    vi.mocked(fetch).mockImplementation(originalFetch);
+  }
 });
 
 it("后台自动保存延后未提交源码，保留焦点；失焦提交后恢复排程", async () => {

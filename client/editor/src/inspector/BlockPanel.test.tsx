@@ -496,7 +496,7 @@ it("网格直接子项按实际列数编辑两轴并单步撤销，组合重置�
 });
 
 describe("检查器 · 区块标签", () => {
-  it("图片宽高按原生八组场景合并历史，等待和段落选择保留整组，全部重置独立撤销", async () => {
+  it("图片宽高按原生场景与逐字负值合并历史，等待和段落选择保留整组，全部重置独立撤销", async () => {
     let now = 10_000;
     vi.spyOn(Date, "now").mockImplementation(() => now);
     const { canvas, ui } = setup({
@@ -552,6 +552,7 @@ describe("检查器 · 区块标签", () => {
         { name: "uppercase-750", width: "20PX", height: "auto", action: "uppercase", gap: 750 },
         { name: "negative-short", width: "50%", height: "auto", action: "negative", gap: 1 },
         { name: "negative-750", width: "50%", height: "auto", action: "negative", gap: 750 },
+        { name: "negative-typed", width: "50%", height: "auto", action: "negative-typed", gap: 1 },
         { name: "em-reset-all", width: "20em", height: "auto", action: "all", gap: 1 },
         { name: "cross-paragraph", width: "240px", height: "150px", action: "cross", gap: 750 },
         { name: "reset-control", width: "240px", height: "150px", action: "reset", gap: 1 },
@@ -579,6 +580,23 @@ describe("检查器 · 区块标签", () => {
           await flush();
           await tab("width");
           expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: "21px", height: "120px", scale: "cover" });
+        } else if (scenario.action === "negative-typed") {
+          // jsdom 不保留数字输入中的单个负号，模拟 Chromium 此时 value 为空且 badInput 为真。
+          const numeric = field("width");
+          const badInput = vi.spyOn(numeric.validity, "badInput", "get").mockReturnValue(true);
+          try {
+            await input("width", "");
+            expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: null, height: null });
+            expect(field("width").parentElement!.querySelector("select")).toBeNull();
+          } finally {
+            badInput.mockRestore();
+          }
+          await input("width", "-2");
+          await input("width", "-20");
+          expect(view.state.doc.firstChild!.attrs.width).toBe("-20px");
+          await tab("width");
+          expect(field("width").value).toBe("0");
+          expect(view.state.doc.firstChild!.attrs).toMatchObject({ width: "0px", height: null, scale: null });
         } else if (scenario.action === "negative") {
           await input("width", "-20");
           expect(view.state.doc.firstChild!.attrs.width).toBe("-20%");

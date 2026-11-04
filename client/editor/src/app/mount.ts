@@ -163,10 +163,15 @@ export function startApp(
   post = {
     ...persistedPost,
     isDirty: () => persistedPost.isDirty() || hasPendingHtml(canvas.view.state),
-    save: (kind, status) =>
-      flushBlockHtml(canvas.view, canvas.codec)
-        ? persistedPost.save(kind, status)
-        : Promise.resolve({ ok: false }),
+    async save(kind, status) {
+      if (!flushBlockHtml(canvas.view, canvas.codec)) return { ok: false };
+      const result = await persistedPost.save(kind, status);
+      // 同原生正式保存：成功后结束当前历史组，下一次编辑可撤销至刚保存的状态。
+      // 自动保存不经过这里；失败或已卸载的编辑器不改变历史。
+      if (result.ok && !canvas.view.isDestroyed)
+        canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+      return result;
+    },
     subscribe(listener) {
       const unsubscribePost = persistedPost.subscribe(listener);
       let pending = hasPendingHtml(canvas.view.state);
