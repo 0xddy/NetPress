@@ -29,6 +29,7 @@ import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 import { attachImageResize } from "./image-resize";
+import type { MediaInfo } from "../../media/service";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
 
@@ -42,7 +43,7 @@ export class ImageView implements NodeView {
   private readonly emptySizeObserver?: ResizeObserver;
   private emptyUploadTarget: { id: string; signature: string } | undefined;
   /** 媒体库查过的那个 ID 与结果（undefined = 还没查 / 在查）。 */
-  private checked: { id: number; found: boolean } | null = null;
+  private checked: { id: number; found: boolean; info: MediaInfo | null } | null = null;
   private readonly input: HTMLInputElement;
   private stopResize: (() => void) | undefined;
 
@@ -234,6 +235,24 @@ export class ImageView implements NodeView {
     if (src) img.src = src;
     const dimensions = imageDimensionStyle(this.node.attrs);
     if (dimensions) img.style.cssText = dimensions;
+    // 同服务端图片：HTML 尺寸以作者整数像素优先，其余回退到媒体档位。
+    // 负宽高被 CSSOM 忽略时仍保留固有尺寸，不把回退写进作者属性。
+    const item =
+      this.checked && this.checked.id === this.node.attrs.media ? this.checked.info : null;
+    const variant =
+      this.node.attrs.size !== "full" && typeof this.node.attrs.size === "string"
+        ? item?.variants?.[this.node.attrs.size]
+        : undefined;
+    for (const axis of ["width", "height"] as const) {
+      const pixels = /^(\d+)px$/i.exec(imageDimension(this.node.attrs[axis]) ?? "");
+      const authored = pixels ? Number(pixels[1]) : null;
+      const size =
+        authored !== null && Number.isSafeInteger(authored) && authored <= 2_147_483_647
+          ? authored
+          : (variant?.[axis] ?? item?.[axis]);
+      if (size != null && Number.isSafeInteger(size) && size >= 0 && size <= 2_147_483_647)
+        img.setAttribute(axis, String(size));
+    }
     img.alt = this.node.attrs.isDecorative === true ? "" : typeof alt === "string" ? alt : "";
     if (this.node.attrs.isDecorative === true) img.setAttribute("role", "none");
     if (typeof this.node.attrs.title === "string") img.title = this.node.attrs.title;
@@ -304,7 +323,7 @@ export class ImageView implements NodeView {
       if (this.destroyed) return;
       const current = this.node.attrs.media;
       if (current !== media) return;
-      this.checked = { id: media, found: info !== null };
+      this.checked = { id: media, found: info !== null, info };
       if (info && !imageSource(this.node.attrs) && !bindingsOf(this.node).src) {
         const variant =
           typeof this.node.attrs.size === "string"
@@ -341,7 +360,7 @@ export class ImageView implements NodeView {
         return;
       const command = replaceImage(id, { kind: "media", item: info });
       if (!command(this.view.state)) return;
-      this.checked = { id: info.id, found: true };
+      this.checked = { id: info.id, found: true, info };
       command(this.view.state, this.view.dispatch);
       this.context.announce(sprintf(__("Image.Selected"), info.title || info.fileName));
     } catch (reason) {

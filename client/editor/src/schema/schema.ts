@@ -375,17 +375,19 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => {
         const src = imageSource(node.attrs);
         const anchor = imageAnchor(node.attrs);
-        const img: DOMOutputSpec = [
-          "img",
-          {
-            src: src || null,
-            alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
-            title: typeof node.attrs.title === "string" ? node.attrs.title : null,
-            role: node.attrs.isDecorative === true ? "none" : null,
-            style: imageDimensionStyle(node.attrs),
-            draggable: "false",
-          },
-        ];
+        // ProseMirror 的 style 字符串经 cssText 会丢弃负宽高和改写单位。
+        // 在惰性文档中设置已校验的原始属性，复制时也保留作者尺寸。
+        const img = document.createElement("template").content.ownerDocument.createElement("img");
+        for (const [name, value] of Object.entries({
+          src: src || null,
+          alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
+          title: typeof node.attrs.title === "string" ? node.attrs.title : null,
+          role: node.attrs.isDecorative === true ? "none" : null,
+          style: imageDimensionStyle(node.attrs),
+          draggable: "false",
+        })) {
+          if (value !== null) img.setAttribute(name, value);
+        }
         return [
           "figure",
           {

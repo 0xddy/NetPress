@@ -1,4 +1,4 @@
-import { DOMSerializer, Fragment, Slice, type Node } from "prosemirror-model";
+import { DOMParser, DOMSerializer, Fragment, Slice, type Node } from "prosemirror-model";
 import { closeHistory, history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
@@ -2617,24 +2617,43 @@ describe("区块 HTML 编辑", () => {
       const dimensionTree = saved();
       expect(applyBlockHtml(view, codec, "image", dimensionSource, dimensionSource)).toBe("ok");
       expect(saved()).toEqual(dimensionTree);
-      for (const width of ["50%", "20em", "calc(50% - 10px)", "var(--qa-Image-Width, 240px)"]) {
-        const authored = dimensionSource.replace("width:auto", `width:${width}`);
+      for (const [width, height] of [
+        ["50%", "77px"], ["20em", "77px"], ["-20px", "77px"], ["-1%", "77px"],
+        ["-0", "77px"], ["20PX", "77px"], ["2e2px", "77px"], ["50%", "-1px"],
+        ["calc(50% - 10px)", "77px"], ["var(--qa-Image-Width, 240px)", "77px"],
+      ]) {
+        const authored = dimensionSource.replace("width:auto", `width:${width}`).replace("height:77px", `height:${height}`);
         expect(applyBlockHtml(view, codec, "image", source("image")!, authored), width).toBe("ok");
-        expect(saved().blocks[0]!.attrs).toMatchObject({ width, height: "77px" });
+        expect(saved().blocks[0]!.attrs).toMatchObject({ width, height });
         const roundTrip = source("image")!;
         expect(roundTrip).toContain(`width:${width}`);
         expect(roundTrip).not.toMatch(/ (?:width|height)="/);
         const tree = JSON.parse(JSON.stringify(saved()));
         expect(docToTree(codec, treeToDoc(codec, tree))).toEqual(tree);
         const copied = DOMSerializer.fromSchema(schema).serializeNode(findById(view.state.doc, "image")!.node) as HTMLElement;
-        expect(copied.querySelector("img")?.style.width).toBe(width);
+        // CSSOM 会丢弃负尺寸并规范化单位；复制 HTML 必须保留安全作者原文。
+        const copiedStyles = copied.querySelector("img")!.getAttribute("style")!.split(";")
+          .map((declaration) => declaration.trim().replace(/:\s*/, ":"));
+        expect(copiedStyles).toContain(`width:${width}`);
+        expect(copiedStyles).toContain(`height:${height}`);
         expect(copied.querySelector("img")?.getAttribute("width")).toBeNull();
+        // 真正复制为 HTML 后重新解析，全部可复制属性及图注内容均应还原。
+        const pasted = document.createElement("div");
+        pasted.innerHTML = copied.outerHTML;
+        const parsed = DOMParser.fromSchema(schema).parse(pasted).firstChild!;
+        expect(parsed.type.name).toBe("core_image");
+        expect(parsed.attrs).toEqual(schema.nodes.core_image!.create({
+          src: "/new.png", alt: "新图", link: "/detail?x=1&y=2",
+          linkTarget: "_blank", rel: "ugc", linkClass: "source-link",
+          width, height, aspectRatio: "123/77", scale: "contain", focalPoint: { x: .25, y: .75 },
+        }).attrs);
+        expect(parsed.content.eq(findById(view.state.doc, "image")!.node.content)).toBe(true);
         expect(applyBlockHtml(view, codec, "image", roundTrip, roundTrip)).toBe("ok");
         expect(saved()).toEqual(tree);
         expect(undo(view.state, view.dispatch)).toBe(true);
         expect(saved()).toEqual(dimensionTree);
       }
-      for (const style of ["width:expression(alert(1))", "height:-1px", "object-fit:contain!important", "aspect-ratio:1/0", "object-position:200% 50%", "position:fixed"]) {
+      for (const style of ["width:expression(alert(1))", "height:calc(1px + 2)", "object-fit:contain!important", "aspect-ratio:1/0", "object-position:200% 50%", "position:fixed"]) {
         const bad = dimensionSource.replace(/style="[^"]*"/, `style="${style}"`);
         expect(applyBlockHtml(view, codec, "image", dimensionSource, bad)).toBe("invalid");
         expect(saved()).toEqual(dimensionTree);

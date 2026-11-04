@@ -89,7 +89,14 @@ export function imageDimensionStyle(attrs: Readonly<Record<string, unknown>>): s
 export function readImageDimensions(img: HTMLElement): Record<string, unknown> {
   const attrs: Record<string, unknown> = {};
   for (const name of ["width", "height"] as const) {
-    const inline = imageDimension(img.style[name]);
+    // CSSOM 会丢弃负宽高并规范化单位；单个安全声明保留作者原文。
+    // 重复声明仍按浏览器的级联结果读取，严格源码入口另行拒绝重复项。
+    const declarations = (img.getAttribute("style") ?? "")
+      .split(";")
+      .map((part) => part.split(":"))
+      .filter((parts) => parts.length === 2 && parts[0]!.trim().toLowerCase() === name);
+    const authored = declarations.length === 1 ? imageDimension(declarations[0]![1]!.trim()) : null;
+    const inline = authored ?? imageDimension(img.style[name]);
     const html = img.getAttribute(name);
     const value = inline ?? (html !== null && /^\d+$/.test(html) ? Number(html) : null);
     if (value !== null && imageDimension(value)) attrs[name] = value;

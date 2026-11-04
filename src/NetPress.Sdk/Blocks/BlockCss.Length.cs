@@ -5,8 +5,8 @@ namespace NetPress.Blocks;
 
 public static partial class BlockCss
 {
-    /// <summary>投影安全的非负 CSS 长度、百分比、auto 及 calc/min/max/clamp/var 表达式；无效值返回空引用。</summary>
-    /// <remarks>只接受长度语法，不接受资源、声明、注释或转义。保留单位及变量名，表达式的最终布局值由浏览器计算。</remarks>
+    /// <summary>投影安全的 CSS 长度、百分比、auto 及 calc/min/max/clamp/var 表达式；语法无效时返回空引用。</summary>
+    /// <remarks>只接受长度语法，不接受资源、声明、注释或转义。保留作者的符号、单位及变量名；特定属性是否接受负值及最终布局值由浏览器判断。</remarks>
     public static string? Length(string? value)
     {
         if (value is null || value.Length > 512)
@@ -42,8 +42,7 @@ public static partial class BlockCss
             if ((!literal && !char.IsAsciiLetter(source[0])) || !Value(out var value))
                 return false;
             Space();
-            return _position == source.Length && (value.Power is null or 1 || literal && value.Number == 0) &&
-                (!literal || !source.StartsWith('-'));
+            return _position == source.Length && (value.Power is null or 1 || literal && value.Number == 0);
         }
 
         private void Space()

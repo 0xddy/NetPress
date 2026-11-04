@@ -1679,12 +1679,12 @@ msgid "BackgroundImage.ChooseFile"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:369
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:320
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:324
 msgid "BackgroundImage.Contain"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:395
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:326
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:330
 msgid "BackgroundImage.ContainHelp"
 msgstr ""
 
@@ -1693,7 +1693,7 @@ msgid "BackgroundImage.Cover"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:393
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:327
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:331
 msgid "BackgroundImage.CoverHelp"
 msgstr ""
 
@@ -5293,7 +5293,7 @@ msgid "Cover.FixedBackground"
 msgstr ""
 
 #: client/editor/src/inspector/CoverInspector.tsx:169
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:389
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:393
 msgid "Cover.FocalLeft"
 msgstr ""
 
@@ -5304,7 +5304,7 @@ msgid "Cover.FocalPoint"
 msgstr ""
 
 #: client/editor/src/inspector/CoverInspector.tsx:180
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:389
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:393
 msgid "Cover.FocalTop"
 msgstr ""
 
@@ -7032,7 +7032,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:458
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:724
-#: client/editor/src/schema/schema.ts:480
+#: client/editor/src/schema/schema.ts:482
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:281
 msgid "Embed.Embed"
 msgstr ""
@@ -8192,21 +8192,21 @@ msgstr ""
 msgid "Image.Image"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:396
+#: client/editor/src/canvas/views/image.ts:415
 msgid "Image.ImageDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:184
+#: client/editor/src/canvas/views/image.ts:185
 #: client/editor/src/canvas/views/site-logo.ts:128
 msgid "Image.ImageNotFoundItHasBeenDeletedFromTheMedia"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:187
+#: client/editor/src/canvas/views/image.ts:188
 #: client/editor/src/canvas/views/video.ts:140
 msgid "Image.RemoveBlock"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:346
+#: client/editor/src/canvas/views/image.ts:365
 #: client/editor/src/canvas/views/video.ts:242
 msgid "Image.Selected"
 msgstr ""
@@ -8470,7 +8470,7 @@ msgstr ""
 msgid "ImageDimensions.Auto"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:319
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:323
 msgid "ImageDimensions.Cover"
 msgstr ""
 
@@ -8625,8 +8625,8 @@ msgid "ImageReplace.EditURL"
 msgstr ""
 
 #: client/editor/src/canvas/views/bindings.ts:411
-#: client/editor/src/canvas/views/image.ts:349
-#: client/editor/src/canvas/views/image.ts:378
+#: client/editor/src/canvas/views/image.ts:368
+#: client/editor/src/canvas/views/image.ts:397
 #: client/editor/src/canvas/views/site-logo.ts:39
 #: client/editor/src/canvas/views/site-logo.ts:60
 #: client/editor/src/canvas/views/site-logo.ts:76
@@ -8685,8 +8685,8 @@ msgstr ""
 msgid "ImageReplace.Submit"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:367
-#: client/editor/src/canvas/views/image.ts:370
+#: client/editor/src/canvas/views/image.ts:386
+#: client/editor/src/canvas/views/image.ts:389
 #: client/editor/src/canvas/views/site-logo.ts:54
 #: client/editor/src/canvas/views/site-logo.ts:57
 #: client/editor/src/toolbar/CoverControls.tsx:172
@@ -10598,7 +10598,7 @@ msgstr ""
 
 #: client/editor-sdk/src/controls/MediaControl.tsx:105
 #: client/editor-sdk/src/controls/RefControl.tsx:164
-#: client/editor/src/canvas/views/image.ts:186
+#: client/editor/src/canvas/views/image.ts:187
 #: client/editor/src/canvas/views/video.ts:138
 #: client/npui/src/behaviors/media-field.ts:114
 #: src/NetPress.UI/NpText.cs:69
@@ -18891,7 +18891,7 @@ msgstr ""
 msgid "UiBoard.SpecificationIndex"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:273
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:277
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:266
 #: client/editor/src/inspector/layout/UnitInput.tsx:114
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:243
@@ -19265,7 +19265,7 @@ msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:62
 #: client/editor/src/canvas/views/bindings.ts:110
-#: client/editor/src/canvas/views/image.ts:61
+#: client/editor/src/canvas/views/image.ts:62
 #: client/editor/src/toolbar/CaptionButton.tsx:18
 msgid "VideoControls.AddCaption"
 msgstr ""

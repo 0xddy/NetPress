@@ -12,7 +12,7 @@ const space = (c: string) => /^[ \t\r\n\f]$/.test(c);
 const letter = (c: string) => /^[a-z]$/i.test(c);
 type Value = { power: number | null; number: number | null };
 
-/** 非负字面长度、auto 或有长度量纲的计算表达式；变量名和作者单位不改写。 */
+/** 字面长度、auto 或有长度量纲的计算表达式；负值原文保留，属性适用范围由浏览器判断。 */
 export function cssLength(raw: string): string | null {
   if (raw.length > 512) return null;
   const source = raw.trim();
@@ -149,8 +149,7 @@ export function cssLength(raw: string): string | null {
   skip();
   return value &&
     position === source.length &&
-    (value.power === null || value.power === 1 || (literal && value.number === 0)) &&
-    (!literal || !source.startsWith("-"))
+    (value.power === null || value.power === 1 || (literal && value.number === 0))
     ? source
     : null;
 }
@@ -160,7 +159,7 @@ export function cssLengthInput(value: string | null): { value: string; unit: str
   if (value && cssLength(value)) {
     const match = numberPattern.exec(value);
     if (match)
-      return { value: String(Number(match[0])), unit: value.slice(match[0].length) || "px" };
+      return { value: String(Number(match[0])), unit: value.slice(match[0].length).toLowerCase() || "px" };
   }
   return { value: "", unit: "px" };
 }

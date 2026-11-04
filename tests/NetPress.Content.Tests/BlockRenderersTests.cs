@@ -133,7 +133,7 @@ public sealed class CoreBlockRendererHtmlTests
         }
         foreach (var invalid in new[]
         {
-            """{"width":-1,"height":"-2px","aspectRatio":"0/2","scale":"fill","focalPoint":{"x":0.5,"y":0.5}}""",
+            """{"width":-1,"height":-2,"aspectRatio":"0/2","scale":"fill","focalPoint":{"x":0.5,"y":0.5}}""",
             """{"width":"12px;color:red","height":"calc(50% + 2)","aspectRatio":"1/0","scale":"contain","focalPoint":{"x":-0.1,"y":1}}""",
             """{"width":null,"height":null,"aspectRatio":"1;position:fixed","scale":"cover","focalPoint":{"x":0,"y":1.1}}""",
         })
@@ -231,7 +231,8 @@ public sealed class CoreBlockRendererHtmlTests
         };
         var validLengths = lengthUnits.Select(static unit => "12.5" + unit).Concat(new[]
         {
-            "0", ".5rem", "1e2px", "10PX", " AuTo ", " 50% ", "calc(100% - 2rem)",
+            "0", "-0", "0px", "-1px", "-2px", "-20px", "-1%", "-20%", "20PX", "+20px", "2e2px", "calc(10px - 30px)",
+            ".5rem", "1e2px", "10PX", " AuTo ", " 50% ", "calc(100% - 2rem)",
             "calc(2 * 3rem)", "calc(30vw / 2)", "calc((100% - 2rem) / 2)",
             "min(50%, 20rem)", "max(10vh, 2em)", "clamp(1rem, 50vw, 80rem)",
             "var(--ImageWidth)", "var(--ImageWidth, 20ch)", "calc(var(--ImageWidth) - 2rem)",
@@ -262,14 +263,24 @@ public sealed class CoreBlockRendererHtmlTests
                 Assert.Equal("单位图", img.GetAttribute("alt"));
                 Assert.Equal("/units-link", unitDocument.QuerySelector("a")!.GetAttribute("href"));
                 Assert.Equal("单位<strong>说明</strong>", unitDocument.QuerySelector("figcaption")!.InnerHtml);
-                Assert.Equal(value == "10PX" ? "10" : null, img.GetAttribute("height"));
-                Assert.Equal(value == "10PX" ? "10" : null, img.GetAttribute("width"));
+                Assert.Equal(value switch { "10PX" => "10", "20PX" => "20", "0px" => "0", _ => null }, img.GetAttribute("height"));
+                Assert.Equal(value switch { "10PX" => "10", "20PX" => "20", "0px" => "0", _ => null }, img.GetAttribute("width"));
+                // 单独修改高度后，宽度原文与绑定回退仍保留，负宽度绝不变成 HTML 像素属性。
+                var changedAttrs = System.Text.Json.Nodes.JsonNode.Parse(reopened.Attrs!.Value.GetRawText())!.AsObject();
+                changedAttrs["height"] = 120;
+                reopened.Attrs = JsonSerializer.SerializeToElement(changedAttrs);
+                var changed = BlockTree.Parse(new BlockTree { Blocks = [reopened] }.ToJson()).Blocks[0];
+                Assert.Equal(value, changed.GetString("width"));
+                var changedRendered = await RenderAsync(JsonSerializer.Serialize(changed, BlockTreeJsonContext.Default.Block));
+                using var changedDocument = new HtmlParser().ParseDocument(changedRendered.Html.Value);
+                Assert.Equal("width:" + expected + ";height:120px", changedDocument.QuerySelector("img")!.GetAttribute("style"));
+                Assert.Equal(img.GetAttribute("width"), changedDocument.QuerySelector("img")!.GetAttribute("width"));
             }
         }
         Assert.Null(BlockCss.Length(null));
         foreach (var value in new[]
         {
-            "", " ", "12", "-1px", "-1%", "NaNpx", "Infinitypx", "1e999px", "10deg", "1fr", "1s",
+            "", " ", "12", "NaNpx", "Infinitypx", "1e999px", "10deg", "1fr", "1s",
             "calc(2)", "calc(1px + 2)", "calc(1px * 2px)", "calc(1px / 0)", "calc(1px / 2px)",
             "calc(100%- 2rem)", "calc(100% -2rem)", "calc(100% + 2rem", "calc()", "min()", "max(2, 3)",
             "clamp(1px, 2px)", "clamp(1px, 2px, 3px, 4px)", "var(width)", "var(--)",
@@ -285,6 +296,17 @@ public sealed class CoreBlockRendererHtmlTests
             var safe = await RenderAsync(JsonSerializer.Serialize(new { type = "core/image", attrs }));
             using var unitDocument = new HtmlParser().ParseDocument(safe.Html.Value);
             var img = unitDocument.QuerySelector("img")!;
+            Assert.Null(img.GetAttribute("style"));
+            Assert.Null(img.GetAttribute("width"));
+            Assert.Null(img.GetAttribute("height"));
+        }
+        // 旧数字属性仍拒绝负值；接受有符号字符串不改变旧数据契约。
+        var negativeNumbers = JsonSerializer.SerializeToElement(new { src = "/safe.png", width = -20, height = -1 });
+        Assert.Equal(new[] { "width", "height" }, BlockSchema.Validate(imageDefinition, negativeNumbers).Select(static error => error.Attribute).Distinct());
+        var negativeRendered = await RenderAsync(JsonSerializer.Serialize(new { type = "core/image", attrs = negativeNumbers }));
+        using (var negativeDocument = new HtmlParser().ParseDocument(negativeRendered.Html.Value))
+        {
+            var img = negativeDocument.QuerySelector("img")!;
             Assert.Null(img.GetAttribute("style"));
             Assert.Null(img.GetAttribute("width"));
             Assert.Null(img.GetAttribute("height"));

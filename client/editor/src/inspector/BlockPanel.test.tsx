@@ -577,6 +577,11 @@ describe("检查器 · 区块标签", () => {
       for (const [width, displayed, unit, step] of [
         ["50%", "50", "%", "0.1"],
         ["20em", "20", "em", "0.01"],
+        ["-20px", "-20", "px", "1"],
+        ["-1%", "-1", "%", "0.1"],
+        ["-0", "0", "px", "1"],
+        ["20PX", "20", "px", "1"],
+        ["2e2px", "200", "px", "1"],
         ["calc(50% - 10px)", "", "px", "1"],
         ["var(--qa-Image-Width, 240px)", "", "px", "1"],
       ]) {
@@ -596,13 +601,15 @@ describe("检查器 · 区块标签", () => {
           expect(unitSelect()!.getAttribute("aria-label")).toBe(__("UnitInput.SelectUnit"));
           expect([...unitSelect()!.options].map((option) => option.value)).toEqual([unit, "px"]);
           // 数字控件的原生步进产生 input 事件；保留当前单位而非把数字误当 px。
-          field("width").stepUp();
-          field("width").dispatchEvent(new Event("input", { bubbles: true }));
-          await flush();
-          expect(attrs()).toMatchObject({ width: `${Number(displayed) + Number(step)}${unit}`, height: null });
-          expect(undo(view.state, view.dispatch)).toBe(true);
-          await flush();
-          expect(canvas.getTree()).toEqual(original);
+          if (Number(displayed) >= 0) {
+            field("width").stepUp();
+            field("width").dispatchEvent(new Event("input", { bubbles: true }));
+            await flush();
+            expect(attrs()).toMatchObject({ width: `${Number(displayed) + Number(step)}${unit}`, height: null });
+            expect(undo(view.state, view.dispatch)).toBe(true);
+            await flush();
+            expect(canvas.getTree()).toEqual(original);
+          }
           unitSelect()!.value = "px";
           unitSelect()!.dispatchEvent(new Event("change", { bubbles: true }));
           await flush();
@@ -613,6 +620,17 @@ describe("检查器 · 区块标签", () => {
           expect(canvas.getTree()).toEqual(original);
         } else {
           expect(unitSelect()).toBeNull();
+          if (width === "20PX" || width === "2e2px") {
+            // 原生 ArrowUp 步进会触发 input，同轴编辑才规范化单位与科学记数。
+            field("width").stepUp();
+            field("width").dispatchEvent(new Event("input", { bubbles: true }));
+            await flush();
+            expect(field("width").value).toBe(String(Number(displayed) + 1));
+            expect(attrs().width).toBe(`${Number(displayed) + 1}px`);
+            expect(undo(view.state, view.dispatch)).toBe(true);
+            await flush();
+            expect(canvas.getTree()).toEqual(original);
+          }
         }
         await input("height", "120");
         expect(attrs()).toMatchObject({ width, height: "120px", scale: "cover" });
@@ -640,6 +658,49 @@ describe("检查器 · 区块标签", () => {
         await flush();
         expect(canvas.getTree()).toEqual(original);
         if (document.querySelector('[role="menu"]')) await open();
+      }
+      // 输入态保留负值；真实失焦才归零，撤销恢复作者数据及所有旁侧属性。
+      for (const [width, unit] of [["50%", "%"], ["20em", "em"], ["20px", "px"]]) {
+        canvas.setTree({
+          ...initial,
+          blocks: initial.blocks.map((block, index) => index ? block : {
+            ...block, attrs: { ...block.attrs, width, height: "auto" },
+          }),
+        });
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+        await flush();
+        const original = canvas.getTree();
+        field("width").focus();
+        await input("width", "-20");
+        expect(field("width").value).toBe("-20");
+        expect(attrs()).toMatchObject({ width: `-20${unit}`, height: null });
+        field("width").blur();
+        await flush();
+        expect(field("width").value).toBe("0");
+        expect(attrs().width).toBe(`0${unit}`);
+        // 原生 ArrowDown 在最小值处停住，不能再次产生负值。
+        field("width").stepDown();
+        field("width").dispatchEvent(new Event("input", { bubbles: true }));
+        await flush();
+        expect(field("width").value).toBe("0");
+        expect(attrs().width).toBe(`0${unit}`);
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(original);
+        await input("width", "2.5");
+        expect(field("width").value).toBe("2.5");
+        expect(attrs().width).toBe(`2.5${unit}`);
+        const decimal = canvas.getTree();
+        view.dispatch(closeHistory(view.state.tr));
+        await input("width", "");
+        expect(field("width").value).toBe("");
+        expect(attrs()).toMatchObject({ width: null, height: null });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(decimal);
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(canvas.getTree()).toEqual(original);
       }
       canvas.setTree(initial);
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));

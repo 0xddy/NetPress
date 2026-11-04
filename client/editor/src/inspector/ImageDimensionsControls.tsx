@@ -114,7 +114,7 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
     value: string,
     unit = (axis === "width" ? widthInput : heightInput).unit,
   ) => {
-    const next = value === "" ? null : `${Math.max(0, Number(value))}${unit}`;
+    const next = value === "" ? null : `${Number(value)}${unit}`;
     const w = axis === "width" ? next : width;
     const h = axis === "height" ? next : height;
     return {
@@ -264,6 +264,10 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
                       onInput={(event) => {
                         if (!event.currentTarget.validity.badInput)
                           changeDimension(axis, event.currentTarget.value);
+                      }}
+                      onBlur={(event) => {
+                        // 同原生控件：输入时保留负数，离开该输入框时才按最小值归零。
+                        if (Number(event.currentTarget.value) < 0) changeDimension(axis, "0");
                       }}
                     />
                     {(axis === "width" ? widthInput : heightInput).unit.toLowerCase() === "px" ? (

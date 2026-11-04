@@ -233,7 +233,7 @@ it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期�
   const expected = view.state.doc.firstChild!;
   const before = canvas.getTree();
   for (const value of [
-    "0", "auto", "50%", ".5em", "2REM", "1cqw", "1dvh", "1rlh", "1q",
+    "0", "-0", "-20px", "-1%", "-.5em", "20PX", "2e2px", "auto", "50%", ".5em", "2REM", "1cqw", "1dvh", "1rlh", "1q",
     "calc(50% - 10px)", "calc(2 * 3em)", "calc(3em / 2)",
     "min(50%, 20em)", "max(10px, 2rem)", "clamp(1px, 50%, 10em)",
     "var(--qa-Image-Width, 240px)", "calc(var(--Width) + 1px)",
@@ -243,7 +243,7 @@ it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期�
     expect(imageDimension(value), value).toBe(value);
   }
   for (const value of [
-    "", "-1px", "42", "NaNpx", "Infinitypx", "1e309px",
+    "", "-1", "42", "NaNpx", "Infinitypx", "1e309px",
     "url(https://example.test/x)", "expression(alert(1))", "1px/*x*/", "1\\70x",
     "calc(1px", "calc(1px))", "unknown(1px)", "min()", "clamp(1px, 2px)",
     "calc(1px + 2)", "calc(1px * 2px)", "calc(1px / 0)", "calc(1 + 2)",
@@ -256,6 +256,8 @@ it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期�
   }
   expect(imageDimension(123)).toBe("123px");
   expect(imageDimension(0)).toBe("0px");
+  for (const value of [-1, NaN, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY])
+    expect(imageDimension(value)).toBeNull();
   for (const patch of [
     { width: "123px", height: -1 }, { width: "1px;color:red" }, { width: Number.POSITIVE_INFINITY },
     { aspectRatio: "1/0" }, { scale: "fill" }, { focalPoint: { x: NaN, y: 0 } },

@@ -1964,15 +1964,16 @@ public sealed class TransferTests
         var unitWidths = new[]
         {
             "50%", "2em", "3rem", "4ex", "5vw", "6vh", "7vmin", "8vmax", "9ch",
+            "-1px", "-2px", "-20px", "-1%", "-20%", "-1rem", "0", "-0", "0px", "20PX", "+20px", "2e2px", "calc(10px - 30px)",
             "calc(100% - 2rem)", "min(50%, 20rem)", "max(10vh, 2em)",
             "clamp(1rem, 50vw, 80rem)", "var(--ImageWidth, 20ch)", "calc(var(--ImageWidth) - 2rem)",
-        };
+        }.SelectMany(static width => new[] { width, width }).ToArray();
         for (var index = 0; index < unitWidths.Length; index++)
         {
             var attributes = new JsonObject
             {
                 ["width"] = unitWidths[index],
-                ["height"] = "auto",
+                ["height"] = "120px",
                 ["aspectRatio"] = "4/3",
                 ["scale"] = "contain",
             };
@@ -1982,6 +1983,15 @@ public sealed class TransferTests
         }
         var tree = converter.Convert(source, new HtmlConvertOptions { MapMediaId = static id => id });
         Assert.Equal(5 + unitWidths.Length, tree.Blocks.Count);
+        // 沿用整数 px 的入站数值规范化；其它有符号与指数写法保持原文。
+        for (var index = 0; index < unitWidths.Length; index++)
+        {
+            var imported = tree.Blocks[index + 5];
+            if (unitWidths[index] is "20PX" or "0px")
+                Assert.Equal(unitWidths[index] == "20PX" ? 20 : 0, imported.GetInt32("width"));
+            else
+                Assert.Equal(unitWidths[index], imported.GetString("width"));
+        }
         Assert.Equal(123, tree.Blocks[3].GetInt32("width"));
         Assert.Equal(77, tree.Blocks[3].GetInt32("height"));
         Assert.Equal("auto", tree.Blocks[4].GetString("width"));
@@ -2024,10 +2034,18 @@ public sealed class TransferTests
             for (var index = 0; index < unitWidths.Length; index++)
             {
                 var unitImage = images[index + 5];
-                Assert.Equal("aspect-ratio:4/3;width:" + unitWidths[index] + ";height:auto;object-fit:contain", unitImage.GetAttribute("style"));
+                var expectedWidth = unitWidths[index] switch { "20PX" => "20px", _ => unitWidths[index] };
+                Assert.Equal("aspect-ratio:4/3;width:" + expectedWidth + ";height:120px;object-fit:contain", unitImage.GetAttribute("style"));
                 Assert.Null(unitImage.GetAttribute("width"));
                 Assert.Null(unitImage.GetAttribute("height"));
             }
+        }
+        // 标准 HTML 正文已包含所有作者属性和绑定，不依赖 WXR 私有备份。
+        var publicHtml = converter.Convert(html, new HtmlConvertOptions { MapMediaId = static id => id });
+        for (var index = 5; index < tree.Blocks.Count; index++)
+        {
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(tree.Blocks[index].Attrs!.Value.GetRawText()), JsonNode.Parse(publicHtml.Blocks[index].Attrs!.Value.GetRawText())), "公开 HTML 图片属性 " + index);
+            Assert.Equal(tree.Blocks[index].Bindings?.ContainsKey("src") == true, publicHtml.Blocks[index].Bindings?.ContainsKey("src") == true);
         }
         async Task<Content> Import(string slug)
         {
@@ -2075,8 +2093,11 @@ public sealed class TransferTests
         {
             var original = tree.Blocks[index + 5];
             var unitImage = reopenedUnits.Blocks[index + 5];
-            Assert.Equal(unitWidths[index], unitImage.GetString("width"));
-            Assert.Equal("auto", unitImage.GetString("height"));
+            if (unitWidths[index] is "20PX" or "0px")
+                Assert.Equal(unitWidths[index] == "20PX" ? 20 : 0, unitImage.GetInt32("width"));
+            else
+                Assert.Equal(unitWidths[index], unitImage.GetString("width"));
+            Assert.Equal(120, unitImage.GetInt32("height"));
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original.Attrs!.Value.GetRawText()), JsonNode.Parse(unitImage.Attrs!.Value.GetRawText())), "非像素图片属性 " + index);
             if (index % 2 == 1)
                 Assert.Equal(original.Bindings!["src"].Args!.Value.GetRawText(), unitImage.Bindings!["src"].Args!.Value.GetRawText());
@@ -2084,7 +2105,10 @@ public sealed class TransferTests
                 Assert.Null(unitImage.Bindings);
             // 单靠普通 HTML 的 style 也能恢复单位，不从 900/600 的自然像素误读显示框。
             var plain = Assert.Single(converter.Convert("<figure><img src=\"/plain.png\" width=\"900\" height=\"600\" style=\"width:" + unitWidths[index] + ";height:auto\"></figure>").Blocks);
-            Assert.Equal(unitWidths[index], plain.GetString("width"));
+            if (unitWidths[index] is "20PX" or "0px")
+                Assert.Equal(unitWidths[index] == "20PX" ? 20 : 0, plain.GetInt32("width"));
+            else
+                Assert.Equal(unitWidths[index], plain.GetString("width"));
             Assert.Equal("auto", plain.GetString("height"));
         }
 
@@ -2095,7 +2119,7 @@ public sealed class TransferTests
         Assert.Equal("123/77", styled.GetString("aspectRatio"));
         foreach (var invalid in new[]
         {
-            """{"width":-1,"height":"-2px","aspectRatio":"0/1","scale":"fill","focalPoint":{"x":-1,"y":0}}""",
+            """{"width":-1,"height":-2,"aspectRatio":"0/1","scale":"fill","focalPoint":{"x":-1,"y":0}}""",
             """{"width":"10px;color:red","height":"calc(50% + 2)","aspectRatio":"1/0","scale":"url(/bad)","focalPoint":{"x":0,"y":2}}""",
         })
         {
@@ -2107,7 +2131,7 @@ public sealed class TransferTests
 
         foreach (var value in new[]
         {
-            "12", "-1rem", "NaNpx", "1e999px", "calc(2)", "calc(1px + 2)", "calc(1px * 2px)",
+            "12", "NaNpx", "1e999px", "calc(2)", "calc(1px + 2)", "calc(1px * 2px)",
             "calc(1px / 0)", "calc(100%- 2rem)", "calc(100% -2rem)", "clamp(1px, 2px)",
             "min(10px, 2)", "var(width)", "url(/bad)", "expression(alert(1))", "12px;color:red",
             "calc(1px/**/ + 2px)", @"var(--image\width)",

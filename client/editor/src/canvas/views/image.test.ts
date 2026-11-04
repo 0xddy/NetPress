@@ -392,10 +392,11 @@ describe("图片节点视图", () => {
   });
 
   it("选择图片：写进媒体 ID、地址和替代文本，不把固有尺寸当作作者布局", async () => {
-    const { figure, view, said } = setup(
-      {},
-      { picks: [[mediaInfo(7, { alt: "七", width: 640, height: 480 })]] },
-    );
+    const item = mediaInfo(7, {
+      alt: "七", width: 1200, height: 900,
+      variants: { small: { url: "/media/7-small.png", width: 320, height: 240 } },
+    });
+    const { canvas, figure, view, said, service } = setup({}, { picks: [[item]] });
     click(figure, __("ImagePlaceholder.MediaLibrary"));
     await flush();
     const node = view.state.doc.child(0);
@@ -406,6 +407,53 @@ describe("图片节点视图", () => {
     expect(node.attrs.height).toBeNull();
     expect(said).toContain("已选择 图 7");
     expect(view.dom.querySelector("figure.npe-image")!.getAttribute("data-state")).toBe("ready");
+    const img = () => figure.querySelector("img")!;
+    expect(img().getAttribute("width")).toBe("1200");
+    expect(img().getAttribute("height")).toBe("900");
+    // 无效负 CSS 宽度回退到自然 HTML 宽度；非像素不能截取数字误作像素。
+    for (const [width, size, htmlWidth, cssWidth] of [
+      ["-20px", "full", "1200", ""],
+      ["50%", "full", "1200", "50%"],
+      ["20PX", "full", "20", "20px"],
+      ["-20px", "small", "320", ""],
+      ["-20px", "full", "1200", ""],
+    ]) {
+      view.dispatch(view.state.tr.setNodeMarkup(0, undefined, {
+        ...view.state.doc.firstChild!.attrs, width, height: "120px", size,
+      }));
+      const authored = canvas.getTree();
+      await flush();
+      expect(img().getAttribute("width")).toBe(htmlWidth);
+      expect(img().getAttribute("height")).toBe("120");
+      expect(img().style.width).toBe(cssWidth);
+      expect(img().style.height).toBe("120px");
+      expect(canvas.getTree()).toEqual(authored);
+      expect(view.state.doc.firstChild!.attrs).toMatchObject({ width, height: "120px", size });
+    }
+    // 连续换媒体时，旧请求迟到不得覆盖新项的自然尺寸，也不能改作者布局。
+    let finishOld!: (value: ReturnType<typeof mediaInfo>) => void;
+    vi.spyOn(service, "get").mockImplementation((id) => id === 8
+      ? new Promise((resolve) => { finishOld = resolve; })
+      : Promise.resolve(mediaInfo(9, { width: 1600, height: 1000 })));
+    view.dispatch(view.state.tr.setNodeMarkup(0, undefined, {
+      ...view.state.doc.firstChild!.attrs, media: 8, src: "/media/8.png",
+    }));
+    view.dispatch(view.state.tr.setNodeMarkup(0, undefined, {
+      ...view.state.doc.firstChild!.attrs, media: 9, src: "/media/9.png",
+    }));
+    const latest = canvas.getTree();
+    await flush();
+    expect(img().getAttribute("width")).toBe("1600");
+    expect(img().getAttribute("height")).toBe("120");
+    finishOld(mediaInfo(8, { width: 800, height: 500 }));
+    await flush();
+    expect(img().getAttribute("src")).toBe("/media/9.png");
+    expect(img().getAttribute("width")).toBe("1600");
+    expect(img().getAttribute("height")).toBe("120");
+    expect(img().style.width).toBe("");
+    expect(img().style.height).toBe("120px");
+    expect(canvas.getTree()).toEqual(latest);
+    canvas.destroy();
   });
 
   it("有媒体 ID 但媒体库查不到：进「找不到」态，能更换或删除区块", async () => {
