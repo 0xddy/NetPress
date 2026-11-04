@@ -10,7 +10,18 @@
 - 曾有artifacts批量删除auto-review拒绝，已告知用户；不得绕过重试。精确本次QA自有进程/私有容器清理走既有守卫。共享wp-reference-wordpress-1及db不动。
 - 没有手动上下文压缩工具；只维护本摘要，不声称已手动压缩。
 
-## 当前无活动QA：WP024副本缺项已完成
+## 当前无活动QA：NP018 / WP025已结束，准备残项合并补采
+
+- **NP018 exec session68080、WP025 exec session48204均已exit0**：31/38状态、0pageerrors、24/17冻结文件未变，context/browser/host/私有容器网络清理完成。不要再poll旧handle。当前可审返修设施，下一尚未启动。
+- 两站shell title/public/private/password/schedule全完成，公开匿名访客status200/正文；私密匿名/密码解锁/到时发布未验。NP devices全成，WP设备真实width1160→781→479且正文相同，但菜单本就不自动关闭，二次toggle误关漏选中态。两站new-tab在popup激活后父RAF settle超时；NPautosave200已记录，关闭popup后采集恢复，未判产品问题。
+- shell第二/最后返修已交付并锁定，root待审：menu按aria-expanded幂等；新页点击不await后台父settle，精确响应/同源新页正文后finally关闭本次popup并bringToFront恢复；visibilityState/URL及失败保存响应留证。下一NP只preview-new-tab dirty-preview，WP另preview-devices三项。suggestion未出现不反复跑同条件。
+- WP025 shared-style css-class/anchor/custom-css-save完整observed，不重跑。NP高级details>summary而设施只找button；四组控件零匹配不代表缺功能。NP菜单.npe-c-menu没有name、已设边框单项是menuitem；WP边框面板应.border-block-support-panel。NP统一→分边一次undo回最初无边框基线，未判历史bug。
+- shared_style_actions已接首次返修，当前仅其两文件可写：真实details展开/可见性closedDetails标注、NP无名菜单+role、WP稳定面板、复合历史合法initial/unified候选并redo完整split，静态核后锁定。下一NP七组（除shadow），WP四组border-edges/border-reset-single/reset-all/shadow；WPglobal和NPshadow同fixture条件不重跑。root等交付审后合并shell残项。
+- shell和shared-style均交付/root审读/nodecheck通过，父白名单/exports、两runner hash跟踪已接两模块。shared-style首交付前补readFrame安全过滤、WP分边fieldset、完整reset断言。shell已经用一轮返修，shared-style当前未用正式返修；独立完成标记不代表业务已验。
+- 两站不需要媒体，WP本轮未开PrivateUploads。下一未用NP019/WP026，先核不存在；只有当前请求未完成组才补，已成视频/结构/访客分页范围不重跑。
+- native_term_capabilities Terra只交初查（未全面11项），root进一步发现ThemeRuntime.cs779–780有word_count/reading_time过滤器，search.liquid与index.liquid已有搜索/术语/日期标题；仅模板能力，不当专用块等价。此部分尚未写G行，等集中结果一起更新。
+
+## 上轮已完成：WP024副本缺项
 
 - 新续轮基于5ea4feda；root已核访客分页复用并wx写query-visitor-reuse-review-025.json。QueryPaginationState完整算法与6ba61637逐字一致，EditorQueryTests访客阶段也逐字相同；四source hash、历史target1/1/full38/38已登记。只复用前后点击/keep参数/首末边界/显示限制/empty范围，不能称当前全验或全部组合。45已更新B24/B25/B27，其他多查询/嵌套/省略号与原生访客仍待核。
 - **shell-actions.cjs/README已交付并root审读**，首返已完成：跳过确定detached/隐藏子frame，主画布错误仍抛；collectionEnded表示循环结束，complete严格无pending且所有requested observed。nodecheck/require过。父netpress.cjs白名单/exports已接shell，两个runner冻结源加入shell-actions.cjs。尚未启动浏览器。
@@ -19,8 +30,6 @@
 
 - 本续轮基于97fbc115，七项G02/05/06/07/12/13/14源码补核已写45；root抽查CoreBlocks query、Theming日期ViewModels及login/logout forms（实际147–148）。只静态事实，未关闭G内部操作。
 - shared_style_gap_inventory Terra初查后root核：AdditionalBlockCss需html:unfiltered且binding禁用；BorderPanel按definition/binding重置；阴影仅CSS允许box-shadow、尚无专用控件证据。45新增S04八动作合并范围，未判确认缺陷。
-- **shell_internal_actions Sol high正在准备**shell-actions.cjs/README，仅两新文件可写，尚未完成/root审/接线。契约auditShellActions({page,platform,run,capture,settle})、cases.post.url；八组title-edit/preview-devices/preview-new-tab/prepublish-cancel/publish-public/publish-private/publish-password/schedule，独立草稿、真实UI、精确保存响应、同源新页、WP规范树/独立validity、owned beforeunload；不运行浏览器/服务。下一收到交付先审，再接入父与hash跟踪，拟NP018/WP025合并集中执行。不能因文件生成就称动作通过。
-- 本轮无产品/tests修改、无门禁/服务运行；保留用户33/AGENTS/CLAUDE。下一继续S01和S04集中发现，不返回已完成视频/结构组。
 
 - WP024 exec session20904已exit0：7状态、0pageerrors、15hash不变、context/browser/私有容器网络清理完成，structure.complete=true。副本规范树保留RichTextData作者文本，新ID/独立编辑正确，两次undo回原稿。不要再poll旧handle或重跑当前组。
 - NP017 session93451、WP023 session86862均exit0，72/38状态、零pageerrors、22/15hash稳定、资源清理完成；不要再poll这两个旧handle。
@@ -28,7 +37,6 @@
 - 原始复核structure-video-evidence-review-017-023.json：NP副本独立编辑后一次undo回初始完整原稿；WP命名/清空、隐藏/显示亦一次undo回初始，三者原始树严格相等。无需重跑，不把预设中间历史不成立当bug。
 - WP023副本DOM/顺序正确，attributes.content因RichTextData跨Playwright类实例丢失。最后返修model在浏览器内JSON.stringify/parse调用toJSON，保留全部字段，另记richTextAttributes路径/类/HTML；WP024已验证。NP017与WP024取证步骤数量/节奏不同，不将一undo/两undo直接判产品差异，不继续重复运行。
 - structure代理两轮已用完，由root维护；video只用首轮，还剩一轮；layout/text/table/query和初始block均root维护。
-- 下一未用NP018/WP025，启动前查不存在。E016解除组合入口缺口已记录；下一继续剩余S共享控件/原生G内部操作，不修产品、不跑全门禁。
 
 ## 最近完整结果（都已退出并清理）
 
