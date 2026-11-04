@@ -1679,12 +1679,12 @@ msgid "BackgroundImage.ChooseFile"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:369
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:238
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:274
 msgid "BackgroundImage.Contain"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:395
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:244
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:280
 msgid "BackgroundImage.ContainHelp"
 msgstr ""
 
@@ -1693,7 +1693,7 @@ msgid "BackgroundImage.Cover"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:393
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:245
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:281
 msgid "BackgroundImage.CoverHelp"
 msgstr ""
 
@@ -4267,8 +4267,8 @@ msgstr ""
 #: client/editor/src/inspector/ImageBindingControls.tsx:104
 #: client/editor/src/inspector/ImageBindingControls.tsx:107
 #: client/editor/src/inspector/ImageBindingControls.tsx:138
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:149
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:150
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:176
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:177
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:89
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:92
 #: client/editor/src/inspector/PageListPanel.tsx:180
@@ -4377,7 +4377,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/image-resize.ts:105
 #: client/editor/src/inspector/FlexItemControl.tsx:21
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:107
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:131
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:106
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:491
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:501
@@ -5293,18 +5293,18 @@ msgid "Cover.FixedBackground"
 msgstr ""
 
 #: client/editor/src/inspector/CoverInspector.tsx:169
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:307
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:343
 msgid "Cover.FocalLeft"
 msgstr ""
 
 #: client/editor/src/inspector/CoverInspector.tsx:128
 #: client/editor/src/inspector/CoverInspector.tsx:133
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:110
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:134
 msgid "Cover.FocalPoint"
 msgstr ""
 
 #: client/editor/src/inspector/CoverInspector.tsx:180
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:307
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:343
 msgid "Cover.FocalTop"
 msgstr ""
 
@@ -7723,7 +7723,7 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:116
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:245
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:106
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:130
 msgid "GallerySettings.AspectRatio"
 msgstr ""
 
@@ -7768,7 +7768,7 @@ msgid "GallerySettings.Options"
 msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:249
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:170
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:199
 msgid "GallerySettings.Original"
 msgstr ""
 
@@ -8250,12 +8250,12 @@ msgstr ""
 msgid "ImageDialog.Alt"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:179
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:208
 #: client/editor/src/media/ImageEditorDialog.tsx:439
 msgid "ImageDialog.AspectClassic"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:180
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:209
 #: client/editor/src/media/ImageEditorDialog.tsx:440
 msgid "ImageDialog.AspectClassicPortrait"
 msgstr ""
@@ -8268,7 +8268,7 @@ msgstr ""
 msgid "ImageDialog.AspectOriginal"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:178
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:207
 #: client/editor/src/media/ImageEditorDialog.tsx:438
 msgid "ImageDialog.AspectPortrait"
 msgstr ""
@@ -8277,22 +8277,22 @@ msgstr ""
 msgid "ImageDialog.AspectRatio"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:176
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:205
 #: client/editor/src/media/ImageEditorDialog.tsx:436
 msgid "ImageDialog.AspectSquare"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:177
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:206
 #: client/editor/src/media/ImageEditorDialog.tsx:437
 msgid "ImageDialog.AspectStandard"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:182
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:211
 #: client/editor/src/media/ImageEditorDialog.tsx:442
 msgid "ImageDialog.AspectTall"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:181
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:210
 #: client/editor/src/media/ImageEditorDialog.tsx:441
 msgid "ImageDialog.AspectWide"
 msgstr ""
@@ -8466,15 +8466,15 @@ msgstr ""
 msgid "ImageDialog.ZoomOut"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:206
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:240
 msgid "ImageDimensions.Auto"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:238
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:273
 msgid "ImageDimensions.Cover"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:190
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:219
 msgid "ImageDimensions.Custom"
 msgstr ""
 
@@ -8482,7 +8482,7 @@ msgstr ""
 msgid "ImageDimensions.ResolutionHelp"
 msgstr ""
 
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:109
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:133
 msgid "ImageDimensions.Scale"
 msgstr ""
 
@@ -17236,7 +17236,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/image-resize.ts:105
 #: client/editor/src/inspector/FlexItemControl.tsx:21
-#: client/editor/src/inspector/ImageDimensionsControls.tsx:108
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:132
 #: client/editor/src/inspector/SpacerSettings.tsx:28
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/SpacerSettings.tsx:32

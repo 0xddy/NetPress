@@ -14,11 +14,26 @@
 <h1>实施日志</h1>
 <p class="lead">按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进的记录：每个阶段结束时按验收标准逐条跑一遍，结论写在这里；过程中做出的、文档之外的决定也记在这里。最新的在最上面。</p>
 
+<h2 id="image-inspector-batch">2026-11-04 · 后续改为集中发现与批量修复</h2>
+<p>按用户要求调整推进方式：先集中对照一组相关页面，积累问题并冻结批次范围，再统一实施；开发中只跑针对性检查，整批冻结后执行完整门禁和集中宿主验收。纯截图问题单独补采，不重新执行已通过的整套业务流程。规则已写入 <code>agent.md</code>。本轮已验收的父布局尺寸修改先收尾，下面几项进入下一批统一核查，尚未逐项开始修改。</p>
+<table><thead><tr><th>范围</th><th>当前证据与状态</th><th>批次内核查</th></tr></thead><tbody>
+<tr><td>图片检查器页签</td><td>已确认 WordPress 有内容、设置、样式三个页签，本站为两个。真实附件及 URL-only 证据分别在 <code>image-inspector-tabs-media-reference/</code> 和 <code>image-inspector-tabs-reference/</code>。</td><td>一并核对媒体、分辨率、属性、高级及绑定图片的归属和键盘切换。</td></tr>
+<tr><td>尺寸与设置菜单位置</td><td>已观察到原生尺寸菜单位于桌面侧栏左侧，本站默认弹在按钮下方；冻结截图可见差异。</td><td>集中测量桌面与手机的最终位置、宽度和焦点，覆盖相关菜单后统一调整。</td></tr>
+<tr><td>手机手柄与 RTL</td><td>原生源码按视口和方向控制手柄；本站已验证桌面左右及居中，手机显隐和 RTL 尚未实测。</td><td>对照断点、左右与底部拖动，再决定具体修复，不先假定差异。</td></tr>
+<tr><td>外来非 px 图片尺寸</td><td>尚未核实原生导入与保存行为。</td><td>集中记录导入、画布、侧栏、保存重开与访客结果。</td></tr>
+</tbody></table>
+<p>另外保留一条引用内列表回车的偶发回归记录：全套运行失败、独立复跑通过，根因未确认；待收集足够证据后修复，不以增加等待时间代替诊断。</p>
+
+<h2 id="image-parent-dimensions">2026-11-04 · 图库与父布局下的图片尺寸工具</h2>
+<p>按隔离 WordPress 7.1.4 的实际面板与菜单调整图片控件：图库子图隐藏纵横比、独立宽高和拉伸，保留外边距及满足条件的焦点；flex/grid 子图由父布局提供子项宽度或网格跨度，图片本身显示纵横比与焦点。普通流布局保留原有全部工具。flex/grid 中已有 240px/150px 时，比例菜单显示原始而非自定义；选择 16/9、切回原始或单项重置比例均保留隐藏宽高，并设置 <code>scale:cover</code>。统一重置仍清除五个图片属性及外边距，不能因输入隐藏而遗漏。旧控件还会核对当前父布局，防止图片移动或父布局变化后按旧规则写入。</p>
+<p>原生证据见 <code>artifacts/admin-wp-remaining/image-parent-dimensions-reference/</code>、<code>image-parent-dimensions-interactions/</code>、<code>image-parent-reset-reference-002/</code> 和 <code>image-parent-ratio-reset-reference/</code>。图库裁剪与非裁剪、flex、grid、普通流各有一条普通图和可写绑定图，共十条独立内容；真实宿主验证尺寸工具和菜单显隐、比例切换、焦点编辑、一次撤销恢复全部重置、1440/390 侧栏、保存重开、访客输出及全部 CLI 正文/字段对账。首轮测试种子遗漏图库兼容附件列表，已按既有序列化契约补齐；第二轮暴露脚本误以为手机侧栏重开保留样式页签。原生实测 <code>image-parent-mobile-tabs-reference-002/</code> 确认重开返回首个页签，脚本改为通过实际 UI 再次选择样式。失败记录保留，没有据此改变产品行为。最终十条内容的 50 个阶段与 42 项具名检查通过，页面错误为零，十条 CLI 导出全部对账；菜单以弹出层动画结束后的最终位置量测并查看截图。最终证据为 <code>artifacts/admin-wp-remaining/image-parent-dimensions-live/freeze-005-work/</code>。</p>
+<p>前端 897 项通过，新增场景合并在既有检查器测试文件中；构建零警告，类型、样式、ESLint 和格式通过。Debug/Release 常规首跑各 718 项通过、57 项专项跳过，唯一失败是翻译模板中的源码行号；重新提取 23 条位置引用后，两配置的提取测试各 2 项复跑通过，没有改变译文。完整 Chromium 首跑 52/53，一条既有引用内列表回车检查失败；同一条独立复跑通过，尚未复现原因，保留日志 <code>artifacts/image-parent-e2e.log</code> 与 <code>image-parent-e2e-html-recheck.log</code>，不将其记作已修复的产品缺陷。后续继续核对图片检查器页签、手机缩放手柄、RTL 与外来非 px 尺寸。</p>
+
 <h2 id="image-layout-resize">2026-11-04 · 图片对齐布局的缩放、手柄与保存</h2>
 <p>隔离 WordPress 7.1.4 的 12 组实际画布观察确认：左对齐显示右侧和底部手柄，右对齐显示左侧和底部手柄，居中显示三个手柄；图库裁剪与非裁剪、flex/grid 父布局以及宽幅/全幅不显示缩放手柄，普通流布局保留。240×150 的图片向外拖动 30px 时，左右对齐变为 270×168.75，居中横向变为 300×187.5；普通底部拖动变为 288×180，居中底部变为 336×210。NetPress 原先只对居中横向位移乘二，本批修正底部位移，使其与原生一致。</p>
 <p>手柄改为原生的 23px 整边命中区与 15px 白底蓝圈，悬停边线使用 100ms 动画；减少动态效果时不播放边线动画。圈线在普通屏幕为 2px，高密度屏幕为 1.5px，数值进入既有样式变量。参考截图与尺寸在 <code>artifacts/admin-wp-remaining/image-layout-reference/</code>，对应 WordPress 源码片段和哈希保留在同目录。</p>
 <p>Chrome 156 的真实宿主使用五种布局各一张普通图与可写绑定图，共 10 条独立内容、118 项检查全部通过。每条均通过工具栏实际设置对齐、输入尺寸、鼠标拖动、单步撤销后重拖，再保存重开和检查访客尺寸；居中底部还验证 Escape 取消。绑定来源、回退属性、图注和相邻段落保留。CLI 导出的十条正文与字段逐一等于保存 API。证据在 <code>artifacts/admin-wp-remaining/image-layout-live/freeze-001-work/</code>。既有测试文件新增一个综合场景，前端 896 项、Debug/Release 常规测试各 719 项通过（各 57 项专项跳过），完整 Chromium 53 项全部通过；Release 构建零警告，类型、样式与格式检查通过。</p>
-<p>本批不据此宣称所有图片变体完成。下一组原生样式面板证据已采集到 <code>artifacts/admin-wp-remaining/image-parent-dimensions-reference/</code>：图库子图隐藏纵横比、宽高和拉伸；flex/grid 子图的宽高与拉伸工具替换为纵横比，并由父布局提供子项宽度或跨度控件。补充交互证据 <code>image-parent-dimensions-interactions/</code> 确认切换比例保留已有宽高，回到原始比例仍保留 cover；焦点控件继续按网址与 scale 显示，不能随尺寸工具一并隐藏。对应实现与真实宿主验收继续推进。RTL、外来非 px 尺寸和真机触控仍另列。</p>
+<p>本批不据此宣称所有图片变体完成。下一组原生样式面板证据已采集到 <code>artifacts/admin-wp-remaining/image-parent-dimensions-reference/</code>：图库子图隐藏纵横比、宽高和拉伸；flex/grid 子图的宽高与拉伸工具替换为纵横比，并由父布局提供子项宽度或跨度控件。补充交互证据 <code>image-parent-dimensions-interactions/</code> 确认切换比例保留已有宽高，回到原始比例仍保留 cover；焦点控件继续按网址与 scale 显示，不能随尺寸工具一并隐藏。对应实现与真实宿主验收已在<a href="#image-parent-dimensions">父布局尺寸批次</a>完成。RTL、外来非 px 尺寸和真机触控仍另列。</p>
 
 <h2 id="page-outline-query">2026-11-04 · 页面目录精简查询与 SQLite/PostgreSQL 对照</h2>
 <p>编辑器页面列表与访客目录现在通过可选的 <code>IContentOutlineStore</code> 读取 ID、父级、类型、slug 和标题，不再为目录解析每页正文、字段或加载术语。完整内容与投影共用过滤、排序、分页、表达式钩子、完整身份缓存和失效标签，并用独立缓存键区分结果。新增可选路由能力 <code>ISlugPermalinkRouter</code>：只有路由确认不依赖其他内容字段时才投影；未声明能力或拒绝该能力的插件继续收到完整正文和字段。SDK 契约与<a href="../design/17-content-data.html">查询设计文档</a>已同步，修正了旧文档把完整查询描述成懒加载投影的错误。</p>

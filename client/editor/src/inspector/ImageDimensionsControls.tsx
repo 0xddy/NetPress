@@ -25,15 +25,25 @@ const pixel = (raw: unknown) => {
 };
 export function useImageDimensions(store: EditorStore | undefined, node: Node, prefix: string) {
   const enabled = node.type.name === "core_image" && !!store;
+  const located = enabled ? findById(store.canvas.view.state.doc, String(node.attrs.id)) : null;
+  const parent = located ? store!.canvas.view.state.doc.resolve(located.pos).parent : null;
+  const showRatio = parent?.type.name !== "core_gallery";
+  const sizedLayout = ["flex", "grid"].includes(parent?.attrs.layout?.type);
   const width = pixel(node.attrs.width);
   const height = pixel(node.attrs.height);
+  const customSize = !sizedLayout && !!width && !!height;
   const ratio = imageAspectRatio(node.attrs.aspectRatio);
   const scale =
     node.attrs.scale === "cover" || node.attrs.scale === "contain" ? node.attrs.scale : null;
   const [lastScale, setLastScale] = useState<string | null>(scale);
   const [lastRatio, setLastRatio] = useState<string | null>(ratio);
   const drag = useRef<number | null>(null);
-  const identity = JSON.stringify([node.attrs.id, bindingsOf(node)]);
+  const identity = JSON.stringify([
+    node.attrs.id,
+    bindingsOf(node),
+    parent?.type.name,
+    parent?.attrs.layout?.type,
+  ]);
   const latest = useRef(identity);
   latest.current = identity;
   const alive = useRef(true);
@@ -43,15 +53,22 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
       alive.current = false;
     };
   }, []);
-  const current = () =>
-    alive.current &&
-    !!store &&
-    !store.canvas.view.isDestroyed &&
-    latest.current === identity &&
-    JSON.stringify([
-      blockTarget(store.canvas.view.state)?.node.attrs.id,
-      bindingsOf(blockTarget(store.canvas.view.state)?.node ?? node),
-    ]) === identity;
+  const current = () => {
+    if (!alive.current || !store || store.canvas.view.isDestroyed || latest.current !== identity)
+      return false;
+    const { state } = store.canvas.view;
+    const selected = blockTarget(state)?.node;
+    const target = findById(state.doc, String(node.attrs.id));
+    const liveParent = target ? state.doc.resolve(target.pos).parent : null;
+    return (
+      JSON.stringify([
+        selected?.attrs.id,
+        bindingsOf(selected ?? node),
+        liveParent?.type.name,
+        liveParent?.attrs.layout?.type,
+      ]) === identity
+    );
+  };
   const can = (patch: Readonly<Record<string, unknown>>) =>
     enabled &&
     current() &&
@@ -64,11 +81,17 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
   };
   const changeRatio = (value: string, reset = false) => {
     const next = value === "auto" ? null : value;
-    const nextScale = next ? lastScale || "cover" : null;
-    if (!can({ aspectRatio: next, height: null, scale: nextScale })) return;
+    // 父布局控制尺寸时，原生只写比例与 cover，保留隐藏的作者宽高。
+    const nextScale = sizedLayout ? "cover" : next ? lastScale || "cover" : null;
+    const patch = {
+      aspectRatio: next,
+      scale: nextScale,
+      ...(!sizedLayout ? { height: null } : {}),
+    };
+    if (!can(patch)) return;
     setLastRatio(next);
     if (nextScale) setLastScale(nextScale);
-    apply({ aspectRatio: next, height: null, scale: nextScale }, reset);
+    apply(patch, reset);
   };
   const dimensionPatch = (axis: "width" | "height", value: string) => {
     const next = value === "" ? null : `${Math.max(0, Number(value))}px`;
@@ -96,8 +119,9 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
       )
     : undefined;
   const source = bindingsOf(node).src ? (binding?.read() ?? "") : imageSource(node.attrs);
-  const showWidthHeight = node.attrs.align !== "wide" && node.attrs.align !== "full";
-  const showScale = !!ratio || !!(width && height);
+  const showWidthHeight =
+    showRatio && !sizedLayout && node.attrs.align !== "wide" && node.attrs.align !== "full";
+  const showScale = showRatio && !sizedLayout && (!!ratio || !!(width && height));
   const showFocal = !!source && !!scale;
   const point = imageFocalPoint(node.attrs.focalPoint) ?? { x: 0.5, y: 0.5 };
   const setPoint = (x: number, y: number) =>
@@ -120,14 +144,16 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
     focalPoint: () => apply({ focalPoint: null }, true),
   };
   const resetPatch = {
-    aspectRatio: { aspectRatio: null, height: null, scale: null },
+    aspectRatio: sizedLayout
+      ? { aspectRatio: null, scale: "cover" }
+      : { aspectRatio: null, height: null, scale: null },
     width: dimensionPatch("width", ""),
     height: dimensionPatch("height", ""),
     scale: { scale: "cover" },
     focalPoint: { focalPoint: null },
   };
   const modified = {
-    aspectRatio: !!ratio || !!(width && height),
+    aspectRatio: !!ratio || customSize,
     width: !!width,
     height: !!height,
     scale: scale === "contain",
@@ -137,6 +163,7 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
     ? (["aspectRatio", "width", "height", "scale", "focalPoint"] as const)
         .filter(
           (name) =>
+            (name !== "aspectRatio" || showRatio) &&
             ((name !== "width" && name !== "height") || showWidthHeight) &&
             ((name !== "scale" && name !== "focalPoint") ||
               (name === "scale" && showScale) ||
@@ -157,178 +184,187 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
   return {
     names: enabled ? IMAGE_DIMENSION_NAMES : [],
     items,
-    controls: enabled ? (
-      <div class="npe-image-dimensions">
-        <label class="npe-image-dimensions__field" for={`${prefix}-image-ratio`}>
-          <span>{labels.aspectRatio}</span>
-          <select
-            id={`${prefix}-image-ratio`}
-            value={width && height ? "custom" : ratio || "auto"}
-            disabled={!can(resetPatch.aspectRatio)}
-            onChange={(event) => changeRatio(event.currentTarget.value)}
-          >
-            <option value="auto">{__("GallerySettings.Original")}</option>
-            {IMAGE_ASPECT_RATIOS.map((value) => (
-              <option key={value} value={value}>
-                {
-                  (
+    controls:
+      enabled && (showRatio || showFocal) ? (
+        <div class="npe-image-dimensions">
+          {showRatio && (
+            <label class="npe-image-dimensions__field" for={`${prefix}-image-ratio`}>
+              <span>{labels.aspectRatio}</span>
+              <select
+                id={`${prefix}-image-ratio`}
+                value={customSize ? "custom" : ratio || "auto"}
+                disabled={!can(resetPatch.aspectRatio)}
+                onChange={(event) => changeRatio(event.currentTarget.value)}
+              >
+                <option value="auto">{__("GallerySettings.Original")}</option>
+                {IMAGE_ASPECT_RATIOS.map((value) => (
+                  <option key={value} value={value}>
                     {
-                      "1": __("ImageDialog.AspectSquare"),
-                      "4/3": __("ImageDialog.AspectStandard"),
-                      "3/4": __("ImageDialog.AspectPortrait"),
-                      "3/2": __("ImageDialog.AspectClassic"),
-                      "2/3": __("ImageDialog.AspectClassicPortrait"),
-                      "16/9": __("ImageDialog.AspectWide"),
-                      "9/16": __("ImageDialog.AspectTall"),
-                    } as Record<string, string>
-                  )[value]
-                }
-              </option>
-            ))}
-            {((width && height) || (ratio && !IMAGE_ASPECT_RATIOS.includes(ratio))) && (
-              <option value={width && height ? "custom" : ratio!}>
-                {__("ImageDimensions.Custom")}
-              </option>
-            )}
-          </select>
-        </label>
-        {showWidthHeight && (
-          <div class="npe-image-dimensions__pair">
-            {(["width", "height"] as const).map((axis) => (
-              <label key={axis} class="npe-image-dimensions__field" for={`${prefix}-image-${axis}`}>
-                <span>{labels[axis]}</span>
-                <span class="npe-image-dimensions__pixels">
-                  <input
-                    id={`${prefix}-image-${axis}`}
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder={__("ImageDimensions.Auto")}
-                    value={
-                      (axis === "width" ? width : height) === null
-                        ? ""
-                        : Number.parseFloat((axis === "width" ? width : height)!)
+                      (
+                        {
+                          "1": __("ImageDialog.AspectSquare"),
+                          "4/3": __("ImageDialog.AspectStandard"),
+                          "3/4": __("ImageDialog.AspectPortrait"),
+                          "3/2": __("ImageDialog.AspectClassic"),
+                          "2/3": __("ImageDialog.AspectClassicPortrait"),
+                          "16/9": __("ImageDialog.AspectWide"),
+                          "9/16": __("ImageDialog.AspectTall"),
+                        } as Record<string, string>
+                      )[value]
                     }
-                    disabled={!can(dimensionPatch(axis, ""))}
-                    onInput={(event) => {
-                      if (!event.currentTarget.validity.badInput)
-                        changeDimension(axis, event.currentTarget.value);
-                    }}
-                  />
-                  <span aria-hidden="true">px</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-        {showScale && (
-          <fieldset class="npe-image-dimensions__scale" disabled={!can({ scale: "cover" })}>
-            <legend>{labels.scale}</legend>
-            <div>
-              {(["cover", "contain"] as const).map((value) => (
-                <button
-                  type="button"
-                  key={value}
-                  aria-pressed={(scale || "cover") === value}
-                  onClick={() => {
-                    setLastScale(value);
-                    apply({ scale: value });
-                  }}
-                >
-                  {value === "cover" ? __("ImageDimensions.Cover") : __("BackgroundImage.Contain")}
-                </button>
-              ))}
-            </div>
-            <p class="npe-sb-help">
-              {scale === "contain"
-                ? __("BackgroundImage.ContainHelp")
-                : __("BackgroundImage.CoverHelp")}
-            </p>
-          </fieldset>
-        )}
-        {showFocal && (
-          <div class="npe-image-dimensions__field">
-            <span>{labels.focalPoint}</span>
-            <button
-              class="npe-image-dimensions__focal"
-              type="button"
-              aria-label={labels.focalPoint}
-              disabled={!can({ focalPoint: point })}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                drag.current = event.pointerId;
-                event.currentTarget.setPointerCapture(event.pointerId);
-                const rect = event.currentTarget.getBoundingClientRect();
-                if (rect.width && rect.height)
-                  setPoint(
-                    (event.clientX - rect.left) / rect.width,
-                    (event.clientY - rect.top) / rect.height,
-                  );
-              }}
-              onPointerMove={(event) => {
-                if (drag.current !== event.pointerId) return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                if (rect.width && rect.height)
-                  setPoint(
-                    (event.clientX - rect.left) / rect.width,
-                    (event.clientY - rect.top) / rect.height,
-                  );
-              }}
-              onPointerUp={(event) => {
-                drag.current = null;
-                if (event.currentTarget.hasPointerCapture(event.pointerId))
-                  event.currentTarget.releasePointerCapture(event.pointerId);
-              }}
-              onPointerCancel={() => {
-                drag.current = null;
-              }}
-              onLostPointerCapture={() => {
-                drag.current = null;
-              }}
-              onKeyDown={(event) => {
-                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
-                  return;
-                event.preventDefault();
-                const step = event.shiftKey ? 0.1 : 0.01;
-                setPoint(
-                  point.x +
-                    (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0),
-                  point.y +
-                    (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0),
-                );
-              }}
-            >
-              <img src={source} alt="" draggable={false} />
-              <span style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }} />
-            </button>
+                  </option>
+                ))}
+                {(customSize || (ratio && !IMAGE_ASPECT_RATIOS.includes(ratio))) && (
+                  <option value={customSize ? "custom" : ratio!}>
+                    {__("ImageDimensions.Custom")}
+                  </option>
+                )}
+              </select>
+            </label>
+          )}
+          {showWidthHeight && (
             <div class="npe-image-dimensions__pair">
-              {(["x", "y"] as const).map((axis) => (
-                <label key={axis} class="npe-image-dimensions__field">
-                  <span>{axis === "x" ? __("Cover.FocalLeft") : __("Cover.FocalTop")}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="1"
-                    value={Math.round(point[axis] * 100)}
-                    disabled={!can({ focalPoint: point })}
-                    onInput={(event) => {
-                      if (
-                        event.currentTarget.value !== "" &&
-                        !event.currentTarget.validity.badInput
-                      )
-                        setPoint(
-                          axis === "x" ? Number(event.currentTarget.value) / 100 : point.x,
-                          axis === "y" ? Number(event.currentTarget.value) / 100 : point.y,
-                        );
-                    }}
-                  />
+              {(["width", "height"] as const).map((axis) => (
+                <label
+                  key={axis}
+                  class="npe-image-dimensions__field"
+                  for={`${prefix}-image-${axis}`}
+                >
+                  <span>{labels[axis]}</span>
+                  <span class="npe-image-dimensions__pixels">
+                    <input
+                      id={`${prefix}-image-${axis}`}
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder={__("ImageDimensions.Auto")}
+                      value={
+                        (axis === "width" ? width : height) === null
+                          ? ""
+                          : Number.parseFloat((axis === "width" ? width : height)!)
+                      }
+                      disabled={!can(dimensionPatch(axis, ""))}
+                      onInput={(event) => {
+                        if (!event.currentTarget.validity.badInput)
+                          changeDimension(axis, event.currentTarget.value);
+                      }}
+                    />
+                    <span aria-hidden="true">px</span>
+                  </span>
                 </label>
               ))}
             </div>
-          </div>
-        )}
-      </div>
-    ) : null,
+          )}
+          {showScale && (
+            <fieldset class="npe-image-dimensions__scale" disabled={!can({ scale: "cover" })}>
+              <legend>{labels.scale}</legend>
+              <div>
+                {(["cover", "contain"] as const).map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={(scale || "cover") === value}
+                    onClick={() => {
+                      setLastScale(value);
+                      apply({ scale: value });
+                    }}
+                  >
+                    {value === "cover"
+                      ? __("ImageDimensions.Cover")
+                      : __("BackgroundImage.Contain")}
+                  </button>
+                ))}
+              </div>
+              <p class="npe-sb-help">
+                {scale === "contain"
+                  ? __("BackgroundImage.ContainHelp")
+                  : __("BackgroundImage.CoverHelp")}
+              </p>
+            </fieldset>
+          )}
+          {showFocal && (
+            <div class="npe-image-dimensions__field">
+              <span>{labels.focalPoint}</span>
+              <button
+                class="npe-image-dimensions__focal"
+                type="button"
+                aria-label={labels.focalPoint}
+                disabled={!can({ focalPoint: point })}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  drag.current = event.pointerId;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  if (rect.width && rect.height)
+                    setPoint(
+                      (event.clientX - rect.left) / rect.width,
+                      (event.clientY - rect.top) / rect.height,
+                    );
+                }}
+                onPointerMove={(event) => {
+                  if (drag.current !== event.pointerId) return;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  if (rect.width && rect.height)
+                    setPoint(
+                      (event.clientX - rect.left) / rect.width,
+                      (event.clientY - rect.top) / rect.height,
+                    );
+                }}
+                onPointerUp={(event) => {
+                  drag.current = null;
+                  if (event.currentTarget.hasPointerCapture(event.pointerId))
+                    event.currentTarget.releasePointerCapture(event.pointerId);
+                }}
+                onPointerCancel={() => {
+                  drag.current = null;
+                }}
+                onLostPointerCapture={() => {
+                  drag.current = null;
+                }}
+                onKeyDown={(event) => {
+                  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
+                    return;
+                  event.preventDefault();
+                  const step = event.shiftKey ? 0.1 : 0.01;
+                  setPoint(
+                    point.x +
+                      (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0),
+                    point.y +
+                      (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0),
+                  );
+                }}
+              >
+                <img src={source} alt="" draggable={false} />
+                <span style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }} />
+              </button>
+              <div class="npe-image-dimensions__pair">
+                {(["x", "y"] as const).map((axis) => (
+                  <label key={axis} class="npe-image-dimensions__field">
+                    <span>{axis === "x" ? __("Cover.FocalLeft") : __("Cover.FocalTop")}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={Math.round(point[axis] * 100)}
+                      disabled={!can({ focalPoint: point })}
+                      onInput={(event) => {
+                        if (
+                          event.currentTarget.value !== "" &&
+                          !event.currentTarget.validity.badInput
+                        )
+                          setPoint(
+                            axis === "x" ? Number(event.currentTarget.value) / 100 : point.x,
+                            axis === "y" ? Number(event.currentTarget.value) / 100 : point.y,
+                          );
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null,
   };
 }

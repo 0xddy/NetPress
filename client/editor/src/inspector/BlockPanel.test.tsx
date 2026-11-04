@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
+import { findById } from "../serialize/ids";
 import { createStore } from "../ui/store";
 import { Inspector } from "./Inspector";
 import { BlockPanel } from "./BlockPanel";
@@ -725,6 +726,264 @@ describe("检查器 · 区块标签", () => {
       expect(
         ui.querySelector("#npe-image-a-image-tab-settings")!.getAttribute("aria-selected"),
       ).toBe("true");
+    } finally {
+      canvas.destroy();
+    }
+  });
+
+  it("同站点图片随图库和父布局显示尺寸工具，比例保留隐藏宽高，统一重置可独立撤销且绑定来源不变", async () => {
+    const image = (id: string, attrs: Record<string, unknown> = {}) => ({
+      id,
+      type: "core/image",
+      attrs: { src: `/${id}.jpg`, width: "240px", height: "150px", ...attrs },
+    });
+    const margin = {
+      customMarginTop: "12px",
+      customMarginBottom: "12px",
+      customMarginLeft: "8px",
+      customMarginRight: "8px",
+    };
+    const galleryAttrs = {
+      ...margin,
+      aspectRatio: "1",
+      scale: "contain",
+      focalPoint: { x: 0.2, y: 0.7 },
+    };
+    const { canvas, store, ui } = setup(
+      {
+        v: 1,
+        blocks: [
+          ...[true, false].map((imageCrop) => ({
+            id: imageCrop ? "crop" : "free",
+            type: "core/gallery",
+            attrs: { imageCrop },
+            children: [image(imageCrop ? "crop-image" : "free-image", galleryAttrs)],
+          })),
+          {
+            id: "flex",
+            type: "core/group",
+            attrs: { layout: { type: "flex" } },
+            children: [
+              image("flex-image", margin),
+              {
+                ...image("bound-image", { ...margin, url: "/legacy-fallback.jpg" }),
+                bindings: { src: { source: "test/readonly", args: { key: "picture" } } },
+              },
+            ],
+          },
+          {
+            id: "grid",
+            type: "core/group",
+            attrs: { layout: { type: "grid", columnCount: 3 } },
+            children: [image("grid-image", margin)],
+          },
+          {
+            id: "flow",
+            type: "core/group",
+            attrs: { layout: { type: "default" } },
+            children: [image("flow-image", galleryAttrs)],
+          },
+        ],
+      },
+      undefined,
+      nullMediaService,
+      null,
+      definitions.map((definition) =>
+        definition.name === "core/group"
+          ? { ...definition, supports: { ...definition.supports, layout: true } }
+          : definition,
+      ),
+    );
+    const { view } = canvas;
+    const target = (id: string) => findById(view.state.doc, id)!;
+    const attrs = (id: string) => target(id).node.attrs;
+    const select = async (id: string) => {
+      view.dispatch(
+        view.state.tr.setSelection(NodeSelection.create(view.state.doc, target(id).pos)),
+      );
+      render(<BlockPanel variant="sidebar" store={store} announce={() => {}} />, ui);
+      await flush();
+      ui.querySelector<HTMLButtonElement>('[id$="-image-tab-styles"]')!.click();
+      await flush();
+    };
+    const field = (name: string) =>
+      ui.querySelector<HTMLInputElement | HTMLSelectElement>(`[id$="-image-${name}"]`);
+    const button = (label: string) =>
+      document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const open = async () => {
+      button(__("DimensionsPanel.DimensionsOptions")).click();
+      await flush();
+    };
+    const choose = async (value: string) => {
+      field("ratio")!.value = value;
+      field("ratio")!.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+    };
+    const menu = () => [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]'),
+    ];
+    const assertMargin = () => {
+      for (const axis of ["Vertical", "Horizontal"]) {
+        const label = `${__(`DimensionsPanel.${axis}`)} ${__("DimensionsPanel.Margin")}`;
+        expect(ui.querySelector(`.npe-dimensions input[aria-label="${label}"]`)).not.toBeNull();
+      }
+    };
+    const assertHidden = async (gallery: boolean) => {
+      expect(field("ratio") === null).toBe(gallery);
+      expect(field("width")).toBeNull();
+      expect(field("height")).toBeNull();
+      expect(ui.querySelector(".npe-image-dimensions__scale")).toBeNull();
+      assertMargin();
+      await open();
+      for (const label of [
+        __("Spacer.Height"),
+        __("ImageDimensions.Scale"),
+        ...(gallery || ui.querySelector(".npe-grid-span") ? [__("Common.Width")] : []),
+        ...(gallery ? [__("GallerySettings.AspectRatio")] : []),
+      ]) {
+        expect(
+          menu().some(
+            (item) => item.querySelector(".npe-c-menu__text > span")?.textContent === label,
+          ),
+        ).toBe(false);
+      }
+      if (!gallery) {
+        expect(
+          menu().some(
+            (item) =>
+              item.querySelector(".npe-c-menu__text > span")?.textContent ===
+              __("GallerySettings.AspectRatio"),
+          ),
+        ).toBe(true);
+      }
+      await open();
+    };
+    const resetAll = async (id: string) => {
+      const before = { ...attrs(id) };
+      const depth = undoDepth(view.state);
+      await open();
+      menu()
+        .find((item) => item.textContent === __("BindingsPanel.ResetAll"))!
+        .click();
+      await flush();
+      expect(attrs(id)).toEqual({
+        ...before,
+        width: null,
+        height: null,
+        aspectRatio: null,
+        scale: null,
+        focalPoint: null,
+        customMarginTop: null,
+        customMarginBottom: null,
+        customMarginLeft: null,
+        customMarginRight: null,
+        ...(before.flexItem ? { flexItem: null } : {}),
+        ...(before.gridSpan ? { gridSpan: null } : {}),
+      });
+      assertMargin();
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      await flush();
+      expect(attrs(id)).toEqual(before);
+      await open();
+    };
+    try {
+      for (const id of ["crop-image", "free-image"]) {
+        await select(id);
+        await assertHidden(true);
+        expect(ui.querySelector(".npe-image-dimensions__focal")).not.toBeNull();
+        await open();
+        expect(button(`${__("Common.Reset")} ${__("Cover.FocalPoint")}`)).not.toBeNull();
+        await open();
+        await resetAll(id);
+      }
+      for (const id of ["flex-image", "grid-image", "bound-image"]) {
+        await select(id);
+        await assertHidden(false);
+        expect(field("ratio")!.value).toBe("auto");
+        expect(
+          [...(field("ratio") as HTMLSelectElement).options].some((o) => o.value === "custom"),
+        ).toBe(false);
+        const original = { ...attrs(id) };
+        if (id === "grid-image") {
+          const column = ui.querySelector<HTMLInputElement>('input[id$="-columnSpan"]')!;
+          expect(column.max).toBe("3");
+          column.value = "2";
+          column.dispatchEvent(new Event("input", { bubbles: true }));
+          await flush();
+          expect(attrs(id).gridSpan).toEqual({ columnSpan: 2 });
+        } else {
+          const fill = [...ui.querySelectorAll<HTMLButtonElement>(".npe-flex-item button")].find(
+            (item) => item.textContent === __("FlexItem.Fill"),
+          )!;
+          fill.click();
+          await flush();
+          expect(attrs(id).flexItem).toMatchObject({ selfStretch: "fill" });
+        }
+        await choose("16/9");
+        expect(attrs(id)).toMatchObject({
+          width: "240px",
+          height: "150px",
+          aspectRatio: "16/9",
+          scale: "cover",
+        });
+        await choose("auto");
+        expect(attrs(id)).toMatchObject({
+          width: "240px",
+          height: "150px",
+          aspectRatio: null,
+          scale: "cover",
+        });
+        await choose("16/9");
+        await open();
+        button(`${__("Common.Reset")} ${__("GallerySettings.AspectRatio")}`).click();
+        await flush();
+        expect(attrs(id)).toMatchObject({
+          width: "240px",
+          height: "150px",
+          aspectRatio: null,
+          scale: "cover",
+        });
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(attrs(id).aspectRatio).toBe("16/9");
+        await open();
+        await resetAll(id);
+        expect(attrs(id).src).toBe(original.src);
+        expect(attrs(id).url).toBe(original.url);
+        expect(attrs(id)[BINDINGS_ATTR]).toEqual(original[BINDINGS_ATTR]);
+      }
+      await select("flow-image");
+      expect(field("ratio")!.value).toBe("custom");
+      expect(field("width")!.value).toBe("240");
+      expect(field("height")!.value).toBe("150");
+      expect(ui.querySelector(".npe-image-dimensions__scale")).not.toBeNull();
+      await open();
+      for (const label of [
+        "Common.Width",
+        "Spacer.Height",
+        "ImageDimensions.Scale",
+        "GallerySettings.AspectRatio",
+      ]) {
+        expect(menu().some((item) => item.textContent?.includes(__(label)))).toBe(true);
+      }
+      await open();
+      // 父布局刚改变、尚未重绘时，旧比例事件也不能按 flow 规则清掉隐藏高度。
+      const stale = field("ratio")!;
+      const before = { ...attrs("flow-image") };
+      const parent = target("flow");
+      view.dispatch(
+        view.state.tr.setNodeMarkup(parent.pos, undefined, {
+          ...parent.node.attrs,
+          layout: { type: "flex" },
+        }),
+      );
+      stale.value = "16/9";
+      stale.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+      expect(attrs("flow-image")).toEqual(before);
+      await assertHidden(false);
+      expect(field("ratio")!.value).toBe("1");
     } finally {
       canvas.destroy();
     }
