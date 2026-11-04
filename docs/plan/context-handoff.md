@@ -1,5 +1,16 @@
 # NetPress 接续记录
 
+## 最新续轮结果（2026-11-05，优先于下方记录）
+
+- 文档提交514dd648已完成；之后32/45/本摘要新增012/018证据尚未提交。产品/tests未变，33/AGENTS/CLAUDE保留。
+- **当前没有活动QA。** NP012 session25787、WP018 session4072均exit0，172/222状态、0pageerrors、18/11hash全不变，context/browser/host/私有容器网络清理已核。勿再poll旧handle。下一WorkName NP013/WP019须确认不存在。
+- NP012 table alignment+undo完成；merge→实际重新点击合并格→split→一次undo作者树完整恢复，raw grid唯一差异ProseMirror-selectednode类。离线table-evidence-review-012.json已核，只剩下一次undo撤销merge未执行。root已修semanticGrid仅排除两个选中类，保留原始证据/作者class。WP018 alignment+四插入undo全部完成，后续无需table重跑。
+- NP012 query 5组预览均匹配完整真实render响应及最终DOM：perPage3 F/E/D、offset1 E/D、sort A/B、category E/C、empty无标题。title-link仍未操作：input有id但label无for，旧逻辑漏ancestor fallback；root已修真实祖先label后备。WP018 empty offset100、excerpt-more、title-level修改/undo完成。访客分页/其他查询组合仍未测。
+- NP012 text22组：heading-level/heading-transform/list-order/list-start/list-reversed已完整UI+undo/redo；HTML源变更+undo/redo已采但预览未完成；其他真实选区/聚焦/toolbar定位失败保留pending。WP018四格式、list-order/indent/start/reversed、quote-edit/citation、code-edit、classic-convert、save-paragraph/save-list已采；文本链接、heading、HTML初始化、classic-edit待补。WP语言入口扩展边界不当NP缺陷。
+- text_internal_actions已接第二/最后设施返修，仅text模块/README，当前可编辑；完成后root审再启动。重点真实click后page.keyboard避免nonfocusable p.press模糊焦点、实际toolbar上下文、真实WP文本link/HTMLschema，不凭图片弹框猜文本控件。之后root接手。table/query返修额度已用尽，由root维护。
+- raw_attribute_audit Terra索引已完成44unique核心/101object-array字段；2confirmed仍E009。root抽查group/overlay-close/query及table，纠正table.rows：schema/canvas.ts34–35/52–54的consumedAttribute排除，无新增问题。索引限一般侧栏，不外推动态插件/全部支持参数。
+- 本轮产品没有修改、没有新增正式tests/完整门禁，仍全编辑器集中发现。下一批只补缺项并接续剩余布局/导航/共享操作；已有证据适用直接复用。
+
 ## 最新增量（2026-11-05，表格／查询结果已复核，准备文字合并补采）
 
 - 上一提交4c5fe832；当前仍发现阶段，产品/tests不改、全门禁不跑。32/45已登记本轮实测、E011/E012及H001，尚未提交；保留用户33、AGENTS.md、CLAUDE.md。
