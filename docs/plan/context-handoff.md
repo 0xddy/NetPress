@@ -10,9 +10,9 @@
 - 批量 artifacts 删除曾被自动审批拒绝，已告知用户，不重试绕过。只清理本批明确自有 QA 进程/容器。共享 wp-reference-wordpress-1/db-1 不动。
 - 活跃浏览器期间不得重构建 served JS/CSS/Host/CLI。截图 caret:initial，默认隐藏光标会改 contenteditable。
 
-## 本批：导航覆盖层生命周期（待本次提交）
+## 上批：导航覆盖层生命周期（249f8051）
 
-上次提交 734ec803。本批源代码、测试、双语 PO/生成文件及计划 30/32/43 已完成，提交前复查工作区；完成后用 git log 确认新提交。
+覆盖层批次已提交249f8051；用户文件仍未纳入提交。当前推进引用列表Enter诊断。
 
 - NavigationOverlayControl：空列表仅创建；缺失引用但存在相邻模板时保留“缺失”选项，隐藏编辑，警告提供真实默认重置/新建。选择默认清引用；标题加号、按钮可访问名、警告整句翻译、箭头和原生颜色几何已对齐。
 - actions/navigation-overlays/PublishButton/useShortcuts：只有当前模板脏时直接保存，其他文章/菜单/identity/globals/模板脏时复核；按钮和 Ctrl+S 同入口。成功保存 closeHistory，失败不切组；保留在途编辑/标题与销毁后响应保护。
@@ -51,3 +51,27 @@
 - Windows rg不展开路径glob；HTML单行可能极长，只提取定点短段。JSON只输出小字段。
 - 原生fixture共享WP文件只读，私有tmpfs DB；验证HostConfig.Tmpfs并拒绝volume/bind，精确ID清理。
 - 根NodeViewDesc不直接有view，勿猜d.pmViewDesc.view。真实恢复工具栏需两个不同mouse move。图片attached+naturalWidth，按blockId定位。
+
+当前诊断临时改动：create.ts将view赋给dom.__npProbeView，仅供真实事件取证，必须撤除后重新构建再提交。Sol quote_enter_probe_fixture仅准备artifacts/admin-wp-remaining/quote-enter-diagnostic隔离脚本，不运行服务。现有失败无专属trace，artifacts/quote-allowed截图被后续定向运行覆盖，不能当作失败截图。
+
+诊断hook已在运行前撤除：QuoteCitationView的desc.spec.view可直接只读取到实际EditorView；产物重新构建后冻结到quote-enter-diagnostic-freeze-002.json，旧freeze仅临时编译证据不可使用。
+
+### 引用列表诊断追加
+
+- 产品临时hook完全撤除，create.ts无diff；JS/CSS重新构建后与overlay freeze003完全相同，权威quote-enter-diagnostic-freeze-002.json。所有产品资源冻结，不在QA期间构建。
+- Sol quote_enter_probe_fixture完成 artifacts/admin-wp-remaining/quote-enter-diagnostic 三文件。root修登录后无script[data-np-ctx]改csrf API，以及导航前等待资源body哈希读取。baseline001/002为脚本失败，未进入受测动作；003连续40轮全过、11hash不变、浏览器cleanup成功，9282退出0。每轮原始状态约1.2MB，仅诊断不算产品验收。
+- 原有EditorInteractionTests.cs在CheckAllowedBlocksAsync末尾有**临时**诊断：从artifact client.cjs提取installProbe函数，page.evaluate安装，同一个原DOM断言顺便保存before快照；finally将events.json写唯一Guid目录artifacts/quote-enter-e2e，失败保存caret:initial截图。不得把这份artifact依赖直接提交；后续撤除或整理为自足失败诊断。
+- dotnet build E2E Release --no-dependencies通过。原综合场景诊断001通过1/1，1m07s，54343退出0；事件证据3a948130426240c78d0302e239a892a6，DOM与PM都在列表末尾(anchor63)，Enter plugin$3成功，filter均true。
+- 当前运行session65256：原综合场景诊断002至006（最多五次独立运行，遇失败即停），每次单独日志quote-enter-e2e-diagnostic-NNN.log/唯一事件目录。不要把重复通过当作根因定位，不能放宽断言或添加固定等待。
+- 新Terra quote_selection_static_audit只读审QuoteInlineEditor父级刷新副作用；旧quote_enter_evidence已完成，本次无失败专属截图/trace，固定截图已被后续覆盖。
+
+## 用户最新转向（优先于上文旧下一批）
+
+用户要求：一次性发现块编辑器所有问题，集中记文档，再逐一修复，最后统一测试，避免反复加载上下文/耗时。已响应并暂停单点quote试修。不要继续65256后的light实验。
+
+- 65256已退出0：原综合诊断002–006全通过，加001共6次。baseline003简化40次也过，均不代表根因修复。
+- tests/EditorInteractionTests.cs临时探针依赖已完整恢复到HEAD（git diff无内容），Release测试程序集--no-dependencies恢复构建成功；create.ts也无diff。所有QA都已结束。probe-light.js仅准备未运行。
+- 新 docs/plan/45-editor-issue-audit.html：44个实际server核心区块逐行覆盖，S01–07外壳共享面，E001偶发Enter未定/E002inserter预算/E003失败证据覆盖，2用户例外与外部条件。当前仅范围与历史问题汇总，真实全量巡检尚未完成。docs/assets/site.js已加45导航，30/43加入口，32有editor-full-audit记录；链接锚点核查与nodecheck过。
+- 实际server44；client镜像31不是完整数。PatternContent.RefBlock=core/pattern-ref（不是core/block）。core/audio/file未登记，计划只有媒体库和媒体tab提及，不凭此断言明确承诺缺陷。
+- 三Terra inventory已完成；初报混入旧待办，root要求核正：custom-binding-write已完成插件来源文字写回，image-input-boundary/image-saved-history已完成非px和历史；不得当未修。已有证据复用不全量重跑。
+- Sol high editor_full_audit_fixture正在准备 artifacts/admin-wp-remaining/editor-full-audit 下NP/WP独立脚本，只写artifacts不运行。任务：私有隔离站点一次启动，实际注册和外壳入口清单；可先可靠完成注册+初始页面，其他缺项明确。主会话审阅运行，不改产品。必须使用WP私有tmpfs/只读共享代码/精准清理；NP freeze003（与quote-diagnostic-freeze002相同）和Events307。待收到脚本后进入广度巡检，集中写45台账，清单未冻结前不修复产品。
