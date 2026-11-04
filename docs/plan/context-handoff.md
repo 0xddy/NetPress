@@ -1,5 +1,16 @@
 # NetPress 接续记录
 
+## 最新结果：014/020设施中断已清理（2026-11-05）
+
+- 最新提交96f6f5b0。32/45/handoff增加E014及本段partial结果未提交；保留33/AGENTS/CLAUDE，产品/tests不改。
+- **无活动QA。** NP014 session44914、WP020 session40725在0054后无新进度；layout navigate与parent都listenerCount>1 return，未保存beforeunload无人处理。0057 root核精确run命令路径，taskkill /T /F Node25172(NP)/17652(WP)树，runner各exit1，19/12hash不变、WPcleanup true、相关Node/host进程不在。不得再poll旧handle或重启原目录。下一NP015/WP021先确认不存在。
+- text两站最终summary已独立写且源hash不变，可复用；父和layout无最终summary，不称整轮通过/零pageerrors。NP014 strike/inline-code两组全完成。WP020 HTML组完成：编辑代码、HTML/CSS/JS tabs、全屏、HTML更新/undo/redo、实时iframe、重开/取消；CSS/JS只入口。WP新窗口已打开编辑+高级，但checkbox实际“在新窗口打开”，root已把定位中设可选。下一text只WP link-new-window，NP剩余scope为空不要调用text。
+- layout原始progress+每step：NP6组，group-variants3动作完整；group-width3动作完整，inherit只是未证独立入口不重跑；columns2→3/垂直对齐完整，mobile入口缺失E014；column-width35%完整；buttons-layout仅justify完整，orientation/wrap待定位；button-content-link URL/newwindow完整，text因未链接按钮不是a待补。WP3组：group-variants/group-width同上完整；columns2→3实际新增成功但新column isValid=true无validationIssues，工具强要[]误报（本地blocks.js3227+createBlock无issues字段），其后历史/mobile/vertical未执行。其他组未开始。
+- E014已登记数量range/number及mobile-stack checkbox入口/属性差异：WP020实际controls/NP014无，同NP definitions829–850/CoreBlocks329–334仅verticalAlign；NP已有工具栏预设2→3，未断言手机实际布局错误。E013补原生020实测，但CSS/JS权限/执行/文章保存未测。
+- layout_internal_actions收到第二/最后返修，当前可改唯一layout两文件：模块负责owned beforeunload、parent独自让权；group/seed-start进度；isValidtrue+issues缺省接受但保留记录，非法/非空拒绝；NPbutton真实非a文本；方向/换行实际入口；增加NP_AUDIT_LAYOUT_PLAN按组→stage筛选，避免重跑已证部分。
+- 拟下一NP仅layout：buttons-layout orientation/wrap；button-content-link text；button-style-width outline/width-preset-end；separator-style wide/dots；spacer-height height-input；save-roundtrip整组。WP先text唯一新窗口，再layout排除已证group-variants/group-width，剩余8组全。父已接layout19/12跟踪。等待代理最后返修/root审后启动，之后root维护。
+- text/table/query返修已用尽由root维护。shared-evidence-inventory.json仍partial45动作4旧原始证据，不能关S行；raw44/101索引见下。集中发现未结束，不产品修复/全门禁。
+
 ## 最新结果（2026-11-05，013/019均已终止）
 
 - 最近提交0e0510dd。32/45/handoff增加本段013/019证据与E013尚未提交；产品/tests未改，保留33/AGENTS/CLAUDE。
