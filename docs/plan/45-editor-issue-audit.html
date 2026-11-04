@@ -13,8 +13,7 @@
 <li>统一验收：整批修复冻结后，运行一次完整前端、类型／lint、Release 构建、Debug/Release、格式、Chromium 及汇总的原生对照／CLI／访客验证。失败后仅复跑失败及受影响检查，范围扩大才扩测。</li></ol>
 <p>每项状态只使用：待巡检、待核实、已确认、待修复、已修待验、已验收、明确例外、外部条件。覆盖完成不等于不存在任何潜在缺陷；本轮结论必须注明实际检查的状态和组合。</p>
 <h2 id="issues">问题登记</h2>
-<p>NP016／WP022集中采集已结束：109／141状态、零页面错误，自有资源已清理。原生布局残项全部补齐；两站嵌套选择、展开折叠、上下移动及撤销、移动锁/删除锁和解锁已采。视频及结构菜单仍有采集定位残项，具体范围见下，不算整轮验收。</p>
-<p>2026-11-05 续轮：NP015／WP021分别38／70状态，零页面错误，19／12冻结源未变且自有资源已清理。本站按钮文字、轮廓/宽度、分隔线、间隔高度及布局+链接保存重开已有完整证据；原生文字链接新窗口、分栏数量/手机堆叠/垂直对齐及栏宽已补齐。原生按钮余项正在按缺项补采；本站按钮组方向/换行设置暂列入口待核。仍未冻结全编辑器问题清单。</p>
+<p>当前发现清单登记至E-042，产品尚未集中修复。44种区块的入口与静态作者语义、42个原生候选、S-01至S-07交叉范围分别记录下文；历史完整链直接复用，缺入口后的内部流程转为修复验收前置，不重复点击不存在按钮。5个条件候选与空白首输/冲突离开均已分项核定，正在逐行清理覆盖表中的旧待办，未冻结整个模块。</p>
 <div class="tbl-wrap"><table><tr><th>编号／状态</th><th>位置与事实</th><th>复现与证据</th><th>影响／优先级</th><th>修复后验收</th></tr>
 <tr><td>E-001<br>已确认失败，根因待核实</td><td>受限引用内既有列表，回车后偶发仍只有一个列表项；预期拆成两项。尚未判定属于选区、命令、过滤还是测试时序。</td><td><code>EditorInteractionTests.CheckAllowedBlocksAsync</code>：重载→点击首个 li p→End→DOM 焦点／选区断言→Enter。<code>artifacts/overlay-lifecycle-e2e.log</code> 完整 52/53；定向复测 1/1。后续六次原综合场景带事件记录均通过，简化场景 40/40；这些通过不关闭偶发问题。记录在 <code>artifacts/quote-enter-e2e/</code>、<code>admin-wp-remaining/quote-enter-diagnostic/baseline-003/</code>。</td><td>文字编辑可靠性／P1。先保留失败现场，禁止任意等待或弱化断言代替根因。</td><td>相同事件路径、DOM 与 PM 选区、命令和事务结果；限制仍生效，孙级可编辑；撤销／保存重开／访客输出。</td></tr>
 <tr><td>E-002<br>已确认，方案待核定</td><td>正常原生动效下插入器首次命中 p95 214.5ms，高于仓库 100ms 指标；原生同测 190.7ms。</td><td><a href="32-progress.html#inserter-first-action">既有性能记录</a>。20% 路径试验虽为 82.5ms，却有 277px 路径偏差，不采用。</td><td>性能与动效约束／P2。保留用户要求的 WordPress 动效，不删除诊断或改变目标来宣称达标。</td><td>同等浏览器、事件、热冷状态与完整路径，对照实际可命中时间及动画轨迹。</td></tr>
@@ -43,8 +42,9 @@
 <p><strong>已确认 UI 差异，行为与几何细化待核／P3。</strong>同等 1200×900 实际上传图片、1440×900 视口打开裁剪，本站标尺旁另有数值角度输入框，原生本轮初始界面未显示该框，标尺刻度呈现也不同；旋转／翻转图标及侧栏分组间距仍有视觉差异。证据：<code>netpress-008/042-media-38c14012-image-crop-open.png</code> 与 <code>wordpress-013/042-media-a040799e-image-crop-open.png</code>；源码 <code>ImageCropStage.tsx:380–398</code> 明确渲染额外 number 输入。两站真实旋转、翻转、1:1 比例与取消已经采集，不能误记为没有裁剪功能；取消后原正文树也已复核。下一步在统一视觉修复中核对初始、旋转／缩放、详情、键盘与窄屏状态及计算几何，保留实际可操作性，不凭截图推定尚未测量的像素差或保存副本行为。</p>
 <h2 id="html-edit-preview-gap">自定义HTML的编辑与预览入口（E-013）</h2>
 <p><strong>已确认当前画布与编辑入口差异／P2。</strong>同等&lt;p&gt;Text audit sample&lt;/p&gt;源码，原生019画布直接显示段落，工具栏及侧栏提供“编辑代码”；本站013画布只显示“HTML”原子占位，源码通过侧栏文本框修改，没有对应代码编辑/预览入口。原始证据为两站<code>text-actions-summary-*.json</code>的html-roundtrip，原生019/050截图与本站013失败现场DOM。<code>schema/schema.ts:506–507</code>固定输出占位；<code>canvas/views/index.ts:39–108</code>无专用HTML视图，<code>views/plugin.tsx:208–215</code>对本地镜像核心块不启用普通服务端预览。本站012源码修改/撤销重做已实际成立，不能记作完全无法编辑HTML。原生020已实际打开代码弹窗并采HTML/CSS/JavaScript页签、全屏往返、HTML更新/撤销/重做、实时iframe预览、重开及取消；CSS/JavaScript仅入口，脚本执行和权限仍未测。text模块最终摘要已独立写入，后续布局采集设施中断不抹去该证据；修复时保持源码存储、内容权限和预览隔离，验收真实编辑、预览、撤销及保存重开，不直接执行不受约束的作者脚本。</p>
-<h2 id="columns-settings-gap">分栏数量及移动设备堆叠设置（E-014）</h2>
+<h2 id="columns-settings-gap">分栏数量、移动堆叠及单栏自身对齐（E-014）</h2>
 <p><strong>已确认设置入口/属性差异，响应式行为待核／P2。</strong>同等两栏，原生020区块设置有“栏目”range/number与“在移动设备上堆叠显示”checkbox；本站014对应侧栏均无该入口。本站已有工具栏布局预设，并已真实2→3栏及撤销重做，不能记为不能改变栏数。本站<code>schema/definitions.ts:829–850</code>和<code>CoreBlocks.cs:329–334</code>仅登记verticalAlign，没有移动堆叠选项。证据为两站<code>layout-actions-progress-*.json</code>的columns-layout初始sidebar-block，以及对应独占step JSON；两轮后续采集设施中断，原生新列isValid=true但未带validationIssues被过严采集器误报，尚未完成原生新增列历史及手机开关操作。后续补数量输入和可控堆叠时核对增减栏内容保留、窄屏开/关实际布局、父子宽度、历史及保存/访客结果，不从缺入口推定当前手机布局必然错误。</p>
+<p>补充043/053：真实选择child Column后，原生自身垂直菜单有顶端/居中/底部/拉伸四项；本站child仅width，没有自身对齐入口/属性，父Columns的verticalAlign不能替代。追加E-014修复范围；只读树/存储保持，缺入口后的历史/保存/访客列集中验收。未重复测试父分栏已成范围。</p>
 <h2 id="table-controls-gap">表格页脚、定宽开关与条纹样式入口（E-012）</h2>
 <p><strong>已确认，待集中修复／P2。</strong>同等 3×3 表格，原生实际可切换“页脚章节”“定宽单元格”，并从样式页应用条纹；本站对应入口缺席。两站表头开关已有实测，不能笼统记为表格不支持表头。证据：原生 <code>wordpress-017/table-actions-summary-wordpress.json</code> 的 footer-toggle／fixed-layout／style-switch 已真实变更并恢复；本站 <code>netpress-011</code> 同组实际面板入口为零。<code>CoreBlocks.cs:377–384</code> 与 <code>schema/definitions.ts:969–996</code> 的表格专用属性只有 rows／hasHeader／caption，未声明页脚和定宽选项，也未登记条纹选择。修复后核对头／体／脚行语义、定宽与自适应、条纹状态、行列增删、撤销／保存重开／访客输出及旧表格兼容。本站已有合并能力，原生本轮菜单无合并入口，不能将该扩展误记为本站缺口。</p>
 <h2 id="password-empty-validation-gap">密码保护页空值提交交互（E-020）</h2>
@@ -103,12 +103,60 @@
 <h2 id="pattern-edit-permission-entry-gap">无原样板编辑权限仍显示编辑入口（E-038）</h2>
 <p><strong>已确认作者入口权限反馈差异／P2，非越权写入。</strong>独立投稿者编辑自己的引用草稿，原样板属于管理员。NP040仍显示一个可用“编辑原样板”链接，实际打开返回403且无可编辑正文；原生052不显示编辑入口且context=edit读取403。原生wp_block REST不暴露作者，已在本次私有数据库清理前只读核post_author=管理员；不是靠缺失字段推断归属。两实体/版本与修订均保持，未向原样板写入；本站读取已发布样板GET200属正常读取，不据此报告权限泄露。</p>
 <p><code>pattern-propagation-permission-evidence-review-040-052.json</code>保留实际角色、入口、HTTP/页面及数据库归属证据；原生canUser即时值尚未解析为false，不把该空值当独立拒绝证明。修复应按具体样板的实际编辑能力控制入口，保留正常引用预览、文章编辑和分离权限，统一验收可编辑/不可编辑、拥有者/其他作者、加载失败/权限变化及受控新窗口，不仅按角色名称硬编码。</p>
+<h2 id="shared-author-supports-gap">共享样式能力未在对应核心区块声明（E-039）</h2>
+<p><strong>已确认作者能力声明与代表性可见入口差异／P2。</strong>逐行核对44种区块后，30种有共享能力声明缺口，逐项清单见<code>native-author-semantic-review-003.json</code>及<code>shared-author-supports-evidence-review-039-v2.json</code>。包括Cover/Buttons/Columns/Column/Table及查询文章块的部分字号、字体、行高等排版；Gallery/Video/Embed等的部分内外边距；部分容器与图片的边框、渐变、阴影、元素链接色及宽幅/布局入口。不是30种区块不能渲染任何样式，也不把现有文本色面板当作完整字号支持。</p>
+<p>依据为当前本站<code>registered-blocks.json</code>的逐块属性/supports、<code>schema/load.ts</code>直接采用服务端登记、TypographyPanel/BorderPanel/ElementsPanel/DimensionsPanel的声明守卫，以及原生003/004同主题16份实际面板库存：如Cover/Table/Columns/Buttons的“显示 字体/行高”、Gallery/Video的“显示 内边距/外边距”、容器的边框/阴影。支持原生字段与本站字段不能机械逐键比较：按钮width→buttonWidth、blockGap→buttonGap，段落/标题/代码宽幅→blockWidth已排除；E-017按钮阴影、E-025文章模板布局等既有问题只关联，不重复登记。列表项渐变、元素色等其余范围为源码确认，尚未逐值点击所有主题组合；统一修复后核每块实际入口/默认与重置、继承与局部覆盖、撤销、存储/重开/访客及旧内容。</p>
+<details><summary>30种区块的具体声明缺口（作者入口；非全部渲染能力）</summary><table><thead><tr><th>区块</th><th>缺口范围；主题可用条件及具体默认值统一验收</th></tr></thead><tbody>
+<tr><td><code>core/paragraph</code></td><td>链接色入口</td></tr>
+<tr><td><code>core/heading</code></td><td>链接色入口</td></tr>
+<tr><td><code>core/list</code></td><td>链接色入口</td></tr>
+<tr><td><code>core/list-item</code></td><td>边框入口、渐变入口、链接色入口</td></tr>
+<tr><td><code>core/footnotes</code></td><td>链接色入口</td></tr>
+<tr><td><code>core/image</code></td><td>阴影入口、边框入口</td></tr>
+<tr><td><code>core/cover</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、文字色、块间距、比例、阴影入口、边框入口、标题色入口、可编辑布局入口</td></tr>
+<tr><td><code>core/gallery</code></td><td>背景色、内边距、外边距、块间距、边框入口、渐变入口</td></tr>
+<tr><td><code>core/video</code></td><td>内边距、外边距</td></tr>
+<tr><td><code>core/embed</code></td><td>外边距</td></tr>
+<tr><td><code>core/buttons</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、边框入口、渐变入口</td></tr>
+<tr><td><code>core/columns</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、块间距、阴影入口、边框入口、渐变入口、链接色入口、标题色入口、按钮色入口</td></tr>
+<tr><td><code>core/column</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、块间距、阴影入口、边框入口、渐变入口、链接色入口、标题色入口、按钮色入口、可编辑布局入口</td></tr>
+<tr><td><code>core/group</code></td><td>字号、字体、字重、字形、字间距、装饰、大小写、阴影入口、渐变入口</td></tr>
+<tr><td><code>core/table</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、边框入口、渐变入口、宽幅/对齐入口</td></tr>
+<tr><td><code>core/query</code></td><td>可编辑布局入口</td></tr>
+<tr><td><code>core/query-pagination</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、渐变入口、链接色入口、可编辑布局入口</td></tr>
+<tr><td><code>core/query-pagination-previous</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、渐变入口</td></tr>
+<tr><td><code>core/query-pagination-numbers</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、渐变入口</td></tr>
+<tr><td><code>core/query-pagination-next</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、渐变入口</td></tr>
+<tr><td><code>core/query-no-results</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、渐变入口、链接色入口、宽幅/对齐入口</td></tr>
+<tr><td><code>core/post-template</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、块间距、边框入口、渐变入口、链接色入口、宽幅/对齐入口</td></tr>
+<tr><td><code>core/post-title</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、边框入口、渐变入口、链接色入口、宽幅/对齐入口</td></tr>
+<tr><td><code>core/post-date</code></td><td>边框入口、渐变入口、链接色入口</td></tr>
+<tr><td><code>core/post-excerpt</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、边框入口、渐变入口、链接色入口</td></tr>
+<tr><td><code>core/post-featured-image</code></td><td>内边距、外边距、阴影入口、边框入口</td></tr>
+<tr><td><code>core/post-author</code></td><td>字号、字体、字重、字形、行高、字间距、装饰、大小写、内边距、外边距、边框入口、渐变入口、链接色入口</td></tr>
+<tr><td><code>core/navigation</code></td><td>块间距、宽幅/对齐入口</td></tr>
+<tr><td><code>core/site-title</code></td><td>边框入口、渐变入口</td></tr>
+<tr><td><code>core/site-tagline</code></td><td>边框入口、渐变入口</td></tr>
+</tbody></table><p>原生Quote的layout.allowEditing=false已排除；其布局元数据不构成可编辑入口差异。其它限制/别名按003逐行说明。</p></details>
+<h2 id="navigation-trigger-options-gap">导航覆盖层触发按钮的预览与图标设置（E-040）</h2>
+<p><strong>已确认／P2。</strong>原生053在文章外部Navigation本体、overlayMenu=mobile时，真实打开“Overlay menu controls”预览，内部有“Show icon button”及handle/menu两种图标。本站043相同本体条件下无对应入口，CoreBlocks登记及NavigationSettingsPanel没有hasIcon/icon；不是原生候选navigation-overlay-open块，也不重复E-022的子菜单箭头/转换。真实树、序列化与完整存储均保持。修复后核图标/文字切换、两种图标、mobile/always/never可见条件、预览开关/回焦、父属性历史隔离、保存重开及手机访客触发。</p>
+<h2 id="embed-caption-own-preview-gap">嵌入说明与本站文章嵌入预览（E-041）</h2>
+<p><strong>已确认／P2。</strong>原生053使用本次私有站自有发布文章URL，原生oEmbed返回真实HTML、同源iframe就绪，实际点“Add caption”后唯一“Embed caption text”输入出现；本站043相同自有文章URL只显示不支持的真实回退，当前Embed仅url/provider，视图及渲染没有说明。本站已支持的外部白名单提供者及安全降级保留，不误称所有嵌入完全不存在。补同源文章预览及说明时核公开/私密/密码权限、来源变化与错误恢复、图注格式、历史/保存重开/访客、iframe隔离及窄屏。原生allowResponsive受theme/视频变体条件约束，本次自有WordPress嵌入不证明所有外部provider响应式开关已实测；条件配置按源码/有效提供者统一验收。</p>
+<h2 id="gallery-dynamic-source-gap">图库的附加图片动态来源（E-042）</h2>
+<p><strong>已确认可发现入口与来源模型缺口／P2。</strong>原生053的已保存文章空图库真实显示可用“使用附加图片”，source为core/attached-media且canUseDynamicSource=!!postType；本站043空图库没有该入口，登记items与既有渲染无dynamicContent/attached-media来源。原始摘要pending只是采集器要求空图库同时存在Source面板，而原生empty early-return只显示MediaPlaceholder按钮；离线核定真实入口，不改raw、不重跑。启用后动态排序/重置/转静态、附件新增删除与匿名输出是缺入口后的修复验收前置，不能称本轮已经实测；普通手动图库及E-033历史粒度证据不重复。</p>
+<p>五个条件候选的完整来源与只读不变性见<code>conditional-author-controls-evidence-review-043-053.json</code>。Group在div/section/main三个原生合法夹具中都无专用ariaLabel输入，源码hook仅注册/序列化，因此不从本站无同名字段登记UI缺陷。本站Group后续选中判据设施pending不伪称通过，原生作者入口事实已明确，无需为证明不存在入口再跑。</p>
+<h2 id="author-semantic-matrix">44种区块的静态作者语义映射</h2>
+<p>44行已逐行整理为<code>native-author-semantic-review-003.json</code>，关联同名/异名、内部状态、弃用属性、当前mutation来源和已登记问题；原始AST矩阵保持不变。Markdown是本站扩展；Heading的newAttrs回调包括正文/自动锚点，图片blob为上传中态，查询query对象映射本站扁平属性，日期的modified通过绑定语义映射，不因名称不同新增问题。Site Logo的height是比例拖拽回调字段，不代表有独立高度输入；001对该回调的解释已在002明确更正。</p>
+<p><strong>尚未冻结全模块。</strong>5个条件入口已由043/053实际库存核定：单栏自身对齐归E-014；导航触发按钮、嵌入说明/同源预览、图库动态来源归E-040至E-042；Group无原生作者输入不立缺口。共享样式清单独立，静态映射不代表44块全部视觉、读屏、每种主题/组合验收通过。空白首输、冲突/离开已由044/054核定；下一步逐行清理覆盖表陈旧待办，保留真实证据边界后才冻结清单进入集中修复。</p>
+<h2 id="finite-residual-discovery">冻结前的剩余核对入口</h2>
+<p>下一批先逐行清理B/G覆盖表的陈旧待办，保留有证据的结论和真实缺项，禁止将文字改成“完成”代替执行。查询已定向核旧索引：访客空结果消息、前后点击、参数保留、首末边界可复用；页码省略号、多查询/嵌套及原生访客同组合明确不在旧证据内。只新增有限代表场景：上一页自定义文字真实变更/历史，足够页数的页码首/中/末省略号，两独立Query分页参数隔离；原生若不允许对应嵌套则记录真实限制，不无限排列全部组合。</p>
+<p>HTML的CSS/JavaScript实际执行与低权授权是E-013缺入口后的修复验收前置，不能称已采；其余样式共享入口按E-039/E-037逐行核声明，缺入口后的值变更、重置、保存/访客留统一验收。真实手机/IME、全部读屏与第三方服务远端可用性保持条件边界。当前仍处于发现阶段。</p>
 <h2 id="author-gap">同名作者块的语义与迁移入口（E-007）</h2>
 <p><strong>已确认 UI／能力差异，迁移方案待核／P2。</strong>在查询循环中选择 <code>core/post-author</code>：原生明确标为“已弃用”，保留头像显示／尺寸、简介、作者链接及“重新创建”入口，建议改为头像、作者名称、作者简介三个块；本站同名块仍为普通“作者”，只有前缀和作者归档链接。证据：<code>netpress-003/448</code>、<code>wordpress-006/155</code>；源码 <code>QueryBlocks.cs:375–399</code> 仅渲染作者显示名与可选链接。本站能力部分对应 G21 的新作者名称，不能用同名判定旧作者块已经完全对齐。后续集中核实“重新创建”、旧内容兼容与作者三个新块的组合后决定迁移；验收旧内容不丢失、转换后撤销／重做／保存重开及访客输出。原生截图头像图片因本轮禁止外部请求未加载，不记为任何一站的产品缺陷。</p>
 <h2 id="shortcut-gap">快捷键说明差异（E-006）</h2>
 <p><strong>已确认说明缺项，功能行为待核／P2。</strong>第三轮两站实际“键盘快捷键”对话框与 <code>client/editor/src/app/header/KeyboardShortcuts.tsx</code> 对照：本站没有原生的前／后功能区域导航、多块成组、完成设计编辑、新批注、<code>[[</code> 文章链接、不换行空格、列表视图折叠其他项目等说明。证据为两站 <code>editor-full-audit/*-003/preferences-summary-*.json</code> 的桌面快捷键对话框快照。不能只补文案：先核实相应命令是否已实现、当前上下文和权限是否适用，再补操作或说明；验收须实际按键、焦点移动、撤销与保存，避免列出无效快捷键。</p>
 <h2 id="remaining-discovery-scope">剩余发现的具体入口</h2>
-<p>已完成的代表链直接复用。本批已核定列表拆分/空项退出、Markdown、裁剪副本、背景/双色调/重置及原生全局入口、语言和原生真实Cron；本站列表合并及视频替换差异E-028/E-030的后续流程列修复验收前置。本批角色/样板引用及12个焦点case已核，H-001转E-033。下一轮完成44块静态作者属性语义映射，检查嵌入说明等条件控件候选、空白文档首次输入与版本冲突/离开提示的旧证据缺口。缺少专用入口的内部流程列修复验收前置，真机/软键盘保留外部条件，不再保留无限“全部组合”待办。</p>
+<p>已完成的代表链直接复用。本批已核定列表拆分/空项退出、Markdown、裁剪副本、背景/双色调/重置及原生全局入口、语言和原生真实Cron；本站列表合并及视频替换差异E-028/E-030的后续流程列修复验收前置。本批角色/样板引用及12个焦点case已核，H-001转E-033。44块静态作者语义映射已成并新增共享能力差异E-039；5个条件入口与空白首输/冲突离开具体范围已核定；下一轮逐行核对覆盖表旧待办和证据边界。缺少专用入口的内部流程列修复验收前置，真机/软键盘保留外部条件，不再保留无限“全部组合”待办。</p>
 <h2 id="coverage">核心区块覆盖清单（44 项）</h2>
 <p>来源：<code>src/NetPress.Blocks/Core/CoreBlocks.cs</code> 的 Names，样板引用常量为 <code>core/pattern-ref</code>。不只看客户端本地镜像的 31 项，查询与文章动态块由宿主提供。音频／文件未登记为核心区块；本轮结合原生真实插入及本站专用实现检索，已确认对应专用区块能力缺口（E-005）。现有媒体库音频／文档筛选不等于已实现这些区块。</p>
 <p>每行还须核对适用的通用检查面：插入／变换／移动／复制／删除、所有设置与样式面板及省略号内部操作、默认／自定义／重置、焦点与键盘、禁用／空／错误状态、桌面与 390px、保存重开／撤销重做／访客结果。未提供的控件标不适用并注明原因，不凭测试文件存在判通过。</p>
@@ -140,7 +188,7 @@
 <tr><td>B25</td><td><code>core/query-pagination-previous</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>两站初始入口已采。本站真实访客上一页点击、返回首页清分页参数且保留其他参数已有可复用执行证据；原生当前上下文及自定义上一页文字仍待核。</td></tr>
 <tr><td>B26</td><td><code>core/query-pagination-numbers</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>NP011／原生017页码设置模型修改及撤销已有；访客分页/边界省略号与多查询组合待核。</td></tr>
 <tr><td>B27</td><td><code>core/query-pagination-next</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>NP011／原生017下一页文字修改及撤销已有。本站真实访客下一页点击、末页隐藏链接已核定复用；原生访客同组合及其他查询组合仍待核。</td></tr>
-<tr><td>B28</td><td><code>core/query-no-results</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>NP012空结果响应与画布、原生018 offset100对应实际空结果已采；访客空结果及子内容组合尚待核。</td></tr>
+<tr><td>B28</td><td><code>core/query-no-results</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>NP012空结果响应与画布、原生018 offset100对应实际空结果已采。query-visitor-reuse-review-025.json /reusableObservedScope已有真实访客no-results message，可复用，不能继续笼统列“访客空结果未采”；复杂子内容组合不在该证据内，不扩称全部通过。</td></tr>
 <tr><td>B29</td><td><code>core/post-template</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>NP030源码核定缺四个专用布局/对齐入口，E-025；原生040网格/列表/三列和043约束父查询下宽幅均实际修改及历史成立。23代表动作索引已闭合，不重跑既成动作；共享query条件按既有专项范围复用。</td></tr>
 <tr><td>B30</td><td><code>core/post-title</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>NP011级别、NP013链接开关、原生017链接开关及018级别H3修改/撤销已采；原生017 isLink后的两个实际控件与当前类型/渲染核定E-031，新窗口/rel未支持。已有控件库存不重采，后续新增选项的保存/访客列修复验收。</td></tr>
 <tr><td>B31</td><td><code>core/post-date</code></td><td>查询与文章</td><td>查询设置／过滤／继承；空结果；循环子块；分页；动态属性与前台输出</td><td>两站初始入口已采。本站binding-date-live既有probe完整、错误为空：日历写回、未保存预览、修改日期不显示日历、格式/链接、对齐、保存重开及匿名输出已有实际记录。该轮资产与当前不同，当前兼容性和原生对应/手机操作仍待核；不把已有日期编辑能力重新记作未实现。 专用PostDateSettingsPanel/post-date/QueryBlocks路径自0da020a4无改，复用旧日历写回、修改日期无日历、格式/链接/居中及保存重开匿名；不因整包变化重跑。原生对应控件与当前通用接线/窄屏仍按残项核。</td></tr>
@@ -217,12 +265,12 @@
 <p>共享控件源码盘点：发布、私密、计划及待审由<code>app/actions.ts:129</code>起分流；预览在<code>PreviewDropdown.tsx</code>中599px以下切换为直接链接，桌面有三个画布设备入口。已有综合测试源码包含修订、预览及冲突，但源码覆盖本身不证明当前对照行为，后续集中采集同等身份和草稿。样式方面<code>BlockAdvanced.tsx:168–192</code>已有customCss及绑定禁用、<code>:252–460</code>已有全局样式复核/应用；不能把尚未找到当前证据误记为功能缺失。拟同一支持样式的内容集中核对类名/锚点/CSS、边框重置、阴影选择清除及全局应用确认。</p>
 <div class="tbl-wrap"><table><tr><th>编号</th><th>覆盖面</th><th>本轮状态</th></tr>
 <tr><td>S-01</td><td>标题、返回、文档概览、保存／发布／计划／私密／密码、预览、冲突／离开提示、站点更改复核、快捷键／命令、偏好及模式</td><td>NP018/019／原生025/026标题/发布/未来状态/设备预览/新页，025/035私密/密码访客和REST范围已采；E-004/E-020保留。NP030在显式开启Jobs工作者的独立宿主完成真实70秒未来排期：20轮5秒抽样，首次观测在到时后约34.1秒自动published且匿名200有正文，原发布时间及除status/updatedAt/version外全部字段保持；无手动jobrun/publish或假时钟。runtime-config与实际执行生命周期源码/hash均留证，默认宿主仍关闭worker。原生048在本次私有配置启用Cron、只适配随机端口HTTP回连后，18轮4500ms目标采样中首次在到时后7.112秒观测publish及匿名正文；旁听原生publish_future_post前future/后publish，原日期和核心存储保持，无手动触发任务。047配置禁用Cron仅环境待核，不作产品缺陷；两站抽样时间均不等于精确发布瞬间，也不作数据库性能比较。</td></tr>
-<tr><td>S-02</td><td>全局／局部／斜杠插入器，搜索／分类／媒体／样板／预览，空与失败状态、拖入与首次命中</td><td>NP020–023／原生028–030八个代表组已有分轮证据：搜索/清空/无结果/取消、分类、全局/局部插入编辑撤销、斜杠搜索/取消、样板和附加图片。NP022已确认文档尾Enter拆分差异E-018；NP023以合法空尾段夹具独立核斜杠，不称Enter已修。NP024与原生034真实拖入均形成A/新空段/C，完整树/ID/一次历史已核；033目标途经及rAF设施问题已补，不再保留拖入待办。原生028部分响应体超时，网络证据范围保留；外部目录/首次命中等仍待核，E-002未关。</td></tr>
+<tr><td>S-02</td><td>全局／局部／斜杠插入器，搜索／分类／媒体／样板／预览，空与失败状态、拖入与首次命中</td><td>NP020–023／原生028–030八个代表组已有分轮证据：搜索/清空/无结果/取消、分类、全局/局部插入编辑撤销、斜杠搜索/取消、样板和附加图片。NP022已确认文档尾Enter拆分差异E-018；NP023以合法空尾段夹具独立核斜杠，不称Enter已修。NP024与原生034真实拖入均形成A/新空段/C，完整树/ID/一次历史已核；033目标途经及rAF设施问题已补，不再保留拖入待办。原生028部分响应体超时，网络证据范围保留；首次命中性能按E-002现有实测保留未达目标；外部图片/样板服务的远端查询不在本轮私有同源采集范围，不能称第三方服务可用性已验，不因此重跑已成的本地插入器链。</td></tr>
 <tr><td>S-03</td><td>列表视图／大纲，嵌套选择、父子／多选、拖动、复制粘贴、剪切、锁定／内容锁、隐藏／显示、重命名／自定义名称</td><td>NP016/017／原生022/023嵌套父子选择/展开折叠、上下移动与历史、移动/删除分别锁定解锁、删除/撤销、重命名/清空、隐藏/显示及名称+锁保存已采。多选组合成立，本站解除组合缺口E-016；原生解除组/历史已采。NP017／原生024副本独立编辑和撤销已核。NP024／原生034实际概览拖动B到A前及完整树/ID/undo已核；先确认原生rAF激活和最终目标提示，不能使用途经目标。普通文章实际Chrome跨页剪贴板菜单/Ctrl+C/Ctrl+V、完整树/未知子树/新ID/重开与样式范围已核定复用，7个相关源文件相对734ec803未变，见ordinary-clipboard-evidence-review-037.json；历史产物hash边界、原生同组合/导航上下文保留。内容锁见shared-scope-evidence-review-034.json，其余组合仍保留。</td></tr>
-<tr><td>S-04</td><td>颜色／渐变／背景图／双色调、排版、尺寸／间距／边框／阴影／位置、全局应用样式、CSS／锚点／类名、重置全部及单项</td><td>NP019／原生025/026类名/锚点设置清空及历史、CSS真实保存/API/重载、统一/分边、单项/全部重置及历史完成。原生阴影预设选择/清除完成，本站按钮设置缺口E-017。本站全局审查/取消/应用旧证据已采；NP027实际全局保存及隔离已有证据；NP028已补齐重载/第二篇/两匿名实际4边4px，六阶段完整，不再沿用呈现待办。原生Apply globally源码条件已明确：选中块、default编辑模式、至少一项支持样式且block theme才在高级面板显示，当前无可应用样式时禁用；原生047真实文章入口和审查/取消已补成。NP037已实际进入图片内部设置页，核单项隐藏并解绑/当前块全部解绑、fields/fallback/其它块保持和一次历史/保存GET重开。原生047文章全局入口、实际4px前置、审查/取消已成；权限额外组合仍须明确范围。双色调当前主题均无命名预设，改核真实自定义端点与清除：NP036–038/原生048–049的实际编辑/历史/保存重开/作者和匿名filter已严格核定，unset/省略默认值/作者目标选择器误报离线恢复，见duotone-evidence-review-036-049.json，不重跑成功链。Group作者背景入口缺口E-029；颜色/排版按已有专项限定范围复用，权限边界另列。</td></tr>
-<tr><td>S-05</td><td>字段绑定、只读来源／插件来源、共享菜单／站点标识／模板／样板跨实体保存、权限、在途失败及冲突</td><td>NP022四实体（站点标题/副标题/菜单/文章）部分保存、余项、草稿保留、匿名页与第二文章完整五阶段已采。原生034四项复核、仅菜单+副标题写入、未选草稿保留、余项保存、匿名及两篇重载亦有证据；最后第二篇文章比较只动态content.rendered变化，全部存储字段/content.raw及无写请求已严格离线复核，末尾额外entities回读未执行的边界保留。详shared-actions-evidence-review-022-034.json，不重跑。绑定旧真实编辑/只读/403/500恢复和保存范围见extension-scope-evidence-review-034.json；投稿者own draft真实保存/待审、受限CSS/全局入口及别人稿拒绝已由NP039/041、原生051/052分项核定，管理员稿/修订保持、未发布。样板独立保存/缺引用与低权入口另已核E-038。版本冲突及离开提示先核旧实际证据，缺项才定向补，不把所有权限组合称已验。</td></tr>
+<tr><td>S-04</td><td>颜色／渐变／背景图／双色调、排版、尺寸／间距／边框／阴影／位置、全局应用样式、CSS／锚点／类名、重置全部及单项</td><td>NP019／原生025/026类名/锚点设置清空及历史、CSS真实保存/API/重载、统一/分边、单项/全部重置及历史完成。原生阴影预设选择/清除完成，本站按钮设置缺口E-017。本站全局审查/取消/应用旧证据已采；NP027实际全局保存及隔离已有证据；NP028已补齐重载/第二篇/两匿名实际4边4px，六阶段完整，不再沿用呈现待办。原生Apply globally源码条件已明确：选中块、default编辑模式、至少一项支持样式且block theme才在高级面板显示，当前无可应用样式时禁用；原生047真实文章入口和审查/取消已补成。NP037已实际进入图片内部设置页，核单项隐藏并解绑/当前块全部解绑、fields/fallback/其它块保持和一次历史/保存GET重开。原生047文章全局入口、实际4px前置、审查/取消已成；投稿者可见入口/自身保存与复审边界已由NP039/041、原生051/052核定；不扩称所有角色全排列通过。双色调当前主题均无命名预设，改核真实自定义端点与清除：NP036–038/原生048–049的实际编辑/历史/保存重开/作者和匿名filter已严格核定，unset/省略默认值/作者目标选择器误报离线恢复，见duotone-evidence-review-036-049.json，不重跑成功链。Group作者背景入口缺口E-029；颜色/排版按已有专项限定范围复用，权限边界另列。</td></tr>
+<tr><td>S-05</td><td>字段绑定、只读来源／插件来源、共享菜单／站点标识／模板／样板跨实体保存、权限、在途失败及冲突</td><td>NP022四实体（站点标题/副标题/菜单/文章）部分保存、余项、草稿保留、匿名页与第二文章完整五阶段已采。原生034四项复核、仅菜单+副标题写入、未选草稿保留、余项保存、匿名及两篇重载亦有证据；最后第二篇文章比较只动态content.rendered变化，全部存储字段/content.raw及无写请求已严格离线复核，末尾额外entities回读未执行的边界保留。详shared-actions-evidence-review-022-034.json，不重跑。绑定旧真实编辑/只读/403/500恢复和保存范围见extension-scope-evidence-review-034.json；投稿者own draft真实保存/待审、受限CSS/全局入口及别人稿拒绝已由NP039/041、原生051/052分项核定，管理员稿/修订保持、未发布。样板独立保存/缺引用与低权入口另已核E-038。NP044真实第二写者推进version→UI主保存409→取消保留local/remote→重试重新加载remote；另一独立草稿真覆盖→PUT200/GET/reload保留local且无remote，version1→2。请求缺省children与GET空数组差异已按SDK默认值严格离线核，未忽略属性/ID/顺序；计算revisionCount响应/GET请求边界另注明。NP044/WP054原生beforeunload取消留页/确认离开均成且主记录保持。见shell-first-input-conflict-evidence-review-044-054.json，不外推所有角色组合。</td></tr>
 <tr><td>S-06</td><td>扩展区块／SDK 扩展点、未知区块回退、旧内容兼容、插件异常、主题样式、语言切换</td><td>NP030／原生039未知块真实邻接输入/保存/GET/重开及两匿名已采，保留数据但前台差异E-023。本站upcoming编辑模块精确404→preview降级→保存/reload恢复，event-card预览500及网络abort→真实重试恢复与邻接输入保存均complete；后者无editor模块，不编造请求。有效module.edit/inspector/toolbar抛错三面已由NP032/033独立核定，相邻保存/GET/恢复均成；原生043三面局部错误警告成立，本站缺提示E-027；原生保存响应未确认不外推。旧内容按真实WXR导入：WP039已生成并parse验证四份合法预格式/诗歌/代码输入，H-002实际导入已确认E-024，不能把Text API生成段落当HTML旧库。语言已由NP034/原生045真实常规表单切到英文、回编辑器并恢复原中文，设置回读/英文htmlLang/译表或控件和文章存储不变成立；原生044英文value误用en_US属采集错误，真实选项为空值，045补成。主题按各块样式scope及已登记缺口核，不重跑整语言链。</td></tr>
-<tr><td>S-07</td><td>桌面／窄屏／触屏模拟、焦点返回、Escape／Tab、读屏名称、滚动及遮挡、空白文档</td><td>既有390×844触屏模拟记录按extension-scope034保留。NP039/040与原生051三个代表入口×两视口共12case已采，真实Tab/ShiftTab/逐次Escape、frame焦点/选区、角色名称与几何命中采样、文档/存储保持均留证；链接范围回焦两站成立，折叠链接及插入器Escape差异E-034/E-035。不是全体控件读屏验收；空白文档首次输入及具体遗漏先核旧证据再补，真机/软键盘仍外部条件。</td></tr>
+<tr><td>S-07</td><td>桌面／窄屏／触屏模拟、焦点返回、Escape／Tab、读屏名称、滚动及遮挡、空白文档</td><td>既有390×844触屏模拟记录按extension-scope034保留。NP039/040与原生051三个代表入口×两视口共12case已采，真实Tab/ShiftTab/逐次Escape、frame焦点/选区、角色名称与几何命中采样、文档/存储保持均留证；链接范围回焦两站成立，折叠链接及插入器Escape差异E-034/E-035。不是全体控件读屏验收；NP044/WP054桌面及390px全新空正文，真实占位点击→一次中文marker输入→保存/GET/reload均成；一次insertText不代表中文IME组合输入，真机/软键盘仍外部条件。详shell-first-input-conflict-evidence-review-044-054.json。</td></tr>
 </table></div>
 <h2 id="evidence">已核定可复用的近期证据</h2>
 <p>NP031／原生040结束，28／134状态、零作者页错误、43／35冻结文件稳定；041/043仅补scale/wide真实条件及定位残项，现23个代表动作已逐个有结论：本站6实际成立、16专用入口缺口（E-025/E-026/E-007），1原生无作者UI；原生22实际操作/历史成立、1无作者UI。不是全编辑器验收。四份WXR导入证据齐全E-024，不重导；有效插件三面错误反馈差异E-027与保存证据单独索引。</p>
