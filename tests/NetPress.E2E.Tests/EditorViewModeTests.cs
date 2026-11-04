@@ -103,7 +103,8 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         Assert.InRange(commandBox.Width, 559, 561);
         await page.Keyboard.PressAsync("Enter");
         await ExpectVisibleAsync(page.Locator("#npe-toolbar-dock .npe-wbt"));
-        await Assertions.Expect(page.Locator("#npe-toolbar-dock .npe-wbt")).ToHaveCSSAsync("height", "48px");
+        await Assertions.Expect(page.Locator("#npe-toolbar-dock .npe-wbt")).ToHaveCSSAsync("height", "64px");
+        await Assertions.Expect(page.Locator("#npe-toolbar-dock .npe-wbt button[aria-label=粗体]")).ToHaveCSSAsync("height", "32px");
         await page.Keyboard.PressAsync("Control+k");
         await command.FillAsync("顶部工具栏");
         await page.Keyboard.PressAsync("Enter");

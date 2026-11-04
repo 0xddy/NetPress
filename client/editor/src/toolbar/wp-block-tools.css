@@ -123,10 +123,18 @@
   z-index: var(--npa-wp-z-block-tools);
 }
 
-.npe-wbt-wrap.is-fixed {
+.npe-wbt-wrap:is(.is-fixed, .is-mobile) {
   position: static;
   display: flex;
-  height: var(--npa-wp-bt-height);
+}
+
+.npe-wbt-wrap.is-fixed {
+  height: var(--npa-wp-bt-fixed-height);
+  align-items: center;
+}
+
+.npe-wbt-wrap.is-mobile {
+  height: var(--npa-wp-bt-mobile-height);
 }
 
 .npe-wbt {
@@ -164,26 +172,47 @@
   border-right: none;
 }
 
-/* 顶部固定模式：48 高、无外框，组间只留居中的浅灰短线。 */
-.npe-wbt-wrap.is-fixed .npe-wbt {
+/* 顶部与手机模式无外框；手机保留整高分组线与横向滚动。 */
+.npe-wbt-wrap:is(.is-fixed, .is-mobile) .npe-wbt {
   border: 0;
   border-radius: 0;
   background: none;
+}
+
+.npe-wbt-wrap.is-mobile .npe-wbt {
+  position: relative;
+  width: 100%;
+  height: var(--npa-wp-bt-mobile-height);
+  overflow: auto hidden;
+}
+
+.npe-wbt-wrap.is-mobile .npe-wbt__bar {
+  margin-top: -1px;
+}
+
+.npe-wbt-wrap:is(.is-fixed, .is-mobile) .npe-wbt__drag {
+  display: none;
 }
 
 .npe-wbt-wrap.is-fixed .npe-wbt__bar {
   margin: 0;
 }
 
+.npe-wbt-wrap.is-fixed .npe-wbt {
+  height: var(--npa-wp-bt-fixed-height);
+}
+
 .npe-wbt-wrap.is-fixed .npe-wbt__group {
   position: relative;
+  align-items: center;
+  min-height: var(--npa-wp-bt-fixed-height);
   border-right: 0;
 }
 
 .npe-wbt-wrap.is-fixed .npe-wbt__group:not(:last-child)::after {
   content: "";
   position: absolute;
-  top: calc((var(--npa-wp-bt-height) - var(--npa-wp-bt-fixed-divider-height)) / 2);
+  top: calc((var(--npa-wp-bt-fixed-height) - var(--npa-wp-bt-fixed-divider-height)) / 2);
   right: 0;
   width: 1px;
   height: var(--npa-wp-bt-fixed-divider-height);
@@ -191,7 +220,7 @@
 }
 
 .npe-wbt__group--block {
-  padding: 0;
+  padding: 0 var(--npa-wp-bt-group-padding) 0 0;
 }
 
 /* 这个区块没有自己的控件时，那一组连竖线一起收掉（同 WP 的 :empty 不显示） */
@@ -208,7 +237,7 @@
 
 .npe-wbt__group--block > .npe-wbt__menu,
 .npe-wbt__group--block > .npe-wbt__switcher-static {
-  margin: 0 var(--npa-wp-bt-group-padding);
+  margin: 0 0 0 var(--npa-wp-bt-group-padding);
 }
 
 /* 工具栏按钮：高 48、最小宽 36，底块（::before）在按下时变黑、聚焦时描一圈 */
@@ -236,6 +265,23 @@
   border-radius: var(--npa-wp-r-xs);
   z-index: var(--npa-wp-z-below);
   animation: npe-wbt-appear var(--npa-wp-dur-appear) ease forwards;
+}
+
+.npe-wbt .npe-c-button.has-icon:not(.has-text) {
+  width: var(--npa-wp-bt-button-width);
+}
+
+.npe-wbt .npe-wbt__switcher .npe-c-button,
+.npe-wbt .npe-wbt__switcher-static {
+  min-width: var(--npa-wp-bt-switcher-width);
+}
+
+.npe-wbt-wrap.is-fixed .npe-c-button:not(.npe-wbt__mover-btn) {
+  height: var(--npa-wp-bt-button-face-height);
+}
+
+.npe-wbt-wrap.is-fixed :is(.npe-wbt__slot, .npe-wbt__menu) {
+  align-items: center;
 }
 
 .npe-wbt .npe-c-button:hover:not(:disabled, [aria-disabled="true"]),
@@ -321,6 +367,24 @@
 .npe-wbt .is-horizontal .npe-wbt__mover-btn {
   height: 100%;
   width: 50%;
+}
+
+.npe-wbt-wrap.is-fixed .npe-wbt__mover-group {
+  height: var(--npa-wp-bt-height);
+}
+
+.npe-wbt-wrap.is-mobile .npe-wbt__mover {
+  flex-direction: row;
+  width: auto;
+}
+
+.npe-wbt-wrap.is-mobile .npe-wbt__mover-btn {
+  width: var(--npa-wp-bt-button-width);
+  height: var(--npa-wp-bt-height);
+}
+
+.npe-wbt-wrap.is-mobile .npe-wbt__mover-btn::before {
+  height: var(--npa-wp-bt-button-face-height);
 }
 
 .npe-wbt .npe-wbt__mover-btn::before {

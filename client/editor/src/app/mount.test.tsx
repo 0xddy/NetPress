@@ -1,4 +1,5 @@
-import { NodeSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
+import { __ } from "@netpress/editor-sdk";
 import { undo, redo } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -103,6 +104,205 @@ function enter(source: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+/** 发送真实 change 事件，让各组件独立订阅同一个视口宽度。 */
+function viewport(initialWidth: number) {
+  let width = initialWidth;
+  const queries: EventTarget[] = [];
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const media = new EventTarget();
+    Object.defineProperty(media, "matches", {
+      get: () => {
+        const bound = /\((max|min)-width: (\d+)px\)/.exec(query);
+        return bound
+          ? bound[1] === "max"
+            ? width <= Number(bound[2])
+            : width >= Number(bound[2])
+          : query.includes("prefers-reduced-motion");
+      },
+    });
+    queries.push(media);
+    return media;
+  });
+  return (nextWidth: number) => {
+    width = nextWidth;
+    for (const media of queries) media.dispatchEvent(new Event("change"));
+  };
+}
+
+it("正文输入按浮动、顶部和手机模式保留工具栏，标题焦点不继承正文工具栏", async ({
+  onTestFinished,
+}) => {
+  const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
+  onTestFinished(() => {
+    if (scrollDescriptor)
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  });
+  act(() => mounted.destroy());
+  const resize = viewport(1024);
+  await act(async () => {
+    mounted = startApp(
+      host,
+      context,
+      { ...data, type: { ...data.type, supports: ["body", "title"] } },
+      CORE_BLOCKS,
+      {
+        ...emptyPost("posts"),
+        id: 7,
+        body: { v: 1, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "原文" } }] },
+      },
+    );
+  });
+  const app = mounted.services;
+  const { view } = app.store.canvas;
+  const toolbar = () => host.querySelector(".npe-wbt-wrap");
+  const type = async () =>
+    act(async () => {
+      view.focus();
+      view.dispatch(view.state.tr.insertText("输入"));
+    });
+  const focusTitle = async () => {
+    await act(async () => host.querySelector<HTMLElement>(".npe-post-title")!.focus());
+    expect(toolbar()).toBeNull();
+  };
+  await act(async () => view.focus());
+  expect(toolbar()).not.toBeNull();
+  await type();
+  expect(view.state.doc.textContent).toContain("输入");
+  expect(toolbar()).toBeNull();
+  await act(async () => {
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+  });
+  expect(toolbar()).not.toBeNull();
+  await focusTitle();
+
+  // 从文档栏执行命令时焦点位于正文之外，顶部工具栏也应立即出现。
+  await act(async () => {
+    const command = host.querySelector<HTMLButtonElement>(".npe-document-bar__command")!;
+    command.focus();
+    command.click();
+  });
+  const commandSearch = document.querySelector<HTMLInputElement>(".npe-commands input")!;
+  act(() => {
+    commandSearch.value = __("CommandPalette.TopToolbar");
+    commandSearch.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.querySelector(".npe-commands__item")?.textContent).toContain(
+    __("CommandPalette.TopToolbar"),
+  );
+  expect(commandSearch.isConnected).toBe(true);
+  await act(async () => {
+    commandSearch.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(app.ui.get().fixedToolbar).toBe(true);
+  expect(document.querySelector(".npe-commands")).toBeNull();
+  expect(host.querySelector("#npe-toolbar-dock .npe-wbt-wrap.is-fixed")).not.toBeNull();
+  await focusTitle();
+  await type();
+  expect(host.querySelector("#npe-toolbar-dock .npe-wbt-wrap.is-fixed")).not.toBeNull();
+  await focusTitle();
+  await act(async () => resize(781));
+  for (const fixedToolbar of [true, false]) {
+    await act(async () => app.ui.set({ fixedToolbar }));
+    await type();
+    const phoneTools = host.querySelector(".npe-phone-tools")!;
+    expect(phoneTools.querySelector(".npe-wbt-wrap.is-mobile")).not.toBeNull();
+    expect(phoneTools.nextElementSibling?.classList.contains("npe-app__canvas")).toBe(true);
+    expect(host.querySelector("#npe-toolbar-dock")).toBeNull();
+    await focusTitle();
+  }
+  // 按钮文本使用真实内联选区和事务，桌面浮动输入也保留其链接入口。
+  await act(async () => {
+    resize(782);
+    app.store.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "buttons",
+          type: "core/buttons",
+          children: [{ id: "button", type: "core/button", attrs: { text: "按钮" } }],
+        },
+      ],
+    });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+    view.focus();
+  });
+  await type();
+  expect(toolbar()).not.toBeNull();
+  expect(toolbar()!.closest(".npe-app__frame")).not.toBeNull();
+  expect(toolbar()!.querySelector('[aria-label="链接"]')).not.toBeNull();
+  await focusTitle();
+});
+
+it("按钮链接草稿随同一工具栏跨手机断点和顶部偏好移动，提交后写回原按钮", async () => {
+  act(() => mounted.destroy());
+  const resize = viewport(782);
+  await act(async () => {
+    mounted = startApp(host, context, data, CORE_BLOCKS, {
+      ...emptyPost("posts"),
+      id: 7,
+      body: {
+        v: 1,
+        blocks: [
+          {
+            id: "buttons",
+            type: "core/buttons",
+            children: [{ id: "button", type: "core/button", attrs: { text: "按钮" } }],
+          },
+        ],
+      },
+    });
+  });
+  const app = mounted.services;
+  const { view } = app.store.canvas;
+  await act(async () => {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+    view.focus();
+    view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const wrap = host.querySelector<HTMLElement>(".npe-wbt-wrap")!;
+  const toolbarHost = wrap.parentElement!;
+  const draft = document.querySelector<HTMLInputElement>('.npe-wlink [role="combobox"]')!;
+  expect(draft).not.toBeNull();
+  await act(async () => {
+    draft.value = "/跨断点草稿";
+    draft.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  for (const step of [
+    { width: 781, fixedToolbar: false, destination: ".npe-phone-tools" },
+    { width: 781, fixedToolbar: true, destination: ".npe-phone-tools" },
+    { width: 782, fixedToolbar: true, destination: "#npe-toolbar-dock" },
+    { width: 782, fixedToolbar: false, destination: ".npe-app__frame" },
+  ]) {
+    await act(async () => {
+      app.ui.set({ fixedToolbar: step.fixedToolbar });
+      resize(step.width);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(host.querySelector(".npe-wbt-wrap")).toBe(wrap);
+    expect(wrap.parentElement).toBe(toolbarHost);
+    expect(toolbarHost.parentElement).toBe(host.querySelector(step.destination));
+    expect(document.querySelector('.npe-wlink [role="combobox"]')).toBe(draft);
+    expect(draft.value).toBe("/跨断点草稿");
+    expect(document.activeElement).toBe(draft);
+    expect(app.store.canvas.getTree().blocks[0]!.children![0]!.attrs!.url).toBeFalsy();
+  }
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>(".npe-wlink__actions .is-primary")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(app.store.canvas.getTree().blocks[0]!.children![0]!.attrs!.url).toBe("/跨断点草稿");
+});
 
 it("全局样式按实体待保存：取消不写入、分开勾选、失败阻止文章写入并可重试撤销", async () => {
   const app = mounted.services;

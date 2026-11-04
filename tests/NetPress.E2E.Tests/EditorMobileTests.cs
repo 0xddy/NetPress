@@ -98,9 +98,13 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(page.Locator(".npe-app__sidebar")).ToHaveCountAsync(0);
             await AssertCanvasWidthAsync(page);
 
-            stage = "触摸滚动手机底部工具栏并打开区块选项";
-            var tools = page.Locator(".npe-phone-tools");
+            stage = "触摸滚动顶栏下方的手机工具栏并打开区块选项";
+            var tools = page.Locator(".npe-phone-tools .npe-wbt");
             await ExpectVisibleAsync(tools);
+            await Assertions.Expect(tools).ToHaveCSSAsync("height", "46px");
+            var toolbarBounds = (await tools.BoundingBoxAsync())!;
+            var headerBounds = (await page.Locator(".npe-app__header").BoundingBoxAsync())!;
+            Assert.InRange(toolbarBounds.Y - headerBounds.Y - headerBounds.Height, -1, 1);
             if (await tools.EvaluateAsync<bool>("element => element.scrollWidth > element.clientWidth"))
             {
                 var bounds = await tools.BoundingBoxAsync();
@@ -108,15 +112,27 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
                 var cdp = await session.Context.NewCDPSessionAsync(page);
                 try
                 {
-                    // Chromium 的原生触摸手势，避免改 scrollLeft 或以鼠标滚轮代替手指滑动。
-                    await cdp.SendAsync("Input.synthesizeScrollGesture", new Dictionary<string, object>
+                    // 派发实际触点序列；合成滚动手势在当前移动 Chromium 中不会推动此区域。
+                    var touchY = bounds.Y + bounds.Height / 2;
+                    await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object>
                     {
-                        ["x"] = bounds.X + bounds.Width * 0.8f,
-                        ["y"] = bounds.Y + bounds.Height / 2,
-                        ["xDistance"] = -bounds.Width * 0.7f,
-                        ["yDistance"] = 0,
-                        ["gestureSourceType"] = "touch",
-                        ["speed"] = 600,
+                        ["type"] = "touchStart",
+                        ["touchPoints"] = new[] { new { x = bounds.X + bounds.Width * 0.8f, y = touchY } },
+                    });
+                    for (var step = 1; step <= 8; step++)
+                    {
+                        await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object>
+                        {
+                            ["type"] = "touchMove",
+                            ["touchPoints"] = new[] { new { x = bounds.X + bounds.Width * (0.8f - 0.6f * step / 8), y = touchY } },
+                        });
+                        await page.WaitForTimeoutAsync(30);
+                    }
+
+                    await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object>
+                    {
+                        ["type"] = "touchEnd",
+                        ["touchPoints"] = Array.Empty<object>(),
                     });
                 }
                 finally
@@ -124,15 +140,16 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
                     await cdp.DetachAsync();
                 }
 
-                await page.WaitForFunctionAsync("() => document.querySelector('.npe-phone-tools').scrollLeft > 0", null,
+                await page.WaitForFunctionAsync("() => document.querySelector('.npe-phone-tools .npe-wbt').scrollLeft > 0", null,
                     new PageWaitForFunctionOptions { Timeout = Timeout });
             }
 
             var blockOptions = tools.Locator("button[aria-label='选项']");
-            await TapAsync(blockOptions);
+            // 原生手机栏高 46、按钮高 48，上下各裁掉 1px；横向仍须完整滚入。
+            await TapAsync(blockOptions, 0.95f);
             await ExpectVisibleAsync(page.GetByRole(AriaRole.Menu));
             await ScreenshotAsync(page, "toolbar-menu");
-            await TapAsync(blockOptions);
+            await TapAsync(blockOptions, 0.95f);
             await Assertions.Expect(page.GetByRole(AriaRole.Menu)).ToHaveCountAsync(0);
             await AssertCanvasWidthAsync(page);
 
@@ -199,9 +216,9 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
     }
 
     /// <summary>要求整个控件在视口内，并用真实触摸命中检查祖先裁剪与覆盖，不强制点击。</summary>
-    private static async Task TapAsync(ILocator target)
+    private static async Task TapAsync(ILocator target, float minimumRatio = 1)
     {
-        await Assertions.Expect(target).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Ratio = 1 });
+        await Assertions.Expect(target).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Ratio = minimumRatio });
         await target.TapAsync();
     }
 

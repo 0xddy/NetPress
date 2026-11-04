@@ -16,6 +16,9 @@
   --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 2px #3858e9;
   --npa-wp-bt-shadow: 0 0 0 1px #1e1e1e;
   --npa-wp-bt-height: 48px;
+  --npa-wp-bt-mobile-height: 46px;
+  --npa-wp-bt-fixed-height: 64px;
+  --npa-wp-bt-switcher-width: 38px;
   --npa-wp-bt-button-width: 36px;
   --npa-wp-bt-button-face-height: 32px;
   --npa-wp-bt-group-padding: 6px;

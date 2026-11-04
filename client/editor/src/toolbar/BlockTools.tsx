@@ -128,6 +128,8 @@ export interface BlockToolsProps {
   readonly container: HTMLElement | null;
   /** 顶部工具栏模式，由外壳放进顶栏。 */
   readonly fixed?: boolean | undefined;
+  /** 手机工具栏停在顶栏下方，使用横排移动按钮。 */
+  readonly mobile?: boolean | undefined;
   readonly announce: (text: string) => void;
   /** 打开「创建样板」（工具栏会随焦点进出卸掉，对话框挂在外壳里）。 */
   readonly onCreatePattern?:
@@ -151,7 +153,8 @@ interface Placement {
 
 /** 区块工具栏。 */
 export function BlockTools(props: BlockToolsProps) {
-  const { store, container, announce, fixed = false } = props;
+  const { store, container, announce, fixed = false, mobile = false } = props;
+  const docked = fixed || mobile;
   const app = useContext(AppContext);
   const notifyStyle = (text: string) => {
     app?.notices.notify(text);
@@ -170,12 +173,12 @@ export function BlockTools(props: BlockToolsProps) {
 
   // 画布的滚动容器（工具栏贴顶要知道可见区在哪）
   const scroller = useMemo(
-    () => (fixed ? null : (container?.closest<HTMLElement>(".npe-app__canvas") ?? null)),
-    [container, fixed],
+    () => (docked ? null : (container?.closest<HTMLElement>(".npe-app__canvas") ?? null)),
+    [container, docked],
   );
 
   useLayoutEffect(() => {
-    if (fixed) return;
+    if (docked) return;
     if (anchorPos === undefined || !container) {
       setPlacement(null);
       return;
@@ -214,7 +217,7 @@ export function BlockTools(props: BlockToolsProps) {
       scroller?.removeEventListener("scroll", measure);
       observer?.disconnect();
     };
-  }, [htmlId, state, anchorPos, container, view, scroller, fixed]);
+  }, [htmlId, state, anchorPos, container, view, scroller, docked]);
 
   // 每次重画后让工具栏里有一个按钮能用 Tab 停进来
   useLayoutEffect(() => {
@@ -233,7 +236,7 @@ export function BlockTools(props: BlockToolsProps) {
     return () => container.removeEventListener("keydown", onKey);
   }, [container, roving]);
 
-  if (anchorPos === undefined || (!fixed && !placement)) return null;
+  if (anchorPos === undefined || (!docked && !placement)) return null;
 
   const run = (command: Command, said?: string) => {
     if (!command(view.state, view.dispatch, view)) return;
@@ -459,7 +462,7 @@ export function BlockTools(props: BlockToolsProps) {
       )}
       {!moveLocked && (
         <div class="npe-wbt__mover-group">
-          <DragHandle store={store} announce={announce} />
+          {!docked && <DragHandle store={store} announce={announce} />}
           <div class={horizontal ? "npe-wbt__mover is-horizontal" : "npe-wbt__mover"}>
             <ToolbarButton
               label={horizontal ? __("Gallery.MoveLeft") : __("ListView.MoveUp")}
@@ -495,15 +498,18 @@ export function BlockTools(props: BlockToolsProps) {
 
   // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
   const overview = app?.ui.get().zoomedOut;
-  const parent = !overview && !fixed && target && target.depth > 1 ? parentOf(store, target) : null;
+  const parent =
+    !overview && !docked && target && target.depth > 1 ? parentOf(store, target) : null;
   const label = range
     ? sprintf(__("Create.BlocksSelected"), range.count)
     : __("BlockTools.BlockTools");
 
   return (
     <div
-      class={`npe-wbt-wrap ${fixed ? "is-fixed" : placement?.sticky ? "is-sticky" : ""}`}
-      style={!fixed && placement ? { top: px(placement.top), left: px(placement.left) } : undefined}
+      class={`npe-wbt-wrap ${mobile ? "is-mobile" : fixed ? "is-fixed" : placement?.sticky ? "is-sticky" : ""}`}
+      style={
+        !docked && placement ? { top: px(placement.top), left: px(placement.left) } : undefined
+      }
     >
       {parent && (
         <div class="npe-wbt__parent">
@@ -734,7 +740,9 @@ function SingleBlockTools(props: SingleProps) {
   const buttonEdit = button ? buttonLinkEdit(store, target, run) : null;
   const linkEdit =
     (button
-      ? localLink && target.node.attrs.tagName !== "button" && buttonEdit?.editable ? buttonEdit : null
+      ? localLink && target.node.attrs.tagName !== "button" && buttonEdit?.editable
+        ? buttonEdit
+        : null
       : localLink) ??
     (((button && target.node.attrs.tagName !== "button") || navigationItem) &&
     props.linkRequested &&
@@ -745,9 +753,12 @@ function SingleBlockTools(props: SingleProps) {
       : null);
   const [linkHost, setLinkHost] = useState<HTMLDivElement | null>(null);
   const buttonDom = button ? view.nodeDOM(target.pos) : null;
-  const buttonAnchor = buttonDom instanceof HTMLElement
-    ? buttonDom.matches(".npe-button, .np-button") ? buttonDom : buttonDom.querySelector<HTMLElement>(".npe-button, .np-button")
-    : null;
+  const buttonAnchor =
+    buttonDom instanceof HTMLElement
+      ? buttonDom.matches(".npe-button, .np-button")
+        ? buttonDom
+        : buttonDom.querySelector<HTMLElement>(".npe-button, .np-button")
+      : null;
   const targetId = String(target.node.attrs.id ?? target.pos);
   const urlBinding = JSON.stringify(button ? bindingsOf(target.node) : bindingsOf(target.node).url);
   useLayoutEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName, urlBinding]);
@@ -818,7 +829,9 @@ function SingleBlockTools(props: SingleProps) {
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
   const siteIdentity = ["core/site-title", "core/site-tagline"].includes(definition?.name ?? "");
   const media =
-    quote || siteIdentity || ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
+    quote ||
+    siteIdentity ||
+    ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
   const textAlign =

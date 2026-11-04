@@ -142,7 +142,9 @@ function DocumentBar() {
   const app = useApp();
   usePost(app.post);
   const overlays = useNavigationOverlays(app);
-  const title = app.overlayRoot ? overlays.active?.record.title ?? "" : app.post.current().title.trim();
+  const title = app.overlayRoot
+    ? (overlays.active?.record.title ?? "")
+    : app.post.current().title.trim();
   return (
     <div class="npe-header__center">
       <div class="npe-document-bar">
@@ -171,6 +173,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
   const app = useApp();
   const overlays = useNavigationOverlays(app);
   const ui = useUi(app.ui);
+  const mobile = useViewportMatch("(max-width: 781px)");
   return (
     <div
       inert={covered}
@@ -183,14 +186,18 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
         <Button
           size="compact"
           icon="chevron-left"
-          label={app.overlayRoot ? __("Navigation.Back") : sprintf(__("Actions.View"), app.data.type.label)}
+          label={
+            app.overlayRoot
+              ? __("Navigation.Back")
+              : sprintf(__("Actions.View"), app.data.type.label)
+          }
           href={app.overlayRoot ? undefined : app.data.urls.list}
           onClick={app.overlayRoot ? () => overlays.close() : undefined}
           showTooltip
         />
       </div>
       <DocumentTools />
-      {ui.fixedToolbar ? (
+      {ui.fixedToolbar && !mobile ? (
         <div id="npe-toolbar-dock" class="npe-header__block-tools" />
       ) : (
         <DocumentBar />

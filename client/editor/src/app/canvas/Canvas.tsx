@@ -17,6 +17,7 @@ import { GroupAppender } from "../../inserter/GroupAppender";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
+import { useEditorState } from "../../ui/store";
 import { blockTarget, definitionOf } from "../../canvas/blocks";
 import { bindingsOf } from "../../bindings/service";
 import { bindingControl } from "../../bindings/control";
@@ -42,7 +43,9 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const { view } = store.canvas;
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
-  const phone = useViewportMatch("(max-width: 599px)");
+  const [titleFocused, setTitleFocused] = useState(false);
+  const phone = useViewportMatch("(max-width: 781px)");
+  const state = useEditorState(store);
   const [typing, setTyping] = useState(false);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState(false);
@@ -50,7 +53,6 @@ export function Canvas({ canvasHost }: CanvasProps) {
     null,
   );
   const hasTitle = app.data.type.supports.includes("title");
-  const toolbarDock = ui.fixedToolbar ? canvasHost.closest(".npe-app")?.querySelector<HTMLElement>("#npe-toolbar-dock") ?? null : null;
   const [phoneToolbar, setPhoneToolbar] = useState<HTMLDivElement | null>(null);
   const toolbarHost = useMemo(() => {
     const host = document.createElement("div");
@@ -59,9 +61,15 @@ export function Canvas({ canvasHost }: CanvasProps) {
   }, []);
   // 断点与停靠只移动挂载点，不重建控件，保留链接弹层的暂存与焦点。
   useLayoutEffect(() => {
-    const destination = ui.zoomedOut ? body : phone ? phoneToolbar : toolbarDock ?? body;
-    if (destination && toolbarHost.parentElement !== destination) destination.appendChild(toolbarHost);
-  }, [body, phone, phoneToolbar, toolbarDock, toolbarHost, ui.zoomedOut]);
+    // 等 Header 完成本次断点更新，再查找新挂载的顶部停靠点。
+    const toolbarDock =
+      ui.fixedToolbar && !phone
+        ? body?.closest(".npe-app")?.querySelector<HTMLElement>("#npe-toolbar-dock")
+        : null;
+    const destination = ui.zoomedOut ? body : phone ? phoneToolbar : (toolbarDock ?? body);
+    if (destination && toolbarHost.parentElement !== destination)
+      destination.appendChild(toolbarHost);
+  }, [body, phone, phoneToolbar, toolbarHost, ui.fixedToolbar, ui.zoomedOut]);
   useLayoutEffect(() => () => toolbarHost.remove(), [toolbarHost]);
   useLayoutEffect(() => {
     if (!ui.zoomedOut) setSectionId(null);
@@ -85,13 +93,14 @@ export function Canvas({ canvasHost }: CanvasProps) {
     return () => titleHost.remove();
   }, [body, canvasHost, titleHost, hasTitle]);
 
-  // 焦点在画布里才显示浮层；正在打字时收起区块工具栏，鼠标动一下或移光标再出来
+  // 焦点在正文或其控件里才显示工具栏；标题输入不继承正文选区的工具栏。
   useEffect(() => {
     if (!body) return;
     const update = () => {
       const focused = document.activeElement;
       // 模态框暂时接管焦点，保留其来源工具栏，关闭后可回到原菜单项。
       if (focused?.closest(".npe-c-modal, .npe-image-editor")) return;
+      setTitleFocused(titleHost.contains(focused));
       if (focused === null || titleHost.contains(focused)) {
         setActive(false);
         return;
@@ -101,7 +110,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       setActive(
         body.contains(focused) ||
           inPopover ||
-          focused.closest(".npe-block-tab, .npe-lv, .npe-phone-tools") !== null,
+          focused.closest(".npe-block-tab, .npe-lv, .npe-phone-tools, #npe-toolbar-dock") !== null,
       );
     };
     // 浏览器在拖动把手上按下鼠标时会先 blur 画布，再 focus 按钮；等焦点转移完成再决定是否卸载工具栏。
@@ -146,8 +155,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
     const editableUrl = (target: NonNullable<ReturnType<typeof selectedLinkBlock>>) =>
       !bindingsOf(target.node).url ||
       (definitionOf(store.canvas.codec, target.node.type)?.name === "core/button" &&
-        bindingControl(store.canvas, target.node,
-          () => findById(view.state.doc, target.node.attrs.id)?.pos, "url")?.editable() === true);
+        bindingControl(
+          store.canvas,
+          target.node,
+          () => findById(view.state.doc, target.node.attrs.id)?.pos,
+          "url",
+        )?.editable() === true);
     const previewButton = (event: MouseEvent) => {
       const button = selectedLinkBlock();
       if (
@@ -213,7 +226,8 @@ export function Canvas({ canvasHost }: CanvasProps) {
       store={store}
       container={body}
       announce={announce}
-      fixed={!ui.zoomedOut && (ui.fixedToolbar || phone)}
+      fixed={!ui.zoomedOut && !phone && ui.fixedToolbar}
+      mobile={!ui.zoomedOut && phone}
       onCreatePattern={setCreating}
       onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}
       onRenameBlock={(renameBlockId) => app.ui.set({ renameBlockId })}
@@ -223,7 +237,16 @@ export function Canvas({ canvasHost }: CanvasProps) {
       onLinkClose={() => setLinkRequested(false)}
     />
   );
-  const showTools = linkRequested || (active && !typing && !ui.distractionFree);
+  const target = blockTarget(state);
+  const button =
+    target && definitionOf(store.canvas.codec, target.node.type)?.name === "core/button";
+  // WordPress 的手机栏、顶部栏与按钮文字工具栏在输入时保持可用。
+  const fixedTools = !phone && ui.fixedToolbar && !titleFocused;
+  const showTools =
+    linkRequested ||
+    ((active || fixedTools) &&
+      (!typing || phone || ui.fixedToolbar || button) &&
+      !ui.distractionFree);
   const canvas = (
     <div
       class={`npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}`}
@@ -288,18 +311,17 @@ export function Canvas({ canvasHost }: CanvasProps) {
   );
   return (
     <>
+      {phone && !ui.zoomedOut && ui.mode === "visual" && showTools && (
+        <div class="npe-phone-tools" ref={setPhoneToolbar} />
+      )}
       {canvas}
       <QuoteFormatToolbar
         store={store}
         enabled={ui.mode === "visual" && !ui.distractionFree && !ui.zoomedOut}
         announce={announce}
       />
-      {phone && ui.mode === "visual" && showTools && <div class="npe-phone-tools" ref={setPhoneToolbar} />}
-      {(ui.zoomedOut
-        ? sectionId && view.editable
-        : phone
-          ? ui.mode === "visual" && showTools
-          : (ui.fixedToolbar && toolbarDock) || showTools) && createPortal(tools, toolbarHost)}
+      {(ui.zoomedOut ? sectionId && view.editable : ui.mode === "visual" && showTools) &&
+        createPortal(tools, toolbarHost)}
     </>
   );
 }

@@ -470,6 +470,14 @@ html:has(.npe-app) {
   .npe-header__redo {
     display: none;
   }
+
+  .npe-phone-tools {
+    flex-shrink: 0;
+    max-width: 100%;
+    height: var(--npa-wp-bt-mobile-height);
+    overflow: hidden;
+    background: var(--npa-wp-surface);
+  }
 }
 
 @media (max-width: 599px) {
@@ -490,21 +498,6 @@ html:has(.npe-app) {
   .npe-header__save-draft > svg,
   .npe-saved-state.is-saving > svg {
     display: block;
-  }
-
-  .npe-phone-tools {
-    flex-shrink: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    background: var(--npa-wp-surface);
-  }
-
-  .npe-phone-tools:not(:empty) {
-    border-top: 1px solid var(--npa-wp-border);
-  }
-
-  .npe-phone-tools .npe-wbt__drag {
-    display: none;
   }
 }
 

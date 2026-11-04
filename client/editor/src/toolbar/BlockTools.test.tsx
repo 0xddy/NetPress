@@ -44,12 +44,18 @@ async function setup(select: (canvas: Canvas) => void, fixed = false) {
   });
   select(canvas);
   store.notify();
-  const renderTools = (isFixed: boolean, linkRequested = false, onLinkClose?: () => void) =>
+  const renderTools = (
+    isFixed: boolean,
+    linkRequested = false,
+    onLinkClose?: () => void,
+    mobile = false,
+  ) =>
     render(
       <BlockTools
         store={store}
         container={host}
         fixed={isFixed}
+        mobile={mobile}
         linkRequested={linkRequested}
         onLinkClose={onLinkClose}
         announce={(text) => said.push(text)}
@@ -196,7 +202,7 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(document.body.querySelector(".npe-wlink")).toBeNull();
   });
 
-  it("固定模式跳过测量，切回浮动后恢复定位与滚动监听", async () => {
+  it("顶部与手机停靠跳过测量和拖动，切回浮动恢复父选择器、定位与滚动监听", async () => {
     const addListener = vi.spyOn(HTMLElement.prototype, "addEventListener");
     const { ui, host, canvas, renderTools } = await setup((c) => {
       c.view.dispatch(
@@ -213,21 +219,31 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(wrap.style.top).toBe("");
     expect(wrap.style.left).toBe("");
     expect(ui.querySelector(".npe-wbt__parent")).toBeNull();
+    expect(ui.querySelector('[aria-label="拖动"]')).toBeNull();
 
     renderTools(false);
     await flush();
     expect(canvas.view.nodeDOM).toHaveBeenCalled();
     expect(ui.querySelector(".npe-wbt__parent")).not.toBeNull();
+    expect(button(ui, "拖动").draggable).toBe(true);
     const removeListener = vi.spyOn(host, "removeEventListener");
     const nodeDOM = vi.mocked(canvas.view.nodeDOM);
     nodeDOM.mockClear();
-    renderTools(true);
+    renderTools(false, false, undefined, true);
     await flush();
     expect(removeListener).toHaveBeenCalledWith("scroll", expect.any(Function));
     host.dispatchEvent(new Event("scroll"));
     expect(nodeDOM).not.toHaveBeenCalled();
     expect(ui.querySelector(".npe-wbt__parent")).toBeNull();
     expect(ui.querySelector<HTMLElement>(".npe-wbt-wrap")!.style.top).toBe("");
+    expect(ui.querySelector<HTMLElement>(".npe-wbt-wrap")!.style.left).toBe("");
+    expect(ui.querySelector(".npe-wbt-wrap.is-mobile")).not.toBeNull();
+    expect(ui.querySelector(".npe-wbt-wrap.is-fixed")).toBeNull();
+    expect(ui.querySelector('[aria-label="拖动"]')).toBeNull();
+    renderTools(false);
+    await flush();
+    expect(ui.querySelector(".npe-wbt__parent")).not.toBeNull();
+    expect(button(ui, "拖动").draggable).toBe(true);
   });
 
   it.each([1, 4])("文本对齐写入既有 align，更新菜单和图标（位置 %i）", async (pos) => {
