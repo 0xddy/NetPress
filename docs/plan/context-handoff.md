@@ -3,16 +3,17 @@
 ## 目标与约束
 
 - 持续完成总计划仓库内工作，自动下一项，不定时不等催促；npm对外发布暂缓。当前整个块编辑器集中发现：44核心、S01–S07、42原生候选。先全范围发现/记录并冻结问题清单，再修产品，最后统一验收。不得回到quote单点实验、提前改产品/正式测试或反复跑全量门禁；只修采集设施，旧证据适用就复用。
-- 台账docs/plan/45-editor-issue-audit.html，日志32-progress.html。branch week4-editor，产品最后249f8051；最近已提交ce4836fd，本轮文档待提交。产品/tests无修改。保留用户33-collaboration.html和未跟踪AGENTS.md/CLAUDE.md，不push。外部Git每命令代理http://127.0.0.1:10886。
+- 台账docs/plan/45-editor-issue-audit.html，日志32-progress.html。branch week4-editor，产品最后249f8051；最近已提交efe3f4e1；本轮E020/H002与访客文档待提交。产品/tests无修改。保留用户33-collaboration.html和未跟踪AGENTS.md/CLAUDE.md，不push。外部Git每命令代理http://127.0.0.1:10886。
 - agent.md root架构/核心；Terra只读gpt-6.1-terra、Sol叶子gpt-6.1-sol/high，fork none显式model。最多两轮返修后root接手。SDK/TimeProvider/DTOset/中文/零警告。不能宣称root已换Astra。
 - 用户明确例外：手机图片链接保留可用宽度；删当前导航覆盖层返回原文章并保留引用，不复刻WP错误页。
 - 无主动压缩工具，保存本摘要，不宣称手动压缩。曾artifacts批量删除auto-review拒绝，已告用户，不绕过重试；只精确本次QA自有资源清理。共享wp-reference-wordpress-1和DB不动。
 
 ## 当前运行与下一入口
 
-- **无QA活跃**：WP034 exec99167已exit0（不可再poll）；此前NP024 87677/WP033 53843均terminal。下一未用NP025/WP035，启动前核不存在。禁止修改任何collector/runner/README/served资产直到QA terminal。
-- **visitor_protection_actions Sol high运行中**，仅新visitor-actions.cjs/README，API只初始化private/password已发布夹具，补无cookie私密不泄露、密码空/错/正确真实form、刷新/全新context、匿名REST及存储不变；不重复作者发布，不浏览器。交付后root审/接父allowlist/export和两个runner冻结跟踪；拟NP025/WP035只visitor，两站独立并行。当前模块尚未接线。
-- **navigation_item_actions Sol high运行中**，仅新navigation-items-actions.cjs/README，补B35–37父菜单/链接/子菜单专用内部动作；不重复mixed及overlay全链，root交付后审接线，后续新WorkName。两代理不碰父/runner/彼此文件。
+- **当前无QA活跃**：NP026 exec74677／WP036 exec44085均已exit0，不再poll；下一未用NP027/WP037。两侧导航设施返修2准备中，root不改两文件；global-persistence另两新文件在准备。
+- visitor_protection_actions返修1完成锁定；NP025 exec32715与WP035 exec42467已terminal。原生empty required误报离线核，不重跑visitor（详下）。模块已接线/跟踪。
+- navigation_item_actions初稿root预审发现docdesc.view selection不可用，返修1已改真实概览tr[data-block-id]精确父/子选择、Enter/Escape及DOM选中身份验证，rawSelection.available=false。WP父选择解除overlay保留。source-boundary作者树不变则继续后动作/独立组，无法恢复才停。NP026/WP036已结束，root派最后返修2：WP也走精确概览父选择、实际父面板/roles；保留未恢复证据后继续独立新草稿，不能一组卡全组。WP link6及submenu.text冻结复用；返修2后root接手，不再下放。
+- **global_style_persistence Sol high运行中**，只新global-persistence-actions.cjs/README，NP-only补全局apply→真实SaveChanges→精确globalstyles PATCH/GET→重载/第二篇/匿名CSS；复用NP019review/cancel，不假造WP文章全局入口。不浏览器/不改既有受测文件。交付后root审接线，拟NP027（WP不必为不适用重复启动）。
 - drag_internal_actions已完成返修1（尚余1轮），当前模块锁定；NP无需再跑。mixed/inserter返修两轮已尽root维护。shared_scope_evidence、extension_scope_evidence、native_equivalence_scope已完成只读索引；这些索引有明确未核版本，不当当前通过。
 
 ## 本轮已核（2026-11-05）
@@ -26,12 +27,17 @@
 - NP019/WP02629/22状态0错误24/17hash：预览新页当前标题正文、WP设备、CSS保存API重载、类名/锚点、边框分边/重置/history、WP阴影已成。NP全局review/cancel/apply仅暂存，未全局保存。
 - NP018/WP02531/38状态0错误24/17hash：title/public/private/password/schedule及公开匿名200已成；本次visitor模块只补私密/密码访客；实际到时发布未验。
 
+- **NP025／WP035访客补采**：私密匿名/REST无正文、密码空/错/对、解锁reload、全新context再保护、匿名REST及存储不变全部有证据。NPcomplete=true；WP唯一empty导航等待error是required原生校验，root和代理实际view PNG确认“请填写此字段。”气泡，required=true/无POST/URL未变/不泄露，visitor-evidence-review-025-035.json离线恢复该观测，原raw complete/status不改。NP空值required=false发POST302→GET200仍保护，E020/P3非泄露；不得重跑整访客组。
+- 025/035冻结29/22hash稳定，WPcleanup true；parent states0，访客独立PNG/DOM在模块记录。旧未单独监听guest pageerror，不能从父0pageErrors称全部访客0异常。返修future已真实click监听trusted invalid/validity+noPOST，免20s不存在导航；已加每guest pageerror，但未为日志专门重跑。
+
+- NP026/WP036导航10/72状态、31/24冻结稳定、父页错误0。WP link6完整修改/undo/redo/undo与submenu.text已成，不重跑；父6/其余submenu设施未成。NP overlay-never mobile→never后一undo仍never，root逐字段核定E021/P1，原raw/index navigation-items-evidence-review-026-036.json，不先认定设施误报。子菜单首段内部id另变性质未核，不扩充丢内容结论。
+
 ## 当前问题与边界
 
-- E001受限quoteEnter偶发，E002插入器p95，E003正式E2E固定截图名覆盖，E004偏好，E005六原生专用能力，E006快捷键说明，E007旧作者，E008同步样板，E009内部JSON，E010空overlay，E011裁剪UI，E012tablefooter/fixed/stripes，E013HTML，E014columns/mobile，E015buttons方向换行，E016ungroup，E017button阴影，E018尾Enter，**E019另27原生类型专用插入/配置入口**。均未产品修复，全量清单未冻结。
+- E001受限quoteEnter偶发，E002插入器p95，E003正式E2E固定截图名覆盖，E004偏好，E005六原生专用能力，E006快捷键说明，E007旧作者，E008同步样板，E009内部JSON，E010空overlay，E011裁剪UI，E012tablefooter/fixed/stripes，E013HTML，E014columns/mobile，E015buttons方向换行，E016ungroup，E017button阴影，E018尾Enter，E019另27原生类型专用插入/配置入口，**E020访客密码空值必填交互，E021共享导航父属性一次undo未恢复**。均未产品修复，全量清单未冻结。
 - E018：NP022真实正文聚焦/折叠DOM/DOM→文档mapping anchor=head=documentEnd36后Enter仍拆出-BODY；actual EditorState.selection未直接取得，根因及E001关系未定。enter-position-evidence-review-022.json留完整链。不继续实验/加wait。NP_AUDIT_SLASH_SCAFFOLD=enter保留原序列供之后集中修复验收；默认api-empty仅解耦slash初始夹具。
 - E019仅当前内置目录+全部登记变体+固定样板范围，非27功能全缺。native-entry-evidence-review-035.json：NP002与NP02444核心name/title/parent/supports/variations全同，catalog等源码未变；27行明确专用入口差异。6个E005不重复；1别名8部分组合另列。前台评论/搜索/术语/阅读时长已有基础能力，不与可操作区块等价。native-capability-equivalence-review-035.json只有源码搜索索引，逐行人工审查未完成，**不能当最终能力等价结论**。
-- H001原生gallery链接一次undo仍linkTo=media待核，不当NPbug。现有多步history只核真实整树，不强造中间状态。
+- H001原生gallery链接一次undo仍linkTo=media待核，不当NPbug。H002预格式/诗歌导入内部格式的源码分支风险，实际WXR/HTML影响待核：root已读8partial原生metadata和相关save/edit及本地definition/renderer/converter，写native-partial-semantic-review-036.json；不要使用未完成Terra任务作验收。categories/terms-query的文章过滤非术语查询、read-more必须带摘要等边界已补G行。现有多步history只核真实整树，不强造中间状态。
 - S03/S04 shared-scope-evidence-review-034.json：尺寸/排版/颜色/间距/剪贴板历史log独特标记+结束段，支持历史成功；锁无独特标记，interaction综合失败。专用实现734ec803后无直接diff，共用保存/nav/css变化限制复用。root核249f保存/快捷键新分支只对overlayRoot，非覆盖层主路径保留；仍不能用时间证明历史产物版本。
 - S05/S06/S07 extension-scope-evidence-review-034.json：绑定真实UI/只读/undo/403/500恢复/保存访客；390px仅可见性。补证首键两延迟通过、asset过滤误报离线核，未重放；源码差异与产物边界保留。Events/手机/语言旧测试存在不等于当前全过。
 - root只执行当前DLL --list-tests，53发现/0执行，原文e2e-discovery-manifest-035.txt；完整旧E2E仍52/53唯一quote失败+target1/1，后续bundle重建，不称53/53。
@@ -46,7 +52,7 @@
 
 ## 设施/启动/安全
 
-- base artifacts/admin-wp-remaining/editor-full-audit，Git忽略，rg用--no-ignore。actions支持media,overlay,table,query,text,layout,video-embed,structure,shell,shared-style,inserter,mixed-entity,drag。visitor/navigation-items未接线。NP_AUDIT_PHASE=actions/NP_AUDIT_ACTION_MODULES筛，清PATTERN_ACTIONS，PLAN仅精确残项。
+- base artifacts/admin-wp-remaining/editor-full-audit，Git忽略，rg用--no-ignore。actions支持media,overlay,table,query,text,layout,video-embed,structure,shell,shared-style,inserter,mixed-entity,drag,visitor,navigation-items。global-persistence尚未接线。NP_AUDIT_PHASE=actions/NP_AUDIT_ACTION_MODULES筛，清PATTERN_ACTIONS，PLAN仅精确残项。
 - runner源码快照collector-sources复制冻结cjs/ps1/md并核hash，排除DLL/nupkg/MP4；NP024已首次真实验证。summary/step最终wx，progress可更新或编号wx。所有截图严格顺序await，不能timeout后遗留后台PNG。读取可bounded且URL/status/warnings不冒充完整网络。
 - 父controls跳隐藏/视口外/卸载frame、evaluate5s；响应体8s/drain9s。WP RichTextData browser内JSON stringify/parse，validity独立isValid=true且validationIssues存在须[]；所有作者attrs保留，数组保序。临时DOMid语义可剔除但raw保留。
 - WP nav先选父解除has-block-overlay；tagline可能根role=document；NP高级details>summary，checkbox点真实label。父模块边界支持post/secondPost URL；预览popup先关闭再父bringToFront/settle，不能等后台RAF。owned beforeunload只一方让权。
