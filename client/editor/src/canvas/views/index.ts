@@ -1,3 +1,4 @@
+import { SocialLinksView, SocialLinkView } from "./social-links";
 import { CommentTemplateView } from "./comment-template";
 import { CommentsContainerView, commentsPreview } from "./comments";
 import { BreadcrumbsView } from "./breadcrumbs";
@@ -164,6 +165,10 @@ export function createNodeViews(
     }
     else if (definition.name === "core/search")
       views[name] = (node, view, getPos) => new SearchView(node, view, getPos, definition);
+    else if (definition.name === "core/social-links")
+      views[name] = (node, view, getPos) => new SocialLinksView(node, view, getPos, definition);
+    else if (definition.name === "core/social-link")
+      views[name] = (node, view, getPos) => new SocialLinkView(node, view, getPos, context, definition);
     else if (definition.name === "core/rss")
       views[name] = (node, view, getPos) => new RssView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/latest-posts")

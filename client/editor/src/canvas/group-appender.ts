@@ -1,4 +1,4 @@
-/** 空群组的追加器是编辑装饰，不参与序列化，也不替代正文。 */
+/** 容器追加器是编辑装饰，不参与序列化，也不替代正文。 */
 import { h, render } from "preact";
 import { __, WpIcon } from "@netpress/editor-sdk";
 import { NodeSelection, Plugin, PluginKey } from "prosemirror-state";
@@ -17,7 +17,8 @@ export interface GroupAppendRequest {
 export function groupInsertAt(view: EditorView, id: string): number | null {
   const found = findById(view.state.doc, id);
   return view.editable &&
-    found?.node.type.name === nodeName("core/group") &&
+    !!found &&
+    [nodeName("core/group"), nodeName("core/social-links")].includes(found.node.type.name) &&
     canInsertChildren(view.state.doc, found.pos)
     ? found.pos + 1 + found.node.content.size
     : null;

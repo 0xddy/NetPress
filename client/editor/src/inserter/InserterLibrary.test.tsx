@@ -1021,9 +1021,15 @@ it("空群组真实追加器在基础组和三变体内插入首段，保留父�
       });
       expect(document.activeElement).toBe(add);
       await act(() => add.click());
+      const paragraphTitle = CORE_BLOCKS.find(item => item.name === "core/paragraph")!.title;
+      await act(() => {
+        const search = document.querySelector<HTMLInputElement>(".npe-quick input")!;
+        search.value = paragraphTitle;
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
       const paragraph = [
         ...document.querySelectorAll<HTMLButtonElement>(".npe-quick .npe-ins-item"),
-      ].find((item) => item.textContent === "段落")!;
+      ].find((item) => item.textContent === paragraphTitle)!;
       await act(() => paragraph.click());
       expect(canvas.view.state.selection.$from.parent.type.name).toBe("core_paragraph");
       canvas.view.dispatch(canvas.view.state.tr.insertText("组内首段"));

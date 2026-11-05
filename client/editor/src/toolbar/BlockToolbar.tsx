@@ -1,3 +1,4 @@
+import { SocialLinksTools } from "./SocialLinksTools";
 /**
  * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、选项。
  * 多选时换成多选条（E1）：数量、上移下移、组合、创建新样板、删除。
@@ -490,7 +491,8 @@ function SingleToolbar({
           <Icon name="chevron-down" size={14} />
         </DropMenu>
       )}
-      {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
+      {["core/social-links", "core/social-link"].includes(definition?.name ?? "") && <SocialLinksTools store={store} node={target.node} />}
+            {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
       {definition && (
         <LayoutToolbar
           definition={definition}

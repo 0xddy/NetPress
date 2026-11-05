@@ -36,6 +36,8 @@ import { nullPatternService, type PatternService } from "../patterns/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, canvasKind, nodeName } from "../schema/schema";
 import { emptyGroupAppenderPlugin } from "./group-appender";
+import { socialLinksAppenderPlugin } from "./views/social-links";
+import { socialColorsPlugin } from "./social-colors";
 import { newId } from "../serialize/ids";
 import { createCodec, docToTree, treeToDoc, type Codec } from "../serialize/json";
 import {
@@ -474,6 +476,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     slashPlugin(slash),
     // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块
     emptyGroupAppenderPlugin(),
+    socialLinksAppenderPlugin(codec),
+    socialColorsPlugin(),
     navigationPlugin(),
     buildInputRules(schema),
     // 表格里的 Tab / Enter 先于通用键位

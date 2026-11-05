@@ -4,6 +4,7 @@
  */
 import { h } from "preact";
 import { ICON_PATHS, WP_ICONS } from "./icons.g.js";
+import { SOCIAL_ICONS } from "./social-icons.g.js";
 
 const FALLBACK = "code";
 
@@ -59,7 +60,7 @@ export function iconSvg(name: string, size = 16): SVGSVGElement {
  * 不认识的名字退回规范图标 <Icon>。
  */
 export function WpIcon({ name, size = 24 }: { readonly name: string; readonly size?: number }) {
-  const icon = WP_ICONS[name];
+  const icon = name.startsWith("social:") ? SOCIAL_ICONS[name.slice(7)] : WP_ICONS[name];
   if (!icon) return <Icon name={name} size={size} />;
   return (
     <svg
@@ -81,5 +82,5 @@ export function WpIcon({ name, size = 24 }: { readonly name: string; readonly si
 
 /** 有没有这个 WordPress 图标。 */
 export function hasWpIcon(name: string): boolean {
-  return name in WP_ICONS;
+  return name.startsWith("social:") ? name.slice(7) in SOCIAL_ICONS : name in WP_ICONS;
 }

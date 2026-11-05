@@ -42,7 +42,8 @@ export function setBlockName(codec: Codec, id: string, name: string): Command {
 
 /** 原生动态块的当前变体供侧栏、工具栏与列表共用。 */
 export function activeBlockVariation(definition: BlockDefinition, node: Node) {
-  const key = definition.name === "core/post-time-to-read" ? "displayMode"
+  const key = definition.name === "core/social-link" ? "service"
+    : definition.name === "core/post-time-to-read" ? "displayMode"
     : definition.name === "core/post-terms" ? "term"
     : ["core/post-navigation-link", "core/query-title"].includes(definition.name) ? "type" : null;
   return key ? definition.variations?.find(item => item.attributes[key] === node.attrs[key]) : undefined;

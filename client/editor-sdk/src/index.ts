@@ -11,6 +11,7 @@
 export type { Block, BlockAttributes, BlockBinding, BlockTree, BlockVisibility } from "./blocks.js";
 export { defineBindingEditor, type BindingEditor, type BindingEditorContext } from "./binding-editor.js";
 export { newBlockId } from "./blocks.js";
+export { SOCIAL_LINK_SERVICES, type SocialLinkService } from "./ui/social-icons.g.js";
 export type {
   AttributeSchemaInfo,
   BlockDefinitionInfo,

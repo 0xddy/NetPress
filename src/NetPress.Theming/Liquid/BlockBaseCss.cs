@@ -15,8 +15,16 @@ namespace NetPress.Theming.Liquid;
 /// </remarks>
 public static class BlockBaseCss
 {
+    private static string SocialLinksCss()
+    {
+        using var stream = typeof(BlockBaseCss).Assembly.GetManifestResourceStream("NetPress.Theming.SocialLinks.css")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd() + "\n";
+    }
+
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
-    public static string Css { get; } = """
+    public static string Css { get; } = SocialLinksCss() + """
+        .wp-block-social-links .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .wp-block-rss{box-sizing:border-box;list-style:none;padding:0}
         ul.wp-block-rss.alignleft{margin-right:2em}ul.wp-block-rss.alignright{margin-left:2em}
         ul.wp-block-rss.is-grid{display:flex;flex-wrap:wrap;padding:0}ul.wp-block-rss.is-grid li{margin:0 1em 1em 0;width:100%}

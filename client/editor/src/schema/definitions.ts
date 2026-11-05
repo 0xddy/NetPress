@@ -4,7 +4,7 @@
  */
 
 /** 属性类型：JSON Schema 子集 + CMS 专用类型。 */
-import { __ } from "@netpress/editor-sdk";
+import { __, SOCIAL_LINK_SERVICES } from "@netpress/editor-sdk";
 import { LIST_STYLES } from "./list";
 import { DEFAULT_TERM_QUERY } from "./terms-query";
 export type AttributeType =
@@ -1329,6 +1329,34 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "none" },
     supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"] },
     render: "renderer",
+  },
+  {
+    name: "core/social-links",
+    get title() { return __("SocialLinks.Title"); },
+    get description() { return __("SocialLinks.Description"); },
+    get keywords() { return [__("SocialLinks.LinksKeyword")]; },
+    category: "widgets", icon: "share",
+    attributes: {
+      ...TEXT_APPEARANCE,
+      iconColor: { type: "string", maxLength: 256 }, customIconColor: { type: "string", maxLength: 256 }, iconColorValue: { type: "string", maxLength: 256 },
+      iconBackgroundColor: { type: "string", maxLength: 256 }, customIconBackgroundColor: { type: "string", maxLength: 256 }, iconBackgroundColorValue: { type: "string", maxLength: 256 },
+      openInNewTab: { type: "boolean", default: false }, showLabels: { type: "boolean", default: false },
+      size: { type: "string", maxLength: 64 }, layout: { type: "object", default: { type: "flex" } },
+    },
+    supports: { anchor: true, align: ["left", "center", "right"], layout: true, blockGap: true, backgroundColor: true, padding: true, margin: ["top", "bottom", "left", "right"] },
+    providesContext: ["openInNewTab", "showLabels", "iconColor", "iconColorValue", "iconBackgroundColor", "iconBackgroundColorValue"],
+    content: { kind: "blocks", allowed: ["core/social-link"] },
+    styles: [{ name: "default", get label() { return __("Common.Default"); } }, { name: "logos-only", get label() { return __("SocialLinks.LogosOnly"); } }, { name: "pill-shape", get label() { return __("SocialLinks.PillShape"); } }],
+  },
+  {
+    name: "core/social-link",
+    get title() { return __("SocialLinks.IconTitle"); },
+    get description() { return __("SocialLinks.IconDescription"); },
+    category: "widgets", icon: "social:chain", parent: ["core/social-links"],
+    attributes: { url: { type: "string", maxLength: 8192 }, service: { type: "string", maxLength: 64 }, label: { type: "string", maxLength: 1024 }, rel: { type: "string", maxLength: 1024 } },
+    content: { kind: "none" }, supports: { anchor: true },
+    usesContext: ["openInNewTab", "showLabels", "iconColor", "iconColorValue", "iconBackgroundColor", "iconBackgroundColorValue"],
+    variations: SOCIAL_LINK_SERVICES.map(item => ({ name: item.name, get title() { return __(item.titleKey); }, attributes: { service: item.name }, icon: item.icon, isDefault: item.name === "wordpress" })),
   },
   {
     name: "core/rss",

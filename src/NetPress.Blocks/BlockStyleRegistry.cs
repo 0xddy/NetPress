@@ -130,6 +130,9 @@ internal sealed class BlockStyleRegistryContributor : IShellRegistryContributor
         styles.AddDefault("core/site-logo", "rounded", NetPress.Localization.I18n.Mark("SiteLogo.Rounded"));
         styles.AddDefault("core/tag-cloud", "default", NetPress.Localization.I18n.Mark("Common.Default"));
         styles.AddDefault("core/tag-cloud", "outline", NetPress.Localization.I18n.Mark("Button.Outline"));
+        styles.AddDefault("core/social-links", "default", NetPress.Localization.I18n.Mark("Common.Default"));
+        styles.AddDefault("core/social-links", "logos-only", NetPress.Localization.I18n.Mark("SocialLinks.LogosOnly"));
+        styles.AddDefault("core/social-links", "pill-shape", NetPress.Localization.I18n.Mark("SocialLinks.PillShape"));
         registries.Add(typeof(IBlockStyleRegistry), styles, RegistrySet.CorePluginId);
     }
 }

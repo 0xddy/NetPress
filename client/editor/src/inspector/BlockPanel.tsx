@@ -1,3 +1,4 @@
+import { SocialLinksPanel } from "./SocialLinksPanel";
 import { CommentsPanel } from "./CommentsPanel";
 import { LatestCommentsPanel } from "./LatestCommentsPanel";
 import { BreadcrumbsPanel } from "./BreadcrumbsPanel";
@@ -301,7 +302,7 @@ export function BlockPanel({
     ...(["core/search", "core/post-terms", "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/post-time-to-read", "core/post-author-biography", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...((definition.name === "core/comments" || definition.name.startsWith("core/comment") || definition.name === "core/latest-comments") ? Object.keys(definition.attributes) : []),
-    ...(["core/latest-posts", "core/rss"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/latest-posts", "core/rss", "core/social-links", "core/social-link"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
@@ -653,6 +654,7 @@ export function BlockPanel({
         )}
         {(definition.name === "core/comments" || definition.name.startsWith("core/comment")) && autoInspector && <CommentsPanel store={store} node={node} definition={definition} prefix={prefix} site={site} />}
         {definition.name === "core/latest-comments" && autoInspector && <LatestCommentsPanel store={store} node={node} definition={definition} prefix={prefix} />}
+        {["core/social-links", "core/social-link"].includes(definition.name) && autoInspector && <SocialLinksPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
         {definition.name === "core/rss" && autoInspector && (
           <RssPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
@@ -806,7 +808,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/icon" && definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/breadcrumbs" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/rss" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
+          definition.name !== "core/icon" && definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/breadcrumbs" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/rss" && definition.name !== "core/social-links" && definition.name !== "core/social-link" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
             <SupportsPanels
               store={store}
               announce={announce}

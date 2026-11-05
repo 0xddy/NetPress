@@ -851,7 +851,7 @@ function contentExpression(
     case "blocks": {
       if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
-      const many = ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination"].includes(definition.name) ? "*" : "+";
+      const many = ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination", "core/social-links"].includes(definition.name) ? "*" : "+";
       return allowed
         ? `(${allowed.map(nodeName).join(" | ")})${many}`
         : children.length > 0
@@ -1002,7 +1002,12 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     },
   };
   let hasTable = false;
-  for (const definition of definitions) {
+  // ProseMirror按schema登记顺序选择可生成的默认子块；目录新增原子块不能改变空正文的段落占位。
+  const orderedDefinitions = [
+    ...definitions.filter(definition => definition.name === "core/paragraph"),
+    ...definitions.filter(definition => definition.name !== "core/paragraph"),
+  ];
+  for (const definition of orderedDefinitions) {
     const name = nodeName(definition.name);
     const model = canvasModel(definition);
     const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };

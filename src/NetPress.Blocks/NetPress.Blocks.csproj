@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Core/categories.js" LogicalName="NetPress.Blocks.Categories.js" />
     <EmbeddedResource Include="Core/search.js" LogicalName="NetPress.Blocks.Search.js" />
     <EmbeddedResource Include="Icons/core-icons.json" LogicalName="NetPress.Blocks.CoreIcons.json" />
+    <EmbeddedResource Include="../../client/npui/icons/social-icons/social-icons.json" LogicalName="NetPress.Blocks.SocialIcons.json" />
   </ItemGroup>
 
   <ItemGroup>

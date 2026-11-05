@@ -456,6 +456,21 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (SocialLinksTransfer.Matches(block.Type))
+            {
+                var container = block.Type == "core/social-links";
+                var children = container ? await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken) : "";
+                var socialSaved = SocialLinksTransfer.Export(block, children);
+                var name = block.Type["core/".Length..];
+                html.Append("<!-- wp:").Append(name);
+                if (SavedAttributes(block, socialSaved.Attributes) is { } socialAttributes)
+                    html.Append(' ').Append(socialAttributes.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                if (container)
+                    html.Append(" -->\n").Append(socialSaved.Html).Append("\n<!-- /wp:").Append(name).Append(" -->\n\n");
+                else
+                    html.Append(" /-->\n\n");
+                continue;
+            }
             if (CommentsBlockTransfer.Matches(block.Type))
             {
                 var container = CommentsBlockTransfer.Container(block);

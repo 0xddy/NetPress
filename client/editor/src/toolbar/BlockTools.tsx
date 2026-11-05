@@ -1,3 +1,4 @@
+import { SocialLinksTools } from "./SocialLinksTools";
 import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
@@ -794,7 +795,7 @@ function SingleBlockTools(props: SingleProps) {
   const wraps = (["core/group", "core/columns"] as const)
     .map((name) => ({ name, wrapper: codec.definitions.get(name) }))
     .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
-  const variationAttribute = definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
+  const variationAttribute = definition?.name === "core/social-link" ? "service" : definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
   const switcherGroups: readonly MenuGroup[] = [
     {
       label: transforms.length > 0 ? __("BlockToolbar.TransformTo") : undefined,
@@ -814,20 +815,20 @@ function SingleBlockTools(props: SingleProps) {
                 run(setBlockAttr("layout", groupLayout(target.node.attrs.layout, item.value))),
             }))
           : []),
-        ...(["core/post-time-to-read", "core/post-navigation-link"].includes(definition?.name ?? "") ? (definition?.variations ?? []).map(item => ({
+        ...(["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") ? (definition?.variations ?? []).map(item => ({
           id: `variation:${item.name}`, label: item.title, icon: item.icon ?? definition?.icon,
           iconPosition: "leading" as const, radio: true,
           checked: target.node.attrs[variationAttribute] === item.attributes[variationAttribute],
-          disabled: !view.editable || !can(setBlockAttr(variationAttribute, item.attributes[variationAttribute])),
+          disabled: !view.editable || !!bindingsOf(target.node)[variationAttribute] || !can(setBlockAttr(variationAttribute, item.attributes[variationAttribute])),
           onSelect: () => {
-            if (!view.editable) return;
+            if (!view.editable || bindingsOf(target.node)[variationAttribute]) return;
             run((state, dispatch) => setBlockAttr(variationAttribute, item.attributes[variationAttribute])(state,
               dispatch ? tr => dispatch(closeHistory(tr)) : undefined));
             view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
           },
         })) : []),
         ...transforms
-          .filter((option) => !["core/group", "core/post-time-to-read", "core/post-navigation-link", "core/query-title"].includes(definition?.name ?? "") || option.name !== definition?.name)
+          .filter((option) => !["core/group", "core/post-time-to-read", "core/post-navigation-link", "core/query-title", "core/social-link"].includes(definition?.name ?? "") || option.name !== definition?.name)
           .map((option) => ({
             id: option.name,
             label: option.title,
@@ -857,7 +858,7 @@ function SingleBlockTools(props: SingleProps) {
     },
   ];
   const switchable =
-    ["core/post-time-to-read", "core/post-navigation-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
+    ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
   const separateTextAlign = ["core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content", "core/comment-edit-link", "core/comment-reply-link", "core/post-navigation-link", "core/query-title", "core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");
@@ -1064,8 +1065,9 @@ function SingleBlockTools(props: SingleProps) {
             )}
             {["core/query-title", "core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
             {definition?.name === "core/icon" && <IconToolbar store={store} node={target.node} />}
+            {definition?.name === "core/social-links" && <SocialLinksTools store={store} node={target.node} />}
             {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
-            {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && (
+            {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && definition.name !== "core/social-links" && (
               <LayoutToolbar
                 definition={definition}
                 node={target.node}

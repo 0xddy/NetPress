@@ -226,6 +226,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var attrs = frame.Attributes;
         if (CommentsBlockTransfer.Matches(frame.Name))
             return [Make(frame.Name == "core/post-comments" ? "core/comments" : frame.Name, CommentsBlockTransfer.Import(frame.Name, attrs), frame.Children)];
+        if (SocialLinksTransfer.Matches(frame.Name))
+            return [Make(frame.Name, SocialLinksTransfer.Import(attrs), frame.Children)];
         var inner = frame.Inner.ToString();
         var body = Body(inner);
         switch (frame.Name)

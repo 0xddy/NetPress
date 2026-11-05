@@ -21935,3 +21935,368 @@ msgstr ""
 #: client/editor/src/inspector/RssPanel.tsx
 msgid "Rss.LinkRelationHelp"
 msgstr ""
+
+#. Add social icon
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.AddIcon"
+msgstr ""
+
+#. Change social service
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.ChangeService"
+msgstr ""
+
+#. Display icons linking to your social profiles or sites.
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Description"
+msgstr ""
+
+#. Edit social link
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.EditLink"
+msgstr ""
+
+#. Enter social link
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.EnterLink"
+msgstr ""
+
+#. Huge
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Huge"
+msgstr ""
+
+#. Icon background
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.IconBackground"
+msgstr ""
+
+#. Icon color
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.IconColor"
+msgstr ""
+
+#. Display an icon linking to a social profile or site.
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.IconDescription"
+msgstr ""
+
+#. Social Icon
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.IconTitle"
+msgstr ""
+
+#. Large
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Large"
+msgstr ""
+
+#. links
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.LinksKeyword"
+msgstr ""
+
+#. Logos Only
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.LogosOnly"
+msgstr ""
+
+#. Open links in new tab
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.NewTab"
+msgstr ""
+
+#. Normal
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Normal"
+msgstr ""
+
+#. Pill Shape
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.PillShape"
+msgstr ""
+
+#. Show text
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.ShowText"
+msgstr ""
+
+#. Icon size
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Size"
+msgstr ""
+
+#. Small
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Small"
+msgstr ""
+
+#. Text
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Text"
+msgstr ""
+
+#. The text is visible when enabled from the parent Social Icons block.
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.TextHelp"
+msgstr ""
+
+#. Social Icons
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialLinks.Title"
+msgstr ""
+
+#. Amazon
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.amazon"
+msgstr ""
+
+#. Bandcamp
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.bandcamp"
+msgstr ""
+
+#. Behance
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.behance"
+msgstr ""
+
+#. Bluesky
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.bluesky"
+msgstr ""
+
+#. Link
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.chain"
+msgstr ""
+
+#. CodePen
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.codepen"
+msgstr ""
+
+#. DeviantArt
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.deviantart"
+msgstr ""
+
+#. Discord
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.discord"
+msgstr ""
+
+#. Dribbble
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.dribbble"
+msgstr ""
+
+#. Dropbox
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.dropbox"
+msgstr ""
+
+#. Etsy
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.etsy"
+msgstr ""
+
+#. Facebook
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.facebook"
+msgstr ""
+
+#. RSS Feed
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.feed"
+msgstr ""
+
+#. 500px
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.fivehundredpx"
+msgstr ""
+
+#. Flickr
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.flickr"
+msgstr ""
+
+#. Foursquare
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.foursquare"
+msgstr ""
+
+#. GitHub
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.github"
+msgstr ""
+
+#. Goodreads
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.goodreads"
+msgstr ""
+
+#. Google
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.google"
+msgstr ""
+
+#. Gravatar
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.gravatar"
+msgstr ""
+
+#. Instagram
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.instagram"
+msgstr ""
+
+#. Last.fm
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.lastfm"
+msgstr ""
+
+#. LinkedIn
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.linkedin"
+msgstr ""
+
+#. Mail
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.mail"
+msgstr ""
+
+#. Mastodon
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.mastodon"
+msgstr ""
+
+#. Medium
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.medium"
+msgstr ""
+
+#. Meetup
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.meetup"
+msgstr ""
+
+#. Patreon
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.patreon"
+msgstr ""
+
+#. Pinterest
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.pinterest"
+msgstr ""
+
+#. Pocket
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.pocket"
+msgstr ""
+
+#. Reddit
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.reddit"
+msgstr ""
+
+#. Share Icon
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.share"
+msgstr ""
+
+#. Skype
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.skype"
+msgstr ""
+
+#. Snapchat
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.snapchat"
+msgstr ""
+
+#. SoundCloud
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.soundcloud"
+msgstr ""
+
+#. Spotify
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.spotify"
+msgstr ""
+
+#. Telegram
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.telegram"
+msgstr ""
+
+#. Threads
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.threads"
+msgstr ""
+
+#. TikTok
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.tiktok"
+msgstr ""
+
+#. Tumblr
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.tumblr"
+msgstr ""
+
+#. Twitch
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.twitch"
+msgstr ""
+
+#. Twitter
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.twitter"
+msgstr ""
+
+#. Vimeo
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.vimeo"
+msgstr ""
+
+#. VK
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.vk"
+msgstr ""
+
+#. WhatsApp
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.whatsapp"
+msgstr ""
+
+#. WordPress
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.wordpress"
+msgstr ""
+
+#. X
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.x"
+msgstr ""
+
+#. Yelp
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.yelp"
+msgstr ""
+
+#. YouTube
+#: client/editor/src/schema/definitions.ts:1
+msgid "SocialService.youtube"
+msgstr ""
+
+#. Horizontal
+#: client/editor/src/inspector/SocialLinksPanel.tsx:1
+msgid "SocialLinks.Horizontal"
+msgstr ""
+
+#. Vertical
+#: client/editor/src/inspector/SocialLinksPanel.tsx:1
+msgid "SocialLinks.Vertical"
+msgstr ""
