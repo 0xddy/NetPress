@@ -586,41 +586,63 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 88,
     "latestDevelopmentScope": {
-      "component": "13 comment-family core blocks; native entry wiring with remaining moderation proof work",
-      "newCoreBlocksRegistered": 13,
-      "nativeEntryWiringAdded": 2,
+      "component": "own-pending comment access, page location and protected response lifecycle",
       "newFactsAdded": 1,
-      "newFrontendScenariosAdded": 1,
-      "backendUniqueScenariosPassed": 4,
-      "frontendScenariosPassed": 1,
-      "editorTypecheck": true,
-      "changedTsEslint": true,
-      "newCssStylelint": true,
-      "nativeToolbarIcons": 185,
-      "previousNativeIconsUnchanged": true,
-      "i18nKeysAdded": 54,
-      "i18nCompiledEntries": 4627,
-      "scriptFallbackKeysAdded": 54,
-      "publicApiSymbolsAdded": 1,
-      "targetedWhitespaceCsFiles": 14,
+      "backendUniqueScenariosPassed": 7,
+      "pendingProviders": [
+        "sqlite",
+        "postgresql17"
+      ],
+      "pendingHttpCasesPerProvider": 13,
+      "deepThreadProviders": [
+        "sqlite",
+        "postgresql17"
+      ],
+      "deepThreadNoiseRowsPerProvider": 100000,
+      "deepThreadDepth": 4096,
+      "pendingSceneTotalSeconds": {
+        "sqlite": 5.949,
+        "postgresql17": 11.674
+      },
+      "threadSceneTotalSeconds": {
+        "sqlite": 27.287,
+        "postgresql17": 25.49
+      },
+      "timingsAreWholeScenariosNotQueryBenchmarks": true,
+      "threadColdSql": 2,
+      "threadHotSql": 0,
+      "locationColdSql": 1,
+      "locationHotSql": 0,
+      "serverResolvedIdentityOnly": true,
+      "signedCommentPostAndSiteBoundGrant": true,
+      "grantLifetimeSeconds": 600,
+      "rememberedEmailIsNotAuthorization": true,
+      "loginOnlyOwnPending": true,
+      "anonymousOnlySignedComment": true,
+      "statusesNotExpandedBeyondPending": true,
+      "approvedCountIndependent": true,
+      "visibleRootCountAndLocationBeforePaging": true,
+      "identityAndGrantScopedCacheKeys": true,
+      "privateNoStoreAndPageCacheExclude": true,
+      "canonicalLinksPreserveProofOnlyForOwningPost": true,
+      "postRedirectLocatesActualCommentPage": true,
+      "passwordGateReusesResolvedContentView": true,
+      "previewLatestListAndPublicApiRemainApprovedOnly": true,
+      "publicApiSymbolsAdded": 8,
+      "targetedWhitespaceCsFiles": 22,
       "targetedWhitespaceVerified": true,
       "releaseBuildZeroWarnings": true,
-      "realHttpThreadPagingPasswordPermissionsAndCache": true,
-      "batchedAuthorsAndAvatarMedia": true,
-      "latestAvatarCacheTagsPropagated": true,
-      "publicWxrTemplateAndPhpDateRoundtrip": true,
-      "legacyExcerptMigrationBeforeSchemaDefaults": true,
-      "emptyContainersDoNotAutofill": true,
-      "nestedSsrRepliesKeepUniqueEditableTemplate": true,
-      "nativeDateFormatPickerAndConditionalAuthorTarget": true,
+      "e2eProjectCompileOnly": true,
       "browserAcceptance": false,
+      "servedAssetsRebuilt": false,
       "performanceGate": false,
       "schemaChanged": false,
+      "nativeWalkerProbeCases": 24,
+      "nativeWalkerProbeBootstrappedWordPress": false,
       "remaining": [
-        "verified own-pending identity and short-lived proof contract",
-        "traditional theme orphan rules separate from comment-block root query",
-        "unified host/native theme, narrow viewport, save-reopen and complete gates",
-        "shared E-037/E-039 support and numeric control boundaries"
+        "traditional theme orphan append remains to implement independently of block root query",
+        "unified browser/theme/narrow/save-reopen/final gates",
+        "shared E-037/E-039 and numeric control boundaries"
       ]
     },
     "partialComponents": {
@@ -1041,12 +1063,10 @@
         "scopedReuseAndWriteInvalidation": true,
         "iterativeThemeAndDtoDepthFlattening": true,
         "remaining": [
-          "core/comments and latest-comments entries plus eleven internal blocks/renderers/editor/migration",
-          "comment page location and canonical query-string/paged links",
-          "native default comment page, thread toggle and unapproved commenter identity semantics",
-          "unified host/viewport/save-reopen and full final gates",
-          "4096-deep view preserves all comments, but the huge template page exceeds the unchanged default execution budget",
-          "custom replacement content stores require a compatible comment store for their independent visibility policies"
+          "traditional theme orphan traversal policy differs from native comment-block root query",
+          "unified host/viewport/save-reopen and complete final gates",
+          "4096-deep view retains comments but huge template still exceeds the unchanged default execution budget",
+          "custom content stores need a matching comment store for their independent visibility rules"
         ]
       },
       "E-019.commentLocations": {
@@ -1057,10 +1077,9 @@
         "defaultFirstLastAndFlatPagingSettings": true,
         "canonicalPlainPageReplyCancelAndFormReturns": true,
         "remaining": [
-          "comments/latest-comments plus eleven internal block renderers/editor/migration",
-          "unapproved commenter proof and approved orphan reply native behavior",
+          "traditional theme orphan page/link policy must remain separate from native block semantics",
           "shared numeric limits and arbitrary WordPress query/permalink route forms remain bounded/unmapped",
-          "unified host/native theme/narrow viewport/save-reopen and full final gates"
+          "unified host/native theme/narrow/save-reopen and full final gates"
         ]
       },
       "E-019.comments": {
@@ -1095,12 +1114,12 @@
         "performanceGate": false,
         "schemaChanged": false,
         "remaining": [
-          "verified own-pending identity and short-lived proof contract",
-          "traditional theme orphan rules separate from comment-block root query",
-          "unified host/native theme, narrow viewport, save-reopen and complete gates",
-          "shared E-037/E-039 support and numeric control boundaries"
+          "traditional theme orphan append remains to implement independently of block root query",
+          "unified browser/theme/narrow/save-reopen/final gates",
+          "shared E-037/E-039 and numeric control boundaries"
         ],
-        "state": "entry-wired-with-moderation-proof-remaining"
+        "state": "implemented-pending-unified-host-acceptance",
+        "ownPendingAccessVerified": true
       },
       "E-019.latest-comments": {
         "state": "implemented-pending-unified-host-acceptance",
@@ -1112,7 +1131,18 @@
         "remaining": [
           "unified host/theme/narrow/save-reopen acceptance",
           "shared E-037/E-039 support boundaries"
-        ]
+        ],
+        "approvedLinksAccountForOwnPendingRoots": true
+      },
+      "E-019.classicThemeOrphans": {
+        "state": "native-probe-complete-implementation-pending",
+        "nativeCases": 24,
+        "probe": "artifacts/editor-next-query-source/wp-comments/walker-orphan-native.json",
+        "defaultBlockPolicyUnchanged": true,
+        "nativeOldestFirstAppendsOnLastPage": true,
+        "nativeNewestFirstAppendsOnFirstPage": true,
+        "orphansFlattenedAtDepthOne": true,
+        "zeroRootAndCycleCasesCaptured": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -1743,6 +1773,66 @@
         "traditional theme orphan rules separate from comment-block root query",
         "unified host/native theme, narrow viewport, save-reopen and complete gates",
         "shared E-037/E-039 support and numeric control boundaries"
+      ]
+    },
+    "commentPendingDevelopmentScope": {
+      "component": "own-pending comment access, page location and protected response lifecycle",
+      "newFactsAdded": 1,
+      "backendUniqueScenariosPassed": 7,
+      "pendingProviders": [
+        "sqlite",
+        "postgresql17"
+      ],
+      "pendingHttpCasesPerProvider": 13,
+      "deepThreadProviders": [
+        "sqlite",
+        "postgresql17"
+      ],
+      "deepThreadNoiseRowsPerProvider": 100000,
+      "deepThreadDepth": 4096,
+      "pendingSceneTotalSeconds": {
+        "sqlite": 5.949,
+        "postgresql17": 11.674
+      },
+      "threadSceneTotalSeconds": {
+        "sqlite": 27.287,
+        "postgresql17": 25.49
+      },
+      "timingsAreWholeScenariosNotQueryBenchmarks": true,
+      "threadColdSql": 2,
+      "threadHotSql": 0,
+      "locationColdSql": 1,
+      "locationHotSql": 0,
+      "serverResolvedIdentityOnly": true,
+      "signedCommentPostAndSiteBoundGrant": true,
+      "grantLifetimeSeconds": 600,
+      "rememberedEmailIsNotAuthorization": true,
+      "loginOnlyOwnPending": true,
+      "anonymousOnlySignedComment": true,
+      "statusesNotExpandedBeyondPending": true,
+      "approvedCountIndependent": true,
+      "visibleRootCountAndLocationBeforePaging": true,
+      "identityAndGrantScopedCacheKeys": true,
+      "privateNoStoreAndPageCacheExclude": true,
+      "canonicalLinksPreserveProofOnlyForOwningPost": true,
+      "postRedirectLocatesActualCommentPage": true,
+      "passwordGateReusesResolvedContentView": true,
+      "previewLatestListAndPublicApiRemainApprovedOnly": true,
+      "publicApiSymbolsAdded": 8,
+      "targetedWhitespaceCsFiles": 22,
+      "targetedWhitespaceVerified": true,
+      "releaseBuildZeroWarnings": true,
+      "e2eProjectCompileOnly": true,
+      "browserAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "performanceGate": false,
+      "schemaChanged": false,
+      "nativeWalkerProbeCases": 24,
+      "nativeWalkerProbeBootstrappedWordPress": false,
+      "remaining": [
+        "traditional theme orphan append remains to implement independently of block root query",
+        "unified browser/theme/narrow/save-reopen/final gates",
+        "shared E-037/E-039 and numeric control boundaries"
       ]
     }
   }

@@ -63,8 +63,12 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
             && (canonical.Length == 1 || QueryHelpers.ParseQuery(canonical[1]).All(pair =>
                 http.Request.Query.TryGetValue(pair.Key, out var actual) && actual.SequenceEqual(pair.Value)));
         var page = onOwner && int.TryParse(http.Request.Query["cpage"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : 0;
+        var pendingAccess = http.RequestServices.GetService<ICommentPendingAccess>();
+        if (onOwner && pendingAccess is not null)
+            path = pendingAccess.Preserve(path, content.Id);
         CommentsView? comments = null;
-        if (onOwner && long.TryParse(http.Request.Query["replytocom"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var replyId) && replyId > 0)
+        var replyId = onOwner && long.TryParse(http.Request.Query["replytocom"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedReply) && parsedReply > 0 ? parsedReply : (long?)null;
+        if (replyId.HasValue || onOwner && pendingAccess?.Read()?.ContentId == content.Id)
             comments = await _views.CommentsAsync(content.Id, path, page, replyId, cancellationToken).ConfigureAwait(false);
         var returnUrl = CommentLinks.PageFor(path, page, "");
         var authenticated = http.User.Identities.Any(static identity => identity.IsAuthenticated);
@@ -86,7 +90,7 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
             ["must_log_in"] = mustLogIn,
             ["require_name_email"] = discussion.RequireNameEmail,
             ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(returnUrl),
-            ["moderation"] = onOwner && http.Request.Query.ContainsKey("unapproved"),
+            ["moderation"] = onOwner && comments?.HasPending == true && http.Request.Query.ContainsKey("unapproved"),
             ["parent_id"] = comments?.ReplyTo?.Id,
             ["reply_to"] = comments?.ReplyTo?.AuthorName,
             ["cancel_url"] = comments?.CancelReplyUrl,

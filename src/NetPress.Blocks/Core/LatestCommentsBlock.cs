@@ -57,7 +57,7 @@ public sealed class LatestCommentsBlock : BlockRenderer
         if (settings.Paginate && store is ICommentLocationStore locator)
         {
             locations = await locator.LocateAsync(new CommentLocationQuery([.. result.Items.Select(value => value.Id)], settings.CommentsPerPage)
-            { Threaded = CommentRules.ThreadDepth(settings) > 1, ChronologicalPages = true }, context.CancellationToken).ConfigureAwait(false);
+            { Threaded = CommentRules.ThreadDepth(settings) > 1, ChronologicalPages = true, IncludeOwnPending = !context.Options.Preview }, context.CancellationToken).ConfigureAwait(false);
         }
 
         var authors = new PostAuthorReadScope([.. result.Items.Where(value => value.UserId.HasValue).Select(value => value.UserId!.Value).Distinct()]);
@@ -69,6 +69,8 @@ public sealed class LatestCommentsBlock : BlockRenderer
             if (!owners.TryGetValue(comment.ContentId, out var owner) || CommentBlockData.SafeLink(router.PermalinkFor(owner)) is not { Length: > 0 } permalink)
                 continue;
             context.AddCacheTag(CacheTags.Content(owner.Id));
+            if (!context.Options.Preview && context.Services.GetService<ICommentPendingAccess>() is { } access)
+                permalink = access.Preserve(permalink, owner.Id);
             var page = locations.GetValueOrDefault(comment.Id)?.Page ?? 1;
             var url = CommentLinks.ForComment(permalink, comment.Id, settings.Paginate && (settings.DefaultLastPage || page > 1) ? page : 0);
             html.Append("<li class=\"wp-block-latest-comments__comment\">");

@@ -11,9 +11,12 @@ public sealed record CommentLocationQuery(IReadOnlyList<long> CommentIds, int Pa
 
     /// <summary>定位到顶层祖先所在页；关闭时按评论自身定位。</summary>
     public bool Threaded { get; init; } = true;
+
+    /// <summary>页号同时计入当前登录用户或已验证凭据可见的本人待审评论；不放宽其他状态。</summary>
+    public bool IncludeOwnPending { get; init; }
 }
 
-/// <summary>可显示评论的所属内容和页号；环、缺失或未通过父链没有定位结果。</summary>
+/// <summary>可见评论的所属内容和页号；环、缺失或当前访问者不可见的父链没有定位结果。</summary>
 /// <param name="CommentId">评论 ID。</param>
 /// <param name="ContentId">所属内容 ID。</param>
 /// <param name="Page">页号。</param>

@@ -175,7 +175,7 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
         // 真实主题视图把超出讨论嵌套上限的深链平铺，保留本页全部正文。
         await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveDiscussionAsync(
             new DiscussionSettings { Paginate = true, DefaultLastPage = false, CommentsPerPage = 2, ThreadDepth = 2 }, Ct);
-        var currentPage = await Read(new(contents[0].Id, 1, 2) { ChronologicalPages = true });
+        var currentPage = await Read(new(contents[0].Id, 1, 2) { ChronologicalPages = true, IncludeOwnPending = true });
         var currentNodes = Flatten(currentPage.Items).ToArray();
         var views = scope.ServiceProvider.GetRequiredService<ContentViewFactory>();
         capture.Start();
@@ -185,7 +185,7 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
             var repeatedView = await views.CommentsAsync(contents[0].Id, "/thread", cancellationToken: Ct);
             CheckView(firstView);
             CheckView(repeatedView);
-            // 视图与分页能力共享 size=2，Tree 则共享之前读过的 size=0；两种意图分别命中。
+            // 视图与相同本人可见范围的 size=2 查询共享；Tree 仍命中默认已通过的 size=0。
             Assert.Same(deleted.Items, await store.TreeAsync(contents[0].Id, Ct));
             Assert.Empty(capture.Materialized);
             Assert.DoesNotContain(capture.Commands, sql => sql.Contains("comments", StringComparison.OrdinalIgnoreCase));
@@ -267,8 +267,12 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
                     Assert.Contains("OFFSET", sql, StringComparison.OrdinalIgnoreCase);
                     Assert.Contains("UNION", sql, StringComparison.OrdinalIgnoreCase);
                     Assert.DoesNotContain("UNION ALL", sql, StringComparison.OrdinalIgnoreCase);
-                    Assert.Contains("child.content_id", sql, StringComparison.OrdinalIgnoreCase);
-                    Assert.Contains("child.status", sql, StringComparison.OrdinalIgnoreCase);
+                    // 所属与状态限制可以放在共享元数据 CTE；验证实际可见集合而非某个 SQL 别名。
+                    Assert.All(Flatten(result.Items), node =>
+                    {
+                        Assert.Equal(query.ContentId, node.Comment.ContentId);
+                        Assert.Equal(CommentStatus.Approved, node.Comment.Status);
+                    });
                     if (checkBodies)
                         Assert.Equal(Flatten(result.Items).Select(node => node.Comment.Id).Order(), capture.Materialized.Order());
                 }

@@ -3155,3 +3155,11 @@ static NetPress.Comments.CommentLocationQuery.operator !=(NetPress.Comments.Comm
 static NetPress.Comments.CommentLocationQuery.operator ==(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
 static NetPress.Comments.CommentRules.ThreadDepth(NetPress.Settings.DiscussionSettings! settings) -> int
 const NetPress.Caching.CacheTags.Comments = "comments" -> string!
+NetPress.Comments.ICommentPendingAccess
+NetPress.Comments.ICommentPendingAccess.Issue(NetPress.Comments.Comment! comment) -> string!
+NetPress.Comments.ICommentPendingAccess.Read() -> NetPress.Comments.CommentRef?
+NetPress.Comments.ICommentPendingAccess.Preserve(string! permalink, long contentId) -> string!
+NetPress.Comments.CommentThreadQuery.IncludeOwnPending.get -> bool
+NetPress.Comments.CommentThreadQuery.IncludeOwnPending.init -> void
+NetPress.Comments.CommentLocationQuery.IncludeOwnPending.get -> bool
+NetPress.Comments.CommentLocationQuery.IncludeOwnPending.init -> void

@@ -43,6 +43,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     private readonly ISiteOptions? _siteOptions;
     private readonly TimeProvider _time;
     private readonly IObjectCache? _cache;
+    private readonly ICommentPendingAccess? _pendingAccess;
     private string? _salt;
 
     /// <summary>创建存储。</summary>
@@ -58,6 +59,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     /// <param name="siteOptions">站点选项（「讨论」设置：必须登录、名字邮箱、自动关闭）；没有就按缺省。</param>
     /// <param name="time">时钟（算自动关闭）。</param>
     /// <param name="cache">内容页面与全站评论缓存的失效通知。</param>
+    /// <param name="pendingAccess">当前请求已验证的本人待审凭据；没有时不接受匿名扩读。</param>
     public CommentStore(
         NetPressDbContext db,
         IContentStore contents,
@@ -70,7 +72,8 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         ILogger<CommentStore> logger,
         ISiteOptions? siteOptions = null,
         TimeProvider? time = null,
-        IObjectCache? cache = null)
+        IObjectCache? cache = null,
+        ICommentPendingAccess? pendingAccess = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(contents);
@@ -83,6 +86,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
         _cache = cache;
+        _pendingAccess = pendingAccess;
         _contents = contents;
         _types = types;
         _users = users;

@@ -5,7 +5,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ③：前台访客（独立上下文，没有后台 cookie，所以评论落在「待审」）在已发布文章下留一条评论 →
-/// 后台评论页的「待审」计数加上了 → 勾上这一条、批量「批准」→ 标题下的提示 → 前台看得到这条评论。
+/// 本人凭短期链接能看待审，去掉凭据仍不可见 → 后台批准 → 普通前台能看到这条评论。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
@@ -40,6 +40,9 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
 
         // 待审，所以前台还看不见
         await Assertions.Expect(guest.Page.Locator("#comments")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await Assertions.Expect(guest.Page.Locator("#comments")).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 保留同一浏览器的评论者偏好；普通地址没有短期凭据，不能凭邮箱回填扩大读取权限。
+        await guest.Page.GotoAsync(permalink);
         await Assertions.Expect(guest.Page.Locator("#comments")).Not.ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
         // 仪表盘：待审行使用方形头像和紧凑的正文，行操作能打开这条评论的回复框

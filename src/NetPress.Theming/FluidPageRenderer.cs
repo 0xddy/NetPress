@@ -325,7 +325,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         var menus = await ResolveMenusAsync(request, siteView.PrivacyPolicyUrl, cancellationToken);
         // 评论：关了评论也照样显示已有的评论（同 WordPress），只是不出表单
         var commentPath = request.Content is { } owner ? _router.PermalinkFor(owner) ?? route.Path : route.Path;
-        var comments = content is not null
+        if (request.Content is { } commentOwner && http.RequestServices.GetService<ICommentPendingAccess>() is { } pendingAccess)
+            commentPath = pendingAccess.Preserve(commentPath, commentOwner.Id);
+        var comments = content is { Protected: false }
             ? await _views.CommentsAsync(request.Content!.Id, commentPath, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
             : CommentsView.Empty;
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
@@ -399,11 +401,11 @@ public sealed class FluidPageRenderer : IPageRenderer
             ["enabled"] = commentsEnabled,
             ["content_id"] = content?.Id,
             ["action"] = "/api/v1/comments/form",
-            ["open"] = content?.CommentsOpen == true,
+            ["open"] = content is { Protected: false, CommentsOpen: true },
             ["require_login"] = comments.RequireLogin,
             ["require_name_email"] = comments.RequireNameEmail,
-            ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(route.Path),
-            ["moderation"] = http.Request.Query.ContainsKey("unapproved"),
+            ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(CommentLinks.PageFor(commentPath, QueryInt(http, "cpage"), "")),
+            ["moderation"] = comments.HasPending && http.Request.Query.ContainsKey("unapproved"),
             ["parent_id"] = comments.ReplyTo?.Id,
             ["reply_to"] = comments.ReplyTo?.AuthorName,
             ["cancel_url"] = comments.CancelReplyUrl,

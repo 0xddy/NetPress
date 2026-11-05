@@ -53,6 +53,8 @@ public sealed class CommentPartBlock : BlockRenderer
                 if (comment.Body.Length == 0)
                     return Html.Empty;
                 inner = Body(context, comment.Body);
+                if (comment.Status == NetPress.Comments.CommentStatus.Pending)
+                    inner = "<p><em class=\"comment-awaiting-moderation\">" + Html.Escape(translator["Comments.YourCommentIsAwaitingModeration"].Value) + "</em></p>" + inner;
                 break;
             case "core/comment-edit-link":
                 var principal = context.Services.GetService<ICurrentUser>()?.Principal;

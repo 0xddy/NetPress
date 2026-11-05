@@ -1,5 +1,6 @@
 <li class="comment{% if comment.is_by_user %} by-user{% endif %}" id="comment-{{ comment.id }}">
   <p class="comment-meta">{% if show_avatars and comment.avatar_url %}<img class="comment-avatar" src="{{ comment.avatar_url }}" width="48" height="48" alt="" loading="lazy">{% endif %}<strong>{% if comment.author_url %}<a href="{{ comment.author_url }}" rel="nofollow ugc">{{ comment.author_name }}</a>{% else %}{{ comment.author_name }}{% endif %}</strong> <time datetime="{{ comment.created_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ comment.created_at | date: '%Y-%m-%d' }}</time></p>
+  {% if comment.is_pending %}<p><em class="comment-awaiting-moderation">{{ "Comments.YourCommentIsAwaitingModeration" | t }}</em></p>{% endif %}
   <div class="comment-body">{{ comment.body }}</div>
   {% if comment.can_reply and comment_form.open %}<p class="comment-reply"><a class="comment-reply-link" href="{{ comment.reply_url }}">{{ "Comments.Reply" | t }}</a></p>{% endif %}
   {% if comment.replies.size > 0 %}

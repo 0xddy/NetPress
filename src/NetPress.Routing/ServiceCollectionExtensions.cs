@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ContentPreviewHandler>();
             shell.AddScoped<IContentPasswordGate, ContentPasswordGate>();
             shell.AddScoped<Comments.ICommenterCookies, CommenterCookies>();
+            shell.AddScoped<Comments.ICommentPendingAccess, CommentPendingAccess>();
         }));
         services.AddSingleton<IShellPipelineContributor, ContentPreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, FrontControllerPipeline>();

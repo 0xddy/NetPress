@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
@@ -102,7 +103,7 @@ public static class CommentEndpoints
         return Results.Created($"/api/v1/comments/{result.Comment!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Comment, moderator));
     }
 
-    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IStringLocalizer translator, ISiteOptions settings, ICommenterCookies commenter, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IStringLocalizer translator, ISiteOptions settings, ICommenterCookies commenter, ICommentPendingAccess pendingAccess, CancellationToken cancellationToken)
     {
         try
         {
@@ -127,26 +128,43 @@ public static class CommentEndpoints
         }
 
         var returnUrl = form["returnUrl"].ToString();
-        if (string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//", StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//", StringComparison.Ordinal) || returnUrl.Contains('\\'))
         {
             returnUrl = "/";
         }
 
-        // 内容别名可能带中文：Location 头只能是 ASCII。待审的评论前台看不见，所以回到评论区并带上 unapproved（同 WordPress wp-comments-post.php：
-        // 只有待审的带），由模板提示「正在等待审核」；进了回收站或垃圾的（禁止使用的评论关键字、反垃圾插件）只回到评论区，不说它在等审核
+        // 只为刚成功提交的待审评论签发短期凭据，不把邮箱偏好当授权；其他状态不保留旧凭据。
         var comment = result.Comment!;
+        var discussion = await settings.DiscussionAsync(cancellationToken);
         if (comment.UserId is null && comment.Status is CommentStatus.Approved or CommentStatus.Pending)
         {
-            var discussion = await settings.DiscussionAsync(cancellationToken);
             commenter.Write(discussion.ShowCommentCookiesOptIn && form["rememberCommenter"] == "yes"
                 ? new CommenterDetails { Name = comment.AuthorName, Email = comment.AuthorEmail ?? "", Url = comment.AuthorUrl ?? "" } : null);
         }
         var id = comment.Id.ToString(CultureInfo.InvariantCulture);
-        var target = LocalUrls.EncodeNonAscii(returnUrl);
+        var parts = returnUrl.Split('#', 2)[0].Split('?', 2);
+        var query = QueryHelpers.ParseQuery(parts.Length == 2 ? parts[1] : "");
+        query.Remove("unapproved");
+        query.Remove("moderation-hash");
+        var target = LocalUrls.EncodeNonAscii(QueryHelpers.AddQueryString(parts[0], query));
+        http.Response.Headers.CacheControl = "private, no-store";
+        var pendingToken = comment.Status == CommentStatus.Pending ? pendingAccess.Issue(comment) : null;
+        if (comment.Status is CommentStatus.Approved or CommentStatus.Pending && discussion.Paginate && comments is ICommentLocationStore locations)
+        {
+            var found = await locations.LocateAsync(new CommentLocationQuery([comment.Id], discussion.CommentsPerPage)
+            { IncludeOwnPending = true, Threaded = CommentRules.ThreadDepth(discussion) > 1, ChronologicalPages = true }, cancellationToken);
+            if (found.TryGetValue(comment.Id, out var location))
+                target = CommentLinks.PageFor(target, location.Page == 1 && !discussion.DefaultLastPage ? 0 : location.Page, "");
+        }
+        else if (!discussion.Paginate)
+        {
+            target = CommentLinks.PageFor(target, 0, "");
+        }
+
         return Results.Redirect(comment.Status switch
         {
             CommentStatus.Approved => target + "#comment-" + id,
-            CommentStatus.Pending => target + (target.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "unapproved=" + id + "#comments",
+            CommentStatus.Pending => QueryHelpers.AddQueryString(target, new Dictionary<string, string?> { ["unapproved"] = id, ["moderation-hash"] = pendingToken }) + "#comment-" + id,
             _ => target + "#comments",
         });
     }

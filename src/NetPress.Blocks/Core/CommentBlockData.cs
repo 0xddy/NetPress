@@ -6,11 +6,12 @@ using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Settings;
+using NetPress.Users;
 
 namespace NetPress.Blocks;
 
 /// <summary>评论容器的共享读取与上下文，一页正文、作者和头像只读取一次。</summary>
-internal sealed class CommentBlockData(Content? content, DiscussionSettings settings, string path, bool visible, int requestedPage)
+internal sealed class CommentBlockData(Content? content, DiscussionSettings settings, string path, bool visible, int requestedPage, long ownUserId = 0, long pendingCommentId = 0)
 {
     internal const string Key = "netpress.commentBlockData";
     internal const string DepthKey = "netpress.commentDepth";
@@ -35,9 +36,15 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         var visible = context.Options.Preview || content is not null && !(context.Services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? content.IsProtected);
         var path = content is null ? "/" : PostData.Permalink(context, content) ?? "/";
         var http = context.Services.GetService<IHttpContextAccessor>()?.HttpContext;
+        var principal = context.Services.GetService<ICurrentUser>()?.Principal;
+        var ownUserId = !context.Options.Preview && principal?.Identities.Any(static value => value.IsAuthenticated) == true ? principal.GetUserId() ?? 0 : 0;
+        var access = !context.Options.Preview && visible && content is not null ? context.Services.GetService<ICommentPendingAccess>() : null;
+        var grant = access?.Read();
+        if (access is not null)
+            path = access.Preserve(path, content!.Id);
         var page = !context.Options.Preview && int.TryParse(http?.Request.Query["cpage"], NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
             ? number : settings.DefaultLastPage ? int.MaxValue : 1;
-        return new CommentBlockData(content, settings, path, visible, page);
+        return new CommentBlockData(content, settings, path, visible, page, ownUserId, grant?.ContentId == content?.Id ? grant?.Id ?? 0 : 0);
     }
 
     internal Task<CommentThreadPage> PageAsync(BlockRenderContext context) => _page ??= ReadPageAsync(context);
@@ -52,7 +59,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         if (store is ICommentThreadStore threads)
         {
             return await threads.QueryThreadAsync(new CommentThreadQuery(Content.Id, requestedPage, size, order)
-            { ChronologicalPages = true, Threaded = context.Options.Preview || Depth > 1 }, context.CancellationToken).ConfigureAwait(false);
+            { ChronologicalPages = true, Threaded = context.Options.Preview || Depth > 1, IncludeOwnPending = !context.Options.Preview }, context.CancellationToken).ConfigureAwait(false);
         }
 
         var all = await store.TreeAsync(Content.Id, context.CancellationToken).ConfigureAwait(false);
@@ -118,7 +125,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
     internal static async Task<Comment?> CurrentAsync(BlockRenderContext context, CommentBlockData data)
     {
         if (context.Context.GetValueOrDefault(BlockContextKeys.Comment) is Comment snapshot &&
-            (snapshot.IsApproved || context.Options.Preview) && (data.Content is null || snapshot.ContentId == data.Content.Id))
+            (data.CanRead(snapshot) || context.Options.Preview) && (data.Content is null || snapshot.ContentId == data.Content.Id))
         {
             return snapshot;
         }
@@ -127,10 +134,13 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         if (id > 0 && data.Content is not null && context.Services.GetService<ICommentStore>() is { } store)
         {
             var comment = await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
-            return comment?.ContentId == data.Content.Id && comment.IsApproved ? comment : null;
+            return comment?.ContentId == data.Content.Id && data.CanRead(comment) ? comment : null;
         }
         return context.Options.Preview ? Samples(context, data.Settings)[0].Comment : null;
     }
+
+    private bool CanRead(Comment comment) => comment.IsApproved || comment.Status == CommentStatus.Pending &&
+        (pendingCommentId > 0 && comment.Id == pendingCommentId || ownUserId > 0 && comment.UserId == ownUserId);
 
     internal string PageLink(int page) => CommentLinks.PageFor(Path, page == 1 && !Settings.DefaultLastPage ? 0 : page);
     internal string CommentLink(Comment comment, int page) => CommentLinks.ForComment(Path, comment.Id,
@@ -144,7 +154,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         if (_page is null && Settings.Paginate && context.Services.GetService<ICommentStore>() is ICommentLocationStore locations && comment.Id > 0)
         {
             var values = await locations.LocateAsync(new CommentLocationQuery([comment.Id], Settings.CommentsPerPage)
-            { Threaded = Depth > 1, ChronologicalPages = true }, context.CancellationToken).ConfigureAwait(false);
+            { Threaded = Depth > 1, ChronologicalPages = true, IncludeOwnPending = !context.Options.Preview }, context.CancellationToken).ConfigureAwait(false);
             page = values.GetValueOrDefault(comment.Id)?.Page ?? 1;
         }
         return context.Options.Preview ? "#comment-preview-link" : CommentLink(comment, page);

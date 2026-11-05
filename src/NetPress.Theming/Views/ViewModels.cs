@@ -531,6 +531,8 @@ public sealed class MenuItemView
 /// <summary><c>comments[]</c>：单页上一条已通过的评论与它的回复。</summary>
 public sealed class CommentView
 {
+    /// <summary>当前访问者获准查看的本人待审评论；其他待审评论不会进入视图。</summary>
+    public bool IsPending { get; init; }
     /// <summary>评论 ID。</summary>
     public required long Id { get; init; }
 
@@ -571,6 +573,8 @@ public sealed class CommentView
 /// <summary>某条内容的评论区：本页的顶级评论（含回复）、分页、头像开关与「正在回复」。</summary>
 public sealed class CommentsView
 {
+    /// <summary>本页含当前访问者获准查看的本人待审评论。</summary>
+    public bool HasPending { get; init; }
     /// <summary>空评论区。</summary>
     public static CommentsView Empty { get; } = new();
 

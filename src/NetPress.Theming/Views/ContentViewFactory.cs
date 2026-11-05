@@ -25,6 +25,7 @@ public sealed class ContentViewFactory
     private readonly ISiteOptions? _siteOptions;
     private readonly IContentStore? _contents;
     private readonly TimeProvider _time;
+    private readonly ICommentPendingAccess? _pendingAccess;
 
     /// <summary>创建工厂。</summary>
     /// <param name="hooks">钩子。</param>
@@ -39,7 +40,8 @@ public sealed class ContentViewFactory
     /// <param name="siteOptions">站点选项（「讨论」设置的自动关闭天数）；没有就不自动关闭。</param>
     /// <param name="time">时钟（算自动关闭）。</param>
     /// <param name="contents">内容存储（附件页取「上传至」的那条内容）；没有就不给父内容。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null)
+    /// <param name="pendingAccess">本人待审读取凭据及同文章的链接保留。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null, ICommentPendingAccess? pendingAccess = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -61,6 +63,7 @@ public sealed class ContentViewFactory
         _siteOptions = siteOptions;
         _contents = contents;
         _time = time ?? TimeProvider.System;
+        _pendingAccess = pendingAccess;
     }
 
     /// <summary>一批内容的视图（顺序不变），关联已填好。</summary>
@@ -137,8 +140,9 @@ public sealed class ContentViewFactory
     }
 
     /// <summary>
-    /// 某条内容的评论区：已通过的评论树按「讨论」设置排序（<c>NewestFirst</c> 只换顶级评论的顺序，回复照时间）、
+    /// 某条内容的评论区：已通过及受信本人待审评论按「讨论」设置排序（<c>NewestFirst</c> 只换顶级评论的顺序，回复照时间）、
     /// 按 <c>CommentsPerPage</c> 分页（地址里的 <c>?cpage=</c>，同 WordPress）、填头像，并解析 <c>?replytocom=</c>。
+    /// 调用者须先验证所属内容访问与密码；页面入口复用已解析的视图，独立表单使用密码门，避免重复读取整篇正文。
     /// </summary>
     /// <param name="contentId">内容 ID。</param>
     /// <param name="path">内容的路径（分页链接与「取消回复」用）。</param>
@@ -149,6 +153,7 @@ public sealed class ContentViewFactory
     public async Task<CommentsView> CommentsAsync(long contentId, string path, int page = 0, long? replyTo = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
+        path = _pendingAccess?.Preserve(path, contentId) ?? path;
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
         var threadDepth = CommentRules.ThreadDepth(discussion);
         var requestedPage = page > 0 ? page : discussion.DefaultLastPage ? int.MaxValue : 1;
@@ -158,7 +163,7 @@ public sealed class ContentViewFactory
         {
             var result = await threads.QueryThreadAsync(new CommentThreadQuery(contentId, requestedPage,
                 discussion.Paginate ? discussion.CommentsPerPage : 0, discussion.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst)
-            { ChronologicalPages = true, Threaded = threadDepth > 1 }, cancellationToken).ConfigureAwait(false);
+            { ChronologicalPages = true, Threaded = threadDepth > 1, IncludeOwnPending = true }, cancellationToken).ConfigureAwait(false);
             top = [.. result.Items];
             if (result.PageSize > 0)
             {
@@ -247,6 +252,7 @@ public sealed class ContentViewFactory
         return new CommentsView
         {
             Items = views,
+            HasPending = Flatten(views).Any(static value => value.IsPending),
             Pagination = pagination,
             ShowAvatars = discussion.ShowAvatars,
             RequireLogin = discussion.RequireLogin,
@@ -299,6 +305,7 @@ public sealed class ContentViewFactory
                 AuthorUrl = node.Comment.AuthorUrl,
                 AvatarUrl = node.Comment.UserId is { } userId ? avatars.GetValueOrDefault(userId) : null,
                 IsByUser = node.Comment.UserId is not null,
+                IsPending = node.Comment.Status == CommentStatus.Pending,
                 Body = new Html(node.Comment.Body),
                 CreatedAt = node.Comment.CreatedAt,
                 Depth = depth,
