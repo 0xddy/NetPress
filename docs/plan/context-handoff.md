@@ -1,9 +1,19 @@
 # NetPress 当前接续记录（2026-11-06）
 
+## 最新用户要求与当前阶段（优先于下方历史接续）
+
+- 用户再次明确：**整模块集中发现并写入文档→冻结→集中逐项修复→最后统一测试**。现在先做发现边界核对，不继续扩展产品施工。主台账 docs/plan/45-editor-issue-audit.html#discovery-reconciliation；JSON phase=discovery-reconciliation。
+- 原45组发现定义及44核心/42候选/7交叉范围快照不改；12份冻结证据文件存在且SHA256全部相符。94核心/27入口接线是开发状态，不是新交互全量实测。14组待统一验/31组未完不变。
+- 先一次列清待核实：完整原生playlist网址轨道保存语义；音频默认描述/格式标签边界与封面迁移预期；条件控件的漏采与缺功能验收前置。有效证据复用，不重启整轮巡检，不将可补证项悄悄移到修复后。
+- **工作区有未提交媒体预览产品改动，保留不回滚，不混入本次文档提交**：root写NPUI media/{preview,native-player,native-mediaelement}、Razor音视频标记、翻译与Admin测试；Sol写两个媒体behavior/测试、picker.css、preview.test.ts。详见 artifacts/editor-next-query-source/media-preview-ui-handoff.md；不能按下方旧“工作区仅用户脏文件”假设处理。
+- 已执行结果只记录，不新跑全量：后台测试项目Release构建0警告（media-preview-admin-build.log，旧session13338已结束）；两个behavior23检查通过、NPUI类型/5TS lint/picker CSS通过；**preview集中场景失败，构造器预期1实际0，根因未定**。最后补await import后未重跑lint/type；后台测试尚未执行。媒体settings CSS尚未补，真实浏览器/正式资源未验。
+- 原生MediaElement4.2.17只完成jsdom无jQuery构造/移除探针，不冒充真实播放；原始source在 artifacts/editor-next-query-source/media-preview-research/。playlist-url-replay/replay.cjs仅局部原生函数+替身+JSON往返，不是完整wp.blocks序列化解析/过滤器实测。
+- 已通知媒体预览Sol收束，已完成；覆盖核对Terra已完成；回报混入旧历史待办，root已核B20表格拆分/撤销由NP013完成、B23刷新DOM由NP012及后续残项完成，不能重采。G09详情/G33搜索原生iframe中断的旧行仍需先找后续证据，确实缺再补。无新施工、宿主或容器。下一步完成可检查待核实项的集中记录，覆盖结论齐全再恢复统一修复。
+
 ## 持续目标与不可丢的约束
 
 - Goal active/unlimited：自动接续所有仓库内总计划，不等用户提醒，不搞定时；npm暂缓，不push。当前分支week4-editor，G:/Development/Project/NetPress。
-- **整模块集中发现记录→冻结→集中修复→最后统一全测**。编辑器E001–E045已冻结：docs/plan/45-editor-issue-audit.html与editor-discovery-freeze.json。开发只compile/types/lint/受影响场景；全量前端、Debug/Release、format-all、正式JS/SDK资产、真实Chromium/宿主CLI/访客/窄屏留整轮修复冻结后。
+- **整模块集中发现记录→冻结→集中修复→最后统一全测**。编辑器E001–E045原始定义已冻结，当前先核对待核实边界。开发只compile/types/lint/受影响场景；全量前端、Debug/Release、format-all、正式JS/SDK资产、真实Chromium/宿主CLI/访客/窄屏留整轮修复冻结后。
 - 开始先读agent.md。root亲自架构/SDK/存储/内核/主题/安全/跨系统核心，核心编译后才派叶子；Terra只读gpt-6.1-terra，Sol实现gpt-6.1-sol high，fork none、显式model、文件单写者、最多两轮返修。子代理当前均完成。
 - 中文XML；TimeProvider，禁UtcNow；模块仅SDK；SDK公开符号同步PublicAPI.Unshipped；JSON DTO set；新测试一Site一Fact，尽量累计独立Check后集中断言。
 - **保护用户docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md及client/npui/icons/wp-icons/__pycache__/，不stage/delete**。artifacts批量删除与该cache删除曾被自动审批拒绝并告知，不重试/绕过。
@@ -35,7 +45,7 @@
 - **最终本批检查**：AudioPlaylistTests一个Site/Fact精确1/1（6.149s整体，不是DB延迟）；前端8文件105唯一检查=audio/playlist/visitor三集中3+文件/schema/codec52+旧转换50；workspace含samples types0、23TS ESLint0、后补对齐两TS lint0、2自有CSS0；相关Release0warning、10C#定向format verify0。原始未保存失败有caption直渲染、shortcode CA1861及测试request-scope队列设施，修后过；schema误增none的失败原log保存audio-playlist-alignment-contract-failure.log。
 - 证据artifacts/editor-next-query-source/audio-playlist-observations.json；最终audio-playlist-{core-build,transfer-build,scene-build,scene-test,editor-final,shared-regression,transform-regression,workspace-types,eslint,alignment-lint,i18n,root-format-verify}.log；叶子audio-block-editor-*/playlist-editor-*/playlist-runtime-*。最新公共/私有WXR新增wide/full/custom class往返仍1/1过。
 
-## 直接下一批：收口未证实的playlist URL与音频媒体依赖，再E005五块
+## 原修复队列（发现核对结束后再恢复）
 
 - 不重复全模块发现。E001–E045已冻结；只沿已记录问题和依赖修复。**先核原生URL轨道**：JS55162–55185 id=media.id||media.url，但track schema number、PHP需非空id。可以在加载原生wp.blocks的只读页面内存中调用createBlock→serialize→parse验证，不添加到编辑器、不触发共享WP autosave写入；不能只源码猜成WP bug。无浏览器/内存重放证据前保E019进行中。
 - 音频媒体依赖还欠普通媒体库/选择器真实音频预览、经典上传默认描述（admin-media.php313–345实际上写post_content即Description，不是Caption），完整native格式/标签边界、WXR自动提封面与独立附件导入顺序/去重。不要因一站false下载WXR过就说实际下载封面无重复。

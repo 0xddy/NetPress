@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "freezeId": "editor-discovery-001",
-  "phase": "repair-in-progress",
+  "phase": "discovery-reconciliation",
   "productAcceptance": false,
   "productBaselineCommit": "249f8051",
   "repositoryHeadBeforeDocumentationCommit": "fb87930a",
@@ -2216,5 +2216,31 @@
       ],
       "evidence": "artifacts/editor-next-query-source/audio-playlist-observations.json"
     }
+  },
+  "discoveryReconciliation": {
+    "date": "2026-11-06",
+    "reason": "用户重申全模块集中发现并记录后，再集中修复，最后统一测试；核对旧待核实与验收前置边界。",
+    "ledger": "docs/plan/45-editor-issue-audit.html#discovery-reconciliation",
+    "originalInventoryAndIssueDefinitionsUnchanged": true,
+    "frozenEvidenceFilesPresent": 12,
+    "frozenEvidenceSha256Matched": 12,
+    "productRepairExpansionStopped": true,
+    "existingUncommittedProductChangesRetained": true,
+    "fullProductAcceptance": false,
+    "pendingVerification": [
+      "完整原生管线的播放列表网址轨道保存语义，局部函数重放不算完整证据",
+      "音频依赖：默认描述、原生格式/标签边界与封面迁移预期及验收条件集中分列",
+      "条件控件：区分缺证的发现、明确功能缺口及缺入口后的验收前置",
+      "G09详情/G33搜索原生内部操作：先核后续证据，缺证再补采；B20表格拆分与B23查询刷新已有后续证据，不重复旧待办。"
+    ],
+    "recordedFailure": {
+      "scope": "普通媒体预览工作区集中场景",
+      "expectedNativePlayerConstructorCalls": 1,
+      "actual": 0,
+      "rootCauseKnown": false,
+      "handoff": "artifacts/editor-next-query-source/media-preview-ui-handoff.md"
+    },
+    "resumeRepairWhen": "模块覆盖行都有明确结论，可检查的待核实项已核定，受阻项记录原因及关联问题，再按共享依赖集中施工。",
+    "verificationPolicy": "发现不跑全量；开发只必要编译/类型/受影响检查；整轮修复冻结后统一验收，返修按影响范围。"
   }
 }
