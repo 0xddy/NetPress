@@ -64,6 +64,11 @@ public sealed record FieldFilter(string Field, FieldOp Op, string Value)
 /// <param name="Descending">是否倒序。</param>
 public sealed record FieldOrder(string Field, bool Descending);
 
+/// <summary>发布时间排序的定位点；时间相同再比较内容 ID，不包含定位点本身。</summary>
+/// <param name="PublishedAt">发布时间；未发布内容按创建时间。</param>
+/// <param name="Id">内容 ID。</param>
+public sealed record ContentCursor(DateTimeOffset PublishedAt, long Id);
+
 /// <summary>一条术语过滤：按分类法下的术语（slug 或 ID，任一命中）包含或排除内容；分层分类法默认连后代术语一起算。多条过滤之间是「都满足」。</summary>
 /// <param name="Taxonomy">分类法。</param>
 /// <param name="Slugs">术语 slug。</param>
@@ -131,6 +136,9 @@ public sealed record ContentQuery
     /// <summary>作者；<see langword="null"/> 不限。</summary>
     public long? AuthorId { get; init; }
 
+    /// <summary>仅把私密状态限制为该作者；其他状态不受影响。空为不限，调用方仍须结合状态及权限决定查询范围。</summary>
+    public long? PrivateAuthorId { get; init; }
+
     /// <summary>搜索词（标题与摘要包含）；全文检索随阶段 3 的搜索接口加入。</summary>
     public string? Search { get; init; }
 
@@ -157,6 +165,12 @@ public sealed record ContentQuery
 
     /// <summary>发布时间不晚于此（定时发布任务用）。</summary>
     public DateTimeOffset? PublishedBefore { get; init; }
+
+    /// <summary>发布时间与 ID 严格位于此游标之前；不改变 <see cref="Order"/>，可用于稳定的上一篇查询。</summary>
+    public ContentCursor? PublishedBeforeCursor { get; init; }
+
+    /// <summary>发布时间与 ID 严格位于此游标之后；不改变 <see cref="Order"/>，可用于稳定的下一篇查询。</summary>
+    public ContentCursor? PublishedAfterCursor { get; init; }
 
     /// <summary>只要这一年发布的（按站点时区；日期归档用）。</summary>
     public int? Year { get; init; }

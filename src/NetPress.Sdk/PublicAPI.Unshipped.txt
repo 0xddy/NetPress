@@ -2891,3 +2891,24 @@ NetPress.Comments.ICommenterCookies.Read() -> NetPress.Comments.CommenterDetails
 NetPress.Comments.ICommenterCookies.Write(NetPress.Comments.CommenterDetails? details) -> void
 NetPress.Settings.DiscussionSettings.ShowCommentCookiesOptIn.get -> bool
 NetPress.Settings.DiscussionSettings.ShowCommentCookiesOptIn.init -> void
+
+NetPress.Contents.ContentCursor
+NetPress.Contents.ContentCursor.<Clone>$() -> NetPress.Contents.ContentCursor!
+NetPress.Contents.ContentCursor.ContentCursor(System.DateTimeOffset PublishedAt, long Id) -> void
+NetPress.Contents.ContentCursor.Deconstruct(out System.DateTimeOffset PublishedAt, out long Id) -> void
+NetPress.Contents.ContentCursor.Equals(NetPress.Contents.ContentCursor? other) -> bool
+NetPress.Contents.ContentCursor.Id.get -> long
+NetPress.Contents.ContentCursor.Id.init -> void
+NetPress.Contents.ContentCursor.PublishedAt.get -> System.DateTimeOffset
+NetPress.Contents.ContentCursor.PublishedAt.init -> void
+NetPress.Contents.ContentQuery.PrivateAuthorId.get -> long?
+NetPress.Contents.ContentQuery.PrivateAuthorId.init -> void
+NetPress.Contents.ContentQuery.PublishedAfterCursor.get -> NetPress.Contents.ContentCursor?
+NetPress.Contents.ContentQuery.PublishedAfterCursor.init -> void
+NetPress.Contents.ContentQuery.PublishedBeforeCursor.get -> NetPress.Contents.ContentCursor?
+NetPress.Contents.ContentQuery.PublishedBeforeCursor.init -> void
+override NetPress.Contents.ContentCursor.Equals(object? obj) -> bool
+override NetPress.Contents.ContentCursor.GetHashCode() -> int
+override NetPress.Contents.ContentCursor.ToString() -> string!
+static NetPress.Contents.ContentCursor.operator !=(NetPress.Contents.ContentCursor? left, NetPress.Contents.ContentCursor? right) -> bool
+static NetPress.Contents.ContentCursor.operator ==(NetPress.Contents.ContentCursor? left, NetPress.Contents.ContentCursor? right) -> bool

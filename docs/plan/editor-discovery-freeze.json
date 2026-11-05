@@ -586,20 +586,17 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 65,
     "latestDevelopmentScope": {
-      "component": "query article discussion drafts and unified save",
-      "frontendFiles": 7,
-      "frontendTestsPassed": 76,
+      "component": "post-navigation-link data prerequisites; block entry not implemented",
       "contentScenariosPassed": 1,
-      "typecheck": true,
-      "changedTsEslint": true,
-      "changedTsEslintFiles": 16,
-      "i18nKeysAdded": 7,
+      "newFactsAdded": 0,
+      "publicApiSymbolsAdded": 20,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Content.Tests and dependencies"
+        "NetPress.Content",
+        "NetPress.Blocks and dependencies"
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 3,
+      "blockEntryImplemented": false,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -1093,6 +1090,20 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 3,
+      "browserAcceptance": false
+    },
+    "navigationCursorDevelopmentScope": {
+      "component": "post-navigation-link data prerequisites; block entry not implemented",
+      "contentScenariosPassed": 1,
+      "newFactsAdded": 0,
+      "publicApiSymbolsAdded": 20,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Content",
+        "NetPress.Blocks and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 3,
+      "blockEntryImplemented": false,
       "browserAcceptance": false
     }
   }

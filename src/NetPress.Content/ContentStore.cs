@@ -536,6 +536,11 @@ public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeleti
             rows = rows.Where(c => statuses.Contains(c.Status));
         }
 
+        if (query.PrivateAuthorId is { } privateAuthor)
+        {
+            rows = rows.Where(c => c.Status != ContentStatus.Private || c.AuthorId == privateAuthor);
+        }
+
         if (query.Slug is { } slug)
         {
             rows = rows.Where(c => c.Slug == slug);
@@ -578,6 +583,25 @@ public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeleti
         {
             var cutoff = publishedBefore.UtcDateTime;
             rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt <= cutoff);
+        }
+
+        // 已发布/定时内容直接比较非空发布时间，保留既有索引路径；其他状态按排序规则回退创建时间。
+        var publishedOnly = applyStatuses && query.Statuses.Count > 0 && query.Statuses.All(static status => status is ContentStatus.Published or ContentStatus.Scheduled);
+        if (query.PublishedBeforeCursor is { } before)
+        {
+            var date = before.PublishedAt.UtcDateTime;
+            var id = before.Id;
+            rows = publishedOnly
+                ? rows.Where(c => c.PublishedAt < date || (c.PublishedAt == date && c.Id < id))
+                : rows.Where(c => (c.PublishedAt ?? c.CreatedAt) < date || ((c.PublishedAt ?? c.CreatedAt) == date && c.Id < id));
+        }
+        if (query.PublishedAfterCursor is { } after)
+        {
+            var date = after.PublishedAt.UtcDateTime;
+            var id = after.Id;
+            rows = publishedOnly
+                ? rows.Where(c => c.PublishedAt > date || (c.PublishedAt == date && c.Id > id))
+                : rows.Where(c => (c.PublishedAt ?? c.CreatedAt) > date || ((c.PublishedAt ?? c.CreatedAt) == date && c.Id > id));
         }
 
         if (query.UpdatedBefore is { } updatedBefore)
@@ -754,6 +778,9 @@ public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeleti
         }
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublishedBeforeCursor?.PublishedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.PublishedBeforeCursor?.Id.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublishedAfterCursor?.PublishedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.PublishedAfterCursor?.Id.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PrivateAuthorId?.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.UpdatedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.Year?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Month?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Day?.ToString(CultureInfo.InvariantCulture));
         return "contents:query:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));

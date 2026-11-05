@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Modules.Posts;
+using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
@@ -120,6 +121,84 @@ public sealed class ContentStoreTests
         Assert.Equal("about", renamed.Slug);
         var explicitSlug = (await store.SaveAsync(renamed.ToDraft() with { Slug = "about-2" }, Ct)).Content!;
         Assert.Equal("about-2-2", explicitSlug.Slug);
+
+        // —— 步骤：相同发布时间按 ID 定位邻居，游标严格排除定位点，跨日仍按时间排序 ——
+        var date = factory.Fixture.Clock.GetUtcNow().AddDays(-2);
+        async Task<Content> PublishAsync(string title, DateTimeOffset publishedAt) =>
+            (await store.SaveAsync(new ContentDraft("post") { Title = title, Status = ContentStatus.Published, PublishedAt = publishedAt }, Ct)).Content!;
+
+        // 故意让最晚内容先取得 ID，证明跨日期时优先比较时间。
+        var latest = await PublishAsync("游标最晚", date.AddDays(1));
+        var earliest = await PublishAsync("游标最早", date.AddDays(-1));
+        var sameBefore = await PublishAsync("同刻上一篇", date);
+        var anchor = await PublishAsync("同刻定位点", date);
+        var sameAfter = await PublishAsync("同刻下一篇", date);
+        var cursorQuery = ContentQuery.For("post").WithStatus(ContentStatus.Published) with
+        {
+            Ids = [latest.Id, earliest.Id, sameBefore.Id, anchor.Id, sameAfter.Id],
+            PageSize = 50,
+        };
+        var outlines = Assert.IsAssignableFrom<IContentOutlineStore>(store);
+        async Task CheckAsync(ContentQuery query, params long[] expected)
+        {
+            var full = await store.QueryAsync(query, Ct);
+            var outline = await outlines.QueryOutlineAsync(query, Ct);
+            Assert.Equal(expected.Length, full.Total);
+            Assert.Equal(expected, full.Items.Select(static item => item.Id));
+            Assert.Equal(expected.Length, outline.Total);
+            Assert.Equal(expected, outline.Items.Select(static item => item.Id));
+            Assert.Same(full, await store.QueryAsync(query, Ct));
+            Assert.Same(outline, await outlines.QueryOutlineAsync(query, Ct));
+        }
+
+        var beforeAnchor = cursorQuery with { PublishedBeforeCursor = new ContentCursor(date, anchor.Id) };
+        var afterAnchor = cursorQuery with { PublishedAfterCursor = new ContentCursor(date, anchor.Id), Order = ContentOrder.PublishedAscending };
+        await CheckAsync(beforeAnchor, sameBefore.Id, earliest.Id);
+        await CheckAsync(afterAnchor, sameAfter.Id, latest.Id);
+        // 分别只改变游标的 ID 或日期，连续查询及回读不能命中另一个定位点的缓存。
+        await CheckAsync(beforeAnchor with { PublishedBeforeCursor = new ContentCursor(date, sameAfter.Id) }, anchor.Id, sameBefore.Id, earliest.Id);
+        await CheckAsync(beforeAnchor with { PublishedBeforeCursor = new ContentCursor(date.AddDays(1), anchor.Id) }, latest.Id, sameAfter.Id, anchor.Id, sameBefore.Id, earliest.Id);
+        await CheckAsync(afterAnchor with { PublishedAfterCursor = new ContentCursor(date, sameBefore.Id) }, anchor.Id, sameAfter.Id, latest.Id);
+        await CheckAsync(afterAnchor with { PublishedAfterCursor = new ContentCursor(date.AddDays(-1), anchor.Id) }, sameBefore.Id, anchor.Id, sameAfter.Id, latest.Id);
+        await CheckAsync(beforeAnchor, sameBefore.Id, earliest.Id);
+        await CheckAsync(afterAnchor, sameAfter.Id, latest.Id);
+        await CheckAsync(beforeAnchor with { Order = ContentOrder.PublishedAscending }, earliest.Id, sameBefore.Id);
+        await CheckAsync(afterAnchor with { Order = ContentOrder.PublishedDescending }, latest.Id, sameAfter.Id);
+        await CheckAsync(cursorQuery with { PublishedBeforeCursor = new ContentCursor(date.AddDays(-1), earliest.Id) });
+        await CheckAsync(cursorQuery with { PublishedAfterCursor = new ContentCursor(date.AddDays(1), latest.Id) });
+        await CheckAsync(cursorQuery with
+        {
+            PublishedAfterCursor = new ContentCursor(date.AddDays(-1), earliest.Id),
+            PublishedBeforeCursor = new ContentCursor(date.AddDays(1), latest.Id),
+            Order = ContentOrder.PublishedAscending,
+        }, sameBefore.Id, anchor.Id, sameAfter.Id);
+        // 原有截止日期仍包含等值发布时间，不因新增严格游标而改变调度语义。
+        await CheckAsync(cursorQuery with { PublishedBefore = date }, sameAfter.Id, anchor.Id, sameBefore.Id, earliest.Id);
+
+        // —— 步骤：只限制私密作者，其他作者的公开和草稿内容仍保留；未发布时间回退创建时间 ——
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var ownId = users.Author.GetUserId()!.Value;
+        var otherId = users.Editor.GetUserId()!.Value;
+        async Task<Content> SaveForAsync(string title, string status, long authorId) =>
+            (await store.SaveAsync(new ContentDraft("post") { Title = title, Status = status, AuthorId = authorId }, Ct)).Content!;
+        var publicOther = await SaveForAsync("他人公开", ContentStatus.Published, otherId);
+        var privateOwn = await SaveForAsync("本人私密", ContentStatus.Private, ownId);
+        var privateOther = await SaveForAsync("他人私密", ContentStatus.Private, otherId);
+        var draftOther = await SaveForAsync("他人草稿", ContentStatus.Draft, otherId);
+        Assert.Null(privateOwn.PublishedAt);
+        Assert.Null(draftOther.PublishedAt);
+        var authorQuery = ContentQuery.For("post").WithStatus(ContentStatus.Published, ContentStatus.Private, ContentStatus.Draft) with
+        {
+            Ids = [publicOther.Id, privateOwn.Id, privateOther.Id, draftOther.Id],
+            Order = ContentOrder.PublishedAscending,
+            PrivateAuthorId = ownId,
+        };
+        await CheckAsync(authorQuery, publicOther.Id, privateOwn.Id, draftOther.Id);
+        await CheckAsync(authorQuery with { PrivateAuthorId = otherId }, publicOther.Id, privateOther.Id, draftOther.Id);
+        await CheckAsync(authorQuery with { PrivateAuthorId = null }, publicOther.Id, privateOwn.Id, privateOther.Id, draftOther.Id);
+        await CheckAsync(authorQuery, publicOther.Id, privateOwn.Id, draftOther.Id);
+        await CheckAsync(authorQuery with { PublishedBeforeCursor = new ContentCursor(privateOwn.CreatedAt, privateOwn.Id) }, publicOther.Id);
+        await CheckAsync(authorQuery with { PublishedAfterCursor = new ContentCursor(privateOwn.CreatedAt, privateOwn.Id) }, draftOther.Id);
     }
 
     [Fact]
