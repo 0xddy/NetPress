@@ -1,0 +1,552 @@
+{
+  "formatVersion": 1,
+  "freezeId": "editor-discovery-001",
+  "phase": "discovery-frozen-repair-next",
+  "productAcceptance": false,
+  "productBaselineCommit": "249f8051",
+  "repositoryHeadBeforeDocumentationCommit": "fb87930a",
+  "ledger": {
+    "path": "docs/plan/45-editor-issue-audit.html",
+    "sha256": "02014c6d257ca38c55670828f8e6b6d90955ece883062b19fb1f8199e5c702d2"
+  },
+  "inventory": {
+    "coreBlocks": 44,
+    "nativeCandidates": 42,
+    "crossScopes": 7,
+    "confirmedIssueGroups": 45,
+    "nativeCandidateDisposition": {
+      "dedicatedMissing": 6,
+      "additionalEntryGap": 27,
+      "partialAuthorGaps": 8,
+      "authorNameAlias": 1
+    }
+  },
+  "issues": [
+    {
+      "id": "E-001",
+      "title": "E-001",
+      "anchors": [
+        "issues"
+      ],
+      "status": "待修复",
+      "priority": "P1",
+      "definitionSha256": "8694365c48ceb43ac830330432d7e48d3f936e67a6529805689f58ba8489eeca"
+    },
+    {
+      "id": "E-002",
+      "title": "E-002",
+      "anchors": [
+        "issues"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "734569de7e9cf814ecf72b6ded9eccfcdedd26cc2f6734c5967340bb7ebca769"
+    },
+    {
+      "id": "E-003",
+      "title": "E-003",
+      "anchors": [
+        "issues"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "327f493b8b03d59b3307aa6af882fc8a0169f8ecfde155f90b38fe9adef52f30"
+    },
+    {
+      "id": "E-004",
+      "title": "E-004",
+      "anchors": [
+        "issues"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "e1ab457b80b4e6cdeba8f0810545b80385425bda96ded515f6937e7d46ca2844"
+    },
+    {
+      "id": "E-005",
+      "title": "E-005",
+      "anchors": [
+        "issues"
+      ],
+      "status": "待修复",
+      "priority": "按台账影响范围",
+      "definitionSha256": "b8b286f88af2d1ef70274060a2d1c9ad91f5b97571f7c00b2e6b4457defd9a9c"
+    },
+    {
+      "id": "E-006",
+      "title": "快捷键说明差异（E-006）",
+      "anchors": [
+        "shortcut-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "4462721f6518acd62c3014163a1cddaa0d1f99959dde8435a14cc1f9fa76f991"
+    },
+    {
+      "id": "E-007",
+      "title": "同名作者块的语义与迁移入口（E-007）",
+      "anchors": [
+        "author-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "7068859cd4a662b793ac322b76c92ea5dd852742531d635257a1b00546c8d53c"
+    },
+    {
+      "id": "E-008",
+      "title": "同步样板的侧栏与分离确认（E-008）",
+      "anchors": [
+        "pattern-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "c5ca74f307d0ffe13bcd647068d6292aa571afe4bc69b5c1bd98bf2bc9af46d9"
+    },
+    {
+      "id": "E-009",
+      "title": "通用属性回退暴露内部 JSON（E-009）",
+      "anchors": [
+        "raw-elements-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "a142499fd0360bfaf1bb71688caca14963cf8bea113db7bbfa1ed41150ea4840"
+    },
+    {
+      "id": "E-010",
+      "title": "新建覆盖层缺少默认内容（E-010）",
+      "anchors": [
+        "overlay-default-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "331cdecfc9725e3bbf357c23f5d3316784bc3d420163064625ee7cac7e79658a"
+    },
+    {
+      "id": "E-011",
+      "title": "媒体裁剪弹窗的控件与初始布局（E-011）",
+      "anchors": [
+        "media-crop-ui-gap"
+      ],
+      "status": "待修复",
+      "priority": "P3",
+      "definitionSha256": "4e3d35330c5a32243c38164f8c305cd2ac705523cf783ee58fdfd7a32b6a1cf8"
+    },
+    {
+      "id": "E-012",
+      "title": "表格页脚、定宽开关与条纹样式入口（E-012）",
+      "anchors": [
+        "table-controls-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "b53969b457fad8c3c4be3345f9dae24efca3b1422219996905357b0c5fb066db"
+    },
+    {
+      "id": "E-013",
+      "title": "自定义HTML的编辑与预览入口（E-013）",
+      "anchors": [
+        "html-edit-preview-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "47491534e6f2af22be8ada3238824ef81ec8dc20b8317269a439b1944e997b18"
+    },
+    {
+      "id": "E-014",
+      "title": "分栏数量、移动堆叠及单栏自身对齐（E-014）",
+      "anchors": [
+        "columns-settings-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "f009395717268dea3890295ea4065013864f93a9ea08832b053857a81e7cd2b9"
+    },
+    {
+      "id": "E-015",
+      "title": "按钮组方向与换行设置入口（E-015）",
+      "anchors": [
+        "buttons-layout-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "0bdc52c9fcaa229f3eb8a2fd0eb2c7922fc189072f1423be5f4d9cf14b2e6952"
+    },
+    {
+      "id": "E-016",
+      "title": "分组缺少解除组合入口（E-016）",
+      "anchors": [
+        "ungroup-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "b129f62899d8d07c96e0373dc43c21ba0cce0e33ab51da895d7c3fc7894c7bf4"
+    },
+    {
+      "id": "E-017",
+      "title": "按钮缺少阴影预设设置入口（E-017）",
+      "anchors": [
+        "shadow-control-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "615ee7d741d2bcb0d2919edfd3d0522704b04f22d6e9a99dde9375df2ba4de34"
+    },
+    {
+      "id": "E-018",
+      "title": "文档尾定位后Enter从早先位置拆分（E-018）",
+      "anchors": [
+        "enter-position-gap"
+      ],
+      "status": "待修复",
+      "priority": "P1",
+      "definitionSha256": "06be89a68b730e1897bf9c90675bfca918fc70afe1967ff3399857a5a9c4ba2e"
+    },
+    {
+      "id": "E-019",
+      "title": "原生候选的独立插入与配置入口（E-019）",
+      "anchors": [
+        "native-dedicated-entry-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "d7545c6f764ef3dac85e070c871c4e90baef6c5ea2b014d90a9fa34fe4eac3fb"
+    },
+    {
+      "id": "E-020",
+      "title": "密码保护页空值提交交互（E-020）",
+      "anchors": [
+        "password-empty-validation-gap"
+      ],
+      "status": "待修复",
+      "priority": "P3",
+      "definitionSha256": "5e34bda5337f389c8d0f1e1489d585a9a77a4ee24394a901443ecf66449ab096"
+    },
+    {
+      "id": "E-021",
+      "title": "共享导航父属性单次撤销未恢复（E-021）",
+      "anchors": [
+        "navigation-parent-undo-pending"
+      ],
+      "status": "待修复",
+      "priority": "P1",
+      "definitionSha256": "17cd2bf56feff4549e8b0a366ae6c6a6d0b6dba5a07f58f2aa4b2c8bd4fb6297"
+    },
+    {
+      "id": "E-022",
+      "title": "导航布局、子菜单展开及转换设置入口（E-022）",
+      "anchors": [
+        "navigation-parent-controls-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "5fc9bbc606d63f0324b3dd08ed5993f2f347898442b641e031712f66f25e5d53"
+    },
+    {
+      "id": "E-023",
+      "title": "未知块的已保存子内容在前台不显示（E-023）",
+      "anchors": [
+        "unknown-child-fallback-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "8c9dca7429240741c13e44f1edf02d2b1ba6f89c50a3d85b60326e0fbbe99297"
+    },
+    {
+      "id": "E-024",
+      "title": "预格式与诗歌的导入格式边界（H-002已核定为E-024） / 原生预格式与诗歌导入吞换行和行内格式（E-024）",
+      "anchors": [
+        "pre-verse-import-pending",
+        "native-pre-verse-import-loss"
+      ],
+      "status": "待修复",
+      "priority": "P1",
+      "definitionSha256": "420cb5e40e45e4a0b9a23a8aea798268e164f77f9ab3596fe5416fd1006ea616"
+    },
+    {
+      "id": "E-025",
+      "title": "文章模板布局与宽幅作者入口（E-025）",
+      "anchors": [
+        "post-template-controls-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "3657728ac9787167faa05e2dd78bcdaa065229533033e7feae45215c12e5c5e9"
+    },
+    {
+      "id": "E-026",
+      "title": "特色图链接及尺寸样式专用设置（E-026）",
+      "anchors": [
+        "featured-image-controls-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "d32f73ca9b758c97478e3052bb80c833937696f0d0c70737a476f976f005a8e5"
+    },
+    {
+      "id": "E-027",
+      "title": "插件回调异常缺少局部错误提示（E-027）",
+      "anchors": [
+        "plugin-callback-warning-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "1bf4cd5699f6a068223d22e42d96c93cb0f6bc9a7b0b44b7186b945259537bd7"
+    },
+    {
+      "id": "E-028",
+      "title": "列表项开头一次Backspace未合并（E-028）",
+      "anchors": [
+        "list-backspace-merge-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "debd90eb43adbbc045d30b5f42b1397838c7965ffaa0898a563391029a1a9376"
+    },
+    {
+      "id": "E-029",
+      "title": "Group缺少背景图片作者入口（E-029）",
+      "anchors": [
+        "group-background-image-entry-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "925b714f9b61d4999dcf66d001e72014e6d03b663c97fba3aa0f76421b2396e3"
+    },
+    {
+      "id": "E-030",
+      "title": "视频真实选择确认后仍保留原媒体（E-030）",
+      "anchors": [
+        "video-replace-confirmation-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "fff910204331c34108c48249a41b52bf0309010d62345687697a5439b4e61529"
+    },
+    {
+      "id": "E-031",
+      "title": "文章标题链接的新窗口与关系设置（E-031）",
+      "anchors": [
+        "post-title-link-settings-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "557924c9a0bb65f43d979f47fc6f454a8538b434404f683e31a35a41da025daf"
+    },
+    {
+      "id": "E-032",
+      "title": "摘要更多链接的同段／新行设置（E-032）",
+      "anchors": [
+        "excerpt-more-line-setting-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "c244b3ad53a9f843209b69f8731acea2822ddbcabde1f5a02f21120fc2a565cb"
+    },
+    {
+      "id": "E-033",
+      "title": "图库链接的原生两阶段历史（H-001已核定为E-033）",
+      "anchors": [
+        "gallery-history-pending"
+      ],
+      "status": "待修复",
+      "priority": "P3",
+      "definitionSha256": "7e9ed9ff523f9ce47de0b9b9bae8d5174d441414c78861c2dc311bfad8a1769e"
+    },
+    {
+      "id": "E-034",
+      "title": "普通折叠光标处的链接入口禁用（E-034）",
+      "anchors": [
+        "caret-link-entry-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "41b84821f10478cb03612c6fc27584872e82561c4eab7fe93fa404cf0723300a"
+    },
+    {
+      "id": "E-035",
+      "title": "插入器搜索的Escape顺序与焦点返回（E-035）",
+      "anchors": [
+        "inserter-escape-focus-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "2a70cd71ec2a6b316842305d0d944065af2f1c4306c626dc708b8deb2d018241"
+    },
+    {
+      "id": "E-036",
+      "title": "查询循环的局部翻页设置（E-036）",
+      "anchors": [
+        "query-enhanced-pagination-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "25b6f22ac183cf728c69d3544622f683b931ce3b6c180e6a657da0aa0702ccb8"
+    },
+    {
+      "id": "E-037",
+      "title": "额外排版可选控件（E-037）",
+      "anchors": [
+        "typography-extra-controls-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "c6e1bd54293cd1c2721bc62838b304963c8055430115e60a13d50f5cbfa5c831"
+    },
+    {
+      "id": "E-038",
+      "title": "无原样板编辑权限仍显示编辑入口（E-038）",
+      "anchors": [
+        "pattern-edit-permission-entry-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "75bcc045bbbeaca022fe0503e9239623bf395b91d2f74af1fbd4dcdfb2688730"
+    },
+    {
+      "id": "E-039",
+      "title": "共享样式能力未在对应核心区块声明（E-039）",
+      "anchors": [
+        "shared-author-supports-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "84b4dd64728f1e3c0f3e630d5111912a96701ead577dbcde7d8f4708dcd345e4"
+    },
+    {
+      "id": "E-040",
+      "title": "导航覆盖层触发按钮的预览与图标设置（E-040）",
+      "anchors": [
+        "navigation-trigger-options-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "0581a7c3913813443241c8241138492b1a90394f60c5a6715c6e53657437b519"
+    },
+    {
+      "id": "E-041",
+      "title": "嵌入说明与本站文章嵌入预览（E-041）",
+      "anchors": [
+        "embed-caption-own-preview-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "aa8b18326cb54cbff6ce33c892352d159eb989bb236cfe2cb766ffd2f40479fe"
+    },
+    {
+      "id": "E-042",
+      "title": "图库的附加图片动态来源（E-042）",
+      "anchors": [
+        "gallery-dynamic-source-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "6e421b1dbb4e8e5c63120046e06abcd41c9714be57da730c609f36b54fe86852"
+    },
+    {
+      "id": "E-043",
+      "title": "更多与文章分页边界在导入时丢失（E-043）",
+      "anchors": [
+        "transfer-delimiters-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "f4619ddca8468a489be90547ec4ae4764e503f5f01e0f4a0a5c3af9d15e461b6"
+    },
+    {
+      "id": "E-044",
+      "title": "媒体和文本导入后图片丢失（E-044）",
+      "anchors": [
+        "transfer-media-text-image-gap"
+      ],
+      "status": "待修复",
+      "priority": "P1",
+      "definitionSha256": "e25a5ef6d387df98522db88d85fcc9d64bfe81aed66eb2a7e677baae9ef4756d"
+    },
+    {
+      "id": "E-045",
+      "title": "八种部分回退的原生专用作者能力（E-045）",
+      "anchors": [
+        "partial-native-author-gap"
+      ],
+      "status": "待修复",
+      "priority": "P2",
+      "definitionSha256": "90a189e3d8cf999458577efb1c67b8b54a5e77c54606dda16342475721e64c11"
+    }
+  ],
+  "evidenceIndices": [
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/native-control-gallery-evidence-review-017-050.json",
+      "sha256": "5d999dda0f6b15e04bb7b4dccfea6de5923ba2119b5a7bad52036f1e10e4a43b"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/focus-permission-native-controls-evidence-review-039-052.json",
+      "sha256": "49b0ea0454c69db52ff3c694cac2b691f222760f2d2c8e3270f6ef8ff4a1a33b"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/pattern-propagation-permission-evidence-review-040-052.json",
+      "sha256": "339f6f7ba8df1221b9c1699c84d810c812e7de44ac4caa03a096e32d54e8f3db"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/native-author-semantic-review-003.json",
+      "sha256": "aa66c0ab25114711edb53f5eb5a5c8e52914ef4ecd767364c185a492628c2f35"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/shared-author-supports-evidence-review-039-v2.json",
+      "sha256": "f096f2c216102f3c14f4c13b91f1a82af6e60ce21e8a64f80715b08cc1e220a2"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/conditional-author-controls-evidence-review-043-053.json",
+      "sha256": "5a2bc2883681eab7b869ae27e73e078e581eff2af087b23c71f37e4b00f7c3b4"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/shell-first-input-conflict-evidence-review-044-054.json",
+      "sha256": "91f668d4c35dcb17b70536cc9199ff3b644dff32b39dd0602c8c6cec642e23b7"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/coverage-ledger-reconciliation-045.json",
+      "sha256": "7de64980aaa61a3e8220bbf90a9b7685023a12c33c9079731d9fa1e58ca31183"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/column-width-units-evidence-review-055.json",
+      "sha256": "7cc5b0958703748469bb015f7734fd3ede331363ede0db791dae1931531e8a0c"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/structural-transfer-evidence-review-045-055.json",
+      "sha256": "3a653aba39180d5f5cc7578745f9577e749016e34338af4dcee8dab5051ecbc9"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/query-residual-evidence-review-045-046-055-056.json",
+      "sha256": "a243e49b922614b325b227e21c7048f5c3c5c61c267d9e01ced2d60156cbc958"
+    },
+    {
+      "path": "artifacts/admin-wp-remaining/editor-full-audit/native-partial-author-gap-review-045.json",
+      "sha256": "d4b8601238654ae16550ae1bb48fa6f7ff29db74d0ff228b25a1e53d02b574f5"
+    }
+  ],
+  "servedProductFreeze": {
+    "path": "artifacts/overlay-lifecycle-freeze-003.json",
+    "sha256": "316181cd410112d270a837915647b528cb95c204dd4b16bf82839455b51ee97e",
+    "editorSha256": "C18B768B5831649F63401D23EF86FB3F0ED8E36DDBFC93E91F7B4367036B39D3",
+    "editorCssSha256": "BBCA6AEB70F7960C182F6B0CA94A45AF9546DF7873F37CACF179206FB33B2E4F",
+    "hostSha256": "D69AEF02C21091FCDBA1A0B82FC24DD9C77A9955DE4A1E4511F5772F4ACD0565",
+    "cliSha256": "6D15ABB6D2A2DDDC5C0CE3E79C8EE6FECD7601646DA9F0FDCA1D89F000281933"
+  },
+  "approvedExceptions": [
+    "手机图片链接保留可用宽度，其余对齐WP",
+    "删除当前导航覆盖层返回原文章并保留引用，其余对齐WP"
+  ],
+  "unexecutedBoundaries": [
+    "实体手机/软键盘/中文IME组合与全部读屏",
+    "第三方远端服务可用性及每个提供商条件组合",
+    "所有任意嵌套/筛选/主题值全排列",
+    "缺原生能力/入口后的内部流程，按各issue统一修复验收前置",
+    "当前整批产品验收未执行，代码未改；完整门禁留修复代码冻结后"
+  ],
+  "rules": [
+    "发现覆盖完成不保证没有任何潜在缺陷；新明确问题追加台账与受影响验收",
+    "已有适用证据复用，不重演成功保存/导入/历史；仅设施误判严格离线恢复",
+    "原始pending及证据保持，不以收口文档冒充已实测",
+    "保持真实源码/原始索引，修复后在新work验证；npm对外发布继续暂缓"
+  ]
+}

@@ -2,18 +2,18 @@
 
 ## 最高优先约束
 
-- 持续完成总计划仓库内剩余项，自动下一项，不提醒/定时；npm对外发布暂缓。**仍是整个块编辑器发现阶段**：完成全范围发现/记录，再冻结问题清单、逐项修产品，最后统一门禁。不能发现几项即提前修产品；只修采集设施，已有适用证据直接复用，避免重复完整保存链/全量测试。
-- 台账 docs/plan/45-editor-issue-audit.html：44核心、42原生候选、S01–S07。日志32-progress.html。产品基线249f8051；branch week4-editor，最新提交以git log为准（本批提交前853bbf18）。本批只有三份计划文档待提交；**产品/client/src/tests无改动**。保留用户33-collaboration.html、未跟踪AGENTS.md/CLAUDE.md，不push。外部Git每命令代理http://127.0.0.1:10886。
+- 持续完成总计划仓库内剩余项，自动下一项，不提醒/定时；npm对外发布暂缓。**整个块编辑器发现清单已冻结为45项，进入集中修复阶段**：按docs45及editor-discovery-freeze.json依赖顺序修产品，最后整批代码冻结后统一门禁。开发中只编译/类型与受影响定向验证；已有证据直接复用，避免重复成功保存链/全量测试。
+- 台账 docs/plan/45-editor-issue-audit.html：44核心、42原生候选、S01–S07。日志32-progress.html。产品基线249f8051；branch week4-editor，最新提交以git log为准（本批提交前fb87930a）。本批四份计划文件已同批提交（最新提交以git log为准）；**产品/client/src/tests无改动**。保留用户33-collaboration.html、未跟踪AGENTS.md/CLAUDE.md，不push。外部Git每命令代理http://127.0.0.1:10886。
 - agent.md：root架构/核心；Terra只读gpt-6.1-terra，Sol叶子gpt-6.1-sol/high，fork none显式model；同任务最多两轮返修后root接手。SDK/TimeProvider/DTOset/中文/Release零警告。不要宣称root已切Astra。当前agents全completed，按list_agents重核。
 - 用户例外：手机图片链接保留可用宽度；删当前导航覆盖层返回原文章并保留引用，不复刻WP错误页。
 - 没有主动压缩工具，不声称手动压缩；本文件是接续摘要。旧artifacts批量删除auto-review曾拒绝且已告用户，不绕过重试。共享wp-reference-wordpress-1/DB不动；私有QA精确归属清理。
 
 ## 当前终态与下一入口
 
-- **没有活跃QA**。NP042在源hash路径拼接前置失败，未启动浏览器；root已修。WP053 session15128 exit0，NP043 37989 exit0，WP054 32137 exit0，NP044 71854 exit0；旧所有session均terminal不再poll。下一未用 **NP045/WP055**，先核目录不存在。WP053/054 source66稳定/cleanup true，NP043/044 frozen68稳定。
-- 当前发现清单至E042，**尚未冻结整个模块，不修改产品/client/src/tests或运行完整门禁**。44行静态语义及5条件候选、两站空白首输/离开/本站冲突有限范围均闭合。下一步是逐行清理45覆盖表的陈旧“其余组合待核”，区分可复用、明确有限缺项、缺入口后的修复验收前置；不能把删掉待办文字当执行通过。
-- B02/B06/B08/B14–B16/B18–B28/B31/B38有旧泛化待办；G42有旧“本站等价/内部待核”，应按6E005+27E019+8partial+1alias及source-review证据逐行收口，不重跑不存在入口。query_coverage_reconcile Terra已completed：reuse025 /reusableObservedScope有访客no-results message，可复用；/notProven明确页码省略号、多查询/嵌套/原生访客同组合不能复用。B25自定义上一页真改/历史仍无明确证据。下一collector只补三个有限scope：previous-label真UI、足够页数的首中末省略号、两个独立Query分页参数隔离；先root核URL作用域源码再落契约，不跑整查询/发布链。其它agents已completed，list_agents重核。
-- 两runner已接semantic-residual/shell-residual及cjs/README源码快照。当前QA成功scope禁止重跑。**QA运行时不能改任何受跟踪collector/runner/README**。产品未改、门禁留冻结后。
+- **所有QA已终态，无活跃宿主**：WP055 session9403、WP05615716、NP04595653、NP04685270均exit0，旧全部terminal不再poll。下一未用NP047/WP057。NP045/046 frozen72稳定，WP055/056 source70稳定/cleanup true；父states6/0/6/0且0父errors，query独立guest亦0errors。0父states是专属guest截图，不是无执行。Docker仅共享wp-reference两容器，不触碰。
+- **发现已收口、开始修复**。45台账+新docs/plan/editor-discovery-freeze.json冻结44核心/42候选/7交叉/45问题定义及12索引SHA。产品代码尚未改（git diff249f8051 HEAD --src/client/tests空）。本批4份own计划文件已同批提交，保留用户33/AGENTS/CLAUDE，不push。
+- 下一项主会话先定位共享输入/选区/历史：E018尾定位后Enter仍旧PM位置，E028列表Backspace无合并，关联但不假设同根E001受限quote偶发；禁止固定wait/补发键消除失败。查client/editor/src/canvas/commands.ts、block-selection.ts及真实keymap/DOM selection插件接线（先rg --files/rg定位），用已有精确原事件/DOM与model证据推导代码。开发中做定向验证，不运行整套正式门禁，修后标已修待统一验。
+- agent.md要求root核心设计/SDK/存储/renderer亲自；核心契约编译过再派Sol叶子。源码静态/业务模块不可无边界delegation；显式model Terra只读/Sol high。当前agents均completed，query两运行返修预算耗尽root接手；其它旧任务耗尽状态保持。
 
 ## 当前问题清单（尚未产品修复/全量冻结）
 
@@ -85,3 +85,33 @@
 - 当前设施返修预算：shell actual返修1 WP占位已成；NPstatus方法root直接修，后续root负责。semantic初交前root指出长ID>64已修为UUID8并递归check；NPgroup选择pending无须修/重跑。其它旧agents耗尽任务仍root接手。不得把setup失败混入产品bug计数。
 
 - 本批收尾：45/32 HTML标签平衡/锚点唯一，44B+42G+7S、E001–042齐，git diff --check过；WP053/054 source66稳定，NP043/044 frozen68稳定；父states35/0/46/0且0父errors（0states是独立guest截图，不能当没执行），shell自有pageErrors[]。Docker仅共享两容器。无正式门禁，三份计划文档本批提交，用户33/AGENTS/CLAUDE保留。
+
+## 当前续轮进行状态（优先于上文）
+
+- 上批提交fb87930a，本批own修改仅45/32/本记录未提交，保留用户33/AGENTS/CLAUDE。**发现阶段仍未冻结，不改产品/不跑正式门禁**。前一goal turn为progress。
+- WP055 session9403已terminal exit0，source70全部stable/cleanuptrue，parent0errors；下一WP056，NP045尚未创建/启动。不要再poll9403。NP043/044/WP053/054等旧均terminal。
+- 新query-residual-actions.cjs/README（Sol任务query_residual_actions）：3scope previous-label/pagination-ellipsis/two-query-isolation，同私有category22样本、每页2共11页，一份corpus复用；独立作者+匿名context，自身截图/pageErrors。NP参数contentID+blockID+renderPath，WPqueryId11/22，从实际href取页参数保持keep，不强求两站URL字面同。root采前已补WP RichTextData.toHTMLString，原rawTreeJSON与完整serializer保留；termFilters.exclude:false已核QueryPanel接口有效。
+- WP055 previous-label finishedtrue/no pending，真实修改/一次undo-redo-undo/再改saveGETreload成，**禁止再跑WP该scope**。另外两个visitorscope仅initialpage时主题页脚额外Query(count2/3vs1/2)而pending，实际数字/Next尚未执行，不是产品失败。Sol同任务运行返修1当前running：给本次queries唯一className并scope rootSelector、默认WP仅2残项/NP仍全3，不改主题不忽略未知root。等其终版再冻结启动WP056 query-residual only。
+- semantic-residual默认现仅新增column-width-units（原5scope已成不重放）；root扩seed column-* +只读unit select/当前settings。WP055该case observed/full stored-tree-serialized unchanged，真实单位px/%/em/rem/vw/vh。NP ColumnBlock Width regex只%/px/rem/em→追加E014，column-width-units-evidence-review-055.json写清“原生实际UI+NP源码guard，非NP已经UI写入并发布”。NP045可显式column-width-units补只读textbox。
+- 新structural-transfer-actions.cjs/README（Sol structural_transfer_actions已completed）：同导出WP先生成4合法结构factory输入及sourceJSON/WXR/review，NP通过NP_AUDIT_STRUCTURAL_SOURCE_REVIEW绝对路径真实一次UI导入（existing admin map/no attachments）后每case GET/editorreadonly/anonymous article。**WP055四case均valid且serialize相等**：more三块A/more/B(customText)，nextpage三块A/break/B，pullquote富文本value/citation，media-text左右两块各含paragraph。自有内置WordPress PNG真实GET image/*/SHA，source没有创建WP文章。图片引用旧私有origin，NP不下载附件/外源abort，不能称源图加载已验或404为产品bug。
+- NP045使用review绝对路径 artifacts/admin-wp-remaining/editor-full-audit/wordpress-055/structural-transfer-source-review-wordpress.json，当前未用/无source-import lock。structural模块有本run+跨run来源双attempt锁，失败也禁止自动重导；若失败先查是否确已submit/已有四slug，不绕过重导。WP没有真实more/nextpage访客对照，不能将工厂合法性当原生访客结果。collector将semanticPending保留。
+- root已把query-residual/structural-transfer接入netpress.cjs allowed/internal/export，双runner source snapshots新增4文件；NP是逐项(Join-Path...)不是字符串数组塞单个Join-Path（旧042故障已修）。两PS解析、各node --check过。**QA运行不能改任何tracked collector/runner/README，等terminal/hashstable才修**。
+- 等query返修1成，NP045模块顺序 query-residual,semantic-residual,structural-transfer（import最后，避免父glue离开未记录URL）；env phase=actions，semantic PLAN=["column-width-units"]，query PLAN清除(默认NP3)，structural source review绝对路径。WP056仅query-residual、显式PLAN=["pagination-ellipsis","two-query-isolation"]，不再native生成输入/label/width。两站可并发，因为NP只读已结束WP055输入。
+- root覆盖边界报告coverage-ledger-reconciliation-045.json将19B旧笼统其余组合待核收口，不伪称全组合已验，B14明确旧layout save-roundtrip实际Buttons不能证明非默认Separator保存；日期源自0da020a4未改/currentWP051库存补，手机每个日历按钮未实点；overlay close两视口modes已成但WP手机样式菜单未采，统一修复后窄屏验收边界保留。
+- Terra native_partial_reconcile completed只做8partial源复核：G07categories文章query≠术语目录；G13latest-posts query组合子集；G16media-text columns图文子集≠专用mediaWidth/fill/focal/feature；G28/G42pre/verse真实导入已E024；G29pullquote quote保文本≠figure专用壳；G31readmore excerpt总先摘要≠独立动态link/target；G41termsquery返回术语≠ContentPage。G17more/G18nextpage source converter返回[]还待此次实际导入定性；partial完整E编号对账root待接，不能称全部8已原生内部实测。
+- 下一收口：复核当前两visitor/query scopes与NP导入结果、必要设施返修≤2；逐行G的旧等价/内部待核按6E005+27E019+8partial+1alias和实际结构新证据更新，缺入口后的具体内部流程列修复验收前置。清单尚未冻结，不提前实施。
+
+## 发现阶段最终收口（覆盖上文任何旧“仍发现/尚未冻结”入口）
+
+- 本轮前半及设施细节保留供追溯，**不得再按旧入口重跑任何已成发现scope**。docs45进入冻结45项，新增Git管理的editor-discovery-freeze.json含45定义、44/42/7矩阵、12索引SHA、产品freeze、批准例外、未实采边界/修复规则；不是产品验收通过。E001偶发根因仍未定，E002/性能指标未达仍保留。
+- query-residual-evidence-review-045-046-055-056.json收齐3scope：WP055previous-label全链；NP045真编辑/undo/redo/undo（两flags true），第二次概览祖先effect race设施pending，NP046仅save-only新fixture真改/saveGET/reopen成。root受限reuse校验5份原始树/未改主body-version/原环境SHA及6份当前产品freeze hash相等；只复用成功历史不重演。NP046无pending，来源72稳定。
+- NP045/WP056的11页首中末数字/省略号所有实际中间页向量相同、标题/当前页/前后边界均吻合；两兄弟Query A Next/B保持、B Next/A保持、A Prev回首页/B仍2及keep保持，宿主GET全不变。WP055额外theme footer Query是合法结构，056以唯一own class定位。WP056仅第2跳加cst有raw pending，keep/目标参数/实际URL/数据均正确，cst含义不推断，不立NP问题，不要求内部URL字面同，不重跑WP。
+- column-width-units-evidence-review-055.json：WP真实6单位含vw/vh，NP045只读库存成；NP renderer regex仅%/px/rem/em，扩E014。未声称NP已UI写入并发布viewport单位，修复后统一验证。
+- structural-transfer-evidence-review-045-055.json：源4输入全树合法、一次真实WXR UI导入、既有admin/no attachments/双锁，**禁止重导**。4个stored原始步骤pending只因采集器错误要求ID必有，SDK BlockTree.Id nullable；完整raw已留，后续editorreadonly/匿名都observed。root离线逐项验A/B/值/cite标记保留、API body进编辑器不变/匿名200，不补ID、不改raw。
+- E043/P2：more/nextpage源边界与customText在持久化body消失，仅2paragraph且fields空，A/B都保持；converter332–335返回[]。没有原生访客teaser/noTeaser/分页正证，明确是结构信息丢失，不因单篇无more链接误判；原生归档/分页对照留修复验收。
+- E044/P1：media-text源左右2块真实同源PNG（public GET image/*/SHA）+文字，NP存储变两个仅段落Group，无image/URL/alt，匿名article无img，文字都在。converter391–395只保block children；丢失在进编辑器前，非客户端/网络404/没下载附件。旧源PNG host已结束，不称图片加载成功。
+- Pullquote真实保strong正文/em citation→core/quote，非富文本丢失；figure/专用身份差异归E045。native-partial-author-gap-review-045.json核8partial的具体对象/专用作者配置：categories/terms-query术语≠文章ContentPage；latestposts query组合子集≠同套设置；media-text dedicated controls缺；pullquote独立figure；readmore独立dynamiclink≠先摘要；pre/verse富文本pre≠code writer。保留已有基础，不叫8种全无，E024/E044不重复算8数据loss。42候选6E005+27E019+8E045+1姓名alias关联E007；旧作者修复必须保持现有姓名/归档输出。
+- docs45的19B陈旧泛化待办已按实际范围/源码映射/修复前置/未实采边界整理；所有G行赋明确结论，缺入口后内部值流程列验收前置。全部任意嵌套/主题值全排列、WP手机每个日历/样式按钮、HTML CSS/JS/低权等不伪称已采；按各issue修复验收，真机/IME/全部读屏/第三方远端可用性单列。
+- 最后设施：query NP默认previous-label但必须严格save-only/reuse环境，WP无显式PLAN拒绝；所有范围已成，不再调用默认。semantic默认width-only也已成；structural source跨run锁已写，旧输入不能再用。以后只新work跑修复受影响scope，不能用旧frozen 249f源码假测新产品资产。
+
+- 冻结收尾：HTML标签/锚点、45定义、44/42/7矩阵、ledger及12索引SHA均核过；git diff --check通过。4份计划文件同批提交，工作区仅保留用户33/AGENTS/CLAUDE。**自动下一项为共享输入/选区修复，不继续无限发现、不重跑已成采集。**
