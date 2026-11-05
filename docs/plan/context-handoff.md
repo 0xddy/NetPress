@@ -12,10 +12,11 @@
 
 ## 最新实际状态
 
-- 最新产品 **6f0b415e**（49文件）：88原生SVG内容图标库、SDK/Kernel注册目录与安全SVG、授权API、画布/全屏选择器/工具栏/label/宽度及迁移。上一产品 **674bf34f**（35文件）：独立数学入口、安全MathML/原生LaTeX弹层/历史、非持久派生与保存基线。上一产品 **8c262536**（39文件）：归档/日历入口、共享原生周号及存储/路由、真实草稿预览、编辑器面板/画布、WXR和i18n/图标。之前日期层 **dcc7f8a0**，此前搜索9cac2673/182d909f、头像f95b0418、登录8ad34f97、导航标题a0679b56、游标cc0b9fde。
-- **74核心/E019接通21/27/余6**：breadcrumbs、comments、latest-comments、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019仍inProgress，全项目/共享问题尚未完，fullProductAcceptance/servedAssetsRebuilt=false。
-- docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。新批只做定向开发检查，没有正式JS资产/浏览器/全套门禁。
-- 当前无活跃代理（icon_editor_leaf两轮返修、icon_content_scene、breadcrumbs_frozen_contract两次只读均已完）；无宿主/浏览器，docker ps仅共享WP/MariaDB，PG与Ryuk已自动清理。工作区除保护文件/cache外应干净。
+- 最新产品 **01677767**（39文件）：原生面包屑、SDK内容/术语有界祖先投影、草稿父级/分类/模板预览、原生设置/高级/占位及加载状态、WXR和安全输出。之前图标6f0b415e、数学674bf34f、归档日历8c262536、日期dcc7f8a0。
+- **75核心/E019接通22/27/余5**：comments、latest-comments、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019 inProgress，全项目未完，fullProductAcceptance/servedAssetsRebuilt=false。
+- docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。无正式JS资产/浏览器/全门禁。本轮75块状态不能冒充全产品完成。
+- 本轮祖先能力一个单站Fact默认SQLite2000（agent回报），root PostgreSQL2000及两提供者各100000噪声全部通过；面包屑独立单站Fact+核心定义/注册2项+前端单集中场景通过；工作区typecheck、8 TS lint、1 CSS、18 C#格式、相关Release0warning。最后草稿后代成环guard只复跑面包屑受影响场景；样式后补原生li对齐/分隔符opacity及alt空字符串，仅复跑CSS lint。
+- 活跃代理仅下一项只读 **comments_frozen_contract**（Terra），目前已完成两次补充事实；其他代理完成。无宿主/浏览器，docker ps仅共享WP/MariaDB，PG/Ryuk已清理。工作区除保护files/cache外应干净。
 
 ## 8c262536 契约与证据
 
@@ -55,15 +56,26 @@
 - 新IconBlockTests一个Site/Fact（含纯SDK/standalone reg阶段）：安全/限额/88库/伪PluginId/core保留/移除冻结/只读、作者与subscriber权限、全目录/集合/搜索/单项、真实visitor/preview/零SQL、WXR与再编辑、width清除及残余。连CoreBlockDefinition/BlockRegistry共**3通过**。UI **4文件57唯一检查**；首轮catalog旧标题搜索漏已存在query-title3变体，断言改精确key后仅重跑7；placeholder补完仅重跑icon1，其余通过复用。typecheck、11TSeslint、2CSS、19C#format、相关Release0warning。
 - 107新翻译键（88图标label+集合/元数据/UI/API），4545资源、15前端回退；工具栏179。证据 **artifacts/editor-next-query-source/icon-block-observations.json**；icon-{build,backend,format}-final.log，icon-frontend-final.log原首轮56pass1stale-fail，icon-catalog-final.log7pass、icon-canvas-final.log最后1pass。别误称首轮全绿/重复跑全suite。尚无新浏览器、正式bundle/全门禁，no PG needed（纯目录，无新存储）。E019.icon只是pending-unified-host-acceptance。
 
-## 下一批：core/breadcrumbs（冻结G05，已收拢只读事实，尚未施工）
+## 01677767 面包屑契约与证据
 
-- **不是G03**，docs45:298 G05，E019缺入口既已冻结。不重浏览器整巡检。root已copy **artifacts/editor-next-query-source/breadcrumbs.php** 与 **wp-breadcrumbs/{block.json,style.css,...}**；JS block-library.js **7130–7483**。Terra breadcrumbs_frozen_contract两次只读已完，无代码写入。
-- attrs默认prefersTaxonomy=false、separator='/'、showHomeItem/showCurrentItem=true、showOnHomePage=false。context postId/postType/templateSlug；动态无save。Inspector前三项+逐项/全部reset，advanced另两项；全reset只前三项，空separator失焦恢复/。无专用toolbar。Editor占位Home、Page或Category或Ancestor/Parent、Current按上下文/层级/术语，SSR 400ms后旧内容淡化，loading/error状态。详情抽样读JS7210–7475，不凭摘要写。
-- **PHP路由优先** render19–154：先全局front/home/search/404/archive，只有else单篇支读block.context postId/postType；Query item内也被外层route优先控制。首页默认空；静态首页分页才加页码；posts page可加page_for_posts标题；search截10词；404 Page not found。
-- PHP82–148：缺context/文章即空；非层级有parent时用parent建路径，current标题仍原文章；无parent非层级选分类，否则无分类选祖先，剩余prefersTaxonomy决定。可加post-type archive；正文/评论分页优先cpage。
-- PHP221–315：is_paged/create_page_number_item/create_item/get_post_title/get_hierarchical_post_type_breadcrumbs；分页current链第一页并附页码；get_post_ancestors反序各permalink；标题fallback286–291。330–484 term祖先+archive：日期年/月/日，m参数回退，paged附页码；taxonomy/type/author取queried object，paged current链第一页。
-- PHP500–595：仅publicly_queryable且show_in_rest分类，遍历get_the_terms直到首有项、首term为默认；filters可指定tax/term，祖先逐个读。未见批量/极值上限，不把原生N+1抄成本项目新增负担；root核SDK已有能力再定共享投影/批量祖先设计。
-- PHP154–211输出：showCurrentItem=false直接pop末项，空不输出；nav aria-label Breadcrumbs > ol > li > a或span aria-current=page。allow_html标题wp_kses_post，其余esc_html、URL esc_url；separator反斜杠/双引号转义为CSS变量，::after content var(--separator,'/')，flex-wrap；无SVG。特殊控制字符与CSS安全尚需root核，不直接照搬潜在CSS注入。
-- 现SDK坐标：Content/ContentOutline.cs:9–26含Id/ParentId/Type/Slug/Title和IContentOutlineStore；IContentStore.cs:14、Taxonomies/Term.cs:299、Menus/Menu.cs:261。先rg现有Ancestors/parent projection/term bulk，避免每层正文+术语查询或无授权全站读。SDK/查询/路由/主题核心必须root实施并build通过后派UI/场景。
-- 必接CoreBlocks/Names、CoreBlockRenderer.ContainsQuery、HtmlBlockConverter与WxrExporter动态白名单+switch、CSS/本地mirror/控制台和canvas/i18n。Preview REST外层route与postId上下文如何按Native工作待核；不能随意用当前query item替代外层route。
-- 全局未结：E005另外6项；E041 embed导入丢caption；NumberControl拖/Shift/空/小数、E037/E039与其他冻结问题未关。仅清E019入口不等于总项目完成。
+- SDK ContentAncestorPath(IReadOnlyList<ContentOutline> Items,bool IsComplete) 与 IContentAncestryStore.QueryAncestorsAsync(long,ContentQuery,CancellationToken)；TermOutline5列、TermAncestorPath、ITermAncestryStore.QueryAncestorsAsync(long,string,bool noCache=false,CancellationToken)，共52 API符号。内容现有IContentStore cast/术语ITermStore cast，无新DI。
+- ContentStore.Ancestry SQL recursive UNION按边去重，outer LIMIT258；冷至多2条：id/parent边+BuildRows原权限/过滤/expressions后强制ids投影5列。TermStore.Ancestry同taxonomy一次5列recursive，cache Terms标签。共同AncestorTraversal max256/root→近父、不含start；invalid/missing/cycle/filterbreak/depth=>false+可读部分，null/0 root true。NoCache和身份缓存/保存失效断言通过，内容不读body/fields/terms，术语不读description/count/fields。术语父级FK不绕过造missing/0坏夹具。
+- BreadcrumbsBlock：外层request flags先front/posts/search/404/archive，单篇才读block Context；Preview忽略REST请求route，用PostData snapshot。native默认五attrs和无toolbar。terms按公开taxonomy注册顺序、首个assigned按name；category祖先仅hierarchical。single非层级parent用Published父文章建trail、current仍原内容。parent ancestry从snapshot.ParentId开始，parent单项outline，若遇current切断旧前缀；self直接无祖先。复杂router不能CanLinkBySlug时只按有界ids分批完整读取；旧customstore缺cap使用<=256逐层fallback，不宣称固定SQL。
+- Render nav/ol/li/a或span aria-current，支持wide/full、排版/颜色/gradient/link/border/spacing；separator逐Unicode标量CSS hex转义，不能逃逸；标题sanitizeInline，其余escape，拒javascript/data/protocol-relative/backslash URL。首页默认隐藏，showCurrent false poplast，空无HTML。search10词/中文字规则沿LatestPosts.WordCountType。正文/评论分页识别page/cpage，后者优先。
+- API BlockPreviewContentRequest新增ParentId显式null清除/省略保留（HasParentId）、Terms空字典清除/省略保留；BlockRenderContextRequest.TemplateSlug仅占位无模板读取。SDK TS PreviewContext/mount/实际request同步；region预览templateSlug，普通无文章Ancestor/Parent，template无文章Page，非层级无term Category，末项Current。preview不写库。
+- UI BreadcrumbsPanel 设置前三项单项/全部reset、separator空blur回/，高级ShowOnHome/PreferTaxonomy+帮助；共用支持tab。BreadcrumbsView受控SSR，400ms后旧HTML淡化.3，无旧spinner，error/retry，内链tab-1且click/keyboard不可导航，选块与drag透传。后端统一placeholder与层级，不前端重复查。
+- 新ContentAncestryTests/BreadcrumbsBlockTests均一Site一Fact。root100k SQLite25.671s/PG31.764s是**整个含seed与所有断言测试耗时，不能叫lookup延迟/p95/极限**。SQL次数由断言证明；前端1集中场景+2既有definition/registry回归。20keys资源4565/19fallback，glyph180，仅新增breadcrumbs、JSON排序规范化旧179数据不变。
+- 证据 **artifacts/editor-next-query-source/breadcrumbs-block-observations.json**；ancestry-{sqlite,postgres}-100k-test.log、breadcrumbs-{build,test}-final.log、breadcrumbs-ui-*.log、breadcrumbs-workspace-typecheck.log、breadcrumbs-{format-final,format-followup,stylelint-final,root-eslint,i18n}.log。第一个ancestry-format.log是格式失败旧日志，最后18 C# verify已通过，2files后续通过。
+- 保留边界：统一host/theme/narrow/history/save-reopen；原生专属PHP filters(items/post_type_settings)未映射；任意WPqueryvars/全局contentOnly/E037/E039、公开WXR authored/generated class冲突仍在共享修复。不是全产品完成。
+
+## 下一批：comments + latest-comments（已冻结E019/G12，只读事实正在收拢）
+
+- Terra comments_frozen_contract 两次补充完；**不再重整巡检**，主会话先核本地PHP并定核心架构，核心build后派叶子。当前尚无本批产品改动。
+- JS缓存 **artifacts/wp-source/wp-includes/js/dist/block-library.js**：comments metadata16403–16467：tagName div、legacy false，uses postId/postType；anchor、wide/full、颜色、spacing、typography、border。默认模板16800–16879：comments-title；comment-template(columns/column/avatar40/author-name/group(date/edit-link)/content/reply-link)；comments-pagination；post-comments-form。16907–16913 非legacy保存容器+innerblocks，legacy save null。
+- comment-template metadata18074–18123 parent comments、uses postId；编辑18140–18205 approved/asc/顶层+讨论分页配置，18223–18267无真评论示例树最多3层。
+- pagination18565–18591、18691–18750只允许previous/numbers/next，缺省三项，arrow context；未启分页警告。comments-title18990–19015显示文章标题/数量默认true、H2。
+- latest-comments metadata38533–38599：5条(1..100)、头像/日期true、内容excerpt/none/full；align/color/spacing/typography/navigation。Inspector38610–38730四控件+reset，SSR loading/error/success；旧displayExcerpt迁移38789–38795。G12明确不能用单篇评论树代全站最新查询。
+- SDK `src/NetPress.Sdk/Comments/Comment.cs:193–239,359–379`（路径先rg确认）：CommentQuery.ContentId=null不限，可状态/父级/搜索/作者/分页/order，缺省oldest，QueryAsync可全站。需root核approved/desc/总数/批量用户与文章/树及分页性能、匿名可见性。
+- 缺少专属11子类型：comments-title、comment-template、comment-author-name、comment-date、comment-edit-link、comment-content、comment-reply-link、comments-pagination及previous/numbers/next；通用columns/column/group、avatar/post-comments-form已实现。不能只加空comments入口然后逐个发现缺child。
+- PHP本地未缓存，root可只读docker cp `/var/www/html/wp-includes/blocks/{comments,latest-comments,comment-template,comments-title,comment-author-name,comment-date,comment-edit-link,comment-content,comment-reply-link,comments-pagination,comments-pagination-previous,comments-pagination-numbers,comments-pagination-next}.php`到artifacts/editor-next-query-source/wp-comments/。不得改共享站点、不WPbootstrap。
+- 先集中补足完整内部按钮/占位/路由/分页/回复/编辑链接和核心数据契约，再一批实现、定向检查、计划提交；全门禁仍最后。E005其它6项/E041caption/NumberControl/E037/E039等未结，清E019入口不等于总计划完成。
