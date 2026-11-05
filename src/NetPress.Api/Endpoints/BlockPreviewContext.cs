@@ -72,9 +72,17 @@ internal static class BlockPreviewContext
         {
             if (request.Draft is { } draft)
             {
+                if (draft.AuthorId is { } requestedAuthor && requestedAuthor != content.AuthorId && !http.User.IsSystem())
+                {
+                    var definition = types.Find(content.Type);
+                    var required = Capabilities.Content(definition?.CapabilityType ?? content.Type, Capabilities.EditOthers);
+                    if (!await services.GetRequiredService<ICapabilityChecker>().HasAsync(http.User, required, cancellationToken))
+                        return (context, CapabilityEndpointExtensions.Forbidden([required]));
+                }
                 content = content with
                 {
                     Title = draft.Title,
+                    AuthorId = draft.AuthorId ?? content.AuthorId,
                     Excerpt = draft.Excerpt,
                     Fields = draft.Fields,
                     Body = draft.Body ?? content.Body,

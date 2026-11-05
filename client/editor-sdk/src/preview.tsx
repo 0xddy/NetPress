@@ -54,6 +54,8 @@ export interface PreviewContext {
         readonly fields: Readonly<Record<string, unknown>>;
         readonly body?: BlockTree | undefined;
         readonly publishedAt?: string | null | undefined;
+        /** 当前作者；省略或 null 与保存接口一致，沿用原作者（新文章为本人）。 */
+        readonly authorId?: number | null | undefined;
       }
     | undefined;
 }

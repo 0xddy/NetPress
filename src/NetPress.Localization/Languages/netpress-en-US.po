@@ -22628,3 +22628,15 @@ msgstr "Tags"
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
 msgid "PostTerms.DisplayTaxonomy"
 msgstr "Display a list of assigned terms from the taxonomy: {0}"
+
+#: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostAuthorBiography.Title"
+msgstr "Author Biography"
+
+#: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostAuthorBiography.Description"
+msgstr "The author biography."
+
+#: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/canvas/views/index.ts
+msgid "PostAuthorBiography.Placeholder"
+msgstr "Author Biography"

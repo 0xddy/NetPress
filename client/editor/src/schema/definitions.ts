@@ -1435,6 +1435,18 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     render: "renderer",
   },
   {
+    name: "core/post-author-biography",
+    get title() { return __("PostAuthorBiography.Title"); },
+    get description() { return __("PostAuthorBiography.Description"); },
+    category: "theme", icon: "post-author",
+    attributes: {
+      textAlign: { type: "enum", values: ["left", "center", "right"] },
+      elements: { type: "object" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true },
+    usesContext: ["contentId", "contentType"], render: "renderer",
+  },
+  {
     name: "core/post-terms",
     get title() { return __("PostTerms.Title"); },
     category: "theme", icon: "post-categories",

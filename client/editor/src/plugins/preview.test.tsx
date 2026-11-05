@@ -75,14 +75,14 @@ describe("服务端预览客户端", () => {
     client.setContext!({
       contentId: 4,
       contentType: "post",
-      draft: { title: "新标题", excerpt: null, fields: {} },
+      draft: { title: "新标题", excerpt: null, fields: {}, authorId: 29 },
     });
     const third = client.render(block);
     expect(calls).toHaveLength(3);
     pending[2]!.resolve(new Response(JSON.stringify({ html: "新标题" })));
     expect((await third).html).toBe("新标题");
     expect(changed).toBe(1);
-    expect(calls[2]).toMatchObject({ context: { contentId: 4, draft: { title: "新标题" } } });
+    expect(calls[2]).toMatchObject({ context: { contentId: 4, draft: { title: "新标题", authorId: 29 } } });
 
     // 保存版本只使客户端缓存失效，不会进入服务端上下文或替代草稿字段。
     client.setContext!({ ...client.getContext!(), contentVersion: 2 });
@@ -125,6 +125,10 @@ describe("服务端预览客户端", () => {
     expect(second).toBe(first);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toEqual({ block, context: { contentId: 7, contentType: "post" } });
+    client.setContext!({ contentId: 7, contentType: "post", draft: { title: "", excerpt: null, fields: {}, authorId: null } });
+    await client.render(block);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ context: { draft: { authorId: null } } });
     expect(previewKey(block)).toBe(previewKey({ ...block, id: "zzz" }));
     expect(previewKey(block)).not.toBe(previewKey({ ...block, attrs: { event: 2 } }));
     expect(previewKey(block)).not.toBe(

@@ -281,6 +281,7 @@ export function BlockPanel({
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/categories" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/post-terms" ? Object.keys(definition.attributes) : []),
+    ...(definition.name === "core/post-author-biography" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),

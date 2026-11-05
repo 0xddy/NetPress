@@ -584,23 +584,24 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 60,
+    "currentCoreBlocks": 61,
     "latestDevelopmentScope": {
-      "component": "core/post-terms",
-      "frontendFiles": 6,
-      "frontendTestsPassed": 21,
-      "contentScenariosPassed": 4,
+      "component": "core/post-author-biography",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 19,
+      "contentScenariosPassed": 3,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 12,
+      "i18nKeysAdded": 3,
       "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
         "NetPress.Api",
-        "NetPress.Admin",
+        "NetPress.Transfer",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 25,
+      "targetedWhitespaceCsFiles": 11,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -774,6 +775,19 @@
           "unified host acceptance including actual theme pill, mobile width, save/reopen and visitor behavior",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ]
+      },
+      "E-019.post-author-biography": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryImplemented": true,
+        "readonlyNativeBiographyAndPlaceholder": true,
+        "unsavedAuthorPreviewWithSaveConsistentPermissionAndNullSemantics": true,
+        "queryOwnerIsolationAndAuthorArchiveFallback": true,
+        "singleRenderUserMemoAndQueryPageBatchReadsProven": true,
+        "publicWxrSelfClosingAndAllOriginalAttributesRoundTrip": true,
+        "remaining": [
+          "unified host acceptance including actual biography HTML, mobile styling, author switching and save/reopen",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -845,7 +859,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 20,
+    "nativeEntryGapRemaining": 19,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -895,6 +909,25 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 25,
+      "browserAcceptance": false
+    },
+    "authorBiographyDevelopmentScope": {
+      "component": "core/post-author-biography",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 19,
+      "contentScenariosPassed": 3,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 3,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Api",
+        "NetPress.Transfer",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 11,
       "browserAcceptance": false
     }
   }

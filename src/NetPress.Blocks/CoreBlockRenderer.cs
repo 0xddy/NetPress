@@ -169,7 +169,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             _owner = owner;
             Options = options;
-            Context = new Dictionary<string, object?>(options.Context, StringComparer.Ordinal) { [PostTermsReadScope.Key] = new PostTermsReadScope([]) };
+            Context = new Dictionary<string, object?>(options.Context, StringComparer.Ordinal) { [PostTermsReadScope.Key] = new PostTermsReadScope([]), [PostAuthorReadScope.Key] = new PostAuthorReadScope([]) };
             _cancellationToken = cancellationToken;
             if (owner._http?.HttpContext?.RequestServices is { } request)
             {
@@ -356,7 +356,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
         private static bool ContainsQuery(Block block)
-            => block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
+            => block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。

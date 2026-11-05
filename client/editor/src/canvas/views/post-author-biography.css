@@ -1,0 +1,6 @@
+/* 作者简介沿用服务端预览，只移除通用插件卡片的装饰。 */
+.npe-plugin[data-block="core/post-author-biography"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}

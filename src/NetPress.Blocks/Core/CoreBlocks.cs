@@ -58,7 +58,7 @@ internal static class CoreBlocks
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
-        "core/post-terms",
+        "core/post-author-biography", "core/post-terms",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -804,6 +804,14 @@ internal static class CoreBlocks
                 TextTransform = true,
                 LetterSpacing = true,
             }).Content(BlockContent.None).RenderWith<TagCloudBlock>());
+
+        registry.Add("core/post-author-biography", b => b
+            .Title(I18n.Mark("PostAuthorBiography.Title")).Description(I18n.Mark("PostAuthorBiography.Description"))
+            .Category(BlockCategories.Theme).Icon("post-author")
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
+            .Supports(Typography with { Anchor = true }).Content(BlockContent.None)
+            .UsesContext(PostContext).RenderWith<PostAuthorBiographyBlock>());
 
         registry.Add("core/post-terms", b => b
             .Title(I18n.Mark("PostTerms.Title")).Category(BlockCategories.Theme).Icon("post-categories")

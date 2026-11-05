@@ -1185,6 +1185,9 @@ public sealed class BlockPreviewContentRequest
 
     internal bool HasPublishedAt { get; private set; }
 
+    /// <summary>未保存的作者；省略或空值与保存接口一致，沿用原作者。</summary>
+    public long? AuthorId { get; set; }
+
     /// <summary>当前字段值。</summary>
     public Dictionary<string, JsonElement> Fields { get; set; } = [];
 

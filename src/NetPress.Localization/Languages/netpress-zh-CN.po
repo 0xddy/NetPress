@@ -22628,3 +22628,15 @@ msgstr "标签"
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
 msgid "PostTerms.DisplayTaxonomy"
 msgstr "显示分类法中关联的术语列表：{0}"
+
+#: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostAuthorBiography.Title"
+msgstr "文章作者简介"
+
+#: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostAuthorBiography.Description"
+msgstr "作者简介"
+
+#: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/canvas/views/index.ts
+msgid "PostAuthorBiography.Placeholder"
+msgstr "作者简介"

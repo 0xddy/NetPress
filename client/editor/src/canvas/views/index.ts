@@ -1,7 +1,9 @@
 import { SpacerView } from "./spacer";
+import { __ } from "@netpress/editor-sdk";
 import { PageListView } from "./page-list";
 import { CategoriesView } from "./categories";
 import { PostTermsView } from "./post-terms";
+import "./post-author-biography.css";
 import { LatestPostsView } from "./latest-posts";
 import { TagCloudView } from "./tag-cloud";
 /**
@@ -89,6 +91,19 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);
     else if (definition.name === "core/post-terms")
       views[name] = (node, view, getPos) => new PostTermsView(node, view, getPos, definition, context, codec);
+    else if (definition.name === "core/post-author-biography") {
+      const biographyView = pluginView(context, codec, definition, {
+        emptyText: __("PostAuthorBiography.Placeholder"),
+      });
+      views[name] = (node, view, getPos) => {
+        const preview = biographyView(node, view, getPos);
+        // 简介里的作者链接只供预览，画布内点击不能离开编辑器。
+        preview.dom.addEventListener("click", (event) => {
+          if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+        });
+        return preview;
+      };
+    }
     else if (definition.name === "core/latest-posts")
       views[name] = (node, view, getPos) => new LatestPostsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/tag-cloud")

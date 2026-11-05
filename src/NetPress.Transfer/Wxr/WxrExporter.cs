@@ -518,7 +518,7 @@ public sealed class WxrExporter : IWxrExporter
                 html.Append(" /-->\n\n");
                 continue;
             }
-            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts" or "core/tag-cloud" or "core/post-terms")
+            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
                 var dynamicAttrs = block.Type switch
@@ -527,6 +527,7 @@ public sealed class WxrExporter : IWxrExporter
                     "core/categories" => CategoriesTransfer.Export(block),
                     "core/tag-cloud" => TagCloudTransfer.Export(block),
                     "core/post-terms" => PostTermsTransfer.Export(block),
+                    "core/post-author-biography" => PostAuthorBiographyTransfer.Export(block),
                     _ => LatestPostsTransfer.Export(block),
                 };
                 if (SavedAttributes(block, dynamicAttrs) is { } readMoreAttrs)

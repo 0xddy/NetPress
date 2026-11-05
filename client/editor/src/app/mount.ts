@@ -88,6 +88,7 @@ export function startApp(
         title: current.title,
         excerpt: current.excerpt,
         publishedAt: current.publishedAt,
+        authorId: current.authorId,
         fields: current.fields,
         body: canvas.getTree(),
       },
