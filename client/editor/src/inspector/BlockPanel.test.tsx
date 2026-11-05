@@ -104,41 +104,288 @@ const THREE: BlockTree = {
 };
 
 it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨率支持撤销并保留正文", async () => {
-  const media = fakeMediaService({ items: { 31: mediaInfo(31, { variants: {
-    medium: { url: "/medium.png", width: 300, height: 200 },
-  } }) } });
-  const { canvas, store, ui } = setup({ v: 1, blocks: [{ id: "mt", type: "core/media-text",
-    attrs: { mediaId: 31, mediaUrl: "/media/31.png", mediaType: "image" },
-    children: [{ id: "body", type: "core/paragraph", attrs: { text: "保留正文" } }],
-  }] }, (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))), media, null, definitions, true);
+  const media = fakeMediaService({
+    items: {
+      31: mediaInfo(31, {
+        variants: {
+          medium: { url: "/medium.png", width: 300, height: 200 },
+        },
+      }),
+    },
+  });
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [
+        {
+          id: "mt",
+          type: "core/media-text",
+          attrs: { mediaId: 31, mediaUrl: "/media/31.png", mediaType: "image" },
+          children: [{ id: "body", type: "core/paragraph", attrs: { text: "保留正文" } }],
+        },
+      ],
+    },
+    (canvas) =>
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+      ),
+    media,
+    null,
+    definitions,
+    true,
+  );
   const show = () => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
   const input = (suffix: string) => ui.querySelector<HTMLInputElement>(`[id$="${suffix}"]`)!;
   try {
-    show(); await flush(); await flush();
+    show();
+    await flush();
+    await flush();
     const width = ui.querySelector<HTMLInputElement>('input[type="range"]')!;
-    expect(width.min).toBe("15"); expect(width.max).toBe("85");
-    width.value = "68"; width.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(width.min).toBe("15");
+    expect(width.max).toBe("85");
+    width.value = "68";
+    width.dispatchEvent(new Event("input", { bubbles: true }));
     expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(50);
-    width.dispatchEvent(new Event("change", { bubbles: true })); await flush(); show(); await flush();
+    width.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    show();
+    await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(68);
-    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush(); show(); await flush();
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(50);
-    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush(); show(); await flush();
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
     expect(input("-stack").checked).toBe(true);
-    input("-stack").click(); await flush(); show(); await flush();
-    input("-fill").click(); await flush(); show(); await flush();
-    const focal = ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("Cover.FocalPoint")}"]`)!;
-    focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await flush(); show(); await flush();
+    input("-stack").click();
+    await flush();
+    show();
+    await flush();
+    input("-fill").click();
+    await flush();
+    show();
+    await flush();
+    const focal = ui.querySelector<HTMLButtonElement>(
+      `button[aria-label="${__("Cover.FocalPoint")}"]`,
+    )!;
+    focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await flush();
+    show();
+    await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.51, y: 0.5 });
     const resolution = ui.querySelector<HTMLSelectElement>('select[id$="-resolution"]')!;
     expect([...resolution.options].map((option) => option.value)).toEqual(["medium", "full"]);
-    resolution.value = "medium"; resolution.dispatchEvent(new Event("change", { bubbles: true })); await flush();
-    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({ mediaUrl: "/medium.png", mediaSizeSlug: "medium", mediaWidth: 68, isStackedOnMobile: false });
+    resolution.value = "medium";
+    resolution.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      mediaUrl: "/medium.png",
+      mediaSizeSlug: "medium",
+      mediaWidth: 68,
+      isStackedOnMobile: false,
+    });
     expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留正文");
-    canvas.view.setProps({ editable: () => false }); show(); await flush();
+    // 拖动只改本块预览，放开只形成一条历史；取消始终保留作者值。
+    show();
+    await flush();
+    const focalButton = () =>
+      ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("Cover.FocalPoint")}"]`)!;
+    const picture = canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!;
+    const bodyDOM = canvas.view.dom.querySelector(".np-media-text__content");
+    vi.spyOn(focalButton(), "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    } as DOMRect);
+    const pointer = (target: EventTarget, type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+      Object.defineProperty(event, "pointerId", { value: 7 });
+      target.dispatchEvent(event);
+    };
+    const beforeDrag = canvas.view.state.doc;
+    const depth = undoDepth(canvas.view.state);
+    pointer(focalButton(), "pointerdown", 20, 30);
+    await flush();
+    pointer(document, "pointermove", 75, 85);
+    await flush();
+    expect(canvas.view.state.doc).toBe(beforeDrag);
+    expect(undoDepth(canvas.view.state)).toBe(depth);
+    expect(picture.style.objectPosition).toBe("75% 85%");
+    expect(focalButton().querySelector("span")!.style.left).toBe("75%");
+    pointer(document, "pointerup", 75, 85);
+    await flush();
+    show();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.75, y: 0.85 });
+    expect(undoDepth(canvas.view.state)).toBe(depth + 1);
+    expect(canvas.view.dom.querySelector(".np-media-text__media img")).toBe(picture);
+    expect(canvas.view.dom.querySelector(".np-media-text__content")).toBe(bodyDOM);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.51, y: 0.5 });
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
+    for (const cancel of ["Escape", "pointercancel"]) {
+      const before = canvas.view.state.doc;
+      pointer(focalButton(), "pointerdown", 10, 20);
+      await flush();
+      if (cancel === "Escape")
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      else pointer(document, "pointercancel", 10, 20);
+      await flush();
+      expect(canvas.view.state.doc).toBe(before);
+      expect(picture.style.objectPosition).toBe("75% 85%");
+    }
+    const authorAttrs = canvas.view.state.doc.firstChild!.attrs;
+    for (const guard of ["binding", "source", "readonly"]) {
+      pointer(focalButton(), "pointerdown", 10, 20);
+      await flush();
+      if (guard === "readonly") {
+        canvas.view.setProps({ editable: () => false });
+        store.notify();
+      } else {
+        const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, {
+          ...authorAttrs,
+          ...(guard === "binding"
+            ? { [BINDINGS_ATTR]: { focalPoint: { source: "test/focal" } } }
+            : { mediaUrl: "/new-author.png", focalPoint: { x: 0.35, y: 0.45 } }),
+        });
+        canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
+      }
+      show();
+      await flush();
+      const current = canvas.view.state.doc;
+      pointer(document, "pointerup", 90, 90);
+      await flush();
+      expect(canvas.view.state.doc).toBe(current);
+      expect(canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!.style.objectPosition).toBe(guard === "source" ? "35% 45%" : "75% 85%");
+      canvas.view.setProps({ editable: () => true });
+      const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, authorAttrs);
+      canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
+      show();
+      await flush();
+    }
+    const options = () =>
+      ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("GallerySettings.Options")}"]`)!;
+    const menu = (label: string) =>
+      [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"], [role="menuitemcheckbox"]',
+        ),
+      ].find((item) => item.textContent?.startsWith(label))!;
+    const open = async () => {
+      options().click();
+      await flush();
+    };
+    await open();
+    expect(menu(__("Common.AlternativeText")).getAttribute("aria-checked")).toBe("true");
+    expect(menu(__("Common.AlternativeText")).getAttribute("aria-disabled")).toBe("true");
+    expect(menu(__("Common.AlternativeText")).disabled).toBe(false);
+    menu(__("MediaText.Width")).click();
+    await flush();
+    show();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(50);
+    expect(document.activeElement).toBe(options());
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(68);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
+    const beforeReset = canvas.view.state.doc;
+    const resetDepth = undoDepth(canvas.view.state);
+    await open();
+    menu(__("GallerySettings.ResetAll")).click();
+    await flush();
+    show();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      mediaWidth: 50,
+      isStackedOnMobile: true,
+      imageFill: false,
+      focalPoint: null,
+      mediaAlt: "",
+      mediaSizeSlug: "full",
+      mediaUrl: mediaInfo(31).url,
+    });
+    expect(undoDepth(canvas.view.state)).toBe(resetDepth + 1);
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留正文");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
+    expect(canvas.view.state.doc.eq(beforeReset)).toBe(true);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    show();
+    await flush();
+    // 绑定字段使整体重置不可接受，不能先重置其它字段。
+    const mutate = (patch: Record<string, unknown>) => {
+      const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, {
+        ...canvas.view.state.doc.firstChild!.attrs,
+        ...patch,
+      });
+      canvas.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 0)));
+    };
+    mutate({ mediaWidth: 65, [BINDINGS_ATTR]: { mediaAlt: { source: "test/alt" } } });
+    show();
+    await flush();
+    await open();
+    expect(menu(__("GallerySettings.ResetAll")).disabled).toBe(true);
+    options().click();
+    await flush();
+    mutate({ [BINDINGS_ATTR]: null, mediaType: "video" });
+    show();
+    await flush();
+    await open();
+    expect(menu(__("MediaText.Fill"))).toBeUndefined();
+    expect(menu(__("Cover.Resolution"))).toBeUndefined();
+    expect(menu(__("Common.AlternativeText"))).toBeUndefined();
+    options().click();
+    await flush();
+    mutate({ mediaType: "image", useFeaturedImage: true });
+    show();
+    await flush();
+    await open();
+    expect(menu(__("MediaText.Fill"))).toBeDefined();
+    expect(menu(__("Cover.Resolution"))).toBeUndefined();
+    expect(menu(__("Common.AlternativeText"))).toBeUndefined();
+    options().click();
+    await flush();
+    canvas.view.setProps({ editable: () => false });
+    show();
+    await flush();
     expect(input("-fill").disabled).toBe(true);
     expect(ui.querySelector<HTMLInputElement>('input[type="range"]')!.disabled).toBe(true);
-  } finally { canvas.destroy(); }
+    await open();
+    expect(menu(__("MediaText.Width")).getAttribute("aria-disabled")).toBe("true");
+    options().click(); await flush();
+    canvas.view.setProps({ editable: () => true });
+    mutate({ useFeaturedImage: false, imageFill: true }); show(); await flush();
+    vi.spyOn(focalButton(), "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    const beforeUnmount = canvas.view.state.doc;
+    pointer(focalButton(), "pointerdown", 15, 25); await flush();
+    render(null, ui); await flush();
+    pointer(document, "pointerup", 95, 95); await flush();
+    expect(canvas.view.state.doc).toBe(beforeUnmount);
+    expect(canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!.style.objectPosition).toBe("50% 50%");
+
+  } finally {
+    canvas.destroy();
+  }
 });
 
 it("站点标题的主页链接和新窗口开关只改区块属性，副标题不显示链接设置", async () => {

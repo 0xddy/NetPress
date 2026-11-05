@@ -19,7 +19,9 @@
 - root后补网页粘贴集成：mediaTextDOM带媒体引用类；cleanPastedHtml只识别真实media-text外壳+直接figure/content结构，保安全重建的class/grid/focal/mediaId/video，不放行任意style/events。序列化/粘贴同一场景核源图/链接/布局/正文不复制。
 - 开发证据：11个受影响前端文件224通过；typecheck和变更TS ESLint通过，新CSS Stylelint在client/editor运行通过（client根没有stylelint，不再误跑）；i18n compile4121/新增12键。Content tests新WXR完整场景和核心登记/缺省值契约共2项通过；Blocks/Transfer/Theming Release零警告；Content项目定向format whitespace通过。新WXR场景含真实存储、媒体上传、动态特色图render/cacheTag、原生公开HTML导出、去本站meta再WxrImporter导入，非浏览器UI验收。未build served JS/CSS/SDK包，不拿旧freeze003哈希宣称修后宿主通过。
 - 当前开发检查点已提交（最新以git log为准），只保留用户docs33和untracked AGENTS/CLAUDE；不push、不发布。docs45/32/freeze状态已更新到12/33，E045.mediaText有明确remaining，不声称已完整复刻。摘要是接续文件，没有主动压缩工具。
-- **下一入口**：继续E045.mediaText未齐的原生设置三点菜单（单项显示/重置/全部重置；WP block-library.js43042起ToolsPanel）、ImageURLInputUI媒体/附件快捷链接与REL/class（源43194–43242，真实实现位于block-editor.js中按__experimentalImageURLInputUI搜索；当前Controls用props.openLink通用层，未完整同套）、focal pointer拖动imperative预览（当前仅up提交/键盘数字已成）；缺口填完仍待统一宿主页面验收。然后推进E043 more/nextpage真正摘要/分页结构契约，不能只存HTML注释假称修复。其它七种partial E045和33组照冻结台账按依赖推进。
+- 媒体与文字内部控件续修：root新增MediaTextLinkControl替代通用openLink，按本地WP ImageURLInputUI源码保popover及预览、文件/附件目标、edit空草稿/空提交取消、target/REL/class即时修改、unlink保其余设置；复用现有CSS。Sol media_text_panel_fidelity完成菜单/重置与焦点imperative拖动，root已审diff并修恢复/预览整数百分比及fill关闭清空objectPosition。所有默认菜单项保持显示；不是显示/隐藏菜单。单项/全部重置绑定守卫一次事务，拖动不污染正文DOM/历史，取消或来源/绑定/权限变化恢复当前模型。
+- 本次受影响segments/BlockPanel/media-text view三文件99通过；editor typecheck、五个TS ESLint及Panel CSS stylelint通过。未build served资产、未启动宿主/浏览器，不重跑全门禁。仍12项已修待验/33未完，E045.mediaText仅待统一宿主验，其它7个partial尚未修。最新提交以git log为准，保留用户33/AGENTS/CLAUDE。
+- **下一入口**：E043 more/nextpage真正摘要/分页结构契约，不能只存HTML注释假称修复。Terra more_nextpage_mapping只读定位现有冻结证据/源码，待其回报后root设计核心（本次不重启发现）；其它七种partial E045和33组照冻结台账按依赖推进。
 
 ## 输入历史修复检查点（已提交 e93f118d，历史）
 

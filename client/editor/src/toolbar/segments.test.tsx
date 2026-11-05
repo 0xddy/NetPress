@@ -2184,10 +2184,10 @@ function namedButton(root: ParentNode, label: string): HTMLButtonElement {
 
 it("媒体和文本工具栏编辑布局、链接、图片视频来源与特色图，迟到媒体选择重验来源", async () => {
   let finish: ((value: readonly ReturnType<typeof mediaInfo>[] | null) => void) | undefined;
-  const media = fakeMediaService();
+  const media = fakeMediaService({ items: { 7: mediaInfo(7, { url: "/full.png", attachmentUrl: "/attachment/7" }) } });
   media.pick = () => new Promise((resolve) => { finish = resolve; });
   const { canvas, ui, select } = await setupToolbar(BlockTools, media, { v: 1, blocks: [
-    { id: "mt", type: "core/media-text", attrs: { mediaUrl: "/original.png", mediaType: "image" },
+    { id: "mt", type: "core/media-text", attrs: { mediaId: 7, mediaUrl: "/original.png", mediaType: "image", mediaLink: "/attachment/7", rel: "sponsored", linkClass: "keep" },
       children: [{ id: "body", type: "core/paragraph", attrs: { text: "保留正文" } }] }, neighbor,
   ] });
   const current = () => findById(canvas.view.state.doc, "mt")!.node;
@@ -2202,11 +2202,57 @@ it("媒体和文本工具栏编辑布局、链接、图片视频来源与特色�
     await press(ui, __("Common.VerticalAlignment"));
     await press(document.body.querySelector('[role="menu"]')!, __("ButtonGroupLayout.Bottom"));
     expect(current().attrs.verticalAlignment).toBe("bottom");
+    const beforeLink = canvas.getTree();
     await press(ui, __("Common.Link"));
-    const link = dialog(__("Segments.ImageLink"));
+    let link = dialog(__("Segments.ImageLink"));
+    await press(link, __("ImageLink.ToImage"));
+    expect(current().attrs).toMatchObject({ href: "/full.png", linkDestination: "media", rel: "sponsored", linkClass: "keep" });
+    expect(link.querySelector(".npe-image-link__summary a")!.textContent).toBe(__("ImageLink.ToImage"));
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush();
+    expect(canvas.getTree()).toEqual(beforeLink);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush();
+    await press(link, __("Common.Edit"));
+    expect(link.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe("");
+    const beforeCancel = canvas.getTree();
+    await press(link, __("Linktoolbar.Apply"));
+    expect(canvas.getTree()).toEqual(beforeCancel);
+    expect(link.querySelector(".npe-image-link__summary a")!.textContent).toBe(__("ImageLink.ToImage"));
+    await press(link, __("Common.Edit"));
+    await press(link, __("ImageLink.ToAttachment"));
+    expect(current().attrs).toMatchObject({ href: "/attachment/7", linkDestination: "attachment" });
+    await press(link, __("ImageLink.Settings"));
+    const newTab = () => link.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    newTab().click(); await flush();
+    expect(current().attrs).toMatchObject({ linkTarget: "_blank", rel: "sponsored noopener" });
+    const settingInput = (key: string) => {
+      const label = [...link.querySelectorAll<HTMLLabelElement>("label")].find((item) => item.textContent === __(key))!;
+      return document.getElementById(label.htmlFor) as HTMLInputElement;
+    };
+    await fill(settingInput("ImageLink.Relation"), "ugc sponsored noopener");
+    await fill(settingInput("ImageLink.LinkClass"), "hero-link");
+    expect(current().attrs.linkClass).toBe("hero-link");
+    newTab().click(); await flush();
+    expect(current().attrs).toMatchObject({ linkTarget: null, rel: "ugc sponsored" });
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush();
+    expect(current().attrs).toMatchObject({ linkTarget: "_blank", rel: "ugc sponsored noopener" });
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush();
+    await press(link, __("Linktoolbar.RemoveLink"));
+    expect(current().attrs).toMatchObject({ href: "", linkDestination: "none", linkClass: "hero-link", rel: "ugc sponsored" });
+    await press(link, __("ImageLink.Settings"));
+    const beforeInvalid = canvas.getTree();
+    await fill(link.querySelector<HTMLInputElement>('[role="combobox"]')!, "javascript:alert(1)");
+    await press(link, __("Linktoolbar.Apply"));
+    expect(link.querySelector('[role="alert"]')).not.toBeNull();
+    expect(canvas.getTree()).toEqual(beforeInvalid);
+    await escape(link);
+    expect(document.activeElement).toBe(namedButton(ui, __("Common.Link")));
+    await press(ui, __("Common.Link"));
+    link = dialog(__("Segments.ImageLink"));
     await fill(link.querySelector("input")!, "https://example.com/image");
     await press(link, __("Linktoolbar.Apply"));
     expect(current().attrs).toMatchObject({ href: "https://example.com/image", linkDestination: "custom" });
+    expect(link.querySelector(".npe-image-link__summary a")!.textContent).toBe("https://example.com/image");
+    await escape(link);
     await press(ui, __("ImageReplace.Replace"));
     await press(menu(), __("ImageReplace.EditURL"));
     await fill(menu().querySelector("input")!, "/cancelled.png");

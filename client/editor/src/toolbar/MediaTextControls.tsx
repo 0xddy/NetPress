@@ -14,6 +14,7 @@ import {
 import { bindingsOf } from "../bindings/service";
 import { findById } from "../serialize/ids";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
+import { MediaTextLinkControl } from "./MediaTextLinkControl";
 import { Sep } from "./parts";
 import type { SegmentProps } from "./segments";
 import "./ImageReplaceMenu.css";
@@ -103,11 +104,6 @@ export function MediaTextControls(props: SegmentProps) {
       setBusy(false);
     }
   };
-  const linkPatch = (href: string | null, newTab = false) =>
-    patch(
-      { href, linkDestination: href ? "custom" : "none", linkTarget: newTab ? "_blank" : null },
-      node,
-    );
   return (
     <>
       <Sep />
@@ -140,21 +136,7 @@ export function MediaTextControls(props: SegmentProps) {
         />
       ))}
       {attrs.mediaType === "image" && !attrs.useFeaturedImage && (
-        <ToolbarButton
-          label={__("Common.Link")}
-          icon="link"
-          pressed={!!attrs.href}
-          disabled={!writable(linkPatch("https://example.com"))}
-          onClick={() =>
-            props.openLink({
-              label: __("Segments.ImageLink"),
-              value: attrs.href || "",
-              newTab: attrs.linkTarget === "_blank",
-              onApply: (href, newTab) => apply(linkPatch(href, newTab)),
-              onRemove: () => apply(linkPatch(null)),
-            })
-          }
-        />
+        <MediaTextLinkControl key={id} props={props} />
       )}
       <div ref={host} class="npe-wbt__menu">
         <ToolbarButton

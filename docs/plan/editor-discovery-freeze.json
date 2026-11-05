@@ -601,13 +601,18 @@
     },
     "partialComponents": {
       "E-045.mediaText": {
-        "state": "implemented-with-controls-still-in-progress",
+        "state": "implemented-pending-unified-host-acceptance",
         "remaining": [
-          "native settings options menu and per-field/reset-all behavior",
-          "ImageURLInputUI media and attachment shortcuts and relation details",
-          "focal-point drag preview",
           "unified host acceptance"
-        ]
+        ],
+        "controlsDevelopmentChecks": {
+          "frontendFiles": 3,
+          "frontendTestsPassed": 99,
+          "typecheck": true,
+          "changedTsEslint": true,
+          "newCssStylelint": true,
+          "browserAcceptance": false
+        }
       }
     }
   }

@@ -67,3 +67,27 @@
   flex: 1;
   min-width: 0;
 }
+
+.npe-media-text-settings {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  font-family: var(--npa-wp-font-components);
+  color: var(--npa-wp-text);
+}
+.npe-media-text-settings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.npe-media-text-settings__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+.npe-media-text-settings__fields > * + * {
+  margin-top: 16px;
+}
+.npe-media-text-focal {
+  touch-action: none;
+}
