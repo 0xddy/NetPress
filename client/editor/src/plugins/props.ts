@@ -35,6 +35,8 @@ export interface EditPropsOptions {
   readonly selected: boolean;
   /** 预览是空的时候的提示；不给用预览框的缺省说法。 */
   readonly emptyText?: string | undefined;
+  /** 首次请求未完成时显示的原生只读占位，不进入区块存储。 */
+  readonly initialHtml?: string | undefined;
 }
 
 /** 绑定了当前属性的预览元素。 */
@@ -43,6 +45,7 @@ function PreviewOf(props: {
   readonly block: Block;
   readonly title: string;
   readonly emptyText?: string | undefined;
+  readonly initialHtml?: string | undefined;
   readonly query?: QueryContext | null | undefined;
 }) {
   const state = useServerPreview(props.client, props.block);
@@ -54,7 +57,9 @@ function PreviewOf(props: {
         html: items[Math.min(props.query?.index ?? 0, items.length - 1)]?.innerHTML ?? "",
       }
     : state;
-  return h(ServerPreview, { state: preview, title: props.title, emptyText: props.emptyText });
+  const shown = preview.html === null && preview.error === null && props.initialHtml !== undefined
+    ? { ...preview, html: props.initialHtml, loading: false } : preview;
+  return h(ServerPreview, { state: shown, title: props.title, emptyText: props.emptyText });
 }
 
 /** 节点的属性（按定义顺序，缺的用缺省；内容属性也带上）。 */
@@ -113,6 +118,7 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
         query,
         title: definition.title,
         emptyText: options.emptyText,
+        initialHtml: options.initialHtml,
         key: block.id,
       }),
     context: plugins.host,

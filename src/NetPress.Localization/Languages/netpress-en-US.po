@@ -22690,3 +22690,39 @@ msgid "PostTimeToRead.Characters"
 msgid_plural "PostTimeToRead.Characters"
 msgstr[0] "{0} character"
 msgstr[1] "{0} characters"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.CountTitle"
+msgstr "Comments Count"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.CountDescription"
+msgstr "Display a post's comments count."
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.LinkTitle"
+msgstr "Comments Link"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.LinkDescription"
+msgstr "Displays the link to the current post comments."
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/canvas/views/post-comments.ts
+msgid "PostComments.NoComments"
+msgstr "No comments"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs
+msgid "PostComments.Comments"
+msgid_plural "PostComments.Comments"
+msgstr[0] "{0} comment"
+msgstr[1] "{0} comments"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs
+msgid "PostComments.NoCommentsWithTitle"
+msgstr "No comments<span class=\"screen-reader-text\"> on {0}</span>"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs
+msgid "PostComments.CommentsWithTitle"
+msgid_plural "PostComments.CommentsWithTitle"
+msgstr[0] "{0} comment<span class=\"screen-reader-text\"> on {1}</span>"
+msgstr[1] "{0} comments<span class=\"screen-reader-text\"> on {1}</span>"

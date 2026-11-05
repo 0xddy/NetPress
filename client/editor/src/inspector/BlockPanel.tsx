@@ -1,3 +1,6 @@
+import { bindingsOf } from "../bindings/service";
+import { normalizeElements, setElementColor } from "../schema/elements";
+import { ColorRow } from "./colors/ColorRow";
 import { ImageResolutionPanel } from "./ImageResolutionPanel";
 /**
  * 区块的设置（E5 的检查器「区块」标签，43 起也是新外壳设置栏的「区块」标签）：
@@ -223,6 +226,8 @@ export function BlockPanel({
         : termsVariation?.description ?? definition.description;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
+  const linkColor = normalizeElements(node.attrs.elements)?.link?.color?.text ?? null;
+  const linkColorPreset = linkColor?.startsWith("var:preset|color|") ? linkColor.slice(17) : null;
   const plugins = store.canvas.plugins;
   const module = useModule(store, definition);
   const autoInspector = module?.autoInspector !== false;
@@ -282,7 +287,7 @@ export function BlockPanel({
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/categories" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/post-terms" ? Object.keys(definition.attributes) : []),
-    ...(["core/post-time-to-read", "core/post-author-biography"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/post-time-to-read", "core/post-author-biography", "core/post-comments-count", "core/post-comments-link"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
@@ -736,6 +741,25 @@ export function BlockPanel({
               }),
             )}
           </div>
+        )}
+        {sidebar && definition.name === "core/post-comments-link" && (
+          <section class="npe-typography npe-post-comments-link-color" aria-labelledby={`${prefix}-link-color-heading`}>
+            <div class="npe-typography__heading">
+              <h2 id={`${prefix}-link-color-heading`}>{__("Elements.Link")}</h2>
+            </div>
+            <div class="npe-typography__grid">
+              <ColorRow
+                id={`${prefix}-linkColor`}
+                preset={linkColorPreset}
+                custom={linkColorPreset ? null : linkColor}
+                palette={store.palette.colors}
+                disabled={!view.editable || !!bindingsOf(node).elements}
+                onChange={(preset, custom) => setAttrs({
+                  elements: setElementColor(node.attrs.elements, "link", "text", preset ? `var:preset|color|${preset}` : custom),
+                }, true)}
+              />
+            </div>
+          </section>
         )}
         {(!imageSidebar || imageTab !== "content") &&
           !listPanel &&

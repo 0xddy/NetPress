@@ -303,6 +303,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, LatestPostsTransfer.Import(attrs, options))];
             case "core/tag-cloud":
                 return [Make(frame.Name, TagCloudTransfer.Import(attrs))];
+            case "core/post-comments-count":
+            case "core/post-comments-link":
+                return [Make(frame.Name, PostCommentsTransfer.Import(attrs))];
             case "core/post-time-to-read":
                 return [Make(frame.Name, PostTimeToReadTransfer.Import(attrs))];
             case "core/post-author-biography":

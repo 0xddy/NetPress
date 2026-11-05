@@ -584,25 +584,24 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 62,
+    "currentCoreBlocks": 64,
     "latestDevelopmentScope": {
-      "component": "core/post-time-to-read",
-      "frontendFiles": 5,
-      "frontendTestsPassed": 14,
-      "contentScenariosPassed": 2,
-      "nativeWordCountReferenceCases": 22,
-      "nativeWordCountReferenceChecks": 132,
+      "component": "core/post-comments-count and core/post-comments-link",
+      "frontendFiles": 6,
+      "frontendTestsPassed": 23,
+      "contentScenariosPassed": 4,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 11,
+      "i18nKeysAdded": 8,
       "releaseBuildsZeroWarnings": [
         "NetPress.Blocks",
         "NetPress.Transfer",
+        "NetPress.Theming",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 10,
+      "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -806,6 +805,34 @@
           "unified host acceptance including actual body edits, time/words switches, mobile styling and save/reopen",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ]
+      },
+      "E-019.post-comments-count": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryImplemented": true,
+        "nativeReadonlyPreviewAndInitialState": true,
+        "supportAwareAtomicTransformAndUndo": true,
+        "approvedCountMemoAndQueryPageBatchReadsProven": true,
+        "realModerationAndDeletionHttpCacheRefresh": true,
+        "sharedOverflowSafeAutoCloseRule": true,
+        "publicWxrSelfClosingAndAllOriginalAttributesRoundTrip": true,
+        "remaining": [
+          "unified host acceptance including native UI, mobile styling, save/reopen and visitor behavior",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
+      },
+      "E-019.post-comments-link": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryImplemented": true,
+        "nativeReadonlyPreviewAndInitialState": true,
+        "supportAwareAtomicTransformAndUndo": true,
+        "approvedCountMemoAndQueryPageBatchReadsProven": true,
+        "realModerationAndDeletionHttpCacheRefresh": true,
+        "sharedOverflowSafeAutoCloseRule": true,
+        "publicWxrSelfClosingAndAllOriginalAttributesRoundTrip": true,
+        "remaining": [
+          "unified host acceptance including native UI, mobile styling, save/reopen and visitor behavior",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -877,7 +904,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 18,
+    "nativeEntryGapRemaining": 16,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -966,6 +993,25 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 10,
+      "browserAcceptance": false
+    },
+    "postCommentsDevelopmentScope": {
+      "component": "core/post-comments-count and core/post-comments-link",
+      "frontendFiles": 6,
+      "frontendTestsPassed": 23,
+      "contentScenariosPassed": 4,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 8,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Theming",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     }
   }

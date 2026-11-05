@@ -131,7 +131,7 @@ public sealed class ContentViewFactory
             }
 
             view.CommentCount = counts.GetValueOrDefault(content.Id);
-            view.CommentsOpen = content.CommentsOpen && _types.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true && !AutoClosed(content, autoCloseDays);
+            view.CommentsOpen = content.CommentsOpen && _types.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true && !CommentRules.IsAutoClosed(content, autoCloseDays, _time);
         }
 
         return views;
@@ -351,7 +351,4 @@ public sealed class ContentViewFactory
             : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}&replytocom={commentId}#respond");
     }
 
-    /// <summary>「讨论」设置的「自动关闭发布 N 天后的评论」：发布时间加 N 天已过就当关了（同 WordPress 的 close_comments_days_old）。</summary>
-    private bool AutoClosed(Content content, int autoCloseDays) =>
-        autoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(autoCloseDays) < _time.GetUtcNow();
 }

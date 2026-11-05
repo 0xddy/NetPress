@@ -22690,3 +22690,39 @@ msgid "PostTimeToRead.Characters"
 msgid_plural "PostTimeToRead.Characters"
 msgstr[0] "{0}字"
 msgstr[1] "{0}字"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.CountTitle"
+msgstr "评论计数"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.CountDescription"
+msgstr "显示文章的评论数。"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.LinkTitle"
+msgstr "评论链接"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostComments.LinkDescription"
+msgstr "显示指向当前文章评论的链接。"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs client/editor/src/canvas/views/post-comments.ts
+msgid "PostComments.NoComments"
+msgstr "无评论"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs
+msgid "PostComments.Comments"
+msgid_plural "PostComments.Comments"
+msgstr[0] "{0} 条评论"
+msgstr[1] "{0} 条评论"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs
+msgid "PostComments.NoCommentsWithTitle"
+msgstr "<span class=\"screen-reader-text\">{0}</span>无评论"
+
+#: src/NetPress.Blocks/Core/PostCommentsBlocks.cs
+msgid "PostComments.CommentsWithTitle"
+msgid_plural "PostComments.CommentsWithTitle"
+msgstr[0] "<span class=\"screen-reader-text\">{1}</span>有{0}条评论"
+msgstr[1] "<span class=\"screen-reader-text\">{1}</span>有{0}条评论"

@@ -131,7 +131,7 @@ public sealed class CommentStore : ICommentStore
         {
             errors.Add("这条内容已关闭评论");
         }
-        else if (submitting && discussion.AutoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(discussion.AutoCloseDays) < _time.GetUtcNow())
+        else if (submitting && CommentRules.IsAutoClosed(content, discussion.AutoCloseDays, _time))
         {
             errors.Add("这条内容已关闭评论");   // 「讨论」设置：自动关闭发布 N 天后的评论
         }

@@ -23,6 +23,8 @@ type PluginState = "module" | "loading" | "preview" | "static";
 
 /** 视图的可选项（同步样板的引用块用）。 */
 export interface PluginViewOptions {
+  /** 初次预览的原生只读占位；返回值只用于显示。 */
+  readonly initialHtml?: ((node: Node) => string) | undefined;
   /** 左上角小标的文字；不给就按插件区块的「名字 · 插件」（核心区块不画）。 */
   readonly tag?: ((node: Node) => string) | undefined;
   /** 小标的文字会变（样板列表取回来了）：订阅，变了重画；返回退订函数。 */
@@ -190,6 +192,7 @@ export class PluginBlockView implements NodeView {
       pos: this.getPos,
       selected: this.selected,
       emptyText: this.options.emptyText,
+      initialHtml: this.options.initialHtml?.(this.node),
     });
     const module = this.module;
     render(module ? h(ModuleEdit, { module, props }) : props.preview(), this.body);

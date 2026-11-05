@@ -1,4 +1,6 @@
 #nullable enable
+NetPress.Comments.CommentRules
+static NetPress.Comments.CommentRules.IsAutoClosed(NetPress.Contents.Content! content, int autoCloseDays, System.TimeProvider! timeProvider) -> bool
 NetPress.Themes.IThemeTranslations
 NetPress.Themes.IThemeTranslations.Find(string! themeId, string! key) -> string?
 NetPress.Blocks.BlockRenderResult.BindingValues.get -> System.Text.Json.JsonElement?

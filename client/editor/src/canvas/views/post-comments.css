@@ -1,0 +1,7 @@
+/* 评论叶子沿用原生正文外观，服务端预览继续负责只读生命周期。 */
+.npe-plugin[data-block="core/post-comments-count"],
+.npe-plugin[data-block="core/post-comments-link"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}

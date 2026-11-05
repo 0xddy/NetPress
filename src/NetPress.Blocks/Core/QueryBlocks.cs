@@ -201,12 +201,14 @@ public sealed class PostTemplateBlock : BlockRenderer
 
         var html = new StringBuilder(512);
         html.Append("<ul").Append(context.Wrapper("np-post-template")).Append(">\n");
+        var comments = new PostCommentsData([.. items.Select(static item => item.Id).Distinct()]);
         var terms = new PostTermsReadScope([.. items.Select(static item => item.Id).Distinct()]);
         var authors = new PostAuthorReadScope([.. items.Where(static item => item.AuthorId.HasValue).Select(static item => item.AuthorId!.Value).Distinct()]);
         foreach (var item in items)
         {
             context.AddCacheTag("content:" + item.Id.ToString(CultureInfo.InvariantCulture));
             var itemContext = PostData.ContextFor(item);
+            itemContext[PostCommentsData.Key] = comments;
             itemContext[PostTermsReadScope.Key] = terms;
             itemContext[PostAuthorReadScope.Key] = authors;
             var inner = await context.RenderChildrenAsync(itemContext).ConfigureAwait(false);

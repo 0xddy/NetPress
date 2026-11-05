@@ -58,7 +58,7 @@ internal static class CoreBlocks
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
-        "core/post-author-biography", "core/post-terms", "core/post-time-to-read",
+        "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -837,6 +837,22 @@ internal static class CoreBlocks
             .DefaultVariation("time-to-read", I18n.Mark("PostTimeToRead.TimeTitle"), new { displayMode = "time" }, "time", I18n.Mark("PostTimeToRead.TimeDescription"))
             .Variation("word-count", I18n.Mark("PostTimeToRead.WordCountTitle"), new { displayMode = "words" }, "word-count", I18n.Mark("PostTimeToRead.WordCountDescription"))
             .UsesContext(PostContext).RenderWith<PostTimeToReadBlock>());
+
+        registry.Add("core/post-comments-count", b => b
+            .Title(I18n.Mark("PostComments.CountTitle")).Description(I18n.Mark("PostComments.CountDescription"))
+            .Category(BlockCategories.Theme).Icon("post-comments-count")
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .TextAppearance().Supports(Typography with { Anchor = true }).Content(BlockContent.None)
+            .UsesContext(BlockContextKeys.ContentId).RenderWith<PostCommentsCountBlock>());
+
+        registry.Add("core/post-comments-link", b => b
+            .Title(I18n.Mark("PostComments.LinkTitle")).Description(I18n.Mark("PostComments.LinkDescription"))
+            .Category(BlockCategories.Theme).Icon("post-comments-count")
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192)).Borders()
+            .Supports(Typography with { Anchor = true, TextColor = false }).Content(BlockContent.None)
+            .UsesContext(PostContext).RenderWith<PostCommentsLinkBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

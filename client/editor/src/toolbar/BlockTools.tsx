@@ -1,3 +1,4 @@
+import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
 import { closeHistory } from "prosemirror-history";
 /**
@@ -780,10 +781,12 @@ function SingleBlockTools(props: SingleProps) {
 
   // 「变换为 / 包进」
   const removable = canRemoveBlock(props.state.doc, target.pos);
+  const comments = POST_COMMENTS.some(name => name === definition?.name);
+  const transform = (name: string) => comments ? transformPostComments(codec, name) : transformBlock(codec, name);
   const transforms = definition
-    ? transformOptions(codec, target).filter(
+    ? (comments ? POST_COMMENTS.flatMap(name => { const item = codec.definitions.get(name); return item && name !== definition.name ? [item] : []; }) : transformOptions(codec, target)).filter(
         (option) =>
-          (option.name === definition.name || removable) && can(transformBlock(codec, option.name)),
+          (option.name === definition.name || removable) && (!comments || view.editable) && can(transform(option.name)),
       )
     : [];
   const wraps = (["core/group", "core/columns"] as const)
@@ -831,7 +834,7 @@ function SingleBlockTools(props: SingleProps) {
             checked: option.name === definition?.name,
             onSelect: () =>
               run(
-                transformBlock(codec, option.name),
+                transform(option.name),
                 sprintf(__("BlockTools.TransformedTo"), option.title),
               ),
           })),
@@ -854,7 +857,7 @@ function SingleBlockTools(props: SingleProps) {
     definition?.name === "core/post-time-to-read" || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read"].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", ...POST_COMMENTS].includes(definition?.name ?? "");
   const media =
     quote ||
     separateTextAlign ||
