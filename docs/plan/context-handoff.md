@@ -12,11 +12,11 @@
 
 ## 最新实际状态
 
-- 最新产品 **01677767**（39文件）：原生面包屑、SDK内容/术语有界祖先投影、草稿父级/分类/模板预览、原生设置/高级/占位及加载状态、WXR和安全输出。之前图标6f0b415e、数学674bf34f、归档日历8c262536、日期dcc7f8a0。
+- 最新产品 **4d78021f**（14文件）：评论数据库顶层分页、请求内复用、公开API状态/类型/密码/搜索与内容钩子读权限、主题与DTO迭代平铺。未加入口/UI/迁移、数量不增。之前 **01677767**（39文件）：原生面包屑、SDK内容/术语有界祖先投影、草稿父级/分类/模板预览、原生设置/高级/占位及加载状态、WXR和安全输出。之前图标6f0b415e、数学674bf34f、归档日历8c262536、日期dcc7f8a0。
 - **75核心/E019接通22/27/余5**：comments、latest-comments、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019 inProgress，全项目未完，fullProductAcceptance/servedAssetsRebuilt=false。
 - docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。无正式JS资产/浏览器/全门禁。本轮75块状态不能冒充全产品完成。
 - 本轮祖先能力一个单站Fact默认SQLite2000（agent回报），root PostgreSQL2000及两提供者各100000噪声全部通过；面包屑独立单站Fact+核心定义/注册2项+前端单集中场景通过；工作区typecheck、8 TS lint、1 CSS、18 C#格式、相关Release0warning。最后草稿后代成环guard只复跑面包屑受影响场景；样式后补原生li对齐/分隔符opacity及alt空字符串，仅复跑CSS lint。
-- 活跃代理仅下一项只读 **comments_frozen_contract**（Terra），目前已完成两次补充事实；其他代理完成。无宿主/浏览器，docker ps仅共享WP/MariaDB，PG/Ryuk已清理。工作区除保护files/cache外应干净。
+- 所有代理已完成；comment_thread_storage_scene已用满两轮返修，此后此文件根接手。comment_visibility_scene完成0返修；comments_frozen_contract完成三轮只读事实。无宿主/浏览器，docker ps仅共享WP/MariaDB，PG/Ryuk已清理。工作区除保护files/cache外应干净。
 
 ## 8c262536 契约与证据
 
@@ -77,5 +77,32 @@
 - latest-comments metadata38533–38599：5条(1..100)、头像/日期true、内容excerpt/none/full；align/color/spacing/typography/navigation。Inspector38610–38730四控件+reset，SSR loading/error/success；旧displayExcerpt迁移38789–38795。G12明确不能用单篇评论树代全站最新查询。
 - SDK `src/NetPress.Sdk/Comments/Comment.cs:193–239,359–379`（路径先rg确认）：CommentQuery.ContentId=null不限，可状态/父级/搜索/作者/分页/order，缺省oldest，QueryAsync可全站。需root核approved/desc/总数/批量用户与文章/树及分页性能、匿名可见性。
 - 缺少专属11子类型：comments-title、comment-template、comment-author-name、comment-date、comment-edit-link、comment-content、comment-reply-link、comments-pagination及previous/numbers/next；通用columns/column/group、avatar/post-comments-form已实现。不能只加空comments入口然后逐个发现缺child。
-- PHP本地未缓存，root可只读docker cp `/var/www/html/wp-includes/blocks/{comments,latest-comments,comment-template,comments-title,comment-author-name,comment-date,comment-edit-link,comment-content,comment-reply-link,comments-pagination,comments-pagination-previous,comments-pagination-numbers,comments-pagination-next}.php`到artifacts/editor-next-query-source/wp-comments/。不得改共享站点、不WPbootstrap。
+- PHP及metadata各13文件现已缓存，原始只读docker cp来源 `/var/www/html/wp-includes/blocks/{comments,latest-comments,comment-template,comments-title,comment-author-name,comment-date,comment-edit-link,comment-content,comment-reply-link,comments-pagination,comments-pagination-previous,comments-pagination-numbers,comments-pagination-next}.php`到artifacts/editor-next-query-source/wp-comments/。不得改共享站点、不WPbootstrap。
 - 先集中补足完整内部按钮/占位/路由/分页/回复/编辑链接和核心数据契约，再一批实现、定向检查、计划提交；全门禁仍最后。E005其它6项/E041caption/NumberControl/E037/E039等未结，清E019入口不等于总计划完成。
+
+## 4d78021f 评论共享基础契约与验证（已提交）
+
+- SDK Comments/CommentThread.cs：CommentThreadQuery(long ContentId,int Page=1,int PageSize=0,CommentOrder Order=OldestFirst)；0不分页，正数max500，页码夹有效；CommentThreadPage(Items,Page,PageSize,Total顶层,ApprovedCount含回复)。ICommentThreadStore via ICommentStore cast。CommentQuery新ContentStatuses/ContentTypes/ExcludeProtectedContents/PublicSearchOnly，共48 API符号，API/Content/Theming/tests相关Release0warning，10 C# formatverify。
+- CommentStore.partial ICommentThreadStore，新Thread.cs aggregate1SQL+recursive roots分页/thread全本页回复1SQL，direction仅enum、数据全参数、UNION去重；迭代组树，top可desc/replies固定asc。请求Dictionary<Query,Task<Page>>；unpaged统一page1。Save/SetStatus/Delete clear，TreeAsync用unpagedcap。无root只1aggregate。旧自定义store保持原fallback，未加schema/index。
+- CommentStore.QueryAsync所属内容条件计数/limit前EXISTS；内置_contents is ContentStore时还通过新ContentStore.CommentVisibility.cs的内部CommentContentIds复用BuildRows/当前user/Query.Expression，仅查ids不C#扫描全站；raw status/type/password约束放hooks后防replacement混入隐藏。平铺offset用long，offset>=total直接empty避免int溢出及空页回首。
+- 公开CommentEndpoints.List/Get/Tree修读边界。非moderator：Approved、Published、public types、global排除protected，显式contentId校PublicContentAsync（ContentQuery hooks+status/type+PasswordGate），锁着404，解锁cookie可读明确文章；global仍不露protected。公开search只name/url/body，不email/IP。moderator list/get保原全部；Tree保原仅Published，但可protected/nonpublic。API签名已编译。DTO tree按Discussion.ThreadDepth clamp1..10迭代平铺、全部评论保留，return.ToArray沿现JSON源生成类型；单Node mapper默认max10。
+- ContentViewFactory.CommentsAsync优先新cap，旧storeTree后分页fallback；Collect/Flatten/Convert都迭代，达到threadDepth平铺所有更深回复。原first-page默认未改。请求内视图/Tree复用分别同effective query不重复comment SQL。
+- 新CommentThreadQueryTests和PublicCommentVisibilityTests均一Site一Fact。root100k SQLite25.579s/PG28.077s是**整个含seed、HTTP和所有断言测试耗时，不是query延迟/p95/数据库极限**。4096深链/环/精确物化、root三页/冷热SQL/写后失效、4102视图条目深度<=2、普通HTTPpage2/3各200且各6条精确内容。另真实公开API身份/密码解锁/权限hook/replacement/privateSearch/intMaxPage通过；2个原CommentRules的前台分页与无主题兜底回归通过。4个唯一场景，不把provider重复当新tests。
+- **明确预算边界**：4102行Liquid评论模板默认MaxSteps=100000会500。根核官方Fluid2.40 TemplateContext.cs:124–129，IncrementSteps也抛MaximumRecursion文案（https://raw.githubusercontent.com/sebastienros/fluid/v2.40.0/Fluid/TemplateContext.cs），不是视图仍4096层；不放宽阈值。Thread Fact保page1=500+log断言、page2/3=200。完整原异常 **comment-thread-http-budget-boundary.log**。此边界待统一宿主/性能阶段按真实规模评估，不冒充4096巨页默认200。
+- 100k两提供者检查后新增深链API匿名200+JSON结构<=2且全部可见IDs保留，provider无关映射在SQLite两新场景21.702s定向复核通过。仅return CLR array/sourcegen形状随后compile，原有主题2回归7.456s。不要为纯格式再次跑所有场景。
+- 证据 **artifacts/editor-next-query-source/comment-query-observations.json**；comment-query-{build-final,sqlite-final,theme-regression-final,format-final}.log；comment-thread-{sqlite,postgres}-100k-test.log、comment-thread-postgres-test.log、comment-{thread,visibility}-leaf-*.log；初次SDK44+后4 RS0016日志是签名采集，非最终失败。原leaf误写根的3个log已由根验证路径后Move到artifacts/.../comment-thread-origin-*.log，无root日志残留。
+- 全部代理结束。**comment_thread_storage_scene已两轮返修，后续根自行改其文件**。comment_visibility_scene未返修。保护docs33、AGENTS/CLAUDE/cache仍未stage。无host/browser/PG存活。75核心/22of27/14已修待验31未完保持，fullProductAcceptance/servedAssetsRebuilt=false。
+
+## 下一步：评论容器/最新评论 + 全部11内部块集中接线
+
+- 新入口/renderer/编辑器/默认模板/迁移均未写，先补齐下列剩余核心设计再compile派UI/业务叶子，别只加外壳空按钮。当前本批前置是4d78021f，不重复整巡检/全部tests。
+- 新缓存 **artifacts/editor-next-query-source/wp-comments/**：13 PHP、13 *.json完整metadata；额外 `comment-template-functions.php`（WP wp-includes/comment-template.php）及 `comment-functions.php`。核心链接native：get_comment_link functions778–约860，get_page_of_comment comment-functions1107–1230，get_comment_reply_link functions1755；必须精读分页/默认页/祖先深度，不复制N+1。
+- native get_comment_link：cpage显式优先；评论循环可用当前cpage，非循环get_page_of_comment；默认oldest且page1时省cpage；启分页加comment-page-N或query，末尾#comment-ID。get_page_of_comment启thread时沿父递归，按顶层beforeCreatedAt计rank（后段需再读）；**最新评论跨文章不能简单canonical+#comment，须批量确定所在页**。
+- 候选设计尚未落：SDK可选评论定位能力，批量commentIds→所属root/rank/page，递归只id/parent/date不body；避免latest100条每条TreeAsync/每层Get。根先定完整契约（含同timestamp tie、NewestFirst/defaultPage/thread off/approved orphan/深环），SQLite/PG共享SQL。页/回复链接须保普通固定链接 `/?p=id` 原query、cpage、replytocom，使用QueryHelpers或SDK共享CommentLinks，现ContentViewFactory.CommentPageUrl/ReplyUrlFor只拼?的plain-link缺口待修。
+- 新Block定义建议拆CoreBlocks.Comments.cs（现CoreBlocks非partial可根改），13类型=comments/latest-comments+11内部；Names当前75，完整接线后应88（若另legacy alias再精确计数），E019主入口22→24/27但11children是内部能力，不改冻结原始44/42/7/45库存。此数仅预测未实现，不提前写current。
+- 原生attrs/context/supports以13JSON最准：comments tagName div/legacyfalse，wide/full，usespostId/type；template parentcomments/usespostId，allalign；title showPostTitle/count true、level2、levelOptions optional，ancestorcomments；author isLinktrue/linkTarget_self；date format optional/isLinktrue；edit linkTarget_self；reply/content无专属attrs；所有comment叶ancestorcomment-template，usescommentId。pagination paginationArrow none，flexlayout，parentcomments，provides comments/paginationArrow；prev/next label optional，parentpagination/contextpostId+arrow；numbers无attrs/contextpostId。latest commentsToShow5(1..100)、avatar/date true、displayContent excerpt|none|full，旧displayExcerpt优先迁移。colors/spacing/border/typography细项读JSON，不臆造。
+- 默认树 JS16800–16879：comments-title；comment-template→columns [column width40/avatar size40 borderRadius20；column author small/group flex margin0(date/edit small)/content/reply small]；comments-pagination（prev/numbers/next）；post-comments-form。只一份可编辑模板，其他评论SSR镜像，须复用现PostTemplateView/query机制而不是多个独立doc copies。现QueryView client/editor/src/canvas/views/query.ts、canvas/query.ts；API preview context尚无commentId，需根设计安全读approved+belongs authorizedpost和样例负id/上下文，不允许任意commentId读取private。
+- Comment模板SSR应提供data-comment-id给UI选中行，内链只读，内部子按钮仍能选中/配置；无真评论原生最多三层样例。preview现BlockPreviewContext只post/parent/terms/template；comment leaf直接SSR需真实或sample context，根先落契约。共有AvatarReadScope已能用BlockContextKeys.Comment快照避免Get；PostAuthorReadScope/AvatarReadScope可按本页用户共享批量头像。
+- 前台root gate：当前文章/密码/评论开关与数量；template/title密码或零评论空；author/content未审凭据去链接/提示、edit权限（NP只有CommentsModerate）和后台真实路由先rg，reply thread/depth/open/auto-close/requireLogin+完整返回URL。原生待审核本人/默认评论页/thread toggle对应NP讨论设置缺项尚未实现，须集中处理/列实际差异，不能说全部WP已完成。
+- native latest全文protected提示、excerpt无同检查已核PHP123–140；本项目应核隐私边界，不照搬潜在泄露。公开API已全站排除protected，widget是否保title+提示与公开API不同可单独合法设计。全局CommentQuery可先Published+publicTypes，批量获取可见内容canonical标题/links、用户/头像，避免文章/用户逐条查。public title filters和CommentBody安全richtext要复用。
+- 原生CSS还未copy各style.css，root可只读取必须文件，不整目录产生大artifacts。NativecommentsPHP核心闭/空/legacy来源已缓存；legacy core/post-comments导入/转换按钮与comments legacy属性一并接。通用contentOnly/E037/E039、E005六块/E041caption/NumberControl等仍在总清单，不因E019这批关闭总项目。
