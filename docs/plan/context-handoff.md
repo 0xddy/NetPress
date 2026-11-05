@@ -1,5 +1,16 @@
 # NetPress 接续记录
 
+## 下一项准备：术语查询（2026-11-05，未开始产品施工）
+
+- 最新产品提交 **5c80a968**，已完成latest-posts开发检查；工作区只留用户doc33和未跟踪AGENTS/CLAUDE。当前核心53、E045剩terms-query，整体13项待统一验/32组继续；不把开发通过等同浏览器验收。无活动代理/exec/宿主。下一步root实现核心，不能停等用户。
+- root与Terra均已view冻结原生007/531-native-gap-40-terms-query截图：中文标题**分类项查询**，空态“选择样式变化以开始：”下两入口**显示名称／名称和数量**；初始有布局“内部区块使用内容宽度”和高级。root只读docker cp到artifacts/terms-query-source：terms-query.json；term-template/name/count/description各PHP+JSON；class-wp-term-query.php。**terms-query.php不存在**（daemon已证），父块是带tagName的静态InnerBlocks保存，不因此判断区块不存在。未启动浏览器或写共享容器。
+- 原生父属性名是 **termQuery**，不是文章query：默认{perPage:10,taxonomy:category,order:asc,orderBy:name,include:[],hideEmpty:true,showNested:false,inherit:false}，tagName=div；provides termQuery，uses templateSlug，align wide/full、anchor/layout。缓存JS78691–78733/79349–79418：无孩子时两starter；Name→term-template→term-name(isLink=true)；Name&Count→term-template→group(layout flex/flexWrap nowrap)→term-name(link)+term-count。parent保存Tag+InnerBlocks，模板保存InnerBlocks，动态三叶保存需核其settings（预计save无标记，别未核就当事实）。
+- **term-template** ancestor为terms-query（非仅direct parent），uses termQuery。PHP17–107查询perPage/order/orderBy/hideEmpty；inherit且真实tax/category/tag归档时忽略作者taxonomy，使用当前归档taxonomy；分层取直接子级，showNested=true用child_of取全部后代；扁平归档显示全分类法。非inherit时include非空则去重/强制orderby=include/order asc，忽略showNested；否则hierarchical且!showNested取顶级。**showNested改变查询范围，最终仍平铺li，不是嵌套列表**。无结果返回空；每项注入termId/taxonomy并渲染子树，UL包装LI类term-ID/taxonomy。SDKTermQuery支持taxonomy/IDs/ParentId/TopLevel/HideEmpty/page、名称/数量/slug/描述双向排序；缺include输入顺序、ID排序。原生UI到底哪些orderBy可选仍须读控件，勿按WP_Term_Query所有能力乱造入口。
+- **隐藏空祖先与分页**已有强原生证据：class-wp-term-query.php614–637在hierarchical查询不SQL过滤count且不LIMIT，845–880保留有任一非空后代的空父，再分页；所以不能直接用SDK现有HideEmpty（只count>0）吞掉父级，include顺序也需分页前处理。可扩SDK查询能力或root设计集中读取，避免逐术语数据库查询。PublishedCountsAsync能批量去重统计，但此处原生term-count仍直接count，不可把父显示计数自动pad。
+- **term-name** metadata与PHP已root读全：level0→p／1–6→heading，isLink=false，levelOptions数组未设，uses termId/taxonomy，无ancestor限制；支持padding/宽度align/文字对齐/typography/color/border。JS78536–78618显示只读实体名，缺上下文用“Term Name”，link是防导航伪链接；标题级别工具栏+isLink ToolsPanel（单/全部重置false）。**不编辑实体名称，也没有target/rel控件，不要照post-title生造**。PHP取context或当前queried term，link仅href，找不到term空。
+- **term-count** uses termId/taxonomy，bracketType默认round，可none/round/square/curly/angle，PHP输出div的直接count（0也有效）；无term空。**term-description**无自有内容属性，uses同两键；PHP有context取原description，归档fallback调用格式化term_description，空/字符串0不输出，div包描述HTML；新实现仍需安全清洗。两叶的原生Edit控件及预览缺省文案尚未root核，需定点读78117+/78297+与JSON。独立term-link未核，不把未找到当没有。
+- 新SDK术语上下文与Renderer待root定契约，五块均未登记，不能复用文章Query/ContentPage冒充；已有ITermStore、TermArchiveFor、CacheTags.Term/Terms、terms-list.ts与WXR MapTermId可用。CurrentTerm对象可在模板迭代中复用避免叶子N+1，需支持IRequestContext.Term归档fallback。接着核现有QueryContext/模板可编辑首项+其它预览机制，再派Sol独立UI；所有架构/SDK/存储/管线root亲自写并编译后派。无主动压缩工具，用此摘要接续。
+
 ## 最新文章完成开发检查（2026-11-05，当前工作区优先）
 
 - 在98acda31/bf3bebc0后完成E045.latest-posts；本检查点提交以git log为准。**13项已修待统一验/32组未完，E045七子项已专用实现，剩terms-query**；当前C#核心53，历史发现44不改。保持整个模块发现冻结E001–E045→集中修复→全部代码冻结后一次完整门禁/宿主验收；开发仅编译/类型/受影响场景。不push，保用户doc33、AGENTS/CLAUDE。
