@@ -1,3 +1,5 @@
+import { activeBlockVariation } from "../canvas/names";
+import { closeHistory } from "prosemirror-history";
 /**
  * 区块工具栏（照 WordPress 7.1 的 block-editor-block-contextual-toolbar）：浮在当前区块左上方，
  * 随选中区块一起滚动。白底、1px 深色边、圆角 2、高 48，组之间一条 1px 竖线。
@@ -243,9 +245,7 @@ export function BlockTools(props: BlockToolsProps) {
   const removable =
     span !== null && canChangeBlocks(state.doc, span.from, span.to, "remove") && can(removeBlocks);
   const baseDefinition = target ? definitionOf(codec, target.node.type) : undefined;
-  const activeVariation = baseDefinition?.name === "core/post-terms"
-    ? baseDefinition.variations?.find((item) => item.attributes.term === target?.node.attrs.term)
-    : undefined;
+  const activeVariation = baseDefinition && target ? activeBlockVariation(baseDefinition, target.node) : undefined;
   const definition = activeVariation && baseDefinition
     ? { ...baseDefinition, title: activeVariation.title, icon: activeVariation.icon ?? baseDefinition.icon }
     : baseDefinition;
@@ -736,9 +736,7 @@ function SingleBlockTools(props: SingleProps) {
     definition?.name === "core/group"
       ? groupChoices().find((item) => item.value === groupMode(target.node.attrs.layout))
       : undefined;
-  const termsVariation = definition?.name === "core/post-terms"
-    ? definition.variations?.find((item) => item.attributes.term === target.node.attrs.term)
-    : undefined;
+  const termsVariation = definition ? activeBlockVariation(definition, target.node) : undefined;
   const title =
     variation?.label ??
     termsVariation?.title ??
@@ -810,8 +808,20 @@ function SingleBlockTools(props: SingleProps) {
                 run(setBlockAttr("layout", groupLayout(target.node.attrs.layout, item.value))),
             }))
           : []),
+        ...(definition?.name === "core/post-time-to-read" ? (definition.variations ?? []).map(item => ({
+          id: `variation:${item.name}`, label: item.title, icon: item.icon ?? definition.icon,
+          iconPosition: "leading" as const, radio: true,
+          checked: target.node.attrs.displayMode === item.attributes.displayMode,
+          disabled: !view.editable || !can(setBlockAttr("displayMode", item.attributes.displayMode)),
+          onSelect: () => {
+            if (!view.editable) return;
+            run((state, dispatch) => setBlockAttr("displayMode", item.attributes.displayMode)(state,
+              dispatch ? tr => dispatch(closeHistory(tr)) : undefined));
+            view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+          },
+        })) : []),
         ...transforms
-          .filter((option) => definition?.name !== "core/group" || option.name !== "core/group")
+          .filter((option) => !["core/group", "core/post-time-to-read"].includes(definition?.name ?? "") || option.name !== definition?.name)
           .map((option) => ({
             id: option.name,
             label: option.title,
@@ -841,10 +851,10 @@ function SingleBlockTools(props: SingleProps) {
     },
   ];
   const switchable =
-    transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
+    definition?.name === "core/post-time-to-read" || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography"].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read"].includes(definition?.name ?? "");
   const media =
     quote ||
     separateTextAlign ||

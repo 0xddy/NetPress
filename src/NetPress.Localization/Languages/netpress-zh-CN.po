@@ -22640,3 +22640,53 @@ msgstr "作者简介"
 #: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/canvas/views/index.ts
 msgid "PostAuthorBiography.Placeholder"
 msgstr "作者简介"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.Title"
+msgstr "阅读时长"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.Description"
+msgstr "显示阅读文章所需的分钟数。也可以显示字数。"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.TimeTitle"
+msgstr "阅读时间"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.TimeDescription"
+msgstr "显示阅读完本文所需的分钟数。"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.WordCountTitle"
+msgstr "字数"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.WordCountDescription"
+msgstr "显示文章的字数。"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/inspector/PostTimeToReadPanel.tsx
+msgid "PostTimeToRead.DisplayAsRange"
+msgstr "显示为范围"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Range"
+msgstr "{0}–{1} 分钟"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Minutes"
+msgid_plural "PostTimeToRead.Minutes"
+msgstr[0] "{0} 分"
+msgstr[1] "{0} 分"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Words"
+msgid_plural "PostTimeToRead.Words"
+msgstr[0] "{0} 字"
+msgstr[1] "{0} 字"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Characters"
+msgid_plural "PostTimeToRead.Characters"
+msgstr[0] "{0}字"
+msgstr[1] "{0}字"

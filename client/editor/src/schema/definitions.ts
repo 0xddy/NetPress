@@ -1447,6 +1447,25 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["contentId", "contentType"], render: "renderer",
   },
   {
+    name: "core/post-time-to-read",
+    get title() { return __("PostTimeToRead.Title"); },
+    get description() { return __("PostTimeToRead.Description"); },
+    category: "theme", icon: "time",
+    attributes: {
+      displayAsRange: { type: "boolean", default: true },
+      displayMode: { type: "string", default: "time" },
+      averageReadingSpeed: { type: "number", default: 189 },
+      textAlign: { type: "enum", values: ["left", "center", "right"] }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true },
+    usesContext: ["contentId", "contentType"],
+    variations: [
+      { name: "time-to-read", get title() { return __("PostTimeToRead.TimeTitle"); }, get description() { return __("PostTimeToRead.TimeDescription"); }, attributes: { displayMode: "time" }, icon: "time", isDefault: true },
+      { name: "word-count", get title() { return __("PostTimeToRead.WordCountTitle"); }, get description() { return __("PostTimeToRead.WordCountDescription"); }, attributes: { displayMode: "words" }, icon: "word-count" },
+    ],
+    render: "renderer",
+  },
+  {
     name: "core/post-terms",
     get title() { return __("PostTerms.Title"); },
     category: "theme", icon: "post-categories",

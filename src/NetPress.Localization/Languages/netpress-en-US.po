@@ -22640,3 +22640,53 @@ msgstr "The author biography."
 #: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/canvas/views/index.ts
 msgid "PostAuthorBiography.Placeholder"
 msgstr "Author Biography"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.Title"
+msgstr "Time to Read"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.Description"
+msgstr "Show minutes required to finish reading the post. Can also show a word count."
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.TimeTitle"
+msgstr "Time to Read"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.TimeDescription"
+msgstr "Show minutes required to finish reading the post."
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.WordCountTitle"
+msgstr "Word Count"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.WordCountDescription"
+msgstr "Show the number of words in the post."
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/inspector/PostTimeToReadPanel.tsx
+msgid "PostTimeToRead.DisplayAsRange"
+msgstr "Display as range"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Range"
+msgstr "{0}–{1} minutes"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Minutes"
+msgid_plural "PostTimeToRead.Minutes"
+msgstr[0] "{0} minute"
+msgstr[1] "{0} minutes"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Words"
+msgid_plural "PostTimeToRead.Words"
+msgstr[0] "{0} word"
+msgstr[1] "{0} words"
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Characters"
+msgid_plural "PostTimeToRead.Characters"
+msgstr[0] "{0} character"
+msgstr[1] "{0} characters"

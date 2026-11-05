@@ -4,6 +4,7 @@ import { PageListView } from "./page-list";
 import { CategoriesView } from "./categories";
 import { PostTermsView } from "./post-terms";
 import "./post-author-biography.css";
+import "./post-time-to-read.css";
 import { LatestPostsView } from "./latest-posts";
 import { TagCloudView } from "./tag-cloud";
 /**
@@ -91,6 +92,8 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);
     else if (definition.name === "core/post-terms")
       views[name] = (node, view, getPos) => new PostTermsView(node, view, getPos, definition, context, codec);
+    else if (definition.name === "core/post-time-to-read")
+      views[name] = pluginView(context, codec, definition);
     else if (definition.name === "core/post-author-biography") {
       const biographyView = pluginView(context, codec, definition, {
         emptyText: __("PostAuthorBiography.Placeholder"),

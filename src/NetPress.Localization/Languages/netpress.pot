@@ -20377,3 +20377,53 @@ msgstr ""
 #: src/NetPress.Blocks/Core/PostAuthorBiographyBlock.cs client/editor/src/canvas/views/index.ts
 msgid "PostAuthorBiography.Placeholder"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.TimeTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.TimeDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.WordCountTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/schema/definitions.ts
+msgid "PostTimeToRead.WordCountDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs client/editor/src/inspector/PostTimeToReadPanel.tsx
+msgid "PostTimeToRead.DisplayAsRange"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Range"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Minutes"
+msgid_plural "PostTimeToRead.Minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Words"
+msgid_plural "PostTimeToRead.Words"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs
+msgid "PostTimeToRead.Characters"
+msgid_plural "PostTimeToRead.Characters"
+msgstr[0] ""
+msgstr[1] ""

@@ -41,4 +41,8 @@
     <ProjectReference Include="../../samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures/wordpress-wordcount.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

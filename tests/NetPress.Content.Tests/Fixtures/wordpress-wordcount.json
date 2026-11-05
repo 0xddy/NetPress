@@ -1,0 +1,322 @@
+{
+  "reference": "WordPress 7.1.4; independently executed original JS wordcount.count and isolated original PHP helper (no WordPress bootstrap or database writes).",
+  "sources": {
+    "artifacts/wp-source/wp-includes/js/dist/wordcount.js": "dee31f8df60cb5eb09dc8fe69277bc93418fb856f71f11c9c207ce49ebb9006b",
+    "artifacts/reading-time-source/post-time-to-read.php": "ff369002ad2bfbd3e30f4a5e6eff9a8777b78ab1473ee3338a1f98ce9bafe11d"
+  },
+  "types": [
+    "words",
+    "characters_excluding_spaces",
+    "characters_including_spaces"
+  ],
+  "cases": [
+    {
+      "id": "empty",
+      "html": "",
+      "editor": [
+        0,
+        0,
+        0
+      ],
+      "visitor": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "plain",
+      "html": "Hello world",
+      "editor": [
+        2,
+        10,
+        11
+      ],
+      "visitor": [
+        2,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "numbers",
+      "html": "123 456 789",
+      "editor": [
+        3,
+        9,
+        11
+      ],
+      "visitor": [
+        0,
+        9,
+        11
+      ]
+    },
+    {
+      "id": "inline-tags",
+      "html": "Hi<strong>there</strong>",
+      "editor": [
+        2,
+        7,
+        7
+      ],
+      "visitor": [
+        2,
+        7,
+        7
+      ]
+    },
+    {
+      "id": "entities",
+      "html": "<p>A&nbsp;B &#160; C &amp; D</p>",
+      "editor": [
+        4,
+        5,
+        11
+      ],
+      "visitor": [
+        4,
+        5,
+        11
+      ]
+    },
+    {
+      "id": "comments",
+      "html": "a<!-- hidden words -->b",
+      "editor": [
+        1,
+        2,
+        2
+      ],
+      "visitor": [
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "id": "connectors",
+      "html": "go--next—last",
+      "editor": [
+        3,
+        13,
+        13
+      ],
+      "visitor": [
+        3,
+        13,
+        13
+      ]
+    },
+    {
+      "id": "cjk-astral",
+      "html": "中，文。 😀 123",
+      "editor": [
+        3,
+        8,
+        10
+      ],
+      "visitor": [
+        2,
+        8,
+        10
+      ]
+    },
+    {
+      "id": "next-line",
+      "html": "ab",
+      "editor": [
+        1,
+        3,
+        3
+      ],
+      "visitor": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "bom",
+      "html": "a﻿b",
+      "editor": [
+        2,
+        2,
+        3
+      ],
+      "visitor": [
+        1,
+        3,
+        3
+      ]
+    },
+    {
+      "id": "nbsp-literal",
+      "html": "a b",
+      "editor": [
+        1,
+        2,
+        3
+      ],
+      "visitor": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "ideographic-space",
+      "html": "a　b",
+      "editor": [
+        2,
+        2,
+        3
+      ],
+      "visitor": [
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "shortcode",
+      "html": "[shortcode] text [/shortcode]",
+      "editor": [
+        3,
+        27,
+        29
+      ],
+      "visitor": [
+        3,
+        27,
+        29
+      ]
+    },
+    {
+      "id": "formatting",
+      "html": "a\tb\nc\rd\u000be\ff­g h i",
+      "editor": [
+        6,
+        10,
+        9
+      ],
+      "visitor": [
+        6,
+        10,
+        9
+      ]
+    },
+    {
+      "id": "image",
+      "html": "<img alt=\"not counted\" src=\"foo\"/>after",
+      "editor": [
+        1,
+        5,
+        5
+      ],
+      "visitor": [
+        1,
+        5,
+        5
+      ]
+    },
+    {
+      "id": "entities-loose",
+      "html": "&bogus; &not-an-entity-with space;",
+      "editor": [
+        2,
+        26,
+        28
+      ],
+      "visitor": [
+        2,
+        26,
+        28
+      ]
+    },
+    {
+      "id": "surrogates-combining",
+      "html": "😀😀á",
+      "editor": [
+        1,
+        4,
+        4
+      ],
+      "visitor": [
+        1,
+        4,
+        4
+      ]
+    },
+    {
+      "id": "literal-script",
+      "html": "<script>x</script> text",
+      "editor": [
+        2,
+        5,
+        6
+      ],
+      "visitor": [
+        2,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "blank-spaces",
+      "html": "   ",
+      "editor": [
+        0,
+        0,
+        3
+      ],
+      "visitor": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "blank-formfeed",
+      "html": "\f",
+      "editor": [
+        0,
+        0,
+        0
+      ],
+      "visitor": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "entity-next-line",
+      "html": "&ab;",
+      "editor": [
+        0,
+        1,
+        1
+      ],
+      "visitor": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "entity-bom",
+      "html": "&a﻿b;",
+      "editor": [
+        2,
+        4,
+        5
+      ],
+      "visitor": [
+        0,
+        1,
+        1
+      ]
+    }
+  ]
+}

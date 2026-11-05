@@ -58,7 +58,7 @@ internal static class CoreBlocks
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
-        "core/post-author-biography", "core/post-terms",
+        "core/post-author-biography", "core/post-terms", "core/post-time-to-read",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -825,6 +825,18 @@ internal static class CoreBlocks
             .Variation("tag", I18n.Mark("PostTerms.Tags"), new { term = "tag" }, "post-terms")
             .Supports(Typography with { Anchor = true }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostTermsBlock>());
+
+        registry.Add("core/post-time-to-read", b => b
+            .Title(I18n.Mark("PostTimeToRead.Title")).Description(I18n.Mark("PostTimeToRead.Description"))
+            .Category(BlockCategories.Theme).Icon("time")
+            .Attribute(BlockAttributeDefinition.Boolean("displayAsRange", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Text("displayMode", defaultValue: "time"))
+            .Attribute(BlockAttributeDefinition.Number("averageReadingSpeed", defaultValue: 189))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .TextAppearance().Supports(Typography with { Anchor = true }).Content(BlockContent.None)
+            .DefaultVariation("time-to-read", I18n.Mark("PostTimeToRead.TimeTitle"), new { displayMode = "time" }, "time", I18n.Mark("PostTimeToRead.TimeDescription"))
+            .Variation("word-count", I18n.Mark("PostTimeToRead.WordCountTitle"), new { displayMode = "words" }, "word-count", I18n.Mark("PostTimeToRead.WordCountDescription"))
+            .UsesContext(PostContext).RenderWith<PostTimeToReadBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

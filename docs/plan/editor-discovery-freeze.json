@@ -584,24 +584,25 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 61,
+    "currentCoreBlocks": 62,
     "latestDevelopmentScope": {
-      "component": "core/post-author-biography",
-      "frontendFiles": 4,
-      "frontendTestsPassed": 19,
-      "contentScenariosPassed": 3,
+      "component": "core/post-time-to-read",
+      "frontendFiles": 5,
+      "frontendTestsPassed": 14,
+      "contentScenariosPassed": 2,
+      "nativeWordCountReferenceCases": 22,
+      "nativeWordCountReferenceChecks": 132,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 3,
+      "i18nKeysAdded": 11,
       "releaseBuildsZeroWarnings": [
         "NetPress.Blocks",
-        "NetPress.Api",
         "NetPress.Transfer",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 11,
+      "targetedWhitespaceCsFiles": 10,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -788,6 +789,23 @@
           "unified host acceptance including actual biography HTML, mobile styling, author switching and save/reopen",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ]
+      },
+      "E-019.post-time-to-read": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryImplemented": true,
+        "timeAndWordCountVariationsAndSharedLabels": true,
+        "nativeRangeVisibilityResetUndoAndModeDependentTabs": true,
+        "independentlyExecutedJsAndPhpCountReference": true,
+        "authoredMarkupWithoutDynamicRenderOrBindings": true,
+        "draftAndStoredQuerySnapshotsIsolatedByReference": true,
+        "nativePaginationMoreAndPasswordProjection": true,
+        "nativeRoundingRateAndPluralFormatting": true,
+        "publicWxrSelfClosingAndConfigurationRoundTrip": true,
+        "remaining": [
+          "E-041: imported embed figcaption currently lost; restore and verify resulting word count with full embed implementation",
+          "unified host acceptance including actual body edits, time/words switches, mobile styling and save/reopen",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -859,7 +877,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 19,
+    "nativeEntryGapRemaining": 18,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -928,6 +946,26 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 11,
+      "browserAcceptance": false
+    },
+    "postTimeToReadDevelopmentScope": {
+      "component": "core/post-time-to-read",
+      "frontendFiles": 5,
+      "frontendTestsPassed": 14,
+      "contentScenariosPassed": 2,
+      "nativeWordCountReferenceCases": 22,
+      "nativeWordCountReferenceChecks": 132,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 11,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 10,
       "browserAcceptance": false
     }
   }

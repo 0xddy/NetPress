@@ -2,6 +2,7 @@
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import type { Command } from "prosemirror-state";
+import type { BlockDefinition } from "../schema/definitions";
 import { NAME_ATTR } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import { definitionOf } from "./blocks";
@@ -37,4 +38,11 @@ export function setBlockName(codec: Codec, id: string, name: string): Command {
     );
     return true;
   };
+}
+
+/** 原生动态块的当前变体供侧栏、工具栏与列表共用。 */
+export function activeBlockVariation(definition: BlockDefinition, node: Node) {
+  const key = definition.name === "core/post-time-to-read" ? "displayMode"
+    : definition.name === "core/post-terms" ? "term" : null;
+  return key ? definition.variations?.find(item => item.attributes[key] === node.attrs[key]) : undefined;
 }
