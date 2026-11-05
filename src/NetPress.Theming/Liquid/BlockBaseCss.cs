@@ -47,6 +47,16 @@ public static class BlockBaseCss
         :where(.np-block-quote)>:first-child{margin-block:0}
         :where(.np-block-quote)>:not(:first-child){margin-block:var(--np-child-block-gap) 0}
         :where(.np-block-quote)>cite{display:block;font-size:14px;font-style:normal;line-height:1.4}
+        :where(.np-block-pullquote){box-sizing:border-box;margin:0 0 1em;padding:4em 0;text-align:center;overflow-wrap:break-word;font-size:1.5em;line-height:1.6;background-size:cover}
+        :where(.np-block-pullquote)>blockquote{margin:0;color:inherit}
+        :where(.np-block-pullquote)>blockquote>p{margin-top:0;color:inherit}
+        :where(.np-block-pullquote)>blockquote>p:last-child{margin-bottom:0}
+        :where(.np-block-pullquote)>blockquote>cite{position:relative;display:block;font-size:.8125em}
+        :where(.np-block-pullquote).alignleft,:where(.np-block-pullquote).alignright{max-width:420px}
+        :where(.np-block-pullquote).is-style-solid-color{border:none}
+        :where(.np-block-pullquote).is-style-solid-color>blockquote{margin-inline:auto;max-width:60%}
+        :where(.np-block-pullquote).is-style-solid-color>blockquote>p{margin-block:0;font-size:2em}
+        :where(.np-block-pullquote).is-style-solid-color>blockquote>cite{text-transform:none;font-style:normal}
         :where(.is-layout-flow,.is-layout-constrained)>*{margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));margin-block-end:0}
         :where(.is-layout-flow,.is-layout-constrained)>:first-child{margin-block-start:0}
         :where(.is-layout-flow,.is-layout-constrained)>:last-child{margin-block-end:0}

@@ -3082,7 +3082,7 @@ describe("变换", () => {
     expect(docToTree(codec, ordered.doc).blocks[1]!.attrs?.ordered).toBe(true);
   });
 
-  it("原子不能变；文本区块能变的就那五种", () => {
+  it("原子不能变；标题可转换到六种文本类型", () => {
     const image = stateOf(
       `{"v":1,"blocks":[{"id":"i","type":"core/image","attrs":{"src":"/a.png"}}]}`,
       (doc) => NodeSelection.create(doc, 0),
@@ -3090,7 +3090,7 @@ describe("变换", () => {
     expect(transformOptions(codec, blockTarget(image)!)).toEqual([]);
     expect(
       transformOptions(codec, blockTarget(stateOf(THREE, inHeading))!).map((d) => d.name),
-    ).toEqual(["core/paragraph", "core/heading", "core/list", "core/quote", "core/code"]);
+    ).toEqual(["core/paragraph", "core/heading", "core/list", "core/quote", "core/pullquote", "core/code"]);
   });
 
   it("改属性", () => {

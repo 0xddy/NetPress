@@ -364,6 +364,42 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     ],
   },
   {
+    name: "core/pullquote",
+    get title() {
+      return __("Pullquote.Title");
+    },
+    get description() {
+      return __("Pullquote.Description");
+    },
+    category: "text",
+    icon: "pullquote",
+    attributes: {
+      ...TEXT_APPEARANCE,
+      value: richtext(() => __("Catalog.Text")),
+      citation: {
+        type: "richtext",
+        get title() {
+          return __("Common.Citation");
+        },
+        default: "",
+      },
+      backgroundImage: { type: "object" },
+      elements: { type: "object" },
+      backgroundSize: { type: "string", maxLength: 64 },
+      backgroundPosition: { type: "string", maxLength: 64 },
+      backgroundRepeat: { type: "enum", values: ["repeat", "no-repeat"] },
+      backgroundAttachment: { type: "enum", values: ["scroll", "fixed"] },
+      textAlign: { type: "enum", values: ["left", "center", "right"] },
+    },
+    content: { kind: "inline", attribute: "value" },
+    supports: {
+      ...TYPOGRAPHY,
+      anchor: true,
+      align: ["left", "right", "wide", "full"],
+      minHeight: true,
+    },
+  },
+  {
     name: "core/code",
     get title() {
       return __("Decorations.Code");

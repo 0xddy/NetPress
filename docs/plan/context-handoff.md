@@ -8,6 +8,18 @@
 - 用户例外：手机图片链接保留可用宽度；删当前导航覆盖层返回原文章并保留引用，不复刻WP错误页。
 - 没有主动压缩工具，不声称手动压缩；本文件是接续摘要。旧artifacts批量删除auto-review曾拒绝且已告用户，不绕过重试。共享wp-reference-wordpress-1/DB不动；私有QA精确归属清理。
 
+## 引文专用块接续（2026-11-05，优先于下方历史）
+
+- 前轮46e5070b后本轮完成E045.pullquote专用实现，最新提交以git log为准。13已修待统一验/32组未完不变；当前核心48，发现44/42/7/45快照不改。E045已mediaText+pullquote两partial，另6（categories/latest-posts/preformatted/read-more/terms-query/verse）未修；E019的more/nextpage已成待宿主，其余25候选未完。
+- root C# CoreBlocks/PullquoteBlock定义value与citation始终richtext、Inline value，不生成正文paragraph children或citationFormat；支持原生align/背景/颜色/排版/间距/最小高/边框，figure>blockquote>p/cite。Theming基础1.5em/1.6+4em纵padding，旧solid-color外壳/blockquote/p规则保留，未加入旧theme.css上下4px边框。Admin ContentListExcerpt与PostData.Excerpt识别value；现有ContentStore搜索本就只标题/手动摘要，不假称已扩正文索引。
+- root Transfer Pullquote helper先识别经典专用figure（早于媒体探测，不把行内img抽出），Gutenberg独立转换；QuoteTransfer加pullquote可选模式并补style.typography.textAlign读取（原quote亦受益）；TextBlockTransfer.Export扩专用figure，不复制新导出器；WxrExporter用可信renderer取内blockquote，保metadata与公开原生注释。新同站场景真实保存/文章请求不改body/新旧quote并存/空cite/BR/格式/外观/metadata/无本站meta再WxrImporter/经典inline-image均成。
+- root TS镜像/DOM parse+serialize/views及BlockPanel接线：复用QuoteCitationView和QuoteInlineEditor，不新增第二套cite editor；新pullquote空cite按选区显示、非空常显，内部BR和citation末尾Enter后paragraph单独历史。普通quote仍走原citationFormat/literal模式；hard_break仅放入pullquote的inline文档表达式，避免普通quote旧格式被改。父readonly/binding写入守卫及layout重绘接通。citation选择检测只查选区祖先，不每块findById造成O(n²)。
+- 新整场景发现并修两真问题：createCanvas曾仅options.plugins存在才启bindingsPlugin，当前无预览宿主亦保护绑定正文（原生产本来启用）；pullquote写cite不能沿用quote session open meta，否则清空离块不隐藏。原生transforms root补到blocks.ts/BlockTools：单paragraph/heading->pullquote保inline/anchor，多paragraph同级->一个pullquote中间BR；pullquote正文/cite分别转paragraph或heading，空值正确，禁止quote/list/code互转、锁/绑定/父约束。新类型事务独立closeHistory。
+- Sol pullquote_ui_scene仅新pullquote.css/test.tsx、quote-citation.ts加CSSimport，root已审；同一真实canvas场景+真正BlockPanel/BlockTools/QuoteFormatToolbar涵盖双编辑区格式/链接/BR、DOM/选区保持、readonly/bindings、出处显隐、Enter/undo、JSON/DOM唯一value、原生单/多选菜单转换及完整undo与锁。一次补充返修用于扩transform断言已成，无未解代码问题。root CSS补legacy solid-color字号token（32px）避免stylelint硬值；最终出处实际主题字号仍待统一宿主。
+- 原生证据：Terra pullquote_contract_map只读completed，root已view 007/366-native-gap-28-pullquote-7e55c84a-inserted.png；缓存block-library.js62815–63065：无InnerBlocks，supports/单p+cite、选中或非空显、变换；style.css4116+、theme.css151+、editor.css2070+。不重启发现/不跑旧导入/不改共享Docker。新6中文/英文PO+POT/SDK/TS资源compile4139，临时UI输出artifacts/i18n-pullquote，不改UI默认文件。
+- 验证：4前端文件108个唯一case通过（pullquote/blocks/bindings/segments）；后加transforms后仅受影响3文件101检查100先过、旧五种变换期望故障，更新六种并仅复跑该case过，复用未受影响7bindings。最新typecheck+所有改TS ESLint+new CSS stylelint通过；后端3唯一case（新pullquote WXR、旧quote WXR、核心镜像）通过；Admin/Theming Release零警告；10个改C#定向format verify通过。新WXR前期metadata/textAlign缺口真实复现已修，不修改失败预期掩盖数据。无active工具session、无浏览器/QA私有容器，agents均completed；未完整门禁、未build served JS/CSS/SDK资产。
+- **下一入口**：E045 preformatted/verse专用作者模型（E024已修兼容code的BR/格式保真，不能重复关闭），先复用native-partial-author-gap-review-045与007截图/本地原生注册和save，root核心模型/渲染/导入先编译再独立UI叶子。仍按45冻结清单集中修，最后整批代码冻结统一完整门禁/实际宿主。无主动压缩工具，本记录是接续摘要，不声称已压缩。
+
 ## 更多与分页接续（2026-11-05，优先于下方历史）
 
 - 最新已提交7b805a52（媒体文字链接/设置重置/焦点拖动，99定向检查通过）；此后root与Sol content_boundary_ui完成E043/E019.more+nextpage，最新提交以git log为准。保留用户docs33及untracked AGENTS/CLAUDE，不push/不发布。当前13已修待统一验/32组未完；E019/E045仍施工。源码核心47，发现44/42/7与8a75107a快照不改。

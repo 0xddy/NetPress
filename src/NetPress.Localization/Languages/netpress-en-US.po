@@ -22115,3 +22115,27 @@ msgstr "The excerpt is visible."
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs
 msgid "ContentBoundary.PageLinks"
 msgstr "Pages:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Title"
+msgstr "Pullquote"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Description"
+msgstr "Give special visual emphasis to a quote from your text."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Text"
+msgstr "Pullquote text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.CitationText"
+msgstr "Pullquote citation text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.QuotePlaceholder"
+msgstr "Add quote"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.CitationPlaceholder"
+msgstr "Add citation"

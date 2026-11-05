@@ -51,6 +51,83 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 引文经公开WXR保持专用外壳双富文本及作者外观()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var author = users.Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var converter = new HtmlBlockConverter();
+        const string native = """
+            <!-- wp:pullquote {"align":"wide","anchor":"pull-anchor","className":"author-pull","metadata":{"name":"保留引文"},"style":{"typography":{"fontSize":"21px","lineHeight":"1.8","textAlign":"right"},"spacing":{"margin":{"left":"4px","right":"5px"}},"border":{"color":"#123456","width":"2px","style":"solid"}}} -->
+            <figure class="wp-block-pullquote alignwide author-pull" id="pull-anchor"><blockquote><p>引文<strong>正文</strong><br>第二行<a href="https://legacy.example/source">来源</a></p><cite>出处<em>作者</em><br>下一行</cite></blockquote></figure>
+            <!-- /wp:pullquote -->
+            <!-- wp:pullquote --><figure class="wp-block-pullquote"><blockquote><p></p></blockquote></figure><!-- /wp:pullquote -->
+            <!-- wp:quote --><blockquote class="wp-block-quote"><p>普通引用不变</p><cite>字面出处</cite></blockquote><!-- /wp:quote -->
+            """;
+        var tree = converter.Convert(native, new HtmlConvertOptions { RewriteUrl = url => url.Replace("legacy.example", "current.example", StringComparison.Ordinal) });
+        Assert.Equal(["core/pullquote", "core/pullquote", "core/quote"], tree.Blocks.Select(static block => block.Type));
+        Assert.All(tree.Blocks.Take(2), static block => Assert.Empty(block.Children));
+        Assert.Contains("<strong>正文</strong><br>", tree.Blocks[0].GetString("value"), StringComparison.Ordinal);
+        Assert.Contains("current.example", tree.Blocks[0].GetString("value"), StringComparison.Ordinal);
+        Assert.Equal("出处<em>作者</em><br>下一行", tree.Blocks[0].GetString("citation"));
+        Assert.Equal("保留引文", tree.Blocks[0].Attrs!.Value.GetProperty("metadata").GetProperty("name").GetString());
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "专用引文", Slug = "pullquote-source", Status = ContentStatus.Published, AuthorId = author, Body = tree }, Ct)).Content!;
+        Assert.Contains("引文", PostData.Excerpt(saved, 120, NetPress.Localization.I18n.Source), StringComparison.Ordinal);
+        var rendered = await services.GetRequiredService<IBlockRenderer>().RenderAsync(saved.Body, cancellationToken: Ct);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(rendered.Value))
+        {
+            var figures = document.QuerySelectorAll("figure.np-block-pullquote");
+            Assert.Equal(2, figures.Length);
+            var figure = figures[0];
+            Assert.Equal("pull-anchor", figure.Id);
+            Assert.Contains("alignwide", figure.ClassName, StringComparison.Ordinal);
+            Assert.Contains("has-text-align-right", figure.ClassName, StringComparison.Ordinal);
+            Assert.Contains("font-size:21px", figure.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("margin-left:4px", figure.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("border-width:2px", figure.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Equal("引文正文第二行来源", figure.QuerySelector("blockquote > p")!.TextContent);
+            Assert.Equal(2, figure.QuerySelectorAll("br").Length);
+            Assert.NotNull(figure.QuerySelector("cite > em"));
+            Assert.Null(figures[1].QuerySelector("cite"));
+            Assert.NotNull(document.QuerySelector("blockquote.np-block-quote"));
+        }
+        var before = saved.Body.ToJson();
+        Assert.Contains("np-block-pullquote", (await site.SendAsync("/pullquote-source", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(before, (await contents.GetAsync(saved.Id, Ct))!.Body.ToJson());
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Equal(2, CountOf(markup, "<!-- wp:pullquote"));
+        Assert.Contains("wp-block-pullquote", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-block-pullquote", markup, StringComparison.Ordinal);
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "pullquote-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "pullquote-public", Ct))!;
+        Assert.Equal(saved.Body.Blocks.Select(static block => block.Type), restored.Body.Blocks.Select(static block => block.Type));
+        Assert.Equal(saved.Body.Blocks[0].GetString("value"), restored.Body.Blocks[0].GetString("value"));
+        Assert.Equal(saved.Body.Blocks[0].GetString("citation"), restored.Body.Blocks[0].GetString("citation"));
+        Assert.Equal("right", restored.Body.Blocks[0].GetString("textAlign"));
+        Assert.Equal("4px", restored.Body.Blocks[0].GetString("customMarginLeft"));
+        var classic = converter.Convert("<figure class=\"wp-block-pullquote\"><blockquote><p>经典<strong>正文</strong><img src=\"/inline.png\"></p><cite><em>出处</em></cite></blockquote></figure>");
+        Assert.Equal("core/pullquote", classic.Blocks.Single().Type);
+        Assert.Contains("<img", classic.Blocks[0].GetString("value"), StringComparison.Ordinal);
+        Assert.Equal("<em>出处</em>", classic.Blocks[0].GetString("citation"));
+    }
+
+    [Fact]
     public async Task 更多和分页经公开WXR保留边界并驱动归档及完整正文()
     {
         await using var factory = new SiteFactory();

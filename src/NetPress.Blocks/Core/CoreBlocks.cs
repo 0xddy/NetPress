@@ -48,7 +48,7 @@ internal static class CoreBlocks
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
     internal static IReadOnlyList<string> Names { get; } =
     [
-        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown", "core/footnotes",
+        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/code", "core/markdown", "core/footnotes",
         "core/image", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
@@ -156,6 +156,23 @@ internal static class CoreBlocks
             .Content(BlockContent.TextBlocks("text"))
             .Supports(Typography with { Anchor = true, Align = ["left", "right", "wide", "full"], MinHeight = true, BlockGap = true })
             .RenderWith<QuoteBlock>());
+
+        registry.Add("core/pullquote", b => b
+            .Title(I18n.Mark("Pullquote.Title")).Category(BlockCategories.Text).Icon("pullquote")
+            .Description(I18n.Mark("Pullquote.Description"))
+            .Attribute(BlockAttributeDefinition.RichText("value", I18n.Mark("Catalog.Text")))
+            .Attribute(BlockAttributeDefinition.RichText("citation", I18n.Mark("Common.Citation")))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Attribute(BlockAttributeDefinition.Record("backgroundImage"))
+            .Attribute(BlockAttributeDefinition.Text("backgroundSize", defaultValue: null, maxLength: 64))
+            .Attribute(BlockAttributeDefinition.Text("backgroundPosition", defaultValue: null, maxLength: 64))
+            .Attribute(BlockAttributeDefinition.Enum("backgroundRepeat", ["repeat", "no-repeat"]) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Enum("backgroundAttachment", ["scroll", "fixed"]) with { Default = null })
+            .TextAppearance()
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Content(BlockContent.Inline("value"))
+            .Supports(Typography with { Anchor = true, Align = ["left", "right", "wide", "full"], MinHeight = true })
+            .RenderWith<PullquoteBlock>());
 
         // text 始终是完整的字面源码，仅在作者主动格式化时另存受限行内片段。
         registry.Add("core/code", b => b

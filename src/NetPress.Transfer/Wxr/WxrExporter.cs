@@ -652,6 +652,12 @@ public sealed class WxrExporter : IWxrExporter
                     wpBlock = TextBlockTransfer.Export(block, buttonLink: link);
                 }
             }
+            else if (block.Type == "core/pullquote")
+            {
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                var quote = document.Body?.QuerySelector("figure > blockquote");
+                wpBlock = TextBlockTransfer.Export(block, quoteContent: quote?.InnerHtml ?? "<p></p>");
+            }
             else if (block.Type == "core/quote")
             {
                 var children = new List<Block>();
@@ -855,6 +861,8 @@ internal static class BlockDelimiters
                 return ("list-item", null);
             case "core/quote":
                 return ("quote", null);
+            case "core/pullquote":
+                return ("pullquote", null);
             case "core/code":
                 return ("code", null);
             case "core/image":

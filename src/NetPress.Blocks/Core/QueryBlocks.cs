@@ -579,7 +579,8 @@ internal static partial class PostData
         var text = new StringBuilder();
         foreach (var block in BlockVisibilitySupport.PublishedBlocks(content.Body.Blocks))
         {
-            foreach (var name in (string[])["text", "html", "caption", "citation"])
+            string[] names = block.Type == "core/pullquote" ? ["value", "citation"] : ["text", "html", "caption", "citation"];
+            foreach (var name in names)
             {
                 if (block.GetString(name) is { Length: > 0 } value)
                 {

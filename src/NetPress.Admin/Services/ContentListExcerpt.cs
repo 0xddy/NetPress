@@ -43,7 +43,10 @@ internal static class ContentListExcerpt
                 case "core/html" or "core/freeform":
                     yield return block.GetString("html");
                     break;
-                case "core/paragraph" or "core/heading" or "core/list-item" or "core/quote" or "core/pullquote" or "core/verse" or "core/preformatted":
+                case "core/pullquote":
+                    yield return block.GetString("value") ?? block.GetString("text");
+                    break;
+                case "core/paragraph" or "core/heading" or "core/list-item" or "core/quote" or "core/verse" or "core/preformatted":
                     yield return block.GetString("text");
                     break;
                 case "core/list":

@@ -22115,3 +22115,27 @@ msgstr "此摘要可见。"
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs
 msgid "ContentBoundary.PageLinks"
 msgstr "页面："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Title"
+msgstr "引文"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Description"
+msgstr "为您文中的引用增添特殊的视觉显示效果。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Text"
+msgstr "引文文本"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.CitationText"
+msgstr "引文出处文本"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.QuotePlaceholder"
+msgstr "添加引用"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.CitationPlaceholder"
+msgstr "添加引文"

@@ -475,7 +475,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     idsPlugin(),
     blockLocksPlugin(),
     allowedBlocksPlugin(),
-    ...(options.plugins ? [bindingsPlugin(codec)] : []),
+    bindingsPlugin(codec),
     imageCaptionPlugin(),
     decorationsPlugin(),
     blockHtmlPlugin(codec),

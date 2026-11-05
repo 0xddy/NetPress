@@ -584,18 +584,22 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 47,
+    "currentCoreBlocks": 48,
     "latestDevelopmentScope": {
-      "component": "core/more and core/nextpage",
+      "component": "core/pullquote",
       "frontendFiles": 4,
-      "frontendTestsPassed": 61,
-      "contentScenariosPassed": 4,
+      "frontendTestsPassed": 108,
+      "latestFrontendFiles": 3,
+      "latestFrontendPassedAfterSingleContractAssertionRepair": 101,
+      "reusedUnaffectedBindingTests": 7,
+      "contentScenariosPassed": 3,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 12,
+      "i18nKeysAdded": 6,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Content.Tests and dependencies"
+        "NetPress.Admin",
+        "NetPress.Theming"
       ],
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
@@ -626,6 +630,19 @@
         "remaining": [
           "unified host acceptance"
         ]
+      },
+      "E-045.pullquote": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance including actual theme citation typography",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ],
+        "nativeTransforms": [
+          "paragraphs to pullquote",
+          "heading to pullquote",
+          "pullquote to paragraphs or headings with separate citation"
+        ],
+        "nativeCitationBehavior": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -643,6 +660,21 @@
         "NetPress.Theming"
       ],
       "targetedWhitespaceVerified": true
+    },
+    "contentBoundaryDevelopmentScope": {
+      "component": "core/more and core/nextpage",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 61,
+      "contentScenariosPassed": 4,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 12,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "browserAcceptance": false
     }
   }
 }

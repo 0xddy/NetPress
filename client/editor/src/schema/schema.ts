@@ -238,7 +238,7 @@ function text(value: unknown): string {
 /** 旧引文逐字显示；显式 HTML 表示仅在惰性模板中读取文案，不挂载作者提供的节点。 */
 export function quoteCitationText(node: Node): string {
   const value = text(node.attrs.citation);
-  if (node.attrs.citationFormat !== "html") return value;
+  if (node.attrs.citationFormat !== "html" && node.type.name !== nodeName("core/pullquote")) return value;
   const template = document.createElement("template");
   template.innerHTML = value;
   return inlineLiteralText(template.content);
@@ -252,9 +252,9 @@ function quoteCitationDOM(node: Node): HTMLElement | null {
   template.innerHTML = text(node.attrs.citation);
   const paragraph = node.type.schema.nodes[nodeName("core/paragraph")];
   if (
-    node.attrs.citationFormat === "html" &&
+    (node.attrs.citationFormat === "html" || node.type.name === nodeName("core/pullquote")) &&
     paragraph &&
-    !template.content.querySelector("br") &&
+    (!template.content.querySelector("br") || node.type.name === nodeName("core/pullquote")) &&
     Array.from(template.content.childNodes).every(supportedInline)
   ) {
     const content = PmDOMParser.fromSchema(node.type.schema).parse(template.content, {
@@ -349,6 +349,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           { class: "wp-block-footnotes np-block-footnotes" },
           ...Array.from(ol.children),
         ] as DOMOutputSpec;
+      };
+    case "core/pullquote":
+      return (node) => {
+        const cite = quoteCitationDOM(node);
+        return ["figure", { class: ["np-block-pullquote", textAlignmentClass(node.attrs.textAlign)].filter(Boolean).join(" ") },
+          ["blockquote", ["p", 0], ...(cite ? [cite] : [])]];
       };
     case "core/quote":
       return (node) => {
@@ -593,6 +599,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/pullquote":
+      return [{ tag: "figure:is(.wp-block-pullquote,.np-block-pullquote)", priority: 75,
+        getAttrs: (element) => ({ citation: element.querySelector("blockquote > cite")?.innerHTML ?? "", anchor: element.id || null,
+          textAlign: ["left", "center", "right"].find((align) => element.classList.contains(`has-text-align-${align}`)) ?? null }),
+        contentElement: "blockquote > p",
+      }];
     case "core/more":
       return [{ tag: 'div[data-block="core/more"]', priority: 70, getAttrs: (element) => ({ customText: element.getAttribute("data-custom-text") || "", noTeaser: element.getAttribute("data-no-teaser") === "true" }) }];
     case "core/nextpage":

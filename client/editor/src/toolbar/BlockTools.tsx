@@ -615,6 +615,11 @@ export function BlockTools(props: BlockToolsProps) {
                 <span class="npe-wbt__count">
                   {sprintf(__("BlockToolbar.Blocks"), range.count)}
                 </span>
+                {!hidden && can(transformBlock(codec, "core/pullquote")) && (
+                  <ToolbarMenu label={__("BlockToolbar.TransformTo")} icon="pullquote"
+                    groups={[{ items: [{ id: "pullquote", label: __("Pullquote.Title"), icon: "pullquote", onSelect: () => run(transformBlock(codec, "core/pullquote"), sprintf(__("BlockTools.TransformedTo"), __("Pullquote.Title"))) }] }]}
+                    onClose={focus} />
+                )}
                 {hidden ? (
                   <ToolbarButton
                     label={__("ListView.Hide")}
@@ -736,7 +741,7 @@ function SingleBlockTools(props: SingleProps) {
   const navigationItem = ["core/navigation-link", "core/navigation-submenu"].includes(
     definition?.name ?? "",
   );
-  const quote = definition?.name === "core/quote";
+  const quote = ["core/quote", "core/pullquote"].includes(definition?.name ?? "");
   const buttonEdit = button ? buttonLinkEdit(store, target, run) : null;
   const linkEdit =
     (button

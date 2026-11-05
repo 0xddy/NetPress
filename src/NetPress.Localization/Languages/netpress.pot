@@ -19852,3 +19852,27 @@ msgstr ""
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs
 msgid "ContentBoundary.PageLinks"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.Text"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.CitationText"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.QuotePlaceholder"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
+msgid "Pullquote.CitationPlaceholder"
+msgstr ""

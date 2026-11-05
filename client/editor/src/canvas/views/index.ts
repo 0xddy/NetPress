@@ -47,6 +47,7 @@ export function createNodeViews(
     [nodeName("core/button")]: (node, view) => new ButtonView(node, view),
     [nodeName("core/footnotes")]: (node, view, getPos) => new FootnotesView(node, view, getPos),
     [nodeName("core/quote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
+    [nodeName("core/pullquote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
     [nodeName("core/site-logo")]: (node, view, getPos) => new SiteLogoView(node, view, getPos, context),
     [nodeName("core/image")]: galleryAwareImageView(context),
     [nodeName("core/gallery")]: galleryView(context),

@@ -33,6 +33,7 @@ import { captionedNode, tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { newId } from "../serialize/ids";
+import { parseInline } from "../serialize/inline";
 import { SiblingSelection } from "./block-selection";
 import {
   allowsBlockNodes,
@@ -480,8 +481,16 @@ export const TRANSFORM_TARGETS: readonly string[] = [
   "core/heading",
   "core/list",
   "core/quote",
+  "core/pullquote",
   "core/code",
 ];
+
+function supportsTextTransform(from: string, to: string): boolean {
+  if (from === to) return true;
+  if (from === "core/pullquote") return ["core/paragraph", "core/heading"].includes(to);
+  if (to === "core/pullquote") return ["core/paragraph", "core/heading"].includes(from);
+  return true;
+}
 
 /** 不能表达成文本的子块及引文不能在类型转换中被悄悄丢弃。 */
 function canFlatten(codec: Codec, node: Node): boolean {
@@ -507,6 +516,7 @@ export function transformOptions(codec: Codec, target: BlockTarget): BlockDefini
   return TRANSFORM_TARGETS.map((name) => codec.definitions.get(name)).filter(
     (d): d is BlockDefinition =>
       d !== undefined &&
+      supportsTextTransform(from.name, d.name) &&
       codec.schema.nodes[nodeName(d.name)] !== undefined &&
       (d.name === from.name ||
         allowsBlockTypes(target.parent, [codec.schema.nodes[nodeName(d.name)]!])),
@@ -523,12 +533,34 @@ export function transformBlock(
   attrs: Readonly<Record<string, unknown>> = {},
 ): Command {
   return (state, dispatch) => {
-    const target = blockTarget(state);
     const toType = codec.schema.nodes[nodeName(toName)];
     const toDefinition = codec.definitions.get(toName);
+    const range = blockRange(state);
+    if (range && range.count > 1) {
+      if (!toType || toName !== "core/pullquote" || !allowsBlockTypes(range.parent, [toType])) return false;
+      const parts: Node[] = [];
+      let first: Node | null = null;
+      let allowed = true;
+      forEachSelectedBlock(range, (node, pos) => {
+        if (node.type.name !== nodeName("core/paragraph") || Object.keys(bindingsOf(node)).length || !canRemoveBlock(state.doc, pos)) allowed = false;
+        if (!first) first = node;
+        else parts.push(codec.schema.nodes.hard_break!.create());
+        node.content.forEach((child) => parts.push(child));
+      });
+      if (!allowed) return false;
+      const replacement = toType.createChecked({ id: range.parent.child(range.index).attrs.id, ...attrs }, Fragment.from(parts));
+      if (!range.parent.canReplace(range.index, range.index + range.count, Fragment.from(replacement))) return false;
+      if (dispatch) {
+        const tr = closeHistory(state.tr).replaceWith(range.from, range.to, replacement);
+        dispatch(tr.setSelection(TextSelection.create(tr.doc, range.from + 1)).scrollIntoView());
+      }
+      return true;
+    }
+    const target = blockTarget(state);
     if (!target || !toType || !toDefinition) return false;
     const fromDefinition = definitionOf(codec, target.node.type);
     if (!fromDefinition || fromDefinition.content.kind === "none") return false;
+    if (!supportsTextTransform(fromDefinition.name, toName)) return false;
     if (toDefinition.content.kind === "none") return false;
 
     if (fromDefinition.name === toDefinition.name) {
@@ -550,10 +582,16 @@ export function transformBlock(
     )
       return false;
 
-    const contents = inlineContents(codec, target.node);
-    if (contents.length === 0) return false;
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
     if (!paragraph) return false;
+    let contents = inlineContents(codec, target.node);
+    if (fromDefinition.name === "core/pullquote") {
+      contents = target.node.content.size ? [target.node.content] : [];
+      const citation = parseInline(codec.schema, String(target.node.attrs.citation ?? ""), paragraph.create(), true);
+      if (citation.size) contents.push(citation);
+      if (!contents.length) contents.push(Fragment.empty);
+    }
+    if (contents.length === 0) return false;
     const prepare = (fragment: Fragment) => {
       if (!hasPlainInlineContent(toDefinition)) return fragment;
       const text = fragment.textBetween(0, fragment.size, "", (node) =>
@@ -577,7 +615,7 @@ export function transformBlock(
     };
     // WordPress 在段落和标题间转换时携带锚点和文字对齐；新类型从默认宽度开始。
     const textAttrs =
-      fromDefinition.attributes.blockWidth && toDefinition.attributes.blockWidth
+      toName === "core/pullquote" ? { anchor: target.node.attrs.anchor } : fromDefinition.attributes.blockWidth && toDefinition.attributes.blockWidth
         ? { anchor: target.node.attrs.anchor, align: target.node.attrs.align }
         : {};
     let replacement: Node[];
@@ -633,7 +671,7 @@ export function transformBlock(
     if (!target.parent.canReplace(target.index, target.index + 1, Fragment.from(replacement)))
       return false;
     if (dispatch) {
-      const tr = state.tr.replaceWith(target.pos, target.end, replacement);
+      const tr = (fromDefinition.name === "core/pullquote" || toName === "core/pullquote" ? closeHistory(state.tr) : state.tr).replaceWith(target.pos, target.end, replacement);
       tr.setSelection(Selection.near(tr.doc.resolve(target.pos + 1), 1));
       dispatch(tr.scrollIntoView());
     }

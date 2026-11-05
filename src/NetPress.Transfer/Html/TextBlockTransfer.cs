@@ -308,13 +308,16 @@ internal static partial class TextBlockTransfer
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
         var list = block.Type == "core/list";
-        var quote = block.Type == "core/quote";
+        var pullquote = block.Type == "core/pullquote";
+        var quote = pullquote || block.Type == "core/quote";
         var button = block.Type == "core/button";
         var group = block.Type == "core/group";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = group ? ImportGroup(attrs, null, preserveGroupTypography) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+        var normalized = group ? ImportGroup(attrs, null, preserveGroupTypography) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null, pullquote: pullquote) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
+        if (pullquote && attrs?["metadata"] is JsonObject metadata)
+            wp["metadata"] = metadata.DeepClone();
         if (button)
         {
             if (Text(normalized, "tagName") == "button")
@@ -342,7 +345,7 @@ internal static partial class TextBlockTransfer
         if (code)
             classes.Add("wp-block-code");
         if (quote)
-            classes.Add("wp-block-quote");
+            classes.Add(pullquote ? "wp-block-pullquote" : "wp-block-quote");
         if (quote || group)
         {
             if (normalized["elements"] is { } elements)
@@ -587,7 +590,7 @@ internal static partial class TextBlockTransfer
             var wrapperAnchor = Text(normalized, "anchor") is { } id ? " id=\"" + WebUtility.HtmlEncode(id) + "\"" : "";
             return (wp.Count == 0 ? null : wp.ToJsonString(), "<div" + wrapperAnchor + " class=\"" + WebUtility.HtmlEncode(wrapperClasses) + "\">" + savedHtml + "</div>");
         }
-        var tag = group ? Text(normalized, "tagName") ?? "div" : quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
+        var tag = group ? Text(normalized, "tagName") ?? "div" : pullquote ? "figure" : quote ? "blockquote" : list ? normalized["ordered"] is not null ? "ol" : "ul" : code ? "pre" : heading ? "h" + normalized["level"]!.GetValue<int>() : "p";
         var html = "<" + tag;
         if (list)
         {
@@ -617,7 +620,7 @@ internal static partial class TextBlockTransfer
         }
         else if (quote)
         {
-            html += ">" + quoteContent + "</blockquote>";
+            html += pullquote ? "><blockquote>" + quoteContent + "</blockquote></figure>" : ">" + quoteContent + "</blockquote>";
         }
         else if (list)
         {

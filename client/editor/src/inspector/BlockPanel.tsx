@@ -317,7 +317,7 @@ export function BlockPanel({
           "borderRadius",
         ]
       : []),
-    ...(definition.name === "core/quote"
+    ...(["core/quote", "core/pullquote"].includes(definition.name)
       ? [
           "citation",
           "citationFormat",

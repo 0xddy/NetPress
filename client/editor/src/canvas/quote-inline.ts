@@ -14,8 +14,9 @@ import {
   FOOTNOTE,
   footnoteSpec,
   quoteCitationText,
+  nodeName,
 } from "../schema/schema";
-import { codeInlineFragment } from "../serialize/inline";
+import { codeInlineFragment, parseInline } from "../serialize/inline";
 import { supportedInline, inlineLiteralText } from "./figure-html";
 import { notifyQuoteFormat } from "./quote-format";
 import { importFootnoteClipboard } from "./footnotes";
@@ -34,15 +35,23 @@ export class QuoteInlineEditor {
     node: Node,
     private readonly onFocus: () => void,
     private readonly onChange: () => void,
+    private readonly onSplitAtEnd?: () => boolean,
   ) {
     this.node = node;
+    const pullquote = node.type.name === nodeName("core/pullquote");
     const schema = new Schema({
       nodes: {
         doc: {
-          content: `(text | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`,
+          content: `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`,
           whitespace: "pre",
         },
         text: {},
+        hard_break: {
+          inline: true,
+          selectable: false,
+          parseDOM: [{ tag: "br" }],
+          toDOM: () => ["br"],
+        },
         [INLINE_IMAGE]: inlineImageSpec,
         [INLINE_MATH]: inlineMathSpec,
         [FOOTNOTE]: footnoteSpec,
@@ -80,7 +89,22 @@ export class QuoteInlineEditor {
               "Shift-Mod-z": parentHistory(redo),
               "Mod-y": parentHistory(redo),
               Enter: (state, dispatch) => {
+                if (
+                  this.onSplitAtEnd &&
+                  state.selection.empty &&
+                  state.selection.to === state.doc.content.size
+                )
+                  return this.onSplitAtEnd();
+                if (this.node.type.name === nodeName("core/pullquote")) {
+                  dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
+                  return true;
+                }
                 dispatch?.(state.tr.insertText("\n"));
+                return true;
+              },
+              "Shift-Enter": (state, dispatch) => {
+                if (this.node.type.name !== nodeName("core/pullquote")) return false;
+                dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
                 return true;
               },
               Tab: exit,
@@ -88,10 +112,11 @@ export class QuoteInlineEditor {
             }),
           ],
         }),
-        editable: () => !bindingsOf(this.node).citation,
+        editable: () => owner.editable && !bindingsOf(this.node).citation,
         attributes: { role: "textbox", "aria-multiline": "true" },
         dispatchTransaction: (tr) => {
-          if (!this.view.editable && (tr.docChanged || tr.storedMarksSet)) return;
+          if ((!owner.editable || !this.view.editable) && (tr.docChanged || tr.storedMarksSet))
+            return;
           const previous = this.view.state.doc;
           this.view.updateState(this.view.state.apply(tr));
           if (!this.view.state.doc.eq(previous)) this.onChange();
@@ -131,11 +156,15 @@ export class QuoteInlineEditor {
           template.innerHTML = html;
           if (
             html &&
-            !template.content.querySelector("br") &&
+            (!template.content.querySelector("br") ||
+              this.node.type.name === nodeName("core/pullquote")) &&
             Array.from(template.content.childNodes).every(supportedInline)
           ) {
             const text = inlineLiteralText(template.content);
-            const fragment = codeInlineFragment(schema, schema.topNodeType.create(), text, html);
+            const fragment =
+              this.node.type.name === nodeName("core/pullquote")
+                ? parseInline(schema, html, schema.topNodeType.create(), true)
+                : codeInlineFragment(schema, schema.topNodeType.create(), text, html);
             view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)));
           } else
             view.dispatch(
@@ -155,6 +184,13 @@ export class QuoteInlineEditor {
   }
 
   private fragment(schema: Schema): Fragment {
+    if (this.node.type.name === nodeName("core/pullquote"))
+      return parseInline(
+        schema,
+        String(this.node.attrs.citation ?? ""),
+        schema.topNodeType.create(),
+        true,
+      );
     const text = quoteCitationText(this.node);
     return codeInlineFragment(
       schema,
@@ -180,7 +216,7 @@ export class QuoteInlineEditor {
       );
       view.updateState(view.state.apply(tr));
     }
-    view.setProps({ editable: () => !bindingsOf(this.node).citation });
+    view.setProps({ editable: () => this.owner.editable && !bindingsOf(this.node).citation });
     if (!view.editable || this.dom.hidden) this.notify("close");
   }
 

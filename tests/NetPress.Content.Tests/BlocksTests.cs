@@ -119,6 +119,8 @@ public sealed class CoreBlockDefinitionTests
         ("core/media-text", "imageFill", "boolean", "false"),
         ("core/more", "customText", "string", "\"\""),
         ("core/more", "noTeaser", "boolean", "false"),
+        ("core/pullquote", "value", "richtext", "\"\""),
+        ("core/pullquote", "citation", "richtext", "\"\""),
         ("core/image", "src", "url", "\"\""),
         ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),

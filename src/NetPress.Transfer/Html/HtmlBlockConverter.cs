@@ -275,12 +275,18 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             }
 
             case "core/quote":
-            case "core/pullquote":
             {
                 // 纯注释子块复用已转换结果；经典内容混排时才重新解析完整保存 HTML。
                 var shell = body.QuerySelector("blockquote");
                 var children = frame.ChildFrames.Count > 0 && shell is not null && shell.Children.All(static child => child.LocalName is "cite" or "footer") ? frame.Children : null;
                 return Quote(Body(outer).QuerySelector("blockquote") ?? body, options, attrs, children);
+            }
+
+            case "core/pullquote":
+            {
+                var figure = body.QuerySelector("figure");
+                var quote = figure?.QuerySelector("blockquote") ?? body.QuerySelector("blockquote");
+                return [Pullquote(attrs, figure, quote, options)];
             }
 
             case "core/code":
@@ -636,6 +642,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "figure":
             {
+                if (element.ClassList.Contains("wp-block-pullquote") || element.ClassList.Contains("np-block-pullquote"))
+                    return [Pullquote(null, element, element.QuerySelector("blockquote"), options)];
                 if (element.QuerySelector("table") is { } table)
                 {
                     return [Table(table, element.QuerySelector("figcaption")?.InnerHtml.Trim())];
@@ -777,6 +785,17 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
 
         return Make("core/list-item", Attrs(("text", RewriteInline(text.ToString().Trim(), options))), children.Count == 0 ? null : children);
+    }
+
+    private Block Pullquote(JsonObject? attrs, IElement? figure, IElement? quote, HtmlConvertOptions options)
+    {
+        var result = QuoteTransfer.Import(attrs, figure, options.RewriteUrl, pullquote: true);
+        result.Remove("allowedBlocks");
+        if (attrs?["metadata"] is JsonObject metadata)
+            result["metadata"] = metadata.DeepClone();
+        result["value"] = RewriteInline(quote?.QuerySelector("p")?.InnerHtml ?? QuoteTransfer.Text(attrs, "value") ?? "", options);
+        result["citation"] = RewriteInline(quote?.QuerySelector("cite,footer")?.InnerHtml ?? QuoteTransfer.Text(attrs, "citation") ?? "", options);
+        return Make("core/pullquote", result);
     }
 
     private List<Block> Quote(IElement quote, HtmlConvertOptions options, JsonObject? attrs = null, IReadOnlyList<Block>? framedChildren = null)
@@ -1358,25 +1377,25 @@ internal static partial class QuoteTransfer
 
     internal static string? Text(JsonObject? attrs, string key) => attrs?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    internal static JsonObject Import(JsonObject? attrs, IElement? element, Func<string, string>? rewriteUrl = null)
+    internal static JsonObject Import(JsonObject? attrs, IElement? element, Func<string, string>? rewriteUrl = null, bool pullquote = false)
     {
         var result = TextBlockTransfer.Import(attrs, element, "", heading: false, quote: true);
         foreach (var key in new[] { "text", "align", "dropCap", "blockWidth" })
             result.Remove(key);
-        if (Text(result, "style") is not ("plain" or "default"))
+        if (!pullquote && Text(result, "style") is not ("plain" or "default"))
             result.Remove("style");
         var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var align = Text(attrs, "align") ?? tokens.FirstOrDefault(static token => token is "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull")?[5..];
         if (align is "left" or "right" or "center" or "wide" or "full")
             result["align"] = align;
-        var textAlign = Text(attrs, "textAlign") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-text-align-", StringComparison.Ordinal))?[15..] ??
+        var textAlign = Text(attrs, "textAlign") ?? Text((attrs?["style"] as JsonObject)?["typography"] as JsonObject, "textAlign") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-text-align-", StringComparison.Ordinal))?[15..] ??
             element?.GetAttribute("style")?.Split(';').Select(static item => item.Split(':', 2)).Where(static pair => pair.Length == 2 && pair[0].Trim().Equals("text-align", StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
         if (textAlign is "left" or "center" or "right")
             result["textAlign"] = textAlign;
         var anchor = Text(attrs, "anchor") ?? element?.Id;
         if (anchor is not null && Anchor().IsMatch(anchor))
             result["anchor"] = anchor;
-        var custom = (Text(result, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token => ClassToken().IsMatch(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "alignleft" or "alignright" or "aligncenter")).ToArray();
+        var custom = (Text(result, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token => ClassToken().IsMatch(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "wp-block-pullquote" or "np-block-pullquote" or "alignleft" or "alignright" or "aligncenter")).ToArray();
         result.Remove("className");
         if (custom.Length > 0)
             result["className"] = string.Join(' ', custom);

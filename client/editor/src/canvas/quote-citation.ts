@@ -4,6 +4,7 @@ import { closeHistory } from "prosemirror-history";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import {
   NodeSelection,
+  TextSelection,
   Plugin,
   PluginKey,
   type Command,
@@ -18,10 +19,12 @@ import {
 } from "prosemirror-view";
 import { bindingsOf } from "../bindings/service";
 import { nodeName, quoteCitationText } from "../schema/schema";
-import { findById } from "../serialize/ids";
+import { findById, newId } from "../serialize/ids";
+import { canInsert, insertionPoint } from "./blocks";
 import { codeInlineFragment, serializeInline } from "../serialize/inline";
 import { QuoteInlineEditor } from "./quote-inline";
 import "./quote-citation.css";
+import "./pullquote.css";
 
 const key = new PluginKey<ReadonlySet<string>>("quoteCitation");
 const citation = quoteCitationText;
@@ -40,11 +43,26 @@ function ensureCitationCaret(cite: HTMLElement): void {
 }
 
 export function quoteCitationOpen(state: EditorState, node: Node): boolean {
-  if (citation(node) || key.getState(state)?.has(node.attrs.id)) return true;
+  const pullquote = node.type.name === nodeName("core/pullquote");
+  if (pullquote) {
+    if (
+      state.selection instanceof NodeSelection &&
+      state.selection.node.type === node.type &&
+      state.selection.node.attrs.id === node.attrs.id
+    )
+      return true;
+    for (let depth = state.selection.$from.depth; depth > 0; depth--)
+      if (
+        state.selection.$from.node(depth).type === node.type &&
+        state.selection.$from.node(depth).attrs.id === node.attrs.id
+      )
+        return true;
+  }
+  if (citation(node) || (!pullquote && key.getState(state)?.has(node.attrs.id))) return true;
   const paragraph = state.schema.nodes[nodeName("core/paragraph")];
   return (
     !!paragraph &&
-    node.attrs.citationFormat === "html" &&
+    (node.attrs.citationFormat === "html" || node.type.name === nodeName("core/pullquote")) &&
     codeInlineFragment(state.schema, paragraph.create(), "", node.attrs.citation).size > 0
   );
 }
@@ -119,7 +137,7 @@ export function quoteCitationPlugin(): Plugin {
       decorations(state) {
         const decorations: Decoration[] = [];
         state.doc.descendants((node, pos) => {
-          if (node.type.name === nodeName("core/quote"))
+          if ([nodeName("core/quote"), nodeName("core/pullquote")].includes(node.type.name))
             decorations.push(
               Decoration.node(pos, pos + node.nodeSize, {
                 "data-citation-open": String(quoteCitationOpen(state, node)),
@@ -153,17 +171,30 @@ export class QuoteCitationView implements NodeView {
     this.ownAttrs = new Set(this.dom.getAttributeNames().filter((name) => name !== "class"));
     this.ownClasses = new Set(this.dom.classList);
     this.contentDOM = rendered.contentDOM as HTMLElement;
-    this.dom.querySelector(":scope > cite")?.remove();
+    const pullquote = node.type.name === nodeName("core/pullquote");
+    const citationParent = pullquote ? this.dom.querySelector("blockquote")! : this.dom;
+    citationParent.querySelector(":scope > cite")?.remove();
     // 非可编辑的间隔使 cite 成为独立 editing host，原生 input 才以 cite 为目标。
     const host = document.createElement("div");
     host.setAttribute("contenteditable", "false");
     host.setAttribute("data-quote-citation", "");
     host.append(this.cite);
-    this.dom.append(host);
+    citationParent.append(host);
     this.cite.setAttribute("role", "textbox");
     this.cite.tabIndex = 0;
-    this.cite.setAttribute("data-placeholder", __("Quote.CitationPlaceholder"));
-    this.cite.setAttribute("aria-label", __("Quote.CitationPlaceholder"));
+    this.cite.setAttribute(
+      "data-placeholder",
+      __(pullquote ? "Pullquote.CitationPlaceholder" : "Quote.CitationPlaceholder"),
+    );
+    this.cite.setAttribute(
+      "aria-label",
+      __(pullquote ? "Pullquote.CitationText" : "Quote.CitationPlaceholder"),
+    );
+    if (pullquote) {
+      this.contentDOM.setAttribute("role", "textbox");
+      this.contentDOM.setAttribute("aria-label", __("Pullquote.Text"));
+      this.contentDOM.setAttribute("data-placeholder", __("Pullquote.QuotePlaceholder"));
+    }
     this.inline = new QuoteInlineEditor(
       this.cite,
       view,
@@ -178,14 +209,17 @@ export class QuoteCitationView implements NodeView {
         );
       },
       () => this.write(),
+      pullquote ? () => this.splitAfter() : undefined,
     );
+    view.dom.addEventListener("npe:layout", this.repaint);
     this.paint();
   }
 
   private write() {
     const pos = this.getPos();
-    if (pos === undefined) return;
-    if (bindingsOf(this.node).citation) {
+    if (pos === undefined || this.view.state.doc.nodeAt(pos)?.attrs.id !== this.node.attrs.id)
+      return;
+    if (!this.view.editable || bindingsOf(this.node).citation) {
       this.paint();
       return;
     }
@@ -193,23 +227,50 @@ export class QuoteCitationView implements NodeView {
       this.inline.view.state.schema,
       this.inline.view.state.doc.content,
     );
-    if (value === this.node.attrs.citation && this.node.attrs.citationFormat === "html") return;
+    const pullquote = this.node.type.name === nodeName("core/pullquote");
+    if (
+      value === this.node.attrs.citation &&
+      (pullquote || this.node.attrs.citationFormat === "html")
+    )
+      return;
     const tr = this.view.state.tr.setNodeMarkup(pos, undefined, {
       ...this.node.attrs,
       citation: value,
-      citationFormat: value ? "html" : null,
+      ...(!pullquote ? { citationFormat: value ? "html" : null } : {}),
     });
     if (this.dom.ownerDocument.activeElement === this.cite)
       tr.setSelection(NodeSelection.create(tr.doc, pos));
     // 清空文字仍保留输入框，真正移除由工具栏命令完成。
-    tr.setMeta(key, { id: this.node.attrs.id, open: true });
+    if (!pullquote) tr.setMeta(key, { id: this.node.attrs.id, open: true });
     this.view.dispatch(tr);
   }
+
+  private splitAfter(): boolean {
+    const pos = this.getPos();
+    if (!this.view.editable || pos === undefined || bindingsOf(this.node).citation) return false;
+    const node = this.view.state.doc.nodeAt(pos);
+    const paragraph = this.view.state.schema.nodes[nodeName("core/paragraph")];
+    if (!node || node.attrs.id !== this.node.attrs.id || !paragraph) return false;
+    const at = pos + node.nodeSize;
+    if (!canInsert(insertionPoint(this.view.state, at), paragraph)) return false;
+    const next = paragraph.createAndFill({ id: newId() });
+    if (!next) return false;
+    const tr = closeHistory(this.view.state.tr).insert(at, next);
+    this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView());
+    this.view.dispatch(closeHistory(this.view.state.tr));
+    this.view.focus();
+    return true;
+  }
+
+  private readonly repaint = () => this.paint();
 
   private paint() {
     this.cite.hidden = !quoteCitationOpen(this.view.state, this.node);
     this.inline.update(this.node);
-    this.cite.setAttribute("aria-readonly", String(!!bindingsOf(this.node).citation));
+    this.cite.setAttribute(
+      "aria-readonly",
+      String(!this.view.editable || !!bindingsOf(this.node).citation),
+    );
   }
 
   update(node: Node): boolean {
@@ -233,6 +294,7 @@ export class QuoteCitationView implements NodeView {
   }
 
   destroy(): void {
+    this.view.dom.removeEventListener("npe:layout", this.repaint);
     this.inline.destroy();
   }
 
