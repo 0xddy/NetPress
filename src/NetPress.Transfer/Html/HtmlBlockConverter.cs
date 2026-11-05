@@ -305,6 +305,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, ReadMoreTransfer.Import(attrs))];
             case "core/categories":
                 return [Make(frame.Name, CategoriesTransfer.Import(attrs))];
+            case "core/icon":
+                return [Make(frame.Name, IconBlockTransfer.Import(attrs))];
             case "core/latest-posts":
                 return [Make(frame.Name, LatestPostsTransfer.Import(attrs, options))];
             case "core/tag-cloud":

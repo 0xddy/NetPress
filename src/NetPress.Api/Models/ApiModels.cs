@@ -2316,4 +2316,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(JsonObject[]))]
 [JsonSerializable(typeof(PageResponse<JsonObject>))]
+[JsonSerializable(typeof(IconResponse))]
+[JsonSerializable(typeof(IconResponse[]))]
+[JsonSerializable(typeof(IconCollectionResponse))]
+[JsonSerializable(typeof(IconCollectionResponse[]))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

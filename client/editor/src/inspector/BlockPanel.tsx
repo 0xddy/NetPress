@@ -1,3 +1,4 @@
+import { IconPanel } from "./IconPanel";
 import { ArchivesPanel } from "./ArchivesPanel";
 import { SearchPanel } from "./SearchPanel";
 import { AvatarPanel } from "./AvatarPanel";
@@ -274,6 +275,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/icon" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/math" ? ["latex", "mathML"] : []),
     ...(definition.name === "core/spacer" ? ["height", "width"] : []),
     ...(definition.name === "core/page-list" ? ["parentPageID", "elements"] : []),
@@ -549,6 +551,7 @@ export function BlockPanel({
             )}
           </Box>
         )}
+        {definition.name === "core/icon" && <IconPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} />}
         {listPanel && (
           <ListInspector
             key={prefix}
@@ -789,7 +792,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
+          definition.name !== "core/icon" && definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
             <SupportsPanels
               store={store}
               announce={announce}

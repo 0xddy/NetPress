@@ -12,6 +12,7 @@
 它们出现在这个目录与由它生成的表里（`client/editor-sdk/src/ui/icons.g.ts` 的 `WP_ICONS`）。
 `client/editor/src/canvas/views/QueryStarter.tsx` 的四个 48px 样式变化图标取自同一参考站的
 `core/query`，对应 Gutenberg `packages/block-library/src/query/variations.js`，沿用上述版权与许可。
+`icon` 的插入器标记来自 Gutenberg `packages/block-library/src/icon/icon.js` 的 24px 图形，提取器同时处理这个来源；它不属于内容图标选择器的独立 88 项图标库。
 
 重新提取：`tools/wp-compare/fetch-wp-source.sh` 拷出参考站的脚本后，在本目录
 `python -I extract.py ../../../../artifacts/wp-source/wp-includes/js/dist`（要的图标名在 `extract.py` 的 `KEEP` 里），

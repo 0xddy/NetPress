@@ -126,6 +126,7 @@ public static class ServiceCollectionExtensions
                 SharedNavigationEndpoints.Map(api);
                 SiteEndpoints.Map(api);
                 PatternEndpoints.Map(api);
+                IconEndpoints.Map(api);
                 SetupEndpoints.Map(api);
                 AdminEndpoints.Map(api);
                 TransferEndpoints.Map(api);

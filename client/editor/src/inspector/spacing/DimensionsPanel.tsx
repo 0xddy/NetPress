@@ -1,3 +1,4 @@
+import { cssLength } from "../../schema/css-length";
 /** WordPress 尺寸面板；显隐与关联状态仅保留在当前区块会话中。 */
 import { useRef, useState } from "preact/hooks";
 import type { TargetedPointerEvent } from "preact";
@@ -52,6 +53,7 @@ type DimensionKind =
   | "blockGap"
   | "buttonGap"
   | "buttonWidth"
+  | "width"
   | "gridSpan"
   | "flexItem";
 const minimumLabel = (kind: MinimumDimension) =>
@@ -103,7 +105,7 @@ export function SpacingRow({
         : 100;
   const label =
     labelOverride ??
-    (kind === "buttonWidth"
+    (kind === "buttonWidth" || kind === "width"
       ? __("Common.Width")
       : kind === "blockGap" || kind === "buttonGap"
         ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
@@ -128,7 +130,11 @@ export function SpacingRow({
     if (text === "") {
       setCustomMode(true);
       onChange({ preset: null, custom: null });
-    } else if (LENGTH.test(text) && (kind === "margin" || Number.parseFloat(text) >= 0)) {
+    } else if (
+      kind === "width"
+        ? cssLength(text) !== null
+        : LENGTH.test(text) && (kind === "margin" || Number.parseFloat(text) >= 0)
+    ) {
       setCustomMode(true);
       onChange({
         preset: null,
@@ -256,100 +262,101 @@ export function SpacingRow({
           </select>
         </div>
       )}
-      {!custom &&
-      kind !== "blockGap" &&
-      kind !== "buttonGap" &&
-      kind !== "buttonWidth" &&
-      presets.length + 1 > 8 ? (
-        <select
-          class="npe-spacing-row__preset-select"
-          aria-label={label}
-          disabled={disabled}
-          value={
-            (value.preset !== null && presetIndex < 0) ||
-            (value.custom !== null && value.custom !== "0")
-              ? "current"
-              : String(presetIndex + 1)
-          }
-          onChange={(event) => {
-            if (event.currentTarget.value === "current") setCustomMode(true);
-            else choosePreset(Number(event.currentTarget.value));
-          }}
-        >
-          <option value="0">{__("ColorControl.None")}</option>
-          {presets.map((preset, index) => (
-            <option key={preset.slug} value={String(index + 1)}>
-              {preset.name || preset.slug}
-            </option>
-          ))}
-          {((value.preset !== null && presetIndex < 0) ||
-            (value.custom !== null && value.custom !== "0")) && (
-            <option value="current">{sprintf(__("DimensionsPanel.Custom"), raw)}</option>
-          )}
-        </select>
-      ) : (
-        <div
-          class="npe-spacing-row__range"
-          style={{ "--npe-spacing-progress": `${(rangeValue / rangeMax) * 100}%` }}
-        >
-          <input
-            type="range"
+      {kind !== "width" &&
+        (!custom &&
+        kind !== "blockGap" &&
+        kind !== "buttonGap" &&
+        kind !== "buttonWidth" &&
+        presets.length + 1 > 8 ? (
+          <select
+            class="npe-spacing-row__preset-select"
             aria-label={label}
-            name={kind === "blockGap" || kind === "buttonGap" ? label : undefined}
-            min={0}
-            max={rangeMax}
-            step={custom ? step : 1}
-            value={rangeValue}
-            aria-valuetext={custom ? undefined : valueLabel}
             disabled={disabled}
-            onPointerUp={(event) => {
-              if (
-                !custom &&
-                value.preset === null &&
-                value.custom === null &&
-                event.currentTarget.value === "0"
-              )
-                choosePreset(0);
+            value={
+              (value.preset !== null && presetIndex < 0) ||
+              (value.custom !== null && value.custom !== "0")
+                ? "current"
+                : String(presetIndex + 1)
+            }
+            onChange={(event) => {
+              if (event.currentTarget.value === "current") setCustomMode(true);
+              else choosePreset(Number(event.currentTarget.value));
             }}
-            onKeyDown={(event) => {
-              if (custom || disabled) return;
-              const current = Math.max(0, presetIndex + 1);
-              const next =
-                event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? presets.length
-                    : event.key === "ArrowRight" || event.key === "ArrowUp"
-                      ? Math.min(presets.length, current + 1)
-                      : event.key === "ArrowLeft" || event.key === "ArrowDown"
-                        ? Math.max(0, current - 1)
-                        : null;
-              if (next !== null) {
-                event.preventDefault();
-                choosePreset(next);
-              }
-            }}
-            onInput={(event) => {
-              if (disabled) return;
-              const next = Number(event.currentTarget.value);
-              if (custom) commit(`${next}${unit}`);
-              else choosePreset(next);
-            }}
-          />
-          {!custom && (
-            <span class="npe-spacing-row__marks" aria-hidden="true">
-              {Array.from({ length: presets.length + 1 }, (_, index) => (
-                <i key={index} />
-              ))}
-            </span>
-          )}
-          {(minimum || value.preset !== null || value.custom !== null) && (
-            <span class="npe-spacing-row__tooltip" aria-hidden="true">
-              {custom ? rangeValue : valueLabel}
-            </span>
-          )}
-        </div>
-      )}
+          >
+            <option value="0">{__("ColorControl.None")}</option>
+            {presets.map((preset, index) => (
+              <option key={preset.slug} value={String(index + 1)}>
+                {preset.name || preset.slug}
+              </option>
+            ))}
+            {((value.preset !== null && presetIndex < 0) ||
+              (value.custom !== null && value.custom !== "0")) && (
+              <option value="current">{sprintf(__("DimensionsPanel.Custom"), raw)}</option>
+            )}
+          </select>
+        ) : (
+          <div
+            class="npe-spacing-row__range"
+            style={{ "--npe-spacing-progress": `${(rangeValue / rangeMax) * 100}%` }}
+          >
+            <input
+              type="range"
+              aria-label={label}
+              name={kind === "blockGap" || kind === "buttonGap" ? label : undefined}
+              min={0}
+              max={rangeMax}
+              step={custom ? step : 1}
+              value={rangeValue}
+              aria-valuetext={custom ? undefined : valueLabel}
+              disabled={disabled}
+              onPointerUp={(event) => {
+                if (
+                  !custom &&
+                  value.preset === null &&
+                  value.custom === null &&
+                  event.currentTarget.value === "0"
+                )
+                  choosePreset(0);
+              }}
+              onKeyDown={(event) => {
+                if (custom || disabled) return;
+                const current = Math.max(0, presetIndex + 1);
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? presets.length
+                      : event.key === "ArrowRight" || event.key === "ArrowUp"
+                        ? Math.min(presets.length, current + 1)
+                        : event.key === "ArrowLeft" || event.key === "ArrowDown"
+                          ? Math.max(0, current - 1)
+                          : null;
+                if (next !== null) {
+                  event.preventDefault();
+                  choosePreset(next);
+                }
+              }}
+              onInput={(event) => {
+                if (disabled) return;
+                const next = Number(event.currentTarget.value);
+                if (custom) commit(`${next}${unit}`);
+                else choosePreset(next);
+              }}
+            />
+            {!custom && (
+              <span class="npe-spacing-row__marks" aria-hidden="true">
+                {Array.from({ length: presets.length + 1 }, (_, index) => (
+                  <i key={index} />
+                ))}
+              </span>
+            )}
+            {(minimum || value.preset !== null || value.custom !== null) && (
+              <span class="npe-spacing-row__tooltip" aria-hidden="true">
+                {custom ? rangeValue : valueLabel}
+              </span>
+            )}
+          </div>
+        ))}
       {presets.length > 0 && (
         <Button
           class="npe-spacing-row__custom"
@@ -460,9 +467,11 @@ function DimensionsSession({
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
   const buttonGap = definition.name === "core/buttons" && !!definition.attributes.buttonGap;
+  const iconWidth = definition.name === "core/icon";
   const buttonWidth = definition.name === "core/button" && !!definition.attributes.buttonWidth;
   const supported = [
     ...image.names,
+    ...(iconWidth ? ["width"] : []),
     ...spacingAttributes(definition),
     ...(gap ? ["blockGap", "customBlockGap"] : []),
     ...(buttonGap ? ["buttonGap"] : []),
@@ -483,6 +492,7 @@ function DimensionsSession({
     sides: SPACING_SIDES.filter((side) => supported.includes(spacingNames(kind, side)[0])),
   })).filter((group) => group.sides.length);
   const groups = [
+    ...(iconWidth ? [{ kind: "width" as const, label: __("Common.Width"), sides: [] }] : []),
     ...spacingGroups,
     ...(gap
       ? [{ kind: "blockGap" as const, label: __("DimensionsPanel.BlockSpacing"), sides: [] }]
@@ -508,6 +518,7 @@ function DimensionsSession({
       : []),
   ];
   const defaultVisible = (kind: DimensionKind) =>
+    (iconWidth && kind === "width") ||
     (image.names.length > 0 && kind === "margin") ||
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
     (buttonGap && kind === "buttonGap") ||
@@ -644,7 +655,24 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "flexItem" ? (
+          kind === "width" ? (
+            <fieldset key={kind} class="npe-spacing-control" aria-label={__("Common.Width")}>
+              <legend>{__("Common.Width")}</legend>
+              <SpacingRow
+                kind={kind}
+                label={__("Common.Width")}
+                value={{
+                  preset: null,
+                  custom: typeof node.attrs.width === "string" ? node.attrs.width : null,
+                }}
+                presets={[]}
+                disabled={blocked(kind)}
+                onChange={(value) => {
+                  if (!blocked(kind)) onChange({ width: value.custom });
+                }}
+              />
+            </fieldset>
+          ) : kind === "flexItem" ? (
             <FlexItemControl
               key={kind}
               node={node}

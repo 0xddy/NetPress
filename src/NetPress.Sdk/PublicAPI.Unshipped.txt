@@ -2954,3 +2954,52 @@ static NetPress.Routing.DateArchive.WeekNumberFor(System.DateOnly date, System.D
 static NetPress.Routing.PermalinkRouterExtensions.WeekArchiveFor(this NetPress.Routing.IPermalinkRouter! router, int year, int week, int page = 1) -> string!
 NetPress.Blocks.BlockMath
 static NetPress.Blocks.BlockMath.Markup(string? latex, string? mathML) -> string?
+NetPress.Icons.IconCollectionDefinition
+NetPress.Icons.IconCollectionDefinition.Description.get -> string!
+NetPress.Icons.IconCollectionDefinition.Slug.get -> string!
+NetPress.Icons.IconCollectionDefinition.Label.get -> string!
+NetPress.Icons.IconCollectionDefinition.Description.init -> void
+NetPress.Icons.IconCollectionDefinition.Slug.init -> void
+override NetPress.Icons.IconCollectionDefinition.ToString() -> string!
+static NetPress.Icons.IconCollectionDefinition.operator !=(NetPress.Icons.IconCollectionDefinition? left, NetPress.Icons.IconCollectionDefinition? right) -> bool
+static NetPress.Icons.IconCollectionDefinition.operator ==(NetPress.Icons.IconCollectionDefinition? left, NetPress.Icons.IconCollectionDefinition? right) -> bool
+override NetPress.Icons.IconCollectionDefinition.GetHashCode() -> int
+override NetPress.Icons.IconCollectionDefinition.Equals(object? obj) -> bool
+NetPress.Icons.IconCollectionDefinition.Equals(NetPress.Icons.IconCollectionDefinition? other) -> bool
+NetPress.Icons.IconSvg
+NetPress.Icons.IconCollectionDefinition.<Clone>$() -> NetPress.Icons.IconCollectionDefinition!
+NetPress.Icons.IconCollectionDefinition.Deconstruct(out string! Slug, out string! Label, out string! Description) -> void
+NetPress.Icons.IconCollectionDefinition.Label.init -> void
+NetPress.Icons.IIconRegistry
+NetPress.Icons.IconDefinition
+NetPress.Icons.IconDefinition.Content.get -> string!
+NetPress.Icons.IconDefinition.Name.get -> string!
+NetPress.Icons.IconDefinition.Label.get -> string!
+NetPress.Icons.IconDefinition.Content.init -> void
+NetPress.Icons.IconDefinition.Name.init -> void
+NetPress.Icons.IconDefinition.Label.init -> void
+override NetPress.Icons.IconDefinition.ToString() -> string!
+static NetPress.Icons.IconDefinition.operator !=(NetPress.Icons.IconDefinition? left, NetPress.Icons.IconDefinition? right) -> bool
+static NetPress.Icons.IconDefinition.operator ==(NetPress.Icons.IconDefinition? left, NetPress.Icons.IconDefinition? right) -> bool
+override NetPress.Icons.IconDefinition.GetHashCode() -> int
+override NetPress.Icons.IconDefinition.Equals(object? obj) -> bool
+NetPress.Icons.IconDefinition.Equals(NetPress.Icons.IconDefinition? other) -> bool
+NetPress.Icons.IconDefinition.<Clone>$() -> NetPress.Icons.IconDefinition!
+NetPress.Icons.IconDefinition.Deconstruct(out string! Name, out string! Label, out string! Content) -> void
+NetPress.Icons.IIconRegistry.FindCollection(string! slug) -> NetPress.Icons.IconCollectionDefinition?
+NetPress.Icons.IIconRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Icons.IconDefinition!>!
+NetPress.Icons.IIconRegistry.Collections.get -> System.Collections.Generic.IReadOnlyList<NetPress.Icons.IconCollectionDefinition!>!
+NetPress.Icons.IIconRegistry.Find(string! name) -> NetPress.Icons.IconDefinition?
+NetPress.Icons.IIconRegistry.AddCollection(NetPress.Icons.IconCollectionDefinition! collection) -> void
+NetPress.Icons.IIconRegistry.Remove(string! name) -> bool
+NetPress.Icons.IIconRegistry.RemoveCollection(string! slug) -> bool
+NetPress.Icons.IIconRegistry.Add(NetPress.Icons.IconDefinition! icon) -> void
+NetPress.Icons.IconDefinition.IconDefinition(string! Name, string! Label, string! Content) -> void
+NetPress.Icons.IconDefinition.PluginId.get -> string!
+NetPress.Icons.IconDefinition.PluginId.init -> void
+NetPress.Icons.IconDefinition.Collection.get -> string!
+NetPress.Icons.IconCollectionDefinition.IconCollectionDefinition(string! Slug, string! Label, string! Description = "") -> void
+NetPress.IShellBuilder.Icons.get -> NetPress.Icons.IIconRegistry!
+NetPress.Icons.IconCollectionDefinition.PluginId.get -> string!
+NetPress.Icons.IconCollectionDefinition.PluginId.init -> void
+static NetPress.Icons.IconSvg.Markup(string? svg) -> string?

@@ -49,7 +49,7 @@ internal static class CoreBlocks
     internal static IReadOnlyList<string> Names { get; } =
     [
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/preformatted", "core/verse", "core/math", "core/code", "core/markdown", "core/footnotes",
-        "core/image", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
+        "core/image", "core/icon", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
@@ -275,6 +275,28 @@ internal static class CoreBlocks
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true, Margin = ["top", "bottom", "left", "right"] })
             .RenderWith<ImageBlock>());
+
+        registry.Add("core/icon", b => b
+            .Title(I18n.Mark("IconBlock.Title")).Description(I18n.Mark("IconBlock.Description"))
+            .Category(BlockCategories.Media).Icon("icon")
+            .Keywords(I18n.Mark("IconBlock.Keyword"), "svg")
+            .Attribute(BlockAttributeDefinition.Text("icon", defaultValue: null, maxLength: 201))
+            .Attribute(BlockAttributeDefinition.Boolean("flipHorizontal"))
+            .Attribute(BlockAttributeDefinition.Boolean("flipVertical"))
+            .Attribute(BlockAttributeDefinition.Number("rotation", defaultValue: 0))
+            .Attribute(BlockAttributeDefinition.Text("ariaLabel", defaultValue: null, maxLength: 4096))
+            .Attribute(BlockAttributeDefinition.Text("width", defaultValue: null, maxLength: 512))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192)).Borders()
+            .Supports(new BlockSupports
+            {
+                Align = TextAligns,
+                Anchor = true,
+                TextColor = true,
+                BackgroundColor = true,
+                Padding = true,
+                Margin = ["top", "bottom", "left", "right"],
+            }).DefaultVariation("default", I18n.Mark("IconBlock.Title"), new { icon = "core/info" }, "icon")
+            .Content(BlockContent.None).RenderWith<IconBlock>());
 
         registry.Add("core/media-text", b => b
             .Title(I18n.Mark("MediaText.Title")).Category(BlockCategories.Media).Icon("media-and-text")

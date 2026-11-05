@@ -69,6 +69,9 @@ public interface IShellBuilder
     /// <summary>区块注册表：登记区块定义（<see cref="Blocks.BlockDefinition"/>），编辑器与渲染管线都按它工作。</summary>
     Blocks.IBlockRegistry Blocks { get; }
 
+    /// <summary>图标集合与 SVG 图标注册表；编辑器和主题共用同一份只读目录。</summary>
+    Icons.IIconRegistry Icons { get; }
+
     /// <summary>样板注册表：<c>shell.Patterns.Add(…)</c> 登记插入器「样板」页签里的样板与分类（<see cref="Blocks.BlockPattern"/>）。</summary>
     Blocks.IBlockPatternRegistry Patterns { get; }
 

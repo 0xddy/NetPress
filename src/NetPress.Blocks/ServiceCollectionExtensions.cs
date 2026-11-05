@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, Icons.IconRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Patterns.BlockPatternRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Bindings.BlockBindingRegistryContributor>();
 

@@ -494,6 +494,26 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "inline", attribute: "source" },
   },
   {
+    name: "core/icon",
+    get title() { return __("IconBlock.Title"); },
+    get description() { return __("IconBlock.Description"); },
+    category: "media", icon: "icon",
+    variations: [{ name: "default", get title() { return __("IconBlock.Title"); }, icon: "icon", attributes: { icon: "core/info" }, isDefault: true }],
+    get keywords() { return [__("IconBlock.Keyword"), "svg"]; },
+    attributes: {
+      icon: { type: "string", maxLength: 201 },
+      flipHorizontal: { type: "boolean", default: false },
+      flipVertical: { type: "boolean", default: false },
+      rotation: { type: "number", default: 0 },
+      ariaLabel: { type: "string", maxLength: 4096 },
+      width: { type: "string", maxLength: 512 },
+      customCss: { type: "string", maxLength: 8192 },
+      ...BORDER_ATTRIBUTES,
+    },
+    supports: { align: ["left", "center", "right"], anchor: true, textColor: true, backgroundColor: true, padding: true, margin: ["top", "bottom", "left", "right"] },
+    content: { kind: "none" },
+  },
+  {
     name: "core/image",
     get title() {
       return __("Image.Image");

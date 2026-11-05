@@ -1,0 +1,110 @@
+.npe-icon-library {
+  width: calc(100% - 64px);
+  height: calc(100% - 64px);
+  max-width: none;
+}
+.npe-icon-library__sidebar {
+  width: 280px;
+  padding: 24px;
+  position: absolute;
+  top: 72px;
+  bottom: 0;
+  left: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.npe-icon-library__sidebar .npe-ins-search {
+  margin-bottom: 24px;
+}
+.npe-icon-library__sidebar [role="tablist"] {
+  display: flex;
+  flex-direction: column;
+}
+.npe-icon-library button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.npe-icon-library__sidebar button {
+  text-align: left;
+  padding: 12px;
+}
+.npe-icon-library button[aria-selected="true"] {
+  background: var(--npa-wp-surface-subtle);
+  font-weight: 600;
+}
+.npe-icon-library button:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: -2px;
+}
+.npe-icon-library__panel {
+  margin-inline-start: 280px;
+}
+.npe-icon-library__panel > [role="status"],
+.npe-icon-library__panel > p {
+  padding: 24px;
+  text-align: center;
+}
+.npe-icon-library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.npe-icon-library__grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+}
+.npe-icon-library__grid button[aria-pressed="true"] {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}
+.npe-icon-library__icon {
+  padding: 12px;
+}
+.npe-icon-library__icon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.npe-icon-library__grid button > span:last-child {
+  font-size: var(--npa-wp-fs-sm);
+  padding: 4px 4px 8px;
+  overflow-wrap: break-word;
+}
+@media (max-width: 781px) {
+  .npe-icon-library {
+    width: 100%;
+    height: 100%;
+  }
+  .npe-icon-library__sidebar {
+    position: static;
+    width: auto;
+  }
+  .npe-icon-library__panel {
+    margin-inline-start: 0;
+  }
+}
+
+.npe-icon-library__spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--npa-wp-border);
+  border-top-color: var(--npa-wp-text);
+  border-radius: var(--npa-wp-r-full);
+  animation: npe-icon-spin 1s linear infinite;
+}
+@keyframes npe-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .npe-icon-library__spinner {
+    animation: none;
+  }
+}
+

@@ -34,6 +34,7 @@ KEEP = {
     "justify-space-between", "text-color", "color", "typography", "border", "shadow", "aspect-ratio",
     # 其他
     "category", "tag", "comment", "people", "archive", "calendar", "scheduled", "published", "pending", "drafts", "not-allowed", "backup",
+    "icon", "flip-horizontal", "flip-vertical", "rotate-right",
     "wordpress", "globe", "envelope", "cloud-upload", "download", "shuffle", "replace", "caution", "error", "warning",
 }
 
@@ -77,6 +78,13 @@ def main(directory):
             parsed = parse_block(source[start:end if end > 0 else start + 4000])
             if parsed:
                 icons[icon] = parsed
+        # 内容图标区块的插入器标记来自 block-library 自己的 24px 图形。
+        if "icon" not in icons and (start := source.find("// packages/block-library/build-module/icon/icon.mjs\n")) >= 0:
+            start = source.find("\n", start) + 1
+            end = source.find("// packages/", start)
+            block = re.sub(r'import_components\d*\.(SVG|Path|Circle|Rect)', r'import_primitives.\1', source[start:end])
+            if parsed := parse_block(block):
+                icons["icon"] = parsed
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "wp-icons.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(dict(sorted(icons.items())), f, ensure_ascii=False, indent=1)

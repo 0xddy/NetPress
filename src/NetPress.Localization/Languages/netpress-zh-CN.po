@@ -23350,3 +23350,431 @@ msgstr "错误：{0}"
 #: client/editor/src/canvas/views/math.tsx
 msgid "MathBlock.ParseError"
 msgstr "解析数学表达式时出错：{0}"
+
+#: src/NetPress.Blocks/Icons/CoreIcons.cs
+msgid "IconLibrary.Core"
+msgstr "WordPress"
+
+#: src/NetPress.Blocks/Icons/CoreIcons.cs
+msgid "IconLibrary.Description"
+msgstr "默认图标集合。"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowDownLeft"
+msgstr "左下箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowDownRight"
+msgstr "右下箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowDown"
+msgstr "向下箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowLeft"
+msgstr "向左箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowRight"
+msgstr "向右箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowUpLeft"
+msgstr "左上箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowUpRight"
+msgstr "右上箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowUp"
+msgstr "向上箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.AtSymbol"
+msgstr "At 符号（@）"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Audio"
+msgstr "音频"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Bell"
+msgstr "铃铛"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.BlockDefault"
+msgstr "区块默认"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.BlockMeta"
+msgstr "区块元数据"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.BlockTable"
+msgstr "区块表格"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Calendar"
+msgstr "日历"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.CapturePhoto"
+msgstr "拍照"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.CaptureVideo"
+msgstr "录像"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Cart"
+msgstr "购物车"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Category"
+msgstr "分类"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Caution"
+msgstr "注意"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChartBar"
+msgstr "条形图"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Check"
+msgstr "勾选"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronDown"
+msgstr "向下箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronDownSmall"
+msgstr "向下小箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronLeft"
+msgstr "向左箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronLeftSmall"
+msgstr "向左小箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronRight"
+msgstr "向右箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronRightSmall"
+msgstr "向右小箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronUp"
+msgstr "向上箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronUpDown"
+msgstr "上下箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronUpSmall"
+msgstr "向上小箭头"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Comment"
+msgstr "评论"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Cover"
+msgstr "封面"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Create"
+msgstr "创建"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Desktop"
+msgstr "桌面"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Download"
+msgstr "下载"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.DrawerLeft"
+msgstr "左侧抽屉"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.DrawerRight"
+msgstr "右侧抽屉"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Envelope"
+msgstr "信封"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Error"
+msgstr "错误"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.External"
+msgstr "外部"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.File"
+msgstr "文件"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Gallery"
+msgstr "画廊"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Group"
+msgstr "分组"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Heading"
+msgstr "标题"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Help"
+msgstr "帮助"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Home"
+msgstr "主页"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Image"
+msgstr "图片"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Info"
+msgstr "信息"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Key"
+msgstr "密钥"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Language"
+msgstr "语言"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.MapMarker"
+msgstr "地图标记"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Menu"
+msgstr "菜单"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Mobile"
+msgstr "手机"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.MoreHorizontal"
+msgstr "更多（水平）"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.MoreVertical"
+msgstr "更多（垂直）"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Next"
+msgstr "下一个"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Paragraph"
+msgstr "段落"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Payment"
+msgstr "付款"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Pencil"
+msgstr "铅笔"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.People"
+msgstr "人员"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Plus"
+msgstr "加号"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.PlusCircle"
+msgstr "加号圆圈"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Previous"
+msgstr "上一个"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Published"
+msgstr "已发布"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Quote"
+msgstr "引用"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Receipt"
+msgstr "收据"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Rss"
+msgstr "RSS"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Scheduled"
+msgstr "已计划"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Search"
+msgstr "搜索"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Settings"
+msgstr "设置"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shadow"
+msgstr "阴影"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Share"
+msgstr "分享"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shield"
+msgstr "盾牌"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shuffle"
+msgstr "随机播放"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.StarEmpty"
+msgstr "空心星"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.StarFilled"
+msgstr "填充星"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.StarHalf"
+msgstr "半星"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Store"
+msgstr "商店"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Styles"
+msgstr "样式"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Symbol"
+msgstr "符号"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.SymbolFilled"
+msgstr "填充符号"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Table"
+msgstr "表格"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tablet"
+msgstr "平板电脑"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tag"
+msgstr "标签"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tip"
+msgstr "提示"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Upload"
+msgstr "上传"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Verse"
+msgstr "诗"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "IconBlock.Title"
+msgstr "图标"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "IconBlock.Description"
+msgstr "插入 SVG 图标。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "IconBlock.Keyword"
+msgstr "图标"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Choose"
+msgstr "选择图标"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.ChooseTitle"
+msgstr "图标库"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Replace"
+msgstr "替换"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Search"
+msgstr "搜索"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.NoResults"
+msgstr "未找到结果。"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Loading"
+msgstr "正在加载…"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.FlipHorizontal"
+msgstr "水平翻转"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.FlipVertical"
+msgstr "垂直翻转"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Rotate"
+msgstr "旋转"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Label"
+msgstr "标签"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.LabelHelp"
+msgstr "简要描述图标以帮助屏幕阅读器用户。装饰性图标请留空。"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.LoadFailed"
+msgstr "无法加载图标。"
+
+#: src/NetPress.Api/Endpoints/IconEndpoints.cs
+msgid "IconLibrary.CollectionMissing"
+msgstr "图标集合{0}不存在。"
+
+#: src/NetPress.Api/Endpoints/IconEndpoints.cs
+msgid "IconLibrary.IconMissing"
+msgstr "图标{0}不存在。"

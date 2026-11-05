@@ -1,3 +1,4 @@
+import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
 import { closeHistory } from "prosemirror-history";
@@ -1061,6 +1062,7 @@ function SingleBlockTools(props: SingleProps) {
               />
             )}
             {["core/query-title", "core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
+            {definition?.name === "core/icon" && <IconToolbar store={store} node={target.node} />}
             {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && (
               <LayoutToolbar
                 definition={definition}

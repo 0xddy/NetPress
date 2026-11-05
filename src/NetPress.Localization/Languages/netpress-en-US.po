@@ -23350,3 +23350,431 @@ msgstr "Error: {0}"
 #: client/editor/src/canvas/views/math.tsx
 msgid "MathBlock.ParseError"
 msgstr "Error parsing mathematical expression: {0}"
+
+#: src/NetPress.Blocks/Icons/CoreIcons.cs
+msgid "IconLibrary.Core"
+msgstr "WordPress"
+
+#: src/NetPress.Blocks/Icons/CoreIcons.cs
+msgid "IconLibrary.Description"
+msgstr "Default icon collection."
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowDownLeft"
+msgstr "Arrow Down Left"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowDownRight"
+msgstr "Arrow Down Right"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowDown"
+msgstr "Arrow Down"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowLeft"
+msgstr "Arrow Left"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowRight"
+msgstr "Arrow Right"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowUpLeft"
+msgstr "Arrow Up Left"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowUpRight"
+msgstr "Arrow Up Right"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ArrowUp"
+msgstr "Arrow Up"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.AtSymbol"
+msgstr "At Symbol (@)"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Audio"
+msgstr "Audio"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Bell"
+msgstr "Bell"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.BlockDefault"
+msgstr "Block Default"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.BlockMeta"
+msgstr "Block Meta"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.BlockTable"
+msgstr "Block Table"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Calendar"
+msgstr "Calendar"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.CapturePhoto"
+msgstr "Capture Photo"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.CaptureVideo"
+msgstr "Capture Video"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Cart"
+msgstr "Cart"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Category"
+msgstr "Category"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Caution"
+msgstr "Caution"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChartBar"
+msgstr "Chart Bar"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Check"
+msgstr "Check"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronDown"
+msgstr "Chevron Down"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronDownSmall"
+msgstr "Chevron Down Small"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronLeft"
+msgstr "Chevron Left"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronLeftSmall"
+msgstr "Chevron Left Small"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronRight"
+msgstr "Chevron Right"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronRightSmall"
+msgstr "Chevron Right Small"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronUp"
+msgstr "Chevron Up"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronUpDown"
+msgstr "Chevron Up Down"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.ChevronUpSmall"
+msgstr "Chevron Up Small"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Comment"
+msgstr "Comment"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Cover"
+msgstr "Cover"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Create"
+msgstr "Create"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Desktop"
+msgstr "Desktop"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Download"
+msgstr "Download"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.DrawerLeft"
+msgstr "Drawer Left"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.DrawerRight"
+msgstr "Drawer Right"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Envelope"
+msgstr "Envelope"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Error"
+msgstr "Error"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.External"
+msgstr "External"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.File"
+msgstr "File"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Gallery"
+msgstr "Gallery"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Group"
+msgstr "Group"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Heading"
+msgstr "Heading"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Help"
+msgstr "Help"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Home"
+msgstr "Home"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Image"
+msgstr "Image"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Info"
+msgstr "Info"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Key"
+msgstr "Key"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Language"
+msgstr "Language"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.MapMarker"
+msgstr "Map Marker"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Menu"
+msgstr "Menu"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Mobile"
+msgstr "Mobile"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.MoreHorizontal"
+msgstr "More Horizontal"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.MoreVertical"
+msgstr "More Vertical"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Next"
+msgstr "Next"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Paragraph"
+msgstr "Paragraph"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Payment"
+msgstr "Payment"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Pencil"
+msgstr "Pencil"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.People"
+msgstr "People"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Plus"
+msgstr "Plus"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.PlusCircle"
+msgstr "Plus Circle"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Previous"
+msgstr "Previous"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Published"
+msgstr "Published"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Quote"
+msgstr "Quote"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Receipt"
+msgstr "Receipt"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Rss"
+msgstr "RSS"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Scheduled"
+msgstr "Scheduled"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Search"
+msgstr "Search"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Settings"
+msgstr "Settings"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shadow"
+msgstr "Shadow"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Share"
+msgstr "Share"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shield"
+msgstr "Shield"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shuffle"
+msgstr "Shuffle"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.StarEmpty"
+msgstr "Star Empty"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.StarFilled"
+msgstr "Star Filled"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.StarHalf"
+msgstr "Star Half"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Store"
+msgstr "Store"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Styles"
+msgstr "Styles"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Symbol"
+msgstr "Symbol"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.SymbolFilled"
+msgstr "Symbol Filled"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Table"
+msgstr "Table"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tablet"
+msgstr "Tablet"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tag"
+msgstr "Tag"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tip"
+msgstr "Tip"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Upload"
+msgstr "Upload"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Verse"
+msgstr "Verse"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "IconBlock.Title"
+msgstr "Icon"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "IconBlock.Description"
+msgstr "Insert an SVG icon."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "IconBlock.Keyword"
+msgstr "icon"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Choose"
+msgstr "Choose icon"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.ChooseTitle"
+msgstr "Icon library"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Replace"
+msgstr "Replace"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Search"
+msgstr "Search"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.NoResults"
+msgstr "No results found."
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Loading"
+msgstr "Loading…"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.FlipHorizontal"
+msgstr "Flip horizontal"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.FlipVertical"
+msgstr "Flip vertical"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Rotate"
+msgstr "Rotate"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.Label"
+msgstr "Label"
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.LabelHelp"
+msgstr "Briefly describe the icon to help screen reader users. Leave blank for decorative icons."
+
+#: client/editor/src/canvas/views/icon.tsx client/editor/src/toolbar/IconToolbar.tsx client/editor/src/inspector/IconPanel.tsx
+msgid "IconBlock.LoadFailed"
+msgstr "Unable to load icons."
+
+#: src/NetPress.Api/Endpoints/IconEndpoints.cs
+msgid "IconLibrary.CollectionMissing"
+msgstr "Icon collection {0} does not exist."
+
+#: src/NetPress.Api/Endpoints/IconEndpoints.cs
+msgid "IconLibrary.IconMissing"
+msgstr "Icon {0} does not exist."

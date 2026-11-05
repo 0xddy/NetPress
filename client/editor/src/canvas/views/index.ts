@@ -1,3 +1,4 @@
+import { IconView } from "./icon";
 import { DateWidgetsView } from "./date-widgets";
 import { MathView } from "./math";
 import { SearchView } from "./search";
@@ -82,6 +83,8 @@ export function createNodeViews(
     views[nodeName("core/media-text")] = (node, view, getPos) => new MediaTextView(node, view, getPos, context, mediaText);
   const spacer = definitions.find((definition) => definition.name === "core/spacer");
   if (spacer) views[nodeName("core/spacer")] = (node, view, getPos) => new SpacerView(node, view, getPos, spacer);
+  const icon = definitions.find(definition => definition.name === "core/icon");
+  if (icon) views[nodeName("core/icon")] = (node, view, getPos) => new IconView(node, view, getPos, icon, context);
   if (!codec) return views;
   views[nodeName("core/freeform")] = classicView(context);
   views[nodeName("core/terms-query")] = (node, view, getPos) => new TermsQueryView(node, view, getPos, codec);
