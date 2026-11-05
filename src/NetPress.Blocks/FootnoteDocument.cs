@@ -100,7 +100,7 @@ internal sealed class FootnoteDocument(IBlockRegistry registry)
         }
         var childrenChanged = false;
         var children = Map(block.Children, Scan, ref childrenChanged);
-        if (attrs is not null && block.Type == "core/quote" && block.GetString("citationFormat") == "html")
+        if (attrs is not null && (block.Type == "core/pullquote" || block.Type == "core/quote" && block.GetString("citationFormat") == "html"))
             edited |= Rewrite(attrs, "citation");
         return edited || childrenChanged ? Copy(block, edited ? JsonSerializer.SerializeToElement(attrs) : block.Attrs, children) : block;
     }

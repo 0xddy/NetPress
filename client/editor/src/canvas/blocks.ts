@@ -33,7 +33,7 @@ import { captionedNode, tableRows, type Codec } from "../serialize/json";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { newId } from "../serialize/ids";
-import { parseInline } from "../serialize/inline";
+import { codeInlineFragment, parseInline, serializeInline } from "../serialize/inline";
 import { SiblingSelection } from "./block-selection";
 import {
   allowsBlockNodes,
@@ -482,6 +482,8 @@ export const TRANSFORM_TARGETS: readonly string[] = [
   "core/list",
   "core/quote",
   "core/pullquote",
+  "core/preformatted",
+  "core/verse",
   "core/code",
 ];
 
@@ -489,6 +491,9 @@ function supportsTextTransform(from: string, to: string): boolean {
   if (from === to) return true;
   if (from === "core/pullquote") return ["core/paragraph", "core/heading"].includes(to);
   if (to === "core/pullquote") return ["core/paragraph", "core/heading"].includes(from);
+  if (from === "core/preformatted") return ["core/paragraph", "core/code", "core/verse"].includes(to);
+  if (to === "core/preformatted") return ["core/paragraph", "core/code", "core/verse"].includes(from);
+  if (from === "core/verse" || to === "core/verse") return from === "core/paragraph" || to === "core/paragraph";
   return true;
 }
 
@@ -593,6 +598,11 @@ export function transformBlock(
     }
     if (contents.length === 0) return false;
     const prepare = (fragment: Fragment) => {
+      if (["core/preformatted", "core/verse"].includes(toName)) {
+        const nodes: Node[] = [];
+        fragment.forEach((child) => nodes.push(child.type.name === "hard_break" ? codec.schema.text("\n", child.marks) : child));
+        return Fragment.from(nodes);
+      }
       if (!hasPlainInlineContent(toDefinition)) return fragment;
       const text = fragment.textBetween(0, fragment.size, "", (node) =>
         node.type.name === "hard_break"
@@ -603,6 +613,8 @@ export function transformBlock(
               ? String(node.attrs.latex ?? "")
               : "",
       );
+      if (toName === "core/code" && fromDefinition.name === "core/preformatted")
+        return codeInlineFragment(codec.schema, toType.create(), text, serializeInline(codec.schema, fragment).replace(/<br\s*\/?>/gi, "\n"));
       return text ? Fragment.from(codec.schema.text(text)) : Fragment.empty;
     };
     const id = target.node.attrs.id as string | null;
@@ -615,9 +627,17 @@ export function transformBlock(
     };
     // WordPress 在段落和标题间转换时携带锚点和文字对齐；新类型从默认宽度开始。
     const textAttrs =
-      toName === "core/pullquote" ? { anchor: target.node.attrs.anchor } : fromDefinition.attributes.blockWidth && toDefinition.attributes.blockWidth
+      ["core/pullquote", "core/preformatted"].includes(toName) ? { anchor: target.node.attrs.anchor } : fromDefinition.attributes.blockWidth && toDefinition.attributes.blockWidth
         ? { anchor: target.node.attrs.anchor, align: target.node.attrs.align }
         : {};
+    const preserveAuthorAttrs = fromDefinition.name === "core/preformatted" ||
+      fromDefinition.name === "core/verse" && toName === "core/paragraph" ||
+      fromDefinition.name === "core/paragraph" && toName === "core/verse";
+    const authorAttrs = preserveAuthorAttrs
+      ? Object.fromEntries(Object.entries(target.node.attrs).filter(([name]) => name in (toType.spec.attrs ?? {})))
+      : {};
+    if (fromDefinition.name === "core/paragraph" && toName === "core/verse") authorAttrs.textAlign = target.node.attrs.align;
+    if (fromDefinition.name === "core/verse" && toName === "core/paragraph") authorAttrs.align = target.node.attrs.textAlign;
     let replacement: Node[];
     try {
       switch (toDefinition.content.kind) {
@@ -625,8 +645,12 @@ export function transformBlock(
           replacement = contents.map((content, i) =>
             toType.createChecked(
               {
+                ...authorAttrs,
                 ...textAttrs,
                 ...attrs,
+                ...(toName === "core/code" && fromDefinition.name === "core/preformatted" && serializeInline(codec.schema, content).includes("<")
+                  ? { formattedText: serializeInline(codec.schema, content).replace(/<br\s*\/?>/gi, "\n") }
+                  : {}),
                 ...(i === 0 ? retained : {}),
                 lock,
                 id: i === 0 ? id : null,
@@ -671,7 +695,8 @@ export function transformBlock(
     if (!target.parent.canReplace(target.index, target.index + 1, Fragment.from(replacement)))
       return false;
     if (dispatch) {
-      const tr = (fromDefinition.name === "core/pullquote" || toName === "core/pullquote" ? closeHistory(state.tr) : state.tr).replaceWith(target.pos, target.end, replacement);
+      const separateHistory = [fromDefinition.name, toName].some((name) => ["core/pullquote", "core/preformatted", "core/verse"].includes(name));
+      const tr = (separateHistory ? closeHistory(state.tr) : state.tr).replaceWith(target.pos, target.end, replacement);
       tr.setSelection(Selection.near(tr.doc.resolve(target.pos + 1), 1));
       dispatch(tr.scrollIntoView());
     }

@@ -19876,3 +19876,35 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
 msgid "Pullquote.CitationPlaceholder"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Text"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Placeholder"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Poetry"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryText"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryPlaceholder"
+msgstr ""

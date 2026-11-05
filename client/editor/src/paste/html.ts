@@ -12,6 +12,7 @@ import { inlineImageAttrs } from "../canvas/figure-html";
 import { inlineMathAttrs, inlineMathDOM } from "../schema/inline-math";
 import { footnoteAttrs, footnoteDOM, footnoteId } from "../schema/footnote";
 import { mediaTextDomAttrs, mediaTextLayout } from "../schema/media-text";
+import { preservePreHtmlNewlines } from "../serialize/clipboard";
 
 /** 每个标签允许留下的属性；其余（style / class / id / lang / dir ……）一律删掉。 */
 const KEEP_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
@@ -53,6 +54,7 @@ export function cleanPastedHtml(html: string): string {
   dropTrailingBreaks(body);
   removeEmptyBlocks(body);
   collapseNbsp(body);
+  preservePreHtmlNewlines(body);
   return body.innerHTML;
 }
 
@@ -334,6 +336,12 @@ function stripAttributes(root: Element): void {
         : null;
     const align = isCell ? tableCellAlignmentFromDOM(element as HTMLElement) : null;
     const span = isCell ? cellSpanFromDOM(element as HTMLElement) : null;
+    const preKind = element.localName === "pre"
+      ? element.matches(".wp-block-verse,.np-block-verse") ? "np-block-verse"
+        : element.matches(".wp-block-preformatted,.np-block-preformatted") ? "np-block-preformatted" : null
+      : null;
+    const preAnchor = preKind ? element.getAttribute("id") : null;
+    const preAlign = preKind === "np-block-verse" ? ["left", "center", "right"].find((value) => element.classList.contains(`has-text-align-${value}`)) : null;
     const language =
       element.localName === "pre"
         ? (element.getAttribute("data-language") ??
@@ -375,6 +383,8 @@ function stripAttributes(root: Element): void {
         element.removeAttribute(attribute.name);
     }
     if (buttonClass.length) element.setAttribute("class", buttonClass.join(" "));
+    if (preKind) element.setAttribute("class", preKind + (preAlign ? ` has-text-align-${preAlign}` : ""));
+    if (preAnchor && isAnchor(preAnchor)) element.setAttribute("id", preAnchor);
     if (buttonAnchor && isAnchor(buttonAnchor)) element.setAttribute("id", buttonAnchor);
     if (
       element.localName === "button" &&

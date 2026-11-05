@@ -22139,3 +22139,35 @@ msgstr "Add quote"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
 msgid "Pullquote.CitationPlaceholder"
 msgstr "Add citation"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Title"
+msgstr "Preformatted"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Description"
+msgstr "Add text that respects your spacing and tabs, and also allows styling."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Text"
+msgstr "Preformatted text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Placeholder"
+msgstr "Write preformatted text…"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Poetry"
+msgstr "Poetry"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryDescription"
+msgstr "Insert poetry. Use special spacing formats. Or quote song lyrics."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryText"
+msgstr "Poetry text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryPlaceholder"
+msgstr "Write poetry…"

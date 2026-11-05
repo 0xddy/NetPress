@@ -38,7 +38,7 @@ export function parseInline(
   const container = document.createElement("template");
   container.innerHTML = html;
   const options =
-    into.type.spec.code || preserveWhitespace
+    into.type.spec.code || into.type.spec.whitespace === "pre" || preserveWhitespace
       ? { topNode: into, preserveWhitespace: "full" as const }
       : { topNode: into };
   return parserFor(schema).parse(container.content, options).content;

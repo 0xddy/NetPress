@@ -370,6 +370,13 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           ...(cite ? [cite] : []),
         ];
       };
+    case "core/preformatted":
+    case "core/verse":
+      return (node) => ["pre", {
+        class: [definition.name === "core/verse" ? "np-block-verse" : "np-block-preformatted", textAlignmentClass(node.attrs.textAlign)].filter(Boolean).join(" "),
+        "aria-label": __(definition.name === "core/verse" ? "Preformatted.PoetryText" : "Preformatted.Text"),
+        "data-placeholder": __(definition.name === "core/verse" ? "Preformatted.PoetryPlaceholder" : "Preformatted.Placeholder"),
+      }, 0];
     case "core/code":
       return (node) => [
         "pre",
@@ -599,6 +606,12 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/verse":
+      return [{ tag: "pre:is(.wp-block-verse,.np-block-verse)", priority: 75,
+        getAttrs: (element) => ({ anchor: element.id || null, textAlign: ["left", "center", "right"].find((align) => element.classList.contains(`has-text-align-${align}`)) ?? null }) }];
+    case "core/preformatted":
+      return [{ tag: "pre", priority: 60, getAttrs: (element) => element.matches(".wp-block-verse,.np-block-verse,[data-np-markdown]") ||
+        !element.matches(".wp-block-preformatted,.np-block-preformatted") && element.children.length === 1 && element.firstChild instanceof Element && element.firstChild.tagName === "CODE" ? false : { anchor: element.id || null } }];
     case "core/pullquote":
       return [{ tag: "figure:is(.wp-block-pullquote,.np-block-pullquote)", priority: 75,
         getAttrs: (element) => ({ citation: element.querySelector("blockquote > cite")?.innerHTML ?? "", anchor: element.id || null,
@@ -929,7 +942,11 @@ const MARKS: Record<string, MarkSpec> = {
     parseDOM: [
       {
         tag: "code",
-        getAttrs: (element) => (element.parentElement?.localName === "pre" ? false : null),
+        getAttrs: (element) => {
+          const pre = element.parentElement;
+          return pre?.localName === "pre" && !pre.matches(".np-block-preformatted,.wp-block-preformatted,.np-block-verse,.wp-block-verse") &&
+            pre.children.length === 1 && pre.firstChild === element ? false : null;
+        },
       },
     ],
     toDOM: () => ["code", 0],
@@ -984,6 +1001,7 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";
     // core/post-content 在编辑器中是文档根；分页符不进入任意容器的 block 组。
     if (definition.name === "core/nextpage") spec.group = "content_body";
+    if (["core/preformatted", "core/verse"].includes(definition.name)) spec.whitespace = "pre";
     const rules = parseDOM(definition);
     if (rules) spec.parseDOM = rules;
     const content = contentExpression(definition, definitions);

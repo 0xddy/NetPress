@@ -832,10 +832,10 @@ function SingleBlockTools(props: SingleProps) {
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const siteIdentity = ["core/site-title", "core/site-tagline"].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse"].includes(definition?.name ?? "");
   const media =
     quote ||
-    siteIdentity ||
+    separateTextAlign ||
     ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
@@ -1005,7 +1005,7 @@ function SingleBlockTools(props: SingleProps) {
                 onClose={focus}
               />
             )}
-            {(quote || siteIdentity) && definition?.attributes.textAlign?.type === "enum" && (
+            {(quote || separateTextAlign) && definition?.attributes.textAlign?.type === "enum" && (
               <ToolbarMenu
                 label={__("BlockTools.AlignText")}
                 icon={TEXT_ALIGNS[String(target.node.attrs.textAlign)]?.icon ?? "align-left"}

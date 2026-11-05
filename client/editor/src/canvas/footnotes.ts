@@ -18,6 +18,7 @@ import { footnoteId, footnoteNotes, type Footnote } from "../schema/footnote";
 import { bindingsOf } from "../bindings/service";
 import { newId } from "../serialize/ids";
 import { parseInline, serializeInline } from "../serialize/inline";
+import { preservePreHtmlNewlines } from "../serialize/clipboard";
 import type { EditorStore } from "../ui/store";
 import { definitionOf } from "./blocks";
 import { notifyQuoteFormat } from "./quote-format";
@@ -136,8 +137,7 @@ export function syncFootnotes(
     }
     node.forEach((child, offset) => visit(child, pos + 1 + offset));
     if (
-      node.type.name === nodeName("core/quote") &&
-      node.attrs.citationFormat === "html" &&
+      (node.type.name === nodeName("core/pullquote") || node.type.name === nodeName("core/quote") && node.attrs.citationFormat === "html") &&
       String(node.attrs.citation).includes("data-fn")
     ) {
       const paragraph = state.schema.nodes[nodeName("core/paragraph")]!;
@@ -192,6 +192,7 @@ export function footnotesPlugin(): Plugin {
         const id = footnoteId(ref.getAttribute("data-fn"));
         if (id && cache.has(id)) ref.setAttribute("data-np-note", cache.get(id)!);
       }
+      preservePreHtmlNewlines(dom);
       return dom;
     }
   })();

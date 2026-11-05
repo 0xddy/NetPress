@@ -399,6 +399,28 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       minHeight: true,
     },
   },
+  ...(["core/preformatted", "core/verse"] as const).map((name): BlockDefinition => ({
+    name,
+    get title() { return __(name === "core/verse" ? "Preformatted.Poetry" : "Preformatted.Title"); },
+    get description() { return __(name === "core/verse" ? "Preformatted.PoetryDescription" : "Preformatted.Description"); },
+    category: "text",
+    icon: name === "core/verse" ? "verse" : "preformatted",
+    attributes: {
+      ...TEXT_APPEARANCE,
+      content: richtext(() => __("Catalog.Text")),
+      ...(name === "core/verse" ? {
+        textAlign: { type: "enum" as const, values: ["left", "center", "right"] },
+        elements: { type: "object" as const },
+        backgroundImage: { type: "object" as const },
+        backgroundSize: { type: "string" as const, maxLength: 64 },
+        backgroundPosition: { type: "string" as const, maxLength: 64 },
+        backgroundRepeat: { type: "enum" as const, values: ["repeat", "no-repeat"] },
+        backgroundAttachment: { type: "enum" as const, values: ["scroll", "fixed"] },
+      } : {}),
+    },
+    content: { kind: "inline", attribute: "content" },
+    supports: { ...TYPOGRAPHY, anchor: true, minHeight: name === "core/verse" },
+  })),
   {
     name: "core/code",
     get title() {

@@ -4,6 +4,15 @@ import type { Slice } from "prosemirror-model";
 import { UNKNOWN, nodeName } from "../schema/schema";
 import { blockOf, type Codec } from "./json";
 
+/** HTML 解析会吞掉 pre 起始的一个 LF；仅在输出新建的 HTML 容器前补一次，不修改画布。 */
+export function preservePreHtmlNewlines(root: ParentNode): void {
+  for (const pre of root.querySelectorAll("pre:is(.np-block-preformatted,.wp-block-preformatted,.np-block-verse,.wp-block-verse)")) {
+    const first = pre.firstChild;
+    if (first?.nodeType === 3 && first.textContent?.startsWith("\n"))
+      pre.insertBefore(pre.ownerDocument.createTextNode("\n"), first);
+  }
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -22139,3 +22139,35 @@ msgstr "添加引用"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/quote-citation.ts
 msgid "Pullquote.CitationPlaceholder"
 msgstr "添加引文"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Title"
+msgstr "预格式"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Description"
+msgstr "添加符合间距和标签的文字，也可设置样式。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Text"
+msgstr "预格式化文字"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Placeholder"
+msgstr "编写预格式化文字…"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.Poetry"
+msgstr "诗"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryDescription"
+msgstr "插入诗歌，使用特殊的空白格式，或引用歌词。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryText"
+msgstr "诗歌文字"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
+msgid "Preformatted.PoetryPlaceholder"
+msgstr "写诗…"

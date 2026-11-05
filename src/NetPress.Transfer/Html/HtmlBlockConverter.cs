@@ -299,9 +299,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/preformatted":
             case "core/verse":
             {
-                // 这两类的 pre 本身就是富文本；内嵌 code 只是格式，不能只取它而丢掉周围正文。
                 var pre = body.QuerySelector("pre") ?? body;
-                return [Make("core/code", ImportCode(attrs, pre, pre, options))];
+                return [Preformatted(frame.Name, attrs, pre, options)];
             }
 
             case "core/image":
@@ -630,6 +629,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "pre":
             {
+                var verse = element.ClassList.Contains("wp-block-verse") || element.ClassList.Contains("np-block-verse");
+                var preformatted = element.ClassList.Contains("wp-block-preformatted") || element.ClassList.Contains("np-block-preformatted");
+                if (verse || preformatted || element.Children.Length != 1 || element.FirstChild is not IElement { LocalName: "code" })
+                    return [Preformatted(verse ? "core/verse" : "core/preformatted", null, element, options)];
                 var code = element.QuerySelector("code") ?? element;
                 return [Make("core/code", ImportCode(null, element, code, options))];
             }
@@ -786,6 +789,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
         return Make("core/list-item", Attrs(("text", RewriteInline(text.ToString().Trim(), options))), children.Count == 0 ? null : children);
     }
+
+    private Block Preformatted(string name, JsonObject? attrs, IElement pre, HtmlConvertOptions options) =>
+        Make(name, PreformattedTransfer.Import(attrs, pre, ProjectInline(pre, options) ?? RewriteInline(pre.InnerHtml, options), options.RewriteUrl));
 
     private Block Pullquote(JsonObject? attrs, IElement? figure, IElement? quote, HtmlConvertOptions options)
     {

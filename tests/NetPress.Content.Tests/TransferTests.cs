@@ -51,6 +51,87 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 预格式与诗经公开WXR保留首行空白富文本及专用身份()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var author = users.Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var converter = new HtmlBlockConverter();
+        const string pre = "\n  首<strong>粗体</strong>\n\n\t前<code>内码</code>后 &amp; 声  ";
+        const string verse = "\n\n  <em>诗行</em>\n\t<a href=\"/poem\">链接</a>  ";
+        var tree = converter.Convert("<!-- wp:preformatted {\"anchor\":\"pre-anchor\",\"className\":\"custom-pre\",\"metadata\":{\"name\":\"空白预格式\"},\"style\":{\"typography\":{\"fontSize\":\"21px\"},\"spacing\":{\"margin\":{\"left\":\"4px\"}}}} --><pre class=\"wp-block-preformatted\">\n" + pre + "</pre><!-- /wp:preformatted -->" +
+            "<!-- wp:verse {\"style\":{\"typography\":{\"textAlign\":\"right\"},\"dimensions\":{\"minHeight\":\"100px\"}}} --><pre class=\"wp-block-verse\">\n" + verse + "</pre><!-- /wp:verse -->");
+        Assert.Equal(["core/preformatted", "core/verse"], tree.Blocks.Select(static block => block.Type));
+        Assert.Equal(pre, tree.Blocks[0].GetString("content"));
+        Assert.Equal(verse, tree.Blocks[1].GetString("content"));
+        Assert.All(tree.Blocks, static block => Assert.Empty(block.Children));
+        var contents = services.GetRequiredService<IContentStore>();
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "空白正文", Slug = "preserved-pre", AuthorId = author, Status = ContentStatus.Published, Body = tree }, Ct)).Content!;
+        Assert.Equal(pre, saved.Body.Blocks[0].GetString("content"));
+        Assert.Equal(verse, saved.Body.Blocks[1].GetString("content"));
+        var rendered = await services.GetRequiredService<IBlockRenderer>().RenderAsync(saved.Body, cancellationToken: Ct);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(rendered.Value))
+        {
+            var blocks = document.QuerySelectorAll("pre");
+            Assert.Equal(2, blocks.Length);
+            Assert.Equal("pre-anchor", blocks[0].Id);
+            Assert.Contains("np-block-preformatted", blocks[0].ClassName, StringComparison.Ordinal);
+            Assert.Equal("\n  首粗体\n\n\t前内码后 & 声  ", blocks[0].TextContent);
+            Assert.NotNull(blocks[0].QuerySelector("strong"));
+            Assert.Equal("内码", blocks[0].QuerySelector("code")!.TextContent);
+            Assert.Contains("font-size:21px", blocks[0].GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Equal("\n\n  诗行\n\t链接  ", blocks[1].TextContent);
+            Assert.Contains("np-block-verse", blocks[1].ClassName, StringComparison.Ordinal);
+            Assert.Contains("has-text-align-right", blocks[1].ClassName, StringComparison.Ordinal);
+            Assert.Contains("min-height:100px", blocks[1].GetAttribute("style"), StringComparison.Ordinal);
+        }
+        var before = saved.Body.ToJson();
+        Assert.Contains("np-block-verse", (await site.SendAsync("/preserved-pre", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(before, (await contents.GetAsync(saved.Id, Ct))!.Body.ToJson());
+        Assert.Contains("首", PostData.Excerpt(saved, 120, NetPress.Localization.I18n.Source), StringComparison.Ordinal);
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Contains("<!-- wp:preformatted", markup, StringComparison.Ordinal);
+        Assert.Contains("<!-- wp:verse", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<!-- wp:code", markup, StringComparison.Ordinal);
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "preserved-pre-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "preserved-pre-public", Ct))!;
+        Assert.Equal(saved.Body.Blocks.Select(static block => block.Type), restored.Body.Blocks.Select(static block => block.Type));
+        Assert.Equal(pre, restored.Body.Blocks[0].GetString("content"));
+        Assert.Equal(verse, restored.Body.Blocks[1].GetString("content"));
+        Assert.Equal("4px", restored.Body.Blocks[0].GetString("customMarginLeft"));
+        Assert.Equal("空白预格式", restored.Body.Blocks[0].Attrs!.Value.GetProperty("metadata").GetProperty("name").GetString());
+        var classic = converter.Convert("<pre>前<code>内码</code>后<br>保留</pre><pre class=\"wp-block-verse\"><em>诗</em><br>尾</pre><pre><code>真正代码</code></pre>");
+        Assert.Equal(["core/preformatted", "core/verse", "core/code"], classic.Blocks.Select(static block => block.Type));
+        Assert.Equal("前<code>内码</code>后\n保留", classic.Blocks[0].GetString("content"));
+        var noteIds = new[] { "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222" };
+        static string NoteRef(string id) => $"<sup data-fn=\"{id}\" class=\"fn\"><a href=\"#{id}\" id=\"{id}-link\">9</a></sup>";
+        var notes = new BlockTree
+        {
+            Blocks = [
+            new Block { Type = "core/pullquote", Attrs = JsonSerializer.SerializeToElement(new { value = "正文" + NoteRef(noteIds[0]), citation = "出处" + NoteRef(noteIds[1]) }) },
+            new Block { Type = "core/footnotes", Attrs = JsonSerializer.SerializeToElement(new { notes = noteIds.Select((id, index) => new { id, content = "注释" + index.ToString(CultureInfo.InvariantCulture) }) }) },
+        ]
+        };
+        var withNotes = (await contents.SaveAsync(new ContentDraft("post") { Title = "新富文本脚注", AuthorId = author, Body = notes }, Ct)).Content!;
+        Assert.Contains(">2</a>", withNotes.Body.Blocks[0].GetString("citation"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 引文经公开WXR保持专用外壳双富文本及作者外观()
     {
         await using var factory = new SiteFactory();
@@ -3649,13 +3730,12 @@ public sealed class TransferTests
         Assert.Contains("href=\"https://new.example/path?a=1&amp;b=2\"", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
         foreach (var block in imported.Blocks.Skip(12).Take(6))
             Assert.Null(block.GetString("formattedText"));
-        Assert.Equal("首行\n次粗体\n末行", imported.Blocks[18].GetString("text"));
-        Assert.Equal("首行\n次<strong>粗体</strong>\n末行", imported.Blocks[18].GetString("formattedText"));
-        Assert.Equal("诗行\n\n尾 & 声", imported.Blocks[19].GetString("text"));
-        Assert.Equal("<em>诗行</em>\n\n尾 &amp; 声", imported.Blocks[19].GetString("formattedText"));
-        Assert.Equal("前内码后\n保留", imported.Blocks[20].GetString("text"));
-        Assert.Equal("前<code>内码</code>后\n保留", imported.Blocks[20].GetString("formattedText"));
-        Assert.Equal("无格式\n换行", imported.Blocks[21].GetString("text"));
+        Assert.Equal("core/preformatted", imported.Blocks[18].Type);
+        Assert.Equal("首行\n次<strong>粗体</strong>\n末行", imported.Blocks[18].GetString("content"));
+        Assert.Equal("core/verse", imported.Blocks[19].Type);
+        Assert.Equal("<em>诗行</em>\n\n尾 &amp; 声", imported.Blocks[19].GetString("content"));
+        Assert.Equal("前<code>内码</code>后\n保留", imported.Blocks[20].GetString("content"));
+        Assert.Equal("无格式\n换行", imported.Blocks[21].GetString("content"));
         foreach (var block in imported.Blocks)
         {
             foreach (var key in new[] { "align", "dropCap", "marginLeft", "marginRight", "customMarginLeft", "customMarginRight" })

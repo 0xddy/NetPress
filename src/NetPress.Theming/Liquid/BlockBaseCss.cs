@@ -57,6 +57,9 @@ public static class BlockBaseCss
         :where(.np-block-pullquote).is-style-solid-color>blockquote{margin-inline:auto;max-width:60%}
         :where(.np-block-pullquote).is-style-solid-color>blockquote>p{margin-block:0;font-size:2em}
         :where(.np-block-pullquote).is-style-solid-color>blockquote>cite{text-transform:none;font-style:normal}
+        :where(.np-block-preformatted){white-space:pre-wrap;overflow-wrap:break-word}
+        :where(.np-block-preformatted.has-background){padding:1.25em 2.375em}
+        :where(pre.np-block-verse){box-sizing:border-box;overflow:auto;white-space:pre-wrap;min-width:1em;word-break:break-word;font-family:inherit;background-size:cover}
         :where(.is-layout-flow,.is-layout-constrained)>*{margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));margin-block-end:0}
         :where(.is-layout-flow,.is-layout-constrained)>:first-child{margin-block-start:0}
         :where(.is-layout-flow,.is-layout-constrained)>:last-child{margin-block-end:0}

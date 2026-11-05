@@ -48,7 +48,7 @@ internal static class CoreBlocks
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
     internal static IReadOnlyList<string> Names { get; } =
     [
-        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/code", "core/markdown", "core/footnotes",
+        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/preformatted", "core/verse", "core/code", "core/markdown", "core/footnotes",
         "core/image", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
@@ -173,6 +173,32 @@ internal static class CoreBlocks
             .Content(BlockContent.Inline("value"))
             .Supports(Typography with { Anchor = true, Align = ["left", "right", "wide", "full"], MinHeight = true })
             .RenderWith<PullquoteBlock>());
+
+        foreach (var name in new[] { "core/preformatted", "core/verse" })
+        {
+            var verse = name == "core/verse";
+            registry.Add(name, b =>
+            {
+                b.Title(verse ? I18n.Mark("Preformatted.Poetry") : I18n.Mark("Preformatted.Title"))
+                    .Description(verse ? I18n.Mark("Preformatted.PoetryDescription") : I18n.Mark("Preformatted.Description"))
+                    .Category(BlockCategories.Text).Icon(verse ? "verse" : "preformatted")
+                    .Attribute(BlockAttributeDefinition.RichText("content", I18n.Mark("Catalog.Text")))
+                    .TextAppearance()
+                    .Content(BlockContent.Inline("content"))
+                    .Supports(Typography with { Anchor = true, MinHeight = verse })
+                    .RenderWith<PreformattedBlock>();
+                if (verse)
+                {
+                    b.Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+                        .Attribute(BlockAttributeDefinition.Record("elements"))
+                        .Attribute(BlockAttributeDefinition.Record("backgroundImage"))
+                        .Attribute(BlockAttributeDefinition.Text("backgroundSize", defaultValue: null, maxLength: 64))
+                        .Attribute(BlockAttributeDefinition.Text("backgroundPosition", defaultValue: null, maxLength: 64))
+                        .Attribute(BlockAttributeDefinition.Enum("backgroundRepeat", ["repeat", "no-repeat"]) with { Default = null })
+                        .Attribute(BlockAttributeDefinition.Enum("backgroundAttachment", ["scroll", "fixed"]) with { Default = null });
+                }
+            });
+        }
 
         // text 始终是完整的字面源码，仅在作者主动格式化时另存受限行内片段。
         registry.Add("core/code", b => b

@@ -338,6 +338,14 @@ it("引文完整画布场景：双编辑区、富文本换行、稳定DOM、绑�
     const bound = canvas.getTree();
     expect(convert("core/pullquote")).toBe(false);
     expect(canvas.getTree()).toEqual(bound);
+    const noteIds = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+    const noteRef = (id: string) => `<sup data-fn="${id}" class="fn"><a href="#${id}" id="${id}-link">9</a></sup>`;
+    await load([
+      { id: "pull", type: "core/pullquote", attrs: { value: `正文${noteRef(noteIds[0]!)}`, citation: `出处${noteRef(noteIds[1]!)}` } },
+      { id: "notes", type: "core/footnotes", attrs: { notes: noteIds.map((id, index) => ({ id, content: `注释${index}` })) } },
+    ]);
+    expect(found().node.attrs.citation).toContain(">2</a>");
+    expect(canvas.getTree().blocks.at(-1)!.attrs!.notes).toEqual(noteIds.map((id, index) => ({ id, content: `注释${index}` })));
   } finally {
     render(null, ui);
     render(null, sidebar);
