@@ -2,6 +2,7 @@ using System.Globalization;
 using Fluid;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
@@ -57,12 +58,15 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
         if (CommentRules.IsAutoClosed(content, discussion.AutoCloseDays, _time))
             return Html.Empty;
         var path = _router.PermalinkFor(content) ?? http.Request.Path.Value ?? "/";
-        var onOwner = string.Equals(http.Request.Path.Value, path, StringComparison.Ordinal);
-        var page = onOwner && int.TryParse(http.Request.Query["cpage"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : 1;
+        var canonical = path.Split('?', 2);
+        var onOwner = string.Equals(http.Request.Path.Value, canonical[0], StringComparison.Ordinal)
+            && (canonical.Length == 1 || QueryHelpers.ParseQuery(canonical[1]).All(pair =>
+                http.Request.Query.TryGetValue(pair.Key, out var actual) && actual.SequenceEqual(pair.Value)));
+        var page = onOwner && int.TryParse(http.Request.Query["cpage"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : 0;
         CommentsView? comments = null;
         if (onOwner && long.TryParse(http.Request.Query["replytocom"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var replyId) && replyId > 0)
             comments = await _views.CommentsAsync(content.Id, path, page, replyId, cancellationToken).ConfigureAwait(false);
-        var returnUrl = page > 1 ? path + "?cpage=" + page.ToString(CultureInfo.InvariantCulture) : path;
+        var returnUrl = CommentLinks.PageFor(path, page, "");
         var authenticated = http.User.Identities.Any(static identity => identity.IsAuthenticated);
         var mustLogIn = discussion.RequireLogin && !authenticated;
         var token = mustLogIn ? null : http.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(http);

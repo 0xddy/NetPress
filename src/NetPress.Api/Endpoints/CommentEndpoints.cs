@@ -174,9 +174,12 @@ public static class CommentEndpoints
             return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
         }
 
-        var tree = await comments.TreeAsync(id, cancellationToken);
         var discussion = await options.DiscussionAsync(cancellationToken);
-        return Results.Ok(Mappers.ToResponse(tree, discussion.ThreadDepth).ToArray());
+        var depth = CommentRules.ThreadDepth(discussion);
+        var tree = comments is ICommentThreadStore threads
+            ? (await threads.QueryThreadAsync(new CommentThreadQuery(id) { Threaded = depth > 1, ChronologicalPages = true }, cancellationToken)).Items
+            : await comments.TreeAsync(id, cancellationToken);
+        return Results.Ok(Mappers.ToResponse(tree, depth).ToArray());
     }
 
     private static async Task<Content?> PublicContentAsync(HttpContext http, IContentStore contents, IContentTypeRegistry types, long id, CancellationToken cancellationToken)

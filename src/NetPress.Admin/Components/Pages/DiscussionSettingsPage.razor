@@ -1,10 +1,9 @@
-@* 讨论设置（照 WordPress options-discussion.php 的分组与行序）：默认文章设置、其他评论设置、发送电子邮件通知我、
-   在评论显示之前、评论审核、禁止使用的评论关键字、头像。每组是左标签一行，一行里竖排若干复选框；数字与下拉按 WordPress 嵌在句子里。
+@* 讨论设置（照 WordPress options-discussion.php 的分组与行序）：默认文章设置、其他评论设置、评论分页、发送电子邮件通知我、
+   在评论显示之前、评论审核、禁止使用的评论关键字、头像。每组是左标签一行，一行里竖排若干复选框与独立关联标签的控件。
    整页一张静态表单，Blazor 的表单处理接 POST；校验没过就用用户填的值回到页面；成功回 ?settings-updated=true。
    校验与 PUT /api/v1/settings/discussion 一致。
    WordPress 的 pingback / trackback 两行（尝试通知被链接的博客、允许链接通知）NetPress 没有这个功能，不画；
-   「分页显示评论」里 WordPress 还有「默认显示最后 / 第一页」，NetPress 只有一个「新的在前 / 旧的在前」，
-   照 WordPress「在每个页面顶部显示 较新 / 较旧 的评论」那一行写；头像那组 WordPress 还有「默认头像」与「最高分级」，
+   分页默认显示最后 / 第一页与每页的评论顺序分别设置；头像那组 WordPress 还有「默认头像」与「最高分级」，
    NetPress 的头像是用户自己上传的媒体（没有 Gravatar 分级），只留「显示头像」。 *@
 @page "/admin/settings/discussion"
 @inherits AdminPage
@@ -55,29 +54,33 @@
       </label>
       @Issue("autoCloseDays")
       <NpCheckbox Name="showCommentsCookiesOptIn" Value="@d.ShowCommentCookiesOptIn" Text="@T["DiscussionSettingsPage.ShowCommentsCookiesOptIn"].Value" />
-      <label class="np-check">
-        <input type="checkbox" name="threaded" checked="@(d.ThreadDepth > 1)" />
-        <span class="np-check__text">
-          @T["DiscussionSettingsPage.Activate"].Value
-          <input class="np-input np-input--sm pg-options__num" type="number" name="threadDepth" value="@SiteOptionsService.Str(d.ThreadDepth > 1 ? d.ThreadDepth : 5)" min="1" max="10" step="1" aria-label="@T["DiscussionSettingsPage.NestingLevels"].Value" />
-          @T["DiscussionSettingsPage.LevelsDeep"].Value
-        </span>
-      </label>
-      @Issue("threadDepth")
-      <label class="np-check">
-        <input type="checkbox" name="paginate" checked="@d.Paginate" />
-        <span class="np-check__text">
-          @T["DiscussionSettingsPage.BreakCommentsIntoPagesWith"].Value
-          <input class="np-input np-input--sm pg-options__num" type="number" name="commentsPerPage" value="@SiteOptionsService.Str(d.CommentsPerPage)" min="1" max="500" step="1" aria-label="@T["DiscussionSettingsPage.ItemsPerPage"].Value" />
-          @T["DiscussionSettingsPage.TopLevelComments"].Value
-        </span>
-      </label>
-      @Issue("commentsPerPage")
-      <p class="pg-options__line">
-        <label for="np-comment-order">@T["DiscussionSettingsPage.ShowAtTheTopOfEveryPage"].Value</label>
-        <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" />
-        <span>@T["DiscussionSettingsPage.Comments"].Value</span>
-      </p>
+      <NpCheckbox Name="threaded" Value="@(d.Threaded && d.ThreadDepth > 1)" Text="@T["Discussion.Threaded"].Value" />
+      <div class="pg-options__sub">
+        <div class="pg-options__line">
+          <label for="np-thread-depth">@T["Discussion.ThreadDepth"].Value</label>
+          <NpSelect Id="np-thread-depth" Name="threadDepth" Value="@SiteOptionsService.Str(d.ThreadDepth > 1 ? d.ThreadDepth : 5)" Options="ThreadDepths" Auto />
+        </div>
+        @Issue("threadDepth")
+      </div>
+    </NpSettingsRow>
+    <NpSettingsRow Label="@T["Discussion.CommentPagination"].Value">
+      <NpCheckbox Name="paginate" Value="@d.Paginate" Text="@T["Discussion.BreakPages"].Value" />
+      <div class="pg-options__sub">
+        <div class="pg-options__line">
+          <label for="np-comments-per-page">@T["Discussion.PerPage"].Value</label>
+          <NpInput Id="np-comments-per-page" Name="commentsPerPage" Type="number" Value="@SiteOptionsService.Str(d.CommentsPerPage)" Size="NpSize.Sm" class="pg-options__num" min="1" max="500" step="1" />
+        </div>
+        @Issue("commentsPerPage")
+        <div class="pg-options__line">
+          <label for="np-default-comment-page">@T["Discussion.DefaultPage"].Value</label>
+          <NpSelect Id="np-default-comment-page" Name="defaultPage" Value="@(d.DefaultLastPage ? "newest" : "oldest")" Options="DefaultPages" Auto />
+        </div>
+        <div class="pg-options__line">
+          <label for="np-comment-order">@T["DiscussionSettingsPage.ShowAtTheTopOfEveryPage"].Value</label>
+          <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" />
+          <span>@T["DiscussionSettingsPage.Comments"].Value</span>
+        </div>
+      </div>
     </NpSettingsRow>
     <NpSettingsRow Label="@T["DiscussionSettingsPage.EmailMeWhenever"].Value">
       <NpCheckbox Name="notifyAuthor" Value="@d.NotifyAuthor" Text="@T["DiscussionSettingsPage.AnyonePostsAComment"].Value" />
@@ -113,7 +116,11 @@
 @code {
     private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
 
-    private IReadOnlyList<NpOption> Orders => [new("newest", T["DiscussionSettingsPage.Newer"].Value), new("oldest", T["DiscussionSettingsPage.Older"].Value)];
+    private IReadOnlyList<NpOption> Orders => [new("oldest", T["DiscussionSettingsPage.Older"].Value), new("newest", T["DiscussionSettingsPage.Newer"].Value)];
+
+    private static readonly IReadOnlyList<NpOption> ThreadDepths = [.. Enumerable.Range(2, 9).Select(depth => new NpOption(SiteOptionsService.Str(depth), SiteOptionsService.Str(depth)))];
+
+    private IReadOnlyList<NpOption> DefaultPages => [new("newest", T["Discussion.LastPage"].Value), new("oldest", T["Discussion.FirstPage"].Value)];
 
     private DiscussionSettings? _input;
     private IReadOnlyDictionary<string, string> _errors = NoErrors;

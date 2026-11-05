@@ -56,11 +56,17 @@ public sealed record DiscussionSettings
     /// <summary>嵌套评论的最深层数（1 为不嵌套；WordPress 缺省 5）。</summary>
     public int ThreadDepth { get; init; } = 5;
 
+    /// <summary>启用嵌套；关闭时保留层数设置，评论平铺并按每条分页。</summary>
+    public bool Threaded { get; init; } = true;
+
     /// <summary>分页显示评论。</summary>
     public bool Paginate { get; init; }
 
     /// <summary>每页顶级评论数。</summary>
     public int CommentsPerPage { get; init; } = 50;
+
+    /// <summary>未指定评论页时显示最后一页（WordPress 缺省 newest）；关闭时显示第一页。</summary>
+    public bool DefaultLastPage { get; init; } = true;
 
     /// <summary>新的评论排在前面（缺省旧的在前）。</summary>
     public bool NewestFirst { get; init; }

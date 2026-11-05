@@ -44,7 +44,7 @@ public sealed class PostCommentsFormTests
         var secondRoot = await CommentAsync(first.Id, "第二页 <img src=x onerror=bad()>", CommentStatus.Approved);
         var foreign = await CommentAsync(second.Id, "别篇", CommentStatus.Approved);
         var pending = await CommentAsync(first.Id, "待审", CommentStatus.Pending);
-        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ModerateAll = true, ThreadDepth = 2, Paginate = true, CommentsPerPage = 1 });
+        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ModerateAll = true, ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 1 });
 
         // 只从新块内读取字段，主题原有评论区不能替它提供通过证据。
         var response = await site.SendAsync("/form-first?cpage=2", Ct);
@@ -120,7 +120,7 @@ public sealed class PostCommentsFormTests
             Assert.Equal("", damaged.QuerySelector(".np-post-comments-form [name=authorName]")!.GetAttribute("value"));
         using (var moderation = Parse((await site.SendAsync(location.Split('#')[0], Ct)).Body))
             Assert.NotNull(moderation.QuerySelector(".np-post-comments-form .comment-awaiting-moderation"));
-        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ThreadDepth = 2, Paginate = true, CommentsPerPage = 1 });
+        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 1 });
         fields["body"] = "直接通过的真实提交";
         var approved = await ApiClient.FormAsync(site, form.GetAttribute("action")!, fields, ApiClient.Headers(("Cookie", cookie)), Ct);
         Assert.Equal(302, approved.StatusCode);
@@ -165,7 +165,7 @@ public sealed class PostCommentsFormTests
         var enabledApi = await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/discussion", new { showCommentCookiesOptIn = true }, users.Admin, cancellationToken: Ct);
         Assert.Equal(200, enabledApi.StatusCode);
         Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/discussion", users.Admin, cancellationToken: Ct)).GetProperty("showCommentCookiesOptIn").GetBoolean());
-        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ThreadDepth = 2, Paginate = true, CommentsPerPage = 1 });
+        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 1 });
 
         // 只接受当前文章当前评论页上允许回复的目标，深度和审核状态由原视图契约决定。
         using (var reply = await FormPageAsync($"/form-first?cpage=2&replytocom={secondRoot.Id}"))

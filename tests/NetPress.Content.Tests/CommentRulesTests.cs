@@ -119,7 +119,7 @@ public sealed class CommentRulesTests
         var talk = await SeedPostAsync(site, "talk");
         await using (var scope = site.CreateScope())
         {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, CommentsPerPage = 2 });
+            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 2 });
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
             var first = (await comments.SaveAsync(Draft(talk, "甲", "jia@example.com", "第一条"), Ct)).Comment!;
             await comments.SaveAsync(Draft(talk, "乙", "yi@example.com", "第二条"), Ct);
@@ -144,17 +144,17 @@ public sealed class CommentRulesTests
         // 越界的页码夹到最后一页
         Assert.Contains("第三条", (await site.SendAsync("/talk?cpage=9", Ct)).Body, StringComparison.Ordinal);
 
-        // 新的在前：第一页换成最新的两条，回复仍按时间
+        // 原生页号仍按旧到新，仅反转当前页顶层顺序，回复仍按时间
         await using (var scope = site.CreateScope())
         {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, CommentsPerPage = 2, NewestFirst = true });
+            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 2, NewestFirst = true });
         }
 
         var newest = await site.SendAsync("/talk", Ct);
-        Assert.Contains("第三条", newest.Body, StringComparison.Ordinal);
         Assert.Contains("第二条", newest.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("第一条", newest.Body, StringComparison.Ordinal);
-        Assert.True(newest.Body.IndexOf("第三条", StringComparison.Ordinal) < newest.Body.IndexOf("第二条", StringComparison.Ordinal));
+        Assert.Contains("第一条", newest.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第三条", newest.Body, StringComparison.Ordinal);
+        Assert.True(newest.Body.IndexOf("第二条", StringComparison.Ordinal) < newest.Body.IndexOf("第一条", StringComparison.Ordinal));
 
         // 不分页：三条都在，没有分页导航
         await using (var scope = site.CreateScope())

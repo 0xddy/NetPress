@@ -25,7 +25,7 @@
         {% render 'parts/comment-form-notes' %}
         {% form 'comment' %}
           <input type="hidden" name="contentId" value="{{ content.id }}">
-          <input type="hidden" name="returnUrl" value="{{ request.path }}">
+          <input type="hidden" name="returnUrl" value="{{ comment_form.return_url }}">
           {% if comment_form.parent_id %}<input type="hidden" name="parentId" value="{{ comment_form.parent_id }}">{% endif %}
           {% render 'parts/comment-form-body' %}
           {% render 'parts/comment-form-fields' %}

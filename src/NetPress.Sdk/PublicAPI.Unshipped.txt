@@ -3103,3 +3103,54 @@ NetPress.Comments.CommentQuery.ExcludeProtectedContents.get -> bool
 NetPress.Comments.CommentQuery.ExcludeProtectedContents.init -> void
 NetPress.Comments.CommentQuery.PublicSearchOnly.get -> bool
 NetPress.Comments.CommentQuery.PublicSearchOnly.init -> void
+NetPress.Comments.CommentLinks
+NetPress.Comments.CommentLocation
+NetPress.Comments.CommentLocation.<Clone>$() -> NetPress.Comments.CommentLocation!
+NetPress.Comments.CommentLocation.CommentId.get -> long
+NetPress.Comments.CommentLocation.CommentId.init -> void
+NetPress.Comments.CommentLocation.CommentLocation(long CommentId, long ContentId, int Page) -> void
+NetPress.Comments.CommentLocation.ContentId.get -> long
+NetPress.Comments.CommentLocation.ContentId.init -> void
+NetPress.Comments.CommentLocation.Deconstruct(out long CommentId, out long ContentId, out int Page) -> void
+NetPress.Comments.CommentLocation.Equals(NetPress.Comments.CommentLocation? other) -> bool
+NetPress.Comments.CommentLocation.Page.get -> int
+NetPress.Comments.CommentLocation.Page.init -> void
+NetPress.Comments.CommentLocationQuery
+NetPress.Comments.CommentLocationQuery.<Clone>$() -> NetPress.Comments.CommentLocationQuery!
+NetPress.Comments.CommentLocationQuery.ChronologicalPages.get -> bool
+NetPress.Comments.CommentLocationQuery.ChronologicalPages.init -> void
+NetPress.Comments.CommentLocationQuery.CommentIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Comments.CommentLocationQuery.CommentIds.init -> void
+NetPress.Comments.CommentLocationQuery.CommentLocationQuery(System.Collections.Generic.IReadOnlyList<long>! CommentIds, int PageSize = 0, NetPress.Comments.CommentOrder Order = NetPress.Comments.CommentOrder.OldestFirst) -> void
+NetPress.Comments.CommentLocationQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<long>! CommentIds, out int PageSize, out NetPress.Comments.CommentOrder Order) -> void
+NetPress.Comments.CommentLocationQuery.Equals(NetPress.Comments.CommentLocationQuery? other) -> bool
+NetPress.Comments.CommentLocationQuery.Order.get -> NetPress.Comments.CommentOrder
+NetPress.Comments.CommentLocationQuery.Order.init -> void
+NetPress.Comments.CommentLocationQuery.PageSize.get -> int
+NetPress.Comments.CommentLocationQuery.PageSize.init -> void
+NetPress.Comments.CommentLocationQuery.Threaded.get -> bool
+NetPress.Comments.CommentLocationQuery.Threaded.init -> void
+NetPress.Comments.CommentThreadQuery.ChronologicalPages.get -> bool
+NetPress.Comments.CommentThreadQuery.ChronologicalPages.init -> void
+NetPress.Comments.CommentThreadQuery.Threaded.get -> bool
+NetPress.Comments.CommentThreadQuery.Threaded.init -> void
+NetPress.Comments.ICommentLocationStore
+NetPress.Comments.ICommentLocationStore.LocateAsync(NetPress.Comments.CommentLocationQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, NetPress.Comments.CommentLocation!>!>!
+NetPress.Settings.DiscussionSettings.DefaultLastPage.get -> bool
+NetPress.Settings.DiscussionSettings.DefaultLastPage.init -> void
+NetPress.Settings.DiscussionSettings.Threaded.get -> bool
+NetPress.Settings.DiscussionSettings.Threaded.init -> void
+override NetPress.Comments.CommentLocation.Equals(object? obj) -> bool
+override NetPress.Comments.CommentLocation.GetHashCode() -> int
+override NetPress.Comments.CommentLocation.ToString() -> string!
+override NetPress.Comments.CommentLocationQuery.Equals(object? obj) -> bool
+override NetPress.Comments.CommentLocationQuery.GetHashCode() -> int
+override NetPress.Comments.CommentLocationQuery.ToString() -> string!
+static NetPress.Comments.CommentLinks.ForComment(string! permalink, long commentId, int page = 0) -> string!
+static NetPress.Comments.CommentLinks.PageFor(string! permalink, int page = 0, string! fragment = "comments") -> string!
+static NetPress.Comments.CommentLinks.ReplyFor(string! permalink, long commentId, int page = 0) -> string!
+static NetPress.Comments.CommentLocation.operator !=(NetPress.Comments.CommentLocation? left, NetPress.Comments.CommentLocation? right) -> bool
+static NetPress.Comments.CommentLocation.operator ==(NetPress.Comments.CommentLocation? left, NetPress.Comments.CommentLocation? right) -> bool
+static NetPress.Comments.CommentLocationQuery.operator !=(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
+static NetPress.Comments.CommentLocationQuery.operator ==(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
+static NetPress.Comments.CommentRules.ThreadDepth(NetPress.Settings.DiscussionSettings! settings) -> int

@@ -5,7 +5,14 @@ namespace NetPress.Comments;
 /// <param name="Page">页码，越界时夹到有效范围。</param>
 /// <param name="PageSize">每页顶层数量，0 表示不分页，正数受评论查询上限约束。</param>
 /// <param name="Order">顶层顺序。</param>
-public sealed record CommentThreadQuery(long ContentId, int Page = 1, int PageSize = 0, CommentOrder Order = CommentOrder.OldestFirst);
+public sealed record CommentThreadQuery(long ContentId, int Page = 1, int PageSize = 0, CommentOrder Order = CommentOrder.OldestFirst)
+{
+    /// <summary>按时间从旧到新固定页号，仅在页内应用显示顺序（原生评论分页）。</summary>
+    public bool ChronologicalPages { get; init; }
+
+    /// <summary>按顶层分页并带回复；关闭时每条评论各占一条页额。</summary>
+    public bool Threaded { get; init; } = true;
+}
 
 /// <summary>一页顶层评论与该页的全部已通过回复，不读取其他页的正文。</summary>
 /// <param name="Items">顶层评论及回复。</param>

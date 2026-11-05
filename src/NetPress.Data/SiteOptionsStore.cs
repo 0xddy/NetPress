@@ -60,8 +60,10 @@ public sealed class SiteOptionsStore : ISiteOptions
             ShowCommentCookiesOptIn = json.ShowCommentCookiesOptIn ?? d.ShowCommentCookiesOptIn,
             AutoCloseDays = json.AutoCloseDays is >= 0 ? json.AutoCloseDays.Value : d.AutoCloseDays,
             ThreadDepth = json.ThreadDepth is >= 1 and <= 10 ? json.ThreadDepth.Value : d.ThreadDepth,
+            Threaded = json.Threaded ?? d.Threaded,
             Paginate = json.Paginate ?? d.Paginate,
             CommentsPerPage = json.CommentsPerPage is >= 1 and <= 500 ? json.CommentsPerPage.Value : d.CommentsPerPage,
+            DefaultLastPage = json.DefaultLastPage ?? d.DefaultLastPage,
             NewestFirst = json.NewestFirst ?? d.NewestFirst,
             ModerateAll = json.ModerateAll ?? d.ModerateAll,
             ApproveKnown = json.ApproveKnown ?? d.ApproveKnown,
@@ -86,8 +88,10 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["showCommentCookiesOptIn"] = settings.ShowCommentCookiesOptIn;
             node["autoCloseDays"] = settings.AutoCloseDays;
             node["threadDepth"] = settings.ThreadDepth;
+            node["threaded"] = settings.Threaded;
             node["paginate"] = settings.Paginate;
             node["commentsPerPage"] = settings.CommentsPerPage;
+            node["defaultLastPage"] = settings.DefaultLastPage;
             node["newestFirst"] = settings.NewestFirst;
             node["moderateAll"] = settings.ModerateAll;
             node["approveKnown"] = settings.ApproveKnown;
@@ -221,6 +225,10 @@ internal sealed class DiscussionJson
     public int? AutoCloseDays { get; set; }
 
     public int? ThreadDepth { get; set; }
+
+    public bool? Threaded { get; set; }
+
+    public bool? DefaultLastPage { get; set; }
 
     public bool? Paginate { get; set; }
 

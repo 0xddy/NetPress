@@ -637,6 +637,12 @@ public sealed record DiscussionSettingsResponse
     /// <summary>嵌套层数（1–10）。</summary>
     public required int ThreadDepth { get; init; }
 
+    /// <summary>独立的嵌套开关。</summary>
+    public bool Threaded { get; set; } = true;
+
+    /// <summary>默认显示最后一页。</summary>
+    public bool DefaultLastPage { get; set; } = true;
+
     /// <summary>分页显示评论。</summary>
     public required bool Paginate { get; init; }
 
@@ -691,6 +697,12 @@ public sealed class DiscussionSettingsRequest
 
     /// <summary>嵌套层数（1–10）。</summary>
     public int? ThreadDepth { get; set; }
+
+    /// <summary>独立的嵌套开关。</summary>
+    public bool? Threaded { get; set; }
+
+    /// <summary>默认显示最后一页。</summary>
+    public bool? DefaultLastPage { get; set; }
 
     /// <summary>分页显示评论。</summary>
     public bool? Paginate { get; set; }

@@ -597,7 +597,7 @@ public sealed partial class CommentEditService(
 
     /// <summary>「讨论」设置的嵌套层数（1 为不嵌套）。</summary>
     private async Task<int> ThreadDepthAsync(CancellationToken cancellationToken) =>
-        Math.Max((await options.DiscussionAsync(cancellationToken)).ThreadDepth, 1);
+        CommentRules.ThreadDepth(await options.DiscussionAsync(cancellationToken));
 
     /// <summary>新的上级评论不行的原因（WordPress edit_comment() 的几句话）；可以为 <see langword="null"/>。</summary>
     private async Task<string?> ParentErrorAsync(Comment comment, long parentId, string status, CancellationToken cancellationToken)

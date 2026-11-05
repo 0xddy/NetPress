@@ -140,7 +140,8 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("name=\"showCommentsCookiesOptIn\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"requireLogin\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"threaded\" checked", discussionPage.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"threadDepth\" value=\"5\"", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Matches("""<select[^>]*name="threadDepth"[^>]*>[\s\S]*?<option value="5"[^>]*selected""", discussionPage.Body);
+        Assert.Matches("""<select[^>]*name="defaultPage"[^>]*>[\s\S]*?<option value="newest"[^>]*selected""", discussionPage.Body);
         Assert.DoesNotContain("name=\"autoClose\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"maxLinks\" value=\"2\"", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"moderationKeys\"", discussionPage.Body, StringComparison.Ordinal);
@@ -150,7 +151,7 @@ public sealed partial class SiteOptionsTests
 
         var discussionSaved = await PostAsync(site, Discussion, "discussion",
             ("requireLogin", "on"), ("autoClose", "on"), ("autoCloseDays", "30"),
-            ("paginate", "on"), ("commentsPerPage", "20"), ("order", "newest"),
+            ("paginate", "on"), ("commentsPerPage", "20"), ("order", "newest"), ("threadDepth", "7"), ("defaultPage", "oldest"),
             ("moderateAll", "on"), ("maxLinks", "5"),
             ("moderationKeys", "赌场\n  \n贷款  \n赌场"), ("blocklist", "辣鸡"),
             ("notifyModeration", "on"), ("showAvatars", "on"));
@@ -166,8 +167,10 @@ public sealed partial class SiteOptionsTests
         Assert.True(discussion.RequireLogin);
         Assert.True(discussion.NotifyModeration);
         Assert.Equal(30, discussion.AutoCloseDays);
-        // 没勾「启用嵌套」就是 1 层
-        Assert.Equal(1, discussion.ThreadDepth);
+        // 关闭嵌套保留层数，下次重新启用无需重设。
+        Assert.False(discussion.Threaded);
+        Assert.Equal(7, discussion.ThreadDepth);
+        Assert.False(discussion.DefaultLastPage);
         Assert.True(discussion.Paginate);
         Assert.Equal(20, discussion.CommentsPerPage);
         Assert.True(discussion.NewestFirst);
@@ -195,7 +198,7 @@ public sealed partial class SiteOptionsTests
         var bad = await PostAsync(site, Discussion, "discussion", ("threaded", "on"), ("threadDepth", "99"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));
         Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
         Assert.Contains("嵌套层数要在 1 到 10 之间。", bad.Body, StringComparison.Ordinal);
-        Assert.Equal(1, (await DiscussionAsync(site)).ThreadDepth);
+        Assert.Equal(7, (await DiscussionAsync(site)).ThreadDepth);
     }
 
     [Fact]

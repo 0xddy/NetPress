@@ -586,41 +586,38 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 75,
     "latestDevelopmentScope": {
-      "component": "comment thread database paging, shared theme view, public comment visibility and bounded response mapping",
-      "newFactsAdded": 2,
-      "backendUniqueScenariosPassed": 4,
-      "threadSceneProviders": [
+      "component": "batch comment locations, native chronological paging/default page/thread toggle and canonical reply/form URLs",
+      "newFactsAdded": 1,
+      "backendUniqueScenariosPassed": 9,
+      "locationSceneProviders": [
         "SQLite",
         "PostgreSQL 17"
       ],
-      "threadNoiseRowsPerProvider": [
-        2000,
-        100000
-      ],
       "maximumTestedCommentDepth": 4096,
-      "flattenedPageViewComments": 4102,
-      "threadColdMaxSql": 2,
-      "threadHotSql": 0,
-      "exactCurrentPageBodyMaterializationVerified": true,
-      "scopedThemeAndStoreReuse": true,
-      "saveModerateDeleteInvalidation": true,
-      "publicApiContentStatusTypePasswordAndQueryHookChecks": true,
-      "publicSearchExcludesEmailAndIp": true,
-      "realPasswordUnlockAndModeratorCases": true,
-      "flatQueryOffsetOverflowFixed": true,
-      "deepApiResponseFlattenedByDiscussionDepth": true,
-      "deepApiFollowupProvider": "SQLite",
-      "defaultHugeTemplatePageState": "500-existing-100000-step-budget-boundary-recorded",
-      "normalTemplatePage2And3Status": 200,
-      "publicApiSymbolsAdded": 48,
-      "targetedWhitespaceCsFiles": 10,
+      "maximumBatchIds": 500,
+      "locationColdSql": 1,
+      "locationHotSql": 0,
+      "noCommentBodyProjection": true,
+      "nativeChronologicalPageNumbers": true,
+      "genericSdkOrderPreserved": true,
+      "threadTogglePreservesDepth": true,
+      "defaultPageLastByDefault": true,
+      "nativeDiscussionControls": true,
+      "nativeAdminChineseTranslationsCaptured": 8,
+      "prettyAndPlainHttpLinksAndReplyTargets": true,
+      "plainFormReturnUrlFollowup": "SQLite",
+      "publicApiSymbolsAdded": 51,
+      "targetedWhitespaceCsAndRazorFiles": 24,
       "targetedWhitespaceVerified": true,
       "releaseBuildZeroWarnings": true,
-      "newEntryImplemented": false,
+      "i18nKeysAdded": 8,
+      "i18nCompiledEntries": 4573,
+      "coreEntriesAdded": 0,
+      "adminRazorChanged": true,
+      "editorFrontendChanged": false,
       "browserAcceptance": false,
       "performanceGate": false,
-      "schemaChanged": false,
-      "frontendChanged": false
+      "schemaChanged": false
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -1046,6 +1043,20 @@
           "unified host/viewport/save-reopen and full final gates",
           "4096-deep view preserves all comments, but the huge template page exceeds the unchanged default execution budget",
           "custom replacement content stores require a compatible comment store for their independent visibility policies"
+        ]
+      },
+      "E-019.commentLocations": {
+        "state": "prerequisites-implemented-pending-entry",
+        "nativePageNumbersAndPageOrder": true,
+        "batchHierarchyRootAndPagePositions": true,
+        "noBodyAndScopedCacheInvalidation": true,
+        "defaultFirstLastAndFlatPagingSettings": true,
+        "canonicalPlainPageReplyCancelAndFormReturns": true,
+        "remaining": [
+          "comments/latest-comments plus eleven internal block renderers/editor/migration",
+          "unapproved commenter proof and approved orphan reply native behavior",
+          "shared numeric limits and arbitrary WordPress query/permalink route forms remain bounded/unmapped",
+          "unified host/native theme/narrow viewport/save-reopen and full final gates"
         ]
       }
     },
@@ -1606,6 +1617,40 @@
       "performanceGate": false,
       "schemaChanged": false,
       "frontendChanged": false
+    },
+    "commentLocationsDevelopmentScope": {
+      "component": "batch comment locations, native chronological paging/default page/thread toggle and canonical reply/form URLs",
+      "newFactsAdded": 1,
+      "backendUniqueScenariosPassed": 9,
+      "locationSceneProviders": [
+        "SQLite",
+        "PostgreSQL 17"
+      ],
+      "maximumTestedCommentDepth": 4096,
+      "maximumBatchIds": 500,
+      "locationColdSql": 1,
+      "locationHotSql": 0,
+      "noCommentBodyProjection": true,
+      "nativeChronologicalPageNumbers": true,
+      "genericSdkOrderPreserved": true,
+      "threadTogglePreservesDepth": true,
+      "defaultPageLastByDefault": true,
+      "nativeDiscussionControls": true,
+      "nativeAdminChineseTranslationsCaptured": 8,
+      "prettyAndPlainHttpLinksAndReplyTargets": true,
+      "plainFormReturnUrlFollowup": "SQLite",
+      "publicApiSymbolsAdded": 51,
+      "targetedWhitespaceCsAndRazorFiles": 24,
+      "targetedWhitespaceVerified": true,
+      "releaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 8,
+      "i18nCompiledEntries": 4573,
+      "coreEntriesAdded": 0,
+      "adminRazorChanged": true,
+      "editorFrontendChanged": false,
+      "browserAcceptance": false,
+      "performanceGate": false,
+      "schemaChanged": false
     }
   }
 }

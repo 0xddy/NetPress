@@ -174,8 +174,8 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
 
         // 真实主题视图把超出讨论嵌套上限的深链平铺，保留本页全部正文。
         await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveDiscussionAsync(
-            new DiscussionSettings { Paginate = true, CommentsPerPage = 2, ThreadDepth = 2 }, Ct);
-        var currentPage = await Read(new(contents[0].Id, 1, 2));
+            new DiscussionSettings { Paginate = true, DefaultLastPage = false, CommentsPerPage = 2, ThreadDepth = 2 }, Ct);
+        var currentPage = await Read(new(contents[0].Id, 1, 2) { ChronologicalPages = true });
         var currentNodes = Flatten(currentPage.Items).ToArray();
         var views = scope.ServiceProvider.GetRequiredService<ContentViewFactory>();
         capture.Start();

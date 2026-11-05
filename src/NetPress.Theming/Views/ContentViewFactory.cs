@@ -1,4 +1,3 @@
-using System.Globalization;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -143,21 +142,23 @@ public sealed class ContentViewFactory
     /// </summary>
     /// <param name="contentId">内容 ID。</param>
     /// <param name="path">内容的路径（分页链接与「取消回复」用）。</param>
-    /// <param name="page">第几页评论（<c>cpage</c>）；越界就夹到最后一页。</param>
+    /// <param name="page">第几页评论（<c>cpage</c>）；0 使用站点默认页，越界夹到有效范围。</param>
     /// <param name="replyTo">正在回复哪条（<c>replytocom</c>）；不在本页或层数不够就当没有。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>评论区视图。</returns>
-    public async Task<CommentsView> CommentsAsync(long contentId, string path, int page = 1, long? replyTo = null, CancellationToken cancellationToken = default)
+    public async Task<CommentsView> CommentsAsync(long contentId, string path, int page = 0, long? replyTo = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
-        var threadDepth = Math.Max(discussion.ThreadDepth, 1);
+        var threadDepth = CommentRules.ThreadDepth(discussion);
+        var requestedPage = page > 0 ? page : discussion.DefaultLastPage ? int.MaxValue : 1;
         List<CommentNode> top;
         PaginationView? pagination = null;
         if (_comments is ICommentThreadStore threads)
         {
-            var result = await threads.QueryThreadAsync(new CommentThreadQuery(contentId, page,
-                discussion.Paginate ? discussion.CommentsPerPage : 0, discussion.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst), cancellationToken).ConfigureAwait(false);
+            var result = await threads.QueryThreadAsync(new CommentThreadQuery(contentId, requestedPage,
+                discussion.Paginate ? discussion.CommentsPerPage : 0, discussion.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst)
+            { ChronologicalPages = true, Threaded = threadDepth > 1 }, cancellationToken).ConfigureAwait(false);
             top = [.. result.Items];
             if (result.PageSize > 0)
             {
@@ -168,14 +169,28 @@ public sealed class ContentViewFactory
         {
             // 旧插件存储仍按原契约回退；内置存储不会读取其他评论页的正文。
             var tree = await _comments.TreeAsync(contentId, cancellationToken);
-            top = discussion.NewestFirst ? [.. tree.Reverse()] : [.. tree];
+            top = [.. tree];
+            if (threadDepth == 1)
+            {
+                var flat = new List<CommentNode>();
+                var pendingNodes = new Stack<CommentNode>(tree.Reverse());
+                while (pendingNodes.TryPop(out var node))
+                {
+                    flat.Add(new CommentNode(node.Comment, []));
+                    foreach (var child in node.Replies)
+                        pendingNodes.Push(child);
+                }
+                top = [.. flat.OrderBy(node => node.Comment.CreatedAt).ThenBy(node => node.Comment.Id)];
+            }
             if (discussion.Paginate && discussion.CommentsPerPage > 0)
             {
                 var size = discussion.CommentsPerPage;
-                var current = Math.Clamp(page, 1, Math.Max((int)Math.Ceiling(top.Count / (double)size), 1));
+                var current = Math.Clamp(requestedPage, 1, Math.Max((int)Math.Ceiling(top.Count / (double)size), 1));
                 pagination = PageOf(current, size, top.Count);
                 top = [.. top.Skip((current - 1) * size).Take(size)];
             }
+            if (discussion.NewestFirst)
+                top.Reverse();
         }
 
         PaginationView PageOf(int current, int size, int total)
@@ -187,8 +202,8 @@ public sealed class ContentViewFactory
                 PageSize = size,
                 Total = total,
                 TotalPages = pages,
-                PrevUrl = current > 1 ? CommentPageUrl(path, current - 1) : null,
-                NextUrl = current < pages ? CommentPageUrl(path, current + 1) : null
+                PrevUrl = current > 1 ? CommentPageUrl(path, current - 1, discussion.DefaultLastPage) : null,
+                NextUrl = current < pages ? CommentPageUrl(path, current + 1, discussion.DefaultLastPage) : null
             };
         }
 
@@ -237,7 +252,7 @@ public sealed class ContentViewFactory
             RequireLogin = discussion.RequireLogin,
             RequireNameEmail = discussion.RequireNameEmail,
             ThreadDepth = threadDepth,
-            CancelReplyUrl = CommentPageUrl(path, pagination?.Page ?? 1),
+            CancelReplyUrl = CommentPageUrl(path, pagination?.Page ?? 0, discussion.DefaultLastPage),
             ReplyTo = replyTo is { } replyId ? Flatten(views).FirstOrDefault(c => c.Id == replyId && c.CanReply) : null,
         };
 
@@ -288,7 +303,7 @@ public sealed class ContentViewFactory
                 CreatedAt = node.Comment.CreatedAt,
                 Depth = depth,
                 CanReply = canReply,
-                ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 1, node.Comment.Id) : null,
+                ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 0, node.Comment.Id, discussion.DefaultLastPage) : null,
             };
         }
     }
@@ -376,19 +391,10 @@ public sealed class ContentViewFactory
     }
 
     /// <summary>第 N 页评论的地址（同 WordPress 的 <c>cpage</c>）：第一页不带参数。</summary>
-    private static string CommentPageUrl(string path, int page)
-    {
-        var basePath = path.Length == 0 ? "/" : path;
-        return page <= 1 ? basePath + "#comments" : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}#comments");
-    }
+    private static string CommentPageUrl(string path, int page, bool defaultLastPage) =>
+        CommentLinks.PageFor(path, page == 1 && !defaultLastPage ? 0 : page);
 
-    /// <summary>回复某条评论的地址（同 WordPress 的 <c>replytocom</c>）：带上当前评论页。</summary>
-    private static string ReplyUrlFor(string path, int page, long commentId)
-    {
-        var basePath = path.Length == 0 ? "/" : path;
-        return page <= 1
-            ? string.Create(CultureInfo.InvariantCulture, $"{basePath}?replytocom={commentId}#respond")
-            : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}&replytocom={commentId}#respond");
-    }
-
+    /// <summary>回复链接保留原固定链接的查询串和当前评论页。</summary>
+    private static string ReplyUrlFor(string path, int page, long commentId, bool defaultLastPage) =>
+        CommentLinks.ReplyFor(path, commentId, page == 1 && !defaultLastPage ? 0 : page);
 }

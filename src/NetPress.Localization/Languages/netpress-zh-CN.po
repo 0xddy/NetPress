@@ -23858,3 +23858,35 @@ msgstr "面包屑的具体类型会根据其所在页面自动变化。对于具
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs
 msgid "BreadcrumbsBlock.SamplePage"
 msgstr "页面"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.Threaded"
+msgstr "启用线程（嵌套）评论"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.ThreadDepth"
+msgstr "线程（嵌套）评论的层级数"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.BreakPages"
+msgstr "将评论分页"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.PerPage"
+msgstr "每页最新评论"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.DefaultPage"
+msgstr "默认显示评论页面"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.LastPage"
+msgstr "尾页"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.FirstPage"
+msgstr "首页"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.CommentPagination"
+msgstr "评论分页"

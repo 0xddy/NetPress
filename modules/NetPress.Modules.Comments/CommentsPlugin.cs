@@ -56,7 +56,7 @@ public sealed class CommentsPlugin : Plugin
             }
 
             var moderation = context.Services.GetRequiredService<CommentModeration>();
-            var depth = Math.Max((await moderation.SettingsAsync(context.CancellationToken)).ThreadDepth, 1);
+            var depth = CommentRules.ThreadDepth(await moderation.SettingsAsync(context.CancellationToken));
             if (await moderation.DepthOfAsync(saving.Draft.ParentId, context.CancellationToken) > depth)
             {
                 var translator = context.Services.GetRequiredService<IStringLocalizer>();

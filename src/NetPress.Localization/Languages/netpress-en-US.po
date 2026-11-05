@@ -23858,3 +23858,35 @@ msgstr "The exact type of breadcrumbs shown will vary automatically depending on
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs
 msgid "BreadcrumbsBlock.SamplePage"
 msgstr "Page"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.Threaded"
+msgstr "Enable threaded (nested) comments"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.ThreadDepth"
+msgstr "Number of levels for threaded (nested) comments"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.BreakPages"
+msgstr "Break comments into pages"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.PerPage"
+msgstr "Top level comments per page"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.DefaultPage"
+msgstr "Comments page to display by default"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.LastPage"
+msgstr "last page"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.FirstPage"
+msgstr "first page"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "Discussion.CommentPagination"
+msgstr "Comment Pagination"

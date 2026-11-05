@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NetPress.Assets;
+using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
@@ -323,8 +324,9 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         var menus = await ResolveMenusAsync(request, siteView.PrivacyPolicyUrl, cancellationToken);
         // 评论：关了评论也照样显示已有的评论（同 WordPress），只是不出表单
+        var commentPath = request.Content is { } owner ? _router.PermalinkFor(owner) ?? route.Path : route.Path;
         var comments = content is not null
-            ? await _views.CommentsAsync(request.Content!.Id, route.Path, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
+            ? await _views.CommentsAsync(request.Content!.Id, commentPath, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
             : CommentsView.Empty;
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
         {
@@ -405,7 +407,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             ["parent_id"] = comments.ReplyTo?.Id,
             ["reply_to"] = comments.ReplyTo?.AuthorName,
             ["cancel_url"] = comments.CancelReplyUrl,
-            ["return_url"] = route.Path,
+            ["return_url"] = CommentLinks.PageFor(commentPath, QueryInt(http, "cpage"), ""),
         };
         if (commentsEnabled && content?.CommentsOpen == true)
         {
@@ -422,9 +424,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         return context;
     }
 
-    /// <summary>查询串里的页码之类的正整数；没给或不合法为 1。</summary>
+    /// <summary>查询串里的评论页码；没给或不合法为 0，交给讨论默认页设置。</summary>
     private static int QueryInt(HttpContext http, string key) =>
-        int.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : 1;
+        int.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : 0;
 
     /// <summary>查询串里的 ID；没给或不合法为 <see langword="null"/>。</summary>
     private static long? QueryLong(HttpContext http, string key) =>

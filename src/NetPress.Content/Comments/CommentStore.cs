@@ -20,7 +20,7 @@ namespace NetPress.Comments;
 /// <c>Comment.Normalize</c>（可改写草稿）→ 状态（调用方给的，否则 <c>Comment.InitialStatus</c>）→ 正文清洗 → <c>Comment.Saving</c>（可否决）→
 /// 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
 /// </summary>
-public sealed partial class CommentStore : ICommentThreadStore
+public sealed partial class CommentStore : ICommentThreadStore, ICommentLocationStore
 {
     private const int MaxBodyLength = 20000;
 
@@ -331,6 +331,7 @@ public sealed partial class CommentStore : ICommentThreadStore
         }
 
         _threadReads.Clear();
+        _locationReads.Clear();
         var comment = Map(row);
         ContentLog.CommentSaved(_logger, comment.Id, comment.ContentId, comment.Status);
         await _hooks.DoAsync(CommentHooks.Saved.For(type.Name), new CommentSaved(comment, before, before is null), cancellationToken);
@@ -471,6 +472,7 @@ public sealed partial class CommentStore : ICommentThreadStore
         row.Status = status;
         await SaveModerationAsync(row, cancellationToken);
         _threadReads.Clear();
+        _locationReads.Clear();
         var comment = Map(row);
         var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
         await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status), cancellationToken);
@@ -525,6 +527,7 @@ public sealed partial class CommentStore : ICommentThreadStore
         }
 
         _threadReads.Clear();
+        _locationReads.Clear();
         await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
     }
 
