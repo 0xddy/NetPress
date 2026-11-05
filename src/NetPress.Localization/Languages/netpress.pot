@@ -20551,3 +20551,251 @@ msgstr ""
 #: client/editor/src/related-discussions.ts
 msgid "RelatedDiscussions.CannotEdit"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Label"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Next"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Previous"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.NextPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.PreviousPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.NextPost"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.PreviousPost"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.NextDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.PreviousDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.ExampleTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.ArchiveTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.ArchiveDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.SearchTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.SearchDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.PostTypeTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.PostTypeDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.ArchiveExample"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.SearchExample"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.SearchResultsFor"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.PostTypeExample"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.PostTypeLabel"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.Name"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.UnsupportedType"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Archives"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.ArchivesPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.CategoryPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.TagPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.CustomPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.AuthorPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.YearPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.MonthPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.DayPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.MonthFormat"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.DayFormat"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ShowTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ShowTitleHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.LinkLabel"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Arrow"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ArrowHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.None"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Chevron"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Taxonomy"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Unfiltered"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.SearchResultsTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowSearchTerm"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowPostTypeLabel"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Asides"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Galleries"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Images"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Videos"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Quotes"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Links"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Statuses"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Audio"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Chats"
+msgstr ""
+
+#: modules/NetPress.Modules.Posts/PostsPlugin.cs
+msgid "PostsPlugin.PostSingular"
+msgstr ""
+
+#: modules/NetPress.Modules.Posts/PostsPlugin.cs
+msgid "PostsPlugin.PageSingular"
+msgstr ""

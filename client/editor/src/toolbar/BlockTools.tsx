@@ -792,6 +792,7 @@ function SingleBlockTools(props: SingleProps) {
   const wraps = (["core/group", "core/columns"] as const)
     .map((name) => ({ name, wrapper: codec.definitions.get(name) }))
     .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
+  const variationAttribute = definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
   const switcherGroups: readonly MenuGroup[] = [
     {
       label: transforms.length > 0 ? __("BlockToolbar.TransformTo") : undefined,
@@ -811,20 +812,20 @@ function SingleBlockTools(props: SingleProps) {
                 run(setBlockAttr("layout", groupLayout(target.node.attrs.layout, item.value))),
             }))
           : []),
-        ...(definition?.name === "core/post-time-to-read" ? (definition.variations ?? []).map(item => ({
-          id: `variation:${item.name}`, label: item.title, icon: item.icon ?? definition.icon,
+        ...(["core/post-time-to-read", "core/post-navigation-link"].includes(definition?.name ?? "") ? (definition?.variations ?? []).map(item => ({
+          id: `variation:${item.name}`, label: item.title, icon: item.icon ?? definition?.icon,
           iconPosition: "leading" as const, radio: true,
-          checked: target.node.attrs.displayMode === item.attributes.displayMode,
-          disabled: !view.editable || !can(setBlockAttr("displayMode", item.attributes.displayMode)),
+          checked: target.node.attrs[variationAttribute] === item.attributes[variationAttribute],
+          disabled: !view.editable || !can(setBlockAttr(variationAttribute, item.attributes[variationAttribute])),
           onSelect: () => {
             if (!view.editable) return;
-            run((state, dispatch) => setBlockAttr("displayMode", item.attributes.displayMode)(state,
+            run((state, dispatch) => setBlockAttr(variationAttribute, item.attributes[variationAttribute])(state,
               dispatch ? tr => dispatch(closeHistory(tr)) : undefined));
             view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
           },
         })) : []),
         ...transforms
-          .filter((option) => !["core/group", "core/post-time-to-read"].includes(definition?.name ?? "") || option.name !== definition?.name)
+          .filter((option) => !["core/group", "core/post-time-to-read", "core/post-navigation-link", "core/query-title"].includes(definition?.name ?? "") || option.name !== definition?.name)
           .map((option) => ({
             id: option.name,
             label: option.title,
@@ -854,10 +855,10 @@ function SingleBlockTools(props: SingleProps) {
     },
   ];
   const switchable =
-    definition?.name === "core/post-time-to-read" || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
+    ["core/post-time-to-read", "core/post-navigation-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/post-navigation-link", "core/query-title", "core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");
   const media =
     quote ||
     separateTextAlign ||
@@ -1059,7 +1060,7 @@ function SingleBlockTools(props: SingleProps) {
                 onClose={focus}
               />
             )}
-            {["core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
+            {["core/query-title", "core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
             {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && (
               <LayoutToolbar
                 definition={definition}

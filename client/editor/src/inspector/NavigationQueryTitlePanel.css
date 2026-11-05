@@ -1,0 +1,4 @@
+.npe-navigation-query-tabs { display: flex; border-bottom: 1px solid var(--npa-wp-border); }
+.npe-navigation-query-tabs button { flex: 1; height: 48px; background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.npe-navigation-query-tabs button[aria-selected="true"] { border-bottom-color: var(--npa-wp-text); }
+.npe-navigation-arrow { margin: 0; padding: 0; border: 0; min-width: 0; }

@@ -54,6 +54,7 @@ public sealed class PostsPlugin : Plugin
         // 文章：固定链接 /{slug}，出现在首页列表；没有单独的归档页（首页就是）
         shell.ContentTypes.Add(PostType, t => t
             .Label(I18n.Mark("Linkoptions.Posts"))
+            .ItemLabel(I18n.Mark("PostsPlugin.PostSingular"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky)
             .Admin(icon: "posts", order: 10, newLabel: I18n.Mark("PostsPlugin.AddNewPost"))
             .Public("/{slug}", showOnFrontPage: true));
@@ -61,6 +62,7 @@ public sealed class PostsPlugin : Plugin
         // 页面：同样 /{slug}，分层、可排序，不进首页列表；只有管理员与编辑能写（作者、投稿者默认没有页面的能力）
         shell.ContentTypes.Add(PageType, t => t
             .Label(I18n.Mark("Linkoptions.Pages"))
+            .ItemLabel(I18n.Mark("PostsPlugin.PageSingular"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
             .Capabilities(authors: [], contributors: [])
             .Admin(icon: "pages", order: 20)

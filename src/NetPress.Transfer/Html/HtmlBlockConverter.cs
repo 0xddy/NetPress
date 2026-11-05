@@ -309,6 +309,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, PostCommentsTransfer.Import(attrs))];
             case "core/post-time-to-read":
                 return [Make(frame.Name, PostTimeToReadTransfer.Import(attrs))];
+            case "core/post-navigation-link":
+            case "core/query-title":
+                return [Make(frame.Name, PostNavigationTransfer.Import(attrs, frame.Name == "core/post-navigation-link"))];
             case "core/post-author-biography":
                 return [Make(frame.Name, PostAuthorBiographyTransfer.Import(attrs))];
             case "core/post-terms":

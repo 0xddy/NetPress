@@ -59,6 +59,7 @@ internal static class CoreBlocks
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
+        "core/post-navigation-link", "core/query-title",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -861,6 +862,38 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .TextAppearance().Supports(Typography with { Anchor = true, FontFamily = false, TextDecoration = false }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostCommentsFormBlock>());
+
+        registry.Add("core/post-navigation-link", b => b
+            .Title(I18n.Mark("PostNavigation.Title")).Description(I18n.Mark("PostNavigation.Description"))
+            .Category(BlockCategories.Theme).Icon("next")
+            .Attribute(BlockAttributeDefinition.Text("type", defaultValue: "next"))
+            .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("PostNavigation.Label")))
+            .Attribute(BlockAttributeDefinition.Boolean("showTitle"))
+            .Attribute(BlockAttributeDefinition.Boolean("linkLabel"))
+            .Attribute(BlockAttributeDefinition.Text("arrow", defaultValue: "none"))
+            .Attribute(BlockAttributeDefinition.Text("taxonomy", defaultValue: ""))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
+            .Supports(Typography with { Anchor = true, Padding = false, Margin = [] }).Content(BlockContent.None)
+            .Variation("post-previous", I18n.Mark("PostNavigation.PreviousPost"), new { type = "previous" }, "previous", I18n.Mark("PostNavigation.PreviousDescription"))
+            .DefaultVariation("post-next", I18n.Mark("PostNavigation.NextPost"), new { type = "next" }, "next", I18n.Mark("PostNavigation.NextDescription"))
+            .UsesContext(PostContext).RenderWith<PostNavigationLinkBlock>());
+
+        registry.Add("core/query-title", b => b
+            .Title(I18n.Mark("QueryTitle.Title")).Description(I18n.Mark("QueryTitle.Description"))
+            .Category(BlockCategories.Theme).Icon("title")
+            .Attribute(BlockAttributeDefinition.Text("type"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", defaultValue: 1, min: 0, max: 6))
+            .Attribute(BlockAttributeDefinition.List("levelOptions", BlockAttributeType.Number) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Boolean("showPrefix", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Boolean("showSearchTerm", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .TextAppearance(WideAligns).Supports(Typography with { Anchor = true, Align = WideAligns }).Content(BlockContent.None)
+            .DefaultVariation("archive-title", I18n.Mark("QueryTitle.ArchiveTitle"), new { type = "archive" }, "title", I18n.Mark("QueryTitle.ArchiveDescription"))
+            .Variation("search-title", I18n.Mark("QueryTitle.SearchResultsTitle"), new { type = "search" }, "title", I18n.Mark("QueryTitle.SearchDescription"))
+            .Variation("post-type-label", I18n.Mark("QueryTitle.PostTypeTitle"), new { type = "post-type" }, "title", I18n.Mark("QueryTitle.PostTypeDescription"))
+            .UsesContext(BlockContextKeys.Query, BlockContextKeys.ContentType).RenderWith<QueryTitleBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

@@ -1474,6 +1474,42 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["contentId", "contentType"], render: "renderer",
   },
   {
+    name: "core/post-navigation-link",
+    get title() { return __("PostNavigation.Title"); },
+    get description() { return __("PostNavigation.Description"); },
+    category: "theme", icon: "next",
+    attributes: {
+      type: { type: "string", default: "next" }, label: richtext(() => __("PostNavigation.Label")),
+      showTitle: { type: "boolean", default: false }, linkLabel: { type: "boolean", default: false },
+      arrow: { type: "string", default: "none" }, taxonomy: { type: "string", default: "" },
+      textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, customCss: { type: "string", maxLength: 8192 },
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, padding: false, margin: [] },
+    usesContext: ["contentId", "contentType"], render: "renderer",
+    variations: [
+      { name: "post-previous", get title() { return __("PostNavigation.PreviousPost"); }, get description() { return __("PostNavigation.PreviousDescription"); }, attributes: { type: "previous" }, icon: "previous" },
+      { name: "post-next", get title() { return __("PostNavigation.NextPost"); }, get description() { return __("PostNavigation.NextDescription"); }, attributes: { type: "next" }, icon: "next", isDefault: true },
+    ],
+  },
+  {
+    name: "core/query-title",
+    get title() { return __("QueryTitle.Title"); },
+    get description() { return __("QueryTitle.Description"); },
+    category: "theme", icon: "title",
+    attributes: {
+      type: { type: "string" }, level: { type: "integer", default: 1, min: 0, max: 6 }, levelOptions: { type: "array", items: "number" },
+      showPrefix: { type: "boolean", default: true }, showSearchTerm: { type: "boolean", default: true },
+      textAlign: { type: "enum", values: ["left", "center", "right"] }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
+    usesContext: ["query", "contentType"], render: "renderer",
+    variations: [
+      { name: "archive-title", get title() { return __("QueryTitle.ArchiveTitle"); }, get description() { return __("QueryTitle.ArchiveDescription"); }, attributes: { type: "archive" }, icon: "title", isDefault: true },
+      { name: "search-title", get title() { return __("QueryTitle.SearchResultsTitle"); }, get description() { return __("QueryTitle.SearchDescription"); }, attributes: { type: "search" }, icon: "title" },
+      { name: "post-type-label", get title() { return __("QueryTitle.PostTypeTitle"); }, get description() { return __("QueryTitle.PostTypeDescription"); }, attributes: { type: "post-type" }, icon: "title" },
+    ],
+  },
+  {
     name: "core/post-time-to-read",
     get title() { return __("PostTimeToRead.Title"); },
     get description() { return __("PostTimeToRead.Description"); },

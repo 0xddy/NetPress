@@ -80,6 +80,9 @@ public sealed record ContentTypeDefinition
     /// <summary>显示名。</summary>
     public required string Label { get; init; }
 
+    /// <summary>单个内容的显示名；未设置时沿用 <see cref="Label"/>。</summary>
+    public string ItemLabel { get; init; } = string.Empty;
+
     /// <summary>启用的特性。</summary>
     public ContentFeature Supports { get; init; } = ContentFeature.Title | ContentFeature.Body;
 
@@ -185,6 +188,16 @@ public sealed class ContentTypeBuilder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         _definition = _definition with { Label = label };
+        return this;
+    }
+
+    /// <summary>设置单个内容的显示名。</summary>
+    /// <param name="label">单个内容的显示名。</param>
+    /// <returns>构建器。</returns>
+    public ContentTypeBuilder ItemLabel(string label)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        _definition = _definition with { ItemLabel = label };
         return this;
     }
 

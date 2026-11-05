@@ -1,3 +1,5 @@
+import { PostNavigationLinkView } from "./post-navigation-link";
+import { queryTitleView } from "./query-title";
 import { SpacerView } from "./spacer";
 import { __ } from "@netpress/editor-sdk";
 import { PageListView } from "./page-list";
@@ -92,6 +94,10 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new PageListView(node, view, getPos, definition, context);
     else if (definition.name === "core/categories")
       views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);
+    else if (definition.name === "core/post-navigation-link")
+      views[name] = (node, view, getPos) => new PostNavigationLinkView(node, view, getPos, definition);
+    else if (definition.name === "core/query-title")
+      views[name] = queryTitleView(context, codec, definition);
     else if (definition.name === "core/post-terms")
       views[name] = (node, view, getPos) => new PostTermsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/post-comments-form")

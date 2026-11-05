@@ -1992,6 +1992,7 @@ public sealed record TaxonomyDefinitionResponse(
 /// <param name="Name">类型名。</param>
 /// <param name="Label">显示名。</param>
 /// <param name="NewLabel">「新建」项与按钮的文字（没单独设的话是「新建{显示名}」）。</param>
+/// <param name="ItemLabel">单个内容的显示名。</param>
 /// <param name="Icon">侧栏图标名。</param>
 /// <param name="MenuOrder">侧栏「内容」组里的顺序，越小越靠前。</param>
 /// <param name="Supports">启用的特性：<c>title</c>、<c>body</c>、<c>excerpt</c>、<c>featuredImage</c>、<c>revisions</c>、<c>comments</c>、<c>hierarchy</c>、<c>ordering</c>、<c>author</c>。</param>
@@ -2008,6 +2009,7 @@ public sealed record ContentTypeDefinitionResponse(
     string Name,
     string Label,
     string NewLabel,
+    string ItemLabel,
     string Icon,
     int MenuOrder,
     IReadOnlyList<string> Supports,

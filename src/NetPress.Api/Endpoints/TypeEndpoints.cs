@@ -70,6 +70,7 @@ public static class TypeEndpoints
             type.Name,
             ApiText.Translate(factory.Create(type.PluginId, string.Empty), type.Label),
             type.NewLabel is { } newLabel ? ApiText.Translate(factory.Create(type.PluginId, string.Empty), newLabel) : translator["ContentEdit.AddNew", ApiText.Translate(factory.Create(type.PluginId, string.Empty), type.Label)].Value,
+            ApiText.Translate(factory.Create(type.PluginId, string.Empty), string.IsNullOrEmpty(type.ItemLabel) ? type.Label : type.ItemLabel),
             type.Icon,
             type.MenuOrder,
             Supports(type),

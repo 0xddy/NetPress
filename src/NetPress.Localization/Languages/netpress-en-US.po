@@ -22814,3 +22814,251 @@ msgstr "Untitled"
 #: client/editor/src/related-discussions.ts
 msgid "RelatedDiscussions.CannotEdit"
 msgstr "This post can no longer be edited. Discard these changes or reload the editor."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.Title"
+msgstr "Post Navigation Link"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.Description"
+msgstr "Displays the next or previous post link that is adjacent to the current post."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Label"
+msgstr "Link text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Next"
+msgstr "Next"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Previous"
+msgstr "Previous"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.NextPrefix"
+msgstr "Next:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.PreviousPrefix"
+msgstr "Previous:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.NextPost"
+msgstr "Next Post"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.PreviousPost"
+msgstr "Previous Post"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.NextDescription"
+msgstr "Displays the next post link that follows the current post."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.PreviousDescription"
+msgstr "Displays the previous post link that precedes the current post."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.ExampleTitle"
+msgstr "An example title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.Title"
+msgstr "Query Title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.Description"
+msgstr "Display the query title based on the queried object."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.ArchiveTitle"
+msgstr "Archive Title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.ArchiveDescription"
+msgstr "Display the archive title based on the queried object."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.SearchTitle"
+msgstr "Search results"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.SearchDescription"
+msgstr "Display the search results title based on the queried object."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.PostTypeTitle"
+msgstr "Post Type Label"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.PostTypeDescription"
+msgstr "Display the post type label based on the queried object."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.ArchiveExample"
+msgstr "Archive type: Name"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.SearchExample"
+msgstr "Search results for: “search term”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.SearchResultsFor"
+msgstr "Search results for: “{0}”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.PostTypeExample"
+msgstr "Post Type: Name"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.PostTypeLabel"
+msgstr "Post Type: “{0}”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.Name"
+msgstr "Name"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.UnsupportedType"
+msgstr "Provided type is not supported."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Archives"
+msgstr "Archives"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.ArchivesPrefix"
+msgstr "Archives:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.CategoryPrefix"
+msgstr "Category:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.TagPrefix"
+msgstr "Tag:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.CustomPrefix"
+msgstr "{0}:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.AuthorPrefix"
+msgstr "Author:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.YearPrefix"
+msgstr "Year:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.MonthPrefix"
+msgstr "Month:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.DayPrefix"
+msgstr "Day:"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.MonthFormat"
+msgstr "MMMM yyyy"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.DayFormat"
+msgstr "MMMM d, yyyy"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ShowTitle"
+msgstr "Display the title as a link"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ShowTitleHelp"
+msgstr "If you have entered a custom label, it will be prepended before the title."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.LinkLabel"
+msgstr "Include the label as part of the link"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Arrow"
+msgstr "Arrow"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ArrowHelp"
+msgstr "A decorative arrow for the next and previous link."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.None"
+msgstr "None"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Chevron"
+msgstr "Chevron"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Taxonomy"
+msgstr "Taxonomy"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Unfiltered"
+msgstr "Unfiltered"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.SearchResultsTitle"
+msgstr "Search Results Title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowPrefix"
+msgstr "Show prefix in title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowSearchTerm"
+msgstr "Show search term in title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowPostTypeLabel"
+msgstr "Show post type label"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Asides"
+msgstr "Asides"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Galleries"
+msgstr "Galleries"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Images"
+msgstr "Images"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Videos"
+msgstr "Videos"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Quotes"
+msgstr "Quotes"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Links"
+msgstr "Links"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Statuses"
+msgstr "Statuses"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Audio"
+msgstr "Audio"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Chats"
+msgstr "Chats"
+
+#: modules/NetPress.Modules.Posts/PostsPlugin.cs
+msgid "PostsPlugin.PostSingular"
+msgstr "Post"
+
+#: modules/NetPress.Modules.Posts/PostsPlugin.cs
+msgid "PostsPlugin.PageSingular"
+msgstr "Page"

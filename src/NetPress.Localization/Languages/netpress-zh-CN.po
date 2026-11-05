@@ -22814,3 +22814,251 @@ msgstr "（无标题）"
 #: client/editor/src/related-discussions.ts
 msgid "RelatedDiscussions.CannotEdit"
 msgstr "此文章已无法编辑。请放弃这些更改或重新加载编辑器。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.Title"
+msgstr "文章导航链接"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.Description"
+msgstr "显示当前文章的上一篇或下一篇文章链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Label"
+msgstr "链接文字"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Next"
+msgstr "下一步"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.Previous"
+msgstr "上一步"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.NextPrefix"
+msgstr "下一篇："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.PreviousPrefix"
+msgstr "上一篇："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.NextPost"
+msgstr "下一篇文章"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.PreviousPost"
+msgstr "上一篇文章"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.NextDescription"
+msgstr "显示当前文章的下一篇文章链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "PostNavigation.PreviousDescription"
+msgstr "显示当前文章的上一篇文章链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/post-navigation-link.ts
+msgid "PostNavigation.ExampleTitle"
+msgstr "示例标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.Title"
+msgstr "查询标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.Description"
+msgstr "根据查询的对象显示查询标题。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.ArchiveTitle"
+msgstr "归档标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.ArchiveDescription"
+msgstr "根据查询的对象显示归档标题。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.SearchTitle"
+msgstr "搜索结果"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.SearchDescription"
+msgstr "根据查询的对象显示搜索结果标题。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.PostTypeTitle"
+msgstr "文章类型标签"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.PostTypeDescription"
+msgstr "根据查询的对象显示文章类型标签。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.ArchiveExample"
+msgstr "归档类型：名称"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.SearchExample"
+msgstr "「搜索项目」的搜索结果"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.SearchResultsFor"
+msgstr "「{0}」的搜索结果"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.PostTypeExample"
+msgstr "文章类型：名称"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.PostTypeLabel"
+msgstr "文章类型：「{0}」"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
+msgid "QueryTitle.Name"
+msgstr "名称"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.UnsupportedType"
+msgstr "不支持提供的类型。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Archives"
+msgstr "归档"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.ArchivesPrefix"
+msgstr "归档："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.CategoryPrefix"
+msgstr "分类目录："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.TagPrefix"
+msgstr "标签："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.CustomPrefix"
+msgstr "{0}："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.AuthorPrefix"
+msgstr "作者："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.YearPrefix"
+msgstr "年份："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.MonthPrefix"
+msgstr "月份："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.DayPrefix"
+msgstr "日期："
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.MonthFormat"
+msgstr "yyyy年M月"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.DayFormat"
+msgstr "yyyy年M月d日"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ShowTitle"
+msgstr "以链接方式显示标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ShowTitleHelp"
+msgstr "如果您已输入自定义标签，该标签将被添加在标题之前。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.LinkLabel"
+msgstr "将标签包含在链接中"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Arrow"
+msgstr "箭头"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.ArrowHelp"
+msgstr "为上一篇和下一篇链接添加装饰性箭头。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.None"
+msgstr "无"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Chevron"
+msgstr "尖括号"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Taxonomy"
+msgstr "分类法"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.Unfiltered"
+msgstr "未筛选"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "QueryTitle.SearchResultsTitle"
+msgstr "搜索结果标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowPrefix"
+msgstr "在标题中显示前缀"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowSearchTerm"
+msgstr "在标题中显示搜索项目"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "QueryTitle.ShowPostTypeLabel"
+msgstr "显示文章类型标签"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Asides"
+msgstr "日志"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Galleries"
+msgstr "相册"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Images"
+msgstr "图像"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Videos"
+msgstr "视频"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Quotes"
+msgstr "引语"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Links"
+msgstr "链接"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Statuses"
+msgstr "状态"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Audio"
+msgstr "音频"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "QueryTitle.Chats"
+msgstr "聊天"
+
+#: modules/NetPress.Modules.Posts/PostsPlugin.cs
+msgid "PostsPlugin.PostSingular"
+msgstr "文章"
+
+#: modules/NetPress.Modules.Posts/PostsPlugin.cs
+msgid "PostsPlugin.PageSingular"
+msgstr "页面"

@@ -169,7 +169,9 @@ export class PluginBlockView implements NodeView {
     this.dom.dataset.state = state;
     const plugins = this.context.plugins;
     if (state === "static" || !plugins) {
-      render(h("div", { class: "npe-plugin__static" }, this.definition.title), this.body);
+      const initialHtml = this.options.initialHtml?.(this.node);
+      render(initialHtml ? h("div", { class: "npe-plugin__static", dangerouslySetInnerHTML: { __html: initialHtml } })
+        : h("div", { class: "npe-plugin__static" }, this.definition.title), this.body);
       return;
     }
     if (state === "loading") {

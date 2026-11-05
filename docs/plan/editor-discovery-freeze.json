@@ -584,19 +584,27 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 65,
+    "currentCoreBlocks": 67,
     "latestDevelopmentScope": {
-      "component": "post-navigation-link data prerequisites; block entry not implemented",
-      "contentScenariosPassed": 1,
-      "newFactsAdded": 0,
-      "publicApiSymbolsAdded": 20,
+      "component": "post-navigation-link and query-title dedicated entries",
+      "frontendFiles": 2,
+      "frontendTestsPassed": 2,
+      "contentScenariosPassed": 2,
+      "newFactsAdded": 1,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 10,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Content",
-        "NetPress.Blocks and dependencies"
+        "NetPress.Blocks",
+        "NetPress.Api",
+        "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 3,
-      "blockEntryImplemented": false,
+      "targetedWhitespaceCsFiles": 14,
+      "i18nKeysAdded": 62,
+      "i18nCompiledEntries": 4366,
+      "nativeIcons": 171,
+      "blockEntryImplemented": true,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -855,6 +863,25 @@
         "partialFailureAndInFlightUndoPreserveDrafts": true,
         "rootAndOverlayShareCurrentArticleDiscussion": true,
         "unknownBindingsKeepNativeReadonlyView": true
+      },
+      "E-019.post-navigation-link": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryAndSettings": true,
+        "publicWxrRoundtrip": true,
+        "remaining": [
+          "unified host, narrow viewport, history and reopen acceptance",
+          "shared typography/support gaps tracked separately in E-037/E-039",
+          "date permalink configuration fallback, empty neighbor title and special-character URL"
+        ]
+      },
+      "E-019.query-title": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryAndSettings": true,
+        "publicWxrRoundtrip": true,
+        "remaining": [
+          "unified host, narrow viewport, history and reopen acceptance",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -926,7 +953,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 15,
+    "nativeEntryGapRemaining": 13,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -1036,7 +1063,7 @@
       "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
-    "nativeEntryWiringCount": 12,
+    "nativeEntryWiringCount": 14,
     "postCommentsFormDevelopmentScope": {
       "component": "core/post-comments-form (partial native implementation)",
       "frontendFiles": 10,
@@ -1104,6 +1131,28 @@
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 3,
       "blockEntryImplemented": false,
+      "browserAcceptance": false
+    },
+    "navigationTitleDevelopmentScope": {
+      "component": "post-navigation-link and query-title dedicated entries",
+      "frontendFiles": 2,
+      "frontendTestsPassed": 2,
+      "contentScenariosPassed": 2,
+      "newFactsAdded": 1,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 10,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Api",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 14,
+      "i18nKeysAdded": 62,
+      "i18nCompiledEntries": 4366,
+      "nativeIcons": 171,
+      "blockEntryImplemented": true,
       "browserAcceptance": false
     }
   }

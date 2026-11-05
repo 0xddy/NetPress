@@ -87,6 +87,9 @@ public static class BlockBaseCss
         :where(.np-term-template){box-sizing:border-box;margin-block:0;max-width:100%;list-style:none;padding:0}
         .np-post-terms{box-sizing:border-box}
         .np-post-terms .np-post-terms__separator{white-space:pre-wrap}
+        .np-block-post-navigation-link__arrow-previous{display:inline-block;margin-inline-end:1ch}
+        .np-block-post-navigation-link__arrow-next{display:inline-block;margin-inline-start:1ch}
+        .np-block-post-navigation-link:dir(rtl) [class*=np-block-post-navigation-link__arrow-]:not(.is-arrow-chevron){transform:scaleX(-1)}
         :where(.np-block-latest-posts){box-sizing:border-box;list-style:none;padding-left:0}
         :where(.np-block-latest-posts)>li{clear:both;overflow-wrap:break-word}
         :where(.np-block-latest-posts.alignleft){margin-right:2em}

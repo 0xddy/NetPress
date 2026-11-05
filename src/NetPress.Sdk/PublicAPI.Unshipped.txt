@@ -1,4 +1,7 @@
 #nullable enable
+NetPress.Contents.ContentTypeBuilder.ItemLabel(string! label) -> NetPress.Contents.ContentTypeBuilder!
+NetPress.Contents.ContentTypeDefinition.ItemLabel.get -> string!
+NetPress.Contents.ContentTypeDefinition.ItemLabel.init -> void
 NetPress.Comments.CommentRules
 static NetPress.Comments.CommentRules.IsAutoClosed(NetPress.Contents.Content! content, int autoCloseDays, System.TimeProvider! timeProvider) -> bool
 NetPress.Themes.IThemeTranslations
