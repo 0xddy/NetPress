@@ -2,51 +2,50 @@
 
 ## 固定约束
 
-- Goal active/unlimited：自动继续所有仓库内总计划，无定时、不等提醒；npm暂缓，不push，不主动complete/pause/blocked。仓库G:/Development/Project/NetPress，分支week4-editor。
-- 用户反复要求：**整个模块集中发现并记录→冻结清单→集中修复→最后统一全测**。编辑器E001–E045已冻结，docs/plan/45-editor-issue-audit.html及editor-discovery-freeze.json为准。不重启模块巡检；开发只编译/类型/lint/受影响场景。整批冻结后才完整前端/Debug+Release/format-all/正式JS与SDK资产/Chromium/宿主CLI访客集中验收，不逐块重跑全套。
-- 先读agent.md。Root架构/SDK/存储/内核/主题/跨系统核心亲自做，明确build Blocks后派叶子。Terra只读gpt-6.1-terra，Sol gpt-6.1-sol high，fork none/显式model；独立文件单写者，返修≤2轮。提交/删除/外部调用只root。中文XML，TimeProvider，模块仅SDK，PublicAPI同步Unshipped，JSON DTO set，一个站点一条完整场景，不碎测。
-- 保护用户docs/plan/33-collaboration.html和未跟踪AGENTS.md/CLAUDE.md，不能stage。外部Git per-command代理http://127.0.0.1:10886，不改global。
-- WP容器wp-reference-wordpress-1共享只读；root docker cp可，不bootstrap/写DB。已有冻结截图/源码复用，不反复采成功流程。批准两例外：手机图片链接可用输入宽度；删除当前导航覆盖层回原文且保引用。
-- artifacts批量删除和client/npui/icons/wp-icons/__pycache__/删除曾被自动审批拒绝（blocked by policy），已告诉用户；不要重试或换工具绕过。缓存仍未跟踪、不能提交；import extract.py前sys.dont_write_bytecode=True。
-- 无主动压缩工具，不声称已手动压缩；本文件收拢当前坐标，系统压缩后继续，不等用户。
+- Goal active/unlimited：自动继续全部仓库内总计划，无定时、不等提醒；npm暂缓、不push、不主动complete/pause/blocked。G:/Development/Project/NetPress，week4-editor。
+- 用户要求：**整个模块集中发现记录→冻结问题清单→集中修复→最后统一全测**。编辑器E001–E045发现已冻结，docs/plan/45-editor-issue-audit.html与editor-discovery-freeze.json为准，不重新做整轮发现。开发只编译/类型/lint/受影响场景；整个修复冻结后才全前端、Debug+Release、format-all、正式JS/SDK资产、真实Chromium/宿主CLI/访客/窄屏集中验收。
+- agent.md：root负责架构/SDK/存储/内核/主题/跨模块核心，build通过后才派叶子。Terra只读gpt-6.1-terra；Sol gpt-6.1-sol high；fork none、显式model、文件单写者，返修最多2轮。提交/删除/外部调用仅root。中文XML、TimeProvider、模块仅SDK、PublicAPI同步Unshipped、JSON DTO set、一个Site一条完整Fact，少建碎测试。
+- 保护用户docs/plan/33-collaboration.html、未跟踪AGENTS.md/CLAUDE.md，不能stage。外部Git先用每命令代理http://127.0.0.1:10886，不改global。
+- 共享WP容器wp-reference-wordpress-1只读；root docker cp出与纯PHP无bootstrap/DB计算可用，不能改容器/站点。复用冻结截图和源码，不重复已成功发现。两例外：手机图片链接保持可用输入宽度；删除当前导航覆盖层返回原文章并保引用。
+- artifacts批量删除及client/npui/icons/wp-icons/__pycache__/删除曾被自动审批拒绝（blocked by policy）且已告知，不重试/绕过；cache不提交。导入extract.py前sys.dont_write_bytecode=True。
+- 无手动压缩工具，不声称已主动压缩。本文件收拢本批坐标，系统压缩后自然继续。
 
-## 当前事实
+## 最新事实
 
-- **最新产品f95b0418：头像区块、上下文样式与用户引用迁移，36文件**。前8ad34f97登录/安全作者查询，a0679b56导航/查询标题，cc0b9fde游标，f586d3f4讨论草稿。当前**69核心/E019入口16of27/余11无入口**；14组已修待统一验/31组未完不变，E019仍inProgress。docs45/32/freeze已同步，历史44/42/7/45不改；fullProductAcceptance/servedAssetsRebuilt=false。
-- f95b0418后git仅用户doc33/AGENTS/CLAUDE/被拒删cache；本handoff另提交，无未提交产品。代理全部completed，exec terminal，无宿主/浏览器。goal保持active，无阻塞；前一goal turn和本turn均实际产品进展，不是状态空转。
-- 本批前端 **Avatar+preview+site-logo+loginout 4唯一文件14项**，Avatar场景后续retry/精准border类返修单独重跑绿；tsc、8所改TS ESLint、新CSS stylelint。后端**AvatarBlockTests一个Fact一个站点**+Nav/QueryTitle及LoginOut两个受共用helper影响的旧Fact联合3/3绿；CoreBlockDefinitionTests1/1，合计4唯一场景。再补Avatar用户ID远端映射后仅该Fact1/1绿（6.84s）。14所改C#whitespace verify通过；相关Blocks/Transfer/Content.Tests依赖Release0。未新浏览器/PG/全门禁/正式资产，不能冒充完整等价。
-- **12新键/4383资源/WP icons173**（comment-author-avatar精确Native），9个前端回退键，POT真实出处已重扫；9键在client/i18n/src/source.ts。不要只给C#出处而漏前端资源；正式UI输出仍artifact，不覆盖src/NetPress.UI默认表。
+- 产品主提交 **9cac2673**（搜索块+真实搜索，35文件），补充 **182d909f**（显式作者类及公开迁移边界）。前f95b0418头像/用户引用，8ad34f97登录/安全作者查询，a0679b56导航/查询标题，cc0b9fde游标。旧头像细节需要时读f95b0418与docs45，不反复装载全文。
+- 当前 **70核心，E019入口17/27接通、余10**：archives、breadcrumbs、calendar、comments、icon、latest-comments、math、playlist、rss、social-links。E005另6个accordion/audio/details/file/shortcode/tabs未混入此数；整个总计划与共享问题也未完成。**14组修完待统一验/31组未完**不变，E019 inProgress。docs32/45/freeze已同步，原始44/42/7/45发现库存/hash不改。fullProductAcceptance/servedAssetsRebuilt=false。
+- 本批前端 **search.test.tsx一个文件2场景**（编辑与实际访客JS的DOM行为），tsc、8个所改TS ESLint、新CSS stylelint、JS语法通过。后端 **33个唯一检查**：Search一个Fact/一个Site、Avatar受共用helper影响1个、CoreDefinition1个、PermalinkRouter30项。后续搜索追加PHP标量/显式类边界仅重跑Search；最后1/1通过6.03s。16个人工C#格式核验，相关Blocks/Transfer/Routing及Content.Tests依赖Release零警告。
+- 21新翻译键→4404资源，19个前端回退键，图标173不变（search本来存在）。PO/POT出处已扫描实际文件；UI生成定向artifacts/i18n-search，未覆盖正式UI表。未本批浏览器/PG/正式资产/完整门禁，不能冒充全部WP等价。
+- 代理search_ui/search_scene/archive_calendar_mapping均completed，全部exec结束，无宿主/浏览器。交接提交后应只有用户doc33/AGENTS/CLAUDE/被拒删cache，勿提交。Goal保持active，无外部阻塞；本turn有实际产品进展。
 
-## 头像已实现契约与本批证据
+## 搜索已落契约
 
-- **Core/AvatarBlock.cs**：主体优先commentId（Comment快照id匹配则无Get）→显式userId→当前文章/draft/query快照作者→仅缺文章ID时作者归档。缺owner visitor全空；显式失效ID默认图且不误指别人。有效owner即使ShowAvatarsfalse仍div（isLink可空a）；Preview仍默认示意。User自定义媒体优先，按足够分辨率variant；否则secure.gravatar.com/avatar/SHA256?s=size&d=mm&r=g，visitor src+2x srcset，preview直接2xsrc。不在头像HTML暴露邮箱；alt/target/新窗口说明转义，评论网址只http(s)，与WebsiteUrl入库限制一致。
-- SDK **BlockContextKeys.CommentId=commentId / Comment=netpress.comment** 两常量，PublicAPI已同步。评论快照和显式userId冲突时评论优先；comment alt/网站来自评论记录，登录评论可用该用户email/媒体。Image边框/圆角及ImageDuotone只落img，outer只spacing/align；源码/画布精准移动生成border类，作者自定义custom-border-color留wrapper。选中img带avatar-N类。
-- QueryBlocks.PostTemplate播种AvatarReadScope和共享PostAuthorReadScope；后者新ContainsPageAuthor/ReadPageAsync复用同一ForIds结果，头像媒体页批量，单项/评论/设置perRun memo。Run初始也有AvatarReadScope，ContainsQuery含avatar防静态父缓存，tags含settings/user/media/content。查询/已有快照下不额外读正文。真实600px PNG证明48→150px、96→150px/192retina→300px派生图；用户+媒体bulk计数、HTTP用户/讨论设置刷新已核。
-- **WordPressAvatarHash**原始email先PHPtruthiness（null/空/'0'不hash），再ASCII trim（不去NBSP/换页符）和仅ASCII大小写+UTF8 SHA256。空白非空原串trim空后仍hash空串，' 0 'hash0。root用共享WP容器纯PHP CLI独立执行、无bootstrap/DB/容器写；10条Fixture在tests/NetPress.Content.Tests/Fixtures/wordpress-avatar-hash.json，csproj复制输出，同Fact对比。不要用.NET Trim/ToLowerInvariant替代这套语义。
-- **前端**：views/avatar.ts包装pluginView及默认本地SVG示意，SSR marker data-np-avatar-kind/name/user仅preview；observer隔离自写、SSR换img重接尺寸/边框/duotone、palette更新、销毁清监听。avatar-resize.ts正方形24..240、右(或RTL左)+下手柄、鼠标/触屏仅本地预览、结束一次历史，取消/undo/destroy已测，额外键盘slider支持。AvatarPanel Settings/Styles、Range+Number/链接/新标签、用户Combo和逐项/全reset，comment marker或core_comment_template祖先时隐藏用户选择；userId清空序列化为缺省，不写0。API /users/authors 300ms防抖/abort/迟到隔离，未知ID可用SSR名；retry用显式计数，不能false+microtask(true)依赖批处理。
-- Transfer AvatarTransfer薄封装Contextual+ImageTransfer.Import/ExportDuotone，avatar普通align不能套引用textAlign/blockWidth；动态WXR selfclose只配置，无头像runtime/preview/user邮箱。标准作者声明不等于区块实时资料。
-- **用户引用映射**：WxrExporter除post作者外也收Body.Flatten中AvatarTransfer.UserId()>0的纯引用用户（现SiteExport默认AdminOnly已抽核）；AvatarTransfer.Import(source,options)/RemapUser及WxrImporter私有树分支都用MapAuthorId，缺失→-1，不保源ID/不回文章作者。Fixture同站纯头像引用Subscriber无post也有作者声明，源author_id及两配置路径改900123、Authors显式归secondId，带私有树/去私有树均正确重映射；真正走private分支有probe证明。自定义用户资料本身不是WXR区块配置，不声称跨站备份全部Profile。
-- **共用样式修复**：ContextualBlockTransfer.Import把已识别Native style映射到编辑attrs，仅保未识别style残余；不把生成className、borderColor、wide原生别名重复当当前作者字段。Export兼容旧raw style，剥掉映射字段再投影，recursive merge保unknown；Avatar.Import单独移除已识别duotone残余，避免clear后复活。Avatar已去重复Merge。Avatar+导航+query-title+loginout同站反向WXR：删border/radius/padding/bg/font/wide/duotone后已知样式不回，unknown color/spacing/style分支及custom类保留。不要回退成整style覆盖或无条件深合并旧已识别值。
-- 尚待集中验收：媒体自身更新缓存/所有失效媒体引用，实际comment父模板组合（独立comments入口未完）、外部Gravatar联网资源、真实浏览器窄屏/重开/交叉历史、共享E037/E039；不把URL/DOM及fake context当这些已经实测。
+- Core/SearchBlock.cs、SearchAssets.cs、search.js：widgets/search登记，label/buttonText无默认（缺失本地化Search，空按钮不回填；空/0标签访客screenreader默认），query={}，四位置、图标、width/widthUnit、tagName原样未知保留。外壳只有margin/align/customCSS；颜色到button或no-button的input，typography三控件（input不装饰），inside边框在内wrapper且圆角+4px，input/button仅radius；outside双控件边框。搬移仅删除一次生成声明，不吞作者customCss后续同名覆盖，显式NP作者class保外层。
+- 访客GET /search?q=（本站既有路由，别生成会落首页的/?s=），唯一input/label，required，query标量安全hidden且q/s不能劫持；bool true→1、false/null→空由纯PHP独立核实，复杂对象/数组只保配置不输出。仅按钮初始collapsed/typebutton/aria，首次展开聚焦、之后真实submit、Escape/focusout收拢，多表单独立/脚本去重/CSP nonce。DOM测试实际读取本地search.js并用node:vm执行，带prevented submit监听；测试cwd必须client/editor。
+- PermalinkRouter原来仅_frontTypes导致页面漏搜，改_publicTypes；支持单一公开post_type/any，未知内部类型404，空公开类型404避免空Types放宽查询；仍Published状态。SDK PageFor复用route.Type为单候选搜索追加post_type，无新公开符号；分页不丢该限定，通用query其它过滤不宣称实现。
+- Front views/search.ts/SearchPanel/resize：QuoteInlineEditor禁交互格式/math/footnote；placeholder输入写属性；未选button-only隐藏输入，无resize；其它仅选中可拖，一次父历史/取消销毁清理，**align===right左柄，其余右柄（不要改回依据RTL）**。宽px/%、清空auto、默认切单位%=50/px=350、快捷百分比及逐项/全部reset。Native无专门位置/icon toolbar，所以只保通用align；不要再凭需求添加这两个toolbar按钮。空label Add label…提示，无覆盖原空值。
+- 画布生成样式类仅colorAttrs与borderDeclarations搬移，不能取所有has-*，否则会搬走has-margin-top等外层间距。图标使用Native左下柄path及wp-element-button；customCss单独重投root，作者custom class保留。
+- Transfer：搜索加入HtmlBlockConverter与WxrExporter**外层动态名单+内部switch都要加**（最初只接switch被完整场景查出不可达，现已修）。公开selfclose只配置，无运行HTML；带/去私有树均重开。ContextualBlockTransfer.Import新增regularAlign，Search和Avatar复用，避免普通align生textAlign/blockWidth；导出搜索保普通align/未知值。
+- **剩余真实边界已记录，不隐瞒**：任意Native query过滤与跨站query实体ID映射未接；公开WXR共用正常化器会归一与生成样式类完全同名的作者class（不能把NP attrs直接渲染的保类测试当作此迁移已验）。留共享样式迁移修复，不在搜索块临时扩私有影子协议。真实主题外观/窄屏/跨历史/保存重开、E037/E039待整批统一验收。
+- 证据：artifacts/editor-next-query-source/search.php/json/css/search-view.js；JS原生artifacts/wp-source/wp-includes/js/dist/block-library.js68803–69434；冻结截图wordpress-007/410-native-gap-32-search-7e55c84a-inserted.png已view。日志search-content-final.log（旧3项）、search-routing-final.log（31项）、search-final.log（最新单Fact）。只读源码/DOM不是新浏览器验收。
 
-## 下一批：core/search
+## 下一批：归档/日历，集中补聚合与日期能力
 
-- 继续冻结E019搜索专用块；先复用冻结007/008截图与cached block-library.js/PHP/JSON核label/button/toolbar/颜色/宽度/按钮位置/图标/placeholder/query对象及重置；root已未开始该块产品，勿计完成。先rg定位源段和截图，不重演完整发现。
-- 复用现有搜索路由/主题（先核IPermalinkRouter/SearchFor及真实GET query参数），不要无据新建查询API或把静态假输入当完成。搜索编辑画布防真实submit/navigation，访客GET需真搜索及保存配置/公开WXR；SDK/核心root先落并明确build Blocks后派Sol。
-- E019余11：archives/breadcrumbs/calendar/comments/icon/latest-comments/math/playlist/rss/search/social-links；E005 accordion/audio/details/file/shortcode/tabs另仍待。整组E019、E037/39及其它冻结问题继续，不能只补完入口就结束goal。
+- readonly Terra已定位（未施工/未实测）：Native JS **archives5534–5730**，attrs dropdown=false、label=true、counts=false、type=monthly；yearly/monthly/weekly/daily，label仅dropdown。支持anchor/align/边框/间距/排版/颜色；无专门toolbar。calendar **14073–14195**，month/year整数无默认，anchor/align/颜色/排版，无专门inspector/toolbar。需要root抽样核对，不把摘要当结论；PHP/JSON按需root docker cp出，复用冻结截图。
+- SDK实际路径是 **src/NetPress.Sdk/Content/**（不是Contents）：IContentStore.QueryAsync/CountByStatusAsync，ContentQuery.PublishedBefore与站点时区Year/Month/Day；ContentOutline.QueryOutlineAsync有Total但投影无日期。**没有日期批量聚合接口**。下一步root先设计/实现/编译共享聚合与日期契约，再派叶子，禁止逐年月查count或整页取正文拼统计。
+- 已有IPermalinkRouter.DateArchiveFor(DateArchive,int)，DateArchive目前只有年/月/日；weekly路由/起周/时区边界需root决策。不能用按日路径冒充周归档。尚未核copied PHP、DST/站点周起始、已发布未来状态及cache/大量数据SQL效率。两个块作为同一族集中查清，记录后批量施工，开发只受影响场景。
 
-## 前批仍需记住的接口
+## 重要旧契约（按需展开）
 
-- 8ad34f97 ILoginOutRenderer.RenderAsync(bool form,bool redirect,wrapper,ct)，Theming/LoginOutRenderer+parts/loginout.liquid。Preview永远logged-in只读注销伪链接，visitor注册账号端点/CSRF POST；内嵌登录**无论redirect开关都返当前URL**，多表单ID独立、no-store、注销button normal/hover颜色经安全CSS变量。Block attrs false/true及elements/TEXT_APPEARANCE，无align。源码41502–41575，截图007/164已view。
-- **/api/v1/users/authors**：仅id/name，已认证且UsersList或任一Author类型create/edit；候选admin或有写作能力角色，含自定义。SDK UserQuery.DisplayNameSearch/Roles已SQL下推，Role+Roles交集，Ids/ExcludeIds先分页；不匹配私人email/username。旧Search仍搜这些字段。LOWER窄#pragma CA1304/CA1311有SQL翻译原因，不换EF无法翻译culture/Invariant重载。不要让Avatar Combo改用/users管理列表（含邮箱），别重复实现这层。
-- a0679b56 ItemLabel默认空→Label，PostsPlugin用独立PostSingular/PageSingular；旧BlockEditorPage.Post/Page裸键有msgctxt“内容单项”不能乱复用。导航date+ID/直接term/IncludeChildrenfalse/public-ownprivate-readprivate/query快照优先，纯slug outline+memo；PHP arrow丢外label但editor仍显示，保区别。query-title archive/search/post-type，missing与unknown类型PHP/JS区别、level0p/三inserter变体/归档格式等已开发。日期路由配置/空标题/特殊URL保集中验收。
-- cc0b9fde ContentCursor(date,id)/Before-AfterCursor/PrivateAuthorId仅限制private，full/outline/cachekey贯通。pub/scheduled直接PublishedAt保索引，其余PublishedAt??CreatedAt；旧Before仍<=、scheduler不改，别重复加简单After/邻接SDK。
-- RelatedDiscussions type:id/version/editable、partial只清成功/409保选择/save中undo保新值；SDK apiFetch body object不要二次JSON.stringify。当前文章跨普通/overlay共享，其他query走related，未勾选不偷偷保存；preview markers不WXR。HTTP后测试直写需新EF scope/version。
-- Form无Bindable跳BoundBlockView保Native只读，plugin显式Bindable沿管线。Cookie只匿名approved/pending成功+明确记住，站点保护/365dTimeProvider/HttpOnly/Lax/HTTPS Secure，不认证；ShowCommentCookiesOptIn贯通DataJSON/Admin/API，Core/Aurora共用字段/账号/profile/CSRF logout，正文仍20000。PostTerms只已存关系，无Draft.Terms，authorIdnull不清原；approved计数bulk/memo，期限strict/decimal防溢出。阅读时间保存markup不SSR，按Content对象引用隔离draft。E041 embed导入仍丢caption；共享NumberControl拖动/Shift/空值/分数、E037/E039未关。
+- Avatar f95b0418：commentId/Comment快照优先→显式userId→文章/查询作者→无文章时作者归档；自定义媒体实际variant，else SHA256 Gravatar+2x。哈希先PHP原值truthiness再ASCII trim/lower（不是.NET Trim/ToLowerInvariant）；10条独立PHP fixture。user/media页bulk与perRun memo，图像border/duotone在img。WXR头像纯引用用户也写标准author声明，公开/私有userId都MapAuthorId，缺映射-1。pending实际comment父模板/媒体更新缓存/全部坏媒体/外部Gravatar/浏览器。Contextual只保未映射style残余，导出递归merge未知；清样式不能由旧rawstyle/类/别名复活。
+- Loginout 8ad34f97：ILoginOutRenderer主题partial共享真账号/CSRF POST；编辑只读logout示意，visitor多表单唯一ID/no-store；inline登录始终回当前URL。/api/v1/users/authors仅id/name安全作者候选，300ms abort/迟到隔离，不能改用会泄漏email/login的管理/users列表。
+- cc0b9fde游标已做：ContentCursor日期+ID、Before/AfterCursor、PrivateAuthorId，发布/计划直接PublishedAt索引，其余CreatedAt fallback，旧Before仍<=。不要再加简单After或另一套邻接API。ItemLabel复用独立PostSingular/PageSingular，不能用带“内容单项”context的裸键。
+- RelatedDiscussions以type:id/version/editable，partial只清成功、409保选择、save中undo保新值、当前文章跨普通/overlay共享；SDK apiFetch body传object，不JSON.stringify。测试HTTP后直接写要新EF scope/version。Form无Bindable不套BoundBlockView，插件显式Bindable正常路径。
+- Cookie匿名approved/pending成功+明确记住，站点保护/365dTimeProvider/HttpOnly/Lax/HTTPS，不认证。ShowCommentCookiesOptIn贯通DataJSON/Admin/API；Core/Aurora复用字段/账号/profile/CSRF logout。PostTerms只保存关系、approved counts bulk/memo、关闭期限strict/decimal；阅读时长只authored markup不SSR，按Content引用memo隔离draft。
+- E041 embed导入仍丢caption；共享NumberControl拖/Shift/空/小数、E037/E039及其他冻结问题未关，不把E019清入口当整个项目完成。
 
-## 源码与命令
+## 工具速记
 
-- Native Avatar cached artifacts/wp-source/wp-includes/js/dist/block-library.js5741–6192（hooks5827/user5902/edit5958）；root已view wordpress-007/017-native-gap-03-avatar-7e55c84a-inserted.png。artifacts/editor-next-query-source有avatar.php/json/css/editor.css/pluggable.php、hash/本批日志；hash get_avatar_data/link-template.php4546+；以上只读证据不是产品文件。
-- 先rg --files真路径；PS rg目录+--glob，别把路径*当glob；ignored artifacts加--no-ignore；单次≤80代码行，Native bundle精确段。Python显式UTF8，stdout中文PYTHONIOENCODING=utf-8。
-- client/editor cwd，pnpm tsc --noEmit，ESLint显式参数（数组经.cmd会合并pattern），vitest只affected。dotnet Release --no-restore --filter FullyQualifiedName~…日志artifact再tail；format --include所改，禁止全仓反复写文件；SourceMessages只有实际CRLF才归一，避免映射锁。
-- i18n compile root G:/Development/Project/NetPress，--ui-output artifacts/i18n-<batch>/NpTextDefaults.g.cs；en/zh/POT+真实出处/context一致，zh plural双form，entry不空行。icon import前sys.dont_write_bytecode=True，保JSON顺序indent1，node client/editor/scripts/icons.mjs。启动.claude/launch.json。
+- 先rg --files真路径；PS rg目录+--glob，别把路径*当glob。ignored artifacts加--no-ignore。单次源读取≤80行；长HTML只Python提取小片段，不直接tail巨型行。Python显式UTF8且stdout设PYTHONIOENCODING=utf-8。
+- client/editor cwd，pnpm exec tsc -p tsconfig.json --noEmit、ESLint显式路径（.cmd接数组可能合并glob）、vitest受影响文件。dotnet Release --no-restore --filter指定，日志artifact再tail且保存LASTEXITCODE；format仅include改动，禁反复全仓写；SourceMessages仅真正CRLF才考虑归一，防映射锁。
+- i18n CLI编译 --root G:/Development/Project/NetPress --ui-output artifacts/i18n-批次/NpTextDefaults.g.cs；en/zh/POT真实出处/context一致、zh plural双form，entry不空行、EOF一个LF。图标改动才提取并node client/editor/scripts/icons.mjs。启动见.claude/launch.json。
