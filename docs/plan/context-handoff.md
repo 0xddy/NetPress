@@ -1,5 +1,15 @@
 # NetPress 接续记录
 
+## 下一项准备：最新文章（2026-11-05，未开始产品施工）
+
+- 当前HEAD产品检查点 **bf3bebc0**（术语列表），前一 **6e84b471**（阅读更多）。除本接续记录外仍只有用户doc33及未跟踪AGENTS/CLAUDE；没有最新文章产品改动。goal仍active，自动下一项，不要等待用户/搞任务定时；无活跃子代理或exec。当前E045剩latest-posts/terms-query两种，核心52；13项待统一验/32组未修，完整门禁留全部修复冻结后。
+- root已view原生007/140-native-gap-12-latest-posts插入截图，侧栏为内容/元信息/特色图片/排序筛选四个ToolsPanel，工具栏列表/网格。root只读docker cp原生PHP和metadata到 **artifacts/latest-posts-source/latest-posts.php、block.json**，未改共享容器。Terra latest_posts_mapping已完，但未独立view截图/审计，不替它宣称已实测；以root视图和已有冻结证据为准。
+- 原生缓存block-library.js **38831–38896** metadata：categories对象数组、selectedAuthor未设、postsToShow5、displayPostContent false/radio excerpt/excerptLength55、displayAuthor/Date/FeaturedImage/addLinkToFeaturedImage false；order desc/orderBy date，imageAlign未设、size thumbnail、width/height null。当前metadata**不登记postLayout/columns**，使用layout support；PHP230+兼容旧postLayout=grid/columns，当前layout.type/columnCount/minimumColumnWidth优先。39198–39495四ToolsPanel和条件控件；excerpt range10–100词，隐藏只改开关不抹参数，面板重置才清；39542–39639预览筛分类ID/author/order，工具栏列表/网格，未见crop能力，不能造入口。
+- PHP45+ Query只publish/ignoresticky/no_found_rows；特色图先批量prime，图对齐/尺寸max-width/max-height与标题可访问链接。作者“by %s”、站点日期格式；摘要get_the_excerpt，自动截断才添带读屏标题Read more（rel noopener），手写摘要不强截，密码文案This content is password protected。full_post设文章上下文，使用post ID渲染栈保护递归并恢复外层上下文。root已读PHP20–260，尚未落最新作者/渲染/传输契约。
+- 可复用QueryBlocks.cs QueryBlock63、PostExcerpt298、Featured332、PostData404+（当前模型缓存/路由、日期FormatDate、受限摘要）。**PostData.Excerpt566+按字符截、手写摘要返回原值，乘length*4的早停会使int.MaxValue溢出，别直接用极值取全文**；最新文章需按原生站点词/字符口径处理截断与more条件，不能照搬默认120。ContentQuery105+支持AuthorId/TermFilters/排序，结果含总数，目前没找到no_found_rows能力，不要虚称已有。UserQuery.Ids可批量取作者；MediaQuery181+暂未见IDs字段，批量特色图需核实/设计，避免不必要N+1。
+- WXR入口需root核实并设计：HtmlConvertOptions在HtmlBlockConverter.cs15–27，只有RewriteUrl/MapMediaId/MapContentId；**没有MapTermId/MapAuthorId**。WxrImporter155–182 UsersByLogin=login→新ID、298–338/1189 TermIds=(taxonomy,slug)→新ID、1233AuthorOf(login)，Terra未见原数字ID映射。最新categories对象id、selectedAuthor数字以及后续terms-query.include[]跨站往返必须考虑真实ID映射；不要仅保原ID假称公开往返正确。当前converter/exporter不存在显式latest-posts字符串分支（root rg已核），回退由通用子树/HTML路径，具体须按源码追。动态专用块最终应原生自闭合保存作者设置，不保存预览文章列表。
+- 前端复用inspector/query/QueryPanel.tsx570–620分类/作者部件、terms-list.ts共享术语数据；根已泛化QuoteInlineEditor/默认变体能力供后续使用。下一步root先定核心模型/跨站ID映射与renderer并编译，之后按agent.md给Sol清楚叶子UI契约；不要重新巡检模块/重放旧QA或提早跑全门禁。没有主动压缩工具，本记录用于系统压缩后接续。
+
 ## 分类/术语列表接续（2026-11-05，当前 Git 工作区优先）
 
 - 在阅读更多提交 **6e84b471** 后补E045.categories，当前检查点提交号以git log为准。保留doc33/AGENTS/CLAUDE用户改动，不push。整体仍13项已修待统一验、32组未完成；E045已有6子项专用实现，剩latest-posts、terms-query。当前C#登记52，发现44快照保持。始终沿用冻结E001–E045，开发只编译/类型/受影响场景，整批代码冻结后统一完整门禁与浏览器宿主验收。
