@@ -639,7 +639,11 @@
         "physical missing parent cannot be seeded with enforced FK; equivalent invisible-parent graph plus missing-target/cross-owner/cycle checks used",
         "native outside-loop ancestor-date link may differ from classic orphan append page",
         "shared controls and full unified host/theme/narrow/save-reopen gates remain"
-      ]
+      ],
+      "nativeReferenceFixtureCommitted": true,
+      "nativeReferenceFixture": "tests/NetPress.Content.Tests/Fixtures/wordpress-comment-walker.json",
+      "artifactDirectoryNotRequiredForFixtureInput": true,
+      "diagnosticLogsSeparateNoiseRowCounts": true
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -1895,7 +1899,11 @@
         "physical missing parent cannot be seeded with enforced FK; equivalent invisible-parent graph plus missing-target/cross-owner/cycle checks used",
         "native outside-loop ancestor-date link may differ from classic orphan append page",
         "shared controls and full unified host/theme/narrow/save-reopen gates remain"
-      ]
+      ],
+      "nativeReferenceFixtureCommitted": true,
+      "nativeReferenceFixture": "tests/NetPress.Content.Tests/Fixtures/wordpress-comment-walker.json",
+      "artifactDirectoryNotRequiredForFixtureInput": true,
+      "diagnosticLogsSeparateNoiseRowCounts": true
     }
   }
 }
