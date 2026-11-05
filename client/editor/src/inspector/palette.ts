@@ -12,6 +12,7 @@ interface PaletteResponse {
   readonly fontSizes?: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing?: readonly ThemePreset[];
+  readonly spacingUnits?: readonly string[];
   readonly buttonWidths?: readonly ThemePreset[];
   readonly supportsStickyPosition?: boolean;
   readonly imageLightboxEnabled?: boolean;
@@ -54,6 +55,13 @@ export async function loadPalette(
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),
+      ...(Array.isArray(body.spacingUnits)
+        ? {
+            spacingUnits: body.spacingUnits.filter(
+              (unit) => typeof unit === "string" && /^[a-z%]+$/i.test(unit),
+            ),
+          }
+        : {}),
       ...(body.buttonWidths
         ? {
             buttonWidths: presets(body.buttonWidths).filter(

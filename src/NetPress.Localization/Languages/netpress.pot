@@ -20253,3 +20253,66 @@ msgstr ""
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.DescriptionPlaceholder"
 msgstr ""
+
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Settings"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Options"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Taxonomy"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.FontSize"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.SmallestSize"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.LargestSize"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Unit"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.NumberOfTags"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.ShowTagCounts"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.ResetAll"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.SelectTaxonomy"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Empty"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs
+msgid "TagCloud.Items"
+msgid_plural "TagCloud.Items"
+msgstr[0] ""
+msgstr[1] ""

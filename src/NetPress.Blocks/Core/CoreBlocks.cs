@@ -57,6 +57,7 @@ internal static class CoreBlocks
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
+        "core/tag-cloud",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -781,6 +782,27 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements")).Borders()
             .Supports(Typography with { Anchor = true, Align = WideAligns })
             .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermDescriptionBlock>());
+
+        registry.Add("core/tag-cloud", b => b
+            .Title(I18n.Mark("TagCloud.Title")).Description(I18n.Mark("TagCloud.Description")).Category(BlockCategories.Widgets).Icon("tag")
+            .Attribute(BlockAttributeDefinition.WholeNumber("numberOfTags", defaultValue: 45, min: 1, max: 100))
+            .Attribute(BlockAttributeDefinition.Text("taxonomy", defaultValue: "tag"))
+            .Attribute(BlockAttributeDefinition.Boolean("showTagCounts", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Text("smallestFontSize", defaultValue: "8pt"))
+            .Attribute(BlockAttributeDefinition.Text("largestFontSize", defaultValue: "22pt"))
+            .Borders().Supports(new BlockSupports
+            {
+                Anchor = true,
+                Align = AllAligns,
+                Padding = true,
+                Margin = ["top", "right", "bottom", "left"],
+                LineHeight = true,
+                FontFamily = true,
+                FontWeight = true,
+                FontStyle = true,
+                TextTransform = true,
+                LetterSpacing = true,
+            }).Content(BlockContent.None).RenderWith<TagCloudBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

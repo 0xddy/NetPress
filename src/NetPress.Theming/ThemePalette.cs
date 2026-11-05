@@ -51,6 +51,10 @@ public sealed class ThemePalette : IThemePalette
     public IReadOnlyList<ThemePreset> Colors => Read(_runtime.Settings, ColorsPath, "color");
 
     /// <inheritdoc />
+    public IReadOnlyList<string>? SpacingUnits => StyleMerge.Get(_runtime.Settings, "spacing.units") is { ValueKind: JsonValueKind.Array } units
+        ? [.. units.EnumerateArray().Where(static unit => unit.ValueKind == JsonValueKind.String).Select(static unit => unit.GetString()!).Where(static unit => !string.IsNullOrWhiteSpace(unit)).Distinct(StringComparer.Ordinal)] : null;
+
+    /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Gradients => ReadGradients(_runtime.Settings);
 
     // WordPress 隐藏默认色板时仍输出这些 CSS 变量，已有文章中的预设类可以继续使用。

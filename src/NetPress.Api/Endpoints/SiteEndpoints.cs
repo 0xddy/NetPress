@@ -480,6 +480,7 @@ public static class SiteEndpoints
             Duotones = palette is null ? [] : [.. palette.Duotones.Select(p => p with { Name = ApiText.Translate(translator, p.Name) })],
             SupportsCustomDuotone = palette?.SupportsCustomDuotone ?? true,
             Spacing = Presets(palette?.Spacing, translator),
+            SpacingUnits = palette?.SpacingUnits,
             ButtonWidths = Presets(palette?.ButtonWidths ?? BlockButtonWidth.Defaults, translator),
             SupportsStickyPosition = palette?.SupportsStickyPosition ?? false,
             ImageLightboxEnabled = palette?.ImageLightboxEnabled ?? false,

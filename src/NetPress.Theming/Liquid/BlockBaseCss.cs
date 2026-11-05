@@ -62,6 +62,12 @@ public static class BlockBaseCss
         :where(pre.np-block-verse){box-sizing:border-box;overflow:auto;white-space:pre-wrap;min-width:1em;word-break:break-word;font-family:inherit;background-size:cover}
         :where(.np-block-read-more){display:block;width:fit-content;text-decoration:none}
         :where(.np-block-categories){box-sizing:border-box}
+        .np-block-tag-cloud{box-sizing:border-box}
+        .np-block-tag-cloud.aligncenter{text-align:center;justify-content:center}
+        .np-block-tag-cloud a{display:inline-block;margin-right:5px}
+        .np-block-tag-cloud span{display:inline-block;margin-left:5px;text-decoration:none}
+        :root :where(.np-block-tag-cloud.is-style-outline){display:flex;flex-wrap:wrap;gap:1ch}
+        :root :where(.np-block-tag-cloud.is-style-outline a){border:1px solid currentColor;font-size:unset!important;margin-right:0;padding:1ch 2ch;text-decoration:none!important}
         :where(.np-term-name,.np-term-count,.np-term-description){box-sizing:border-box}
         :where(.np-term-description){margin-block:var(--np-style-block-gap,1.25em)}
         .np-term-description p{margin-block:0}

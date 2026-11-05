@@ -40,6 +40,9 @@ public interface IThemePalette
     /// <summary>间距。</summary>
     IReadOnlyList<ThemePreset> Spacing { get; }
 
+    /// <summary>主题允许的尺寸单位；未声明为 null，显式空列表不等于采用默认单位。</summary>
+    IReadOnlyList<string>? SpacingUnits => null;
+
     /// <summary>按钮使用的宽度预设；既有主题服务沿用四档百分比。</summary>
     IReadOnlyList<ThemePreset> ButtonWidths => NetPress.Blocks.BlockButtonWidth.Defaults;
 

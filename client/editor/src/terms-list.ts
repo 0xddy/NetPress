@@ -1,5 +1,5 @@
 /** 分类法与术语按画布缓存，供动态术语块共享完整分页结果。 */
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { EditorView } from "prosemirror-view";
 import { safeAddress } from "./canvas/figure-html";
 
@@ -9,6 +9,7 @@ export interface TaxonomyItem {
   readonly itemLabel?: string;
   readonly hierarchical: boolean;
   readonly isPublic: boolean;
+  readonly showTagCloud?: boolean;
 }
 export interface TermItem {
   readonly id: number;
@@ -26,6 +27,7 @@ const loading = <T>(): TermsSnapshot<T> => ({ items: [], status: "loading" });
 
 export class TermsListData {
   taxonomies: TermsSnapshot<TaxonomyItem> = loading();
+  tagCloudTaxonomies: TermsSnapshot<TaxonomyItem> = loading();
   private readonly terms = new Map<string, TermsSnapshot<TermItem>>();
   private readonly listeners = new Set<() => void>();
   constructor(private readonly apiBase: string) {
@@ -58,9 +60,14 @@ export class TermsListData {
         )
           throw new Error("taxonomies");
         this.taxonomies = { items: items.filter((item) => item.isPublic), status: "ready" };
+        this.tagCloudTaxonomies = {
+          items: items.filter((item) => item.showTagCloud ?? item.isPublic),
+          status: "ready",
+        };
       })
       .catch(() => {
         this.taxonomies = { items: [], status: "error" };
+        this.tagCloudTaxonomies = { items: [], status: "error" };
       })
       .finally(() => this.notify());
   }
@@ -145,6 +152,14 @@ export function termsListData(view: EditorView, apiBase = "/api/v1") {
 export function useTermsList(view: EditorView, taxonomy: string, apiBase?: string) {
   const data = termsListData(view, apiBase);
   const [, update] = useState(0);
-  useEffect(() => data.subscribe(() => update((value) => value + 1)), [data]);
+  useLayoutEffect(() => data.subscribe(() => update((value) => value + 1)), [data]);
   return { data, taxonomies: data.taxonomies, terms: data.get(taxonomy) };
+}
+
+/** 标签云只读取分类法配置，避免为了选择器逐页读取所有术语。 */
+export function useTagCloudTaxonomies(view: EditorView, apiBase?: string) {
+  const data = termsListData(view, apiBase);
+  const [, update] = useState(0);
+  useLayoutEffect(() => data.subscribe(() => update((value) => value + 1)), [data]);
+  return data.tagCloudTaxonomies;
 }

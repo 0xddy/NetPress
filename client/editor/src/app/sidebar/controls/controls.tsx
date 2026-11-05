@@ -291,6 +291,8 @@ export interface SelectOption {
 
 /** 下拉（同 WP 的 SelectControl：40 高、右边 ⌄）。 */
 export function SelectControl({
+  id: idProp,
+  disabled = false,
   label,
   hideLabel,
   value,
@@ -299,6 +301,8 @@ export function SelectControl({
   help,
   class: className,
 }: {
+  readonly id?: string | undefined;
+  readonly disabled?: boolean | undefined;
   readonly label: string;
   readonly hideLabel?: boolean | undefined;
   readonly value: string;
@@ -307,7 +311,8 @@ export function SelectControl({
   readonly help?: string | undefined;
   readonly class?: string | undefined;
 }) {
-  const id = useId();
+  const autoId = useId();
+  const id = idProp ?? autoId;
   return (
     <div class={`npe-sb-field ${className ?? ""}`}>
       <label class={hideLabel ? "npe-sb-visually-hidden" : "npe-sb-label"} for={id}>
@@ -318,8 +323,12 @@ export function SelectControl({
           id={id}
           class="npe-sb-select__input"
           value={value}
+          disabled={disabled}
           aria-describedby={help ? `${id}-help` : undefined}
-          onChange={(event) => onChange(event.currentTarget.value)}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            if (!disabled && !options.find((option) => option.value === next)?.disabled) onChange(next);
+          }}
         >
           {options.map((option) => (
             <option key={option.value} value={option.value} disabled={option.disabled}>

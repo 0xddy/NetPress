@@ -26,6 +26,8 @@ export interface ThemePalette {
   readonly fontSizes: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing: readonly ThemePreset[];
+  /** 主题 settings.spacing.units；缺省与显式空数组保持区别。 */
+  readonly spacingUnits?: readonly string[];
   readonly buttonWidths?: readonly ThemePreset[];
   /** 主题 settings.position.sticky。 */
   readonly supportsStickyPosition?: boolean;

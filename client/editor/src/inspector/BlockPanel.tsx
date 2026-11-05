@@ -47,6 +47,7 @@ import { ReadMorePanel } from "./ReadMorePanel";
 import { CategoriesPanel } from "./CategoriesPanel";
 import { TermsQueryPanel } from "./TermsQueryPanel";
 import { LatestPostsPanel } from "./LatestPostsPanel";
+import { TagCloudPanel } from "./TagCloudPanel";
 import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
@@ -278,6 +279,7 @@ export function BlockPanel({
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/categories" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
+    ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
     ...(definition.name === "core/gallery"
@@ -601,6 +603,10 @@ export function BlockPanel({
           <LatestPostsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
+        {definition.name === "core/tag-cloud" && autoInspector && (
+          <TagCloudPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
+        )}
         {definition.name === "core/cover" && autoInspector && (
           <CoverInspector
             key={prefix}
@@ -722,7 +728,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/latest-posts" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
+          definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
             <SupportsPanels
               store={store}
               announce={announce}

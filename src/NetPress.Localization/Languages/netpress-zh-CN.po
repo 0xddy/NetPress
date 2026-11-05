@@ -22516,3 +22516,66 @@ msgstr "分类项名称"
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.DescriptionPlaceholder"
 msgstr "分类项描述"
+
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Settings"
+msgstr "设置"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Options"
+msgstr "设置选项"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Taxonomy"
+msgstr "分类法"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.FontSize"
+msgstr "字体大小"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.SmallestSize"
+msgstr "最小尺寸"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.LargestSize"
+msgstr "最大尺寸"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Unit"
+msgstr "单位"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.NumberOfTags"
+msgstr "项数"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.ShowTagCounts"
+msgstr "显示标签计数"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.ResetAll"
+msgstr "全部重置"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.SelectTaxonomy"
+msgstr "- 选择 -"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Empty"
+msgstr "此处尚没有可显示的内容。"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Title"
+msgstr "标签云"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Description"
+msgstr "热门关键词云，每个关键词的大小取决于其出现的频率。"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs
+msgid "TagCloud.Items"
+msgid_plural "TagCloud.Items"
+msgstr[0] "{0} 项"
+msgstr[1] "{0} 项"

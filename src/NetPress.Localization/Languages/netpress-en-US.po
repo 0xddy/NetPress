@@ -22516,3 +22516,66 @@ msgstr "Term Name"
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.DescriptionPlaceholder"
 msgstr "Term Description"
+
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Settings"
+msgstr "Settings"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Options"
+msgstr "Settings options"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Taxonomy"
+msgstr "Taxonomy"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.FontSize"
+msgstr "Font size"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.SmallestSize"
+msgstr "Smallest size"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.LargestSize"
+msgstr "Largest size"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Unit"
+msgstr "Unit"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.NumberOfTags"
+msgstr "Number of tags"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.ShowTagCounts"
+msgstr "Show tag counts"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.ResetAll"
+msgstr "Reset all"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.SelectTaxonomy"
+msgstr "- Select -"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Empty"
+msgstr "There’s no content to show here yet."
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Title"
+msgstr "Tag Cloud"
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
+msgid "TagCloud.Description"
+msgstr "A cloud of popular keywords, each sized by how often it appears."
+
+#: src/NetPress.Blocks/Core/TagCloudBlock.cs
+msgid "TagCloud.Items"
+msgid_plural "TagCloud.Items"
+msgstr[0] "{0} item"
+msgstr[1] "{0} items"

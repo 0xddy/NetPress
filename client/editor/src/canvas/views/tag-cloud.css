@@ -1,0 +1,38 @@
+/** 使用本站 SSR 标签云结构，还原原生默认与轮廓样式。 */
+.npe-tag-cloud {
+  min-height: 32px;
+}
+.npe-tag-cloud .np-block-tag-cloud {
+  box-sizing: border-box;
+}
+.npe-tag-cloud .np-block-tag-cloud.aligncenter {
+  text-align: center;
+  justify-content: center;
+}
+.npe-tag-cloud .np-block-tag-cloud a {
+  display: inline-block;
+  margin-right: 5px;
+}
+.npe-tag-cloud .np-block-tag-cloud span {
+  display: inline-block;
+  margin-left: 5px;
+  text-decoration: none;
+}
+.npe-tag-cloud .np-block-tag-cloud.is-style-outline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1ch;
+}
+.npe-tag-cloud .np-block-tag-cloud.is-style-outline a {
+  border: 1px solid currentColor;
+  /* 原生轮廓覆盖 SSR 每个标签的内联字号。 */
+  /* stylelint-disable-next-line declaration-property-value-allowed-list, declaration-no-important */
+  font-size: unset !important;
+  margin-right: 0;
+  padding: 1ch 2ch;
+  /* stylelint-disable-next-line declaration-no-important -- 原生轮廓明确移除主题链接装饰。 */
+  text-decoration: none !important;
+}
+.npe-tag-cloud__empty {
+  margin: 0;
+}

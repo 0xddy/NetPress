@@ -1416,6 +1416,25 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     providesContext: ["termQuery"], usesContext: ["templateSlug"], render: "renderer",
   },
   {
+    name: "core/tag-cloud",
+    get title() { return __("TagCloud.Title"); },
+    get description() { return __("TagCloud.Description"); },
+    category: "widgets", icon: "tag",
+    attributes: {
+      numberOfTags: { type: "integer", default: 45, min: 1, max: 100 },
+      taxonomy: { type: "string", default: "tag" }, showTagCounts: { type: "boolean", default: false },
+      smallestFontSize: { type: "string", default: "8pt" }, largestFontSize: { type: "string", default: "22pt" },
+      ...BORDER_ATTRIBUTES,
+    },
+    content: { kind: "none" },
+    supports: {
+      anchor: true, align: ["left", "center", "right", "wide", "full"], padding: true, margin: ["top", "right", "bottom", "left"],
+      lineHeight: true, fontFamily: true, fontWeight: true, fontStyle: true, textTransform: true, letterSpacing: true,
+    },
+    styles: [{ name: "default", get label() { return __("Common.Default"); } }, { name: "outline", get label() { return __("Button.Outline"); } }],
+    render: "renderer",
+  },
+  {
     name: "core/term-template",
     get title() { return __("TermsQuery.Template"); },
     category: "theme", icon: "category",

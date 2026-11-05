@@ -584,16 +584,16 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 58,
+    "currentCoreBlocks": 59,
     "latestDevelopmentScope": {
-      "component": "core/terms-query and four term children",
-      "frontendFiles": 4,
-      "frontendTestsPassed": 7,
-      "contentScenariosPassed": 3,
+      "component": "core/tag-cloud",
+      "frontendFiles": 3,
+      "frontendTestsPassed": 3,
+      "contentScenariosPassed": 2,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 37,
+      "i18nKeysAdded": 15,
       "releaseBuildsZeroWarnings": [
         "NetPress.Blocks",
         "NetPress.Transfer",
@@ -742,6 +742,23 @@
           "unified host acceptance",
           "shared supports tracked in E-037/E-039"
         ]
+      },
+      "E-019.tag-cloud": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryImplemented": true,
+        "remaining": [
+          "unified host acceptance including outline/mobile/visitor behavior",
+          "consolidated shared numeric-control repair: dragging, required empty normalization and fractional number commit; not accepted as fully equivalent yet"
+        ],
+        "topCountSelectionThenNaturalNameOrder": true,
+        "nativeLogarithmicFontScale": true,
+        "nativeOutlineStyle": true,
+        "settingsVisibilityAndReset": true,
+        "fontUnitCouplingAndNativeOrder": true,
+        "fontArrowShiftWheelCommitAndUnitFocus": true,
+        "taxonomyShowTagCloudContract": true,
+        "themeSpacingUnitsThroughRealSettingsApiAndLoadPalette": true,
+        "publicWxrSelfClosingAndStylePreservation": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -813,6 +830,39 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 22
+    "nativeEntryGapRemaining": 21,
+    "tagCloudDevelopmentScope": {
+      "component": "core/tag-cloud",
+      "frontendFiles": 3,
+      "frontendTestsPassed": 3,
+      "contentScenariosPassed": 2,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 15,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Api",
+        "NetPress.Admin",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "browserAcceptance": false
+    },
+    "sharedControlFollowups": [
+      {
+        "scope": "E-019 / shared author controls before unified acceptance",
+        "required": true,
+        "state": "pending-concentrated-implementation",
+        "facts": "Shared editor-sdk NumberControl currently retains invalid or empty drafts on blur and lacks native NumberControl dragging; tag-cloud RangeControl number input requires native required/fractional commit. Font-size unit step/commit was implemented locally; do not assume that proves the shared number input.",
+        "evidence": [
+          "client/editor-sdk/src/controls/NumberControl.tsx",
+          "artifacts/wp-source/wp-includes/js/dist/components.js:27079-27090,27253-27370",
+          "client/editor/src/inspector/TagCloudPanel.tsx"
+        ],
+        "acceptance": "Implement once for shared numeric controls with per-caller required/min/step semantics; verify actual drag/Shift/commit/reset/history/readonly/bindings in consolidated affected scenes before claiming final WP interaction parity."
+      }
+    ]
   }
 }

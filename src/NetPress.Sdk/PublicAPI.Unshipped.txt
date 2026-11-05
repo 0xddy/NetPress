@@ -1,4 +1,8 @@
 #nullable enable
+NetPress.Themes.IThemePalette.SpacingUnits.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowTagCloud.get -> bool?
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowTagCloud.init -> void
+NetPress.Contents.Taxonomies.TaxonomyBuilder.TagCloud(bool show = true) -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
 NetPress.Blocks.BlockDefinition.Ancestor.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockDefinition.Ancestor.init -> void
 NetPress.Blocks.BlockDefinitionBuilder.Ancestor(params System.Collections.Generic.IReadOnlyList<string!>! ancestors) -> NetPress.Blocks.BlockDefinitionBuilder!

@@ -95,6 +95,7 @@ public static class TypeEndpoints
             contentTypes)
         {
             ItemLabel = ApiText.Translate(translator, taxonomy.ItemLabel.Length == 0 ? taxonomy.Label : taxonomy.ItemLabel),
+            ShowTagCloud = taxonomy.ShowTagCloud ?? taxonomy.ShowInAdmin,
         };
 
     private static ContentStatusDefinitionResponse ToResponse(ContentStatusDefinition status, IStringLocalizer translator) =>
