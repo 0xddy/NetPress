@@ -12,10 +12,10 @@
 
 ## 最新实际状态
 
-- 最新产品 **674bf34f**（35文件）：独立数学入口、安全MathML/原生LaTeX弹层/历史、非持久派生与保存基线。上一产品 **8c262536**（39文件）：归档/日历入口、共享原生周号及存储/路由、真实草稿预览、编辑器面板/画布、WXR和i18n/图标。之前日期层 **dcc7f8a0**，此前搜索9cac2673/182d909f、头像f95b0418、登录8ad34f97、导航标题a0679b56、游标cc0b9fde。
-- **73核心/E019接通20/27/余7**：breadcrumbs、comments、icon、latest-comments、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019仍inProgress，全项目/共享问题尚未完，fullProductAcceptance/servedAssetsRebuilt=false。
+- 最新产品 **6f0b415e**（49文件）：88原生SVG内容图标库、SDK/Kernel注册目录与安全SVG、授权API、画布/全屏选择器/工具栏/label/宽度及迁移。上一产品 **674bf34f**（35文件）：独立数学入口、安全MathML/原生LaTeX弹层/历史、非持久派生与保存基线。上一产品 **8c262536**（39文件）：归档/日历入口、共享原生周号及存储/路由、真实草稿预览、编辑器面板/画布、WXR和i18n/图标。之前日期层 **dcc7f8a0**，此前搜索9cac2673/182d909f、头像f95b0418、登录8ad34f97、导航标题a0679b56、游标cc0b9fde。
+- **74核心/E019接通21/27/余6**：breadcrumbs、comments、latest-comments、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019仍inProgress，全项目/共享问题尚未完，fullProductAcceptance/servedAssetsRebuilt=false。
 - docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。新批只做定向开发检查，没有正式JS资产/浏览器/全套门禁。
-- 当前无活跃代理（icon_registry_contract首轮只读已完，待复制REST/default-filters后定点续核）；无宿主/浏览器，docker ps仅共享WP/MariaDB，PG与Ryuk已自动清理。工作区除保护文件/cache外应干净。
+- 当前无活跃代理（icon_editor_leaf两轮返修、icon_content_scene、breadcrumbs_frozen_contract两次只读均已完）；无宿主/浏览器，docker ps仅共享WP/MariaDB，PG与Ryuk已自动清理。工作区除保护文件/cache外应干净。
 
 ## 8c262536 契约与证据
 
@@ -42,12 +42,28 @@
 - 源码hash与日志 **artifacts/editor-next-query-source/math-block-observations.json**；math-frontend-final.log（25）、math-derived-baseline-final.log（最后受影响1）、math-backend-final.log（2）、math-inline-backend-final.log（1）、math-build-final.log、math-format-final.log。Math无新数据查询，没有重跑PG。
 - 真实边界：transform/position/math-depth等复杂MathML布局CSS仍被现有白名单剥离；通用contentOnly模式权限未补；未证明每个LaTeX表达式与原生视觉完全相同，源码/解析限额保留；全部主题/窄屏/IME/保存重开统一验收及正式资产未做。E019.math仅implemented-pending-unified-host-acceptance，不关整个E019。
 
-## 下一批：core/icon（只读事实已收拢，尚未施工）
+## 6f0b415e 图标契约与检查
 
-- 本地原生JS **34228–34665 edit、34669 metadata**；root已复制到artifacts/editor-next-query-source：icon.php、wp-icon/{block.json,style.css,editor.css}、icons.php、class-wp-icons-registry.php、class-wp-icon-collections-registry.php、icon-library-manifest.php、**wp-icon-library/88 SVG**；**刚复制 class-wp-rest-{icons,icon-collections}-controller.php 与 default-filters.php**，需复用icon_registry_contract做REST/加载hook定点续核（只读Terra显式model，无需再全巡检）。
-- 原生UI从root/iconCollection和root/icon实体按collection加载，再客户端按name/label 300ms搜索；加载/无结果/空占位，选择/替换、水平/垂直翻转、90°旋转、Label重置及content-only工具栏。attrs icon无默认、flipHorizontal/Vertical false、rotation0、ariaLabel；无另造NP图标替代。
-- **原生icon library不是@wordpress/icons工具栏集合**：manifest **88条**，路径wp-includes/images/icon-library，注册key **core/slug**。icons.php100–140注册core集合；166–216 wp_get_icon默认size24，缺失/空内容/无svg空串；block调用size=null，由dimensions.width画样式。label有值role=img/aria-label，无label aria-hidden=true、focusable=false。
-- registry.php63–196：collection/name，name小写字母数字头尾、中间可_-；集合须预先注册，label字符串，content/file_path恰选一，禁止重复/额外参数。239–265安全白名单仅svg(class xmlns width height viewbox aria-hidden role focusable)、path(fill fill-rule d transform)、polygon(fill fill-rule points transform focusable)，无事件/href/外部资源/title；file_path延迟realpath、只读可读.svg。集合registry50–167仅label/description，注销集合同时注销图标。服务搜索name/label不分大小写。
-- icon.php17–131颜色/背景/边框/padding/width样式投到SVG，margin/align留外wrapper，flip类、rotation rotate:Xdeg投到svg。supports anchor、ariaLabel、left/center/right、color无gradient、border、spacing margin+padding、dimensions.width。**SDK尚无图标集合/图标专用注册表**，root需按Shell构建期注册/冻结/模块SDK边界设计契约、安全清洗与目录API，再build通过派UI/场景。
-- 下一步确认REST响应完整字段/权限/分页、核心注册hook与插件合法扩展。不要bootstrap参考WP，不从UI工具栏175图标假冒core88库，GPL来源注明沿仓库已有credits规范。
-- 全局未结：E041 embed导入丢caption；共享NumberControl拖/Shift/空/小数、E037/E039及其他冻结项未关。不要把E019入口补齐算总项目完成。
+- 新SDK **NetPress.Icons.IIconRegistry / IconCollectionDefinition / IconDefinition / IconSvg**，IShellBuilder.Icons，49新符号Unshipped。Name=collection/slug，两段1..100、小写字母数字头尾内部_-；core保留核心。Collection与Definition带PluginId，reg覆盖来者伪值。先集合后图标、重复/未知/无效拒绝、删集合级联，Shell冻结后只读。RootBlocks.Icons.IconRegistry实现IPluginScopedRegistry，CoreIcons.Contributor在插件Configure前登记；不可暴露运行file_path。
+- CoreIcons内嵌**Icons/core-icons.json 88项**，与工具栏**179 glyph**是两套。coreLabel=WordPress。原始manifest/icons在artifacts/editor-next-query-source/{icon-library-manifest.php,wp-icon-library/}。可重生成：`python -I src/NetPress.Blocks/Icons/extract.py <manifest> <svg-dir>`；已hash相同，读文件不执行PHP/不连参考站。GPL来源/版权见同目录README；wp-icons/extract.py新增block-library自有icon glyph解析，另flip-horizontal/flip-vertical/rotate-right，单独提取没全库重排。
+- IconSvg只svg/path/polygon（g剥组保路径）、SVG/空namespace、受限attrs，DTD/外部资源/事件/href拒绝；输入65536、源元素1024/深度32（**未知节点也预检**）。原生会剥svg.fill与path.clip-rule，按同规则；路径fill额外无资源CSS验证。RootSVGlabels从wp_get_icon约定：非空非'0' role=img/aria-label，移hidden/focusable；否则hidden=true/focusable=false移role/label。
+- API /api/v1/icons rawarray，?collection或/icons/{collection}，?search按name/本地化label不分大小写；/icons/{collection}/{icon}单项；/icon-collections及/{slug}。登录且任一登记type.EffectiveCapabilityType.Edit才可；401/403/404。DTO只有name/label/content/collection及slug/label/description，无分页切片/totalheaders。新JsonSerializable属性**必须放既有ApiModels.cs的ApiJsonContext声明**，不能在另一partial声明再附属性（System.Text.Json generator报重复hintName ApiJsonContext.Boolean.g.cs）。
+- RootIconBlock把colors/border/padding/width/rotate/flip投SVG，outer只margin/align/id/customCss。只移除supports第一次同值声明，不能把作者customCss后续同值也删；前后端已一致。width内部可选CSS字符串，迁移映射style.dimensions.width。无/missing访客和preview空，UI自己占位；ContainsQuery加入icon防父静态缓存跨目录。
+- **默认variation core/info**，属性icon本身无默认。JS34766 default；example48px非默认宽度。CoreBlocks与mirror同DefaultVariation，已测真实插入。空/缺失60×60占位对角path M60 60 0 0，有placeholder类/blur100px/height:auto，非三角形。
+- client icon-library.ts每View懒取选中项并共享inflight；名字含_且逐段encode，不可退回无_正则。打开全屏库才取集合/列表，客户端300ms搜索、初20项渐进、当前项滚动定位。Toolbar flips/rotate/choose/replace；正常Label帮助/重置；DimensionsPanel只core/icon增加Width、不加SDK通用Width、无slider、支持高级CSS/清除。两轮返修已过：first-match CSS、aria双向、legacy bindings实际disabled、tabs roving/id/aria/方向/Home/End；root后补placeholder。通用contentOnly模式未新增，边界保留。
+- IconBlockTransfer动态selfclose只配置，width映射及清除不复活，**无效style.dimensions.width必须保为未知残余**（RemoveWidth仅剥有效映射）。顶层已知非法width不保证保留。公开/私有迁移换图标仍可编辑。customCss保存/导入要显式AllowCustomCss，别把权限清洗误判丢值bug。
+- 新IconBlockTests一个Site/Fact（含纯SDK/standalone reg阶段）：安全/限额/88库/伪PluginId/core保留/移除冻结/只读、作者与subscriber权限、全目录/集合/搜索/单项、真实visitor/preview/零SQL、WXR与再编辑、width清除及残余。连CoreBlockDefinition/BlockRegistry共**3通过**。UI **4文件57唯一检查**；首轮catalog旧标题搜索漏已存在query-title3变体，断言改精确key后仅重跑7；placeholder补完仅重跑icon1，其余通过复用。typecheck、11TSeslint、2CSS、19C#format、相关Release0warning。
+- 107新翻译键（88图标label+集合/元数据/UI/API），4545资源、15前端回退；工具栏179。证据 **artifacts/editor-next-query-source/icon-block-observations.json**；icon-{build,backend,format}-final.log，icon-frontend-final.log原首轮56pass1stale-fail，icon-catalog-final.log7pass、icon-canvas-final.log最后1pass。别误称首轮全绿/重复跑全suite。尚无新浏览器、正式bundle/全门禁，no PG needed（纯目录，无新存储）。E019.icon只是pending-unified-host-acceptance。
+
+## 下一批：core/breadcrumbs（冻结G05，已收拢只读事实，尚未施工）
+
+- **不是G03**，docs45:298 G05，E019缺入口既已冻结。不重浏览器整巡检。root已copy **artifacts/editor-next-query-source/breadcrumbs.php** 与 **wp-breadcrumbs/{block.json,style.css,...}**；JS block-library.js **7130–7483**。Terra breadcrumbs_frozen_contract两次只读已完，无代码写入。
+- attrs默认prefersTaxonomy=false、separator='/'、showHomeItem/showCurrentItem=true、showOnHomePage=false。context postId/postType/templateSlug；动态无save。Inspector前三项+逐项/全部reset，advanced另两项；全reset只前三项，空separator失焦恢复/。无专用toolbar。Editor占位Home、Page或Category或Ancestor/Parent、Current按上下文/层级/术语，SSR 400ms后旧内容淡化，loading/error状态。详情抽样读JS7210–7475，不凭摘要写。
+- **PHP路由优先** render19–154：先全局front/home/search/404/archive，只有else单篇支读block.context postId/postType；Query item内也被外层route优先控制。首页默认空；静态首页分页才加页码；posts page可加page_for_posts标题；search截10词；404 Page not found。
+- PHP82–148：缺context/文章即空；非层级有parent时用parent建路径，current标题仍原文章；无parent非层级选分类，否则无分类选祖先，剩余prefersTaxonomy决定。可加post-type archive；正文/评论分页优先cpage。
+- PHP221–315：is_paged/create_page_number_item/create_item/get_post_title/get_hierarchical_post_type_breadcrumbs；分页current链第一页并附页码；get_post_ancestors反序各permalink；标题fallback286–291。330–484 term祖先+archive：日期年/月/日，m参数回退，paged附页码；taxonomy/type/author取queried object，paged current链第一页。
+- PHP500–595：仅publicly_queryable且show_in_rest分类，遍历get_the_terms直到首有项、首term为默认；filters可指定tax/term，祖先逐个读。未见批量/极值上限，不把原生N+1抄成本项目新增负担；root核SDK已有能力再定共享投影/批量祖先设计。
+- PHP154–211输出：showCurrentItem=false直接pop末项，空不输出；nav aria-label Breadcrumbs > ol > li > a或span aria-current=page。allow_html标题wp_kses_post，其余esc_html、URL esc_url；separator反斜杠/双引号转义为CSS变量，::after content var(--separator,'/')，flex-wrap；无SVG。特殊控制字符与CSS安全尚需root核，不直接照搬潜在CSS注入。
+- 现SDK坐标：Content/ContentOutline.cs:9–26含Id/ParentId/Type/Slug/Title和IContentOutlineStore；IContentStore.cs:14、Taxonomies/Term.cs:299、Menus/Menu.cs:261。先rg现有Ancestors/parent projection/term bulk，避免每层正文+术语查询或无授权全站读。SDK/查询/路由/主题核心必须root实施并build通过后派UI/场景。
+- 必接CoreBlocks/Names、CoreBlockRenderer.ContainsQuery、HtmlBlockConverter与WxrExporter动态白名单+switch、CSS/本地mirror/控制台和canvas/i18n。Preview REST外层route与postId上下文如何按Native工作待核；不能随意用当前query item替代外层route。
+- 全局未结：E005另外6项；E041 embed导入丢caption；NumberControl拖/Shift/空/小数、E037/E039与其他冻结问题未关。仅清E019入口不等于总项目完成。
