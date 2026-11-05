@@ -70,6 +70,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     };
 
     private readonly HtmlParser _parser = new();
+    private static readonly string[] AudioSources = ["src", "mp3", "m4a", "ogg", "wav", "wma"];
 
     /// <summary>转换。</summary>
     /// <param name="html">WordPress 的 <c>post_content</c>。</param>
@@ -228,6 +229,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             return [Make(frame.Name == "core/post-comments" ? "core/comments" : frame.Name, CommentsBlockTransfer.Import(frame.Name, attrs), frame.Children)];
         if (SocialLinksTransfer.Matches(frame.Name))
             return [Make(frame.Name, SocialLinksTransfer.Import(attrs), frame.Children)];
+        if (AudioPlaylistTransfer.Matches(frame.Name))
+            return [Make(frame.Name, AudioPlaylistTransfer.Import(frame.Name, attrs, Body(frame.Inner.ToString()), options), frame.Children)];
         var inner = frame.Inner.ToString();
         var body = Body(inner);
         switch (frame.Name)
@@ -580,6 +583,30 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             return result;
         }
 
+        var audio = AudioShortcodePattern().Match(chunk);
+        if (audio.Success)
+        {
+            var attrs = audio.Groups["attrs"].Value;
+            var src = AudioSources.Select(name => ShortcodeAttribute(attrs, name)).FirstOrDefault(static value => !string.IsNullOrWhiteSpace(value));
+            if (src is not null)
+            {
+                var result = new List<Block>();
+                var before = chunk[..audio.Index].Trim();
+                if (before.Length > 0)
+                    result.AddRange(ConvertChunk(before, options));
+                var preload = ShortcodeAttribute(attrs, "preload");
+                result.Add(Make("core/audio", Attrs(("src", Rewrite(src, options)),
+                    ("autoplay", AudioFlag("autoplay")), ("loop", AudioFlag("loop")),
+                    ("preload", preload is "none" or "metadata" or "auto" ? preload : null))));
+                var after = chunk[(audio.Index + audio.Length)..].Trim();
+                if (after.Length > 0)
+                    result.AddRange(ConvertChunk(after, options));
+                return result;
+
+                bool AudioFlag(string name) => ShortcodeAttribute(attrs, name)?.ToLowerInvariant() is "true" or "1" or "on" or "yes";
+            }
+        }
+
         var gallery = GalleryPattern().Match(chunk);
         if (gallery.Success)
         {
@@ -716,6 +743,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                     return [Video(video, options)];
                 }
 
+                if (element.QuerySelector("audio") is not null)
+                    return [Make("core/audio", AudioPlaylistTransfer.Import("core/audio", null, element, options))];
                 if (element.QuerySelector("iframe") is { } iframe && iframe.GetAttribute("src") is { Length: > 0 } src)
                 {
                     return [Embed(src, null)];
@@ -739,6 +768,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "video":
                 return [Video(element, options)];
+
+            case "audio":
+                return [Make("core/audio", AudioPlaylistTransfer.Import("core/audio", null, element, options))];
 
             case "iframe":
             {
@@ -1423,6 +1455,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     [GeneratedRegex(@"\[gallery(?<attrs>[^\]]*)\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GalleryPattern();
+
+    [GeneratedRegex(@"\[audio(?<attrs>[^\]]*)\](?:\s*\[/audio\])?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AudioShortcodePattern();
 
     [GeneratedRegex(@"\[embed[^\]]*\](?<url>.*?)\[/embed\]", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EmbedShortcodePattern();

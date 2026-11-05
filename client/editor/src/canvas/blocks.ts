@@ -13,9 +13,9 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { canvasModel, hasPlainInlineContent } from "../schema/canvas";
+import { canvasModel, hasPlainInlineContent, PLAYLIST_CAPTION } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
-import { spacingBindingBlocked } from "../schema/spacing";
+import { spacingBindingBlocked, SPACING_ATTRIBUTES } from "../schema/spacing";
 import { layoutBindingBlocked } from "../schema/layout";
 import { imageDimension } from "../schema/dimensions";
 import type { AttributeType, BlockDefinition } from "../schema/definitions";
@@ -514,6 +514,14 @@ function canFlatten(codec: Codec, node: Node): boolean {
 /** 当前区块能变成哪些类型；原子区块仅开放已实现的原生变换。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
+  if (from?.name === "core/audio" || from?.name === "core/playlist") {
+    const to = from.name === "core/audio" ? "core/playlist" : "core/audio";
+    const type = codec.schema.nodes[nodeName(to)];
+    const definition = codec.definitions.get(to);
+    const tracks: Node[] = [];
+    target.node.forEach(child => { if (child.type.name === nodeName("core/playlist-track")) tracks.push(child); });
+    return definition && type && (from.name === "core/audio" || tracks.length === 1) && allowsBlockTypes(target.parent, [type]) ? [definition] : [];
+  }
   if (from?.name === "core/archives") {
     const calendar = codec.definitions.get("core/calendar");
     const type = codec.schema.nodes[nodeName("core/calendar")];
@@ -543,10 +551,55 @@ export function transformBlock(
   toName: string,
   attrs: Readonly<Record<string, unknown>> = {},
 ): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
+    if (view && (view.isDestroyed || !view.editable)) return false;
     const toType = codec.schema.nodes[nodeName(toName)];
     const toDefinition = codec.definitions.get(toName);
     const range = blockRange(state);
+    const audioSpan = blockSpan(state);
+    if (toType && toName === "core/playlist" && audioSpan) {
+      const source: Node[] = [];
+      let allowed = allowsBlockTypes(audioSpan.parent, [toType]);
+      forEachSelectedBlock(audioSpan, (node, pos) => {
+        if (node.type.name !== nodeName("core/audio") || Object.keys(bindingsOf(node)).length || !canRemoveBlock(state.doc, pos)) allowed = false;
+        source.push(node);
+      });
+      const trackType = codec.schema.nodes[nodeName("core/playlist-track")];
+      const captionType = codec.schema.nodes[PLAYLIST_CAPTION];
+      if (!allowed || !source.length || !trackType || !captionType) return false;
+      const tracks = source.map(node => {
+        const src = typeof node.attrs.src === "string" ? node.attrs.src : "";
+        let title = src.split(/[?#]/u)[0]?.split("/").pop() ?? "";
+        try { title = decodeURIComponent(title); } catch { /* 保留无法解码的原始文件名。 */ }
+        return trackType.create({ id: newId(), media: node.attrs.media, src, title, type: "audio" });
+      });
+      tracks.push(captionType.create(null, source[0]!.content));
+      const replacement = toType.createAndFill({ ...source[0]!.attrs, ...attrs, type: "audio" }, tracks);
+      if (!replacement || !audioSpan.parent.canReplace(audioSpan.index, audioSpan.index + audioSpan.count, Fragment.from(replacement))) return false;
+      if (dispatch) {
+        const tr = closeHistory(state.tr).replaceWith(audioSpan.from, audioSpan.to, replacement);
+        dispatch(tr.setSelection(NodeSelection.create(tr.doc, audioSpan.from)).scrollIntoView());
+      }
+      return true;
+    }
+    if (toType && toName === "core/audio") {
+      const target = blockTarget(state);
+      if (target?.node.type.name === nodeName("core/playlist")) {
+        const tracks: Node[] = [];
+        target.node.forEach(child => { if (child.type.name === nodeName("core/playlist-track")) tracks.push(child); });
+        const track = tracks[0];
+        if (tracks.length !== 1 || !track || !canRemoveBlock(state.doc, target.pos) || Object.keys(bindingsOf(target.node)).length || Object.keys(bindingsOf(track)).length) return false;
+        const common = ["id", "anchor", "align", "className", "lock", NAME_ATTR, VISIBILITY_ATTR, ...SPACING_ATTRIBUTES];
+        const inherited = Object.fromEntries(common.filter(name => name in target.node.attrs).map(name => [name, target.node.attrs[name]]));
+        const replacement = toType.create({ ...inherited, media: track.attrs.media, src: track.attrs.src, ...attrs }, target.node.lastChild?.content);
+        if (!target.parent.canReplace(target.index, target.index + 1, Fragment.from(replacement))) return false;
+        if (dispatch) {
+          const tr = closeHistory(state.tr).replaceWith(target.pos, target.end, replacement);
+          dispatch(tr.setSelection(NodeSelection.create(tr.doc, target.pos)).scrollIntoView());
+        }
+        return true;
+      }
+    }
     if (range && range.count > 1) {
       if (!toType || toName !== "core/pullquote" || !allowsBlockTypes(range.parent, [toType])) return false;
       const parts: Node[] = [];

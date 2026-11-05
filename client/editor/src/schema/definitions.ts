@@ -798,6 +798,53 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "blocks", allowed: ["core/image"] },
   },
   {
+    name: "core/audio",
+    get title() { return __("Audio.Title"); },
+    get description() { return __("Audio.Description"); },
+    get keywords() { return [__("Audio.Keywords")]; },
+    category: "media", icon: "audio",
+    attributes: {
+      ...TEXT_APPEARANCE,
+      media: { type: "media" }, src: { type: "url", default: "" }, caption: richtext(() => __("Common.Description")),
+      autoplay: { type: "boolean", default: false }, loop: { type: "boolean", default: false },
+      preload: { type: "enum", values: ["none", "metadata", "auto"] },
+    },
+    supports: { align: ["left", "center", "right", "wide", "full"], anchor: true, padding: true, margin: ["top", "bottom", "left", "right"] },
+    content: { kind: "none" },
+  },
+  {
+    name: "core/playlist",
+    get title() { return __("Playlist.Title"); },
+    get description() { return __("Playlist.Description"); },
+    get keywords() { return [__("Audio.Keywords")]; },
+    category: "media", icon: "audio",
+    attributes: {
+      ...TEXT_APPEARANCE,
+      type: { type: "enum", values: ["audio"], default: "audio" }, order: { type: "enum", values: ["asc", "desc"], default: "asc" },
+      showTracklist: { type: "boolean", default: true }, showImages: { type: "boolean", default: true }, showPlayButtonArtwork: { type: "boolean", default: false },
+      showArtists: { type: "boolean", default: true }, showNumbers: { type: "boolean", default: true }, showTrackLength: { type: "boolean", default: true },
+      waveformStyle: { type: "enum", values: ["bars", "mirror", "line", "blocks", "dots", "seekbar"], default: "bars" },
+      waveformColor: { type: "string", maxLength: 4096 }, waveformGradient: { type: "string", maxLength: 4096 },
+      waveformBackgroundColor: { type: "string", maxLength: 4096 }, waveformBackgroundGradient: { type: "string", maxLength: 4096 },
+      caption: richtext(() => __("Common.Description")), elements: { type: "object" },
+    },
+    supports: { align: ["left", "center", "right", "wide", "full"], anchor: true, backgroundColor: true, textColor: true, fontSize: true, padding: true, margin: ["top", "bottom", "left", "right"] },
+    providesContext: ["showArtists", "showImages"],
+    content: { kind: "blocks", allowed: ["core/playlist-track"] },
+  },
+  {
+    name: "core/playlist-track",
+    get title() { return __("Playlist.TrackTitle"); },
+    get description() { return __("Playlist.TrackDescription"); },
+    category: "media", icon: "audio", parent: ["core/playlist"], usesContext: ["showArtists", "showImages"],
+    attributes: {
+      media: { type: "media" }, src: { type: "url", default: "" }, type: { type: "enum", values: ["audio"], default: "audio" },
+      title: { type: "string", maxLength: 4096 }, artist: { type: "string", maxLength: 4096 }, album: { type: "string", maxLength: 4096 },
+      image: { type: "url", default: "" }, imageAlt: { type: "string", maxLength: 4096 }, length: { type: "string", maxLength: 128 },
+    },
+    content: { kind: "none" },
+  },
+  {
     name: "core/video",
     get title() {
       return __("Video.Video");

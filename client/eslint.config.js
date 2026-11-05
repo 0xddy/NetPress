@@ -4,7 +4,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/wwwroot/**"] },
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/wwwroot/**", "editor/src/media/native-waveform/player.js"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

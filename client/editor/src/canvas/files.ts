@@ -8,6 +8,9 @@ import type { Node } from "prosemirror-model";
 import { NodeSelection, Plugin, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
+import { playlistTrackAttrs } from "../media/audio";
+import { bindingsOf } from "../bindings/service";
+import { parseInline } from "../serialize/inline";
 import { nodeName } from "../schema/schema";
 import { findById, newId } from "../serialize/ids";
 import { canInsertAt, setBlockMarkup } from "./blocks";
@@ -17,18 +20,20 @@ export interface FilesOptions {
   readonly announce?: ((text: string) => void) | undefined;
 }
 
-export type FileKind = "image" | "video";
+export type FileKind = "image" | "video" | "audio";
 
 /** 文件按 MIME 分成图片 / 视频；其余不管（交给浏览器默认行为）。 */
 export function fileKind(file: File): FileKind | null {
   if (file.type.startsWith("image/")) return "image";
   if (file.type.startsWith("video/")) return "video";
+  if (file.type.startsWith("audio/")) return "audio";
   return null;
 }
 
 const NODE_OF: Readonly<Record<FileKind, string>> = {
   image: nodeName("core/image"),
   video: nodeName("core/video"),
+  audio: nodeName("core/audio"),
 };
 
 /** 本地预览地址（jsdom 没有 createObjectURL，测试里给空串）。 */
@@ -49,7 +54,7 @@ export function isUploading(node: Node): boolean {
 /** 空的图片 / 视频节点（没有地址也没有媒体）。 */
 export function isEmptyMedia(node: Node): boolean {
   return (
-    (node.type.name === NODE_OF.image || node.type.name === NODE_OF.video) &&
+    Object.values(NODE_OF).includes(node.type.name) &&
     !node.attrs.src &&
     !node.attrs.media
   );
@@ -57,6 +62,8 @@ export function isEmptyMedia(node: Node): boolean {
 
 /** 上传成功后要写进节点的属性。 */
 export function uploadedAttrs(node: Node, info: MediaInfo): Record<string, unknown> {
+  if (node.type.name === nodeName("core/playlist-track"))
+    return { ...node.attrs, ...playlistTrackAttrs(info) };
   const patch: Record<string, unknown> = { ...node.attrs, media: info.id, src: info.url };
   if ("alt" in node.attrs && !node.attrs.alt && info.alt) patch.alt = info.alt;
   if ("width" in node.attrs && info.width) patch.width = info.width;
@@ -72,16 +79,29 @@ function runUpload(
   preview: string,
   options: FilesOptions,
 ): void {
+  const original = findById(view.state.doc, id)?.node;
+  const locate = () => {
+    if (view.isDestroyed || !view.editable || !original) return null;
+    const found = findById(view.state.doc, id);
+    return found && found.node.type === original.type && found.node.attrs.src === preview && !found.node.attrs.media
+      && !bindingsOf(found.node).media && !bindingsOf(found.node).src ? found : null;
+  };
   void options.media
     .upload(file)
     .then((info) => {
-      const found = findById(view.state.doc, id);
+      const found = locate();
       if (!found) return;
-      view.dispatch(setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info)));
+      const selected = view.state.selection instanceof NodeSelection && view.state.selection.from === found.pos;
+      const tr = setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info));
+      if (found.node.type.name === NODE_OF.audio && found.node.inlineContent && !bindingsOf(found.node).caption) {
+        tr.replaceWith(found.pos + 1, found.pos + found.node.nodeSize - 1, parseInline(view.state.schema, info.caption ?? "", found.node));
+        if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+      }
+      view.dispatch(tr);
       options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
     })
     .catch((error: unknown) => {
-      const found = findById(view.state.doc, id);
+      const found = locate();
       if (found)
         view.dispatch(
           setBlockMarkup(view.state.tr, found.pos, {
@@ -90,7 +110,7 @@ function runUpload(
             media: null,
           }),
         );
-      options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
+      if (found) options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
     })
     .finally(() => revoke(preview));
 }
@@ -104,7 +124,8 @@ export function uploadInto(
 ): boolean {
   const node = view.state.doc.nodeAt(pos);
   const kind = fileKind(file);
-  if (!node || !kind || node.type.name !== NODE_OF[kind]) return false;
+  if (view.isDestroyed || !view.editable || !node || !kind || node.type.name !== NODE_OF[kind]
+    || bindingsOf(node).media || bindingsOf(node).src) return false;
   if (!options.media.canUpload) {
     options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
     return false;
@@ -126,6 +147,7 @@ export function insertUploads(
   options: FilesOptions,
 ): boolean {
   const accepted = files.filter((file) => fileKind(file) !== null);
+  if (view.isDestroyed || !view.editable) return false;
   if (accepted.length === 0) return false;
   if (!options.media.canUpload) {
     options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
@@ -134,6 +156,18 @@ export function insertUploads(
   const { state } = view;
   const tr: Transaction = state.tr;
   let pos = at ?? afterCurrentBlock(state.doc, state.selection.from);
+  if (accepted.length > 1 && accepted.every((file) => fileKind(file) === "audio")) {
+    const parent = state.schema.nodes[nodeName("core/playlist")];
+    const track = state.schema.nodes[nodeName("core/playlist-track")];
+    if (!parent || !track || !canInsertAt(state.doc, pos, parent)) return true;
+    const pending = accepted.map((file) => ({ file, id: newId(), preview: previewUrl(file) }));
+    const node = parent.createAndFill({ id: newId() }, pending.map(item => track.create({ id: item.id, src: item.preview, title: item.file.name, type: "audio" })));
+    if (!node) { pending.forEach(item => revoke(item.preview)); return true; }
+    view.dispatch(tr.insert(pos, node).setSelection(NodeSelection.create(tr.doc, pos)).scrollIntoView());
+    pending.forEach(item => runUpload(view, item.id, item.file, item.preview, options));
+    options.announce?.(sprintf(__("Files.UploadingFiles"), pending.length));
+    return true;
+  }
   // 先预检全部文件，禁止的落点不能启动上传或分配 blob 预览。
   if (
     accepted.some((file) => {

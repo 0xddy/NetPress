@@ -47,6 +47,8 @@ import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
+import { AudioControls } from "./AudioControls";
+import { PlaylistTools } from "./PlaylistTools";
 import { MediaTextControls } from "./MediaTextControls";
 import { ImageReplaceMenu } from "./ImageReplaceMenu";
 import { ImageCropControl } from "./ImageCropControl";
@@ -152,6 +154,11 @@ export function BlockSegment(props: SegmentProps) {
       return <GallerySegment {...props} />;
     case "core/video":
       return <VideoControls key={props.target.node.attrs.id} {...props} />;
+    case "core/audio":
+      return <AudioControls key={props.target.node.attrs.id} {...props} />;
+    case "core/playlist":
+    case "core/playlist-track":
+      return <PlaylistTools key={props.target.node.attrs.id} {...props} />;
     case "core/embed":
       return <EmbedSegment {...props} />;
     case "core/table":

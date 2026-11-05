@@ -6,6 +6,9 @@ editor-sdk/src/ui/icons.g.ts
 editor-sdk/src/ui/social-icons.g.ts
 # 原样生成的 WordPress 第三方品牌样式
 npui/icons/social-icons/social-links.css
+# 固定版本原生播放器与基础样式；通过只读提取器和哈希核对，保留上游格式。
+editor/src/media/native-waveform/player.js
+editor/src/media/native-waveform/player.css
 
 # 由 PO 编译生成的中文回退资源
 i18n/src/source.ts

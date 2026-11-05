@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<NavigationAssets>();
             shell.AddScoped<CategoriesAssets>();
             shell.AddScoped<SearchAssets>();
+            shell.AddScoped<AudioPlaylistAssets>();
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();

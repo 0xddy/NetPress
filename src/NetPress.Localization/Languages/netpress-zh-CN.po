@@ -24559,3 +24559,267 @@ msgstr "时长"
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:1
 msgid "Media.OnlyAudioTags"
 msgstr "只有音频附件可以设置艺术家和专辑。"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.Audio"
+msgstr "音频"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.AudioDeleted"
+msgstr "音频已删除"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.Description"
+msgstr "嵌入一个简单的音频播放器。"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.DropAudio"
+msgstr "拖放音频、上传或从媒体库中选择。"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.InsertURL"
+msgstr "从 URL 插入"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.Keywords"
+msgstr "音乐 声音 播客 录音"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.PasteURL"
+msgstr "粘贴或输入音频 URL"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.ThisAudioCouldNotBeFoundItHasBeenDeleted"
+msgstr "音频找不到了，媒体库里已经删除。"
+
+#. Audio and playlist editor/runtime
+msgid "Audio.Title"
+msgstr "音频"
+
+#. Audio and playlist editor/runtime
+msgid "AudioControls.CopyMediaURL"
+msgstr "复制媒体 URL"
+
+#. Audio and playlist editor/runtime
+msgid "AudioControls.CurrentMediaURL"
+msgstr "当前媒体 URL"
+
+#. Audio and playlist editor/runtime
+msgid "AudioControls.EditMediaURL"
+msgstr "编辑媒体 URL"
+
+#. Audio and playlist editor/runtime
+msgid "AudioControls.MediaURLCopied"
+msgstr "媒体 URL 已复制"
+
+#. Audio and playlist editor/runtime
+msgid "AudioControls.Replace"
+msgstr "替换"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.AutoplayHelp"
+msgstr "自动播放可能会给部分用户带来使用困难。"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.BrowserDefault"
+msgstr "浏览器默认"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.Preload"
+msgstr "预加载"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.ResetAll"
+msgstr "全部重置"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.ResetAutoplay"
+msgstr "重置自动播放"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.ResetLoop"
+msgstr "重置循环播放"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.ResetPreload"
+msgstr "重置预加载"
+
+#. Audio and playlist editor/runtime
+msgid "AudioSettings.Title"
+msgstr "设置"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.AddTrack"
+msgstr "添加曲目"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Album"
+msgstr "专辑"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Artist"
+msgstr "艺术家"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Ascending"
+msgstr "升序"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Descending"
+msgstr "降序"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Description"
+msgstr "嵌入一个简单的播放列表。"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Duration"
+msgstr "时长："
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.ImageAlt"
+msgstr "替代文本"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.MoveDown"
+msgstr "下移"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.MoveUp"
+msgstr "上移"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Pause"
+msgstr "暂停"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Play"
+msgstr "播放"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.ReplaceTracks"
+msgstr "替换曲目列表"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Seek"
+msgstr "跳转播放位置"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.SeekValue"
+msgstr "%2$s中的%1$s"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.SelectTrack"
+msgstr "选择曲目"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Shape.bars"
+msgstr "竖条"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Shape.blocks"
+msgstr "方块"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Shape.dots"
+msgstr "圆点"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Shape.line"
+msgstr "线条"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Shape.mirror"
+msgstr "镜像"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Shape.seekbar"
+msgstr "进度条"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Title"
+msgstr "播放列表"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.TrackDescription"
+msgstr "播放列表曲目。"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.TrackImage"
+msgstr "曲目图片"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.TrackName"
+msgstr "标题"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.TrackTitle"
+msgstr "播放列表曲目"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.UnknownAlbum"
+msgstr "未知专辑"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.UnknownArtist"
+msgstr "未知艺术家"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.UnknownTitle"
+msgstr "未知曲目"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.UploadHelp"
+msgstr "上传音频文件，或从媒体库中选择。"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.Waveform"
+msgstr "波形"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.order"
+msgstr "排序"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.showArtists"
+msgstr "显示艺术家"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.showImages"
+msgstr "显示曲目列表图片"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.showNumbers"
+msgstr "显示曲目编号"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.showPlayButtonArtwork"
+msgstr "在播放按钮上显示曲目图片"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.showTrackLength"
+msgstr "显示曲目时长"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.showTracklist"
+msgstr "显示曲目列表"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.waveformBackgroundColor"
+msgstr "波形背景"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.waveformBackgroundGradient"
+msgstr "波形背景渐变"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.waveformColor"
+msgstr "波形与播放按钮"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.waveformGradient"
+msgstr "波形渐变"
+
+#. Audio and playlist editor/runtime
+msgid "Playlist.waveformStyle"
+msgstr "形状"

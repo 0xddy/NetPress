@@ -11,6 +11,7 @@ import {
   TABLE_ROW,
   canvasModel,
   GALLERY_CAPTION,
+  PLAYLIST_CAPTION,
   consumedAttribute,
   hasPlainInlineContent,
   readTableRowData,
@@ -139,6 +140,13 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
   if (model.kind === "caption") {
     return captionedNode(type, attrs, textOf(block, model.attribute));
+  }
+  if (model.kind === "playlist") {
+    const tracks = (block.children ?? []).filter((child) => child.type === "core/playlist-track")
+      .map((track) => blockToNode(codec, track)).filter((child): child is Node => child !== null);
+    const caption = codec.schema.nodes[PLAYLIST_CAPTION]!;
+    tracks.push(caption.create(null, parseInline(codec.schema, textOf(block, "caption"), caption.create())));
+    return type.create(attrs, tracks);
   }
   if (model.kind === "gallery") {
     const legacy = Array.isArray(block.attrs?.items) ? block.attrs.items : [];
@@ -285,8 +293,8 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     }
     if (model.kind !== "default" && name === model.attribute) {
       if (definition.name === "core/image" && node.attrs.isDecorative === true) continue;
-      if (model.kind === "caption" || model.kind === "gallery") {
-        const rich = model.kind === "gallery" ? node.lastChild : node;
+      if (model.kind === "caption" || model.kind === "gallery" || model.kind === "playlist") {
+        const rich = model.kind === "gallery" || model.kind === "playlist" ? node.lastChild : node;
         const html = rich ? serializeInline(codec.schema, rich.content) : "";
         if (html !== "" || schema.default !== "") attrs[name] = html;
       } else {
@@ -374,6 +382,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     const children: Block[] = [];
     node.forEach((child, _offset, index) => {
       if (model.kind === "gallery" && child.type.name === GALLERY_CAPTION) return;
+      if (model.kind === "playlist" && child.type.name === PLAYLIST_CAPTION) return;
       if (
         content.kind === "textblocks" &&
         index === 0 &&

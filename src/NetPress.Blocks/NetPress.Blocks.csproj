@@ -12,6 +12,10 @@
     <EmbeddedResource Include="Core/navigation.js" LogicalName="NetPress.Blocks.Navigation.js" />
     <EmbeddedResource Include="Core/categories.js" LogicalName="NetPress.Blocks.Categories.js" />
     <EmbeddedResource Include="Core/search.js" LogicalName="NetPress.Blocks.Search.js" />
+    <EmbeddedResource Include="Core/playlist.js" LogicalName="NetPress.Blocks.Playlist.js" />
+    <EmbeddedResource Include="../../client/editor/src/media/native-waveform/player.js" LogicalName="NetPress.Blocks.NativeWaveform.js" />
+    <EmbeddedResource Include="../../client/editor/src/media/native-waveform/player.css" LogicalName="NetPress.Blocks.NativeWaveform.css" />
+    <EmbeddedResource Include="../../client/editor/src/media/native-waveform/THIRD-PARTY-NOTICES.txt" LogicalName="NetPress.Blocks.NativeWaveformNotices.txt" />
     <EmbeddedResource Include="Icons/core-icons.json" LogicalName="NetPress.Blocks.CoreIcons.json" />
     <EmbeddedResource Include="../../client/npui/icons/social-icons/social-icons.json" LogicalName="NetPress.Blocks.SocialIcons.json" />
   </ItemGroup>
@@ -22,6 +26,10 @@
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
     <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="Markdig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../client/editor/src/media/native-waveform/THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="THIRD-PARTY-NOTICES.native-waveform.txt" />
   </ItemGroup>
 
 </Project>

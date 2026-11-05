@@ -573,7 +573,8 @@
       "E-045"
     ],
     "inProgress": [
-      "E-019"
+      "E-019",
+      "E-005"
     ],
     "fullProductAcceptance": false,
     "servedAssetsRebuilt": false,
@@ -584,43 +585,47 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 91,
+    "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "realAudioFormats": [
-        "mp3",
-        "flac",
-        "ogg",
-        "m4a",
-        "wav",
-        "aac"
-      ],
-      "newBackendFacts": 1,
-      "backendUniqueScenariosPassed": 4,
-      "frontendFiles": 3,
-      "frontendUniqueChecksPassed": 22,
-      "workspaceTypecheck": true,
-      "changedTsEslint": true,
-      "releaseBuildZeroWarnings": true,
-      "targetedFormatCsFiles": 15,
+      "backendUniqueScenariosPassed": 1,
+      "backendDurationSeconds": 6.149,
+      "frontendFiles": 8,
+      "frontendUniqueChecksPassed": 105,
+      "newFrontendConcentratedScenarios": 3,
+      "sharedFilesAndSerializationChecks": 52,
+      "existingTransformChecks": 50,
+      "workspaceTypesIncludingSamples": true,
+      "changedTsEslintFiles": 23,
+      "ownedCssStylelintFiles": 2,
+      "targetedFormatCsFiles": 10,
       "targetedFormatVerified": true,
-      "fixtureFilesExcludingReadme": 10,
-      "fixtureBytesIncludingReadme": 56835,
-      "i18nKeysAdded": 4,
-      "i18nCompiledEntries": 4727,
-      "component": "Audio media metadata and artwork dependency for audio/playlist blocks",
-      "state": "implemented-pending-block-integration-and-unified-acceptance",
+      "releaseBuildZeroWarnings": true,
+      "nativeRegenerationUnchanged": true,
+      "nativeJsSha256": "89d22c5483834034d886afa9dd0d80776f6af8f64da8375c7d5a2b58b83d3478",
+      "nativeCssSha256": "7381ded6525cac9aa42bae9a93df55aa6fff95c0bac6fa1edd618862819fe3f5",
+      "i18nKeysAdded": 66,
+      "i18nCompiledEntries": 4793,
+      "newSdkCSharpPublicSymbols": 0,
+      "schemaMigrationChanged": false,
+      "component": "Dedicated audio and playlist blocks, shared original waveform player and editable transfer",
+      "state": "implemented-pending-native-url-track-resolution-and-unified-acceptance",
+      "newCoreBlocks": [
+        "core/audio",
+        "core/playlist",
+        "core/playlist-track"
+      ],
       "browserAcceptance": false,
       "fullProductAcceptance": false,
       "servedAssetsRebuilt": false,
-      "schemaMigrationChanged": false,
       "remaining": [
-        "core/audio and core/playlist/playlist-track registration, editor controls and native playback",
-        "audio/playlist transforms and public/private transfer",
-        "classic audio default description, actual media player preview, full native codec/tag support boundary",
-        "unified host/theme/narrow/final gates and served assets, SDK local-package acceptance",
-        "shared E037/E039 author controls and known DOM/i18n tooling followups"
+        "native URL playlist track string ID versus numeric schema persistence needs independent verification; no dead URL entry added",
+        "ordinary media audio preview and default description integration",
+        "full native audio codec/tag support boundary and cover WXR import dedup/order",
+        "E005 accordion/details/file/shortcode/tabs",
+        "E037/E039 shared author capabilities and known DOM/i18n extraction tooling",
+        "unified formal frontend assets, SDK local packages, host/browser/theme/narrow and final Debug/Release gates"
       ],
-      "evidence": "artifacts/editor-next-query-source/audio-media-observations.json"
+      "evidence": "artifacts/editor-next-query-source/audio-playlist-observations.json"
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -1326,7 +1331,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 1,
+    "nativeEntryGapRemaining": 0,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -2169,6 +2174,47 @@
         "shared E037/E039 author controls and known DOM/i18n tooling followups"
       ],
       "evidence": "artifacts/editor-next-query-source/audio-media-observations.json"
+    },
+    "audioPlaylistDevelopmentScope": {
+      "backendUniqueScenariosPassed": 1,
+      "backendDurationSeconds": 6.149,
+      "frontendFiles": 8,
+      "frontendUniqueChecksPassed": 105,
+      "newFrontendConcentratedScenarios": 3,
+      "sharedFilesAndSerializationChecks": 52,
+      "existingTransformChecks": 50,
+      "workspaceTypesIncludingSamples": true,
+      "changedTsEslintFiles": 23,
+      "ownedCssStylelintFiles": 2,
+      "targetedFormatCsFiles": 10,
+      "targetedFormatVerified": true,
+      "releaseBuildZeroWarnings": true,
+      "nativeRegenerationUnchanged": true,
+      "nativeJsSha256": "89d22c5483834034d886afa9dd0d80776f6af8f64da8375c7d5a2b58b83d3478",
+      "nativeCssSha256": "7381ded6525cac9aa42bae9a93df55aa6fff95c0bac6fa1edd618862819fe3f5",
+      "i18nKeysAdded": 66,
+      "i18nCompiledEntries": 4793,
+      "newSdkCSharpPublicSymbols": 0,
+      "schemaMigrationChanged": false,
+      "component": "Dedicated audio and playlist blocks, shared original waveform player and editable transfer",
+      "state": "implemented-pending-native-url-track-resolution-and-unified-acceptance",
+      "newCoreBlocks": [
+        "core/audio",
+        "core/playlist",
+        "core/playlist-track"
+      ],
+      "browserAcceptance": false,
+      "fullProductAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "remaining": [
+        "native URL playlist track string ID versus numeric schema persistence needs independent verification; no dead URL entry added",
+        "ordinary media audio preview and default description integration",
+        "full native audio codec/tag support boundary and cover WXR import dedup/order",
+        "E005 accordion/details/file/shortcode/tabs",
+        "E037/E039 shared author capabilities and known DOM/i18n extraction tooling",
+        "unified formal frontend assets, SDK local packages, host/browser/theme/narrow and final Debug/Release gates"
+      ],
+      "evidence": "artifacts/editor-next-query-source/audio-playlist-observations.json"
     }
   }
 }

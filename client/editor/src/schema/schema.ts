@@ -21,6 +21,7 @@ import {
   TABLE_CELL,
   TABLE_ROW,
   GALLERY_CAPTION,
+  PLAYLIST_CAPTION,
   cellSpanFromDOM,
   canvasModel,
   consumedAttribute,
@@ -437,6 +438,15 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         ["div", { class: "npe-gallery__grid", contenteditable: "false" }],
         ["figcaption", { class: "npe-caption" }, 0],
       ];
+    case "core/audio":
+      return (node) => ["figure", { class: "npe-audio np-audio wp-block-audio" },
+        ["audio", { src: text(node.attrs.src) || null, controls: "", autoplay: node.attrs.autoplay === true ? "" : null,
+          loop: node.attrs.loop === true ? "" : null, preload: ["none", "metadata", "auto"].includes(text(node.attrs.preload)) ? text(node.attrs.preload) : null }],
+        ["figcaption", { class: "npe-caption" }, 0]];
+    case "core/playlist":
+      return () => ["figure", { class: "npe-playlist np-playlist wp-block-playlist" }, 0];
+    case "core/playlist-track":
+      return (node) => ["li", { class: "wp-block-playlist-track", "data-np-track-media": node.attrs.media ?? "" }, text(node.attrs.title)];
     case "core/video":
       return (node) => {
         const src = text(node.attrs.src);
@@ -763,6 +773,18 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
           },
         },
       ];
+    case "core/audio":
+      return [{ tag: "figure", priority: 70, contentElement: (element) => element.querySelector(":scope > figcaption") ?? element.ownerDocument.createElement("figcaption"),
+        getAttrs: (element) => {
+          const audio = element.querySelector("audio");
+          if (!audio) return false;
+          return { src: audio.getAttribute("src") ?? audio.querySelector("source")?.getAttribute("src") ?? "", autoplay: audio.hasAttribute("autoplay"), loop: audio.hasAttribute("loop"),
+            preload: ["none", "metadata", "auto"].includes(audio.getAttribute("preload") ?? "") ? audio.getAttribute("preload") : null };
+        } }];
+    case "core/playlist":
+      return [{ tag: "figure:is(.npe-playlist,.np-playlist,.wp-block-playlist)", priority: 75 }];
+    case "core/playlist-track":
+      return [{ tag: "li.wp-block-playlist-track", getAttrs: (element) => ({ media: Number(element.getAttribute("data-np-track-media")) || null, title: element.textContent ?? "" }) }];
     case "core/image":
       return [
         {
@@ -831,6 +853,10 @@ function contentExpression(
       ? `(text | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`
       : "text*";
   const model = canvasModel(definition);
+  if (model.kind === "playlist")
+    return definitions.some((d) => d.name === "core/playlist-track")
+      ? `${nodeName("core/playlist-track")}* ${PLAYLIST_CAPTION}`
+      : PLAYLIST_CAPTION;
   if (model.kind === "gallery")
     return definitions.some((d) => d.name === "core/image")
       ? `${nodeName("core/image")}* ${GALLERY_CAPTION}`
@@ -1060,6 +1086,13 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
       isolating: true,
       parseDOM: [{ tag: "figure:is(.npe-gallery,.np-gallery,.wp-block-gallery) > figcaption" }],
       toDOM: () => ["figcaption", { class: "npe-caption npe-gallery__caption" }, 0],
+    };
+  }
+  if (definitions.some((d) => canvasModel(d).kind === "playlist")) {
+    nodes[PLAYLIST_CAPTION] = {
+      content: "inline*", selectable: false, defining: true, isolating: true,
+      parseDOM: [{ tag: "figure:is(.npe-playlist,.np-playlist,.wp-block-playlist) > figcaption" }],
+      toDOM: () => ["figcaption", { class: "npe-caption npe-playlist__caption" }, 0],
     };
   }
   if (hasTable) {

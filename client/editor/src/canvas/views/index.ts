@@ -1,4 +1,6 @@
 import { SocialLinksView, SocialLinkView } from "./social-links";
+import { audioView } from "./audio";
+import { playlistView, playlistTrackView } from "./playlist";
 import { CommentTemplateView } from "./comment-template";
 import { CommentsContainerView, commentsPreview } from "./comments";
 import { BreadcrumbsView } from "./breadcrumbs";
@@ -76,6 +78,9 @@ export function createNodeViews(
     [nodeName("core/image")]: galleryAwareImageView(context),
     [nodeName("core/gallery")]: galleryView(context),
     [nodeName("core/video")]: videoView(context),
+    [nodeName("core/audio")]: audioView(context),
+    [nodeName("core/playlist")]: playlistView(context),
+    [nodeName("core/playlist-track")]: playlistTrackView(context),
     [nodeName("core/embed")]: embedView(context),
   };
   const cover = definitions.find((definition) => definition.name === "core/cover");

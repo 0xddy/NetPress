@@ -627,9 +627,11 @@ export function BlockTools(props: BlockToolsProps) {
                 <span class="npe-wbt__count">
                   {sprintf(__("BlockToolbar.Blocks"), range.count)}
                 </span>
-                {!hidden && can(transformBlock(codec, "core/pullquote")) && (
+                {!hidden && (can(transformBlock(codec, "core/pullquote")) || can(transformBlock(codec, "core/playlist"))) && (
                   <ToolbarMenu label={__("BlockToolbar.TransformTo")} icon="pullquote"
-                    groups={[{ items: [{ id: "pullquote", label: __("Pullquote.Title"), icon: "pullquote", onSelect: () => run(transformBlock(codec, "core/pullquote"), sprintf(__("BlockTools.TransformedTo"), __("Pullquote.Title"))) }] }]}
+                    groups={[{ items: [{ name: "core/pullquote", title: __("Pullquote.Title"), icon: "pullquote" }, { name: "core/playlist", title: __("Playlist.Title"), icon: "audio" }]
+                      .filter(item => can(transformBlock(codec, item.name))).map(item => ({ id: item.name, label: item.title, icon: item.icon,
+                        onSelect: () => run(transformBlock(codec, item.name), sprintf(__("BlockTools.TransformedTo"), item.title)) })) }]}
                     onClose={focus} />
                 )}
                 {hidden ? (
@@ -865,7 +867,7 @@ function SingleBlockTools(props: SingleProps) {
   const media =
     quote ||
     separateTextAlign ||
-    ["core/search", "core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
+    ["core/search", "core/video", "core/audio", "core/playlist", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
   const textAlign =
@@ -884,6 +886,8 @@ function SingleBlockTools(props: SingleProps) {
       : (align?.values ?? (media ? definition?.supports?.align : undefined) ?? [])
   ).filter((value) => value in aligns);
   const defaultAlign = textAlign ? "left" : "none";
+  const nativeAudioAlign = definition?.name === "core/audio" || definition?.name === "core/playlist";
+  if (nativeAudioAlign && !values.includes("none")) values.unshift("none");
   const current =
     String(target.node.attrs[alignAttr] ?? align?.default ?? defaultAlign) || defaultAlign;
   const alignItem = (value: string) => ({
@@ -902,8 +906,8 @@ function SingleBlockTools(props: SingleProps) {
       run(
         setBlockAttr(
           alignAttr,
-          ((textAlign && !button) || quote) &&
-            (value === "none" || target.node.attrs[alignAttr] === value)
+          (nativeAudioAlign && value === "none") || (((textAlign && !button) || quote) &&
+            (value === "none" || target.node.attrs[alignAttr] === value))
             ? null
             : value,
         ),

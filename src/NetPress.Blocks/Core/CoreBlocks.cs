@@ -49,7 +49,7 @@ internal static partial class CoreBlocks
     internal static IReadOnlyList<string> Names { get; } =
     [
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/preformatted", "core/verse", "core/math", "core/code", "core/markdown", "core/footnotes",
-        "core/image", "core/icon", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
+        "core/image", "core/icon", "core/media-text", "core/cover", "core/gallery", "core/video", "core/audio", "core/playlist", "core/playlist-track", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
@@ -1011,6 +1011,7 @@ internal static partial class CoreBlocks
         Comments(registry);
         Rss(registry);
         Social(registry);
+        AudioPlaylist(registry);
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)
