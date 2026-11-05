@@ -68,6 +68,10 @@ public static class Mappers
         return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants)
         {
             Description = item.Description,
+            Artist = item.Artist,
+            Album = item.Album,
+            DurationSeconds = item.DurationSeconds,
+            Artwork = item.Artwork is { } art ? new MediaArtworkResponse { Id = art.Id, Url = art.Url, Alt = art.Alt, Width = art.Width, Height = art.Height } : null,
             Link = router is not null && item.Slug.Length > 0 ? router.PermalinkFor(MediaContentType.Name, item.Slug) : null,
         };
     }

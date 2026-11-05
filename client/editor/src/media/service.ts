@@ -8,6 +8,7 @@ import {
   __,
   mediaPicker,
   type MediaChoice,
+  type MediaArtwork,
   type MediaDisplay,
   type MediaVariant,
   type PickOptions,
@@ -27,6 +28,10 @@ export interface MediaInfo {
   readonly alt: string;
   readonly fileName: string;
   readonly caption?: string | undefined;
+  readonly artist?: string | undefined;
+  readonly album?: string | undefined;
+  readonly durationSeconds?: number | undefined;
+  readonly artwork?: MediaArtwork | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
   /** 真生成了的派生档，按档名索引（`thumbnail` / `medium` / `large`……）。 */
@@ -102,6 +107,7 @@ function fromChoice(choice: MediaChoice): MediaInfo {
     alt: choice.alt ?? "",
     fileName: choice.fileName ?? "",
     caption: choice.caption,
+    ...audioMetadata(choice),
     width: choice.width,
     height: choice.height,
     variants: choice.variants,
@@ -174,6 +180,10 @@ export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
 
 /** `GET /media/{id}` / `POST /media` 的回应。 */
 interface MediaResponse {
+  readonly artist?: string | null;
+  readonly album?: string | null;
+  readonly durationSeconds?: number | null;
+  readonly artwork?: MediaArtwork | null;
   readonly link?: string | null;
   readonly id: number;
   readonly url: string;
@@ -197,9 +207,43 @@ function fromResponse(body: MediaResponse): MediaInfo {
     alt: body.alt,
     fileName: body.fileName,
     caption: body.caption ?? undefined,
+    ...audioMetadata(body),
     width: body.width ?? undefined,
     height: body.height ?? undefined,
     variants: body.variants,
+  };
+}
+
+/** 音频资料来自外部宿主或 API：逐字段收窄，封面只保留独立图片附件资料。 */
+function audioMetadata(value: {
+  readonly artist?: unknown;
+  readonly album?: unknown;
+  readonly durationSeconds?: unknown;
+  readonly artwork?: unknown;
+}): Pick<MediaInfo, "artist" | "album" | "durationSeconds" | "artwork"> {
+  const raw = value.artwork;
+  const cover = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+  const dimension = (size: unknown): number | undefined =>
+    typeof size === "number" && Number.isFinite(size) && size > 0 ? size : undefined;
+  return {
+    artist: typeof value.artist === "string" ? value.artist : undefined,
+    album: typeof value.album === "string" ? value.album : undefined,
+    durationSeconds: dimension(value.durationSeconds),
+    artwork:
+      cover &&
+      typeof cover["id"] === "number" &&
+      Number.isSafeInteger(cover["id"]) &&
+      cover["id"] > 0 &&
+      typeof cover["url"] === "string" &&
+      cover["url"].length > 0
+        ? {
+            id: cover["id"],
+            url: cover["url"],
+            alt: typeof cover["alt"] === "string" ? cover["alt"] : "",
+            width: dimension(cover["width"]),
+            height: dimension(cover["height"]),
+          }
+        : undefined,
   };
 }
 

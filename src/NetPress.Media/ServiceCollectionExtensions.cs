@@ -80,8 +80,11 @@ public static class ServiceCollectionExtensions
 
             registries.Get<IContentTypeRegistry>().Add(MediaContentType.Name, static t => t
                 .Label("媒体")
-                .Supports(ContentFeature.Title | ContentFeature.Author)
-                .Fields(static fields => fields.Textarea(MediaContentType.DescriptionField, I18n.Mark("Media.AttachmentDescription")))
+                .Supports(ContentFeature.Title | ContentFeature.Author | ContentFeature.FeaturedImage)
+                .Fields(static fields => fields.Textarea(MediaContentType.DescriptionField, I18n.Mark("Media.AttachmentDescription"))
+                    .Text(MediaContentType.ArtistField, I18n.Mark("Media.Artist"), maxLength: 4096)
+                    .Text(MediaContentType.AlbumField, I18n.Mark("Media.Album"), maxLength: 4096)
+                    .Decimal(MediaContentType.DurationField, I18n.Mark("Media.Duration"), min: 0))
                 .Capabilities(authors: [CoreRoles.Author], contributors: [])
                 // 后台有自己的媒体库页（/admin/media），不走通用的内容列表 / 编辑页
                 .Admin(icon: "media", show: false)

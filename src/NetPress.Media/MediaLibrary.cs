@@ -18,7 +18,7 @@ namespace NetPress.Media;
 /// <see cref="IMediaLibrary"/> 的实现，请求作用域。上传：读入 → 按魔数识别类型并校验 → 哈希与宽高 → <c>Media.Uploading</c>（可否决）→
 /// 写存储 → 建 <c>media</c> 内容（经 <see cref="IContentStore"/>，走钩子）与 <c>media_files</c> 行 → <c>Media.Uploaded</c>。
 /// </summary>
-public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
+public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
 {
     private const int MaxBaseNameLength = 80;
 
@@ -113,6 +113,8 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         {
             return Reject(originalName, "无法识别的文件类型");
         }
+        if (type.Mime is "audio/mp4" or "video/mp4" && AudioContainerGuard.IsAudioMp4(bytes) is { } audioOnly)
+            type = audioOnly ? ("audio/mp4", "m4a") : ("video/mp4", "mp4");
 
         if (type.Mime == "image/svg+xml")
         {
@@ -149,24 +151,57 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
             return Reject(originalName, problem);
         }
 
+        var audio = AudioMetadataReader.Read(buffer.GetBuffer(), (int)buffer.Length, type.Mime, _time, cancellationToken);
         var path = await WriteOriginalAsync(stem, type.Extension, buffer, cancellationToken);
-
         var attachment = new ContentDraft(MediaContentType.Name)
         {
             ImportKey = upload.ImportKey,
-            Title = string.IsNullOrWhiteSpace(upload.Title) ? Path.GetFileNameWithoutExtension(originalName) : upload.Title.Trim(),
+            Title = string.IsNullOrWhiteSpace(upload.Title) ? audio?.Title ?? Path.GetFileNameWithoutExtension(originalName) : upload.Title.Trim(),
             Status = ContentStatus.Published,
             AuthorId = upload.AuthorId,
         };
 
         var created = new List<string> { path };
+        var trackedBefore = _db.ChangeTracker.Entries<ContentRecord>().Select(static e => e.Entity).ToHashSet();
         var keepFiles = false;
         MediaItem item;
+        MediaItem? newArtwork = null;
         try
         {
             // 先缩放和写文件，再开启短事务；内容行和媒体行同时提交。
             var derived = await DeriveAsync(_store, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), type.Mime, path, cancellationToken, created: created);
+            var artwork = await PrepareArtworkAsync(audio?.Cover, stem, upload.AuthorId, created, cancellationToken);
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+            var cover = artwork?.Existing;
+            if (artwork?.Pending is { } pending)
+            {
+                var savedCover = await _contents.SaveAsync(pending, cancellationToken);
+                if (!savedCover.Vetoed && savedCover.Content is { } coverContent)
+                {
+                    var coverRow = artwork.File!;
+                    coverRow.ContentId = coverContent.Id;
+                    _db.MediaFiles.Add(coverRow);
+                    try
+                    {
+                        await _db.SaveChangesAsync(cancellationToken);
+                        cover = newArtwork = Map(coverContent, coverRow);
+                    }
+                    finally
+                    {
+                        _db.Entry(coverRow).State = EntityState.Detached;
+                    }
+                }
+                else
+                {
+                    // 可选封面被钩子否决：不留下无引用的封面文件，音频仍可上传。
+                    foreach (var file in artwork.Created)
+                    {
+                        await TryDeleteAsync(_store, file, CancellationToken.None);
+                        created.Remove(file);
+                    }
+                }
+            }
+            attachment = WithAudioFields(attachment with { FeaturedMediaId = cover?.Id }, audio);
             var saved = await _contents.SaveAsync(MediaContentType.WithDescription(attachment, upload.Description), cancellationToken);
             if (saved.Vetoed || saved.Content is null)
                 return MediaSaveResult.Rejected(saved.Messages);
@@ -190,7 +225,7 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
             try
             {
                 await _db.SaveChangesAsync(cancellationToken);
-                item = Map(saved.Content, row);
+                item = Map(saved.Content, row) with { Artwork = ToArtwork(cover) };
                 // 提交的应答若在传输中丢失，宁可留下未引用文件，也不能删除可能已提交的原件。
                 keepFiles = true;
                 if (transaction is not null)
@@ -205,12 +240,18 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         {
             if (!keepFiles)
             {
+                // ContentStore 会保留本作用域已保存的内容实体；外层事务回滚后 SQLite 可复用 ID。
+                // 只分离本次上传新进入跟踪的内容，避免随后上传撞上已回滚封面的旧实体。
+                foreach (var entry in _db.ChangeTracker.Entries<ContentRecord>().Where(e => !trackedBefore.Contains(e.Entity)).ToArray())
+                    entry.State = EntityState.Detached;
                 foreach (var file in created)
                     await TryDeleteAsync(_store, file, CancellationToken.None);
             }
         }
 
         MediaLog.Uploaded(_logger, item.Id, item.Path, item.MimeType, item.Size);
+        if (newArtwork is not null)
+            await _hooks.DoAsync(MediaHooks.Uploaded, new MediaUploaded(newArtwork), cancellationToken);
         await _hooks.DoAsync(MediaHooks.Uploaded, new MediaUploaded(item), cancellationToken);
         return MediaSaveResult.Saved(item);
     }
@@ -239,11 +280,32 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
             return result;
         }
 
+        var loaded = new Dictionary<long, Content>();
         foreach (var batch in files.Keys.Chunk(ContentQuery.MaxPageSize))
         {
             var contents = await _contents.QueryAsync(new ContentQuery { Ids = batch, Types = [MediaContentType.Name], PageSize = batch.Length }, cancellationToken);
             foreach (var content in contents.Items)
+            {
+                loaded[content.Id] = content;
                 result[content.Id] = Map(content, files[content.Id]);
+            }
+        }
+
+        // 一次取完所有封面，不递归调用 GetAsync，轨道数增长不会变成逐首 SQL。
+        var coverIds = loaded.Values.Where(c => files[c.Id].MimeType.StartsWith("audio/", StringComparison.Ordinal))
+            .Select(static c => c.FeaturedMediaId).OfType<long>().Distinct().ToArray();
+        if (coverIds.Length > 0)
+        {
+            var covers = await (from file in _db.MediaFiles.AsNoTracking()
+                                join content in _db.Contents.AsNoTracking() on file.ContentId equals content.Id
+                                where coverIds.Contains(file.ContentId) && file.MimeType.StartsWith("image/")
+                                    && content.Type == MediaContentType.Name && content.Status == ContentStatus.Published
+                                select file).ToDictionaryAsync(static f => f.ContentId, cancellationToken);
+            foreach (var (id, content) in loaded)
+            {
+                if (content.FeaturedMediaId is { } coverId && covers.TryGetValue(coverId, out var cover))
+                    result[id] = result[id] with { Artwork = new MediaArtwork(coverId, ConfiguredFileStores.For(_store, cover.Storage).PublicUrl(cover.Path), cover.Alt, cover.Width, cover.Height) };
+            }
         }
 
         return result;
@@ -321,12 +383,16 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         var (title, alt, caption, description) = metadata;
         await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
-        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description.Trim() != (item.Description ?? "")))
+        if ((metadata.Artist is not null || metadata.Album is not null) && !item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+            throw new ContentException("Media.OnlyAudioTags");
+        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description.Trim() != (item.Description ?? ""))
+            || metadata.Artist is not null || metadata.Album is not null)
         {
             var content = (await _contents.GetAsync(id, cancellationToken))!;
             var draft = content.ToDraft() with { Title = string.IsNullOrWhiteSpace(title) ? item.Title : title.Trim() };
             if (description is not null)
                 draft = MediaContentType.WithDescription(draft, description);
+            draft = WithAudioTags(draft, metadata.Artist, metadata.Album);
             var result = await _contents.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
@@ -463,6 +529,9 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         Alt = file.Alt,
         Caption = file.Caption,
         Description = content.Fields.GetText(MediaContentType.DescriptionField),
+        Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.ArtistField) : null,
+        Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.AlbumField) : null,
+        DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
         FileName = file.FileName,
         Storage = file.Storage,
         Path = file.Path,
@@ -963,4 +1032,6 @@ internal sealed record DerivedFiles(int SourceWidth, int SourceHeight, Dictionar
 /// <summary>媒体文件 JSON 列的源生成上下文。</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(Dictionary<string, MediaVariant>))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(double))]
 public sealed partial class MediaJsonContext : JsonSerializerContext;

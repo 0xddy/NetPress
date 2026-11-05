@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
+using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Media;
 using NetPress.Users;
@@ -256,19 +258,44 @@ public static class MediaActionEndpoints
 
         try
         {
+            var hasAudioTags = form.ContainsKey("artist") || form.ContainsKey("album");
+            if (hasAudioTags)
+            {
+                var audioItem = await media.GetAsync(id, cancellationToken);
+                if (audioItem is null || !audioItem.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+                {
+                    AdminFlash.Error(http.Response, translator["Media.OnlyAudioTags"].Value);
+                    return;
+                }
+            }
             // 新表单把标题和描述作为同一次内容更新；旧表单未提交描述时沿用原路径。
             string? remainingTitle = title;
-            if (form.TryGetValue("description", out var description))
+            if (form.ContainsKey("description") || hasAudioTags)
             {
                 var original = current!.ToDraft();
                 // 浏览器以 CRLF 提交 textarea。只改标题时保留原描述的换行表示。
                 var previous = current.Fields.GetText(MediaContentType.DescriptionField) ?? "";
-                var submitted = description.ToString();
-                var draft = previous.ReplaceLineEndings("\n") == submitted.ReplaceLineEndings("\n")
+                var submitted = form["description"].ToString();
+                var draft = !form.ContainsKey("description") || previous.ReplaceLineEndings("\n") == submitted.ReplaceLineEndings("\n")
                     ? original : MediaContentType.WithDescription(original, submitted);
                 if (title != draft.Title)
                 {
                     draft = draft with { Title = title };
+                }
+                if (hasAudioTags)
+                {
+                    var fields = draft.Fields.ToDictionary(StringComparer.Ordinal);
+                    foreach (var (input, name) in new[] { ("artist", MediaContentType.ArtistField), ("album", MediaContentType.AlbumField) })
+                    {
+                        if (!form.TryGetValue(input, out var value))
+                            continue;
+                        var text = value.ToString().Trim();
+                        if (text.Length == 0)
+                            fields.Remove(name);
+                        else
+                            fields[name] = JsonSerializer.SerializeToElement(text, BlockTreeJsonContext.Default.String);
+                    }
+                    draft = draft with { Fields = fields };
                 }
 
                 if (!ReferenceEquals(original, draft))

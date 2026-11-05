@@ -202,13 +202,14 @@ public static class MediaEndpoints
             return denied;
         }
 
-        if (body.Description is not null && media is not IMediaImageCopies)
+        var hasDetails = body.Description is not null || body.Artist is not null || body.Album is not null;
+        if (hasDetails && media is not IMediaImageCopies)
             return Problems.Rejected("Media.CannotUpdateImageDetails");
         MediaItem item;
         try
         {
-            item = body.Description is not null && media is IMediaImageCopies editor
-                ? await editor.UpdateDetailsAsync(id, new ImageCopyMetadata(body.Title, body.Alt, body.Caption, body.Description), cancellationToken)
+            item = hasDetails && media is IMediaImageCopies editor
+                ? await editor.UpdateDetailsAsync(id, new ImageCopyMetadata(body.Title, body.Alt, body.Caption, body.Description) { Artist = body.Artist, Album = body.Album }, cancellationToken)
                 : await media.UpdateAsync(id, body.Title, body.Alt, body.Caption, cancellationToken);
         }
         catch (ContentException ex)

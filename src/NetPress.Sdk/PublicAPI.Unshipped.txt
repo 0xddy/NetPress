@@ -3169,3 +3169,38 @@ NetPress.Comments.CommentLocationQuery.UseAncestorDateFallback.init -> void
 NetPress.Comments.CommentLocationQuery.UseAncestorDateFallback.get -> bool
 NetPress.Comments.CommentThreadQuery.ClampPage.get -> bool
 NetPress.Comments.CommentThreadQuery.ClampPage.init -> void
+const NetPress.Media.MediaContentType.AlbumField = "media_album" -> string!
+const NetPress.Media.MediaContentType.ArtistField = "media_artist" -> string!
+const NetPress.Media.MediaContentType.DurationField = "media_duration" -> string!
+NetPress.Media.ImageCopyMetadata.Album.get -> string?
+NetPress.Media.ImageCopyMetadata.Album.init -> void
+NetPress.Media.ImageCopyMetadata.Artist.get -> string?
+NetPress.Media.ImageCopyMetadata.Artist.init -> void
+NetPress.Media.MediaArtwork
+NetPress.Media.MediaArtwork.<Clone>$() -> NetPress.Media.MediaArtwork!
+NetPress.Media.MediaArtwork.Alt.get -> string!
+NetPress.Media.MediaArtwork.Alt.init -> void
+NetPress.Media.MediaArtwork.Deconstruct(out long Id, out string! Url, out string! Alt, out int? Width, out int? Height) -> void
+NetPress.Media.MediaArtwork.Equals(NetPress.Media.MediaArtwork? other) -> bool
+NetPress.Media.MediaArtwork.Height.get -> int?
+NetPress.Media.MediaArtwork.Height.init -> void
+NetPress.Media.MediaArtwork.Id.get -> long
+NetPress.Media.MediaArtwork.Id.init -> void
+NetPress.Media.MediaArtwork.MediaArtwork(long Id, string! Url, string! Alt, int? Width, int? Height) -> void
+NetPress.Media.MediaArtwork.Url.get -> string!
+NetPress.Media.MediaArtwork.Url.init -> void
+NetPress.Media.MediaArtwork.Width.get -> int?
+NetPress.Media.MediaArtwork.Width.init -> void
+NetPress.Media.MediaItem.Album.get -> string?
+NetPress.Media.MediaItem.Album.init -> void
+NetPress.Media.MediaItem.Artist.get -> string?
+NetPress.Media.MediaItem.Artist.init -> void
+NetPress.Media.MediaItem.Artwork.get -> NetPress.Media.MediaArtwork?
+NetPress.Media.MediaItem.Artwork.init -> void
+NetPress.Media.MediaItem.DurationSeconds.get -> double?
+NetPress.Media.MediaItem.DurationSeconds.init -> void
+override NetPress.Media.MediaArtwork.Equals(object? obj) -> bool
+override NetPress.Media.MediaArtwork.GetHashCode() -> int
+override NetPress.Media.MediaArtwork.ToString() -> string!
+static NetPress.Media.MediaArtwork.operator !=(NetPress.Media.MediaArtwork? left, NetPress.Media.MediaArtwork? right) -> bool
+static NetPress.Media.MediaArtwork.operator ==(NetPress.Media.MediaArtwork? left, NetPress.Media.MediaArtwork? right) -> bool

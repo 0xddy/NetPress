@@ -42,6 +42,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Fixtures/audio/*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/wordpress-wordcount.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/wordpress-avatar-hash.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/wordpress-local-date.json" CopyToOutputDirectory="PreserveNewest" />

@@ -41,6 +41,12 @@ public static class MediaSniffer
             return ("image/webp", "webp");
         }
 
+        if (head.Length >= 12 && StartsWith(head, "RIFF") && head[8..12].SequenceEqual("WAVE"u8))
+            return ("audio/wav", "wav");
+
+        if (head.StartsWith("fLaC"u8))
+            return ("audio/flac", "flac");
+
         if (head.Length >= 12 && Ascii(head[4..8]) == "ftyp")
         {
             var brand = Ascii(head[8..12]);
@@ -49,6 +55,7 @@ public static class MediaSniffer
                 "avif" or "avis" => ("image/avif", "avif"),
                 "heic" or "heix" or "mif1" => ("image/heic", "heic"),
                 "qt  " => ("video/quicktime", "mov"),
+                "M4A " or "M4B " => ("audio/mp4", "m4a"),
                 _ => ("video/mp4", "mp4"),
             };
         }
@@ -74,7 +81,11 @@ public static class MediaSniffer
             return ("audio/mpeg", "mp3");
         }
 
-        if (head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0)
+        // ADTS 的 layer 位为 00；MPEG 音频的 layer 不为 00，避免将 AAC 误判成 MP3。
+        if (head.Length >= 7 && head[0] == 0xFF && (head[1] & 0xF6) == 0xF0)
+            return ("audio/aac", "aac");
+
+        if (head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0 && (head[1] & 0x06) != 0)
         {
             return ("audio/mpeg", "mp3");
         }

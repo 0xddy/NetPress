@@ -38,20 +38,27 @@
 - **证据artifacts/editor-next-query-source/social-links-observations.json**含产品/native源SHA。最终social-scene-{build,test}.log、social-editor-test.log、social-{toolbar,schema,group-appender}-regression.log、social-editor-{workspace-typecheck,typecheck-followup,eslint-final,eslint-followup,stylelint,i18n}.log、social-root-format-verify.log。
 - 初始WXR/空Doc失败日志被最终重跑覆盖；manifest的initialObservations是终端事实重建，不冒充完整原始失败日志。新增tests不依赖artifacts输入。
 
-## 直接下一项：playlist/audio的真实媒体依赖（已定位，未设计或实施）
+## 本批音频媒体基础：已实施，块本身尚待接线
 
-- 所有编辑器问题已冻结，下一项不是再做发现巡检；沿G19播放列表与E005 audio依赖完成核心。**先root设计SDK/媒体提取/查询/DTO并编译，再Sol叶子UI/集中场景**。不得添加无功能媒体/URL/转换入口。
-- 原生缓存artifacts/editor-next-query-source/wp-final-entries/有playlist/audio/playlist-track等metadata/CSS/JS与存在的PHP。总JS artifacts/wp-source/wp-includes/js/dist/block-library.js：playlist55152上下文、55160媒体映射、55393标题排序、55542添加、55572六toggle（tracklist/images/artists/numbers/length true，play-button-on-cover false）、55718波形颜色/shape bars/reset、55765视图、55823保存figure/ol/caption无player、55860 transforms。
-- playlist-track元数据55921/编辑56007–56244，无save（56247）；parent只track，track动态PHP缺numeric id空。媒体映射id/src/title/artist/album/length/image；无艺术家/专辑/标题有本地化fallback。playlist/view.js1625–1774同轨play/pause/切换/ended下一首，含waveform-player+Audio API，不要服务器伪造波形。
-- **播放本身不依赖audio块；多audio合并/单track反向转换依赖E005 audio**。Native map id=media.id||media.url（55176–55185）但track number schema/PHP必须id，URL轨道真实行为尚未独立证明；不能宣称已可用或已证明WP bug。最后统一验收才做host/browser，必要纯JS/PHP只读原生helper先核实际归一化。
-- Terra playlist_media_scan已完成只读定位，以下关键契约root下一步抽样核，不把“未找到”当已证实产品漏洞：
-  - SDK src/NetPress.Sdk/Media/Media.cs:57–124 MediaItem无artist/album/duration/art/waveform，也无任意Fields；29–45仅MediaContentType.WithDescription/Map。媒体底层仍是Content.Fields，可扩展但路线**未定**。
-  - src/NetPress.Media/MediaLibrary.cs:91–111非seekable逐块缓冲整个文件，超MediaOptions.MaxSize拒绝（MediaOptions.cs:16默认20MiB），再sniff；140/214上传hooks，851–876图像派生。没有既有音频tag提取依赖/ffprobe/ffmpeg。
-  - MediaLibrary.cs:244批量内容读，314–350/386/388/634/674详情/删除/编辑路径；title/description经Content.Save、alt/caption直接DB。Edited hook仅图像编辑/还原找到。缓存标签失效尚需root追ContentStore/全局revision/订阅链，**不能直接宣称媒体失效缺失**。
-  - src/NetPress.Api/Endpoints/MediaEndpoints.cs:25/52–57 MIME前缀query；164–195 description专用更新有If-Match/version，普通更新/写ETag尚未找到；198–212图像编辑。src/NetPress.Api/Models/ApiModels.cs:220 MediaResponse无Fields，2239 Json source-gen；Models/Mappers.cs:58–68显式拷贝。
-  - SDK Media.cs:184/430服务端Ids/ForIdsAsync可批量；384/399 ImageCopyMetadata只有title/alt/caption/description。client/editor-sdk/src/host.ts:47–53 picker可audio MIME但无Ids；client/editor/src/media/service.ts:95/122/176/190/239–249/325–334单ID GET缓存/选择与响应显式复制，客户端批量GET或新增字段保存没找到。
-- 下一步先查真实依赖与安全提取方案，若选解析包需官方/NuGet主源核版本/许可/API；尚未添加任何TagLib/ATL依赖，也未决定DTO/字段名。避免凭旧设想直接造SDK。优先复用现有上传大小/图像处理安全边界，保持查询批量与真实媒体能力。
+- root选定并还原ATL `z440.atl.core`7.19.0（MIT），source tag7.19 commit295c539feefea758450d861807ccfc2f11dca249，传递Ude.NetStandard1.2.0；官方NuGet/GitHub源码已核。Git代理10886本轮拒绝连接，先尝试后direct ls-remote成功；raw域名DNS失败，api.github.com blob -NoProxy可用。研究源码缓存audio-parser-research，不能把第三方全局Settings当请求配置改写。
+- SDK MediaContentType新增ArtistField/AlbumField/DurationField；MediaItem新增Artist/Album/DurationSeconds/MediaArtwork；ImageCopyMetadata新增Artist/Album init，仍保四项构造与Deconstruct。PublicAPI新增35符号。无数据迁移，标量存已注册Content.Fields，封面用既有FeaturedMediaId，媒体类型启用FeaturedImage。
+- AudioMetadataReader仅从上传内存读ATL，不开路径/网络，不启动ffmpeg。关键修复：Track.Duration为四舍五入int秒，必须用DurationMs/1000d。ID3/RIFF/FLAC/Ogg/Vorbis图片/MP4先检查长度、计数和嵌套；4MiB元数据/封面、读量max(1MiB,32倍文件)、25万操作、TimeProvider 3秒预算。不是进程沙箱；复杂APE/ID3章节/压缩加密/MP4章节等保留原件但不解析资料，不声称支持全部原生格式。
+- 上传默认标签标题，显式Title优先。新增WAV/FLAC/ADTS/M4A识别/白名单，完整MP4实际hdlr音轨区分音视频（isom也能识别音频）。封面按魔数/尺寸/实际Skia像素探针校验，≤4MiB/16M像素，经过媒体hooks，先写文件再短事务；SHA256复用独立图片，无AttachedTo父关系。可选封面失败/否决继续音频；音频否决回滚新封面/音频全部记录文件。
+- **回滚连续上传实测修复**：ContentStore保留跟踪实体，SQLite回滚后可复用ID，导致后续上传冲突。MediaLibrary Upload保存本次前ContentRecord跟踪快照，失败时只分离本次新跟踪内容；不Clear全DbContext。keepFiles仍在Commit前置true，保留提交应答不确定时不误删可能已提交原件的旧策略。
+- ForIdsAsync内容批量后只加一次封面join查询，无逐轨Get；6音频集中场景媒体表SQL单个/多个均2。封面删除读取null，删除音频保留可复用封面；缓存不能凭无media:id定向移除就断言漏洞，现有全局DB generation覆盖PublicPageCache/MemoryObjectCache。
+- API响应Artist/Album/DurationSeconds/Artwork新DTO用set；PATCH artist/album省略null不改，空串清除，非音频422。SDK TS MediaArtwork/MediaChoice、editor MediaInfo/service、npui Item/Choice所有复制/上传/缓存路径接通。媒体选择器及Razor详情标题后artist/album，仅音频显示，时长只读。Admin普通POST同次Content.Save保存title/description/tags并保授权，支持无description提交的旧表单。
+- 前端picker/library共用按附件ID串行metadata队列（含description），防服务器写入乱序；版本/会话/活动项/DOM连接/删除代次隔离，取消未发请求，失败可继续。同ID串行，不同ID不互阻。Math.round秒+h:mm:ss，与Razor一致。
+- **最终证据** artifacts/editor-next-query-source/audio-media-observations.json；AudioMediaTests一个Site/Fact，6真实格式/中文/亚秒/封面字节去重/SDK API更新/固定SQL/坏ID3与4容器/封面失败否决/音频否决完整回滚及后续上传/取消/isom。场景1/1（5.433s整个场景，不是DB延迟）；既有Admin MediaLibraryTests扩表单断言3/3（8.234s）。前端picker/library21+service1=22，workspace含samples typecheck/改TS lint通过。4译键compile4727。Release相关零警告；15C#定向format结果见最终日志。未正式资产/host/browser/全门禁。
+- 测试夹具tests/NetPress.Content.Tests/Fixtures/audio：10个原创真实文件+README共56,835字节；由本机FFmpeg一次生成，运行时/测试不依赖FFmpeg。README有生成命令。初始失败日志分别保留audio-scene-test-1.log(整数秒)、audio-scene-rollback-tracking-failure.log(实体跟踪)、audio-admin-scene-initial.log(旧transitive资产未restore)。**新增依赖后顶层项目必须restore**，AdminTests初次--no-restore编译成功但运行缺ATL；已带audit还原该项目再构建3/3过。
+- 下一批不要重跑以上全部检查；沿冻结E005 audio/E019 playlist继续核心注册/SSR/转移/播放器和编辑叶子，核心编译后才派Sol。新问题只追加该模块已冻结差异的修复细节，不重复全编辑器发现。
 
+## 直接下一项：audio块、playlist/playlist-track及播放器
+
+- 仍91核心、E019入口26/27；E005六块未因媒体基础关闭。下一步root实现audio和playlist/playlist-track服务端契约与transfer，编译后Sol编辑叶子；音频metadata依赖已完成，不再重新挑库/读整份旧媒体探查。普通媒体真实预览、经典音频默认描述、完整原生音频格式边界仍需接线核对，不把基础完成等同整块完成。
+- 原生缓存artifacts/editor-next-query-source/wp-final-entries含audio/playlist/playlist-track metadata/CSS/JS/PHP；总JS artifacts/wp-source/wp-includes/js/dist/block-library.js：55152上下文、55160媒体映射、55393标题排序、55542添加、55572六toggle(tracklist/images/artists/numbers/length true，play-button-on-cover false)、55718波形颜色/shape bars/reset、55765视图、55823保存figure/ol/caption无player、55860 transforms。playlist/view.js1625–1774播放/暂停/切换/ended下一首，波形需真实Web Audio，不伪造数据。
+- audio JS6700–6912/6990–7013：上传/库/URL(可升级embed)、选中替换/重置，autoplay/loop默认false、preload默认浏览器，reset到undefined；原生controls、未选中inert、caption。save figure/audio controls+非空figcaption。audio block.json无显式默认；anchor/align/spacing/clientNavigation。单audio文件/shortcode→audio，多audio→playlist，单track playlist→audio。
+- playlist不依赖audio块即可播放，但合并/反向转换依赖audio。track标题/artist/album编辑仅改块attrs，不能写媒体资料。原生媒体map id=media.id||media.url，但track number schema/PHP必须id；未知URL真实行为未独立证明，不宣称已可用或WP bug，不造无支撑入口。统一browser phase之前如必要只读纯JS/PHP重放归一化。
+- 新SDK读字段root已核字段验证需注册。公开WXR常规_netpress_fields保留已声明字段、特色图片映射已有；仍要对audio/playlist的公私转移和封面导入顺序实际测，避免自动提封面与WXR附件造成重复。不要先宣称已验证迁移。
 ## 历史按需索引
 
 - [此前完整接续归档](context-archive-before-social-2026-11-06.md)：评论线程/本人待审/原生孤儿/PG500、日期/周归档/数学/内容图标、RSS详细契约及全部证据路径。优先rg该文件标题再小段读取，不全加载。

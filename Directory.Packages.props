@@ -64,6 +64,7 @@
     <PackageVersion Include="AWSSDK.S3" Version="4.0.104.8" />
     <PackageVersion Include="SkiaSharp" Version="4.153.1" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.153.1" />
+    <PackageVersion Include="z440.atl.core" Version="7.19.0" />
   </ItemGroup>
 
   <ItemGroup Label="可观测性">

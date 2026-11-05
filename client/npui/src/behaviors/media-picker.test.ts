@@ -2,7 +2,7 @@
 // 改了就记住、链接到 custom 才出网址框、交回去的选择带上面板的四项、窗口里上传带「上传至」。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { init, pickMedia, sizeChoices, type Item, type MediaChoice } from "./media-picker";
+import { init, pickMedia, sizeChoices, toItem, type Item, type MediaChoice } from "./media-picker";
 
 const DEFAULTS = {
   align: "none",
@@ -75,7 +75,7 @@ function stubFetch(totalPages = 1): void {
 
 /** 让挂着的 Promise 都跑完（取列表、取 defaults 各一轮）。 */
 async function settle(): Promise<void> {
-  for (let round = 0; round < 6; round += 1) {
+  for (let round = 0; round < 16; round += 1) {
     await Promise.resolve();
   }
 }
@@ -133,6 +133,79 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it("音频详情按标题、艺术家、专辑排序，自动保存并携带时长和独立封面，关闭后忽略迟到响应", async () => {
+  const artwork = { id: 18, url: "/cover.jpg", alt: "唱片封面", width: 500, height: 500 };
+  listed = [{ ...IMAGE, mimeType: "audio/mpeg", artist: "原艺术家", album: "原专辑", durationSeconds: 125.5, artwork: { ...artwork, mimeType: "audio/mpeg" } }];
+  const { pending } = await open({ mime: "audio/" });
+  const artist = dialog().querySelector<HTMLInputElement>("#np-picker-artist")!;
+  const album = dialog().querySelector<HTMLInputElement>("#np-picker-album")!;
+  expect(artist.closest<HTMLElement>(".np-picker__setting")!.hidden).toBe(false);
+  const controls = [...dialog().querySelectorAll(".np-picker__settings input, .np-picker__settings textarea")].map((input) => input.id);
+  expect(controls.indexOf(artist.id)).toBe(controls.indexOf("np-picker-name") + 1);
+  expect(controls.indexOf(album.id)).toBe(controls.indexOf(artist.id) + 1);
+  expect(dialog().querySelector(".np-picker__facts")!.textContent).toContain("2:06");
+  let completeFirst!: (response: Response) => void;
+  let serverArtist = "原艺术家";
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((done) => { completeFirst = done; }).then((response) => { serverArtist = "中间艺术家"; return response; }));
+  vi.mocked(fetch).mockImplementationOnce((_url, options) => {
+    serverArtist = (JSON.parse(String(options?.body)) as { artist: string }).artist;
+    return Promise.resolve(respond(null));
+  });
+  artist.value = "中间艺术家";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  artist.value = "新艺术家";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+  completeFirst(respond(null));
+  await settle();
+  await settle();
+  expect(serverArtist).toBe("新艺术家");
+  expect(artist.value).toBe(serverArtist);
+  await settle();
+  let failAlbum!: (error: Error) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((_done, fail) => { failAlbum = fail; }));
+  album.value = "失败专辑";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  album.value = "";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(3);
+  failAlbum(new Error("首个专辑保存失败"));
+  await settle();
+  const patches = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH");
+  expect(patches.map(([, init]) => JSON.parse(String(init!.body)))).toEqual([{ artist: "中间艺术家" }, { artist: "新艺术家" }, { album: "失败专辑" }, { album: "" }]);
+  dialog().querySelector<HTMLButtonElement>(".np-picker__confirm, .np-btn--primary")!.click();
+  expect((await pending)?.[0]).toMatchObject({ artist: "新艺术家", album: "", durationSeconds: 125.5, artwork });
+  expect((await Promise.resolve(toItem(listed[0])))?.artwork).not.toHaveProperty("mimeType");
+  for (const durationSeconds of [0, -1, NaN, Infinity, "30"]) {
+    expect(toItem({ ...IMAGE, durationSeconds, artwork: { id: "18", url: "/bad" } })).toMatchObject({ durationSeconds: undefined, artwork: undefined });
+  }
+  const next = await open({ mime: "audio/" });
+  let resolve!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((done) => { resolve = done; }));
+  artist.value = "迟到艺术家";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  album.value = "不应发送";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+  expect(await next.pending).toBeNull();
+  listed = [IMAGE];
+  const image = await open();
+  resolve(respond(null));
+  await settle();
+  expect(artist.closest<HTMLElement>(".np-picker__setting")!.hidden).toBe(true);
+  expect(dialog().querySelector<HTMLElement>(".np-picker__saved")!.hidden).toBe(true);
+  dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+  await image.pending;
+  for (const [durationSeconds, formatted] of [[59.6, "1:00"], [3600.2, "1:00:00"]] as const) {
+    listed = [{ ...IMAGE, mimeType: "audio/mpeg", durationSeconds }];
+    const duration = await open({ mime: "audio/" });
+    expect(dialog().querySelector(".np-picker__facts")!.textContent).toContain(formatted);
+    dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+    await duration.pending;
+  }
+  expect(vi.mocked(fetch).mock.calls.filter(([, options]) => String(options?.body).includes("不应发送"))).toHaveLength(0);
 });
 
 describe("媒体库日期筛选", () => {
@@ -308,6 +381,12 @@ describe("附件显示设置", () => {
 
     const description = dialog().querySelector<HTMLTextAreaElement>("#np-picker-description")!;
     const caption = dialog().querySelector<HTMLTextAreaElement>("#np-picker-cap")!;
+    const title = dialog().querySelector<HTMLInputElement>("#np-picker-name")!;
+    title.value = "更新后的图片标题";
+    title.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(fetch).toHaveBeenCalledWith("/api/v1/media/7", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ title: title.value }) }));
+    expect(dialog().querySelector(".np-media-tile")!.getAttribute("aria-label")).toBe(title.value);
     expect(description.value).toBe(IMAGE.description);
     expect(caption.value).toBe(IMAGE.caption);
     const savedDescription = '<p>独立的附件描述 & "引号"</p>';

@@ -21,6 +21,7 @@ import { __, sprintf } from "@netpress/i18n";
 import { ApiError, apiFetch, apiJson, problemText } from "../api";
 import {
   SAVED_MS,
+  cancelMetadataWrites,
   displayName,
   hasFiles,
   hideDrop,
@@ -29,6 +30,7 @@ import {
   message,
   neighbor,
   placeholder,
+  queueMetadataWrite,
   saveState,
   setProgress,
   showDrop,
@@ -67,6 +69,8 @@ let searchTimer = 0;
 let scrollTimer = 0;
 let announceTimer = 0;
 let savedTimer = 0;
+const fieldVersions = new WeakMap<HTMLElement, number>();
+let metadataRequest = 0;
 let lastSearch = "";
 let leaveTimer = 0;
 let opener: string | null = null;
@@ -618,6 +622,10 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
   }
 
   const before = field.dataset["npSaved"] ?? field.defaultValue;
+  const request = ++metadataRequest;
+  fieldVersions.set(field, request);
+  const current = () =>
+    modal.isConnected && currentId() === id && fieldVersions.get(field) === request;
   field.dataset["npSaved"] = value;
   const status = modal.querySelector<HTMLElement>("[data-np-media-status]");
   const saving = status?.querySelector<HTMLElement>(".np-spinner") ?? null;
@@ -628,12 +636,23 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
   }
 
   try {
-    await apiJson<unknown>(`/api/v1/media/${id}${name === "description" ? "/description" : ""}`, {
-      method: name === "description" ? "PUT" : "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [name]: value }),
-    });
+    const written = await queueMetadataWrite(
+      id,
+      () => modal.isConnected && currentId() === id,
+      async () => {
+        await apiJson<unknown>(
+          `/api/v1/media/${id}${name === "description" ? "/description" : ""}`,
+          {
+            method: name === "description" ? "PUT" : "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ [name]: value }),
+          },
+        );
+      },
+    );
+    if (!written) return;
   } catch (error) {
+    if (!current()) return;
     // 没存上：下次改了照样存
     field.dataset["npSaved"] = before;
     if (saving !== null && saved !== null) {
@@ -644,6 +663,7 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
     return;
   }
 
+  if (!current()) return;
   if (saving !== null && saved !== null) {
     saveState(saving, saved, "complete");
     savedTimer = window.setTimeout(() => saveState(saving, saved, "ready"), SAVED_MS);
@@ -665,6 +685,7 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
 
 /** DELETE 一项；成功给 true。 */
 async function destroy(id: string): Promise<boolean> {
+  cancelMetadataWrites(id);
   try {
     const response = await apiFetch(`/api/v1/media/${id}`, { method: "DELETE" });
     return response.ok;

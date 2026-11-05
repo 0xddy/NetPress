@@ -14,6 +14,15 @@ public static class MediaContentType
     /// <summary>附件描述的内容字段名，独立于图片说明。</summary>
     public const string DescriptionField = "media_description";
 
+    /// <summary>音频艺术家字段。</summary>
+    public const string ArtistField = "media_artist";
+
+    /// <summary>音频专辑字段。</summary>
+    public const string AlbumField = "media_album";
+
+    /// <summary>音频时长字段，单位为秒。</summary>
+    public const string DurationField = "media_duration";
+
     /// <summary>只改媒体描述字段，保留其余字段和用于并发检查的内容版本。</summary>
     /// <param name="draft">媒体草稿。</param>
     /// <param name="description">描述原文，空或 null 时清除。</param>
@@ -53,6 +62,14 @@ public static class MediaContentType
 /// <param name="MimeType">类型。</param>
 public sealed record MediaVariant(string Path, int Width, int Height, string MimeType);
 
+/// <summary>音频封面对应的独立图片附件；删除音频不会删除这张可复用的图片。</summary>
+/// <param name="Id">图片附件 ID。</param>
+/// <param name="Url">图片原件地址。</param>
+/// <param name="Alt">替代文字。</param>
+/// <param name="Width">宽。</param>
+/// <param name="Height">高。</param>
+public sealed record MediaArtwork(long Id, string Url, string Alt, int? Width, int? Height);
+
 /// <summary>一个媒体：内容行的标题与作者，加文件信息。</summary>
 public sealed record MediaItem
 {
@@ -76,6 +93,18 @@ public sealed record MediaItem
 
     /// <summary>附件的独立描述，按作者输入的文字保存。</summary>
     public string? Description { get; init; }
+
+    /// <summary>音频艺术家；其他类型或没有标签时为空。</summary>
+    public string? Artist { get; init; }
+
+    /// <summary>音频专辑；其他类型或没有标签时为空。</summary>
+    public string? Album { get; init; }
+
+    /// <summary>音频时长（秒）；无法解析时为空。</summary>
+    public double? DurationSeconds { get; init; }
+
+    /// <summary>音频封面，读取附件时批量解析；不存在或已经删除时为空。</summary>
+    public MediaArtwork? Artwork { get; init; }
 
     /// <summary>上传时的文件名（已清洗）。</summary>
     public required string FileName { get; init; }
@@ -381,7 +410,14 @@ public sealed record ImageEdit(IReadOnlyList<ImageOperation> Operations, ImageEd
 /// <param name="Alt">替代文字。</param>
 /// <param name="Caption">说明文字。</param>
 /// <param name="Description">描述。</param>
-public sealed record ImageCopyMetadata(string? Title, string? Alt, string? Caption, string? Description);
+public sealed record ImageCopyMetadata(string? Title, string? Alt, string? Caption, string? Description)
+{
+    /// <summary>更新音频艺术家；null 不改，空字符串清除。</summary>
+    public string? Artist { get; init; }
+
+    /// <summary>更新音频专辑；null 不改，空字符串清除。</summary>
+    public string? Album { get; init; }
+}
 
 /// <summary>媒体库可选能力：将图像变换结果存为新附件。</summary>
 public interface IMediaImageCopies

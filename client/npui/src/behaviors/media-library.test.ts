@@ -191,6 +191,56 @@ describe("查找浮层（附加到已有内容）", () => {
   });
 });
 
+it("音频艺术家与专辑改动只发送对应 PATCH，详情移除后忽略迟到错误", async () => {
+  document.head.innerHTML = '<meta name="np-csrf" content="token">';
+  document.body.innerHTML = `${grid()}<div data-np-media-detail><div data-np-media-modal data-np-media-id="7"><input data-np-media-field="artist" value="歌手"><input data-np-media-field="album" value="专辑"><span data-np-media-status><span class="np-spinner" hidden></span><span class="pg-media__saved" hidden></span></span></div></div>`;
+  library.init();
+  const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+  vi.stubGlobal("fetch", fetchMock);
+  const artist = document.querySelector<HTMLInputElement>('[data-np-media-field="artist"]')!;
+  const album = document.querySelector<HTMLInputElement>('[data-np-media-field="album"]')!;
+  let completeFirst!: (response: Response) => void;
+  let serverArtist = "歌手";
+  fetchMock.mockImplementationOnce(() => new Promise<Response>((done) => { completeFirst = done; }).then((response) => { serverArtist = "中间歌手"; return response; }));
+  fetchMock.mockImplementationOnce((...args: unknown[]) => {
+    const options = args[1] as RequestInit;
+    serverArtist = (JSON.parse(String(options.body)) as { artist: string }).artist;
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  artist.value = "中间歌手";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  artist.value = "新歌手";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  completeFirst(new Response(null, { status: 204 }));
+  await vi.waitFor(() => expect(serverArtist).toBe("新歌手"));
+  expect(artist.value).toBe(serverArtist);
+  expect(artist.dataset["npSaved"]).toBe(serverArtist);
+  album.value = "";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect(fetchMock.mock.calls.map((call) => {
+    const [url, options] = call as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/media/7");
+    expect(options.method).toBe("PATCH");
+    return JSON.parse(String(options.body));
+  })).toEqual([{ artist: "中间歌手" }, { artist: "新歌手" }, { album: "" }]);
+  let reject!: (error: Error) => void;
+  fetchMock.mockImplementationOnce(() => new Promise<Response>((_resolve, fail) => { reject = fail; }));
+  artist.value = "迟到";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+  album.value = "不应发送";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  document.querySelector("[data-np-media-detail]")!.remove();
+  reject(new Error("迟到失败"));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(document.body.textContent).not.toContain("迟到失败");
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+  vi.unstubAllGlobals();
+});
+
 describe("拖文件进来的蒙层", () => {
   it("showDrop 显示后加 is-shown，hideDrop 去掉后藏起来", () => {
     vi.useFakeTimers();

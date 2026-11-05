@@ -482,6 +482,10 @@
             <div><strong>@T["MediaLibrary.FileName"].Value</strong>@item.FileName</div>
             <div><strong>@T["MediaLibrary.FileType"].Value</strong>@item.MimeType</div>
             <div><strong>@T["MediaLibrary.FileSize"].Value</strong>@detail.Size</div>
+            @if (item.DurationSeconds is { } duration && double.IsFinite(duration) && duration > 0)
+            {
+              <div><strong>@T["Media.Duration"].Value</strong>@AudioLength(duration)</div>
+            }
             @if (item is { Width: { } width, Height: { } height })
             {
               <div><strong>@T["MediaLibrary.Resolution"].Value</strong>@T["Mediapicker.Pixels", Str(width), Str(height)].Value</div>
@@ -543,6 +547,17 @@
                 <label class="pg-media__name" for="np-media-title">@T["Decorations.Title"].Value</label>
                 <input class="np-input" id="np-media-title" name="title" value="@item.Title" required form="np-media-update" data-np-media-field="title" />
               </div>
+              @if (item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+              {
+                <div class="pg-media__setting">
+                  <label class="pg-media__name" for="np-media-artist">@T["Media.Artist"].Value</label>
+                  <input class="np-input" id="np-media-artist" name="artist" value="@item.Artist" form="np-media-update" data-np-media-field="artist" />
+                </div>
+                <div class="pg-media__setting">
+                  <label class="pg-media__name" for="np-media-album">@T["Media.Album"].Value</label>
+                  <input class="np-input" id="np-media-album" name="album" value="@item.Album" form="np-media-update" data-np-media-field="album" />
+                </div>
+              }
               <div class="pg-media__setting">
                 <label class="pg-media__name" for="np-media-caption">@T["Mediapicker.Caption"].Value</label>
                 <textarea class="np-textarea" id="np-media-caption" name="caption" form="np-media-update" data-np-media-field="caption">@item.Caption</textarea>
@@ -727,6 +742,15 @@
           </tbody>
         </table>
     };
+
+    /// <summary>音频资料的时长，与媒体库的分秒或时分秒表示一致。</summary>
+    private static string AudioLength(double seconds)
+    {
+        var total = (long)Math.Min(Math.Round(seconds), long.MaxValue / 2d);
+        return total >= 3600
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total / 3600}:{total / 60 % 60:00}:{total % 60:00}")
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total / 60}:{total % 60:00}");
+    }
 
     /// <summary>列表的表头一行（thead 与 tfoot 各一份）。</summary>
     private RenderFragment HeaderRow(string checkId) => __builder =>

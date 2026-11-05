@@ -22,6 +22,15 @@ export interface MediaDisplay {
   readonly size: string;
 }
 
+/** 音频封面对应的独立图片附件。 */
+export interface MediaArtwork {
+  readonly id: number;
+  readonly url: string;
+  readonly alt: string;
+  readonly width?: number | null | undefined;
+  readonly height?: number | null | undefined;
+}
+
 /** 选择器交回来的一项（npui 的 MediaChoice，只声明用得到的字段）。 */
 export interface MediaChoice {
   /** 附件页的站点固定链接，与本次选择的链接目标分开。 */
@@ -33,6 +42,10 @@ export interface MediaChoice {
   readonly fileName?: string | undefined;
   readonly alt?: string | undefined;
   readonly caption?: string | undefined;
+  readonly artist?: string | undefined;
+  readonly album?: string | undefined;
+  readonly durationSeconds?: number | undefined;
+  readonly artwork?: MediaArtwork | undefined;
   readonly mimeType?: string | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;

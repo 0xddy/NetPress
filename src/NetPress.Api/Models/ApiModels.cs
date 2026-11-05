@@ -219,6 +219,18 @@ public sealed record CsrfResponse(string Token, string HeaderName);
 /// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）；<c>link</c> 是附件页（WordPress 的 <c>attachment_link</c>）。</summary>
 public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants)
 {
+    /// <summary>音频艺术家。</summary>
+    public string? Artist { get; set; }
+
+    /// <summary>音频专辑。</summary>
+    public string? Album { get; set; }
+
+    /// <summary>音频时长（秒）。</summary>
+    public double? DurationSeconds { get; set; }
+
+    /// <summary>音频封面的独立图片附件。</summary>
+    public MediaArtworkResponse? Artwork { get; set; }
+
     /// <summary>当前编辑者能否从此附件制作新图片。只在编辑上下文中提供。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? CanCreateEditedCopy { get; init; }
@@ -231,6 +243,21 @@ public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, 
 
     /// <summary>附件页的站内地址（<c>/attachment/{slug}</c>）；没有路由器时为 <see langword="null"/>。</summary>
     public string? Link { get; init; }
+}
+
+/// <summary>音频封面的独立图片附件。</summary>
+public sealed class MediaArtworkResponse
+{
+    /// <summary>图片 ID。</summary>
+    public long Id { get; set; }
+    /// <summary>图片地址。</summary>
+    public required string Url { get; set; }
+    /// <summary>替代文字。</summary>
+    public required string Alt { get; set; }
+    /// <summary>宽。</summary>
+    public int? Width { get; set; }
+    /// <summary>高。</summary>
+    public int? Height { get; set; }
 }
 
 /// <summary>WXR 文件里的一位作者。</summary>
@@ -275,6 +302,12 @@ public sealed class MediaDescriptionRequest
 /// <summary>改媒体元数据。</summary>
 public sealed class MediaUpdateRequest
 {
+    /// <summary>音频艺术家；省略不改，空字符串清除。</summary>
+    public string? Artist { get; set; }
+
+    /// <summary>音频专辑；省略不改，空字符串清除。</summary>
+    public string? Album { get; set; }
+
     /// <summary>附件描述；省略则不修改。</summary>
     public string? Description { get; set; }
 

@@ -22300,3 +22300,22 @@ msgstr ""
 #: client/editor/src/inspector/SocialLinksPanel.tsx:1
 msgid "SocialLinks.Vertical"
 msgstr ""
+
+#: client/npui/src/behaviors/media-picker.ts:554
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:553
+msgid "Media.Artist"
+msgstr ""
+
+#: client/npui/src/behaviors/media-picker.ts:558
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:557
+msgid "Media.Album"
+msgstr ""
+
+#: client/npui/src/behaviors/media-picker.ts:1451
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:487
+msgid "Media.Duration"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:1
+msgid "Media.OnlyAudioTags"
+msgstr ""

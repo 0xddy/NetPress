@@ -81,7 +81,19 @@ export interface MediaDefaults {
 }
 
 /** 调用方拿到的一项。 */
+export interface MediaArtwork {
+  readonly id: number;
+  readonly url: string;
+  readonly alt: string;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}
+
 export interface MediaChoice {
+  artist?: string | undefined;
+  album?: string | undefined;
+  durationSeconds?: number | undefined;
+  artwork?: MediaArtwork | undefined;
   attachmentUrl?: string | undefined;
   /** 媒体 ID。 */
   id: number;
@@ -149,6 +161,10 @@ export interface PickOptions {
 
 /** 媒体库里的一项（从 MediaResponse 收窄）。 */
 export interface Item {
+  artist?: string | undefined;
+  album?: string | undefined;
+  durationSeconds?: number | undefined;
+  artwork?: MediaArtwork | undefined;
   id: number;
   url: string;
   title: string;
@@ -190,6 +206,10 @@ interface Parts {
   altRow: HTMLElement;
   alt: HTMLTextAreaElement;
   name: HTMLInputElement;
+  artist: HTMLInputElement;
+  album: HTMLInputElement;
+  artistRow: HTMLElement;
+  albumRow: HTMLElement;
   caption: HTMLTextAreaElement;
   description: HTMLTextAreaElement;
   url: HTMLInputElement;
@@ -325,6 +345,11 @@ let activeId: number | null = null;
 let searchTimer = 0;
 let scrollTimer = 0;
 let savedTimer = 0;
+const metadataVersions = new WeakMap<Item, Map<string, number>>();
+const metadataValues = new WeakMap<Item, Map<string, string>>();
+const metadataQueues = new Map<string, Promise<void>>();
+const metadataGenerations = new Map<string, number>();
+let metadataRequest = 0;
 let copiedTimer = 0;
 let loadSeq = 0;
 let monthsSeq = 0;
@@ -526,6 +551,14 @@ function build(): Parts {
   const name = document.createElement("input");
   name.className = "np-input";
   name.id = "np-picker-name";
+  const artist = document.createElement("input");
+  artist.className = "np-input";
+  artist.id = "np-picker-artist";
+  const artistRow = setting(__("Media.Artist"), artist);
+  const album = document.createElement("input");
+  album.className = "np-input";
+  album.id = "np-picker-album";
+  const albumRow = setting(__("Media.Album"), album);
   const caption = document.createElement("textarea");
   caption.className = "np-textarea";
   caption.id = "np-picker-cap";
@@ -550,6 +583,8 @@ function build(): Parts {
   settings.append(
     altRow,
     setting(__("Decorations.Title"), name),
+    artistRow,
+    albumRow,
     captionRow,
     setting(__("Media.AttachmentDescription"), description),
     setting(__("Mediapicker.FileURL"), url),
@@ -648,6 +683,10 @@ function build(): Parts {
     alt,
     name,
     caption,
+    artist,
+    album,
+    artistRow,
+    albumRow,
     description,
     url,
     copy,
@@ -797,6 +836,8 @@ function wire(ui: Parts, close: HTMLButtonElement): void {
 
   ui.alt.addEventListener("change", () => void saveMeta("alt", ui.alt.value));
   ui.name.addEventListener("change", () => void saveMeta("title", ui.name.value));
+  ui.artist.addEventListener("change", () => void saveMeta("artist", ui.artist.value));
+  ui.album.addEventListener("change", () => void saveMeta("album", ui.album.value));
   ui.caption.addEventListener("change", () => void saveMeta("caption", ui.caption.value));
   ui.description.addEventListener(
     "change",
@@ -1380,6 +1421,8 @@ function active(): Item | null {
 }
 
 function renderSide(ui: Parts): void {
+  window.clearTimeout(savedTimer);
+  saveState(ui.saving, ui.saved, "ready");
   const item = active();
   ui.sideBody.hidden = item === null;
   ui.status.hidden = item === null;
@@ -1406,6 +1449,11 @@ function renderSide(ui: Parts): void {
   }
 
   ui.facts.append(make("div", undefined, sizeText(item.size)));
+  if (item.durationSeconds !== undefined) {
+    ui.facts.append(
+      make("div", undefined, `${__("Media.Duration")}: ${durationText(item.durationSeconds)}`),
+    );
+  }
   if (item.width !== null && item.height !== null) {
     ui.facts.append(
       make(
@@ -1420,6 +1468,11 @@ function renderSide(ui: Parts): void {
   ui.altRow.hidden = !image;
   ui.alt.value = item.alt;
   ui.name.value = item.title;
+  const audio = item.mimeType.startsWith("audio/");
+  ui.artistRow.hidden = !audio;
+  ui.albumRow.hidden = !audio;
+  ui.artist.value = item.artist ?? "";
+  ui.album.value = item.album ?? "";
   ui.caption.value = item.caption;
   ui.description.value = item.description;
   ui.url.value = item.url;
@@ -1607,35 +1660,56 @@ export function saveState(
 }
 
 async function saveMeta(
-  field: "alt" | "title" | "caption" | "description",
+  field: "alt" | "title" | "caption" | "description" | "artist" | "album",
   value: string,
 ): Promise<void> {
   const item = active();
   const ui = parts;
-  if (item === null || ui === null || item[field] === value) {
+  if (
+    item === null ||
+    ui === null ||
+    (metadataValues.get(item)?.get(field) ?? item[field]) === value
+  ) {
     return;
   }
+
+  const session = resolver;
+  const values = metadataValues.get(item) ?? new Map<string, string>();
+  metadataValues.set(item, values);
+  values.set(field, value);
+  const versions = metadataVersions.get(item) ?? new Map<string, number>();
+  metadataVersions.set(item, versions);
+  const request = ++metadataRequest;
+  versions.set(field, request);
+  const alive = () => resolver === session && session !== null && selected.get(item.id) === item;
+  const current = () => alive() && versions.get(field) === request;
+  const visible = () => current() && active() === item && metadataRequest === request;
 
   window.clearTimeout(savedTimer);
   saveState(ui.saving, ui.saved, "waiting");
   try {
-    await apiJson<unknown>(
-      `/api/v1/media/${String(item.id)}${field === "description" ? "/description" : ""}`,
-      {
-        method: field === "description" ? "PUT" : "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [field]: value }),
-      },
-    );
+    const written = await queueMetadataWrite(item.id, alive, async () => {
+      await apiJson<unknown>(
+        `/api/v1/media/${String(item.id)}${field === "description" ? "/description" : ""}`,
+        {
+          method: field === "description" ? "PUT" : "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ [field]: value }),
+        },
+      );
+    });
+    if (!written) return;
   } catch (error) {
+    if (current()) values.delete(field);
+    if (!visible()) return;
     saveState(ui.saving, ui.saved, "error");
     toast({ tone: "error", text: message(error) });
     return;
   }
 
-  saveState(ui.saving, ui.saved, "complete");
-  savedTimer = window.setTimeout(() => saveState(ui.saving, ui.saved, "ready"), SAVED_MS);
+  if (!alive()) return;
   item[field] = value;
+  if (!current()) return;
   if (field === "title") {
     const button = ui.grid.querySelector<HTMLElement>(`[data-np-picker-id="${String(item.id)}"]`);
     button?.setAttribute("aria-label", displayName(item));
@@ -1644,6 +1718,41 @@ async function saveMeta(
       strip.textContent = displayName(item);
     }
   }
+  if (!visible()) return;
+  saveState(ui.saving, ui.saved, "complete");
+  savedTimer = window.setTimeout(() => saveState(ui.saving, ui.saved, "ready"), SAVED_MS);
+}
+
+/** 同一附件的字段与描述共用写队列，失败只结束本次写入，不阻塞后续。 */
+export function queueMetadataWrite(
+  id: string | number,
+  alive: () => boolean,
+  write: () => Promise<void>,
+): Promise<boolean> {
+  const key = String(id);
+  const previous = metadataQueues.get(key);
+  const generation = metadataGenerations.get(key) ?? 0;
+  const pending = (async () => {
+    if (previous) await previous;
+    if (!alive() || (metadataGenerations.get(key) ?? 0) !== generation) return false;
+    await write();
+    return true;
+  })();
+  const tail = pending.then(
+    () => {},
+    () => {},
+  );
+  metadataQueues.set(key, tail);
+  void tail.then(() => {
+    if (metadataQueues.get(key) === tail) metadataQueues.delete(key);
+  });
+  return pending;
+}
+
+/** 删除开始后，未发送的旧资料写入全部作废。 */
+export function cancelMetadataWrites(id: string | number): void {
+  const key = String(id);
+  metadataGenerations.set(key, (metadataGenerations.get(key) ?? 0) + 1);
 }
 
 async function copyUrl(ui: Parts): Promise<void> {
@@ -1673,6 +1782,7 @@ async function removeActive(): Promise<void> {
     return;
   }
 
+  cancelMetadataWrites(item.id);
   try {
     const response = await apiFetch(`/api/v1/media/${String(item.id)}`, { method: "DELETE" });
     if (!response.ok) {
@@ -1934,6 +2044,10 @@ function toChoice(item: Item): MediaChoice {
     alt: item.alt,
     title: displayName(item),
     caption: item.caption,
+    artist: item.artist,
+    album: item.album,
+    durationSeconds: item.durationSeconds,
+    artwork: item.artwork,
     mimeType: item.mimeType,
     ...(item.link ? { attachmentUrl: item.link } : {}),
     variants: item.variants,
@@ -1984,6 +2098,10 @@ export function toItem(entry: unknown): Item | null {
     title: text(record["title"]),
     alt: text(record["alt"]),
     caption: text(record["caption"]),
+    artist: typeof record["artist"] === "string" ? record["artist"] : undefined,
+    album: typeof record["album"] === "string" ? record["album"] : undefined,
+    durationSeconds: positiveNumber(record["durationSeconds"]),
+    artwork: toArtwork(record["artwork"]),
     description: text(record["description"]),
     fileName: text(record["fileName"]),
     mimeType: text(record["mimeType"]),
@@ -2021,6 +2139,41 @@ function toVariants(value: unknown): Record<string, MediaVariant> {
   }
 
   return variants;
+}
+
+/** 封面是独立附件，不能把额外的类型或音频资料带回编辑器。 */
+function toArtwork(value: unknown): MediaArtwork | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const cover = value as Record<string, unknown>;
+  const id = positiveNumber(cover["id"]);
+  if (
+    id === undefined ||
+    !Number.isSafeInteger(id) ||
+    typeof cover["url"] !== "string" ||
+    cover["url"].length === 0
+  )
+    return undefined;
+  return {
+    id,
+    url: cover["url"],
+    alt: text(cover["alt"]),
+    width: positiveNumber(cover["width"]),
+    height: positiveNumber(cover["height"]),
+  };
+}
+
+function positiveNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** 与原生媒体资料一致，以分秒显示只读时长。 */
+function durationText(value: number): string {
+  const seconds = Math.round(value);
+  const minutes = Math.floor(seconds / 60);
+  const tail = `${String(seconds % 60).padStart(2, "0")}`;
+  return minutes >= 60
+    ? `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}:${tail}`
+    : `${String(minutes)}:${tail}`;
 }
 
 function text(value: unknown): string {

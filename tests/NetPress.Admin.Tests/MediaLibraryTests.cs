@@ -37,6 +37,25 @@ public sealed partial class MediaLibraryTests
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(MediaUsageProbePlugin)], Ct);
         var seeded = await SeedAsync(site);
+        // 音频资料与图片共用详情框，但艺术家/专辑只对音频出现，普通表单也能保存。
+        var audioDetails = await site.GetAsync($"/admin/media?media={seeded.Audio}", site.Admin, Ct);
+        Assert.Contains("data-np-media-field=\"artist\"", audioDetails.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-media-field=\"album\"", audioDetails.Body, StringComparison.Ordinal);
+        var (audioToken, audioCookie) = await CsrfAsync(site, site.Admin);
+        var audioSaved = await site.FormAsync(MediaActionEndpoints.MediaPath,
+            Fields(("action", "update"), ("id", Str(seeded.Audio)), ("title", "电台"), ("artist", " 表单艺术家 "), ("album", "表单专辑"),
+                ("returnUrl", "/admin/media"), ("__RequestVerificationToken", audioToken)), site.Admin, Cookie(audioCookie), Ct);
+        Assert.Equal(("success", "已保存。"), Flash(audioSaved));
+        var editedAudio = (await GetMediaAsync(site, seeded.Audio))!;
+        Assert.Equal("表单艺术家", editedAudio.Artist);
+        Assert.Equal("表单专辑", editedAudio.Album);
+        var imageDetails = await site.GetAsync($"/admin/media?media={seeded.Image}", site.Admin, Ct);
+        Assert.DoesNotContain("data-np-media-field=\"artist\"", imageDetails.Body, StringComparison.Ordinal);
+        var invalidAudioTags = await site.FormAsync(MediaActionEndpoints.MediaPath,
+            Fields(("action", "update"), ("id", Str(seeded.Image)), ("title", "不应覆盖图片"), ("artist", "无效艺术家"),
+                ("returnUrl", "/admin/media"), ("__RequestVerificationToken", audioToken)), site.Admin, Cookie(audioCookie), Ct);
+        Assert.Equal("error", Flash(invalidAudioTags).Tone);
+        Assert.Equal("云海", (await GetMediaAsync(site, seeded.Image))!.Title);
         const string warnDelete = "您即将从您的站点永久删除这个项目。&#xA;可能有内容引用此文件。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。";
         const string warnBulkDelete = "您即将从您的站点永久删除这些项目。&#xA;可能有内容引用这些文件。&#xA;此操作无法撤消。&#xA;按「取消」可取消，按「确定」可确认删除。";
 

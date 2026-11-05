@@ -24540,3 +24540,22 @@ msgstr "水平"
 #: client/editor/src/inspector/SocialLinksPanel.tsx:1
 msgid "SocialLinks.Vertical"
 msgstr "垂直"
+
+#: client/npui/src/behaviors/media-picker.ts:554
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:553
+msgid "Media.Artist"
+msgstr "艺术家"
+
+#: client/npui/src/behaviors/media-picker.ts:558
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:557
+msgid "Media.Album"
+msgstr "专辑"
+
+#: client/npui/src/behaviors/media-picker.ts:1451
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:487
+msgid "Media.Duration"
+msgstr "时长"
+
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:1
+msgid "Media.OnlyAudioTags"
+msgstr "只有音频附件可以设置艺术家和专辑。"
