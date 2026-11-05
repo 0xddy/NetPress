@@ -512,6 +512,18 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 continue;
             }
+            if (block.Type == "core/math")
+            {
+                var math = MathBlockTransfer.Export(block);
+                html.Append("<!-- wp:math");
+                if (SavedAttributes(block, math.Attributes) is { } mathAttrs)
+                    html.Append(' ').Append(mathAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                if (math.Html.Length == 0)
+                    html.Append(" /-->\n\n");
+                else
+                    html.Append(" -->\n").Append(math.Html).Append("\n<!-- /wp:math -->\n\n");
+                continue;
+            }
             if (block.Type == "core/page-list")
             {
                 html.Append("<!-- wp:page-list");

@@ -21051,3 +21051,39 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "CalendarBlock.ArchiveKeyword"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Equation"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Formula"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Mathematics"
+msgstr ""
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Syntax"
+msgstr ""
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Placeholder"
+msgstr ""
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Error"
+msgstr ""
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.ParseError"
+msgstr ""

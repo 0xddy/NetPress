@@ -106,6 +106,41 @@ function enter(source: string) {
   });
 }
 
+it("旧数学公式自动投影不标脏，正文撤销回到干净状态且标题保存带出公式", async () => {
+  await import("temml");
+  await act(async () => {
+    mounted.destroy();
+    mounted = startApp(host, context, data, CORE_BLOCKS, {
+      ...emptyPost("posts"), id: 7,
+      body: { v: 1, blocks: [
+        { id: "formula", type: "core/math", attrs: { latex: "\\frac{a}{b}", anchor: "equation", className: "author-math" } },
+        { id: "formula-two", type: "core/math", attrs: { latex: "x^2" } },
+        { id: "paragraph", type: "core/paragraph", attrs: { text: "原文" } },
+      ] },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const app = mounted.services, canvas = app.store.canvas, view = canvas.view;
+  await vi.waitFor(() => expect(canvas.getTree().blocks[0]?.attrs?.mathML).toContain("mfrac"));
+  await vi.waitFor(() => expect(canvas.getTree().blocks[1]?.attrs?.mathML).toContain("msup"));
+  expect(app.post.isDirty()).toBe(false);
+  expect(requests).toHaveLength(0);
+  act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)).insertText("改")));
+  expect(app.post.isDirty()).toBe(true);
+  act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+  expect(app.post.isDirty()).toBe(false);
+  expect(canvas.getTree().blocks[0]?.attrs?.mathML).toContain("mfrac");
+  act(() => app.post.edit({ title: "修改标题" }));
+  await act(async () => { expect(await saveDraft(app)).toBe(true); });
+  const saved = requests.find(request => request.body.body)?.body.body;
+  expect(saved).toMatchObject({ blocks: [
+    { type: "core/math", attrs: { latex: "\\frac{a}{b}", mathML: expect.stringContaining("mfrac") } },
+    { type: "core/math", attrs: { latex: "x^2", mathML: expect.stringContaining("msup") } },
+    { type: "core/paragraph" },
+  ] });
+  expect(app.post.isDirty()).toBe(false);
+});
+
 /** 发送真实 change 事件，让各组件独立订阅同一个视口宽度。 */
 function viewport(initialWidth: number) {
   let width = initialWidth;

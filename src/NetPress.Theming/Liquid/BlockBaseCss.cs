@@ -17,6 +17,7 @@ public static class BlockBaseCss
 {
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
     public static string Css { get; } = """
+        .np-block-math{overflow-x:auto;overflow-y:hidden}
         .np-post-comments-form{box-sizing:border-box}
         :where(.np-post-comments-form textarea,.np-post-comments-form input:not([type=submit])){border:1px solid #949494;font-size:1em;font-family:inherit}
         :where(.np-post-comments-form textarea,.np-post-comments-form input:not([type=submit]):not([type=checkbox]):not([type=hidden])){padding:calc(.667em + 2px)}

@@ -23314,3 +23314,39 @@ msgstr "文章"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "CalendarBlock.ArchiveKeyword"
 msgstr "归档"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Title"
+msgstr "数学"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Description"
+msgstr "使用 LaTeX 显示数学符号。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Equation"
+msgstr "等式"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Formula"
+msgstr "公式"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Mathematics"
+msgstr "数学"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Syntax"
+msgstr "LaTeX 数学语法"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Placeholder"
+msgstr "例如：x^2, \\frac{a}{b}"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Error"
+msgstr "错误：{0}"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.ParseError"
+msgstr "解析数学表达式时出错：{0}"

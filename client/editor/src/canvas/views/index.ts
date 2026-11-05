@@ -1,4 +1,5 @@
 import { DateWidgetsView } from "./date-widgets";
+import { MathView } from "./math";
 import { SearchView } from "./search";
 import { avatarView } from "./avatar";
 import { PostNavigationLinkView } from "./post-navigation-link";
@@ -60,6 +61,7 @@ export function createNodeViews(
   definitions: readonly BlockDefinition[] = [],
 ): NodeViewMap {
   const views: NodeViewMap = {
+    [nodeName("core/math")]: (node, view, getPos) => new MathView(node, view, getPos, definitions.find(item => item.name === "core/math")!, context),
     [nodeName("core/button")]: (node, view) => new ButtonView(node, view),
     [nodeName("core/footnotes")]: (node, view, getPos) => new FootnotesView(node, view, getPos),
     [nodeName("core/quote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),

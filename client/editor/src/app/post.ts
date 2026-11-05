@@ -7,6 +7,7 @@
 import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { editUrl, type EditorPageData } from "./data";
+import { applyInitialMathProjection } from "../canvas/math-projection";
 
 /** 一条内容（REST 的形状，见 Api 的 ContentJson）。 */
 export interface PostRecord {
@@ -117,6 +118,8 @@ export interface PostStore {
   current(): PostRecord;
   edit(edits: PostEdits): void;
   markBodyChanged(historyBody?: BlockTree): void;
+  /** 自动生成旧公式的 MathML 同步比较基线，不制造作者改动。 */
+  applyMathProjection?(body: BlockTree): void;
   markFieldsChanged(values: FieldFormValues): boolean;
   isDirty(): boolean;
   /** 保存：status 不给就保持当前状态（草稿仍是草稿）。 */
@@ -388,6 +391,9 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       historyBody = restored;
       const dirty = !historyMatchesSaved();
       if (dirty !== state.bodyDirty) set({ bodyDirty: dirty });
+    },
+    applyMathProjection(body) {
+      savedBody = applyInitialMathProjection(savedBody, body);
     },
     markFieldsChanged(values) {
       const dirty = !savedFormValues || !sameFieldFormValues(values, savedFormValues);

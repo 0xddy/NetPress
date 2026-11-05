@@ -280,6 +280,12 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return li is null ? [] : [ListItem(li, frame.Children.Count > 0 ? frame.Children : null, options)];
             }
 
+            case "core/math":
+            {
+                var math = body.QuerySelector("math");
+                return [Make(frame.Name, MathBlockTransfer.Import(attrs, math?.ParentElement is { LocalName: "div" } shell ? shell : math, math))];
+            }
+
             case "core/quote":
             {
                 // 纯注释子块复用已转换结果；经典内容混排时才重新解析完整保存 HTML。

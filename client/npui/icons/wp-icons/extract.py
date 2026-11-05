@@ -22,7 +22,7 @@ KEEP = {
     "symbol", "symbol-filled", "pin", "home", "file", "media", "audio", "video", "upload", "settings", "plugins", "reset", "rotate-left",
     # 区块
     "query-pagination", "query-pagination-previous", "query-pagination-numbers", "query-pagination-next",
-    "paragraph", "heading", "heading-level-1", "heading-level-2", "heading-level-3", "heading-level-4", "heading-level-5", "heading-level-6",
+    "paragraph", "heading", "heading-level-1", "heading-level-2", "heading-level-3", "heading-level-4", "heading-level-5", "heading-level-6", "math",
     "list", "list-item", "quote", "code", "preformatted", "image", "gallery", "embed-generic", "separator", "buttons", "button",
     "columns", "column", "group", "row", "stack", "grid", "table", "html", "classic", "block-default", "block-table", "shortcode",
     "spacer", "resize-corner-ne", "cover", "media-and-text", "pull-left", "pull-right", "format-list-bullets", "format-list-numbered", "format-indent",

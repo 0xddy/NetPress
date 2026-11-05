@@ -197,6 +197,17 @@ const TEXT_APPEARANCE = {
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
 export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
+    name: "core/math",
+    get title() { return __("MathBlock.Title"); },
+    get description() { return __("MathBlock.Description"); },
+    get keywords() { return [__("MathBlock.Equation"), __("MathBlock.Formula"), "latex", __("MathBlock.Mathematics")]; },
+    category: "text", icon: "math",
+    attributes: { latex: { type: "string", maxLength: 4096 }, mathML: { type: "string", maxLength: 65536 }, ...TEXT_APPEARANCE },
+    content: { kind: "none" },
+    supports: { anchor: true, backgroundColor: true, textColor: true, fontSize: true, padding: true, margin: ["top", "bottom", "left", "right"] },
+    render: "renderer",
+  },
+  {
     name: "core/paragraph",
     get title() {
       return __("Commands.Paragraph");

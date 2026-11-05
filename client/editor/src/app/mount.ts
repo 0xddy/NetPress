@@ -12,6 +12,7 @@ import { nodeName } from "../schema/schema";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
+import { isInitialMathProjection } from "../canvas/math-projection";
 import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { isFieldEditOnly } from "../bindings/field-edits";
@@ -125,7 +126,9 @@ export function startApp(
       if (pendingHtml && !nextPendingHtml && autosave.current?.pending)
         autosave.current.markChanged();
       pendingHtml = nextPendingHtml;
-      if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
+      if (isInitialMathProjection(transaction)) {
+        post?.applyMathProjection?.(canvas.getTree());
+      } else if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
         post?.markBodyChanged(!data.region && isHistoryTransaction(transaction) ? canvas.getTree() : undefined);
         autosave.current?.markChanged();
         schedulePreview();

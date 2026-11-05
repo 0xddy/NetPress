@@ -48,7 +48,7 @@ internal static class CoreBlocks
     /// <summary>核心区块名（登记顺序，也是插入器里的顺序）。</summary>
     internal static IReadOnlyList<string> Names { get; } =
     [
-        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/preformatted", "core/verse", "core/code", "core/markdown", "core/footnotes",
+        "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/preformatted", "core/verse", "core/math", "core/code", "core/markdown", "core/footnotes",
         "core/image", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
@@ -203,6 +203,22 @@ internal static class CoreBlocks
                 }
             });
         }
+
+        registry.Add("core/math", b => b
+            .Title(I18n.Mark("MathBlock.Title")).Description(I18n.Mark("MathBlock.Description"))
+            .Category(BlockCategories.Text).Icon("math")
+            .Keywords(I18n.Mark("MathBlock.Equation"), I18n.Mark("MathBlock.Formula"), "latex", I18n.Mark("MathBlock.Mathematics"))
+            .Attribute(BlockAttributeDefinition.Text("latex", defaultValue: null, maxLength: 4096))
+            .Attribute(BlockAttributeDefinition.Text("mathML", defaultValue: null, maxLength: 65536))
+            .TextAppearance().Supports(new BlockSupports
+            {
+                Anchor = true,
+                BackgroundColor = true,
+                TextColor = true,
+                FontSize = true,
+                Padding = true,
+                Margin = ["top", "bottom", "left", "right"],
+            }).Content(BlockContent.None).RenderWith<MathBlock>());
 
         // text 始终是完整的字面源码，仅在作者主动格式化时另存受限行内片段。
         registry.Add("core/code", b => b

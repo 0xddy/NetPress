@@ -24,7 +24,11 @@ public static class InlineMath
     };
 
     /// <summary>仅接受带源码的行内公式。删除未知元素、外部资源与交互属性，并限制公式大小和深度。</summary>
-    public static string? Markup(string? markup)
+    public static string? Markup(string? markup) => Normalize(markup, blockStyles: false);
+
+    internal static string? BlockMarkup(string? markup) => Normalize(markup, blockStyles: true);
+
+    private static string? Normalize(string? markup, bool blockStyles)
     {
         if (markup is not { Length: > 0 and <= 65536 })
             return null;
@@ -46,14 +50,14 @@ public static class InlineMath
         writer.WriteStartElement("math");
         writer.WriteAttributeString("data-latex", latex);
         var count = 0;
-        if (!WriteChildren(root, writer, 0, ref count))
+        if (!WriteChildren(root, writer, 0, ref count, blockStyles))
             return null;
         writer.WriteFullEndElement();
         writer.Flush();
         return result.ToString();
     }
 
-    private static bool WriteChildren(XElement parent, XmlWriter writer, int depth, ref int count)
+    private static bool WriteChildren(XElement parent, XmlWriter writer, int depth, ref int count, bool blockStyles)
     {
         if (depth > 32)
             return false;
@@ -81,13 +85,18 @@ public static class InlineMath
             {
                 foreach (var attribute in element.Attributes())
                 {
+                    if (blockStyles && attribute.Name == "style" && BlockCss.Declarations(attribute.Value) is { } style)
+                    {
+                        writer.WriteAttributeString("style", style);
+                        continue;
+                    }
                     if (attribute.Name.NamespaceName.Length == 0 && Presentation.Contains(attribute.Name.LocalName) && attribute.Value.Length <= 128 &&
                         attribute.Value.All(c => char.IsAsciiLetterOrDigit(c) || " -+.#,%/".Contains(c, StringComparison.Ordinal)))
                     {
                         writer.WriteAttributeString(attribute.Name.LocalName, attribute.Value);
                     }
                 }
-                if (!WriteChildren(element, writer, depth + 1, ref count))
+                if (!WriteChildren(element, writer, depth + 1, ref count, blockStyles))
                     return false;
             }
             writer.WriteFullEndElement();

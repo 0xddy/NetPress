@@ -23314,3 +23314,39 @@ msgstr "posts"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "CalendarBlock.ArchiveKeyword"
 msgstr "archive"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Title"
+msgstr "Math"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Description"
+msgstr "Display mathematical notation using LaTeX."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Equation"
+msgstr "equation"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Formula"
+msgstr "formula"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MathBlock.Mathematics"
+msgstr "mathematics"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Syntax"
+msgstr "LaTeX math syntax"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Placeholder"
+msgstr "e.g., x^2, \\frac{a}{b}"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.Error"
+msgstr "Error: {0}"
+
+#: client/editor/src/canvas/views/math.tsx
+msgid "MathBlock.ParseError"
+msgstr "Error parsing mathematical expression: {0}"

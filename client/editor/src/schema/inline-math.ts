@@ -1,4 +1,6 @@
 /** 与 SDK InlineMath 一致，只保留无交互、无外部资源的 MathML 表达。 */
+import { blockCssDeclarations } from "./block-css";
+
 const NS = "http://www.w3.org/1998/Math/MathML";
 const ELEMENTS = new Set(
   "semantics annotation mi mn mo mtext ms mspace mrow mfrac msqrt mroot mstyle merror mpadded mphantom mfenced menclose msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mlabeledtr mtd".split(
@@ -14,7 +16,7 @@ export interface InlineMathAttrs {
   readonly latex: string;
   readonly mathML: string;
 }
-function clean(root: Element, latex: unknown): InlineMathAttrs | null {
+function clean(root: Element, latex: unknown, blockStyles = false): InlineMathAttrs | null {
   if (
     typeof latex !== "string" ||
     latex.length > 4096 ||
@@ -51,14 +53,17 @@ function clean(root: Element, latex: unknown): InlineMathAttrs | null {
           .map((part) => part.textContent ?? "")
           .join("");
       } else {
-        for (const attr of child.attributes)
-          if (
+        for (const attr of child.attributes) {
+          const style = blockStyles && attr.localName === "style" && !attr.namespaceURI ? blockCssDeclarations(attr.value) : null;
+          if (style !== null) element.setAttribute("style", style);
+          else if (
             !attr.namespaceURI &&
             PRESENTATION.has(attr.localName) &&
             attr.value.length <= 128 &&
             /^[A-Za-z0-9 +.#,%/-]*$/.test(attr.value)
           )
             element.setAttribute(attr.localName, attr.value);
+        }
         if (!visit(child, element, depth + 1)) return false;
       }
       target.appendChild(element);
@@ -72,12 +77,19 @@ export function inlineMathAttrs(element: Element): InlineMathAttrs | null {
   return clean(element, element.getAttribute("data-latex"));
 }
 export function normalizeInlineMath(latex: unknown, mathML: unknown): InlineMathAttrs | null {
+  return normalizeMath(latex, mathML, false);
+}
+/** 独立公式保留矩阵间距及颜色等已通过无资源 CSS 白名单的原生样式。 */
+export function normalizeBlockMath(latex: unknown, mathML: unknown): InlineMathAttrs | null {
+  return normalizeMath(latex, mathML, true);
+}
+function normalizeMath(latex: unknown, mathML: unknown, blockStyles: boolean): InlineMathAttrs | null {
   if (typeof mathML !== "string" || mathML.length > 65536) return null;
   const template = document.createElement("template");
   template.innerHTML = `<math>${mathML}</math>`;
   const root = template.content.firstElementChild;
   if (!root || template.content.childNodes.length !== 1) return null;
-  const result = clean(root, latex);
+  const result = clean(root, latex, blockStyles);
   if (!result) return null;
   root.innerHTML = result.mathML;
   root.setAttribute("data-latex", result.latex);

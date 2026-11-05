@@ -30,6 +30,7 @@ import {
 } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { CellSelection, cellAround, nextCell, tableEditing } from "prosemirror-tables";
+import { isInitialMathProjection } from "./math-projection";
 import { nullMediaService, type MediaService } from "../media/service";
 import { nullPatternService, type PatternService } from "../patterns/service";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
@@ -568,7 +569,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         step.writeRelatedDiscussion(options.relatedDiscussions);
       }
       options.onTransaction?.(transaction);
-      if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
+      // 初次计算已有公式的派生 MathML 不标脏；后续用户编辑仍序列化这份最新文档。
+      if (transaction.docChanged && !isInitialMathProjection(transaction) && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
     },
   });
   // 输入法合成期间 ProseMirror 把候选文字镜像进文档：这时不往外发，合成结束再发一次
