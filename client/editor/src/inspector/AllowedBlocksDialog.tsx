@@ -86,7 +86,7 @@ export function AllowedBlocksDialog({
   );
   const allNames = items.map((item) => item.definition.name);
   const groups = groupCatalog(searchCatalog(items, query));
-  const disabled = !target || !!bindingsOf(target.node).allowedBlocks;
+  const disabled = !store.canvas.view.editable || !target || !!bindingsOf(target.node).allowedBlocks;
   const checked = (name: string) => draft === null || draft.has(name);
   const status = (names: readonly string[]): boolean | null => {
     const count = names.filter(checked).length;
@@ -106,7 +106,7 @@ export function AllowedBlocksDialog({
   }, []);
   const apply = () => {
     const current = findById(store.state.doc, blockId);
-    if (!current || bindingsOf(current.node).allowedBlocks) return;
+    if (!store.canvas.view.editable || !current || bindingsOf(current.node).allowedBlocks) return;
     // 逐项选满与全选一致：不存白名单，后续注册的新区块也可使用。
     const value =
       draft === null || (allNames.length > 0 && allNames.every((name) => draft.has(name)))

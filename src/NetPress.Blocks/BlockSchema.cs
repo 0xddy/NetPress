@@ -95,6 +95,10 @@ public static partial class BlockSchema
             {
                 continue;
             }
+            if (definition.Name == "core/media-text" && attribute.Name == "href" && actual.ValueKind == JsonValueKind.String && NavigationUrl(actual.GetString()) is not null)
+            {
+                continue;
+            }
             if (definition.Name == "core/image" && attribute.Name is "width" or "height")
             {
                 if (ImageDimensions.Length(actual) is null)

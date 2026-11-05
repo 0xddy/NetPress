@@ -359,6 +359,13 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/column":
                 return [Make("core/column", Attrs(("width", attrs?["width"]?.GetValue<string>())), frame.Children)];
 
+            case "core/media-text":
+            {
+                var shell = body.FirstElementChild;
+                var children = frame.ChildFrames.Count > 0 ? frame.Children : ConvertClassic(shell?.QuerySelector(".wp-block-media-text__content, .np-media-text__content")?.InnerHtml ?? "", options);
+                return [Make("core/media-text", MediaTextTransfer.Import(attrs, shell, options), children)];
+            }
+
             case "core/cover":
             {
                 var shell = body.FirstElementChild;

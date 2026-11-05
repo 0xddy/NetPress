@@ -4,10 +4,12 @@ import type { Node, NodeType } from "prosemirror-model";
 import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import { nodeName, UNKNOWN } from "../schema/schema";
 
+const RESTRICTED_CONTAINERS = new Set([nodeName("core/quote"), nodeName("core/media-text")]);
+
 function allowedTypes(parent: Node): Set<string> | null {
   if (parent.type.name === nodeName("core/navigation") && parent.attrs.ref != null)
     return new Set();
-  return parent.type.name === nodeName("core/quote") && Array.isArray(parent.attrs.allowedBlocks)
+  return RESTRICTED_CONTAINERS.has(parent.type.name) && Array.isArray(parent.attrs.allowedBlocks)
     ? new Set(
         parent.attrs.allowedBlocks
           .filter((value: unknown): value is string => typeof value === "string")
@@ -55,19 +57,21 @@ export function canAddBlockType(doc: Node, type: NodeType): boolean {
   return !found;
 }
 
-/** 只审核已有引用的新增直接孩子；身份多重集也能识别补 ID 之前的重复副本。 */
+/** 只审核已有受限容器的新增直接孩子；身份多重集也能识别补 ID 之前的重复副本。 */
 export function permitsAllowedBlocks(tr: Transaction, state: Pick<EditorState, "doc">): boolean {
   if (!permitsMultipleBlocks(tr, state)) return false;
   if (!tr.docChanged || isHistoryTransaction(tr)) return true;
-  const quotes = new Map<unknown, Node>();
+  const containers = new Map<unknown, Node>();
   state.doc.descendants((node) => {
-    if (node.type.name === nodeName("core/quote") && node.attrs.id) quotes.set(node.attrs.id, node);
+    if (RESTRICTED_CONTAINERS.has(node.type.name) && node.attrs.id)
+      containers.set(node.attrs.id, node);
   });
   let valid = true;
   tr.doc.descendants((node) => {
     if (!valid) return false;
-    const before =
-      node.type.name === nodeName("core/quote") ? quotes.get(node.attrs.id) : undefined;
+    const before = RESTRICTED_CONTAINERS.has(node.type.name)
+      ? containers.get(node.attrs.id)
+      : undefined;
     if (before === node) return false;
     const allowed = before && allowedTypes(node);
     if (!before || !allowed) return;

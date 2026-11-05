@@ -585,6 +585,11 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 wpBlock = GalleryTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken), caption);
             }
+            else if (block.Type == "core/media-text")
+            {
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                wpBlock = MediaTextTransfer.Export(block, document.Body?.FirstElementChild, await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken));
+            }
             else if (block.Type == "core/cover")
             {
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);

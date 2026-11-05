@@ -10,6 +10,7 @@ import { nodeName } from "../../schema/schema";
 import type { Codec } from "../../serialize/json";
 import { classicView } from "./classic-block";
 import { CoverView } from "./cover";
+import { MediaTextView } from "./media-text";
 import { embedView } from "./embed";
 import { galleryAwareImageView, galleryView } from "./gallery";
 import { patternRefView } from "./pattern";
@@ -54,6 +55,9 @@ export function createNodeViews(
   const cover = definitions.find((definition) => definition.name === "core/cover");
   if (cover)
     views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);
+  const mediaText = definitions.find((definition) => definition.name === "core/media-text");
+  if (mediaText)
+    views[nodeName("core/media-text")] = (node, view, getPos) => new MediaTextView(node, view, getPos, context, mediaText);
   const spacer = definitions.find((definition) => definition.name === "core/spacer");
   if (spacer) views[nodeName("core/spacer")] = (node, view, getPos) => new SpacerView(node, view, getPos, spacer);
   if (!codec) return views;

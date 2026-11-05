@@ -204,7 +204,7 @@ internal static partial class TextBlockTransfer
     }
 
     /// <summary>分组复用通用样式校验，只投影当前容器支持的属性。</summary>
-    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element)
+    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element, bool preserveTypography = false)
     {
         var result = Import(attrs, element, "", heading: false, quote: true);
         var allowed = new HashSet<string>(StringComparer.Ordinal)
@@ -214,6 +214,11 @@ internal static partial class TextBlockTransfer
             "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap", "lineHeight", "elements",
             "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius",
         };
+        if (preserveTypography)
+        {
+            foreach (var key in new[] { "fontSize", "customFontSize", "fontFamily", "fontWeight", "fontStyle", "letterSpacing", "textDecoration", "textTransform", "marginLeft", "marginRight", "customMarginLeft", "customMarginRight" })
+                allowed.Add(key);
+        }
         foreach (var key in result.Select(static pair => pair.Key).Where(key => !allowed.Contains(key)).ToArray())
             result.Remove(key);
         if (result["blockWidth"] is { } width)
@@ -298,7 +303,7 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null, string? groupContent = null)
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null, string? groupContent = null, bool preserveGroupTypography = false)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
@@ -307,7 +312,7 @@ internal static partial class TextBlockTransfer
         var button = block.Type == "core/button";
         var group = block.Type == "core/group";
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        var normalized = group ? ImportGroup(attrs, null) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
+        var normalized = group ? ImportGroup(attrs, null, preserveGroupTypography) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
         if (button)

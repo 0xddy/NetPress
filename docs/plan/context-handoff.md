@@ -4,11 +4,24 @@
 
 - 持续完成总计划仓库内剩余项，自动下一项，不提醒/定时；npm对外发布暂缓。**整个块编辑器发现清单已冻结为45项，进入集中修复阶段**：按docs45及editor-discovery-freeze.json依赖顺序修产品，最后整批代码冻结后统一门禁。开发中只编译/类型与受影响定向验证；已有证据直接复用，避免重复成功保存链/全量测试。
 - 台账docs/plan/45-editor-issue-audit.html，实施日志docs32，产品发现基线249f8051，冻结提交8a75107a；branch week4-editor，修复检查点最新提交以git log为准。当前已有实际产品/测试修复，见下方接续。保留用户docs33及未跟踪AGENTS.md/CLAUDE.md，不push；外部Git每命令代理http://127.0.0.1:10886。
-- agent.md：root架构/核心；Terra只读gpt-6.1-terra，Sol叶子gpt-6.1-sol/high，fork none显式model；同任务最多两轮返修后root接手。SDK/TimeProvider/DTOset/中文/Release零警告。不要宣称root已切Astra。四个修复叶子agent均已completed，状态以list_agents为准。
+- agent.md：root架构/核心；Terra只读gpt-6.1-terra，Sol叶子gpt-6.1-sol/high，fork none显式model；同任务最多两轮返修后root接手。SDK/TimeProvider/DTOset/中文/Release零警告。不要宣称root已切Astra。本轮代理均已completed，状态以list_agents为准。
 - 用户例外：手机图片链接保留可用宽度；删当前导航覆盖层返回原文章并保留引用，不复刻WP错误页。
 - 没有主动压缩工具，不声称手动压缩；本文件是接续摘要。旧artifacts批量删除auto-review曾拒绝且已告用户，不绕过重试。共享wp-reference-wordpress-1/DB不动；私有QA精确归属清理。
 
-## 集中修复接续（2026-11-05，当前 Git 工作区优先）
+## 媒体与文字接续（2026-11-05，当前 Git 工作区优先）
+
+- 当前12项已修待统一验：E003/009/016/018/021/024/028/030/033/034/035/044；其它33项尚未完成，E045仍施工中。新增一个core/media-text使源码核心登记45，原发现44/42/7/45及8a75107a冻结快照不改。不要重启发现矩阵或跑完整门禁；整批修复冻结后统一宿主/CLI/Chromium等。
+- root本轮真正实现原生专用块而非临时组合：C# CoreBlocks登记、MediaTextBlock renderer、BlockSchema链接安全、Theming BlockBaseCss；TS definitions/schema/media-text.ts、canvas/media-text.ts命令、allowed-blocks动态限制扩展；root接views/index、BlockPanel、segments。没有SDK公开API改变；SourceMessages.g.cs只加12个译文。
+- 全部使用原生属性mediaId/mediaUrl/mediaAlt/mediaType/mediaPosition/mediaWidth/mediaSizeSlug/mediaLink/linkDestination/href/linkTarget/rel/linkClass/isStackedOnMobile/verticalAlignment/imageFill/focalPoint/useFeaturedImage/allowedBlocks。宽度模型0..100保历史，作者UI15..85；左右DOM顺序同原生，移动CSS600px堆叠，video保controls及原生残留imageFill class。特色图读当前post context/featuredMediaId，不把动态src写作者attrs，挂media缓存tag。
+- root MediaTextTransfer.Import/Export及HtmlBlockConverter/WxrExporter消除静态figure被default frame.Children Group回退吞掉的根因。可映射媒体ID/重写URL，保alt、视频、唯一正文、布局/链接/焦点/特色图。TextBlockTransfer仅新增可选preserveTypography=true给此块，默认不改现有group语义；保四侧margin和字体外壳。来源为已采原生007截图/055结构夹具和本地缓存WP注册/save函数，未重跑QA。
+- Sol media_text_view新增view/css/1整场景：空态上传/库/特色图、异步/绑定中途改变又撤回保护、稳定正文DOM/选区、视频实例保留、临时拖宽一次历史/取消、只读销毁。root第1轮返修修普通stored mediaUrl优先于asset variant，与后端一致；featured用variant/asset。此agentcompleted，未用第二轮。
+- Sol media_text_controls新增Panel/Controls/CSS并扩两既有大场景；支持width/stack/fill/focal/alt/resolution、左右/垂直、库/上传/URL/featured/link及allowedBlocks。root审修reset.mediaType=null、选择在途store订阅永久失效（防source/binding变后又撤回）。root将sharedChange改用setBlockAttrs并稳ID/当前选择，保持共享颜色等守卫；AllowedBlocksDialog新增live editable守卫。所有agentcompleted，无活跃工具/宿主。
+- root后补网页粘贴集成：mediaTextDOM带媒体引用类；cleanPastedHtml只识别真实media-text外壳+直接figure/content结构，保安全重建的class/grid/focal/mediaId/video，不放行任意style/events。序列化/粘贴同一场景核源图/链接/布局/正文不复制。
+- 开发证据：11个受影响前端文件224通过；typecheck和变更TS ESLint通过，新CSS Stylelint在client/editor运行通过（client根没有stylelint，不再误跑）；i18n compile4121/新增12键。Content tests新WXR完整场景和核心登记/缺省值契约共2项通过；Blocks/Transfer/Theming Release零警告；Content项目定向format whitespace通过。新WXR场景含真实存储、媒体上传、动态特色图render/cacheTag、原生公开HTML导出、去本站meta再WxrImporter导入，非浏览器UI验收。未build served JS/CSS/SDK包，不拿旧freeze003哈希宣称修后宿主通过。
+- 当前开发检查点已提交（最新以git log为准），只保留用户docs33和untracked AGENTS/CLAUDE；不push、不发布。docs45/32/freeze状态已更新到12/33，E045.mediaText有明确remaining，不声称已完整复刻。摘要是接续文件，没有主动压缩工具。
+- **下一入口**：继续E045.mediaText未齐的原生设置三点菜单（单项显示/重置/全部重置；WP block-library.js43042起ToolsPanel）、ImageURLInputUI媒体/附件快捷链接与REL/class（源43194–43242，真实实现位于block-editor.js中按__experimentalImageURLInputUI搜索；当前Controls用props.openLink通用层，未完整同套）、focal pointer拖动imperative预览（当前仅up提交/键盘数字已成）；缺口填完仍待统一宿主页面验收。然后推进E043 more/nextpage真正摘要/分页结构契约，不能只存HTML注释假称修复。其它七种partial E045和33组照冻结台账按依赖推进。
+
+## 输入历史修复检查点（已提交 e93f118d，历史）
 
 - 发现已冻结；不要重启发现矩阵。当前11项已修待验：E003/009/016/018/021/024/028/030/033/034/035，其余34项尚未完成修复。完整门禁与宿主对照留整批修复代码冻结后，不为每项重跑全套。修复状态见docs45#repair-progress；freeze JSON原ledger SHA是提交8a75107a的CRLF检出快照，新增gitBlobSha256明确LF Git对象，statusAtFreeze是历史状态；13份artifact索引（含产品旧冻结）hash重核通过。
 - 根因/实现：create.ts最先同步原生Enter/Backspace/Delete文字选区，跳过导航NodeSelection/IME/嵌套编辑器；lists.ts普通单段相邻项用joinTextblockBackward。E018旧定向失败确为正文/-BODY，修后正确整段+空段。嵌套列表仍旧回退，不因此关闭E001。

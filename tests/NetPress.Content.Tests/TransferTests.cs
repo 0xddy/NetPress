@@ -51,6 +51,95 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 媒体与文字经公开WXR保留图片视频左右正文及动态特色图()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var author = users.Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var image = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "media-text.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            Alt = "当前特色图",
+            AuthorId = author,
+        }, Ct)).Item!;
+        var converter = new HtmlBlockConverter();
+        var tree = converter.Convert("""
+            <!-- wp:media-text {"mediaId":12,"mediaType":"image","mediaWidth":35,"mediaSizeSlug":"full","style":{"typography":{"fontSize":"21px","fontWeight":"700"},"spacing":{"margin":{"left":"4px","right":"5px"}}}} -->
+            <div class="wp-block-media-text is-stacked-on-mobile" style="grid-template-columns:35% auto"><figure class="wp-block-media-text__media"><img src="https://legacy.example/image.png" alt="保留图片" class="wp-image-12 size-full"/></figure><div class="wp-block-media-text__content"><!-- wp:paragraph --><p>左侧<strong>正文</strong></p><!-- /wp:paragraph --></div></div>
+            <!-- /wp:media-text -->
+            <!-- wp:media-text {"mediaId":12,"mediaType":"image","mediaPosition":"right","mediaWidth":40,"imageFill":true,"focalPoint":{"x":0.25,"y":0.8},"verticalAlignment":"bottom","linkDestination":"custom"} -->
+            <div class="wp-block-media-text has-media-on-the-right is-stacked-on-mobile is-image-fill-element is-vertically-aligned-bottom" style="grid-template-columns:auto 40%"><div class="wp-block-media-text__content"><!-- wp:heading --><h2>右侧标题</h2><!-- /wp:heading --><!-- wp:paragraph --><p>右侧<em>正文</em></p><!-- /wp:paragraph --></div><figure class="wp-block-media-text__media"><a href="/target" target="_blank" rel="nofollow noopener"><img src="https://legacy.example/image.png" alt="右图" class="wp-image-12 size-full" style="object-position:25% 80%"/></a></figure></div>
+            <!-- /wp:media-text -->
+            <!-- wp:media-text {"mediaType":"video","isStackedOnMobile":false,"imageFill":true} -->
+            <div class="wp-block-media-text is-image-fill-element"><figure class="wp-block-media-text__media"><video controls src="https://legacy.example/movie.mp4"></video></figure><div class="wp-block-media-text__content"><!-- wp:paragraph --><p>视频正文</p><!-- /wp:paragraph --></div></div>
+            <!-- /wp:media-text -->
+            <!-- wp:media-text {"mediaType":"image","useFeaturedImage":true} --><div class="wp-block-media-text is-stacked-on-mobile"><figure class="wp-block-media-text__media"></figure><div class="wp-block-media-text__content"><!-- wp:paragraph --><p>特色图正文</p><!-- /wp:paragraph --></div></div><!-- /wp:media-text -->
+            """, new HtmlConvertOptions { MapMediaId = id => id == 12 ? image.Id : null, RewriteUrl = url => url == "https://legacy.example/image.png" ? image.Url : url });
+        Assert.Equal(4, tree.Blocks.Count);
+        Assert.All(tree.Blocks, block => Assert.Equal("core/media-text", block.Type));
+        Assert.Equal(image.Id, tree.Blocks[0].GetInt32("mediaId"));
+        Assert.Equal(image.Url, tree.Blocks[0].GetString("mediaUrl"));
+        Assert.Equal("保留图片", tree.Blocks[0].GetString("mediaAlt"));
+        Assert.Equal("左侧<strong>正文</strong>", Assert.Single(tree.Blocks[0].Children).GetString("text"));
+        Assert.Equal("right", tree.Blocks[1].GetString("mediaPosition"));
+        Assert.Equal(2, tree.Blocks[1].Children.Count);
+        Assert.Equal("video", tree.Blocks[2].GetString("mediaType"));
+        Assert.True(tree.Blocks[3].GetBoolean("useFeaturedImage"));
+        Assert.Null(tree.Blocks[3].GetString("mediaUrl"));
+        var contents = services.GetRequiredService<IContentStore>();
+        var result = await contents.SaveAsync(new ContentDraft("post") { Title = "媒体文字", Slug = "media-text-source", AuthorId = author, FeaturedMediaId = image.Id, Body = tree }, Ct);
+        Assert.False(result.Vetoed);
+        var saved = result.Content!;
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var rendered = await renderer.RenderDocumentAsync(saved.Body, new BlockRenderOptions { Context = new Dictionary<string, object?> { ["contentId"] = saved.Id, ["contentType"] = "post" } }, Ct);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(rendered.Html.Value))
+        {
+            var blocks = document.QuerySelectorAll(".np-media-text");
+            Assert.Equal(4, blocks.Length);
+            Assert.Equal(image.Url, blocks[0].QuerySelector("figure img")!.GetAttribute("src"));
+            Assert.Contains("font-size:21px", blocks[0].GetAttribute("style")!, StringComparison.Ordinal);
+            Assert.Equal("np-media-text__content", blocks[1].FirstElementChild!.ClassName);
+            Assert.Contains("auto 40%", blocks[1].GetAttribute("style")!, StringComparison.Ordinal);
+            Assert.Equal("object-position:25% 80%", blocks[1].QuerySelector("img")!.GetAttribute("style"));
+            Assert.Equal("_blank", blocks[1].QuerySelector("figure a")!.GetAttribute("target"));
+            Assert.NotNull(blocks[2].QuerySelector("video[controls]"));
+            Assert.Contains("is-image-fill-element", blocks[2].ClassName, StringComparison.Ordinal);
+            Assert.Equal("当前特色图", blocks[3].QuerySelector("img")!.GetAttribute("alt"));
+            Assert.Equal(image.Url, blocks[3].QuerySelector("img")!.GetAttribute("src"));
+        }
+        Assert.Contains("media:" + image.Id.ToString(CultureInfo.InvariantCulture), rendered.CacheTags);
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Equal(4, CountOf(markup, "<!-- wp:media-text"));
+        Assert.DoesNotContain("np-media-text", markup, StringComparison.Ordinal);
+        Assert.Contains("wp-block-media-text__media", markup, StringComparison.Ordinal);
+        var again = converter.Convert(markup);
+        for (var index = 0; index < saved.Body.Blocks.Count; index++)
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(saved.Body.Blocks[index].Attrs!.Value.GetRawText()), JsonNode.Parse(again.Blocks[index].Attrs!.Value.GetRawText())), $"媒体与文字 {index}: {again.ToJson()}");
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "media-text-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "media-text-public", Ct))!;
+        Assert.Equal(4, restored.Body.Blocks.Count);
+        Assert.Equal(image.Url, restored.Body.Blocks[0].GetString("mediaUrl"));
+        Assert.Equal("右侧<em>正文</em>", restored.Body.Blocks[1].Children[1].GetString("text"));
+        Assert.True(restored.Body.Blocks[3].GetBoolean("useFeaturedImage"));
+    }
+
+    [Fact]
     public async Task 站点标识经公开WXR保留动态声明并始终渲染当前站点()
     {
         await using var factory = new SiteFactory();

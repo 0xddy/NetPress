@@ -108,6 +108,15 @@ public sealed class CoreBlockDefinitionTests
         ("core/code", "blockWidth", "enum", null),
         ("core/markdown", "source", "richtext", "\"\""),
         ("core/image", "media", "media", null),
+        ("core/media-text", "mediaId", "media", null),
+        ("core/media-text", "mediaUrl", "url", "\"\""),
+        ("core/media-text", "mediaAlt", "string", "\"\""),
+        ("core/media-text", "mediaType", "enum", null),
+        ("core/media-text", "mediaPosition", "enum", "\"left\""),
+        ("core/media-text", "mediaWidth", "number", "50"),
+        ("core/media-text", "isStackedOnMobile", "boolean", "true"),
+        ("core/media-text", "useFeaturedImage", "boolean", "false"),
+        ("core/media-text", "imageFill", "boolean", "false"),
         ("core/image", "src", "url", "\"\""),
         ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),
@@ -239,14 +248,14 @@ public sealed class CoreBlockDefinitionTests
         Assert.False(footnotes.Inserter);
         Assert.False(footnotes.Multiple);
 
-        // 锁定控件默认开启，四个结构容器提供内部模板锁定。
+        // 锁定控件默认开启，结构容器提供内部模板锁定。
         Assert.True(new BlockSupports().Lock);
         Assert.False(new BlockSupports().TemplateLock);
         Assert.True(BlockSupports.None.Lock);
         Assert.False(BlockSupports.None.TemplateLock);
         Assert.All(registry.All, static d => Assert.True(d.Supports.Lock));
         Assert.Equal(
-            ["core/column", "core/columns", "core/cover", "core/group"],
+            ["core/column", "core/columns", "core/cover", "core/group", "core/media-text"],
             registry.All.Where(static d => d.Supports.TemplateLock).Select(static d => d.Name).Order(StringComparer.Ordinal));
 
         // API 源生成序列化始终输出两个布尔字段，包括缺省值与显式关闭。

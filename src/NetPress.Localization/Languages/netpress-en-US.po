@@ -22017,3 +22017,53 @@ msgstr "Select the size of the source image."
 
 msgid "ImageDimensions.SettingsOptions"
 msgstr "Settings options"
+
+#: client/editor/src/inspector/MediaTextPanel.tsx:103
+msgid "MediaText.Inspector"
+msgstr "Media and text inspector"
+
+#: client/editor/src/canvas/views/media-text.ts:58
+#: client/editor/src/inspector/MediaTextPanel.tsx:126
+#: client/editor/src/inspector/MediaTextPanel.tsx:137
+msgid "MediaText.Width"
+msgstr "Media width"
+
+#: client/editor/src/inspector/MediaTextPanel.tsx:151
+msgid "MediaText.Stack"
+msgstr "Stack on mobile"
+
+#: client/editor/src/inspector/MediaTextPanel.tsx:159
+msgid "MediaText.Fill"
+msgstr "Crop image to fill"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:135
+msgid "MediaText.Left"
+msgstr "Show media on left"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:135
+msgid "MediaText.Right"
+msgstr "Show media on right"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:227
+msgid "MediaText.Type"
+msgstr "Media type"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:229
+msgid "MediaText.Image"
+msgstr "Image"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:230
+msgid "MediaText.Video"
+msgstr "Video"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MediaText.Title"
+msgstr "Media & Text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MediaText.Description"
+msgstr "Set media and words side-by-side for a richer layout."
+
+#: client/editor/src/canvas/views/media-text.ts
+msgid "MediaText.MediaArea"
+msgstr "Media area"

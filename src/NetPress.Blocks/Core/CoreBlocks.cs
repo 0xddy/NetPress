@@ -49,7 +49,7 @@ internal static class CoreBlocks
     internal static IReadOnlyList<string> Names { get; } =
     [
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown", "core/footnotes",
-        "core/image", "core/cover", "core/gallery", "core/video", "core/embed",
+        "core/image", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
         "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
@@ -212,6 +212,34 @@ internal static class CoreBlocks
             .Content(BlockContent.None)
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true, Margin = ["top", "bottom", "left", "right"] })
             .RenderWith<ImageBlock>());
+
+        registry.Add("core/media-text", b => b
+            .Title(I18n.Mark("MediaText.Title")).Category(BlockCategories.Media).Icon("media-and-text")
+            .Description(I18n.Mark("MediaText.Description"))
+            .TextAppearance()
+            .Attribute(BlockAttributeDefinition.Media("mediaId") with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Url("mediaUrl") with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Text("mediaAlt", defaultValue: "") with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Enum("mediaType", ["image", "video"]) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Enum("mediaPosition", ["left", "right"], defaultValue: "left"))
+            .Attribute(BlockAttributeDefinition.Number("mediaWidth", defaultValue: 50, min: 0, max: 100))
+            .Attribute(BlockAttributeDefinition.Text("mediaSizeSlug", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Url("mediaLink") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Enum("linkDestination", ["none", "media", "attachment", "custom"]) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Url("href") with { Default = null, Bindable = true })
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("linkClass", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Boolean("isStackedOnMobile", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("verticalAlignment", ["top", "center", "bottom"]) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Boolean("imageFill"))
+            .Attribute(BlockAttributeDefinition.Record("focalPoint"))
+            .Attribute(BlockAttributeDefinition.Boolean("useFeaturedImage"))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Attribute(BlockAttributeDefinition.List("allowedBlocks", BlockAttributeType.Text) with { Default = null })
+            .Content(BlockContent.Blocks())
+            .Supports(Typography with { Align = WideAligns, Anchor = true, TemplateLock = true })
+            .RenderWith<MediaTextBlock>());
 
         registry.Add("core/cover", b => b
             .Title(I18n.Mark("Cover.Title")).Category(BlockCategories.Media).Icon("cover")

@@ -2181,6 +2181,69 @@ function namedButton(root: ParentNode, label: string): HTMLButtonElement {
     (button) => (button.getAttribute("aria-label") ?? button.textContent?.trim()) === label,
   )!;
 }
+
+it("媒体和文本工具栏编辑布局、链接、图片视频来源与特色图，迟到媒体选择重验来源", async () => {
+  let finish: ((value: readonly ReturnType<typeof mediaInfo>[] | null) => void) | undefined;
+  const media = fakeMediaService();
+  media.pick = () => new Promise((resolve) => { finish = resolve; });
+  const { canvas, ui, select } = await setupToolbar(BlockTools, media, { v: 1, blocks: [
+    { id: "mt", type: "core/media-text", attrs: { mediaUrl: "/original.png", mediaType: "image" },
+      children: [{ id: "body", type: "core/paragraph", attrs: { text: "保留正文" } }] }, neighbor,
+  ] });
+  const current = () => findById(canvas.view.state.doc, "mt")!.node;
+  const menu = () => dialog(__("ImageReplace.Replace"));
+  try {
+    await select("mt");
+    await press(ui, __("MediaText.Right"));
+    expect(current().attrs.mediaPosition).toBe("right");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush();
+    expect(current().attrs.mediaPosition).toBe("left");
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush();
+    await press(ui, __("Common.VerticalAlignment"));
+    await press(document.body.querySelector('[role="menu"]')!, __("ButtonGroupLayout.Bottom"));
+    expect(current().attrs.verticalAlignment).toBe("bottom");
+    await press(ui, __("Common.Link"));
+    const link = dialog(__("Segments.ImageLink"));
+    await fill(link.querySelector("input")!, "https://example.com/image");
+    await press(link, __("Linktoolbar.Apply"));
+    expect(current().attrs).toMatchObject({ href: "https://example.com/image", linkDestination: "custom" });
+    await press(ui, __("ImageReplace.Replace"));
+    await press(menu(), __("ImageReplace.EditURL"));
+    await fill(menu().querySelector("input")!, "/cancelled.png");
+    await press(menu(), __("Common.Cancel"));
+    expect(current().attrs.mediaUrl).toBe("/original.png");
+    await press(menu(), __("ImageReplace.EditURL"));
+    await fill(menu().querySelector("input")!, "/movie.mp4");
+    const type = menu().querySelector("select")!;
+    type.value = "video"; type.dispatchEvent(new Event("change", { bubbles: true })); await flush();
+    await press(menu(), __("ImageReplace.Apply"));
+    expect(current().attrs).toMatchObject({ mediaUrl: "/movie.mp4", mediaType: "video", href: null });
+    expect(labels(ui)).not.toContain(__("Common.Link"));
+    await press(ui, __("ImageReplace.Replace"));
+    await press(menu(), __("Cover.UseFeatured"));
+    expect(current().attrs).toMatchObject({ useFeaturedImage: true, mediaUrl: "", mediaId: null, imageFill: false });
+    await press(ui, __("ImageReplace.Replace")); await press(menu(), __("ImageReplace.OpenLibrary"));
+    expect(finish).toBeTypeOf("function");
+    await select("neighbor");
+    finish!([mediaInfo(42, { alt: "新图片" })]); await flush(); await flush();
+    expect(current().attrs).toMatchObject({ mediaId: 42, mediaUrl: "/media/42.png", mediaAlt: "新图片", useFeaturedImage: false });
+    await select("mt"); await press(ui, __("ImageReplace.Replace")); await press(menu(), __("ImageReplace.OpenLibrary"));
+    const node = current(), pos = findById(canvas.view.state.doc, "mt")!.pos;
+    canvas.view.dispatch(canvas.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, mediaUrl: "/changed.png" })); await flush();
+    finish!([mediaInfo(43)]); await flush(); await flush();
+    expect(current().attrs.mediaUrl).toBe("/changed.png");
+    // 绑定曾接管来源后即使撤回，旧选择器也不能重新获得写入权。
+    await select("neighbor"); await select("mt");
+    await press(ui, __("ImageReplace.Replace")); await press(menu(), __("ImageReplace.OpenLibrary"));
+    await patchBlock(canvas, { [BINDINGS_ATTR]: { mediaUrl: { source: "test/media-text" } } });
+    await patchBlock(canvas, { [BINDINGS_ATTR]: null });
+    finish!([mediaInfo(44)]); await flush(); await flush();
+    expect(current().attrs).toMatchObject({ mediaId: 42, mediaUrl: "/changed.png" });
+    expect(current().textContent).toBe("保留正文");
+    canvas.view.setProps({ editable: () => false }); await select("neighbor"); await select("mt");
+    expect(namedButton(ui, __("MediaText.Left")).disabled).toBe(true);
+  } finally { render(null, ui); canvas.destroy(); }
+});
 async function press(root: ParentNode, label: string) {
   namedButton(root, label).click();
   await flush();

@@ -47,6 +47,7 @@ import type { EditorStore } from "../ui/store";
 import { IconButton, Sep, TextButton } from "./parts";
 import { ToolbarButton, ToolbarMenu } from "./ToolbarParts";
 import { VideoControls } from "./VideoControls";
+import { MediaTextControls } from "./MediaTextControls";
 import { ImageReplaceMenu } from "./ImageReplaceMenu";
 import { ImageCropControl } from "./ImageCropControl";
 import { ImageLinkControl } from "./ImageLinkControl";
@@ -142,6 +143,8 @@ export function BlockSegment(props: SegmentProps) {
     }
     case "core/image":
       return <ImageSegment {...props} />;
+    case "core/media-text":
+      return <MediaTextControls key={props.target.node.attrs.id} {...props} />;
     case "core/cover":
       return <CoverSegment key={props.target.node.attrs.id} {...props} />;
     case "core/gallery":

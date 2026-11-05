@@ -11,6 +11,7 @@ import { readImageAnchor } from "../schema/image-link";
 import { inlineImageAttrs } from "../canvas/figure-html";
 import { inlineMathAttrs, inlineMathDOM } from "../schema/inline-math";
 import { footnoteAttrs, footnoteDOM, footnoteId } from "../schema/footnote";
+import { mediaTextDomAttrs, mediaTextLayout } from "../schema/media-text";
 
 /** 每个标签允许留下的属性；其余（style / class / id / lang / dir ……）一律删掉。 */
 const KEEP_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
@@ -228,7 +229,34 @@ function safeUrl(value: string): boolean {
   return name === "data" && /^data:image\//i.test(url);
 }
 
+function mediaTextRoles(root: Element) {
+  const roles = new Map<
+    Element,
+    { role: "root" | "media" | "content" | "figure"; attrs: Record<string, unknown> }
+  >();
+  for (const wrapper of elements(
+    root,
+    "div:is(.wp-block-media-text,.np-media-text,.npe-media-text)",
+  )) {
+    const content = [...wrapper.children].find((child) =>
+      child.matches("div:is(.wp-block-media-text__content,.np-media-text__content)"),
+    );
+    const figure = [...wrapper.children].find((child) =>
+      child.matches("figure:is(.wp-block-media-text__media,.np-media-text__media)"),
+    );
+    if (!content || !figure) continue;
+    const attrs = mediaTextDomAttrs(wrapper as HTMLElement);
+    roles.set(wrapper, { role: "root", attrs });
+    roles.set(content, { role: "content", attrs });
+    roles.set(figure, { role: "figure", attrs });
+    const media = figure.querySelector("img,video");
+    if (media) roles.set(media, { role: "media", attrs });
+  }
+  return roles;
+}
+
 function stripAttributes(root: Element): void {
+  const mediaText = mediaTextRoles(root);
   const protectedNodes = new Set<Element>();
   for (const element of elements(root, "*")) {
     if (protectedNodes.has(element)) continue;
@@ -278,6 +306,25 @@ function stripAttributes(root: Element): void {
       if (attrs.style) element.setAttribute("style", attrs.style);
       element.setAttribute("src", attrs.src);
       element.setAttribute("alt", attrs.alt);
+      const media = mediaText.get(element);
+      if (media) {
+        if (
+          typeof media.attrs.mediaId === "number" &&
+          Number.isSafeInteger(media.attrs.mediaId) &&
+          media.attrs.mediaId > 0
+        )
+          element.classList.add(`wp-image-${media.attrs.mediaId}`);
+        if (media.attrs.imageFill)
+          element.setAttribute("style", `object-position:${mediaTextLayout(media.attrs).point}`);
+      }
+      continue;
+    }
+    const media = mediaText.get(element);
+    if (media?.role === "media" && element.localName === "video") {
+      const source = element.getAttribute("src");
+      for (const attribute of [...element.attributes]) element.removeAttribute(attribute.name);
+      if (source && safeUrl(source)) element.setAttribute("src", source);
+      element.setAttribute("controls", "");
       continue;
     }
     const isCell = ["td", "th"].includes(element.tagName.toLowerCase());
@@ -314,7 +361,9 @@ function stripAttributes(root: Element): void {
         "npe-button",
       ].includes(name),
     );
-    const buttonAnchor = element.matches("div:is(.wp-block-button,.np-button-box,.np-block-button-box)")
+    const buttonAnchor = element.matches(
+      "div:is(.wp-block-button,.np-button-box,.np-block-button-box)",
+    )
       ? element.getAttribute("id")
       : null;
     const keep = KEEP_ATTRIBUTES[element.tagName.toLowerCase()] ?? [];
@@ -349,6 +398,16 @@ function stripAttributes(root: Element): void {
     if (align) element.setAttribute("class", `has-text-align-${align}`);
     if (span?.colspan) element.setAttribute("colspan", String(span.colspan));
     if (span?.rowspan) element.setAttribute("rowspan", String(span.rowspan));
+    if (media?.role === "root") {
+      const layout = mediaTextLayout(media.attrs);
+      element.setAttribute("class", layout.classes);
+      element.setAttribute("style", `grid-template-columns:${layout.columns}`);
+    } else if (media?.role === "content" || media?.role === "figure") {
+      element.setAttribute(
+        "class",
+        media.role === "content" ? "np-media-text__content" : "np-media-text__media",
+      );
+    }
   }
 }
 
@@ -359,7 +418,7 @@ function unwrapWrappers(root: Element): void {
     if (
       element.closest("ol.wp-block-footnotes") ||
       element.matches(
-        ".wp-block-buttons,.np-block-buttons,.npe-buttons,.wp-block-button,.np-button-box,.np-block-button,.npe-button",
+        ".wp-block-buttons,.np-block-buttons,.npe-buttons,.wp-block-button,.np-button-box,.np-block-button,.npe-button,.np-media-text,.np-media-text__content",
       )
     )
       continue;

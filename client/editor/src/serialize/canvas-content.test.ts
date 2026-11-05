@@ -21,6 +21,28 @@ function html(json: string): string {
 }
 
 describe("画布侧展开的内容往返", () => {
+  it("媒体与文字保留唯一正文容器，DOM与JSON往返均不把媒体复制成子块", () => {
+    const source = { v: 1, blocks: [{
+      id: "media-text", type: "core/media-text",
+      attrs: { mediaId: 7, mediaType: "image", mediaUrl: "/keep.jpg", mediaAlt: "保留图片", mediaPosition: "right", mediaWidth: 35, imageFill: true, focalPoint: { x: .25, y: .8 }, href: "/target", linkTarget: "_blank" },
+      children: [{ id: "body", type: "core/paragraph", attrs: { text: "保留<strong>正文</strong>" } }],
+    }] };
+    const input = JSON.stringify(source);
+    expect(JSON.parse(roundTrip(input))).toEqual(source);
+    const container = document.createElement("div");
+    container.innerHTML = cleanPastedHtml(html(input));
+    const wrapper = container.querySelector<HTMLElement>(".np-media-text")!;
+    expect(wrapper.firstElementChild!.className).toBe("np-media-text__content");
+    expect(wrapper.style.gridTemplateColumns).toBe("auto 35%");
+    expect(wrapper.querySelector("figure img")!.getAttribute("src")).toBe("/keep.jpg");
+    const pasted = docToTree(codec, DOMParser.fromSchema(schema).parse(container));
+    expect(pasted.blocks).toHaveLength(1);
+    expect(pasted.blocks[0]!.type).toBe("core/media-text");
+    expect(pasted.blocks[0]!.children).toHaveLength(1);
+    expect(pasted.blocks[0]!.children![0]!.attrs!.text).toBe("保留<strong>正文</strong>");
+    expect(pasted.blocks[0]!.attrs).toMatchObject({ mediaId: 7, mediaUrl: "/keep.jpg", mediaAlt: "保留图片", mediaWidth: 35, mediaPosition: "right", href: "/target", linkTarget: "_blank", focalPoint: { x: .25, y: .8 } });
+  });
+
   it("跨行跨列的表格保留实际格和被覆盖的空行，粘贴再保存不补出额外单元格", () => {
     const container = document.createElement("div");
     container.innerHTML = cleanPastedHtml(

@@ -22017,3 +22017,53 @@ msgstr "选择来源图片的尺寸。"
 
 msgid "ImageDimensions.SettingsOptions"
 msgstr "设置 选项"
+
+#: client/editor/src/inspector/MediaTextPanel.tsx:103
+msgid "MediaText.Inspector"
+msgstr "媒体和文本检查器"
+
+#: client/editor/src/canvas/views/media-text.ts:58
+#: client/editor/src/inspector/MediaTextPanel.tsx:126
+#: client/editor/src/inspector/MediaTextPanel.tsx:137
+msgid "MediaText.Width"
+msgstr "媒体宽度"
+
+#: client/editor/src/inspector/MediaTextPanel.tsx:151
+msgid "MediaText.Stack"
+msgstr "在移动设备上堆叠显示"
+
+#: client/editor/src/inspector/MediaTextPanel.tsx:159
+msgid "MediaText.Fill"
+msgstr "裁剪图像以填充"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:135
+msgid "MediaText.Left"
+msgstr "在左侧显示媒体"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:135
+msgid "MediaText.Right"
+msgstr "在右侧显示媒体"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:227
+msgid "MediaText.Type"
+msgstr "媒体类型"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:229
+msgid "MediaText.Image"
+msgstr "图片"
+
+#: client/editor/src/toolbar/MediaTextControls.tsx:230
+msgid "MediaText.Video"
+msgstr "视频"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MediaText.Title"
+msgstr "媒体和文本"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "MediaText.Description"
+msgstr "将媒体和文字并排设置来丰富布局。"
+
+#: client/editor/src/canvas/views/media-text.ts
+msgid "MediaText.MediaArea"
+msgstr "媒体区"

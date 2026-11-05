@@ -567,9 +567,12 @@
       "E-030",
       "E-033",
       "E-034",
-      "E-035"
+      "E-035",
+      "E-044"
     ],
-    "inProgress": [],
+    "inProgress": [
+      "E-045"
+    ],
     "fullProductAcceptance": false,
     "servedAssetsRebuilt": false,
     "targetedFrontend": {
@@ -578,6 +581,34 @@
       "typecheck": true,
       "changedTsEslint": true
     },
-    "targetedTransferScenariosPassed": 2
+    "targetedTransferScenariosPassed": 2,
+    "currentCoreBlocks": 45,
+    "latestDevelopmentScope": {
+      "component": "core/media-text",
+      "frontendFiles": 11,
+      "frontendTestsPassed": 224,
+      "contentScenariosPassed": 2,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 12,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Theming"
+      ],
+      "targetedWhitespaceVerified": true
+    },
+    "partialComponents": {
+      "E-045.mediaText": {
+        "state": "implemented-with-controls-still-in-progress",
+        "remaining": [
+          "native settings options menu and per-field/reset-all behavior",
+          "ImageURLInputUI media and attachment shortcuts and relation details",
+          "focal-point drag preview",
+          "unified host acceptance"
+        ]
+      }
+    }
   }
 }

@@ -16,6 +16,7 @@ import * as separatorGlobal from "../app/block-global";
 import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
 import { pasteBlockStyles } from "../canvas/styles";
 import { gallerySettingsCommand } from "./gallery-settings";
+import { fakeMediaService, mediaInfo } from "../media/testing";
 import {
   postDateExample,
   postDatePresetLabel,
@@ -101,6 +102,44 @@ const THREE: BlockTree = {
     },
   ],
 };
+
+it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨率支持撤销并保留正文", async () => {
+  const media = fakeMediaService({ items: { 31: mediaInfo(31, { variants: {
+    medium: { url: "/medium.png", width: 300, height: 200 },
+  } }) } });
+  const { canvas, store, ui } = setup({ v: 1, blocks: [{ id: "mt", type: "core/media-text",
+    attrs: { mediaId: 31, mediaUrl: "/media/31.png", mediaType: "image" },
+    children: [{ id: "body", type: "core/paragraph", attrs: { text: "保留正文" } }],
+  }] }, (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))), media, null, definitions, true);
+  const show = () => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+  const input = (suffix: string) => ui.querySelector<HTMLInputElement>(`[id$="${suffix}"]`)!;
+  try {
+    show(); await flush(); await flush();
+    const width = ui.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(width.min).toBe("15"); expect(width.max).toBe("85");
+    width.value = "68"; width.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(50);
+    width.dispatchEvent(new Event("change", { bubbles: true })); await flush(); show(); await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(68);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush(); show(); await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.mediaWidth).toBe(50);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true); await flush(); show(); await flush();
+    expect(input("-stack").checked).toBe(true);
+    input("-stack").click(); await flush(); show(); await flush();
+    input("-fill").click(); await flush(); show(); await flush();
+    const focal = ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("Cover.FocalPoint")}"]`)!;
+    focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await flush(); show(); await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.51, y: 0.5 });
+    const resolution = ui.querySelector<HTMLSelectElement>('select[id$="-resolution"]')!;
+    expect([...resolution.options].map((option) => option.value)).toEqual(["medium", "full"]);
+    resolution.value = "medium"; resolution.dispatchEvent(new Event("change", { bubbles: true })); await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({ mediaUrl: "/medium.png", mediaSizeSlug: "medium", mediaWidth: 68, isStackedOnMobile: false });
+    expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留正文");
+    canvas.view.setProps({ editable: () => false }); show(); await flush();
+    expect(input("-fill").disabled).toBe(true);
+    expect(ui.querySelector<HTMLInputElement>('input[type="range"]')!.disabled).toBe(true);
+  } finally { canvas.destroy(); }
+});
 
 it("站点标题的主页链接和新窗口开关只改区块属性，副标题不显示链接设置", async () => {
   const { canvas, store, ui } = setup(

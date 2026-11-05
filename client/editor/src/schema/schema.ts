@@ -5,6 +5,7 @@ import { spacerStyle } from "./layout";
  * 画布侧另有两处「展开」（见 ./canvas.ts）：图片 / 图集的说明是节点内容（figcaption 就地编辑），表格的 rows 是行 / 格节点。
  */
 import { coverDOM } from "./cover";
+import { mediaTextDOM, mediaTextDomAttrs } from "./media-text";
 import { __ } from "@netpress/editor-sdk";
 import {
   Schema,
@@ -565,6 +566,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       ];
     case "core/cover":
       return (node) => coverDOM(node.attrs);
+    case "core/media-text":
+      return (node) => mediaTextDOM(node.attrs);
     case "core/group":
       return (node) => [
         definition.attributes.tagName?.values?.includes(node.attrs.tagName)
@@ -586,6 +589,13 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/media-text":
+      return [{
+        tag: "div:is(.wp-block-media-text,.np-media-text,.npe-media-text)",
+        priority: 70,
+        getAttrs: mediaTextDomAttrs,
+        contentElement: ".np-media-text__content, .wp-block-media-text__content",
+      }];
     case "core/buttons":
       return [{ tag: "div:is(.wp-block-buttons,.np-block-buttons,.npe-buttons)" }];
     case "core/button":

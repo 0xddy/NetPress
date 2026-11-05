@@ -41,6 +41,7 @@ import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
 import { postDateVariation, type PostDateSite } from "./post-date";
 import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
+import { MediaTextPanel } from "./MediaTextPanel";
 import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
@@ -267,6 +268,7 @@ export function BlockPanel({
       : []),
     ...(dateVariation ? ["datetime", "format", "wpDateFormat", "displayType", "isLink"] : []),
     ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
+    ...(definition.name === "core/media-text" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
     ...(definition.name === "core/gallery"
       ? [
@@ -566,6 +568,10 @@ export function BlockPanel({
         {definition.name === "core/page-list" && autoInspector && (
           <PageListPanel key={prefix} store={store} node={node} prefix={prefix} />
         )}
+        {definition.name === "core/media-text" && autoInspector && (
+          <MediaTextPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
+        )}
         {definition.name === "core/cover" && autoInspector && (
           <CoverInspector
             key={prefix}
@@ -687,7 +693,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/cover" && (
+          definition.name !== "core/cover" && definition.name !== "core/media-text" && (
             <SupportsPanels
               store={store}
               announce={announce}
