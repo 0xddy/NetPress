@@ -102,7 +102,33 @@ public static class Mappers
     public static CommentResponse ToResponse(CommentNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return ToResponse(node.Comment, [.. node.Replies.Select(ToResponse)]);
+        return ToResponse([node], 10)[0];
+    }
+
+    /// <summary>迭代转换评论树；超过显示嵌套上限的回复平铺，避免递归映射及 JSON 深度溢出。</summary>
+    /// <param name="nodes">顶层评论。</param>
+    /// <param name="maxDepth">讨论设置的显示层数，1–10。</param>
+    /// <returns>保留全部评论的有界嵌套 DTO。</returns>
+    public static IReadOnlyList<CommentResponse> ToResponse(IReadOnlyList<CommentNode> nodes, int maxDepth)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        maxDepth = Math.Clamp(maxDepth, 1, 10);
+        var result = new List<CommentResponse>();
+        var pending = new Stack<(CommentNode Node, int Depth, List<CommentResponse> Target)>();
+        foreach (var node in nodes.Reverse())
+            pending.Push((node, 1, result));
+        var visited = new HashSet<long>();
+        while (pending.TryPop(out var item))
+        {
+            if (!visited.Add(item.Node.Comment.Id))
+                continue;
+            var replies = new List<CommentResponse>();
+            item.Target.Add(ToResponse(item.Node.Comment, replies));
+            var target = item.Depth < maxDepth ? replies : item.Target;
+            foreach (var reply in item.Node.Replies.Reverse())
+                pending.Push((reply, Math.Min(item.Depth + 1, maxDepth), target));
+        }
+        return result;
     }
 
     /// <summary>菜单。</summary>

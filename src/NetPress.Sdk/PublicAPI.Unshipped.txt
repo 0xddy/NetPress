@@ -3055,3 +3055,51 @@ NetPress.Contents.Taxonomies.TermOutline.Deconstruct(out long Id, out long? Pare
 NetPress.Contents.Taxonomies.ITermAncestryStore.QueryAncestorsAsync(long termId, string! taxonomy, bool noCache = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Taxonomies.TermAncestorPath!>!
 NetPress.Contents.Taxonomies.TermAncestorPath.TermAncestorPath(System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>! Items, bool IsComplete) -> void
 NetPress.Contents.Taxonomies.TermOutline.TermOutline(long Id, long? ParentId, string! Taxonomy, string! Slug, string! Name) -> void
+NetPress.Comments.CommentQuery.ContentStatuses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Comments.CommentQuery.ContentStatuses.init -> void
+NetPress.Comments.CommentQuery.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Comments.CommentQuery.ContentTypes.init -> void
+NetPress.Comments.CommentThreadPage
+NetPress.Comments.CommentThreadPage.<Clone>$() -> NetPress.Comments.CommentThreadPage!
+NetPress.Comments.CommentThreadPage.ApprovedCount.get -> int
+NetPress.Comments.CommentThreadPage.ApprovedCount.init -> void
+NetPress.Comments.CommentThreadPage.CommentThreadPage(System.Collections.Generic.IReadOnlyList<NetPress.Comments.CommentNode!>! Items, int Page, int PageSize, int Total, int ApprovedCount) -> void
+NetPress.Comments.CommentThreadPage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Comments.CommentNode!>! Items, out int Page, out int PageSize, out int Total, out int ApprovedCount) -> void
+NetPress.Comments.CommentThreadPage.Equals(NetPress.Comments.CommentThreadPage? other) -> bool
+NetPress.Comments.CommentThreadPage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Comments.CommentNode!>!
+NetPress.Comments.CommentThreadPage.Items.init -> void
+NetPress.Comments.CommentThreadPage.Page.get -> int
+NetPress.Comments.CommentThreadPage.Page.init -> void
+NetPress.Comments.CommentThreadPage.PageSize.get -> int
+NetPress.Comments.CommentThreadPage.PageSize.init -> void
+NetPress.Comments.CommentThreadPage.Total.get -> int
+NetPress.Comments.CommentThreadPage.Total.init -> void
+NetPress.Comments.CommentThreadQuery
+NetPress.Comments.CommentThreadQuery.<Clone>$() -> NetPress.Comments.CommentThreadQuery!
+NetPress.Comments.CommentThreadQuery.CommentThreadQuery(long ContentId, int Page = 1, int PageSize = 0, NetPress.Comments.CommentOrder Order = NetPress.Comments.CommentOrder.OldestFirst) -> void
+NetPress.Comments.CommentThreadQuery.ContentId.get -> long
+NetPress.Comments.CommentThreadQuery.ContentId.init -> void
+NetPress.Comments.CommentThreadQuery.Deconstruct(out long ContentId, out int Page, out int PageSize, out NetPress.Comments.CommentOrder Order) -> void
+NetPress.Comments.CommentThreadQuery.Equals(NetPress.Comments.CommentThreadQuery? other) -> bool
+NetPress.Comments.CommentThreadQuery.Order.get -> NetPress.Comments.CommentOrder
+NetPress.Comments.CommentThreadQuery.Order.init -> void
+NetPress.Comments.CommentThreadQuery.Page.get -> int
+NetPress.Comments.CommentThreadQuery.Page.init -> void
+NetPress.Comments.CommentThreadQuery.PageSize.get -> int
+NetPress.Comments.CommentThreadQuery.PageSize.init -> void
+NetPress.Comments.ICommentThreadStore
+NetPress.Comments.ICommentThreadStore.QueryThreadAsync(NetPress.Comments.CommentThreadQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Comments.CommentThreadPage!>!
+override NetPress.Comments.CommentThreadPage.Equals(object? obj) -> bool
+override NetPress.Comments.CommentThreadPage.GetHashCode() -> int
+override NetPress.Comments.CommentThreadPage.ToString() -> string!
+override NetPress.Comments.CommentThreadQuery.Equals(object? obj) -> bool
+override NetPress.Comments.CommentThreadQuery.GetHashCode() -> int
+override NetPress.Comments.CommentThreadQuery.ToString() -> string!
+static NetPress.Comments.CommentThreadPage.operator !=(NetPress.Comments.CommentThreadPage? left, NetPress.Comments.CommentThreadPage? right) -> bool
+static NetPress.Comments.CommentThreadPage.operator ==(NetPress.Comments.CommentThreadPage? left, NetPress.Comments.CommentThreadPage? right) -> bool
+static NetPress.Comments.CommentThreadQuery.operator !=(NetPress.Comments.CommentThreadQuery? left, NetPress.Comments.CommentThreadQuery? right) -> bool
+static NetPress.Comments.CommentThreadQuery.operator ==(NetPress.Comments.CommentThreadQuery? left, NetPress.Comments.CommentThreadQuery? right) -> bool
+NetPress.Comments.CommentQuery.ExcludeProtectedContents.get -> bool
+NetPress.Comments.CommentQuery.ExcludeProtectedContents.init -> void
+NetPress.Comments.CommentQuery.PublicSearchOnly.get -> bool
+NetPress.Comments.CommentQuery.PublicSearchOnly.init -> void

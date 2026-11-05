@@ -152,25 +152,44 @@ public sealed class ContentViewFactory
         ArgumentNullException.ThrowIfNull(path);
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
         var threadDepth = Math.Max(discussion.ThreadDepth, 1);
-        var tree = await _comments.TreeAsync(contentId, cancellationToken);
-        List<CommentNode> top = discussion.NewestFirst ? [.. tree.Reverse()] : [.. tree];
-
+        List<CommentNode> top;
         PaginationView? pagination = null;
-        if (discussion.Paginate && discussion.CommentsPerPage > 0)
+        if (_comments is ICommentThreadStore threads)
         {
-            var size = discussion.CommentsPerPage;
-            var totalPages = Math.Max((int)Math.Ceiling(top.Count / (double)size), 1);
-            var current = Math.Clamp(page, 1, totalPages);
-            pagination = new PaginationView
+            var result = await threads.QueryThreadAsync(new CommentThreadQuery(contentId, page,
+                discussion.Paginate ? discussion.CommentsPerPage : 0, discussion.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst), cancellationToken).ConfigureAwait(false);
+            top = [.. result.Items];
+            if (result.PageSize > 0)
+            {
+                pagination = PageOf(result.Page, result.PageSize, result.Total);
+            }
+        }
+        else
+        {
+            // 旧插件存储仍按原契约回退；内置存储不会读取其他评论页的正文。
+            var tree = await _comments.TreeAsync(contentId, cancellationToken);
+            top = discussion.NewestFirst ? [.. tree.Reverse()] : [.. tree];
+            if (discussion.Paginate && discussion.CommentsPerPage > 0)
+            {
+                var size = discussion.CommentsPerPage;
+                var current = Math.Clamp(page, 1, Math.Max((int)Math.Ceiling(top.Count / (double)size), 1));
+                pagination = PageOf(current, size, top.Count);
+                top = [.. top.Skip((current - 1) * size).Take(size)];
+            }
+        }
+
+        PaginationView PageOf(int current, int size, int total)
+        {
+            var pages = Math.Max((int)Math.Ceiling(total / (double)size), 1);
+            return new PaginationView
             {
                 Page = current,
-                TotalPages = totalPages,
-                Total = top.Count,
                 PageSize = size,
+                Total = total,
+                TotalPages = pages,
                 PrevUrl = current > 1 ? CommentPageUrl(path, current - 1) : null,
-                NextUrl = current < totalPages ? CommentPageUrl(path, current + 1) : null,
+                NextUrl = current < pages ? CommentPageUrl(path, current + 1) : null
             };
-            top = [.. top.Skip((current - 1) * size).Take(size)];
         }
 
         // 头像：本页评论里的登录用户与他们的头像各一次批量查询；访客的头像由主题给默认图
@@ -194,7 +213,22 @@ public sealed class ContentViewFactory
             }
         }
 
-        var views = top.Select(node => Convert(node, 1)).ToList();
+        var views = new List<CommentView>();
+        var pending = new Stack<(CommentNode Node, int Depth, List<CommentView> Target)>();
+        foreach (var node in top.AsEnumerable().Reverse())
+            pending.Push((node, 1, views));
+        var visited = new HashSet<long>();
+        while (pending.TryPop(out var item))
+        {
+            if (!visited.Add(item.Node.Comment.Id))
+                continue;
+            var view = Convert(item.Node, item.Depth);
+            item.Target.Add(view);
+            // 达到讨论嵌套上限后继续显示回复，但与上限项平铺，避免导入深链递归耗尽堆栈。
+            var target = item.Depth < threadDepth ? view.Replies : item.Target;
+            foreach (var reply in item.Node.Replies.Reverse())
+                pending.Push((reply, Math.Min(item.Depth + 1, threadDepth), target));
+        }
         return new CommentsView
         {
             Items = views,
@@ -209,26 +243,33 @@ public sealed class ContentViewFactory
 
         static void Collect(IReadOnlyList<CommentNode> nodes, List<long> ids)
         {
-            foreach (var node in nodes)
+            var pending = new Stack<CommentNode>(nodes.Reverse());
+            var visited = new HashSet<long>();
+            while (pending.TryPop(out var node))
             {
+                if (!visited.Add(node.Comment.Id))
+                    continue;
                 if (node.Comment.UserId is { } userId)
                 {
                     ids.Add(userId);
                 }
 
-                Collect(node.Replies, ids);
+                foreach (var reply in node.Replies.Reverse())
+                    pending.Push(reply);
             }
         }
 
         static IEnumerable<CommentView> Flatten(IReadOnlyList<CommentView> views)
         {
-            foreach (var view in views)
+            var pending = new Stack<CommentView>(views.Reverse());
+            var visited = new HashSet<long>();
+            while (pending.TryPop(out var view))
             {
+                if (!visited.Add(view.Id))
+                    continue;
                 yield return view;
-                foreach (var reply in Flatten(view.Replies))
-                {
-                    yield return reply;
-                }
+                foreach (var reply in view.Replies.AsEnumerable().Reverse())
+                    pending.Push(reply);
             }
         }
 
@@ -248,7 +289,6 @@ public sealed class ContentViewFactory
                 Depth = depth,
                 CanReply = canReply,
                 ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 1, node.Comment.Id) : null,
-                Replies = [.. node.Replies.Select(reply => Convert(reply, depth + 1))],
             };
         }
     }

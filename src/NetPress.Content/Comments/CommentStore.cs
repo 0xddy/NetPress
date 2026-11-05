@@ -20,7 +20,7 @@ namespace NetPress.Comments;
 /// <c>Comment.Normalize</c>（可改写草稿）→ 状态（调用方给的，否则 <c>Comment.InitialStatus</c>）→ 正文清洗 → <c>Comment.Saving</c>（可否决）→
 /// 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
 /// </summary>
-public sealed class CommentStore : ICommentStore
+public sealed partial class CommentStore : ICommentThreadStore
 {
     private const int MaxBodyLength = 20000;
 
@@ -330,6 +330,7 @@ public sealed class CommentStore : ICommentStore
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再改", ex);
         }
 
+        _threadReads.Clear();
         var comment = Map(row);
         ContentLog.CommentSaved(_logger, comment.Id, comment.ContentId, comment.Status);
         await _hooks.DoAsync(CommentHooks.Saved.For(type.Name), new CommentSaved(comment, before, before is null), cancellationToken);
@@ -355,6 +356,20 @@ public sealed class CommentStore : ICommentStore
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, CommentQuery.MaxPageSize);
         var source = _db.Comments.AsNoTracking().AsQueryable();
+        if (query.ContentStatuses.Count > 0 || query.ContentTypes.Count > 0 || query.ExcludeProtectedContents)
+        {
+            var statuses = query.ContentStatuses;
+            var types = query.ContentTypes;
+            if (_contents is ContentStore core)
+            {
+                var allowed = core.CommentContentIds(types, statuses);
+                source = source.Where(comment => allowed.Contains(comment.ContentId));
+            }
+            source = source.Where(comment => _db.Contents.Any(content => content.Id == comment.ContentId
+                && (statuses.Count == 0 || statuses.Contains(content.Status))
+                && (types.Count == 0 || types.Contains(content.Type))
+                && (!query.ExcludeProtectedContents || content.Password == null)));
+        }
         if (query.ContentId is { } contentId)
         {
             source = source.Where(c => c.ContentId == contentId);
@@ -393,31 +408,27 @@ public sealed class CommentStore : ICommentStore
             var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
             // 同 WP_Comment_Query 的搜索列：名字、邮箱、网址、IP、正文
             source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, "\\")
-                || (c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, "\\"))
+                || (!query.PublicSearchOnly && c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, "\\"))
                 || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, "\\"))
-                || (c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, "\\"))
+                || (!query.PublicSearchOnly && c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, "\\"))
                 || EF.Functions.Like(c.Body, pattern, "\\"));
         }
 
         var total = await source.CountAsync(cancellationToken);
+        var offset = (long)(page - 1) * size;
+        if (offset >= total)
+            return new CommentPage([], page, size, total);
         source = query.Order == CommentOrder.NewestFirst
             ? source.OrderByDescending(static c => c.CreatedAt).ThenByDescending(static c => c.Id)
             : source.OrderBy(static c => c.CreatedAt).ThenBy(static c => c.Id);
-        var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+        var rows = await source.Skip((int)offset).Take(size).ToListAsync(cancellationToken);
         return new CommentPage([.. rows.Select(Map)], page, size, total);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<CommentNode>> TreeAsync(long contentId, CancellationToken cancellationToken = default)
     {
-        var rows = await _db.Comments.AsNoTracking()
-            .Where(c => c.ContentId == contentId && c.Status == CommentStatus.Approved)
-            .OrderBy(static c => c.CreatedAt).ThenBy(static c => c.Id)
-            .ToListAsync(cancellationToken);
-        var byParent = rows.ToLookup(static r => r.ParentId);
-        return Build(null);
-
-        List<CommentNode> Build(long? parentId) => [.. byParent[parentId].Select(r => new CommentNode(Map(r), Build(r.Id)))];
+        return (await QueryThreadAsync(new CommentThreadQuery(contentId), cancellationToken).ConfigureAwait(false)).Items;
     }
 
     /// <inheritdoc />
@@ -459,6 +470,7 @@ public sealed class CommentStore : ICommentStore
         row.StatusBefore = StatusBeforeFor(before, status);
         row.Status = status;
         await SaveModerationAsync(row, cancellationToken);
+        _threadReads.Clear();
         var comment = Map(row);
         var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
         await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status), cancellationToken);
@@ -512,6 +524,7 @@ public sealed class CommentStore : ICommentStore
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作");
         }
 
+        _threadReads.Clear();
         await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
     }
 

@@ -192,6 +192,18 @@ public enum CommentOrder
 /// <summary>评论查询。不可变。</summary>
 public sealed record CommentQuery
 {
+    /// <summary>所属内容的状态；在计数和分页之前过滤，空表示不限。</summary>
+    public IReadOnlyList<string> ContentStatuses { get; init; } = [];
+
+    /// <summary>所属内容的类型；在计数和分页之前过滤，空表示不限。</summary>
+    public IReadOnlyList<string> ContentTypes { get; init; } = [];
+
+    /// <summary>排除有访问密码的所属内容；在计数和分页之前过滤。</summary>
+    public bool ExcludeProtectedContents { get; init; }
+
+    /// <summary>搜索仅匹配公开作者名、网址和正文，不按邮箱或 IP 匹配。</summary>
+    public bool PublicSearchOnly { get; init; }
+
     /// <summary>默认每页条数。</summary>
     public const int DefaultPageSize = 50;
 
