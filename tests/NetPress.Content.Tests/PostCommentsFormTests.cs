@@ -6,6 +6,7 @@ using AngleSharp.Html.Parser;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
+using NetPress.Contents.Taxonomies;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
@@ -237,7 +238,24 @@ public sealed class PostCommentsFormTests
         }
 
         // 外层为关闭评论的文章时，查询预览仍须分别标出每个内层文章的真实状态。
-        Assert.False((await contents.SaveAsync(first.ToDraft() with { CommentsOpen = false }, Ct)).Vetoed);
+        var category = await services.GetRequiredService<ITermStore>().SaveAsync(new TermDraft("category") { Name = "讨论保留分类" }, Ct);
+        Assert.False(category.Vetoed);
+        var configured = await contents.SaveAsync(first.ToDraft() with
+        {
+            CommentsOpen = false,
+            Excerpt = "只改讨论时保留摘要",
+            Sticky = true,
+            SortOrder = 7,
+            Template = "single",
+            Format = "quote",
+            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [category.Term!.Id] },
+        }, Ct);
+        Assert.False(configured.Vetoed, string.Join("；", configured.Messages));
+        var firstOwner = configured.Content!;
+        const string ownerTitle = "FormScene B \" ><img src=x onerror=bad()> & 标题";
+        var authored = await contents.SaveAsync(second.ToDraft() with { AuthorId = users.Author.GetUserId(), Title = ownerTitle }, Ct);
+        Assert.False(authored.Vetoed);
+        var secondOwner = authored.Content!;
         var queryPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = query.Blocks[0], context = new { contentId = first.Id, contentType = "post" } }, users.Admin, cancellationToken: Ct);
         Assert.Equal(200, queryPreview.StatusCode);
         using (var loopPreview = Parse(ApiClient.Json(queryPreview).GetProperty("html").GetString()!))
@@ -246,13 +264,53 @@ public sealed class PostCommentsFormTests
             Assert.Equal(2, owners.Length);
             Assert.Equal([first.Id.ToString(CultureInfo.InvariantCulture), second.Id.ToString(CultureInfo.InvariantCulture)], owners.Select(static item => item.GetAttribute("data-np-comment-owner")));
             Assert.Equal(["closed", "open"], owners.Select(static item => item.GetAttribute("data-np-comments-open")));
+            Assert.Equal([firstOwner.Version.ToString(CultureInfo.InvariantCulture), secondOwner.Version.ToString(CultureInfo.InvariantCulture)], owners.Select(static item => item.GetAttribute("data-np-comment-version")));
+            Assert.Equal([firstOwner.Title, ownerTitle], owners.Select(static item => item.GetAttribute("data-np-comment-title")));
+            Assert.Null(loopPreview.QuerySelector("img, [onerror]"));
             Assert.All(owners, static item =>
             {
                 Assert.Equal("post", item.GetAttribute("data-np-comment-type"));
                 Assert.Equal("true", item.GetAttribute("data-np-comments-supported"));
+                Assert.Equal("true", item.GetAttribute("data-np-comment-editable"));
             });
         }
-        Assert.False((await contents.SaveAsync((await contents.GetAsync(first.Id, Ct))!.ToDraft() with { CommentsOpen = true }, Ct)).Vetoed);
+        var authorPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = query.Blocks[0], context = new { contentId = second.Id, contentType = "post" } }, users.Author, cancellationToken: Ct);
+        Assert.Equal(200, authorPreview.StatusCode);
+        using (var loopPreview = Parse(ApiClient.Json(authorPreview).GetProperty("html").GetString()!))
+        {
+            var owners = loopPreview.QuerySelectorAll(".np-post-template .np-post-comments-form");
+            Assert.Equal([first.Id.ToString(CultureInfo.InvariantCulture), second.Id.ToString(CultureInfo.InvariantCulture)], owners.Select(static item => item.GetAttribute("data-np-comment-owner")));
+            Assert.Equal(["false", "true"], owners.Select(static item => item.GetAttribute("data-np-comment-editable")));
+        }
+
+        // 标记只用于选择所属草稿；真实部分更新仍须校验权限、版本并保留未提交字段。
+        var firstPath = $"/api/v1/content/post/{first.Id}";
+        var secondPath = $"/api/v1/content/post/{second.Id}";
+        var forbidden = await ApiClient.SendAsync(site, "PUT", firstPath, new { commentsOpen = true, version = firstOwner.Version }, users.Author, cancellationToken: Ct);
+        Assert.Equal(403, forbidden.StatusCode);
+        AssertUnchanged(firstOwner, (await contents.GetAsync(first.Id, Ct))!);
+        var changedDiscussion = await ApiClient.SendAsync(site, "PUT", firstPath, new { commentsOpen = true, version = firstOwner.Version }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, changedDiscussion.StatusCode);
+        var reopened = (await contents.GetAsync(first.Id, Ct))!;
+        Assert.Equal(firstOwner.Version + 1, reopened.Version);
+        Assert.Equal(reopened.Version, ApiClient.Json(changedDiscussion).GetProperty("version").GetInt32());
+        Assert.True(reopened.CommentsOpen);
+        AssertUnchanged(firstOwner with { CommentsOpen = true, Version = reopened.Version, UpdatedAt = reopened.UpdatedAt }, reopened);
+        var stale = await ApiClient.SendAsync(site, "PUT", firstPath, new { commentsOpen = false, version = firstOwner.Version }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(409, stale.StatusCode);
+        var staleHeader = await ApiClient.SendAsync(site, "PUT", firstPath, new { commentsOpen = false, version = reopened.Version }, users.Admin, ApiClient.Headers(("If-Match", $"W/\"{firstOwner.Version}\"")), Ct);
+        Assert.Equal(412, staleHeader.StatusCode);
+        AssertUnchanged(reopened, (await contents.GetAsync(first.Id, Ct))!);
+        var ownUpdate = await ApiClient.SendAsync(site, "PUT", secondPath, new { commentsOpen = false, version = secondOwner.Version }, users.Author, cancellationToken: Ct);
+        Assert.Equal(200, ownUpdate.StatusCode);
+        var ownClosed = (await contents.GetAsync(second.Id, Ct))!;
+        Assert.Equal(secondOwner.Version + 1, ownClosed.Version);
+        Assert.Equal(ownClosed.Version, ApiClient.Json(ownUpdate).GetProperty("version").GetInt32());
+        Assert.False(ownClosed.CommentsOpen);
+        AssertUnchanged(secondOwner with { CommentsOpen = false, Version = ownClosed.Version, UpdatedAt = ownClosed.UpdatedAt }, ownClosed);
+        // HTTP 写入有独立工作单元，后续直写也重新建作用域，避免复用建种时跟踪的实体版本。
+        await using var updatedScope = site.CreateScope();
+        contents = updatedScope.ServiceProvider.GetRequiredService<IContentStore>();
         var unsupportedPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = tree.Blocks[0], context = new { contentType = "form-commentless", draft = new { title = "不支持评论" } } }, users.Admin, cancellationToken: Ct);
         Assert.Equal(200, unsupportedPreview.StatusCode);
         using (var unsupported = Parse(ApiClient.Json(unsupportedPreview).GetProperty("html").GetString()!))
@@ -261,10 +319,12 @@ public sealed class PostCommentsFormTests
             Assert.Equal("0", owner.GetAttribute("data-np-comment-owner"));
             Assert.Equal("form-commentless", owner.GetAttribute("data-np-comment-type"));
             Assert.Equal("false", owner.GetAttribute("data-np-comments-supported"));
+            Assert.Equal("false", owner.GetAttribute("data-np-comment-editable"));
+            Assert.Equal("不支持评论", owner.GetAttribute("data-np-comment-title"));
         }
 
         Assert.Equal("", (await renderer.RenderBlockAsync(tree.Blocks[0], Options(first), Ct)).Html.Value);
-        await AssertPreviewAsync(new { contentType = "post", draft = new { title = "新文章" } });
+        await AssertPreviewAsync(new { contentType = "post", draft = new { title = "新文章" } }, isNew: true);
         await AssertPreviewAsync(new { contentId = first.Id, contentType = "post", draft = new { title = "未保存", commentsOpen = false } });
         foreach (var password in new[] { "", "secret" })
         {
@@ -305,6 +365,10 @@ public sealed class PostCommentsFormTests
         Assert.DoesNotContain("<form", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("__RequestVerificationToken", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("contentId", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("comment-owner", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("comment-version", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("comment-editable", markup, StringComparison.Ordinal);
         item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
         item.Element(wp + "post_id")!.Value = "0";
         item.Element(wp + "post_name")!.Value = "form-public";
@@ -324,6 +388,15 @@ public sealed class PostCommentsFormTests
             var result = await contents.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, Body = body, AuthorId = author, Status = ContentStatus.Published, CommentsOpen = true }, Ct);
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
             return result.Content!;
+        }
+
+        static void AssertUnchanged(Content expected, Content actual)
+        {
+            Assert.Equal(expected, actual);
+            // Content 的值比较不含这三个讨论和访问设置，另行核对。
+            Assert.Equal(expected.CommentsOpen, actual.CommentsOpen);
+            Assert.Equal(expected.Sticky, actual.Sticky);
+            Assert.Equal(expected.Password, actual.Password);
         }
 
         async Task<Comment> CommentAsync(long id, string name, string status)
@@ -363,11 +436,20 @@ public sealed class PostCommentsFormTests
             return Parse(result.Body);
         }
 
-        async Task AssertPreviewAsync(object context)
+        async Task AssertPreviewAsync(object context, bool isNew = false)
         {
             var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = tree.Blocks[0], context }, users.Admin, cancellationToken: Ct);
             Assert.Equal(200, preview.StatusCode);
             using var document = Parse(ApiClient.Json(preview).GetProperty("html").GetString()!);
+            var owner = document.QuerySelector(".np-post-comments-form")!;
+            if (isNew)
+            {
+                Assert.Equal("0", owner.GetAttribute("data-np-comment-owner"));
+                Assert.Equal("0", owner.GetAttribute("data-np-comment-version"));
+                Assert.Equal("新文章", owner.GetAttribute("data-np-comment-title"));
+                Assert.Equal("true", owner.GetAttribute("data-np-comments-supported"));
+                Assert.Equal("false", owner.GetAttribute("data-np-comment-editable"));
+            }
             var previewForm = document.QuerySelector(".np-post-comments-form form")!;
             Assert.Equal("发表回复", document.QuerySelector("h3")!.TextContent);
             Assert.True(previewForm.QuerySelector("textarea")!.HasAttribute("readonly"));

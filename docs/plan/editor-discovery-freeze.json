@@ -586,23 +586,20 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 65,
     "latestDevelopmentScope": {
-      "component": "post-comments-form visitor auxiliaries and shared commenter preference",
-      "frontendFiles": 0,
-      "frontendTestsPassed": 0,
-      "frontendBehaviorChecksReusedFrom": "d89c1486",
+      "component": "query article discussion drafts and unified save",
+      "frontendFiles": 7,
+      "frontendTestsPassed": 76,
+      "contentScenariosPassed": 1,
       "typecheck": true,
-      "contentScenariosPassed": 4,
-      "adminScenariosPassed": 2,
-      "i18nKeysAdded": 8,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 16,
+      "i18nKeysAdded": 7,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Routing",
-        "NetPress.Api",
-        "NetPress.Theming",
-        "NetPress.Admin",
-        "NetPress.Content.Tests and NetPress.Admin.Tests dependencies"
+        "NetPress.Blocks",
+        "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 17,
+      "targetedWhitespaceCsFiles": 3,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -836,7 +833,7 @@
         ]
       },
       "E-019.post-comments-form": {
-        "state": "partially-implemented-pending-related-entity-action-and-unified-acceptance",
+        "state": "implemented-pending-unified-host-acceptance",
         "nativeEntryImplemented": true,
         "readonlyNativePlaceholderAndA11y": true,
         "currentPostEnableUndoRedoAndCleanBaseline": true,
@@ -847,7 +844,6 @@
         "noStoreForRequestTokens": true,
         "publicWxrSelfClosingAndOriginalAttributesRoundTrip": true,
         "remaining": [
-          "query article enable action needs related-entity draft, undo, discard and unified save contract; current query state is correctly readonly and never edits outer article",
           "theme partial override and unified host/native UI/mobile/save-reopen acceptance",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ],
@@ -856,7 +852,12 @@
         "explicitConsentAfterAllowedCommentOnly": true,
         "discussionStorageAdminAndRestRoundTrip": true,
         "realUserProfileAndAntiForgeryLogout": true,
-        "damagedAndExpiredCookieAndOtherVisitorIsolation": true
+        "damagedAndExpiredCookieAndOtherVisitorIsolation": true,
+        "queryRelatedEntityDraftUndoDiscardAndUnifiedSave": true,
+        "versionAndPermissionSafePartialUpdate": true,
+        "partialFailureAndInFlightUndoPreserveDrafts": true,
+        "rootAndOverlayShareCurrentArticleDiscussion": true,
+        "unknownBindingsKeepNativeReadonlyView": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -1075,6 +1076,23 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 17,
+      "browserAcceptance": false
+    },
+    "relatedDiscussionDevelopmentScope": {
+      "component": "query article discussion drafts and unified save",
+      "frontendFiles": 7,
+      "frontendTestsPassed": 76,
+      "contentScenariosPassed": 1,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 16,
+      "i18nKeysAdded": 7,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 3,
       "browserAcceptance": false
     }
   }

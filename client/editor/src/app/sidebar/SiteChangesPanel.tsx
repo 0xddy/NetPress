@@ -2,6 +2,7 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { isPublished, saveDraft, update } from "../actions";
 import { Button } from "../components/Button";
+import { useRelatedDiscussions } from "../components/useRelatedDiscussions";
 import { useBlockGlobals } from "../components/useBlockGlobals";
 import { useApp, usePost } from "../services";
 import { CheckboxControl } from "./controls/controls";
@@ -19,6 +20,10 @@ export function SiteChangesPanel() {
   const [excludedMenus, setExcludedMenus] = useState<ReadonlySet<number>>(new Set());
   const root = overlays.root;
   const post = usePost(root.post);
+  const related = useRelatedDiscussions(root.store.canvas.relatedDiscussions);
+  const relatedDrafts = related?.pending ?? [];
+  const [excludedDiscussions, setExcludedDiscussions] = useState<ReadonlySet<string>>(new Set());
+  const selectedDiscussions = relatedDrafts.filter((item) => !excludedDiscussions.has(item.key)).map((item) => item.key);
   const globals = useBlockGlobals(root.store);
   const identity = useSiteIdentity(root.siteIdentity);
   const siteFields = identity?.pending ?? [];
@@ -33,9 +38,9 @@ export function SiteChangesPanel() {
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
-  const busy = saving || menus.busy || overlays.busy || globals.busy || post.saving !== null;
-  const count = Number(globals.pending) + Number(postDirty) + templates.length + menus.pending.length + siteFields.length;
-  const selected = menus.pending.some((item) => !excludedMenus.has(item.record.id)) || selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
+  const busy = saving || !!related?.busy || menus.busy || overlays.busy || globals.busy || post.saving !== null;
+  const count = relatedDrafts.length + Number(globals.pending) + Number(postDirty) + templates.length + menus.pending.length + siteFields.length;
+  const selected = selectedDiscussions.length > 0 || menus.pending.some((item) => !excludedMenus.has(item.record.id)) || selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
 
   useLayoutEffect(() => {
     const previous = document.activeElement;
@@ -59,6 +64,7 @@ export function SiteChangesPanel() {
       for (const template of templates) {
         if (!excludedTemplates.has(`${template.record.theme}//${template.record.slug}`)) await overlays.save(template);
       }
+      if (selectedDiscussions.length) await related?.save(selectedDiscussions);
       if (postSelected && root.post.isDirty()) {
         const ok = await (isPublished(root.post.get().record.status) ? update(root) : saveDraft(root));
         if (!ok) {
@@ -160,6 +166,30 @@ export function SiteChangesPanel() {
             </div>
           </section>
         )}
+        {relatedDrafts.length > 0 && <PanelBody title={__("RelatedDiscussions.Title")}>
+          {relatedDrafts.map((draft) => {
+            const title = draft.owner.title.trim() || __("RelatedDiscussions.Untitled");
+            return <section class="npe-site-changes__entity" key={draft.key}>
+              <CheckboxControl
+                label={sprintf(__(draft.commentsOpen ? "RelatedDiscussions.EnableFor" : "RelatedDiscussions.DisableFor"), title)}
+                checked={!excludedDiscussions.has(draft.key)} disabled={busy}
+                onChange={(checked) => setExcludedDiscussions((previous) => {
+                  const next = new Set(previous);
+                  if (checked) next.delete(draft.key); else next.add(draft.key);
+                  return next;
+                })}
+              />
+              <div class="npe-site-changes__details">
+                {draft.error && <p role="alert">{draft.error}</p>}
+                {draft.conflict && <Button variant="link" disabled={busy} onClick={() => {
+                  setError(null);
+                  void related?.reload(draft.key).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : __("Actions.SavingFailed")));
+                }}>{__("RelatedDiscussions.ReloadConflict")}</Button>}
+                <Button variant="link" disabled={busy} onClick={() => related?.discard(draft.key)}>{__("RelatedDiscussions.Discard")}</Button>
+              </div>
+            </section>;
+          })}
+        </PanelBody>}
         {postDirty && (
           <section class="npe-site-changes__entity">
             <CheckboxControl

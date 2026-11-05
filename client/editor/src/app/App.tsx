@@ -1,3 +1,4 @@
+import { useRelatedDiscussions } from "./components/useRelatedDiscussions";
 import { useShortcuts } from "./useShortcuts";
 /**
  * 区块编辑器外壳（照 WordPress 的 EditorInterface / InterfaceSkeleton）：
@@ -43,6 +44,7 @@ export interface AppProps {
 
 /** 外壳。 */
 export function App({ services, canvasHost }: AppProps) {
+  useRelatedDiscussions(services.store.canvas.relatedDiscussions);
   const overlays = useNavigationOverlays(services);
   const menus = useNavigationMenus(services);
   const ui = useUi(services.ui);
@@ -77,7 +79,7 @@ export function App({ services, canvasHost }: AppProps) {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (restored.current) return;
-      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !menus.pending.length && !services.siteIdentity?.pending.length) return;
+      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !menus.pending.length && !services.siteIdentity?.pending.length && !services.store.canvas.relatedDiscussions?.pending.length) return;
       event.preventDefault();
       event.returnValue = "";
     };

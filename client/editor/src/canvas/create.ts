@@ -86,12 +86,15 @@ import {
 } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import type { PostDiscussionEditor } from "../post-discussion";
+import type { RelatedDiscussions } from "../related-discussions";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly relatedDiscussions?: RelatedDiscussions | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
+  readonly queryDiscussion?: PostDiscussionEditor | undefined;
   /** 独立实体宿主可限定根区块，不改变普通文章的内容模型。 */
   readonly topLevelBlocks?: readonly string[];
   readonly siteIdentity?: SiteIdentityStore | undefined;
@@ -117,6 +120,8 @@ export interface CanvasOptions {
 
 /** 画布句柄。 */
 export interface Canvas {
+  readonly discussion?: PostDiscussionEditor | undefined;
+  readonly relatedDiscussions?: RelatedDiscussions | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
@@ -514,6 +519,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       {
         media,
         discussion: options.discussion,
+        queryDiscussion: options.queryDiscussion,
+        relatedDiscussions: options.relatedDiscussions,
         siteIdentity: options.siteIdentity,
         announce,
         events,
@@ -557,7 +564,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       for (const step of transaction.steps) {
         if (!(step instanceof FieldEdit)) continue;
         step.writeSite(options.siteIdentity);
-        step.writeDiscussion(options.discussion);
+        step.writeDiscussion(options.discussion ?? options.queryDiscussion);
+        step.writeRelatedDiscussion(options.relatedDiscussions);
       }
       options.onTransaction?.(transaction);
       if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
@@ -580,9 +588,11 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const detachMenus = options.plugins ? navigationMenus(options.plugins.host).attach(view, codec) : () => {};
   return {
     siteIdentity: options.siteIdentity,
+    discussion: options.discussion,
     bindingForm: options.bindingForm,
     view,
     featuredMediaId: options.featuredMediaId,
+    relatedDiscussions: options.relatedDiscussions,
     schema,
     codec,
     slash,

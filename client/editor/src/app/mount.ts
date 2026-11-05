@@ -16,6 +16,7 @@ import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { isFieldEditOnly } from "../bindings/field-edits";
 import { POST_DISCUSSION_CHANGED } from "../post-discussion";
+import { RelatedDiscussions } from "../related-discussions";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
@@ -96,9 +97,12 @@ export function startApp(
     });
   };
   const siteIdentity = new SiteIdentityStore(context);
+  const relatedDiscussions = new RelatedDiscussions(context);
+  const discussionChanges = new EventTarget();
   const canvas = createCanvas(canvasHost, {
     ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] } : {}),
     siteIdentity,
+    relatedDiscussions,
     definitions,
     tree: record.body,
     bindingForm:
@@ -107,7 +111,8 @@ export function startApp(
         : null,
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
     discussion: data.region ? undefined : {
-      get: () => ({ contentType: data.type.name, commentsOpen: (post?.current() ?? record).commentsOpen, supportsComments: data.type.supports.includes("comments") }),
+      changes: discussionChanges,
+      get: () => ({ contentId: (post?.current() ?? record).id, contentType: data.type.name, commentsOpen: (post?.current() ?? record).commentsOpen, supportsComments: data.type.supports.includes("comments") }),
       setOpen: (open) => { post?.edit({ commentsOpen: open }); },
     },
     media,
@@ -227,6 +232,7 @@ export function startApp(
   }
   let featured = record.featuredMediaId;
   const unsubscribePreview = post.subscribe(() => {
+    discussionChanges.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
     canvas.events.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
     const next = post!.current().featuredMediaId;
     if (next !== featured) {
@@ -271,6 +277,7 @@ export function startApp(
     services,
     destroy() {
       navigationOverlays(services).destroy();
+      relatedDiscussions.dispose();
       globals.destroy();
       unsubscribePreview();
       if (previewTimer !== null) clearTimeout(previewTimer);

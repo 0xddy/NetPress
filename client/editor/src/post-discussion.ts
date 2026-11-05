@@ -1,6 +1,7 @@
 /** 文章讨论草稿的私有画布端口；区域编辑器不提供。 */
 export interface PostDiscussionEditor {
-  get(): { readonly contentType: string; readonly commentsOpen: boolean; readonly supportsComments: boolean };
+  readonly changes?: EventTarget | undefined;
+  get(): { readonly contentId?: number | null | undefined; readonly contentType: string; readonly commentsOpen: boolean; readonly supportsComments: boolean };
   setOpen(open: boolean): void;
 }
 

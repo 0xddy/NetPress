@@ -22786,3 +22786,31 @@ msgstr "发表回复给{0}"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
 msgstr "显示评论者的 Cookies 选择框，允许设置评论者 Cookies。"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Title"
+msgstr "文章"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.EnableFor"
+msgstr "为“{0}”启用评论"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.DisableFor"
+msgstr "为“{0}”关闭评论"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Discard"
+msgstr "放弃更改"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.ReloadConflict"
+msgstr "重新读取最新版本并保留我的更改"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Untitled"
+msgstr "（无标题）"
+
+#: client/editor/src/related-discussions.ts
+msgid "RelatedDiscussions.CannotEdit"
+msgstr "此文章已无法编辑。请放弃这些更改或重新加载编辑器。"

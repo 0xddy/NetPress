@@ -3,6 +3,7 @@ using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Settings;
+using NetPress.Users;
 
 namespace NetPress.Blocks;
 
@@ -19,8 +20,13 @@ public sealed class PostCommentsFormBlock : BlockRenderer
             var translator = PostData.Translator(context.Services);
             var id = "comment-" + (context.Block.Id ?? "preview");
             var supported = content is null || context.Services.GetService<IContentTypeRegistry>()?.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true;
+            var user = context.Services.GetService<ICurrentUser>();
+            var authorizer = context.Services.GetService<IContentAuthorizer>();
+            var editable = content?.Id is > 0 && supported && user is not null && authorizer is not null &&
+                await authorizer.CanAsync(user.Principal, ContentOperation.Edit, content, context.CancellationToken).ConfigureAwait(false);
             var identity = " data-np-comment-owner=\"" + (content?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "") + "\" data-np-comment-type=\"" + Html.Escape(content?.Type) +
-                "\" data-np-comments-open=\"" + (content?.CommentsOpen == false ? "closed" : "open") + "\" data-np-comments-supported=\"" + (supported ? "true" : "false") + "\"";
+                "\" data-np-comment-version=\"" + (content?.Version.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0") + "\" data-np-comment-title=\"" + Html.Escape(content?.Title) +
+                "\" data-np-comment-editable=\"" + (editable ? "true" : "false") + "\" data-np-comments-open=\"" + (content?.CommentsOpen == false ? "closed" : "open") + "\" data-np-comments-supported=\"" + (supported ? "true" : "false") + "\"";
             return new Html("<div" + context.Wrapper(Classes(context)) + identity + "><div class=\"comment-respond\"><h3 class=\"comment-reply-title\">" +
                 Html.Escape(translator["PostCommentsForm.LeaveReply"].Value) + "</h3><form class=\"comment-form\" novalidate><p><label for=\"" + Html.Escape(id) + "\">" +
                 Html.Escape(translator["Rows.Comment"].Value) + "</label><textarea id=\"" + Html.Escape(id) + "\" name=\"comment\" cols=\"45\" rows=\"8\" readonly></textarea></p>" +

@@ -57,6 +57,7 @@ export function navigationOverlayNeedsReview(app: AppServices): boolean {
   const overlays = navigationOverlays(app);
   const root = overlays.root;
   return root.post.isDirty() || navigationMenus(root.context).pending.length > 0 ||
+    !!root.store.canvas.relatedDiscussions?.pending.length ||
     !!root.siteIdentity?.pending.length || blockGlobals(root.store).pending ||
     overlays.pending.some((session) => session !== overlays.active);
 }
@@ -90,8 +91,20 @@ export async function saveNavigationOverlay(app: AppServices): Promise<boolean> 
   }
 }
 
+/** 相关文章的保存必须经过审阅；面板已占用保存协调器时由选项逐个执行。 */
+function reviewRelatedDiscussions(app: AppServices): boolean {
+  const root = app.overlayRoot ?? app;
+  const related = root.store.canvas.relatedDiscussions;
+  if ((related?.busy || related?.pending.length) && !navigationOverlays(root).busy) {
+    app.ui.set({ publishPanel: "save" });
+    return true;
+  }
+  return false;
+}
+
 /** 保存草稿（未发布的内容；待审的保持待审）。 */
 export async function saveDraft(app: AppServices): Promise<boolean> {
+  if (reviewRelatedDiscussions(app)) return false;
   const outcome = await app.post.save("draft");
   if (!outcome.ok) {
     if (outcome.message) failed(app, outcome.message);
@@ -111,6 +124,7 @@ export async function saveDraft(app: AppServices): Promise<boolean> {
 
 /** 已发布内容的「保存」。 */
 export async function update(app: AppServices): Promise<boolean> {
+  if (reviewRelatedDiscussions(app)) return false;
   const outcome = await app.post.save("save");
   if (!outcome.ok) {
     if (outcome.message) failed(app, outcome.message);
@@ -129,6 +143,7 @@ export async function update(app: AppServices): Promise<boolean> {
 
 /** 发布（不能发布的提交审核；发布时间在将来的计划）。成功后打开「发布之后」面板。 */
 export async function publish(app: AppServices): Promise<boolean> {
+  if (reviewRelatedDiscussions(app)) return false;
   const current = app.post.current();
   const target = !app.data.can.publish
     ? STATUS.pending

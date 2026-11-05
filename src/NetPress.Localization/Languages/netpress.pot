@@ -20523,3 +20523,31 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
 msgstr ""
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Title"
+msgstr ""
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.EnableFor"
+msgstr ""
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.DisableFor"
+msgstr ""
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Discard"
+msgstr ""
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.ReloadConflict"
+msgstr ""
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Untitled"
+msgstr ""
+
+#: client/editor/src/related-discussions.ts
+msgid "RelatedDiscussions.CannotEdit"
+msgstr ""

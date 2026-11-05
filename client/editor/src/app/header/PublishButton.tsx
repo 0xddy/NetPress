@@ -16,10 +16,12 @@ import { useBlockGlobals } from "../components/useBlockGlobals";
 import { useNavigationOverlays } from "../navigation-overlays";
 import { useNavigationMenus } from "../../navigation-menus";
 import { useSiteIdentity } from "../../site-identity";
+import { useRelatedDiscussions } from "../components/useRelatedDiscussions";
 
 /** 主按钮。 */
 export function PublishButton() {
   const app = useApp();
+  const related = useRelatedDiscussions(app.store.canvas.relatedDiscussions);
   const post = usePost(app.post);
   const ui = useUi(app.ui);
   const globals = useBlockGlobals(app.overlayRoot?.store ?? app.store);
@@ -30,7 +32,7 @@ export function PublishButton() {
   const status = post.record.status;
   if (status === "trashed") return null;
   if (app.overlayRoot && overlays.active) {
-    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null;
+    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     const review = navigationOverlayNeedsReview(app);
     return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}
       disabled={busy || (!review && !overlays.dirty(overlays.active))} accessibleWhenDisabled shortcut="Ctrl+S"
@@ -40,8 +42,8 @@ export function PublishButton() {
         else void saveNavigationOverlay(app);
       }}>{busy ? __("PublishButton.Saving") : __("Common.Save")}</Button>;
   }
-  if (menus.pending.length || identity?.pending.length || overlays.pending.length || globals.pending || ui.publishPanel === "save") {
-    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null;
+  if (menus.pending.length || identity?.pending.length || overlays.pending.length || globals.pending || related?.pending.length || ui.publishPanel === "save") {
+    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     return (
       <Button
         class="npe-header__publish"

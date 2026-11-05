@@ -4,6 +4,7 @@ import { closeHistory } from "prosemirror-history";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { FieldEdit } from "../../bindings/field-edits";
 import { hasBindings } from "../../bindings/service";
+import { RelatedDiscussions } from "../../related-discussions";
 import { POST_DISCUSSION_CHANGED } from "../../post-discussion";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
@@ -17,10 +18,20 @@ import "./post-comments-form.css";
 export class PostCommentsFormView implements NodeView {
   readonly dom = document.createElement("div");
   private queryState:
-    { contentType: string; commentsOpen: boolean; supportsComments: boolean } | undefined;
+    | {
+        contentType: string;
+        commentsOpen: boolean;
+        supportsComments: boolean;
+        ownerKey?: string;
+        sameOwner: boolean;
+        editable: boolean;
+      }
+    | undefined;
   private queryKey = "";
   private queryFailed = false;
   private controller: AbortController | undefined;
+  private readonly discussionEvents: EventTarget;
+  private readonly unsubscribeRelated: (() => void) | undefined;
   private readonly unsubscribe: (() => void) | undefined;
   constructor(
     private node: Node,
@@ -38,20 +49,50 @@ export class PostCommentsFormView implements NodeView {
       if (event.target instanceof Element && event.target.closest('a, input[type="submit"]'))
         event.preventDefault();
     });
-    context.events.addEventListener(POST_DISCUSSION_CHANGED, this.paint);
+    this.discussionEvents =
+      (context.discussion ?? context.queryDiscussion)?.changes ?? context.events;
+    this.discussionEvents.addEventListener(POST_DISCUSSION_CHANGED, this.paint);
     this.unsubscribe = context.plugins?.preview.subscribe?.(() => {
       this.queryKey = "";
       this.refresh();
     });
+    this.unsubscribeRelated = context.relatedDiscussions?.subscribe(this.paint);
     this.refresh();
   }
   /** 循环的真实文章不等于编辑页文章；未取得独立 owner 时绝不修改外层讨论。 */
   private discussion() {
-    return queryContext(this.view.state, this.getPos()) ? undefined : this.context.discussion;
+    if (!queryContext(this.view.state, this.getPos())) return this.context.discussion;
+    return this.queryState?.sameOwner
+      ? (this.context.discussion ?? this.context.queryDiscussion)
+      : undefined;
   }
   private readonly enable = () => {
+    if (!this.view.editable || hasBindings(this.node)) return;
+    const related =
+      this.queryState?.ownerKey && this.context.relatedDiscussions?.read(this.queryState.ownerKey);
+    if (related) {
+      if (
+        !this.queryState?.editable ||
+        !related.owner.editable ||
+        !this.queryState.supportsComments ||
+        related.commentsOpen
+      )
+        return;
+      this.view.dispatch(
+        closeHistory(this.view.state.tr).step(
+          new FieldEdit(related.key, "closed", "open", "relatedDiscussion"),
+        ),
+      );
+      this.view.dispatch(closeHistory(this.view.state.tr));
+      return;
+    }
     const discussion = this.discussion();
-    if (!this.view.editable || hasBindings(this.node) || !discussion) return;
+    if (
+      !discussion ||
+      (this.queryState?.sameOwner &&
+        (!this.queryState.editable || !this.queryState.supportsComments))
+    )
+      return;
     const state = discussion.get();
     if (!state.supportsComments || state.commentsOpen) return;
     this.view.dispatch(
@@ -70,6 +111,7 @@ export class PostCommentsFormView implements NodeView {
       "wp-block-post-comments-form",
       "npe-post-comments-form",
       attrs.class,
+      hasBindings(this.node) ? "npe-bound-block" : "",
       selected ? "ProseMirror-selectednode" : "",
     ]
       .filter(Boolean)
@@ -83,7 +125,19 @@ export class PostCommentsFormView implements NodeView {
     this.dom.setAttribute("aria-describedby", `${id}-description`);
     this.dom.replaceChildren();
     const query = queryContext(this.view.state, this.getPos());
-    const state = query ? this.queryState : this.discussion()?.get();
+    const related =
+      this.queryState?.ownerKey && this.context.relatedDiscussions?.read(this.queryState.ownerKey);
+    const outer = this.discussion()?.get();
+    const state = query
+      ? this.queryState?.sameOwner
+        ? outer && {
+            ...outer,
+            supportsComments: outer.supportsComments && this.queryState.supportsComments,
+          }
+        : related
+          ? { ...this.queryState!, commentsOpen: related.commentsOpen }
+          : this.queryState
+      : this.discussion()?.get();
     if (query && this.queryFailed) {
       this.paintError();
       return;
@@ -108,14 +162,18 @@ export class PostCommentsFormView implements NodeView {
         text: __("PostCommentsForm.NotEnabledForItem"),
         actions: [],
       });
-      if (!query) {
+      if (!query || this.queryState?.sameOwner || this.queryState?.ownerKey) {
         const button = el(
           "button",
           "np-btn np-btn--primary",
           __("PostCommentsForm.EnableComments"),
         );
         button.type = "button";
-        button.disabled = !this.view.editable || hasBindings(this.node);
+        button.disabled =
+          !this.view.editable ||
+          hasBindings(this.node) ||
+          (!!query && !this.queryState?.editable) ||
+          (!!related && !related.owner.editable);
         button.addEventListener("click", this.enable);
         warning.append(button);
       }
@@ -195,7 +253,51 @@ export class PostCommentsFormView implements NodeView {
           this.failed();
           return;
         }
+        const idText = owner.dataset.npCommentOwner ?? "";
+        const versionText = owner.dataset.npCommentVersion ?? "";
+        const id = Number(idText),
+          version = Number(versionText);
+        const contentType = owner.dataset.npCommentType ?? "";
+        const valid =
+          /^[1-9]\d*$/.test(idText) &&
+          Number.isSafeInteger(id) &&
+          /^(0|[1-9]\d*)$/.test(versionText) &&
+          Number.isSafeInteger(version) &&
+          !!contentType;
+        const editable =
+          valid &&
+          owner.dataset.npCommentEditable === "true" &&
+          owner.dataset.npCommentsSupported === "true";
+        const outer = (this.context.discussion ?? this.context.queryDiscussion)?.get();
+        const sameOwner = valid && outer?.contentId === id && outer.contentType === contentType;
+        let ownerKey: string | undefined;
+        if (
+          valid &&
+          ["true", "false"].includes(owner.dataset.npCommentEditable ?? "") &&
+          !sameOwner &&
+          this.context.relatedDiscussions
+        ) {
+          const snapshot = {
+            id,
+            type: contentType,
+            title: owner.dataset.npCommentTitle ?? "",
+            version,
+            editable,
+            commentsOpen: owner.dataset.npCommentsOpen === "open",
+          };
+          this.context.relatedDiscussions.seed(snapshot);
+          ownerKey = RelatedDiscussions.key(snapshot);
+        }
+        if (
+          valid &&
+          !sameOwner &&
+          this.context.relatedDiscussions?.read(RelatedDiscussions.key({ id, type: contentType }))
+        )
+          ownerKey = RelatedDiscussions.key({ id, type: contentType });
         this.queryState = {
+          ...(ownerKey ? { ownerKey } : {}),
+          sameOwner,
+          editable,
           contentType: owner.dataset.npCommentType ?? "",
           commentsOpen: owner.dataset.npCommentsOpen === "open",
           supportsComments: owner.dataset.npCommentsSupported === "true",
@@ -249,8 +351,9 @@ export class PostCommentsFormView implements NodeView {
     return true;
   }
   destroy() {
-    this.context.events.removeEventListener(POST_DISCUSSION_CHANGED, this.paint);
+    this.discussionEvents.removeEventListener(POST_DISCUSSION_CHANGED, this.paint);
     this.unsubscribe?.();
+    this.unsubscribeRelated?.();
     this.controller?.abort();
   }
 }

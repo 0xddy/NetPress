@@ -22786,3 +22786,31 @@ msgstr "Leave a Reply to {0}"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
 msgstr "Show comments cookies opt-in checkbox, allowing comment author cookies to be set"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Title"
+msgstr "Posts"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.EnableFor"
+msgstr "Enable comments for {0}"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.DisableFor"
+msgstr "Disable comments for {0}"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Discard"
+msgstr "Discard changes"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.ReloadConflict"
+msgstr "Reload the latest version and keep my changes"
+
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx
+msgid "RelatedDiscussions.Untitled"
+msgstr "Untitled"
+
+#: client/editor/src/related-discussions.ts
+msgid "RelatedDiscussions.CannotEdit"
+msgstr "This post can no longer be edited. Discard these changes or reload the editor."
