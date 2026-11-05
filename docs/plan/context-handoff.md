@@ -12,13 +12,27 @@
 
 ## 最新实际状态
 
-- 最新产品 **42737551**（41文件）：13评论块登记/真实运行时/编辑入口/默认树/模板行选择/原生设置与重置撤销/迁移/缓存；本人待审仍未实现。之前 **f182522e**（34文件）：批量评论定位、原生时间页号/页内反转、独立嵌套和默认末页设置、朴素链接全链路。再前 **4d78021f**（14文件）：评论数据库顶层分页、请求内复用、公开API读权限、主题与DTO迭代平铺。之前面包屑01677767、图标6f0b415e、数学674bf34f、归档日历8c262536、日期dcc7f8a0。
+- 最新产品 **6d5b8a82**（28文件）：本人待审签名凭据、登录本人范围、线程/位置可见分页、提交实际页定位、两种视图提示、链接保留/密码/缓存隔离；独立源码探针确认传统主题孤立回复，仍待施工。之前 **42737551**（41文件）：13评论块登记/运行时/入口/默认树/编辑/控件/迁移/缓存；接续c3b78137。再前定位f182522e/10dbba61、查询权限4d78021f/acacbc87、面包屑01677767、图标6f0b415e、数学674bf34f、归档日历8c262536、日期dcc7f8a0。
 - **88核心登记/E019入口接通24/27/余3入口**：playlist、rss、social-links；登记/接线数量不代表评论本人待审或整组已完成。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019 inProgress，全项目未完，fullProductAcceptance/servedAssetsRebuilt=false。
 - docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。无正式JS资产/浏览器/全门禁。本轮88块状态不能冒充全产品完成。
 - 本轮祖先能力一个单站Fact默认SQLite2000（agent回报），root PostgreSQL2000及两提供者各100000噪声全部通过；面包屑独立单站Fact+核心定义/注册2项+前端单集中场景通过；工作区typecheck、8 TS lint、1 CSS、18 C#格式、相关Release0warning。最后草稿后代成环guard只复跑面包屑受影响场景；样式后补原生li对齐/分隔符opacity及alt空字符串，仅复跑CSS lint。
-- 所有代理已完成。comments_editor_leaf已满两轮返修，此后相关UI根接手；comments_blocks_scene后续根接手（root最后追加头像媒体标签断言且复验）。comment_thread_storage_scene已用满两轮，此后文件根接手。无宿主/浏览器，本轮未启PG。工作区除保护files/cache外应干净。
+- 所有代理已完成。comments_editor_leaf已满两轮返修，相关UI根接手；comments_blocks_scene、comment_pending_scene及旧comment_thread_storage_scene后续根接手。无宿主/浏览器；本轮根执行隔离PG17且容器已清，docker ps仅共享WP/MariaDB。工作区除保护files/cache外应干净。
 
-## 42737551 评论家族接线及集中场景（当前检查点）
+## 6d5b8a82 本人待审读取（当前检查点）
+
+- SDK **ICommentPendingAccess.Issue(Comment)/Read()->CommentRef?/Preserve(permalink,contentId)**；Thread/Location各IncludeOwnPending，新增8公开符号同步Unshipped。匿名只签本次成功Pending的Id/contentId，DataProtection目的NetPress.CommentPendingAccess.v1+站点URL（去尾/），payload id:contentId:issuedUnix秒；issued<=now且issued>now-600。TimeProvider，不用UtcNow。登录只当前真实UserId，偏好email不能认证；垃圾/回收不放宽。Issue仅成功POST；同POST受信_issued可立即定位重定向，后续GET必须双参数，重复/缺失/篡改/未来/过期拒绝。
+- Routing CommentPendingAccess注册scoped，含NoStore/private + IPageCacheFeature.Exclude；无效待审意图也禁止共享。Preserve先剥旧unapproved/hash，再只向grant.ContentId吻合文章附签名；QueryHelpers保留原参数/片段。_issued缓存仅POST，token随grant保存，不能在GET取代参数。
+- 根Store读取真实ICurrentUser.Principal/GetUserId及已验grant，调用方不能指定任意他人ID。线程cache tuple(query,userId,grantId,grantPostId)；位置key含同身份；同scope状态写清两缓存。ApprovedCount只approved，Total为当前可见根；可见元数据CTE再分页/递归，当前页才物化正文。Location visible先限定targets所属文章避免全站CTE扫描，纯id/parent/content/created，不正文；参数偏移改6。0缺省ID不允许补任何pending。
+- CommentBlockData解析CanRead、同文章proof与links；真实前台IncludeOwnPending、preview保持approved-only。普通主题ContentViewFactory同意图共享，CommentView.IsPending/CommentsView.HasPending供core/Aurora提示；全局最新评论列表/公开API仍approved-only，latest位置显式考虑本人的pending根且仅同文章保proof。没有任意commentId的新HTTP预览字段。
+- API浏览器form成功后签发，去旧proof/fragment，locate新comment实际页；page1按DefaultLastPage选择显式/省略，#comment-ID，pending追加proof，其他状态清proof。避免仍回提交前cpage（旧scene page2新根实际page3）。拒绝returnUrl反斜线。防伪/保存失败不Issue。CommentFormRenderer在合法proof或reply时共用线程读取，保returnUrl/cancel/login；无效query不伪造待审提示。
+- **密码边界与效率**：最初Factory.CommentsAsync重新Get整篇所属内容导致重复查询，已撤掉。实际仅两个调用入口：FluidPageRenderer复用ContentView.Protected（CreateAsync已授权且password gate判断），protected时comments=Empty且form.open=false；独立CommentFormRenderer原有_passwords.IsLocked先挡。Factory XML明确调用者须校验所属访问/密码，别为热路径再整篇Get。两库13HTTP矩阵含锁定内容均通过。
+- 新CommentPendingAccessTests单Site单Fact先采集13独立HTTP，再Check汇总所有失败。覆盖伪造/重复/缺参、同邮箱/偏好cookie不扩读、跨文章/跨站/未来/600秒边界、本人/他人、POST→GET、同scope换身份和状态、preview/API/两视图/locked/实际cpage/returnURL/reply/cancel/latestlink；冷thread2热0/location1热0。**测试夹具陷阱已修**：代理ClaimsPrincipal覆盖Identities/Identity还必须FindFirst（SDK GetUserId用它）；状态写要读scope同一store，不能seed scope写后要求另scope request缓存失效；ApiClient.SendAsync结束会清IHttpContextAccessor，直接SDK读前恢复；PG SQL未带引号，计数器需去双引号后匹配FROM comments/GROUP BY，不能只计SQLite。保持SQL cap，不弱化断言。
+- 7 unique backend：新pending + 原thread、locations、commentsblocks、postcommentsform、ApiTests单评论方法、CommentModerationGapsTests单可见性方法。新pending两provider各1：SQLite5.949s、PG11.674s；thread两provider各100000noise/4096depth各1：SQLite27.287s、PG25.490s。全是场景总时间，不当query latency/p95/数据库极限。其他5各SQLite1通过。Thread旧字面断言child.content_id/status迁到实际result所属/approved断言，因限制移到visible CTE；跨所属/未通过/物化IDs和SQL预算仍完整验证。主题前预热IncludeOwnPending=true以匹配意图，Tree默认approved意图仍独立热命中。
+- 相关Content.Tests依赖Release0warning；E2E项目用-p:BuildProjectReferences=false仅编译0warning（未启动host、未正式资产）。E2E留言测试改本人凭据可见→普通URL不可见→审核后公开，未执行浏览器。22 C# targetedformatverify，最后Factory/Fluid/Thread test3文件跟进verify0；workspace加载警告非编译warning。无新i18n/CSS/索引/schema/TS/正式JS或SDK包。
+- 证据 **artifacts/editor-next-query-source/comment-pending-observations.json**；comment-pending-scene-{sqlite-final,postgres}.log、comment-pending-thread-{sqlite,postgres}-100k.log、comment-pending-{locations,blocks,form,api,moderation}-regression.log、comment-pending-{final-build,e2e-compile,targeted-format-verify,format-followup}.log。早期失败是旧断言/采集前置，最终这些日志已绿；不要重跑全部无关场景。
+- 根另只读docker cp class-walker-comment.php，纯PHP无需WP bootstrap继承真实Walker_Comment（只替换start/end回调记录id@depth），24组输出 **wp-comments/walker-orphan-native.json**，脚本walker-orphan-probe.php本机→docker exec php STDIN，不改共享站点。结论/下一步见文末；这个是原生参考，不是本站24产品用例。数量不增：88核心/E019入口24/27、14已修待统一验/31未完。本人待审已完成开发检查，传统主题孤儿和统一验收未完成。
+
+## 42737551 评论家族接线及集中场景（历史检查点）
 
 - 13新类型：comments、comment-template、comments-title、comment-author-name/date/content/edit-link/reply-link、comments-pagination及previous/numbers/next、latest-comments。新增CoreBlocks.Comments.cs、CommentBlockData.cs、CommentsBlocks.cs、CommentPartBlock.cs、LatestCommentsBlock.cs；CoreBlockRenderer.ContainsQuery排除身份/请求相关片段缓存。legacy导入post-comments映射comments legacy=true，用WP默认columns/avatar40/作者/meta组/date/edit/body/reply/pager/form。
 - 新建容器初始化默认树；导入/手动删空不自动补，schema many为3容器允许*，后端空template不自动塞演示作者。CommentTemplateView克隆整棵SSR树一次，只替换当前li自身正文，保留nested ol.children和唯一contentDOM；其他行正文只读，祖先li不禁写以免封住选中后代。选择评论仅query meta，不写文档/历史；叶子预览去掉本行后代，防作者/正文重复。
@@ -134,11 +148,13 @@
 - SDK新51符号；相关Admin/Content/Theming/API/modules/tests Release0warning，24个C#/Razor targetedformatverify；根最后只追加Loc返回URL断言又单fileverify。观察 **artifacts/editor-next-query-source/comment-locations-observations.json**；comment-locations-{leaf-test,postgres-test,affected-final,build-final,format-final,format-followup}.log、comment-native-regression-test.log、discussion-native-regression-test.log、comment-location-i18n.log。Admin曾方法filter含多段*跑0，已改唯一菜单顺序filter1通过，不把0当通过。
 - **无schema/index改变，无浏览器/全套/正式资产。75核心、E01922of27不增**；container+latest+11children仍没接。全部agent idle/完成；discussion_native_controls未返修，comment_locations_scene1轮补PG，后续新任务重新开叶子或主会话处理。保护docs33/AGENTS/CLAUDE/cache仍不stage，PG/Ryuk均清，WP/MariaDB只读存活。已更新docs32/45/freeze，原始inventory/hashes不改。
 
-## 直接下一项：本人待审与主题孤立回复核心收口
+## 直接下一项：传统主题孤立回复（原生24组已独立核定）
 
-- **不要重新发现编辑器或重做已完成13块**。E-019.comments仍entry-wired-with-moderation-proof-remaining，先收本人待审而后playlist/rss/social-links，再E005/共享控件剩余依赖；不提前全门禁/浏览器。
-- Native本人：comment-functions.php:2095–2119 wp_get_unapproved_comment_author_email，unapproved=ID + moderation-hash按comment_date_gmt做wp_hash/hash_equals，评论日期后10分钟内有效；无效回退email cookie。blocks-functions.php:3121–3169 include_unapproved登录取userId，匿名上述email；class-wp-comment-query.php:595–625若带proof query只放指定ID，否则email全匹配。**本站ICommenterCookies明确仅表单偏好，不能照搬cookie授权**。API form submit现只unapproved=id#comments，未发proof。
-- 根亲自落SDK受信访问契约、Routing DataProtection+TimeProvider 10分钟短期proof（绑定commentId/contentId，隔离站点，不靠可填email）、API仅成功Pending后生成，QueryThread可选受信当前userId/已验proof的commentId，不开放任意请求/块attr扩读；count/page按可见pending根、ApprovedCount仍approved，CurrentAsync只接受同文章且受信pending快照。评论正文pending提示、回复上下文/取消/翻页保proof、缓存no-store与page cache Exclude要同批接通。登录只能自己userId，匿名仅已签该ID；篡改、过期、跨文章、垃圾/回收、别人同邮箱、密码/私有边界与缓存隔离集中一个Fact。新增公开API同步Unshipped，编译后再派叶子；核心安全不下放。
-- **孤立回复事实已更正，勿再错误修新版块**：blocks-functions.php hierarchical=threaded；WP_Comment_Query:826–831强制parent=0，712–719根分页，1045–1110仅取匹配后代，故缺失/未通过父链孤儿所有页不显示/不占根页额，当前块store相符。非线程全平面。传统主题Walker class-wp-walker.php:351–406仅parent0计额，end>=total_top追加剩余孤儿depth1；有reverse_top_level时该遍历页可能是native page1，并非总最大页；零根/无分页也追加。现theme共用thread所以主题孤儿仍差，需显式策略，不能改块默认或误改批量位置。
-- 若复用CommentThreadQuery，应将可见pending与主题orphan策略纳入cachekey和Location/Link语义，保原冷SQL预算，不全树正文内存分页。先明确两条路径再实现，使用现preview/context/thread/location/links能力。模块核心可较大，但不要只补基础后永远不接实际评论块/主题消费。
-- CommonLinks cpage是本站既有路由设计，WP pretty comment-page-N等任意路由形式尚未映射；共享E-037/E-039/NumberControl问题和全套冻结后验收保持未完成。
+- 不重新发现编辑器，不重做本人待审/13块。先实现传统主题orphans，再playlist/rss/social-links、E005另6和共享控件/其余冻结项。goal active，不全门禁、不新host/browser，全部代码冻结后统一验收。
+- 当前block QueryThread approved或获准pending，只取parent=null根递归，可见链断的孤儿不显示，符合WP_Comment_Query，不要改其默认。传统主题ContentViewFactory需要显式不同意图；建议SDK Thread新增默认false的孤儿策略flag，factory true，保持块/preview/legacy comments默认false。核心Root亲自落并编译后可派独立测试叶子。
+- **native真值**来自Walker_Comment::paged_walk纯PHP探针24组（非WP bootstrap）：5根、per2、depth2，Oldest页1=[1@1,6@2,7@2,8@2,2@1]，页2=[3,4]，页3=[5,10,12,11,13,14]后5项全depth1；Newest页1=[2,1,6,7,8,10,12,11,13,14]，页2=[4,3]，页3=[5]。无分页两顺序均全部根后追加孤儿。only-orphans=[10,12,11]全depth1；rootless cycle=[20,21]全depth1，零根亦能呈现。maxPages仅根，不计orphans。孤儿顺序按parent桶首次出现，桶内保原时序，不是全局id顺序；不能把10->11重新组嵌套。
+- 源码class-wp-walker.php:351-406：先根分页/反转，end>=total_top时清早页根后代后追加剩余children bucket。反转使Newest归native page1，不是总末页。class-walker-comment.php:131-152在达到深度后将正常后代平铺在当前最大深度，避免错误归孤儿；现NP正常树平铺已有，不重写。新块root查询不是Walker路径。
+- SQL策略须DB元数据计算全部可见根可达ID，不能只从本页减（否则别页正常回复会误升孤儿）。当前页正常thread+确实rootless孤儿只在该追加页读取正文，冷仍至多2SQL/热0、UNION防环；rootTotal=0有孤儿时不能提前空。Threaded=false每条平铺占页额，不特殊追加。重建正常选中根的树，剩余orphans按native parent桶顺序flat depth1；approvedCount含它们，分页Total根不加它们。identity/proof范围沿已完成PendingReader。
+- 链接/Location要先读实际get_comment_link/get_page_of_comment缓存原生函数，尤其旧到新时孤儿在末页而latest当前fallback1。不要把传统主题政策全局塞进新block Location导致native新块变化；明确调用路径/策略再实现。Theme回复/取消已使用实际当前cpage，可继承；widget选择/混用主题块的行为要据证据记录边界。源码已缓存comment-template-functions.php/comment-functions.php，root可只读cp缺文件，禁止bootstrap共享WP。
+- 新单Site单Fact覆盖24源参考对应本站结果、zero roots/cycles/跨内容/父pending与本人可见pending变化/线程off/深度cap/两顺序各page/无分页/当前页物化/冷热点；核心build后派Sol，新增test自己的文件，旧CommentThreadQueryTests后续root负责。旧view预热需相同query新策略flag，否则不能要求命中另一意图；不要靠删预算断言过关。只做受影响场景，全部全门禁留总冻结。
+- 老自定义store缺可选能力的回退、不支持任意WP路由/过滤钩子、共享E037/E039与数值控件仍明确未完成/有限，不能凭实现内置路径就宣布全产品完成。每批后更新本接续记录，环境无主动压缩工具，不声称已压缩。
