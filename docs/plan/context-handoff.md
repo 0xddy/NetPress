@@ -1,3 +1,11 @@
+## 评论计数／链接完成，接评论表单（2026-11-05，最新）
+
+- 产品提交 **23f5d51d**，week4-editor；源码64核心，E019专用入口11/27、余16；14组已修待统一验/31组未完。docs45/32/freeze已同步。当前用户docs33及AGENTS/CLAUDE、被拒删的icons __pycache__保持未提交，勿删除绕过审批。npm暂缓、不push。goal active，自动下一项，无定时；没有主动压缩工具，不声称已手动压缩。
+- 新core/post-comments-count/link：已批准数，单Run共用CountsAsync、查询页批量；不取评论正文。Count裸数字即使关闭仍显示。Link预览忽略开关、无文伪链接；访客遵循类型+开关+自动关闭，共用SDK CommentRules.IsAutoClosed（strict boundary、decimal ticks防极大天数溢出）。访客安全标题hook+读屏span，N0复数。HTTP审核1→2/删除2→1真实缓存刷新通过；数据库generation已兜底。只读预览初态/点击不导航，filter id/type/version而非无关草稿，绑定仍全上下文；互转按native迁移hooks白名单/父限制/锁/绑定，一次undo；link-only ColorRow，无heading/gradient。WXR仅配置自闭合，全部作者attrs往返。
+- Root最终定向验证6前端文件23项（新comments、plugin、preview、BlockTools、authorbio、time-to-read）；4后端场景（新comments、CoreBlockDefinition和2旧CommentRules场景）。tsc/改TS eslint/新CSSstylelint通过；12个C#文件whitespace verify通过（含生成SourceMessages）。首次格式只报CRLF，统一本批文件LF后format/verify绿；Blocks/Transfer/Theming和Content.Tests依赖Release0warnings。未跑全门禁、未重建正式JS/SDK、未浏览器验收。8键4282资源、WP167图标，未来extract import设sys.dont_write_bytecode=True。
+- 保持冻结E001–E045→集中修复→整批冻结后统一完整测试；开发仅类型/编译/受影响场景。NumberControl拖动/Shift/required空值/小数提交、E037/E039、E041嵌入图注仍待修。
+- 下一入口 **E019 core/post-comments-form**，复用已冻结G23证据：原生007 form截图在同一editor-full-audit目录，先rg --files --no-ignore定位；原生JS/PHP和现IFormRegistry/CommentStore/主题Liquid应整体核定，不造第二条提交链路。上批原生只读源在artifacts/post-comments-source。主会话架构与核心落地、明确build Blocks后派Sol叶子；Terra只读。共享WP container只读，根会话执行docker cp。各代理上批均完成。
+
 # NetPress 接续记录
 
 ## 阅读时长完成／评论计数与链接接续（2026-11-05，本条为最新状态）
