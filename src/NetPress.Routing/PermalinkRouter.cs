@@ -114,6 +114,8 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
                     page = requestedPage;
                 return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = formatArchive.Types, Taxonomy = PostFormats.Taxonomy, Term = "post-format-" + format, Page = page };
             }
+            if (query is not null && (query.ContainsKey("m") || query.ContainsKey("year")))
+                return QueryDate(raw, query, page);
             return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = page };
         }
 
@@ -439,6 +441,40 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
         builder.Append(structure, position, structure.Length - position);
         return builder.ToString();
+    }
+
+    private RouteValues QueryDate(string path, IQueryCollection query, int page)
+    {
+        var encoded = query["m"].ToString();
+        int year;
+        int? month = null;
+        int? day = null;
+        if (encoded.Length > 0)
+        {
+            if (encoded.Length is not (4 or 6 or 8) || encoded.Any(static value => value is < '0' or > '9'))
+                return RouteValues.NotFound(path);
+            year = int.Parse(encoded.AsSpan(0, 4), CultureInfo.InvariantCulture);
+            if (encoded.Length >= 6)
+                month = int.Parse(encoded.AsSpan(4, 2), CultureInfo.InvariantCulture);
+            if (encoded.Length == 8)
+                day = int.Parse(encoded.AsSpan(6, 2), CultureInfo.InvariantCulture);
+        }
+        else if (!int.TryParse(query["year"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out year))
+        {
+            return RouteValues.NotFound(path);
+        }
+        int? week = null;
+        if (query.ContainsKey("w"))
+        {
+            if (!int.TryParse(query["w"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number is < 0 or > 53)
+                return RouteValues.NotFound(path);
+            week = number;
+        }
+        if (!DateArchive.IsValid(year, month, day))
+            return RouteValues.NotFound(path);
+        if (int.TryParse(query["paged"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var requestedPage) && requestedPage > 0)
+            page = requestedPage;
+        return new RouteValues { Kind = RouteKind.DateArchive, Path = path, Types = _frontTypes, Page = page, Year = year, Month = month, Day = day, Week = week };
     }
 
     private DateTime Local(DateTimeOffset at) => SiteTime.LocalClock(at, _site?.Current.TimeZone);

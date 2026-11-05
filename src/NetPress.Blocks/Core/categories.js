@@ -4,7 +4,7 @@
   document.documentElement.dataset.npCategoriesReady = "true";
   const pending = new WeakMap();
   const escape = new WeakSet();
-  const selectOf = (event) => event.target instanceof HTMLSelectElement && event.target.matches(".np-categories-select") ? event.target : null;
+  const selectOf = (event) => event.target instanceof HTMLSelectElement && event.target.matches(".np-categories-select,.np-archives-select") ? event.target : null;
   document.addEventListener("keyup", (event) => {
     const select = selectOf(event);
     if (!select) return;

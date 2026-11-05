@@ -555,7 +555,7 @@
   ],
   "currentStatusLedger": "docs/plan/45-editor-issue-audit.html#repair-progress",
   "repairCheckpoint": {
-    "date": "2026-11-05",
+    "date": "2026-11-06",
     "fixedPendingUnifiedAcceptance": [
       "E-003",
       "E-009",
@@ -584,43 +584,35 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 70,
+    "currentCoreBlocks": 72,
     "latestDevelopmentScope": {
-      "component": "archives/calendar shared date aggregation and consistent IANA date semantics; entries pending",
+      "component": "archives/calendar entries with native week routing, inspector/canvas and public migration",
       "newFactsAdded": 1,
-      "sqliteFixtureRows": 100000,
-      "postgresFixtureRows": 100000,
-      "matrixCasesPerProvider": 18,
-      "timeZones": 6,
-      "nativePhpReferenceCases": 24,
+      "frontendFiles": 1,
+      "frontendTestsPassed": 1,
+      "sqliteScenariosPassed": 1,
+      "postgresScenariosPassed": 1,
+      "nativeMariaDbWeekReferenceCases": 161,
+      "referenceUnderflowNullCases": 5,
+      "queryTimeZones": 2,
+      "weekStarts": 7,
       "targetedRegressionTestsPassed": 33,
-      "publicApiSymbolsAdded": 20,
-      "releaseBuildsZeroWarnings": [
-        "NetPress.Sdk",
-        "NetPress.Data",
-        "NetPress.Data.Sqlite",
-        "NetPress.Content",
-        "NetPress.Routing",
-        "NetPress.Blocks",
-        "NetPress.Theming",
-        "NetPress.Content.Tests and dependencies"
-      ],
+      "publicApiSymbolsAdded": 9,
+      "releaseBuildZeroWarnings": true,
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 14,
-      "bucketCountsEqual": true,
-      "queryShape": "one SQL group; no full body projection or per-bucket reads",
-      "timeZoneLibrary": "NodaTime 3.3.7 / TZDB 2026f / CLDR 49",
-      "sqliteObservedReadMilliseconds": [
-        83.75,
-        194.69
-      ],
-      "postgresObservedReadMilliseconds": [
-        35.5,
-        104.37
-      ],
-      "performanceGate": false,
+      "targetedWhitespaceCsFiles": 16,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 7,
+      "newCssStylelint": true,
+      "visitorScriptSyntax": true,
+      "i18nKeysAdded": 25,
+      "i18nCompiledEntries": 4429,
+      "scriptFallbackKeysAdded": 16,
+      "nativeIcons": 174,
+      "entriesImplemented": true,
       "browserAcceptance": false,
-      "entriesImplemented": false
+      "performanceGate": false
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -938,24 +930,41 @@
         ]
       },
       "E-019.archives": {
-        "state": "shared-date-foundation-validated-entry-pending",
+        "state": "implemented-pending-unified-host-acceptance",
         "sharedDateStore": true,
+        "nativeWeekNumberAndGeneratedRoutes": true,
+        "nativeEntryAndControls": true,
+        "readOnlyCanvasPreview": true,
+        "publicAndPrivateWxrRoundtrip": true,
+        "sqliteAndPostgresScenario": true,
         "remaining": [
-          "week archive routing and native week-number semantics",
-          "native renderer, inspector, canvas and public migration wiring",
-          "unified browser/native theme/mobile/history/save-reopen acceptance",
-          "shared support and legacy Liquid timezone/instant precision boundaries"
-        ]
+          "unified host/native-theme visual, narrow viewport, history and save-reopen acceptance",
+          "shared typography/support gaps tracked separately in E-037/E-039",
+          "arbitrary native query variables including w-only cross-year queries remain unmapped",
+          "native weekly SQL representative date is indeterminate; stable earliest date used for the shared group label",
+          "non-UI archive modes alpha/postbypost and native query-filter hooks are not implemented",
+          "public WXR normalizer authored/generated class-name collision boundary remains"
+        ],
+        "fourGroupModesAndResets": true
       },
       "E-019.calendar": {
-        "state": "shared-date-foundation-validated-entry-pending",
+        "state": "implemented-pending-unified-host-acceptance",
         "sharedDateStore": true,
+        "nativeWeekNumberAndGeneratedRoutes": true,
+        "nativeEntryAndControls": true,
+        "readOnlyCanvasPreview": true,
+        "publicAndPrivateWxrRoundtrip": true,
+        "sqliteAndPostgresScenario": true,
         "remaining": [
-          "week archive routing and native week-number semantics",
-          "native renderer, inspector, canvas and public migration wiring",
-          "unified browser/native theme/mobile/history/save-reopen acceptance",
-          "shared support and legacy Liquid timezone/instant precision boundaries"
-        ]
+          "unified host/native-theme visual, narrow viewport, history and save-reopen acceptance",
+          "shared typography/support gaps tracked separately in E-037/E-039",
+          "arbitrary native query variables including w-only cross-year queries remain unmapped",
+          "native weekly SQL representative date is indeterminate; stable earliest date used for the shared group label",
+          "non-UI archive modes alpha/postbypost and native query-filter hooks are not implemented",
+          "public WXR normalizer authored/generated class-name collision boundary remains"
+        ],
+        "outerDraftDateAndNoWriteBack": true,
+        "nearestPublishedMonthNavigation": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -1027,7 +1036,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 10,
+    "nativeEntryGapRemaining": 8,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -1137,7 +1146,7 @@
       "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
-    "nativeEntryWiringCount": 17,
+    "nativeEntryWiringCount": 19,
     "postCommentsFormDevelopmentScope": {
       "component": "core/post-comments-form (partial native implementation)",
       "frontendFiles": 10,
@@ -1354,6 +1363,35 @@
       "performanceGate": false,
       "browserAcceptance": false,
       "entriesImplemented": false
+    },
+    "archiveCalendarDevelopmentScope": {
+      "component": "archives/calendar entries with native week routing, inspector/canvas and public migration",
+      "newFactsAdded": 1,
+      "frontendFiles": 1,
+      "frontendTestsPassed": 1,
+      "sqliteScenariosPassed": 1,
+      "postgresScenariosPassed": 1,
+      "nativeMariaDbWeekReferenceCases": 161,
+      "referenceUnderflowNullCases": 5,
+      "queryTimeZones": 2,
+      "weekStarts": 7,
+      "targetedRegressionTestsPassed": 33,
+      "publicApiSymbolsAdded": 9,
+      "releaseBuildZeroWarnings": true,
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 16,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 7,
+      "newCssStylelint": true,
+      "visitorScriptSyntax": true,
+      "i18nKeysAdded": 25,
+      "i18nCompiledEntries": 4429,
+      "scriptFallbackKeysAdded": 16,
+      "nativeIcons": 174,
+      "entriesImplemented": true,
+      "browserAcceptance": false,
+      "performanceGate": false
     }
   }
 }

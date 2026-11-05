@@ -23214,3 +23214,103 @@ msgstr "添加标签…"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "SearchBlock.Find"
 msgstr "查找"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/schema/definitions.ts
+msgid "ArchivesBlock.Title"
+msgstr "归档"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ArchivesBlock.Description"
+msgstr "显示文章的日期归档。"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.MonthLabel"
+msgstr "{1} 年 {0}"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectYear"
+msgstr "选择年份"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectMonth"
+msgstr "选择月份"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectWeek"
+msgstr "选择周次"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectDay"
+msgstr "选择日期"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/canvas/views/date-widgets.tsx
+msgid "ArchivesBlock.Empty"
+msgstr "没有归档可显示。"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.DisplayDropdown"
+msgstr "以下拉菜单显示"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.ShowLabel"
+msgstr "显示标签"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.ShowCounts"
+msgstr "显示文章数目"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.GroupBy"
+msgstr "分组依据"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Year"
+msgstr "年"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Month"
+msgstr "月"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Week"
+msgstr "周"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Day"
+msgstr "日"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.Title"
+msgstr "日历"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.Description"
+msgstr "您站点文章的日历。"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/canvas/views/date-widgets.tsx
+msgid "CalendarBlock.NoPosts"
+msgstr "未找到已发布的文章。"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Hidden"
+msgstr "日历区块是隐藏的，因为没有已发布的文章。"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Caption"
+msgstr "{1} 年 {0}"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.PublishedOn"
+msgstr "{0} 发布的文章"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Navigation"
+msgstr "上个月及下个月"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.PostsKeyword"
+msgstr "文章"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.ArchiveKeyword"
+msgstr "归档"

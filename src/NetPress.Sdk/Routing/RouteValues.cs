@@ -75,6 +75,9 @@ public sealed record RouteValues
     /// <summary>日，1–31（日期归档；只按年或月时为 <see langword="null"/>）。</summary>
     public int? Day { get; init; }
 
+    /// <summary>原生日期查询的周号（0–53）；0 保留 URL，但依 WordPress 仅按日历年过滤。</summary>
+    public int? Week { get; init; }
+
     /// <summary>内容 ID（单页按 ID 找：固定链接结构里有 <c>%post_id%</c> 而没有 <c>%postname%</c>，或「朴素」的 <c>/?p=123</c>）。</summary>
     public long? ContentId { get; init; }
 

@@ -511,9 +511,14 @@ function canFlatten(codec: Codec, node: Node): boolean {
   return valid;
 }
 
-/** 当前区块能变成哪些类型；原子（图片、分隔线、插件区块）不能变。 */
+/** 当前区块能变成哪些类型；原子区块仅开放已实现的原生变换。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
+  if (from?.name === "core/archives") {
+    const calendar = codec.definitions.get("core/calendar");
+    const type = codec.schema.nodes[nodeName("core/calendar")];
+    return calendar && type && allowsBlockTypes(target.parent, [type]) ? [calendar] : [];
+  }
   if (!from || from.content.kind === "none") return [];
   if (!canFlatten(codec, target.node)) return [];
   // 父级限定了孩子类型的（按钮组里的按钮）不能变成别的
@@ -565,6 +570,21 @@ export function transformBlock(
     const target = blockTarget(state);
     if (!target || !toType || !toDefinition) return false;
     const fromDefinition = definitionOf(codec, target.node.type);
+    if (fromDefinition?.name === "core/archives" && toName === "core/calendar") {
+      if (!canRemoveBlock(state.doc, target.pos) || !allowsBlockTypes(target.parent, [toType])) return false;
+      const replacement = toType.createChecked({
+        id: target.node.attrs.id,
+        lock: target.node.attrs.lock,
+        [NAME_ATTR]: target.node.attrs[NAME_ATTR],
+        [VISIBILITY_ATTR]: target.node.attrs[VISIBILITY_ATTR],
+      });
+      if (!target.parent.canReplace(target.index, target.index + 1, Fragment.from(replacement))) return false;
+      if (dispatch) {
+        const tr = closeHistory(state.tr).replaceWith(target.pos, target.pos + target.node.nodeSize, replacement);
+        dispatch(tr.setSelection(NodeSelection.create(tr.doc, target.pos)).scrollIntoView());
+      }
+      return true;
+    }
     if (!fromDefinition || fromDefinition.content.kind === "none") return false;
     if (!supportsTextTransform(fromDefinition.name, toName)) return false;
     if (toDefinition.content.kind === "none") return false;

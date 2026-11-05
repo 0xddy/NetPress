@@ -33,7 +33,7 @@ KEEP = {
     "position-center", "position-right", "stretch-wide", "stretch-full-width", "justify-left", "justify-center", "justify-right",
     "justify-space-between", "text-color", "color", "typography", "border", "shadow", "aspect-ratio",
     # 其他
-    "category", "tag", "comment", "people", "calendar", "scheduled", "published", "pending", "drafts", "not-allowed", "backup",
+    "category", "tag", "comment", "people", "archive", "calendar", "scheduled", "published", "pending", "drafts", "not-allowed", "backup",
     "wordpress", "globe", "envelope", "cloud-upload", "download", "shuffle", "replace", "caution", "error", "warning",
 }
 

@@ -1,3 +1,4 @@
+import { DateWidgetsView } from "./date-widgets";
 import { SearchView } from "./search";
 import { avatarView } from "./avatar";
 import { PostNavigationLinkView } from "./post-navigation-link";
@@ -130,6 +131,8 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new SearchView(node, view, getPos, definition);
     else if (definition.name === "core/latest-posts")
       views[name] = (node, view, getPos) => new LatestPostsView(node, view, getPos, definition, context, codec);
+    else if (["core/archives", "core/calendar"].includes(definition.name))
+      views[name] = (node, view, getPos) => new DateWidgetsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/tag-cloud")
       views[name] = (node, view, getPos) => new TagCloudView(node, view, getPos, definition, context, codec);
     else if (["core/site-title", "core/site-tagline"].includes(definition.name))

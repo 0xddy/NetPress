@@ -20951,3 +20951,103 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "SearchBlock.Find"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/schema/definitions.ts
+msgid "ArchivesBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ArchivesBlock.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.MonthLabel"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectYear"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectMonth"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectWeek"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectDay"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/canvas/views/date-widgets.tsx
+msgid "ArchivesBlock.Empty"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.DisplayDropdown"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.ShowLabel"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.ShowCounts"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.GroupBy"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Year"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Month"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Week"
+msgstr ""
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Day"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/canvas/views/date-widgets.tsx
+msgid "CalendarBlock.NoPosts"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Hidden"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Caption"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.PublishedOn"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Navigation"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.PostsKeyword"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.ArchiveKeyword"
+msgstr ""

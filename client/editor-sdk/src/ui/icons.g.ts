@@ -237,6 +237,7 @@ export const WP_ICONS: Readonly<Record<string, { readonly viewBox: string; reado
   "align-left": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"d":"M13 5.5H4V4h9v1.5Zm7 7H4V11h16v1.5Zm-7 7H4V18h9v1.5Z"}}]},
   "align-none": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"d":"M19 5.5H5V4h14v1.5ZM19 20H5v-1.5h14V20ZM5 9h14v6H5V9Z"}}]},
   "align-right": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"d":"M11.111 5.5H20V4h-8.889v1.5ZM4 12.5h16V11H4v1.5Zm7.111 7H20V18h-8.889v1.5Z"}}]},
+  "archive": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"fillRule":"evenodd","clipRule":"evenodd","d":"M11.934 7.406a1 1 0 0 0 .914.594H19a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V6a.5.5 0 0 1 .5-.5h5.764a.5.5 0 0 1 .447.276l.723 1.63Zm1.064-1.216a.5.5 0 0 0 .462.31H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5.764a2 2 0 0 1 1.789 1.106l.445 1.084ZM8.5 10.5h7V12h-7v-1.5Zm7 3.5h-7v1.5h7V14Z"}}]},
   "arrow-down": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"d":"m16.5 13.5-3.7 3.7V4h-1.5v13.2l-3.8-3.7-1 1 5.5 5.6 5.5-5.6z"}}]},
   "arrow-left": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"d":"M20 11.2H6.8l3.7-3.7-1-1L3.9 12l5.6 5.5 1-1-3.7-3.7H20z"}}]},
   "arrow-right": {"viewBox":"0 0 24 24","children":[{"tag":"path","attrs":{"d":"m14.5 6.5-1 1 3.7 3.7H4v1.6h13.2l-3.7 3.7 1 1 5.6-5.5z"}}]},

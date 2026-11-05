@@ -59,7 +59,7 @@ internal static class CoreBlocks
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
-        "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar", "core/search",
+        "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar", "core/search", "core/archives", "core/calendar",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -934,6 +934,28 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("tagName", defaultValue: ""))
             .TextAppearance().Supports(Typography with { Anchor = true, Align = TextAligns, Padding = false })
             .Content(BlockContent.None).RenderWith<SearchBlock>());
+
+        registry.Add("core/archives", b => b
+            .Title(I18n.Mark("ArchivesBlock.Title")).Description(I18n.Mark("ArchivesBlock.Description"))
+            .Category(BlockCategories.Widgets).Icon("archive")
+            .Attribute(BlockAttributeDefinition.Boolean("displayAsDropdown"))
+            .Attribute(BlockAttributeDefinition.Boolean("showLabel", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Boolean("showPostCounts"))
+            .Attribute(BlockAttributeDefinition.Text("type", defaultValue: "monthly"))
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
+            .Supports(Typography with { Anchor = true, Align = AllAligns }).Content(BlockContent.None)
+            .RenderWith<ArchivesBlock>());
+
+        registry.Add("core/calendar", b => b
+            .Title(I18n.Mark("CalendarBlock.Title")).Description(I18n.Mark("CalendarBlock.Description"))
+            .Category(BlockCategories.Widgets).Icon("calendar")
+            .Keywords(I18n.Mark("CalendarBlock.PostsKeyword"), I18n.Mark("CalendarBlock.ArchiveKeyword"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("month"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("year"))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
+            .Supports(Typography with { Anchor = true, Align = AllAligns, Padding = false, Margin = [], TextDecoration = false })
+            .Content(BlockContent.None).RenderWith<CalendarBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

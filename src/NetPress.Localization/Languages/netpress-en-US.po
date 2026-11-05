@@ -23214,3 +23214,103 @@ msgstr "Add label…"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "SearchBlock.Find"
 msgstr "find"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/schema/definitions.ts
+msgid "ArchivesBlock.Title"
+msgstr "Archives"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ArchivesBlock.Description"
+msgstr "Display a date archive of your posts."
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.MonthLabel"
+msgstr "{0} {1}"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectYear"
+msgstr "Select Year"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectMonth"
+msgstr "Select Month"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectWeek"
+msgstr "Select Week"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "ArchivesBlock.SelectDay"
+msgstr "Select Day"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/canvas/views/date-widgets.tsx
+msgid "ArchivesBlock.Empty"
+msgstr "No archives to show."
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.DisplayDropdown"
+msgstr "Display as dropdown"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.ShowLabel"
+msgstr "Show label"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.ShowCounts"
+msgstr "Show post counts"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.GroupBy"
+msgstr "Group by"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Year"
+msgstr "Year"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Month"
+msgstr "Month"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Week"
+msgstr "Week"
+
+#: client/editor/src/inspector/ArchivesPanel.tsx
+msgid "ArchivesBlock.Day"
+msgstr "Day"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.Title"
+msgstr "Calendar"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.Description"
+msgstr "A calendar of your site’s posts."
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs client/editor/src/canvas/views/date-widgets.tsx
+msgid "CalendarBlock.NoPosts"
+msgstr "No published posts found."
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Hidden"
+msgstr "The calendar block is hidden because there are no published posts."
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Caption"
+msgstr "{0} {1}"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.PublishedOn"
+msgstr "Posts published on {0}"
+
+#: src/NetPress.Blocks/Core/DateWidgets.cs
+msgid "CalendarBlock.Navigation"
+msgstr "Previous and next months"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.PostsKeyword"
+msgstr "posts"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "CalendarBlock.ArchiveKeyword"
+msgstr "archive"

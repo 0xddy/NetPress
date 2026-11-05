@@ -51,6 +51,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
     private readonly ISiteOptions? _siteOptions;
+    private readonly IGeneralSettings? _general;
     private readonly ISiteInfo? _site;
     private readonly SiteSnapshotProvider? _siteSnapshots;
     private readonly IObjectCache _cache;
@@ -76,6 +77,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <param name="siteOptions">站点选项（新内容「允许评论」的缺省来自「讨论」设置）；没有就当允许。</param>
     /// <param name="site">站点信息（按年月日查询时把站点时区的日子换成 UTC 区间）；没有按 UTC。</param>
     /// <param name="siteSnapshots">删除媒体后刷新站点标识。</param>
+    /// <param name="general">常规设置，周查询读取一周起始日；缺省按周一。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -92,7 +94,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         ITermStore? terms = null,
         ISiteOptions? siteOptions = null,
         ISiteInfo? site = null,
-        SiteSnapshotProvider? siteSnapshots = null)
+        SiteSnapshotProvider? siteSnapshots = null,
+        IGeneralSettings? general = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -115,6 +118,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         _hooks = hooks;
         _time = timeProvider;
         _siteOptions = siteOptions;
+        _general = general;
         _site = site;
         _siteSnapshots = siteSnapshots;
         _cache = cache;
@@ -475,6 +479,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         Func<ContentQuery, ClaimsPrincipal, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
         foreach (var filter in query.TermFilters)
@@ -637,6 +642,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             }
         }
 
+        if (query.Week is { } week)
+        {
+            if (query.Year is not { } weekYear || weekYear is < 1 or > 9999 || week is < 0 or > 53 || query.WeekStart is { } weekStart && (uint)weekStart > 6U)
+                rows = rows.Where(static c => false);
+            else
+                rows = rows.Where(WeekPredicate(weekYear, week, query.WeekStart ?? DayOfWeek.Monday, SiteTimeZone()));
+        }
+
         foreach (var filter in query.FieldFilters)
         {
             rows = rows.Where(FieldPredicate(query.Types, filter));
@@ -656,6 +669,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     public async Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(ContentQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+        query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
         foreach (var filter in query.TermFilters)
@@ -793,6 +807,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.Append('|').Append(query.PrivateAuthorId?.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.UpdatedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.Year?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Month?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Day?.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.Week?.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.WeekStart is { } weekStart ? ((int)weekStart).ToString(CultureInfo.InvariantCulture) : "");
         return "contents:query:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 

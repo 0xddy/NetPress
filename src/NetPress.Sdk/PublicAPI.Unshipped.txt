@@ -2943,3 +2943,12 @@ override NetPress.Contents.ContentDateCount.GetHashCode() -> int
 override NetPress.Contents.ContentDateCount.ToString() -> string!
 static NetPress.Contents.ContentDateCount.operator !=(NetPress.Contents.ContentDateCount? left, NetPress.Contents.ContentDateCount? right) -> bool
 static NetPress.Contents.ContentDateCount.operator ==(NetPress.Contents.ContentDateCount? left, NetPress.Contents.ContentDateCount? right) -> bool
+NetPress.Contents.ContentQuery.Week.get -> int?
+NetPress.Contents.ContentQuery.Week.init -> void
+NetPress.Contents.ContentQuery.WeekStart.get -> System.DayOfWeek?
+NetPress.Contents.ContentQuery.WeekStart.init -> void
+NetPress.Routing.RouteValues.Week.get -> int?
+NetPress.Routing.RouteValues.Week.init -> void
+static NetPress.Routing.DateArchive.WeekDays(int year, int week, System.DayOfWeek weekStart) -> System.Collections.Generic.IReadOnlyList<System.DateOnly>!
+static NetPress.Routing.DateArchive.WeekNumberFor(System.DateOnly date, System.DayOfWeek weekStart) -> int?
+static NetPress.Routing.PermalinkRouterExtensions.WeekArchiveFor(this NetPress.Routing.IPermalinkRouter! router, int year, int week, int page = 1) -> string!

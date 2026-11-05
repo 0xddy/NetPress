@@ -3,7 +3,7 @@ using NetPress.Assets;
 
 namespace NetPress.Blocks;
 
-/// <summary>仅术语下拉框启用时排队一次带 CSP nonce 的访客脚本。</summary>
+/// <summary>术语或日期归档下拉框共用一次带 CSP nonce 的访客导航脚本。</summary>
 internal sealed class CategoriesAssets(IServiceProvider services)
 {
     private static readonly Lazy<string> Script = new(() =>

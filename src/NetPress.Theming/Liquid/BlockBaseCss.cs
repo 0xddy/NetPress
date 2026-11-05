@@ -106,6 +106,20 @@ public static class BlockBaseCss
         .np-block-search.wp-block-search__searchfield-hidden .wp-block-search__input{width:0!important;min-width:0!important;padding-inline:0!important;border-inline-width:0!important;flex-grow:0;flex-basis:0;margin:0}
         .np-block-search.aligncenter .wp-block-search__inside-wrapper{margin-inline:auto}
         .np-block-search.alignright .wp-block-search__inside-wrapper{margin-inline-start:auto}
+        .np-block-archives{box-sizing:border-box}
+        .np-block-archives-dropdown label{display:block}
+        .np-block-archives-dropdown select{max-width:100%}
+        .np-block-archives .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
+        .np-block-calendar{text-align:center}
+        .np-block-calendar table{width:100%;border-collapse:collapse}
+        .np-block-calendar :is(td,th){padding:.25em;border:1px solid}
+        .np-block-calendar th{font-weight:400}
+        .np-block-calendar caption{background-color:inherit}
+        .np-block-calendar table:where(:not(.has-text-color)){color:#40464d}
+        .np-block-calendar table:where(:not(.has-text-color)) :is(td,th){border-color:#ddd}
+        .np-block-calendar table:where(:not(.has-background)) th{background:#ddd}
+        .np-block-calendar .has-background th{background:inherit}
+        .np-block-calendar .has-text-color th{color:inherit}
         .np-block-avatar{box-sizing:border-box;line-height:0}
         .np-block-avatar img{box-sizing:border-box;object-fit:cover}
         .np-block-avatar.aligncenter{text-align:center}

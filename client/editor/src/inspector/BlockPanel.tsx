@@ -1,3 +1,4 @@
+import { ArchivesPanel } from "./ArchivesPanel";
 import { SearchPanel } from "./SearchPanel";
 import { AvatarPanel } from "./AvatarPanel";
 import { NavigationQueryTitlePanel } from "./NavigationQueryTitlePanel";
@@ -289,7 +290,7 @@ export function BlockPanel({
     ...(definition.name === "core/media-text" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/more" ? ["customText", "noTeaser"] : []),
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
-    ...(definition.name === "core/categories" ? Object.keys(definition.attributes) : []),
+    ...(["core/categories", "core/archives", "core/calendar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/search", "core/post-terms", "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/post-time-to-read", "core/post-author-biography", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
@@ -605,6 +606,9 @@ export function BlockPanel({
           <ReadMorePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
+        {definition.name === "core/archives" && autoInspector && (
+          <ArchivesPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} />
+        )}
         {definition.name === "core/categories" && autoInspector && (
           <CategoriesPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
@@ -784,7 +788,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
+          definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
             <SupportsPanels
               store={store}
               announce={announce}

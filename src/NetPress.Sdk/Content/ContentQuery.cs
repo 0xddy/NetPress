@@ -181,6 +181,12 @@ public sealed record ContentQuery
     /// <summary>只要这一天发布的（1–31，按站点时区）；要配 <see cref="Year"/> 与 <see cref="Month"/>。</summary>
     public int? Day { get; init; }
 
+    /// <summary>指定日历年内的原生 MySQL 周号（0–53）；必须同时指定 Year。</summary>
+    public int? Week { get; init; }
+
+    /// <summary>周号使用的一周起始日；空时由存储读取站点常规设置。</summary>
+    public DayOfWeek? WeekStart { get; init; }
+
     /// <summary>最后更新时间早于此（回收站清理用）。</summary>
     public DateTimeOffset? UpdatedBefore { get; init; }
 
@@ -216,7 +222,7 @@ public sealed record ContentQuery
             RouteKind.Archive => query,
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
             RouteKind.AuthorArchive => query,   // 作者 ID 由前端控制器按 slug 查到后填入
-            RouteKind.DateArchive => query with { Year = route.Year, Month = route.Month, Day = route.Day },
+            RouteKind.DateArchive => query with { Year = route.Year, Month = route.Month, Day = route.Day, Week = route.Week is > 0 ? route.Week : null },
             RouteKind.Search => query with { Search = route.Search },
             _ => query with { Ids = [-1], PageSize = 1 },
         };

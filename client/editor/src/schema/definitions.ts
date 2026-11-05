@@ -1626,6 +1626,36 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
     usesContext: ["termId", "taxonomy"], render: "renderer",
   },
+  {
+    name: "core/archives",
+    get title() { return __("ArchivesBlock.Title"); },
+    get description() { return __("ArchivesBlock.Description"); },
+    category: "widgets", icon: "archive",
+    attributes: {
+      displayAsDropdown: { type: "boolean", default: false },
+      showLabel: { type: "boolean", default: true },
+      showPostCounts: { type: "boolean", default: false },
+      type: { type: "string", default: "monthly" },
+      elements: { type: "object" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"] },
+    render: "renderer",
+  },
+  {
+    name: "core/calendar",
+    get title() { return __("CalendarBlock.Title"); },
+    get description() { return __("CalendarBlock.Description"); },
+    category: "widgets", icon: "calendar",
+    get keywords() { return [__("CalendarBlock.PostsKeyword"), __("CalendarBlock.ArchiveKeyword")]; },
+    attributes: {
+      month: { type: "integer" }, year: { type: "integer" }, elements: { type: "object" },
+      customCss: { type: "string", maxLength: 8192 },
+    },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"], padding: false, margin: [], textDecoration: false },
+    render: "renderer",
+  },
 ];
 
 /** 按名字索引。 */
