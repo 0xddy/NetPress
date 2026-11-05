@@ -47,6 +47,7 @@
     <None Update="Fixtures/wordpress-local-date.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/wordpress-week-number.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/wordpress-block-math.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/wordpress-comment-walker.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

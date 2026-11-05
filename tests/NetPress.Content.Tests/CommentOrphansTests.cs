@@ -41,6 +41,7 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var now = factory.Fixture.Clock.GetUtcNow().UtcDateTime;
+        var noiseRows = int.TryParse(Environment.GetEnvironmentVariable("NETPRESS_COMMENT_ORPHANS_ROWS"), CultureInfo.InvariantCulture, out var count) ? count : 20;
         var failures = new List<string>();
         var evidence = new List<string>();
         var pairs = new Dictionary<string, (int Id, int Parent)[]>
@@ -91,9 +92,8 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
             cycleA.ParentId = cycleB.Id;
             cycleB.ParentId = cycleA.Id;
             batch = Enumerable.Range(0, 500).Select(i => Row(boundary.Id, "batch-" + i, now.AddDays(2).AddSeconds(i), hidden.Id)).ToArray();
-            var noise = int.TryParse(Environment.GetEnvironmentVariable("NETPRESS_COMMENT_ORPHANS_ROWS"), CultureInfo.InvariantCulture, out var count) ? count : 20;
             db.Comments.AddRange(new[] { child, sameDate, missing, cross, spamChild }.Concat(batch)
-                .Concat(Enumerable.Range(0, noise).Select(i => Row(privatePost.Id, "private-secret-" + i, now.AddDays(3)))));
+                .Concat(Enumerable.Range(0, noiseRows).Select(i => Row(privatePost.Id, "private-secret-" + i, now.AddDays(3)))));
             db.Comments.Add(Row(locked.Id, "password-secret-body", now.AddDays(3)));
             await db.SaveChangesAsync(Ct);
         }
@@ -110,7 +110,7 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
         await contents.SaveAsync(protectedContent.ToDraft() with { Password = "scene-secret" }, Ct);
         var discussion = new DiscussionSettings { Paginate = true, CommentsPerPage = 2, DefaultLastPage = false, ThreadDepth = 2, ShowAvatars = false };
         var root = RepositoryRoot();
-        using var native = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root, "artifacts/editor-next-query-source/wp-comments/walker-orphan-native.json"), Ct));
+        using var native = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "wordpress-comment-walker.json"), Ct));
         var nativeCount = 0;
         foreach (var reference in native.RootElement.GetProperty("rows").EnumerateArray())
         {
@@ -252,7 +252,8 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
         Check(!FlattenNodes((await identityThreads.QueryThreadAsync(identityQuery, Ct)).Items).Contains(child.Id), "父转回待审后再次隔离");
         Check(!(await identityLocations.LocateAsync(locationQuery, Ct)).ContainsKey(child.Id), "转待审后严格定位再次失效");
 
-        var log = Path.Combine(root, $"artifacts/editor-next-query-source/comment-orphans-scene-{provider.Name}.log");
+        var log = Path.Combine(root, $"artifacts/editor-next-query-source/comment-orphans-scene-{provider.Name}-rows-{noiseRows}.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
         await File.WriteAllLinesAsync(log, evidence, Ct);
         output.WriteLine($"native={nativeCount}; checks={evidence.Count(value => value.StartsWith("PASS ", StringComparison.Ordinal) || value.StartsWith("FAIL ", StringComparison.Ordinal))}; failures={failures.Count}; log={log}");
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
@@ -272,7 +273,7 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
             timer.Stop();
             capture.Active = false;
             if (query.CommentIds.Count == 500)
-                evidence.Add(FormattableString.Invariant($"INFO provider={provider.Name}; logical-cold targets=500; read-and-materialize-ms={timer.Elapsed.TotalMilliseconds:F3}; sample=1; not-database-only-latency"));
+                evidence.Add(FormattableString.Invariant($"INFO provider={provider.Name}; noise-rows={noiseRows}; logical-cold targets=500; read-and-materialize-ms={timer.Elapsed.TotalMilliseconds:F3}; sample=1; not-database-only-latency"));
             Check(capture.Commands.Count == 1 && capture.Materialized.Count == 0, $"位置批量 SQL=1、正文物化=0 targets={query.CommentIds.Count}");
             Check(capture.Commands.All(sql => !sql.Contains("body", StringComparison.OrdinalIgnoreCase)), "位置 SQL 不投影隐藏正文");
             if (query.UseAncestorDateFallback)
